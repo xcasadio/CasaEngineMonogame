@@ -22,4 +22,16 @@ public class RemovedAiNavigationTypesTests
 
         Assert.Empty(remaining);
     }
+
+    [Fact]
+    public void EngineAssembly_DoesNotContainTheOlderSteeringBehaviours()
+    {
+        var remaining = typeof(WorldMessageBus).Assembly.GetTypes()
+            .Where(type => type.Namespace == "CasaEngine.Framework.AI.Navigation.SteeringsBehaviors"
+                           || type.FullName!.Split('`')[0] == "CasaEngine.Framework.AI.Navigation.MovingObject")
+            .Select(type => type.FullName)
+            .ToArray();
+
+        Assert.Empty(remaining);
+    }
 }

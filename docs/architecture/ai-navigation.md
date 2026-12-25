@@ -1,14 +1,14 @@
 # AI navigation and steering architecture
 
 > **Status:** Partial
-> **Verified against:** `39c3a70c7`
+> **Verified against:** `cd59c1009`
 > **Verification:** code, build, tests, demo, manual check missing
-> **Summary:** How the three parts of `CasaEngine/Framework/AI/Navigation/` are built and how little links them: the grid route that the engine uses, the steering route that only tests exercise, and an older steering stack with no caller. Who moves an agent, in what order it is updated, what is rebuilt every frame, and what the components save.
-> **Code:** `CasaEngine/Framework/AI/Navigation/` (grid: `NavigationGrid2D`, `GridPathfinder2D`, `NavigationAgentComponent`, `CharacterControllerNavigationDriverComponent`; steering: `SteeringAgentComponent`, `SteeringBehaviorRuntime`, `SteeringPhysicsBridgeComponent`, `CharacterControllerSteeringBridgeComponent`, `UniformGridSteeringSpatialIndex`, `UniformGridSteeringNeighborhoodService`; older: `SteeringsBehaviors/`, `MovingObject`), `CasaEngine/Framework/Scene/CharacterMotion/CharacterMotionSystem.cs`, `CasaEngine/Framework/Scene/World/WorldSpatialServices.cs`, `CasaEngine/Framework/Scene/World/WorldRuntimeSystems.cs`, `CasaEngine/Framework/Cutscenes/CutsceneActionCoroutineFactory.cs`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`
+> **Summary:** How the two parts of `CasaEngine/Framework/AI/Navigation/` are built and how little links them: the grid route that the engine uses and the steering route that only tests exercise. Who moves an agent, in what order it is updated, what is rebuilt every frame, and what the components save.
+> **Code:** `CasaEngine/Framework/AI/Navigation/` (grid: `NavigationGrid2D`, `GridPathfinder2D`, `NavigationAgentComponent`, `CharacterControllerNavigationDriverComponent`; steering: `SteeringAgentComponent`, `SteeringBehaviorRuntime`, `SteeringPhysicsBridgeComponent`, `CharacterControllerSteeringBridgeComponent`, `UniformGridSteeringSpatialIndex`, `UniformGridSteeringNeighborhoodService`), `CasaEngine/Framework/Scene/CharacterMotion/CharacterMotionSystem.cs`, `CasaEngine/Framework/Scene/World/WorldSpatialServices.cs`, `CasaEngine/Framework/Scene/World/WorldRuntimeSystems.cs`, `CasaEngine/Framework/Cutscenes/CutsceneActionCoroutineFactory.cs`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`
 
 Points that were not checked by hand are named in [Verified examples](../engine/ai-navigation.md#verified-examples) of the guide: the editor was not opened, the inspector, a grid built from a tile map in a running game, the debug draw on screen, and a detour around a blocked cell. The meaning of the steering intent (D18) was not checked either.
 
-This document describes the system S25 of the retrodocumentation audit as the code stands. How to use the grid route is in [the engine guide](../engine/ai-navigation.md). There is no OpenSpec spec for this system. The defects quoted (D, X and C numbers) come from [the review](../audits/retrodoc-review-ai-navigation.md); each was checked again against the code for this document, and nothing is corrected by it. The three parts are called below the grid route, the steering route and the older stack.
+This document describes the system S25 of the retrodocumentation audit as the code stands. How to use the grid route is in [the engine guide](../engine/ai-navigation.md). There is no OpenSpec spec for this system. The defects quoted (D, X and C numbers) come from [the review](../audits/retrodoc-review-ai-navigation.md); each was checked again against the code for this document, and nothing is corrected by it. The two parts are called below the grid route and the steering route.
 
 ## Solutions and projects
 
@@ -18,19 +18,18 @@ All the code is in the runtime project `CasaEngine/CasaEngine.csproj`, which bot
 |---|---|---|
 | `Navigation/`, grid route | `NavigationGrid2D`, `NavigationGridCell`, `NavigationLayerMask`, `NavigationQuery`, `NavigationAgentSettings`, `NavigationPath`, `GridPathfinder2D`, `NavigationAgentComponent`, `CharacterControllerNavigationDriverComponent`, the three `NavigationDebugDraw*` types | `CharacterMotionSystem`, the cutscene `NavigateTo` action, `CutsceneNavigateToDemo`, tests |
 | `Navigation/`, steering route | `SteeringAgentComponent`, `SteeringBehaviorRuntime` and its 14 subclasses, `SteeringAgentSettings`, `SteeringCommand`, `SteeringForceVector`, `SteeringObstacleComponent`, `SteeringWallComponent`, the two bridges, `UniformGridSteeringSpatialIndex`, `UniformGridSteeringNeighborhoodService`, the `ISteering*` interfaces, `SteeringPerformanceDiagnostics` | `CharacterMotionSystem` and `World` call the agent, the bridges and the two services; the 14 behaviours have no caller |
-| `Navigation/SteeringsBehaviors/`, `MovingObject`, older stack | `Steeringbehaviors`, `SumAlgorithms` and eight behaviours on `MovingObject` | no caller outside this part |
 | `CasaEngine.Tests/AI/Navigation/`, `CasaEngine.Tests/Application/` | six test files in the first folder; `MotionAndSteeringRegistrationTests` and `EntityComponentLifecycleApiTests` in the second | |
 | `CasaEngine.Demos` | `Demos/CutsceneNavigateToDemo.cs` | |
 
 The uses were searched with `rg -w` on each type name over the whole repository, `bin/` and `obj/` excluded; the review gives the same result. A caller by reflection is not excluded by `rg`.
 
-The graph search stack and the decision and learning algorithms that were also in the AI folder are deleted ([ADR-0465](../decisions/0465-remove-the-ai-code-nobody-calls.md)).
+The older steering behaviours, the graph search stack and the decision and learning algorithms that were also in the AI folder are deleted ([ADR-0465](../decisions/0465-remove-the-ai-code-nobody-calls.md)).
 
 ## Runtime and editor boundary
 
-Everything is runtime. No file of `CasaEngine.Editor` or `CasaEngine.EditorServices` names a navigation or steering type (`rg` on the type names of the three routes). The editor reaches these components only through generic code:
+Everything is runtime. No file of `CasaEngine.Editor` or `CasaEngine.EditorServices` names a navigation or steering type (`rg` on the type names of the two routes). The editor reaches these components only through generic code:
 
-- The add-component list (`EntityDetailsPanel.BuildAddableComponentTypes`) offers every `EntityComponent` with a parameterless constructor and without `[Browsable(false)]`. None of the components of the system is marked (`rg Browsable` in `AI/` finds nothing), so the seven concrete ones are offered. `MovingObject` is abstract.
+- The add-component list (`EntityDetailsPanel.BuildAddableComponentTypes`) offers every `EntityComponent` with a parameterless constructor and without `[Browsable(false)]`. None of the components of the system is marked (`rg Browsable` in `AI/` finds nothing), so the seven concrete ones are offered.
 - The save goes through the default branch of `EditorEntityJsonSerializer.SaveComponentCore` (`SaveEntityComponent`), which writes `id`, `name` and `type` only (see [Serialization](#serialization)).
 
 ## Dependencies
@@ -173,7 +172,6 @@ The system has no asset type. The grid comes from `TileMapData` and `TileSetData
 - The driver throws `InvalidOperationException` from `BeginNavigation` when the entity has no controller.
 - A failed search is a return value: `TryFindPath` returns `false`, `RequestPath()` returns `false` and clears the path. No message is logged: the folder contains no logging call. For `NavigateTo`, the cutscene factory builds the failure reason ([the cutscene review](../audits/retrodoc-review-cutscenes.md), D6, notes that it is not logged).
 - A driver that stops without arriving leaves the agent waiting (D19); two overlapping walks leave the controller in `AI` mode (D17).
-- In the older stack: `Steeringbehaviors.owner` is never assigned (D1), `Pursuit.IgnoreX`, `IgnoreY` and `IgnoreZ` call themselves (D2), and `WorldRayCast` throws `NotImplementedException` (D4). Nothing calls it.
 
 ## Extension points
 
@@ -200,11 +198,10 @@ The rules of `AGENTS.md` section 9.3 against what the code does:
 
 Duplicates the review found, stated as facts:
 
-- Two families of steering behaviours (X1): `SteeringBehaviorRuntime` and its 14 subclasses, against `SteeringBehavior` and eight subclasses on `MovingObject`. The older family is called by nobody.
 - Two world-level neighbour grids on the same agents (X2): the index rebuilds from `World.Update`, and the service, whose aggregate query is called only by tests.
 - Three drivers that walk to a point on the character controller (X5): `CharacterControllerNavigationDriverComponent`, `CharacterMotionSystem.CharacterMoveToRequest` and `CharacterControllerMoveToDriverComponent`. The second and third belong to [character-motion.md](character-motion.md).
 - The arrival ramp and the seek formula copied across the steering behaviours (X6).
-- Candidates (C1 to C4, not confirmed): a private `WrapAngle` in `SteeringPhysicsBridgeComponent`, two `Truncate` methods, three sets of speed and force limits on one agent (`SteeringAgentSettings`, `MovingObject`, `NavigationAgentSettings`), three representations of a path.
+- Candidates (C1 to C4, not confirmed): a private `WrapAngle` in `SteeringPhysicsBridgeComponent`, two `Truncate` methods, two sets of speed and force limits on one agent (`SteeringAgentSettings`, `NavigationAgentSettings`), three representations of a path.
 
 Provenance. The steering agent, its behaviours and the physics bridge are touched by the commit `5a1c7793c` (2026-03-26), whose message is "fix(steering): restore buckland runtime behavior". `git show --stat` lists the 14 files it changed: seven behaviour files (Alignment, Cohesion, ObstacleAvoidance, OffsetPursuit, Separation, WallAvoidance, Wander), `SteeringAgentComponent` (151 lines changed), `SteeringAgentSettings`, `SteeringPhysicsBridgeComponent`, `PhysicsBaseComponent`, two octree files and `World.cs`. `rg -i buckland` over the code (documents and `bin/obj` excluded) finds no match: the name is in the message of this commit only. No source file says what the code was restored from. In the same file, `SteeringAgentComponent.TryAccumulateForce` tests behaviour names (`"alignment"`, `"cohesion"`, `"wander"`, `"separation"`) and uses the fixed ratios 0.93, 0.945 and 0.022 with no comment (D23, minor): the accumulation is used only when `UsePrioritizedAccumulation` is true, which it is not by default. The code does not tell more than that.
 
