@@ -1,7 +1,7 @@
 # CasaEngine scrolling layers (mechanism)
 
 > **Status:** Implemented
-> **Verified against:** `4696b8f74`
+> **Verified against:** `4696b8f74`; the loader failures of the backdrop layers against `447c438ed` with the change that catches them
 > **Verification:** code, build, tests, demo
 > **Summary:** `ScrollingLayerService` and `ScrollingLayerComponent` implement scrolling background layers (camera parallax, auto-scroll, frame animation per integer logic tick, optional full-screen tint); the document covers the push contract, placement, depth, blending and limits.
 > **Code:** `CasaEngine/Framework/Rendering/ScrollingLayers/ScrollingLayerService.cs`, `CasaEngine/Framework/Application/Components/ScrollingLayerComponent.cs`
@@ -70,7 +70,7 @@ Textures are resolved by `ScrollingLayerComponent.ResolveTextures(loader)`, call
 - **No view other than the one that pushes `SetFrame`**: one active camera at a time.
 - **`Submit` submits nothing without a received push** (`FramesPushed == 0`). The editor preview, which never runs the DLL (`UpdateGameplayScripts = false`), therefore draws no backdrop.
 - The behaviours never ported by the DLL (scripted shift, tint walker, cellular mode) stay out of this mechanism; the cellular mode is [cellular-layers.md](cellular-layers.md).
-- **A texture id missing from the catalog throws at every update (D1).** `LoadTexture` calls `AssetContentManager.Acquire<Texture>` without a `try`; the exception leaves `ResolveTextures` before `_resolvedLayersVersion` is set, so the next `Update` resolves again and throws again, without the layer context that `ResolveLayerFrames` gives for a null texture. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D1.
+- **A texture id missing from the catalog** is logged once for each resolution, with the layer and the cause; the layer is skipped, or falls back to frame 0, like a texture that loads as null.
 - **Without `SetConfiguration`, `Advance` divides by zero at every update (D2).** The configuration has no default value, `WrapOffset` divides by the canvas size, and the exception comes before `PendingTicks` and `HasPendingFrame` are cleared. The only caller of `SetConfiguration` outside tests is `Layers2dDemo`. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D2.
 - **Several updates before one draw submit the layers several times (D3, open question).** See [the overview](backdrop-layers-and-screen-effects.md#limitations) and [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D3.
 - **The scissor rectangle is the device scissor read at update time (D4, open question)**, although the comment of `Submit` says the device scissor is never used. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D4.
