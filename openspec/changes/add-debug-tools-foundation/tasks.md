@@ -13,8 +13,8 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 | Voie | Tâches | Fichiers réservés | Attend |
 |---|---|---|---|
 | 1 Registre | 1.1, 1.2 | `Framework/DebugTools/` (hors `Internal/` des autres voies), `Directory.Build.props`, `CasaEngine.csproj`, `PhysicsDebugViewRendererComponent.cs` | rien |
-| 2 Temps | 2.1, 2.2, 2.4 | `SimulationClock.cs`, `CasaEngineGame.cs`, `GameManager.cs`, `PhysicsSystemComponent.cs`, `InputComponent.cs`, `ViewRenderHost.cs` | branches fusionnées ; 1.1 pour 2.4 |
-| 2 bis Son | 2.3 | `AudioService.cs`, `AudioSystemComponent.cs` | branches fusionnées |
+| 2 Temps | 2.1, 2.2, 2.4 | `SimulationClock.cs`, `CasaEngineGame.cs`, `GameManager.cs`, `PhysicsSystemComponent.cs`, `InputComponent.cs`, `ViewRenderHost.cs` | rien pour 2.1 ; 1.1 pour 2.4 |
+| 2 bis Son | 2.3 | `AudioService.cs`, `AudioSystemComponent.cs` | rien |
 | 3 Caméra | 3.1, 3.2 | `RenderView.cs`, `RenderPipeline.cs`, `ReflectionProbeResolver.cs`, `Internal/FreeCamera.cs` | rien pour 3.1 ; 2.4 pour 3.2 |
 | 4 Menu | 4.1 | `Internal/DebugToolsPanel.cs`, `Internal/DebugToolsMenu.cs`, launcher, puis `CasaEngineGame.cs` | 2.4 |
 | 5 Éditeur | 5.1, 5.2, 5.3 | `CasaEngine.Editor/`, `CasaEngine.EditorServices/PlayMode/` | 1.2, 2.3, 2.4, 3.2 ; 4.1 pour 5.2 |
@@ -29,7 +29,7 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 3.1 ─► 3.2                            │
 ```
 
-- **Peuvent partir en même temps** : 1.1 et 3.1 dès l'approbation ; 2.1 et 2.3 une fois les branches fusionnées. Ces quatre voies n'ont aucun fichier de code commun.
+- **Peuvent partir en même temps** : 1.1, 2.1, 2.3 et 3.1 dès l'approbation (2026-12-25). Ces quatre voies n'ont aucun fichier de code commun.
 - 1.1 et 2.1 ajoutent chacune une propriété à `CasaEngineGame` : 1.1 la met dans un fichier partiel `CasaEngineGame.DebugTools.cs`, et rend la classe `partial`.
 - `docs/decisions/README.md`, `docs/engine/README.md` et `docs/documentation-coverage.md` : ajouts de lignes, conflits simples.
 

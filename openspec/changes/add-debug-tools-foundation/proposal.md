@@ -79,10 +79,10 @@ Aucune. `play-in-editor` n'est pas encore dans `openspec/specs/` : elle vient de
 - **Examples** : `DebugToolsDemo` ; l'extrait « ajouter un outil » du guide vient de la démo.
 - **Documentation validation** : `bash Tools/check-docs.sh --strict`, relecture par `doc-verifier`, nouvelle ligne et lignes S01, S03, S04, S05, S30 de `docs/documentation-coverage.md`.
 
-## Questions à l'auteur
+## Réponses de l'auteur
 
-Le plan est écrit avec le conseil. Une autre réponse ne change que la tâche citée.
+Plan approuvé par l'auteur le 2026-12-25, avec les conseils de tous les points ouverts. Aucun `[Obsolete]` : ce qui est inutile est supprimé.
 
-1. **Touche du menu : `F10` ?** Conseil : oui. Elle n'est utilisée ni par le moteur, ni par l'éditeur, ni par les démos. Elle se change par code. (4.1)
-2. **Au ralenti, le son garde-t-il sa vitesse normale ?** Conseil : oui. Le ralentir changerait sa hauteur. (2.3)
-3. **Attendre la fusion de la branche moteur la plus en avance avant de toucher la boucle de jeu et le Play ?** Conseil : oui pour 2.1 à 2.4, 4.1, 5.1 et 5.2 ; le reste peut commencer. (`design.md`, « Ordre avec les autres branches »)
+1. **Touche du menu** : `F10` ouvre le menu. (4.1)
+2. **Son au ralenti** : il garde sa vitesse normale. (2.3)
+3. **Branche moteur d'un jeu consommateur** : on n'attend pas sa fusion. « Branches fusionnées » n'est plus une dépendance d'aucune tâche. Les changements de `CasaEngineGame`, `GameManager`, `GameEditor` et `ViewRenderHost` restent courts et localisés, pour faciliter les fusions à venir. (`design.md`, « Ordre avec les autres branches »)

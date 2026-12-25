@@ -329,18 +329,18 @@ Comparé à `origin/main` (`56f758009`) le 2026-12-25.
 
 | Branche | Fichiers communs | Ordre |
 |---|---|---|
-| `fix/audit-leftovers` | `GameManager.cs` (une ligne), `InputRouter.cs`, `RenderPipeline.cs` (taille des cibles), `RenderTargetSurface.cs` | **avant** ce lot |
+| `fix/audit-leftovers` | `GameManager.cs` (une ligne), `InputRouter.cs`, `RenderPipeline.cs` (taille des cibles), `RenderTargetSurface.cs` | à la fusion |
 | `fix/audit-leftovers-editor` | aucun à ce jour | libre |
-| branche moteur non fusionnée d'un jeu consommateur (255 commits) | `CasaEngineGame.cs`, `GameManager.cs`, `InputComponent.cs`, `AudioService.cs`, `EditorPlaySessionController.cs`, `GameEditor.cs`, `DemosGame.cs` | **avant** 2.1 à 2.4, 4.1, 5.1, 5.2 ; 6.2 après, ou conflit simple |
+| branche moteur non fusionnée d'un jeu consommateur (255 commits) | `CasaEngineGame.cs`, `GameManager.cs`, `InputComponent.cs`, `AudioService.cs`, `EditorPlaySessionController.cs`, `GameEditor.cs`, `DemosGame.cs` | non attendue ; conflits résolus à sa fusion |
 | `plan/audit-majors`, contenu et rendu | aucun parmi les fichiers de ce lot, d'après ses tâches | libre |
 | `plan/audit-majors`, éditeur et interface | `ViewRenderHost.cs` (sa tâche 5.2) | l'une puis l'autre avec 2.2 |
 | `refactor/remove-unused-ai-code` | aucun ; ADR et index seulement | libre |
 
-La branche des 255 commits remanie `StartSession` et `StopSession`. Passer après elle évite de résoudre deux fois le cycle de session. `RenderView.cs`, le registre et l'horloge n'ont aucun conflit : ils peuvent partir tout de suite.
+Décision de l'auteur (2026-12-25) : aucune de ces branches n'est attendue. La branche des 255 commits remanie `StartSession` et `StopSession` : les conflits se résoudront à sa fusion. Les changements de `CasaEngineGame`, `GameManager`, `GameEditor` et `ViewRenderHost` restent donc courts et localisés.
 
 ## Migration Plan
 
-1. Voies 1 et 3 dès l'approbation, depuis `main`.
-2. Voies 2, 4 et 5 après les fusions du tableau.
+1. Voies 1, 2, 2 bis et 3 dès l'approbation, depuis `main`.
+2. Voies 4 et 5 après leurs dépendances de `tasks.md`.
 3. Retour arrière : chaque tâche est un commit. La pause du Play (5.1) s'annule seule ; l'horloge reste alors sans utilisateur dans l'éditeur.
 4. Un jeu qui veut voir ses volumes physiques met `DisplayPhysics` à `true`, ou active l'outil.
