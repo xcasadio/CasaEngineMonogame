@@ -12,7 +12,7 @@ On the MonoGame DesktopGL backend (3.8.5.1), `RasterizerState.CullNone` only dis
 
 ## Decision
 
-The pixel shader reads the seen side from the surface it is drawing: the cross product of the screen derivatives of the world position, oriented by the handedness of the screen derivatives of the clip position, compared with the interpolated normal. No state of the `GraphicsDevice` is added.
+The pixel shader reads the seen side from the surface it is drawing: the cross product of the screen derivatives of the world position, oriented by the screen derivative of the clip position in y (a render target flips it), compared with the interpolated normal. The derivatives are under a real branch on the double-sided flag of the mesh. No state of the `GraphicsDevice` is added.
 
 Alternatives rejected:
 
@@ -25,6 +25,6 @@ Alternatives rejected:
 
 - The lighting of a double-sided face no longer depends on the previous draw, the kind of render target, an orthographic projection or a mirrored world scale.
 - The face follows the geometry and the vertex normal, not the order of the vertices: reversing the indices of a mesh without changing its normals changes nothing.
-- A camera whose view matrix is mirrored (negative determinant) would invert the test. The engine has no such camera.
-- A few more instructions per pixel on double-sided meshes. Measured on one GPU with a pixel-bound load, the median frame time rose by about 1.5 % (Blinn-Phong) and 11 % (PBR), with noisy runs.
+- A mirrored view or projection matrix (negative determinant) would invert the test. No such camera was found in the scene rendering of the engine.
+- A few more instructions per pixel on double-sided meshes; a single-sided mesh pays only the branch. No reliable GPU time was measured: the runs tried were noisy or bound by something else than the pixel shader.
 - The four colour reference images of the dissolve shader test held the flipped image and were recorded again.

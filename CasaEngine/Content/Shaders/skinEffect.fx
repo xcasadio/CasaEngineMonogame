@@ -379,16 +379,14 @@ void ClipSkinnedDissolveDepth(float3 bindPosition)
 
 // The sign of the normal of a double-sided face (ADR-0518): 1 when the normal points to the side the camera sees, -1 otherwise.
 // The side seen is read from the geometry, not from VFACE, whose meaning follows the front face winding the device kept from the
-// draws before. cross(ddx, ddy) of the position is the face normal in the screen basis of the pixel; the orientation of that
-// basis against clip space (which a render target flips) is the sign of the same cross product of the normalized device
-// coordinates. No camera position, so an orthographic camera and a mirrored mesh are right too. A face seen on edge keeps its
-// normal: nothing is normalized.
+// draws before. cross(ddx, ddy) of the position is the face normal in the screen basis of the pixel; a render target flips that
+// basis against clip space (in y only), which the sign of ddy(clip.y / clip.w) tells. No camera position, so an orthographic
+// camera and a mirrored mesh are right too. A face seen on edge keeps its normal: nothing is normalized.
+// Call it under a real [branch] only, so that single-sided meshes pay no derivative: the raw inputs are differentiated because
+// fxc refuses the derivative of a computed value inside a branch (X3528).
 float SkinnedFaceSign(float3 position, float4 clip, float3 normal)
 {
-    float2 ndc = clip.xy / clip.w;
-    float2 ndcX = ddx(ndc);
-    float2 ndcY = ddy(ndc);
-    float orientation = ndcX.x * ndcY.y - ndcX.y * ndcY.x >= 0.0f ? 1.0f : -1.0f;
+    float orientation = ddy(clip.y) * clip.w - clip.y * ddy(clip.w) >= 0.0f ? 1.0f : -1.0f;
     float3 seenSide = cross(ddx(position), ddy(position)) * orientation;
     return dot(seenSide, normal) >= 0.0f ? 1.0f : -1.0f;
 }
@@ -600,7 +598,12 @@ float4 PixelShaderRiggedModelDraw(VsOutputSkinnedQuad input) : COLOR0
     texelColor.a = ComputeSkinnedCoverage(texel.a, input.Color.a, input.TexureCoordinateA);
 
     float3 eyeVector  = normalize(EyePosition - input.Position3D);
-    float3 worldNormal = normalize(input.Normal3D) * (SkinnedDoubleSided > 0.5f ? SkinnedFaceSign(input.Position3D, input.OcclusionClip, input.Normal3D) : 1.0f);
+    float3 worldNormal = normalize(input.Normal3D);
+    [branch]
+    if (SkinnedDoubleSided > 0.5f)
+    {
+        worldNormal *= SkinnedFaceSign(input.Position3D, input.OcclusionClip, input.Normal3D);
+    }
 
     ColorPair lightResult = ComputeLights(eyeVector, input.Position3D, worldNormal, worldNormal, (int)ActiveDirectionalLightCount);
 
@@ -695,7 +698,12 @@ float4 PixelShaderRiggedModelDrawPbr(VsOutputSkinnedQuad input) : COLOR0
     float3 linearBaseColor = DecodeColor(baseColor.rgb);
     float3 emissive = DecodeColor(EmissiveColor);
 
-    float3 worldNormal = normalize(input.Normal3D) * (SkinnedDoubleSided > 0.5f ? SkinnedFaceSign(input.Position3D, input.OcclusionClip, input.Normal3D) : 1.0f);
+    float3 worldNormal = normalize(input.Normal3D);
+    [branch]
+    if (SkinnedDoubleSided > 0.5f)
+    {
+        worldNormal *= SkinnedFaceSign(input.Position3D, input.OcclusionClip, input.Normal3D);
+    }
     float3 eyeVector = normalize(EyePosition - input.Position3D);
     PbrSurface surface = ComputePbrSurface(linearBaseColor, saturate(Metallic), saturate(Roughness), worldNormal, eyeVector);
 

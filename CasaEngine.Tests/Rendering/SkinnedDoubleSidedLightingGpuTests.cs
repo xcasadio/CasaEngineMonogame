@@ -53,8 +53,10 @@ public class SkinnedDoubleSidedLightingGpuTests
                 {
                     Matrix view = seenFromBehind ? BackView : FrontView;
                     Vector3 towardCamera = seenFromBehind ? -Vector3.UnitZ : Vector3.UnitZ;
-                    float lit = rig.Level(technique, view, projection, world, -towardCamera);
-                    float unlit = rig.Level(technique, view, projection, world, towardCamera);
+                    // The usual winding left on the device: under it VFACE calls the mirrored square a back face.
+                    var before = RasterizerState.CullCounterClockwise;
+                    float lit = rig.Level(technique, view, projection, world, -towardCamera, before: before);
+                    float unlit = rig.Level(technique, view, projection, world, towardCamera, before: before);
                     Assert.True(lit > 0.05f && unlit < 0.01f,
                         $"{scene}, {technique}, behind={seenFromBehind}: {lit} under the light on the seen side, {unlit} under the other");
                 }
@@ -159,7 +161,9 @@ public class SkinnedDoubleSidedLightingGpuTests
             _device.DepthStencilState = DepthStencilState.Default;
             _device.RasterizerState = before ?? RasterizerState.CullNone;
             _device.SamplerStates[0] = SamplerState.PointClamp;
+            // The clear applies `before`, and with it the front face winding; the square itself is drawn without culling.
             _device.Clear(ClearOptions.Target | ClearOptions.DepthBuffer | ClearOptions.Stencil, Color.Black, 1.0f, 0);
+            _device.RasterizerState = RasterizerState.CullNone;
 
             var lighting = new LightingContext { AmbientColor = Vector3.Zero };
             lighting.AddDirectionalLight(new CasaEngine.Framework.Rendering.DirectionalLight(lightDirection, new Vector3(0.8f), Vector3.Zero));
