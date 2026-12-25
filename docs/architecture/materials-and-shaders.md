@@ -1,7 +1,7 @@
 # Materials and shaders architecture
 
 > **Status:** Implemented
-> **Verified against:** `b254d97dd`; the failed shader loads against `12d8f9b69` with the change that remembers them
+> **Verified against:** `b254d97dd`; the failed shader loads against `12d8f9b69` with the change that remembers them; the platform and the ownership of the built-in shader reload against `25a917204` with the change that fixes them (not seen in the running editor)
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How a `.material` file becomes a drawn surface: definitions and assets, the compiler, the caches, the choice of effect and technique, the per-instance block, the hot reload paths and the project effect cache. Lists who owns what, the order of a draw and the defects of the code as it stands.
 > **Code:** `CasaEngine/Framework/Materials/`, `CasaEngine/Framework/Rendering/Shaders/`, `CasaEngine/Framework/Rendering/Draw/RenderPass.cs`, `CasaEngine/Framework/Assets/Loaders/`, `CasaEngine.Shaders/`, `CasaEngine.Editor/Runtime/`
@@ -171,7 +171,7 @@ sequenceDiagram
     G->>G: InvalidateAllViews
 ```
 
-The index is rebuilt from the `AssetCatalog` plus a read of `parent_material_asset_id` in each file; a file that cannot be read yields no parent. Only the current world is refreshed. Built-in shader sources: `EditorShaderSourceHotReloadService` watches `CasaEngine/Content/Shaders`, maps includes with `ShaderDependencyIndex`, compiles each affected root of `BuiltInShaderCatalog.RuntimeShaders` (14 entries) with `ShaderCompiler.Compile` on the game thread, and calls `CasaEngineGame.ReloadBuiltInShader`, which builds an `Effect` and hands a clone to the consumer (`TryReloadBuiltInShader`). Project effects: `EditorProjectEffectService` compiles on `Task.Run`; `ProjectEffectSet.Apply` loads a copy, `AssetContentManager.Replace`, acquires it as last good, and disposes the previous handle. The flows with their scope limits are in [material-hot-reload-flow.md](../engine/material-hot-reload-flow.md).
+The index is rebuilt from the `AssetCatalog` plus a read of `parent_material_asset_id` in each file; a file that cannot be read yields no parent. Only the current world is refreshed. Built-in shader sources: `EditorShaderSourceHotReloadService` watches `CasaEngine/Content/Shaders`, maps includes with `ShaderDependencyIndex`, compiles each affected root of `BuiltInShaderCatalog.RuntimeShaders` (14 entries) with `ShaderCompiler.Compile` on the game thread, and calls `CasaEngineGame.ReloadBuiltInShader`, which builds an `Effect` and hands a clone to the consumer (`TryReloadBuiltInShader`). The consumer disposes only what the engine made: `ShaderWrapper.ReplaceEffect` disposes the previous effect only when an earlier `ReplaceEffect` gave it, and the sky renderer, like the sprite and line renderers, works on its own clone, so the effects of the content manager stay alive. Project effects: `EditorProjectEffectService` compiles on `Task.Run`; `ProjectEffectSet.Apply` loads a copy, `AssetContentManager.Replace`, acquires it as last good, and disposes the previous handle. The flows with their scope limits are in [material-hot-reload-flow.md](../engine/material-hot-reload-flow.md).
 
 ## Memory and ownership
 
@@ -183,7 +183,7 @@ The index is rebuilt from the `AssetCatalog` plus a read of `parent_material_ass
 
 ## Threading
 
-Rendering, the material caches and the shader tables are used from the game thread; the classes read for this document take no lock around them. `EditorProjectEffectService` compiles on a `Task.Run` and hands the result to the game thread through its poll; the built-in shader compile in `EditorShaderSourceHotReloadService` runs on the game thread and blocks it for the time of `mgfxc` (D12, question). The two compile paths of the editor do not use the same profile (D11, D19): `EditorProjectEffectService` builds `ProjectEffectSet` without a platform, so it defaults to `DesktopGL` (profile `OpenGL`), and `EffectLoader` then requires `DesktopGLProfile`; the built-in shader hot reload reads `/platform:Windows` from `Content.mgcb` (`ResolveTargetPlatform`), so `mgfxc` runs with `/Profile:DirectX_11` and `CasaEngineGame.ReloadBuiltInShader` builds `new Effect(GraphicsDevice, bytecode)` on a DesktopGL device. Not verified: whether MonoGame DesktopGL accepts that DirectX_11 bytecode; if it refuses, the exception is caught and the editor logs `Shader hot reload failed`.
+Rendering, the material caches and the shader tables are used from the game thread; the classes read for this document take no lock around them. `EditorProjectEffectService` compiles on a `Task.Run` and hands the result to the game thread through its poll; the built-in shader compile in `EditorShaderSourceHotReloadService` runs on the game thread and blocks it for the time of `mgfxc` (D12, question). Both compile paths of the editor use `DesktopGL` (profile `OpenGL`): `EditorProjectEffectService` builds `ProjectEffectSet` without a platform, and `EditorShaderSourceHotReloadService` compiles the built-in shaders for `DesktopGL` whatever `Content.mgcb` says. Not verified in a running editor.
 
 ## Events
 
@@ -208,7 +208,7 @@ There is no event bus in this system. Notifications are direct calls: `GameEdito
 | Textures | the texture loaders | Acquired during compile; cube textures through `ResolveTextureCubeResource`. |
 | Built-in effects | `Game.Content.Load<Effect>` | Built by `CasaEngine/Content/Content.mgcb` (19 `.fx` entries, `/platform:Windows`, `/profile:Reach`). |
 
-`ShaderCompiler.Compile(sourceFile, defines, TargetPlatform, debugMode)` runs `mgfxc.dll` through `dotnet`, with the profile `DirectX_11` for `Windows` and `OpenGL` for `DesktopGL`, reads the lines that start with `Dependency: ` and throws `InvalidOperationException` when the tool fails. The built-in hot reload takes its platform from the `/platform:` option of `Content.mgcb` (`Windows`), while the editor and `CasaEngine` reference `MonoGame.Framework.DesktopGL`: the trace of the two paths is in [Threading](#threading) and in D19 of [the review](../audits/retrodoc-review-materials-and-shaders.md). Not verified: whether bytecode compiled for `DirectX_11` loads on a DesktopGL device (manual check missing). Details of the `.cfx` file: [project-effect-cache.md](../engine/project-effect-cache.md). The inventory of the effect files: [effect-file-inventory.md](../engine/effect-file-inventory.md).
+`ShaderCompiler.Compile(sourceFile, defines, TargetPlatform, debugMode)` runs `mgfxc.dll` through `dotnet`, with the profile `DirectX_11` for `Windows` and `OpenGL` for `DesktopGL`, reads the lines that start with `Dependency: ` and throws `InvalidOperationException` when the tool fails. The built-in hot reload compiles for `DesktopGL`, the framework the editor and `CasaEngine` reference. Not verified: a reload in a running editor (manual check missing). Details of the `.cfx` file: [project-effect-cache.md](../engine/project-effect-cache.md). The inventory of the effect files: [effect-file-inventory.md](../engine/effect-file-inventory.md).
 
 ## Errors
 

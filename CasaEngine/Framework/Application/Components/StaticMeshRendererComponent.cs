@@ -236,7 +236,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         var unlitEffect = Game.Content.Load<Effect>(BuiltInShaderCatalog.UnlitTextureContentName);
         var pbrEffect = Game.Content.Load<Effect>(BuiltInShaderCatalog.LitPbrContentName);
         var shadowDepthEffect = Game.Content.Load<Effect>(BuiltInShaderCatalog.ShadowDepthContentName);
-        _skyEffect = Game.Content.Load<Effect>(BuiltInShaderCatalog.SkyCubemapContentName);
+        _skyEffect = Game.Content.Load<Effect>(BuiltInShaderCatalog.SkyCubemapContentName).Clone();
         _skyRenderer = new SkyCubemapRenderer(_skyEffect);
         _shadowDepthShaderWrapper = new ShaderWrapper(shadowDepthEffect);
         _pipeline.SetShadowShader(_shadowDepthShaderWrapper);

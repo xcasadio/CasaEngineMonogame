@@ -1,7 +1,7 @@
 # Material Hot Reload Flow
 
 > **Status:** Implemented
-> **Verified against:** `b254d97dd`; the texture holds of the material preview against `0db646e96` with the change that releases them
+> **Verified against:** `b254d97dd`; the texture holds of the material preview against `0db646e96` with the change that releases them; the platform and the ownership of the built-in shader reload against `25a917204` with the change that fixes them (not seen in the running editor)
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** End-to-end path of a saved `.material` from the editor save event to the refreshed runtime views, the isolated preview path, and the separate shader source (`.fx` / `.fxh`) hot reload.
 > **Code:** `CasaEngine.Editor/GameEditor.cs`, `CasaEngine/Framework/Application/CasaEngineGame.cs`, `CasaEngine.Editor/Runtime/EditorShaderSourceHotReloadService.cs`, `CasaEngine.Editor/Controls/MaterialPreviewViewport.cs`
@@ -69,4 +69,4 @@ Defects of the code as it stands, from [the review of the system](../audits/retr
 - **D6 (question).** A project effect replaced through `AssetContentManager.Replace` does not reach a `ShaderWrapper` that `ShaderManager` already holds for the same id, so a material that names it keeps the old effect until its manager is recreated.
 - **D12 (question).** The built-in shader compile runs on the game thread, from `ProcessPendingChanges`: the editor waits for `mgfxc` to finish.
 - **D16 (question).** `MaterialCache.Invalidate` releases the texture holds of a material even if a draw still uses the runtime material it built.
-- **D19 (question), partly not verified.** The built-in shader compile takes its platform from `/platform:Windows` in `Content.mgcb` (`EditorShaderSourceHotReloadService.ResolveTargetPlatform`), so `ShaderCompiler.Compile` runs `mgfxc` with `/Profile:DirectX_11` and `CasaEngineGame.ReloadBuiltInShader` builds `new Effect(GraphicsDevice, bytecode)`, while the editor references `MonoGame.Framework.DesktopGL`; the project effects take `DesktopGL` (profile `OpenGL`) from `ProjectEffectSet` and `EffectLoader` requires `DesktopGLProfile` (D19, [review](../audits/retrodoc-review-materials-and-shaders.md)). Not verified: whether MonoGame DesktopGL accepts that DirectX_11 bytecode; if it refuses, the exception is caught and the editor logs `Shader hot reload failed` (manual check missing).
+- The built-in shaders are compiled for `DesktopGL`, the platform of the editor, whatever `Content.mgcb` says. A reload disposes only what the engine made: the effect a `ShaderWrapper` received from an earlier reload and the own clones of the sky, sprite and line renderers, never an effect of the content manager. The reload was not seen in a running editor.
