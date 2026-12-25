@@ -1293,6 +1293,78 @@ public sealed class FileOperationServiceTests : IDisposable
     }
 
     [Theory]
+    [InlineData("moved")]
+    [InlineData("renamed")]
+    [InlineData("subfolder")]
+    [InlineData("insideImported")]
+    [InlineData("modified")]
+    public void ARefusedImport_KeepsWhatTheAuthorPutInTheFolderMeanwhile(string change)
+    {
+        WithHeroInTheCatalog((_, _) =>
+        {
+            string folder = Path.Combine(_rootPath, "Target");
+            string outside = Path.Combine(_rootPath, "Outside");
+            string sourceFolder = Path.Combine(_rootPath, "Source", "pack");
+            Directory.CreateDirectory(folder);
+            Directory.CreateDirectory(outside);
+            Directory.CreateDirectory(sourceFolder);
+            File.WriteAllText(Path.Combine(folder, "old.txt"), "mine");
+            File.WriteAllText(Path.Combine(outside, "moved.txt"), "mine");
+            File.WriteAllText(Path.Combine(sourceFolder, "inner.txt"), "in");
+            string source = Path.Combine(_rootPath, "Source", "note.txt");
+            File.WriteAllText(source, "new");
+            _service.SetRoot(FileSystemScanner.ScanDirectory(_rootPath));
+            string imported = Path.Combine(folder, "note.txt");
+            string expected = change switch
+            {
+                "moved" => Path.Combine(folder, "moved.txt"),
+                "renamed" => Path.Combine(folder, "new.txt"),
+                "subfolder" => Path.Combine(folder, "sub", "moved.txt"),
+                "insideImported" => Path.Combine(folder, "pack", "moved.txt"),
+                _ => imported,
+            };
+            var errors = new List<string>();
+            _service.ErrorOccurred += errors.Add;
+
+            // What another program does while the import runs.
+            void OnAssetAdded(object? sender, AssetInfo info)
+            {
+                if (change == "renamed")
+                {
+                    File.Move(Path.Combine(folder, "old.txt"), expected);
+                }
+                else if (change == "modified")
+                {
+                    File.WriteAllText(imported, "edited");
+                }
+                else
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(expected)!);
+                    File.Move(Path.Combine(outside, "moved.txt"), expected);
+                }
+            }
+
+            EditorAssetCatalogService.AssetAdded += OnAssetAdded;
+            try
+            {
+                using (HoldTheCatalog())
+                {
+                    Assert.False(_service.Import(new[] { sourceFolder, source }, new ContentItem(folder, true)));
+                }
+            }
+            finally
+            {
+                EditorAssetCatalogService.AssetAdded -= OnAssetAdded;
+            }
+
+            Assert.Equal(change == "modified" ? "edited" : "mine", File.ReadAllText(expected));
+            Assert.False(File.Exists(Path.Combine(folder, "pack", "inner.txt")));
+            Assert.Equal(change == "modified", File.Exists(imported));
+            Assert.Equal(change == "modified", errors.Exists(error => error.Contains(imported)));
+        });
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void ARolledBackCopyOfAReadOnlyFile_IsRemoved_AndTheSourceStaysReadOnly(bool isDirectory)

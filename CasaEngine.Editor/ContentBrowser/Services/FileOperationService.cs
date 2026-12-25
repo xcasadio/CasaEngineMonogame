@@ -444,7 +444,8 @@ public sealed class FileOperationService : IDisposable
             return false;
         }
 
-        // What a failed import leaves in the folder and in the catalog is found by comparing with this.
+        // A failed import takes back the files it recorded, and the catalog entries added since this snapshot.
+        using var created = EditorCreatedPaths.Record();
         DirectorySnapshot snapshotBefore = null;
         try
         {
@@ -479,7 +480,7 @@ public sealed class FileOperationService : IDisposable
                         }
 
                         string destinationFile = GetUniqueDestinationPath(targetDirectory.FullPath, Path.GetFileName(externalPath), false);
-                        File.Copy(externalPath, destinationFile);
+                        EditorCreatedPaths.Write(destinationFile, () => File.Copy(externalPath, destinationFile));
                         assetCatalogChanged |= EditorAssetImportService.ImportFile(externalPath, destinationFile);
                         ReportTiledMapImportWarnings(EditorAssetImportService.LastTiledMapImportResult);
                     }
@@ -501,8 +502,20 @@ public sealed class FileOperationService : IDisposable
         }
         catch (Exception ex)
         {
-            var stuck = snapshotBefore == null ? new List<string>() : DiscardImported(snapshotBefore, targetDirectory.FullPath);
-            ReportError(DescribeRollback($"Cannot import into '{targetDirectory.Name}'.", stuck), ex);
+            var stuck = new List<string>();
+            var modified = new List<string>();
+            if (snapshotBefore != null)
+            {
+                DiscardImported(created, snapshotBefore, targetDirectory.FullPath, stuck, modified);
+            }
+
+            string message = DescribeRollback($"Cannot import into '{targetDirectory.Name}'.", stuck);
+            if (modified.Count > 0)
+            {
+                message += $"\nThese files were changed during the import, they are kept:\n{string.Join("\n", modified)}";
+            }
+
+            ReportError(message, ex);
             RefreshRootModel();
             return false;
         }
@@ -1552,11 +1565,16 @@ public sealed class FileOperationService : IDisposable
         File.Copy(sourcePath, destinationPath);
     }
 
-    private List<string> DiscardImported(DirectorySnapshot snapshotBefore, string directoryPath)
+    private void DiscardImported(EditorCreatedPaths created, DirectorySnapshot snapshotBefore, string directoryPath,
+        List<string> stuck, List<string> modified)
     {
-        var snapshotAfter = CaptureDirectorySnapshot(directoryPath);
-        var addedAssetEntries = GetAddedAssetEntries(snapshotBefore, snapshotAfter);
-        var stuck = DiscardCreated(GetCreatedRootPaths(snapshotBefore, snapshotAfter), addedAssetEntries);
+        var addedAssetEntries = GetAddedAssetEntries(snapshotBefore, CaptureDirectorySnapshot(directoryPath));
+        RemoveAddedEntries(addedAssetEntries);
+        using (SuspendWatcherNotifications())
+        {
+            RemoveCreated(created, stuck, modified);
+        }
+
         if (addedAssetEntries.Count > 0)
         {
             // A step of the import may have saved the catalog before another one failed.
@@ -1569,18 +1587,82 @@ public sealed class FileOperationService : IDisposable
                 Logs.WriteWarning($"AssetInfos.json could not be saved after a failed import: {ex.Message}");
             }
         }
-
-        return stuck;
     }
 
-    // Takes back the files and the catalog entries an operation created before it failed.
-    private List<string> DiscardCreated(IReadOnlyList<string> createdPaths, IReadOnlyList<AssetInfo> addedAssetEntries)
+    // Removes what was recorded and nothing else: a file that has changed since stays, a folder goes only when empty.
+    private void RemoveCreated(EditorCreatedPaths created, List<string> stuck, List<string> modified)
+    {
+        foreach (string file in created.Files)
+        {
+            if (!File.Exists(file))
+            {
+                continue;
+            }
+
+            if (!created.IsUnchanged(file))
+            {
+                modified.Add(file);
+                continue;
+            }
+
+            try
+            {
+                DiscardFile(file);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                stuck.Add($"'{file}': {ex.Message}");
+            }
+        }
+
+        foreach (string directory in created.Directories)
+        {
+            try
+            {
+                if (Directory.Exists(directory) && !Directory.EnumerateFileSystemEntries(directory).Any())
+                {
+                    Directory.Delete(directory);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                stuck.Add($"'{directory}': {ex.Message}");
+            }
+        }
+    }
+
+    // To the editor trash when it can take the file, deleted otherwise.
+    private void DiscardFile(string file)
+    {
+        try
+        {
+            if (_trashService.TryMoveToTrash(file, out _))
+            {
+                return;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            Logs.WriteWarning($"'{file}' could not go to the editor trash, it is deleted: {ex.Message}");
+        }
+
+        // The copy of a read-only source is read-only itself.
+        File.SetAttributes(file, File.GetAttributes(file) & ~FileAttributes.ReadOnly);
+        File.Delete(file);
+    }
+
+    private static void RemoveAddedEntries(IReadOnlyList<AssetInfo> addedAssetEntries)
     {
         for (int i = 0; i < addedAssetEntries.Count; i++)
         {
             EditorAssetCatalogService.TryRemoveEntry(addedAssetEntries[i].Id, out _);
         }
+    }
 
+    // Takes back the files and the catalog entries an operation created before it failed.
+    private List<string> DiscardCreated(IReadOnlyList<string> createdPaths, IReadOnlyList<AssetInfo> addedAssetEntries)
+    {
+        RemoveAddedEntries(addedAssetEntries);
         using (SuspendWatcherNotifications())
         {
             return RemoveCopies(new List<string>(createdPaths));
@@ -1728,12 +1810,12 @@ public sealed class FileOperationService : IDisposable
 
     private static void CopyDirectory(string sourceDirectory, string destinationDirectory)
     {
-        Directory.CreateDirectory(destinationDirectory);
+        EditorCreatedPaths.CreateDirectory(destinationDirectory);
 
         foreach (string filePath in Directory.GetFiles(sourceDirectory))
         {
             string destinationFilePath = Path.Combine(destinationDirectory, Path.GetFileName(filePath));
-            File.Copy(filePath, destinationFilePath);
+            EditorCreatedPaths.Write(destinationFilePath, () => File.Copy(filePath, destinationFilePath));
         }
 
         foreach (string directoryPath in Directory.GetDirectories(sourceDirectory))
