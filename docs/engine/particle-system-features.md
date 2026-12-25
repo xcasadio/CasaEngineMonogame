@@ -92,7 +92,7 @@ Instance members: `Play`, `Pause`, `Stop(clearParticles)`, `Restart(clearParticl
 - an emitter of rate `r` spawns at step `k` `floor((k+1)·r/c) − floor(k·r/c)` particles while `k < Duration·c`; `StartDelay` counts in whole steps; a non-looping emitter stops at step `Duration·c` (excluded) and its living particles keep ageing;
 - a burst at emitter time `t` leaves at step `round(t·c)` (the burst at 0 at step 0, after the start delay). For a non-looping emitter a burst up to `Duration` still leaves at its rounded step. For a looping emitter a burst exactly at `Duration`, or one that rounds into the next cycle, fires once on the last step of its own cycle; the next cycle's burst at 0 fires separately on its first step;
 - a particle is drawn at the age 0, with its curves at 0, for the whole step of its birth;
-- a particle of life `L` dies at the step `round(L·c)` of its age, after at least one step;
+- a particle of life `L` dies at the step `round(L·c)` of its age, after at least one step; a life of one step is drawn at the age 0 only, so that particle is never seen when its size or its opacity starts at 0: give the curve a first key above 0, or the particle a longer life;
 - the flipbook frame is `start + floor(age·fps/c)` (1e-9 tolerance), `age` in steps; `SimulationSpeed` is not read; a paused emitter does not advance.
 
 `Step` allocates nothing and returns the number of particles born. `Update(dt)` is unchanged.
