@@ -200,22 +200,30 @@ public static class ModelReimport
         AddList(text, "Added", report.Added);
         AddList(text, "Kept", report.Kept);
         AddList(text, "Not used any more, kept", report.Unused);
+        // Each note also goes in the log, where it stays once the message is closed.
         if (!target.HasRecord)
         {
-            text.AppendLine().AppendLine().Append("Nothing says what the import made: the materials and images that are there are kept.");
+            AddNote(text, "Nothing says what the import made: the materials and images that are there are kept.");
         }
 
         foreach (var note in report.Notes)
         {
-            text.AppendLine().AppendLine().Append(note);
+            AddNote(text, note);
         }
 
         if (!string.IsNullOrWhiteSpace(plan.Warning))
         {
             text.AppendLine().AppendLine().Append(plan.Warning);
+            Logs.WriteWarning($"[Reimport] {plan.Warning}");
         }
 
         return text.ToString();
+    }
+
+    private static void AddNote(StringBuilder text, string note)
+    {
+        text.AppendLine().AppendLine().Append(note);
+        Logs.WriteInfo($"[Reimport] {note}");
     }
 
     private static void AddList(StringBuilder text, string title, IReadOnlyList<string> names)

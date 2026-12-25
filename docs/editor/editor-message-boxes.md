@@ -17,6 +17,7 @@ in the editor theme, while the game loop keeps running. Decisions: [ADR-0041](..
   editor shortcuts (Ctrl+S, Ctrl+Z, F5...) are blocked.
 - Keyboard: the default button has the focus when the box opens, and Enter answers with it ("Yes" for a question, "Save" for a save question, "No" for the question about a screen changed on disk); Escape chooses the cancel button ("No", or "Cancel"). Space and Tab are MGUI behaviour that this pass did not trace.
 - Labels: plain messages have "OK"; delete confirmations "Yes" / "No"; save questions "Save" / "Don't Save" / "Cancel".
+- A message too tall for the screen scrolls with the mouse wheel or its scroll bar, under the title; the buttons keep their place and size. `EditorMessageBoxes` puts the message block of `MGMessageBox` in a scroll viewer, so it relies on the box keeping that block and its button row in one panel (checked by `EditorMessageBoxesTests`). The keyboard does not scroll it: the focus stays on the buttons.
   No icons.
 
 ## Usage (code)

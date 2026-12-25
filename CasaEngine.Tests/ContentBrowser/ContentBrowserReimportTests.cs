@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using CasaEngine.Core.Logging;
 using CasaEngine.Editor.ContentBrowser.Controls;
 using CasaEngine.Editor.ContentBrowser.Models;
 using CasaEngine.Editor.ContentBrowser.Services;
@@ -197,6 +198,41 @@ public sealed class ContentBrowserReimportTests : IDisposable
         Assert.Null(applied);
         Assert.Contains("broken", message);
         Assert.Equal(before, File.ReadAllBytes(Full("crate.staticModel")));
+    }
+
+    [Fact]
+    public void TheNotesOfAReimport_AreAlsoWrittenInTheLogs()
+    {
+        File.Delete(ImportSourceStore.GetPath(_project));
+        WriteSource(3);
+        var log = new InfoRecorder();
+        var verbosity = Logs.Verbosity;
+        Logs.Verbosity = LogVerbosity.Info;
+        Logs.AddLogger(log);
+        try
+        {
+            Assert.True(TryReimport(out _, out string message), message);
+
+            const string note = "Nothing says what the import made: the materials and images that are there are kept.";
+            Assert.Contains(note, message);
+            Assert.Contains(log.Infos, line => line.Contains(note));
+        }
+        finally
+        {
+            Logs.Verbosity = verbosity;
+        }
+    }
+
+    private sealed class InfoRecorder : ILogger
+    {
+        public List<string> Infos { get; } = new();
+
+        public void Close() { }
+        public void WriteTrace(string msg) { }
+        public void WriteDebug(string msg) { }
+        public void WriteInfo(string msg) => Infos.Add(msg);
+        public void WriteWarning(string msg) { }
+        public void WriteError(string msg) { }
     }
 
     [Fact]
