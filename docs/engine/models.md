@@ -207,7 +207,7 @@ Defects found by [the review of the models system](../audits/retrodoc-review-mod
 - A sub-mesh component does not save its own `cast_shadows` and `receive_shadows`; they come from the parent `StaticModelComponent`. See [the review of the assets system](../audits/retrodoc-review-assets.md) (D6).
 - The clips and the animation runtime of a skinned mesh are in [skinned-mesh-animation.md](skinned-mesh-animation.md); the root motion mode of a `SkinnedMeshComponent` is neither read nor written in a world file (no `root_motion` key exists in the loader or the serializer), so a reloaded component starts in `Observe`. Whether this setting should be saved with the world is an open question. See [the review](../audits/retrodoc-review-models.md) (D17).
 - A skinned mesh drawn by code with a material (`Material`, `PbrMaterial`, tint, opacity) loses that state when the world is saved: these properties are not serialized.
-- A rigged model can be computed again from its source (`EditorAssetImportService.PlanRiggedModelReimport`, not called by the editor yet). Clips keep their name and id, so what names them still finds them. A clip renamed in the 3D software is seen as one gone and one new, and a renamed bone the same way: a clip that animated it and is no longer in the source leaves the `.model`, its file stays.
+- A rigged model can be computed again from its source (the Content Browser command **Reimport**, [assets editor guide](../editor/assets-editor.md)). Clips keep their name and id, so what names them still finds them. A clip renamed in the 3D software is seen as one gone and one new, and a renamed bone the same way: a clip that animated it and is no longer in the source leaves the `.model`, its file stays.
 
 ## Performance
 

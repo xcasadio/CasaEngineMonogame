@@ -1776,6 +1776,7 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             _contentBrowserPanel = new ContentBrowserPanel(_mainWindow, _editorRuntime, _messageBoxes);
             _contentBrowserPanel.FileOpened += OnContentBrowserFileOpened;
+            _contentBrowserPanel.ReimportHost = CreateModelReimportHost();
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Particle Effect", CreateParticleAssetInFolder);
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Sound", CreateSoundAssetInFolder);
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Audio Mixer", CreateAudioMixerAssetInFolder);
@@ -4769,6 +4770,47 @@ public partial class GameEditor : Game, IObservableUpdate
         }
 
         return _textureDocumentPanels.TryGetValue(panelId, out texturePanel);
+    }
+
+    private ModelReimportHost CreateModelReimportHost() => new()
+    {
+        IsPlaySessionActive = () => _playModeService?.IsPlaySessionActive == true || _playSessionController?.Host != null,
+        ModifiedDocuments = ModifiedModelDocuments,
+        ReloadAssets = ReloadModelAssets,
+    };
+
+    // The open documents with unsaved changes that save a file a model can be made of.
+    private IEnumerable<(string Title, string FullPath)> ModifiedModelDocuments()
+    {
+        string projectDirectory = EngineEnvironment.ProjectPath ?? string.Empty;
+        foreach (var pair in _materialInspectorPanels)
+        {
+            if (IsMaterialDocumentModified(pair.Key, pair.Value) && !string.IsNullOrEmpty(pair.Value.LoadedRelativePath))
+            {
+                yield return (CreateMaterialSavableDocument(pair.Key, pair.Value).Title, Path.Combine(projectDirectory, pair.Value.LoadedRelativePath));
+            }
+        }
+
+        foreach (var pair in _textureDocumentPanels)
+        {
+            if (IsTextureDocumentModified(pair.Key, pair.Value) && !string.IsNullOrEmpty(pair.Value.LoadedRelativePath))
+            {
+                yield return (CreateTextureSavableDocument(pair.Key, pair.Value).Title, Path.Combine(projectDirectory, pair.Value.LoadedRelativePath));
+            }
+        }
+
+        foreach (var pair in _staticModelDocumentPanels)
+        {
+            if (IsStaticModelDocumentModified(pair.Key, pair.Value) && !string.IsNullOrEmpty(pair.Value.LoadedRelativePath))
+            {
+                yield return (CreateStaticModelSavableDocument(pair.Key, pair.Value).Title, Path.Combine(projectDirectory, pair.Value.LoadedRelativePath));
+            }
+        }
+
+        foreach (var document in PluginDocumentFiles())
+        {
+            yield return document;
+        }
     }
 
     /// <summary>

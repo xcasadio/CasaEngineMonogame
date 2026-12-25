@@ -1,7 +1,7 @@
 # Content Browser
 
 > **Status:** Implemented
-> **Verified against:** `463c8f54e`; right-click in Details view and a failed move or copy and Delete on the root and thumbnail eviction, read warnings and open screens against `e249e3dc2 + this change`; a catalog that cannot be saved against `01c35f232 + this change`; the sound, mixer and particle creations against `c41fcd8ff` + this change; the tooltip preview against `a3728cc58` + this change
+> **Verified against:** `463c8f54e`; right-click in Details view and a failed move or copy and Delete on the root and thumbnail eviction, read warnings and open screens against `e249e3dc2 + this change`; a catalog that cannot be saved against `01c35f232 + this change`; the sound, mixer and particle creations against `c41fcd8ff` + this change; the tooltip preview against `a3728cc58` + this change; the reimport of a model against the change that adds it (tests, not replayed in the editor)
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** The Content Browser panel: a folder tree and a grid or details list of the project files, search, the file and folder menus, file operations that the editor can undo, thumbnails, drag and drop out of the panel, and what opening a file does.
 > **Code:** `CasaEngine.Editor/Controls/ContentBrowserPanel.cs`, `CasaEngine.Editor/ContentBrowser/` (`ContentBrowserConfig`, `ContentBrowserItemQuery`, `ContentItemDisplay`, `Controls/ContentContextMenu`, `Controls/InlineRenameOverlay`, `Models/ContentItem`, `Services/FileOperationService`, `Services/ContentBrowserTrashService`, `Services/RestoredScreenReferences`, `Services/ThumbnailCache`, `Services/SpriteSceneThumbnailRenderer`, `Services/ParticleSceneThumbnailRenderer`, `Views/GridView`, `Views/DetailView`), `CasaEngine.Editor/Controls/AssetPreviewPanel.cs`, `CasaEngine.Editor/GameEditor.cs` (`GetOrCreateContentBrowserContent`, `OnContentBrowserFileOpened`, `TryOpenEditorAsset`, `TryOpenAssetPreview`)
@@ -95,6 +95,7 @@ The right-click menu depends on where it opens.
 | Entry | Effect |
 |---|---|
 | **Open** | A folder: goes into it. A file: opens it (see "Opening a file"). |
+| **Reimport**, **Reimport From...** | On a model and on the source it was imported from only: reads the source again into the same assets. See [the assets editor guide](assets-editor.md). |
 | **Rename** | Starts the inline rename. |
 | **Duplicate** | Copies the item next to itself under a free name. |
 | **Copy**, **Cut** | Put the selection (or the item) on the panel's clipboard. |
@@ -223,7 +224,7 @@ Nothing is saved: each operation writes the disk at once, and the asset catalog 
 
 ## Undo and redo
 
-Operations that go through the panel's history, with the labels shown in **Edit**: **Create Folder**, **Rename**, **Delete**, **Delete Items**, **Duplicate**, **Copy Items**, **Move Items**, **Import**. Undo and redo restore the files, the catalog entries, the folder shown and the selection. The history is the **Content Browser** context ([editor-history.md](editor-history.md)); **Edit > Undo** and **Edit > Redo**, and the shortcuts above, act on it while the Content Browser tab is the active one. Seen in the editor, on a copy of a sample: after a folder rename, **Edit** read "Undo Rename"; Undo put the folder and its catalog entries back, and the tab lost its ` *`; after a delete, Undo brought the files back from the trash and the catalog entries returned.
+Operations that go through the panel's history, with the labels shown in **Edit**: **Create Folder**, **Rename**, **Delete**, **Delete Items**, **Duplicate**, **Copy Items**, **Move Items**, **Import**, **Reimport**. Undo and redo restore the files, the catalog entries, the folder shown and the selection. The history is the **Content Browser** context ([editor-history.md](editor-history.md)); **Edit > Undo** and **Edit > Redo**, and the shortcuts above, act on it while the Content Browser tab is the active one. Seen in the editor, on a copy of a sample: after a folder rename, **Edit** read "Undo Rename"; Undo put the folder and its catalog entries back, and the tab lost its ` *`; after a delete, Undo brought the files back from the trash and the catalog entries returned.
 
 A restore from the trash (undo of a delete, redo of a copy, duplicate or import) never replaces anything. When an original path is taken again, the item comes back under a free name (`a_2.txt`, `folder_2`), one that neither the disk nor the catalog holds, and a warning reads "Restored under a new name, the original one is taken:" with both paths. Its catalog entries keep their id and point to the new path; a file restored under a new name also takes it as asset name, as a rename does. Redo moves the restored item back to the trash, never what occupies the original path, and the next undo takes the original path again if it is free. Checked by tests (`FileOperationServiceTests`), not in the editor.
 

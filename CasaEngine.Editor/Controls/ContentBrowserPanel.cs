@@ -18,6 +18,7 @@ using CasaEngine.Editor.Extensibility.Registries;
 using CasaEngine.Editor.Styling;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.History;
+using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Input;
 using CasaEngine.Framework.UI.Backend.MonoGame;
@@ -986,6 +987,10 @@ public class ContentBrowserPanel
         //  The grid view selects its card itself; the details view has to select the row under the pointer
         var selected = _activeContentView == _detailView ? _detailView.SelectRowAt(e.Position) : GetSelectedItem();
 
+        var reimport = selected == null || selected.IsDirectory || ReimportHost == null
+            ? null
+            : ModelReimportTarget.Find(selected.FullPath);
+
         var menu = _contextMenu.CreateContentMenu(
             selected,
             HasClipboardItems,
@@ -1001,7 +1006,9 @@ public class ContentBrowserPanel
             selected == null ? null : () => OnCopyPathRequested(selected),
             selected == null ? null : () => OnShowInExplorer(selected),
             selected == null ? null : () => OnPropertiesRequested(selected),
-            selected == null ? null : () => OnDeleteItemRequested(selected));
+            selected == null ? null : () => OnDeleteItemRequested(selected),
+            reimport == null ? null : () => OnReimportRequested(reimport, chooseFile: false),
+            reimport == null ? null : () => OnReimportRequested(reimport, chooseFile: true));
 
         if (selected != null)
         {
@@ -1200,6 +1207,115 @@ public class ContentBrowserPanel
             var executeViewState = CreateViewState(_currentFolder.FullPath, operation.SelectionAfterExecute);
             ExecuteHistoryOperation("Import", operation, executeViewState, undoViewState);
         }
+    }
+
+    /// <summary>What the reimport of a model needs from the editor; without it the entries are not shown.</summary>
+    public ModelReimportHost ReimportHost { get; set; }
+
+    private void OnReimportRequested(ModelReimportTarget target, bool chooseFile)
+    {
+        string refusal = target.Refusal ?? ModelReimport.Refusal(ReimportHost, []);
+        if (refusal != null)
+        {
+            _messageBoxes.ShowMessage("Reimport", refusal);
+            return;
+        }
+
+        string originalPath = chooseFile ? null : ImportSourceStore.FindOriginalPath(EngineEnvironment.ProjectPath, target.SourceId);
+        if (originalPath == null || !File.Exists(originalPath))
+        {
+            originalPath = AskOriginalPath(target, originalPath);
+        }
+
+        if (originalPath != null)
+        {
+            Reimport(target, originalPath, confirmed: false);
+        }
+    }
+
+    private static string AskOriginalPath(ModelReimportTarget target, string knownPath)
+    {
+        string name = Path.GetFileName(AssetCatalog.Get(target.SourceId)!.FileName);
+        string extension = Path.GetExtension(name);
+        using var dialog = new FormsOpenFileDialog
+        {
+            Title = $"Reimport '{name}' from",
+            CheckFileExists = true,
+            Filter = $"{extension} files (*{extension})|*{extension}",
+            InitialDirectory = knownPath == null ? string.Empty : Path.GetDirectoryName(knownPath),
+        };
+
+        return dialog.ShowDialog() == FormsDialogResult.OK ? dialog.FileName : null;
+    }
+
+    /// <summary>
+    /// Computes and writes in one go. The question about a new model comes first, then the reimport is computed again.
+    /// </summary>
+    internal void Reimport(ModelReimportTarget target, string originalPath, bool confirmed)
+    {
+        var plan = ModelReimport.Plan(target, originalPath, out string error);
+        if (plan == null)
+        {
+            _messageBoxes.ShowMessage("Reimport", error);
+            return;
+        }
+
+        if (!confirmed && ModelReimport.NewModel(target, plan) is { } newModel)
+        {
+            _messageBoxes.AskYesNo("Reimport",
+                $"The import did not make '{AssetCatalog.Get(target.ModelId)?.FileName}': a new model '{newModel.FileName}' is made, and the worlds keep showing the old one. Reimport?",
+                yes =>
+                {
+                    if (yes)
+                    {
+                        Reimport(target, originalPath, confirmed: true);
+                    }
+                });
+            return;
+        }
+
+        var undoViewState = CaptureViewState();
+        if (!ModelReimport.TryApply(ReimportHost, target, plan, originalPath, out var applied, out string message))
+        {
+            _messageBoxes.ShowMessage("Reimport", message);
+            return;
+        }
+
+        if (applied != null)
+        {
+            var operation = new ReversibleFileOperation(
+                _ => ShowReimportSwitch(applied, applied.TryRedo(ReimportHost, out string redoError), redoError),
+                _ => ShowReimportSwitch(applied, applied.TryUndo(ReimportHost, out string undoError), undoError));
+            ExecuteHistoryOperation("Reimport", operation, CreateViewState(_currentFolder?.FullPath, []), undoViewState);
+            RefreshReimported(applied);
+        }
+
+        _messageBoxes.ShowMessage("Reimport", message);
+    }
+
+    private bool ShowReimportSwitch(AppliedModelReimport applied, bool done, string error)
+    {
+        if (done)
+        {
+            RefreshReimported(applied);
+        }
+
+        if (error != null)
+        {
+            _messageBoxes.ShowMessage("Reimport", error);
+        }
+
+        return done;
+    }
+
+    private void RefreshReimported(AppliedModelReimport applied)
+    {
+        foreach (string path in applied.Paths)
+        {
+            InvalidateThumbnail(path);
+        }
+
+        Refresh();
     }
 
     private void OnRuntimeEndUpdate(object sender, EventArgs e)

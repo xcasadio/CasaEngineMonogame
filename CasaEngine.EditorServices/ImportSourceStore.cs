@@ -155,6 +155,15 @@ public static class ImportSourceStore
         return warnings;
     }
 
+    /// <summary>Remembers where the source of a reimport was read from; the warnings say when it is not.</summary>
+    internal static IReadOnlyList<string> SaveOriginalPath(string projectDirectory, Guid sourceId, string originalPath)
+    {
+        var warnings = new List<string>();
+        var record = new ImportSourceRecord(sourceId, string.Empty, Array.Empty<ImportSourceProduct>(), 0);
+        SaveLocalPaths(projectDirectory, [(record, originalPath)], warnings);
+        return warnings;
+    }
+
     /// <summary>
     /// Reads the records of a project. False, with the reason, when the file cannot be read or comes from a newer editor; a
     /// project without the file has no record.

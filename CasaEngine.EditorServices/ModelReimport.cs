@@ -1,0 +1,235 @@
+using CasaEngine.Core.Logging;
+using CasaEngine.Engine.Environment;
+using CasaEngine.Framework.Assets;
+using System.Text;
+
+namespace CasaEngine.EditorServices;
+
+/// <summary>What the reimport needs from the editor it runs in.</summary>
+public sealed class ModelReimportHost
+{
+    /// <summary>Play or pause: the game holds the assets, nothing is reimported.</summary>
+    public required Func<bool> IsPlaySessionActive { get; init; }
+
+    /// <summary>The open documents with unsaved changes: their title and the file each one saves.</summary>
+    public required Func<IEnumerable<(string Title, string FullPath)>> ModifiedDocuments { get; init; }
+
+    /// <summary>Shows the changed assets in the worlds and documents; throws when a new file cannot be loaded.</summary>
+    public required Action<IReadOnlyCollection<Guid>> ReloadAssets { get; init; }
+}
+
+/// <summary>A reimport that wrote something: the history entry of the editor takes it back and does it again.</summary>
+public sealed class AppliedModelReimport
+{
+    private readonly FileReplacement _replacement;
+    private readonly IReadOnlyList<string> _paths;
+    private readonly IReadOnlyCollection<Guid> _changedIds;
+
+    internal AppliedModelReimport(FileReplacement replacement, IReadOnlyList<string> paths, IReadOnlyCollection<Guid> changedIds)
+    {
+        _replacement = replacement;
+        _paths = paths;
+        _changedIds = changedIds;
+    }
+
+    /// <summary>The files written or added, full paths.</summary>
+    public IReadOnlyList<string> Paths => _paths;
+
+    public bool TryUndo(ModelReimportHost host, out string? error) => TrySwitch(host, _replacement.TryUndo, out error);
+
+    public bool TryRedo(ModelReimportHost host, out string? error) => TrySwitch(host, _replacement.TryRedo, out error);
+
+    private delegate bool Switch(out string? error);
+
+    private bool TrySwitch(ModelReimportHost host, Switch apply, out string? error)
+    {
+        if ((error = ModelReimport.Refusal(host, _paths)) != null || !apply(out error))
+        {
+            return false;
+        }
+
+        try
+        {
+            host.ReloadAssets(_changedIds);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            // The files are where they were asked to be: only what is shown is behind.
+            Logs.WriteException(exception);
+            error = $"The files were changed, but the model cannot be loaded: {exception.Message}";
+        }
+
+        return true;
+    }
+}
+
+/// <summary>Computes and writes the reimport of a model, and says what it did (ADR-0514, ADR-0515).</summary>
+public static class ModelReimport
+{
+    private const int ListedNames = 10;
+
+    /// <summary>Why nothing may be written now; null when it may.</summary>
+    public static string? Refusal(ModelReimportHost host, IEnumerable<string> writtenPaths)
+    {
+        ArgumentNullException.ThrowIfNull(host);
+        if (host.IsPlaySessionActive())
+        {
+            return "Stop Play first: the game holds the assets of the model.";
+        }
+
+        var written = writtenPaths.Select(Path.GetFullPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var unsaved = host.ModifiedDocuments()
+            .Where(document => written.Contains(Path.GetFullPath(document.FullPath)))
+            .Select(document => $"'{document.Title}'")
+            .ToList();
+        return unsaved.Count == 0
+            ? null
+            : $"Save or close these documents first, their files would be written over: {string.Join(", ", unsaved)}.";
+    }
+
+    /// <summary>Computes the reimport without writing anything. Null, with the reason, when nothing can be reimported.</summary>
+    public static ModelReimportPlan? Plan(ModelReimportTarget target, string originalPath, out string? error)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        error = target.Refusal;
+        if (error != null)
+        {
+            return null;
+        }
+
+        return target.IsRigged
+            ? EditorAssetImportService.PlanRiggedModelReimport(target.SourceId, originalPath, out error)
+            : EditorAssetImportService.PlanStaticModelReimport(target.SourceId, originalPath, out error);
+    }
+
+    /// <summary>The new model the plan makes because the import did not make the one of before; null when the model is kept.</summary>
+    public static AssetInfo? NewModel(ModelReimportTarget target, ModelReimportPlan plan)
+    {
+        var made = plan.Record.Products.FirstOrDefault(product => product.Role is ImportedProductRole.StaticModel or ImportedProductRole.Model);
+        return made == null || made.AssetId == target.ModelId
+            ? null
+            : plan.AddedEntries.FirstOrDefault(entry => entry.Id == made.AssetId);
+    }
+
+    /// <summary>
+    /// Writes a plan that was just computed: nothing may run between the two, the files are not checked again. False, with the
+    /// reason, when everything is left as it was. <paramref name="applied"/> is null when no file of the project changed.
+    /// </summary>
+    public static bool TryApply(ModelReimportHost host, ModelReimportTarget target, ModelReimportPlan plan, string originalPath,
+        out AppliedModelReimport? applied, out string message)
+    {
+        ArgumentNullException.ThrowIfNull(host);
+        ArgumentNullException.ThrowIfNull(plan);
+        applied = null;
+        string projectDirectory = EngineEnvironment.ProjectPath
+            ?? throw new InvalidOperationException("Project path is not configured.");
+
+        var paths = plan.Files.Select(file => file.Path).ToList();
+        if (Refusal(host, paths) is { } refusal)
+        {
+            message = refusal;
+            return false;
+        }
+
+        // Before the write: the entries of the files that exist.
+        var changedIds = paths.Select(path => AssetCatalog.GetByFileName(Path.GetRelativePath(projectDirectory, path))?.Id)
+            .OfType<Guid>()
+            .Concat(plan.AddedEntries.Select(entry => entry.Id))
+            .Append(target.ModelId)
+            .ToHashSet();
+
+        if (!FileReplacement.TryApply(projectDirectory, plan.Files, plan.AddedEntries, plan.Record, out var replacement, out var error))
+        {
+            message = error!;
+            return false;
+        }
+
+        // A record that alone is renewed is nothing the author did: no history entry.
+        if (replacement!.HasChanges && (plan.Files.Count > 0 || plan.AddedEntries.Count > 0))
+        {
+            try
+            {
+                host.ReloadAssets(changedIds);
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                Logs.WriteException(exception);
+                message = TakeBack(host, replacement, changedIds, exception.Message);
+                return false;
+            }
+
+            applied = new AppliedModelReimport(replacement, paths, changedIds);
+        }
+
+        message = Describe(target, plan, applied != null);
+        var warnings = ImportSourceStore.SaveOriginalPath(projectDirectory, target.SourceId, originalPath);
+        if (warnings.Count > 0)
+        {
+            message += Environment.NewLine + string.Join(Environment.NewLine, warnings);
+        }
+
+        return true;
+    }
+
+    private static string TakeBack(ModelReimportHost host, FileReplacement replacement, IReadOnlyCollection<Guid> changedIds,
+        string reason)
+    {
+        if (!replacement.TryUndo(out var error))
+        {
+            return $"The new model cannot be loaded ({reason}), and the files could not be put back. {error}";
+        }
+
+        try
+        {
+            host.ReloadAssets(changedIds);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            Logs.WriteException(exception);
+        }
+
+        return $"The new model cannot be loaded, the files were put back: {reason}";
+    }
+
+    /// <summary>The message of a reimport: every note and warning; long lists of files go on in the log.</summary>
+    private static string Describe(ModelReimportTarget target, ModelReimportPlan plan, bool changed)
+    {
+        var text = new StringBuilder(changed ? "The model was reimported." : "Already up to date.");
+        var report = plan.Report;
+        AddList(text, "Updated", report.Updated);
+        AddList(text, "Added", report.Added);
+        AddList(text, "Kept", report.Kept);
+        AddList(text, "Not used any more, kept", report.Unused);
+        if (!target.HasRecord)
+        {
+            text.AppendLine().AppendLine().Append("Nothing says what the import made: the materials and images that are there are kept.");
+        }
+
+        foreach (var note in report.Notes)
+        {
+            text.AppendLine().AppendLine().Append(note);
+        }
+
+        if (!string.IsNullOrWhiteSpace(plan.Warning))
+        {
+            text.AppendLine().AppendLine().Append(plan.Warning);
+        }
+
+        return text.ToString();
+    }
+
+    private static void AddList(StringBuilder text, string title, IReadOnlyList<string> names)
+    {
+        if (names.Count == 0)
+        {
+            return;
+        }
+
+        text.AppendLine().AppendLine().Append(title).Append(": ").AppendJoin(", ", names.Take(ListedNames));
+        if (names.Count > ListedNames)
+        {
+            text.Append($" and {names.Count - ListedNames} more (see the log)");
+            Logs.WriteInfo($"[Reimport] {title}: {string.Join(", ", names)}");
+        }
+    }
+}
