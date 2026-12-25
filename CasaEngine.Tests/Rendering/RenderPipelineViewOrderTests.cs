@@ -66,6 +66,33 @@ public class RenderPipelineViewOrderTests
         Assert.Equal(101 * 5, found);
     }
 
+    // The order and the choice are the same with or without the two methods, so only the source shows that Render uses them.
+    [Fact]
+    public void Render_ChoosesItsViewsWithTheseMethods_AndNotWithLinq()
+    {
+        string source = File.ReadAllText(Path.Combine(RepoRoot(), "CasaEngine", "Framework", "Rendering", "RenderPipeline.cs"));
+        int start = source.IndexOf("public void Render(IReadOnlyList<RenderView> views", StringComparison.Ordinal);
+        int end = source.IndexOf("ShouldRenderThisFrame(view", start, StringComparison.Ordinal);
+        string selection = source[start..end];
+
+        Assert.Contains("IsFirstViewOfItsWorld(views", selection, StringComparison.Ordinal);
+        Assert.Contains("NextViewToRender(views", selection, StringComparison.Ordinal);
+        Assert.DoesNotContain(".Where(", selection, StringComparison.Ordinal);
+        Assert.DoesNotContain(".OrderBy(", selection, StringComparison.Ordinal);
+        Assert.DoesNotContain(".Distinct(", selection, StringComparison.Ordinal);
+    }
+
+    private static string RepoRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
+        {
+            directory = directory.Parent;
+        }
+
+        return directory!.FullName;
+    }
+
     private static int Walk(List<RenderView> views)
     {
         int found = 0;
