@@ -11,7 +11,7 @@ public sealed record FileContent(string Path, byte[] Content);
 /// reads the source again. Each file is written beside the final one, then exchanged with it. The catalog and
 /// <c>ImportSources.json</c> go last; when something else changed them since, only the entries of this replacement are
 /// taken out of them or put back.
-/// The kept copies are not ignored by git: never give it <c>import-sources.editor.json</c>, which holds local paths.
+/// The folder of the kept copies ignores itself in git.
 /// </summary>
 public sealed class FileReplacement
 {
@@ -175,6 +175,13 @@ public sealed class FileReplacement
     private Item Keep(string path, byte[] newContent, string name)
     {
         Directory.CreateDirectory(_keepDirectory);
+        // The copies are of this computer: git takes none of them, whatever the project ignores.
+        string ignore = Path.Combine(Path.GetDirectoryName(_keepDirectory)!, ".gitignore");
+        if (!File.Exists(ignore))
+        {
+            File.WriteAllText(ignore, "*\n");
+        }
+
         string? before = null;
         string beforeHash = string.Empty;
         if (File.Exists(path))

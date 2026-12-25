@@ -18,7 +18,7 @@ Rapport : `revue-model-reimport-20261225.md`. Un commit par ligne.
 - [x] ✅ 1.5 Remplacement : liste des copies, annulation refusée si l'enregistrement a changé, copies effacées après un refus, racine avec séparateur final. Commit : `fix(assets): harden the replacement of a set of files`
 - [x] ✅ 1.6 Empreinte des fichiers texte du moteur indépendante des fins de ligne. Commit : `fix(assets): hash engine text files without their line endings`
 - [x] ✅ 1.7 Produit créé ou réutilisé dans le suivi. Commit : `feat(assets): record whether an import created each product`
-- [ ] ⏳ 1.8 Copies de `.editor-trash/reimport` ignorées par git. Commit : `fix(assets): keep the reimport copies out of git`
+- [x] ✅ 1.8 Copies de `.editor-trash/reimport` ignorées par git. Commit : `fix(assets): keep the reimport copies out of git`
 
 ## 2. Calcul du réimport
 

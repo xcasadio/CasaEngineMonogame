@@ -138,6 +138,15 @@ public sealed class FileReplacementTests : IDisposable
     }
 
     [Fact]
+    public void Apply_KeepsItsCopiesOutOfGit()
+    {
+        Assert.True(Apply(out _, out var error, Record(Guid.NewGuid())), error);
+
+        Assert.Equal("*", File.ReadAllText(Full(Path.Combine(".editor-trash", "reimport", ".gitignore"))).Trim());
+        Assert.False(File.Exists(Full(".gitignore")));
+    }
+
+    [Fact]
     public void Apply_ListsBesideTheCopiesTheFileEachOneIs()
     {
         var added = Added("new.material");
