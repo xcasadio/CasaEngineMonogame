@@ -15,7 +15,7 @@ namespace CasaEngine.Framework.Effects.Serialization;
 /// records each problem in <see cref="VisualEffectAsset.LoadErrors"/> under the path of the key, and the validator reports
 /// them.
 /// </summary>
-public static class VisualEffectAssetJsonSerializer
+public static partial class VisualEffectAssetJsonSerializer
 {
     private const string BonePoseSampleKey = "bone_pose_sample";
     private const string DissolveNoiseCellsKey = "dissolve_noise_cells";
@@ -100,6 +100,12 @@ public static class VisualEffectAssetJsonSerializer
             version = VisualEffectAsset.ElementViewVersion;
         }
 
+        // The last one wins: the newest version stays after the others.
+        if (asset.Captures.Count > 0 || asset.Elements.Exists(UsesCapture))
+        {
+            version = VisualEffectAsset.CaptureVersion;
+        }
+
         node["version"] = version;
         node["schema_version"] = version;
         node["duration_seconds"] = asset.DurationSeconds;
@@ -131,6 +137,11 @@ public static class VisualEffectAssetJsonSerializer
             node["bone_walks"] = walks;
         }
 
+        if (asset.Captures.Count > 0)
+        {
+            node[CapturesKey] = SaveCaptures(asset.Captures);
+        }
+
         if (asset.Elements.Count > 0)
         {
             var elements = new JArray();
@@ -157,6 +168,7 @@ public static class VisualEffectAssetJsonSerializer
         asset.Version = VisualEffectAsset.CurrentVersion;
         asset.Parameters.Clear();
         asset.BoneWalks.Clear();
+        asset.Captures.Clear();
         asset.Elements.Clear();
         asset.LoadErrors.Clear();
         List<VisualEffectValidationMessage> errors = asset.LoadErrors;
@@ -166,6 +178,7 @@ public static class VisualEffectAssetJsonSerializer
         asset.Seed = ReadSeed(node, errors) ?? VisualEffectAsset.DefaultSeed;
         LoadParameters(asset, node, errors);
         LoadBoneWalks(asset, node, version, errors);
+        LoadCaptures(asset, node, version, errors);
 
         if (node["elements"] is not { } elementsToken)
         {
@@ -277,6 +290,7 @@ public static class VisualEffectAssetJsonSerializer
             if (element != null)
             {
                 ValidateElementViewKeys(element, elementNode, path, version, errors);
+                ValidateCaptureKeys(element, elementNode, path, version, errors);
                 if (version < VisualEffectAsset.ExtendedAnchorVersion && UsesExtendedPlacement(element))
                 {
                     AddError(errors, Join(path, "anchor"), "bone rotation, bone-space offsets and ground projection require visual effect version 2.");
@@ -345,6 +359,10 @@ public static class VisualEffectAssetJsonSerializer
     }
 
     private static void ValidateElementViewKey(JObject node, string key, string path, int version, List<VisualEffectValidationMessage> errors, bool allowed, string allowedOn)
+        => ValidateVersionedKey(node, key, path, version, VisualEffectAsset.ElementViewVersion, errors, allowed, allowedOn);
+
+    private static void ValidateVersionedKey(
+        JObject node, string key, string path, int version, int requiredVersion, List<VisualEffectValidationMessage> errors, bool allowed, string allowedOn)
     {
         if (node[key] == null)
         {
@@ -356,9 +374,9 @@ public static class VisualEffectAssetJsonSerializer
             AddError(errors, Join(path, key), $"is only supported on {allowedOn} elements.");
         }
 
-        if (version < VisualEffectAsset.ElementViewVersion)
+        if (version < requiredVersion)
         {
-            AddError(errors, Join(path, key), "requires visual effect version 12.");
+            AddError(errors, Join(path, key), $"requires visual effect version {requiredVersion}.");
         }
     }
 
@@ -509,6 +527,16 @@ public static class VisualEffectAssetJsonSerializer
                 if (mesh.Facing != CameraFacingMode.None)
                 {
                     node[FacingKey] = GetFacingName(mesh.Facing);
+                }
+
+                if (mesh.TextureCapture != null)
+                {
+                    node[TextureCaptureKey] = mesh.TextureCapture;
+                }
+
+                if (mesh.Surface != VisualEffectMeshSurface.Transparent)
+                {
+                    node[SurfaceKey] = GetSurfaceName(mesh.Surface);
                 }
 
                 break;
@@ -919,6 +947,11 @@ public static class VisualEffectAssetJsonSerializer
             node[CameraKey] = SaveCameraAnchor(camera);
         }
 
+        if (anchor.Capture != null)
+        {
+            node[CaptureKey] = anchor.Capture;
+        }
+
         if (anchor.Bone != null)
         {
             node["bone"] = anchor.Bone;
@@ -1318,6 +1351,8 @@ public static class VisualEffectAssetJsonSerializer
             Flipbook = ReadMeshFlipbook(node, path, errors),
             BackgroundPriority = ReadInteger(node, BackgroundPriorityKey, path, errors) ?? 0,
             Morph = ReadMeshMorph(node, path, errors),
+            TextureCapture = ReadString(node, TextureCaptureKey, path, errors),
+            Surface = ReadSurface(node, path, errors),
         };
 
         switch (ReadString(node, FacingKey, path, errors))
@@ -1362,6 +1397,12 @@ public static class VisualEffectAssetJsonSerializer
             else
             {
                 AddError(errors, Join(path, "blend"), $"must be one of {VisualEffectProperties.GetEnumValueNamesText(VisualEffectProperty.Blend)}, but is \"{blendName}\".");
+            }
+
+            // The validator reports another blend mode; the same key at its default is reported here.
+            if (mesh is { Surface: VisualEffectMeshSurface.Opaque, Blend: RiggedMaterialBlendMode.Alpha })
+            {
+                AddError(errors, Join(path, "blend"), VisualEffectValidator.UnsupportedWithOpaqueSurface);
             }
         }
 
@@ -1727,6 +1768,12 @@ public static class VisualEffectAssetJsonSerializer
         anchor.GroundHeight = ReadFloat(anchorNode, "ground_height", anchorPath, errors);
         ReadStringList(anchorNode, "targets", anchorPath, errors, anchor.Targets);
         anchor.Camera = ReadCameraAnchor(anchorNode, anchorPath, errors);
+        anchor.Capture = ReadString(anchorNode, CaptureKey, anchorPath, errors);
+        if (anchor.Capture != null && anchorNode["follow"] is JValue { Value: true })
+        {
+            AddError(errors, Join(anchorPath, "follow"), VisualEffectValidator.UnsupportedWithCaptureAnchor);
+        }
+
         anchor.Offset = ReadVector3(anchorNode, "offset", anchorPath, errors) ?? Vector3.Zero;
         anchor.Follow = ReadBoolean(anchorNode, "follow", anchorPath, errors) ?? true;
         ReadStringList(anchorNode, "offset_scale", anchorPath, errors, anchor.OffsetScaleParameters);

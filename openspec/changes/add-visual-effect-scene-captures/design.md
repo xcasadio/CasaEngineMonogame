@@ -132,7 +132,9 @@ La cible vient de `RenderTargetPool` à la prise et y retourne quand l'effet est
 
 **Clés pas encore branchées.** Entre la tâche qui ajoute une clé au format et celle qui la branche, le départ de l'effet échoue avec un message qui nomme la clé : elle n'est jamais ignorée en silence.
 
- Une source inconnue est une erreur de validation, ce qui laisse la place à d'autres sources.
+ `source` est donc toujours écrite, et une source inconnue est une erreur de validation, ce qui laisse la place à d'autres sources.
+
+**Valeurs.** `width`, `height`, `pixel_width`, `pixel_height`, `camera.anchor` et, pour une caméra déclarée, `near` et `far` sont obligatoires. `background` s'écrit `{ "r", "g", "b" }`, de 0 à 1. `follow` d'une ancre de caméra vaut vrai par défaut, comme pour toute ancre, et n'a de sens qu'avec `every_frame` : la clé, vraie ou fausse, est refusée avec `once`. Un élément qui commence avant l'image qu'il cite est refusé : il ne pourrait pas être dessiné dès sa première image.
 
 ### 10. Éditeur et aperçu (D10)
 

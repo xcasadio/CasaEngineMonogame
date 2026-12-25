@@ -213,6 +213,12 @@ public sealed class VisualEffectRuntime
             return null;
         }
 
+        if (GetUnplayedKey(asset) is { } unplayed)
+        {
+            failure = $"the visual effect '{label}' uses {unplayed}, which is not played yet.";
+            return null;
+        }
+
         uint seed = asset.Seed;
         if (parameters != null
             && parameters.TryGetValue(VisualEffectValidator.SeedParameterName, out float seedValue)
@@ -319,6 +325,29 @@ public sealed class VisualEffectRuntime
         }
 
         End(deferDrawnElements: true);
+    }
+
+    // The keys of version 14 the format holds and the play does not read yet: never ignored in silence.
+    private static string GetUnplayedKey(VisualEffectAsset asset)
+    {
+        for (int index = 0; index < asset.Elements.Count; index++)
+        {
+            if (asset.Elements[index] is not VisualEffectMeshElement mesh)
+            {
+                continue;
+            }
+
+            string key = mesh.TextureCapture != null ? "texture_capture"
+                : mesh.Anchor?.Capture != null ? "anchor.capture"
+                : mesh.Surface != VisualEffectMeshSurface.Transparent ? "surface"
+                : null;
+            if (key != null)
+            {
+                return $"elements[{index}].{key}";
+            }
+        }
+
+        return asset.Captures.Count > 0 ? $"captures.{asset.Captures[0].Name}" : null;
     }
 
     private static string DescribeErrors(VisualEffectValidationResult validation)
@@ -1071,6 +1100,12 @@ public sealed class VisualEffectRuntime
         if (anchor.Camera != null && (anchor.Position.HasValue || anchor.Target != null || anchor.Targets.Count > 0))
         {
             failure = "an anchor needs exactly one of position, target, targets and camera.";
+            return false;
+        }
+
+        if (anchor.Capture != null)
+        {
+            failure = "anchor capture is only read from the anchor of a mesh element.";
             return false;
         }
 

@@ -12,7 +12,7 @@ namespace CasaEngine.Framework.Effects;
 /// looked up here (the validator does not know the catalog); roles are not checked against a cutscene (the effect does not
 /// declare any).
 /// </summary>
-public static class VisualEffectValidator
+public static partial class VisualEffectValidator
 {
     /// <summary>The play parameter that carries the seed of the play (ADR-0351 P11): it cannot be declared.</summary>
     public const string SeedParameterName = "seed";
@@ -43,6 +43,7 @@ public static class VisualEffectValidator
 
         ValidateParameters(asset, result);
         ValidateBoneWalks(asset, result);
+        ValidateCaptures(asset, result);
 
         if (asset.Elements.Count == 0 && asset.LoadErrors.Count == 0)
         {
@@ -273,6 +274,8 @@ public static class VisualEffectValidator
                     result.AddError($"{path}.facing", facingError);
                 }
 
+                ValidateMeshCapture(asset, mesh, path, result);
+
                 break;
             case VisualEffectParticlesElement particles:
                 if (particles.ParticleAssetId == Guid.Empty)
@@ -286,6 +289,11 @@ public static class VisualEffectValidator
                 }
 
                 ValidateAnchor(asset, particles.Anchor, $"{path}.anchor", result);
+                if (particles.Anchor is { Capture: not null })
+                {
+                    result.AddError($"{path}.anchor.capture", "is only supported on mesh elements.");
+                }
+
                 ValidateEndAnchor(asset, particles, path, result);
                 if (GetParticlesCameraError(particles, particles.Anchor) is { } cameraError)
                 {
@@ -526,6 +534,11 @@ public static class VisualEffectValidator
             result.AddError($"{path}.camera", unsupported);
         }
 
+        if (anchor.Capture != null)
+        {
+            result.AddError($"{path}.capture", unsupported);
+        }
+
         if (anchor.Offset != Vector3.Zero)
         {
             result.AddError($"{path}.offset", unsupported + " Use base and tip.");
@@ -615,6 +628,7 @@ public static class VisualEffectValidator
         => mesh.Facing == CameraFacingMode.None ? null
             : anchor is { InheritBoneRotation: true } ? "is exclusive with inherit_bone_rotation: both give the orientation of the mesh."
             : anchor is { Camera: not null } ? "is exclusive with a camera anchor: the mesh already has the axes of the camera."
+            : anchor is { Capture: not null } ? "is exclusive with a capture anchor: the mesh already has the axes of the image."
             : null;
 
     /// <summary>
@@ -734,6 +748,11 @@ public static class VisualEffectValidator
             result.AddError($"{endPath}.camera", NoPlaceInTheWorld);
         }
 
+        if (end.Capture != null)
+        {
+            result.AddError($"{endPath}.capture", "is not supported at an end of a path.");
+        }
+
         if (GetPathStartError(element, element.Anchor) is { } startError)
         {
             result.AddError($"{path}.{startError.Key}", startError.Problem);
@@ -825,6 +844,7 @@ public static class VisualEffectValidator
     internal static (string Key, string Problem)? GetPathStartError(IVisualEffectPathElement element, EffectAnchorData? anchor)
         => element.EndAnchor == null ? null
             : anchor?.Camera != null ? ("anchor.camera", NoPlaceInTheWorld)
+            : anchor?.Capture != null ? ("end_anchor", UnsupportedWithCaptureAnchor)
             : element.Path?.Orient == EffectPathOrientation.Along && anchor is { InheritBoneRotation: true }
                 ? ("path.orient", "along is exclusive with inherit_bone_rotation: both give the orientation of the element.")
             : null;
@@ -836,13 +856,19 @@ public static class VisualEffectValidator
             return;
         }
 
-        int sources = (anchor.Position.HasValue ? 1 : 0) + (anchor.Target != null ? 1 : 0) + (anchor.Targets.Count > 0 ? 1 : 0) + (anchor.Camera != null ? 1 : 0);
+        int sources = (anchor.Position.HasValue ? 1 : 0) + (anchor.Target != null ? 1 : 0) + (anchor.Targets.Count > 0 ? 1 : 0) + (anchor.Camera != null ? 1 : 0)
+            + (anchor.Capture != null ? 1 : 0);
         if (sources != 1)
         {
-            result.AddError(path, "needs exactly one of position, target, targets and camera.");
+            result.AddError(path, "needs exactly one of position, target, targets, camera and capture.");
         }
 
         foreach ((string key, string problem) in GetCameraAnchorErrors(anchor))
+        {
+            result.AddError($"{path}.{key}", problem);
+        }
+
+        foreach ((string key, string problem) in GetCaptureAnchorErrors(anchor))
         {
             result.AddError($"{path}.{key}", problem);
         }
