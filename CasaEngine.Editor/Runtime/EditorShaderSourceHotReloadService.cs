@@ -13,6 +13,7 @@ internal sealed class EditorShaderSourceHotReloadService : IDisposable
 {
     private readonly HostedEditorGameAdapter _editorRuntime;
     private readonly object _syncRoot = new();
+    private readonly ShaderCompileLog _compileLog = new();
     private readonly HashSet<string> _pendingChangedRelativePaths = new(StringComparer.OrdinalIgnoreCase);
     private FileSystemWatcher _watcher;
     private ShaderDependencyIndex _dependencyIndex;
@@ -29,6 +30,7 @@ internal sealed class EditorShaderSourceHotReloadService : IDisposable
     {
         DisposeWatcher();
         ClearPendingChanges();
+        _compileLog.Clear();
 
         if (!TryResolveContentSourceRoot(out string contentSourceRoot))
         {
@@ -116,6 +118,10 @@ internal sealed class EditorShaderSourceHotReloadService : IDisposable
             _contentSourceRoot,
             rootShaderRelativePath.Replace('/', Path.DirectorySeparatorChar));
 
+        // Any source may be an include of this one: the newest of them dates the save.
+        long saveStamp = ShaderCompileLog.SaveStamp(
+            Directory.EnumerateFiles(_contentSourceRoot, "*.fx*", SearchOption.AllDirectories));
+
         try
         {
             ShaderCompiled compiledShader = ShaderCompiler.Compile(
@@ -134,8 +140,11 @@ internal sealed class EditorShaderSourceHotReloadService : IDisposable
             {
                 EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
                     $"[Editor] Shader hot reload skipped '{descriptor.SourceRelativePath}': compiler returned no bytecode.");
+                _compileLog.Failed(descriptor.SourceRelativePath, saveStamp, "compiler returned no bytecode", true);
                 return;
             }
+
+            _compileLog.Succeeded(descriptor.SourceRelativePath);
 
             ShaderHotReloadMetrics hotReloadMetrics = _editorRuntime.ReloadBuiltInShader(descriptor.ContentName, compiledShader.ByteCode);
             if (hotReloadMetrics.ReloadedConsumerCount > 0)
@@ -152,6 +161,7 @@ internal sealed class EditorShaderSourceHotReloadService : IDisposable
         {
             EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
                 $"[Editor] Shader hot reload failed for '{rootShaderRelativePath}': {ex.Message}");
+            _compileLog.Failed(descriptor.SourceRelativePath, saveStamp, ex.Message, true);
         }
     }
 

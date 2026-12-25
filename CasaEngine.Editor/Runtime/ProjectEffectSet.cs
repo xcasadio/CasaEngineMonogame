@@ -38,11 +38,15 @@ internal sealed class ProjectEffectSet : IDisposable
 
         /// <summary>The hold on the last good instance (D6b), or null while none was ever loaded.</summary>
         public AssetHandle<Effect> LastGood { get; set; }
+
+        /// <summary>The save the last compilation read, for <see cref="ShaderCompileLog"/>.</summary>
+        public long CompiledSaveStamp { get; set; }
     }
 
     private readonly AssetContentManager _assetContentManager;
     private readonly List<Entry> _entries = new();
     private readonly Action<LogVerbosity, string> _report;
+    private readonly ShaderCompileLog _compileLog = new();
 
     public ProjectEffectSet(
         AssetContentManager assetContentManager,
@@ -136,6 +140,9 @@ internal sealed class ProjectEffectSet : IDisposable
     public ProjectEffectCompileResult Compile(Entry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
+
+        // Taken before the compilation reads the files: a save that comes during it is another save.
+        entry.CompiledSaveStamp = SaveStamp(entry);
         return ProjectEffectCache.Compile(ProjectRoot, entry.SourceRelativePath, Platform);
     }
 
@@ -166,6 +173,7 @@ internal sealed class ProjectEffectSet : IDisposable
         catch (InvalidOperationException ex)
         {
             _report(LogVerbosity.Error, $"[Editor] Source effect '{entry.SourceRelativePath}' compiled but could not be loaded: {ex.Message}");
+            _compileLog.Failed(entry.SourceRelativePath, entry.CompiledSaveStamp, ex.Message, entry.LastGood != null);
             return false;
         }
 
@@ -216,10 +224,29 @@ internal sealed class ProjectEffectSet : IDisposable
         }
     }
 
+    /// <summary>A compilation that threw instead of returning diagnostics.</summary>
+    public void ReportCompilationError(Entry entry, Exception error)
+    {
+        _report(LogVerbosity.Error, $"[Editor] Source effect '{entry.SourceRelativePath}' could not be compiled: {error.Message}");
+        _compileLog.Failed(entry.SourceRelativePath, entry.CompiledSaveStamp, error.Message, entry.LastGood != null);
+    }
+
+    private long SaveStamp(Entry entry)
+    {
+        long stamp = ShaderCompileLog.SaveStamp(new[] { Path.Combine(ProjectRoot, entry.SourceRelativePath) });
+        for (int i = 0; i < entry.Sources.Count; i++)
+        {
+            stamp = Math.Max(stamp, ShaderCompileLog.SaveStamp(new[] { Path.Combine(ProjectRoot, entry.Sources[i]) }));
+        }
+
+        return stamp;
+    }
+
     private void Report(Entry entry, ProjectEffectCompileResult result)
     {
         if (result.Succeeded)
         {
+            _compileLog.Succeeded(entry.SourceRelativePath);
             _report(LogVerbosity.Info, $"[Editor] Source effect '{entry.SourceRelativePath}' compiled to '{result.CachePath}'.");
             if (!string.IsNullOrWhiteSpace(result.Logs))
             {
@@ -236,6 +263,8 @@ internal sealed class ProjectEffectSet : IDisposable
         }
 
         _report(LogVerbosity.Error, $"[Editor] Source effect '{entry.SourceRelativePath}' failed to compile; the previous derived file is kept: {result.Logs}");
+        _compileLog.Failed(entry.SourceRelativePath, entry.CompiledSaveStamp, result.Logs,
+            entry.LastGood != null || File.Exists(result.CachePath));
     }
 
     private static bool Lists(IReadOnlyList<string> sources, string path)
