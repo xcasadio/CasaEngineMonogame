@@ -12,7 +12,7 @@ Change approuvé par le coordinateur le 2026-12-25. Tests ciblés par tâche ; c
 
 ## 3. Démo et documentation
 
-- [ ] ⏳ 3.1 Un état 7 dans `ParticleModulesDemo` (deux émetteurs qui tournent, l'un en `local`, l'autre en `world`) et un `.particle` d'exemple. Validation : démo lancée et capturée ; reste 🧪 jusqu'à la recette de l'auteur.
+- [ ] 🧪 3.1 Un état 7 dans `ParticleModulesDemo` (deux émetteurs qui tournent, l'un en `local`, l'autre en `world`) et un `.particle` d'exemple. Validation : démo lancée et capturée ; reste 🧪 jusqu'à la recette de l'auteur. Lancée et capturée le 2026-12-25 (deux instants) ; attend la recette de l'auteur.
 - [ ] ⏳ 3.2 Documents de « Documentation Impact ». Validation : contrôles de `Tools/check-docs.sh` et `openspec validate add-particle-directional-force --strict`.
 
 ## Workflow follow-up

@@ -17,7 +17,8 @@ namespace CasaEngine.Demos.Demos;
 /// take light away from a light background, with a colour that differs per channel. States 2 and 3 are the forces
 /// (<see cref="ParticleForce"/>, ADR-0439): the ones that accelerate, then the ones that move. State 4 is the rotation of mesh
 /// particles (ADR-0408): a tumble that the ground slows down, a model along its velocity, a model facing the camera. State 5 is
-/// the stretched billboard and state 6 the ribbon behind each particle (<see cref="ParticleTrailModule"/>, ADR-0409).
+/// the stretched billboard and state 6 the ribbon behind each particle (<see cref="ParticleTrailModule"/>, ADR-0409). State 7 is
+/// the directional force (ADR-0464) in two emitters that turn: in their axes, then in those of the world.
 /// </summary>
 /// <remarks>
 /// <c>CASAENGINE_PARTICLE_MODULES_STATE=&lt;state number&gt;</c> starts the demo in that state, for a capture
@@ -70,9 +71,18 @@ public sealed class ParticleModulesDemo : Demo
             demo.Play(new Vector3(-1.7f, 0f, 0f), CreateComets());
             demo.Play(new Vector3(1.6f, 1.1f, 0f), CreateOrbitRibbon());
         }),
+        new("directional force in emitters that turn: in their axes on the left, in the world on the right", DarkBackground, demo =>
+        {
+            demo._turning.Add(demo.Play(new Vector3(-1.7f, 1.3f, 0f), CreateJets()));
+            demo._turning.Add(demo.Play(new Vector3(1.2f, 0.4f, 0f), CreateWind()));
+        }),
     };
 
+    private const float TurnsPerSecond = 0.25f;
+
     private readonly List<Entity> _entities = new();
+    private readonly List<Entity> _turning = new();
+    private float _turn;
     private CasaEngineGame? _game;
     private int _state;
 
@@ -82,7 +92,8 @@ public sealed class ParticleModulesDemo : Demo
         "The modules of a particle emitter, one state each. The subtractive blend takes light away from what is behind the " +
         "particles, for a dark smoke or a shadow that a normal blend cannot give. The forces pull, turn, spread or gather the " +
         "particles around a centre or an axis. Mesh particles tumble, follow their path or face the camera. Stretched billboards " +
-        "draw rain and speed lines, and a ribbon shows where each particle passed.";
+        "draw rain and speed lines, and a ribbon shows where each particle passed. A directional force pushes like a jet that " +
+        "turns with its emitter, or like a wind that does not.";
 
     public override IReadOnlyList<DemoControl> Controls { get; } = new[]
     {
@@ -97,6 +108,7 @@ public sealed class ParticleModulesDemo : Demo
         "Mesh rotation: the debris tumble slower after each bounce and rest without turning; each dart points where it goes.",
         "Stretched billboards: each drop is as long as its speed; the lines are bright at the front and fade at the back.",
         "Ribbons: the tail of a comet ends after half a second and outlives it; the orbiting one stays vertical and tapers.",
+        "Directional force: both emitters turn; the jet on the left sweeps around, the sparks on the right always leave to the right.",
     };
 
     public override string DocumentationPath => "docs/engine/particle-system-features.md";
@@ -119,11 +131,18 @@ public sealed class ParticleModulesDemo : Demo
         {
             SelectState((_state + 1) % States.Length);
         }
+
+        _turn = (_turn + (float)gameTime.ElapsedGameTime.TotalSeconds * TurnsPerSecond) % 1f;
+        foreach (Entity entity in _turning)
+        {
+            entity.RootComponent.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.Backward, _turn * MathHelper.TwoPi);
+        }
     }
 
     public override void Clean()
     {
         _entities.Clear();
+        _turning.Clear();
         _game = null;
     }
 
@@ -137,6 +156,7 @@ public sealed class ParticleModulesDemo : Demo
         }
 
         _entities.Clear();
+        _turning.Clear();
 
         // A plain background and a white ambient light: the colours on screen are the ones of the particles.
         WorldEnvironmentSettings environment = world.EnvironmentSettings;
@@ -430,6 +450,41 @@ public sealed class ParticleModulesDemo : Demo
             DieWithParticle = false,
             DrawParticle = false,
         };
+        return emitter;
+    }
+
+    /// <summary>A jet in the axes of its emitter: the emitter turns, so the sparks already born bend with it.</summary>
+    private static ParticleEmitterDefinition CreateJets()
+    {
+        ParticleEmitterDefinition emitter = CreateSpark("Jets", new Color(255, 190, 90), 110f, 1.1f, 0.14f);
+        emitter.Shape.ShapeType = ParticleShapeType.Sphere;
+        emitter.Shape.Radius = 0.04f;
+        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.Simulation.Forces.Add(new ParticleForce
+        {
+            Type = ParticleForceType.Directional,
+            Axis = Vector3.Right,
+            Strength = new FloatRange(1.8f, 2.2f),
+        });
+        return emitter;
+    }
+
+    /// <summary>A wind of the world that rises over the life, on sparks born from an arc that turns with its emitter.</summary>
+    private static ParticleEmitterDefinition CreateWind()
+    {
+        ParticleEmitterDefinition emitter = CreateSpark("Wind", new Color(130, 210, 255), 90f, 1.6f, 0.16f);
+        emitter.Shape.ShapeType = ParticleShapeType.Circle;
+        emitter.Shape.Radius = 0.3f;
+        emitter.Shape.ArcDegrees = 200f;
+        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.Simulation.Forces.Add(new ParticleForce
+        {
+            Type = ParticleForceType.Directional,
+            Axis = new Vector3(1f, 0.6f, 0f),
+            Space = ParticleSimulationSpace.World,
+            Strength = FloatRange.Constant(2.4f),
+            OverLifetime = FloatCurve.FadeIn(),
+        });
         return emitter;
     }
 

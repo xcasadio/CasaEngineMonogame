@@ -5551,6 +5551,12 @@
       "asset_type": "particle"
     },
     {
+      "id": "6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7a0d",
+      "name": "Wind_Directional",
+      "file_name": "Particles\\Wind_Directional.particle",
+      "asset_type": "particle"
+    },
+    {
       "id": "6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7a03",
       "name": "Ring_Orbit",
       "file_name": "Particles\\Ring_Orbit.particle",
