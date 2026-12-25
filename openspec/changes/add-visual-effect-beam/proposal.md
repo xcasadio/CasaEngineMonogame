@@ -16,7 +16,7 @@ Aucun élément de `.vfx` ne relie deux points. Un arc électrique entre deux ma
 - **Un écart latéral aléatoire** de ses points intérieurs. La forme change à intervalle régulier, d'un coup (l'arc électrique) ou en douceur, et peut défiler d'un bout à l'autre (le frémissement). Sans écart, c'est un rayon droit.
 - **Une longueur visible animée**, piste de 0 à 1 : le faisceau se dessine depuis son premier bout.
 - **Des branches** facultatives, qui partent du faisceau.
-- **Une case d'atlas tirée par segment**, facultative.
+- **Une texture étirée, posée par segment, ou répétée à une longueur donnée** (`tile`), que la piste `uv_offset`, déjà présente pour les maillages, fait défiler le long du faisceau.
 - **Une graine tirée à chaque lancer**, facultative, pour tout l'effet : `random_seed`.
 - **Format** : version 13 de `.vfx`.
 - **Éditeur** : ajout, réglages, annulation, sauvegarde et aperçu.
@@ -36,6 +36,7 @@ Aucun élément de `.vfx` ne relie deux points. Un arc électrique entre deux ma
 
 - Un faisceau qui s'arrête sur un obstacle, ou qui éclaire la scène.
 - Plus d'un niveau de branches.
+- Une case d'atlas tirée par segment : un jeu met ses dessins bout à bout dans une bande de texture, répétée et défilée.
 - Un faisceau courbe ou lissé, et l'effacement depuis le premier bout.
 - Une largeur animée dans le temps : `opacity` et `color` couvrent l'extinction.
 
@@ -44,6 +45,10 @@ Aucun élément de `.vfx` ne relie deux points. Un arc électrique entre deux ma
 - Le trajet entre deux ancres (ADR-0411) est fusionné : le faisceau reprend sa clé `end_anchor`, son lecteur et son éditeur.
 - La version 13 est celle que le coordinateur a réservée aux particules et aux rayons ; les captures prennent la 14.
 - Le chantier des captures (`feat/effect-captures`) ajoute aussi des éléments et des clés au `.vfx`. Conflits probables, tous additifs : `VisualEffectElementType` et `IsAllowed` dans `VisualEffectElements.cs`, `CurrentVersion` dans `VisualEffectAsset.cs`, le choix de la version et le `switch` des types dans `VisualEffectAssetJsonSerializer.cs`, les `switch` de `VisualEffectValidator.cs`, `VisualEffectRuntime.Build` et la barre « Add » de `VisualEffectAssetInspectorPanel.cs`. Pour les limiter, la géométrie et le dessin du faisceau vivent dans des fichiers neufs.
+- **Ordre des versions 13 et 14**, à respecter dans la seconde branche fusionnée :
+  1. `CurrentVersion` vaut 14 dès que les captures sont là : le faisceau ne le ramène pas à 13.
+  2. À l'écriture, la dernière condition remplie l'emporte (`VisualEffectAssetJsonSerializer.cs:40`) : le bloc de la version 13 précède celui de la 14. Sinon, un fichier qui a les deux serait écrit en 13, et ses captures refusées à la lecture.
+  3. Un test enregistre puis relit un fichier qui a un `beam` et une capture.
 
 ## Capabilities
 
@@ -57,8 +62,8 @@ Aucune.
 
 ## Impact
 
-- **Runtime** : `VisualEffectElements.cs`, `VisualEffectAsset.cs`, `VisualEffectRuntime.cs`, `VisualEffectValidator.cs`, `VisualEffectAssetJsonSerializer.cs`, `EffectElementRenderState.cs`, `CutsceneDirector.cs` (source des graines), `ParticleEffectAssetJsonSerializer.cs` (lecture des courbes et dégradés ouverte à l'assembly) ; nouveaux fichiers pour les données, la forme et le composant du faisceau.
-- **Éditeur** : `VisualEffectAssetInspectorPanel.cs`, `VisualEffectAssetEditing.cs`, `VisualEffectPreviewPlayback.cs`, `VisualEffectPreviewAssessment.cs`, `VisualEffectPreviewViewport.cs`, `ParticleAssetInspectorPanel.cs` (éditeurs de courbe et de dégradé partagés).
+- **Runtime** : `VisualEffectElements.cs`, `VisualEffectAsset.cs`, `VisualEffectRuntime.cs`, `VisualEffectValidator.cs`, `VisualEffectAssetJsonSerializer.cs`, `EffectElementRenderState.cs`, `CutsceneDirector.cs` (source des graines), `ParticleRendererComponent.cs` et `ParticleRenderPacket.cs` (texture répétée), `ParticleEffectAssetJsonSerializer.cs` (lecture des courbes et dégradés ouverte à l'assembly) ; nouveaux fichiers pour les données, la forme et le composant du faisceau.
+- **Éditeur** : `VisualEffectAssetInspectorPanel.cs`, `VisualEffectAssetEditing.cs`, `VisualEffectPreviewPlayback.cs`, `VisualEffectPreviewAssessment.cs`, `VisualEffectPreviewViewport.cs`, l'aperçu de cutscene (graine du fichier), `ParticleAssetInspectorPanel.cs` (éditeurs de courbe et de dégradé partagés).
 - **Tests** : `CasaEngine.Tests/Effects/`, `CasaEngine.Tests/EditorServices/Effects/`, `CasaEngine.Tests/Editor/Inspector/`.
 
 ## Documentation Impact

@@ -2,7 +2,7 @@
 
 ### Requirement: Faisceau entre deux ancres
 
-Un `.vfx` SHALL accepter un élément `beam`, dessiné comme un ruban face à la caméra entre `anchor` et `end_anchor`. Les deux ancres SHALL pouvoir viser deux os d'une même entité. Les bouts du faisceau MUST être aux positions de ses ancres à chaque pas, et entre ces positions, interpolées, sur une horloge de rendu.
+Un `.vfx` SHALL accepter un élément `beam`, dessiné comme un ruban face à la caméra entre `anchor` et `end_anchor`. Les deux ancres SHALL pouvoir viser deux os d'une même entité. Les bouts du faisceau MUST être aux positions de ses ancres à chaque pas, chacune selon son `follow`, et entre ces positions, interpolées, sur une horloge de rendu.
 
 Source : ADR-0416 ; ADR-0411 ; ADR-0378
 
@@ -28,7 +28,7 @@ Source : ADR-0416 ; ADR-0411 ; ADR-0378
 
 ### Requirement: Écart latéral
 
-Les points intérieurs SHALL être écartés de la ligne d'au plus `jitter` mètres, et tirés de nouveau toutes les `jitter_interval_seconds` secondes, ou jamais pour 0. Les deux bouts MUST rester sur leurs ancres. La même graine et le même instant MUST donner la même forme, quelle que soit la cadence des mises à jour.
+Les points intérieurs SHALL être écartés de la ligne d'au plus `jitter` mètres, et tirés de nouveau toutes les `jitter_interval_seconds` secondes, ou jamais pour 0. Les deux bouts MUST rester sur leurs ancres. La même graine et le même instant de l'effet MUST donner la même forme, quelle que soit la cadence des mises à jour.
 
 Source : ADR-0416
 
@@ -41,6 +41,11 @@ Source : ADR-0416
 
 - **WHEN** `jitter_smooth` est faux et `jitter_interval_seconds` vaut 0,1
 - **THEN** la forme ne change pas entre deux tirages, et change entière à chaque dixième de seconde
+
+#### Scenario: Départ entre deux pas
+
+- **WHEN** un faisceau dont `start_seconds` vaut 0,1 est joué à 15 pas par seconde, à 60 pas par seconde et au temps du monde
+- **THEN** à l'instant 0,2 s de l'effet, les trois formes sont identiques
 
 #### Scenario: Retour arrière
 
@@ -60,13 +65,13 @@ Source : ADR-0416
 
 #### Scenario: Frémissement qui descend
 
-- **WHEN** `jitter_scroll_speed` vaut 1 et que le premier bout est en haut
+- **WHEN** `jitter_scroll_speed` vaut 1, `jitter_interval_seconds` vaut 0 et le premier bout est en haut
 - **THEN** un pli situé au quart du faisceau est à sa moitié un quart de seconde plus tard, avec le même écart
 
 #### Scenario: Logique lente
 
 - **WHEN** la logique avance à 15 pas par seconde et l'affichage à 60 images par seconde
-- **THEN** la forme continue change à chaque image, et non à chaque pas
+- **THEN** la forme continue change à chaque image, et non à chaque pas, dernier intervalle de l'élément compris
 
 ### Requirement: Longueur visible
 
@@ -83,6 +88,11 @@ Source : ADR-0416
 
 - **WHEN** la partie visible s'arrête avant le départ d'une branche
 - **THEN** cette branche n'est pas dessinée ; elle pousse une fois son départ découvert, et elle est entière quand la piste vaut 1
+
+#### Scenario: Valeur multipliée
+
+- **WHEN** la piste vaut 1 et son `scale_by` vaut 3
+- **THEN** le faisceau est entier, sans rien au-delà de son second bout
 
 #### Scenario: Valeur hors bornes
 
@@ -102,7 +112,7 @@ Source : ADR-0416 ; ADR-0397
 
 ### Requirement: Branches
 
-Un faisceau SHALL accepter de 1 à 8 branches, chacune partant de la ligne dessinée, entre le premier et le dernier point intérieurs, et s'amincissant jusqu'à une largeur nulle. Elles SHALL changer avec la forme, d'un coup ou en douceur comme elle.
+Un faisceau SHALL accepter de 1 à 8 branches, chacune partant de la ligne dessinée, entre le premier et le dernier point intérieurs, et s'amincissant jusqu'à une largeur nulle. Elles SHALL changer avec la forme, d'un coup ou en douceur comme elle. Le départ d'une branche MUST rester à sa part de longueur quand la forme défile.
 
 Source : ADR-0416
 
@@ -113,23 +123,28 @@ Source : ADR-0416
 
 #### Scenario: Branches d'une forme continue
 
-- **WHEN** `jitter_smooth` est vrai
+- **WHEN** `jitter_smooth` est vrai et que la forme défile
 - **THEN** le départ de chaque branche reste sur la ligne à chaque image, et aucune branche ne saute
 
-### Requirement: Case de texture par segment
+### Requirement: Texture le long du faisceau
 
-Avec `texture_cells`, chaque segment SHALL montrer une case de l'atlas, tirée de la graine et du numéro du segment, puis tirée de nouveau toutes les `interval_seconds` secondes, ou jamais pour 0. `texture_cells` SHALL être refusé sans texture ou sans `repeat_per_segment`.
+La texture SHALL être étirée une fois sur le faisceau (`stretch`), posée sur chaque segment (`repeat_per_segment`) ou répétée tous les `texture_tile_length` mètres (`tile`). La piste `uv_offset` SHALL la décaler le long du faisceau, sans borne, et la répéter.
 
-Source : ADR-0416
+Source : ADR-0416 ; ADR-0414
 
-#### Scenario: Atlas de quatre cases
+#### Scenario: Bande répétée
 
-- **WHEN** `columns` et `rows` valent 2 et le faisceau a 16 segments
-- **THEN** chaque segment montre une seule des quatre cases, et la même graine donne les mêmes cases
+- **WHEN** un faisceau de 6 mètres porte une texture en `tile` avec `texture_tile_length` à 2
+- **THEN** la texture entière est dessinée trois fois, bout à bout
+
+#### Scenario: Bande qui défile
+
+- **WHEN** la piste `uv_offset` va de (0, 0) à (-2, 0) en une seconde
+- **THEN** le dessin avance de deux textures vers le second bout, sans trou ni saut
 
 ### Requirement: Graine tirée à chaque lancer
 
-Un `.vfx` SHALL accepter `random_seed`, faux par défaut. Vrai, chaque lancer sans paramètre `seed` SHALL prendre une graine neuve, pour tout l'effet. Un lancer qui donne `seed` MUST la garder. L'aperçu de l'éditeur MUST garder la graine du fichier.
+Un `.vfx` SHALL accepter `random_seed`, faux par défaut. Vrai, chaque lancer sans paramètre `seed` SHALL prendre une graine neuve, pour tout l'effet. Un lancer qui donne un `seed` valide MUST la garder, et l'emporter sur `random_seed`. Toute graine tirée MUST pouvoir être redonnée par le paramètre `seed` sans changer de valeur. L'aperçu d'effet et l'aperçu de cutscene MUST garder la graine du fichier.
 
 Source : ADR-0416 ; `CasaEngine/Framework/Effects/VisualEffectRuntime.cs`
 
@@ -138,10 +153,20 @@ Source : ADR-0416 ; `CasaEngine/Framework/Effects/VisualEffectRuntime.cs`
 - **WHEN** un effet avec `random_seed` est lancé dix fois de suite sans paramètre `seed`
 - **THEN** les dix faisceaux ont des formes différentes, et chacun est rejoué à l'identique avec la graine que son lancer a donnée
 
+#### Scenario: Graines extrêmes
+
+- **WHEN** la source des graines donne la plus petite, puis la plus grande graine possible
+- **THEN** chaque lancer rejoué avec la graine lue a la même forme
+
+#### Scenario: Paramètre invalide
+
+- **WHEN** un effet avec `random_seed` est lancé avec un `seed` négatif
+- **THEN** une graine neuve est tirée
+
 #### Scenario: Aperçu
 
-- **WHEN** l'utilisateur relance l'aperçu d'un effet avec `random_seed`
-- **THEN** l'aperçu montre la même forme
+- **WHEN** l'utilisateur relance l'aperçu d'un effet avec `random_seed`, ou cherche un instant dans une cutscene qui le joue
+- **THEN** l'aperçu montre la même forme, pour une graine de fichier au-delà de 2^24 aussi
 
 ### Requirement: Coût, format et édition du faisceau
 
@@ -153,6 +178,11 @@ Source : ADR-0416 ; `CasaEngine/Framework/Effects/Serialization/VisualEffectAsse
 
 - **WHEN** l'utilisateur ajoute un `beam` puis règle son second bout
 - **THEN** l'aperçu le montre, et deux annulations rendent l'asset d'avant l'ajout
+
+#### Scenario: Boîte du faisceau
+
+- **WHEN** un faisceau de 0,1 mètre, puis un de 10 mètres, est dessiné avec un écart de 0,4 mètre, huit branches et un défilement
+- **THEN** tout sommet dessiné est dans la boîte de l'élément
 
 #### Scenario: Faisceau dans la vue
 
