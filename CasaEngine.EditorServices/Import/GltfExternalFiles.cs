@@ -89,7 +89,8 @@ internal static class GltfExternalFiles
                 }
                 else if (!content.StartsWith(PngSignature) && content is not [0xFF, 0xD8, ..] && UnsupportedFormat(content) == null)
                 {
-                    AddOnce(notImages, named, name, "is not an image");
+                    string? other = OtherImageFormat(content, name);
+                    AddOnce(notImages, named, name, other == null ? "is not an image" : NotSupported(other));
                 }
             }
         }
@@ -129,7 +130,7 @@ internal static class GltfExternalFiles
                     .ToList();
                 if (cited.Count > 0 && cited.All(name => name != null && UnsupportedFormat(name, directory) != null))
                 {
-                    AddOnce(unsupported, named, cited[0]!, $"is a {UnsupportedFormat(cited[0]!, directory)} image, which is not supported");
+                    AddOnce(unsupported, named, cited[0]!, NotSupported(UnsupportedFormat(cited[0]!, directory)!));
                 }
             }
         }
@@ -140,6 +141,24 @@ internal static class GltfExternalFiles
         }
 
         return unsupported;
+    }
+
+    private static string NotSupported(string format) => $"is a {format} image, which is not supported";
+
+    // The image formats that neither glTF nor an extension of it allows. A TGA file starts with no signature.
+    private static string? OtherImageFormat(ReadOnlySpan<byte> content, string name)
+    {
+        if (content.StartsWith("GIF87a"u8) || content.StartsWith("GIF89a"u8))
+        {
+            return "GIF";
+        }
+
+        if (content.StartsWith("BM"u8))
+        {
+            return "BMP";
+        }
+
+        return name.EndsWith(".tga", StringComparison.OrdinalIgnoreCase) ? "TGA" : null;
     }
 
     private static string? UnsupportedFormat(string name, string directory)
@@ -231,7 +250,12 @@ internal static class GltfExternalFiles
             return HasJpegEnd(content) ? null : "is truncated";
         }
 
-        return UnsupportedFormat(content) != null ? null : "is not a PNG or JPEG image";
+        if (UnsupportedFormat(content) != null)
+        {
+            return null;
+        }
+
+        return OtherImageFormat(content, name) is { } other ? NotSupported(other) : "is not a PNG or JPEG image";
     }
 
     private static string? CheckPath(string name, string directory, out string path)

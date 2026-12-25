@@ -85,12 +85,14 @@ public static class EditorAssetImportService
             if (riggedModel == null)
             {
                 // Whatever the reader's reason. It names the file it read, which is the temporary .glb of a converted source.
-                if (!RefuseModelImport(sourceFilePath, GltfExternalFiles.FindUnsupported(sourceFilePath)))
+                string reason = ReadReason(readErrors).Replace(readFilePath, sourceFilePath);
+                List<string> images = reason == InvalidImageReason ? GltfExternalFiles.FindNotImages(sourceFilePath) : [];
+                if (images.Count == 0 && IsTextureReason(reason))
                 {
-                    string reason = ReadReason(readErrors).Replace(readFilePath, sourceFilePath);
-                    List<string> images = reason == InvalidImageReason ? GltfExternalFiles.FindNotImages(sourceFilePath) : [];
-                    RefuseModelImport(sourceFilePath, images.Count > 0 ? images : [reason]);
+                    images = GltfExternalFiles.FindUnsupported(sourceFilePath);
                 }
+
+                RefuseModelImport(sourceFilePath, images.Count > 0 ? images : [reason]);
 
                 return catalogChanged;
             }
@@ -131,6 +133,20 @@ public static class EditorAssetImportService
                 TryDeleteFile(temporaryGlbPath);
             }
         }
+    }
+
+    // Whether the reader refuses for a texture, so that an image it does not support is the cause and is named instead of the
+    // reason. A file may hold such an image and be refused for something else.
+    private static bool IsTextureReason(string reason)
+    {
+        if (reason == InvalidImageReason || reason.Contains("texture image is missing or empty", StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        return reason.Contains("'EXT_texture_webp'", StringComparison.Ordinal)
+               || reason.Contains("'KHR_texture_basisu'", StringComparison.Ordinal)
+               || reason.Contains("'MSFT_texture_dds'", StringComparison.Ordinal);
     }
 
     // Records why nothing is imported from this source, for the caller to take its copy back; false with nothing to say.
