@@ -149,7 +149,8 @@ public sealed class FileReplacement
     private void WriteList()
     {
         var kept = _files.Append(_records).Append(_catalog).OfType<Item>()
-            .Select(item => $"{Path.GetFileNameWithoutExtension(item.After)}\t{Path.GetRelativePath(_projectDirectory, item.Path)}")
+            // "added": the file did not exist, there is no .old copy and putting it back means removing it.
+            .Select(item => $"{Path.GetFileNameWithoutExtension(item.After)}\t{Path.GetRelativePath(_projectDirectory, item.Path)}{(item.Before == null ? "\tadded" : string.Empty)}")
             .ToList();
         if (kept.Count > 0)
         {
@@ -426,6 +427,7 @@ public sealed class FileReplacement
         for (int i = done - 1; i >= 0; i--)
         {
             var write = writes[i];
+            string? staged = null;
             try
             {
                 if (write.Previous == null)
@@ -434,7 +436,7 @@ public sealed class FileReplacement
                 }
                 else
                 {
-                    string staged = $"{write.Path}.{Guid.NewGuid():N}.reimport-tmp";
+                    staged = $"{write.Path}.{Guid.NewGuid():N}.reimport-tmp";
                     File.WriteAllBytes(staged, write.Previous);
                     File.Move(staged, write.Path, true);
                 }
@@ -444,10 +446,27 @@ public sealed class FileReplacement
                 stuck.Add(write.PreviousCopy == null
                     ? $"'{write.Path}' (added): {exception.Message}"
                     : $"'{write.Path}', saved as '{write.PreviousCopy}': {exception.Message}");
+                // What could not take its place is not left beside the file: the kept copy holds it.
+                if (staged != null)
+                {
+                    TryDelete(staged);
+                }
             }
         }
 
         return stuck;
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Left behind: the refusal already names the file.
+        }
     }
 
     private static byte[]? ReadKept(Item item, bool forward)

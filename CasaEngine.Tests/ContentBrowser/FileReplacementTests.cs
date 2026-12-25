@@ -193,6 +193,45 @@ public sealed class FileReplacementTests : IDisposable
         Assert.False(replacement!.HasChanges);
     }
 
+    [Fact]
+    public void TheListOfCopies_MarksTheAddedFiles()
+    {
+        var added = Added("new.material");
+
+        Assert.True(Apply(out _, out var error, Record(added.Id), added), error);
+
+        var lines = File.ReadAllLines(Path.Combine(Assert.Single(KeptFolders()), "files.txt"));
+        Assert.EndsWith("\tadded", Assert.Single(lines, line => line.Contains("new.material")));
+        Assert.DoesNotContain("added", Assert.Single(lines, line => line.Contains("a.material")));
+    }
+
+    [Fact]
+    public void AFileThatCannotBePutBack_LeavesNoTemporaryBesideIt()
+    {
+        var held = new List<FileStream>();
+        FileReplacement.BeforeExchange = path =>
+        {
+            // b.material comes after a.material: holding both makes its write and the putting back of a.material fail.
+            if (Path.GetFileName(path) == "b.material")
+            {
+                held.Add(new FileStream(Full("a.material"), FileMode.Open, FileAccess.Read, FileShare.Read));
+                held.Add(new FileStream(Full("b.material"), FileMode.Open, FileAccess.Read, FileShare.Read));
+            }
+        };
+        try
+        {
+            Assert.False(Apply(out _, out var error, Record(Guid.NewGuid())));
+            Assert.Contains("could not be put back", error);
+        }
+        finally
+        {
+            FileReplacement.BeforeExchange = null;
+            held.ForEach(stream => stream.Dispose());
+        }
+
+        Assert.Empty(Directory.GetFiles(_project, "*.reimport-tmp", SearchOption.AllDirectories));
+    }
+
     private bool Apply(out FileReplacement? replacement, out string? error, ImportSourceRecord record, AssetInfo? added = null)
     {
         var files = new List<FileContent>
