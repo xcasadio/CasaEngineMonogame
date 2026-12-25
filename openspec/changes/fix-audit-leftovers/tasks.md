@@ -17,7 +17,7 @@ Les voies A à I sont parallélisables : aucun fichier commun, sauf `tasks.md` e
 
 ## 3. Voie C : entrée
 
-- [ ] ⏳ 3.1 S04-D1, molette et changement de cible. Test : `InputRouterTests`, molette tournée hors de la vue puis retour : delta nul ; même cas pour le repli. Docs : `docs/engine/input.md`, `docs/architecture/input.md`. Commit : `fix(input): forget the wheel state of a target the pointer left`
+- [x] ✅ 3.1 S04-D1, molette et changement de cible. Test : `InputRouterTests`, molette tournée hors de la vue puis retour : delta nul ; même cas pour le repli. Docs : `docs/engine/input.md`, `docs/architecture/input.md`. Commit : `fix(input): forget the wheel state of a target the pointer left`
 
 ## 4. Voie D : volumes de collision
 

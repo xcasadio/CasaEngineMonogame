@@ -28,8 +28,10 @@ public sealed class InputRouter
     private readonly ViewManager _viewManager;
     private readonly Dictionary<PlayerIndex, ViewId> _playerViews = new();
     private readonly Dictionary<ViewId, ViewInputRegistration> _viewInputs = new();
-    private readonly Dictionary<ViewId, MouseState> _previousMouseStatesByView = new();
-    private MouseState? _previousFallbackMouseState;
+    // The mouse state of the last target only (ViewId.Empty is the fallback): the wheel turned while another target had the
+    // pointer is never given to a target that comes back.
+    private ViewId _previousTargetViewId = ViewId.Empty;
+    private MouseState? _previousTargetMouseState;
     private ViewInputRegistration _fallbackInput;
 
     public ViewId CurrentTargetViewId { get; private set; } = ViewId.Empty;
@@ -104,7 +106,10 @@ public sealed class InputRouter
             UIPointerCaptureViewId = ViewId.Empty;
         }
 
-        _previousMouseStatesByView.Remove(viewId);
+        if (_previousTargetViewId == viewId)
+        {
+            _previousTargetMouseState = null;
+        }
     }
 
     public void SetKeyboardFocus(ViewId viewId)
@@ -165,11 +170,12 @@ public sealed class InputRouter
                 var snapshot = _fallbackInput.WindowInputSource.GetSnapshot();
                 var keyboardState = snapshot.KeyboardState;
                 var mouseState = snapshot.MouseState;
-                context = CreateInputContext(ViewId.Empty, snapshot.FrameId, keyboardState, mouseState, Rectangle.Empty, CurrentRoutingState, isFallback: true);
+                context = CreateInputContext(ViewId.Empty, snapshot.FrameId, keyboardState, mouseState, Rectangle.Empty, CurrentRoutingState);
                 CurrentInputContext = context;
                 return true;
             }
 
+            _previousTargetMouseState = null;
             CurrentRoutingState = InputRoutingState.Empty;
             CurrentInputContext = ViewInputContext.Empty;
             context = ViewInputContext.Empty;
@@ -178,6 +184,7 @@ public sealed class InputRouter
 
         if (!_viewInputs.TryGetValue(targetView.Id, out var registration))
         {
+            _previousTargetMouseState = null;
             CurrentTargetViewId = ViewId.Empty;
             CurrentInputContext = ViewInputContext.Empty;
             context = ViewInputContext.Empty;
@@ -195,7 +202,7 @@ public sealed class InputRouter
         var screenBounds = GetScreenBounds(targetView);
         var routedMouseState = CreateLocalMouseState(screenMouseState, targetView, screenBounds);
         context = CreateInputContext(
-            targetView.Id, routedSnapshot.FrameId, routedKeyboardState, routedMouseState, screenBounds, routingState, isFallback: false,
+            targetView.Id, routedSnapshot.FrameId, routedKeyboardState, routedMouseState, screenBounds, routingState,
             screenPosition: screenMouseState.Position);
         CurrentInputContext = context;
         return true;
@@ -208,14 +215,11 @@ public sealed class InputRouter
         MouseState mouseState,
         Rectangle screenBounds,
         InputRoutingState routingState,
-        bool isFallback,
         Point? screenPosition = null)
     {
-        var previousMouseState = isFallback
-            ? _previousFallbackMouseState ?? mouseState
-            : _previousMouseStatesByView.TryGetValue(viewId, out var previousState)
-                ? previousState
-                : mouseState;
+        var previousMouseState = _previousTargetViewId == viewId && _previousTargetMouseState is { } previousState
+            ? previousState
+            : mouseState;
 
         var localPosition = mouseState.Position;
         // A buffered view (ADR-0087) gives local positions in virtual pixels: its caller passes the window position.
@@ -235,14 +239,8 @@ public sealed class InputRouter
             mouseState.HorizontalScrollWheelValue - previousMouseState.HorizontalScrollWheelValue,
             routingState);
 
-        if (isFallback)
-        {
-            _previousFallbackMouseState = mouseState;
-        }
-        else
-        {
-            _previousMouseStatesByView[viewId] = mouseState;
-        }
+        _previousTargetViewId = viewId;
+        _previousTargetMouseState = mouseState;
 
         return context;
     }
