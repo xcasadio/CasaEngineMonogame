@@ -346,8 +346,11 @@ public class FirstScreenTests
 
         public UIViewMetrics Metrics { get; private set; } = new(new Point(1, 1), new Point(1, 1), 1.0f, Rectangle.Empty);
 
+        public int Updates { get; private set; }
+
         public void Update(GameTime gameTime)
         {
+            Updates++;
         }
 
         public void Draw()

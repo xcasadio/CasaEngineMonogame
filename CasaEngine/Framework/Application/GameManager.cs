@@ -297,6 +297,20 @@ public class GameManager
 
     public void UpdateWorld(GameTime gameTime)
     {
+        bool isReplacedByTheGame = ChangeWorld(gameTime);
+
+        // Paused: the world asked for is loaded and shown, and its time does not move (ADR-0486).
+        if (_game?.SimulationClock.IsFrameHalted == true)
+        {
+            return;
+        }
+
+        AdvanceTime(gameTime, isReplacedByTheGame);
+    }
+
+    /// <summary>Loads or resumes the world asked for. True when the game asked for another one as that one came.</summary>
+    private bool ChangeWorld(GameTime gameTime)
+    {
         if (HasPendingWorldLoad)
         {
             // ADR-0036: a world change starts. Free what nobody holds any more, before the old world is
@@ -399,6 +413,11 @@ public class GameManager
 #endif
         }
 
+        return isReplacedByTheGame;
+    }
+
+    private void AdvanceTime(GameTime gameTime, bool isReplacedByTheGame)
+    {
         float unscaledElapsedTime = GameTimeHelper.ConvertElapsedTimeToSeconds(gameTime);
         _scaledTotalTime += unscaledElapsedTime * TimeScale;
         _frameIndex++;

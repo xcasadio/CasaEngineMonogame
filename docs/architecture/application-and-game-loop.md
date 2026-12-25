@@ -145,7 +145,7 @@ State of `GameManager`: `_currentWorld`, `_worldToLoad` (a file name), `_isNewWo
 2. If `_worldToResume` is set: `ResumePendingWorld` → `ApplyWorldResume` (`SetCurrentWorld`, put the virtual resolution in force, `World.Wake()`, `World.OnScreenResized`, rebuild the views, assign players, `WorldChanged`, `GameInstance.OnWorldResumed`, `WorldResumed`).
 3. If `_worldToLoad` is set: look it up with `AssetCatalog.GetByFileName`; under a policy that refuses demo worlds, read the `demo_world` key without loading the file (`IsDemoWorldFile`) and refuse; otherwise clear the current world, throw when the name is unknown ([D3](../audits/retrodoc-review-application-and-game-loop.md)), `AssetContentManager.LoadCopy<World>`, `SetCurrentWorld`.
 4. If `_isNewWorld`: `UseWorldVirtualResolution`, `ViewManager.Clear()`, `World.LoadContent(game)` (which creates the physics context through `PhysicsSystemComponent.GetOrCreateContext`), the view bootstrapper, `SyncPlayerViewAssignments`, `World.BeginPlay()`, `WorldChanged`, `GameInstance.OnWorldLoaded`, `WorldLoaded`, `OpenFirstScreen`, `DiscardLoadTime`. `WorldChanged` and `WorldLoaded` are raised under every policy. Under external view management four steps are skipped: `ViewManager.Clear()`, the view bootstrapper, `OpenFirstScreen` and `DiscardLoadTime`.
-5. The time: `_scaledTotalTime += unscaledElapsed * TimeScale`, `_frameIndex++`, `FrameTime` built by `GameTimeHelper.CreateFrameTime`, then `CurrentWorld?.Update(frameTime)`.
+5. Unless `SimulationClock.IsFrameHalted`, which ends the method here (paused: the world asked for is loaded, its time does not move). The time: `_scaledTotalTime += unscaledElapsed * TimeScale`, `_frameIndex++`, `FrameTime` built by `GameTimeHelper.CreateFrameTime`, then `CurrentWorld?.Update(frameTime)`.
 6. `RebindViewsOfInactiveCameras()`.
 
 `SetCurrentWorld` swaps the `CameraDeactivated` subscription and empties the list of views to rebind. The cameras rule is [ADR-0260](../decisions/0260-a-view-keeps-an-active-camera.md); the sleep and resume rules are [ADR-0293](../decisions/0293-a-world-can-sleep-while-another-plays-and-resume.md) and are explained in [entity-component-lifecycle.md](../engine/entity-component-lifecycle.md).
@@ -191,7 +191,8 @@ Which component takes which value (set in each constructor):
 ```mermaid
 flowchart TD
     A["LoadTimeDiscard.UpdateStarting"] --> B["Window input capture"]
-    B --> C["PreviewUpdate"]
+    B --> K["SimulationClock.BeginFrame"]
+    K --> C["PreviewUpdate"]
     C --> D["UI runtime of every view"]
     D --> E["Window-level UI"]
     E --> F["UpdateWorldUI on each shown world and the current world"]
@@ -202,6 +203,8 @@ flowchart TD
 ```
 
 Step G runs before every game component, so the gameplay scripts of the world run before the physics component, the audio and the overlays; the comments of `ComponentOrder.cs` rely on it ("`GameManager.UpdateWorld` runs before every GameComponent's Update"). Step H is `base.Update(gameTime)` of MonoGame in the standalone game, and the game's own filter and sort (`IUpdateable { Enabled: true }`, `OrderBy(UpdateOrder)`) when `UseExternalViewManagement` is true. How MonoGame sorts in `base.Update` was not read for this document (C1).
+
+`SimulationClock` ([ADR-0486](../decisions/0486-simulation-clock-apart-from-time-scale.md), `Application/SimulationClock.cs`) replaces the `GameTime` of the update: the object of MonoGame while it never paused nor slowed, else its own reused object (real time × speed, zero while paused, the fixed physics step for a step). Its total goes on without a jump. While the frame is halted, steps D, E, F, the world update of G and J are skipped for the game (the views of the editor keep their interface); the components receive the zero time. `PhysicsSystemComponent` calls `PhysicsWorld.Step` for a step at a time scale of 1: a `GameTime` step, counted in ticks, falls just short of `FixedTimeStep` and the accumulator would miss it. The camera occluders of `Draw` advance by the simulated time since the last draw. The reset of `LoadTimeDiscard` also zeroes the time the clock gave to the frame.
 
 ### Draw
 

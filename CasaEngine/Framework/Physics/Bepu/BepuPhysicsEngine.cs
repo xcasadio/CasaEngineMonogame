@@ -766,6 +766,23 @@ public sealed class BepuPhysicsEngine
         }
     }
 
+    /// <summary>
+    /// One step of <see cref="FixedTimeStep"/>, the accumulator untouched; without sub-steps (<see cref="MaxSubSteps"/> 0),
+    /// one step of <paramref name="deltaTime"/> as <see cref="Update"/> does.
+    /// </summary>
+    internal void Step(float deltaTime)
+    {
+        if (MaxSubSteps == 0)
+        {
+            Update(deltaTime);
+            return;
+        }
+
+        _contactBuffer.Clear();
+        Simulation.Timestep(FixedTimeStep);
+        EnforceLinearLocks();
+    }
+
     internal void UpdateContacts()
     {
         EndedFromComponentRemoval.Clear();

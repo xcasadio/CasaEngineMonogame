@@ -25,6 +25,7 @@ Give a game one place to declare what it lets a developer change or read while i
 - An exception of a tool is caught by the registry, logged once for that tool, and returned as an error. `Read` then gives a value of kind `Readout` with the error text.
 - `Unavailable`: a function that returns why the tool cannot be used now, or null.
 - At the end of a session the tools added during it are removed, and the other tools get back the values they had when the session began.
+- Time: `CasaEngineGame.SimulationClock` pauses, steps and slows the game ([application-and-game-loop.md](application-and-game-loop.md)). No debug tool drives it yet; while paused the input and the sound are not frozen yet.
 - `physics.debug_draw`: the physics debug view (`PhysicsDebugViewRendererComponent.DisplayPhysics`), off by default in a game; the editor turns it on. Unavailable before the game is initialized.
 
 ## Prerequisites
