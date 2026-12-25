@@ -385,7 +385,7 @@ public partial class GameEditor
                     panels.Add(new RemotePanelInfo
                     {
                         Id = panel.Id,
-                        Title = EditorRemoteWorldModel.Truncate(panel.Title),
+                        Title = RemoteWorldModel.Truncate(panel.Title),
                         Kind = kind ?? "other",
                         Active = string.Equals(group.ActivePanelId, panel.Id, StringComparison.Ordinal),
                         Modified = modified,

@@ -163,7 +163,7 @@ internal static class EditorRemoteMaterialCommands
                 RequireEditable(host);
                 Entity entity = EditorRemoteReadCommands.RequireEntity(host, call.GetGuid("entity_id"));
                 Guid componentId = call.GetGuid("component_id");
-                if (EditorRemoteWorldModel.FindComponent(entity, componentId) is not StaticModelComponent component)
+                if (RemoteWorldModel.FindComponent(entity, componentId) is not StaticModelComponent component)
                 {
                     throw new RemoteArgumentException($"Component {componentId} is not a static model of entity {entity.Id}.");
                 }

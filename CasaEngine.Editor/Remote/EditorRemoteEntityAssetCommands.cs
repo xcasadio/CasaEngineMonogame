@@ -66,20 +66,20 @@ internal static class EditorRemoteEntityAssetCommands
                 OpenedEntityAsset opened = OpenEntityAsset(call, host);
                 Entity entity = opened.Entity;
                 var components = new List<RemoteComponentSummary>();
-                foreach (EntityComponent component in EditorRemoteWorldModel.EnumerateComponents(entity))
+                foreach (EntityComponent component in RemoteWorldModel.EnumerateComponents(entity))
                 {
-                    components.Add(EditorRemoteWorldModel.DescribeComponent(entity, component, includeProperties: true));
+                    components.Add(RemoteWorldModel.DescribeComponent(entity, component, includeProperties: true));
                 }
 
                 call.Succeed(new
                 {
                     asset_id = opened.Asset.Info.Id,
-                    file = EditorRemoteWorldModel.Truncate(opened.Asset.Info.FileName.Replace('\\', '/')),
+                    file = RemoteWorldModel.Truncate(opened.Asset.Info.FileName.Replace('\\', '/')),
                     modified = host.IsEntityAssetModified(opened.Asset.Info.Id),
                     entity = new
                     {
                         id = entity.Id,
-                        name = EditorRemoteWorldModel.Truncate(entity.Name),
+                        name = RemoteWorldModel.Truncate(entity.Name),
                         components,
                     },
                 });
@@ -103,7 +103,7 @@ internal static class EditorRemoteEntityAssetCommands
 
                 bool changed = EditorWorldOperations.SetProperty(
                     opened.Context,
-                    $"Edit {EditorRemoteWorldModel.GetTypeName(component)} {property.DisplayName}",
+                    $"Edit {RemoteWorldModel.GetTypeName(component)} {property.DisplayName}",
                     component,
                     property,
                     value);
@@ -253,6 +253,6 @@ internal static class EditorRemoteEntityAssetCommands
     }
 
     private static EntityComponent RequireComponent(Entity entity, Guid id)
-        => EditorRemoteWorldModel.FindComponent(entity, id)
+        => RemoteWorldModel.FindComponent(entity, id)
             ?? throw new RemoteRefusedException(RemoteErrorReasons.NotFound, $"No component {id} on entity {entity.Id}.");
 }

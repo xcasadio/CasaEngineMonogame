@@ -1,0 +1,109 @@
+using System.Text.Json;
+using CasaEngine.Editor.Remote.Protocol;
+using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Remote;
+using CasaEngine.Tests.Application;
+using Xunit;
+using World = CasaEngine.Framework.Scene.World.World;
+
+namespace CasaEngine.Tests.Remote;
+
+/// <summary>Reading the entities of a game run alone, with the commands of the editor.</summary>
+[Collection(ProjectEnvironmentCollection.Name)]
+public sealed class GameRemoteEntityCommandsTests
+{
+    [Fact]
+    public void WorldEntities_AndEntityGet_AnswerInTheShapeOfTheEditor()
+    {
+        var world = new World { Name = "Level" };
+        var parent = new Entity { Name = "Parent", RootComponent = new StaticModelComponent() };
+        var child = new Entity { Name = "Child", RootComponent = new StaticModelComponent() };
+        parent.AddChild(child);
+        world.AddEntity(parent);
+        world.EnterPendingEntities();
+        var registry = Registry(() => world);
+
+        var listed = Result(Call(registry, "world.entities"));
+
+        Assert.Equal("Level", listed.GetProperty("world_name").GetString());
+        var entities = listed.GetProperty("entities").EnumerateArray().ToList();
+        Assert.Equal(new[] { "Parent", "Parent/Child" }, entities.Select(entity => entity.GetProperty("path").GetString()));
+        Assert.Equal("root", entities[0].GetProperty("components")[0].GetProperty("placement").GetString());
+
+        var read = Result(Call(registry, "entity.get", new { entity_id = child.Id }));
+
+        Assert.Equal(parent.Id, read.GetProperty("parent_id").GetGuid());
+        var names = read.GetProperty("components")[0].GetProperty("properties").EnumerateArray()
+            .Select(property => property.GetProperty("name").GetString());
+        Assert.NotEmpty(names);
+    }
+
+    [Fact]
+    public void WithoutAWorld_OrWithAnUnknownEntity_TheCommandIsRefused()
+    {
+        var world = new World();
+        var none = Call(Registry(() => null), "world.entities");
+        var unknown = Call(Registry(() => world), "entity.get", new { entity_id = Guid.NewGuid() });
+
+        Assert.Equal("No world is open.", Error(none));
+        Assert.StartsWith("No entity ", Error(unknown));
+    }
+
+    [Fact]
+    public void AGame_ServesTheCommands_OverItsCurrentWorld()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "casa-remote-entities-" + Guid.NewGuid().ToString("N"));
+        var rig = new HeadlessGameRig(GameplayExecutionPolicies.Runtime);
+        rig.Manager.SetWorldToLoad(HeadlessGameRig.NewWorld("First", "Camera"));
+        rig.UpdateWorld();
+        rig.Update();
+        try
+        {
+            using var host = GameRemoteHost.OpenIfAsked(
+                rig.Game, @"C:\game\Game.json", _ => "1", directory, refuseWhenElevated: false)!;
+
+            Assert.True(host.Access.Registry.TryGet("world.entities", out _));
+            Assert.True(host.Access.Registry.TryGet("entity.get", out _));
+        }
+        finally
+        {
+            rig.Game.DebugTools.IsEnabled = false;
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+    }
+
+    private static RemoteCommandRegistry Registry(Func<World?> world)
+    {
+        var registry = new RemoteCommandRegistry();
+        RemoteEntityCommands.Register(registry, world, refusesUnknownArguments: true);
+        return registry;
+    }
+
+    private static RemoteCall Call(RemoteCommandRegistry registry, string method, object? parameters = null)
+    {
+        var dispatcher = new RemoteDispatcher(registry);
+        var call = new RemoteCall(new RemoteRequest
+        {
+            Id = 1,
+            Method = method,
+            Params = parameters == null ? null : RemoteMessageCodec.ToElement(parameters),
+        });
+        dispatcher.Enqueue(call);
+        dispatcher.Pump();
+        return call;
+    }
+
+    private static JsonElement Result(RemoteCall call)
+    {
+        var response = call.Completion.Result;
+        Assert.Null(response.Error);
+        return response.Result!.Value;
+    }
+
+    private static string Error(RemoteCall call) => call.Completion.Result.Error!.Message;
+}

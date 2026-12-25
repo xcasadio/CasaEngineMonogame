@@ -350,6 +350,7 @@ It also serves two commands the editor does not have under these names:
 | Command | What it does |
 |---|---|
 | `capture.game` | Writes the picture the game shows after its next draw to a PNG file in `%TEMP%/CasaEngine/debug-tools/`, and returns its path and size. The in-game menu, the frame curve and the inspection frame are left out; `{"tools":true}` keeps them. Through the MCP server the picture comes back as an image. |
+| `world.entities`, `entity.get` | The entities of the current world and the editable properties of the components of one of them, read only, in the shape the editor answers ([../editor/editor-remote-control.md](../editor/editor-remote-control.md)). |
 | `logs.read` | The log of the game since the access opened: the last 2000 lines, at most 200 per read, from a cursor (`from_sequence`, `next_sequence`); `lost` counts the lines dropped before they were read. |
 
 `debug.report`, served by the editor too, answers in one command for one frame of the game: the picture (without the menu), the frame number, the world, the view cameras, the pause, the value of every tool that can be used and why the others cannot, the errors and the last 100 log lines. It writes `report.json` and `image.png` to a `report-<time>` folder of `%TEMP%/CasaEngine/debug-tools/`. A readout your game adds appears under `tools` without more work. A report whose picture does not come in 30 seconds fails and leaves no folder. The answer stays under one message: the log is cut first and `log_truncated` says so.

@@ -55,7 +55,7 @@ internal sealed class EditorRemoteLogReader : IDisposable
         while (sequence < next && page.Count < maxEntries)
         {
             LogEntry entry = entries[(int)(sequence - _trimmed)];
-            string message = EditorRemoteWorldModel.Truncate(entry.Message ?? string.Empty);
+            string message = RemoteWorldModel.Truncate(entry.Message ?? string.Empty);
             if (page.Count > 0 && characters + message.Length > MaxCharactersPerRead)
             {
                 break;

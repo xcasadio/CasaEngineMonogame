@@ -298,7 +298,7 @@ internal static class EditorRemoteEditCommands
 
                 bool changed = EditorWorldOperations.SetProperty(
                     WorldContext,
-                    $"Edit {EditorRemoteWorldModel.GetTypeName(component)} {property.DisplayName}",
+                    $"Edit {RemoteWorldModel.GetTypeName(component)} {property.DisplayName}",
                     component,
                     property,
                     value);
@@ -363,7 +363,7 @@ internal static class EditorRemoteEditCommands
     }
 
     private static EntityComponent RequireComponent(Entity entity, Guid id)
-        => EditorRemoteWorldModel.FindComponent(entity, id)
+        => RemoteWorldModel.FindComponent(entity, id)
             ?? throw new RemoteRefusedException(RemoteErrorReasons.NotFound, $"No component {id} on entity {entity.Id}.");
 
     private static void Completed<T>(RemoteCall call, IEditorRemoteHost host, T result)

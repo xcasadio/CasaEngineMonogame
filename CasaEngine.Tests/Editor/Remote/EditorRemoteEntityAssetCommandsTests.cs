@@ -376,8 +376,8 @@ public sealed class EditorRemoteEntityAssetCommandsTests : IDisposable
         Guid first = AddComponent(nameof(RemoteEditComponent));
         Guid second = AddComponent(nameof(RemoteEditComponent));
 
-        EntityComponent firstComponent = EditorRemoteWorldModel.FindComponent(_entity, first)!;
-        EntityComponent secondComponent = EditorRemoteWorldModel.FindComponent(_entity, second)!;
+        EntityComponent firstComponent = RemoteWorldModel.FindComponent(_entity, first)!;
+        EntityComponent secondComponent = RemoteWorldModel.FindComponent(_entity, second)!;
         Assert.Equal(nameof(RemoteEditComponent), firstComponent.Name);
         Assert.Equal(nameof(RemoteEditComponent) + " (2)", secondComponent.Name);
         Assert.Equal(
@@ -421,7 +421,7 @@ public sealed class EditorRemoteEntityAssetCommandsTests : IDisposable
         Assert.Equal(rootId, _entity.RootComponent!.Id);
 
         Guid listedId = AddComponent(nameof(RemoteEditComponent));
-        var listed = (RemoteEditComponent)EditorRemoteWorldModel.FindComponent(_entity, listedId)!;
+        var listed = (RemoteEditComponent)RemoteWorldModel.FindComponent(_entity, listedId)!;
         Ok(Call("entity_asset.set_property", new { asset = Asset, component_id = listedId.ToString(), property = "Speed", value = 3 }));
         Assert.Equal($"Edit {nameof(RemoteEditComponent)} Speed", Undo().GetProperty("description").GetString());
         Assert.Equal(0f, listed.Speed);

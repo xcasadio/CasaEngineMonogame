@@ -87,7 +87,7 @@ public sealed class EditorRemoteEditCommandsTests : IDisposable
     private Entity CreateEntity(string name, Entity parent = null)
     {
         Guid id = Ok(Call("entity.create", parent == null ? new { name } : new { name, parent_id = parent.Id.ToString() })).GetProperty("entity_id").GetGuid();
-        return EditorRemoteWorldModel.FindEntity(_world, id)!;
+        return RemoteWorldModel.FindEntity(_world, id)!;
     }
 
     [Theory]
@@ -155,12 +155,12 @@ public sealed class EditorRemoteEditCommandsTests : IDisposable
         Assert.Equal("B", entity.Name);
 
         Guid copyId = Ok(Call("entity.duplicate", new { entity_id = entity.Id.ToString() })).GetProperty("entity_id").GetGuid();
-        Assert.Equal("B Copy", EditorRemoteWorldModel.FindEntity(_world, copyId)!.Name);
+        Assert.Equal("B Copy", RemoteWorldModel.FindEntity(_world, copyId)!.Name);
 
         Ok(Call("entity.delete", new { entity_id = entity.Id.ToString() }));
-        Assert.Null(EditorRemoteWorldModel.FindEntity(_world, entity.Id));
+        Assert.Null(RemoteWorldModel.FindEntity(_world, entity.Id));
         Ok(Call("history.undo"));
-        Assert.NotNull(EditorRemoteWorldModel.FindEntity(_world, entity.Id));
+        Assert.NotNull(RemoteWorldModel.FindEntity(_world, entity.Id));
     }
 
     [Fact]
@@ -230,7 +230,7 @@ public sealed class EditorRemoteEditCommandsTests : IDisposable
         Entity entity = CreateEntity("E");
         string id = entity.Id.ToString();
         Guid componentId = Ok(Call("component.add", new { entity_id = id, type = nameof(RemoteEditComponent) })).GetProperty("component_id").GetGuid();
-        var component = (RemoteEditComponent)EditorRemoteWorldModel.FindComponent(entity, componentId)!;
+        var component = (RemoteEditComponent)RemoteWorldModel.FindComponent(entity, componentId)!;
         string cid = componentId.ToString();
 
         Assert.True(Ok(Call("property.set", new { entity_id = id, component_id = cid, property = "Speed", value = 4.5 })).GetProperty("changed").GetBoolean());
@@ -241,7 +241,7 @@ public sealed class EditorRemoteEditCommandsTests : IDisposable
         Ok(Call("property.set", new { entity_id = id, component_id = cid, property = "Pivot", value = new[] { 4, 5 } }));
 
         Assert.Equal(new Vector2(4, 5), component.Pivot);
-        Assert.Equal(new[] { 4f, 5f }, Assert.IsType<float[]>(EditorRemoteWorldModel.ToJsonValue(component.Pivot)));
+        Assert.Equal(new[] { 4f, 5f }, Assert.IsType<float[]>(RemoteWorldModel.ToJsonValue(component.Pivot)));
         Ok(Call("history.undo"));
         Assert.Equal(Vector2.Zero, component.Pivot);
 

@@ -20,6 +20,7 @@ using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using Xunit;
 using World = CasaEngine.Framework.Scene.World.World;
+using CasaEngine.Remote;
 
 namespace CasaEngine.Tests.Plugins;
 
@@ -242,7 +243,7 @@ public sealed class EditorPluginUnloadTests : IDisposable
         foreach (var (type, name) in new[] { ("UsedComponent", "Speed"), ("UsedModeComponent", "Mode") })
         {
             var component = (SceneComponent)ElementFactory.Create<EntityComponent>(type);
-            var summary = EditorRemoteWorldModel.DescribeComponent(new Entity { RootComponent = component }, component, includeProperties: true);
+            var summary = RemoteWorldModel.DescribeComponent(new Entity { RootComponent = component }, component, includeProperties: true);
             Assert.Contains(summary.Properties, property => property.Name == name);
 
             var listed = Assert.Single(EditorPropertyRules.GetEditableProperties(component), property => property.Name == name);

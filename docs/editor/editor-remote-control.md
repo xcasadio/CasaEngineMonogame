@@ -90,7 +90,7 @@ The editor serves 68 commands: the handshake `editor.hello` and `commands.list` 
 | --- | --- | --- | --- |
 | `editor.status` | none | Project file, current world name, play state, unsaved world changes. | — |
 | `world.entities` | none | Entity tree: id, name, path, parent, components (id, type, placement). | — |
-| `entity.get` | `entity_id` | One entity and the editable properties of its components. | — |
+| `entity.get` | `entity_id` | One entity and the editable properties of its components. A game run alone serves it and `world.entities` too, in the same shape ([../engine/debug-tools.md](../engine/debug-tools.md#drive-a-game-from-outside)). | — |
 | `component.types` | none | Component types `component.add` accepts. | — |
 | `selection.get` | none | The selected entity and component. | — |
 | `debug.list` | [`search`], [`category`] | The debug tools of the game, described with their value (see Debug tools). | — |

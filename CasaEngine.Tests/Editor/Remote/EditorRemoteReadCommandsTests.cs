@@ -174,7 +174,7 @@ public sealed class EditorRemoteReadCommandsTests : IDisposable
         var entries = page.GetProperty("entries").EnumerateArray().ToList();
 
         Assert.True(entries.Count < 200);
-        Assert.All(entries, e => Assert.True(e.GetProperty("message").GetString()!.Length <= EditorRemoteWorldModel.MaxReturnedTextLength + 1));
+        Assert.All(entries, e => Assert.True(e.GetProperty("message").GetString()!.Length <= RemoteWorldModel.MaxReturnedTextLength + 1));
         Assert.True(entries.Sum(e => e.GetProperty("message").GetString()!.Length) <= EditorRemoteLogReader.MaxCharactersPerRead);
         Assert.Equal(RemoteErrorCodes.InvalidParams, Call("logs.read", new { max_entries = 500 }).Error!.Code);
     }

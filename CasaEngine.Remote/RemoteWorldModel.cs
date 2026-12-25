@@ -2,16 +2,16 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Reflection;
-using CasaEngine.Editor.Runtime;
+using CasaEngine.Framework.DebugTools.Internal;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
 using Microsoft.Xna.Framework;
 
-namespace CasaEngine.Editor.Remote;
+namespace CasaEngine.Remote;
 
-/// <summary>Lookups and JSON shapes of the world for the remote commands (ADR-0092). Game thread only.</summary>
-internal static class EditorRemoteWorldModel
+/// <summary>Lookups and JSON shapes of the world for the remote commands of the editor and of a game (ADR-0092). Game thread only.</summary>
+internal static class RemoteWorldModel
 {
     /// <summary>Longest text value returned to a client (security review S9: returned text is truncated).</summary>
     public const int MaxReturnedTextLength = 2000;
@@ -119,12 +119,14 @@ internal static class EditorRemoteWorldModel
 
     public static RemoteComponentSummary DescribeComponent(Entity entity, EntityComponent component, bool includeProperties)
     {
-        EditorWorldOperations.TryGetPlacement(entity, component, out ComponentPlacement placement, out SceneComponent parent);
+        SceneComponent parent = (component as SceneComponent)?.Parent;
+        // The three places of a component, as the edits of the editor name them.
+        string placement = parent != null ? "child" : ReferenceEquals(entity.RootComponent, component) ? "root" : "list";
         List<RemotePropertyValue> properties = null;
         if (includeProperties)
         {
             properties = new List<RemotePropertyValue>();
-            foreach (PropertyDescriptor property in EditorPropertyRules.GetEditableProperties(component))
+            foreach (PropertyDescriptor property in InspectableProperties.GetEditableProperties(component))
             {
                 properties.Add(new RemotePropertyValue
                 {
@@ -139,7 +141,7 @@ internal static class EditorRemoteWorldModel
         {
             Id = component.Id,
             Type = GetTypeName(component),
-            Placement = placement.ToString().ToLowerInvariant(),
+            Placement = placement,
             ParentId = parent?.Id,
             Properties = properties,
         };

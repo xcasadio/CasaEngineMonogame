@@ -105,7 +105,7 @@ internal static class EditorRemoteHandleCommands
             {
                 kind = item.Handle.Id.Kind,
                 index = item.Handle.Id.Index,
-                label = EditorRemoteWorldModel.Truncate(item.Label),
+                label = RemoteWorldModel.Truncate(item.Label),
                 world_position = ToJson(item.Handle.WorldPosition),
                 screen_position = item.ScreenPosition is { } screen ? new[] { screen.X, screen.Y } : null,
                 can_move = item.Handle.CanMove,
@@ -182,7 +182,7 @@ internal static class EditorRemoteHandleCommands
             host.RefreshWorldViews();
         }
 
-        call.Succeed(new { changed, description = EditorRemoteWorldModel.Truncate(description) });
+        call.Succeed(new { changed, description = RemoteWorldModel.Truncate(description) });
     }
 
     private static void RunAction(RemoteCall call, IEditorRemoteHost host, IEditorRemoteHandleHost handles)
@@ -239,7 +239,7 @@ internal static class EditorRemoteHandleCommands
         {
             if (Array.IndexOf(names, property.Name) < 0)
             {
-                throw new RemoteArgumentException($"Unknown argument '{EditorRemoteWorldModel.Truncate(property.Name)}'.");
+                throw new RemoteArgumentException($"Unknown argument '{RemoteWorldModel.Truncate(property.Name)}'.");
             }
         }
     }
@@ -249,7 +249,7 @@ internal static class EditorRemoteHandleCommands
         Guid entityId = call.GetGuid("entity_id");
         Guid componentId = call.GetGuid("component_id");
         Entity entity = EditorRemoteReadCommands.RequireEntity(host, entityId);
-        return EditorRemoteWorldModel.FindComponent(entity, componentId)
+        return RemoteWorldModel.FindComponent(entity, componentId)
             ?? throw Refused(RemoteErrorReasons.NotFound, $"No component {componentId} on entity {entityId}.");
     }
 

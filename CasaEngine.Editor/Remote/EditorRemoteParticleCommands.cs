@@ -124,11 +124,11 @@ internal static class EditorRemoteParticleCommands
                 call.Succeed(new
                 {
                     asset_id = asset.Info.Id,
-                    name = EditorRemoteWorldModel.Truncate(effect.Name),
+                    name = RemoteWorldModel.Truncate(effect.Name),
                     emitters = effect.Emitters.Select((emitter, index) => new
                     {
                         index,
-                        name = EditorRemoteWorldModel.Truncate(emitter.Name),
+                        name = RemoteWorldModel.Truncate(emitter.Name),
                         enabled = emitter.Enabled,
                         duration = emitter.Duration,
                         looping = emitter.Looping,

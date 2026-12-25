@@ -55,12 +55,12 @@ internal static class EditorRemoteCameraTrackCommands
                             RemoteAssetReference asset = EditorRemoteAssets.Resolve(host.ProjectDirectory, info.Id.ToString(), CameraTrackType);
                             if (!TryUpgrade(asset, written, unchanged, out string error))
                             {
-                                failed.Add(new { file = EditorRemoteWorldModel.Truncate(info.FileName), error = EditorRemoteWorldModel.Truncate(error) });
+                                failed.Add(new { file = RemoteWorldModel.Truncate(info.FileName), error = RemoteWorldModel.Truncate(error) });
                             }
                         }
                         catch (Exception exception) when (exception is RemoteRefusedException or RemoteArgumentException)
                         {
-                            failed.Add(new { file = EditorRemoteWorldModel.Truncate(info.FileName), error = EditorRemoteWorldModel.Truncate(exception.Message) });
+                            failed.Add(new { file = RemoteWorldModel.Truncate(info.FileName), error = RemoteWorldModel.Truncate(exception.Message) });
                         }
                     }
                 }
@@ -89,7 +89,7 @@ internal static class EditorRemoteCameraTrackCommands
     // read, is refused by the loader, or cannot be written.
     private static bool TryUpgrade(RemoteAssetReference asset, List<string> written, List<string> unchanged, out string error)
     {
-        string file = EditorRemoteWorldModel.Truncate(asset.Info.FileName);
+        string file = RemoteWorldModel.Truncate(asset.Info.FileName);
         try
         {
             string json = File.ReadAllText(asset.FullPath);

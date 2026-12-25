@@ -65,8 +65,8 @@ internal static class EditorRemoteAssetCommands
                 var assets = matching.Take(MaxListedAssets).Select(info => new
                 {
                     id = info.Id,
-                    name = EditorRemoteWorldModel.Truncate(info.Name),
-                    file = EditorRemoteWorldModel.Truncate(info.FileName),
+                    name = RemoteWorldModel.Truncate(info.Name),
+                    file = RemoteWorldModel.Truncate(info.FileName),
                     type = AssetInfo.InferAssetType(info.FileName),
                 }).ToList();
                 call.Succeed(new { assets, truncated = matching.Count > MaxListedAssets, total = matching.Count });
