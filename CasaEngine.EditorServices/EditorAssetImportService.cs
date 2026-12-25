@@ -26,7 +26,7 @@ public static class EditorAssetImportService
     /// <summary>
     /// Why the last <see cref="ImportFile(string, string, ILegacyMaterialImportProfile?, EditorAssetImportOptions)"/> imported nothing
     /// from a <c>.gltf</c> that cites a buffer or an image that cannot be imported (missing, unreadable, truncated, not a PNG or JPEG,
-    /// absolute path); null otherwise. The caller that copied the file into the project takes that copy back.
+    /// absolute path), or whose texture only has a format the reader does not take; null otherwise. The caller that copied the file into the project takes that copy back.
     /// </summary>
     public static string? LastModelImportRefusal { get; private set; }
 
@@ -66,11 +66,8 @@ public static class EditorAssetImportService
         }
 
         // Before the read: the reader accepts some files whose images are cut short.
-        List<string> broken = GltfExternalFiles.FindBroken(sourceFilePath);
-        if (broken.Count > 0)
+        if (RefuseModelImport(sourceFilePath, GltfExternalFiles.FindBroken(sourceFilePath)))
         {
-            LastModelImportRefusal = $"'{Path.GetFileName(sourceFilePath)}' is not imported: {string.Join(", ", broken)}.";
-            Logs.WriteError(LastModelImportRefusal);
             return catalogChanged;
         }
 
@@ -81,6 +78,7 @@ public static class EditorAssetImportService
         {
             if (riggedModel == null)
             {
+                RefuseModelImport(sourceFilePath, GltfExternalFiles.FindUnsupported(sourceFilePath));
                 return catalogChanged;
             }
 
@@ -110,6 +108,19 @@ public static class EditorAssetImportService
                 TryDeleteFile(temporaryGlbPath);
             }
         }
+    }
+
+    // Records why nothing is imported from this source, for the caller to take its copy back; false with nothing to say.
+    private static bool RefuseModelImport(string sourceFilePath, List<string> faults)
+    {
+        if (faults.Count == 0)
+        {
+            return false;
+        }
+
+        LastModelImportRefusal = $"'{Path.GetFileName(sourceFilePath)}' is not imported: {string.Join(", ", faults)}.";
+        Logs.WriteError(LastModelImportRefusal);
+        return true;
     }
 
     private static bool WriteStaticModel(StaticModelImportResult result, string destinationFilePath, EditorAssetImportOptions options)

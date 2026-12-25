@@ -13,8 +13,9 @@ internal static class GltfExternalFiles
 {
     /// <summary>
     /// The cited files that cannot be imported: cited by an absolute path, missing or unreadable, a buffer shorter than the
-    /// <c>.gltf</c> declares, or an image that is not a whole PNG or JPEG. Each file is named once. Empty for another kind of file
-    /// and for a <c>.gltf</c> that cannot be parsed.
+    /// <c>.gltf</c> declares, or the source image of a texture that is not a whole PNG or JPEG. The content of another image is not
+    /// checked, and a WebP or KTX2 source is left to the reader (<see cref="FindUnsupported"/>). Each file is named once. Empty for
+    /// another kind of file and for a <c>.gltf</c> that cannot be parsed.
     /// </summary>
     public static List<string> FindBroken(string gltfFilePath)
     {
@@ -37,12 +38,17 @@ internal static class GltfExternalFiles
                 }
             }
 
+            // What the reader takes from a texture is its source; an extension or nothing cites the other images.
+            var sources = Entries(document, "textures").Select(texture => (int?)texture["source"]).ToHashSet();
+            int index = 0;
             foreach (var image in Entries(document, "images"))
             {
                 if (ExternalName(image) is { } name)
                 {
-                    AddOnce(broken, named, name, CheckImage(name, directory));
+                    AddOnce(broken, named, name, sources.Contains(index) ? CheckImage(name, directory) : CheckBuffer(name, directory, 0));
                 }
+
+                index++;
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException
@@ -53,6 +59,71 @@ internal static class GltfExternalFiles
 
         return broken;
     }
+
+    /// <summary>
+    /// The cited WebP and KTX2 images that are the only image of a texture, to say why the reader refused the file.
+    /// </summary>
+    public static List<string> FindUnsupported(string gltfFilePath)
+    {
+        var unsupported = new List<string>();
+        if (!Path.GetExtension(gltfFilePath).Equals(".gltf", StringComparison.OrdinalIgnoreCase))
+        {
+            return unsupported;
+        }
+
+        try
+        {
+            var document = Parse(gltfFilePath);
+            string directory = Path.GetDirectoryName(Path.GetFullPath(gltfFilePath))!;
+            var images = Entries(document, "images").ToList();
+            var named = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var texture in Entries(document, "textures"))
+            {
+                var cited = new[] { (int?)texture["source"] }
+                    .Concat((texture["extensions"] as JObject)?.PropertyValues().OfType<JObject>().Select(value => (int?)value["source"])
+                        ?? Enumerable.Empty<int?>())
+                    .Where(index => index >= 0 && index < images.Count)
+                    .Select(index => ExternalName(images[index!.Value]))
+                    .ToList();
+                if (cited.Count > 0 && cited.All(name => name != null && UnsupportedFormat(name, directory) != null))
+                {
+                    AddOnce(unsupported, named, cited[0]!, $"is a {UnsupportedFormat(cited[0]!, directory)} image, which is not supported");
+                }
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException
+                                              or ArgumentException or FormatException or InvalidCastException or OverflowException)
+        {
+            // The reader has already logged why it refuses the file.
+        }
+
+        return unsupported;
+    }
+
+    private static string? UnsupportedFormat(string name, string directory)
+    {
+        if (CheckPath(name, directory, out string path) != null)
+        {
+            return null;
+        }
+
+        Span<byte> start = stackalloc byte[12];
+        using var stream = File.OpenRead(path);
+        int read = stream.ReadAtLeast(start, start.Length, throwOnEndOfStream: false);
+        return read == start.Length ? UnsupportedFormat(start) : null;
+    }
+
+    private static string? UnsupportedFormat(ReadOnlySpan<byte> content)
+    {
+        if (content.Length >= 12 && content.StartsWith("RIFF"u8) && content.Slice(8, 4).SequenceEqual("WEBP"u8))
+        {
+            return "WebP";
+        }
+
+        return content.StartsWith(Ktx2Signature) ? "KTX2" : null;
+    }
+
+    private static ReadOnlySpan<byte> Ktx2Signature => [0xAB, (byte)'K', (byte)'T', (byte)'X', (byte)' ', (byte)'2', (byte)'0', 0xBB];
 
     private static void AddOnce(List<string> broken, HashSet<string> named, string name, string? fault)
     {
@@ -113,7 +184,7 @@ internal static class GltfExternalFiles
             return HasJpegEnd(content) ? null : "is truncated";
         }
 
-        return "is not a PNG or JPEG image";
+        return UnsupportedFormat(content) != null ? null : "is not a PNG or JPEG image";
     }
 
     private static string? CheckPath(string name, string directory, out string path)
@@ -223,7 +294,7 @@ internal static class GltfExternalFiles
         {
             byte[] content = Read(image, directory);
             long start = Append(binary, content, content.Length);
-            image["mimeType"] ??= content is [0x89, (byte)'P', ..] ? "image/png" : "image/jpeg";
+            image["mimeType"] ??= MimeType(content);
             image["bufferView"] = views.Count;
             image.Remove("uri");
             views.Add(new JObject { ["buffer"] = 0, ["byteOffset"] = start, ["byteLength"] = content.Length });
@@ -233,6 +304,13 @@ internal static class GltfExternalFiles
         document["buffers"] = new JArray(new JObject { ["byteLength"] = binary.Length });
         WriteGlb(glbFilePath, document.ToString(Formatting.None), binary);
     }
+
+    private static string MimeType(byte[] content) => UnsupportedFormat(content) switch
+    {
+        "WebP" => "image/webp",
+        "KTX2" => "image/ktx2",
+        _ => content is [0x89, (byte)'P', ..] ? "image/png" : "image/jpeg",
+    };
 
     // Dates stay the strings the file holds.
     private static JObject Parse(string gltfFilePath)

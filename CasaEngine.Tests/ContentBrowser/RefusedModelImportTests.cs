@@ -186,6 +186,84 @@ public sealed class RefusedModelImportTests : IDisposable
         Assert.Contains("Cannot import into", error);
     }
 
+    private static readonly byte[] WebP = Convert.FromBase64String(
+        "UklGRjwAAABXRUJQVlA4IDAAAADQAQCdASoBAAEAAUAmJaACdLoB+AADsAD+8ut//NgVzXPv9//S4P0uD9Lg/9KQAAA=");
+    // A KTX2 header: the identifier, then fields this test leaves at zero.
+    private static readonly byte[] Ktx2 = new byte[] { 0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32, 0x30, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A }.Concat(new byte[92]).ToArray();
+
+    public static TheoryData<string, string, string> ExtensionImages => new()
+    {
+        { "EXT_texture_webp", "skin.webp", "WebP" },
+        { "KHR_texture_basisu", "skin.ktx2", "KTX2" },
+    };
+
+    [Theory]
+    [MemberData(nameof(ExtensionImages))]
+    public void Import_WithAFallbackImage_IsImportedAndKeepsBothImages(string extension, string fileName, string format)
+    {
+        foreach (bool animated in new[] { true, false })
+        {
+            string gltf = WriteTexturedGltf(animated, "{\"source\":0,\"extensions\":{\"" + extension + "\":{\"source\":1}}}",
+                ("skin.png", Png), (fileName, format == "WebP" ? WebP : Ktx2));
+            File.WriteAllText(gltf, File.ReadAllText(gltf).Replace("\"scene\":0", "\"extensionsUsed\":[\"" + extension + "\"],\"scene\":0"));
+
+            Assert.True(_service.TryImportOperation(new[] { gltf }, _project, out _));
+
+            Assert.Empty(_errors);
+            Assert.Contains(Directory.GetFiles(_project), path => path.EndsWith(animated ? ".model" : ".staticModel"));
+        }
+
+        // The packed .glb of the rig loads, and holds both images, each under its own type.
+        Assert.NotNull(new CasaEngine.Framework.Assets.Animations.GltfRiggedModelReader(null, null).LoadAsset(Path.Combine(_project, "hero.glb")));
+        string glb = System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(Path.Combine(_project, "hero.glb")));
+        Assert.Contains("image/png", glb);
+        Assert.Contains("image/" + format.ToLowerInvariant(), glb);
+    }
+
+    [Theory]
+    [MemberData(nameof(ExtensionImages))]
+    public void Import_WithOnlyAnUnsupportedImage_IsRefusedAndSaysSo(string extension, string fileName, string format)
+    {
+        byte[] content = format == "WebP" ? WebP : Ktx2;
+        foreach (string texture in new[] { "{\"extensions\":{\"" + extension + "\":{\"source\":0}}}", "{\"source\":0}" })
+        {
+            _errors.Clear();
+            string gltf = WriteTexturedGltf(animated: true, texture, (fileName, content));
+
+            Assert.False(_service.TryImportOperation(new[] { gltf }, _project, out _));
+
+            Assert.Empty(ProjectFiles());
+            Assert.Contains($"'hero.gltf' is not imported: '{fileName}' is a {format} image, which is not supported.",
+                Assert.Single(_errors));
+        }
+    }
+
+    [Fact]
+    public void Import_WithABrokenImageNoTextureCites_IsImported()
+    {
+        string gltf = WriteTexturedGltf(animated: true, "{\"source\":0}", ("skin.png", Png), ("unused.png", Png[..^12]));
+
+        Assert.True(_service.TryImportOperation(new[] { gltf }, _project, out _));
+
+        Assert.Empty(_errors);
+    }
+
+    // The material samples the first texture; the images are written beside the .gltf.
+    private string WriteTexturedGltf(bool animated, string texture, params (string Name, byte[] Content)[] images)
+    {
+        string path = WriteGltf("hero.gltf", uri: null, binLength: null, citesImage: true, "placeholder", animated);
+        foreach (var image in images)
+        {
+            File.WriteAllBytes(Path.Combine(_source, image.Name), image.Content);
+        }
+
+        string cited = string.Join(",", images.Select(image => "{\"uri\":\"" + image.Name + "\"}"));
+        File.WriteAllText(path, File.ReadAllText(path)
+            .Replace("{\"uri\":\"placeholder\"}", cited)
+            .Replace("\"textures\":[{\"source\":0}]", "\"textures\":[" + texture + "]"));
+        return path;
+    }
+
     private IEnumerable<string> ProjectFiles()
         => Directory.GetFiles(_project, "*", SearchOption.AllDirectories).Where(path => !path.Contains(".editor-trash")
             && !path.EndsWith("AssetInfos.json", StringComparison.OrdinalIgnoreCase));
