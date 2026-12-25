@@ -145,7 +145,9 @@ L'inspecteur gagne une section « Captures » : ajouter, dupliquer, renommer, su
 
 **Témoins.** Chaque rôle reste lié à l'entité témoin, comme aujourd'hui : c'est elle que l'aperçu capture et coupe. Un réglage « Captured stand-in » choisit le sol témoin à la place ; seuls les rôles nommés par `targets` changent alors de témoin, avec les ancres qui citent les mêmes rôles. Pour une capture par `group`, le témoin choisi porte le groupe demandé. Le sol témoin paraît donc aussi pour une capture, et plus seulement pour un `group_tint`.
 
-**Original.** « Hide the original », coché par défaut, cache le témoin capturé à partir du pas de la première prise, comme le ferait la cutscene : sinon il masque ses propres morceaux. Le panneau dit quel témoin est pris.
+**Original.** « Hide the original », coché par défaut, cache le témoin capturé à partir du pas de la première prise, comme le ferait la cutscene : sinon il masque ses propres morceaux. Le panneau dit quel témoin est pris. Le témoin reparaît quand l'effet est arrêté ou relancé, pas à sa fin naturelle : c'est la cutscene qui le montrerait de nouveau.
+
+**Groupes.** Le témoin porte le premier groupe capturé ; l'image d'un autre groupe reste vide dans l'aperçu, et son texte le dit. Quand un `group_tint` teinte le même groupe que celui de l'image, le sol de la teinte n'est pas ajouté à côté de l'entité témoin : il serait pris avec elle. Sans entité témoin ni sol choisi, un effet qui capture un rôle ne se lance pas, comme aujourd'hui pour tout rôle sans témoin.
 
 Après un saut dans le temps, l'image est celle du moment où l'aperçu l'a dessinée. Une caméra `view` y est celle de l'aperçu ; la vignette d'une image transparente est posée sur un damier.
 

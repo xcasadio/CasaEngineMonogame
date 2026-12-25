@@ -20,6 +20,16 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace CasaEngine.Editor.Controls;
 
+/// <summary>What stands for the entities the images of an effect show, in its preview (ADR-0413).</summary>
+internal enum VisualEffectCapturedStandIn
+{
+    /// <summary>The preview entity.</summary>
+    Entity,
+
+    /// <summary>The floor of the preview.</summary>
+    Floor,
+}
+
 /// <summary>
 /// The preview world of a visual effect (ADR-0351), for the standard viewport (ADR-0307): a world with the neutral preview
 /// lighting, an optional stand-in entity that the roles and the anchors of the effect are bound to (an entity asset of the
@@ -87,7 +97,16 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
     /// </summary>
     public bool ShowGroupFloor { get; set; } = true;
 
-    /// <summary>The floor of the tinted render group, or null when the effect tints none or when it is hidden.</summary>
+    /// <summary>What the images of the effect show in the preview (ADR-0413). Takes effect at the next start.</summary>
+    public VisualEffectCapturedStandIn CapturedStandIn { get; set; }
+
+    /// <summary>
+    /// True (default) hides what the images show from the step of the first one, as the cutscene that plays the effect would. Takes effect
+    /// at the next start.
+    /// </summary>
+    public bool HideOriginal { get; set; } = true;
+
+    /// <summary>The floor of the tinted render group or of the images, or null when the effect has neither or when it is hidden.</summary>
     internal Entity? GroupFloor => _floor?.Entity;
 
     /// <summary>The entity asset the stand-in comes from, or <see cref="Guid.Empty"/>.</summary>
@@ -103,6 +122,33 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
     internal static bool IsEndRole(VisualEffectAsset asset, string? target)
         => Framework.Cutscenes.CutsceneRoles.IsRoleReference(target)
             && VisualEffectAssetEditing.CollectEndRoles(asset).Contains(Framework.Cutscenes.CutsceneRoles.GetRoleName(target!));
+
+    /// <summary>True when <paramref name="target"/> is a role of <paramref name="asset"/> that the floor stands for.</summary>
+    internal bool IsFloorRole(VisualEffectAsset asset, string? target)
+        => CapturedStandIn == VisualEffectCapturedStandIn.Floor && Framework.Cutscenes.CutsceneRoles.IsRoleReference(target)
+            && VisualEffectAssetEditing.CollectCapturedRoles(asset).Contains(Framework.Cutscenes.CutsceneRoles.GetRoleName(target!));
+
+    /// <summary>What the image <paramref name="capture"/> shows in the preview, for its row in the Inspector.</summary>
+    public string DescribeCaptured(VisualEffectCapture capture)
+    {
+        if (_playback is not { HasEffect: true } playback)
+        {
+            return "The preview plays no effect.";
+        }
+
+        bool isFloor = CapturedStandIn == VisualEffectCapturedStandIn.Floor;
+        if (!playback.ShowsCapturedTarget(capture))
+        {
+            return capture.Group == null
+                ? "Shows no stand-in of the preview."
+                : isFloor || _standIn != null
+                    ? $"Nothing of the preview is in the group '{capture.Group}': the stand-in is in the first captured group."
+                    : $"Nothing of the preview is in the group '{capture.Group}': choose a Preview entity, or the floor as Captured stand-in.";
+        }
+
+        string standIn = isFloor ? "the floor of the preview" : $"the preview entity '{_standIn?.Name}'";
+        return playback.GetCaptureTexture(capture.Name) == null ? $"Not taken yet. Shows {standIn}." : $"Shows {standIn}.";
+    }
 
     public VisualEffectPreviewAssessment Assessment { get; private set; } = VisualEffectPreviewAssessment.Unchecked;
 
@@ -244,6 +290,7 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
         playback.ClipName = clipProblem == null ? _clipName : null;
         playback.ClipSpeed = _clipSpeed;
         playback.ClipLoop = _clipLoop;
+        playback.HidesCapturedTarget = HideOriginal;
         bool hasDrivenClip = playback.ClipName != null && playback.StepsPerSecond > 0;
         ParticlePreviewResources.BeginPreview(_editorRuntime);
         Assessment = VisualEffectPreviewAssessment.Check(asset, Probe, _editorRuntime.AssetContentManager, standInFailure ?? _endStandInFailure, clipProblem, hasDrivenClip);
@@ -294,9 +341,18 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
             group = asset.Elements[index] is VisualEffectGroupTintElement tint ? tint.Group : string.Empty;
         }
 
+        // The floor that stands for what the images show is in their group; next to an entity in that group, it would be captured with it.
+        string? capturedGroup = FindCapturedGroup(asset);
+        bool isCaptured = CapturedStandIn == VisualEffectCapturedStandIn.Floor && asset.Captures.Count > 0;
+        bool isTinted = ShowGroupFloor && !string.IsNullOrWhiteSpace(group) && (_standInAssetId == Guid.Empty || group != capturedGroup);
+        if (isCaptured)
+        {
+            group = capturedGroup ?? group;
+        }
+
         World world = GetOrCreatePreviewWorld();
         GraphicsDevice? device = _editorRuntime.AssetContentManager?.GraphicsDevice;
-        if (!ShowGroupFloor || string.IsNullOrWhiteSpace(group) || device == null)
+        if ((!isCaptured && !isTinted) || device == null)
         {
             _floor?.Remove();
             return;
@@ -307,13 +363,35 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
         _previewWorldDriver.RefreshNow();
     }
 
+    private static string? FindCapturedGroup(VisualEffectAsset asset) => asset.Captures.Find(static capture => capture.Group != null)?.Group;
+
+    // The preview entity takes the place of the members of the captured group.
+    private void PutInCapturedGroup(Entity? standIn, VisualEffectAsset asset)
+    {
+        if (standIn == null || CapturedStandIn != VisualEffectCapturedStandIn.Entity || FindCapturedGroup(asset) is not { } group)
+        {
+            return;
+        }
+
+        if (standIn.GetComponent<RenderGroupComponent>() is { } marker)
+        {
+            marker.Group = group;
+        }
+        else
+        {
+            standIn.AddComponent(new RenderGroupComponent { Group = group });
+        }
+    }
+
     private string? ResetStandIn(Guid standInAssetId, VisualEffectAsset asset)
     {
         var playback = Playback;
         playback.Stop();
         RemoveStandIn();
         string? standInFailure = TrySpawnStandIn(_previewWorldDriver, standInAssetId, out _standIn);
+        PutInCapturedGroup(_standIn, asset);
         playback.Target = _standIn;
+        playback.CapturedTarget = CapturedStandIn == VisualEffectCapturedStandIn.Floor && asset.Captures.Count > 0 ? _floor?.Entity : null;
         _endStandIn = SpawnEndStandIn(_previewWorldDriver, asset, _standIn, out _endStandInFailure);
         playback.EndTarget = _endStandIn;
         _initialEntities.Clear();
@@ -411,7 +489,15 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
                     continue;
                 }
 
-                if (entity.RootComponent is StaticModelComponent { StaticModel: not null, EffectDraw.Opacity: > 0f } mesh
+                // A mesh on the frame of an image has its place once the image is taken: where the captured entity is.
+                if (VisualEffectPreviewPlayback.IsOnImage(entity))
+                {
+                    if ((_playback?.CapturedTarget ?? _standIn) is { } captured)
+                    {
+                        Include(captured.GetBoundingBox());
+                    }
+                }
+                else if (entity.RootComponent is StaticModelComponent { StaticModel: not null, EffectDraw.Opacity: > 0f } mesh
                     && mesh.LocalScale.LengthSquared() > 1e-8f)
                 {
                     Include(mesh.GetBoundingBox());
@@ -503,7 +589,16 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
             return failure;
         }
 
-        using var playback = new VisualEffectPreviewPlayback(world) { Target = standIn, EndTarget = SpawnEndStandIn(driver, asset, standIn, out _), StepsPerSecond = Playback.StepsPerSecond };
+        Entity? floor = Playback.CapturedTarget == null ? null : _floor?.AddCopy(world);
+        PutInCapturedGroup(standIn, asset);
+        driver.RefreshNow();
+        using var playback = new VisualEffectPreviewPlayback(world)
+        {
+            Target = standIn,
+            CapturedTarget = floor,
+            EndTarget = SpawnEndStandIn(driver, asset, standIn, out _),
+            StepsPerSecond = Playback.StepsPerSecond,
+        };
         return playback.Start(asset) ? null : playback.Failure;
     }
 
@@ -645,6 +740,7 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
         _endStandIn = null;
         if (_playback != null)
         {
+            _playback.CapturedTarget = null;
             _playback.Target = null;
             _playback.EndTarget = null;
         }

@@ -8,6 +8,7 @@ using CasaEngine.Framework.Effects;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Inspector;
+using MGUI.Core.UI.Text;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Editor.Controls;
@@ -33,6 +34,9 @@ internal sealed partial class VisualEffectAssetInspectorPanel
     private const string CapturesCategory = "captures";
     private const string DefaultCapturedGroup = "party";
 
+    /// <summary>What each image shows in the preview, in the order of the images; empty without a preview.</summary>
+    private readonly List<MGTextBlock> _captureDescriptions = [];
+
     internal bool AddCapture()
         => TryEdit("Add capture", () =>
         {
@@ -55,6 +59,7 @@ internal sealed partial class VisualEffectAssetInspectorPanel
     private void BuildCapturesCategory(InspectorBuilder builder)
     {
         var captures = builder.Category(CapturesCategory, "Captures");
+        _captureDescriptions.Clear();
         if (_asset!.Captures.Count == 0)
         {
             captures.Header("none", "This effect takes no image of the scene.");
@@ -65,6 +70,7 @@ internal sealed partial class VisualEffectAssetInspectorPanel
             BuildCapture(captures, index);
         }
 
+        UpdateCaptureDescriptions();
         captures.CustomRow("add", CreateButton("Add capture", () => AddCapture(), preferredWidth: null), spansRow: true);
     }
 
@@ -151,11 +157,76 @@ internal sealed partial class VisualEffectAssetInspectorPanel
             "Pixel height",
             "As dense as the picture is seen: a coarser image looks blurred or flickers from near.");
         BuildCaptureCameraRows(group.Group("camera", "Camera"), index);
+        if (_viewport != null)
+        {
+            var description = new MGTextBlock(_window, string.Empty) { WrapText = true, Opacity = 0.85f };
+            _captureDescriptions.Add(description);
+            group.CustomRow("shown", description, spansRow: true);
+            group.CustomRow("picture", new VisualEffectCaptureThumbnail(_window, () => CaptureAt(index), _viewport.Playback.GetCaptureTexture), spansRow: true);
+        }
 
         var buttons = new MGStackPanel(_window, Orientation.Horizontal) { Spacing = 4 };
         buttons.TryAddChild(CreateButton("Duplicate", () => DuplicateCapture(index), preferredWidth: null));
         buttons.TryAddChild(CreateButton("Remove capture", () => RemoveCapture(index), preferredWidth: null));
         group.CustomRow("actions", buttons, spansRow: true);
+    }
+
+    // Read again at each frame: the preview takes the images as it draws.
+    private void UpdateCaptureDescriptions()
+    {
+        for (int index = 0; index < _captureDescriptions.Count; index++)
+        {
+            string text = CaptureAt(index) is { } capture ? FTTokenizer.EscapeMarkdown(_viewport!.DescribeCaptured(capture)) : string.Empty;
+            if (!string.Equals(_captureDescriptions[index].Text, text, StringComparison.Ordinal))
+            {
+                _captureDescriptions[index].Text = text;
+            }
+        }
+    }
+
+    private void BuildPreviewCaptureRows(InspectorNodeBuilder preview)
+    {
+        preview.Property(
+            "captured_stand_in",
+            new InspectorProperty<VisualEffectCapturedStandIn>(
+                    () => _previewCapturedStandIn,
+                    value =>
+                    {
+                        _previewCapturedStandIn = value;
+                        ApplyPreviewCapture();
+                        return true;
+                    })
+                .WithDefaultValue(VisualEffectCapturedStandIn.Entity),
+            "Captured stand-in",
+            "What the images of the effect show here. Entity: the preview entity. Floor: a floor under the origin, for the roles an image names. For an image of a render group, the stand-in is put in that group. Not saved.");
+        preview.Property(
+            "hide_original",
+            new InspectorProperty<bool>(
+                    () => _previewHideOriginal,
+                    value =>
+                    {
+                        _previewHideOriginal = value;
+                        ApplyPreviewCapture();
+                        return true;
+                    })
+                .WithDefaultValue(true),
+            "Hide the original",
+            "Hides the captured stand-in from the first image on, as the cutscene that plays the effect would: the effect does not do it. Not saved.");
+    }
+
+    private void ApplyPreviewCapture()
+    {
+        if (_viewport == null)
+        {
+            return;
+        }
+
+        _viewport.CapturedStandIn = _previewCapturedStandIn;
+        _viewport.HideOriginal = _previewHideOriginal;
+        RestartPreview(true);
+        // The bones offered on a captured role are those of its stand-in.
+        _inspectorRebuildPending = true;
+        _highlightRefreshPending = true;
     }
 
     private void BuildCaptureCameraRows(InspectorNodeBuilder group, int index)

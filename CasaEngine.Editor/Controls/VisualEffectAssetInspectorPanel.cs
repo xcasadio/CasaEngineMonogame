@@ -156,6 +156,8 @@ internal sealed partial class VisualEffectAssetInspectorPanel : IDisposable
     private float _previewClipSpeed = 1f;
     private bool _previewClipLoop;
     private bool _previewGroupFloor = true;
+    private VisualEffectCapturedStandIn _previewCapturedStandIn;
+    private bool _previewHideOriginal = true;
     private string _shownPlaybackText = string.Empty;
     private string _previewClockText = FormatPreviewClock(VisualEffectPreviewPlayback.DefaultStepsPerSecond);
 
@@ -408,6 +410,8 @@ internal sealed partial class VisualEffectAssetInspectorPanel : IDisposable
             _viewport.SetEndStandIn(_previewEndEntityAssetId, _previewEndDistance);
             _viewport.SetPreviewClip(_previewClipName, _previewClipSpeed, _previewClipLoop);
             _viewport.ShowGroupFloor = _previewGroupFloor;
+            _viewport.CapturedStandIn = _previewCapturedStandIn;
+            _viewport.HideOriginal = _previewHideOriginal;
             OpenPreview();
             _inspectorRebuildPending = true;
         }
@@ -616,6 +620,7 @@ internal sealed partial class VisualEffectAssetInspectorPanel : IDisposable
             _inspector?.RefreshValues();
         }
 
+        UpdateCaptureDescriptions();
         UpdatePlaybackText();
     }
 
@@ -2831,7 +2836,8 @@ internal sealed partial class VisualEffectAssetInspectorPanel : IDisposable
                     })
                 .WithDefaultValue(true),
             "Group floor",
-            "Shows a floor in the first render group the effect tints; the preview entity is in no group. Not saved.");
+            "Shows a floor in the first render group the effect tints; the preview entity is in no group, unless an image shows one. Not saved.");
+        BuildPreviewCaptureRows(preview);
     }
 
     /// <summary>
@@ -2930,9 +2936,12 @@ internal sealed partial class VisualEffectAssetInspectorPanel : IDisposable
 
     private CasaEngine.Framework.Scene.Entities.Entity? CurrentEndStandIn => _hasStandInForTests ? null : _viewport?.EndStandIn;
 
-    // The entity of the preview a reference is bound to: the end stand-in for a role only an end anchor names (ADR-0411).
+    // The entity of the preview a reference is bound to: the end stand-in for a role only an end anchor names (ADR-0411), the floor for a
+    // captured role it stands for (ADR-0413).
     private CasaEngine.Framework.Scene.Entities.Entity? StandInOf(string? target)
-        => _asset != null && VisualEffectPreviewViewport.IsEndRole(_asset, target) && CurrentEndStandIn is { } end ? end : CurrentStandIn;
+        => _asset != null && VisualEffectPreviewViewport.IsEndRole(_asset, target) && CurrentEndStandIn is { } end ? end
+            : _asset != null && _viewport?.IsFloorRole(_asset, target) == true ? _viewport.GroupFloor
+            : CurrentStandIn;
 
     /// <summary>The points of the path of the selected element at the step the preview shows (ADR-0411), as given to the preview view; empty without one.</summary>
     internal IReadOnlyList<Vector3> HighlightedPath => _highlightedPath;
@@ -2981,19 +2990,19 @@ internal sealed partial class VisualEffectAssetInspectorPanel : IDisposable
                 }
                 else
                 {
-                    AddHighlightedJoint(standIn, anchor.Target, anchor.ChildPath, anchor.Bone);
+                    AddHighlightedJoint(StandInOf(anchor.Target) ?? standIn, anchor.Target, anchor.ChildPath, anchor.Bone);
                 }
             }
 
 
             if (ElementAt<VisualEffectParticlesElement>(element)?.VelocityFrame is { } frame)
             {
-                AddHighlightedJoint(standIn, frame.Target, frame.ChildPath, frame.Bone);
+                AddHighlightedJoint(StandInOf(frame.Target) ?? standIn, frame.Target, frame.ChildPath, frame.Bone);
             }
 
             if (ElementAt<VisualEffectTrailElement>(element)?.Anchor is { } trailAnchor)
             {
-                AddHighlightedJoint(standIn, trailAnchor.Target, trailAnchor.ChildPath, trailAnchor.Bone);
+                AddHighlightedJoint(StandInOf(trailAnchor.Target) ?? standIn, trailAnchor.Target, trailAnchor.ChildPath, trailAnchor.Bone);
             }
         }
 

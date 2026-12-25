@@ -264,6 +264,26 @@ public static partial class VisualEffectAssetEditing
         return copy;
     }
 
+    /// <summary>
+    /// The names of the roles the targets of the images reference (ADR-0413), without the prefix, each once, in order of first use: the
+    /// entities the preview can replace by a floor.
+    /// </summary>
+    public static List<string> CollectCapturedRoles(VisualEffectAsset asset)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+
+        var roles = new List<string>();
+        foreach (VisualEffectCapture capture in asset.Captures)
+        {
+            foreach (string target in capture.Targets)
+            {
+                AddRole(roles, target);
+            }
+        }
+
+        return roles;
+    }
+
     private static void AddCaptureRoles(List<string> roles, VisualEffectAsset asset)
     {
         foreach (VisualEffectCapture capture in asset.Captures)
