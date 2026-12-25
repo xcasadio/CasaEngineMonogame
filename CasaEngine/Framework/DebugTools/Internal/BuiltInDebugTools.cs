@@ -26,6 +26,52 @@ internal static class BuiltInDebugTools
         });
 
         RegisterTime(game, registry);
+        RegisterCamera(game, registry);
+    }
+
+    private static void RegisterCamera(CasaEngineGame game, DebugToolRegistry registry)
+    {
+        var camera = new FreeCamera(game);
+        game.FreeCamera = camera;
+
+        // Under the editor, the hosted game also updates the edited world: the camera only belongs to a play session.
+        Func<string> unavailable = () => game.IsEditorOutsideSession ? "No play session is running." : null;
+        Func<string> poseUnavailable = () => unavailable() ?? (camera.IsOn ? null : "The free camera is off.");
+
+        registry.Register(new DebugToggle(
+            "camera.free", "Free camera", "Camera", "Draws the game from a camera of its own, flown with the keyboard and the mouse.",
+            () => camera.IsOn, camera.SetOn)
+        {
+            Unavailable = unavailable,
+        });
+
+        registry.Register(new DebugVector(
+            "camera.position", "Position", "Camera", "Where the free camera is, in world units.",
+            () => camera.Position, camera.SetPosition)
+        {
+            Unavailable = poseUnavailable,
+        });
+
+        registry.Register(new DebugNumber(
+            "camera.yaw", "Yaw", "Camera", "The heading of the free camera, growing to the right.",
+            -180f, 180f, "deg", () => camera.Yaw, camera.SetYaw)
+        {
+            Unavailable = poseUnavailable,
+        });
+
+        registry.Register(new DebugNumber(
+            "camera.pitch", "Pitch", "Camera", "The elevation of the view of the free camera, growing upwards.",
+            -90f, 90f, "deg", () => camera.Pitch, camera.SetPitch)
+        {
+            Unavailable = poseUnavailable,
+        });
+
+        registry.Register(new DebugNumber(
+            "camera.speed", "Speed", "Camera", "How fast the free camera flies, pans and advances.",
+            camera.MinSpeed, camera.MaxSpeed, "u/s", () => camera.Speed, value => camera.Speed = value)
+        {
+            Unavailable = unavailable,
+        });
     }
 
     private static void RegisterTime(CasaEngineGame game, DebugToolRegistry registry)

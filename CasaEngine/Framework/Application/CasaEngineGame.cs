@@ -998,6 +998,7 @@ public partial class CasaEngineGame : Game, IObservableUpdate
             RealTotalTime = realTime.TotalGameTime;
             gameTime = SimulationClock.BeginFrame(gameTime, GameSettings.PhysicsEngineSettings.FixedTimeStep);
             bool isHalted = SimulationClock.IsFrameHalted;
+            UpdateDebugInputCapture();
 
             // Fire MGUI PreviewUpdate so all ViewRenderHost instances refresh their input state.
             PreviewUpdate?.Invoke(this, gameTime.TotalGameTime);

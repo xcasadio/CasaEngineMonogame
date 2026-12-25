@@ -1,9 +1,9 @@
 # Debug tools architecture
 
 > **Status:** Partial
-> **Verified against:** `17963dfca`
+> **Verified against:** `19e4b7d05`
 > **Verification:** code, build, tests, manual check missing
-> **Summary:** How the debug tool registry of a game is built: ownership, the single write path, the session scope and the build without tools.
+> **Summary:** How the debug tool registry of a game is built: ownership, the single write path, the session scope, the free camera and the build without tools.
 > **Code:** `CasaEngine/Framework/DebugTools/`, `CasaEngine/Framework/Application/CasaEngineGame.DebugTools.cs`, `CasaEngine/Framework/Application/GameSession.cs`, `Directory.Build.props`, `CasaEngine/CasaEngine.csproj`
 
 ## Solutions and projects
@@ -34,7 +34,12 @@ The registry lives as long as its game. `BeginGameSession` calls `BeginSession`,
 
 ## Update and render order
 
-Not applicable: the registry has no update and draws nothing.
+The registry has no update and draws nothing. The free camera (`Internal/FreeCamera.cs`, made with the registry and held by the game) runs at two points of `CasaEngineGame.Update`:
+
+1. after the simulation clock, before any view interface updates, `UpdateDebugInputCapture` sets `DebugInputCapture` (keyboard and mouse while the camera is on);
+2. in `InputComponent.Update`, after the routing and before the managers, `UpdateDebugTools` gives it the devices as read, and `SimulationClock.RealElapsedSeconds`. It moves with `ViewportCameraNavigation`, then sets `RenderView.ViewpointOverride` on the active view among `GameManager.GameViews`, clears it on the view it left and calls `Invalidate` when it changed.
+
+`InputRouter` may give the input of a view of the editor: the camera then ignores it. A write of the registry applies at once, without waiting for a frame. `GameSession.End` calls `ResetFreeCamera` after `EndSession`.
 
 ## Data flows
 
@@ -70,7 +75,7 @@ Not applicable: no asset.
 
 ## Performance constraints
 
-Nothing runs per frame.
+The registry runs nothing per frame. A frame of the free camera allocates nothing.
 
 ## Patterns in use
 

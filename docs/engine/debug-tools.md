@@ -1,10 +1,10 @@
 # Debug tools
 
 > **Status:** Partial
-> **Verified against:** `7fb1c8738`
+> **Verified against:** `19e4b7d05`
 > **Verification:** code, build, tests, manual check missing
-> **Summary:** The debug tool registry of a game: what a tool is, how a game adds its own, and how a build leaves the tools out. Built-in tools for the physics volumes and for time; no menu, panel or remote command yet.
-> **Code:** `CasaEngine/Framework/DebugTools/` (`DebugToolRegistry`, `DebugTool` and its six kinds), `CasaEngine/Framework/Application/CasaEngineGame.DebugTools.cs`, `Directory.Build.props`
+> **Summary:** The debug tool registry of a game: what a tool is, how a game adds its own, and how a build leaves the tools out. Built-in tools for the physics volumes, time and the free camera; no menu, panel or remote command yet.
+> **Code:** `CasaEngine/Framework/DebugTools/` (`DebugToolRegistry`, `DebugTool` and its six kinds), `CasaEngine/Framework/Application/CasaEngineGame.DebugTools.cs`, `CasaEngine/Framework/DebugTools/Internal/FreeCamera.cs`, `Directory.Build.props`
 
 ## Objective
 
@@ -36,6 +36,32 @@ Give a game one place to declare what it lets a developer change or read while i
 
   While paused the game gets no new input, its interface is still ([input.md](input.md)) and its sound is silent, after a step too ([audio.md](audio.md)); the previews of the editor still play. A slowed game keeps the sound at its normal speed.
 - `physics.debug_draw`: the physics debug view (`PhysicsDebugViewRendererComponent.DisplayPhysics`), off by default in a game; the editor turns it on. Unavailable before the game is initialized.
+
+## Free camera
+
+Draws the game from a camera of its own, to look at a scene from anywhere while it runs, is paused or is slowed. Only the picture moves: the camera the game reads, its screen to world conversions and the camera occluders stay those of the game ([ADR-0490](../decisions/0490-a-debug-camera-changes-the-viewpoint-of-the-picture-only.md)). Under the editor the tools are unavailable while nothing is played.
+
+| Tool | Kind | What it does |
+|---|---|---|
+| `camera.free` | toggle | Turns the free camera on or off. |
+| `camera.position` | vector | World units. |
+| `camera.yaw` | number, -180 to 180 degrees | Heading, growing to the right. |
+| `camera.pitch` | number, -90 to 90 degrees | Growing upwards. |
+| `camera.speed` | number, 0.1 to 1000 units per second, 10 by default | Speed of flight; panning and the wheel grow with it. |
+
+- The first time it is turned on in a session, it starts from the viewpoint of the game (without the shakes and without any roll). Turned off and on again, it is where it was left. It stays there across worlds, and applies to the active view among the views of the game. The end of a session turns it off and forgets the place.
+- `camera.position`, `camera.yaw` and `camera.pitch` can only be set while it is on; off, they read where it would be.
+- Controls, those of the editor viewport ([../editor/viewport-camera-controls.md](../editor/viewport-camera-controls.md)): right button to look, with the movement keys to fly (keys by their place on a QWERTY keyboard, arrows too; E and Q, or Page Up and Page Down, along the vertical of the world, +Y or +Z), wheel during the right button for the speed, wheel alone to advance, middle button to pan. It moves in real time, so pause and slow motion do not slow it.
+- While it is on, the keyboard and the mouse are its own: the game and its interfaces see them at rest (a held key is seen released once). The gamepad stays with the game. Under the editor, it only takes what is given to a view of the game.
+- The projection stays the one of the game: a 2D scene pans but does not zoom. In a scene whose unit is a pixel, raise `camera.speed`.
+- A view drawn on demand is drawn again when the camera moves.
+
+There is no key to turn it on: it is reached through the registry only, as long as the menu and the panel are not built.
+
+```csharp
+game.DebugTools.TryFind("camera.free", out var free);
+game.DebugTools.TrySet(free, DebugToolValue.Toggle(true));
+```
 
 ## Prerequisites
 
@@ -78,6 +104,8 @@ if (game.DebugTools.TryFind("test.speed", out var tool))
 
 `DebugToolRegistryTests` (ran): every kind, every refusal, the session scope, two independent registries, and that the end of a session keeps no reference to the game.
 
+`FreeCameraTests` (ran): the start from the game viewpoint, the game camera left unchanged, pause and slow motion, the next world, the vertical of a Z-up world, the input the game sees. The gestures were not tried on screen.
+
 ## Editor integration
 
 The editor play mode opens and closes the session scope, through `CasaEngineGame.BeginGameSession` and the end of the session. The editor shows no tool yet.
@@ -89,12 +117,12 @@ The editor play mode opens and closes the session scope, through `CasaEngineGame
 
 ## Limitations
 
-- No camera tool, in-game menu, editor panel or remote command yet (change `add-debug-tools-foundation`).
+- No in-game menu, editor panel or remote command yet (change `add-debug-tools-foundation`).
 - A play session of the editor does not turn `physics.debug_draw` off when it starts: the volumes stay visible in play mode until a tool or the game turns them off.
 
 ## Performance
 
-The registry does nothing per frame. `Read` calls the delegate of the tool; a `DebugReadout` may allocate and is meant to be read on demand only.
+The registry does nothing per frame; a frame of the free camera allocates nothing (`FreeCameraTests`). `Read` calls the delegate of the tool; a `DebugReadout` may allocate and is meant to be read on demand only.
 
 ## Common errors
 

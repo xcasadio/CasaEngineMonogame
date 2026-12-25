@@ -100,6 +100,7 @@ public class InputComponent : GameComponent
             mouseState = _mouseStateProvider.GetState();
         }
 
+        (Game as CasaEngineGame)?.UpdateDebugTools(keyboardState, mouseState);
         UpdateManagers(keyboardState, mouseState, elapsedTime);
 
         _axisManager.Update(KeyboardManager, MouseManager, GamePadManager, elapsedTime);

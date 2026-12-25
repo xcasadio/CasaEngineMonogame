@@ -104,7 +104,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 
 ## Debug tools
 
-- [debug-tools.md](debug-tools.md) — Partial. The debug tool registry of a game (`CasaEngineGame.DebugTools`): the six kinds of tool, how a game adds its own, the session scope and the build without the tools. No menu, panel or remote command yet.
+- [debug-tools.md](debug-tools.md) — Partial. The debug tool registry of a game (`CasaEngineGame.DebugTools`): the six kinds of tool, how a game adds its own, the session scope, the tools of time and of the free camera, and the build without the tools. No menu, panel or remote command yet.
 
 ## Gameplay and scripting
 
