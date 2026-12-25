@@ -3,11 +3,6 @@
     <TargetFramework>$(BaseTargetFramework)</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
-  <PackageReference Include="MonoGame.Framework.DesktopGL">
-      <PrivateAssets>All</PrivateAssets>
-    </PackageReference>
-  </ItemGroup>
-  <ItemGroup>
     <None Update="mgfxc\CppNet.dll">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

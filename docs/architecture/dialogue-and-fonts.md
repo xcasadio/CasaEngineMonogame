@@ -1,7 +1,7 @@
 # Dialogue and bitmap fonts architecture
 
 > **Status:** Partial
-> **Verified against:** `724ba94b7`; the choices, markup and commands the runner cannot handle against `1ab4146fb + this change`
+> **Verified against:** `724ba94b7`; the choices, markup and commands the runner cannot handle against `1ab4146fb + this change`; the projects that reference the compiler against `a06f65a39 + this change`
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How the dialogue pipeline (`DialogueService`, `IDialoguePresenter`, `DialogueScreen`, `YarnDialogueRunner`, the `.dialogue` asset, the Yarn compiler) and the bitmap font path (`BitmapFontLoader`, `BitmapFont`, `UIFontRegistry`) are built, who owns what, and where the code leaves a gap.
 > **Code:** `CasaEngine/Framework/Dialogue/`, `CasaEngine/Framework/Assets/Loaders/DialogueAssetLoader.cs`, `CasaEngine/Framework/Assets/Loaders/BitmapFontLoader.cs`, `CasaEngine/Framework/Assets/Fonts/`, `CasaEngine/Framework/UI/UIFontRegistry.cs`, `CasaEngine.Compiler/Dialogue/`
@@ -14,14 +14,14 @@ Usage is in the engine guide [../engine/dialogue-and-fonts.md](../engine/dialogu
 |---|---|---|
 | `CasaEngine` | `CasaEngine.MonoGame.sln` | `Framework/Dialogue/` (15 source files and the embedded `DialogueScreen.xaml`), `Framework/Assets/Fonts/`, the loaders `DialogueAssetLoader` and `BitmapFontLoader`, `Framework/UI/UIFontRegistry.cs`. References the `YarnSpinner` package (3.2.1) and the MGUI projects `MGUI.FontStashSharp`, `MGUI.Core`, `MGUI.Shared`. |
 | `CasaEngine.Compiler` | `CasaEngine.Editor.MonoGame.sln` | `Dialogue/YarnDialogueCompiler.cs` and its two result types. References the `YarnSpinner.Compiler` package (3.2.1). |
-| `CasaEngine.DotNetCompiler`, `CasaEngine.Tests` | | Both reference `CasaEngine.Compiler`. |
+| `CasaEngine.Tests` | | References `CasaEngine.Compiler`. |
 
 `DialogueScreen.xaml` is an embedded resource of `CasaEngine` (`CasaEngine.csproj`), read through `GeneralUtils.ReadEmbeddedResourceAsString`.
 
 ## Runtime and editor boundary
 
 - **Runtime:** everything in `CasaEngine/Framework/Dialogue/`, the font loader and `BitmapFont`, and `UIFontRegistry`. The runtime never compiles Yarn.
-- **Tooling:** `CasaEngine.Compiler/Dialogue/`. No code of `CasaEngine.Editor` or `CasaEngine.EditorServices` calls it.
+- **Tooling:** `CasaEngine.Compiler/Dialogue/`. No code of `CasaEngine.Editor` or `CasaEngine.EditorServices` calls it. The Alundra converter, another repository, calls `YarnDialogueCompiler` (`Writers/YarnDialogueWriter.cs`).
 - **Editor:** only a preview. `AssetPreviewClassifier` lists `.dialogue` as an engine asset extension and maps `.fnt` to `AssetPreviewKind.BitmapFont`; `AssetPreviewPanel.BuildBitmapFontPreview` builds that preview.
 - **Gap.** `DialogueAssetJsonSerializer.Save` (an asset write) is in the runtime project; AGENTS.md section 9.9 puts asset saving in the editor and tooling projects. Its only callers are tests (review D4).
 
