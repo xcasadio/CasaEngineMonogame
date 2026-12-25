@@ -179,6 +179,51 @@ public class DebugToolsMenuTests
         Assert.Equal(DebugInputCapture.None, scene.Game.DebugInputCapture);
     }
 
+    [Theory]
+    [InlineData("key")]
+    [InlineData("tools")]
+    [InlineData("window")]
+    public void AGestureHeldWhenTheMenuCloses_StaysTakenUntilReleased(string closedBy)
+    {
+        var scene = new Scene();
+        scene.PressMenuKey();
+        var window = scene.Host!.Desktop.Windows[0];
+        int inside = window.Left + 30;
+        int top = window.Top + 30;
+        scene.Input(x: inside, y: top);
+        scene.Input(x: inside, y: top, pressed: true);
+
+        if (closedBy == "key")
+        {
+            scene.Input([Keys.F10], inside, top, pressed: true);
+        }
+        else if (closedBy == "tools")
+        {
+            scene.Game.DebugTools.IsEnabled = false;
+        }
+        else
+        {
+            window.TryCloseWindow();
+        }
+
+        Assert.Equal(DebugInputCapture.Mouse, scene.Input(x: 700, y: 500, pressed: true));
+        Assert.False(scene.Game.IsDebugMenuOpen);
+        Assert.Equal(DebugInputCapture.Mouse, scene.Input(x: 700, y: 500, pressed: true));
+        Assert.Equal(DebugInputCapture.None, scene.Input(x: 700, y: 500));
+        Assert.Equal(DebugInputCapture.None, scene.Input(x: 700, y: 500, pressed: true));
+    }
+
+    [Fact]
+    public void AGestureOfTheGame_IsNotTakenWhenTheMenuCloses()
+    {
+        var scene = new Scene();
+        scene.PressMenuKey();
+        scene.Input(pressed: true);
+        scene.Input([Keys.F10], pressed: true);
+
+        Assert.Equal(DebugInputCapture.None, scene.Input(pressed: true));
+    }
+
     [Fact]
     public void AToolOfTheGameWhoseAvailabilityThrows_DoesNotBreakTheMenu()
     {

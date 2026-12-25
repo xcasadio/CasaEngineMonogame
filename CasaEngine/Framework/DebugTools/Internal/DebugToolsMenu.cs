@@ -25,6 +25,7 @@ internal sealed class DebugToolsMenu : IDisposable
     private bool _wasKeyDown;
     private bool _wasMousePressed;
     private bool _isGestureOnMenu;
+    private bool _isHeld;
     private bool _wasPickDown;
     private bool _hasShownMouse;
 
@@ -76,7 +77,10 @@ internal sealed class DebugToolsMenu : IDisposable
         }
 
         _wasKeyDown = isKeyDown;
-        return capture;
+
+        // The game does not get a gesture the menu held before its buttons are all released, the menu closed or not.
+        _isHeld = IsPressed(mouse) && (_isHeld || (capture & DebugInputCapture.Mouse) != 0);
+        return _isHeld ? capture | DebugInputCapture.Mouse : capture;
     }
 
     /// <summary>True when the open menu covers a point of the window.</summary>
@@ -110,8 +114,7 @@ internal sealed class DebugToolsMenu : IDisposable
     private DebugInputCapture Capture(in MouseState mouse)
     {
         bool isOver = Covers(_window, mouse.Position);
-        bool isPressed = mouse.LeftButton == ButtonState.Pressed || mouse.RightButton == ButtonState.Pressed
-            || mouse.MiddleButton == ButtonState.Pressed;
+        bool isPressed = IsPressed(mouse);
 
         // A gesture keeps the side it started on.
         if (isPressed && !_wasMousePressed)
@@ -124,6 +127,10 @@ internal sealed class DebugToolsMenu : IDisposable
             ? DebugInputCapture.Keyboard | DebugInputCapture.Mouse
             : DebugInputCapture.Keyboard;
     }
+
+    private static bool IsPressed(in MouseState mouse)
+        => mouse.LeftButton == ButtonState.Pressed || mouse.RightButton == ButtonState.Pressed
+            || mouse.MiddleButton == ButtonState.Pressed;
 
     // While the entities are shown, a left click outside the menu chooses the entity under it; the game does not get it.
     private DebugInputCapture Pick(in MouseState mouse)
