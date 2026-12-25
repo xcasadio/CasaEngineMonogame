@@ -1,7 +1,7 @@
 # Particles
 
 > **Status:** Partial
-> **Verified against:** `bbb01da66`; format version 7 and the HDR colour keys against `ee5e82177`; the presets and the start gradients against `6f76fd28f`; the loading of an invalid effect against `76fc251fb` + this change
+> **Verified against:** `bbb01da66`; format version 7 and the HDR colour keys against `ee5e82177`; the presets and the start gradients against `6f76fd28f`; the loading of an invalid effect against `76fc251fb` + this change; the warning of a missing particle texture against `59674e243` + this change
 > **Verification:** code, manual check missing
 > **Summary:** How to make a game play CPU billboard particle effects: the `.particle` asset (emitters, modules, curves, gradients, bursts, flipbook), the simulation space, `ParticleSystemComponent`, and the `.particle` file format with its versions. Several authored fields are stored but have no effect at runtime; they are listed under Limitations.
 > **Code:** `CasaEngine/Framework/Particles/` (`Authoring/`, `Runtime/`, `Rendering/`, `Serialization/`), `CasaEngine/Framework/Scene/Entities/Components/ParticleSystemComponent.cs`, `CasaEngine/Framework/Application/Components/ParticleRendererComponent.cs`, `CasaEngine/Framework/Assets/Loaders/ParticleEffectAssetLoader.cs`
@@ -201,7 +201,7 @@ Set `Looping` on the component before `SetParticleEffectAsset`: the component wr
 ## Limitations
 
 - **A `.particle` with problems still loads.** The loader calls `Validate` and logs one warning with the file and the problems; most missing keys take their default silently (some settings of the newer modules are checked and refused with their path), and an unknown enum name or a non-finite number fails the loading without naming the key. An effect that cannot be built (for example `max_particles: 0`) is not shown: one error names the asset and the entity, and the world goes on loading.
-- **A texture that fails to load is not retried and not logged (D3).** `ParticleRendererComponent` draws the magenta and white fallback and remembers the failure for the life of the component. See [the review](../audits/retrodoc-review-particles.md).
+- **A texture that fails to load is not retried (D3).** `ParticleRendererComponent` logs one warning with the texture id and the cause, draws the magenta and white fallback and remembers the failure for the life of the component.
 - **Version 1 files are read silently (D12).** See [Versions](#versions).
 - Component `Looping` overrides the emitter's `Looping` (D7).
 - Stored but without effect at runtime: `ParticleEmitterDefinition.Enabled` (a disabled emitter still emits and is drawn; only the editor gizmo skips it), `ParticleRendererModule.AlwaysVisible` (no culling reads it), `ParticleSortMode.Layer` (no behaviour of its own: queue and layer always apply) (D8).
