@@ -1,3 +1,4 @@
+using CasaEngine.Framework.Rendering.Captures;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Effects;
@@ -35,6 +36,10 @@ public enum VisualEffectCaptureUpdate
 /// </summary>
 public sealed class VisualEffectCapture
 {
+    /// <summary>The bounds of <see cref="PixelWidth"/> and <see cref="PixelHeight"/>.</summary>
+    public const int MinPixelSize = SceneCaptureDescription.MinPixelSize;
+    public const int MaxPixelSize = SceneCaptureDescription.MaxPixelSize;
+
     /// <summary>The name the elements cite. Not empty, unique in the effect.</summary>
     public string Name { get; set; } = string.Empty;
 

@@ -15,7 +15,7 @@ namespace CasaEngine.EditorServices.Effects;
 /// a new <see cref="EffectTrack"/> that takes the place of the old one in its element. Every method either makes the whole edit
 /// or none of it. The asset is not validated here: an edit may leave a problem that <see cref="VisualEffectValidator"/> reports.
 /// </summary>
-public static class VisualEffectAssetEditing
+public static partial class VisualEffectAssetEditing
 {
     /// <summary>The time, in seconds, a key is added after the last one of its track when there is room.</summary>
     public const double DefaultKeySpacingSeconds = 0.1;
@@ -278,6 +278,17 @@ public static class VisualEffectAssetEditing
         ArgumentNullException.ThrowIfNull(element);
         ArgumentNullException.ThrowIfNull(anchor);
 
+        ClearAnchorSource(anchor);
+        anchor.Camera = new EffectCameraAnchorData { Distance = DefaultCameraAnchorDistance };
+        if (element is VisualEffectMeshElement mesh)
+        {
+            mesh.Facing = CameraFacingMode.None;
+        }
+    }
+
+    // No source, and the options that read an entity or the world at their default.
+    private static void ClearAnchorSource(EffectAnchorData anchor)
+    {
         anchor.Position = null;
         anchor.Target = null;
         anchor.Targets.Clear();
@@ -290,11 +301,8 @@ public static class VisualEffectAssetEditing
         anchor.OffsetInBoneSpace = false;
         anchor.GroundHeight = null;
         anchor.Follow = true;
-        anchor.Camera = new EffectCameraAnchorData { Distance = DefaultCameraAnchorDistance };
-        if (element is VisualEffectMeshElement mesh)
-        {
-            mesh.Facing = CameraFacingMode.None;
-        }
+        anchor.Camera = null;
+        anchor.Capture = null;
     }
 
     /// <summary>
@@ -390,10 +398,12 @@ public static class VisualEffectAssetEditing
         };
     }
 
-    // Makes a change that is kept only when it adds no problem to the element; otherwise it is put back.
+    // Makes a change that is kept only when it adds no problem to the element, or to what is at a path; otherwise it is put back.
     private static bool TryReplace(VisualEffectAsset asset, int index, Action replace, Action putBack, out string error)
+        => TryReplace(asset, $"elements[{index}]", replace, putBack, out error);
+
+    private static bool TryReplace(VisualEffectAsset asset, string path, Action replace, Action putBack, out string error)
     {
-        string path = $"elements[{index}]";
         var before = new HashSet<VisualEffectValidationMessage>(ElementProblems(asset.Validate(), path));
         replace();
         foreach (VisualEffectValidationMessage problem in ElementProblems(asset.Validate(), path))
@@ -752,9 +762,10 @@ public static class VisualEffectAssetEditing
     }
 
     // A flipbook owns the texture coordinates of its mesh: a texture offset would show the neighbouring cells (ADR-0414). A progress
-    // needs a path, whose speed is not already one (ADR-0411).
+    // needs a path, whose speed is not already one (ADR-0411). An opaque surface is not blended (ADR-0413).
     private static bool CanAnimate(VisualEffectElement element, VisualEffectProperty property)
         => VisualEffectProperties.IsAllowed(element.Type, property)
+            && !(property is VisualEffectProperty.Opacity or VisualEffectProperty.Blend && element is VisualEffectMeshElement { Surface: VisualEffectMeshSurface.Opaque })
             && !(property == VisualEffectProperty.UvOffset && element is VisualEffectMeshElement { Flipbook: not null })
             && !(property == VisualEffectProperty.PathProgress && element is IVisualEffectPathElement { EndAnchor: null } or IVisualEffectPathElement { Path.Speed: not null });
 
@@ -905,7 +916,7 @@ public static class VisualEffectAssetEditing
 
     // ---- Roles and snapshots -------------------------------------------------------------------------------
 
-    /// <summary>The names of the roles (<c>$name</c>) the elements reference, without the prefix, each once, in order of first use, those only an end anchor references last.</summary>
+    /// <summary>The names of the roles (<c>$name</c>) the elements and the images reference, without the prefix, each once, in order of first use, those only an end anchor references last.</summary>
     public static List<string> CollectRoles(VisualEffectAsset asset)
     {
         ArgumentNullException.ThrowIfNull(asset);
@@ -963,6 +974,7 @@ public static class VisualEffectAssetEditing
             }
         }
 
+        AddCaptureRoles(roles, asset);
         return roles;
     }
 
@@ -1054,6 +1066,7 @@ public static class VisualEffectAssetEditing
             BonePoseSample = source.BonePoseSample,
             InheritBoneRotation = source.InheritBoneRotation,
             OffsetInBoneSpace = source.OffsetInBoneSpace,
+            Axes = source.Axes,
             GroundHeight = source.GroundHeight,
             Offset = source.Offset,
             Follow = source.Follow,
