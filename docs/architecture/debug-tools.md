@@ -2,7 +2,7 @@
 
 > **Status:** Partial
 > **Verified against:** `455c5dff2`
-> **Verification:** code, build, tests, manual check missing
+> **Verification:** code, build, tests
 > **Summary:** How the debug tool registry of a game is built: ownership, the single write path, the session scope, the free camera, the in-game menu and the build without tools.
 > **Code:** `CasaEngine/Framework/DebugTools/`, `CasaEngine/Framework/Application/CasaEngineGame.DebugTools.cs`, `CasaEngine/Framework/Application/GameSession.cs`, `CasaEngine/Framework/Input/InputComponent.cs`, `Directory.Build.props`, `CasaEngine/CasaEngine.csproj`
 
