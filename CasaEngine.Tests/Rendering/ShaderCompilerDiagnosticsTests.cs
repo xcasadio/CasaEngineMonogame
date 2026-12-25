@@ -68,4 +68,18 @@ public class ShaderCompilerDiagnosticsTests
         Assert.Contains(@"D:\Shaders\LitForward.fx(12,3): error X3000: syntax error: unexpected token", exception.Message);
         Assert.Contains(@"D:\Shaders\Lighting.fxh(8,2): warning X3557: loop only executes for 4 iterations", exception.Message);
     }
+
+    // mgfxc 3.8.5.1 writes a span "(line,column,line,column)" where 3.8.1.303 wrote "(line,column-column)".
+    [Theory]
+    [InlineData("(1,29,1,32)")]
+    [InlineData("(1,29-31)")]
+    public void FormatCompilerDiagnosticLine_ResolvesARelativeInclude_WhateverThePositionForm(string position)
+    {
+        const string sourceFile = @"D:\Shaders\LitForward.fx";
+
+        string formattedLine = ShaderCompiler.FormatCompilerDiagnosticLine(
+            $"Lighting.fxh{position}: warning X3206: implicit truncation of vector type", sourceFile);
+
+        Assert.Equal($@"D:\Shaders\Lighting.fxh{position}: warning X3206: implicit truncation of vector type", formattedLine);
+    }
 }

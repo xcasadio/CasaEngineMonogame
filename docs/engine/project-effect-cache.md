@@ -1,7 +1,7 @@
 # Project effects kept as source, loaded from a derived cache (ADR-0297)
 
 > **Status:** Implemented
-> **Verified against:** `b254d97dd`; the live reload of a recompiled project effect against `ed0d5c36c` with the change that makes it (not seen in the running editor); the includes followed after a failed compilation against `d40b934eb` with the change that adds them (tests, not seen in the running editor)
+> **Verified against:** `b254d97dd`; the live reload of a recompiled project effect against `ed0d5c36c` with the change that makes it (not seen in the running editor); the includes followed after a failed compilation against `d40b934eb` with the change that adds them (tests, not seen in the running editor); mgfxc 3.8.5.1, format version 2 and the path written in the code against `d545fb0b0` with the change that makes them
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** A project may catalogue an `Effect` as its text source `.fx`. The tooling compiles it into `<project root>/.cache/effects/<path>.cfx`, marked with the SHA-256 of the source and of its includes; the runtime loads that derived file and never compiles, and refuses a missing or stale one. The editor compiles the stale effects when a project opens, compiles again on every save of a `.fx` or `.fxh` of the project, and replaces the shared instance: the mesh materials draw it from the next frame, and the next acquisition gets it.
 > **Code:** `CasaEngine.Shaders/ProjectEffectCache.cs`, `CasaEngine/Framework/Assets/Loaders/EffectLoader.cs`, `CasaEngine/Framework/Assets/Loaders/CompiledEffectCacheFile.cs`, `CasaEngine.Editor/Runtime/EditorProjectEffectService.cs`, `CasaEngine.Editor/Runtime/ProjectEffectSet.cs`
@@ -30,6 +30,8 @@ game.ScreenFeedbackComponent.Service.Start(ripple.Asset);
 
 Includes (`#include "Ripple.fxh"`) are resolved by `mgfxc` relative to the source. `.fxh` files are not catalogued.
 
+`mgfxc` is the one committed in `CasaEngine.Shaders/mgfxc/`, of the same version as MonoGame ([ADR-0522](../decisions/0522-the-embedded-shader-compiler-is-mgfxc-3-8-5-1.md)); nothing is downloaded or installed to compile. `ShaderCompiler` runs it from the folder of the source with the file name only, so that the compiled code holds no path of the machine.
+
 ## The derived file
 
 Location: `<project root>/.cache/effects/<path of the .fx relative to the root>.cfx`, for example `.cache/effects/Effects/Ripple.fx.cfx`. `.cache/` is derived data: it is ignored by git and may be deleted; the editor writes it again.
@@ -39,13 +41,15 @@ Layout, little-endian:
 | Field | Type |
 |---|---|
 | Magic `CFX1` | 4 ASCII bytes |
-| Version, `1` | `uint16` |
+| Version, `2` | `uint16` |
 | Profile (the `TargetPlatform` value; `DesktopGL` = 4) | `uint16` |
 | Source count `n` | `uint16` |
 | `n` times: path relative to the project root (`/` separators) | `uint16` length + UTF-8 |
 | then the SHA-256 of that file | 32 bytes |
 | Length of the compiled code | `int32` |
 | The compiled code, as `mgfxc` writes it | bytes |
+
+A file of version 1 holds code of `mgfxc` 3.8.1.303: it is stale for the editor, which compiles it again when the project opens, and the runtime refuses it, saying that it was written for another version of the engine. A project converted earlier is opened in the editor, or converted again.
 
 The first source is the `.fx`; the next ones are the includes `mgfxc` reported that lie under the project root. An include outside the root is not recorded, so a change to it does not make the effect stale; the editor warns about it.
 
