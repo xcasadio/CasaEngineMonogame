@@ -307,6 +307,53 @@ public sealed class StaticModelReimportTests : IDisposable
         Assert.Empty(plan.Report.Kept);
     }
 
+    [Fact]
+    public void Reimport_WithAChangedEmbeddedImage_FindsItByTheMaterialThatSamplesIt()
+    {
+        string original = Import(new[] { new Part("Body", "Paint", Image: DataUri(PngA)) });
+        var image = Single("hero-image-0.png");
+        var ids = Ids();
+        Write(original, new[] { new Part("Body", "Paint", Image: DataUri(PngB)) });
+
+        var plan = Plan(original);
+        Apply(plan);
+
+        Assert.Equal(ids, Ids());
+        Assert.Equal(Convert.FromBase64String(PngB), File.ReadAllBytes(Full(image)));
+        Assert.Contains(image, plan.Report.Updated);
+    }
+
+    [Fact]
+    public void Reimport_WithoutARecord_KeepsThePresentImageAndItsTexture()
+    {
+        string original = Import(new[] { new Part("Body", "Paint", Image: DataUri(PngA)) });
+        File.Delete(ImportSourceStore.GetPath(_project));
+        var image = Single("hero-image-0.png");
+        var ids = Ids();
+        Write(original, new[] { new Part("Body", "Paint", Image: DataUri(PngB)) });
+
+        var plan = Plan(original);
+        Apply(plan);
+
+        Assert.Equal(ids, Ids());
+        Assert.Equal(Convert.FromBase64String(PngA), File.ReadAllBytes(Full(image)));
+        Assert.Contains(image, plan.Report.Kept);
+    }
+
+    [Fact]
+    public void Reimport_OfAModelThatCannotBeRead_IsAnErrorAndWritesNothing()
+    {
+        string original = Import(new[] { new Part("Body", "Paint") });
+        var model = Model();
+        model["meshes"]![0]!["material_slot_index"] = "not a number";
+        File.WriteAllText(Full("hero.staticModel"), model.ToString());
+
+        var plan = EditorAssetImportService.PlanStaticModelReimport(AssetCatalog.GetByFileName("hero.gltf")!.Id, original, out string? error);
+
+        Assert.Null(plan);
+        Assert.StartsWith("'hero.gltf' is not reimported:", error);
+    }
+
     // ---- helpers ----
 
     private string Import(Part[] parts)

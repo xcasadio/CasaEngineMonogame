@@ -24,6 +24,19 @@ public static partial class EditorAssetImportService
     public static ModelReimportPlan? PlanRiggedModelReimport(Guid sourceCopyId, string originalPath, out string? error)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(originalPath);
+        try
+        {
+            return ComputeRiggedModelReimport(sourceCopyId, originalPath, out error);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            error = NotReimported(originalPath, exception);
+            return null;
+        }
+    }
+
+    private static ModelReimportPlan? ComputeRiggedModelReimport(Guid sourceCopyId, string originalPath, out string? error)
+    {
         LastModelImportRefusal = null;
         LastModelImportWarning = null;
         if (!TryOpenReimport(sourceCopyId, originalPath, out var context, out error))
@@ -78,11 +91,6 @@ public static partial class EditorAssetImportService
 
             return new RiggedModelReimport(context!, modelEntry, riggedModel, originalPath, temporaryGlbPath)
                 .Plan(LastModelImportWarning, out error);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or FormatException)
-        {
-            error = $"'{fileName}' is not reimported: {exception.Message}";
-            return null;
         }
         finally
         {

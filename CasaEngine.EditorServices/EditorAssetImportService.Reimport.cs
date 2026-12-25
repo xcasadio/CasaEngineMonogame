@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices.Import;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
@@ -23,6 +24,27 @@ public static partial class EditorAssetImportService
         ILegacyMaterialImportProfile? legacyMaterialImportProfile = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(originalPath);
+        try
+        {
+            return ComputeStaticModelReimport(sourceCopyId, originalPath, out error, legacyMaterialImportProfile);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            error = NotReimported(originalPath, exception);
+            return null;
+        }
+    }
+
+    // A file of the project or of the source can hold anything: whatever fails, nothing was written and the author reads why.
+    private static string NotReimported(string originalPath, Exception exception)
+    {
+        Logs.WriteException(exception);
+        return $"'{Path.GetFileName(originalPath)}' is not reimported: {exception.Message}";
+    }
+
+    private static ModelReimportPlan? ComputeStaticModelReimport(Guid sourceCopyId, string originalPath, out string? error,
+        ILegacyMaterialImportProfile? legacyMaterialImportProfile)
+    {
         LastModelImportRefusal = null;
         LastModelImportWarning = null;
         error = null;
@@ -77,11 +99,6 @@ public static partial class EditorAssetImportService
 
             return new StaticModelReimport(context!, modelEntry, result)
                 .Plan(originalPath, LastModelImportWarning);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
-        {
-            error = $"'{fileName}' is not reimported: {exception.Message}";
-            return null;
         }
         finally
         {
@@ -311,6 +328,7 @@ public static partial class EditorAssetImportService
         private readonly AssetInfo _model;
         private readonly StaticModelImportResult _result;
         private readonly ImportedMaterialTemplate _template;
+        private IReadOnlyList<ImportSourceProduct> _formerImages = [];
 
         public StaticModelReimport(ReimportContext context, AssetInfo model, StaticModelImportResult result)
             : base(context)
@@ -331,10 +349,20 @@ public static partial class EditorAssetImportService
 
             var oldModel = JObject.Parse(File.ReadAllText(FullPath(_model)));
             var oldSlots = ReadSlots(oldModel);
+            if (_record == null)
+            {
+                _formerImages = ImagesOfTheModel(oldSlots);
+            }
+
             var sourceMaterialIds = PlanMaterials(PlanTextures(oldModel, out var textureIds), textureIds, oldModel, oldSlots);
             int nextSlotIndex = AssignSlots(sourceMaterialIds, oldSlots);
             PlanModel(textureIds, isSameConvertedSource && _files.Count == 0);
             KeepAbsentProducts();
+            if (_record == null)
+            {
+                NameUnusedOfTheModel(oldSlots);
+            }
+
             if (newCopy != null)
             {
                 // Last: until it is written, the copy tells the next reimport that this one was not finished.
@@ -427,7 +455,7 @@ public static partial class EditorAssetImportService
             Dictionary<int, JObject> oldMaterials)
         {
             bool isCube = uses.Any(use => use.IsCube);
-            var candidates = (_record?.Products ?? [])
+            var candidates = (_record?.Products ?? _formerImages)
                 .Where(product => product.Role == ImportedProductRole.Image && !_claimed.Contains(product.AssetId)
                     && AssetCatalog.Get(product.AssetId) != null)
                 .ToList();
@@ -492,8 +520,7 @@ public static partial class EditorAssetImportService
             foreach (var use in uses)
             {
                 if (!oldMaterials.TryGetValue(use.MaterialIndex, out var material)
-                    || material["properties"]?[use.Property]?["textureId"] is not { } token
-                    || !Guid.TryParse(token.Value<string>(), out var textureId))
+                    || !TryReadTexture(material, use.Property, out var textureId))
                 {
                     continue;
                 }
@@ -506,6 +533,61 @@ public static partial class EditorAssetImportService
             }
 
             return null;
+        }
+
+        // As SerializeAsset writes it: the property holds the asset id as a string.
+        private static bool TryReadTexture(JObject material, string property, out Guid textureId)
+        {
+            textureId = Guid.Empty;
+            return (material["properties"] as JObject)?[property] is JValue { Type: JTokenType.String } value
+                && Guid.TryParse((string?)value, out textureId);
+        }
+
+        // Without a record, the images the materials of the model sample: kept where the author left them, never doubled.
+        private List<ImportSourceProduct> ImagesOfTheModel(Dictionary<string, Slot> oldSlots)
+        {
+            var images = new Dictionary<Guid, ImportSourceProduct>();
+            foreach (var materialId in oldSlots.Values.Select(slot => slot.MaterialId).Distinct())
+            {
+                if (AssetCatalog.Get(materialId) is not { } entry || !File.Exists(FullPath(entry))
+                    || JObject.Parse(File.ReadAllText(FullPath(entry)))["properties"] is not JObject properties)
+                {
+                    continue;
+                }
+
+                foreach (var value in properties.PropertyValues())
+                {
+                    if (value.Type != JTokenType.String || !Guid.TryParse((string?)value, out var textureId))
+                    {
+                        continue;
+                    }
+
+                    Guid imageId = ImageOfWrapper(textureId);
+                    imageId = imageId == Guid.Empty ? textureId : imageId;
+                    if (AssetCatalog.Get(imageId) is { } image && File.Exists(FullPath(image))
+                        && !image.FileName.EndsWith(Constants.FileNameExtensions.Texture, StringComparison.OrdinalIgnoreCase))
+                    {
+                        images[imageId] = new ImportSourceProduct(imageId, ImportedProductRole.Image,
+                            Path.GetFileName(image.FileName), string.Empty, false);
+                    }
+                }
+            }
+
+            return images.Values.ToList();
+        }
+
+        // Without a record nothing is remembered of what the source no longer has: it is named all the same.
+        private void NameUnusedOfTheModel(Dictionary<string, Slot> oldSlots)
+        {
+            var used = _products.Select(product => product.AssetId).Concat(_claimed).ToHashSet();
+            var former = oldSlots.Values.Select(slot => slot.MaterialId).Concat(_formerImages.Select(image => image.AssetId));
+            foreach (var id in former.Distinct())
+            {
+                if (!used.Contains(id) && AssetCatalog.Get(id) is { } entry)
+                {
+                    _report.Unused.Add(entry.FileName);
+                }
+            }
         }
 
         private Guid ImageOfWrapper(Guid wrapperId)
