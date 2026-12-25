@@ -4,7 +4,7 @@
 > **Verified against:** `ae728c0bf`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** The debug tool registry of a game: what a tool is, how a game adds its own, and how a build leaves the tools out. Built-in tools for the physics volumes, time and the free camera, and an in-game menu; no editor panel or remote command yet.
-> **Code:** `CasaEngine/Framework/DebugTools/` (`DebugToolRegistry`, `DebugTool` and its six kinds), `CasaEngine/Framework/Application/CasaEngineGame.DebugTools.cs`, `CasaEngine/Framework/DebugTools/Internal/FreeCamera.cs`, `CasaEngine/Framework/DebugTools/Internal/DebugToolsMenu.cs`, `CasaEngine/Framework/DebugTools/Internal/DebugToolsPanel.cs`, `CasaEngine.Launcher/Program.cs`, `Directory.Build.props`
+> **Code:** `CasaEngine/Framework/DebugTools/` (`DebugToolRegistry`, `DebugTool` and its six kinds), `CasaEngine/Framework/Application/CasaEngineGame.DebugTools.cs`, `CasaEngine/Framework/DebugTools/Internal/FreeCamera.cs`, `CasaEngine/Framework/DebugTools/Internal/DebugToolsMenu.cs`, `CasaEngine/Framework/DebugTools/Internal/DebugToolsPanel.cs`, `CasaEngine.Launcher/Program.cs`, `Directory.Build.props`, `Tools/publish-launcher.sh`
 
 ## Objective
 
@@ -84,6 +84,20 @@ Not applicable: the registry exists on every `CasaEngineGame`.
 - `CASAENGINE_DEBUG_TOOLS=1`: `CasaEngine.Launcher` turns the tools on. Read by the launcher only.
 - MSBuild property `CasaEngineDebugTools`, `true` by default. With `-p:CasaEngineDebugTools=false`, `IsAvailable` is false, `Register` and `IsEnabled = true` do nothing, and the first such request writes one warning. The public types stay, so a game assembly built with the tools still loads. The property must be global (on the command line): it has to reach `CasaEngine.csproj`, which other projects build by reference.
 
+## Publish a game
+
+```bash
+Tools/publish-launcher.sh <output-folder>
+```
+
+The script publishes `CasaEngine.Launcher` in Release without the debug tools into the folder, which must not exist or be empty, then proves it: `FreeCamera`, `DebugToolsMenu` and `BuiltInDebugTools` are types of an ordinary `CasaEngine.dll` and not of the published one, and the published launcher, started on a copy of `Projects/VideoSample` with `CASAENGINE_DEBUG_TOOLS=1`, logs the warning about the missing tools. The game opens a window for about 30 seconds. It needs `bash` and `pwsh`.
+
+- `Tools/publish-launcher.sh --check <published-folder>` runs the proof on the types alone, on a publication made another way.
+- Arguments after the folder go to `dotnet publish`.
+- `dotnet publish` of the launcher without `-p:CasaEngineDebugTools=false` warns that the publication keeps the tools. A game with its own executable passes the property itself and gets no such warning.
+- `CasaEngine.Editor` refuses to build with the property set to `false`: its pause goes through the tools.
+- A build without the tools leaves a `CasaEngine.dll` without them in its output folder. Give it its own `--artifacts-path`, as the script does. Building `CasaEngine.MonoGame.sln` that way still copies the game assemblies of the samples into `Projects/`; an ordinary build puts them back.
+
 ## Required components
 
 Not applicable: no component.
@@ -120,6 +134,8 @@ if (game.DebugTools.TryFind("test.speed", out var tool))
 `DebugToolsPanelTests` and `DebugToolsMenuTests` (ran, without a window): one row per kind, the search, tools added and removed, refusals, the menu key, what the menu takes from the game and its closing.
 
 `Debug tools demo` of `CasaEngine.Demos` shows the tools on a living scene and adds two tools of its own, `demo.drop_boxes` and `demo.spin_speed`, which leave with it (`DebugToolsDemoTests`, ran). Run on 2026-12-25 with a temporary capture harness, not committed: paused, the boxes, the script and coroutine counters and the picture stayed the same over 180 frames, and the free camera moved the view.
+
+`Tools/publish-launcher.sh`, run on 2026-12-25: the three types were absent from the published `CasaEngine.dll`, and the published game ran on `VideoSample` with the warning and no error in its log; `F10` was not pressed in it. The same check failed on a publication made without the property. `CasaEngine.MonoGame.sln` built without the tools with no error.
 
 The demo does its own logic outside the world, so `DemosGame` reads `SimulationClock.IsNextFrameHalted` before it updates a demo.
 

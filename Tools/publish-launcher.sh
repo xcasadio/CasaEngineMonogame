@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# Publishes CasaEngine.Launcher without the debug tools (CasaEngineDebugTools=false), then proves it (ADR-0485):
+#   1. FreeCamera, DebugToolsMenu and BuiltInDebugTools are types of an ordinary CasaEngine.dll and not of the published one;
+#   2. the published launcher, started on a sample project with CASAENGINE_DEBUG_TOOLS=1, logs that it has no tools.
+# Usage: Tools/publish-launcher.sh <output-folder> [dotnet publish arguments...]
+#        Tools/publish-launcher.sh --check <published-folder>      (only proof 1, on an existing publication)
+# The output folder must not exist or be empty. Everything else goes to <folder>.work, removed on exit: a build without the
+# tools must not leave its CasaEngine.dll in the bin folders of the repository.
+# The launched game opens a window for about 30 seconds. PROJECT=<folder of Projects/> changes the sample (VideoSample).
+set -u
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+PROJECT="${PROJECT:-VideoSample}"
+WARNING="This build of CasaEngine has no debug tools"
+TOOL_TYPES="FreeCamera DebugToolsMenu BuiltInDebugTools"
+
+fail() {
+  echo "publish-launcher: FAILED: $*" >&2
+  exit 1
+}
+
+check_only=0
+if [ "${1:-}" = "--check" ]; then
+  check_only=1
+  shift
+fi
+[ $# -ge 1 ] || fail "usage: Tools/publish-launcher.sh [--check] <folder> [dotnet publish arguments...]"
+mkdir -p "$1" || fail "cannot create $1"
+OUT="$(cd "$1" && pwd)"
+shift
+if [ "$check_only" = 0 ] && [ -n "$(ls -A "$OUT")" ]; then
+  fail "$OUT is not empty"
+fi
+
+WORK="$OUT.work"
+[ ! -e "$WORK" ] || fail "$WORK already exists"
+mkdir -p "$WORK"
+trap 'rm -rf "$WORK"' EXIT
+
+win() {
+  cygpath -m "$1" 2>/dev/null || echo "$1"
+}
+
+# Prints the names of the tool types a CasaEngine.dll holds, read from its metadata.
+tool_types_of() {
+  DLL="$(win "$1")" NAMES="$TOOL_TYPES" pwsh -NoProfile -Command '
+    $ErrorActionPreference = "Stop"
+    $stream = [System.IO.File]::OpenRead($env:DLL)
+    try {
+      $pe = [System.Reflection.PortableExecutable.PEReader]::new($stream)
+      $metadata = [System.Reflection.Metadata.PEReaderExtensions]::GetMetadataReader($pe)
+      $names = $env:NAMES -split " "
+      foreach ($handle in $metadata.TypeDefinitions) {
+        $name = $metadata.GetString($metadata.GetTypeDefinition($handle).Name)
+        if ($names -contains $name) { $name }
+      }
+    } finally { $stream.Dispose() }
+  ' | tr -d '\r' | sort | tr '\n' ' '
+}
+
+BUILD_OPTIONS="-c Release -nodeReuse:false -p:UseSharedCompilation=false"
+
+if [ "$check_only" = 0 ]; then
+  echo "publish-launcher: publishing without the debug tools into $OUT"
+  # The property is global (command line): CasaEngine.csproj is built through a reference.
+  dotnet publish "$(win "$REPO/CasaEngine.Launcher/CasaEngine.Launcher.csproj")" $BUILD_OPTIONS \
+    -p:CasaEngineDebugTools=false --artifacts-path "$(win "$WORK/without")" -o "$(win "$OUT")" "$@" || fail "publish"
+fi
+
+echo "publish-launcher: building an ordinary CasaEngine.dll as the positive control"
+dotnet build "$(win "$REPO/CasaEngine/CasaEngine.csproj")" $BUILD_OPTIONS \
+  --artifacts-path "$(win "$WORK/with")" -o "$(win "$WORK/ordinary")" || fail "ordinary build"
+
+expected="$(echo $TOOL_TYPES | tr ' ' '\n' | sort | tr '\n' ' ')"
+ordinary="$(tool_types_of "$WORK/ordinary/CasaEngine.dll")" || fail "cannot read the ordinary CasaEngine.dll"
+[ "$ordinary" = "$expected" ] || fail "positive control: the ordinary CasaEngine.dll holds '$ordinary', expected '$expected'"
+[ -f "$OUT/CasaEngine.dll" ] || fail "no CasaEngine.dll in $OUT"
+published="$(tool_types_of "$OUT/CasaEngine.dll")" || fail "cannot read the published CasaEngine.dll"
+[ -z "$published" ] || fail "the published CasaEngine.dll still holds: $published"
+echo "publish-launcher: the tool types are in the ordinary build and not in the published one"
+[ "$check_only" = 0 ] || exit 0
+
+# The game runs on a copy of the sample, from a folder of its own, where it writes log.txt.
+cp -r "$REPO/Projects/$PROJECT" "$WORK/sample" || fail "cannot copy Projects/$PROJECT"
+mkdir -p "$WORK/run"
+(cd "$WORK/run" && CASAENGINE_DEBUG_TOOLS=1 timeout 30 "$OUT/CasaEngine.Launcher.exe" "$(win "$WORK/sample/$PROJECT.json")")
+code=$?
+# 124: the game was still running when the time was up. 0: it left by itself.
+[ "$code" = 124 ] || [ "$code" = 0 ] || fail "the published game exited with code $code"
+grep -q "$WARNING" "$WORK/run/log.txt" || fail "no warning about the missing tools in the log of the published game"
+if grep -q "\[Error\]" "$WORK/run/log.txt"; then
+  grep "\[Error\]" "$WORK/run/log.txt" | head -20 >&2
+  fail "the log of the published game holds errors"
+fi
+echo "publish-launcher: the published game ran on $PROJECT and logged: $(grep -m1 -o "$WARNING.*" "$WORK/run/log.txt")"
+echo "publish-launcher: done, the game is in $OUT"
