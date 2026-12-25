@@ -17,13 +17,16 @@ public sealed class DebugToolsDockPanel
 {
     private readonly MGWindow _window;
     private readonly Func<DebugToolRegistry?> _registry;
+    private readonly Func<CasaEngine.Framework.Scene.World.World?> _world;
     private EditorDebugToolsContent? _content;
     private MGDockPanel? _root;
 
     /// <param name="window">The window the panel's controls belong to.</param>
     /// <param name="registry">Gives the tools of the hosted game, or null while there is none.</param>
-    public DebugToolsDockPanel(MGWindow window, Func<DebugToolRegistry?> registry)
+    /// <param name="world">Gives the world of the hosted game, or null while there is none.</param>
+    public DebugToolsDockPanel(MGWindow window, Func<DebugToolRegistry?> registry, Func<CasaEngine.Framework.Scene.World.World?>? world = null)
     {
+        _world = world ?? (() => null);
         _window = window ?? throw new ArgumentNullException(nameof(window));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
     }
@@ -53,7 +56,7 @@ public sealed class DebugToolsDockPanel
                 return;
             }
 
-            _content = new EditorDebugToolsContent(_window, registry);
+            _content = new EditorDebugToolsContent(_window, registry, () => _world()!);
             _root.TryAddChild(_content.Root, Dock.Top);
         }
 

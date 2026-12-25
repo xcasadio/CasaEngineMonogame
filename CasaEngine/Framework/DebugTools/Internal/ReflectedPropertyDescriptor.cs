@@ -4,7 +4,7 @@ using System.ComponentModel;
 using System.Linq;
 using System.Reflection;
 
-namespace CasaEngine.Editor.Runtime;
+namespace CasaEngine.Framework.DebugTools.Internal;
 
 /// <summary>
 /// A property of a type that can be unloaded, read by reflection: unlike the descriptors of <see cref="TypeDescriptor"/>, it leaves

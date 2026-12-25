@@ -1,3 +1,4 @@
+using System;
 using CasaEngine.Framework.DebugTools;
 using CasaEngine.Framework.DebugTools.Internal;
 using MGUI.Core.UI;
@@ -11,16 +12,16 @@ namespace CasaEngine.EditorServices.DebugTools;
 /// </summary>
 internal sealed class EditorDebugToolsContent
 {
-    private readonly DebugToolsPanel _panel;
+    private readonly DebugToolsTabs _panel;
 
-    public EditorDebugToolsContent(MGWindow window, DebugToolRegistry registry)
+    public EditorDebugToolsContent(MGWindow window, DebugToolRegistry registry, Func<CasaEngine.Framework.Scene.World.World> world)
     {
-        _panel = new DebugToolsPanel(window, registry);
+        _panel = new DebugToolsTabs(window, registry, world);
     }
 
     public MGElement Root => _panel.Root;
 
-    public MGInspector Inspector => _panel.Inspector;
+    public MGInspector Inspector => _panel.Tools.Inspector;
 
     /// <summary>Each frame while it is shown.</summary>
     public void Update() => _panel.Update();

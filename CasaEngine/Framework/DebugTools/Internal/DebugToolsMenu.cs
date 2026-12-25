@@ -21,7 +21,7 @@ internal sealed class DebugToolsMenu : IDisposable
     // Created at the first opening, and kept.
     private IDebugMenuHost _host;
     private MGWindow _window;
-    private DebugToolsPanel _panel;
+    private DebugToolsTabs _panel;
     private bool _wasKeyDown;
     private bool _wasMousePressed;
     private bool _isGestureOnMenu;
@@ -147,7 +147,7 @@ internal sealed class DebugToolsMenu : IDisposable
         {
             int height = Math.Min(MaximumHeight, _game.ScreenSizeHeight - 2 * Margin);
             _window = new MGWindow(_host.Desktop, Margin, Margin, Width, Math.Max(height, 100)) { TitleText = "Debug tools" };
-            _panel = new DebugToolsPanel(_window, _game.DebugTools);
+            _panel = new DebugToolsTabs(_window, _game.DebugTools, () => _game.GameManager?.CurrentWorld);
             _window.SetContent(_panel.Root);
         }
 

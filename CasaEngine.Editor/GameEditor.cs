@@ -2929,7 +2929,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private MGElement GetOrCreateDebugToolsContent()
     {
-        _debugToolsPanel ??= new DebugToolsDockPanel(_mainWindow, () => _editorRuntime?.DebugTools);
+        _debugToolsPanel ??= new DebugToolsDockPanel(_mainWindow, () => _editorRuntime?.DebugTools, () => _editorRuntime?.GameManager?.CurrentWorld);
         return _debugToolsPanel.CreateContent();
     }
 

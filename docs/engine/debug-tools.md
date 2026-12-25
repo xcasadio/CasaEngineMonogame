@@ -324,6 +324,13 @@ if (draw.IsActive)
 - While the tools are off or left out of the build, the calls do nothing and allocate nothing.
 - 4096 drawings at most; the ones beyond are counted in `draw.lost_shapes`.
 
+## Inspect the entities
+
+The menu and the editor panel have a second tab, `Entities`: the tree of the entities of the current world, a search by name, and under it the values of the components of the chosen entity.
+
+- The values are those the editor lets a user change ([ADR-0511](../decisions/0511-one-rule-for-the-properties-that-can-be-inspected.md)), read only. A property that throws shows its error instead of a value.
+- The tree is read at most twice a second, while the tab is shown. A destroyed entity leaves the inspector, and a new world replaces the tree.
+
 ## Drive a game from outside
 
 Start the launcher with `CASAENGINE_DEBUG_REMOTE=1`, from a build that has the tools:

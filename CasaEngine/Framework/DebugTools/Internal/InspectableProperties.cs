@@ -5,14 +5,14 @@ using System.Linq;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
 
-namespace CasaEngine.Editor.Runtime;
+namespace CasaEngine.Framework.DebugTools.Internal;
 
 /// <summary>
-/// Which component properties the editor lets a user change: those the generic inspector section edits
-/// (<c>ComponentEditorBase</c>), shared with the remote commands so they reach nothing more (ADR-0092, security review
-/// S7). Specialised component editors may hide more properties for presentation; those are not repeated here.
+/// Which component properties a user may read and change (ADR-0511): one rule for the editor, the running game and the
+/// remote commands (ADR-0092, security review S7). Specialised component editors may hide more properties for
+/// presentation; those are not repeated here.
 /// </summary>
-internal static class EditorPropertyRules
+internal static class InspectableProperties
 {
     /// <summary>Properties never edited, whatever their type.</summary>
     public static readonly HashSet<string> UnsupportedPropertyNames = new(StringComparer.OrdinalIgnoreCase)

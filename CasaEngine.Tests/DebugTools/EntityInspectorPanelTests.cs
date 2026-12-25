@@ -1,0 +1,130 @@
+using CasaEngine.Framework.DebugTools.Internal;
+using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Tests.Application;
+using CasaEngine.Tests.UI;
+using MGUI.Core.UI;
+using MGUI.Core.UI.Inspector;
+using Xunit;
+using World = CasaEngine.Framework.Scene.World.World;
+
+namespace CasaEngine.Tests.DebugTools;
+
+/// <summary>The entities of a running world in the debug tools: the tree, the search, the values, and what it lets go.</summary>
+public sealed class EntityInspectorPanelTests
+{
+    private readonly MGWindow _window;
+    private readonly EntityInspectorPanel _panel;
+    private World? _world;
+    private double _seconds;
+    private int _walks;
+
+    public EntityInspectorPanelTests()
+    {
+        var (desktop, _) = HeadlessUiTestHarness.NewDesktop(800, 600);
+        _window = new MGWindow(desktop, 0, 0, 500, 560);
+        _panel = new EntityInspectorPanel(_window, () =>
+        {
+            _walks++;
+            return _world!;
+        }, () => _seconds);
+        _window.SetContent(_panel.Root);
+        desktop.Windows.Add(_window);
+    }
+
+    [Fact]
+    public void TheTree_ShowsTheEntitiesAndTheirChildren()
+    {
+        _world = WorldWith(out var parent, out _);
+        _panel.Update();
+
+        var item = Assert.Single(_panel.Tree.Items, i => (string)i.Header == "Parent");
+        Assert.Equal("Child", Assert.Single(item.Items).Header);
+        Assert.NotNull(parent);
+    }
+
+    [Fact]
+    public void TheSearch_KeepsTheMatchingEntitiesAndTheirParents()
+    {
+        _world = WorldWith(out _, out _);
+        _panel.SearchText = "chi";
+        _panel.Update();
+
+        var item = Assert.Single(_panel.Tree.Items);
+        Assert.Equal("Parent", item.Header);
+        Assert.Single(item.Items);
+    }
+
+    [Fact]
+    public void TheChosenEntity_ShowsTheValuesOfItsComponents()
+    {
+        _world = WorldWith(out var parent, out _);
+        _panel.Update();
+
+        _panel.Select(parent.Id);
+
+        Assert.NotEmpty(_panel.Inspector.VisibleNodes);
+    }
+
+    [Fact]
+    public void ADestroyedEntity_LeavesTheInspector()
+    {
+        _world = WorldWith(out var parent, out _);
+        _panel.Update();
+        _panel.Select(parent.Id);
+
+        parent.Destroy();
+        _seconds += 1;
+        _panel.Update();
+
+        Assert.Equal(Guid.Empty, _panel.SelectedId);
+        Assert.Empty(_panel.Inspector.VisibleNodes);
+    }
+
+    [Fact]
+    public void AnotherWorld_IsShown_AndTheOldOneIsLetGo()
+    {
+        var old = ShowAWorldAndChooseAnEntity();
+
+        _world = new World { Name = "Next" };
+        _panel.Update();
+
+        for (int i = 0; i < 3 && old.TryGetTarget(out _); i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+
+        Assert.False(old.TryGetTarget(out _));
+        Assert.Empty(_panel.Tree.Items);
+    }
+
+    [Fact]
+    public void AClosedPanel_ReadsNothing()
+    {
+        _world = WorldWith(out _, out _);
+
+        Assert.Equal(0, _walks);
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private WeakReference<World> ShowAWorldAndChooseAnEntity()
+    {
+        _world = WorldWith(out var parent, out _);
+        _panel.Update();
+        _panel.Select(parent.Id);
+        var reference = new WeakReference<World>(_world);
+        _world = null;
+        return reference;
+    }
+
+    private static World WorldWith(out Entity parent, out Entity child)
+    {
+        var world = new World { Name = "First" };
+        parent = new Entity { Name = "Parent", RootComponent = new PerspectiveCameraComponent() };
+        child = new Entity { Name = "Child", RootComponent = new PerspectiveCameraComponent() };
+        parent.AddChild(child);
+        world.AddEntity(parent);
+        return world;
+    }
+}

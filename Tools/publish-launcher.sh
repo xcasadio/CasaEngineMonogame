@@ -14,7 +14,7 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 PROJECT="${PROJECT:-VideoSample}"
 WARNING="This build of CasaEngine has no debug tools"
 REMOTE_DLLS="CasaEngine.Remote.dll CasaEngine.Editor.Remote.Protocol.dll"
-TOOL_TYPES="FreeCamera DebugToolsMenu BuiltInDebugTools UIInspector ErrorPause MeasurementTools FrameRecorder MeasurementPeriod DebugOutputFolder GpuFrameTimer GlGpuQueries RenderDebugTools EngineDrawTools DebugDrawStore"
+TOOL_TYPES="FreeCamera DebugToolsMenu BuiltInDebugTools UIInspector ErrorPause MeasurementTools FrameRecorder MeasurementPeriod DebugOutputFolder GpuFrameTimer GlGpuQueries RenderDebugTools EngineDrawTools DebugDrawStore EntityInspectorPanel DebugToolsTabs InspectableProperties"
 
 fail() {
   echo "publish-launcher: FAILED: $*" >&2
