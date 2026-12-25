@@ -2779,17 +2779,7 @@ public partial class GameEditor : Game, IObservableUpdate
         var document = _activeScreenPreviewPanel.CurrentDocument;
         if (document == null) return;
 
-        UIScreenDocument parsedDoc;
-        try
-        {
-            parsedDoc = new UIScreenXamlParser().Parse(_nodeClipboard);
-        }
-        catch
-        {
-            return; // invalid clipboard content
-        }
-
-        if (parsedDoc.Root == null) return;
+        if (!EditorClipboard.TryReadScreenNode(_nodeClipboard, out var parsedDoc)) return;
         var pasteNode = parsedDoc.Root.DeepClone();
         var cmd = new PasteNodeCommand(document, pasteNode, _screenSelection.SelectedNodeId, _nodeClipboardAttachments);
         if (!TryGetActiveScreenCommandStack(out var commandStack))

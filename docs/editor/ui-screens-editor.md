@@ -167,7 +167,6 @@ No remote command adds, deletes or selects a node. The launch option `--set-scre
 
 - On a selected leaf control, the toolbox adds the new node as the last child of the parent, not right after the selected node (D30 in [the review](../audits/retrodoc-review-ui-screens.md)). Whether "after" in the specification means "just after" is an open question; this guide says what the code does.
 - Export PNG writes what the window shows of the frame, not the whole screen at its own resolution: zoom out until the frame fits to export all of it. The button needs a modal Win32 dialog, so no automation can drive it: the export is covered by graphics tests, not replayed in the editor.
-- A failed clipboard copy is silent (D9).
 - The screen editor writes no other field of the `.uiscreen` than `world_attachments` (D24).
 - A modified screen whose XAML was deleted, replaced and then restored under a free name keeps the path it loaded (`x.xaml`), while the restored `.uiscreen` names `x_2.xaml`. The save asks its question about `x.xaml`; Yes writes over the new `x.xaml`. Nothing is overwritten without that answer. Read in the code, not reproduced.
 - A screen that cannot be saved (locked or unreadable file) only writes a warning in the log, with no message box. It stays marked modified, and closing it is cancelled.

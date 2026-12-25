@@ -1338,7 +1338,7 @@ public sealed class UIScreenPreviewPanel
             ? $"{title}\n{message}"
             : $"{title}\n{message}\nSource: {sourcePath}";
 
-        var copyButton = new MGButton(_window, _ => CopyToClipboard(clipboardText))
+        var copyButton = new MGButton(_window, _ => EditorClipboard.Copy(clipboardText))
         {
             Padding = new Thickness(6, 2, 6, 2),
             HorizontalAlignment = HorizontalAlignment.Left,
@@ -1347,18 +1347,6 @@ public sealed class UIScreenPreviewPanel
         errorPanel.TryAddChild(copyButton);
 
         _previewSurface!.SetContent(errorPanel);
-    }
-
-    private static void CopyToClipboard(string text)
-    {
-        try
-        {
-            System.Windows.Forms.Clipboard.SetText(text);
-        }
-        catch
-        {
-            // clipboard access can fail in some environments; silently ignore
-        }
     }
 
     private void ConfigureWatchers(string assetFilePath, string sourceXamlPath)
