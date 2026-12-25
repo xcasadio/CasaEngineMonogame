@@ -1,0 +1,22 @@
+{
+  "id": "6e827509-47e5-56de-a332-3986591e5162",
+  "name": "effect-elements-bolt",
+  "texture_asset_id": "c52c302d-ec8f-5e97-953c-6fd43b77a34e",
+  "sampler_state": {
+    "texture_filter": "Linear",
+    "address_u": "Clamp",
+    "address_v": "Clamp",
+    "address_w": "Clamp",
+    "border_color": {
+      "r": 255,
+      "g": 255,
+      "b": 255,
+      "a": 255
+    },
+    "max_anisotropy": 4,
+    "max_mip_level": 0,
+    "mip_map_level_of_detail_bias": 0.0,
+    "comparison_function": "Never",
+    "filter_mode": "Default"
+  }
+}

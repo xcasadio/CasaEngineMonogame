@@ -1,0 +1,118 @@
+{
+  "id": "c3b4af4e-983a-51d3-8263-ee00ed966da2",
+  "name": "HandArc",
+  "type": "VisualEffectAsset",
+  "version": 13,
+  "schema_version": 13,
+  "duration_seconds": 2.0,
+  "elements": [
+    {
+      "type": "beam",
+      "name": "Bright arc",
+      "anchor": {
+        "target": "$actor",
+        "bone": "mixamorig:LeftHand"
+      },
+      "end_anchor": {
+        "target": "$actor",
+        "bone": "mixamorig:RightHand"
+      },
+      "segments": 10,
+      "width": 0.04,
+      "color_over_length": {
+        "color_keys": [
+          {
+            "time": 0.0,
+            "color": {
+              "r": 150,
+              "g": 210,
+              "b": 255,
+              "a": 255
+            },
+            "intensity": 3.0
+          },
+          {
+            "time": 1.0,
+            "color": {
+              "r": 150,
+              "g": 210,
+              "b": 255,
+              "a": 255
+            },
+            "intensity": 3.0
+          }
+        ],
+        "alpha_keys": [
+          {
+            "time": 0.0,
+            "alpha": 1.0
+          },
+          {
+            "time": 1.0,
+            "alpha": 1.0
+          }
+        ]
+      },
+      "jitter": 0.04,
+      "jitter_interval_seconds": 0.2,
+      "jitter_smooth": true,
+      "jitter_scroll_speed": 0.5,
+      "texture": "6e827509-47e5-56de-a332-3986591e5162",
+      "blend": "additive"
+    },
+    {
+      "type": "beam",
+      "name": "Wild arc",
+      "anchor": {
+        "target": "$actor",
+        "bone": "mixamorig:LeftHand"
+      },
+      "end_anchor": {
+        "target": "$actor",
+        "bone": "mixamorig:RightHand"
+      },
+      "segments": 10,
+      "width": 0.025,
+      "color_over_length": {
+        "color_keys": [
+          {
+            "time": 0.0,
+            "color": {
+              "r": 110,
+              "g": 120,
+              "b": 255,
+              "a": 255
+            },
+            "intensity": 3.0
+          },
+          {
+            "time": 1.0,
+            "color": {
+              "r": 110,
+              "g": 120,
+              "b": 255,
+              "a": 255
+            },
+            "intensity": 3.0
+          }
+        ],
+        "alpha_keys": [
+          {
+            "time": 0.0,
+            "alpha": 1.0
+          },
+          {
+            "time": 1.0,
+            "alpha": 1.0
+          }
+        ]
+      },
+      "jitter": 0.1,
+      "jitter_interval_seconds": 0.12,
+      "jitter_smooth": true,
+      "jitter_scroll_speed": 0.5,
+      "texture": "6e827509-47e5-56de-a332-3986591e5162",
+      "blend": "additive"
+    }
+  ]
+}

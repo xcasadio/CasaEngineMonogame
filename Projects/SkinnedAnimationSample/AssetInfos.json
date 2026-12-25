@@ -660,6 +660,30 @@
       "name": "AnchorPath",
       "file_name": "Effects\\AnchorPath.vfx",
       "asset_type": "vfx"
+    },
+    {
+      "id": "c52c302d-ec8f-5e97-953c-6fd43b77a34e",
+      "name": "effect-elements-bolt-image",
+      "file_name": "Textures\\EffectElements\\bolt.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "6e827509-47e5-56de-a332-3986591e5162",
+      "name": "effect-elements-bolt",
+      "file_name": "Textures\\EffectElements\\bolt.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "6594da37-902f-596f-bb33-6399ffde43d6",
+      "name": "LightningStrikes",
+      "file_name": "Effects\\LightningStrikes.vfx",
+      "asset_type": "vfx"
+    },
+    {
+      "id": "c3b4af4e-983a-51d3-8263-ee00ed966da2",
+      "name": "HandArc",
+      "file_name": "Effects\\HandArc.vfx",
+      "asset_type": "vfx"
     }
   ]
 }
