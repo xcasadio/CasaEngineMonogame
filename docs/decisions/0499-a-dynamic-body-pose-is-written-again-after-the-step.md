@@ -3,6 +3,7 @@
 - **Status**: Accepted
 - **Date**: 2026-12-25
 - **Source**: this chantier: the author's choice after the investigation of physics volumes drawn away from their meshes in pause (branch `fix/dynamic-body-drawn-pose`)
+- **Manual check**: the author validated the falling boxes of the Debug tools demo with the physics volumes on 2026-12-25.
 
 ## Context
 
