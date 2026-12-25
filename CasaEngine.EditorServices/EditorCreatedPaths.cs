@@ -24,6 +24,12 @@ public sealed class EditorCreatedPaths : IDisposable
 
     public static EditorCreatedPaths Record() => new();
 
+    /// <summary>The recording in progress on this thread; null when there is none.</summary>
+    internal static EditorCreatedPaths? Current => _current;
+
+    /// <summary>Whether this recording noted the file as created.</summary>
+    internal bool Created(string filePath) => _files.ContainsKey(Path.GetFullPath(filePath));
+
     public IReadOnlyCollection<string> Files => _files.Keys;
 
     /// <summary>The created folders, the deepest first.</summary>

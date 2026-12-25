@@ -67,6 +67,42 @@ public sealed class ImportSourceStoreTests : IDisposable
     }
 
     [Fact]
+    public void Import_ASecondTime_RecordsTheSharedImageAsNotCreated()
+    {
+        string original = WriteGltf("hero.gltf", animated: false);
+        Import(original);
+        var firstSource = Assert.Single(Sources());
+        var first = Products(firstSource);
+
+        Import(original);
+
+        var second = Products(Assert.Single(Sources(), source => (string)source["id"]! != (string)firstSource["id"]!));
+        // The image and its texture are in both records.
+        Assert.Equal(2, second.Count(product => (string)product["role"]! != ImportedProductRole.Part
+            && first.Any(known => (string)known["id"]! == (string)product["id"]!)));
+        Assert.All(first, product => Assert.Equal((string)product["role"]! != ImportedProductRole.Part, (bool)product["created"]!));
+        Assert.All(second.Where(product => (string)product["role"]! is ImportedProductRole.Image or ImportedProductRole.Texture),
+            product => Assert.False((bool)product["created"]!));
+        Assert.True((bool)second.Single(product => (string)product["role"]! == ImportedProductRole.StaticModel)["created"]!);
+    }
+
+    [Fact]
+    public void ImportFile_CalledByCode_SaysWhatItCreated()
+    {
+        string original = WriteGltf("hero.gltf", animated: false);
+        File.Copy(original, Full("hero.gltf"));
+
+        EditorAssetImportService.ImportFile(original, Full("hero.gltf"));
+
+        Assert.All(EditorAssetImportService.LastImportProducts,
+            product => Assert.Equal(product.Role != ImportedProductRole.Part, product.Created));
+    }
+
+    private JArray Sources() => (JArray)JObject.Parse(File.ReadAllText(SharedPath))["sources"]!;
+
+    private static List<JToken> Products(JToken source) => ((JArray)source["products"]!).ToList();
+
+    [Fact]
     public void Import_OfARig_RecordsSkeletonClipsAndModel()
     {
         Import(WriteGltf("hero.gltf", animated: true));

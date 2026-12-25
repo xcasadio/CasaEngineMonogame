@@ -7,8 +7,11 @@ using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.EditorServices;
 
-/// <summary>A product of an import and the hash of what the import left in its file; empty for a part.</summary>
-public sealed record ImportSourceProduct(Guid AssetId, string Role, string SourceName, string Hash);
+/// <summary>
+/// A product of an import and the hash of what the import left in its file; empty for a part. <paramref name="Created"/> is
+/// false for a file that was there before the import, and for a part: a reimport never writes over such a file.
+/// </summary>
+public sealed record ImportSourceProduct(Guid AssetId, string Role, string SourceName, string Hash, bool Created);
 
 /// <summary>What the project remembers of one imported source: the copy of the source, its option and its products.</summary>
 public sealed record ImportSourceRecord(Guid SourceId, string MaterialTemplate, IReadOnlyList<ImportSourceProduct> Products);
@@ -66,7 +69,7 @@ public static class ImportSourceStore
             string hash = product.Role == ImportedProductRole.Part || entry == null
                 ? string.Empty
                 : ComputeHash(Path.Combine(projectDirectory, entry.FileName));
-            recorded.Add(new ImportSourceProduct(product.AssetId, product.Role, product.SourceName, hash));
+            recorded.Add(new ImportSourceProduct(product.AssetId, product.Role, product.SourceName, hash, product.Created));
         }
 
         return new ImportSourceRecord(source.Id, materialTemplate, recorded.Distinct().ToList());
@@ -172,7 +175,7 @@ public static class ImportSourceStore
             {
                 var record = new ImportSourceRecord(Id(source, "id"), Text(source, "material_template"), Objects(source, "products")
                     .Select(product => new ImportSourceProduct(Id(product, "id"), Text(product, "role"), Text(product, "name"),
-                        Text(product, "hash")))
+                        Text(product, "hash"), Flag(product, "created")))
                     .Distinct()
                     .ToList());
                 if (record.Products.DistinctBy(product => (product.AssetId, product.Role, product.SourceName)).Count() != record.Products.Count)
@@ -262,6 +265,11 @@ public static class ImportSourceStore
         => owner[name] is { Type: JTokenType.String } value
             ? (string)value!
             : throw new FormatException($"'{name}' is not a text.");
+
+    private static bool Flag(JObject owner, string name)
+        => owner[name] is { Type: JTokenType.Boolean } value
+            ? (bool)value
+            : throw new FormatException($"'{name}' is not true or false.");
 
     private static Guid Id(JObject owner, string name) => Guid.Parse(Text(owner, name));
 
@@ -372,6 +380,7 @@ public static class ImportSourceStore
                         ["role"] = product.Role,
                         ["name"] = product.SourceName,
                         ["hash"] = product.Hash,
+                        ["created"] = product.Created,
                     })),
                 });
         return new JObject { ["version"] = Version, ["sources"] = new JArray(sources) };

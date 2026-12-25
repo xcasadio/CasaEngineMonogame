@@ -15,6 +15,7 @@ Reimporting a model needs the file it came from and the assets the import produc
 - Before writing that path, the editor creates `.casaeditor/.gitignore` or adds the single line `import-sources.editor.json*` to it, keeping its other lines and line ending; the star takes the temporary `.tmp` too. The line is added again when a `!` rule follows it. When the `.gitignore` cannot be written, or is not UTF-8 text (it is then left as it is), the import succeeds with a warning and the path is not recorded.
 - The editor writes both files at the end of a successful import of the Content Browser. `EditorAssetImportService.ImportFile` called by code writes neither.
 - A file that cannot be read, or whose `version` is newer than the editor knows, is never written over; the import succeeds with a warning.
+- Each product says whether the import `created` its file. It is false for a file that was there before, such as an image two imports share, and for a part. A reimport never writes over a file that is not marked `created`.
 - "Cannot be read" covers an element that is not an object, a value of the wrong type, a key given twice in one object, and a source or a product listed twice with two contents. A strictly equal repetition is read once.
 
 ## Consequences

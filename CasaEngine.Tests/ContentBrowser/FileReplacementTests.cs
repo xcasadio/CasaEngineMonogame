@@ -217,7 +217,7 @@ public sealed class FileReplacementTests : IDisposable
     };
 
     private static ImportSourceRecord Record(Guid productId, Guid? sourceId = null) => new(sourceId ?? Guid.NewGuid(), "LitDiffuse",
-        new[] { new ImportSourceProduct(productId, ImportedProductRole.Material, "Paint", "hash") });
+        new[] { new ImportSourceProduct(productId, ImportedProductRole.Material, "Paint", "hash", true) });
 
     // Every file of the project outside the trash, with its bytes.
     private SortedDictionary<string, string> Snapshot() => new(Directory
