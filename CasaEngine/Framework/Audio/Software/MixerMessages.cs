@@ -29,6 +29,9 @@ internal enum MixerCommandKind
     /// <summary>Routes the attached <see cref="MixerCommand.Spu"/> to bus <see cref="MixerCommand.Bus"/>.</summary>
     RoutePsxSpu,
 
+    /// <summary>Freezes (<see cref="MixerCommand.Frames"/> not zero) or releases the attached <see cref="MixerCommand.Spu"/>.</summary>
+    SuspendPsxSpu,
+
     /// <summary>Ramps the volume of a voice to <see cref="MixerCommand.Volume"/> over <see cref="MixerCommand.Frames"/> frames.</summary>
     RampVoice,
 

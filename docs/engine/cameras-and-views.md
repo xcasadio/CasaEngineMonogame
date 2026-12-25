@@ -64,6 +64,7 @@ world.RuntimeSystems.CameraShakes.Stop(shake); // before its end; a stale handle
 - `Remove(view)` and `Clear()` unregister views. The first view added is the active view; `SetActive(view)` changes it. `InputCaptureView` (`CaptureInput`, `ReleaseInput`) sends all input to one view during a drag.
 - `ScreenToView(Point)` returns the topmost view under a screen point (the last added is tried first) and the point in view-local pixels. `ViewToWorldRay(view, localPoint)` returns a world ray through that point.
 - Events: `ViewAdded`, `ViewRemoved`, `ViewResized` (raised by a host), `ViewInvalidated`.
+- The engine can draw a view from another viewpoint than its camera, for a debug camera (`RenderView.ViewpointOverride`, internal; nothing in the engine sets it yet). Only the picture moves: `RenderView.Camera`, the screen to world conversions and the camera occluders stay those of the game, the projection is kept (a 2D scene pans but does not zoom) and the camera shakes do not apply ([ADR-0490](../decisions/0490-a-debug-camera-changes-the-viewpoint-of-the-picture-only.md)).
 - Each view that is added gets its own UI runtime (`RenderView.UIView`), disposed when the view is removed.
 - A view is drawn when it is enabled (`Enabled`) and visible (`IsVisible`; with a host, the host's visibility).
 

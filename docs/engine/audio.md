@@ -73,6 +73,16 @@ The service itself is reached through `game.AudioSystemComponent.Service` (a `Ga
 4. Leaving a world stops the voices that world owns. In the editor, Stop in play mode stops all voices except the `Editor` bus.
 5. Shutdown: the service is disposed and the held clips are given back.
 
+### Suspension by a debug tool
+
+`AudioService` can silence a whole game for a debug tool (pause and frame step), with a reason of its own (`SetSuspended`, internal to the engine). Nothing in the game loop calls it yet.
+
+- Every voice, the music and the PlayStation SPU are silent, including a sound started while suspended. The voices of one preserved bus (the `Editor` bus, for the previews) keep playing and keep their fades.
+- Voice and bus fades do not advance: a fade continues for its remaining time at the resume.
+- The pauses of the game are kept apart: a voice paused with `Pause`, `PauseAllExceptBus` or by its owner is still paused after the resume.
+- The game does not see the suspension: `IsPlaying` stays true for a voice that only the suspension silences.
+- Limits: the tail of a bus effect already sounding (a reverb, say) decays instead of stopping. With the MonoGame backend a sound started while suspended is started then paused, so a few milliseconds may be heard: not checked by ear.
+
 ## C# usage
 
 Namespaces: `CasaEngine.Framework.Audio`, `.Audio.Mixing`, `.Audio.Effects`, `.Audio.Spatial`, `.Audio.Streaming`. The snippets below are shortened from `CasaEngine.Demos/Demos/AudioDemo.cs`, `AudioDemo.Stress.cs` and from the signatures read in the code.

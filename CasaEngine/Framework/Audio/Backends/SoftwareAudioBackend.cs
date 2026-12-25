@@ -859,6 +859,28 @@ public sealed class SoftwareAudioBackend : IAudioBackend, IStereoVoiceBackend, I
         return float.IsNaN(durationSeconds) ? 1 : (int)Math.Clamp(frames, 1.0, int.MaxValue / 2);
     }
 
+    internal bool TrySetPsxSpuSuspended(PsxSpuSource source, bool suspended)
+    {
+        if (!IsOutputAlive() || !ReferenceEquals(source, _spuSource))
+        {
+            return false;
+        }
+
+        var command = new MixerCommand { Kind = MixerCommandKind.SuspendPsxSpu, Spu = source, Frames = suspended ? 1 : 0 };
+        var wait = new RingWait(_output);
+        bool sent;
+        while (!(sent = _mixer.TryEnqueueCommand(in command)) && wait.Next())
+        {
+        }
+
+        if (!sent)
+        {
+            ReportRingFull();
+        }
+
+        return sent;
+    }
+
     public bool TrySetPsxSpuBus(PsxSpuPort port, int busIndex)
     {
         ArgumentNullException.ThrowIfNull(port);

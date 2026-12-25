@@ -99,6 +99,7 @@ internal sealed class SoftwareMixer
 
     // Render thread only: the pulled PlayStation SPU source, null while none is attached, and its bus.
     private PsxSpuSource _spu;
+    private bool _spuSuspended;
     private int _spuBus;
 
     // Bus graph. A parent always has a lower index than its child (it must exist to be given as a
@@ -1163,7 +1164,10 @@ internal sealed class SoftwareMixer
         }
 
         // Like a voice, on its own bus.
-        _spu?.MixInto(BusBuffer(_spuBus, sampleCount), frameCount, OutputSampleRate);
+        if (!_spuSuspended)
+        {
+            _spu?.MixInto(BusBuffer(_spuBus, sampleCount), frameCount, OutputSampleRate);
+        }
 
         MixBuses(output, frameCount);
 
@@ -1786,6 +1790,17 @@ internal sealed class SoftwareMixer
         {
             _spu = command.Spu;
             _spuBus = MasterBus;
+            _spuSuspended = false;
+            return;
+        }
+
+        if (command.Kind == MixerCommandKind.SuspendPsxSpu)
+        {
+            if (ReferenceEquals(_spu, command.Spu))
+            {
+                _spuSuspended = command.Frames != 0;
+            }
+
             return;
         }
 
