@@ -6898,8 +6898,9 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private bool TryOpenEntityAsset(string fullPath)
     {
-        if (!EntityAssetEditorPanel.TryLoadAsset(fullPath, out var entityAsset))
+        if (!EntityAssetEditorPanel.TryLoadAsset(fullPath, out var entityAsset, out string loadError))
         {
+            Logs.WriteWarning(loadError);
             return false;
         }
 
