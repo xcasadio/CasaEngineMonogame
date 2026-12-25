@@ -315,6 +315,61 @@ public sealed class FileOperationServiceTests : IDisposable
         });
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void MoveOrCopy_OfSeveralItemsWithOneHeldOpen_ChangesNothingAndNamesIt(bool copy)
+    {
+        WithProject(() =>
+        {
+            string first = CreateItem("first.txt", false, "one");
+            string held = CreateItem("held.txt", false, "two");
+            string last = CreateItem("last.txt", false, "three");
+            Guid firstId = Register(first);
+            string target = CreateItem("target", true, "kept");
+            // Already at the destination name: whatever happens, it stays.
+            File.WriteAllText(Path.Combine(target, "first.txt"), "already there");
+            var errors = CollectErrors();
+
+            using (Lock(held))
+            {
+                var sources = new[] { first, held, last };
+                bool done = copy
+                    ? _service.TryCopyOperation(sources, target, out _)
+                    : _service.TryMoveOperation(sources, target, out _);
+
+                Assert.False(done);
+            }
+
+            Assert.Equal("one", File.ReadAllText(first));
+            Assert.Equal("two", File.ReadAllText(held));
+            Assert.Equal("three", File.ReadAllText(last));
+            Assert.Equal(new[] { "content.txt", "first.txt" }, Directory.GetFileSystemEntries(target).Select(Path.GetFileName).Order().ToArray());
+            Assert.Equal("already there", File.ReadAllText(Path.Combine(target, "first.txt")));
+            Assert.Equal("first.txt", AssetCatalog.Get(firstId)!.FileName);
+            Assert.Contains("held.txt", Assert.Single(errors));
+        });
+    }
+
+    [Fact]
+    public void CopyOfAFolder_InterruptedHalfway_RemovesWhatItCreated()
+    {
+        WithProject(() =>
+        {
+            string folder = CreateItem("source", true, "one");
+            string held = Path.Combine(folder, "z-held.txt");
+            File.WriteAllText(held, "two");
+            string target = CreateItem("target", true, "kept");
+
+            using (Lock(held))
+            {
+                Assert.False(_service.TryCopyOperation(new[] { folder }, target, out _));
+            }
+
+            Assert.False(Directory.Exists(Path.Combine(target, "source")));
+        });
+    }
+
     private const string OldXaml = "<Window xmlns=\"clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core\" Width=\"100\" />";
     private const string NewXaml = "<Window xmlns=\"clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core\" Width=\"200\" />";
 

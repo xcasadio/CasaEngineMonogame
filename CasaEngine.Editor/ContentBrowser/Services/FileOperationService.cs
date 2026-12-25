@@ -1340,68 +1340,123 @@ public sealed class FileOperationService : IDisposable
     }
 
     private bool TryApplyPathMoves(IReadOnlyList<PathMove> pathMoves)
-    {
-        try
-        {
-            using (SuspendWatcherNotifications())
-            {
-                for (int i = 0; i < pathMoves.Count; i++)
-                {
-                    MovePathExact(pathMoves[i].SourcePath, pathMoves[i].DestinationPath, pathMoves[i].IsDirectory);
-                    FollowTakenItems(pathMoves[i].SourcePath, pathMoves[i].DestinationPath);
-                }
-            }
-
-            return true;
-        }
-        catch (Exception ex)
-        {
-            ReportError("Cannot move items.", ex);
-            return false;
-        }
-    }
+        => TryMoveAll(pathMoves, reverse: false, "Cannot move");
 
     private bool TryApplyPathMovesReverse(IReadOnlyList<PathMove> pathMoves)
-    {
-        try
-        {
-            using (SuspendWatcherNotifications())
-            {
-                for (int i = pathMoves.Count - 1; i >= 0; i--)
-                {
-                    MovePathExact(pathMoves[i].DestinationPath, pathMoves[i].SourcePath, pathMoves[i].IsDirectory);
-                    FollowTakenItems(pathMoves[i].DestinationPath, pathMoves[i].SourcePath);
-                }
-            }
+        => TryMoveAll(pathMoves, reverse: true, "Cannot restore");
 
-            return true;
-        }
-        catch (Exception ex)
+    // Every item moves or none: what already moved goes back, in reverse order.
+    private bool TryMoveAll(IReadOnlyList<PathMove> pathMoves, bool reverse, string failure)
+    {
+        var moved = new List<(string From, string To, bool IsDirectory)>(pathMoves.Count);
+        using (SuspendWatcherNotifications())
         {
-            ReportError("Cannot restore moved items.", ex);
-            return false;
+            for (int i = 0; i < pathMoves.Count; i++)
+            {
+                var pathMove = pathMoves[reverse ? pathMoves.Count - 1 - i : i];
+                string from = reverse ? pathMove.DestinationPath : pathMove.SourcePath;
+                string to = reverse ? pathMove.SourcePath : pathMove.DestinationPath;
+                try
+                {
+                    MovePathExact(from, to, pathMove.IsDirectory);
+                }
+                catch (Exception ex)
+                {
+                    var stuck = MoveBack(moved);
+                    ReportError(DescribeRollback($"{failure} '{from}'.", stuck), ex);
+                    if (stuck.Count > 0)
+                    {
+                        RefreshRootModel();
+                    }
+
+                    return false;
+                }
+
+                FollowTakenItems(from, to);
+                moved.Add((from, to, pathMove.IsDirectory));
+            }
         }
+
+        return true;
+    }
+
+    private List<string> MoveBack(List<(string From, string To, bool IsDirectory)> moved)
+    {
+        var stuck = new List<string>();
+        for (int i = moved.Count - 1; i >= 0; i--)
+        {
+            var (from, to, isDirectory) = moved[i];
+            try
+            {
+                MovePathExact(to, from, isDirectory);
+                FollowTakenItems(to, from);
+            }
+            catch (Exception ex)
+            {
+                stuck.Add($"'{from}' stays in '{to}': {ex.Message}");
+            }
+        }
+
+        return stuck;
     }
 
     private bool TryApplyCopies(IReadOnlyList<string> sourcePaths, IReadOnlyList<string> destinationPaths)
     {
-        try
+        var created = new List<string>(sourcePaths.Count);
+        using (SuspendWatcherNotifications())
         {
-            using (SuspendWatcherNotifications())
+            for (int i = 0; i < sourcePaths.Count; i++)
             {
-                for (int i = 0; i < sourcePaths.Count; i++)
+                try
                 {
+                    // Only what this operation creates may be removed, the interrupted copy included.
+                    if (!PathExists(destinationPaths[i]))
+                    {
+                        created.Add(destinationPaths[i]);
+                    }
+
                     CopyPathExact(sourcePaths[i], destinationPaths[i], Directory.Exists(sourcePaths[i]));
                 }
-            }
+                catch (Exception ex)
+                {
+                    var stuck = RemoveCopies(created);
+                    ReportError(DescribeRollback($"Cannot copy '{sourcePaths[i]}'.", stuck), ex);
+                    if (stuck.Count > 0)
+                    {
+                        RefreshRootModel();
+                    }
 
-            return true;
+                    return false;
+                }
+            }
         }
-        catch (Exception ex)
+
+        return true;
+    }
+
+    private static List<string> RemoveCopies(List<string> created)
+    {
+        var stuck = new List<string>();
+        for (int i = created.Count - 1; i >= 0; i--)
         {
-            ReportError("Cannot copy items.", ex);
-            return false;
+            try
+            {
+                if (Directory.Exists(created[i]))
+                {
+                    Directory.Delete(created[i], recursive: true);
+                }
+                else
+                {
+                    File.Delete(created[i]);
+                }
+            }
+            catch (Exception ex)
+            {
+                stuck.Add($"The copy '{created[i]}' stays: {ex.Message}");
+            }
         }
+
+        return stuck;
     }
 
     private static void MovePathExact(string sourcePath, string destinationPath, bool isDirectory)
