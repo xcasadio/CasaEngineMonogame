@@ -1,7 +1,7 @@
 # Animation 2D architecture
 
 > **Status:** Implemented
-> **Verified against:** `3488c77ec`; the unknown collision profile against `7eaf7931f` with the change that adds the fallback; the warning for an unreadable animation against `c83ab91bc` with the change that adds it
+> **Verified against:** `3488c77ec`; the unknown collision profile against `7eaf7931f` with the change that adds the fallback; the warning for an unreadable animation against `c83ab91bc` with the change that adds it; the report of a missing part sprite against `3103c90a1` with the change that limits it
 > **Verification:** code, build, tests
 > **Summary:** How a `.anim2d` asset becomes a drawn, event-raising, collision-driving animation: the data types, the immutable composition snapshot, the sampler, `AnimatedSpriteComponent` and its two clocks, the collision timeline, the serializers and the defects the review found.
 > **Code:** `CasaEngine/Framework/Assets/Animations/Animation2d*.cs`, `AnimationType.cs`, `AnimationData.cs`, `AnimationClipAsset.cs`, `AnimationEventAssetJsonSerializer.cs`, `CasaEngine/Framework/Scene/Entities/Components/AnimatedSpriteComponent.cs`, `CasaEngine/Framework/Assets/AssetLoader.cs`, `AssetLoaderRegistry.cs`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs` (`SaveAnimation2dData`), `EditorEntityJsonSerializer.cs` (`SaveAnimatedSpriteComponent`), `CasaEngine.Editor/Controls/Animation2dAssetInspectorPanel.cs`
@@ -151,7 +151,7 @@ The extension `.anim2d` is `Constants.FileNameExtensions.Animation2d`. Assets re
 - `InitializeWithWorld`: an animation id the manager cannot resolve throws `InvalidOperationException` (D7); a sprite id that cannot be resolved is logged (`can't resolve sprite`) and skipped.
 - Sampler: a track with an interpolation other than `Step`, or with an unknown property, throws `NotSupportedException` (reachable only through numeric enum values, D13).
 - Collision timeline: a fixture without a shape throws `InvalidOperationException` from `Update`, after the active-keyframe index was already stored, so it is not retried (D5; C1 for the duplicate with `PhysicsBaseComponent`). An unknown profile name gives `Trigger` and one warning for each animation and profile (`WarnUnknownCollisionProfile`).
-- Draw: a visible part whose sprite is not in `_spriteById` logs an error on every frame (D3).
+- Draw: a visible part without a sprite is skipped silently; a named sprite that is not in `_spriteById` is reported once, until the animation changes (`_reportedMissingSprites`).
 - `AdvanceLogicalTicks`: `InvalidOperationException` (rate 0), `ArgumentOutOfRangeException` (negative ticks). `SetLogicalTickRate` throws for a negative rate.
 - Data errors in keyframe order are not detected (D6). `GetInvalidTrackTargetPartIds` and `GetInvalidEventTargetPartIds` exist for callers who want to check; nothing in the runtime calls them.
 
@@ -167,7 +167,7 @@ The extension `.anim2d` is `Constants.FileNameExtensions.Animation2d`. Assets re
 Rules of AGENTS.md section 9.3 (hot paths) against the code:
 
 - Followed: the sampler iterates with `for` loops over `List<T>`, reuses its runtime state, dispatches events through its event field; the collision bodies are pooled; the logical advance allocates nothing.
-- Broken: `DrawComposedAnimation` interpolates a string on each frame for each unresolved visible part (D3, also section 9.10). The editor panel formats two strings in each `Update` (D18, editor side).
+- Broken: the editor panel formats two strings in each `Update` (D18, editor side). `DrawComposedAnimation` formats its error string only the first time a named sprite is missing.
 - `ApplyTracks` runs the six `TryEvaluate*` scans from the start of each keyframe list at every sample (linear in the keyframe count), and `ApplyDefaults` resets every part each time.
 - `GetOrCreateCollisionBodies` builds bodies at the first passage of a keyframe, inside `Update` (D5 for its failure).
 

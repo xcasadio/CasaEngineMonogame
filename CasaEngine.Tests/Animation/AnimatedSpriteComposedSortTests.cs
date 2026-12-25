@@ -1,4 +1,7 @@
 using System.Reflection;
+using System.Runtime.CompilerServices;
+using CasaEngine.Core.Logging;
+using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Assets.Animations;
 using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Scene.Entities;
@@ -88,6 +91,58 @@ public class AnimatedSpriteComposedSortTests
         // legs sits lower on screen than torso.
         Assert.True(legsKey.CompareTo(torsoKey) < 0);
         Assert.True(torsoKey.CompareTo(legsKey) > 0);
+    }
+
+    [Fact]
+    public void APartWithoutASprite_IsSilent_AndAnUnknownSpriteIsReportedOnce()
+    {
+        var animationData = new Animation2dData();
+        animationData.Parts.Add(new Animation2dPartData { Id = "empty", DefaultDrawOrder = 1 });
+        animationData.Parts.Add(new Animation2dPartData
+        {
+            Id = "lost",
+            DefaultDrawOrder = 2,
+            DefaultSpriteId = Guid.Parse("c6000000-0000-4000-8000-000000000001"),
+        });
+        var world = new CasaEngine.Framework.Scene.World.World();
+        var entityRoot = new TestSceneComponent();
+        var entity = new Entity { RootComponent = entityRoot };
+        SetProperty(entity, nameof(Entity.World), world);
+        var component = new AnimatedSpriteComponent();
+        entityRoot.AddChildComponent(component);
+        SetPrivateField(component, "_spriteRenderer",
+            (SpriteRendererComponent)RuntimeHelpers.GetUninitializedObject(typeof(SpriteRendererComponent)));
+        component.AddAnimation(new CasaEngine.Framework.Assets.Animations.Animation2d(animationData));
+        component.SetCurrentAnimation(0, true);
+        var draw = typeof(AnimatedSpriteComponent).GetMethod("DrawComposedAnimation", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var errors = new ErrorLogger();
+        Logs.AddLogger(errors);
+        try
+        {
+            for (int frame = 0; frame < 3; frame++)
+            {
+                draw.Invoke(component, null);
+            }
+        }
+        finally
+        {
+            Logs.Close();
+        }
+
+        var error = Assert.Single(errors.Errors);
+        Assert.Contains("'lost'", error);
+    }
+
+    private sealed class ErrorLogger : ILogger
+    {
+        public List<string> Errors { get; } = new();
+
+        public void Close() { }
+        public void WriteTrace(string msg) { }
+        public void WriteDebug(string msg) { }
+        public void WriteInfo(string msg) { }
+        public void WriteWarning(string msg) { }
+        public void WriteError(string msg) => Errors.Add(msg);
     }
 
     private static Animation2dCompositionSampler GetSampler(AnimatedSpriteComponent component)
