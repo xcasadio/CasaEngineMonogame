@@ -1,7 +1,7 @@
 # Environment and sky
 
 > **Status:** Implemented
-> **Verified against:** `82f80707d`
+> **Verified against:** `82f80707d`; the linear flags of the environment cubemaps against `df701394f` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** The environment block of a world (background, sky cubes, ambient and specular light, image-based lighting, reflection probes), the per-view override, the code-only gradient sky pipeline, the lens flare, what a game sets and where, and what the code does not do.
 > **Code:** `CasaEngine/Framework/Rendering/Environment/` (`WorldEnvironmentSettings`, `EnvironmentAsset`, `EnvironmentResolver`, `ResolvedEnvironmentSettings`, `ProceduralSkySettings`, `PhysicalAtmosphereSettings`, `ReflectionProbe`, `ReflectionProbeCollection`, `EnvironmentShaderBinder`, `SkyCubemapRenderer`), `CasaEngine/Framework/Rendering/SkySettings.cs`, `CasaEngine/Framework/Rendering/SkyBackgroundViewPipeline.cs`, `CasaEngine/Framework/Rendering/ProceduralSkyCubeFactory.cs`, `CasaEngine/Framework/Rendering/Draw/SkyPass.cs`, `CasaEngine/Framework/Scene/Entities/Components/LensFlareComponent.cs`, `CasaEngine/Framework/Application/Components/LensFlareRendererComponent.cs`, `CasaEngine.Demos/Demos/EnvironmentShowcaseDemo.cs`, `CasaEngine.Demos/Demos/LensFlareDemo.cs`, `CasaEngine.Demos/Demos/MaterialDemo.cs`
@@ -205,7 +205,7 @@ This document was written from the code and from the demos; the editor was not o
 - A cube drawn as the background must be a `TextureCube`; a view whose background mode is `Environment` but that has no cube uses the view clear colour.
 - The background cube is drawn only by the `SkyPass` of the forward pipeline of `StaticMeshRendererComponent`. It is skipped for a view whose video background was drawn (`ViewBackgroundRendererComponent.DrewBackground`, passed as `RenderContext.SkipSky`).
 - The background cube is drawn with the depth test off, so it is placed behind the scene by draw order only: it is drawn before the opaque pass of the static mesh renderer.
-- A `.hdr` panorama is decoded as floating point; any other image as 8-bit values divided by 255 (`PanoramaImageData`).
+- A `.hdr` panorama is decoded as floating point; any other image as 8-bit values divided by 255 (`PanoramaImageData`). The cube of a `.hdr` panorama is announced to the shaders as linear light (`BackgroundCubemapIsLinear`, `SpecularEnvironmentCubemapIsLinear`), so the linear pipeline does not decode it a second time.
 - A reflection probe needs a cube: either `SpecularCubemap` set at run time, `SpecularCubemapAssetId`, or an `EnvironmentAssetId` whose asset has a panorama or a cube. At most two probes are used, the two with the highest weight.
 - The `Reach` graphics profile has no occlusion query: see [lens-flare-component.md](lens-flare-component.md).
 
@@ -224,7 +224,6 @@ This document was written from the code and from the demos; the editor was not o
 - `LegacySkyCube.fx` is compiled with the engine content but no code loads it. D10 in [the review](../audits/retrodoc-review-environment-and-sky.md).
 - The occlusion measures of a lens flare are kept for views that are no longer rendered. D11 in [the review](../audits/retrodoc-review-environment-and-sky.md).
 - Two sky generators and two sky drawers coexist (`ProceduralSkyCubeFactory` with `SkySettings` against `ProceduralSkySettings` with the environment generator; `SkyBackgroundViewPipeline` against `SkyPass`): X1 and X2 in [the review](../audits/retrodoc-review-environment-and-sky.md).
-- The linear-light flags of the cubes are never set by the resolution: `EnvironmentResolver.Resolve` computes `backgroundCubemapIsLinear` and `specularEnvironmentCubemapIsLinear` but does not put them in the `ResolvedEnvironmentSettings` it builds, so `BackgroundCubemapIsLinear` and `SpecularEnvironmentCubemapIsLinear` stay false for a resolved environment, including for a cube built from a `.hdr` panorama. In the linear pipeline such a cube is therefore decoded like a display image by the sky shader and the IBL generation. D14 in [the review](../audits/retrodoc-review-environment-and-sky.md).
 - The `.environment` asset can be loaded and referenced, but no code outside the tests writes one (`EnvironmentAssetJsonSerializer.Save` is called only by tests), so the file is written by hand. D15 in [the review](../audits/retrodoc-review-environment-and-sky.md).
 - A panorama whose file does not exist gives no cube and no message, and the failure is remembered for the life of the asset content manager (`PanoramaEnvironmentGenerator.BuildCubemap`); the background falls back to the clear colour without any log telling why. D17 in [the review](../audits/retrodoc-review-environment-and-sky.md).
 - Not verified: the image-based lighting itself (`IblConvolution.fx` and the PBR shader parts, which belong to the materials and shaders system), the look of the physical atmosphere and procedural cubes in a running view, the reflection probes in a running demo, and the editor panel (not opened).

@@ -31,7 +31,7 @@ Les voies A à I sont parallélisables : aucun fichier commun, sauf `tasks.md` e
 
 ## 6. Voie F : environnement
 
-- [ ] ⏳ 6.1 S11-D14, cubemap linéaire. Test `[GpuFact]`, en série, avec un petit `.hdr` temporaire : les deux drapeaux sont vrais. Docs : `docs/engine/environment-and-sky.md`. Contrôle visuel par l'auteur. Commit : `fix(rendering): tell the shaders that an hdr environment is linear`
+- [ ] 🧪 6.1 S11-D14, cubemap linéaire. Test `[GpuFact]`, en série, avec un petit `.hdr` temporaire : les deux drapeaux sont vrais. Docs : `docs/engine/environment-and-sky.md`. Contrôle visuel par l'auteur. Commit : `fix(rendering): tell the shaders that an hdr environment is linear`
 
 ## 7. Voie G : animation squelettique
 
