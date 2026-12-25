@@ -113,7 +113,7 @@ public sealed class RefusedConvertedImportTests : IDisposable
     {
         string source = WriteSource(fileName, "1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1");
 
-        Assert.True(_service.TryImportOperation(new[] { source }, _project, out _));
+        Assert.True(_service.TryImportOperation(new[] { source }, _project, out _), string.Join("|", _errors));
 
         Assert.Empty(_errors);
         Assert.True(File.Exists(Path.Combine(_project, "hero.staticModel")));
