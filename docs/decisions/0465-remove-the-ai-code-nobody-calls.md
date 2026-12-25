@@ -25,7 +25,7 @@ This supersedes the clause of [ADR-0023](0023-navigation-v1-on-tilemap-grids.md)
 
 - **Breaking change of the public API.** A project that uses one of these types no longer compiles. No user is known.
 - The engine offers no behaviour tree, fuzzy logic, goals, neural network, evolutionary algorithm, reinforcement learning or search on a general graph. A new one is a new chantier.
-- `ElementFactory` finds a type by its simple name, so names such as `Node`, `Edge` and `Goal` are no longer taken.
+- `ElementFactory` finds a type by its simple name, so the name `Edge` is no longer taken (`Node` is still the name of another type of the editor).
 - No asset format changes.
 - The code stays in the history. Commit `56f758009` is the last state of `main` that holds it:
 

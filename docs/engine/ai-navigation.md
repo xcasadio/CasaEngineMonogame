@@ -1,7 +1,7 @@
 # AI navigation and steering
 
 > **Status:** Partial
-> **Verified against:** `cd59c1009`
+> **Verified against:** `5cabd000f`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How to send a character along a path found on a navigation grid: the grid, the grid pathfinder, the navigation agent and its driver, the cutscene `NavigateTo` action. The steering code is driven by the world's motion system and steering index, but no engine, demo or sample code creates a steering agent or registers a behaviour on one. The page says so and does not teach it.
 > **Code:** `CasaEngine/Framework/AI/Navigation/` (`NavigationGrid2D`, `NavigationGridCell`, `NavigationLayerMask`, `NavigationQuery`, `NavigationAgentSettings`, `NavigationPath`, `GridPathfinder2D`, `NavigationAgentComponent`, `CharacterControllerNavigationDriverComponent`, `NavigationDebugDraw2D`, `NavigationDebugDraw3D`, `NavigationDebugDrawBudget`), `CasaEngine/Framework/Scene/CharacterMotion/CharacterMotionSystem.cs`, `CasaEngine/Framework/Cutscenes/CutsceneActionCoroutineFactory.cs` (`TryStartNavigateTo`), `CasaEngine.Demos/Demos/CutsceneNavigateToDemo.cs`
@@ -186,10 +186,11 @@ These parts of `CasaEngine/Framework/AI/` exist and compile, but nothing in the 
 
 - **The 14 steering behaviours** (`SeekSteeringBehaviorRuntime`, `FleeSteeringBehaviorRuntime`, `ArriveSteeringBehaviorRuntime`, `PursuitSteeringBehaviorRuntime`, `EvadeSteeringBehaviorRuntime`, `InterposeSteeringBehaviorRuntime`, `OffsetPursuitSteeringBehaviorRuntime`, `WanderSteeringBehaviorRuntime`, `AlignmentSteeringBehaviorRuntime`, `CohesionSteeringBehaviorRuntime`, `SeparationSteeringBehaviorRuntime`, `FollowPathSteeringBehaviorRuntime`, `ObstacleAvoidanceSteeringBehaviorRuntime`, `WallAvoidanceSteeringBehaviorRuntime`). `SteeringAgentComponent` runs behaviours that you register on it and produces a `CurrentCommand`; the engine registers none, no demo or sample does, and two tests register a test class, `ConstantSteeringBehavior`. Their output is untested. They are not documented here as a feature.
 - **Steering components** `SteeringObstacleComponent`, `SteeringWallComponent`, `SteeringPhysicsBridgeComponent` and `CharacterControllerSteeringBridgeComponent`: no engine, demo or sample code creates them; only tests do. Placed on an entity (the editor's add-component list offers them), they are driven: `CharacterMotionSystem` updates the agent and the two bridges (`UpdateSteeringAgents`, `UpdateSteeringPhysicsBridges`, `UpdateSteeringBridges`), and every world's `UniformGridSteeringSpatialIndex` reads each `SteeringAgentComponent` at each update and takes the obstacle and wall components as providers. They save nothing (D15). A wall stands where its entity is drawn, with its points at the length authored on them ([ADR-0432](../decisions/0432-world-pose-follows-the-matrices.md)).
-- **The older steering stack** (`Steeringbehaviors`, `MovingObject` and their behaviours) and **the older graph and search stack**, with its path planner, are deleted ([ADR-0465](../decisions/0465-remove-the-ai-code-nobody-calls.md)).
 - **`SteeringPerformanceDiagnostics`** is never switched on (D24).
 
 The grid pathfinder does not depend on any of these.
+
+The older steering stack (`Steeringbehaviors`, `MovingObject` and their behaviours) and the older graph and search stack, with its path planner, are deleted ([ADR-0465](../decisions/0465-remove-the-ai-code-nobody-calls.md)).
 
 ## Performance
 

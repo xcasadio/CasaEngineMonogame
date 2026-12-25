@@ -1,7 +1,7 @@
 # AI: decision and learning
 
 > **Status:** Partial
-> **Verified against:** `808d48fc5`
+> **Verified against:** `5cabd000f`
 > **Verification:** code, build, tests
 > **Summary:** What the engine offers for AI decisions: the world message bus (immediate delivery only in practice), the finite state machine used by the RPGDemo sample, the message types, and the message code that only tests call.
 > **Code:** `CasaEngine/Framework/AI/Messaging/` (`WorldMessageBus`, `IWorldMessageBus`, `IMessageable`, `Message`, `MessageType`), `CasaEngine/Framework/AI/StateMachines/` (`FiniteStateMachine<T>`, `IFiniteStateMachine<T>`, `IState<T>`), `CasaEngine/Framework/Scene/World/World.cs` (`World.MessageBus`), `CasaEngine/Framework/AI/AIException.cs` (`AiException`)

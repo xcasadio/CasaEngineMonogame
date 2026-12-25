@@ -1,7 +1,7 @@
 # Character navigation in CasaEngine
 
 > **Status:** Partial
-> **Verified against:** `39c3a70c7`
+> **Verified against:** `5cabd000f`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** Reference of the built V1 navigation core (TileMap navigation grid, grid A* pathfinder, navigation agent, controller driver, debug draw); NavMesh 3D, off-mesh links, V2 and V3 features are design only. The usage guide is [ai-navigation.md](ai-navigation.md).
 > **Code:** `CasaEngine/Framework/AI/Navigation/` (`NavigationGrid2D`, `GridPathfinder2D`, `NavigationAgentComponent`, `CharacterControllerNavigationDriverComponent`)

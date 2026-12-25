@@ -1,7 +1,7 @@
 # World Message Bus Migration Notes
 
 > **Status:** Partial
-> **Verified against:** `808d48fc5`
+> **Verified against:** `5cabd000f`
 > **Verification:** code, build, tests
 > **Summary:** Describes the world-scoped message bus (`World.MessageBus`, `IWorldMessageBus`): its endpoint registration, its immediate delivery, its deferred queue that nothing empties, and where the code differs from ADR-0245. The usage guide is [ai-decision.md](ai-decision.md).
 > **Code:** `CasaEngine/Framework/AI/Messaging/` (`IWorldMessageBus`, `WorldMessageBus`, `IMessageable`), `CasaEngine/Framework/Scene/World/World.cs` (`World.MessageBus`)

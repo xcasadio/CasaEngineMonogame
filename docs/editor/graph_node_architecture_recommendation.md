@@ -1,7 +1,7 @@
 # Architecture recommendation for node graphs in CasaEngine
 
 > **Status:** Partial
-> **Verified against:** `39c3a70c7`
+> **Verified against:** `5cabd000f`
 > **Verification:** code
 > **Summary:** The generic node-graph control and document model exist in MGUI; CasaEngine has no graph editor, graph asset or graph compiler yet. This document states the existing MGUI contract and the layering rules; the plan is in the design notes.
 > **Code:** `MGUI/MGUI.Core/UI/MGGraphControls.cs`, `MGUI/MGUI.Core/UI/Graph/`, `CasaEngine/Framework/Animations/IAnimationGraphNode.cs`
