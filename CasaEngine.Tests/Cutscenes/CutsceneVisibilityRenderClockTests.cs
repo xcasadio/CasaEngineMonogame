@@ -35,7 +35,7 @@ public sealed class CutsceneVisibilityRenderClockTests
     [Fact]
     public void AFloorWithoutAClock_ShowsAndHidesOnTheSameImageAsWhatMovesAndWhatIsTinted()
     {
-        // The body moves, so it is on the clock from the first step; the floor is not on any clock.
+        // The body moves, so it is on the clock from the first step; the floor is drawn on no clock before it is hidden.
         DrawnComponent body = Add("Body");
         DrawnComponent floor = Add("Floor");
         DrawnComponent scenery = Add("Scenery");
@@ -45,7 +45,6 @@ public sealed class CutsceneVisibilityRenderClockTests
             At(3, Visible("Body", false), Visible("Floor", false), Tint(1f)),
             At(6, Visible("Body", true), Visible("Floor", true), Tint(0f)),
             At(8)));
-        Assert.Null(floor.RenderInterpolationClock);
 
         for (int step = 0; step < 10; step++)
         {
@@ -59,8 +58,136 @@ public sealed class CutsceneVisibilityRenderClockTests
                 Assert.True(bodyDrawn == !hidden, $"body, step {step}, image {image}");
                 Assert.True(floorDrawn == !hidden, $"floor, step {step}, image {image}");
                 Assert.True(amount == (hidden ? 1f : 0f), $"tint, step {step}, image {image}");
+                Assert.Null(floor.RenderInterpolationClock);
             }
         }
+
+        Assert.Null(floor.DrawnVisibilityClock);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AnEntityTheGameMovesAtEachImage_IsDrawnAtItsPlace_DuringAndAfterThePlay(bool stepsAfterThePlay)
+    {
+        DrawnComponent actor = Add("Actor");
+        DrawnComponent child = new();
+        actor.Owner.AddChild(new Entity { Name = "Child", RootComponent = child });
+        Play(Parallel(At(2, Visible("Actor", true)), At(3, Visible("Actor", false)), At(5, Visible("Actor", true)), At(8)));
+
+        for (int image = 0; image < 15 * ImagesPerStep; image++)
+        {
+            int step = image / ImagesPerStep;
+            NextImage(steps: image % ImagesPerStep == 0 && (step <= 8 || stepsAfterThePlay));
+            var place = new Vector3(image + 1f, image * 0.5f, 0f);
+            actor.LocalPosition = place;
+
+            Vector3 drawn = default;
+            Vector3 drawnChild = default;
+            InScope(() =>
+            {
+                drawn = actor.WorldMatrixWithScale.Translation;
+                drawnChild = child.WorldMatrixWithScale.Translation;
+            });
+            Assert.True(drawn == place, $"image {image}: drawn at {drawn}, placed at {place}");
+            Assert.True(drawnChild == place, $"image {image}: child drawn at {drawnChild}, placed at {place}");
+            Assert.Null(actor.RenderInterpolationClock);
+            Assert.True(Draws(actor) == step - 1 is not (>= 3 and < 5), $"image {image}");
+        }
+
+        Assert.False(_director.IsPlaying);
+    }
+
+    [Fact]
+    public void WhatTheGameHidesAfterThePlay_IsDrawnWithoutWaitingForAStepThatNeverComes()
+    {
+        DrawnComponent actor = Add("Actor");
+        Play(Visible("Actor", true));
+        NextImage(steps: true);
+        Assert.False(_director.IsPlaying);
+
+        // The last step is reached, and the game steps the director no more.
+        for (int image = 0; image < ImagesPerStep; image++)
+        {
+            NextImage(steps: false);
+        }
+
+        actor.Owner.IsVisible = false;
+        Assert.False(Draws(actor));
+        actor.Owner.IsVisible = true;
+        Assert.True(Draws(actor));
+        actor.Owner.IsVisible = false;
+        Assert.False(Draws(actor));
+
+        // A step that comes later starts from what was drawn: the entity does not come back for an interval.
+        _clock.Commit();
+        Assert.False(Draws(actor));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AGestureOnTheHiddenEntity_AttachesItsPlace_AndKeepsItsVisibilityByStep(bool hiddenFirst)
+    {
+        DrawnComponent body = Add("Body");
+        CutsceneActionData move = new MoveByCutsceneActionData { EntityName = "Body", Seconds = 4f / Rate, Offset = Vector3.UnitX * 4f };
+        CutsceneActionData hide = Visible("Body", false);
+        Play(Parallel(At(2, hiddenFirst ? Parallel(hide, move) : Parallel(move, hide)), At(4, Visible("Body", true)), At(8)));
+
+        for (int step = 0; step < 10; step++)
+        {
+            for (int image = 0; image < ImagesPerStep; image++)
+            {
+                NextImage(steps: image == 0);
+                Assert.True(Draws(body) == step - 1 is not (>= 2 and < 4), $"step {step}, image {image}");
+                if (step is >= 3 and < 7)
+                {
+                    float drawn = 0f;
+                    InScope(() => drawn = body.WorldMatrixWithScale.Translation.X);
+                    Assert.Equal(step - 3 + (image / (float)ImagesPerStep), drawn, 1e-3f);
+                }
+            }
+        }
+
+        Assert.Null(body.DrawnVisibilityClock);
+    }
+
+    [Fact]
+    public void AClockTheGameGivesMeanwhile_TakesTheVisibilityOver_AndThePlayLeavesIt()
+    {
+        DrawnComponent floor = Add("Floor");
+        Play(Parallel(Visible("Floor", false), At(2)));
+        NextImage(steps: true);
+        int attached = _clock.AttachedCount;
+        var own = new RenderInterpolationClock(1d / Rate);
+
+        floor.AttachRenderInterpolation(own);
+
+        Assert.Same(own, floor.DrawnVisibilityClock);
+        Assert.Equal(attached - 1, _clock.AttachedCount);
+        Assert.False(Draws(floor));
+        for (int step = 0; step < 5; step++)
+        {
+            NextImage(steps: true);
+        }
+
+        Assert.Same(own, floor.RenderInterpolationClock);
+    }
+
+    [Fact]
+    public void AnEntityThatLeavesTheWorld_LeavesTheClock()
+    {
+        DrawnComponent floor = Add("Floor");
+        int attached = _clock.AttachedCount;
+        Play(Parallel(Visible("Floor", false), At(20)));
+        NextImage(steps: true);
+        Assert.Equal(attached + 1, _clock.AttachedCount);
+
+        _world.RemoveEntity(floor.Owner);
+        _world.Update(0f);
+
+        Assert.Equal(attached, _clock.AttachedCount);
+        Assert.Null(floor.DrawnVisibilityClock);
     }
 
     [Fact]
@@ -71,11 +198,12 @@ public sealed class CutsceneVisibilityRenderClockTests
 
         NextImage(steps: true);
         Assert.False(floor.Owner.IsVisible);
-        Assert.Same(_clock, floor.RenderInterpolationClock);
+        Assert.Same(_clock, floor.DrawnVisibilityClock);
+        Assert.Null(floor.RenderInterpolationClock);
         Assert.True(Draws(floor));
 
         NextImage(steps: true);
-        Assert.Null(floor.RenderInterpolationClock);
+        Assert.Null(floor.DrawnVisibilityClock);
         Assert.False(Draws(floor));
     }
 

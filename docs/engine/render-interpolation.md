@@ -165,7 +165,7 @@ its own track time rather than repeating the latest logic position.
 - Render groups: the tint of a group that belongs to a director with a render clock (`TintGroup`, `group_tint`) is drawn by step,
   with the bodies of the same step ([ADR-0436](../decisions/0436-render-groups-carry-a-tint.md),
   [render-groups.md](render-groups.md)). So is the hide of a group by `SetVisible`, and the visibility of an entity `SetVisible`
-  names, which is attached to the clock ([ADR-0463](../decisions/0463-a-cutscene-hides-a-render-group-and-shows-it-with-its-step.md)).
+  names: it alone is attached, the transform and the poses of the entity are not ([ADR-0463](../decisions/0463-a-cutscene-hides-a-render-group-and-shows-it-with-its-step.md)).
 - Screen veils: the `screen_veil` elements of an effect on a director with a render clock are drawn by step in the same way
   ([ADR-0434](../decisions/0434-screen-fades-step-on-a-game-driven-clock-and-veils-are-independent.md)). A `FadeScreen` is not: it
   is drawn as posed, one step ahead of the interpolated bodies.

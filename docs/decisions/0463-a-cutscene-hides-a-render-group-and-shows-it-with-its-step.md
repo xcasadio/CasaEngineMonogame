@@ -14,20 +14,23 @@ Unity toggles a root object with an activation track, Unreal hides a layer or a 
 
 ## Decision
 
-- **D1. Drawn with its step.** `SetVisible` attaches the root of its entity to the render clock of the director before it writes `IsVisible`, as a gesture does. Without a clock nothing changes. An entity already on another clock keeps it.
+- **D1. Drawn with its step, and nothing more.** An action attaches to the render clock of the director what it changes, before it changes it. `SetVisible` attaches the visibility of its entity alone: its transform and its poses stay drawn as without the action. A gesture attaches the transform, and takes over a visibility already attached. The attachment ends with those of the gestures: at the first step after the play, or at once when the clock changes or the director is released. Without a clock nothing changes. An entity already on a clock keeps it.
+- **D1 bis. The logic after the last step.** Once the last step is reached and no other comes, a visibility attached alone is drawn from the logic: a game that stops the steps with the play can still show and hide the entity.
 - **D2. A source holds a hide.** `RenderGroupSystem.Hide(group, clock)` returns a handle; `Show(handle)` ends that hide and no other. A group is hidden while one source hides it. Nothing is written on the members.
 - **D3. Rule.** An entity is drawn when it is visible in its hierarchy and its group is not hidden. The group is the one of the tint, read when the entity is drawn: a member that arrives is hidden, and a member the game hides, before or meanwhile, stays hidden when the group comes back.
 - **D4. Children follow their own group.** A parent hidden by its group does not stop the walk: a child with an empty marker is still drawn. `IsVisible` still hides the whole subtree.
 - **D5. Scope.** Everything the entity draws, its shadows and its lights, as with `IsVisible` ([ADR-0256](0256-an-inactive-component-is-neither-updated-nor-drawn-and-visibility-only-affects-rendering.md)). The logic goes on. `IsVisibleInHierarchy` and `OnVisibilityChanged` do not change. An editing view that draws hidden entities draws hidden groups too.
-- **D6. `SetVisible { group, visible }`.** `group` or `entity`, not both. A play holds one hide per group: hiding twice counts once, showing ends it.
+- **D6. `SetVisible { group, visible }`.** `group` or `entity`, not both; an empty text, as the editor leaves in a cleared field, is an absent target. A play holds one hide per group: hiding twice counts once, showing ends it.
 - **D7. End.** The hide ends with the play. A normal end on a render clock gives the group back once its last step was drawn; a stop, a failure, a replacement or `World.Clear` at once.
 
-Rejected: writing `IsVisible` on each member and restoring it (a late member is missed, and two sources restore each other's state); a zero opacity (the shadow and the cost of the draw stay); a group left hidden after the play, as an entity is (a stop would leave a world without its scenery).
+Rejected: attaching the whole root, as a gesture does (an entity the game moves at each image freezes, is then drawn one step late, and jumps when it is detached); writing `IsVisible` on each member and restoring it (a late member is missed, and two sources restore each other's state); a zero opacity (the shadow and the cost of the draw stay); a group left hidden after the play, as an entity is (a stop would leave a world without its scenery).
 
 ## Consequences
 
 - Existing files load, play and save as before. An older engine refuses a `SetVisible` with a `group`: its `entity` is missing.
-- An entity the game moves at each image is drawn between the steps of the director from its `SetVisible` to the first step after the play, as when a gesture targets it. An entity on a clock of its own is not.
+- An entity the game moves at each image keeps its drawn place, during and after the play. While its visibility is attached, one the game changes is drawn with the next step too, at most one step late.
 - A light under the scenery goes off with it, unless an empty marker takes it out of the group.
 - A game that wants a group hidden after a play, or across two plays, holds its own hide.
+- The editor picks entities, draws their icons and lists them from `IsVisible` and `IsVisibleInHierarchy`: it does not show there that a group is hidden.
+- An interface attached to an entity of the world does not follow the group, as it does not follow `IsVisible`.
 - `ShowSprite`, `HideSprite` and `FadeEntity` still attach nothing: on an entity without a clock they show on the image of their step.

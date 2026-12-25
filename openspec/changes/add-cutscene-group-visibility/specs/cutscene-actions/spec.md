@@ -4,6 +4,16 @@
 
 Le moteur SHALL fournir l'action instantanée SetVisible avec `visible` et une cible, `entity` ou `group`, l'une et pas l'autre. Sur une entité, elle SHALL écrire `Entity.IsVisible`. Sur un groupe, elle SHALL cacher le groupe pour cette lecture ou retirer ce masquage. Le changement SHALL se dessiner au pas, sur l'horloge de rendu du directeur quand il en a une.
 
+#### Scenario: Entité déplacée par le jeu
+
+- **WHEN** le jeu déplace une entité à chaque image et que l'action la montre ou la cache
+- **THEN** sa place dessinée est la même qu'en l'absence de l'action, pendant la lecture, à sa fin et après
+
+#### Scenario: Cible vidée dans l'éditeur
+
+- **WHEN** l'auteur remplace `entity` par `group`, ou l'inverse, et que la première cible reste un texte vide
+- **THEN** l'action est valide, et le fichier enregistré ne contient que la cible remplie
+
 #### Scenario: Sol sans horloge
 
 - **WHEN** un directeur à 15 pas par seconde cache au même pas un corps qui bouge et un sol qu'il n'a jamais posé, dessinés à 60 images par seconde

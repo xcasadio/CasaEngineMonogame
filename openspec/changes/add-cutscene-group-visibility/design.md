@@ -2,7 +2,7 @@
 
 ## Décisions
 
-1. **Attacher avant d'écrire.** `SetVisible` appelle `AttachForRendering` sur la racine de l'entité, puis écrit `IsVisible`. L'état d'avant est donc capturé, et le changement se dessine au pas, avec les poses, les teintes et les effets du même directeur. Sans horloge, rien ne change. Une entité déjà sur une autre horloge la garde.
+1. **Attacher avant d'écrire, et seulement ce qui change.** `SetVisible` attache la visibilité de l'entité à l'horloge du directeur, puis écrit `IsVisible`. L'état d'avant est donc capturé, et le changement se dessine au pas, avec les poses, les teintes et les effets du même directeur. La transformation et les poses ne sont attachées que par les actions qui les changent : une entité que le jeu déplace à chaque image garde sa place dessinée. Un geste qui suit reprend la visibilité déjà attachée avec ses deux pas. Une fois le dernier pas atteint, si aucun autre ne vient, la visibilité logique est dessinée. Sans horloge, rien ne change. Une entité déjà sur une autre horloge la garde.
 2. **Une source tient un masquage.** Comme une teinte : `Hide(group, clock)` rend une poignée, `Show(handle)` retire ce masquage et lui seul. Un groupe est caché tant qu'une source le cache. Rien n'est écrit sur les membres, donc rien n'est à restaurer.
 3. **La règle de dessin.** Une entité est dessinée si elle est visible dans sa hiérarchie **et** si son groupe n'est pas caché. Un membre que le jeu cache reste caché quand le groupe revient, même s'il a été caché pendant le masquage. L'appartenance est lue au dessin : un membre arrivé pendant le masquage est caché.
 4. **Les enfants suivent leur propre groupe.** Un parent caché par son groupe n'arrête pas le parcours : un enfant sorti du groupe par un marqueur vide reste dessiné. Une entité cachée par `IsVisible` cache toujours tout son sous-arbre.
@@ -17,7 +17,10 @@
 - Une teinte de quantité nulle ou une opacité nulle : l'ombre et le coût du dessin resteraient.
 - Laisser le groupe caché après la lecture, comme `SetVisible` sur une entité : un arrêt laisserait un monde sans décor. Le jeu qui le veut tient son propre masquage.
 
+- Attacher toute la racine, comme un geste : une entité que le jeu déplace à 60 images par seconde se fige, prend un pas de retard, puis saute au détachement.
+
 ## Risques
 
-- Une entité que le jeu déplace à chaque image, et que `SetVisible` attache, est dessinée entre les pas du directeur jusqu'au premier pas qui suit la lecture. C'est déjà le cas d'une entité visée par un geste. Un jeu qui la dessine sur sa propre horloge la garde.
+- Pendant que la visibilité d'une entité est attachée, un changement de visibilité fait par le jeu se dessine au pas suivant, donc avec un pas de retard au plus.
+- Le clic, les icônes et la liste des entités de l'éditeur lisent `IsVisible` et ignorent un groupe caché. Une interface attachée au monde ne suit pas le groupe, comme elle ne suit pas `IsVisible`.
 - Une lumière rangée sous le décor s'éteint avec lui. Un marqueur vide l'en sort.
