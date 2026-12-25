@@ -1363,7 +1363,7 @@ public static class ParticleEffectAssetJsonSerializer
         return new Vector3Range(min, max);
     }
 
-    private static JObject SaveFloatCurve(FloatCurve curve)
+    internal static JObject SaveFloatCurve(FloatCurve curve)
     {
         var node = new JObject();
         var keysNode = new JArray();
@@ -1402,7 +1402,7 @@ public static class ParticleEffectAssetJsonSerializer
         return curve;
     }
 
-    private static JObject SaveColorGradient(ColorGradient gradient)
+    internal static JObject SaveColorGradient(ColorGradient gradient)
     {
         var node = new JObject();
         var colorKeysNode = new JArray();

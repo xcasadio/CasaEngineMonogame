@@ -26,6 +26,9 @@ public enum VisualEffectElementType
 
     /// <summary>A full-view colour veil over the views of the world (ADR-0434).</summary>
     ScreenVeil,
+
+    /// <summary>A ribbon between two anchors at the same instant (ADR-0416).</summary>
+    Beam,
 }
 
 /// <summary>The properties a track of an element can animate (ADR-0351 P4).</summary>
@@ -76,7 +79,7 @@ public enum VisualEffectProperty
 
     /// <summary>
     /// An offset added to the texture coordinates, a vector of two numbers in texture sizes: 1 is one full turn (meshes without a
-    /// flipbook only, ADR-0414).
+    /// flipbook, ADR-0414, and beams, where x runs along the beam, ADR-0416).
     /// </summary>
     UvOffset,
 
@@ -85,6 +88,9 @@ public enum VisualEffectProperty
     /// only, ADR-0411).
     /// </summary>
     PathProgress,
+
+    /// <summary>The part of a beam that is drawn, from its first anchor, 0 to 1 (beams only, ADR-0416).</summary>
+    VisibleLength,
 }
 
 /// <summary>A property and the track that animates it.</summary>
@@ -128,6 +134,7 @@ public static class VisualEffectProperties
             VisualEffectProperty.Position => "position",
             VisualEffectProperty.UvOffset => "uv_offset",
             VisualEffectProperty.PathProgress => "path_progress",
+            VisualEffectProperty.VisibleLength => "visible_length",
             _ => throw new ArgumentOutOfRangeException(nameof(property), property, "Unknown effect property."),
         };
     }
@@ -174,6 +181,7 @@ public static class VisualEffectProperties
             VisualEffectProperty.Position => EffectTrackKind.Vector3,
             VisualEffectProperty.UvOffset => EffectTrackKind.Vector2,
             VisualEffectProperty.PathProgress => EffectTrackKind.Number,
+            VisualEffectProperty.VisibleLength => EffectTrackKind.Number,
             _ => throw new ArgumentOutOfRangeException(nameof(property), property, "Unknown effect property."),
         };
     }
@@ -187,23 +195,27 @@ public static class VisualEffectProperties
     /// of the colour of its particles above 1 allowed (ADR-0397); a trail takes the
     /// colour, the opacity, the blend mode and the visibility (ADR-0380); the tint of a render group takes the colour and the
     /// amount of the tint (ADR-0436); a screen veil takes the colour, the opacity and the visibility (ADR-0434). The progress of
-    /// a path is for the elements that can have one, a mesh and particles (ADR-0411).
+    /// a path is for the elements that can have one, a mesh and particles (ADR-0411). A beam takes the colour, the opacity, the
+    /// blend mode, the visibility and the texture offset, and it alone takes the visible length (ADR-0416).
     /// </summary>
     public static bool IsAllowed(VisualEffectElementType elementType, VisualEffectProperty property)
     {
         return elementType switch
         {
-            VisualEffectElementType.Mesh => property != VisualEffectProperty.Layering && !IsDissolve(property),
+            VisualEffectElementType.Mesh => property is not (VisualEffectProperty.Layering or VisualEffectProperty.VisibleLength) && !IsDissolve(property),
             VisualEffectElementType.Particles => property is VisualEffectProperty.Scale or VisualEffectProperty.Visible or VisualEffectProperty.Color
                 or VisualEffectProperty.PathProgress,
             VisualEffectElementType.BoundMeshes => property is not (VisualEffectProperty.Scale or VisualEffectProperty.Color
                 or VisualEffectProperty.Rotation or VisualEffectProperty.Position or VisualEffectProperty.UvOffset
-                or VisualEffectProperty.PathProgress),
+                or VisualEffectProperty.PathProgress or VisualEffectProperty.VisibleLength),
             VisualEffectElementType.Trail => property is VisualEffectProperty.Color or VisualEffectProperty.Opacity
                 or VisualEffectProperty.Blend or VisualEffectProperty.Visible,
             VisualEffectElementType.GroupTint => property is VisualEffectProperty.TintColor or VisualEffectProperty.TintAmount,
             VisualEffectElementType.ScreenVeil => property is VisualEffectProperty.Color or VisualEffectProperty.Opacity
                 or VisualEffectProperty.Visible,
+            VisualEffectElementType.Beam => property is VisualEffectProperty.Color or VisualEffectProperty.Opacity
+                or VisualEffectProperty.Blend or VisualEffectProperty.Visible or VisualEffectProperty.UvOffset
+                or VisualEffectProperty.VisibleLength,
             _ => false,
         };
     }

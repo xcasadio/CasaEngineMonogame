@@ -385,6 +385,10 @@ public sealed class VisualEffectRuntime
                     failure = null;
                     built = true;
                     break;
+                case VisualEffectBeamElement:
+                    failure = "a beam element cannot be played yet.";
+                    built = false;
+                    break;
                 default:
                     failure = $"{path}: unknown element type.";
                     built = false;
@@ -411,6 +415,7 @@ public sealed class VisualEffectRuntime
             VisualEffectElementType.Trail => "trail",
             VisualEffectElementType.GroupTint => "group_tint",
             VisualEffectElementType.ScreenVeil => "screen_veil",
+            VisualEffectElementType.Beam => "beam",
             _ => "bound_meshes",
         };
         return string.IsNullOrEmpty(element.Name) ? type : $"{type} '{element.Name}'";

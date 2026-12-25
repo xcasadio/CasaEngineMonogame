@@ -15,7 +15,7 @@ namespace CasaEngine.Framework.Effects.Serialization;
 /// records each problem in <see cref="VisualEffectAsset.LoadErrors"/> under the path of the key, and the validator reports
 /// them.
 /// </summary>
-public static class VisualEffectAssetJsonSerializer
+public static partial class VisualEffectAssetJsonSerializer
 {
     private const string BonePoseSampleKey = "bone_pose_sample";
     private const string DissolveNoiseCellsKey = "dissolve_noise_cells";
@@ -98,6 +98,12 @@ public static class VisualEffectAssetJsonSerializer
         if (asset.Elements.Exists(UsesElementView))
         {
             version = VisualEffectAsset.ElementViewVersion;
+        }
+
+        // The last condition met gives the version: a newer version goes below.
+        if (asset.Elements.Exists(static element => element is VisualEffectBeamElement))
+        {
+            version = VisualEffectAsset.BeamVersion;
         }
 
         node["version"] = version;
@@ -263,6 +269,11 @@ public static class VisualEffectAssetJsonSerializer
                 AddError(errors, Join(path, "type"), "screen_veil requires visual effect version 11.");
             }
 
+            if (element is VisualEffectBeamElement && version < VisualEffectAsset.BeamVersion)
+            {
+                AddError(errors, Join(path, "type"), "beam requires visual effect version 13.");
+            }
+
             if (element != null && version < VisualEffectAsset.KeyCurveVersion)
             {
                 foreach (VisualEffectPropertyTrack track in element.Tracks)
@@ -321,11 +332,17 @@ public static class VisualEffectAssetJsonSerializer
     // element that does not take it is reported instead of being ignored.
     private static void ValidateElementViewKeys(VisualEffectElement element, JObject elementNode, string path, int version, List<VisualEffectValidationMessage> errors)
     {
+        if (element is VisualEffectBeamElement)
+        {
+            // LoadBeam checks every key of a beam, which is newer than all of these.
+            return;
+        }
+
         ValidateElementViewKey(elementNode, RenderLayerKey, path, version, errors, element is VisualEffectMeshElement, "mesh");
         ValidateElementViewKey(elementNode, BackgroundPriorityKey, path, version, errors, element is VisualEffectMeshElement, "mesh");
         ValidateElementViewKey(elementNode, MorphKey, path, version, errors, element is VisualEffectMeshElement, "mesh");
         ValidateElementViewKey(elementNode, FacingKey, path, version, errors, element is VisualEffectMeshElement, "mesh");
-        ValidateElementViewKey(elementNode, EndAnchorKey, path, version, errors, element is IVisualEffectPathElement, "mesh and particles");
+        ValidateElementViewKey(elementNode, EndAnchorKey, path, version, errors, element is IVisualEffectPathElement, "mesh, particles and beam");
         ValidateElementViewKey(elementNode, PathKey, path, version, errors, element is IVisualEffectPathElement, "mesh and particles");
         if (elementNode["anchor"] is JObject anchorNode)
         {
@@ -425,9 +442,9 @@ public static class VisualEffectAssetJsonSerializer
 
             if (property.Parent?.Parent is not JProperty { Name: "anchor" or EndAnchorKey, Parent: JObject element }
                 || elements is not JArray || !ReferenceEquals(element.Parent, elements)
-                || element["type"] is not JValue { Value: "mesh" or "particles" or TrailTypeName })
+                || element["type"] is not JValue { Value: "mesh" or "particles" or TrailTypeName or BeamTypeName })
             {
-                AddError(errors, property.Path, "is only supported in the anchor of mesh, particles and trail elements.");
+                AddError(errors, property.Path, "is only supported in the anchor of mesh, particles, trail and beam elements.");
             }
             else if (version < VisualEffectAsset.BonePoseSampleVersion)
             {
@@ -607,6 +624,9 @@ public static class VisualEffectAssetJsonSerializer
                 }
 
                 break;
+            case VisualEffectBeamElement beam:
+                SaveBeam(beam, node);
+                break;
         }
 
         if (element.Tracks.Count > 0)
@@ -634,6 +654,7 @@ public static class VisualEffectAssetJsonSerializer
             VisualEffectElementType.Trail => TrailTypeName,
             VisualEffectElementType.GroupTint => GroupTintTypeName,
             VisualEffectElementType.ScreenVeil => ScreenVeilTypeName,
+            VisualEffectElementType.Beam => BeamTypeName,
             _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown element type."),
         };
     }
@@ -1249,14 +1270,17 @@ public static class VisualEffectAssetJsonSerializer
             case ScreenVeilTypeName:
                 element = LoadScreenVeil(node, path, errors);
                 break;
+            case BeamTypeName:
+                element = LoadBeam(node, path, errors);
+                break;
             default:
                 if (typeName != null)
                 {
-                    AddError(errors, Join(path, "type"), $"must be one of mesh, particles, bound_meshes, trail, group_tint, screen_veil, but is \"{typeName}\".");
+                    AddError(errors, Join(path, "type"), $"must be one of mesh, particles, bound_meshes, trail, group_tint, screen_veil, beam, but is \"{typeName}\".");
                 }
                 else if (node["type"] == null)
                 {
-                    AddError(errors, Join(path, "type"), "is missing: use mesh, particles, bound_meshes, trail, group_tint or screen_veil.");
+                    AddError(errors, Join(path, "type"), "is missing: use mesh, particles, bound_meshes, trail, group_tint, screen_veil or beam.");
                 }
 
                 return null;
