@@ -6,6 +6,8 @@ using CasaEngine.Framework.Rendering.Draw;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Rendering.PostProcess;
 using CasaEngine.Framework.Rendering.Shadows;
+using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Tests.Animation;
 using CasaEngine.Tests.UI.Backend;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -191,6 +193,54 @@ public class SkinnedMeshFlipbookMaskGpuTests
     }
 
     [GpuFact]
+    public void TheShadowOfAComponent_IsTheSame_InViewAndOutOfView()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var rig = new Rig();
+            foreach (var kind in new[] { Kind.Mask, Kind.MeshCutoff })
+            foreach (var mode in Modes)
+            foreach (var region in new[] { ToTransparent, ToOpaque })
+            {
+                // 0.1 s on the image of the region itself, then the animated image.
+                SkinnedMeshComponent component = rig.CreateComponent(kind, mode, region);
+                for (int frame = 0; frame < 2; frame++)
+                {
+                    string label = $"{kind}, {mode}, region={region.Texel}, frame={frame}";
+                    bool[] expected = { true, false, false, true };
+                    expected[region.Texel] = expected[frame == 0 ? region.Texel : region.Frame];
+
+                    Assert.Equal(frame, component.GetTextureFlipbookFrame(0));
+                    float[] inView = rig.DrawComponentShadow(component, inView: true);
+                    float[] outOfView = rig.DrawComponentShadow(component, inView: false);
+                    for (int texel = 0; texel < expected.Length; texel++)
+                    {
+                        Assert.True(TexelOf(inView, texel) < 0.999f == expected[texel], $"{label}: in view, shadow of texel {texel}");
+                        Assert.True(TexelOf(outOfView, texel) < 0.999f == expected[texel], $"{label}: out of view, shadow of texel {texel}");
+                    }
+
+                    Assert.True(inView.AsSpan().SequenceEqual(outOfView), $"{label}: the two shadows differ");
+                    component.Update(0.15f);
+                }
+            }
+        });
+    }
+
+    [GpuFact]
+    public void ACasterOutOfView_AllocatesNothingMoreWithARegion()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var rig = new Rig();
+            rig.MeasureOffScreenShadows(null);
+            rig.MeasureOffScreenShadows(ToOpaque);
+            long without = rig.MeasureOffScreenShadows(null);
+            long with = rig.MeasureOffScreenShadows(ToOpaque);
+            Assert.True(with == without, $"64 shadows: {with} bytes with a region, {without} without");
+        });
+    }
+
+    [GpuFact]
     public void AFilteredMask_NeverReadsTheTexelsAroundTheFrame()
     {
         GpuDeviceHost.Instance.Invoke(() =>
@@ -289,6 +339,7 @@ public class SkinnedMeshFlipbookMaskGpuTests
 
             _mesh = SkinnedGpuScene.Quad(_device, FillHalf);
             _mesh.Texture = _image.LegacyTexture;
+            _mesh.TextureName = "Face";
             _mesh.UseNearestFiltering = nearest;
             _model = new RiggedModel { Meshes = new[] { _mesh } };
             _frame = SkinnedGpuScene.Frame() with { Lighting = new LightingContext { AmbientColor = Vector3.One } };
@@ -333,14 +384,67 @@ public class SkinnedMeshFlipbookMaskGpuTests
 
         public float[] DrawShadow(Kind kind, Source source, SkinningModeSelection mode, bool pbr, Region region)
         {
-            _device.SetRenderTarget(_atlas);
-            _device.Clear(ClearOptions.Target | ClearOptions.DepthBuffer, Vector4.One, 1.0f, 0);
-            SkinnedGpuScene.Begin(_device, _target);
+            ClearShadows();
             Add(kind, source, mode, pbr, region);
-            var context = new RenderContext { Device = _device, Frame = _frame, Stats = new RenderStats(), Shadows = _shadows };
-            _renderer.DrawShadowCasters(in context);
-            _renderer.Flush(in _frame, new RenderStats());
+            DrawShadows(new RenderStats());
             return Read<float>(_atlas);
+        }
+
+        /// <summary>A component that shows the mesh, with a flipbook of two images: the one of the region, then its frame.</summary>
+        public SkinnedMeshComponent CreateComponent(Kind kind, SkinningModeSelection mode, Region region)
+        {
+            SetMaterial(kind);
+            var asset = new SkinnedMesh();
+            asset.SetRiggedModel(_model);
+            var component = new SkinnedMeshComponent
+            {
+                SkinnedMesh = asset, SkinningModeSelection = mode, LocalPosition = new Vector3(0.0f, 0.0f, -SkinnedGpuScene.Distance),
+            };
+            component.AddTextureFlipbook(new SkinnedMeshTextureFlipbook("Face", new Rectangle(region.Texel, 0, 1, 1),
+                new[] { new TextureFlipbookFrame(new Point(region.Texel, 0), 0.1f), new TextureFlipbookFrame(new Point(region.Frame, 0), 100.0f) }));
+            RenderInterpolationDrawPathTests.SetSubmissionRenderer(component, _renderer);
+            component.Update(0.0f);
+            return component;
+        }
+
+        /// <summary>The shadow map with what the component submits when the camera sees it, or when only the light does.</summary>
+        public float[] DrawComponentShadow(SkinnedMeshComponent component, bool inView)
+        {
+            ClearShadows();
+            if (inView)
+            {
+                component.Draw(0.0f);
+            }
+            else
+            {
+                component.SubmitShadowCasters();
+            }
+
+            Assert.Equal(inView ? 0 : 1, _renderer.PendingShadowCasterCount);
+            DrawShadows(new RenderStats());
+            return Read<float>(_atlas);
+        }
+
+        /// <summary>The bytes allocated by 64 shadows of a caster out of view, after 32 draws to warm up.</summary>
+        public long MeasureOffScreenShadows(Region region)
+        {
+            SetMaterial(Kind.Mask);
+            var pose = new SkinnedGpuScene.Pose();
+            var stats = new RenderStats();
+            long total = 0;
+            for (int draw = 0; draw < 96; draw++)
+            {
+                ClearShadows();
+                long start = AllocationWindow.Start();
+                _renderer.AddShadowCaster(_model, Matrix.Identity, pose, SkinningModeSelection.LinearBlend, null, null, null, 1.0f,
+                    SkinnedDissolve.None, region);
+                DrawShadows(stats);
+                long bytes = GC.GetAllocatedBytesForCurrentThread() - start;
+                total += draw < 32 ? 0 : bytes;
+            }
+
+            _device.SetRenderTarget(null);
+            return total;
         }
 
         public void Dispose()
@@ -354,7 +458,22 @@ public class SkinnedMeshFlipbookMaskGpuTests
             _target.Dispose();
         }
 
-        private void Add(Kind kind, Source source, SkinningModeSelection mode, bool pbr, Region region)
+        private void ClearShadows()
+        {
+            _device.SetRenderTarget(_atlas);
+            _device.Clear(ClearOptions.Target | ClearOptions.DepthBuffer, Vector4.One, 1.0f, 0);
+            SkinnedGpuScene.Begin(_device, _target);
+        }
+
+        // The flush then empties the submissions.
+        private void DrawShadows(RenderStats stats)
+        {
+            var context = new RenderContext { Device = _device, Frame = _frame, Stats = stats, Shadows = _shadows };
+            _renderer.DrawShadowCasters(in context);
+            _renderer.Flush(in _frame, stats);
+        }
+
+        private void SetMaterial(Kind kind)
         {
             _mesh.AlphaCutoff = kind == Kind.Blend ? -1.0f : 0.5f;
             _mesh.ImportedMaterial = kind == Kind.MeshCutoff ? null : new RiggedModelMaterial
@@ -363,7 +482,11 @@ public class SkinnedMeshFlipbookMaskGpuTests
                 AlphaCutoff = 0.5f,
                 BaseColorTexture = new RiggedMaterialTexture { Image = _image },
             };
+        }
 
+        private void Add(Kind kind, Source source, SkinningModeSelection mode, bool pbr, Region region)
+        {
+            SetMaterial(kind);
             Texture2D texture = source switch
             {
                 Source.SameImage => _image.Texture,

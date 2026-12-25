@@ -17,12 +17,14 @@
 
 - When the mask and the colour come from the same texture, the mask reads the redirected coordinate, with the same half-texel clamp. When they come from two textures, the mask keeps the coordinate of the mesh.
 - "The same texture" is the test `SkinnedMaterialCoverage` already made to avoid multiplying one alpha twice, given to the shader in `SkinnedOverrideCoverage.w`: the same `Texture2D`, or the two textures the engine keeps of one imported image (straight and with its transparent texels zeroed). There is no new constant and no option.
-- One function, `ComputeSkinnedCoverage` of `skinEffect.fx`, reads the mask for every pass: the colour (Blinn-Phong and PBR), the depth of the nearest layer, the scene depth and the shadow. The change is there only.
+- One function, `ComputeSkinnedCoverage` of `skinEffect.fx`, reads the mask for every pass: the colour (Blinn-Phong and PBR), the depth of the nearest layer, the scene depth and the shadow. The rule is there only.
+- A mesh the camera does not see gives its regions to the shadow map too (`SkinnedMeshRendererComponent.AddShadowCaster`, [ADR-0429](0429-shadow-casters-are-queried-with-the-light-volume-and-kept-out-of-the-colour-passes.md)). That path submitted no region: its shadow would have kept the shape of the source rectangle, and changed when the mesh left the view.
 
 ## Consequences
 
-- The colour, the scene depth and the shadow of a region are cut by the frame it shows. A component that fades, is tinted or dissolves keeps this mask: these effects apply after it.
+- The colour, the scene depth and the shadow of a region are cut by the frame it shows, and the shadow is the same whether the camera sees the mesh or not. A component that fades, is tinted or dissolves keeps this mask: these effects apply after it.
 - Unchanged: a mesh without a region, or whose flipbook does not apply, draws the same pixels; so does a region on its own image with nearest filtering. With a linear filter, the mask at the border of a region is now clamped like the colour.
 - `OPAQUE` primitives have no mask and do not change. The primitives without an imported material and without a cutoff already read their alpha from the redirected colour.
 - No sample and no demo changes: the only flipbook of the repository is the one of the texture flipbook demo, whose material is `OPAQUE`. A project with a flipbook on a `MASK` or `BLEND` material changes.
-- Limit: with a material override that binds another colour texture, the region moves the colour of that texture while the mask of the mesh stays in place. Two textures loaded separately from one file count as two textures.
+- Limit: with a material override that binds another colour texture, the region moves the colour of that texture while the mask of the mesh stays in place. This differs from Unity, Unreal and Godot, where another material replaces the alpha with the colour (Godot: `material_override` is "used instead of any material set in any material slot of the mesh", [class reference, 4.3](https://docs.godotengine.org/en/4.3/classes/class_geometryinstance3d.html)). It comes from [ADR-0160](0160-skinned-pbr-materials-and-shared-transparency.md), which keeps the coverage of the mesh under an override, and is not changed here.
+- Limit: two textures loaded separately from one file count as two textures.
