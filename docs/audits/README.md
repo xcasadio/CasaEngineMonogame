@@ -9,7 +9,7 @@ Les audits sont en lecture seule. Ceux marqués « historique » décrivent un �
 
 ## Outils de débogage
 
-- [debug-tools-study.md](debug-tools-study.md) — étude du 2026-12-25 à `56f758009` pour choisir les outils de débogage à ajouter : 44 outils candidats comparés à Unreal, Unity et Godot, huit lots proposés, choix à trancher avant le premier, trois défauts à corriger, limites de MonoGame et existant du moteur.
+- [debug-tools-study.md](debug-tools-study.md) — étude du 2026-12-25 à `56f758009` pour choisir les outils de débogage à ajouter : 44 outils candidats comparés à Unreal, Unity et Godot, huit lots et un lot 5 bis, choix approuvés par l'auteur le même jour, trois défauts à corriger, limites de MonoGame et existant du moteur.
 
 ## Manques du moteur et de MGUI
 

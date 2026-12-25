@@ -2,15 +2,15 @@
 
 - Date : 2026-12-25
 - Commit lu : `56f758009`
-- Objet : aider l'auteur à choisir les outils de débogage, de diagnostic et de profilage à ajouter au moteur. Aucun code, aucun changement OpenSpec : les avis et le découpage sont des propositions.
+- Objet : aider l'auteur à choisir les outils de débogage, de diagnostic et de profilage à ajouter au moteur. Aucun code. Les avis et le découpage étaient des propositions : l'auteur les a approuvés le 2026-12-25, avec les changements de la section « Décisions du 2026-12-25 ».
 - Méthode : lecture du code de CasaEngine et des documentations officielles d'Unreal Engine 5 (jusqu'à 5.9), Unity 6 (6000.3), Godot 4 (branche 4.8), RenderDoc et MonoGame 3.8.5.1. La classe `GraphicsDevice` de la version MonoGame utilisée a été décompilée pour vérifier ses compteurs. Ni build, ni test, ni lancement ; aucun coût mesuré.
 - Lecture : « non trouvé » veut dire absent des pages ou du code lus, pas preuve d'absence. Ce qui est déduit est marqué *(supposition)*.
 
 ## 1. En bref
 
 - CasaEngine a déjà des morceaux utiles : statistiques par vue, overlay, dessins de collision, pause du Play, pilotage à distance de l'éditeur. Ils n'ont ni point d'accès commun ni commande à distance, et presque aucun n'est accessible dans un jeu lancé seul.
-- 44 outils candidats : 9 à faire d'abord, 24 ensuite, 6 plus tard, 5 à écarter.
-- Huit lots proposés. Le premier pose le registre commun et le prouve avec la pause, l'avance d'une image, la caméra libre et le debug physique.
+- 44 outils candidats : 9 à faire d'abord, 26 ensuite, 4 plus tard, 5 à écarter.
+- Huit lots, plus un lot « 5 bis » ajouté par l'auteur. Le premier pose le registre commun et le prouve avec la pause, l'avance d'une image, la caméra libre et le debug physique.
 - Deux points demandent un essai avant de s'engager : la mesure du temps GPU et les noms de passes pour RenderDoc. Tous deux exigent des appels OpenGL que MonoGame n'offre pas.
 
 Décisions de l'auteur déjà prises, qui cadrent l'étude :
@@ -21,6 +21,22 @@ Décisions de l'auteur déjà prises, qui cadrent l'étude :
 - ils servent à un humain et à un agent IA ;
 - pas de copie de RenderDoc ;
 - un changement OpenSpec par lot, après le choix.
+
+### Décisions du 2026-12-25
+
+L'auteur approuve les huit lots et les conseils Q1 à Q10 (section 4). Il précise :
+
+- la pause fige le monde, les scripts, la physique, l'interface du jeu et le son ; seuls les outils restent actifs, et le bouton Pause du Play suit cette règle ;
+- la caméra libre remplace la caméra au rendu seulement ;
+- un menu avec recherche d'abord, la console plus tard ;
+- quatre commandes `debug.list`, `debug.get`, `debug.set` et `debug.run`, par CLI et MCP ;
+- accès local, éteint par défaut, sans port réseau ; outils retirés du jeu publié ;
+- jamais d'`[Obsolete]` : ce qui est remplacé se supprime.
+
+Deux priorités changent :
+
+- **T43** (comparer deux images) passe de « plus tard » au lot 2 ;
+- **T29** (liste des dessins : objet, matériau, passe) passe de « plus tard » à son propre lot, « 5 bis », juste après le lot 5. Les autres lots gardent leur numéro.
 
 ## 2. Outils candidats
 
@@ -75,7 +91,7 @@ Décisions de l'auteur déjà prises, qui cadrent l'étude :
 | T26 | **Images intermédiaires** : ombres, profondeur, SSAO, bloom, scène HDR | ● | ● | ● | Atlas d'ombres public, le reste interne | forte | forte | M | Cibles sans nom, rendues au pool avant la fin de la vue | ensuite |
 | T27 | **Valeur d'un pixel et pixels invalides** (NaN, infini) | ◐ | ● | – | Rien | moyenne | forte | S | Lecture bloquante, donc à la demande ; dépend de T26 | ensuite |
 | T28 | **Noms dans RenderDoc et capture déclenchée** par le moteur | ● | ● | ◐ | Rien | forte | moyenne | M | Étiquettes OpenGL à charger soi-même ; RenderDoc doit être lancé avant le jeu | ensuite, après essai |
-| T29 | **Liste des dessins** : objet, matériau, passe | ◐ | ● | – | Des comptes, sans objet | moyenne | forte | L | Aucune soumission ne porte l'entité | plus tard |
+| T29 | **Liste des dessins** : objet, matériau, passe | ◐ | ● | – | Des comptes, sans objet | moyenne | forte | L | Aucune soumission ne porte l'entité | ensuite, lot 5 bis |
 | T30 | **Rejouer l'image jusqu'au dessin N, déboguer un shader** | ◐ | ◐ | – | Rien | moyenne | faible | L | Copie de RenderDoc, contraire à la décision prise. RenderDoc ne débogue pas les shaders en OpenGL | écarter |
 
 ### 2.5 Inspection du jeu
@@ -99,7 +115,7 @@ Décisions de l'auteur déjà prises, qui cadrent l'étude :
 | T40 | **Pause à la première erreur ou sur condition** | ◐ | ● | ● | `Draw` journalise l'exception et continue | forte | forte | S | Accrocher `Logs` sans boucle d'erreurs ; demande T03 | ensuite |
 | T41 | **Constat en une commande** : image, état, mesures et journal du même instant | – | – | – | Commandes séparées | moyenne | forte | S | Prendre le tout sur la même image ; demande T02 | ensuite |
 | T42 | **Partie reproductible** : pas fixe, graine, entrées enregistrées, arrêt après N images | ◐ | ◐ | ◐ | Clavier et souris rejouables par code | moyenne | forte | L | Manette et texte à part, hasard sans graine commune | ensuite |
-| T43 | **Comparer deux images** avec une tolérance | ● | ● | ◐ | Captures des démos, sans comparaison commune | moyenne | forte | S | Les images diffèrent selon la carte graphique | plus tard |
+| T43 | **Comparer deux images** avec une tolérance | ● | ● | ◐ | Captures des démos, sans comparaison commune | moyenne | forte | S | Les images diffèrent selon la carte graphique | ensuite, lot 2 |
 | T44 | **Exécuter du code libre à distance** | ● | ● | ◐ | Rien | faible | moyenne | M | Porte ouverte à tout programme ; contraire aux commandes typées d'ADR-0092 | écarter |
 
 Les modes 2D (contours, origines, lots et surdessin des sprites et des tuiles, redessins de l'interface) ne sont pas de nouveaux outils : ils étendent T16, T20, T23 et T31. Ils forment le lot 8, puisque la 3D passe d'abord.
@@ -108,15 +124,16 @@ Les modes 2D (contours, origines, lots et surdessin des sprites et des tuiles, r
 
 Non retenus dans le tableau, faute de besoin exprimé : débogage réseau, ray tracing, simulateur d'appareil, enregistrement vidéo.
 
-## 3. Lots proposés
+## 3. Lots approuvés
 
 | Lot | Contenu | Ce qu'il permet | Dépend de |
 |---|---|---|---|
 | **1. Base commune** | T01, T02, T03, T04, T05, T06, et le debug physique comme premier interrupteur | Figer le jeu, avancer d'une image, tourner autour, en jeu, dans l'éditeur ou par un agent | – |
-| **2. Jeu seul à distance** | T07, T40, T41 | Un agent lance un vrai jeu, l'arrête sur l'erreur et en tire un constat complet | 1 |
+| **2. Jeu seul à distance** | T07, T40, T41, T43 | Un agent lance un vrai jeu, l'arrête sur l'erreur, en tire un constat complet et compare deux images | 1 |
 | **3. Mesures** | T09, T10, T11, T13, T14 ; T12 après essai | Savoir ce qui est lent et prouver un gain | 1 |
 | **4. Vues et interrupteurs 3D** | T16 à T20, T22, T23, T24 | Isoler un défaut d'image en coupant ou en remplaçant une partie du rendu | 1 |
 | **5. Images intermédiaires et RenderDoc** | T26, T27 ; T28 après essai | Voir quelle étape abîme l'image, puis passer à RenderDoc avec des noms lisibles | 1, puis 4 pour éviter les conflits |
+| **5 bis. Liste des dessins** | T29 | Savoir quel objet, avec quel matériau et dans quelle passe, a produit un dessin | 5 |
 | **6. Inspection du jeu** | T31 à T36 | Comprendre pourquoi un personnage, un script ou un écran se comporte mal | 1 |
 | **7. Parties reproductibles** | T42 | Rejouer un bogue à l'identique ou presque | 1, 2 |
 | **8. La 2D** | Extensions 2D de T16, T20, T23, T31 | Les mêmes vues pour sprites, tuiles et interface | 4, 6 |
@@ -124,18 +141,20 @@ Non retenus dans le tableau, faute de besoin exprimé : débogage réseau, ray t
 ```text
                  ┌─ 2. Jeu seul à distance ── 7. Parties reproductibles
 1. Base commune ─┼─ 3. Mesures
-                 ├─ 4. Vues 3D ─┬─ 5. Images intermédiaires, RenderDoc
+                 ├─ 4. Vues 3D ─┬─ 5. Images intermédiaires, RenderDoc ── 5 bis. Liste des dessins
                  │              └─ 8. La 2D (demande aussi 6)
                  └─ 6. Inspection du jeu
 ```
 
 - **En parallèle après le lot 1** : 2, 3, 4 et 6. Le lot 3 pose des mesures dans `RenderPipeline`, que le lot 4 modifie aussi : se répartir ce fichier avant de commencer.
-- **L'un après l'autre** : 4 puis 5, qui touchent les mêmes passes.
-- **Ordre conseillé si un seul chantier avance** : 1, 3, 4, 2, 6, 5, 7, 8. Si l'usage par un agent prime, remonter le lot 2 juste après le lot 1.
+- **L'un après l'autre** : 4, 5 puis 5 bis, qui touchent les mêmes passes.
+- **Ordre conseillé si un seul chantier avance** : 1, 3, 4, 2, 6, 5, 5 bis, 7, 8. Si l'usage par un agent prime, remonter le lot 2 juste après le lot 1.
 - **Essais préalables**, petits et jetables, à faire pendant le lot 1 : temps GPU (T12) et étiquettes OpenGL (T28). Ils utilisent le même chargement de fonctions.
-- **Plus tard, sans lot** : T08, T21, T29, T37, T38, T43. **Écartés** : T15, T25, T30, T39 (laissé au jeu), T44.
+- **Plus tard, sans lot** : T08, T21, T37, T38. **Écartés** : T15, T25, T30, T39 (laissé au jeu), T44.
 
-## 4. Choix à trancher avant le plan du lot 1
+## 4. Choix tranchés avant le plan du lot 1
+
+L'auteur a retenu chaque conseil le 2026-12-25.
 
 ### Q1. Forme du registre
 
