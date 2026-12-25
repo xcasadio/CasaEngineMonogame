@@ -91,7 +91,7 @@ public sealed class ImportSourceStoreTests : IDisposable
             new[] { "asset_type", "file_name", "id", "name" },
             ((JObject)entry).Properties().Select(property => property.Name).Order()));
         Assert.DoesNotContain(AssetCatalog.AssetInfos, info => info.FileName.Contains("import", StringComparison.OrdinalIgnoreCase));
-        Assert.Equal("import-sources.editor.json" + Environment.NewLine, File.ReadAllText(IgnorePath));
+        Assert.Equal("import-sources.editor.json*" + Environment.NewLine, File.ReadAllText(IgnorePath));
     }
 
     [Fact]
@@ -174,9 +174,13 @@ public sealed class ImportSourceStoreTests : IDisposable
     }
 
     [Theory]
-    [InlineData("*.tmp\r\n", "*.tmp\r\nimport-sources.editor.json\r\n")]
-    [InlineData("*.tmp\nkeep", "*.tmp\nkeep\nimport-sources.editor.json\n")]
-    [InlineData("import-sources.editor.json\n# mine\n", "import-sources.editor.json\n# mine\n")]
+    [InlineData("*.tmp\r\n", "*.tmp\r\nimport-sources.editor.json*\r\n")]
+    [InlineData("*.tmp\nkeep", "*.tmp\nkeep\nimport-sources.editor.json*\n")]
+    [InlineData("import-sources.editor.json*\n# mine\n", "import-sources.editor.json*\n# mine\n")]
+    // A line without the star leaves the temporary file to git.
+    [InlineData("import-sources.editor.json\n", "import-sources.editor.json\nimport-sources.editor.json*\n")]
+    // A later rule can take the file back.
+    [InlineData("import-sources.editor.json*\n!*.json\n", "import-sources.editor.json*\n!*.json\nimport-sources.editor.json*\n")]
     public void Import_KeepsTheLinesOfAnExistingGitIgnore(string before, string after)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(IgnorePath)!);
@@ -186,6 +190,24 @@ public sealed class ImportSourceStoreTests : IDisposable
         Import(WriteGltf("kid.gltf", animated: false));
 
         Assert.Equal(after, File.ReadAllText(IgnorePath));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Import_WithAGitIgnoreThatIsNotUtf8_LeavesItAndDoesNotRememberThePath(bool byteOrderMark)
+    {
+        var encoding = new System.Text.UnicodeEncoding(bigEndian: false, byteOrderMark);
+        byte[] content = encoding.GetPreamble().Concat(encoding.GetBytes("*.tmp\r\n")).ToArray();
+        Directory.CreateDirectory(Path.GetDirectoryName(IgnorePath)!);
+        File.WriteAllBytes(IgnorePath, content);
+
+        Import(WriteGltf("hero.gltf", animated: false));
+
+        Assert.Equal(content, File.ReadAllBytes(IgnorePath));
+        Assert.False(File.Exists(LocalPath));
+        Assert.True(File.Exists(SharedPath));
+        Assert.Contains("path of the imported file is not remembered", Assert.Single(_warnings));
     }
 
     [Fact]

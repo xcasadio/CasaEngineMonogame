@@ -27,6 +27,9 @@ public static class ImportSourceStore
     private const string LocalFolderName = ".casaeditor";
     private const string IgnoreFileName = ".gitignore";
 
+    // The star takes the temporary file the local file is written through.
+    private const string IgnoreLine = LocalFileName + "*";
+
     public static string GetPath(string projectDirectory) => Path.Combine(projectDirectory, FileName);
 
     public static string GetLocalPath(string projectDirectory) => Path.Combine(projectDirectory, LocalFolderName, LocalFileName);
@@ -232,7 +235,13 @@ public static class ImportSourceStore
             }
 
             // Before the path is written anywhere: it must never be in a file git tracks.
-            EnsureIgnored(Path.GetDirectoryName(path)!);
+            string directory = Path.GetDirectoryName(path)!;
+            if (!TryEnsureIgnored(directory))
+            {
+                warnings.Add("The path of the imported file is not remembered. "
+                             + $"'{Path.Combine(directory, IgnoreFileName)}' is not UTF-8 text, and git would take the path.");
+                return;
+            }
 
             var paths = known ?? new JObject();
             foreach (var import in imports)
@@ -377,21 +386,41 @@ public static class ImportSourceStore
         return root;
     }
 
-    // The lines and line ending of an existing .gitignore are kept.
-    private static void EnsureIgnored(string directory)
+    // The lines and line ending of an existing .gitignore are kept. False when it is not UTF-8 text: it is left alone.
+    private static bool TryEnsureIgnored(string directory)
     {
         Directory.CreateDirectory(directory);
         string path = Path.Combine(directory, IgnoreFileName);
-        string text = File.Exists(path) ? File.ReadAllText(path) : string.Empty;
-        if (text.Split('\n').Any(line => line.TrimEnd() is LocalFileName or "/" + LocalFileName))
+        string text;
+        try
         {
-            return;
+            byte[] bytes = File.Exists(path) ? File.ReadAllBytes(path) : Array.Empty<byte>();
+            text = new UTF8Encoding(false, true).GetString(bytes).TrimStart('\uFEFF');
+        }
+        catch (DecoderFallbackException)
+        {
+            return false;
+        }
+
+        // UTF-16 without its mark decodes as UTF-8, with null characters.
+        if (text.Contains('\0'))
+        {
+            return false;
+        }
+
+        var lines = text.Split('\n').Select(line => line.TrimEnd()).ToList();
+        int ignored = lines.FindLastIndex(line => line is IgnoreLine or "/" + IgnoreLine);
+        // A "!" rule after it could take the file back.
+        if (ignored >= 0 && !lines.Skip(ignored + 1).Any(line => line.StartsWith('!')))
+        {
+            return true;
         }
 
         string newLine = text.Contains("\r\n") ? "\r\n" : text.Contains('\n') ? "\n" : Environment.NewLine;
         string separator = text.Length == 0 || text.EndsWith('\n') ? string.Empty : newLine;
         // Appended, so that what is there is not rewritten.
-        File.AppendAllText(path, separator + LocalFileName + newLine, new UTF8Encoding(false));
+        File.AppendAllText(path, separator + IgnoreLine + newLine, new UTF8Encoding(false));
+        return true;
     }
 
     // Written beside the file, then exchanged with it: a file of the project is never half written.
