@@ -31,7 +31,8 @@ consumers apply both to a component:
 - The bridge turns the move by the current orientation of the entity.
 - With `ApplyRotation = false`, the default of the bridge, the move is `RootMotionDelta.ModelTranslation`, the plain difference of
   the two root positions in the frame of the model. The entity walks the path of the clip, turned by the orientation the game gives
-  it: a quarter of a circle is walked as a quarter of a circle, without turning.
+  it: a quarter of a circle is walked as a quarter of a circle, without turning. If `ApplyRotation` goes from true to false while
+  a clip plays, the entity keeps the turn it has already taken, and the raw path of the clip is then turned by that orientation.
 
 A first rule for `ApplyRotation = false` made the entity follow the turns of the clip straight ahead. It was given up: step by step,
 nothing tells the start of a turn from a sway of the root. Over 60 seconds and 90 units, a sway of 3 degrees moved a straight clip
