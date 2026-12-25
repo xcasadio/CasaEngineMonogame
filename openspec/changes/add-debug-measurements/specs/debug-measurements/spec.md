@@ -63,7 +63,7 @@ L'outil SHALL donner les octets alloués par image sur le fil du jeu, les passag
 
 ### Requirement: Comparer deux réglages
 
-L'outil SHALL mesurer deux périodes, A puis B, d'une durée réglable en secondes. Il SHALL donner la médiane, le 95e centile et leur écart, au total et par étape. Quand les deux périodes se recouvrent trop pour conclure, il MUST le dire. Un changement de monde ou de pause pendant une période SHALL l'invalider avec sa raison.
+L'outil SHALL mesurer deux périodes, A puis B, d'une durée réglable en secondes. Il SHALL donner la médiane, le 95e centile et leur écart, au total et par étape. Il SHALL donner la dispersion de chaque période et MUST NOT juger l'écart : ni prouvé, ni significatif. Un changement de monde ou de pause pendant une période SHALL l'invalider avec sa raison.
 
 #### Scenario: Écart réel
 
@@ -73,7 +73,7 @@ L'outil SHALL mesurer deux périodes, A puis B, d'une durée réglable en second
 #### Scenario: Aucun changement
 
 - **WHEN** A et B sont mesurées avec les mêmes réglages
-- **THEN** l'outil dit que l'écart n'est pas prouvé
+- **THEN** un écart observé peut s'afficher, avec la dispersion de chaque période et sans jugement
 
 ### Requirement: Export
 

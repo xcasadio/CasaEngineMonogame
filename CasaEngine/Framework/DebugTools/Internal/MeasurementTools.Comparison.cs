@@ -206,23 +206,23 @@ internal sealed partial class MeasurementTools
 
         var b = FrameSpread(_periodB);
         Append(text, SideB, _periodB.Count, b);
-        text.Append("Frame: ").Append(Difference(a, b)).Append('\n');
+        // No verdict (ADR-0521): two periods of the same settings can differ as much as a real change.
+        text.Append(CultureInfo.InvariantCulture, $"Frame: observed difference {Change(a.Median, b.Median)} (B minus A, in median).\n");
 
         var changes = new List<(string Name, float Change)>();
         for (int step = 0; step < Recorder.StepCount; step++)
         {
-            var first = StepSpread(_periodA, step);
-            var second = StepSpread(_periodB, step);
-            if (Spread.IsObserved(first, second, _periodA.Count, _periodB.Count))
+            float change = StepSpread(_periodB, step).Median - StepSpread(_periodA, step).Median;
+            if (Math.Abs(change) >= 0.0005f)
             {
-                changes.Add((StepPath(step), second.Median - first.Median));
+                changes.Add((StepPath(step), change));
             }
         }
 
         changes.Sort(static (left, right) => Math.Abs(right.Change).CompareTo(Math.Abs(left.Change)));
         foreach (var (name, change) in changes)
         {
-            text.Append(CultureInfo.InvariantCulture, $"{name}: {change:+0.000;-0.000;0.000} ms\n");
+            text.Append(CultureInfo.InvariantCulture, $"{name}: {Change(0f, change)}\n");
         }
 
         if (ReadDevice().VerticalSync == true)
@@ -232,16 +232,12 @@ internal sealed partial class MeasurementTools
 
         return text.ToString().TrimEnd('\n');
 
-        string Difference(in Spread first, in Spread second)
-            => Spread.IsObserved(first, second, _periodA.Count, _periodB.Count)
-                ? string.Create(CultureInfo.InvariantCulture,
-                    $"observed difference, B is {Math.Abs(second.Median - first.Median):F3} ms {(second.Median < first.Median ? "shorter" : "longer")} than A in median.")
-                : string.Create(CultureInfo.InvariantCulture,
-                    $"no difference observed ({second.Median - first.Median:+0.000;-0.000;0.000} ms in median).");
+        static string Change(float from, float to)
+            => string.Create(CultureInfo.InvariantCulture, $"{to - from:+0.000;-0.000;0.000} ms");
 
         static void Append(StringBuilder text, string side, int count, in Spread spread)
             => text.Append(CultureInfo.InvariantCulture,
-                $"{side}: {count} frames, median {spread.Median:F2} ms, 95% under {spread.Percentile95:F2} ms.\n");
+                $"{side}: {count} frames, median {spread.Median:F2} ms, half of the frames between {spread.LowerQuartile:F2} and {spread.UpperQuartile:F2} ms, 95% under {spread.Percentile95:F2} ms.\n");
     }
 
     private static Spread FrameSpread(MeasurementPeriod period)

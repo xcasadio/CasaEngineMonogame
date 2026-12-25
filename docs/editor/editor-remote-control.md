@@ -171,7 +171,7 @@ casa-editor call debug.set '{"tool":"time.speed","value":0.25}' --pid <pid>
 casa-editor call debug.run '{"tool":"time.step","count":3}' --pid <pid>
 ```
 
-To compare two settings, run a period, change a setting, run the other and read the result; `debug.run` answers once the period is over:
+To compare two settings, run a period, change a setting, run the other and read the result; `debug.run` answers once the period is over. The result gives the observed difference and no verdict: see [../engine/debug-tools.md](../engine/debug-tools.md#comparing-two-settings).
 
 ```bash
 casa-editor call debug.run '{"tool":"perf.measure_a"}' --pid <pid>

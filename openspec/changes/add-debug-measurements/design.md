@@ -63,9 +63,20 @@ internal static class FrameProfiler
 - **La courbe** étend `DebugOverlay`, sans écrire `RenderView.ShowDebugOverlay`, que le jeu règle et qui repart à zéro à chaque monde.
 - Tout est enregistré par `T/Internal/MeasurementTools.cs`, appelé d'une ligne dans `BuiltInDebugTools.Register`.
 
-### D4. Comparaison honnête
+### D4. Comparaison sans verdict
 
-A et B gardent toutes leurs images. L'écart est « réel » si les intervalles de la médiane, calculés par rangs à 95 %, ne se touchent pas ; sinon la réponse est « non prouvé ». La synchronisation verticale est notée dans le résultat : quand elle est active, on compare le temps de travail, pas les images par seconde.
+A et B gardent toutes leurs images. L'outil donne pour chacune la médiane, les quartiles et le 95e centile, puis l'écart observé des médianes, au total et par étape, sans le juger (ADR-0521). La synchronisation verticale est notée dans le résultat : quand elle est active, on compare le temps de travail, pas les images par seconde.
+
+Mesures du 2026-12-25, **sur une machine partagée** avec d'autres sessions, qui ont fait abandonner le verdict (écart annoncé quand les intervalles à 95 % des médianes ne se touchaient pas) :
+
+| Scène | Périodes de 3 s | Écarts à réglages identiques |
+|---|---|---|
+| `DebugToolsDemo`, charge 5 ms, médiane 6,4 ms | 40 comparaisons | 39 annoncées, jusqu'à 0,98 ms, B plus lent que A 37 fois |
+| la même, périodes simples à la suite | 13 | médianes de 6,5 à 7,5 ms |
+| la même, B avec 1 ms de charge en plus | 24 | 24 annoncées, de 0,62 à 1,47 ms |
+| `SpriteDrawOrderSample` (scène légère) | 8 comparaisons | 6 annoncées, médianes de 0,22 à 0,53 ms |
+
+B plus lent que A : l'écart est dans `update/world/entities`. Sur une seule période de 60 s (4 700 à 5 900 images), cette étape ne monte pas, avec ou sans la charge : ni dérive du moteur, ni coût de l'enregistreur qui croîtrait avec les images. La cause n'est pas identifiée.
 
 ### D5. Dossier de sortie
 

@@ -45,26 +45,13 @@ internal sealed class MeasurementPeriod
     public float Step(int index, int step) => _steps[index * FrameRecorder.MaxSteps + step];
 }
 
-/// <summary>The median of a set of times, its 95% interval by ranks, and the 95th percentile.</summary>
-internal readonly record struct Spread(float Median, float Low, float High, float Percentile95)
+/// <summary>The median of a set of times, the two quartiles around it and the 95th percentile.</summary>
+internal readonly record struct Spread(float Median, float LowerQuartile, float UpperQuartile, float Percentile95)
 {
-    /// <summary>Fewer values than this show nothing.</summary>
-    public const int MinimumCount = 10;
-
     public static Spread Of(float[] values)
     {
         Array.Sort(values);
         int count = values.Length;
-        double half = 1.96 * Math.Sqrt(count) / 2.0;
-        int low = Math.Clamp((int)Math.Floor(count / 2.0 - half), 0, count - 1);
-        int high = Math.Clamp((int)Math.Ceiling(count / 2.0 + half), 0, count - 1);
-        return new Spread(values[count / 2], values[low], values[high], values[(count - 1) * 95 / 100]);
+        return new Spread(values[count / 2], values[(count - 1) / 4], values[(count - 1) * 3 / 4], values[(count - 1) * 95 / 100]);
     }
-
-    /// <summary>
-    /// True when the two intervals do not touch: the difference of the medians is observed. It is not a proof that the
-    /// settings differ: the frames of a period are not independent, and two periods of the same settings can differ.
-    /// </summary>
-    public static bool IsObserved(in Spread first, in Spread second, int firstCount, int secondCount)
-        => firstCount >= MinimumCount && secondCount >= MinimumCount && (first.High < second.Low || second.High < first.Low);
 }

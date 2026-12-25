@@ -58,25 +58,30 @@ public sealed class MeasurementComparisonTests : IDisposable
     }
 
     [Fact]
-    public void AClearlyShorterStep_IsARealDifference_AndIsNamed()
+    public void AClearlyShorterStep_GivesTheDifference_AndNamesTheStep()
     {
         Measure("perf.measure_a", 10);
         Measure("perf.measure_b", 4);
 
         string comparison = Read("perf.comparison");
 
-        Assert.Contains("Frame: observed difference, B is 6.000 ms shorter than A in median.", comparison);
+        Assert.Contains("Frame: observed difference -6.000 ms (B minus A, in median).", comparison);
         Assert.Contains("update/world/entities: -6.000 ms", comparison);
         Assert.Contains("Vertical sync is on", comparison);
     }
 
     [Fact]
-    public void TheSameFrames_GiveNoObservedDifference()
+    public void TheSameFrames_GiveTheirSpreadAndNoVerdict()
     {
         Measure("perf.measure_a", 10);
         Measure("perf.measure_b", 10);
 
-        Assert.Contains("Frame: no difference observed", Read("perf.comparison"));
+        string comparison = Read("perf.comparison");
+        Assert.Contains("median 10.00 ms, half of the frames between 10.00 and 10.00 ms", comparison);
+        Assert.Contains("Frame: observed difference 0.000 ms (B minus A, in median).", comparison);
+        Assert.DoesNotContain("prov", comparison);
+        Assert.DoesNotContain("significant", comparison);
+        Assert.DoesNotContain("update/world/entities:", comparison);
     }
 
     [Fact]
