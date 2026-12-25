@@ -54,6 +54,8 @@ public static class CutsceneValidator
         switch (action)
         {
             case WaitCutsceneActionData waitAction:
+                ReportFormatError("seconds", waitAction.FormatErrors, path, "Wait", result);
+
                 if (waitAction.Seconds < 0f)
                 {
                     result.AddError(path, "Wait.seconds must be greater than or equal to zero.");
@@ -62,6 +64,11 @@ public static class CutsceneValidator
                 break;
 
             case MoveToCutsceneActionData moveToAction:
+                ReportFormatError("entity", moveToAction.FormatErrors, path, "MoveTo", result);
+                ReportFormatError("destination", moveToAction.FormatErrors, path, "MoveTo", result);
+                ReportFormatError("stopping_distance", moveToAction.FormatErrors, path, "MoveTo", result);
+                ReportFormatError("timeout_seconds", moveToAction.FormatErrors, path, "MoveTo", result);
+
                 if (string.IsNullOrWhiteSpace(moveToAction.EntityName))
                 {
                     result.AddError(path, "MoveTo.entity is required.");
@@ -80,6 +87,11 @@ public static class CutsceneValidator
                 break;
 
             case NavigateToCutsceneActionData navigateToAction:
+                ReportFormatError("entity", navigateToAction.FormatErrors, path, "NavigateTo", result);
+                ReportFormatError("destination", navigateToAction.FormatErrors, path, "NavigateTo", result);
+                ReportFormatError("stopping_distance", navigateToAction.FormatErrors, path, "NavigateTo", result);
+                ReportFormatError("timeout_seconds", navigateToAction.FormatErrors, path, "NavigateTo", result);
+
                 if (string.IsNullOrWhiteSpace(navigateToAction.EntityName))
                 {
                     result.AddError(path, "NavigateTo.entity is required.");
@@ -98,6 +110,8 @@ public static class CutsceneValidator
                 break;
 
             case PlayEffectCutsceneActionData playEffectAction:
+                ReportFormatError("effect", playEffectAction.FormatErrors, path, "PlayEffect", result);
+
                 if (playEffectAction.EffectAssetId == Guid.Empty)
                 {
                     result.AddError(path, "PlayEffect.effect is required.");
@@ -120,6 +134,10 @@ public static class CutsceneValidator
                 break;
 
             case PlaySoundCutsceneActionData playSoundAction:
+                ReportFormatError("sound_asset_id", playSoundAction.FormatErrors, path, "PlaySound", result);
+                ReportFormatError("volume", playSoundAction.FormatErrors, path, "PlaySound", result);
+                ReportFormatError("bus_name", playSoundAction.FormatErrors, path, "PlaySound", result);
+
                 if (playSoundAction.SoundAssetId == Guid.Empty)
                 {
                     result.AddError(path, "PlaySound.sound_asset_id is required.");
@@ -167,6 +185,10 @@ public static class CutsceneValidator
                 break;
 
             case PlayMusicCutsceneActionData playMusicAction:
+                ReportFormatError("sound_asset_id", playMusicAction.FormatErrors, path, "PlayMusic", result);
+                ReportFormatError("fade_in_seconds", playMusicAction.FormatErrors, path, "PlayMusic", result);
+                ReportFormatError("crossfade", playMusicAction.FormatErrors, path, "PlayMusic", result);
+
                 if (playMusicAction.SoundAssetId == Guid.Empty)
                 {
                     result.AddError(path, "PlayMusic.sound_asset_id is required.");
@@ -182,6 +204,8 @@ public static class CutsceneValidator
                 break;
 
             case StopMusicCutsceneActionData stopMusicAction:
+                ReportFormatError("fade_out_seconds", stopMusicAction.FormatErrors, path, "StopMusic", result);
+
                 if (stopMusicAction.FadeOutSeconds < 0f)
                 {
                     result.AddError(path, "StopMusic.fade_out_seconds must be greater than or equal to zero.");
@@ -206,6 +230,9 @@ public static class CutsceneValidator
                 break;
 
             case FadeMusicCutsceneActionData fadeMusicAction:
+                ReportFormatError("target_volume", fadeMusicAction.FormatErrors, path, "FadeMusic", result);
+                ReportFormatError("duration_seconds", fadeMusicAction.FormatErrors, path, "FadeMusic", result);
+
                 if (fadeMusicAction.TargetVolume is < 0f or > 1f)
                 {
                     result.AddError(path, "FadeMusic.target_volume must be between zero and one.");
@@ -219,6 +246,12 @@ public static class CutsceneValidator
                 break;
 
             case FadeScreenCutsceneActionData fadeScreenAction:
+                ReportFormatError("r", fadeScreenAction.FormatErrors, path, "FadeScreen", result);
+                ReportFormatError("g", fadeScreenAction.FormatErrors, path, "FadeScreen", result);
+                ReportFormatError("b", fadeScreenAction.FormatErrors, path, "FadeScreen", result);
+                ReportFormatError("duration_seconds", fadeScreenAction.FormatErrors, path, "FadeScreen", result);
+                ReportFormatError("blend_mode", fadeScreenAction.FormatErrors, path, "FadeScreen", result);
+
                 if (fadeScreenAction.DurationSeconds < 0f)
                 {
                     result.AddError(path, "FadeScreen.duration_seconds must be greater than or equal to zero.");

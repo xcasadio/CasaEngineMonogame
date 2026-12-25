@@ -8,7 +8,7 @@ Les voies A à H sont parallélisables : aucun fichier commun, sauf `tasks.md` e
 
 ## 1. Voie A : cutscenes
 
-- [ ] ⏳ 1.1 S22-D1 et S22-D2, valeurs mal écrites (M). Test : `CutsceneAssetJsonSerializerTests`, `blend_mode` inconnu et valeur du mauvais type pour chaque action citée : chargement sans exception, erreur de validation qui nomme la clé ; clés absentes : valeurs par défaut inchangées. Docs : `docs/editor/cutscene-editor.md`, `docs/engine/cutscenes.md`. Commit : `fix(cutscenes): report a malformed value of an action by its key`
+- [x] ✅ 1.1 S22-D1 et S22-D2, valeurs mal écrites (M). Test : `CutsceneAssetJsonSerializerTests`, `blend_mode` inconnu et valeur du mauvais type pour chaque action citée : chargement sans exception, erreur de validation qui nomme la clé ; clés absentes : valeurs par défaut inchangées. Docs : `docs/editor/cutscene-editor.md`, `docs/engine/cutscenes.md`. Commit : `fix(cutscenes): report a malformed value of an action by its key`
 
 ## 2. Voie B : dialogues
 
