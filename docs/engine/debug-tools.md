@@ -41,6 +41,8 @@ Give a game one place to declare what it lets a developer change or read while i
 
 In a game run alone, `F10` opens and closes a window listing every tool of the registry, those a game adds too. The editor never opens it.
 
+![The in-game menu over the game screen of SampleProject](../images/engine/debug-tools-menu.png)
+
 - Turn the tools on first: `game.DebugTools.IsEnabled = true`, or start `CasaEngine.Launcher` with the environment variable `CASAENGINE_DEBUG_TOOLS` set to `1`. Another key: `DebugTools.MenuKey`.
 - The tools are listed under their category, one row per tool: a box for a toggle, a field for a number or a vector, a list for a choice, a text for a readout, a `Run` button for an action (it runs it once). The field above keeps the tools whose identifier or title contains the text.
 - A row is disabled and says why while its tool is unavailable; a refused value is shown in its row.
@@ -131,7 +133,7 @@ The editor play mode opens and closes the session scope, through `CasaEngineGame
 ## Limitations
 
 - A running editor serves the tools to agents and scripts through `debug.list`, `debug.get`, `debug.set` and `debug.run` ([../editor/editor-remote-control.md](../editor/editor-remote-control.md#debug-tools)); a game run alone serves none.
-- The in-game menu was not looked at on screen: its look, its drop-down list and the typing in its fields are checked by tests without a window only.
+- The in-game menu was looked at on screen only as it opens (the capture above). Its drop-down list, the typing in its fields and the mouse gestures on it are checked by tests without a window only.
 
 ## Performance
 
