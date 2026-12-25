@@ -71,7 +71,7 @@ public static class JsonHelper
         => node.ReadOptional(key, owner, ReadDefinedEnum<TEnum>, defaultValue);
 
     // A number or a name outside the list is as wrong as an unknown name.
-    private static TEnum ReadDefinedEnum<TEnum>(JToken token) where TEnum : struct, Enum
+    internal static TEnum ReadDefinedEnum<TEnum>(JToken token) where TEnum : struct, Enum
     {
         var value = token.GetEnum<TEnum>();
         if (!Enum.IsDefined(value) && !typeof(TEnum).IsDefined(typeof(FlagsAttribute), false))

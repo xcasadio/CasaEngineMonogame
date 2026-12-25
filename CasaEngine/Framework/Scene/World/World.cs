@@ -1920,7 +1920,7 @@ public sealed class World : ObjectBase
         // Absent means absent: a reload never keeps the flag of the previous document.
         IsDemoWorld = DemoWorldFlag.Read(element[DemoWorldFlag.Key], Name);
 
-        if (element["environment"] is JObject environmentNode)
+        if (SettingsBlock.ReadBlock(element, $"world '{Name}'", "environment") is { } environmentNode)
         {
             EnvironmentSettings.Load(environmentNode);
         }
