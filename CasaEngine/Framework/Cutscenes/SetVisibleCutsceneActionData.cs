@@ -14,12 +14,12 @@ public sealed class SetVisibleCutsceneActionData : CutsceneActionData
 {
     public override string Type => CutsceneActionTypes.SetVisible;
 
-    /// <summary>The entity that is shown or hidden: its name, or <c>$role</c> (ADR-0302). Null when the action names a <see cref="Group"/>.</summary>
+    /// <summary>The entity that is shown or hidden: its name, or <c>$role</c> (ADR-0302). Null or empty when the action names a <see cref="Group"/>.</summary>
     public string EntityName { get; set; }
 
     /// <summary>
-    /// The render group that is shown or hidden (ADR-0436, ADR-0463), compared exactly, in place of <see cref="EntityName"/>. Null
-    /// when the action names an entity.
+    /// The render group that is shown or hidden (ADR-0436, ADR-0463), compared exactly, in place of <see cref="EntityName"/>. Null or
+    /// empty when the action names an entity.
     /// </summary>
     public string Group { get; set; }
 

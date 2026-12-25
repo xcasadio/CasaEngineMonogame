@@ -1059,7 +1059,7 @@ internal static class CutsceneActionCoroutineFactory
             case SetVisibleCutsceneActionData setVisibleAction:
                 {
                     // ADR-0346: instantaneous. Visibility only affects rendering (ADR-0256), so the entity goes on updating.
-                    if (setVisibleAction.Group != null)
+                    if (!string.IsNullOrEmpty(setVisibleAction.Group))
                     {
                         if (setVisibleAction.Visible is not { } groupVisible)
                         {
