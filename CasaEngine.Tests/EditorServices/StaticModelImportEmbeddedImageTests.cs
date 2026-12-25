@@ -110,6 +110,28 @@ public class StaticModelImportEmbeddedImageTests
         });
     }
 
+    [Fact]
+    public void ImportFile_AnotherModelWithAnIdenticalMaterial_GetsItsOwnCopy()
+    {
+        WithProject(directory =>
+        {
+            string body = Body.Replace("\"baseColorTexture\": { \"index\": 0 }", "\"baseColorFactor\": [ 1, 0, 0, 1 ]");
+            string heroPath = StaticModelImportOutputTests.WriteGltf(directory, "hero", body);
+            string villainPath = StaticModelImportOutputTests.WriteGltf(directory, "villain", body);
+            Assert.True(EditorAssetImportService.ImportFile(heroPath, heroPath));
+
+            Assert.True(EditorAssetImportService.ImportFile(villainPath, villainPath));
+
+            Assert.True(File.Exists(Path.Combine(directory, "Paint_2" + Constants.FileNameExtensions.Material)));
+            string[] files = Directory.GetFiles(directory).Order().ToArray();
+
+            Assert.True(EditorAssetImportService.ImportFile(heroPath, heroPath));
+            Assert.True(EditorAssetImportService.ImportFile(villainPath, villainPath));
+
+            Assert.Equal(string.Join("|", files.Select(Path.GetFileName)), string.Join("|", Directory.GetFiles(directory).Order().Select(Path.GetFileName)));
+        });
+    }
+
     private static void WithProject(Action<string> test)
     {
         string directory = Path.Combine(Path.GetTempPath(), "CasaEngineMonogame", Guid.NewGuid().ToString("N"));

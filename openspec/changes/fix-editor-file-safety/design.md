@@ -14,7 +14,7 @@ Dix défauts locaux, lus sur `56f758009`. Les faits et les lignes sont dans `pro
 
 - **S09-D26** : `.tileset` et `.tileMap` prennent un nom libre sur le disque, avec le suffixe `_2` déjà utilisé par `CreateUniqueImportedFileName` (`:1110-1123`). « Libre » se lit sur le disque, pas dans le catalogue : une entrée de catalogue sans fichier est réutilisée avec son identifiant, comme aujourd'hui (`EnsureAssetInfo`, `:1321-1327`).
 - **Contenu identique** : le document est comparé à celui du fichier présent et de ses copies numérotées, sans l'identifiant ni le nom, qui diffèrent toujours. S'il est égal, l'asset présent est réutilisé et rien n'est écrit.
-- **S09-D27** : l'image intégrée passe par `FindIdenticalImage` (`:1225`), puis par un nom libre. Le cas « image déjà à sa place » reste réservé aux vraies images externes : le test `ContentImport_WhenTheLogicalImagePathIsTheDestinationTexture_OverwritesAStaleFile` doit rester vert. Le `.staticModel` suit la règle du `.tileMap`.
+- **S09-D27** : l'image intégrée passe par `FindIdenticalImage` (`:1225`), puis par un nom libre. Le cas « image déjà à sa place » reste réservé aux vraies images externes : le test `ContentImport_WhenTheLogicalImagePathIsTheDestinationTexture_OverwritesAStaleFile` doit rester vert. Le `.staticModel` suit la règle du `.tileMap`. Un `.material` existant n'est réutilisé que si le modèle réimporté s'en sert déjà (retour de relecture) ; sinon copie numérotée.
 - Autre choix écarté : demander à l'auteur à chaque conflit. Un import de plusieurs fichiers poserait trop de questions.
 
 ### Content Browser

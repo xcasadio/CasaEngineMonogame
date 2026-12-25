@@ -98,7 +98,6 @@ public static class EditorAssetImportService
 
         var importedTextureAssets = ImportTextureAssets(result.Materials, destinationFilePath, options.MaterialTemplate, result.EmbeddedImages);
         ApplyDiffuseTextureSlots(model, importedTextureAssets.DiffuseTextureAssetIdsByMaterialIndex);
-        ApplyMaterialImports(model, result.Materials, importedTextureAssets, destinationFilePath, options.MaterialTemplate);
 
         string staticModelFullPath = Path.ChangeExtension(destinationFilePath, Constants.FileNameExtensions.StaticModel);
         string staticModelRelativePath = GetRelativeProjectPath(staticModelFullPath);
@@ -106,6 +105,10 @@ public static class EditorAssetImportService
 
         model.Name = staticModelName;
         model.FileName = staticModelRelativePath;
+
+        // Read before the materials are chosen: the model is still without them, and so is what it is compared with.
+        var ownMaterialIds = FindMaterialsOfTheSameModel(staticModelFullPath, SerializeAsset(model, Guid.Empty, staticModelName));
+        ApplyMaterialImports(model, result.Materials, importedTextureAssets, destinationFilePath, options.MaterialTemplate, ownMaterialIds);
 
         string staticModelDirectory = Path.GetDirectoryName(staticModelFullPath)!;
         Directory.CreateDirectory(staticModelDirectory);
@@ -770,7 +773,8 @@ public static class EditorAssetImportService
         IReadOnlyList<StaticModelImportedMaterial> materials,
         ImportedTextureAssets importedTextureAssets,
         string destinationSourceFilePath,
-        ImportedMaterialTemplate materialTemplate)
+        ImportedMaterialTemplate materialTemplate,
+        IReadOnlySet<Guid> reusableMaterialIds)
     {
         string modelBaseName = Path.GetFileNameWithoutExtension(destinationSourceFilePath);
         string materialsDirectory = Path.GetDirectoryName(destinationSourceFilePath)!;
@@ -793,7 +797,8 @@ public static class EditorAssetImportService
                 materialFileName,
                 materialAssetName,
                 SerializeAsset(material, Guid.Empty, materialAssetName),
-                usedMaterialFileNames);
+                usedMaterialFileNames,
+                reusableMaterialIds.Contains);
             materialAssetIdsByMaterialIndex[importedMaterial.MaterialIndex] = materialAsset.Id;
         }
 
@@ -1104,9 +1109,10 @@ public static class EditorAssetImportService
         string fileName,
         string assetName,
         JObject document,
-        HashSet<string> usedFileNames)
+        HashSet<string> usedFileNames,
+        Func<Guid, bool>? isReusable = null)
     {
-        var identical = FindIdenticalDocument(directory, fileName, document, usedFileNames);
+        var identical = FindIdenticalDocument(directory, fileName, document, usedFileNames, isReusable);
         string chosenFileName = identical?.FileName ?? CreateUniqueImportedFileName(fileName, directory, usedFileNames);
         string relativePath = GetRelativeProjectPath(Path.Combine(directory, chosenFileName));
         string chosenName = assetName
@@ -1144,7 +1150,8 @@ public static class EditorAssetImportService
         string directory,
         string fileName,
         JObject document,
-        HashSet<string> usedFileNames)
+        HashSet<string> usedFileNames,
+        Func<Guid, bool>? isReusable)
     {
         if (!Directory.Exists(directory))
         {
@@ -1181,16 +1188,71 @@ public static class EditorAssetImportService
             var entry = AssetCatalog.GetByFileName(GetRelativeProjectPath(path));
             if (entry != null)
             {
+                if (isReusable?.Invoke(entry.Id) == false)
+                {
+                    continue;
+                }
+
                 return (name, entry.Id);
             }
 
-            if (Guid.TryParse(existingId, out Guid id) && id != Guid.Empty && AssetCatalog.Get(id) == null)
+            if (Guid.TryParse(existingId, out Guid id) && id != Guid.Empty && AssetCatalog.Get(id) == null && isReusable?.Invoke(id) != false)
             {
                 return (name, id);
             }
         }
 
         return null;
+    }
+
+    // A material file is shared only with the model that already uses it: two models that describe a material alike keep
+    // one each, so that retouching one does not change the other. "That model" is a file of the numbered suite of the
+    // destination that holds the imported model, the choice of materials set aside.
+    private static HashSet<Guid> FindMaterialsOfTheSameModel(string staticModelFullPath, JObject document)
+    {
+        var materialIds = new HashSet<Guid>();
+        string directory = Path.GetDirectoryName(staticModelFullPath)!;
+        if (!Directory.Exists(directory))
+        {
+            return materialIds;
+        }
+
+        var content = ReadContent(document.ToString());
+        TakeMaterialIds(content, null);
+        foreach (var path in FindNumberedSuite(directory, Path.GetFileName(staticModelFullPath)))
+        {
+            JObject existing;
+            try
+            {
+                existing = ReadContent(File.ReadAllText(path));
+            }
+            catch (Newtonsoft.Json.JsonException)
+            {
+                continue;
+            }
+
+            var usedIds = new List<Guid>();
+            TakeMaterialIds(existing, usedIds);
+            if (JToken.DeepEquals(content, existing))
+            {
+                materialIds.UnionWith(usedIds);
+            }
+        }
+
+        return materialIds;
+    }
+
+    private static void TakeMaterialIds(JObject document, List<Guid>? materialIds)
+    {
+        foreach (var property in document.DescendantsAndSelf().OfType<JProperty>().Where(p => p.Name == "material_asset_id").ToList())
+        {
+            if (Guid.TryParse(property.Value.Value<string>(), out Guid id) && id != Guid.Empty)
+            {
+                materialIds?.Add(id);
+            }
+
+            property.Remove();
+        }
     }
 
     // Parsed from its text, as a file is: numbers then compare alike.
