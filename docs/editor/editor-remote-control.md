@@ -169,6 +169,16 @@ casa-editor call debug.set '{"tool":"time.speed","value":0.25}' --pid <pid>
 casa-editor call debug.run '{"tool":"time.step","count":3}' --pid <pid>
 ```
 
+To compare two settings, run a period, change a setting, run the other and read the result; `debug.run` answers once the period is over:
+
+```bash
+casa-editor call debug.run '{"tool":"perf.measure_a"}' --pid <pid>
+casa-editor call debug.run '{"tool":"perf.measure_b"}' --pid <pid>
+casa-editor call debug.get '{"tool":"perf.comparison"}' --pid <pid>
+casa-editor call debug.run '{"tool":"perf.export"}' --pid <pid>
+casa-editor call debug.get '{"tool":"perf.last_export"}' --pid <pid>
+```
+
 ### Rules
 
 - A command that is not read-only does not see a gizmo drag in progress in the editor: the object is put back where it was before the command reads the world. An accepted command cancels the drag; a refused one leaves it going. `history.undo` and `history.redo` cancel it and undo nothing else.

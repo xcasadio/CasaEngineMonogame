@@ -187,8 +187,19 @@ It does nothing while the tools are off or left out of the build.
 | `perf.memory` | readout | Managed memory, bytes allocated per frame by the game thread, collections since the measure began. |
 | `perf.hitch_ms` | number, 5 to 1000, 33 | A frame whose work lasts longer is kept. |
 | `perf.hitches` | readout | The last 16: time of day, frame, duration and slowest step. |
+| `perf.period_seconds` | number, 1 to 60, 5 | How long `perf.measure_a` and `perf.measure_b` measure. |
+| `perf.measure_a`, `perf.measure_b` | actions | Measure for that time and keep the frames as A or B. Turn the measure on; the action is pending until the period is over. |
+| `perf.comparison` | readout | A and B: frames, median and 95th percentile; the change of the frame and of each step whose difference is proven. |
+| `perf.export` | action | Writes the kept frames, and A and B, as one CSV file and one JSON file. |
+| `perf.last_export` | readout | The paths of the files the last export wrote. |
 
 The work of a frame goes from its first `Update` to the end of its `Draw`: the presentation, and the wait for the vertical blank, are not in it; frames per second counts from one frame to the next. The steps are wide (the entities are one step, scripts and animations included) and listed in [../architecture/debug-tools.md](../architecture/debug-tools.md#frame-steps). A frame cut by an exception is left out and counted. Off, the measure costs nothing and allocates nothing; on, a frame costs a few hundred nanoseconds more (about 60 ns for one step) and no allocation, except when a readout is read, which happens at most four times a second. The engine allocates on its own in some frames: `perf.memory` shows the total of the game thread, engine included.
+
+### Comparing two settings
+
+Run `perf.measure_a`, change one setting, run `perf.measure_b`, read `perf.comparison`. A difference is named only when the 95% confidence intervals of the two medians do not touch, with at least 10 frames on each side; otherwise the frame is reported as `difference not proven` and the step is left out. A period is given up, and A or B keeps its earlier frames, if the game is paused, the world changes, the measure is turned off or another period starts. With vertical sync on, compare the work times, not the frames per second.
+
+`perf.export` writes to `CasaEngine/debug-tools` under the temporary folder of the system, and nowhere else. The CSV has one line per frame (`set`, `frame`, `frame_ms`, then one column per step, in milliseconds); the JSON has the engine version, the graphics adapter, the window size, vertical sync and, for each set, the frames, the medians and the 95th percentiles. Numbers are written with a dot whatever the language of the system.
 
 ## Debug lines
 

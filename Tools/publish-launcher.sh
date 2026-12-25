@@ -11,7 +11,7 @@ set -uo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 PROJECT="${PROJECT:-VideoSample}"
 WARNING="This build of CasaEngine has no debug tools"
-TOOL_TYPES="FreeCamera DebugToolsMenu BuiltInDebugTools UIInspector ErrorPause MeasurementTools FrameRecorder"
+TOOL_TYPES="FreeCamera DebugToolsMenu BuiltInDebugTools UIInspector ErrorPause MeasurementTools FrameRecorder MeasurementPeriod DebugOutputFolder"
 
 fail() {
   echo "publish-launcher: FAILED: $*" >&2

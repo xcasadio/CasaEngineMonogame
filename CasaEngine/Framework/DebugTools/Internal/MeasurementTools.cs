@@ -20,7 +20,7 @@ internal readonly record struct DrawTotals(long Draws, long Primitives, long Tar
 /// The measure of one game: the time of its frames and of their steps, what they draw, what they allocate and their hitches.
 /// While the measure is on, a frame costs no allocation; the texts are made when read, at most four times a second.
 /// </summary>
-internal sealed class MeasurementTools
+internal sealed partial class MeasurementTools
 {
     public const int HitchCapacity = 16;
     public const int CurveCapacity = 150;
@@ -75,6 +75,7 @@ internal sealed class MeasurementTools
         _timestamp = timestamp;
         _ticksPerSecond = ticksPerSecond;
         _now = now;
+        InitializeComparison();
         _frameText = new CachedText(this, BuildFrameText);
         _stepsText = new CachedText(this, BuildStepsText);
         _drawsText = new CachedText(this, BuildDrawsText);
@@ -120,6 +121,7 @@ internal sealed class MeasurementTools
             5f, 1000f, "ms", () => HitchMilliseconds, value => HitchMilliseconds = value));
         registry.Register(new DebugReadout(
             "perf.hitches", "Hitches", "Performance", "The last hitches: time, duration and slowest step.", () => _hitchesText.Read()));
+        RegisterComparison(registry);
     }
 
     public void SetCurve(bool value)
@@ -161,6 +163,7 @@ internal sealed class MeasurementTools
         else
         {
             IsCurveShown = false;
+            GiveUpPeriod("the measure was turned off");
         }
 
         _game.FrameRecorder = value ? Recorder : null;
@@ -182,6 +185,7 @@ internal sealed class MeasurementTools
         _lastFrameEnd = now;
         _hasLastFrame = true;
         _lastAllocated = allocated;
+        AddToPeriod(now);
 
         long ticks = Recorder.GetFrameTicks(0);
         double milliseconds = ticks * 1000.0 / Recorder.TicksPerSecond;

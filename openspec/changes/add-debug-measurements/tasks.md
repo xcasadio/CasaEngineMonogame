@@ -40,7 +40,8 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 
 ## 4. Comparaison et export
 
-- [ ] ⏳ 4.1 Ajouter `perf.period_seconds`, `perf.measure_a`, `perf.measure_b`, `perf.comparison`, `perf.export` et `perf.last_export` (M ; D4, D5). Test rouge : `MeasurementComparisonTests.cs`, séries fixées : écart réel, écart non prouvé, période invalidée ; export relu à l'identique, écrit dans le seul dossier de sortie, nombres écrits avec un point quelle que soit la langue du système. Validation : essai réel par la CLI sur une copie de projet dans `E:/temp-ai`. Docs : guide, `docs/editor/editor-remote-control.md`. Commit : `feat(debug): compare two settings and export the measures`
+- [x] ✅ 4.1 Ajouter `perf.period_seconds`, `perf.measure_a`, `perf.measure_b`, `perf.comparison`, `perf.export` et `perf.last_export` (M ; D4, D5). Test rouge : `MeasurementComparisonTests.cs`, séries fixées : écart réel, écart non prouvé, période invalidée ; export relu à l'identique, écrit dans le seul dossier de sortie, nombres écrits avec un point quelle que soit la langue du système. Validation : essai réel par la CLI sur une copie de projet dans `E:/temp-ai`. Docs : guide, `docs/editor/editor-remote-control.md`. Commit : `feat(debug): compare two settings and export the measures`
+  - Essai réel par la CLI le 2026-12-25 sur une copie de `SpriteDrawOrderSample` dans `E:/temp-ai` : A et B mesurés, comparaison et fichiers CSV et JSON relus ; `%APPDATA%/CasaEngine` inchangé.
 
 ## 5. Carte graphique
 
