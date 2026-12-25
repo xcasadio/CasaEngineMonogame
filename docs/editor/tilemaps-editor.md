@@ -1,7 +1,7 @@
 # Tile maps editor
 
 > **Status:** Partial
-> **Verified against:** `3488c77ec`
+> **Verified against:** `e249e3dc2` + this change
 > **Verification:** code, build, manual check missing
 > **Summary:** The document of a `.tileMap` asset (a read-only preview of the map with layer visibility, a collision overlay, pan and zoom, and an Inspector that lists the map and the selected layer), and the import of a Tiled map (`.tmx`, `.tmj`) from the Content Browser, which creates the `.tileMap`, its `.tileset` files and their textures. Nothing in a map can be edited here.
 > **Code:** `CasaEngine.Editor/Controls/TileMapEditorPanel.cs`, `CasaEngine.Editor/Controls/TileMapHierarchyPanel.cs`, `CasaEngine.Editor/Controls/TileMapInspectorPanel.cs`, `CasaEngine.Editor/GameEditor.cs` (`TryOpenTileMapAsset`, `GetAssetDocumentRoutes`), `CasaEngine.Editor/ContentBrowser/Services/FileOperationService.cs` (`Import`), `CasaEngine.EditorServices/EditorAssetImportService.cs` (`ImportFile`, `ImportTiledMap`), `CasaEngine.EditorServices/Tiled/TiledMapImporter.cs`
@@ -122,7 +122,7 @@ The Inspector remembers the folding of its categories and the width of its label
 3. Check the map in the preview: drag to pan, use the wheel to zoom, **100%** to come back to scale 1.
 4. Select a layer in the Hierarchy; read its counts in the Inspector. Untick layers to look at one at a time.
 5. Tick **Collisions** to check which tiles block.
-6. To change the map, change it in Tiled and import it again. The import does not update the map already imported: the copy of the source gets a unique name, so importing `level.tmx` again creates `level (1).tmx`, `level (1).tileMap` and `level (1).tileset` with new ids (`FileOperationService.Import`, `GetUniqueDestinationPath`; `EditorAssetImportService.ImportTiledMapDocument`). For a map with several tilesets, the `.tileset` files named after the Tiled tilesets can be rewritten: see D26 in [assets-editor.md](assets-editor.md).
+6. To change the map, change it in Tiled and import it again. The import does not update the map already imported: the copy of the source gets a unique name, so importing `level.tmx` again creates `level (1).tmx`, `level (1).tileMap` and `level (1).tileset` with new ids (`FileOperationService.Import`, `GetUniqueDestinationPath`; `EditorAssetImportService.ImportTiledMapDocument`). A `.tileset` or `.tileMap` of another content is never rewritten: it takes a numbered name (see [assets-editor.md](assets-editor.md)).
 
 No step was replayed in the editor (see "Limitations"); every step comes from the code. The same map in a running game is in the [tutorial](../tutorials/tile-map.md).
 

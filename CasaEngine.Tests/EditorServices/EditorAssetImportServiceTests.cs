@@ -936,6 +936,68 @@ public class EditorAssetImportServiceTests
         });
     }
 
+    [Fact]
+    public void ImportTiledMap_AnotherMapWithTheSameTilesetName_NumbersTheTilesetAndKeepsTheFirstOne()
+    {
+        WithTextureImportProject((projectDirectory, sourceDirectory) =>
+        {
+            string shared = WriteImage(sourceDirectory, "stone.png", 9);
+            ImportMap(projectDirectory, "first", WriteImage(sourceDirectory, "wood.png", 1), shared);
+            string terrainPath = Path.Combine(projectDirectory, "set0.tileset");
+            byte[] terrainBytes = File.ReadAllBytes(terrainPath);
+            string sharedTileSetPath = Path.Combine(projectDirectory, "set1.tileset");
+            byte[] sharedBytes = File.ReadAllBytes(sharedTileSetPath);
+
+            ImportMap(projectDirectory, "second", WriteImage(sourceDirectory, "grass.png", 2), shared);
+
+            Assert.Equal(terrainBytes, File.ReadAllBytes(terrainPath));
+            Assert.Equal(sharedBytes, File.ReadAllBytes(sharedTileSetPath));
+            Assert.False(File.Exists(Path.Combine(projectDirectory, "set1_2.tileset")));
+            var numbered = AssetCatalog.GetByFileName("set0_2.tileset")!;
+            var secondMap = JObject.Parse(File.ReadAllText(Path.Combine(projectDirectory, "second.tileMap")));
+            Assert.Equal(numbered.Id, Guid.Parse((string)secondMap["tile_set_asset_id"]!));
+            Assert.Equal(AssetCatalog.GetByFileName("set1.tileset")!.Id, Guid.Parse((string)secondMap["tile_set_asset_ids"]![1]!));
+        });
+    }
+
+    [Fact]
+    public void ImportTiledMap_SameMapNameWithAnotherContent_NumbersTheMapAndItsTileset()
+    {
+        WithTextureImportProject((projectDirectory, sourceDirectory) =>
+        {
+            ImportMap(projectDirectory, "level", WriteImage(sourceDirectory, "wood.png", 1));
+            byte[] mapBytes = File.ReadAllBytes(Path.Combine(projectDirectory, "level.tileMap"));
+            byte[] tileSetBytes = File.ReadAllBytes(Path.Combine(projectDirectory, "level.tileset"));
+
+            ImportMap(projectDirectory, "level", WriteImage(sourceDirectory, "grass.png", 2));
+            string[] files = Directory.GetFiles(projectDirectory).Order().ToArray();
+            ImportMap(projectDirectory, "level", Path.Combine(sourceDirectory, "grass.png"));
+
+            Assert.Equal(mapBytes, File.ReadAllBytes(Path.Combine(projectDirectory, "level.tileMap")));
+            Assert.Equal(tileSetBytes, File.ReadAllBytes(Path.Combine(projectDirectory, "level.tileset")));
+            Assert.True(File.Exists(Path.Combine(projectDirectory, "level_2.tileMap")));
+            Assert.True(File.Exists(Path.Combine(projectDirectory, "level_2.tileset")));
+            Assert.Equal(files, Directory.GetFiles(projectDirectory).Order().ToArray());
+            Assert.NotEqual(AssetCatalog.GetByFileName("level.tileMap")!.Name, AssetCatalog.GetByFileName("level_2.tileMap")!.Name);
+        });
+    }
+
+    [Fact]
+    public void ImportTiledMap_CatalogEntryWithoutFile_KeepsItsId()
+    {
+        WithTextureImportProject((projectDirectory, sourceDirectory) =>
+        {
+            ImportMap(projectDirectory, "level", WriteImage(sourceDirectory, "wood.png", 1));
+            Guid mapId = AssetCatalog.GetByFileName("level.tileMap")!.Id;
+            File.Delete(Path.Combine(projectDirectory, "level.tileMap"));
+
+            ImportMap(projectDirectory, "level", Path.Combine(sourceDirectory, "wood.png"));
+
+            Assert.Equal(mapId, AssetCatalog.GetByFileName("level.tileMap")!.Id);
+            Assert.False(File.Exists(Path.Combine(projectDirectory, "level_2.tileMap")));
+        });
+    }
+
     private static void WithTextureImportProject(Action<string, string> test)
     {
         string projectDirectory = CreateTempDirectory();

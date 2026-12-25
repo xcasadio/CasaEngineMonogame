@@ -194,23 +194,26 @@ public static class EditorAssetImportService
                 throw new FileNotFoundException("Unable to import Tiled tileset image.", tiledTileset.ImageFilePath);
             }
 
-            var tileSetFileName = CreateTileSetFileName(mapBaseName, tiledTileset.Name, tiledMap.Tilesets.Count == 1, usedTileSetFileNames);
-            var tileSetFullPath = Path.Combine(importedAssetsDirectory, tileSetFileName);
-            var tileSetRelativePath = GetRelativeProjectPath(tileSetFullPath);
-            var tileSetAssetInfo = EnsureAssetInfo(tileSetRelativePath, CreateTileSetAssetName(mapBaseName, tiledTileset.Name, tiledMap.Tilesets.Count == 1, tilesetIndex));
-            var tileSetData = CreateTileSetData(tiledTileset, tileSetAssetInfo, textureAssetId);
-            var tileSetDocument = SerializeAsset(tileSetData, tileSetAssetInfo.Id, tileSetAssetInfo.Name);
-            EditorAssetWriterService.SaveDocument(tileSetRelativePath, tileSetDocument);
-            tileSetAssetIds.Add(tileSetAssetInfo.Id);
-            createdAssetFileNames.Add(tileSetRelativePath);
+            var tileSetFileName = CreateTileSetFileName(mapBaseName, tiledTileset.Name, tiledMap.Tilesets.Count == 1);
+            var tileSetAssetName = CreateTileSetAssetName(mapBaseName, tiledTileset.Name, tiledMap.Tilesets.Count == 1, tilesetIndex);
+            var tileSetData = CreateTileSetData(tiledTileset, new AssetInfo(Guid.Empty) { Name = tileSetAssetName }, textureAssetId);
+            var tileSet = SaveImportedDocument(
+                importedAssetsDirectory,
+                tileSetFileName,
+                tileSetAssetName,
+                SerializeAsset(tileSetData, Guid.Empty, tileSetAssetName),
+                usedTileSetFileNames);
+            tileSetAssetIds.Add(tileSet.Id);
+            createdAssetFileNames.Add(tileSet.FileName);
         }
 
-        var tileMapFullPath = Path.ChangeExtension(destinationFilePath, Constants.FileNameExtensions.TileMap);
-        var tileMapRelativePath = GetRelativeProjectPath(tileMapFullPath);
-        var tileMapAssetInfo = EnsureAssetInfo(tileMapRelativePath, mapBaseName);
-        var tileMapData = CreateTileMapData(tiledMap, tileMapAssetInfo, tileSetAssetIds);
-        var tileMapDocument = SerializeAsset(tileMapData, tileMapAssetInfo.Id, tileMapAssetInfo.Name);
-        EditorAssetWriterService.SaveDocument(tileMapRelativePath, tileMapDocument);
+        var tileMapData = CreateTileMapData(tiledMap, new AssetInfo(Guid.Empty) { Name = mapBaseName }, tileSetAssetIds);
+        var tileMapRelativePath = SaveImportedDocument(
+            importedAssetsDirectory,
+            mapBaseName + Constants.FileNameExtensions.TileMap,
+            mapBaseName,
+            SerializeAsset(tileMapData, Guid.Empty, mapBaseName),
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase)).FileName;
 
         EditorAssetCatalogService.Save();
 
@@ -394,14 +397,9 @@ public static class EditorAssetImportService
         }
     }
 
-    private static string CreateTileSetFileName(string mapBaseName, string tiledTilesetName, bool isSingleTileset, HashSet<string> usedTileSetFileNames)
+    private static string CreateTileSetFileName(string mapBaseName, string tiledTilesetName, bool isSingleTileset)
     {
-        if (isSingleTileset)
-        {
-            return CreateUniqueImportedFileName(mapBaseName + Constants.FileNameExtensions.TileSet, usedTileSetFileNames);
-        }
-
-        return CreateUniqueImportedFileName(SanitizeFileName(tiledTilesetName) + Constants.FileNameExtensions.TileSet, usedTileSetFileNames);
+        return (isSingleTileset ? mapBaseName : SanitizeFileName(tiledTilesetName)) + Constants.FileNameExtensions.TileSet;
     }
 
     private static string CreateTileSetAssetName(string mapBaseName, string tiledTilesetName, bool isSingleTileset, int tilesetIndex)
@@ -1092,6 +1090,134 @@ public static class EditorAssetImportService
         return rootObject;
     }
 
+    // An import never rewrites a file of another content. The document goes to the file of that name, or of a numbered
+    // copy of it, that already holds it: nothing is written then. Else it takes a free name, and the asset name takes the
+    // same number. A catalogue entry without a file is free, and keeps its id.
+    private static AssetInfo SaveImportedDocument(
+        string directory,
+        string fileName,
+        string assetName,
+        JObject document,
+        HashSet<string> usedFileNames)
+    {
+        var identical = FindIdenticalDocument(directory, fileName, document, usedFileNames);
+        string chosenFileName = identical?.FileName ?? CreateUniqueImportedFileName(fileName, directory, usedFileNames);
+        string relativePath = GetRelativeProjectPath(Path.Combine(directory, chosenFileName));
+        string chosenName = assetName
+            + Path.GetFileNameWithoutExtension(chosenFileName)[Path.GetFileNameWithoutExtension(fileName).Length..];
+
+        if (identical != null)
+        {
+            usedFileNames.Add(chosenFileName);
+            var reused = AssetCatalog.GetByFileName(relativePath);
+            if (reused != null)
+            {
+                return reused;
+            }
+
+            var restored = new AssetInfo(identical.Value.Id)
+            {
+                Name = chosenName,
+                FileName = relativePath,
+                AssetType = AssetInfo.InferAssetType(relativePath),
+            };
+            EditorAssetCatalogService.Add(restored);
+            return restored;
+        }
+
+        var assetInfo = EnsureAssetInfo(relativePath, chosenName);
+        document["id"] = assetInfo.Id.ToString();
+        document["name"] = assetInfo.Name;
+        EditorAssetWriterService.SaveDocument(relativePath, document);
+        return assetInfo;
+    }
+
+    // The file of that name or of its numbered suite that holds the same document, id and name set aside, lowest number
+    // first; null when there is none. A file without a catalogue entry is reusable only under its own, still free, id.
+    private static (string FileName, Guid Id)? FindIdenticalDocument(
+        string directory,
+        string fileName,
+        JObject document,
+        HashSet<string> usedFileNames)
+    {
+        if (!Directory.Exists(directory))
+        {
+            return null;
+        }
+
+        var content = ReadContent(document.ToString());
+        foreach (var path in FindNumberedSuite(directory, fileName))
+        {
+            string name = Path.GetFileName(path);
+            if (usedFileNames.Contains(name))
+            {
+                continue;
+            }
+
+            JObject existing;
+            try
+            {
+                existing = JObject.Parse(File.ReadAllText(path));
+            }
+            catch (Newtonsoft.Json.JsonException)
+            {
+                continue;
+            }
+
+            string? existingId = existing["id"]?.Value<string>();
+            existing.Remove("id");
+            existing.Remove("name");
+            if (!JToken.DeepEquals(content, existing))
+            {
+                continue;
+            }
+
+            var entry = AssetCatalog.GetByFileName(GetRelativeProjectPath(path));
+            if (entry != null)
+            {
+                return (name, entry.Id);
+            }
+
+            if (Guid.TryParse(existingId, out Guid id) && id != Guid.Empty && AssetCatalog.Get(id) == null)
+            {
+                return (name, id);
+            }
+        }
+
+        return null;
+    }
+
+    // Parsed from its text, as a file is: numbers then compare alike.
+    private static JObject ReadContent(string documentText)
+    {
+        var content = JObject.Parse(documentText);
+        content.Remove("id");
+        content.Remove("name");
+        return content;
+    }
+
+    private static List<string> FindNumberedSuite(string directory, string fileName)
+    {
+        string baseName = Path.GetFileNameWithoutExtension(fileName);
+        string extension = Path.GetExtension(fileName);
+        var candidates = new List<(int Number, string Path)>();
+        foreach (var path in Directory.GetFiles(directory))
+        {
+            string name = Path.GetFileName(path);
+            if (string.Equals(name, fileName, StringComparison.OrdinalIgnoreCase))
+            {
+                candidates.Add((0, path));
+            }
+            else if (TryReadCopyNumber(name, baseName, extension, out int number))
+            {
+                candidates.Add((number, path));
+            }
+        }
+
+        candidates.Sort((first, second) => first.Number.CompareTo(second.Number));
+        return candidates.ConvertAll(candidate => candidate.Path);
+    }
+
     private static string CreateUniqueImportedFileName(string fileName, HashSet<string> usedFileNames)
     {
         string baseName = Path.GetFileNameWithoutExtension(fileName);
@@ -1229,35 +1355,18 @@ public static class EditorAssetImportService
             return null;
         }
 
-        string baseName = Path.GetFileNameWithoutExtension(fileName);
-        string extension = Path.GetExtension(fileName);
-        var candidates = new List<(int Number, string Path)>();
-        foreach (var path in Directory.GetFiles(directory))
-        {
-            string name = Path.GetFileName(path);
-            if (string.Equals(name, fileName, StringComparison.OrdinalIgnoreCase))
-            {
-                candidates.Add((0, path));
-            }
-            else if (TryReadCopyNumber(name, baseName, extension, out int number))
-            {
-                candidates.Add((number, path));
-            }
-        }
-
-        candidates.Sort((first, second) => first.Number.CompareTo(second.Number));
         long length = sourceBytes?.Length ?? new FileInfo(sourcePath).Length;
-        foreach (var candidate in candidates)
+        foreach (var candidate in FindNumberedSuite(directory, fileName))
         {
-            if (new FileInfo(candidate.Path).Length != length)
+            if (new FileInfo(candidate).Length != length)
             {
                 continue;
             }
 
             sourceBytes ??= File.ReadAllBytes(sourcePath);
-            if (File.ReadAllBytes(candidate.Path).AsSpan().SequenceEqual(sourceBytes))
+            if (File.ReadAllBytes(candidate).AsSpan().SequenceEqual(sourceBytes))
             {
-                return candidate.Path;
+                return candidate;
             }
         }
 
