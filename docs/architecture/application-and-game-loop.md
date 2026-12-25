@@ -308,7 +308,7 @@ The catalog (`AssetInfos.json`) is loaded by `ProjectSettingsHelper.Load`. World
 - `OnScreenResized` allocates a list per call; it runs on resizes, not per frame.
 - `Logs.Write*` takes a built string: interpolation at the call site costs even when the verbosity drops the level. `Update` and `Draw` record their cost in `DebugOverlay` through `Stopwatch.GetTimestamp`, in a `finally`.
 - A world change is the expensive moment: `CollectUnreferenced`, `LoadCopy`, `LoadContent`, views, then the load-time discard hides it from the game clock.
-- The physics debug display is on by default and prepares lines before every view ([D19](../audits/retrodoc-review-application-and-game-loop.md), a question the review leaves to the author).
+- When `DisplayPhysics` is true, the physics debug display prepares lines before every view; it is false by default.
 
 ## Patterns in use
 

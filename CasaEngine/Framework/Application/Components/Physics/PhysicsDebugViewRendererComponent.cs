@@ -11,7 +11,8 @@ public class PhysicsDebugViewRendererComponent : DrawableGameComponent
     private readonly Dictionary<ViewId, string> _lastPhysicsWorldNamesByViewId = [];
     private readonly Dictionary<ViewId, int> _lastPhysicsObjectCountsByViewId = [];
 
-    public bool DisplayPhysics { get; set; } = true;
+    /// <summary>Off by default: a game turns it on, or the <c>physics.debug_draw</c> debug tool; the editor turns it on.</summary>
+    public bool DisplayPhysics { get; set; }
 
     public PhysicsDebugViewRendererComponent(Game game) : base(game)
     {

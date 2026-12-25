@@ -166,7 +166,7 @@ Not applicable: the system has no entity component. The game components it creat
 `CasaEngineGame.Draw`:
 
 1. Components whose draw order is below `ComponentDrawOrder.MeshComponent` draw (the debug and GUI-begin components).
-2. The virtual-resolution bands are cleared to black first, when they apply. The render pipeline then draws every view (with no view, the screen is cleared to black). Before each view, the physics debug lines and the lens-flare state are prepared.
+2. The virtual-resolution bands are cleared to black first, when they apply. The render pipeline then draws every view (with no view, the screen is cleared to black). Before each view, the physics debug lines (when turned on) and the lens-flare state are prepared.
 3. `AfterRenderPipeline` runs (a virtual hook for a subclass), then the components whose draw order is `MeshComponent` or above draw.
 4. The window-level UI draws last.
 
@@ -332,7 +332,7 @@ The editor hosts a game of its own: `HostedEditorGameAdapter` (a `CasaEngineGame
 - The game subscribes to `AppDomain.UnhandledException` in its constructor and never unsubscribes; the handler assumes the exception object is an `Exception`. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D13.
 - The default view bootstrapper takes the first camera it finds on the entities of the world without testing that it is active, and does not search child entities. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D22.
 - `LoadTimeDiscard` is not applied when a world is resumed with `ResumeWorld`; the time of the resume is played by the loop. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D21.
-- The physics debug display is on by default (`PhysicsDebugViewRendererComponent.DisplayPhysics` is true) and is prepared before every view. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D19.
+- The physics debug display is off by default (`PhysicsDebugViewRendererComponent.DisplayPhysics` is false). Turned on, it is prepared before every view.
 - `Logs` and `FileLogger` take no lock. A thread other than the game thread that writes to the journal can interleave lines or fail while the list of loggers is changed. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D20.
 - A project file name given without a folder: the project folder may come out empty. The review did not check what `Path.GetDirectoryName` returns for such a name, and this document did not either. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D18.
 - The hot reload of a material looks at the current world only and at the first `StaticModelComponent` of each entity, where the sprite and particle hot reload cover every world shown by a view. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D7.

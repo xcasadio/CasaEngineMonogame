@@ -3,7 +3,7 @@
 > **Status:** Partial
 > **Verified against:** `17963dfca`
 > **Verification:** code, build, tests, manual check missing
-> **Summary:** The debug tool registry of a game: what a tool is, how a game adds its own, and how a build leaves the tools out. No menu, panel, remote command or built-in tool exists yet.
+> **Summary:** The debug tool registry of a game: what a tool is, how a game adds its own, and how a build leaves the tools out. One built-in tool, `physics.debug_draw`; no menu, panel or remote command yet.
 > **Code:** `CasaEngine/Framework/DebugTools/` (`DebugToolRegistry`, `DebugTool` and its six kinds), `CasaEngine/Framework/Application/CasaEngineGame.DebugTools.cs`, `Directory.Build.props`
 
 ## Objective
@@ -25,6 +25,7 @@ Give a game one place to declare what it lets a developer change or read while i
 - An exception of a tool is caught by the registry, logged once for that tool, and returned as an error. `Read` then gives a value of kind `Readout` with the error text.
 - `Unavailable`: a function that returns why the tool cannot be used now, or null.
 - At the end of a session the tools added during it are removed, and the other tools get back the values they had when the session began.
+- `physics.debug_draw`: the physics debug view (`PhysicsDebugViewRendererComponent.DisplayPhysics`), off by default in a game; the editor turns it on. Unavailable before the game is initialized.
 
 ## Prerequisites
 
@@ -78,7 +79,8 @@ The editor play mode opens and closes the session scope, through `CasaEngineGame
 
 ## Limitations
 
-- No built-in tool, in-game menu, editor panel or remote command yet (change `add-debug-tools-foundation`).
+- No time or camera tool, in-game menu, editor panel or remote command yet (change `add-debug-tools-foundation`).
+- A play session of the editor does not turn `physics.debug_draw` off when it starts: the volumes stay visible in play mode until a tool or the game turns them off.
 
 ## Performance
 

@@ -1346,6 +1346,8 @@ public partial class GameEditor : Game, IObservableUpdate
         _editorRuntime.GameManager.WorldLoaded += OnAutomationWorldLoaded;
 
         _editorRuntime.InitializeHost();
+        // The editor shows the physics volumes of the edited world; a game starts without them.
+        _editorRuntime.PhysicsDebugViewRendererComponent.DisplayPhysics = true;
         if (_editorRuntime.AudioSystemComponent is { } editorAudio)
         {
             // ADR-0040: the editor runtime starts without a project; its mute follows every project opened later.

@@ -126,7 +126,7 @@ Per frame (`CasaEngineGame.Update`):
 
 Step (`BepuPhysicsEngine.Update`): `MaxSubSteps` 0 runs one `Simulation.Timestep` of the whole elapsed time. Otherwise the time is accumulated, the whole steps of `FixedTimeStep` are counted, the accumulator keeps the remainder, and at most `MaxSubSteps` steps run (the others are dropped). Before each step the contact buffer is cleared; after each step `EnforceLinearLocks` clamps the bodies that lock a linear axis. A frame that runs no step keeps the contact records of the last step and `UpdateContacts` reads them again.
 
-Render: `RenderPipeline.BeforeViewRender` calls `PhysicsDebugViewRendererComponent.RenderForView(view)`. That is an immediate path outside the pipeline order: it queues lines into `Line3dRendererComponent` before the view is rendered, and the line renderer flushes with the view (it is in the pipeline's list of flushable renderers, after the particle renderer). The debug view is drawn for every view whose world has a physics world, when `DisplayPhysics` is true (its default, D7).
+Render: `RenderPipeline.BeforeViewRender` calls `PhysicsDebugViewRendererComponent.RenderForView(view)`. That is an immediate path outside the pipeline order: it queues lines into `Line3dRendererComponent` before the view is rendered, and the line renderer flushes with the view (it is in the pipeline's list of flushable renderers, after the particle renderer). The debug view is drawn for every view whose world has a physics world, when `DisplayPhysics` is true. It is false by default; the editor sets it after `InitializeHost`, and the `physics.debug_draw` debug tool writes it ([debug-tools.md](debug-tools.md)).
 
 Transform synchronization, summarised (the rule the review of AGENTS.md section 9.6 asks for):
 
