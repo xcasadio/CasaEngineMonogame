@@ -40,6 +40,9 @@ internal static class BuiltInDebugTools
         game.EngineDraw = new EngineDrawTools(game);
         game.EngineDraw.Register(registry);
 
+        game.DebugDrawStore = new DebugDrawStore(game);
+        game.DebugDrawStore.Register(registry);
+
         game.Measurement = new MeasurementTools(game);
         game.Measurement.Register(registry);
 
@@ -56,6 +59,7 @@ internal static class BuiltInDebugTools
             game.FreeCamera?.SetOn(false);
             game.RenderDebug?.Reset();
             game.EngineDraw?.Reset();
+            game.DebugDrawStore?.Clear();
             if (game.UIInspector is { } inspector)
             {
                 inspector.IsOn = false;

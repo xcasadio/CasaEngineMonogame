@@ -296,6 +296,34 @@ The drawings the engine already had, as tools of the categories `Physics` and `D
 
 The two world settings are the ones of the game code: the tool reads them, puts the value asked for on each world loaded while it is on, and gives each world its own value back. Turning the tools off, or ending a session, gives everything back.
 
+## Draw from a script
+
+`CasaEngineGame.DebugDraw` draws in the world from the code of a game ([ADR-0510](../decisions/0510-debug-draw-is-a-public-api-that-does-nothing-without-the-tools.md)):
+
+```csharp
+var draw = game.DebugDraw;
+draw.Line(start, end, Color.Red);
+draw.Sphere(target, 0.5f, Color.Yellow, new DebugDrawOptions(Seconds: 2f, Category: "ai", ThroughWalls: true));
+if (draw.IsActive)
+{
+    draw.Text(head, $"state {state}", Color.White);   // the text is built only when it is shown
+}
+```
+
+| Call | Draws |
+|---|---|
+| `Line` | A line. |
+| `Box` | The edges of a bounding box. |
+| `Sphere` | Three circles. |
+| `Axes` | The axes of a pose: X red, Y green, Z blue. |
+| `Text` | A text over the picture, where the position is seen; walls do not hide it. |
+
+- Without `Seconds`, a drawing lasts the frame of the game it was asked in: ask it again each frame. With it, it stays that long in game time, so it stays while the game is paused.
+- Every view of the game shows the drawings. `ThroughWalls` shows the lines through what stands in front of them.
+- A category gives the switch `draw.script.<category>` (lower case words), gone with the session; a name that cannot be one goes to `draw.script.other`, with a warning.
+- While the tools are off or left out of the build, the calls do nothing and allocate nothing.
+- 4096 drawings at most; the ones beyond are counted in `draw.lost_shapes`.
+
 ## Drive a game from outside
 
 Start the launcher with `CASAENGINE_DEBUG_REMOTE=1`, from a build that has the tools:

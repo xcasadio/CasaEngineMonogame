@@ -28,7 +28,8 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 
 - [x] ✅ 2.1 Dessiner plus de 5 000 lignes, compter le surplus, et ajouter les lignes sans profondeur (S ; D2). Test rouge : `Line3dRendererTests.cs` et un `[GpuFact]` : 6 000 lignes toutes dessinées, surplus compté au-delà de 50 000, ligne derrière un mur visible sur demande, état rendu, zéro octet. Docs : guide. Commit : `fix(debug): draw every debug line and count the lost ones`
   - Fait : lots de 5 000 jusqu'à 50 000, surplus compté, `AddOverlayLine`. Tests verts, dont 3 `[GpuFact]` ; les tests de dessin tombent quand on ne dessine qu'un lot ou que la liste sans profondeur est testée en profondeur ; le comptage tombe quand la limite est retirée.
-- [ ] ⏳ 2.2 Ajouter `DebugDraw` (M ; D3). Test rouge : `DebugDrawTests.cs` : durée égale à deux cadences, pause, image unique, deux vues, catégories, nom de catégorie refusé, surplus compté, outils éteints sans effet ni octet. Ajouter `DebugDrawStore` à `Tools/publish-launcher.sh`, et lancer le jeu publié avec un script qui dessine. Docs : ADR-0510, guide, capture. Commit : `feat(debug): let a script draw shapes and text`
+- [ ] 🧪 2.2 Ajouter `DebugDraw` (M ; D3). Test rouge : `DebugDrawTests.cs` : durée égale à deux cadences, pause, image unique, deux vues, catégories, nom de catégorie refusé, surplus compté, outils éteints sans effet ni octet. Ajouter `DebugDrawStore` à `Tools/publish-launcher.sh`, et lancer le jeu publié avec un script qui dessine. Docs : ADR-0510, guide, capture. Commit : `feat(debug): let a script draw shapes and text`
+  - Fait : `DebugDraw`, son magasin, ADR-0510, guide, tests écrits et compilés, `DebugDrawStore` dans `publish-launcher.sh`. **Manque** : l'exécution des tests (suite d'un autre lot en cours), le jeu publié avec un script qui dessine et la capture (avec 6.1).
 
 ## 3. Entités
 

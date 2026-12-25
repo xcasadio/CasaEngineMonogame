@@ -177,6 +177,12 @@ public sealed class RenderPipeline : IDisposable
     /// </summary>
     public Action<RenderView> BeforeViewRender { get; set; }
 
+    /// <summary>True while <see cref="DrawViewLabels"/> has something to write; the surfaces are bound again only then.</summary>
+    internal Func<bool> HasViewLabels { get; set; }
+
+    /// <summary>Writes over the picture of a view, once it is in its surface, with the frame it was drawn with.</summary>
+    internal Action<RenderView, RenderFrame> DrawViewLabels { get; set; }
+
 #if DEBUG
     /// <summary>
     /// When true (debug builds only), logs a warning if a renderer leaves the
@@ -720,6 +726,21 @@ public sealed class RenderPipeline : IDisposable
             if (!view.Surface.IsBackBuffer)
             {
                 _graphicsDevice.SetRenderTarget(initialRenderTarget);
+            }
+
+            if (HasViewLabels?.Invoke() == true)
+            {
+                if (view.Surface.IsBackBuffer)
+                {
+                    _graphicsDevice.SetRenderTarget(initialRenderTarget);
+                }
+                view.Surface.Apply(_graphicsDevice);
+                DrawViewLabels?.Invoke(view, frame);
+
+                if (!view.Surface.IsBackBuffer)
+                {
+                    _graphicsDevice.SetRenderTarget(initialRenderTarget);
+                }
             }
 
             // 7. Optional debug overlay (drawn into the view's surface)

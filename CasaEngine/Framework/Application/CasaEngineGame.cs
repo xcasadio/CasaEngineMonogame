@@ -694,6 +694,8 @@ public partial class CasaEngineGame : Game, IObservableUpdate
             // drawn at its order by the composition of the view (ADR-0391).
         }, SpriteBatch!);
         _renderPipeline.BeforeViewRender = PrepareViewForRendering;
+        _renderPipeline.HasViewLabels = HasDebugTexts;
+        _renderPipeline.DrawViewLabels = DrawDebugTextsOf;
         _renderPipeline.Retention = FrozenFrameComponent.Retention;
         _renderPipeline.ScreenFeedback = ScreenFeedbackComponent.Pass;
 

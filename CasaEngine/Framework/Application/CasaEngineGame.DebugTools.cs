@@ -14,6 +14,11 @@ public partial class CasaEngineGame
     /// <summary>The debug tools of this game. Those a game adds during a session leave with it.</summary>
     public DebugToolRegistry DebugTools => _debugTools ??= CreateDebugTools();
 
+    /// <summary>Shapes and texts drawn in the world from the code of the game; does nothing while the tools are off.</summary>
+    public DebugDraw DebugDraw => _debugDraw ??= new DebugDraw(this);
+
+    private DebugDraw _debugDraw;
+
     /// <summary>
     /// The remote access of a game run alone (ADR-0504), pumped at the start of each update, paused or not, so that a
     /// command still runs while nothing is simulated. Null while the access is off.
@@ -40,6 +45,8 @@ public partial class CasaEngineGame
     internal global::CasaEngine.Framework.DebugTools.Internal.RenderDebugTools RenderDebug { get; set; }
 
     internal global::CasaEngine.Framework.DebugTools.Internal.EngineDrawTools EngineDraw { get; set; }
+
+    internal global::CasaEngine.Framework.DebugTools.Internal.DebugDrawStore DebugDrawStore { get; set; }
 
     /// <summary>Made with the registry, which holds its tools.</summary>
     internal global::CasaEngine.Framework.DebugTools.Internal.UIInspector UIInspector { get; set; }
@@ -250,6 +257,21 @@ public partial class CasaEngineGame
     {
 #if CASAENGINE_DEBUG_TOOLS
         EngineDraw?.Reset();
+        DebugDrawStore?.Clear();
+#endif
+    }
+
+    private bool HasDebugTexts()
+#if CASAENGINE_DEBUG_TOOLS
+        => DebugDrawStore is { Count: > 0 };
+#else
+        => false;
+#endif
+
+    private void DrawDebugTextsOf(global::CasaEngine.Framework.Rendering.RenderView view, global::CasaEngine.Framework.Rendering.RenderFrame frame)
+    {
+#if CASAENGINE_DEBUG_TOOLS
+        DebugDrawStore?.DrawTexts(view, in frame, _renderPipeline?.DebugOverlay);
 #endif
     }
 
@@ -257,6 +279,7 @@ public partial class CasaEngineGame
     {
 #if CASAENGINE_DEBUG_TOOLS
         EngineDraw?.RenderForView(view);
+        DebugDrawStore?.RenderForView(view);
 #endif
     }
 

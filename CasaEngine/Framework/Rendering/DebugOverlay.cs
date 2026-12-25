@@ -66,6 +66,20 @@ public sealed class DebugOverlay
         _white.SetData([Color.White]);
     }
 
+    /// <summary>Starts the texts of the debug drawings on the bound surface.</summary>
+    internal void BeginLabels() => _spriteBatch.Begin();
+
+    /// <summary>A text centred on a pixel of the viewport, on a dark ground.</summary>
+    internal void DrawLabel(string text, Vector2 position, Color color)
+    {
+        var size = _font.MeasureString(text);
+        var origin = new Vector2(position.X - size.X * 0.5f, position.Y - size.Y * 0.5f);
+        _spriteBatch.Draw(_background, new Rectangle((int)origin.X - 2, (int)origin.Y - 1, (int)size.X + 4, (int)size.Y + 2), Color.White);
+        _spriteBatch.DrawString(_font, text, origin, color);
+    }
+
+    internal void EndLabels() => _spriteBatch.End();
+
     internal void RecordUpdate(double milliseconds)
     {
         _updateHistory.AddSample(milliseconds);
