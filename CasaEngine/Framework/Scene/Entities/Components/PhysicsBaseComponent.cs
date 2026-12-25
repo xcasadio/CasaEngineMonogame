@@ -289,7 +289,7 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
     }
 
     /// <summary>
-    /// <see cref="WriteBodyPoseToParent"/> under a mirroring parent (ADR-0460): the exact inverse of the turn a dynamic body
+    /// <see cref="WriteBodyPoseToParent"/> under a mirroring parent (ADR-0461): the exact inverse of the turn a dynamic body
     /// is built with, <see cref="SpriteCollisionHelper.GetMirroredOrientation"/>, so that a body at rest does not turn its
     /// parent, under parents scaled unevenly too.
     /// </summary>
@@ -309,7 +309,7 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
 
     /// <summary>
     /// The matrix the bodies are placed with: <see cref="SceneComponent.PhysicsWorldMatrix"/>, and under a mirroring parent
-    /// its place with another turn (ADR-0460). A static or kinetic body takes the axes of the drawn matrix, the mirrors its
+    /// its place with another turn (ADR-0461). A static or kinetic body takes the axes of the drawn matrix, the mirrors its
     /// fixtures carry taken back; a dynamic one, which drives the scene, takes a turn that can be written back.
     /// </summary>
     private Matrix GetBodyWorldMatrix()
@@ -382,7 +382,7 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
         }
 
         //A shape takes the size of the scale; a negative axis, of the component or of a parent, mirrors the poses of the
-        //fixtures (ADR-0458, ADR-0460).
+        //fixtures (ADR-0458, ADR-0461).
         var scale = LocalScale;
         var bodyScale = new Vector3(MathF.Abs(scale.X), MathF.Abs(scale.Y), MathF.Abs(scale.Z));
         _parentMirrorSigns = SpriteCollisionHelper.GetParentMirrorSigns(this);

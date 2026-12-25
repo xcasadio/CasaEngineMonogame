@@ -74,7 +74,7 @@ public sealed class SteeringWallComponent : EntityComponent, ISteeringWallProvid
         var point = new Vector3(localPoint, 0.0f);
         var matrix = Owner.RootComponent.PhysicsWorldMatrix;
 
-        // Under a mirroring parent the body of a collision root has its own turn and mirrored fixtures (ADR-0460).
+        // Under a mirroring parent the body of a collision root has its own turn and mirrored fixtures (ADR-0461).
         if (Owner.RootComponent is PhysicsBaseComponent { Bodies.Count: > 0 } physics
             && SpriteCollisionHelper.HasMirroringParent(physics))
         {

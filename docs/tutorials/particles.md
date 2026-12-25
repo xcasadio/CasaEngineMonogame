@@ -135,7 +135,7 @@ Part A, a capture 1.5 s after the start (1024x768): the fire is the yellow and o
 
 ![The Particle system demo 1.5 seconds after the start: sparks and dust trail at the left, the fire flame at the centre, the smoke puff at the right edge](../images/tutorials/particles-demo.png)
 
-Part B, the capture after step 8 (the preset just opened, before any edit), taken with `--create-particle-preset fire` and `--screenshot-out` on a temporary copy of the sample. It shows the tab `FireLoop`, the System Overview, the preview paused on the first visible particle (a magenta and white square: the preset has no texture, and the particle is at its birth step, where it still has the white start colour and not yet the gradient), and the Inspector with its metrics and the group `1. Fire Loop`.
+Part B, the capture after step 8 (the preset just opened, before any edit), taken with `--create-particle-preset fire` and `--screenshot-out` on a temporary copy of the sample. It shows the tab `FireLoop`, the System Overview, the preview paused on the first visible particle (a small dim square, with the magenta and white of the fallback texture, since the preset has no texture: the gradient starts at opacity 0, so the particle shows nothing at the step of its birth and is still almost transparent at the next one), and the Inspector with its metrics and the group `1. Fire Loop`.
 
 ![The FireLoop effect just created from the Fire Loop preset: playback buttons, preview paused on the first particle drawn with the fallback texture, Particle Inspector with metrics and the group 1. Fire Loop](../images/tutorials/particles-fire-preset-document.png)
 

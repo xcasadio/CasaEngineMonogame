@@ -1,4 +1,4 @@
-# ADR-0460: A mirroring parent mirrors the fixtures of a collision component
+# ADR-0461: A mirroring parent mirrors the fixtures of a collision component
 
 - **Status**: Accepted
 - **Date**: 2026-12-25

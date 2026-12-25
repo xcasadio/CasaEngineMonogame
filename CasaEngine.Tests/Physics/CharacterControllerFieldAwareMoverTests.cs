@@ -129,7 +129,7 @@ public class CharacterControllerFieldAwareMoverTests
     }
 
     // The footprint takes the fixture offset where the body has it: under a root mirrored on X, the box of a fixture
-    // authored 20 ahead stands 20 behind the root (ADR-0460).
+    // authored 20 ahead stands 20 behind the root (ADR-0461).
     [Fact]
     public void MoveThenUpdate_UnderAMirroredRoot_TheFootprintIsOnTheSideOfTheBody()
     {

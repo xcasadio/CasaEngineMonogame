@@ -18,7 +18,7 @@ namespace CasaEngine.Tests.Physics;
 
 /// <summary>
 /// Under a mirroring parent, the body of a collision component is where its drawn matrix puts its fixtures: their offset and
-/// their turn are mirrored by the parents too, and the body does not turn the other way (ADR-0460).
+/// their turn are mirrored by the parents too, and the body does not turn the other way (ADR-0461).
 /// </summary>
 public sealed class MirroredParentCollisionComponentTests
 {

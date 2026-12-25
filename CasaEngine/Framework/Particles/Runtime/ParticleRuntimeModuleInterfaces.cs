@@ -131,13 +131,10 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         particle.InitialVelocity = direction * speed;
         particle.Velocity = particle.InitialVelocity;
         particle.StartSize = size;
-        particle.Size = size;
         particle.Rotation = MathHelper.ToRadians(_definition.Initial.Rotation.Sample(ref random));
         particle.AngularVelocity = MathHelper.ToRadians(_definition.Initial.AngularVelocity.Sample(ref random));
         particle.StartColor = startColor;
-        particle.Color = startColor;
-        particle.ColorIntensity = _definition.Initial.StartColor.EvaluateIntensity(0.0f);
-        particle.Alpha = startColor.A / 255.0f;
+        ApplyLifetimeCurves(ref particle, 0.0f);
 
         ParticleFlipbookModule flipbook = _definition.Renderer.Flipbook;
         particle.FlipbookStartFrame = flipbook != null && flipbook.RandomStartFrame
@@ -328,12 +325,22 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         }
 
         particle.Rotation += particle.AngularVelocity * elapsedSeconds;
-        particle.Size = particle.StartSize * _definition.Simulation.SizeOverLifetime.Evaluate(normalizedLifetime);
-        particle.Color = MultiplyColors(particle.StartColor, _definition.Simulation.ColorOverLifetime.Evaluate(normalizedLifetime));
-        particle.ColorIntensity = _definition.Initial.StartColor.EvaluateIntensity(0.0f)
-            * _definition.Simulation.ColorOverLifetime.EvaluateIntensity(normalizedLifetime);
-        particle.Alpha = (particle.Color.A / 255.0f) * _definition.Simulation.AlphaOverLifetime.Evaluate(normalizedLifetime);
+        ApplyLifetimeCurves(ref particle, normalizedLifetime);
         return true;
+    }
+
+    /// <summary>
+    /// The size, the colour, the intensity and the opacity of a particle at a relative age: its start values times its curves. A birth
+    /// (age 0) and an update both read them here (ADR-0460).
+    /// </summary>
+    private void ApplyLifetimeCurves(ref Particle particle, float normalizedLifetime)
+    {
+        ParticleSimulationModule simulation = _definition.Simulation;
+        particle.Size = particle.StartSize * simulation.SizeOverLifetime.Evaluate(normalizedLifetime);
+        particle.Color = MultiplyColors(particle.StartColor, simulation.ColorOverLifetime.Evaluate(normalizedLifetime));
+        particle.ColorIntensity = _definition.Initial.StartColor.EvaluateIntensity(0.0f)
+            * simulation.ColorOverLifetime.EvaluateIntensity(normalizedLifetime);
+        particle.Alpha = (particle.Color.A / 255.0f) * simulation.AlphaOverLifetime.Evaluate(normalizedLifetime);
     }
 
     private static bool MoveAgainstGround(ref Particle particle, ParticleGroundCollisionModule collision, float elapsedSeconds,

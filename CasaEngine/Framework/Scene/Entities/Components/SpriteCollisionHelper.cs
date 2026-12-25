@@ -199,7 +199,7 @@ public static class SpriteCollisionHelper
     /// <summary>
     /// The turn of a component as the mirrors the drawn matrix carries above it turn it, with no stretch: the rotations of
     /// the chain, each mirrored by the scales above it. Under parents scaled alike on the three axes it is the turn of the
-    /// drawn matrix, and unlike that matrix it can be read back into a local rotation under any scale (ADR-0460).
+    /// drawn matrix, and unlike that matrix it can be read back into a local rotation under any scale (ADR-0461).
     /// </summary>
     internal static Matrix GetMirroredOrientation(SceneComponent component)
     {

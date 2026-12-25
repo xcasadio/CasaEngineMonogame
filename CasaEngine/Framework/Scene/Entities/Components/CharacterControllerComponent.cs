@@ -1075,7 +1075,7 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         out float footUpOffset,
         out Vector3 fixtureOffsetFromRoot)
     {
-        // The offset is mirrored as that of the body is (ADR-0460).
+        // The offset is mirrored as that of the body is (ADR-0461).
         fixtureOffsetFromRoot = (collisionComponent.Position - rootComponent.Position)
             + fixture.LocalPosition * collisionComponent.BodyMirrorSigns;
         var worldFixtureCenter = rootComponent.Position + fixtureOffsetFromRoot;

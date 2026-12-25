@@ -27,7 +27,7 @@ Deux limites d'ADR-0458, avec l'accord de l'auteur (2026-12-25) :
 - Editor: aucun.
 - Architecture: `docs/architecture/physics-and-collision.md`.
 - Tutorials: aucun.
-- ADR: ADR-0460, limites d'ADR-0458.
+- ADR: ADR-0461, limites d'ADR-0458.
 - Screenshots: aucune.
 - Examples: aucun.
 - Documentation validation: `openspec validate --all`, contrôle des liens et des index.
