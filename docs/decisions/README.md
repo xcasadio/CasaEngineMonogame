@@ -477,7 +477,9 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0491](0491-navigation-and-steering-components-save-their-settings.md) | Navigation and steering components save their settings | Accepted | 2026-12-25 |
 | [ADR-0492](0492-each-model-has-its-own-skeleton-and-clips.md) | Each model has its own skeleton and clips | Accepted | 2026-12-25 |
 | [ADR-0493](0493-window-without-focus-gets-no-mouse.md) | A window without the focus gets no mouse input | Accepted | 2026-12-25 |
+| [ADR-0495](0495-a-root-motion-delta-is-given-in-the-frame-of-the-character.md) | A root motion delta is given in the frame of the character | Accepted | 2026-12-25 |
 | [ADR-0498](0498-remove-the-unused-draw-directly.md) | Remove the unused DrawDirectly of the sprite renderer | Accepted | 2026-12-25 |
+| [ADR-0499](0499-a-dynamic-body-pose-is-written-again-after-the-step.md) | The pose of a dynamic body is written again after the physics step | Accepted | 2026-12-25 |
 | [ADR-0500](0500-a-bad-value-in-a-data-file-is-named-refused-only-when-it-has-no-meaning.md) | A bad value in a data file is named, and refused only when the object has no meaning without it | Accepted | 2026-12-25 |
 | [ADR-0501](0501-the-world-delivers-the-delayed-messages-of-its-bus.md) | The world delivers the delayed messages of its bus | Accepted | 2026-12-25 |
 | [ADR-0502](0502-the-unused-back-buffer-presenter-is-removed.md) | The unused back buffer presenter is removed | Accepted | 2026-12-25 |

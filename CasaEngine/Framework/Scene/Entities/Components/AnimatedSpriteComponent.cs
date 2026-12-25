@@ -755,6 +755,16 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         IsBoundingBoxDirty = true;
     }
 
+    internal override void OnMovedByPhysics()
+    {
+        base.OnMovedByPhysics();
+
+        if (Owner.World.ExecutionPolicy.UpdateAnimatedSprites)
+        {
+            UpdateActiveCollisionBodyTransforms(refreshAabb: true);
+        }
+    }
+
     /// <summary>
     /// Activates the collision fixture set of the current animation time. The bodies of a set are built
     /// once and pooled: a keyframe change removes the outgoing bodies from the world and re-adds the

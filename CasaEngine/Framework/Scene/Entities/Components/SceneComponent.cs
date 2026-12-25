@@ -1113,16 +1113,29 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         }
     }
 
-    public override void Update(float elapsedTime)
-    {
-        base.Update(elapsedTime);
+    /// <summary>The number of the pass of <c>World.ApplySteppedBodyPoses</c> that last moved this component (ADR-0499).</summary>
+    internal int PhysicsPoseStamp { get; set; }
 
+    /// <summary>
+    /// The write of a dynamic body moved this component after the update of the world: what it derived from its place in
+    /// <see cref="Update"/> is derived again (ADR-0499). Called before the children.
+    /// </summary>
+    internal virtual void OnMovedByPhysics() => RefreshWorldMatrixCache();
+
+    private void RefreshWorldMatrixCache()
+    {
         if (_lastWorldMatrix != WorldMatrixWithScale)
         {
             _lastWorldMatrix = WorldMatrixWithScale;
             _lastWorldInvertTransposeMatrix = _lastWorldMatrix.Invert().Transpose();
             IsBoundingBoxDirty = true;
         }
+    }
+
+    public override void Update(float elapsedTime)
+    {
+        base.Update(elapsedTime);
+        RefreshWorldMatrixCache();
 
         for (int i = 0; i < Children.Count; i++)
         {

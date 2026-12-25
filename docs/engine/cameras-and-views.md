@@ -1,7 +1,7 @@
 # Cameras and views
 
 > **Status:** Implemented
-> **Verified against:** `766750000`; the four view limit of the automatic layout against `e1068fa70` + this change; the requested size of a scaled render target against `5a30348af` + this change; the camera loading messages against `93c5daebf` + this change; the removal of the back buffer presenter against `d71e1d9a5` + this change; the refresh of the debug overlay text against `9bea60fa0` + this change
+> **Verified against:** `766750000`; the four view limit of the automatic layout against `e1068fa70` + this change; the requested size of a scaled render target against `5a30348af` + this change; the camera loading messages against `93c5daebf` + this change; the removal of the back buffer presenter against `d71e1d9a5` + this change; the refresh of the debug overlay text against `9bea60fa0` + this change; the pose written after the physics step against `b2e46af06` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** Entry point of the camera and view system: the camera components, the camera behaviours and tracks, the `RenderView` and its `ViewManager`, split screen, render to a texture, the virtual resolution, the presenters and the debug overlay; it links the detailed pages instead of repeating them.
 > **Code:** `CasaEngine/Framework/Scene/Cameras/`, `CasaEngine/Framework/Scene/Entities/Components/CameraComponent.cs`, `Camera2dComponent.cs`, `PerspectiveCameraComponent.cs`, `OrbitCameraComponent.cs`, `Follow2dCameraComponent.cs`, `CameraTrackComponent.cs`, `CasaEngine/Framework/Rendering/RenderView.cs`, `ViewManager.cs`, `ViewDefinition.cs`, `SplitScreenLayout.cs`, `RenderTargetSurface.cs`, `RenderTargetPool.cs`, `VirtualResolutionLayout.cs`, `VirtualResolutionPresenter.cs`, `DebugOverlay.cs`, `PixelPerfectDiagnostics.cs`, `CasaEngine/Framework/Application/DefaultRuntimeViewBootstrapper.cs`, `VirtualResolutionRuntime.cs`
@@ -33,6 +33,7 @@ This page is the entry point. The detailed pages are [perspective-camera-compone
 - A camera that stops being active (`OnDisable`) tells its world. The game manager then moves the views of the game (`GameManager.GameViews`) that looked through it to the first active camera of the world (ADR-0260, [decision](../decisions/0260-a-view-keeps-an-active-camera.md)). It does this once, after the whole update, and logs one warning when the world has no active camera (the view keeps its camera).
 - Shakes of a perspective camera: an additive offset of its view, see [Camera shakes](#camera-shakes-adr-0417).
 - Behaviours: orbit, 2D follow, camera track. See [camera-behaviour-components.md](camera-behaviour-components.md). The viewport navigation of the editor (`ViewportCameraNavigation`) is shared with `ScriptArcBallCamera` (ADR-0089).
+- A camera that follows an entity driven by a dynamic body (2D follow, a camera track with a follow, a camera shot) shows it at the same instant: it is applied again after the physics step, once per frame for dead zones and damping ([ADR-0499](../decisions/0499-a-dynamic-body-pose-is-written-again-after-the-step.md)).
 
 ### Camera shakes (ADR-0417)
 

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using CasaEngine.Core.Logging;
 using CasaEngine.Core.Serialization;
+using CasaEngine.Framework.Scene.World;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 
@@ -16,9 +17,13 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// <see cref="Camera2dComponent"/> as well as a perspective camera, both being posed by their transform (ADR-0150).
 /// </summary>
 [DisplayName("Follow Camera 2d")]
-public class Follow2dCameraComponent : EntityComponent
+public class Follow2dCameraComponent : EntityComponent, IPhysicsPoseFollower
 {
     private bool _missingTargetReported;
+
+    // Where the camera was before the follow step of this update, and where that step left it (ADR-0499).
+    private Vector3 _beforeFollow;
+    private Vector3 _afterFollow;
 
     /// <summary>Name of the entity of the world to follow. Used when <see cref="Target"/> is not set by code.</summary>
     [SerializedProperty("target_entity_name")]
@@ -76,14 +81,41 @@ public class Follow2dCameraComponent : EntityComponent
         }
 
         CameraComponent camera = Owner?.GetComponent<CameraComponent>();
-        SceneComponent targetRoot = Target?.RootComponent;
-        if (camera == null || targetRoot == null)
+        if (camera == null || Target?.RootComponent == null)
         {
             return;
         }
 
-        Vector3 targetPosition = targetRoot.Position;
-        Vector3 position = camera.LocalPosition;
+        _beforeFollow = camera.LocalPosition;
+        Follow(camera, _beforeFollow);
+        _afterFollow = camera.LocalPosition;
+        Owner.World?.QueuePoseFollower(this);
+    }
+
+    // ADR-0499: the same follow step, from the same place, towards the target where the physics left it.
+    void IPhysicsPoseFollower.FollowPhysicsPose()
+    {
+        CameraComponent camera = Owner?.GetComponent<CameraComponent>();
+
+        // Only when the step moved this target; a camera something else moved since is left where it was put.
+        if (camera != null && Owner.World.WasMovedByStep(Target?.RootComponent) && camera.LocalPosition == _afterFollow)
+        {
+            Follow(camera, _beforeFollow);
+        }
+    }
+
+    void IPhysicsPoseFollower.OnShifted(IReadOnlySet<Entity> translated, Vector3 offset)
+    {
+        if (translated.Contains(Owner))
+        {
+            _beforeFollow += offset;
+            _afterFollow += offset;
+        }
+    }
+
+    private void Follow(CameraComponent camera, Vector3 position)
+    {
+        Vector3 targetPosition = Target.RootComponent.Position;
         Vector3 followed = position;
 
         followed.X = FollowAxis(position.X, targetPosition.X, DeadZone.X * 0.5f);
@@ -99,7 +131,7 @@ public class Follow2dCameraComponent : EntityComponent
             followed.Y = MathHelper.Clamp(followed.Y, Limits.Top, Limits.Bottom);
         }
 
-        if (followed != position)
+        if (followed != camera.LocalPosition)
         {
             camera.LocalPosition = followed;
         }

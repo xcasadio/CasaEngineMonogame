@@ -1,7 +1,7 @@
 # Cameras and views architecture
 
 > **Status:** Implemented
-> **Verified against:** `766750000`; the four view limit of the automatic layout against `e1068fa70` + this change; the requested size of a scaled render target against `5a30348af` + this change; the camera loading messages against `93c5daebf` + this change; the removal of the back buffer presenter against `d71e1d9a5` + this change; the refresh of the debug overlay text against `9bea60fa0` + this change; the list of presenters against `2c0093922` + this change
+> **Verified against:** `766750000`; the four view limit of the automatic layout against `e1068fa70` + this change; the requested size of a scaled render target against `5a30348af` + this change; the camera loading messages against `93c5daebf` + this change; the removal of the back buffer presenter against `d71e1d9a5` + this change; the refresh of the debug overlay text against `9bea60fa0` + this change; the list of presenters against `2c0093922` + this change; the pose written after the physics step against `b2e46af06` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How a world reaches a surface: the camera components, `RenderView`, `ViewManager`, surfaces and hosts, presenters, the render target pool, the default view pipeline, the composition of the UI, the virtual resolution runtime, and who owns and disposes each object.
 > **Code:** `CasaEngine/Framework/Rendering/` (`RenderView.cs`, `ViewManager.cs`, `ViewDefinition.cs`, `ViewId.cs`, `IRenderSurface.cs`, `BackBufferSurface.cs`, `RenderTargetSurface.cs`, `RenderTargetPool.cs`, `IViewHost.cs`, `BackBufferHost.cs`, `RenderTargetHost.cs`, `IViewPresenter.cs`, `VirtualResolutionPresenter.cs`, `TexturePresenter.cs`, `VirtualResolutionLayout.cs`, `SplitScreenLayout.cs`, `DefaultViewPipeline.cs`, `IViewRenderPipeline.cs`, `IScenePhaseViewPipeline.cs`, `IUICompositionService.cs`, `DefaultUICompositionService.cs`, `IPostUIOverlay.cs`, `DebugOverlay.cs`, `PixelPerfectDiagnostics.cs`, `GraphicsStateGuard.cs`), `CasaEngine/Framework/Scene/Cameras/`, `CasaEngine/Framework/Scene/Entities/Components/*Camera*.cs`, `CasaEngine/Framework/Application/` (`DefaultRuntimeViewBootstrapper.cs`, `VirtualResolutionRuntime.cs`, `ActiveCameraSearch.cs`, `GameManager.cs`, `CasaEngineGame.cs`)
@@ -122,6 +122,8 @@ flowchart TD
     A --> P3[components with DrawOrder from MeshComponent]
     P3 --> WU[window UI, ADR-0070]
 ```
+
+The physics steps after the update of the world, in `PhysicsSystemComponent`, a game component. When a dynamic body moved, `World.ApplySteppedBodyPoses` writes its entity again, then `Follow2dCameraComponent`, a following `CameraTrackComponent` and a following camera shot whose own target was moved redo their step of the frame, from the state they started it with, so the camera and its target are drawn at the same instant (not for a camera drawn through a render interpolation clock: its captured pose dates from before the step, one step more behind a dynamic target off that clock; `ShiftEntities` shifts what is redone with the group) ([ADR-0499](../decisions/0499-a-dynamic-body-pose-is-written-again-after-the-step.md)). A camera attached to an entity follows it through the transform hierarchy and needs nothing. `OrbitCameraComponent` orbits a point the game sets, and camera shakes depend on time only.
 
 Inside `RenderPipeline.Render(views, dt)` (`RenderPipeline.cs`):
 
@@ -261,6 +263,7 @@ No thread, task or lock is used in the files of this system. `ViewId.Next` uses 
 - [ADR-0054](../decisions/0054-mgui-clip-rectangles-are-local-to-the-view.md): UI clip rectangles are local to the view.
 - [ADR-0070](../decisions/0070-view-layout-area-and-window-ui.md): the layout area and the window-level UI.
 - [ADR-0087](../decisions/0087-a-world-declares-its-design-resolution-and-may-render-into-a-buffer.md): a world declares its resolution and may render into a buffer.
+- [ADR-0499](../decisions/0499-a-dynamic-body-pose-is-written-again-after-the-step.md): cameras that follow are applied again after the physics step.
 - [ADR-0089](../decisions/0089-viewport-camera-navigation-follows-unreal.md): the viewport navigation.
 - [ADR-0095](../decisions/0095-3d-camera-keeps-its-vertical-field-of-view.md): the vertical field of view.
 - [ADR-0105](../decisions/0105-the-linear-hdr-pipeline-renders-the-scene-into-a-pooled-hdr-target-and-tonemaps-before-the-ui.md): the HDR scene phase and the UI after it.

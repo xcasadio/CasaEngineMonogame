@@ -65,6 +65,12 @@ public class RenderProjectionComponent : SceneComponent, IEntityPolicyDefaultsPr
         base.Update(elapsedTime);
     }
 
+    internal override void OnMovedByPhysics()
+    {
+        UpdateProjection();
+        base.OnMovedByPhysics();
+    }
+
     /// <summary>
     /// Places this component so that its world position is the render position derived from the logical
     /// position of the entity root.

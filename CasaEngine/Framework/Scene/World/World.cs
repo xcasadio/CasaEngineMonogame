@@ -50,6 +50,13 @@ public sealed class World : ObjectBase
     // ADR-0412: the entities whose pose is in the frame of the camera of each view. They have no place in the world, so they are
     // never in the spatial index and every view draws them.
     private readonly List<Entity> _viewEntities = new();
+
+    // ADR-0499: what the update of this frame left to do once the physics has stepped. Emptied by ApplySteppedBodyPoses.
+    private readonly List<PhysicsBaseComponent> _dynamicPoseWrites = new();
+    private readonly List<PhysicsBaseComponent> _unorderedPoseWrites = new();
+    private int[] _poseDepthSlots = new int[8];
+    private readonly List<IPhysicsPoseFollower> _poseFollowers = new();
+    private int _poseStamp;
     private Vector3[] _warpCullingCorners;
     // The entities found in the volume of the shadow map, and those already drawn; kept and cleared, so no draw allocates.
     private readonly List<Entity> _shadowCandidates = new();
@@ -629,6 +636,11 @@ public sealed class World : ObjectBase
         }
 
         RuntimeSystems.CharacterMotion.ShiftMoveToRequests(translated, offset);
+
+        for (int i = 0; i < _poseFollowers.Count; i++)
+        {
+            _poseFollowers[i].OnShifted(translated, offset);
+        }
     }
 
     private static void CollectWithDescendants(Entity entity, HashSet<Entity> set)
@@ -1227,9 +1239,171 @@ public sealed class World : ObjectBase
         ApplyPendingEntityShifts();
     }
 
+    /// <summary>A dynamic component updated in this frame: its pose is written again after the step (ADR-0499).</summary>
+    internal void QueueDynamicPoseWrite(PhysicsBaseComponent component) => _dynamicPoseWrites.Add(component);
+
+    /// <summary>
+    /// Something posed from an entity in this frame, to be posed again if a dynamic body moves in the step (ADR-0499). Followers
+    /// are applied in the order they were first queued.
+    /// </summary>
+    internal void QueuePoseFollower(IPhysicsPoseFollower follower)
+    {
+        if (!_poseFollowers.Contains(follower))
+        {
+            _poseFollowers.Add(follower);
+        }
+    }
+
+    /// <summary>True when the last <see cref="ApplySteppedBodyPoses"/> moved this component (ADR-0499).</summary>
+    internal bool WasMovedByStep(SceneComponent component) => component != null && component.PhysicsPoseStamp == _poseStamp;
+
+    /// <summary>
+    /// Writes the pose of the dynamic bodies to their entities after the step of the physics, so that the frame that is drawn
+    /// shows what the physics holds: what hangs under a written component derives its values again, those entities are moved
+    /// in the spatial index and the followers are applied again (ADR-0499). Does nothing when nothing moved. Allocates nothing.
+    /// </summary>
+    internal void ApplySteppedBodyPoses()
+    {
+        bool moved = false;
+        _poseStamp++;
+        SortPoseWritesByDepth();
+        for (int i = 0; i < _dynamicPoseWrites.Count; i++)
+        {
+            var component = _dynamicPoseWrites[i];
+            if (component.Owner?.World != this || !component.WriteSteppedBodyPose())
+            {
+                continue;
+            }
+
+            moved = true;
+            var entity = component.Owner;
+            MoveSubtree(component.Parent);
+            MoveChildEntitiesUnder(entity, component.Parent);
+            while (entity.Parent != null)
+            {
+                entity = entity.Parent;
+            }
+
+            if (EntityPolicyResolver.ResolveRuntimePolicies(entity).UsesDynamicSpatialMaintenance
+                && !entity.AreSpatialBoundsHeld && IsBoundingBoxDirty(entity) && !IsViewEntity(entity))
+            {
+                SetSpatialBounds(entity, entity.GetBoundingBox());
+            }
+        }
+
+        _dynamicPoseWrites.Clear();
+
+        if (moved)
+        {
+            SpatialServices.WorldIndex.ApplyPendingMoves();
+            for (int i = 0; i < _poseFollowers.Count; i++)
+            {
+                _poseFollowers[i].FollowPhysicsPose();
+            }
+        }
+
+        _poseFollowers.Clear();
+    }
+
+    // Counting sort by depth: stable and linear, and its buffers only grow. A queue already in order, the usual case, is left
+    // as it is.
+    private void SortPoseWritesByDepth()
+    {
+        int count = _dynamicPoseWrites.Count;
+        int maxDepth = 0;
+        int previousDepth = 0;
+        bool ordered = true;
+        for (int i = 0; i < count; i++)
+        {
+            var component = _dynamicPoseWrites[i];
+            int depth = 0;
+            for (var parent = component.SpatialParent; parent != null; parent = parent.SpatialParent)
+            {
+                depth++;
+            }
+
+            component.PoseDepth = depth;
+            ordered &= depth >= previousDepth;
+            previousDepth = depth;
+            maxDepth = Math.Max(maxDepth, depth);
+        }
+
+        if (ordered)
+        {
+            return;
+        }
+
+        if (_poseDepthSlots.Length <= maxDepth)
+        {
+            _poseDepthSlots = new int[Math.Max(maxDepth + 1, _poseDepthSlots.Length * 2)];
+        }
+
+        Array.Clear(_poseDepthSlots, 0, maxDepth + 1);
+        for (int i = 0; i < count; i++)
+        {
+            _poseDepthSlots[_dynamicPoseWrites[i].PoseDepth]++;
+        }
+
+        // From the number of components of each depth to the first slot of that depth.
+        int start = 0;
+        for (int depth = 0; depth <= maxDepth; depth++)
+        {
+            int ofDepth = _poseDepthSlots[depth];
+            _poseDepthSlots[depth] = start;
+            start += ofDepth;
+        }
+
+        _unorderedPoseWrites.AddRange(_dynamicPoseWrites);
+        for (int i = 0; i < count; i++)
+        {
+            var component = _unorderedPoseWrites[i];
+            _dynamicPoseWrites[_poseDepthSlots[component.PoseDepth]++] = component;
+        }
+
+        _unorderedPoseWrites.Clear();
+    }
+
+    private void MoveSubtree(SceneComponent component)
+    {
+        if (!component.IsActiveInWorld)
+        {
+            return;
+        }
+
+        component.PhysicsPoseStamp = _poseStamp;
+        component.OnMovedByPhysics();
+        for (int i = 0; i < component.Children.Count; i++)
+        {
+            MoveSubtree(component.Children[i]);
+        }
+    }
+
+    // The child entities that hang under the moved component, and theirs.
+    private void MoveChildEntitiesUnder(Entity entity, SceneComponent moved)
+    {
+        var children = entity.ChildList;
+        for (int i = 0; i < children.Count; i++)
+        {
+            var child = children[i];
+            var attachment = child.ParentSpaceComponent;
+            while (attachment != null && attachment != moved)
+            {
+                attachment = attachment.Parent;
+            }
+
+            if (attachment == moved && child.RootComponent != null)
+            {
+                MoveSubtree(child.RootComponent);
+                MoveChildEntitiesUnder(child, child.RootComponent);
+            }
+        }
+    }
+
     private void UpdateBody(FrameTime frameTime)
     {
         UpdateSequence++;
+        _dynamicPoseWrites.Clear();
+        _poseFollowers.Clear();
 
         float elapsedTime = frameTime.DeltaTime;
         if (float.IsFinite(elapsedTime) && elapsedTime > 0.0f)
