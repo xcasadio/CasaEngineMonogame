@@ -11,8 +11,6 @@ namespace CasaEngine.EditorServices;
 /// </summary>
 public sealed record ModelReimportTarget(Guid SourceId, Guid ModelId, bool IsRigged, bool HasRecord, string? Refusal)
 {
-    private static readonly string[] SourceExtensions = [".gltf", ".glb", ".fbx", ".dae", ".obj"];
-
     /// <summary>Null for a file that is neither a model nor the source of one.</summary>
     public static ModelReimportTarget? Find(string fullPath)
     {
@@ -32,7 +30,7 @@ public sealed record ModelReimportTarget(Guid SourceId, Guid ModelId, bool IsRig
         string extension = Path.GetExtension(entry.FileName);
         bool isStatic = Is(extension, Constants.FileNameExtensions.StaticModel);
         bool isModel = isStatic || Is(extension, Constants.FileNameExtensions.Model);
-        if (!isModel && !SourceExtensions.Contains(extension, StringComparer.OrdinalIgnoreCase))
+        if (!isModel && !EditorAssetImportService.IsModelSource(entry.FileName))
         {
             return null;
         }
@@ -91,13 +89,12 @@ public sealed record ModelReimportTarget(Guid SourceId, Guid ModelId, bool IsRig
         var sources = !Directory.Exists(directory)
             ? new List<AssetInfo>()
             : Directory.EnumerateFiles(directory)
-                .Where(path => SourceExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase)
-                    && Is(Path.GetFileNameWithoutExtension(path), stem))
+                .Where(path => Is(Path.GetFileNameWithoutExtension(path), stem) && EditorAssetImportService.IsModelSource(path))
                 .Select(path => AssetCatalog.GetByFileName(Path.GetRelativePath(projectDirectory, path)))
                 .Where(entry => entry != null && records.All(record => record.SourceId != entry.Id))
                 .Select(entry => entry!)
                 .ToList();
-        if (geometry != null && SourceExtensions.Contains(Path.GetExtension(geometry.FileName), StringComparer.OrdinalIgnoreCase))
+        if (geometry != null && EditorAssetImportService.IsModelSource(geometry.FileName))
         {
             if (!Is(Path.GetExtension(geometry.FileName), ".glb"))
             {
