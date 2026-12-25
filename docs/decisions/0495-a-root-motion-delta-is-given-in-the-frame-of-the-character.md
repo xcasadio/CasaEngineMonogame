@@ -26,7 +26,8 @@ consumers apply both to a component:
 - The frame of the character is the frame of the model when the playback starts (`Play`, `PlayGraph`, `Stop`). `Seek` moves the clip
   and not the character: the move goes on from the way the character faces.
 - With this rule the character has the posture and the path of the clip read without extraction: in the preview, in the demo and
-  through the bridge, whatever the orientation it starts with, over a loop, a cross-fade and a layer.
+  through the bridge, whatever the orientation it starts with, over a loop, a cross-fade, an inertialized transition and a layer.
+- An inertialized transition starts from the sampled root, not from the bind transform that `Apply` leaves in the output pose.
 - The bridge turns the move by the orientation of the entity. With `ApplyRotation = false` the entity keeps its orientation and the
   move goes the way it faces: an arc is walked straight ahead.
 

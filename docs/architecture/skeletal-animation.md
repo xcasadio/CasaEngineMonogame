@@ -134,7 +134,7 @@ sequenceDiagram
 1. Advance every layer state (`AnimationLayer.Update`).
 2. `EvaluateStateTransition(elapsed, forced: false)`: advance the current state; with no target, sample it into `OutputPose`; with a target, advance it, add to the transition clock, then either `EvaluateInertializedTransition` or sample both clips, preserve the root velocity if asked, and blend with the eased weight.
 3. `ApplyLayers`, then `DispatchAnimationEvents` for the current state, then the collection of the finished and looped signals, then `UpdateRootMotionDelta` (which removes the root from the pose in `Apply` mode), then the promotion if the transition is complete.
-4. `CaptureOutputPoseHistory`.
+4. `CaptureOutputPoseHistory`: the history keeps the sampled root, also when `Apply` has put the root of the output pose back to its bind transform, so an inertialized transition starts from the clip in both modes.
 5. `RaisePendingSignals`: looped first (once per turn), then finished, then the finished signal of a promoted target.
 
 In graph mode: advance the root node and the graph clock if `_graphPlaying`, advance every layer state, evaluate the graph, `ApplyLayers`, `UpdateRootMotionDelta`, `CaptureOutputPoseHistory`, and return. Two things the state path does are absent: no clip event is dispatched (D3) and no signal is collected. The clip preview of the editor takes this path for every clip, and computes the last event crossed from the time of its clip node. `Advance` is the same two paths without the pause gate, layers included (`AnimationLayer.AdvanceForced`). `DriveCurrentState` applies the layers without advancing them.

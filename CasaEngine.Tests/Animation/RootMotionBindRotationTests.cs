@@ -26,6 +26,7 @@ public sealed class RootMotionBindRotationTests
         Once,
         Loop,
         CrossFade,
+        Inertialize,
         Layer,
     }
 
@@ -230,9 +231,13 @@ public sealed class RootMotionBindRotationTests
 
     private static void StartTransition(RiggedModel model, Playback playback, AnimationController controller)
     {
-        if (playback == Playback.CrossFade)
+        if (playback is Playback.CrossFade or Playback.Inertialize)
         {
-            controller.CrossFade(new AnimationClip("Still", model.SkeletonDefinition, [], 1f), 0.4f);
+            var settings = new AnimationCrossFadeSettings
+            {
+                TransitionMode = playback == Playback.Inertialize ? AnimationTransitionMode.Inertialize : AnimationTransitionMode.CrossFade,
+            };
+            controller.CrossFade(new AnimationClip("Still", model.SkeletonDefinition, [], 1f), 0.4f, settings);
         }
     }
 

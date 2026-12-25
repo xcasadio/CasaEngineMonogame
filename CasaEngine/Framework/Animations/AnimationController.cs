@@ -955,12 +955,20 @@ public sealed class AnimationController
     /// (P-2 to P-1) used for that estimate. Called once per frame at the end of every
     /// <see cref="Update"/>/<see cref="Advance"/> call (and, with a zero duration, whenever
     /// <see cref="OutputPose"/> is set discontinuously by <see cref="Play"/>, <see cref="PlayGraph"/>,
-    /// <see cref="Stop"/> or <see cref="Seek"/>) so it is never allocated per-frame.
+    /// <see cref="Stop"/> or <see cref="Seek"/>) so it is never allocated per-frame. The root is the sampled one, also
+    /// when <see cref="RootMotionMode.Apply"/> has put it back to its bind transform in <see cref="OutputPose"/>: the
+    /// transition starts from the clip in both modes.
     /// </summary>
     private void CaptureOutputPoseHistory(float elapsedSeconds)
     {
         _prePreviousOutputPose.CopyFrom(_previousOutputPose);
         _previousOutputPose.CopyFrom(OutputPose);
+        if (RootMotionMode == RootMotionMode.Apply && RootJointIndex >= 0 && RootJointIndex < _previousOutputPose.Count)
+        {
+            _previousOutputPose.SetTransformDirect(RootJointIndex, _previousSampledRootTransform);
+            _previousOutputPose.MarkDirtyFrom(RootJointIndex);
+        }
+
         _lastFrameDeltaSeconds = elapsedSeconds;
     }
 
