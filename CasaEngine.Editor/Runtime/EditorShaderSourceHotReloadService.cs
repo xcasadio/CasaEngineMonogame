@@ -14,6 +14,8 @@ internal sealed class EditorShaderSourceHotReloadService : IDisposable
     private readonly HostedEditorGameAdapter _editorRuntime;
     private readonly object _syncRoot = new();
     private readonly ShaderCompileLog _compileLog = new();
+    // The load into the runtime, which needs a game: the tests replace it.
+    private Func<string, byte[], ShaderHotReloadMetrics> _reloadBuiltInShader;
     private readonly HashSet<string> _pendingChangedRelativePaths = new(StringComparer.OrdinalIgnoreCase);
     private FileSystemWatcher _watcher;
     private ShaderDependencyIndex _dependencyIndex;
@@ -24,6 +26,7 @@ internal sealed class EditorShaderSourceHotReloadService : IDisposable
     public EditorShaderSourceHotReloadService(HostedEditorGameAdapter editorRuntime)
     {
         _editorRuntime = editorRuntime ?? throw new ArgumentNullException(nameof(editorRuntime));
+        _reloadBuiltInShader = _editorRuntime.ReloadBuiltInShader;
     }
 
     public void Reconfigure()
@@ -145,7 +148,7 @@ internal sealed class EditorShaderSourceHotReloadService : IDisposable
                 return;
             }
 
-            ShaderHotReloadMetrics hotReloadMetrics = _editorRuntime.ReloadBuiltInShader(descriptor.ContentName, compiledShader.ByteCode);
+            ShaderHotReloadMetrics hotReloadMetrics = _reloadBuiltInShader(descriptor.ContentName, compiledShader.ByteCode);
 
             // Only now that the runtime has loaded it: a refused shader throws above.
             _compileLog.Succeeded(descriptor.SourceRelativePath);

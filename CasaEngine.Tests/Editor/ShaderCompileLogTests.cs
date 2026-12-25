@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Runtime;
+using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Shaders;
 using Xunit;
@@ -213,6 +214,49 @@ public sealed class ShaderCompileLogTests
         {
             Directory.Delete(root, true);
         }
+    }
+
+    [Fact]
+    public void ARepairedBuiltInShader_IsToldOnce()
+    {
+        string root = Directory.CreateTempSubdirectory("casa-shader-log").FullName;
+        try
+        {
+            string relative = CasaEngine.Framework.Rendering.Shaders.BuiltInShaderCatalog.RuntimeShaders[3].SourceRelativePath;
+            string path = Path.Combine(root, relative);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            using var service = new EditorShaderSourceHotReloadService(
+                (HostedEditorGameAdapter)RuntimeHelpers.GetUninitializedObject(typeof(HostedEditorGameAdapter)));
+            Set(service, "_contentSourceRoot", root);
+            Set(service, "_reloadBuiltInShader", (Func<string, byte[], ShaderHotReloadMetrics>)((_, _) => default));
+
+            Save(path, BrokenEffect, 1);
+            Reload(service, relative);
+            Save(path, ValidEffect, 2);
+            Reload(service, relative);
+            Reload(service, relative);
+
+            Assert.Single(Logger.About(Path.GetFileName(path)), e => e.Message.Contains("compiles again"));
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Theory]
+    [InlineData("the shader is too big!", "the shader is too big!")]
+    [InlineData("why is this here?.", "why is this here?")]
+    [InlineData("the effect has no technique..", "the effect has no technique.")]
+    public void AMessage_EndsWithOnePunctuationMark(string output, string ending)
+    {
+        var log = new ShaderCompileLog();
+        string name = $"Tint{Guid.NewGuid():N}.fx";
+
+        log.Failed(name, 1, output, false);
+
+        var (_, message) = Assert.Single(Logger.About(name));
+        Assert.Equal($"Shader {name}: {ending} No valid version of this shader is available.", message);
     }
 
     [Fact]

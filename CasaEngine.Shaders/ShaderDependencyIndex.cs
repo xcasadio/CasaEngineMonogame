@@ -8,7 +8,7 @@ namespace CasaEngine.Shaders;
 public sealed class ShaderDependencyIndex
 {
     private static readonly Regex IncludeRegex = new(
-        "^\\s*#include\\s+[\"<](?<path>[^\">]+)[\">]",
+        "^\\s*(?:/\\*.*?\\*/\\s*)*#\\s*include\\s*[\"<](?<path>[^\">]+)[\">]",
         RegexOptions.Compiled);
 
     private readonly string _sourceRootDirectory;
@@ -52,7 +52,7 @@ public sealed class ShaderDependencyIndex
 
     /// <summary>
     /// The files that <paramref name="rootRelativePath"/> includes, directly or through another include, read from the
-    /// sources as they are now: relative to the source root, a file that does not exist included.
+    /// sources as they are now: relative to the source root without "." nor inner "..", a file that does not exist included.
     /// </summary>
     public IReadOnlyList<string> GetDependencies(string rootRelativePath)
     {
@@ -83,7 +83,7 @@ public sealed class ShaderDependencyIndex
         HashSet<string> destination,
         HashSet<string> visited)
     {
-        string normalizedCurrentPath = NormalizeRelativePath(currentRelativePath);
+        string normalizedCurrentPath = Reduce(currentRelativePath);
         if (!visited.Add(normalizedCurrentPath))
         {
             return;
@@ -101,7 +101,7 @@ public sealed class ShaderDependencyIndex
             string combinedIncludePath = string.IsNullOrEmpty(currentDirectory)
                 ? includePath
                 : Path.Combine(currentDirectory, includePath);
-            string normalizedIncludePath = NormalizeRelativePath(combinedIncludePath);
+            string normalizedIncludePath = Reduce(combinedIncludePath);
 
             if (!destination.Add(normalizedIncludePath))
             {
@@ -125,6 +125,11 @@ public sealed class ShaderDependencyIndex
             affectedRoots.Add(rootShaderRelativePath);
         }
     }
+
+    // One name per file, else a cycle of includes such as "../b/b.fxh" and "../a/a.fxh" makes a new path at every turn and
+    // overflows the stack. Path.GetFullPath stops at the drive root, so a path that leaves the source root has one name too.
+    private string Reduce(string relativePath)
+        => NormalizeRelativePath(Path.GetRelativePath(_sourceRootDirectory, GetFullPath(NormalizeRelativePath(relativePath))));
 
     private string GetFullPath(string relativePath)
     {

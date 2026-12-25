@@ -249,15 +249,7 @@ internal sealed class ProjectEffectSet : IDisposable
     {
         try
         {
-            IReadOnlyList<string> includes = new ShaderDependencyIndex(ProjectRoot, Array.Empty<string>()).GetDependencies(entry.SourceRelativePath);
-            var relative = new string[includes.Count];
-            for (int i = 0; i < includes.Count; i++)
-            {
-                // As the watcher names a file: without the "../" of an include.
-                relative[i] = Path.GetRelativePath(ProjectRoot, Path.GetFullPath(Path.Combine(ProjectRoot, includes[i]))).Replace('\\', '/');
-            }
-
-            return relative;
+            return new ShaderDependencyIndex(ProjectRoot, Array.Empty<string>()).GetDependencies(entry.SourceRelativePath);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

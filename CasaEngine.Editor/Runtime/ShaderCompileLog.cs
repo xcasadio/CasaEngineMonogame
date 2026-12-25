@@ -70,6 +70,12 @@ internal sealed class ShaderCompileLog
         return Regex.Replace(output, $@"^(?:Compile shader )?(?:(?:[A-Za-z]:)?[^:]*?{name}\s*:\s*)+", string.Empty, RegexOptions.IgnoreCase);
     }
 
+    private static string Sentence(string text)
+    {
+        text = text.TrimEnd('.');
+        return text.EndsWith('!') || text.EndsWith('?') ? text : text + ".";
+    }
+
     private static string Describe(string source, string compilerOutput)
     {
         string output = compilerOutput ?? string.Empty;
@@ -86,7 +92,7 @@ internal sealed class ShaderCompileLog
 
         if (first == null)
         {
-            return $"{source}: {WithoutSourcePath(source, output.ReplaceLineEndings(" ").Trim()).TrimEnd('.')}.";
+            return Sentence($"{source}: {WithoutSourcePath(source, output.ReplaceLineEndings(" ").Trim())}");
         }
 
         // The error may be in an include: name that file, not only the source that was compiled.
@@ -94,6 +100,6 @@ internal sealed class ShaderCompileLog
         string where = string.Equals(file, Path.GetFileName(source), StringComparison.OrdinalIgnoreCase)
             ? source
             : $"{source}, in {file}";
-        return $"{where} line {first.Groups["line"].Value}: {first.Groups["message"].Value.Trim().TrimEnd('.')}.";
+        return Sentence($"{where} line {first.Groups["line"].Value}: {first.Groups["message"].Value.Trim()}");
     }
 }

@@ -1,7 +1,7 @@
 # Material Hot Reload Flow
 
 > **Status:** Implemented
-> **Verified against:** `b254d97dd`; the texture holds of the material preview against `0db646e96` with the change that releases them; the platform and the ownership of the built-in shader reload against `25a917204` with the change that fixes them (not seen in the running editor); the errors in the Logs tab against `d40b934eb` with the change that fixes their review findings (tests, not seen in the running editor)
+> **Verified against:** `b254d97dd`; the texture holds of the material preview against `0db646e96` with the change that releases them; the platform and the ownership of the built-in shader reload against `25a917204` with the change that fixes them (not seen in the running editor); the errors in the Logs tab against `d40b934eb` with the change that fixes their review findings, include cycles included (tests, not seen in the running editor)
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** End-to-end path of a saved `.material` from the editor save event to the refreshed runtime views, the isolated preview path, and the separate shader source (`.fx` / `.fxh`) hot reload.
 > **Code:** `CasaEngine.Editor/GameEditor.cs`, `CasaEngine/Framework/Application/CasaEngineGame.cs`, `CasaEngine.Editor/Runtime/EditorShaderSourceHotReloadService.cs`, `CasaEngine.Editor/Controls/MaterialPreviewViewport.cs`
@@ -54,7 +54,7 @@ Current end-to-end hot reload path for material authoring changes.
 Shader sources have their own path, separate from the material one:
 
 1. `EditorShaderSourceHotReloadService` (created in `GameEditor.PresentLoadedProject`, polled each editor frame through `ProcessPendingChanges()`) watches `CasaEngine/Content/Shaders` with a `FileSystemWatcher` and queues `.fx` and `.fxh` changes. It is disabled, with a diagnostics line, when `CasaEngine/Content` cannot be found from the executable folder upwards.
-2. `ShaderDependencyIndex` (`CasaEngine.Shaders`) maps a changed include to the root shaders of `BuiltInShaderCatalog.RuntimeShaders` that depend on it.
+2. `ShaderDependencyIndex` (`CasaEngine.Shaders`) maps a changed include to the root shaders of `BuiltInShaderCatalog.RuntimeShaders` that depend on it. It reduces `.` and `..` in the paths, so a cycle of includes across folders ends.
 3. Each affected root is compiled with `ShaderCompiler.Compile` (`mgfxc` wrapper, platform `DesktopGL`, that of the editor). On a compiler error or empty bytecode, a warning goes to the editor diagnostics and the loaded effect is kept.
 
 4. `CasaEngineGame.ReloadBuiltInShader(contentName, byteCode)` builds an `Effect` and hands a clone to the consumer of that content name (mesh renderer, skinned mesh renderer, sprite renderer, render pipeline post-process effects, 3D line renderer), then invalidates all views if at least one consumer accepted it.
