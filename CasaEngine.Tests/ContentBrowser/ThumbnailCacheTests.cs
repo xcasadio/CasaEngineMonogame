@@ -39,6 +39,23 @@ public sealed class ThumbnailCacheTests : IDisposable
         Assert.True(cache.TryGetCached(third.FullPath, out _));
     }
 
+    [Fact]
+    public void Eviction_ReportsThePath_AndANewRequestRecreatesTheEntry()
+    {
+        using var cache = new ThumbnailCache(null, 64, maxEntries: 1);
+        var first = CreateTextureItem("first.png", Color.Red);
+        var second = CreateTextureItem("second.png", Color.Green);
+        var evicted = new List<string>();
+        cache.ThumbnailEvicted += evicted.Add;
+
+        _ = cache.GetOrRequest(first, null);
+        _ = cache.GetOrRequest(second, null);
+
+        Assert.Equal(first.FullPath, Assert.Single(evicted));
+        _ = cache.GetOrRequest(first, null);
+        Assert.True(cache.TryGetCached(first.FullPath, out _));
+    }
+
     [Theory]
     [InlineData("road.tga")]
     [InlineData("road.dds")]

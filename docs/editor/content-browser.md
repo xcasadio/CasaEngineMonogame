@@ -1,7 +1,7 @@
 # Content Browser
 
 > **Status:** Implemented
-> **Verified against:** `463c8f54e`; right-click in Details view and a failed move or copy and Delete on the root against `e249e3dc2 + this change`
+> **Verified against:** `463c8f54e`; right-click in Details view and a failed move or copy and Delete on the root and thumbnail eviction against `e249e3dc2 + this change`
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** The Content Browser panel: a folder tree and a grid or details list of the project files, search, the file and folder menus, file operations that the editor can undo, thumbnails, drag and drop out of the panel, and what opening a file does.
 > **Code:** `CasaEngine.Editor/Controls/ContentBrowserPanel.cs`, `CasaEngine.Editor/ContentBrowser/` (`ContentBrowserConfig`, `ContentBrowserItemQuery`, `ContentItemDisplay`, `Controls/ContentContextMenu`, `Controls/InlineRenameOverlay`, `Models/ContentItem`, `Services/FileOperationService`, `Services/ContentBrowserTrashService`, `Services/RestoredScreenReferences`, `Services/ThumbnailCache`, `Services/SpriteSceneThumbnailRenderer`, `Services/ParticleSceneThumbnailRenderer`, `Views/GridView`, `Views/DetailView`), `CasaEngine.Editor/Controls/AssetPreviewPanel.cs`, `CasaEngine.Editor/GameEditor.cs` (`GetOrCreateContentBrowserContent`, `OnContentBrowserFileOpened`, `TryOpenEditorAsset`, `TryOpenAssetPreview`)
@@ -263,7 +263,7 @@ These are defects of the code as read, described in the review [retrodoc-review-
 
 ### Thumbnails, preview and cost
 
-- The cache disposes a thumbnail texture when it leaves the 500-entry budget or is invalidated, while the card, the item and the tooltip may still hold it ([D4](../audits/retrodoc-review-content-browser.md)). The cache, its two offscreen renderers and the folder watcher are never disposed ([D14](../audits/retrodoc-review-content-browser.md)).
+- A thumbnail that leaves the 500-entry budget is first removed from its item, its card and its tooltip, which show the icon until they ask for it again; then its texture is released (`ThumbnailCache.ThumbnailEvicted`, not checked on screen). An invalidated thumbnail is released while a tooltip may still hold it ([D4](../audits/retrodoc-review-content-browser.md)). The cache, its two offscreen renderers and the folder watcher are never disposed ([D14](../audits/retrodoc-review-content-browser.md)).
 - Every operation rescans the whole project, and the write of the catalog under the watched folder makes the next update drop all thumbnails and rescan again. The sprite and particle thumbnails are rendered one request at a time, so they come back slowly ([D6](../audits/retrodoc-review-content-browser.md)).
 - Building a card, hovering it, and building a row of Details view allocate (textures, brushes, strings, tooltips); the Details view builds all its rows ([D12](../audits/retrodoc-review-content-browser.md)).
 - Opening a file that already has a preview tab keeps the old content: the file is read again but the tab does not change until it is closed ([D16](../audits/retrodoc-review-content-browser.md)).

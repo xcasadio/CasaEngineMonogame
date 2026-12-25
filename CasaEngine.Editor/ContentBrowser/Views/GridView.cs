@@ -48,7 +48,7 @@ public sealed class GridView : IContentView
             SetPreview(previewSelector(item), previewSize);
         }
 
-        private void SetPreview(Texture2D previewTexture, int previewSize)
+        public void SetPreview(Texture2D previewTexture, int previewSize)
         {
             if (previewTexture == null)
             {
@@ -305,6 +305,15 @@ public sealed class GridView : IContentView
 
         card.UpdatePresentation(item, _previewSelector, _previewSize);
         UpdateCardVisualState(item.FullPath);
+    }
+
+    /// <summary>Shows <paramref name="preview"/> on the card of <paramref name="item"/>, if it has one, without asking for its preview.</summary>
+    public void ShowPreview(ContentItem item, Texture2D preview)
+    {
+        if (item != null && _cardsByPath.TryGetValue(item.FullPath, out var card))
+        {
+            card.SetPreview(preview, _previewSize);
+        }
     }
 
     private MGElement GenerateCardElement(int index)

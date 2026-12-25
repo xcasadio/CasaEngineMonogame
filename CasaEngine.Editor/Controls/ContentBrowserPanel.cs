@@ -303,6 +303,7 @@ public class ContentBrowserPanel
             500,
             assetThumbnailRenderers);
         _thumbnailCache.ThumbnailReady += OnThumbnailReady;
+        _thumbnailCache.ThumbnailEvicted += OnThumbnailEvicted;
         _contextMenu = new ContentContextMenu(window);
         _inlineRenameOverlay = new InlineRenameOverlay(window);
         _fileOperationService.ErrorOccurred += OnFileOperationError;
@@ -2469,6 +2470,29 @@ public class ContentBrowserPanel
             foreach (var dimensionLabel in dimensionLabels)
             {
                 dimensionLabel.SetText($"Dimensions: {sourceSize.X} x {sourceSize.Y}", MGTextInvalidationMode.ReflowLocal);
+            }
+        }
+    }
+
+    //  The texture is about to be released: nothing may keep drawing it. The preview is requested again when the item is shown.
+    private void OnThumbnailEvicted(string path)
+    {
+        var item = _rootItem == null ? null : FindItemByPath(_rootItem, path);
+        if (item == null)
+        {
+            return;
+        }
+
+        item.Thumbnail = null;
+        var icon = GetIconForType(item.Type);
+        //  Not a refresh of the card: asking the cache again here would evict another entry, without end
+        _gridView?.ShowPreview(item, icon);
+
+        if (_tooltipPreviewImages.TryGetValue(path, out var previewImages))
+        {
+            foreach (var previewImage in previewImages)
+            {
+                previewImage.Source = icon == null ? null : new MGTextureData(EditorIcons.AsImage(icon)!);
             }
         }
     }
