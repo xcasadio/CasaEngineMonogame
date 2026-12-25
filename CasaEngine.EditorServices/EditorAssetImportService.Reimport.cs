@@ -6,7 +6,6 @@ using CasaEngine.Framework.Rendering.Models;
 using Microsoft.Xna.Framework.Graphics;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using System.Security.Cryptography;
 using System.Text;
 
 namespace CasaEngine.EditorServices;
@@ -196,6 +195,50 @@ public static partial class EditorAssetImportService
 
         // ---- files ----
 
+        // Whether the record says the import made the file of this asset.
+        protected bool Made(Guid assetId) => _record?.Products.Any(product => product.AssetId == assetId && product.Created) == true;
+
+        // For a file that is the model itself: without a record nothing says who made it, and it is taken for the import's.
+        protected bool IsOwnFile(Guid assetId) => _record == null || Made(assetId);
+
+        protected void NoteLeftAlone(AssetInfo made, AssetInfo left)
+        {
+            // It leaves this record: the new one takes its place.
+            _claimed.Add(left.Id);
+            _report.Notes.Add($"'{made.FileName}' was created: '{left.FileName}' is used by another imported model or was not made by this import, and is left as it is.");
+        }
+
+        // A file of the model: written in place when it holds that already or may be written over, else a new one. The model
+        // itself is what worlds use: only who made it counts, not who else reads it.
+        protected (AssetInfo Target, byte[] Content, bool Created) PlanDocument(AssetInfo? entry, string newPath,
+            Func<AssetInfo, byte[]> build, bool isTheModel = false)
+        {
+            if (entry != null)
+            {
+                string path = FullPath(entry);
+                byte[] current = build(entry);
+                bool exists = File.Exists(path);
+                bool own = IsOwnFile(entry.Id);
+                if (!exists || SameContent(path, current) || own && (isTheModel || !_sharedIds.Contains(entry.Id)))
+                {
+                    Write(path, current);
+                    return (entry, current, own || !exists);
+                }
+            }
+
+            string freePath = FreePath(newPath);
+            var target = Register(freePath, Path.GetFileNameWithoutExtension(freePath));
+            byte[] content = build(target);
+            Write(freePath, content);
+            _report.Added.Add(target.FileName);
+            if (entry != null)
+            {
+                NoteLeftAlone(target, entry);
+            }
+
+            return (target, content, true);
+        }
+
         protected string FullPath(AssetInfo entry) => Path.Combine(_projectDirectory, entry.FileName);
 
         // A content the file does not hold yet.
@@ -244,10 +287,10 @@ public static partial class EditorAssetImportService
             return candidate;
         }
 
+        // As the recorded hashes see it: the line endings of the engine text files do not count.
         protected static bool SameContent(string path, byte[] content)
-            => File.Exists(path) && File.ReadAllBytes(path).AsSpan().SequenceEqual(content);
-
-        protected static string HashOf(byte[] content) => Convert.ToHexStringLower(SHA256.HashData(content));
+            => File.Exists(path)
+               && ImportSourceStore.ComputeHash(path, File.ReadAllBytes(path)) == ImportSourceStore.ComputeHash(path, content);
 
         // The bytes SaveDocument would write.
         protected static byte[] Serialize(JObject document)
@@ -298,7 +341,7 @@ public static partial class EditorAssetImportService
                 Write(_copyPath, newCopy);
             }
 
-            var record = new ImportSourceRecord(_source.Id, _template.ToString(), _products.Distinct().ToList(), nextSlotIndex);
+            var record = new ImportSourceRecord(_source.Id, _template.ToString(), _products.DistinctBy(product => (product.AssetId, product.Role, product.SourceName)).ToList(), nextSlotIndex);
             if (_record != null && record.NextSlotIndex == _record.NextSlotIndex
                 && record.Products.ToHashSet().SetEquals(_record.Products))
             {
@@ -389,7 +432,7 @@ public static partial class EditorAssetImportService
                     && AssetCatalog.Get(product.AssetId) != null)
                 .ToList();
 
-            string contentHash = HashOf(content);
+            string contentHash = ImportSourceStore.ComputeHash(sourceName, content);
             var match = candidates.FirstOrDefault(product => product.Hash == contentHash
                                                           || SameContent(FullPath(AssetCatalog.Get(product.AssetId)!), content));
             // The name of an embedded image holds its number in the file, which changes when an image is added before it.
@@ -407,21 +450,24 @@ public static partial class EditorAssetImportService
             byte[]? current = File.Exists(path) ? File.ReadAllBytes(path) : null;
             string recordedHash = match.Hash;
 
-            if (current == null || current.AsSpan().SequenceEqual(content))
+            bool created = Made(image.Id);
+            bool untouched = current != null && ImportSourceStore.ComputeHash(path, current) == match.Hash;
+            if (current == null || SameContent(path, content))
             {
                 if (current == null)
                 {
                     Write(path, content);
+                    created = true;
                 }
 
                 recordedHash = contentHash;
             }
-            else if (_sharedIds.Contains(image.Id))
+            else if (_sharedIds.Contains(image.Id) || untouched && !created)
             {
                 _claimed.Add(image.Id);
                 return AddImage(sourceName, content, isCube, image);
             }
-            else if (HashOf(current) == match.Hash)
+            else if (untouched)
             {
                 Write(path, content);
                 recordedHash = contentHash;
@@ -431,7 +477,7 @@ public static partial class EditorAssetImportService
                 _report.Kept.Add(image.FileName);
             }
 
-            _products.Add(new ImportSourceProduct(image.Id, ImportedProductRole.Image, sourceName, recordedHash));
+            _products.Add(new ImportSourceProduct(image.Id, ImportedProductRole.Image, sourceName, recordedHash, created));
             if (isCube)
             {
                 return image.Id;
@@ -489,7 +535,7 @@ public static partial class EditorAssetImportService
 
             _claimed.Add(wrapper.Id);
             _products.Add(new ImportSourceProduct(wrapper.Id, ImportedProductRole.Texture, sourceName,
-                recorded?.Hash ?? ImportSourceStore.ComputeHash(FullPath(wrapper))));
+                recorded?.Hash ?? ImportSourceStore.ComputeHash(FullPath(wrapper)), Made(wrapper.Id)));
             return wrapper.Id;
         }
 
@@ -501,10 +547,10 @@ public static partial class EditorAssetImportService
             _report.Added.Add(image.FileName);
             if (shared != null)
             {
-                _report.Notes.Add($"'{image.FileName}' was created: '{shared.FileName}' is also used by another imported model, and is left as it is.");
+                NoteLeftAlone(image, shared);
             }
 
-            _products.Add(new ImportSourceProduct(image.Id, ImportedProductRole.Image, sourceName, HashOf(content)));
+            _products.Add(new ImportSourceProduct(image.Id, ImportedProductRole.Image, sourceName, ImportSourceStore.ComputeHash(path, content), true));
             return isCube ? image.Id : AddWrapper(image.Id, path, sourceName);
         }
 
@@ -515,7 +561,7 @@ public static partial class EditorAssetImportService
             byte[] content = Serialize(CreateTextureWrapperDocument(wrapper.Id, wrapper.Name, imageId));
             Write(path, content);
             _report.Added.Add(wrapper.FileName);
-            _products.Add(new ImportSourceProduct(wrapper.Id, ImportedProductRole.Texture, sourceName, HashOf(content)));
+            _products.Add(new ImportSourceProduct(wrapper.Id, ImportedProductRole.Texture, sourceName, ImportSourceStore.ComputeHash(path, content), true));
             return wrapper.Id;
         }
 
@@ -615,23 +661,26 @@ public static partial class EditorAssetImportService
             byte[] content = MaterialContent(material, textures, entry.Id, entry.Name);
             byte[]? current = File.Exists(path) ? File.ReadAllBytes(path) : null;
 
-            if (current == null || current.AsSpan().SequenceEqual(content))
+            bool created = Made(entry.Id);
+            bool untouched = current != null && recordedHash.Length > 0 && ImportSourceStore.ComputeHash(path, current) == recordedHash;
+            if (current == null || SameContent(path, content))
             {
                 if (current == null)
                 {
                     Write(path, content);
+                    created = true;
                 }
 
-                recordedHash = HashOf(content);
+                recordedHash = ImportSourceStore.ComputeHash(path, content);
             }
-            else if (recordedHash.Length > 0 && HashOf(current) == recordedHash && !_sharedIds.Contains(entry.Id))
-            {
-                Write(path, content);
-                recordedHash = HashOf(content);
-            }
-            else if (_sharedIds.Contains(entry.Id))
+            else if (_sharedIds.Contains(entry.Id) || untouched && !created)
             {
                 return AddMaterial(material, textures, entry);
+            }
+            else if (untouched)
+            {
+                Write(path, content);
+                recordedHash = ImportSourceStore.ComputeHash(path, content);
             }
             else
             {
@@ -639,7 +688,7 @@ public static partial class EditorAssetImportService
             }
 
             _claimed.Add(entry.Id);
-            _products.Add(new ImportSourceProduct(entry.Id, ImportedProductRole.Material, material.DisplayName, recordedHash));
+            _products.Add(new ImportSourceProduct(entry.Id, ImportedProductRole.Material, material.DisplayName, recordedHash, created));
             return entry.Id;
         }
 
@@ -652,12 +701,10 @@ public static partial class EditorAssetImportService
             _report.Added.Add(entry.FileName);
             if (shared != null)
             {
-                // The shared one leaves this record: the new one takes its name.
-                _claimed.Add(shared.Id);
-                _report.Notes.Add($"'{entry.FileName}' was created: '{shared.FileName}' is also used by another imported model, and is left as it is.");
+                NoteLeftAlone(entry, shared);
             }
 
-            _products.Add(new ImportSourceProduct(entry.Id, ImportedProductRole.Material, material.DisplayName, HashOf(content)));
+            _products.Add(new ImportSourceProduct(entry.Id, ImportedProductRole.Material, material.DisplayName, ImportSourceStore.ComputeHash(path, content), true));
             return entry.Id;
         }
 
@@ -707,7 +754,7 @@ public static partial class EditorAssetImportService
                 mesh.MaterialAssetId = chosen;
                 if (sourceMaterial != Guid.Empty)
                 {
-                    _products.Add(new ImportSourceProduct(sourceMaterial, ImportedProductRole.Part, mesh.SlotName, string.Empty));
+                    _products.Add(new ImportSourceProduct(sourceMaterial, ImportedProductRole.Part, mesh.SlotName, string.Empty, false));
                 }
             }
 
@@ -717,20 +764,21 @@ public static partial class EditorAssetImportService
 
         private void PlanModel(Dictionary<(int, string), Guid> textureIds, bool keepFile)
         {
-            if (keepFile)
-            {
-                _products.Add(new ImportSourceProduct(_model.Id, ImportedProductRole.StaticModel, _model.Name,
-                    ImportSourceStore.ComputeHash(FullPath(_model))));
-                return;
-            }
-
             var model = _result.Model;
             ApplyDiffuseTextureSlots(model, TexturesOf("base_color_texture", textureIds));
-            model.Name = _model.Name;
-            model.FileName = _model.FileName;
-            byte[] content = Serialize(SerializeAsset(model, _model.Id, _model.Name));
-            Write(FullPath(_model), content);
-            _products.Add(new ImportSourceProduct(_model.Id, ImportedProductRole.StaticModel, _model.Name, HashOf(content)));
+
+            byte[] Build(AssetInfo entry)
+            {
+                model.Name = entry.Name;
+                model.FileName = entry.FileName;
+                return Serialize(SerializeAsset(model, entry.Id, entry.Name));
+            }
+
+            var (target, content, created) = keepFile
+                ? (_model, File.ReadAllBytes(FullPath(_model)), IsOwnFile(_model.Id))
+                : PlanDocument(_model, FullPath(_model), Build, isTheModel: true);
+            _products.Add(new ImportSourceProduct(target.Id, ImportedProductRole.StaticModel, target.Name,
+                ImportSourceStore.ComputeHash(target.FileName, content), created));
         }
     }
 }

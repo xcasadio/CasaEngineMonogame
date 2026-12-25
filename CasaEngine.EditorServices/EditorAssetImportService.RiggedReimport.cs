@@ -7,6 +7,7 @@ using CasaEngine.Framework.Rendering.Models;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using SharpGLTF.Schema2;
+using System.Text;
 
 namespace CasaEngine.EditorServices;
 
@@ -149,7 +150,8 @@ public static partial class EditorAssetImportService
 
             var record = new ImportSourceRecord(_source.Id,
                 _record?.MaterialTemplate ?? new EditorAssetImportOptions().MaterialTemplate.ToString(),
-                _products.Distinct().ToList(), _record?.NextSlotIndex ?? 0);
+                _products.DistinctBy(product => (product.AssetId, product.Role, product.SourceName)).ToList(),
+                _record?.NextSlotIndex ?? 0);
             if (_record != null && record.Products.ToHashSet().SetEquals(_record.Products))
             {
                 record = _record;
@@ -176,23 +178,11 @@ public static partial class EditorAssetImportService
                 }
             }
 
-            AssetInfo target;
-            byte[] content;
-            if (entry == null || _sharedIds.Contains(entry.Id))
-            {
-                string path = FreePath(Path.Combine(_directory, _baseName + Constants.FileNameExtensions.Skeleton));
-                target = Register(path, Path.GetFileNameWithoutExtension(path));
-                content = Serialize(SerializeAsset(skeletonAsset, target.Id, target.Name));
-                NoteNewFile(target, entry);
-            }
-            else
-            {
-                target = entry;
-                content = Serialize(SerializeAsset(skeletonAsset, target.Id, target.Name));
-            }
-
-            Write(FullPath(target), content);
-            _products.Add(new ImportSourceProduct(target.Id, ImportedProductRole.Skeleton, _baseName, HashOf(content)));
+            var (target, content, created) = PlanDocument(entry,
+                Path.Combine(_directory, _baseName + Constants.FileNameExtensions.Skeleton),
+                skeletonEntry => Serialize(SerializeAsset(skeletonAsset, skeletonEntry.Id, skeletonEntry.Name)));
+            _products.Add(new ImportSourceProduct(target.Id, ImportedProductRole.Skeleton, _baseName,
+                ImportSourceStore.ComputeHash(target.FileName, content), created));
             return target.Id;
         }
 
@@ -226,39 +216,33 @@ public static partial class EditorAssetImportService
                     ? JObject.Parse(File.ReadAllText(FullPath(entry)))
                     : null;
 
+                byte[] Build(AssetInfo clipEntry)
+                {
+                    var document = SerializeAsset(asset, clipEntry.Id, clipEntry.Name);
+                    if (oldDocument != null)
+                    {
+                        KeepWhatTheSourceDoesNotGive(oldDocument, document);
+                    }
+
+                    return Serialize(document);
+                }
+
                 Guid oldId = entry?.Id ?? Guid.Empty;
-                AssetInfo target;
-                if (entry == null || _sharedIds.Contains(entry.Id))
-                {
-                    string path = FreePath(Path.Combine(_directory, baseName + Constants.FileNameExtensions.SkeletonAnimation));
-                    target = Register(path, Path.GetFileNameWithoutExtension(path));
-                    NoteNewFile(target, entry);
-                }
-                else
-                {
-                    target = entry;
-                }
-
-                var document = SerializeAsset(asset, target.Id, target.Name);
-                if (oldDocument != null)
-                {
-                    KeepWhatTheSourceDoesNotGive(oldDocument, document);
-                }
-
-                refusal = LoadFault(document, skeleton);
+                var (target, content, created) = PlanDocument(entry,
+                    Path.Combine(_directory, baseName + Constants.FileNameExtensions.SkeletonAnimation), Build);
+                refusal = LoadFault(JObject.Parse(Encoding.UTF8.GetString(content)), skeleton);
                 if (refusal != null)
                 {
                     return clips;
                 }
 
-                byte[] content = Serialize(document);
-                Write(FullPath(target), content);
                 if (entry != null)
                 {
                     _claimed.Add(entry.Id);
                 }
 
-                _products.Add(new ImportSourceProduct(target.Id, ImportedProductRole.Clip, sourceName, HashOf(content)));
+                _products.Add(new ImportSourceProduct(target.Id, ImportedProductRole.Clip, sourceName,
+                    ImportSourceStore.ComputeHash(target.FileName, content), created));
                 clips.Add((oldId, target.Id));
             }
 
@@ -399,53 +383,52 @@ public static partial class EditorAssetImportService
             }
 
             string glbName = Path.Combine(_directory, _baseName + ".glb");
-            // Only a geometry this import made is written over: the one of the record, or without a record one that has the
-            // name the import gives.
+            // The geometry of the import: the one of the record, or without a record one that has the name the import gives.
             var own = _record == null
                 ? current != null && !isTheCopy && IsNumberedCopy(FullPath(current), glbName) ? current : null
                 : _record.Products.Where(product => product.Role == ImportedProductRole.Geometry)
                     .Select(product => AssetCatalog.Get(product.AssetId))
                     .FirstOrDefault(entry => entry != null);
-            if (own != null && _sharedIds.Contains(own.Id))
-            {
-                own = null;
-            }
-
-            AssetInfo target;
+            var left = current != null && !isTheCopy && current.Id != own?.Id ? current : null;
             if (own != null)
             {
-                target = own;
-                if (current != null && !isTheCopy && current.Id != own.Id)
+                string path = FullPath(own);
+                bool exists = File.Exists(path);
+                bool mayWrite = !exists || IsOwnFile(own.Id) && !_sharedIds.Contains(own.Id);
+                bool keep = keepFile && exists && SameEmbeddedImages(path, _glbPath);
+                byte[] wanted = keep ? File.ReadAllBytes(path) : ReadGlb();
+                if (mayWrite || SameContent(path, wanted))
                 {
-                    _report.Notes.Add($"The model used '{current.FileName}', which is left as it is: it uses '{own.FileName}' again.");
+                    Write(path, wanted);
+                    if (left != null)
+                    {
+                        _report.Notes.Add($"The model used '{left.FileName}', which is left as it is: it uses '{own.FileName}' again.");
+                    }
+
+                    AddGeometry(own, ImportSourceStore.ComputeHash(path, wanted), IsOwnFile(own.Id) || !exists);
+                    return own.Id;
                 }
 
-                if (keepFile && File.Exists(FullPath(target)) && SameEmbeddedImages(FullPath(target), _glbPath))
-                {
-                    AddGeometry(target, ImportSourceStore.ComputeHash(FullPath(target)));
-                    return target.Id;
-                }
-            }
-            else
-            {
-                string path = FreePath(glbName);
-                target = Register(path, _baseName);
-                _report.Added.Add(target.FileName);
-                if (current != null && !isTheCopy)
-                {
-                    _report.Notes.Add($"'{target.FileName}' was created: '{current.FileName}' was not made for this model alone, and is left as it is.");
-                }
+                left = own;
             }
 
+            string freePath = FreePath(glbName);
+            var target = Register(freePath, _baseName);
             byte[] content = ReadGlb();
-            Write(FullPath(target), content);
-            AddGeometry(target, HashOf(content));
+            Write(freePath, content);
+            _report.Added.Add(target.FileName);
+            if (left != null)
+            {
+                NoteLeftAlone(target, left);
+            }
+
+            AddGeometry(target, ImportSourceStore.ComputeHash(freePath, content), true);
             return target.Id;
         }
 
-        private void AddGeometry(AssetInfo target, string hash)
+        private void AddGeometry(AssetInfo target, string hash, bool created)
         {
-            _products.Add(new ImportSourceProduct(target.Id, ImportedProductRole.Geometry, Path.GetFileName(target.FileName), hash));
+            _products.Add(new ImportSourceProduct(target.Id, ImportedProductRole.Geometry, Path.GetFileName(target.FileName), hash, created));
         }
 
         // The geometry as one .glb, for a model whose geometry is not its copy of the source.
@@ -513,43 +496,41 @@ public static partial class EditorAssetImportService
                 defaultClip = listed.FirstOrDefault();
             }
 
-            byte[] content;
-            if (skeletonId == oldAsset.SkeletonAssetId && geometryId == oldAsset.GeometryAssetId
-                && defaultClip == oldAsset.DefaultAnimationClipAssetId && listed.SequenceEqual(oldAsset.AnimationClipAssetIds))
+            var target = _model;
+            byte[] content = File.ReadAllBytes(FullPath(_model));
+            bool created = IsOwnFile(_model.Id);
+            if (skeletonId != oldAsset.SkeletonAssetId || geometryId != oldAsset.GeometryAssetId
+                || defaultClip != oldAsset.DefaultAnimationClipAssetId || !listed.SequenceEqual(oldAsset.AnimationClipAssetIds))
             {
-                content = File.ReadAllBytes(FullPath(_model));
-            }
-            else
-            {
-                var document = (JObject)oldModel.DeepClone();
-                document["skeleton_asset_id"] = skeletonId.ToString();
-                document["geometry_asset_id"] = geometryId.ToString();
-                if (defaultClip == Guid.Empty)
+                byte[] Build(AssetInfo entry)
                 {
-                    document.Remove("default_animation_clip_asset_id");
-                }
-                else
-                {
-                    document["default_animation_clip_asset_id"] = defaultClip.ToString();
+                    var document = (JObject)oldModel.DeepClone();
+                    if (entry != _model)
+                    {
+                        document["id"] = entry.Id.ToString();
+                        document["name"] = entry.Name;
+                    }
+
+                    document["skeleton_asset_id"] = skeletonId.ToString();
+                    document["geometry_asset_id"] = geometryId.ToString();
+                    if (defaultClip == Guid.Empty)
+                    {
+                        document.Remove("default_animation_clip_asset_id");
+                    }
+                    else
+                    {
+                        document["default_animation_clip_asset_id"] = defaultClip.ToString();
+                    }
+
+                    document["animation_clip_asset_ids"] = new JArray(listed.Select(id => (object)id.ToString()).ToArray());
+                    return Serialize(document);
                 }
 
-                document["animation_clip_asset_ids"] = new JArray(listed.Select(id => (object)id.ToString()).ToArray());
-                content = Serialize(document);
-                Write(FullPath(_model), content);
+                (target, content, created) = PlanDocument(_model, FullPath(_model), Build, isTheModel: true);
             }
 
-            _products.Add(new ImportSourceProduct(_model.Id, ImportedProductRole.Model, _model.Name, HashOf(content)));
-        }
-
-        private void NoteNewFile(AssetInfo created, AssetInfo? shared)
-        {
-            _report.Added.Add(created.FileName);
-            if (shared != null)
-            {
-                // The shared one leaves this record: the new one takes its place.
-                _claimed.Add(shared.Id);
-                _report.Notes.Add($"'{created.FileName}' was created: '{shared.FileName}' is also used by another imported model, and is left as it is.");
-            }
+            _products.Add(new ImportSourceProduct(target.Id, ImportedProductRole.Model, target.Name,
+                ImportSourceStore.ComputeHash(target.FileName, content), created));
         }
     }
 }

@@ -1,13 +1,17 @@
 using System.Security.Cryptography;
 using System.Text;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Configuration;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.EditorServices;
 
-/// <summary>A product of an import and the hash of what the import left in its file; empty for a part.</summary>
-public sealed record ImportSourceProduct(Guid AssetId, string Role, string SourceName, string Hash);
+/// <summary>
+/// A product of an import and the hash of what the import left in its file; empty for a part. <paramref name="Created"/> is
+/// false for a file that was there before the import, and for a part: a reimport never writes over such a file.
+/// </summary>
+public sealed record ImportSourceProduct(Guid AssetId, string Role, string SourceName, string Hash, bool Created);
 
 /// <summary>
 /// What the project remembers of one imported source: the copy of the source, its option and its products.
@@ -31,6 +35,15 @@ public static class ImportSourceStore
     private const int Version = 1;
     private const string LocalFolderName = ".casaeditor";
     private const string IgnoreFileName = ".gitignore";
+
+    private static readonly HashSet<string> TextExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        Constants.FileNameExtensions.Material, Constants.FileNameExtensions.Texture, Constants.FileNameExtensions.StaticModel,
+        Constants.FileNameExtensions.Model, Constants.FileNameExtensions.Skeleton, Constants.FileNameExtensions.SkeletonAnimation,
+    };
+
+    // The star takes the temporary file the local file is written through.
+    private const string IgnoreLine = LocalFileName + "*";
 
     public static string GetPath(string projectDirectory) => Path.Combine(projectDirectory, FileName);
 
@@ -61,13 +74,13 @@ public static class ImportSourceStore
             string hash = product.Role == ImportedProductRole.Part || entry == null
                 ? string.Empty
                 : ComputeHash(Path.Combine(projectDirectory, entry.FileName));
-            recorded.Add(new ImportSourceProduct(product.AssetId, product.Role, product.SourceName, hash));
+            recorded.Add(new ImportSourceProduct(product.AssetId, product.Role, product.SourceName, hash, product.Created));
         }
 
         return new ImportSourceRecord(source.Id, materialTemplate, recorded.Distinct().ToList());
     }
 
-    /// <summary>The SHA-256 of a file in lower case hexadecimal; empty when there is no file.</summary>
+    /// <summary>The hash of a file, as <see cref="ComputeHash(string, byte[])"/>; empty when there is no file.</summary>
     public static string ComputeHash(string filePath)
     {
         if (!File.Exists(filePath))
@@ -77,14 +90,48 @@ public static class ImportSourceStore
 
         try
         {
-            using var stream = File.OpenRead(filePath);
-            return Convert.ToHexStringLower(SHA256.HashData(stream));
+            return ComputeHash(filePath, File.ReadAllBytes(filePath));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             // As unknown as a missing one: a reimport then keeps the file.
             return string.Empty;
         }
+    }
+
+    /// <summary>
+    /// The SHA-256, in lower case hexadecimal, of the content of <paramref name="filePath"/>. The text files the engine writes
+    /// for a model are hashed with LF line endings, so that git checking them out with CRLF does not make them look changed;
+    /// every other file is hashed byte for byte. Use it for any content compared with a recorded hash.
+    /// </summary>
+    public static string ComputeHash(string filePath, byte[] content)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
+        ArgumentNullException.ThrowIfNull(content);
+
+        string extension = Path.GetExtension(filePath);
+        if (TextExtensions.Contains(extension))
+        {
+            content = WithoutCarriageReturns(content);
+        }
+
+        return Convert.ToHexStringLower(SHA256.HashData(content));
+    }
+
+    // A carriage return before a line feed; alone it is part of the content.
+    private static byte[] WithoutCarriageReturns(byte[] content)
+    {
+        var kept = new byte[content.Length];
+        int length = 0;
+        for (int i = 0; i < content.Length; i++)
+        {
+            if (content[i] != '\r' || i + 1 >= content.Length || content[i + 1] != '\n')
+            {
+                kept[length++] = content[i];
+            }
+        }
+
+        return kept.AsSpan(0, length).ToArray();
     }
 
     /// <summary>
@@ -126,23 +173,33 @@ public static class ImportSourceStore
         }
 
         var read = new List<ImportSourceRecord>();
+        var bySource = new Dictionary<Guid, ImportSourceRecord>();
         try
         {
-            foreach (var source in (JArray)root["sources"]!)
+            foreach (var source in Objects(root, "sources"))
             {
-                var products = ((JArray)source["products"]!)
-                    .Select(product => new ImportSourceProduct(
-                        Guid.Parse((string)product["id"]!),
-                        (string)product["role"]!,
-                        (string)product["name"]!,
-                        (string)product["hash"]!))
-                    .ToList();
-                read.Add(new ImportSourceRecord(Guid.Parse((string)source["id"]!), (string)source["material_template"]!, products,
-                    (int?)source["next_slot_index"] ?? 0));
+                var record = new ImportSourceRecord(Id(source, "id"), Text(source, "material_template"), Objects(source, "products")
+                    .Select(product => new ImportSourceProduct(Id(product, "id"), Text(product, "role"), Text(product, "name"),
+                        Text(product, "hash"), Flag(product, "created")))
+                    .Distinct()
+                    .ToList(), Number(source, "next_slot_index"));
+                if (record.Products.DistinctBy(product => (product.AssetId, product.Role, product.SourceName)).Count() != record.Products.Count)
+                {
+                    throw new FormatException($"A product of the source {record.SourceId} is listed twice with two contents.");
+                }
+
+                if (!bySource.TryGetValue(record.SourceId, out var known))
+                {
+                    bySource.Add(record.SourceId, record);
+                    read.Add(record);
+                }
+                else if (!IsSame(known, record))
+                {
+                    throw new FormatException($"The source {record.SourceId} is listed twice with two contents.");
+                }
             }
         }
-        catch (Exception exception) when (exception is InvalidCastException or FormatException or ArgumentException
-            or NullReferenceException)
+        catch (FormatException exception)
         {
             error = $"'{GetPath(projectDirectory)}' cannot be read: {exception.Message}";
             return false;
@@ -164,10 +221,75 @@ public static class ImportSourceStore
     /// <summary>The full path the source was imported from on this computer; null when it is not known here.</summary>
     public static string? FindOriginalPath(string projectDirectory, Guid sourceId)
     {
-        return TryLoad(GetLocalPath(projectDirectory), out var root, out _)
-            ? (root?["paths"] as JObject)?[sourceId.ToString()]?.Value<string>()
+        return TryLoadPaths(GetLocalPath(projectDirectory), out var paths, out _)
+            ? (string?)paths?[sourceId.ToString()]
             : null;
     }
+
+    // The paths of the local file; null when there is no file. False when the file holds anything else than texts.
+    private static bool TryLoadPaths(string path, out JObject? paths, out string? error)
+    {
+        paths = null;
+        if (!TryLoad(path, out var root, out error))
+        {
+            return false;
+        }
+
+        if (root == null)
+        {
+            return true;
+        }
+
+        if (root["paths"] is not JObject read || read.Properties().Any(property => property.Value.Type != JTokenType.String))
+        {
+            error = $"'{path}' has no list of paths.";
+            return false;
+        }
+
+        paths = read;
+        return true;
+    }
+
+    // Two records that say the same thing, their products compared one by one.
+    internal static bool IsSame(ImportSourceRecord? first, ImportSourceRecord? second)
+        => first == null || second == null
+            ? first == null && second == null
+            : (first with { Products = second.Products }).Equals(second) && first.Products.SequenceEqual(second.Products);
+
+    private static IEnumerable<JObject> Objects(JObject owner, string name)
+    {
+        if (owner[name] is not JArray array || array.Any(element => element is not JObject))
+        {
+            throw new FormatException($"'{name}' is not a list of objects.");
+        }
+
+        return array.Cast<JObject>();
+    }
+
+    private static string Text(JObject owner, string name)
+        => owner[name] is { Type: JTokenType.String } value
+            ? (string)value!
+            : throw new FormatException($"'{name}' is not a text.");
+
+    private static bool Flag(JObject owner, string name)
+        => owner[name] is { Type: JTokenType.Boolean } value
+            ? (bool)value
+            : throw new FormatException($"'{name}' is not true or false.");
+
+    // A count that may be absent, then 0.
+    private static int Number(JObject owner, string name)
+    {
+        if (owner[name] is not { } value)
+        {
+            return 0;
+        }
+
+        return value is JValue { Type: JTokenType.Integer, Value: long number } && number is >= 0 and <= int.MaxValue
+            ? (int)number
+            : throw new FormatException($"'{name}' is not a positive whole number.");
+    }
+
+    private static Guid Id(JObject owner, string name) => Guid.Parse(Text(owner, name));
 
     private static void SaveLocalPaths(string projectDirectory,
         IReadOnlyList<(ImportSourceRecord Record, string OriginalPath)> imports, List<string> warnings)
@@ -175,22 +297,22 @@ public static class ImportSourceStore
         string path = GetLocalPath(projectDirectory);
         try
         {
-            if (!TryLoad(path, out var root, out var error))
+            if (!TryLoadPaths(path, out var known, out var error))
             {
                 warnings.Add($"The path of the imported file is not remembered. {error}");
                 return;
             }
 
-            if (root != null && root["paths"] is not JObject)
+            // Before the path is written anywhere: it must never be in a file git tracks.
+            string directory = Path.GetDirectoryName(path)!;
+            if (!TryEnsureIgnored(directory))
             {
-                warnings.Add($"The path of the imported file is not remembered. '{path}' has no list of paths.");
+                warnings.Add("The path of the imported file is not remembered. "
+                             + $"'{Path.Combine(directory, IgnoreFileName)}' is not UTF-8 text, and git would take the path.");
                 return;
             }
 
-            // Before the path is written anywhere: it must never be in a file git tracks.
-            EnsureIgnored(Path.GetDirectoryName(path)!);
-
-            var paths = root?["paths"] as JObject ?? new JObject();
+            var paths = known ?? new JObject();
             foreach (var import in imports)
             {
                 paths[import.Record.SourceId.ToString()] = Path.GetFullPath(import.OriginalPath);
@@ -284,6 +406,7 @@ public static class ImportSourceStore
                         ["role"] = product.Role,
                         ["name"] = product.SourceName,
                         ["hash"] = product.Hash,
+                        ["created"] = product.Created,
                     }));
                     return source;
                 });
@@ -302,7 +425,7 @@ public static class ImportSourceStore
 
         try
         {
-            var read = JObject.Parse(File.ReadAllText(path));
+            var read = Parse(File.ReadAllText(path));
             if (read["version"] is not { Type: JTokenType.Integer } version || (int)version < 1)
             {
                 error = $"'{path}' has no version.";
@@ -326,21 +449,57 @@ public static class ImportSourceStore
         }
     }
 
-    // The lines and line ending of an existing .gitignore are kept.
-    private static void EnsureIgnored(string directory)
+    // Like JObject.Parse, but a text stays a text even when it looks like a date, and a key given twice is refused.
+    private static JObject Parse(string text)
+    {
+        using var reader = new JsonTextReader(new StringReader(text)) { DateParseHandling = DateParseHandling.None };
+        var root = JObject.Load(reader, new JsonLoadSettings { DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error });
+        while (reader.Read())
+        {
+            if (reader.TokenType != JsonToken.Comment)
+            {
+                throw new JsonReaderException("Text follows the end of the document.");
+            }
+        }
+
+        return root;
+    }
+
+    // The lines and line ending of an existing .gitignore are kept. False when it is not UTF-8 text: it is left alone.
+    private static bool TryEnsureIgnored(string directory)
     {
         Directory.CreateDirectory(directory);
         string path = Path.Combine(directory, IgnoreFileName);
-        string text = File.Exists(path) ? File.ReadAllText(path) : string.Empty;
-        if (text.Split('\n').Any(line => line.TrimEnd() is LocalFileName or "/" + LocalFileName))
+        string text;
+        try
         {
-            return;
+            byte[] bytes = File.Exists(path) ? File.ReadAllBytes(path) : Array.Empty<byte>();
+            text = new UTF8Encoding(false, true).GetString(bytes).TrimStart('\uFEFF');
+        }
+        catch (DecoderFallbackException)
+        {
+            return false;
+        }
+
+        // UTF-16 without its mark decodes as UTF-8, with null characters.
+        if (text.Contains('\0'))
+        {
+            return false;
+        }
+
+        var lines = text.Split('\n').Select(line => line.TrimEnd()).ToList();
+        int ignored = lines.FindLastIndex(line => line is IgnoreLine or "/" + IgnoreLine);
+        // A "!" rule after it could take the file back.
+        if (ignored >= 0 && !lines.Skip(ignored + 1).Any(line => line.StartsWith('!')))
+        {
+            return true;
         }
 
         string newLine = text.Contains("\r\n") ? "\r\n" : text.Contains('\n') ? "\n" : Environment.NewLine;
         string separator = text.Length == 0 || text.EndsWith('\n') ? string.Empty : newLine;
         // Appended, so that what is there is not rewritten.
-        File.AppendAllText(path, separator + LocalFileName + newLine, new UTF8Encoding(false));
+        File.AppendAllText(path, separator + IgnoreLine + newLine, new UTF8Encoding(false));
+        return true;
     }
 
     // Written beside the file, then exchanged with it: a file of the project is never half written.

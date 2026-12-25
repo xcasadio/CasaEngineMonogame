@@ -247,6 +247,66 @@ public sealed class StaticModelReimportTests : IDisposable
         Assert.Empty(plan!.Files);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Reimport_OfASecondImport_NeverWritesOverAnImageTheFirstOneMade(bool firstIsRemembered)
+    {
+        var parts = new[] { new Part("Body", "Paint", Image: PngA) };
+        string original = Import(parts);
+        Assert.True(_service.TryImportOperation(new[] { original }, _project, out _), string.Join("|", _errors));
+        var image = Single("Paint.png");
+        if (!firstIsRemembered)
+        {
+            // Only what the second import says of itself protects the files of the first one.
+            var records = JObject.Parse(File.ReadAllText(ImportSourceStore.GetPath(_project)));
+            ((JArray)records["sources"]!).Single(source => (string)source["id"]! == AssetCatalog.GetByFileName("hero.gltf")!.Id.ToString()).Remove();
+            File.WriteAllText(ImportSourceStore.GetPath(_project), records.ToString());
+        }
+
+        Write(original, new[] { new Part("Body", "Paint", Image: PngB) });
+        var plan = EditorAssetImportService.PlanStaticModelReimport(AssetCatalog.GetByFileName("hero (1).gltf")!.Id, original, out string? error);
+        Assert.True(plan != null, error);
+        Apply(plan!);
+
+        Assert.Equal(Convert.FromBase64String(PngA), File.ReadAllBytes(Full(image)));
+        var added = plan!.AddedEntries.Single(entry => entry.FileName.EndsWith(".png"));
+        Assert.Equal(Convert.FromBase64String(PngB), File.ReadAllBytes(Full(added.FileName)));
+        Assert.True(Assert.Single(plan.Record.Products, product => product.AssetId == added.Id).Created);
+    }
+
+    [Fact]
+    public void Reimport_OfAModelTheImportDidNotMake_LeavesItAndMakesAnotherOne()
+    {
+        string original = Import(new[] { new Part("Body", "Paint") });
+        NothingWasCreated();
+        byte[] model = File.ReadAllBytes(Full("hero.staticModel"));
+        Write(original, new[] { new Part("Body", "Paint") }, height: 3);
+
+        var plan = Plan(original);
+        Apply(plan);
+
+        Assert.Equal(model, File.ReadAllBytes(Full("hero.staticModel")));
+        Assert.Contains("3", File.ReadAllText(Full("hero_2.staticModel")));
+        Assert.Contains(plan.Report.Notes, note => note.Contains("hero_2.staticModel") && note.Contains("hero.staticModel"));
+    }
+
+    [Fact]
+    public void Reimport_OfFilesCheckedOutWithOtherLineEndings_ChangesNothing()
+    {
+        string original = Import(new[] { new Part("Body", "Paint") });
+        foreach (var path in new[] { Full("Paint.material"), Full("hero.staticModel") })
+        {
+            string text = File.ReadAllText(path).Replace("\r\n", "\n");
+            File.WriteAllText(path, File.ReadAllText(path).Contains('\r') ? text : text.Replace("\n", "\r\n"));
+        }
+
+        var plan = Plan(original);
+
+        Assert.Empty(plan.Files);
+        Assert.Empty(plan.Report.Kept);
+    }
+
     // ---- helpers ----
 
     private string Import(Part[] parts)
@@ -271,6 +331,13 @@ public sealed class StaticModelReimportTests : IDisposable
     }
 
     private string Full(string relative) => Path.Combine(_project, relative);
+
+    // As if every file had been there before the import.
+    private void NothingWasCreated()
+    {
+        string path = ImportSourceStore.GetPath(_project);
+        File.WriteAllText(path, File.ReadAllText(path).Replace("\"created\": true", "\"created\": false"));
+    }
 
     private string Single(string name) => Path.GetRelativePath(_project, Assert.Single(Directory.GetFiles(_project, name)));
 

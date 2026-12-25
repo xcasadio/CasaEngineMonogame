@@ -64,12 +64,17 @@ public sealed class FileReplacementTests : IDisposable
 
         Assert.Equal(before, Snapshot());
         Assert.Null(AssetCatalog.Get(added.Id));
+        Assert.Empty(KeptFolders());
     }
 
-    [Fact]
-    public void Apply_WithAnUnreadableRecordFile_ChangesNothing()
+    [Theory]
+    [InlineData("not json")]
+    [InlineData("{\"version\":1,\"sources\":[1]}")]
+    [InlineData("{\"version\":1,\"sources\":[{\"id\":\"11111111-1111-1111-1111-111111111111\",\"material_template\":\"a\",\"products\":[]},"
+        + "{\"id\":\"11111111-1111-1111-1111-111111111111\",\"material_template\":\"b\",\"products\":[]}]}")]
+    public void Apply_WithAnUnreadableRecordFile_ChangesNothing(string content)
     {
-        File.WriteAllText(ImportSourceStore.GetPath(_project), "not json");
+        File.WriteAllText(ImportSourceStore.GetPath(_project), content);
         var before = Snapshot();
 
         Assert.False(Apply(out _, out var error, Record(Guid.NewGuid())));
@@ -133,6 +138,53 @@ public sealed class FileReplacementTests : IDisposable
     }
 
     [Fact]
+    public void Apply_KeepsItsCopiesOutOfGit()
+    {
+        Assert.True(Apply(out _, out var error, Record(Guid.NewGuid())), error);
+
+        Assert.Equal("*", File.ReadAllText(Full(Path.Combine(".editor-trash", "reimport", ".gitignore"))).Trim());
+        Assert.False(File.Exists(Full(".gitignore")));
+    }
+
+    [Fact]
+    public void Apply_ListsBesideTheCopiesTheFileEachOneIs()
+    {
+        var added = Added("new.material");
+
+        Assert.True(Apply(out _, out var error, Record(added.Id), added), error);
+
+        string folder = Assert.Single(KeptFolders());
+        var listed = File.ReadAllLines(Path.Combine(folder, "files.txt")).Select(line => line.Split('\t')).ToList();
+        Assert.Equal(new[] { "new.material", "a.material", "b.material", "c.material", "ImportSources.json", "AssetInfos.json" },
+            listed.Select(line => line[1]));
+        Assert.All(listed, line => Assert.True(File.Exists(Path.Combine(folder, line[0] + ".new"))));
+    }
+
+    [Fact]
+    public void Undo_AfterTheRecordChanged_IsRefused()
+    {
+        var sourceId = Guid.NewGuid();
+        var added = Added("new.material");
+        Assert.True(Apply(out var replacement, out _, Record(added.Id, sourceId), added));
+        ImportSourceStore.Save(_project, new[] { (Record(Guid.NewGuid(), sourceId), Full("a.material")) });
+        var before = Snapshot();
+
+        Assert.False(replacement!.TryUndo(out var error));
+
+        Assert.Contains(ImportSourceStore.FileName, error);
+        Assert.Equal(before, Snapshot());
+    }
+
+    [Fact]
+    public void Apply_WithASeparatorAfterTheProjectDirectory_AcceptsItsFiles()
+    {
+        Assert.True(FileReplacement.TryApply(_project + Path.DirectorySeparatorChar, new[] { Content("a.material", "new a") },
+            Array.Empty<AssetInfo>(), null, out _, out var error), error);
+
+        Assert.Equal("new a", File.ReadAllText(Full("a.material")));
+    }
+
+    [Fact]
     public void Apply_WithTheSameContents_HasNoChange()
     {
         Assert.True(FileReplacement.TryApply(_project, new[] { Content("a.material", "old a") }, Array.Empty<AssetInfo>(),
@@ -156,6 +208,12 @@ public sealed class FileReplacementTests : IDisposable
             added == null ? Array.Empty<AssetInfo>() : new[] { added }, record, out replacement, out error);
     }
 
+    private string[] KeptFolders()
+    {
+        string root = Path.Combine(_project, ".editor-trash", "reimport");
+        return Directory.Exists(root) ? Directory.GetDirectories(root) : Array.Empty<string>();
+    }
+
     private string Full(string fileName) => Path.Combine(_project, fileName);
 
     private FileContent Content(string fileName, string text) => new(Full(fileName), System.Text.Encoding.UTF8.GetBytes(text));
@@ -168,7 +226,7 @@ public sealed class FileReplacementTests : IDisposable
     };
 
     private static ImportSourceRecord Record(Guid productId, Guid? sourceId = null) => new(sourceId ?? Guid.NewGuid(), "LitDiffuse",
-        new[] { new ImportSourceProduct(productId, ImportedProductRole.Material, "Paint", "hash") });
+        new[] { new ImportSourceProduct(productId, ImportedProductRole.Material, "Paint", "hash", true) });
 
     // Every file of the project outside the trash, with its bytes.
     private SortedDictionary<string, string> Snapshot() => new(Directory

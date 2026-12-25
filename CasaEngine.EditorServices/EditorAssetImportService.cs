@@ -45,6 +45,9 @@ public static partial class EditorAssetImportService
     /// <summary>What the last model import left out of its source, for the author to read; null when nothing was.</summary>
     public static string? LastModelImportWarning { get; private set; }
 
+    // What the recording of the caller had created before this import: none of it is created by this one.
+    private static readonly HashSet<string> CreatedBefore = new(StringComparer.OrdinalIgnoreCase);
+
     public static bool ImportFile(
         string sourceFilePath,
         string destinationFilePath,
@@ -70,6 +73,11 @@ public static partial class EditorAssetImportService
         LastModelImportRefusal = null;
         Products.Clear();
         LastModelImportWarning = null;
+
+        // Tells which products this import created; the recording of the caller, when there is one, goes on.
+        using var ownRecording = EditorCreatedPaths.Current == null ? EditorCreatedPaths.Record() : null;
+        CreatedBefore.Clear();
+        CreatedBefore.UnionWith(EditorCreatedPaths.Current!.Files);
 
         if (TiledMapImporter.IsMapFileSupported(sourceFilePath))
         {
@@ -756,7 +764,15 @@ public static partial class EditorAssetImportService
     {
         if (assetId != Guid.Empty)
         {
-            Products.Add(new ImportedProduct(assetId, role, sourceName));
+            // A part names a material, noted with its own product.
+            bool created = false;
+            if (role != ImportedProductRole.Part && AssetCatalog.Get(assetId) is { } entry)
+            {
+                string path = Path.GetFullPath(Path.Combine(EngineEnvironment.ProjectPath, entry.FileName));
+                created = EditorCreatedPaths.Current?.Created(path) == true && !CreatedBefore.Contains(path);
+            }
+
+            Products.Add(new ImportedProduct(assetId, role, sourceName, created));
         }
     }
 

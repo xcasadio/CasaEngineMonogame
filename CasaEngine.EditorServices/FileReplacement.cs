@@ -11,11 +11,12 @@ public sealed record FileContent(string Path, byte[] Content);
 /// reads the source again. Each file is written beside the final one, then exchanged with it. The catalog and
 /// <c>ImportSources.json</c> go last; when something else changed them since, only the entries of this replacement are
 /// taken out of them or put back.
-/// The kept copies are not ignored by git: never give it <c>import-sources.editor.json</c>, which holds local paths.
+/// The folder of the kept copies ignores itself in git.
 /// </summary>
 public sealed class FileReplacement
 {
     private const string CatalogFileName = "AssetInfos.json";
+    private const string ListFileName = "files.txt";
 
     private readonly string _projectDirectory;
     private readonly string _keepDirectory;
@@ -27,6 +28,8 @@ public sealed class FileReplacement
     private ImportSourceRecord? _previousRecord;
     private ImportSourceRecord? _newRecord;
     private bool _isApplied;
+    // Set once a file of the project may hold a new content that only the copies can take back.
+    private bool _copiesNeeded;
 
     private FileReplacement(string projectDirectory, IReadOnlyList<AssetInfo> addedEntries)
     {
@@ -56,11 +59,13 @@ public sealed class FileReplacement
         {
             if (!candidate.TryPrepare(files, record, out error) || !candidate.TrySwitch(forward: true, out error))
             {
+                candidate.DropCopies();
                 return false;
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
+            candidate.DropCopies();
             error = $"Nothing was changed: {exception.Message}";
             return false;
         }
@@ -80,10 +85,14 @@ public sealed class FileReplacement
     {
         error = null;
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // The project directory may come with its separator, and the root of a drive keeps it.
+        string prefix = Path.EndsInDirectorySeparator(_projectDirectory)
+            ? _projectDirectory
+            : _projectDirectory + Path.DirectorySeparatorChar;
         foreach (var file in files)
         {
             string path = Path.GetFullPath(file.Path);
-            if (!path.StartsWith(_projectDirectory + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+            if (!path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
                 || !seen.Add(path))
             {
                 error = $"Nothing was changed: '{file.Path}' is outside the project or listed twice.";
@@ -129,12 +138,50 @@ public sealed class FileReplacement
             _catalog = Keep(Path.Combine(_projectDirectory, CatalogFileName), SerializeCatalog(forward: true), "catalog");
         }
 
+        WriteList();
         return true;
+    }
+
+    // Which file each pair of copies is, for an author whose editor stopped between two exchanges. Nothing reads it back.
+    private void WriteList()
+    {
+        var kept = _files.Append(_records).Append(_catalog).OfType<Item>()
+            .Select(item => $"{Path.GetFileNameWithoutExtension(item.After)}\t{Path.GetRelativePath(_projectDirectory, item.Path)}")
+            .ToList();
+        if (kept.Count > 0)
+        {
+            File.WriteAllLines(Path.Combine(_keepDirectory, ListFileName), kept);
+        }
+    }
+
+    // The copies of a replacement that changed nothing serve no one.
+    private void DropCopies()
+    {
+        if (_copiesNeeded || !Directory.Exists(_keepDirectory))
+        {
+            return;
+        }
+
+        try
+        {
+            Directory.Delete(_keepDirectory, true);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Left behind: the refusal is what matters.
+        }
     }
 
     private Item Keep(string path, byte[] newContent, string name)
     {
         Directory.CreateDirectory(_keepDirectory);
+        // The copies are of this computer: git takes none of them, whatever the project ignores.
+        string ignore = Path.Combine(Path.GetDirectoryName(_keepDirectory)!, ".gitignore");
+        if (!File.Exists(ignore))
+        {
+            File.WriteAllText(ignore, "*\n");
+        }
+
         string? before = null;
         string beforeHash = string.Empty;
         if (File.Exists(path))
@@ -175,6 +222,7 @@ public sealed class FileReplacement
         }
 
         int done = 0;
+        _copiesNeeded = true;
         try
         {
             for (; done < writes.Count; done++)
@@ -185,6 +233,7 @@ public sealed class FileReplacement
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             var stuck = Restore(writes, done);
+            _copiesNeeded = stuck.Count > 0;
             error = $"Cannot write '{writes[done].Path}': {exception.Message}"
                     + (stuck.Count == 0 ? " Nothing was changed." : " These files could not be put back:\n" + string.Join("\n", stuck));
             return false;
@@ -252,12 +301,6 @@ public sealed class FileReplacement
             changed.Add($"'{CatalogFileName}'");
         }
 
-        if (changed.Count > 0)
-        {
-            error = $"Nothing was changed, changed since: {string.Join(", ", changed)}.";
-            return false;
-        }
-
         if (_records != null)
         {
             byte[]? current = Read(_records.Path);
@@ -267,8 +310,14 @@ public sealed class FileReplacement
                 target = ReadKept(_records, forward);
             }
             else if (ImportSourceStore.TryBuildRecords(_projectDirectory, _recordSourceId, forward ? _newRecord : _previousRecord,
-                         out var merged, out _, out string? recordError))
+                         out var merged, out var recorded, out string? recordError))
             {
+                // Other sources may have changed; this one must still say what the replacement left.
+                if (!ImportSourceStore.IsSame(recorded, forward ? _previousRecord : _newRecord))
+                {
+                    changed.Add($"the record of the imported source in '{ImportSourceStore.FileName}'");
+                }
+
                 target = merged;
             }
             else
@@ -278,6 +327,12 @@ public sealed class FileReplacement
             }
 
             writes.Add(new Write(_records.Path, target, current, forward ? _records.Before : _records.After));
+        }
+
+        if (changed.Count > 0)
+        {
+            error = $"Nothing was changed, changed since: {string.Join(", ", changed)}.";
+            return false;
         }
 
         if (_catalog != null)

@@ -12,6 +12,9 @@ namespace CasaEngine.Tests.ContentBrowser;
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class RiggedModelReimportTests : IDisposable
 {
+    private const string PngA = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+    private const string PngB = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
     private readonly string _root = Path.Combine(Path.GetTempPath(), "CasaEngineRiggedReimport", Guid.NewGuid().ToString("N"));
     private readonly string _source;
     private readonly string _project;
@@ -259,6 +262,24 @@ public sealed class RiggedModelReimportTests : IDisposable
         Assert.Equal(ids, Ids());
     }
 
+    [Fact]
+    public void Reimport_OfFilesTheImportDidNotMake_LeavesThemAndMakesOthers()
+    {
+        string original = Import(externalBuffer: true);
+        string records = ImportSourceStore.GetPath(_project);
+        File.WriteAllText(records, File.ReadAllText(records).Replace("\"created\": true", "\"created\": false"));
+        var before = Directory.GetFiles(_project).Where(path => !path.EndsWith(".json") && !path.EndsWith("hero.gltf"))
+            .ToDictionary(path => path, File.ReadAllBytes);
+        Write(original, bone: "Hand", externalBuffer: true, clips: [("walk", 3f)]);
+
+        var plan = Plan(original);
+        Apply(plan);
+
+        Assert.All(before, file => Assert.Equal(file.Value, File.ReadAllBytes(file.Key)));
+        Assert.Contains("hero_2.model", plan.AddedEntries.Select(entry => entry.FileName));
+        Assert.Contains(plan.Report.Notes, note => note.Contains("hero_2.model") && note.Contains("hero.model"));
+    }
+
     // ---- helpers ----
 
     private string Import(bool externalBuffer = false)
@@ -280,15 +301,15 @@ public sealed class RiggedModelReimportTests : IDisposable
     }
 
     // Applied, the model loads the way the game loads it.
-    private void Apply(ModelReimportPlan plan)
+    private void Apply(ModelReimportPlan plan, string model = "hero.model")
     {
         Assert.True(FileReplacement.TryApply(_project, plan.Files, plan.AddedEntries, plan.Record, out _, out string? error), error);
         var manager = new AssetContentManager();
         AssetLoaderRegistry.RegisterLoaders(manager);
-        var mesh = manager.LoadCopy<SkinnedMesh>(SourceId("hero.model"));
+        var mesh = manager.LoadCopy<SkinnedMesh>(plan.Record.Products.Single(product => product.Role == ImportedProductRole.Model).AssetId);
         mesh.Initialize(manager);
         Assert.NotNull(mesh.RiggedModel);
-        Assert.Equal(ClipIds(Json("hero.model")).Length, mesh.AnimationClips.Count);
+        Assert.Equal(ClipIds(Json(AssetCatalog.Get(mesh.Id)?.FileName ?? model)).Length, mesh.AnimationClips.Count);
     }
 
     private string Full(string relative) => Path.Combine(_project, relative);
@@ -399,18 +420,55 @@ public sealed class RiggedModelReimportTests : IDisposable
         File.WriteAllText(path, root.ToString());
     }
 
-    // One node that holds a triangle and moves along x.
-    private static void WriteCollada(string path, float distance)
+    [Fact]
+    public void Reimport_OfAConvertedSource_WhoseImageChangedAlone_UpdatesTheGlbThatHoldsIt()
     {
+        string original = Path.Combine(_source, "hero.dae");
+        string image = Path.Combine(_source, "skin.png");
+        File.WriteAllBytes(image, Convert.FromBase64String(PngA));
+        WriteCollada(original, 1f, "skin.png");
+        Assert.True(_service.TryImportOperation(new[] { original }, _project, out _), string.Join("|", _errors));
+        Assert.Empty(PlanOf("hero.dae", original).Files);
+        File.WriteAllBytes(image, Convert.FromBase64String(PngB));
+
+        var plan = PlanOf("hero.dae", original);
+        Apply(plan);
+
+        Assert.Contains("hero.glb", plan.Report.Updated);
+        var images = SharpGLTF.Schema2.ModelRoot.Load(Full("hero.glb")).LogicalImages;
+        Assert.Equal(Convert.FromBase64String(PngB), Assert.Single(images).Content.Content.ToArray());
+    }
+
+    // One node that holds a triangle and moves along x.
+    private static void WriteCollada(string path, float distance, string? image = null)
+    {
+        string uvSource = image == null ? "" : """<source id="u"><float_array id="ua" count="6">0 0 1 0 0 1</float_array><technique_common><accessor source="#ua" count="3" stride="2"><param name="S" type="float"/><param name="T" type="float"/></accessor></technique_common></source>""";
+        string triangles = image == null
+            ? """<triangles count="1"><input semantic="VERTEX" source="#v" offset="0"/><p>0 1 2</p></triangles>"""
+            : """<triangles count="1" material="m"><input semantic="VERTEX" source="#v" offset="0"/><input semantic="TEXCOORD" source="#u" offset="0"/><p>0 1 2</p></triangles>""";
+        string materials = image == null ? "" : $"""
+              <library_images><image id="img" name="img"><init_from>{image}</init_from></image></library_images>
+              <library_effects><effect id="fx"><profile_COMMON>
+                <newparam sid="surface"><surface type="2D"><init_from>img</init_from></surface></newparam>
+                <newparam sid="sampler"><sampler2D><source>surface</source></sampler2D></newparam>
+                <technique sid="common"><lambert><diffuse><texture texture="sampler" texcoord="UV"/></diffuse></lambert></technique>
+              </profile_COMMON></effect></library_effects>
+              <library_materials><material id="mat" name="Skin"><instance_effect url="#fx"/></material></library_materials>
+            """;
+        string binding = image == null
+            ? """<instance_geometry url="#g"/>"""
+            : """<instance_geometry url="#g"><bind_material><technique_common><instance_material symbol="m" target="#mat"/></technique_common></bind_material></instance_geometry>""";
         File.WriteAllText(path, $"""
             <?xml version="1.0" encoding="utf-8"?>
             <COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">
               <asset><up_axis>Y_UP</up_axis></asset>
+              {materials}
               <library_geometries><geometry id="g" name="g"><mesh>
                 <source id="p"><float_array id="pa" count="9">0 0 0 1 0 0 0 1 0</float_array>
                   <technique_common><accessor source="#pa" count="3" stride="3"><param name="X" type="float"/><param name="Y" type="float"/><param name="Z" type="float"/></accessor></technique_common></source>
+                {uvSource}
                 <vertices id="v"><input semantic="POSITION" source="#p"/></vertices>
-                <triangles count="1"><input semantic="VERTEX" source="#v" offset="0"/><p>0 1 2</p></triangles>
+                {triangles}
               </mesh></geometry></library_geometries>
               <library_animations><animation id="walk" name="walk">
                 <source id="t"><float_array id="ta" count="2">0 1</float_array><technique_common><accessor source="#ta" count="2"><param name="TIME" type="float"/></accessor></technique_common></source>
@@ -420,7 +478,7 @@ public sealed class RiggedModelReimportTests : IDisposable
                 <channel source="#s" target="Body/location.X"/>
               </animation></library_animations>
               <library_visual_scenes><visual_scene id="S">
-                <node id="Body" name="Body"><translate sid="location">0 0 0</translate><instance_geometry url="#g"/></node>
+                <node id="Body" name="Body"><translate sid="location">0 0 0</translate>{binding}</node>
               </visual_scene></library_visual_scenes>
               <scene><instance_visual_scene url="#S"/></scene>
             </COLLADA>

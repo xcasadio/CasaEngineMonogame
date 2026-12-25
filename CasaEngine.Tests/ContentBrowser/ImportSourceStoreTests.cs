@@ -67,6 +67,42 @@ public sealed class ImportSourceStoreTests : IDisposable
     }
 
     [Fact]
+    public void Import_ASecondTime_RecordsTheSharedImageAsNotCreated()
+    {
+        string original = WriteGltf("hero.gltf", animated: false);
+        Import(original);
+        var firstSource = Assert.Single(Sources());
+        var first = Products(firstSource);
+
+        Import(original);
+
+        var second = Products(Assert.Single(Sources(), source => (string)source["id"]! != (string)firstSource["id"]!));
+        // The image and its texture are in both records.
+        Assert.Equal(2, second.Count(product => (string)product["role"]! != ImportedProductRole.Part
+            && first.Any(known => (string)known["id"]! == (string)product["id"]!)));
+        Assert.All(first, product => Assert.Equal((string)product["role"]! != ImportedProductRole.Part, (bool)product["created"]!));
+        Assert.All(second.Where(product => (string)product["role"]! is ImportedProductRole.Image or ImportedProductRole.Texture),
+            product => Assert.False((bool)product["created"]!));
+        Assert.True((bool)second.Single(product => (string)product["role"]! == ImportedProductRole.StaticModel)["created"]!);
+    }
+
+    [Fact]
+    public void ImportFile_CalledByCode_SaysWhatItCreated()
+    {
+        string original = WriteGltf("hero.gltf", animated: false);
+        File.Copy(original, Full("hero.gltf"));
+
+        EditorAssetImportService.ImportFile(original, Full("hero.gltf"));
+
+        Assert.All(EditorAssetImportService.LastImportProducts,
+            product => Assert.Equal(product.Role != ImportedProductRole.Part, product.Created));
+    }
+
+    private JArray Sources() => (JArray)JObject.Parse(File.ReadAllText(SharedPath))["sources"]!;
+
+    private static List<JToken> Products(JToken source) => ((JArray)source["products"]!).ToList();
+
+    [Fact]
     public void Import_OfARig_RecordsSkeletonClipsAndModel()
     {
         Import(WriteGltf("hero.gltf", animated: true));
@@ -74,6 +110,25 @@ public sealed class ImportSourceStoreTests : IDisposable
         var record = Assert.Single(ImportSourceStore.FindRecords(_project, Entry("hero.model").Id));
         Assert.Contains(record.Products, product => product.Role == ImportedProductRole.Skeleton);
         Assert.Contains(record.Products, product => product.Role == ImportedProductRole.Clip);
+    }
+
+    [Theory]
+    [InlineData("a.material", true)]
+    [InlineData("a.texture", true)]
+    [InlineData("a.staticModel", true)]
+    [InlineData("a.model", true)]
+    [InlineData("a.skeleton", true)]
+    [InlineData("a.skeletonAnim", true)]
+    [InlineData("a.png", false)]
+    [InlineData("a.glb", false)]
+    [InlineData("a.gltf", false)]
+    public void ComputeHash_IgnoresTheLineEndingsOfEngineTextFilesOnly(string fileName, bool same)
+    {
+        File.WriteAllText(Full(fileName), "{\n  \"a\": 1\n}\n");
+        string lf = ImportSourceStore.ComputeHash(Full(fileName));
+        File.WriteAllText(Full(fileName), "{\r\n  \"a\": 1\r\n}\r\n");
+
+        Assert.Equal(same, lf == ImportSourceStore.ComputeHash(Full(fileName)));
     }
 
     [Fact]
@@ -91,7 +146,7 @@ public sealed class ImportSourceStoreTests : IDisposable
             new[] { "asset_type", "file_name", "id", "name" },
             ((JObject)entry).Properties().Select(property => property.Name).Order()));
         Assert.DoesNotContain(AssetCatalog.AssetInfos, info => info.FileName.Contains("import", StringComparison.OrdinalIgnoreCase));
-        Assert.Equal("import-sources.editor.json" + Environment.NewLine, File.ReadAllText(IgnorePath));
+        Assert.Equal("import-sources.editor.json*" + Environment.NewLine, File.ReadAllText(IgnorePath));
     }
 
     [Fact]
@@ -127,6 +182,18 @@ public sealed class ImportSourceStoreTests : IDisposable
     [InlineData("not json")]
     [InlineData("{\"version\":2,\"sources\":[],\"paths\":{}}")]
     [InlineData("{\"sources\":[]}")]
+    // The same source twice with two contents.
+    [InlineData("{\"version\":1,\"sources\":[" + SourceEntry + "," + OtherSourceEntry + "],\"paths\":{\"a\":5}}")]
+    // Elements that are no object.
+    [InlineData("{\"version\":1,\"sources\":[1],\"paths\":[1]}")]
+    [InlineData("{\"version\":1,\"sources\":[{\"id\":\"11111111-1111-1111-1111-111111111111\",\"material_template\":\"LitDiffuse\",\"products\":[\"x\"]}],\"paths\":{\"a\":[1]}}")]
+    // Values of the wrong type, and a key twice in one object.
+    [InlineData("{\"version\":1,\"sources\":[{\"id\":\"11111111-1111-1111-1111-111111111111\",\"material_template\":5,\"products\":[]}],\"paths\":{\"a\":{}}}")]
+    [InlineData("{\"version\":1,\"sources\":[],\"sources\":[],\"paths\":{},\"paths\":{}}")]
+    // A next_slot_index that is no positive whole number.
+    [InlineData("{\"version\":1,\"sources\":[{\"id\":\"11111111-1111-1111-1111-111111111111\",\"material_template\":\"LitDiffuse\",\"next_slot_index\":\"3\",\"products\":[]}],\"paths\":{\"a\":5}}")]
+    [InlineData("{\"version\":1,\"sources\":[{\"id\":\"11111111-1111-1111-1111-111111111111\",\"material_template\":\"LitDiffuse\",\"next_slot_index\":-1,\"products\":[]}],\"paths\":{\"a\":5}}")]
+    [InlineData("{\"version\":1,\"sources\":[{\"id\":\"11111111-1111-1111-1111-111111111111\",\"material_template\":\"LitDiffuse\",\"next_slot_index\":99999999999999999999,\"products\":[]}],\"paths\":{\"a\":5}}")]
     public void Import_NextToAnUnreadableOrNewerFile_NeverRewritesIt(string content)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(LocalPath)!);
@@ -143,10 +210,36 @@ public sealed class ImportSourceStoreTests : IDisposable
         Assert.Contains(ImportSourceStore.LocalFileName, warning);
     }
 
+    [Fact]
+    public void Import_NextToASourceListedTwiceTheSameWay_KeepsOneOfThem()
+    {
+        File.WriteAllText(SharedPath, "{\"version\":1,\"sources\":[" + SourceEntry + "," + SourceEntry + "]}");
+
+        Import(WriteGltf("hero.gltf", animated: false));
+
+        Assert.Empty(_warnings);
+        Assert.Single(ImportSourceStore.FindRecords(_project, Guid.Parse("11111111-1111-1111-1111-111111111111")));
+        Assert.Equal(2, ((JArray)JObject.Parse(File.ReadAllText(SharedPath))["sources"]!).Count);
+    }
+
+    [Fact]
+    public void FindOriginalPath_WithAValueThatIsNoText_KnowsNoPath()
+    {
+        var id = Guid.NewGuid();
+        Directory.CreateDirectory(Path.GetDirectoryName(LocalPath)!);
+        File.WriteAllText(LocalPath, "{\"version\":1,\"paths\":{\"" + id + "\":[\"a\"]}}");
+
+        Assert.Null(ImportSourceStore.FindOriginalPath(_project, id));
+    }
+
     [Theory]
-    [InlineData("*.tmp\r\n", "*.tmp\r\nimport-sources.editor.json\r\n")]
-    [InlineData("*.tmp\nkeep", "*.tmp\nkeep\nimport-sources.editor.json\n")]
-    [InlineData("import-sources.editor.json\n# mine\n", "import-sources.editor.json\n# mine\n")]
+    [InlineData("*.tmp\r\n", "*.tmp\r\nimport-sources.editor.json*\r\n")]
+    [InlineData("*.tmp\nkeep", "*.tmp\nkeep\nimport-sources.editor.json*\n")]
+    [InlineData("import-sources.editor.json*\n# mine\n", "import-sources.editor.json*\n# mine\n")]
+    // A line without the star leaves the temporary file to git.
+    [InlineData("import-sources.editor.json\n", "import-sources.editor.json\nimport-sources.editor.json*\n")]
+    // A later rule can take the file back.
+    [InlineData("import-sources.editor.json*\n!*.json\n", "import-sources.editor.json*\n!*.json\nimport-sources.editor.json*\n")]
     public void Import_KeepsTheLinesOfAnExistingGitIgnore(string before, string after)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(IgnorePath)!);
@@ -156,6 +249,24 @@ public sealed class ImportSourceStoreTests : IDisposable
         Import(WriteGltf("kid.gltf", animated: false));
 
         Assert.Equal(after, File.ReadAllText(IgnorePath));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Import_WithAGitIgnoreThatIsNotUtf8_LeavesItAndDoesNotRememberThePath(bool byteOrderMark)
+    {
+        var encoding = new System.Text.UnicodeEncoding(bigEndian: false, byteOrderMark);
+        byte[] content = encoding.GetPreamble().Concat(encoding.GetBytes("*.tmp\r\n")).ToArray();
+        Directory.CreateDirectory(Path.GetDirectoryName(IgnorePath)!);
+        File.WriteAllBytes(IgnorePath, content);
+
+        Import(WriteGltf("hero.gltf", animated: false));
+
+        Assert.Equal(content, File.ReadAllBytes(IgnorePath));
+        Assert.False(File.Exists(LocalPath));
+        Assert.True(File.Exists(SharedPath));
+        Assert.Contains("path of the imported file is not remembered", Assert.Single(_warnings));
     }
 
     [Fact]
@@ -182,6 +293,9 @@ public sealed class ImportSourceStoreTests : IDisposable
         Assert.False(File.Exists(SharedPath));
         Assert.False(File.Exists(LocalPath));
     }
+
+    private const string SourceEntry = "{\"id\":\"11111111-1111-1111-1111-111111111111\",\"material_template\":\"LitDiffuse\",\"products\":[]}";
+    private const string OtherSourceEntry = "{\"id\":\"11111111-1111-1111-1111-111111111111\",\"material_template\":\"LitPbr\",\"products\":[]}";
 
     private void Import(string original)
     {

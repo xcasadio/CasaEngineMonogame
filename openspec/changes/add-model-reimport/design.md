@@ -23,8 +23,9 @@ Les faits sont dans `proposal.md`. Trois contraintes de code décident de la for
 
 - Tout est repéré par identifiant : renommer ou déplacer un fichier ne casse rien.
 - L'éditeur écrit le suivi à la fin d'un import réussi. Un outil qui appelle `ImportFile` par code n'écrit rien de plus qu'aujourd'hui.
-- Fichier illisible ou de version plus récente : un avertissement, il n'est pas réécrit, et le réimport est refusé.
-- Le chemin ne doit jamais être suivi par git, et `.casaeditor/` n'est pas ignoré de lui-même : avant d'écrire le chemin, l'éditeur crée `.casaeditor/.gitignore` ou y ajoute la seule ligne `import-sources.editor.json`, une fois, en gardant ses lignes et sa fin de ligne (réponse du coordinateur, 2026-12-25). S'il ne peut pas l'écrire, l'import réussit avec un avertissement et le chemin n'est pas enregistré. Limite : un fichier déjà suivi par git le reste, l'éditeur ne peut pas le retirer.
+- Fichier illisible ou de version plus récente : un avertissement, il n'est pas réécrit, et le réimport est refusé. « Illisible » comprend un élément qui n'est pas un objet, une valeur du mauvais type, une clé répétée et une source (ou un produit) listée deux fois avec deux contenus ; une répétition strictement égale est lue une seule fois.
+- Le chemin ne doit jamais être suivi par git, et `.casaeditor/` n'est pas ignoré de lui-même : avant d'écrire le chemin, l'éditeur crée `.casaeditor/.gitignore` ou y ajoute la seule ligne `import-sources.editor.json*` (l'étoile couvre le `.tmp`), une fois, à nouveau si une règle `!` la suit, en gardant ses lignes et sa fin de ligne (réponse du coordinateur, 2026-12-25). S'il ne peut pas l'écrire, ou si ce `.gitignore` n'est pas du texte UTF-8 (il n'est alors pas touché), l'import réussit avec un avertissement et le chemin n'est pas enregistré. Limite : un fichier déjà suivi par git le reste, l'éditeur ne peut pas le retirer.
+- Chaque produit dit si l'import a créé son fichier (`created`). C'est faux pour un fichier qui existait, par exemple une image que deux imports partagent, et pour une partie. Un réimport n'écrase jamais un fichier qui n'est pas marqué `created`.
 - Chaque produit de rôle `part` retient la matière que l'import a donnée à une partie (`slot_name`), sans empreinte : D2 en a besoin pour savoir si l'auteur l'a changée.
 - Écartés : une clé dans `AssetInfos.json` (effacée par un ancien éditeur) ; une clé dans chaque asset (perdue à l'enregistrement du document, lue par le jeu pour rien) ; le chemin dans le fichier partagé (dossiers personnels visibles, faux sur un autre PC). Ce dernier point est confirmé par l'auteur (Q2, 2026-12-25).
 
@@ -34,7 +35,7 @@ Les faits sont dans `proposal.md`. Trois contraintes de code décident de la for
 
 ### D2. Règle fichier par fichier (ADR-0514)
 
-« Retouché » veut dire : le contenu diffère de l'empreinte de l'import.
+« Retouché » veut dire : le contenu diffère de l'empreinte de l'import. L'empreinte des fichiers texte du moteur (`.material`, `.texture`, `.staticModel`, `.model`, `.skeleton`, `.skeletonAnim`) ignore les fins de ligne CRLF ou LF ; images, sources et binaires gardent l'empreinte de leurs octets.
 
 | Fichier | Au réimport |
 |---|---|
@@ -80,7 +81,7 @@ Lu dans `fix/gltf-missing-buffer` (`4a3001491`), en relecture. L'import copie le
 1. **Refuser tôt** : Play en cours, document touché non enregistré, source absente ou illisible, passage de statique à animé.
 2. **Calculer** les nouveaux contenus en mémoire. `EditorAssetImportService` est découpé en « lire et construire » puis « écrire » ; un import simple donne les mêmes fichiers qu'avant.
 3. **Vérifier** l'ensemble : squelette, géométrie et clips se chargent ensemble.
-4. **Sauvegarder** les fichiers à remplacer dans `.editor-trash`, dans le projet, donc sur le même disque.
+4. **Sauvegarder** les fichiers à remplacer dans `.editor-trash`, dans le projet, donc sur le même disque, avec `files.txt` qui dit quel fichier est chaque copie. Le dossier des copies porte un `.gitignore` contenant `*` ; les copies ne sont pas vidées (décision laissée à l'auteur). Aucune remise en état n'est automatique. Les copies d'un remplacement refusé sont effacées, sauf si un fichier n'a pas pu être remis.
 5. **Écrire** chaque fichier sous un nom provisoire à côté du final, puis l'échanger. Le catalogue et le suivi passent en dernier, de la même façon.
 6. **En cas d'échec**, remettre les sauvegardes dans l'ordre inverse, retirer les ajouts, remettre le catalogue en mémoire. Ce qui ne peut pas être remis est nommé avec sa sauvegarde.
 
@@ -90,7 +91,7 @@ Limite : si l'éditeur est tué pendant l'étape 5, aucun fichier n'est à moiti
 
 ### D5. Annuler et rétablir
 
-Une entrée « Reimport » dans l'historique du Content Browser, construite sur `ReversibleFileOperation`. Annuler échange les nouveaux contenus et les sauvegardes, retire les ajouts (leur contenu reste dans la corbeille), remet le catalogue et le suivi. Si `AssetInfos.json` ou `ImportSources.json` ont changé depuis par autre chose (un import, par exemple), l'annulation n'est pas refusée pour eux : seuls les entrées et l'enregistrement du réimport en sont retirés ou remis, pour ne rien perdre des autres. Rétablir fait l'inverse, sans relire la source. Si un fichier a changé depuis, par exemple une matière enregistrée entre-temps, l'opération est refusée et le nomme. Si l'auteur a désigné la copie du projet comme source, cette copie n'est pas dans l'annulation : c'est lui qui l'a modifiée.
+Une entrée « Reimport » dans l'historique du Content Browser, construite sur `ReversibleFileOperation`. Annuler échange les nouveaux contenus et les sauvegardes, retire les ajouts (leur contenu reste dans la corbeille), remet le catalogue et le suivi. Si `AssetInfos.json` ou `ImportSources.json` ont changé depuis par autre chose (un import, par exemple), l'annulation n'est pas refusée pour eux : seuls les entrées et l'enregistrement du réimport en sont retirés ou remis, pour ne rien perdre des autres. Si l'enregistrement de cette source a lui-même changé, l'opération est refusée. Rétablir fait l'inverse, sans relire la source. Si un fichier a changé depuis, par exemple une matière enregistrée entre-temps, l'opération est refusée et le nomme. Si l'auteur a désigné la copie du projet comme source, cette copie n'est pas dans l'annulation : c'est lui qui l'a modifiée.
 
 ### D6. Montrer le nouveau modèle (ADR-0515)
 
