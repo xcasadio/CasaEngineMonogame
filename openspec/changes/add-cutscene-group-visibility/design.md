@@ -21,6 +21,6 @@
 
 ## Risques
 
-- Pendant que la visibilité d'une entité est attachée, un changement de visibilité fait par le jeu se dessine au pas suivant, donc avec un pas de retard au plus.
+- Pendant que la visibilité d'une entité est attachée, un changement de visibilité fait par le jeu attend le pas suivant, puis se dessine un pas plus tard, comme pour une entité visée par un geste : presque deux pas de retard au plus (67 à 117 ms mesurées à 15 pas par seconde). Ce retard cesse avec la lecture.
 - Le clic, les icônes et la liste des entités de l'éditeur lisent `IsVisible` et ignorent un groupe caché. Une interface attachée au monde ne suit pas le groupe, comme elle ne suit pas `IsVisible`.
 - Une lumière rangée sous le décor s'éteint avec lui. Un marqueur vide l'en sort.
