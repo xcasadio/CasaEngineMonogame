@@ -1,6 +1,8 @@
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Rendering.Shaders;
 using CasaEngine.Shaders;
 using CasaEngine.Tests.Assets;
 using CasaEngine.Tests.Rendering;
@@ -172,6 +174,84 @@ public class ProjectEffectSetTests
                 }
 
                 Assert.True(ProjectEffectCache.IsUpToDate(root, "Effects/Ripple.fx"));
+            });
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [GpuFact]
+    public void ARecompiledEffect_IsDrawnByTheRendererThatAlreadyHoldsIt_WithoutARestart()
+    {
+        string root = SourceEffectSampleCopy.Create();
+        try
+        {
+            GpuDeviceHost.Instance.Invoke(() =>
+            {
+                AssetContentManager manager = EffectSourceLoaderGpuTests.NewManager(GpuDeviceHost.Instance.GraphicsDevice, root);
+                var set = new ProjectEffectSet(manager, root, Catalogue(root), null);
+                set.CompileStaleAndAcquire();
+                ProjectEffectSet.Entry entry = Assert.Single(set.Entries);
+
+                // What a mesh renderer does: the variant library first, over its own ShaderManager (RenderShaderSelector).
+                var shaders = new ShaderManager(manager);
+                var library = new ShaderVariantLibrary(shaders);
+                // The sample effect has its own technique name; without this the library warns at every draw.
+                library.RegisterTechniqueAliases(SourceEffectSampleCopy.EffectId, new Dictionary<string, string> { ["Opaque"] = "Ripple" });
+                var key = new ShaderVariantKey(SourceEffectSampleCopy.EffectId, ShaderFeature.None);
+                ShaderWrapper wrapper = library.Get(key);
+                Assert.Same(entry.LastGood.Asset, wrapper.Effect);
+
+                string includePath = Path.Combine(root, "Effects", "Ripple.fxh");
+                string sourcePath = Path.Combine(root, "Effects", "Ripple.fx");
+                void Edit() => File.AppendAllText(includePath, Environment.NewLine + "// edited" + Environment.NewLine);
+
+                // Several changes in a row, through the library and through the manager alone.
+                for (int change = 0; change < 3; change++)
+                {
+                    Edit();
+                    Assert.True(set.Apply(entry, set.Compile(entry)));
+                    Assert.Same(entry.LastGood.Asset, library.Get(key).Effect);
+                    Assert.Same(wrapper, shaders.GetShader(SourceEffectSampleCopy.EffectId));
+                }
+
+                // Broken: the last good one stays; repaired, then changed again.
+                string source = File.ReadAllText(sourcePath);
+                File.WriteAllText(sourcePath, source.Replace("return float4(scene.rgb, 1.0f);", "return float4(scene.rgb, 1.0f)"));
+                Effect good = wrapper.Effect;
+                Assert.False(set.Apply(entry, set.Compile(entry)));
+                Assert.Same(good, library.Get(key).Effect);
+                File.WriteAllText(sourcePath, source);
+                Edit();
+                Assert.True(set.Apply(entry, set.Compile(entry)));
+                Assert.NotSame(good, library.Get(key).Effect);
+                Edit();
+                Assert.True(set.Apply(entry, set.Compile(entry)));
+                Assert.Same(entry.LastGood.Asset, library.Get(key).Effect);
+
+                // The project is closed, the source changes, the project is opened again.
+                set.Dispose();
+                Edit();
+                using var reopened = new ProjectEffectSet(manager, root, Catalogue(root), null);
+                reopened.CompileStaleAndAcquire();
+                Assert.Same(Assert.Single(reopened.Entries).LastGood.Asset, library.Get(key).Effect);
+
+                // A draw of an unchanged effect allocates nothing.
+                long before = AllocationWindow.Start();
+                for (int draw = 0; draw < 100; draw++)
+                {
+                    library.Get(key);
+                    shaders.GetShader(SourceEffectSampleCopy.EffectId);
+                }
+
+                Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+
+                // Every earlier hold was given back: only the current instance is left to free.
+                reopened.Dispose();
+                shaders.Dispose();
+                Assert.Equal(1, manager.CollectUnreferenced());
             });
         }
         finally

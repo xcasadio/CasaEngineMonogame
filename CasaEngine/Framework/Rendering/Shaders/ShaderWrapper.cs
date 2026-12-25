@@ -24,6 +24,13 @@ public class ShaderWrapper
         _effect = effect ?? throw new ArgumentNullException(nameof(effect));
     }
 
+    /// <summary>Takes up a new shared instance held through an asset handle: neither it nor the previous one is disposed here.</summary>
+    internal void ReplaceSharedEffect(Effect effect)
+    {
+        ReplaceEffect(effect, disposePreviousEffect: false);
+        _ownsEffect = false;
+    }
+
     public void ReplaceEffect(Effect effect, bool disposePreviousEffect = true)
     {
         ArgumentNullException.ThrowIfNull(effect);
