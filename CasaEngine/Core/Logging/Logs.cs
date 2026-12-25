@@ -7,6 +7,27 @@ public static class Logs
     private static readonly object _gate = new();
     private static LogVerbosity _verbosity = LogVerbosity.Debug;
 
+    [ThreadStatic]
+    private static List<string>? _capturedErrors;
+
+    /// <summary>
+    /// Also adds to <paramref name="errors"/> the errors the calling thread writes, until the returned scope is disposed: for a
+    /// caller that has to show why an operation that only logs has failed. Scopes are disposed in the reverse order of their
+    /// creation, as nested <c>using</c> blocks do: disposing an outer one first restores a capture that is over.
+    /// </summary>
+    public static IDisposable CaptureErrors(List<string> errors)
+    {
+        ArgumentNullException.ThrowIfNull(errors);
+        var scope = new ErrorCapture(_capturedErrors);
+        _capturedErrors = errors;
+        return scope;
+    }
+
+    private sealed class ErrorCapture(List<string>? previous) : IDisposable
+    {
+        public void Dispose() => _capturedErrors = previous;
+    }
+
     public static LogVerbosity Verbosity
     {
         get => _verbosity;
@@ -107,6 +128,8 @@ public static class Logs
 
     public static void WriteError(string msg)
     {
+        _capturedErrors?.Add(msg);
+
         if (_verbosity > LogVerbosity.Error)
         {
             return;
@@ -120,7 +143,7 @@ public static class Logs
 
     public static void WriteException(Exception e)
     {
-        if (_verbosity > LogVerbosity.Error)
+        if (_verbosity > LogVerbosity.Error && _capturedErrors == null)
         {
             return;
         }

@@ -259,6 +259,29 @@ public sealed class DataDrivenScreenTests : IDisposable
     }
 
     [Fact]
+    public void AVerticalWrap_OverAListThatScrolls_JoinsTheEndsOfTheWholeList()
+    {
+        string buttons = string.Concat(Enumerable.Range(0, 8).Select(i => $"<Button Name=\"btn{i}\" Content=\"{i}\" />"));
+        File.WriteAllText(Path.Combine(_root, "menu.xaml"), $"""
+            <Window xmlns="clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core" Left="0" Top="0" Width="320" Height="150">
+              <ScrollViewer><StackPanel Orientation="Vertical" Spacing="8" Padding="16">{buttons}</StackPanel></ScrollViewer>
+            </Window>
+            """);
+        var screen = Build(new UIScreenAsset { DefaultFocus = "btn0", FocusWrap = UIScreenFocusWrap.Vertical });
+        var navigation = NavigationOf(_desktop);
+        Settle(navigation, screen);
+
+        for (int i = 1; i <= 8; i++)
+        {
+            Tap(navigation, screen, Keys.Down);
+            Assert.Equal($"btn{i % 8}", FocusedName());
+        }
+
+        Tap(navigation, screen, Keys.Up);
+        Assert.Equal("btn7", FocusedName());
+    }
+
+    [Fact]
     public void AHorizontalWrap_JoinsBothEnds_AndLeavesUpAndDownAlone()
     {
         File.WriteAllText(Path.Combine(_root, "menu.xaml"), ThreeButtonsInARow);

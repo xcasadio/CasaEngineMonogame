@@ -21,7 +21,21 @@ namespace CasaEngine.EditorServices;
 
 public static class EditorAssetImportService
 {
+    private const string InvalidImageReason = "an image of the file is empty or is not an image";
+
     public static TiledMapImportResult? LastTiledMapImportResult { get; private set; }
+
+    /// <summary>
+    /// Why the last <see cref="ImportFile(string, string, ILegacyMaterialImportProfile?, EditorAssetImportOptions)"/> imported nothing
+    /// from a <c>.gltf</c> that cites a buffer or an image that cannot be imported (missing, unreadable, truncated, not a PNG or JPEG,
+    /// absolute path) or whose texture only has a format the reader does not take, or from any model source the reader of the runtime
+    /// refuses or the static converter makes no model of; null otherwise. The caller that copied the file into the project takes
+    /// that copy back.
+    /// </summary>
+    public static string? LastModelImportRefusal { get; private set; }
+
+    /// <summary>What the last model import left out of its source, for the author to read; null when nothing was.</summary>
+    public static string? LastModelImportWarning { get; private set; }
 
     public static bool ImportFile(
         string sourceFilePath,
@@ -45,6 +59,8 @@ public static class EditorAssetImportService
 
         bool catalogChanged = EnsureFileAssetRegistered(destinationFilePath);
         LastTiledMapImportResult = null;
+        LastModelImportRefusal = null;
+        LastModelImportWarning = null;
 
         if (TiledMapImporter.IsMapFileSupported(sourceFilePath))
         {
@@ -57,26 +73,61 @@ public static class EditorAssetImportService
             return catalogChanged;
         }
 
+        // Before the read: the reader accepts some files whose images are cut short.
+        if (RefuseModelImport(sourceFilePath, GltfExternalFiles.FindBroken(sourceFilePath)))
+        {
+            return catalogChanged;
+        }
+
         // One read, by the reader of the runtime (ADR-0298): a rig becomes skeleton, clip and skinned mesh assets, anything
-        // else a static model. A file that reader refuses is not imported: neither the game nor the editor could show it.
-        RiggedModel? riggedModel = ReadModelForImport(sourceFilePath, out string? temporaryGlbPath, out string readFilePath);
+        // else a static model. A source no model is made of is not imported: neither the game nor the editor could show it.
+        var readErrors = new List<string>();
+        RiggedModel? riggedModel = ReadModelForImport(sourceFilePath, out string? temporaryGlbPath, out string readFilePath, readErrors);
+
         try
         {
             if (riggedModel == null)
             {
+                // Whatever the reader's reason. It names the file it read, which is the temporary .glb of a converted source.
+                string reason = ReadReason(readErrors).Replace(readFilePath, sourceFilePath);
+                List<string> images = reason == InvalidImageReason ? GltfExternalFiles.FindNotImages(sourceFilePath) : [];
+                if (images.Count == 0 && IsTextureReason(reason))
+                {
+                    images = GltfExternalFiles.FindUnsupported(sourceFilePath);
+                }
+
+                RefuseModelImport(sourceFilePath, images.Count > 0 ? images : [reason]);
+
                 return catalogChanged;
             }
 
             if (IsRig(riggedModel))
             {
+                // Only the .gltf is copied into the project, and the game reads the geometry of a rig from there.
+                if (temporaryGlbPath == null && GltfExternalFiles.CitesFiles(sourceFilePath))
+                {
+                    temporaryGlbPath = CreateTemporaryGlbPath();
+                    GltfExternalFiles.PackIntoGlb(sourceFilePath, temporaryGlbPath);
+                }
+
                 ImportSeparatedAnimationAssets(destinationFilePath, riggedModel, temporaryGlbPath);
                 return true;
             }
 
-            var result = RiggedModelToStaticModelConverter.Convert(riggedModel, readFilePath, legacyMaterialImportProfile);
-            return result != null
-                ? WriteStaticModel(result, destinationFilePath, options) || catalogChanged
-                : catalogChanged;
+            var conversionErrors = new List<string>();
+            StaticModelImportResult? result;
+            using (Logs.CaptureErrors(conversionErrors))
+            {
+                result = RiggedModelToStaticModelConverter.Convert(riggedModel, readFilePath, legacyMaterialImportProfile);
+            }
+
+            if (result == null)
+            {
+                RefuseModelImport(sourceFilePath, [ReadReason(conversionErrors).Replace(readFilePath, sourceFilePath)]);
+                return catalogChanged;
+            }
+
+            return WriteStaticModel(result, destinationFilePath, options) || catalogChanged;
         }
         finally
         {
@@ -86,6 +137,58 @@ public static class EditorAssetImportService
                 TryDeleteFile(temporaryGlbPath);
             }
         }
+    }
+
+    // Whether the reader refuses for a texture, so that an image it does not support is the cause and is named instead of the
+    // reason. A file may hold such an image and be refused for something else.
+    private static bool IsTextureReason(string reason)
+    {
+        if (reason == InvalidImageReason || reason.Contains("texture image is missing or empty", StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        return reason.Contains("'EXT_texture_webp'", StringComparison.Ordinal)
+               || reason.Contains("'KHR_texture_basisu'", StringComparison.Ordinal)
+               || reason.Contains("'MSFT_texture_dds'", StringComparison.Ordinal);
+    }
+
+    // Records why nothing is imported from this source, for the caller to take its copy back; false with nothing to say.
+    private static bool RefuseModelImport(string sourceFilePath, List<string> faults)
+    {
+        if (faults.Count == 0)
+        {
+            return false;
+        }
+
+        LastModelImportRefusal = $"'{Path.GetFileName(sourceFilePath)}' is not imported: {string.Join(", ", faults).TrimEnd('.')}.";
+        Logs.WriteError(LastModelImportRefusal);
+        return true;
+    }
+
+    // The reader returns right after the error that makes it refuse, so that one is the last. An exception is logged with its type
+    // and its call stack: only its message is kept, without the advice SharpGLTF ends it with.
+    private static string ReadReason(List<string> readErrors)
+    {
+        if (readErrors.Count == 0)
+        {
+            return "the glTF reader of the runtime refuses it";
+        }
+
+        string line = readErrors[^1].Split('\n')[0].Trim();
+        int type = line.IndexOf("Exception: ", StringComparison.Ordinal);
+        line = type < 0 ? line : line[(type + "Exception: ".Length)..];
+        int advice = line.IndexOf("Model generated by", StringComparison.Ordinal);
+        line = advice < 0 ? line : line[..advice];
+
+        // Two messages of SharpGLTF that do not say what is wrong. The first one has both causes.
+        const string Extensions = "Extensions: ";
+        if (line.StartsWith(Extensions, StringComparison.Ordinal))
+        {
+            return $"the glTF extension '{line[Extensions.Length..].Trim()}' is not supported, or is used without being listed in extensionsUsed";
+        }
+
+        return line.Contains("Must be a valid image", StringComparison.Ordinal) ? InvalidImageReason : line;
     }
 
     private static bool WriteStaticModel(StaticModelImportResult result, string destinationFilePath, EditorAssetImportOptions options)
@@ -444,7 +547,8 @@ public static class EditorAssetImportService
     /// (<paramref name="temporaryGlbPath"/>, deleted by the caller). The reader also reads the meshes no node uses and the
     /// materials no primitive uses, which the static model keeps. Returns null, after logging why, when the reader refuses the file.
     /// </summary>
-    private static RiggedModel? ReadModelForImport(string sourceFilePath, out string? temporaryGlbPath, out string readFilePath)
+    private static RiggedModel? ReadModelForImport(string sourceFilePath, out string? temporaryGlbPath, out string readFilePath,
+        List<string>? readErrors = null)
     {
         var reader = new GltfRiggedModelReader(null, null)
         {
@@ -458,17 +562,22 @@ public static class EditorAssetImportService
         if (!reader.IsFileSupported(sourceFilePath))
         {
             temporaryGlbPath = CreateTemporaryGlbPath();
-            AssimpToGltfConverter.Convert(sourceFilePath, temporaryGlbPath);
+            AssimpToGltfConverter.Convert(sourceFilePath, temporaryGlbPath, out string? warning);
+            LastModelImportWarning = warning;
             readFilePath = temporaryGlbPath;
         }
 
         RiggedModel? riggedModel;
         try
         {
-            riggedModel = reader.LoadAsset(readFilePath);
+            using (Logs.CaptureErrors(readErrors ?? []))
+            {
+                riggedModel = reader.LoadAsset(readFilePath);
+            }
         }
         catch (Exception exception)
         {
+            readErrors?.Add(exception.Message);
             Logs.WriteError($"Model '{sourceFilePath}' could not be read, nothing is imported: {exception.Message}");
             return null;
         }
@@ -532,7 +641,8 @@ public static class EditorAssetImportService
     /// <summary>
     /// Writes the skeleton, animation clip and skinned mesh assets of <paramref name="riggedModel"/> next to
     /// <paramref name="destinationFilePath"/>. The runtime reads the geometry as glTF only: when the source was
-    /// converted, <paramref name="convertedGlbPath"/> is kept next to the source as <c>&lt;name&gt;.glb</c>, registered
+    /// converted, or is a <c>.gltf</c> that cites other files (ADR-0517), <paramref name="convertedGlbPath"/> is kept next to the
+    /// source as <c>&lt;name&gt;.glb</c>, registered
     /// in the catalog, and becomes the geometry of the skinned mesh; otherwise the source itself is the geometry.
     /// </summary>
     private static void ImportSeparatedAnimationAssets(string destinationFilePath, RiggedModel riggedModel, string? convertedGlbPath)

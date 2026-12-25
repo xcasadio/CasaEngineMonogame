@@ -266,22 +266,30 @@ public class ProjectEffectSetTests
         string root = SourceEffectSampleCopy.Create();
         try
         {
+            // A name no other test writes, so that only the messages about this copy are counted.
+            string name = $"Told{Guid.NewGuid():N}.fx";
+            string sourcePath = Path.Combine(root, "Effects", name);
+            File.Move(Path.Combine(root, "Effects", "Ripple.fx"), sourcePath);
+            string cataloguePath = Path.Combine(root, "AssetInfos.json");
+            File.WriteAllText(cataloguePath, File.ReadAllText(cataloguePath).Replace("Ripple.fx\"", name + "\""));
+            var logger = new ShaderCompileLogTests.CapturingLogger();
+
             GpuDeviceHost.Instance.Invoke(() =>
             {
                 AssetContentManager manager = EffectSourceLoaderGpuTests.NewManager(GpuDeviceHost.Instance.GraphicsDevice, root);
                 using var set = new ProjectEffectSet(manager, root, Catalogue(root), null);
                 set.CompileStaleAndAcquire();
                 ProjectEffectSet.Entry entry = Assert.Single(set.Entries);
-                string sourcePath = Path.Combine(root, "Effects", "Ripple.fx");
+                // Attached here, in a collection that runs alone: a Logs.Close of another test cannot detach it meanwhile.
+                Logs.AddLogger(logger);
                 string source = File.ReadAllText(sourcePath);
-                int before = ShaderCompileLogTests.Logger.About("Ripple.fx").Length;
 
                 File.WriteAllText(sourcePath, source.Replace("return float4(scene.rgb, 1.0f);", "return float4(scene.rgb, 1.0f)"));
                 Assert.False(set.Apply(entry, set.Compile(entry)));
                 File.WriteAllText(sourcePath, source);
                 Assert.True(set.Apply(entry, set.Compile(entry)));
 
-                var told = ShaderCompileLogTests.Logger.About("Ripple.fx")[before..];
+                var told = logger.About(name);
                 Assert.Equal(2, told.Length);
                 Assert.Contains("last valid shader stays displayed", told[0].Message);
                 Assert.Contains("compiles again", told[1].Message);
@@ -289,6 +297,7 @@ public class ProjectEffectSetTests
         }
         finally
         {
+            Logs.Close();
             Directory.Delete(root, true);
         }
     }

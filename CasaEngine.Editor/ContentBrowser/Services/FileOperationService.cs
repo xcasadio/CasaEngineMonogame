@@ -465,11 +465,16 @@ public sealed class FileOperationService : IDisposable
     private bool Import(string[] externalPaths, ContentItem targetDirectory, EditorCreatedPaths created)
     {
         DirectorySnapshot snapshotBefore = null;
+        // Outside the try: a refused file is still reported when another one fails the whole import.
+        var refused = new List<string>();
+        var stuck = new List<string>();
+        var modified = new List<string>();
         try
         {
             snapshotBefore = CaptureDirectorySnapshot(targetDirectory.FullPath);
             bool assetCatalogChanged = false;
             var reused = new List<string>();
+            var warnings = new List<string>();
             using (SuspendWatcherNotifications())
             {
                 foreach (string externalPath in externalPaths)
@@ -499,7 +504,21 @@ public sealed class FileOperationService : IDisposable
 
                         string destinationFile = GetUniqueDestinationPath(targetDirectory.FullPath, Path.GetFileName(externalPath), false);
                         EditorCreatedPaths.Write(destinationFile, () => File.Copy(externalPath, destinationFile));
-                        assetCatalogChanged |= EditorAssetImportService.ImportFile(externalPath, destinationFile);
+                        bool added = EditorAssetImportService.ImportFile(externalPath, destinationFile);
+                        if (EditorAssetImportService.LastModelImportRefusal is { } refusal)
+                        {
+                            // Nothing was imported from it: the copy and its entry go, the source stays where it is.
+                            refused.Add(refusal);
+                            DiscardRefused(created, destinationFile, added, stuck, modified);
+                            continue;
+                        }
+
+                        assetCatalogChanged |= added;
+                        if (EditorAssetImportService.LastModelImportWarning is { } warning)
+                        {
+                            warnings.Add(warning);
+                        }
+
                         ReportTiledMapImportWarnings(EditorAssetImportService.LastTiledMapImportResult);
                     }
                 }
@@ -516,20 +535,55 @@ public sealed class FileOperationService : IDisposable
                 WarningOccurred?.Invoke($"Identical image already imported, reused:\n{string.Join("\n", reused)}");
             }
 
+            if (warnings.Count > 0)
+            {
+                WarningOccurred?.Invoke(string.Join("\n", warnings));
+            }
+
+            if (refused.Count > 0)
+            {
+                ReportError(DescribeRollback(string.Join("\n", refused), stuck, modified), null);
+            }
+
             return true;
         }
         catch (Exception ex)
         {
-            var stuck = new List<string>();
-            var modified = new List<string>();
             if (snapshotBefore != null)
             {
                 DiscardImported(created, snapshotBefore, targetDirectory.FullPath, stuck, modified);
             }
 
-            ReportError(DescribeRollback($"Cannot import into '{targetDirectory.Name}'.", stuck, modified), ex);
+            string message = string.Join("\n", refused.Append($"Cannot import into '{targetDirectory.Name}'."));
+            ReportError(DescribeRollback(message, stuck, modified), ex);
             RefreshRootModel();
             return false;
+        }
+    }
+
+    // The copy of a file whose import was refused, and the catalog entry the refused import added for it.
+    private void DiscardRefused(EditorCreatedPaths created, string copiedFile, bool entryAdded,
+        List<string> stuck, List<string> modified)
+    {
+        if (!created.IsUnchanged(copiedFile))
+        {
+            modified.Add(copiedFile);
+            return;
+        }
+
+        try
+        {
+            DiscardFile(copiedFile);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            stuck.Add($"'{copiedFile}': {ex.Message}");
+            return;
+        }
+
+        if (entryAdded && AssetCatalog.GetByFileName(GetRelativeProjectPath(copiedFile)) is { } entry)
+        {
+            EditorAssetCatalogService.TryRemoveEntry(entry.Id, out _);
         }
     }
 

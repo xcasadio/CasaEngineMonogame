@@ -182,8 +182,8 @@ public sealed class ScriptDrawIsolationTests : IDisposable
     [Fact]
     public void TheWorldRebuiltByAScriptReload_DrawsTheScriptAgain_AndTellsOnceMoreWhenItStillFails()
     {
-        // The rebuilt world makes its script from the class name, as for a project script.
-        ElementFactory.RegisterScriptAssembly(typeof(ReloadedScriptDrawFixture).Assembly);
+        // The rebuilt world makes its script from the class name, as for a project script: the test assembly is
+        // registered for the whole process (ScriptTestAssemblyRegistration) and must stay so.
         // A world reads its entities only once a catalogue is loaded, here an empty one.
         string catalog = Path.GetTempFileName();
         File.WriteAllText(catalog, "{}");
@@ -219,7 +219,6 @@ public sealed class ScriptDrawIsolationTests : IDisposable
         {
             ReloadedScriptDrawFixture.IsBroken = false;
             rig.Manager.CurrentWorld?.Clear();
-            ElementFactory.UnregisterScriptAssembly(typeof(ReloadedScriptDrawFixture).Assembly);
             AssetCatalog.ClearInternal();
             File.Delete(catalog);
         }

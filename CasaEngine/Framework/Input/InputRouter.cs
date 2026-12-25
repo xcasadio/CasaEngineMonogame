@@ -370,7 +370,7 @@ public sealed class InputRouter
     /// <summary>
     /// Returns true if a UI element in <paramref name="view"/> has keyboard focus
     /// (e.g. a text box that is actively receiving key input), or if the window-level UI
-    /// (<see cref="WindowUI"/>) has it.
+    /// (<see cref="WindowUI"/>) has it. A focus that scrolling took out of view does not count.
     /// Pass this result to gameplay systems to suppress hotkey handling.
     /// </summary>
     public bool IsKeyboardCapturedByUI(RenderView view)
