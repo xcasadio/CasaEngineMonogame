@@ -74,8 +74,10 @@ public sealed class InspectorComboKeyTests : IDisposable
         Focus(combo);
         Press(key);
 
-        Assert.Same(combo, _desktop.FocusedKeyboardHandler);
         Assert.Equal(NavigationLayerMask.Ground | NavigationLayerMask.Door, agent.Query.LayerMask);
+        Assert.False(EditorHistoryService.Current.GetOrCreate(Context).CanUndo);
+        // Up and Down leave the combo box, so that it never holds a gamepad; Home and End have nowhere to go.
+        Assert.Equal(key is Keys.Home or Keys.End, ReferenceEquals(combo, _desktop.FocusedKeyboardHandler));
     }
 
     private MGElement ShowLayerMaskCombo(NavigationAgentComponent agent)
