@@ -1,7 +1,7 @@
 # Screen feedback pass (ADR-0288, ADR-0289, ADR-0294)
 
 > **Status:** Implemented
-> **Verified against:** `4696b8f74`; the list of presenters against `2c0093922` + this change
+> **Verified against:** `4696b8f74`; the list of presenters against `2c0093922` + this change; the live reload of a recompiled project effect against `ed0d5c36c` with the change that makes it (not seen in the running editor)
 > **Verification:** code, build, tests, demo
 > **Summary:** `ScreenFeedbackService` and `ScreenFeedbackComponent` run a full-screen effect supplied by the game at the end of the rendering of the active view, after the interface and the veil. The effect reads the image of the view and its own previous output (a ping-pong history), and the game decides when the effect advances. The pass also runs on a view drawn into the render target of its own surface, such as a buffered virtual resolution view (ADR-0289). The pass can also cover the whole window, bands included, for a view shown by a `VirtualResolutionPresenter` (ADR-0294). This document covers the interface, the scope, the standard inputs, the cadence, eligibility, the target of the pass, the frozen frame and the limits.
 > **Code:** `CasaEngine/Framework/Rendering/ScreenFeedback/` (`ScreenFeedbackService`, `ScreenFeedbackOptions`, `ScreenFeedbackScope`, `ScreenFeedbackPlanner`, `ScreenFeedbackPass`), `CasaEngine/Framework/Application/Components/ScreenFeedbackComponent.cs`, `FrameCapturePlanner`, `RenderPipeline.Render`
@@ -28,7 +28,7 @@ The effect is an asset of the project, loaded as an `Effect` by `EffectLoader`, 
 - a compiled `.mgfxc`, which the game compiles itself;
 - its text source `.fx`, kept editable in the project (ADR-0297). The editor compiles it into `.cache/effects/<path>.cfx` when the project opens and again on every save of the `.fx` or of an included `.fxh`; any other tool that writes a project calls `ProjectEffectCache.Compile`. The runtime loads that derived file and never compiles: a missing or stale one is refused at load with a message that says what to do. See [project-effect-cache.md](project-effect-cache.md).
 
-An effect already passed to `Start` keeps the code it was loaded with; a recompiled effect is taken at the next acquisition.
+An effect already passed to `Start` keeps the code it was loaded with, even after a recompilation: acquire it again and call `Start` again.
 
 ## Standard inputs
 

@@ -19,8 +19,8 @@ namespace CasaEngine.Editor.Runtime;
 /// directly or through an include listed in their derived file.</description></item>
 /// <item><description><see cref="ProcessPendingChanges"/>, called once per editor frame on the game thread, applies the
 /// finished compilations: the shared instance of the editor's game is replaced, so the next acquisition (in editing or in
-/// Play, which share the editor runtime's <see cref="AssetContentManager"/>) gets the new effect. A handle already held keeps
-/// the old one (ADR-0037). A failure goes to the editor diagnostics; the hold on the last good instance stays.</description></item>
+/// Play, which share the editor runtime's <see cref="AssetContentManager"/>) gets the new effect. The mesh renderers draw the new one
+/// from the next frame (ADR-0512); another handle already held keeps the old one (ADR-0037). A failure goes to the editor diagnostics; the hold on the last good instance stays.</description></item>
 /// </list>
 /// </summary>
 internal sealed class EditorProjectEffectService : IDisposable

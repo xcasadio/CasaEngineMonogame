@@ -145,6 +145,8 @@ public sealed class ShaderVariantLibrary
     /// </summary>
     public ShaderWrapper Get(ShaderVariantKey key)
     {
+        // A resolved wrapper does not go through the manager again: let it take up the replaced effects first.
+        _shaderManager.TakeUpReplacedEffects();
         var shader = GetOrResolve(key, _resolved, _resolveShader, _applyTechnique);
         if (shader is null)
         {

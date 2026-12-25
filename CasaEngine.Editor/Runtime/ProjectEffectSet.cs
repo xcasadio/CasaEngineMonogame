@@ -174,7 +174,7 @@ internal sealed class ProjectEffectSet : IDisposable
         entry.LastGood = _assetContentManager.Acquire<Effect>(entry.Id);
         previous?.Dispose();
 
-        _report(LogVerbosity.Info, $"[Editor] Source effect '{entry.SourceRelativePath}' replaced: the next acquisition gets the new code.");
+        _report(LogVerbosity.Info, $"[Editor] Source effect '{entry.SourceRelativePath}' replaced: it is drawn from the next frame; a handle held elsewhere keeps the old code.");
         return true;
     }
 
