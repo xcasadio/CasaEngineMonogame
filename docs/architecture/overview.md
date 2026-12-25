@@ -4,7 +4,7 @@
 > **Verified against:** `ccaa3ad81`; the compiler and shader projects against `a06f65a39 + this change`; the project list, the counts per solution and the references against `6a07f335b`
 > **Verification:** code, build
 > **Summary:** The entry page of the architecture documents: what the two solutions and the git submodules contain, how the projects reference each other, where the runtime and the editor meet, and the 35 systems with the documents that describe each.
-> **Code:** `CasaEngine.MonoGame.sln`, `CasaEngine.Editor.MonoGame.sln`, `Directory.Build.props`, `Directory.Packages.props`, `.gitmodules`, every `.csproj` named below, `CasaEngine/InternalsVisibleTo.*.cs`, `CasaEngine.Editor/InternalsVisibleTo.*.cs`, `CasaEngine.EditorServices/InternalsVisibleTo.Tests.cs`, `CasaEngine.Shaders/InternalsVisibleTo.Tests.cs`, the `AssemblyInfo.cs` files of `MGUI.Core`, `MGUI.Shared`, `MGUI.MonoGame.Integration` and `NvgSharp`, `CasaEngine.Editor/Program.cs`, `CasaEngine.Launcher/Program.cs`, `CasaEngine.Demos/Program.cs`, `Projects/SandBoxGame/Program.cs`, `Tools/CasaEngine.Editor.Cli/Program.cs`, `Tools/CasaEngine.Editor.Mcp/Program.cs`
+> **Code:** `CasaEngine.MonoGame.sln`, `CasaEngine.Editor.MonoGame.sln`, `Directory.Build.props`, `Directory.Packages.props`, `.gitmodules`, every `.csproj` named below, `CasaEngine/InternalsVisibleTo.*.cs`, `CasaEngine.Editor/InternalsVisibleTo.*.cs`, `CasaEngine.EditorServices/InternalsVisibleTo.*.cs`, `CasaEngine.Shaders/InternalsVisibleTo.Tests.cs`, the `AssemblyInfo.cs` files of `MGUI.Core`, `MGUI.Shared`, `MGUI.MonoGame.Integration` and `NvgSharp`, `CasaEngine.Editor/Program.cs`, `CasaEngine.Launcher/Program.cs`, `CasaEngine.Demos/Program.cs`, `Projects/SandBoxGame/Program.cs`, `Tools/CasaEngine.Editor.Cli/Program.cs`, `Tools/CasaEngine.Editor.Mcp/Program.cs`
 
 This page tells a contributor or an AI agent where things are and which architecture document to open. It does not repeat what the system documents say. The words of the engine (project, world, entity, component, asset) are in [core concepts](../engine/core-concepts.md).
 
@@ -75,7 +75,7 @@ What the project files and the sources show:
 | Assembly | Lets see its internals | File |
 |---|---|---|
 | `CasaEngine` | `CasaEngine.EditorServices`, `CasaEngine.Tests`, `CasaEngine.AposShapes` | `CasaEngine/InternalsVisibleTo.EditorServices.cs`, `InternalsVisibleTo.Tests.cs`, `InternalsVisibleTo.AposShapes.cs` |
-| `CasaEngine.EditorServices` | `CasaEngine.Tests` | `CasaEngine.EditorServices/InternalsVisibleTo.Tests.cs` |
+| `CasaEngine.EditorServices` | `CasaEngine.Editor`, `CasaEngine.Tests` | `CasaEngine.EditorServices/InternalsVisibleTo.Editor.cs`, `InternalsVisibleTo.Tests.cs` |
 | `CasaEngine.Editor` | `CasaEngine.Tests`, `CasaEngine.SimpleEditor` | `CasaEngine.Editor/InternalsVisibleTo.Tests.cs`, `InternalsVisibleTo.SimpleEditor.cs` |
 | `CasaEngine.Shaders` | `CasaEngine.Tests` | `CasaEngine.Shaders/InternalsVisibleTo.Tests.cs` |
 | `MGUI.Core` | `MGUI.Tests`, `CasaEngine.Tests` | `MGUI/MGUI.Core/Properties/AssemblyInfo.cs` |
