@@ -30,6 +30,9 @@ public sealed class PhysicsWorld : IPhysicsWorld, IDisposable
     /// </summary>
     internal bool IsStepping { get; private set; }
 
+    /// <summary>Called after each <see cref="Update"/> and <see cref="Step"/>, once the contact callbacks ran (ADR-0499).</summary>
+    internal Action Stepped { get; set; }
+
     public void Update(float elapsedTime)
     {
         IsStepping = true;
@@ -43,6 +46,8 @@ public sealed class PhysicsWorld : IPhysicsWorld, IDisposable
         {
             IsStepping = false;
         }
+
+        Stepped?.Invoke();
     }
 
     /// <summary>Like <see cref="Update"/> with exactly one step of the simulation, whatever the accumulator holds.</summary>
@@ -59,6 +64,8 @@ public sealed class PhysicsWorld : IPhysicsWorld, IDisposable
         {
             IsStepping = false;
         }
+
+        Stepped?.Invoke();
     }
 
     public PhysicsBody AddGhostObject(Shape3d shape, Vector3 localScale, ref Matrix worldMatrix, ICollideableComponent collideableComponent, int collisionProfileId, string fixtureTag = null, Color? color = null)

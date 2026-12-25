@@ -28,6 +28,8 @@ public class PhysicsSystemComponent : GameComponent
         context = new PhysicsWorld(
             world.ExecutionPolicy?.UseExternalViewManagement == true,
             ResolveSpacePolicy(world));
+        // ADR-0499: the frame that is drawn shows the bodies where the step left them, in the game and in a preview.
+        context.Stepped = world.ApplySteppedBodyPoses;
         _physicsWorldContexts.Add(world, context);
         return context;
     }
@@ -110,9 +112,6 @@ public class PhysicsSystemComponent : GameComponent
             {
                 context.Update(elapsedTime);
             }
-
-            // ADR-0499: the frame that is drawn shows the bodies where this step left them.
-            world.ApplySteppedBodyPoses();
         }
     }
 

@@ -300,6 +300,7 @@ public sealed class DynamicBodyDrawnPoseTests
         }
 
         var physics = (CasaEngine.Framework.Application.Components.Physics.PhysicsWorld)scene.World.PhysicsWorld;
+        physics.Stepped = null;
         long allocated = 0;
         for (int i = 0; i < 20; i++)
         {
@@ -373,6 +374,21 @@ public sealed class DynamicBodyDrawnPoseTests
         {
             scene.Frame();
             Assert.Equal(scene.BodyX, volume.Bodies[0].WorldTransform.Translation.X, 1e-4f);
+        }
+    }
+
+    [Fact]
+    public void AStepRunByTheDriverOfAPreview_ShowsThePoseOfThatStep()
+    {
+        var scene = new Scene();
+
+        for (int i = 0; i < 4; i++)
+        {
+            // What a preview does: the world, then its physics world, with no physics component of the game.
+            scene.World.Update(1f / 60f);
+            scene.World.PhysicsWorld.Update(1f / 60f);
+            Assert.True(scene.BodyX > 0f);
+            Assert.Equal(scene.BodyX, scene.EntityX, 1e-4f);
         }
     }
 
