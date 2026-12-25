@@ -1,7 +1,7 @@
 # Input architecture
 
 > **Status:** Implemented
-> **Verified against:** `fef8d7e74`; the wheel delta at a change of target against `25fc167ba` + this change
+> **Verified against:** `fef8d7e74`; the wheel delta at a change of target against `25fc167ba`; the mouse of an inactive window against `7cd9413a5` + this change
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How input reaches gameplay and the UI: the window sources and the per-frame snapshot, `InputComponent` and the device managers, the `InputRouter` and its view contexts, UI capture, `PlayerInput` and the button mappings, how a `.buttonsMapping` is loaded, the order inside a frame, and the defects the review found.
 > **Code:** `CasaEngine/Engine/Input/`, `CasaEngine/Framework/Input/`, `CasaEngine/Framework/Application/CasaEngineGame.cs` (`Initialize`, `Update`, `LoadUIInputMapping`), `CasaEngine/Framework/Application/GameManager.cs` (`SyncPlayerViewAssignments`, `FindButtonsMappingAsset`), `CasaEngine/Framework/Application/ComponentOrder.cs`, `CasaEngine/Framework/Application/EngineRuntimeContext.cs`, `CasaEngine/Framework/Gameplay/PlayerController.cs`, `CasaEngine/Framework/Scene/World/World.cs` (`CreateLocalPlayerController`), `CasaEngine/Framework/Cutscenes/CutsceneInputWatch.cs`, `CasaEngine/Framework/UI/ViewRenderHost.cs`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs` (`SaveButtonsMapping`), `CasaEngine.Editor/Controls/WorldViewportPanel.cs` (`RegisterViewportInput`)
@@ -138,7 +138,7 @@ flowchart LR
 
 Step by step:
 
-1. **Source to snapshot.** `MonoGameWindowInputSource.GetSnapshot` reads `Keyboard.GetState()` (merged with the keys known from window events, `MergeWithEventState`) and `Mouse.GetState(window)`. When `isWindowActive` is false it clears the event keys and, by default, returns an empty keyboard. `FrameCachedWindowInputSource.CaptureFrameInput` stores the snapshot with `FrameId = Interlocked.Increment(...)`.
+1. **Source to snapshot.** `MonoGameWindowInputSource.GetSnapshot` reads `Keyboard.GetState()` (merged with the keys known from window events, `MergeWithEventState`) and `Mouse.GetState(window)`. When `isWindowActive` is false it clears the event keys and, by default, returns an empty keyboard. The mouse goes through `InactiveWindowMouseFilter` (ADR-0493): on DesktopGL that call reads the desktop's cursor and buttons whatever window is in front, so an inactive window keeps its last pointer position, with no button and no wheel movement, and the first read with the focus back reports no button. `FrameCachedWindowInputSource.CaptureFrameInput` stores the snapshot with `FrameId = Interlocked.Increment(...)`.
 2. **Routing.** `InputRouter.TryDispatchContext` first calls `ViewManager.SynchronizeHostStates`, then `ResolveRoutingState`, which picks the target by the first rule that holds:
 
    | Order | Rule | `InputRoutingReason` |

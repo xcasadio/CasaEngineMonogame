@@ -18,6 +18,7 @@ public sealed class MonoGameWindowInputSource : IWindowInputSource, IRawInputSou
     private readonly Func<GameWindow> _getWindow;
     private readonly bool _suppressKeyboardWhenInactive;
     private readonly Dictionary<KeyboardStateCacheKey, Keys[]> _cachedKeyArrays = new();
+    private readonly InactiveWindowMouseFilter _inactiveMouseFilter = new();
     private readonly Keys[] _pressedKeysBuffer = new Keys[LastTrackedKey - FirstTrackedKey + 1];
     private readonly List<TextInputEventArgs> _textInputEvents = new();
     private readonly List<string> _fileDropPaths = new();
@@ -67,7 +68,8 @@ public sealed class MonoGameWindowInputSource : IWindowInputSource, IRawInputSou
     public MouseState GetMouseState()
     {
         var window = _getWindow?.Invoke();
-        return window == null ? Mouse.GetState() : Mouse.GetState(window);
+        var mouseState = window == null ? Mouse.GetState() : Mouse.GetState(window);
+        return _isWindowActive == null ? mouseState : _inactiveMouseFilter.Apply(mouseState, _isWindowActive());
     }
 
     public void DrainTextInput(IKeyboardTextInputSink sink)
