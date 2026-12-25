@@ -1,7 +1,7 @@
 # Skeletal animation
 
 > **Status:** Implemented
-> **Verified against:** `de39d5746`; the declared attach points against `ee5e82177`; the layer times and the paused cross-fade against `93f59cb71` with the changes that fix them; the per-model skeleton and clips against `f66aefe72` with the change that adds them; the warnings for missing asset values against `dadaad7cc` with the change that adds them
+> **Verified against:** `de39d5746`; the declared attach points against `ee5e82177`; the layer times and the paused cross-fade against `93f59cb71` with the changes that fix them; the per-model skeleton and clips against `f66aefe72` with the change that adds them; the warnings for missing asset values against `dadaad7cc` with the change that adds them; the warning for a clip that does not open (D23) against `b16bd4010` + this change
 > **Verification:** code, build, tests, demo
 > **Summary:** How a game plays skeletal animation on a `SkinnedMeshComponent`: the `.skeleton`, `.skeletonAnim` and `.model` assets, playing a clip, cross-fades and inertialization, layers, blend graphs, clip events, root motion, IK, foot lock and retargeting, with the limits of each.
 > **Code:** `CasaEngine/Framework/Animations/` (`AnimationController`, `AnimationClip`, `AnimationClipSampler`, `AnimationState`, `AnimationLayer`, `BoneMask`, `AnimationCrossFadeSettings`, `AnimationClipNode`, `LinearBlendAnimationNode`, `BlendSpace1DNode`, `BlendSpace2DNode`, `WeightedBlendAnimationNode`, `RootMotionDelta`, `IkSolverTwoBone`, `IkSolverLookAt`, `FootLockController`, `RetargetProcessor`, `SkinnedMeshAnimationRuntime`), `CasaEngine/Framework/Assets/Animations/` (`SkeletonAsset`, `AnimationClipAsset`, `SkinnedMeshAsset`, `RetargetProfileAsset`), `CasaEngine/Framework/Scene/Entities/Components/SkinnedMeshComponent.cs`
@@ -246,7 +246,7 @@ The pages of the demos are described in [animation-blend-demo.md](animation-blen
 
 ## Editor integration
 
-A `.skeletonAnim` file opens in the editor as a clip preview (`AnimationClipPreviewPanel`), registered for `Constants.FileNameExtensions.SkeletonAnimation` in `GameEditor`. A file that cannot be read, or that has no `skeleton_asset_id` or no `joint_tracks`, does not open from the Content Browser, and nothing says why (D23, see Limitations). The preview plays the clip as a graph. The editor guide is [skeletal-animation-editor.md](../editor/skeletal-animation-editor.md) and the step-by-step tutorial is [skinned-character.md](../tutorials/skinned-character.md).
+A `.skeletonAnim` file opens in the editor as a clip preview (`AnimationClipPreviewPanel`), registered for `Constants.FileNameExtensions.SkeletonAnimation` in `GameEditor`. A file that cannot be read, or that has no `skeleton_asset_id` or no `joint_tracks`, does not open from the Content Browser, and the log says the file and the cause (D23). The preview plays the clip as a graph. The editor guide is [skeletal-animation-editor.md](../editor/skeletal-animation-editor.md) and the step-by-step tutorial is [skinned-character.md](../tutorials/skinned-character.md).
 
 The import of a glTF file, or of a format the editor converts to glTF first, writes the `.model`, `.skeleton` and `.skeletonAnim` files described above. There is no editor tool to author a clip, a skeleton or a retarget profile.
 
@@ -286,7 +286,7 @@ The findings below come from [the review of the system](../audits/retrodoc-revie
 - **Retargeting axes (D21).** The axis conversion applies to the translations of all mapped joints and to the rotation of the root only. The review leaves it as a question for the author.
 - **Root motion at a loop turn.** `UpdateRootMotionDelta` subtracts the root transform of the previous step from the current one and never reads the loop flag or the period. On the step that wraps, the delta is the difference between the sampled root values on both sides of the turn. See [the review](../audits/retrodoc-review-skeletal-animation.md) (D24).
 - **Clip events and the execution policy.** `SkinnedMeshComponent` raises `AnimationEventTriggered` without testing the world execution policy, while `AnimationFinished` and `AnimationLooped` are silent where `RaisesGameplayNotifications` is false (the editor live preview). A handler of a clip event can therefore run in the editor preview. See [the review](../audits/retrodoc-review-skeletal-animation.md) (D25).
-- **Opening a `.skeletonAnim` (D23).** `GameEditor.TryLoadAnimationClipAsset` returns false, with no log, on an unreadable or malformed file and on a file without `skeleton_asset_id` or `joint_tracks`; `OnContentBrowserFileOpened` ignores the result. See [the review](../audits/retrodoc-review-skeletal-animation.md) (D23).
+- **Opening a `.skeletonAnim` (D23).** `GameEditor.TryLoadAnimationClipAsset` logs a warning with the file and the cause, then returns false, on an unreadable or malformed file and on a file without `skeleton_asset_id` or `joint_tracks`; nothing shows on screen outside the log. See [the review](../audits/retrodoc-review-skeletal-animation.md) (D23).
 - **No importer for morph data**, no runtime use of `RetargetProcessor`, and no motion matching: see the pages linked above.
 
 Not verified by running: the visual results of D8, D12 and D15, and the controls of the demos. They are read from the code.

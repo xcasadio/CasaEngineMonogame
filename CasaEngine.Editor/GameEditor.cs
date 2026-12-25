@@ -8111,7 +8111,7 @@ public partial class GameEditor : Game, IObservableUpdate
         }
     }
 
-    private static bool TryLoadAnimationClipAsset(string fullPath, out AnimationClipAsset animationClipAsset)
+    internal static bool TryLoadAnimationClipAsset(string fullPath, out AnimationClipAsset animationClipAsset)
     {
         animationClipAsset = new AnimationClipAsset();
 
@@ -8123,8 +8123,12 @@ public partial class GameEditor : Game, IObservableUpdate
         try
         {
             var document = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(fullPath));
-            if (document["skeleton_asset_id"] == null || document["joint_tracks"] == null)
+            string missingKey = document["skeleton_asset_id"] == null ? "skeleton_asset_id"
+                : document["joint_tracks"] == null ? "joint_tracks"
+                : null;
+            if (missingKey != null)
             {
+                Logs.WriteWarning($"Animation clip '{fullPath}' cannot be opened: the key '{missingKey}' is missing.");
                 return false;
             }
 
@@ -8146,8 +8150,9 @@ public partial class GameEditor : Game, IObservableUpdate
 
             return true;
         }
-        catch
+        catch (Exception exception)
         {
+            Logs.WriteWarning($"Animation clip '{fullPath}' cannot be opened: {exception.Message}");
             return false;
         }
     }
