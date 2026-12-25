@@ -10,6 +10,7 @@ using CasaEngine.EditorServices.ScreenEditor.DocumentModel;
 using CasaEngine.EditorServices.ScreenEditor.Preview;
 using CasaEngine.EditorServices.ScreenEditor.Session;
 using CasaEngine.EditorServices.ScreenEditor.Xaml;
+using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Configuration.Project;
 using CasaEngine.Framework.Rendering;
@@ -67,6 +68,9 @@ public sealed class UIScreenPreviewPanel
     private readonly object _reloadSync = new();
     private string _loadedAssetFilePath;
     private string _loadedSourceXamlPath;
+    // The catalog entry of the .uiscreen and its path when last seen: the content browser can give the file another path.
+    private Guid _loadedCatalogId;
+    private string _loadedRelativePath;
     // The source XAML's and the .uiscreen asset's own bytes at the time they were last loaded (LoadAsset),
     // so ShouldReload can tell a change made by someone else on disk apart from a write this panel itself
     // just performed through TrySaveDocument (T4.4, D13) -- both files are watched, so a save fires the
@@ -411,6 +415,11 @@ public sealed class UIScreenPreviewPanel
             return false;
         }
 
+        if (!TryFollowFiles(out errorMessage))
+        {
+            return false;
+        }
+
         // A file that is there but cannot be read may hold another program's version: nothing is written over it.
         if (!TryReadFile(_loadedSourceXamlPath, out var xamlOnDisk))
         {
@@ -639,8 +648,12 @@ public sealed class UIScreenPreviewPanel
     /// <summary>Whether another program changed the XAML or the asset file since this screen loaded or saved it, and
     /// that version was not accepted.</summary>
     internal bool HasExternalConflict()
-        => IsExternalConflict(TryReadBytes(_loadedSourceXamlPath), _loadedXamlBytes,
+    {
+        // A screen that cannot be followed is compared where it was: the save then says why it is refused.
+        TryFollowFiles(out _);
+        return IsExternalConflict(TryReadBytes(_loadedSourceXamlPath), _loadedXamlBytes,
             TryReadBytes(_loadedAssetFilePath), _loadedAssetBytes, _acceptedXamlBytes, _acceptedAssetBytes);
+    }
 
     /// <summary>The content of the two files now: what an overwrite question is asked about.</summary>
     internal ExternalScreenVersion ReadExternalVersion()
@@ -1053,6 +1066,10 @@ public sealed class UIScreenPreviewPanel
             }
 
             ConfigureWatchers(assetFilePath, sourceXamlPath);
+            _loadedRelativePath = string.IsNullOrWhiteSpace(EngineEnvironment.ProjectPath)
+                ? null
+                : Path.GetRelativePath(EngineEnvironment.ProjectPath, assetFilePath);
+            _loadedCatalogId = _loadedRelativePath == null ? Guid.Empty : OpenAssetFile.CatalogIdOf(_loadedRelativePath);
             _loadedAssetFilePath = assetFilePath;
             _loadedSourceXamlPath = sourceXamlPath;
             _loadedAssetBytes = File.ReadAllBytes(assetFilePath);
@@ -1141,6 +1158,13 @@ public sealed class UIScreenPreviewPanel
             return;
         }
 
+        if (!TryFollowFiles(out string followError))
+        {
+            Logs.WriteWarning(followError);
+            _statusText!.Text = EscapeMarkup(followError);
+            return;
+        }
+
         var xamlOnDisk = TryReadBytes(_loadedSourceXamlPath);
         var assetOnDisk = TryReadBytes(_loadedAssetFilePath);
         var change = DecideExternalChange(xamlOnDisk, _loadedXamlBytes, assetOnDisk, _loadedAssetBytes,
@@ -1193,6 +1217,49 @@ public sealed class UIScreenPreviewPanel
 
             _statusText!.Text = "Preview reload failed.";
         }
+    }
+
+    // Moves the loaded paths to where the catalog has the screen now. The XAML stays when its file is still there, else it is
+    // the one the moved .uiscreen names. False, with a message, when the screen cannot be told: nothing may then be written.
+    private bool TryFollowFiles(out string errorMessage)
+    {
+        errorMessage = null;
+        if (_loadedRelativePath == null)
+        {
+            return true;
+        }
+
+        string relativePath = _loadedRelativePath;
+        if (!OpenAssetFile.TryFollow(_loadedCatalogId, ref relativePath, out errorMessage))
+        {
+            return false;
+        }
+
+        if (string.Equals(relativePath, _loadedRelativePath, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        string assetFilePath = Path.GetFullPath(Path.Combine(EngineEnvironment.ProjectPath, relativePath));
+        string sourceXamlPath = _loadedSourceXamlPath;
+        if (!File.Exists(sourceXamlPath))
+        {
+            try
+            {
+                sourceXamlPath = ResolveSourceXamlPath(_currentAsset, assetFilePath);
+            }
+            catch (Exception exception) when (exception is IOException or InvalidOperationException)
+            {
+                errorMessage = $"Cannot use {relativePath}: its XAML file is not where it was. {exception.Message}";
+                return false;
+            }
+        }
+
+        ConfigureWatchers(assetFilePath, sourceXamlPath);
+        _loadedRelativePath = relativePath;
+        _loadedAssetFilePath = assetFilePath;
+        _loadedSourceXamlPath = sourceXamlPath;
+        return true;
     }
 
     private static byte[] TryReadBytes(string path)
