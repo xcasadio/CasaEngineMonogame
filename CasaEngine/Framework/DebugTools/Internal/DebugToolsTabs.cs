@@ -8,6 +8,7 @@ namespace CasaEngine.Framework.DebugTools.Internal;
 internal sealed class DebugToolsTabs
 {
     private readonly MGTabControl _tabs;
+    private readonly MGTabItem _toolsTab;
     private readonly MGTabItem _entitiesTab;
 
     public DebugToolsTabs(MGWindow window, DebugToolRegistry registry, Func<CasaEngine.Framework.Scene.World.World> world)
@@ -19,7 +20,7 @@ internal sealed class DebugToolsTabs
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
         };
-        _tabs.AddTab("Tools", Tools.Root);
+        _toolsTab = _tabs.AddTab("Tools", Tools.Root);
         _entitiesTab = _tabs.AddTab("Entities", Entities.Root);
     }
 
@@ -33,6 +34,8 @@ internal sealed class DebugToolsTabs
 
     public void ShowEntities() => _tabs.TrySelectTab(_entitiesTab);
 
+    public void ShowTools() => _tabs.TrySelectTab(_toolsTab);
+
     /// <summary>Each frame while it is shown; the entities are read only while their tab is.</summary>
     public void Update()
     {
@@ -40,6 +43,10 @@ internal sealed class DebugToolsTabs
         if (IsEntitiesShown)
         {
             Entities.Update();
+        }
+        else
+        {
+            Entities.Follow();
         }
     }
 }

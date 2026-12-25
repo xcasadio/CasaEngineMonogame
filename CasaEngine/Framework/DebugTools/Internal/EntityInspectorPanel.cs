@@ -119,6 +119,38 @@ internal sealed class EntityInspectorPanel
         _isFillingTree = false;
     }
 
+    /// <summary>Lets go of the chosen entity and of its rows.</summary>
+    public void Release()
+    {
+        _selectedId = Guid.Empty;
+        _selected.SetTarget(null);
+        _chosen?.Invoke(null);
+        Show(null);
+
+        _isFillingTree = true;
+        _tree.SelectedItem = null;
+        _isFillingTree = false;
+        _shownWorld.SetTarget(null);
+        _isRebuildNeeded = true;
+    }
+
+    /// <summary>
+    /// Each frame the panel is not updated: what it chose holds its world, so it is let go once that entity is destroyed or
+    /// its world is no longer the current one.
+    /// </summary>
+    public void Follow()
+    {
+        if (_selectedId == Guid.Empty)
+        {
+            return;
+        }
+
+        if (!_selected.TryGetTarget(out var entity) || entity.ToBeRemoved || !ReferenceEquals(entity.World, _world()))
+        {
+            Release();
+        }
+    }
+
     /// <summary>Each frame while the panel is shown, and only then.</summary>
     public void Update()
     {

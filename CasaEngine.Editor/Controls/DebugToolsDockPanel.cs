@@ -41,6 +41,12 @@ public sealed class DebugToolsDockPanel
         return _root;
     }
 
+    /// <summary>Call on every editor frame while the panel is not docked.</summary>
+    public void Follow() => _content?.Follow();
+
+    /// <summary>Lets go of the chosen entity, before the code of its components is unloaded.</summary>
+    public void ReleaseSelection() => _content?.Release();
+
     public void Update()
     {
         if (_root == null)

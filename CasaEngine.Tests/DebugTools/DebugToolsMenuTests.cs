@@ -2,6 +2,7 @@ using CasaEngine.Framework.Application;
 using CasaEngine.Framework.DebugTools;
 using CasaEngine.Framework.DebugTools.Internal;
 using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Tests.Application;
 using CasaEngine.Tests.UI;
 using MGUI.Core.UI;
@@ -222,6 +223,62 @@ public class DebugToolsMenuTests
         scene.Input([Keys.F10], pressed: true);
 
         Assert.Equal(DebugInputCapture.None, scene.Input(pressed: true));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheEntityChosen_IsLetGoWhenItsWorldIsLeft_WhileNothingShowsIt(bool menuClosed)
+    {
+        var scene = new Scene(GameplayExecutionPolicies.Runtime);
+        var panel = ChooseAnEntity(scene);
+        if (menuClosed)
+        {
+            scene.PressMenuKey();
+        }
+        else
+        {
+            // Open on its other tab, the entities are not read either.
+            scene.Game.DebugMenuTabs.ShowTools();
+        }
+
+        scene.Rig.Manager.SetWorldToLoad(HeadlessGameRig.NewWorld("Second", "Camera"));
+        scene.Rig.UpdateWorld();
+        scene.Input();
+
+        Assert.Equal(Guid.Empty, panel.SelectedId);
+    }
+
+    [Fact]
+    public void AClosedMenu_DoesNotReadTheEntities()
+    {
+        var scene = new Scene(GameplayExecutionPolicies.Runtime);
+        var panel = ChooseAnEntity(scene);
+        scene.PressMenuKey();
+        int listed = panel.Tree.Items.Count;
+        var world = scene.Rig.Manager.CurrentWorld;
+        world.AddEntity(new Entity { Name = "Added" });
+        world.EnterPendingEntities();
+        panel.SearchText = "no entity has this name";
+
+        scene.Input();
+        scene.Input();
+
+        Assert.Equal(listed, panel.Tree.Items.Count);
+    }
+
+    private static EntityInspectorPanel ChooseAnEntity(Scene scene)
+    {
+        scene.Rig.Manager.SetWorldToLoad(HeadlessGameRig.NewWorld("First", "Camera"));
+        scene.Rig.UpdateWorld();
+        scene.PressMenuKey();
+        scene.Game.DebugMenuTabs.ShowEntities();
+        scene.Input();
+        var panel = scene.Game.DebugMenuTabs.Entities;
+        var entity = scene.Rig.Manager.CurrentWorld.Entities.First();
+        panel.Select(entity.Id);
+        Assert.Equal(entity.Id, panel.SelectedId);
+        return panel;
     }
 
     [Fact]

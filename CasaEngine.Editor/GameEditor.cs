@@ -8707,6 +8707,10 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             _debugToolsPanel?.Update();
         }
+        else
+        {
+            _debugToolsPanel?.Follow();
+        }
 
         // Only the mixing document in front reads its meters: the others stay as they were.
         if (_editorContext.ActiveDocument is { Kind: EditorDocumentKind.AudioMixer, Payload: AudioMixerPanel activeAudioMixerPanel })

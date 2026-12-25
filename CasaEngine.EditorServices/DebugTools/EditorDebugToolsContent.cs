@@ -25,4 +25,10 @@ internal sealed class EditorDebugToolsContent
 
     /// <summary>Each frame while it is shown.</summary>
     public void Update() => _panel.Update();
+
+    /// <summary>Each frame while it is not shown.</summary>
+    public void Follow() => _panel.Entities.Follow();
+
+    /// <summary>Lets go of the chosen entity, before the code of its components is unloaded.</summary>
+    public void Release() => _panel.Entities.Release();
 }

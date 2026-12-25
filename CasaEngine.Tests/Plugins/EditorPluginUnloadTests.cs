@@ -12,6 +12,7 @@ using CasaEngine.EditorServices.Plugins;
 using CasaEngine.EditorServices.ViewportHandles;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Engine.Plugins;
+using CasaEngine.Framework.DebugTools.Internal;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -46,6 +47,7 @@ public sealed class EditorPluginUnloadTests : IDisposable
     private readonly MGWindow _window;
     private readonly PluginPanelViews _views;
     private readonly EntityDetailsPanel _details;
+    private EntityInspectorPanel _debugEntities;
     private int _time;
 
     public EditorPluginUnloadTests()
@@ -130,6 +132,17 @@ public sealed class EditorPluginUnloadTests : IDisposable
         LetGoOfThePlugin();
 
         Assert.True(_manager.Unload());
+    }
+
+    [Fact]
+    public void AComponentChosenInTheDebugTools_IsNotHeld()
+    {
+        ChooseInTheDebugTools();
+
+        LetGoOfThePlugin();
+
+        Assert.True(_manager.Unload());
+        GC.KeepAlive(_debugEntities);
     }
 
     /// <summary>GameEditor reloads within one frame: the desktop still has what it drew last, so the code is freed after its next update.</summary>
@@ -262,12 +275,24 @@ public sealed class EditorPluginUnloadTests : IDisposable
         Advance();
     }
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void ChooseInTheDebugTools()
+    {
+        var world = CreateWorld();
+        _debugEntities = new EntityInspectorPanel(_window, () => world);
+        _debugEntities.Update();
+        _debugEntities.Select(world.Entities.Single().Id);
+        Assert.NotEqual(Guid.Empty, _debugEntities.SelectedId);
+        world = null;
+    }
+
     /// <summary>What GameEditor does before the modules are unloaded, in the same order.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void LetGoOfThePlugin(bool advance = true)
     {
         _history.ClearCommands();
         _details.SyncSelection(null, null);
+        _debugEntities?.Release();
         _host.Deactivate();
         _views.Refresh();
         if (advance)

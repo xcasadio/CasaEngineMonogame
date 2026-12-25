@@ -533,6 +533,7 @@ public partial class GameEditor
         // First, and alone allowed to throw: the reload is then refused with nothing released.
         _reloadedWorld.Capture(_editorRuntime?.GameManager.CurrentWorld);
         _editorHistory.ClearCommands();
+        _debugToolsPanel?.ReleaseSelection();
         _sharedAssetReloadGuard.Release();
         CloseEditWorld();
         StopEditorPlugins();

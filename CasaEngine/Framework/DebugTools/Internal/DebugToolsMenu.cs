@@ -77,6 +77,10 @@ internal sealed class DebugToolsMenu : IDisposable
         }
 
         _wasKeyDown = isKeyDown;
+        if (!IsOpen)
+        {
+            _panel?.Entities.Follow();
+        }
 
         // The game does not get a gesture the menu held before its buttons are all released, the menu closed or not.
         _isHeld = IsPressed(mouse) && (_isHeld || (capture & DebugInputCapture.Mouse) != 0);

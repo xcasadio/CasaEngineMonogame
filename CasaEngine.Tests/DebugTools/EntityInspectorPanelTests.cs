@@ -100,11 +100,33 @@ public sealed class EntityInspectorPanelTests
     }
 
     [Fact]
-    public void AClosedPanel_ReadsNothing()
+    public void APanelNotUpdated_LetsGoOfTheWorldItLeft()
     {
-        _world = WorldWith(out _, out _);
+        var left = ShowAWorldAndChooseAnEntity();
+        _world = new World { Name = "Second" };
 
-        Assert.Equal(0, _walks);
+        _panel.Follow();
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+
+        Assert.Equal(Guid.Empty, _panel.SelectedId);
+        Assert.False(IsAlive(left));
+    }
+
+    [Fact]
+    public void APanelNotUpdated_KeepsTheEntityOfTheCurrentWorld_UntilItIsDestroyed()
+    {
+        _world = WorldWith(out var parent, out _);
+        _panel.Update();
+        _panel.Select(parent.Id);
+
+        _panel.Follow();
+        Assert.Equal(parent.Id, _panel.SelectedId);
+
+        parent.Destroy();
+        _panel.Follow();
+        Assert.Equal(Guid.Empty, _panel.SelectedId);
     }
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
