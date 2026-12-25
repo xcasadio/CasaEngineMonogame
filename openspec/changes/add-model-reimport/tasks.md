@@ -48,6 +48,14 @@ Rapport : `revue-model-reimport-20261225.md`. Un commit par ligne.
 
 Aucun.
 
+## Corrections après la relecture de 8af617f81 (REFUTED)
+
+- ✅ B1. Les documents ouverts suivent un réimport, une annulation et un rétablissement : matières relues et historique vidé, images des aperçus et des textures redécodées, texte en cours de saisie compté comme une modification.
+- ⏳ B2. Une étape d'historique refusée reste en place, dans l'éditeur et à distance.
+- ⏳ B3. La boîte de message défile quand les notes sont nombreuses ; toutes les notes vont dans les logs.
+- ⏳ B4. Un fichier déposé sous une autre casse pose la question.
+- ⏳ 5 à 9. Remise en échec, chemins masqués, homonymes déposés ensemble, copie du projet déposée, `geometry_asset_id` anormal.
+
 ## Réponses de l'auteur (2026-12-25)
 
 - **Q1. Une matière jamais retouchée suit-elle le logiciel 3D ?** Oui. Une matière retouchée dans l'éditeur reste comme elle est (D2, tâche 2.1).

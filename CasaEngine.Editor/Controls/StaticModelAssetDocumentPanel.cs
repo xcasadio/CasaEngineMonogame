@@ -294,6 +294,9 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
         }
     }
 
+    /// <summary>Applies the text being typed in the inspector, which makes it an unsaved change.</summary>
+    internal void CommitPendingEdit() => _inspector?.CommitPendingEdit();
+
     public bool ReloadFromDisk()
     {
         if (string.IsNullOrWhiteSpace(_loadedRelativePath))

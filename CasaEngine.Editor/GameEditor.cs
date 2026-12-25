@@ -1009,16 +1009,22 @@ public partial class GameEditor : Game, IObservableUpdate
                 continue;
             }
 
-            if (materialInspectorPanel.ReloadFromDisk()
-                && TryGetMaterialInspectorPanelId(materialInspectorPanel, out var panelId))
-            {
-                var historyContext = new EditorHistoryContext(EditorHistoryContextKind.Material, panelId);
-                _editorHistory.Clear(historyContext);
-                _editorDirtyState.MarkSaved(historyContext);
-            }
-
-            UpdateDockPanelTitleForMaterialInspector(materialInspectorPanel);
+            ReadMaterialInspectorPanelAgain(materialInspectorPanel);
         }
+    }
+
+    // A panel with unsaved changes keeps its copy; the history of one read again no longer applies to it.
+    private void ReadMaterialInspectorPanelAgain(MaterialAssetInspectorPanel materialInspectorPanel)
+    {
+        if (materialInspectorPanel.ReloadFromDisk()
+            && TryGetMaterialInspectorPanelId(materialInspectorPanel, out var panelId))
+        {
+            var historyContext = new EditorHistoryContext(EditorHistoryContextKind.Material, panelId);
+            _editorHistory.Clear(historyContext);
+            _editorDirtyState.MarkSaved(historyContext);
+        }
+
+        UpdateDockPanelTitleForMaterialInspector(materialInspectorPanel);
     }
 
     private void RefreshSavedSpriteInspectorPanels(EditorAssetSavedEventArgs e)
@@ -4782,6 +4788,23 @@ public partial class GameEditor : Game, IObservableUpdate
     // The open documents with unsaved changes that save a file a model can be made of.
     private IEnumerable<(string Title, string FullPath)> ModifiedModelDocuments()
     {
+        // Text typed but not committed yet is an unsaved change too: a panel read again after the files changed would commit
+        // it over them.
+        foreach (var panel in _materialInspectorPanels.Values)
+        {
+            panel.CommitPendingEdit();
+        }
+
+        foreach (var panel in _textureDocumentPanels.Values)
+        {
+            panel.CommitPendingEdit();
+        }
+
+        foreach (var panel in _staticModelDocumentPanels.Values)
+        {
+            panel.CommitPendingEdit();
+        }
+
         string projectDirectory = EngineEnvironment.ProjectPath ?? string.Empty;
         foreach (var pair in _materialInspectorPanels)
         {
@@ -4821,6 +4844,19 @@ public partial class GameEditor : Game, IObservableUpdate
     {
         _editorRuntime.ReloadModelAssets(assetIds);
 
+        foreach (var pair in _materialInspectorPanels)
+        {
+            if (assetIds.Contains(pair.Value.LoadedCatalogId) && !IsMaterialDocumentModified(pair.Key, pair.Value))
+            {
+                ReadMaterialInspectorPanelAgain(pair.Value);
+            }
+        }
+
+        foreach (var texturePanel in _textureDocumentPanels.Values)
+        {
+            texturePanel.ReloadImage(assetIds);
+        }
+
         foreach (var staticModelPanel in _staticModelDocumentPanels.Values)
         {
             staticModelPanel.ApplyModelReload(assetIds, _editorRuntime.AssetContentManager);
@@ -4834,6 +4870,7 @@ public partial class GameEditor : Game, IObservableUpdate
         foreach (var assetPreviewPanel in _assetPreviewPanels.Values)
         {
             assetPreviewPanel.ReloadModel(assetIds);
+            assetPreviewPanel.ReloadImage(assetIds);
         }
     }
 

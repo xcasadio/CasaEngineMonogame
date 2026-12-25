@@ -884,6 +884,38 @@ internal sealed class AssetPreviewPanel : IDisposable
         _viewportPanel?.FocusEntity(_modelViewport.ModelEntity);
     }
 
+    /// <summary>
+    /// Reads the previewed image again when it is one of <paramref name="assetIds"/> (ADR-0515). The old picture stays shown
+    /// when the file cannot be read.
+    /// </summary>
+    public void ReloadImage(IReadOnlyCollection<Guid> assetIds)
+    {
+        if (_info.Kind != AssetPreviewKind.Image || _textures.Count == 0
+            || !assetIds.Contains(OpenAssetFile.CatalogIdOf(Path.GetRelativePath(EngineEnvironment.ProjectPath, _info.FullPath))))
+        {
+            return;
+        }
+
+        Texture2D previous = _textures[0];
+        Texture2D reloaded = TryLoadImage(_info.FullPath, out string error);
+        if (reloaded == null)
+        {
+            SetStatus(error);
+            return;
+        }
+
+        // The world drops the previous quad first; only then is its texture released.
+        _textures.Remove(reloaded);
+        _textures[0] = reloaded;
+        _texturePreviewWorld?.SetTiles(_textures, new[] { Point.Zero });
+        _viewportPanel?.SetSelectedEntity(null);
+        previous.Dispose();
+        if (_texturePreviewWorld != null)
+        {
+            _viewportPanel?.FocusEntity(_texturePreviewWorld.PreviewEntity);
+        }
+    }
+
     private void ReleaseModel()
     {
         if (_model == null)

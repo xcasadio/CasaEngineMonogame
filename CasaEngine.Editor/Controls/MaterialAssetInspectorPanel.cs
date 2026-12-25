@@ -197,6 +197,11 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
         _materialPreview?.Dispose();
     }
 
+    internal Guid LoadedCatalogId => _loadedCatalogId;
+
+    /// <summary>Applies the text being typed in the inspector, which makes it an unsaved change.</summary>
+    internal void CommitPendingEdit() => _inspector?.CommitPendingEdit();
+
     public bool ReloadFromDisk()
     {
         if (string.IsNullOrWhiteSpace(_loadedRelativePath))
