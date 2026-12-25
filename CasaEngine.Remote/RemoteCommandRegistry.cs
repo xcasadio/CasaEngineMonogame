@@ -8,7 +8,9 @@ namespace CasaEngine.Remote;
 /// <summary>One command the editor serves (ADR-0092). The handler runs on the game thread.</summary>
 internal sealed class RemoteCommand
 {
-    public RemoteCommand(string name, string description, string inputSchemaJson, bool readOnly, bool destructive, Action<RemoteCall> handler)
+    /// <param name="refusesUnknownArguments">True to refuse an argument the schema does not declare, rather than ignore it.</param>
+    public RemoteCommand(string name, string description, string inputSchemaJson, bool readOnly, bool destructive, Action<RemoteCall> handler,
+        bool refusesUnknownArguments = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentException.ThrowIfNullOrWhiteSpace(description);
@@ -28,7 +30,10 @@ internal sealed class RemoteCommand
         ReadOnly = readOnly;
         Destructive = destructive;
         Handler = handler;
+        RefusesUnknownArguments = refusesUnknownArguments;
     }
+
+    public bool RefusesUnknownArguments { get; }
 
     public const string EmptyObjectSchema = "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}";
 

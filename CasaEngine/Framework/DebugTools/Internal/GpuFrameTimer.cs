@@ -56,6 +56,9 @@ internal sealed class GpuFrameTimer : IDisposable
     /// <summary>Frames not timed because the results of the earlier ones were not there yet.</summary>
     public int SkippedFrames { get; private set; }
 
+    /// <summary>Steps not timed because their frame had more than <see cref="MaxPairs"/>.</summary>
+    public int UntimedSteps { get; private set; }
+
     /// <summary>Mean milliseconds of a step over the frames read.</summary>
     public float Average(int step)
     {
@@ -99,7 +102,11 @@ internal sealed class GpuFrameTimer : IDisposable
         }
 
         int pair = -1;
-        if (_writing >= 0 && _slots[_writing].Count < MaxPairs)
+        if (_writing >= 0 && _slots[_writing].Count >= MaxPairs)
+        {
+            UntimedSteps++;
+        }
+        else if (_writing >= 0)
         {
             var slot = _slots[_writing];
             pair = slot.Count++;

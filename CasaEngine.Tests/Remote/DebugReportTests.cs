@@ -148,6 +148,23 @@ public sealed class DebugReportTests : IDisposable
     }
 
     [Fact]
+    public void AReportThatTimesOut_LeavesNoFolder()
+    {
+        double now = 0;
+        var dispatcher = new RemoteDispatcher(_registry, () => now);
+        var call = new RemoteCall(new RemoteRequest { Id = 1, Method = "debug.report" });
+        dispatcher.Enqueue(call);
+        dispatcher.Pump();
+        Assert.NotEmpty(Directory.GetDirectories(_directory));
+
+        now = 1000;
+        dispatcher.Pump();
+
+        Assert.Equal(RemoteErrorReasons.Timeout, call.Completion.Result.Error!.Data?.Reason);
+        Assert.Empty(Directory.GetDirectories(_directory));
+    }
+
+    [Fact]
     public void WithoutAWorldOrAPicture_TheReportSaysSo()
     {
         var rig = new HeadlessGameRig(GameplayExecutionPolicies.Runtime);

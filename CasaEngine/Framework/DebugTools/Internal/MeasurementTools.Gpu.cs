@@ -79,6 +79,11 @@ internal sealed partial class MeasurementTools
             text.Append(CultureInfo.InvariantCulture, $"{_gpuTimer.SkippedFrames} frames not timed: the card was too far behind.\n");
         }
 
+        if (_gpuTimer.UntimedSteps > 0)
+        {
+            text.Append(CultureInfo.InvariantCulture, $"{_gpuTimer.UntimedSteps} steps not timed: more than {GpuFrameTimer.MaxPairs} in a frame.\n");
+        }
+
         return text.ToString().TrimEnd('\n');
     }
 

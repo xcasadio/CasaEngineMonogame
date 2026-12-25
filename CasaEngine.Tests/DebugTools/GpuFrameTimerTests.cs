@@ -100,6 +100,23 @@ public sealed class GpuFrameTimerTests
     }
 
     [Fact]
+    public void StepsBeyondTheCapacity_AreCountedAsNotTimed()
+    {
+        using var timer = new GpuFrameTimer(_queries);
+        timer.BeginFrame();
+
+        for (var i = 0; i < GpuFrameTimer.MaxPairs + 2; i++)
+        {
+            timer.Open(0);
+            timer.Close();
+        }
+
+        timer.EndFrame(true);
+
+        Assert.Equal(2, timer.UntimedSteps);
+    }
+
+    [Fact]
     public void AWarmTimer_AllocatesNothing()
     {
         using var timer = new GpuFrameTimer(_queries);

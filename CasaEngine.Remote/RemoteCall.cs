@@ -37,6 +37,8 @@ internal sealed class RemoteCall
 
     internal double DeferredDeadline { get; set; }
 
+    internal Action Abandoned { get; private set; }
+
     public bool IsDeferred => DeferredPoll != null;
 
     public void Succeed<T>(T result)
@@ -53,14 +55,15 @@ internal sealed class RemoteCall
     /// <summary>
     /// Answers later: <paramref name="poll"/> runs once per editor frame on the game thread and returns true once it
     /// has completed the call. After <paramref name="timeoutSeconds"/> the call fails with
-    /// <see cref="RemoteErrorReasons.Timeout"/>.
+    /// <see cref="RemoteErrorReasons.Timeout"/> and <paramref name="abandoned"/> cleans up what the command left.
     /// </summary>
-    public void Defer(Func<RemoteCall, bool> poll, double timeoutSeconds)
+    public void Defer(Func<RemoteCall, bool> poll, double timeoutSeconds, Action abandoned = null)
     {
         ArgumentNullException.ThrowIfNull(poll);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(timeoutSeconds);
         DeferredPoll = poll;
         DeferredTimeoutSeconds = timeoutSeconds;
+        Abandoned = abandoned;
     }
 
     public bool HasArgument(string name)

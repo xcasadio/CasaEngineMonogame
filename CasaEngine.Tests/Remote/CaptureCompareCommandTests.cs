@@ -46,7 +46,15 @@ public sealed class CaptureCompareCommandTests : IDisposable
     private RemoteResponse Run(object parameters)
     {
         var call = new RemoteCall(new RemoteRequest { Id = 1, Method = "capture.compare", Params = RemoteMessageCodec.ToElement(parameters) });
-        new RemoteDispatcher(_registry).ExecuteNow(call);
+        var dispatcher = new RemoteDispatcher(_registry);
+        dispatcher.ExecuteNow(call);
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        while (!call.IsCompleted && waited.Elapsed < TimeSpan.FromSeconds(30))
+        {
+            Thread.Sleep(1);
+            dispatcher.Pump();
+        }
+
         return call.Completion.Result;
     }
 
@@ -62,7 +70,8 @@ public sealed class CaptureCompareCommandTests : IDisposable
         var response = Run(new { first, second });
         Assert.NotNull(response.Error);
         Assert.False(Directory.Exists(_output));
-        return response.Error!.Message;
+        Assert.Equal(RemoteErrorReasons.InvalidArgument, response.Error!.Data?.Reason);
+        return response.Error.Message;
     }
 
     [Fact]
@@ -112,6 +121,76 @@ public sealed class CaptureCompareCommandTests : IDisposable
 
         Assert.Contains("Card one", warning);
         Assert.Contains("Card two", warning);
+    }
+
+    [Fact]
+    public void ThePictures_AreComparedAwayFromTheGameThread()
+    {
+        string picture = Picture("a.png");
+        var call = new RemoteCall(new RemoteRequest
+        {
+            Id = 1,
+            Method = "capture.compare",
+            Params = RemoteMessageCodec.ToElement(new { first = picture, second = picture }),
+        });
+
+        new RemoteDispatcher(_registry).ExecuteNow(call);
+
+        Assert.True(call.IsDeferred);
+    }
+
+    [Fact]
+    public void AnUnknownArgument_IsRefused_ByItsName()
+    {
+        string picture = Picture("a.png");
+
+        var response = Run(new { first = picture, second = picture, tolerence = 3 });
+
+        Assert.Contains("tolerence", response.Error!.Message);
+        Assert.Equal(RemoteErrorReasons.InvalidArgument, response.Error.Data?.Reason);
+    }
+
+    [Theory]
+    [InlineData(@"C:\shots\link\a.png", @"C:\shots\link", @"\\server\share")]
+    [InlineData(@"C:\shots\a.png", @"C:\shots\a.png", @"\\server\share\a.png")]
+    [InlineData(@"C:\shots\a.png", @"C:\shots\a.png", @"\\.\pipe\a.png")]
+    public void ALinkToTheNetwork_IsRefused_WhereverItIsInThePath(string path, string link, string target)
+        => Assert.Null(RemoteCompareCommands.LocalTarget(path, asked => asked == link ? target : null));
+
+    [Fact]
+    public void LinksToLocalPlaces_AreFollowed_AndALoopIsRefused()
+    {
+        var links = new Dictionary<string, string> { [@"C:\shots\link"] = @"..\other", [@"C:\other\a.png"] = @"D:\b.png" };
+
+        Assert.Equal(@"D:\b.png", RemoteCompareCommands.LocalTarget(@"C:\shots\link\a.png", links.GetValueOrDefault));
+        Assert.Null(RemoteCompareCommands.LocalTarget(@"C:\loop\a.png", asked => asked == @"C:\loop" ? @"C:\loop" : null));
+    }
+
+    [Fact]
+    public void AJunction_IsRead_WithoutBeingFollowed()
+    {
+        string real = Path.Combine(_directory, "real");
+        string junction = Path.Combine(_directory, "junction");
+        Directory.CreateDirectory(real);
+        using (var mklink = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{junction}\" \"{real}\"")
+        {
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+        })!)
+        {
+            mklink.WaitForExit();
+            Assert.Equal(0, mklink.ExitCode);
+        }
+
+        try
+        {
+            Assert.Equal(Path.Combine(real, "a.png"),
+                RemoteCompareCommands.LocalTarget(Path.Combine(junction, "a.png"), RemoteCompareCommands.ReadLink));
+        }
+        finally
+        {
+            Directory.Delete(junction);
+        }
     }
 
     [Theory]

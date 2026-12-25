@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Text.Json;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Remote.Protocol;
 
@@ -140,6 +141,12 @@ internal sealed class RemoteDispatcher
             return;
         }
 
+        if (command.RefusesUnknownArguments && FindUnknownArgument(command.InputSchema, call.Request.Params) is { } unknown)
+        {
+            call.Fail(new RemoteError { Code = RemoteErrorCodes.InvalidParams, Message = $"'{command.Name}' takes no argument '{unknown}'.", Data = new RemoteErrorData { Reason = RemoteErrorReasons.InvalidArgument } });
+            return;
+        }
+
         // Before the command reads anything (ADR-0441).
         object state = _guard?.Before(command);
 
@@ -169,6 +176,26 @@ internal sealed class RemoteDispatcher
         call.Fail(new RemoteError { Code = RemoteErrorCodes.InternalError, Message = $"'{call.Method}' returned without an answer." });
     }
 
+    // An argument the command does not know is a mistake of the client: it is said rather than ignored.
+    private static string FindUnknownArgument(JsonElement schema, JsonElement? parameters)
+    {
+        if (parameters is not { ValueKind: JsonValueKind.Object } given)
+        {
+            return null;
+        }
+
+        bool hasProperties = schema.TryGetProperty("properties", out JsonElement properties);
+        foreach (JsonProperty argument in given.EnumerateObject())
+        {
+            if (!hasProperties || !properties.TryGetProperty(argument.Name, out _))
+            {
+                return argument.Name;
+            }
+        }
+
+        return null;
+    }
+
     private void Poll(RemoteCall call, double now)
     {
         try
@@ -176,6 +203,7 @@ internal sealed class RemoteDispatcher
             if (!call.DeferredPoll(call) && !call.IsCompleted && now >= call.DeferredDeadline)
             {
                 call.Fail(RemoteError.Refused(RemoteErrorReasons.Timeout, $"'{call.Method}' did not finish in time."));
+                call.Abandoned?.Invoke();
             }
         }
         catch (Exception ex)

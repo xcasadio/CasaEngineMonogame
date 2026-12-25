@@ -44,7 +44,8 @@ internal static class RemoteReportCommands
             null,
             readOnly: true,
             destructive: false,
-            call => Report(call, source, folder())));
+            call => Report(call, source, folder()),
+            refusesUnknownArguments: true));
 
     private static void Report(RemoteCall call, IRemoteReportSource source, string parent)
     {
@@ -69,7 +70,14 @@ internal static class RemoteReportCommands
                 deferred.Succeed(Write(source, folder, error.Length == 0 ? image : null, error));
                 return true;
             },
-            ReportTimeoutSeconds);
+            ReportTimeoutSeconds,
+            () =>
+            {
+                if (Directory.Exists(folder))
+                {
+                    Directory.Delete(folder, recursive: true);
+                }
+            });
     }
 
     private static string NewFolder(string parent, DateTime time)

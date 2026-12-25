@@ -43,7 +43,8 @@ internal static class RemoteDebugCommands
             ListSchema,
             readOnly: true,
             destructive: false,
-            call => List(call, Tools(host))));
+            call => List(call, Tools(host)),
+            refusesUnknownArguments: true));
 
         registry.Register(new RemoteCommand(
             "debug.get",
@@ -55,7 +56,8 @@ internal static class RemoteDebugCommands
             {
                 var tools = Tools(host);
                 call.Succeed(Describe(tools, Find(call, tools)));
-            }));
+            },
+            refusesUnknownArguments: true));
 
         registry.Register(new RemoteCommand(
             "debug.set",
@@ -63,7 +65,8 @@ internal static class RemoteDebugCommands
             SetSchema,
             readOnly: false,
             destructive: false,
-            call => Set(call, Tools(host))));
+            call => Set(call, Tools(host)),
+            refusesUnknownArguments: true));
 
         registry.Register(new RemoteCommand(
             "debug.run",
@@ -71,7 +74,8 @@ internal static class RemoteDebugCommands
             RunSchema,
             readOnly: false,
             destructive: false,
-            call => Run(call, Tools(host))));
+            call => Run(call, Tools(host)),
+            refusesUnknownArguments: true));
     }
 
     private static DebugToolRegistry Tools(IDebugRemoteHost host)

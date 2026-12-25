@@ -267,7 +267,7 @@ It does nothing while the tools are off or left out of the build.
 
 The work of a frame goes from its first `Update` to the end of its `Draw`: the presentation, and the wait for the vertical blank, are not in it; frames per second counts from one frame to the next. The steps are wide (the entities are one step, scripts and animations included) and listed in [../architecture/debug-tools.md](../architecture/debug-tools.md#frame-steps). A frame cut by an exception is left out and counted. Off, the measure costs nothing and allocates nothing; on, a frame costs a few hundred nanoseconds more (about 60 ns for one step) and no allocation, except when a readout is read, which happens at most four times a second. The engine allocates on its own in some frames: `perf.memory` shows the total of the game thread, engine included.
 
-`perf.gpu` reads OpenGL timestamps ([ADR-0507](../decisions/0507-gpu-time-is-measured-with-opengl-timestamp-queries.md)) for `draw` and the steps inside it, only while the measure is on. A frame is read once the card has finished it, a few frames later, so nothing waits; the readout says how many. When the card is more than 8 frames behind, frames are left out and counted. The times of the card do not add to the times of `perf.steps`: the card works while the game thread does something else. Without an OpenGL context, or without `GL_ARB_timer_query`, the tool is unavailable and says why. The export and the comparison of A and B use the times of the game thread only.
+`perf.gpu` reads OpenGL timestamps ([ADR-0507](../decisions/0507-gpu-time-is-measured-with-opengl-timestamp-queries.md)) for `draw` and the steps inside it, only while the measure is on. A frame is read once the card has finished it, a few frames later, so nothing waits; the readout says how many. When the card is more than 8 frames behind, frames are left out and counted. A frame times at most 64 steps; the others are counted and said. The times of the card do not add to the times of `perf.steps`: the card works while the game thread does something else. Without an OpenGL context, or without `GL_ARB_timer_query`, the tool is unavailable and says why. The export and the comparison of A and B use the times of the game thread only.
 
 ### Comparing two settings
 
@@ -301,7 +301,7 @@ It also serves two commands the editor does not have under these names:
 | `capture.game` | Writes the picture the game shows after its next draw to a PNG file in `%TEMP%/CasaEngine/debug-tools/`, and returns its path and size. The in-game menu, the frame curve and the inspection frame are left out; `{"tools":true}` keeps them. Through the MCP server the picture comes back as an image. |
 | `logs.read` | The log of the game since the access opened: the last 2000 lines, at most 200 per read, from a cursor (`from_sequence`, `next_sequence`); `lost` counts the lines dropped before they were read. |
 
-`debug.report`, served by the editor too, answers in one command for one frame of the game: the picture (without the menu), the frame number, the world, the view cameras, the pause, the value of every tool that can be used and why the others cannot, the errors and the last 100 log lines. It writes `report.json` and `image.png` to a `report-<time>` folder of `%TEMP%/CasaEngine/debug-tools/`. A readout your game adds appears under `tools` without more work. The answer stays under one message: the log is cut first and `log_truncated` says so.
+`debug.report`, served by the editor too, answers in one command for one frame of the game: the picture (without the menu), the frame number, the world, the view cameras, the pause, the value of every tool that can be used and why the others cannot, the errors and the last 100 log lines. It writes `report.json` and `image.png` to a `report-<time>` folder of `%TEMP%/CasaEngine/debug-tools/`. A readout your game adds appears under `tools` without more work. A report whose picture does not come in 30 seconds fails and leaves no folder. The answer stays under one message: the log is cut first and `log_truncated` says so.
 
 ```bash
 casa-editor call debug.report --target game
@@ -320,6 +320,8 @@ A picture or a log sent to an agent leaves the machine with the requests of the 
 The access has the protections of the one of the editor ([../editor/editor-remote-control.md](../editor/editor-remote-control.md)): a local pipe for the current user, a token in the discovery file, no network port, and it is refused while the game runs as administrator. A game reads no argument of its own for it. Without the variable there is no pipe and no discovery file; the discovery file is removed when the game ends normally.
 
 `casa-editor --target game` and `casa-editor-mcp --target game` (the `casa-game` entry of `.mcp.json` and `.vscode/mcp.json`) reach it; without `--target` both reach an editor. With several games, pass `--pid`.
+
+The access stays open when the game turns the tools off: it was asked for at launch. `debug.set` and `debug.run` still act, so what the turn-off gave back can be turned on again from outside; the menu and its key stay off until the game turns the tools on. A command of this access refuses an argument it does not know.
 
 A game with its own executable does not get the access: `GameRemoteHost` is internal to the engine and only the launcher opens it.
 
