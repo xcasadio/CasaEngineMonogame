@@ -1,7 +1,7 @@
 # Cameras and views
 
 > **Status:** Implemented
-> **Verified against:** `766750000`; the four view limit of the automatic layout against `e1068fa70` + this change; the requested size of a scaled render target against `5a30348af` + this change
+> **Verified against:** `766750000`; the four view limit of the automatic layout against `e1068fa70` + this change; the requested size of a scaled render target against `5a30348af` + this change; the camera loading messages against `93c5daebf` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** Entry point of the camera and view system: the camera components, the camera behaviours and tracks, the `RenderView` and its `ViewManager`, split screen, render to a texture, the virtual resolution, the presenters and the debug overlay; it links the detailed pages instead of repeating them.
 > **Code:** `CasaEngine/Framework/Scene/Cameras/`, `CasaEngine/Framework/Scene/Entities/Components/CameraComponent.cs`, `Camera2dComponent.cs`, `PerspectiveCameraComponent.cs`, `OrbitCameraComponent.cs`, `Follow2dCameraComponent.cs`, `CameraTrackComponent.cs`, `CasaEngine/Framework/Rendering/RenderView.cs`, `ViewManager.cs`, `ViewDefinition.cs`, `SplitScreenLayout.cs`, `RenderTargetSurface.cs`, `RenderTargetPool.cs`, `VirtualResolutionLayout.cs`, `VirtualResolutionPresenter.cs`, `DebugOverlay.cs`, `PixelPerfectDiagnostics.cs`, `CasaEngine/Framework/Application/DefaultRuntimeViewBootstrapper.cs`, `VirtualResolutionRuntime.cs`
@@ -265,12 +265,21 @@ The system has no editor tool of its own. The editor hosts views of its own: the
 - `ViewId` values are assigned by the manager (`Add` assigns one when the view has none).
 - The graphics device is used from the game thread. No thread API appears in the files of this system, except `Interlocked` in `ViewId.Next`.
 
+## Messages of a camera file
+
+Loading a camera never stops on one value ([ADR-0481](../decisions/0481-a-bad-value-in-a-data-file-is-named-refused-only-when-it-has-no-meaning.md)). Each case logs a warning that names the camera, its entity and the key:
+
+- a missing or wrong `view_distance`, `viewport`, `zoom`, `pixel_snap`, `fieldOfView`, `target`, `distance`, `yaw` or `pitch` takes the default of the camera;
+- a `zoom` below 0.0001 becomes 0.0001;
+- a `fieldOfView` of 0 or less is replaced by 45 degrees when the camera joins a world;
+- a `fieldOfView` of pi or more becomes pi - 0.1.
+
 ## Limitations
 
 Defects of [the review](../audits/retrodoc-review-cameras-and-views.md) that touch the behaviour described here:
 
 - **Back-buffer presenter, D3 and D8.** `BackBufferPresenter` draws no bar in `PresentMode.Fit` (its branch is empty and `LetterboxColor` is never read), does not crop in `Fill`, and does not put the GPU state back. Only a test builds it. `RenderTargetHost`, `BackBufferHost` and `TexturePresenter` also have no caller outside the tests. Use `VirtualResolutionPresenter`.
-- **Loading, D5.** A camera file without `zoom`, `fieldOfView`, `distance`, `yaw` or `view_distance` fails with an exception that names no component, entity or key. A `zoom` of 0 or less silently becomes 0.0001, a field of view of 0 or less silently becomes 45 degrees, and a field of view read above pi - 0.1 is not clamped (the setter is bypassed).
+- **Loading.** A missing or wrong camera value takes its default and is warned about with the camera, its entity and the key; see [Messages of a camera file](#messages-of-a-camera-file).
 - **Camera data, D15 and D32.** `view_distance` must be present but its value is discarded: `CameraComponent.Load` recomputes it as `max_depth - min_depth`. The viewport size is replaced by the window size when the camera joins a world, so an editor save rewrites `viewport` and `view_distance` in the world file. See [the sprite review](../audits/retrodoc-review-sprites.md) (D32).
 - **Ray position, D13 (open question).** `ViewManager.ViewToWorldRay` takes a view-local point and `RayHelper` also subtracts the `x` and `y` of the camera viewport read from the file; with a non-zero `x` or `y` in the file the ray is shifted.
 - **Active view, D9.** `ViewManager.SetActive` does not check that the view was added.
