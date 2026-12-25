@@ -1,7 +1,7 @@
 # Animation 2D architecture
 
 > **Status:** Implemented
-> **Verified against:** `3488c77ec`; the unknown collision profile against `7eaf7931f` with the change that adds the fallback; the warning for an unreadable animation against `c83ab91bc` with the change that adds it; the report of a missing part sprite against `3103c90a1` with the change that limits it
+> **Verified against:** `3488c77ec`; the unknown collision profile against `7eaf7931f` with the change that adds the fallback; the warning for an unreadable animation against `c83ab91bc` with the change that adds it; the report of a missing part sprite against `3103c90a1` with the change that limits it; the sort of the track keyframes at load against `d91ee5848` with the change that adds it
 > **Verification:** code, build, tests
 > **Summary:** How a `.anim2d` asset becomes a drawn, event-raising, collision-driving animation: the data types, the immutable composition snapshot, the sampler, `AnimatedSpriteComponent` and its two clocks, the collision timeline, the serializers and the defects the review found.
 > **Code:** `CasaEngine/Framework/Assets/Animations/Animation2d*.cs`, `AnimationType.cs`, `AnimationData.cs`, `AnimationClipAsset.cs`, `AnimationEventAssetJsonSerializer.cs`, `CasaEngine/Framework/Scene/Entities/Components/AnimatedSpriteComponent.cs`, `CasaEngine/Framework/Assets/AssetLoader.cs`, `AssetLoaderRegistry.cs`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs` (`SaveAnimation2dData`), `EditorEntityJsonSerializer.cs` (`SaveAnimatedSpriteComponent`), `CasaEngine.Editor/Controls/Animation2dAssetInspectorPanel.cs`
@@ -56,7 +56,7 @@ The runtime reads `.anim2d` (`Animation2dData.Load`) and has no save method for 
 
 ## Lifecycles
 
-**The clip.** `Animation2dData.Load` clears the four lists, reads parts, tracks and collision keyframes in file order (collision keyframes then sorted by time), reads events, diverts `restart` events, sorts events by part, time, name, infers `Loop` from `restart` when `animation_type` is absent, then `EnsureTrackNames`. The asset is shared and held through counted handles.
+**The clip.** `Animation2dData.Load` clears the four lists, reads parts, tracks and collision keyframes in file order (track keyframes out of time order are then sorted, stably, with one warning; collision keyframes are sorted by time), reads events, diverts `restart` events, sorts events by part, time, name, infers `Loop` from `restart` when `animation_type` is absent, then `EnsureTrackNames`. The asset is shared and held through counted handles.
 
 **The component.**
 
@@ -153,7 +153,7 @@ The extension `.anim2d` is `Constants.FileNameExtensions.Animation2d`. Assets re
 - Collision timeline: a fixture without a shape throws `InvalidOperationException` from `Update`, after the active-keyframe index was already stored, so it is not retried (D5; C1 for the duplicate with `PhysicsBaseComponent`). An unknown profile name gives `Trigger` and one warning for each animation and profile (`WarnUnknownCollisionProfile`).
 - Draw: a visible part without a sprite is skipped silently; a named sprite that is not in `_spriteById` is reported once, until the animation changes (`_reportedMissingSprites`).
 - `AdvanceLogicalTicks`: `InvalidOperationException` (rate 0), `ArgumentOutOfRangeException` (negative ticks). `SetLogicalTickRate` throws for a negative rate.
-- Data errors in keyframe order are not detected (D6). `GetInvalidTrackTargetPartIds` and `GetInvalidEventTargetPartIds` exist for callers who want to check; nothing in the runtime calls them.
+- Track keyframes out of time order are sorted at load with a warning (`Animation2dData.SortTrackKeyframes`). `GetInvalidTrackTargetPartIds` and `GetInvalidEventTargetPartIds` exist for callers who want to check; nothing in the runtime calls them.
 
 ## Extension points
 
