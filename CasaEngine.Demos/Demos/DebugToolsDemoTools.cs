@@ -11,17 +11,21 @@ namespace CasaEngine.Demos.Demos;
 internal sealed class DebugToolsDemoTools
 {
     // What a player changes in the menu and that would follow them to the other demos, where the menu is off.
-    private static readonly string[] EngineToolIds = { "time.pause", "time.speed", "camera.free", "physics.debug_draw" };
+    private static readonly string[] EngineToolIds = 
+        { "time.pause", "time.speed", "camera.free", "physics.debug_draw", "perf.measure", "perf.overlay" };
 
     private readonly DebugTool[] _tools;
     private readonly List<(DebugTool Tool, DebugToolValue Value)> _valuesBefore = new();
 
-    public DebugToolsDemoTools(Action<int> dropBoxes, Func<float> readSpin, Action<float> writeSpin)
+    public DebugToolsDemoTools(Action<int> dropBoxes, Func<float> readSpin, Action<float> writeSpin,
+        Func<float> readLoad, Action<float> writeLoad)
     {
         _tools = new DebugTool[]
         {
             new DebugAction("demo.drop_boxes", "Drop boxes", "Demo", "Drops boxes from the top again.", dropBoxes, 8),
             new DebugNumber("demo.spin_speed", "Cube spin", "Demo", "How fast the scripted cube turns.", 0f, 4f, "turns/s", readSpin, writeSpin),
+            new DebugNumber("demo.load_ms", "Extra load", "Demo", "Time the script of the cube wastes each frame, to see a hitch.",
+                0f, 100f, "ms", readLoad, writeLoad),
         };
     }
 

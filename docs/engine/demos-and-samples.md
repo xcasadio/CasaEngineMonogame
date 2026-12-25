@@ -74,7 +74,7 @@ The table of each theme lists the demos in the order of the main screen. "Guide"
 | Player input and possession demo | `PlayerInputDemo` | One player, three pawns: the controller possesses one at a time; the player's input can be cut. | [gameplay-possession.md](gameplay-possession.md), [player-input.md](player-input.md) |
 | Coroutine demo | `CoroutineDemo` | A cube patrols four corners from one coroutine method; its colour shows the running line. | [coroutines_specifications.md](coroutines_specifications.md) |
 | Save game demo | `SaveGameDemo` | Move a cube, save, move, load: the cube returns to the saved place, kept in a file on disk. | [save-games.md](save-games.md) |
-| Debug tools demo | `DebugToolsDemo` | Falling boxes, an animated character, particles, a counting script and coroutine, an interface, music and a veil, to pause, step, slow down and look around from (`F10`); adds two tools of its own. | [debug-tools.md](debug-tools.md) |
+| Debug tools demo | `DebugToolsDemo` | Falling boxes, an animated character, particles, a counting script and coroutine, an interface, music and a veil, to pause, step, slow down and look around from (`F10`); adds three tools of its own, one of them an extra load (`demo.load_ms`) to see a hitch and compare two settings with the `perf.*` tools. | [debug-tools.md](debug-tools.md) |
 
 ### Scene and views
 

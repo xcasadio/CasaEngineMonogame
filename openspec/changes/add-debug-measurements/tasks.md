@@ -52,7 +52,8 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 
 ## 6. Démo et validation
 
-- [ ] ⏳ 6.1 Ajouter à `DebugToolsDemo` une charge réglable, pour voir un à-coup et une comparaison (S). Test rouge : `DebugToolsDemoTests.cs`, l'outil part avec la démo. Docs : `docs/engine/demos-and-samples.md`. Essais E1 à E3. Commit : `feat(demos): give the debug tools demo an adjustable load`
+- [x] 🧪 6.1 Ajouter à `DebugToolsDemo` une charge réglable, pour voir un à-coup et une comparaison (S). Test rouge : `DebugToolsDemoTests.cs`, l'outil part avec la démo. Docs : `docs/engine/demos-and-samples.md`. Essais E1 à E3. Commit : `feat(demos): give the debug tools demo an adjustable load`
+  - Fait le 2026-12-25 : `demo.load_ms` (attente active dans le script du cube), outils `perf.measure` et `perf.overlay` rendus en quittant la démo ; `DebugToolsDemoTests` verts, solution compilée. Restent les essais à l'écran E1 à E3 dans la démo, dont la lecture de `perf.gpu` dans un jeu lancé seul.
 - [ ] ⏳ 6.2 Validation finale : builds ; suite complète par groupes sous le chien de garde, graphiques en série, aucun autre `testhost` ; `Tools/publish-launcher.sh` ; `openspec validate --all` ; `bash Tools/check-docs.sh --strict` ; relecture du code par un agent indépendant et des documents par `doc-verifier`. Commit : `docs(openspec): record the validation of the debug measurements`
 
 ## Essais à l'écran de l'auteur, en une fois

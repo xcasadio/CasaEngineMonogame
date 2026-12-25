@@ -7,7 +7,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.DebugTools;
 
-/// <summary>The two tools of the debug tools demo, which come and go with it.</summary>
+/// <summary>The tools of the debug tools demo, which come and go with it.</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public class DebugToolsDemoTests
 {
@@ -17,7 +17,9 @@ public class DebugToolsDemoTests
         var registry = new HeadlessGameRig().Game.DebugTools;
         int dropped = 0;
         float spin = 1f;
-        var tools = new DebugToolsDemoTools(count => dropped += count, () => spin, value => spin = value);
+        float load = 0f;
+        var tools = new DebugToolsDemoTools(
+            count => dropped += count, () => spin, value => spin = value, () => load, value => load = value);
 
         // Twice: the demo can be left and entered again.
         for (int i = 0; i < 2; i++)
@@ -29,10 +31,14 @@ public class DebugToolsDemoTests
             Assert.True(registry.TryRun(drop, 3).Succeeded);
             Assert.True(registry.TrySet(speed, DebugToolValue.Number(2f)).Succeeded);
             Assert.Equal(2f, spin);
+            Assert.True(registry.TryFind("demo.load_ms", out var work));
+            Assert.True(registry.TrySet(work, DebugToolValue.Number(40f)).Succeeded);
+            Assert.Equal(40f, load);
 
             tools.Remove(registry);
             Assert.False(registry.TryFind("demo.drop_boxes", out _));
             Assert.False(registry.TryFind("demo.spin_speed", out _));
+            Assert.False(registry.TryFind("demo.load_ms", out _));
         }
 
         Assert.Equal(6, dropped);
@@ -50,13 +56,14 @@ public class DebugToolsDemoTests
         var volumes = new PhysicsDebugViewRendererComponent(game) { DisplayPhysics = true };
         rig.Set(typeof(CasaEngineGame), "<PhysicsDebugViewRendererComponent>k__BackingField", volumes);
         var registry = game.DebugTools;
-        var tools = new DebugToolsDemoTools(_ => { }, () => 0f, _ => { });
+        var tools = new DebugToolsDemoTools(_ => { }, () => 0f, _ => { }, () => 0f, _ => { });
         tools.Add(registry);
         Set("physics.debug_draw", DebugToolValue.Toggle(false));
 
         Set("time.speed", DebugToolValue.Number(0.25f));
         Set("time.pause", DebugToolValue.Toggle(true));
         Set("camera.free", DebugToolValue.Toggle(true));
+        Set("perf.overlay", DebugToolValue.Toggle(true));
         game.UpdateDebugTools(default, default);
         var view = rig.Manager.ViewManager.ActiveView;
         Assert.NotNull(view.ViewpointOverride);
@@ -68,6 +75,8 @@ public class DebugToolsDemoTests
         Assert.False(registry.Read(Find("camera.free")).AsBool());
         Assert.Null(view.ViewpointOverride);
         Assert.True(volumes.DisplayPhysics);
+        Assert.False(registry.Read(Find("perf.overlay")).AsBool());
+        Assert.False(registry.Read(Find("perf.measure")).AsBool());
 
         DebugTool Find(string id)
         {

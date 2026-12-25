@@ -1,6 +1,8 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Threading;
 using CasaEngine.Engine.Geometry;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Engine.Primitives.ThreeD;
@@ -53,10 +55,12 @@ public sealed class DebugToolsDemo : Demo
     private int _ticks;
     private bool _wereToolsEnabled;
     private float _spin = 0.5f;
+    private float _loadMilliseconds;
 
     public DebugToolsDemo()
     {
-        _tools = new DebugToolsDemoTools(DropBoxes, () => _spin, value => _spin = value);
+        _tools = new DebugToolsDemoTools(DropBoxes, () => _spin, value => _spin = value,
+            () => _loadMilliseconds, value => _loadMilliseconds = value);
     }
 
     public override string Title => "Debug tools demo";
@@ -76,7 +80,8 @@ public sealed class DebugToolsDemo : Demo
         "Pause (time.pause): the boxes, the character, the particles, the counters, the fade and the music all stop.",
         "Step (time.step) runs one frame; the speed (time.speed) slows everything but the sound.",
         "The free camera (camera.free) looks around, paused or not, without the game noticing.",
-        "The two Demo tools are added by the demo itself and leave with it.",
+        "Measure the frames (perf.measure, perf.overlay), raise demo.load_ms and read the hitches and the steps.",
+        "The three Demo tools are added by the demo itself and leave with it.",
         "Leaving the demo gives back the time, the camera and the physics volumes as they were.",
     };
 
@@ -146,6 +151,7 @@ public sealed class DebugToolsDemo : Demo
             game.AudioSystemComponent?.Service.Music.Stop(_musicTrack);
         }
 
+        _loadMilliseconds = 0f;
         _musicTrack = MusicTrackHandle.None;
         _musicHandle?.Dispose();
         _musicHandle = null;
@@ -305,7 +311,7 @@ public sealed class DebugToolsDemo : Demo
         // An entity whose root is a static model is not updated by default; its script needs it to be.
         entity.Policies.PolicySourceMode = EntityPolicySourceMode.Explicit;
         entity.Policies.TickPolicy = TickPolicy.EveryFrame;
-        _script = new SpinningScript(() => _spin);
+        _script = new SpinningScript(() => _spin, () => _loadMilliseconds);
         entity.SetGameplayProxy(_script);
         world.AddEntity(entity);
     }
@@ -343,14 +349,16 @@ public sealed class DebugToolsDemo : Demo
         return model;
     }
 
-    /// <summary>A script: turns its cube and counts the frames and the time it received.</summary>
+    /// <summary>A script: turns its cube, counts the frames and the time it received and wastes the asked load.</summary>
     private sealed class SpinningScript : GameplayProxy
     {
         private readonly Func<float> _turnsPerSecond;
+        private readonly Func<float> _loadMilliseconds;
 
-        public SpinningScript(Func<float> turnsPerSecond)
+        public SpinningScript(Func<float> turnsPerSecond, Func<float> loadMilliseconds)
         {
             _turnsPerSecond = turnsPerSecond;
+            _loadMilliseconds = loadMilliseconds;
         }
 
         public int Frames { get; private set; }
@@ -361,6 +369,7 @@ public sealed class DebugToolsDemo : Demo
         {
             Frames++;
             Seconds += elapsedTime;
+            Waste(_loadMilliseconds());
             if (Owner?.RootComponent is { } root)
             {
                 root.LocalOrientation *= Quaternion.CreateFromYawPitchRoll(
@@ -368,7 +377,17 @@ public sealed class DebugToolsDemo : Demo
             }
         }
 
-        public override IGameplayProxy Clone() => new SpinningScript(_turnsPerSecond);
+        public override IGameplayProxy Clone() => new SpinningScript(_turnsPerSecond, _loadMilliseconds);
+
+        // A busy wait: the time shows in the step of the entities, whatever the machine.
+        private static void Waste(float milliseconds)
+        {
+            var until = Stopwatch.GetTimestamp() + (long)(milliseconds * Stopwatch.Frequency / 1000f);
+            while (Stopwatch.GetTimestamp() < until)
+            {
+                Thread.SpinWait(50);
+            }
+        }
 
         public override void InitializeWithWorld(World world)
         {
