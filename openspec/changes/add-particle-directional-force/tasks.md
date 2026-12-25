@@ -8,7 +8,7 @@ Change approuvé par le coordinateur le 2026-12-25. Tests ciblés par tâche ; c
 
 ## 2. Éditeur
 
-- [ ] ⏳ 2.1 Lignes du groupe **Forces** et flèche de l'aperçu. Validation : tests du choix, de la courbe, de l'enregistrement, de la relecture et de l'annulation ; test de la géométrie de la flèche, miroir et intensité négative compris. Build éditeur.
+- [x] ✅ 2.1 Lignes du groupe **Forces** et flèche de l'aperçu. Validation : tests du choix, de la courbe, de l'enregistrement, de la relecture et de l'annulation ; test de la géométrie de la flèche, miroir et intensité négative compris. Build éditeur. Fait le 2026-12-25 : build éditeur réussi. La flèche est vérifiée par sa géométrie, pas par une capture de l'éditeur.
 
 ## 3. Démo et documentation
 
