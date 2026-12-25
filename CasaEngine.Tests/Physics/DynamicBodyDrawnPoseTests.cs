@@ -1,0 +1,302 @@
+using CasaEngine.Engine.Geometry;
+using CasaEngine.Engine.Physics;
+using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Physics;
+using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.World;
+using CasaEngine.Tests.Application;
+using CasaEngine.Tests.Video;
+using Microsoft.Xna.Framework;
+using Xunit;
+using World = CasaEngine.Framework.Scene.World.World;
+
+namespace CasaEngine.Tests.Physics;
+
+/// <summary>
+/// The pose of a dynamic body is written to the scene after each step of the physics, so that the frame that is drawn shows
+/// what the physics holds, and what follows an entity is applied again on that pose (ADR-0499).
+/// </summary>
+[Collection(ProjectEnvironmentCollection.Name)]
+public sealed class DynamicBodyDrawnPoseTests
+{
+    private static readonly Vector3 Velocity = new(6f, 0f, 0f);
+
+    private sealed class Reader : EntityComponent
+    {
+        public Entity Read = null!;
+        public List<float> Positions { get; } = [];
+        public override void Update(float elapsedTime) => Positions.Add(Read.RootComponent!.Position.X);
+        public override EntityComponent Clone() => new Reader();
+    }
+
+    private sealed class Scene
+    {
+        private TimeSpan _total;
+
+        public Scene(Action<World, Entity>? configure = null)
+        {
+            Rig = new HeadlessGameRig(GameplayExecutionPolicies.EditorFullGame);
+            var view = HeadlessGameRig.NewView("Main");
+            view.UIView = new UI.FirstScreenTests.StubUIViewRuntime();
+            Rig.Manager.ViewManager.Add(view);
+
+            World = HeadlessGameRig.NewWorld("First", "Camera");
+            Body = NewBody("body", out Collision);
+            ReaderBefore = new Reader { Read = Body };
+            var before = new Entity { Name = "before" };
+            before.AddComponent(ReaderBefore);
+            World.AddEntity(before);
+            World.AddEntity(Body);
+            ReaderAfter = new Reader { Read = Body };
+            var after = new Entity { Name = "after" };
+            after.AddComponent(ReaderAfter);
+            World.AddEntity(after);
+            configure?.Invoke(World, Body);
+            view.World = World;
+
+            Rig.Manager.SetWorldToLoad(World);
+            Frame();
+            Collision.Velocity = Velocity;
+        }
+
+        public HeadlessGameRig Rig { get; }
+        public World World { get; }
+        public Entity Body { get; }
+        public readonly CollisionComponent Collision;
+        public Reader ReaderBefore { get; }
+        public Reader ReaderAfter { get; }
+        public float BodyX => Collision.Bodies[0].WorldTransform.Translation.X;
+        public float EntityX => Body.RootComponent!.Position.X;
+
+        public void Frame()
+        {
+            var elapsed = TimeSpan.FromTicks(166667);
+            _total += elapsed;
+            Rig.Update(new GameTime(_total, elapsed));
+        }
+    }
+
+    private static Entity NewBody(string name, out CollisionComponent collision)
+    {
+        collision = new CollisionComponent();
+        collision.Fixtures.Add(new ColliderFixture(new Box { Size = Vector3.One }));
+        collision.PhysicsDefinition.PhysicsType = PhysicsType.Dynamic;
+        collision.PhysicsDefinition.Mass = 1f;
+        collision.PhysicsDefinition.ApplyGravity = false;
+        var root = new TransformComponent();
+        root.AddChildComponent(collision);
+        return new Entity { Name = name, RootComponent = root };
+    }
+
+    [Fact]
+    public void AfterAFrame_TheEntityIsWhereTheBodyIs()
+    {
+        var scene = new Scene();
+
+        for (int i = 0; i < 5; i++)
+        {
+            scene.Frame();
+            Assert.True(scene.BodyX > 0f);
+            Assert.Equal(scene.BodyX, scene.EntityX, 1e-4f);
+        }
+    }
+
+    [Fact]
+    public void AComponentAttachedToTheBodyEntity_IsWhereTheBodyIsAfterAFrame()
+    {
+        var child = new TransformComponent { LocalPosition = new Vector3(0f, 2f, 0f) };
+        var scene = new Scene((_, body) => body.RootComponent!.AddChildComponent(child));
+
+        scene.Frame();
+        scene.Frame();
+
+        Assert.Equal(scene.BodyX, child.Position.X, 1e-4f);
+    }
+
+    [Fact]
+    public void ScriptsReadThePoseOfTheLastStep_WhereverTheyRunInTheUpdate()
+    {
+        var scene = new Scene();
+        scene.Frame();
+        scene.Frame();
+        float lastStep = scene.BodyX;
+
+        scene.Frame();
+
+        // Before, one that ran ahead of the physics component read the step before the last one.
+        Assert.Equal(lastStep, scene.ReaderBefore.Positions[^1], 1e-4f);
+        // One that runs after it reads what it did before.
+        Assert.Equal(lastStep, scene.ReaderAfter.Positions[^1], 1e-4f);
+    }
+
+    [Fact]
+    public void AFollowCamera_ShowsTheSameInstantAsItsTarget_WithOneFollowStepAFrame()
+    {
+        var camera = new PerspectiveCameraComponent();
+        var scene = new Scene((world, body) =>
+        {
+            var follow = new Follow2dCameraComponent { DeadZone = new Vector2(0.1f, 0.1f), Target = body };
+            var entity = new Entity { Name = "follow", RootComponent = camera };
+            entity.AddComponent(follow);
+            world.AddEntity(entity);
+        });
+
+        for (int i = 0; i < 5; i++)
+        {
+            float before = camera.LocalPosition.X;
+            scene.Frame();
+
+            // The dead zone of the new pose, applied once from where the camera was.
+            float expected = MathF.Max(before, scene.BodyX - 0.05f);
+            Assert.Equal(expected, camera.LocalPosition.X, 1e-4f);
+        }
+    }
+
+    [Fact]
+    public void ACameraAScriptMoved_IsLeftWhereTheScriptPutIt()
+    {
+        var camera = new PerspectiveCameraComponent();
+        var mover = new Mover { Camera = camera };
+        var scene = new Scene((world, body) =>
+        {
+            var entity = new Entity { Name = "follow", RootComponent = camera };
+            entity.AddComponent(new Follow2dCameraComponent { Target = body });
+            entity.AddComponent(mover);
+            world.AddEntity(entity);
+        });
+
+        scene.Frame();
+
+        Assert.Equal(new Vector3(50f, 0f, 0f), camera.LocalPosition);
+    }
+
+    private sealed class Mover : EntityComponent
+    {
+        public CameraComponent Camera = null!;
+        public override void Update(float elapsedTime) => Camera.LocalPosition = new Vector3(50f, 0f, 0f);
+        public override EntityComponent Clone() => new Mover();
+    }
+
+    private static CameraShotPointData Following(Vector3 offset, CameraShotCurve curve = CameraShotCurve.Cut, float halfLife = 0f)
+    {
+        var point = new CameraShotPointData { Target = "body", Offset = offset, Follow = true };
+        point.Transition.Curve = curve;
+        point.Transition.HalfLifeSeconds = halfLife;
+        return point;
+    }
+
+    private static Scene ShotScene(CameraShotPointData eye, out PerspectiveCameraComponent camera)
+    {
+        var scene = new Scene();
+        camera = scene.World.Entities.First(e => e.Name == "Camera").RootComponent as PerspectiveCameraComponent;
+        var sequence = new SequenceCutsceneActionData();
+        sequence.Actions.Add(new CameraShotCutsceneActionData { EntityName = "Camera", Eye = eye, Focus = Following(Vector3.Zero), Wait = false });
+        sequence.Actions.Add(new WaitCutsceneActionData { Seconds = 60f });
+        // The shot lives as long as the cutscene does.
+        var asset = new CutsceneAsset { Name = "Shot", RootAction = sequence };
+        scene.World.CutsceneDirector.Play(asset);
+        scene.Frame();
+        return scene;
+    }
+
+    [Fact]
+    public void AFollowingShot_FramesTheBodyOfTheSameFrame()
+    {
+        var offset = new Vector3(0f, 0f, 10f);
+        var scene = ShotScene(Following(offset), out var camera);
+
+        for (int i = 0; i < 4; i++)
+        {
+            scene.Frame();
+        }
+
+        Assert.Equal(scene.BodyX, camera.LocalPosition.X, 1e-4f);
+    }
+
+    [Fact]
+    public void ADampedShot_DampsOnceAFrame_TowardsTheBodyOfThatFrame()
+    {
+        var offset = new Vector3(0f, 0f, 10f);
+        const float halfLife = 0.1f;
+        var scene = ShotScene(Following(offset, CameraShotCurve.Damp, halfLife), out var camera);
+        scene.Frame();
+        scene.Frame();
+        var previous = camera.LocalPosition;
+        float tolerance = new CameraShotTransitionData().Tolerance;
+
+        scene.Frame();
+
+        var target = new Vector3(scene.BodyX, 0f, 0f) + offset;
+        var expected = CameraShotBlend.Damp(previous, target, scene.Rig.Manager.LastFrameTime.DeltaTime, halfLife, tolerance, out _);
+        Assert.Equal(expected.X, camera.LocalPosition.X, 1e-4f);
+    }
+
+    [Fact]
+    public void ACameraTrackThatFollows_IsPosedOnTheSourceAgain_WithoutMovingItsTime()
+    {
+        using var rig = new CameraTrackTestRig(CameraTrackTestRig.TrackJson(new[] { 0, 1, 2 }, "linear"));
+        var entity = rig.AddCamera(null);
+        var camera = CameraTrackTestRig.Camera(entity);
+        var track = CameraTrackTestRig.Track(entity);
+        var source = new CameraTrackComponentFollowTests.MovingSource();
+        track.Play(source);
+        entity.Update(0.05f);
+        var posed = camera.LocalPosition;
+        double time = track.StandaloneTimeSeconds;
+
+        source.Position = new Vector3(0f, 3f, 0f);
+        ((IPhysicsPoseFollower)track).FollowPhysicsPose();
+
+        Assert.Equal(posed + source.Position, camera.LocalPosition);
+        Assert.Equal(time, track.StandaloneTimeSeconds);
+    }
+
+    [Fact]
+    public void WhilePaused_NothingMoves_AndAStepShowsItsOwnResult()
+    {
+        var scene = new Scene();
+        scene.Frame();
+        scene.Rig.Game.SimulationClock.Pause();
+        scene.Frame();
+        float paused = scene.EntityX;
+        scene.Frame();
+        Assert.Equal(paused, scene.EntityX);
+        Assert.Equal(scene.BodyX, scene.EntityX, 1e-4f);
+
+        scene.Rig.Game.SimulationClock.RequestSteps(1);
+        scene.Frame();
+
+        Assert.True(scene.EntityX > paused);
+        Assert.Equal(scene.BodyX, scene.EntityX, 1e-4f);
+    }
+
+    [Fact]
+    public void WritingThePosesAfterTheStep_AllocatesNothing()
+    {
+        var camera = new PerspectiveCameraComponent();
+        var scene = new Scene((world, body) =>
+        {
+            var entity = new Entity { Name = "follow", RootComponent = camera };
+            entity.AddComponent(new Follow2dCameraComponent { Target = body });
+            world.AddEntity(entity);
+        });
+        for (int i = 0; i < 30; i++)
+        {
+            scene.Frame();
+        }
+
+        long allocated = 0;
+        for (int i = 0; i < 20; i++)
+        {
+            scene.World.Update(1f / 60f);
+            scene.World.PhysicsWorld.Update(1f / 60f);
+            long before = AllocationWindow.Start();
+            scene.World.ApplySteppedBodyPoses();
+            allocated += GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+
+        Assert.Equal(0L, allocated);
+    }
+}

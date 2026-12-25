@@ -1073,6 +1073,8 @@ public sealed class CutsceneDirector
     /// whose play ended, was stopped or replaced, whose camera left the world, or that a camera track took over, is dropped
     /// without a pose. Allocates nothing.
     /// </summary>
+    internal CasaEngine.Framework.Scene.Interpolation.RenderInterpolationClock RenderClock => _renderInterpolationClock;
+
     internal void PoseCameraShots(float delta)
     {
         if (_cameraShots.Count == 0)

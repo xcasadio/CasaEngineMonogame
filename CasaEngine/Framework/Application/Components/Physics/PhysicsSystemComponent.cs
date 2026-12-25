@@ -110,6 +110,9 @@ public class PhysicsSystemComponent : GameComponent
             {
                 context.Update(elapsedTime);
             }
+
+            // ADR-0499: the frame that is drawn shows the bodies where this step left them.
+            world.ApplySteppedBodyPoses();
         }
     }
 

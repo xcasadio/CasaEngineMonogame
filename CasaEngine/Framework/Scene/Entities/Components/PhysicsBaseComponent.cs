@@ -25,6 +25,11 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
     // A size under this is zero.
     private const float NullBodyScale = 1e-6f;
 
+    // The pose of the dynamic body last written to the scene: a body that has not moved since has nothing to write (ADR-0499).
+    private Matrix _writtenBodyPose;
+    // The update of the world this component was last queued in: once per update, however often it is updated.
+    private int _queuedPoseWrite;
+
     //dynamic object
     private Vector3 _velocity;
     //The velocity a game gives a dynamic component before its body exists (a script initialized with the entity runs before
@@ -226,14 +231,49 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
 
         if (dynamicBody != null && Parent != null)
         {
-            if (SpriteCollisionHelper.HasMirroringParent(this))
+            // Here for what the scripts of this update read, and again after the step for what is drawn (ADR-0499).
+            WriteBodyPose(dynamicBody.WorldTransform);
+            var world = Owner.World;
+            if (_queuedPoseWrite != world.UpdateSequence)
             {
-                WriteBodyPoseToMirroredParent(dynamicBody.WorldTransform);
+                _queuedPoseWrite = world.UpdateSequence;
+                world.QueueDynamicPoseWrite(this);
             }
-            else
-            {
-                WriteBodyPoseToParent(dynamicBody.WorldTransform);
-            }
+        }
+    }
+
+    /// <summary>
+    /// Writes the pose of the dynamic body to the scene after a step of the physics (ADR-0499). False when there is nothing
+    /// to write: no dynamic body any more, or a body that has not moved since it was last written (asleep, or no step).
+    /// </summary>
+    internal bool WriteSteppedBodyPose()
+    {
+        var dynamicBody = DynamicBody;
+        if (dynamicBody == null || Parent == null)
+        {
+            return false;
+        }
+
+        var pose = dynamicBody.WorldTransform;
+        if (pose == _writtenBodyPose)
+        {
+            return false;
+        }
+
+        WriteBodyPose(pose);
+        return true;
+    }
+
+    private void WriteBodyPose(Matrix pose)
+    {
+        _writtenBodyPose = pose;
+        if (SpriteCollisionHelper.HasMirroringParent(this))
+        {
+            WriteBodyPoseToMirroredParent(pose);
+        }
+        else
+        {
+            WriteBodyPoseToParent(pose);
         }
     }
 
@@ -489,6 +529,8 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
     private void DestroyPhysicsObject()
     {
         _awaitsSize = false;
+        _writtenBodyPose = default;
+        _queuedPoseWrite = 0;
 
         if (PhysicsWorld == null)
         {

@@ -50,6 +50,10 @@ public sealed class World : ObjectBase
     // ADR-0412: the entities whose pose is in the frame of the camera of each view. They have no place in the world, so they are
     // never in the spatial index and every view draws them.
     private readonly List<Entity> _viewEntities = new();
+
+    // ADR-0499: what the update of this frame left to do once the physics has stepped. Emptied by ApplySteppedBodyPoses.
+    private readonly List<PhysicsBaseComponent> _dynamicPoseWrites = new();
+    private readonly List<IPhysicsPoseFollower> _poseFollowers = new();
     private Vector3[] _warpCullingCorners;
     // The entities found in the volume of the shadow map, and those already drawn; kept and cleared, so no draw allocates.
     private readonly List<Entity> _shadowCandidates = new();
@@ -1225,9 +1229,70 @@ public sealed class World : ObjectBase
         ApplyPendingEntityShifts();
     }
 
+    /// <summary>A dynamic component updated in this frame: its pose is written again after the step (ADR-0499).</summary>
+    internal void QueueDynamicPoseWrite(PhysicsBaseComponent component) => _dynamicPoseWrites.Add(component);
+
+    /// <summary>
+    /// Something posed from an entity in this frame, to be posed again if a dynamic body moves in the step (ADR-0499). Followers
+    /// are applied in the order they were first queued.
+    /// </summary>
+    internal void QueuePoseFollower(IPhysicsPoseFollower follower)
+    {
+        if (!_poseFollowers.Contains(follower))
+        {
+            _poseFollowers.Add(follower);
+        }
+    }
+
+    /// <summary>
+    /// Writes the pose of the dynamic bodies to their entities after the step of the physics, so that the frame that is drawn
+    /// shows what the physics holds, then moves those entities in the spatial index and poses the followers again (ADR-0499).
+    /// Does nothing when no body moved. Allocates nothing.
+    /// </summary>
+    internal void ApplySteppedBodyPoses()
+    {
+        bool moved = false;
+        for (int i = 0; i < _dynamicPoseWrites.Count; i++)
+        {
+            var component = _dynamicPoseWrites[i];
+            if (component.Owner?.World != this || !component.WriteSteppedBodyPose())
+            {
+                continue;
+            }
+
+            moved = true;
+            var entity = component.Owner;
+            while (entity.Parent != null)
+            {
+                entity = entity.Parent;
+            }
+
+            if (EntityPolicyResolver.ResolveRuntimePolicies(entity).UsesDynamicSpatialMaintenance
+                && !entity.AreSpatialBoundsHeld && IsBoundingBoxDirty(entity) && !IsViewEntity(entity))
+            {
+                SetSpatialBounds(entity, entity.GetBoundingBox());
+            }
+        }
+
+        _dynamicPoseWrites.Clear();
+
+        if (moved)
+        {
+            SpatialServices.WorldIndex.ApplyPendingMoves();
+            for (int i = 0; i < _poseFollowers.Count; i++)
+            {
+                _poseFollowers[i].FollowPhysicsPose();
+            }
+        }
+
+        _poseFollowers.Clear();
+    }
+
     private void UpdateBody(FrameTime frameTime)
     {
         UpdateSequence++;
+        _dynamicPoseWrites.Clear();
+        _poseFollowers.Clear();
 
         float elapsedTime = frameTime.DeltaTime;
         if (float.IsFinite(elapsedTime) && elapsedTime > 0.0f)
