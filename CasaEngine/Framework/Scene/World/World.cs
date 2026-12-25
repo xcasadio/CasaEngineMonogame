@@ -54,6 +54,7 @@ public sealed class World : ObjectBase
     // ADR-0499: what the update of this frame left to do once the physics has stepped. Emptied by ApplySteppedBodyPoses.
     private readonly List<PhysicsBaseComponent> _dynamicPoseWrites = new();
     private readonly List<IPhysicsPoseFollower> _poseFollowers = new();
+    private int _poseStamp;
     private Vector3[] _warpCullingCorners;
     // The entities found in the volume of the shadow map, and those already drawn; kept and cleared, so no draw allocates.
     private readonly List<Entity> _shadowCandidates = new();
@@ -1246,12 +1247,13 @@ public sealed class World : ObjectBase
 
     /// <summary>
     /// Writes the pose of the dynamic bodies to their entities after the step of the physics, so that the frame that is drawn
-    /// shows what the physics holds, then moves those entities in the spatial index and poses the followers again (ADR-0499).
-    /// Does nothing when nothing moved. Allocates nothing.
+    /// shows what the physics holds: what hangs under a written component derives its values again, those entities are moved
+    /// in the spatial index and the followers are applied again (ADR-0499). Does nothing when nothing moved. Allocates nothing.
     /// </summary>
     internal void ApplySteppedBodyPoses()
     {
         bool moved = false;
+        _poseStamp++;
         SortPoseWritesByDepth();
         for (int i = 0; i < _dynamicPoseWrites.Count; i++)
         {
@@ -1263,6 +1265,8 @@ public sealed class World : ObjectBase
 
             moved = true;
             var entity = component.Owner;
+            MoveSubtree(component.Parent);
+            MoveChildEntitiesUnder(entity, component.Parent);
             while (entity.Parent != null)
             {
                 entity = entity.Parent;
@@ -1310,6 +1314,42 @@ public sealed class World : ObjectBase
             }
 
             _dynamicPoseWrites[slot] = component;
+        }
+    }
+
+    private void MoveSubtree(SceneComponent component)
+    {
+        if (!component.IsActiveInWorld)
+        {
+            return;
+        }
+
+        component.PhysicsPoseStamp = _poseStamp;
+        component.OnMovedByPhysics();
+        for (int i = 0; i < component.Children.Count; i++)
+        {
+            MoveSubtree(component.Children[i]);
+        }
+    }
+
+    // The child entities that hang under the moved component, and theirs.
+    private void MoveChildEntitiesUnder(Entity entity, SceneComponent moved)
+    {
+        var children = entity.ChildList;
+        for (int i = 0; i < children.Count; i++)
+        {
+            var child = children[i];
+            var attachment = child.ParentSpaceComponent;
+            while (attachment != null && attachment != moved)
+            {
+                attachment = attachment.Parent;
+            }
+
+            if (attachment == moved && child.RootComponent != null)
+            {
+                MoveSubtree(child.RootComponent);
+                MoveChildEntitiesUnder(child, child.RootComponent);
+            }
         }
     }
 

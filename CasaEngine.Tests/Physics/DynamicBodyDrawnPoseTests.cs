@@ -283,6 +283,7 @@ public sealed class DynamicBodyDrawnPoseTests
             var entity = new Entity { Name = "follow", RootComponent = camera };
             entity.AddComponent(new Follow2dCameraComponent { Target = body });
             world.AddEntity(entity);
+            body.RootComponent!.AddChildComponent(new RenderProjectionComponent());
             var child = NewBody("child", out _);
             child.RootComponent!.LocalPosition = new Vector3(0f, 5f, 0f);
             body.AddChild(child);
@@ -324,6 +325,33 @@ public sealed class DynamicBodyDrawnPoseTests
             scene.Frame();
             Assert.True(scene.BodyX > 0f);
             Assert.Equal(resting.Bodies[0].WorldTransform.Translation.X, child.RootComponent!.Position.X, 1e-4f);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ARenderProjection_ShowsThePoseOfTheFrame(bool snapToPixel)
+    {
+        var projection = new RenderProjectionComponent { SnapToPixel = snapToPixel };
+        var scene = new Scene((world, body) =>
+        {
+            world.SpacePolicyName = SimulationSpacePolicyNames.TopDownElevation;
+            body.RootComponent!.AddChildComponent(projection);
+        });
+        scene.Collision.Velocity = new Vector3(60f, 60f, 120f);
+        var policy = scene.World.PhysicsWorld.SpacePolicy;
+
+        for (int i = 0; i < 4; i++)
+        {
+            scene.Frame();
+            var expected = policy.DeriveRenderPosition(scene.Body.RootComponent!.Position);
+            if (snapToPixel)
+            {
+                expected = policy.SnapRenderPosition(expected);
+            }
+
+            Assert.True(Vector3.Distance(expected, projection.Position) < 1e-3f, $"{expected} {projection.Position}");
         }
     }
 }

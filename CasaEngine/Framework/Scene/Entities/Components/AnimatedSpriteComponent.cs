@@ -750,6 +750,16 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     /// once and pooled: a keyframe change removes the outgoing bodies from the world and re-adds the
     /// incoming ones, so the steady state allocates nothing.
     /// </summary>
+    internal override void OnMovedByPhysics()
+    {
+        base.OnMovedByPhysics();
+
+        if (Owner.World.ExecutionPolicy.UpdateAnimatedSprites)
+        {
+            UpdateActiveCollisionBodyTransforms(refreshAabb: true);
+        }
+    }
+
     private void UpdateCollisionTimeline()
     {
         if (_physicsWorldContext == null)
