@@ -292,7 +292,7 @@ internal sealed class SoftwareMixer
         return _commands.TryEnqueue(in command);
     }
 
-    public bool TryStartResidentVoice(int slot, int generation, PcmAudioClip clip, AudioVoiceParameters parameters, int bus = MasterBus)
+    public bool TryStartResidentVoice(int slot, int generation, PcmAudioClip clip, AudioVoiceParameters parameters, int bus = MasterBus, bool paused = false)
     {
         var command = new MixerCommand
         {
@@ -302,6 +302,7 @@ internal sealed class SoftwareMixer
             Clip = clip,
             Parameters = ValidateLoopRegion(parameters, clip),
             Bus = bus,
+            Paused = paused,
         };
 
         return _commands.TryEnqueue(in command);
@@ -333,7 +334,7 @@ internal sealed class SoftwareMixer
     /// Starts a resident mono voice whose channel gains are explicit: left = volume * leftGain, right =
     /// volume * rightGain, no pan law. A clip that is not mono starts as an ordinary voice.
     /// </summary>
-    public bool TryStartResidentStereoVoice(int slot, int generation, PcmAudioClip clip, AudioVoiceParameters parameters, float leftGain, float rightGain, int bus = MasterBus)
+    public bool TryStartResidentStereoVoice(int slot, int generation, PcmAudioClip clip, AudioVoiceParameters parameters, float leftGain, float rightGain, int bus = MasterBus, bool paused = false)
     {
         var command = new MixerCommand
         {
@@ -346,6 +347,7 @@ internal sealed class SoftwareMixer
             LeftGain = leftGain,
             RightGain = rightGain,
             Bus = bus,
+            Paused = paused,
         };
 
         return _commands.TryEnqueue(in command);
@@ -1966,6 +1968,7 @@ internal sealed class SoftwareMixer
                 }
 
                 voice.Started = true;
+                voice.Paused = command.Paused;
                 break;
             case MixerCommandKind.SetParameters:
                 voice.Looped = !voice.IsStreaming && command.Parameters.IsLooped;
@@ -2054,7 +2057,7 @@ internal sealed class SoftwareMixer
         voice.Generation = command.Generation;
         voice.IsStreaming = false;
         voice.Started = true;
-        voice.Paused = false;
+        voice.Paused = command.Paused;
         voice.EndPending = false;
         voice.Samples = clip.SampleArray;
         voice.SourceChannels = clip.ChannelCount;

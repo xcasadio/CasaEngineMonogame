@@ -30,6 +30,7 @@ public sealed class AudioService : IDisposable
     private readonly IAudioMeteringBackend _meteringBackend;
     private readonly IAudioVoiceModulationBackend _modulationBackend;
     private readonly IAudioStreamPositionBackend _streamPositionBackend;
+    private readonly IAudioPausedStartBackend _pausedStartBackend;
     private readonly AudioLogThrottle _meteringLog = new();
     // Per bus of Mixer.Buses (same order): index on the backend, or -1 when it is not on it (routed to Master).
     private readonly List<int> _backendBusIndices = new();
@@ -100,6 +101,7 @@ public sealed class AudioService : IDisposable
         _meteringBackend = _backend as IAudioMeteringBackend;
         _modulationBackend = _backend as IAudioVoiceModulationBackend;
         _streamPositionBackend = _backend as IAudioStreamPositionBackend;
+        _pausedStartBackend = _backend as IAudioPausedStartBackend;
         SyncBuses();
         SyncEffects();
         SyncSends();
@@ -302,6 +304,7 @@ public sealed class AudioService : IDisposable
             _modulationBackend.SetNextVoiceModulation(startGain, startPan, startRate);
         }
 
+        PrepareSuspendedStart(busName);
         var handle = _backend.Play(clip, backendParameters);
         if (!handle.IsValid)
         {
@@ -1006,6 +1009,7 @@ public sealed class AudioService : IDisposable
         var backendParameters = voiceParameters.WithVolume(BackendVolume(voiceParameters.Volume, busName));
 
         RouteNextVoice(busName);
+        PrepareSuspendedStart(busName);
         var handle = stereoBackend.PlayStereo(clip, backendParameters, leftGain, rightGain);
         if (!handle.IsValid)
         {
@@ -1103,11 +1107,19 @@ public sealed class AudioService : IDisposable
         if (TryGetEntry(voice, out var entry))
         {
             entry.IsPausedByCaller = false;
-            _backend.Start(voice);
 
-            // A streaming voice has nothing to pause before it starts.
-            if (entry.IsSuspended)
+            if (!entry.IsSuspended)
             {
+                _backend.Start(voice);
+            }
+            else if (_pausedStartBackend != null)
+            {
+                _pausedStartBackend.StartPaused(voice);
+            }
+            else
+            {
+                // A streaming voice has nothing to pause before it starts.
+                _backend.Start(voice);
                 _backend.Pause(voice);
             }
         }
@@ -1754,6 +1766,15 @@ public sealed class AudioService : IDisposable
         }
 
         SyncSpuSuspension();
+    }
+
+    // A voice started during the suspension starts paused where the backend can: SuspendNewVoice pauses it in a second order.
+    private void PrepareSuspendedStart(string busName)
+    {
+        if (_isSuspended && !string.Equals(busName, _suspensionPreservedBus, StringComparison.OrdinalIgnoreCase))
+        {
+            _pausedStartBackend?.SetNextVoicePaused();
+        }
     }
 
     private void SuspendNewVoice(VoiceEntry entry)

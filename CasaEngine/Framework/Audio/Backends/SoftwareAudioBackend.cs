@@ -40,7 +40,7 @@ namespace CasaEngine.Framework.Audio.Backends;
 /// backend is unavailable and every call is a silent no-op; waiting on a full ring stops at once.
 /// </para>
 /// </remarks>
-public sealed class SoftwareAudioBackend : IAudioBackend, IStereoVoiceBackend, IPsxSpuHost, IAudioBusBackend, IAudioMeteringBackend, IAudioVoiceModulationBackend, IAudioStreamPositionBackend
+public sealed class SoftwareAudioBackend : IAudioBackend, IStereoVoiceBackend, IPsxSpuHost, IAudioBusBackend, IAudioMeteringBackend, IAudioVoiceModulationBackend, IAudioStreamPositionBackend, IAudioPausedStartBackend
 {
     public const int DefaultVoiceCapacity = 64;
 
@@ -63,6 +63,7 @@ public sealed class SoftwareAudioBackend : IAudioBackend, IStereoVoiceBackend, I
 
     // Bus of the next voice (IAudioBusBackend), consumed by the next start; Master when none was chosen.
     private int _nextVoiceBus;
+    private bool _nextVoicePaused;
 
     // Modulation of the next voice (IAudioVoiceModulationBackend), consumed by the next start; (1, NaN, 1) when none was set.
     private float _nextModGain = 1f;
@@ -197,6 +198,8 @@ public sealed class SoftwareAudioBackend : IAudioBackend, IStereoVoiceBackend, I
     private AudioVoiceHandle PlayResident(IAudioClip clip, in AudioVoiceParameters parameters, bool explicitGains, float leftGain, float rightGain)
     {
         var bus = TakeNextVoiceBus();
+        var paused = _nextVoicePaused;
+        _nextVoicePaused = false;
         TakeNextVoiceModulation(out var modGain, out var modPan, out var modRate);
         ArgumentNullException.ThrowIfNull(clip);
 
@@ -245,8 +248,8 @@ public sealed class SoftwareAudioBackend : IAudioBackend, IStereoVoiceBackend, I
         var wait = new RingWait(_output);
         bool sent;
         while (!(sent = explicitGains
-                   ? _mixer.TryStartResidentStereoVoice(slotIndex, slot.Generation, pcmClip, parameters, leftGain, rightGain, bus)
-                   : _mixer.TryStartResidentVoice(slotIndex, slot.Generation, pcmClip, parameters, bus)) && wait.Next())
+                   ? _mixer.TryStartResidentStereoVoice(slotIndex, slot.Generation, pcmClip, parameters, leftGain, rightGain, bus, paused)
+                   : _mixer.TryStartResidentVoice(slotIndex, slot.Generation, pcmClip, parameters, bus, paused)) && wait.Next())
         {
         }
 
@@ -261,7 +264,7 @@ public sealed class SoftwareAudioBackend : IAudioBackend, IStereoVoiceBackend, I
         slot.IsStreaming = false;
         slot.ExplicitGains = explicitGains;
         slot.MixerAlive = true;
-        slot.State = AudioVoiceState.Playing;
+        slot.State = paused ? AudioVoiceState.Paused : AudioVoiceState.Playing;
         slot.SubmittedBuffers = 0;
         _activeVoiceCount++;
         return new AudioVoiceHandle(slotIndex, slot.Generation);
@@ -478,12 +481,23 @@ public sealed class SoftwareAudioBackend : IAudioBackend, IStereoVoiceBackend, I
         return true;
     }
 
-    public void Start(AudioVoiceHandle voice)
+    public void Start(AudioVoiceHandle voice) => StartStreamingVoice(voice, paused: false);
+
+    void IAudioPausedStartBackend.StartPaused(AudioVoiceHandle voice) => StartStreamingVoice(voice, paused: true);
+
+    void IAudioPausedStartBackend.SetNextVoicePaused() => _nextVoicePaused = true;
+
+    private void StartStreamingVoice(AudioVoiceHandle voice, bool paused)
     {
-        if (TryGetSlot(voice, out var slot) && slot.IsStreaming && slot.CanStart && slot.State == AudioVoiceState.Stopped
-            && SendSimple(MixerCommandKind.StartStreaming, voice.Index, slot.Generation))
+        if (!TryGetSlot(voice, out var slot) || !slot.IsStreaming || !slot.CanStart || slot.State != AudioVoiceState.Stopped)
         {
-            slot.State = AudioVoiceState.Playing;
+            return;
+        }
+
+        var command = new MixerCommand { Kind = MixerCommandKind.StartStreaming, Slot = voice.Index, Generation = slot.Generation, Paused = paused };
+        if (Send(in command))
+        {
+            slot.State = paused ? AudioVoiceState.Paused : AudioVoiceState.Playing;
         }
     }
 
@@ -1050,6 +1064,11 @@ public sealed class SoftwareAudioBackend : IAudioBackend, IStereoVoiceBackend, I
     private bool SendSimple(MixerCommandKind kind, int slotIndex, int generation)
     {
         var command = new MixerCommand { Kind = kind, Slot = slotIndex, Generation = generation };
+        return Send(in command);
+    }
+
+    private bool Send(in MixerCommand command)
+    {
         var wait = new RingWait(_output);
         bool sent;
         while (!(sent = _mixer.TryEnqueueCommand(in command)) && wait.Next())
