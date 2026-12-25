@@ -168,6 +168,8 @@ BEGIN_CONSTANTS
     float4 CameraOcclusionDither;
     // The far end of the Depth debug view (ADR-0509), in world units. Only the debug techniques read it.
     float DebugDepthRange;
+    // 1 for a PBR material: its colour pass cuts on the base colour alpha too (ADR-0509).
+    float DebugBaseColorAlphaCut;
 
     // Material constants of the PBR techniques (RiggedModelDrawPbr*), written by LitPbrMaterial.Bind. The Blinn-Phong
     // techniques never read them. No slot is pinned: the compiler places them. The base colour is a display colour.
@@ -852,7 +854,13 @@ float4 SampleSkinnedDebugSurface(VsOutputSkinnedQuad input)
     ClipCameraOcclusion(input.OcclusionClip);
     float4 texel = SAMPLE_TEXTURE(Texture, ApplySkinnedFlipbook(input.TexureCoordinateA));
     texel = HasBaseColorTexture > 0.5f ? texel : float4(1.0f, 1.0f, 1.0f, 1.0f);
-    ComputeSkinnedCoverage(texel.a, input.Color.a, input.TexureCoordinateA);
+    float primaryAlpha = texel.a;
+    if (DebugBaseColorAlphaCut > 0.5f && SkinnedSourceCoverage.x < 0.5f)
+    {
+        primaryAlpha *= BaseColor.a;
+    }
+
+    ComputeSkinnedCoverage(primaryAlpha, input.Color.a, input.TexureCoordinateA);
     ClipSkinnedDissolveDepth(input.BindPosition);
     return BaseColor * texel * input.Color;
 }

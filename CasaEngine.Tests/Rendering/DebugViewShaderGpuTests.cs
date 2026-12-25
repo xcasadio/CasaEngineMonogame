@@ -82,6 +82,26 @@ public class DebugViewShaderGpuTests
         });
     }
 
+    // The PBR colour technique cuts on the base colour alpha too; the caller of a view says so with DebugBaseColorAlphaCut.
+    [GpuFact]
+    public void APbrSkinnedMeshCutByItsBaseColourAlpha_IsCutByTheViewsToo()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var rig = new Rig();
+            foreach (string mode in new[] { string.Empty, "DualQuaternion" })
+            {
+                bool[] expected = Kept(rig.DrawSkinned($"RiggedModelDrawPbr{mode}", baseAlpha: 0.4f));
+                Assert.DoesNotContain(true, expected);
+
+                foreach (string view in Views)
+                {
+                    Assert.Equal(expected, Kept(rig.DrawSkinned($"RiggedModelDebug{view}{mode}", 0.4f, baseAlphaCuts: true)));
+                }
+            }
+        });
+    }
+
     [GpuFact]
     public void TheNormalAndTheDepthViews_WriteTheValuesReadBack()
     {
@@ -199,7 +219,7 @@ public class DebugViewShaderGpuTests
             return Read();
         }
 
-        public Color[] DrawSkinned(string technique)
+        public Color[] DrawSkinned(string technique, float baseAlpha = 1.0f, bool baseAlphaCuts = false)
         {
             _skin.Parameters[ShaderParameterNames.Bones]?.SetValue(_pose.SkinningPalette);
             _skin.Parameters[ShaderParameterNames.BonesDualQuaternion]?.SetValue(_pose.DualQuaternionSkinningPalette);
@@ -207,7 +227,8 @@ public class DebugViewShaderGpuTests
             _skin.Parameters[ShaderParameterNames.SkinnedOverrideCoverage]?.SetValue(Vector4.Zero);
             _skin.Parameters[ShaderParameterNames.SkinnedDissolveAmount]?.SetValue(0.0f);
             _skin.Parameters["SkinnedFlipbookSource"]?.SetValue(Vector4.Zero);
-            Begin(_skin, technique, Matrix.Identity);
+            _skin.Parameters["DebugBaseColorAlphaCut"]?.SetValue(baseAlphaCuts ? 1.0f : 0.0f);
+            Begin(_skin, technique, Matrix.Identity, baseAlpha);
             _device.SetVertexBuffer(_skinned.VertexBuffer);
             _device.Indices = _skinned.IndexBuffer;
             _device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, 2);
@@ -228,7 +249,7 @@ public class DebugViewShaderGpuTests
             _skinned.IndexBuffer?.Dispose();
         }
 
-        private void Begin(Effect effect, string technique, Matrix world)
+        private void Begin(Effect effect, string technique, Matrix world, float baseAlpha = 1.0f)
         {
             _device.SetRenderTarget(_target);
             _device.Viewport = new Viewport(0, 0, Size, Size);
@@ -242,7 +263,7 @@ public class DebugViewShaderGpuTests
             effect.Parameters["World"]?.SetValue(world);
             effect.Parameters["WorldInverseTranspose"]?.SetValue(Matrix.Transpose(Matrix.Invert(world)));
             effect.Parameters["EyePosition"]?.SetValue(Vector3.Zero);
-            effect.Parameters["BaseColor"]?.SetValue(Vector4.One);
+            effect.Parameters["BaseColor"]?.SetValue(new Vector4(1.0f, 1.0f, 1.0f, baseAlpha));
             effect.Parameters[ShaderParameterNames.HasBaseColorTexture]?.SetValue(1.0f);
             effect.Parameters[ShaderParameterNames.AlphaCutoff]?.SetValue(0.5f);
             effect.Parameters["DebugDepthRange"]?.SetValue(Distance * 2.0f);

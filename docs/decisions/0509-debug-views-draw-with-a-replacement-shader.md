@@ -17,7 +17,8 @@ lighting) and `SkinedDebugModelDraw`.
 - `DebugView.fx` holds one technique per view for static vertices and one for instanced vertices. `skinEffect.fx` holds the same
   views for both skinning modes, over the vertex shaders of its colour techniques.
 - A view cuts the pixels the ordinary shader cuts (alpha test, camera occlusion dither, and for skinned meshes coverage and
-  dissolve) and applies the depth warp and the texture coordinate transform.
+  dissolve) and applies the depth warp and the texture coordinate transform. The colour pass of a PBR skinned material also
+  cuts on the base colour alpha: the caller of a skinned view writes `DebugBaseColorAlphaCut` = 1 for such a material.
 - The views write display values: no colour decoding, so what is read back is what the shader computed.
 - The two techniques with no caller are removed, without `[Obsolete]`.
 
