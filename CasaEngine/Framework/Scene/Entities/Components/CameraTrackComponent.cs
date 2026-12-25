@@ -641,6 +641,14 @@ public class CameraTrackComponent : EntityComponent, IDisposable, IPhysicsPoseFo
         _followedCameraPosition = _camera.LocalPosition;
     }
 
+    void IPhysicsPoseFollower.OnShifted(IReadOnlySet<Entity> translated, Vector3 offset)
+    {
+        if (translated.Contains(Owner))
+        {
+            _followedCameraPosition += offset;
+        }
+    }
+
     private void SetFollow(ICameraTrackFollowSource follow)
     {
         _follow = follow;

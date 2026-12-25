@@ -1,4 +1,5 @@
 using CasaEngine.Core.Logging;
+using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
 using Microsoft.Xna.Framework;
@@ -145,6 +146,16 @@ internal sealed class CameraShotPointState
         _lastAnchor = _mark.LastAnchor;
         _hasAnchor = _mark.HasAnchor;
         _held = _mark.Held;
+    }
+
+    /// <summary>The world was shifted since the last pass: what a following point would be taken back to is shifted too.</summary>
+    public void ShiftMark(Vector3 offset)
+    {
+        if (FollowsEntity)
+        {
+            _mark = _mark with { Current = _mark.Current + offset, LastAnchor = _mark.LastAnchor + offset };
+            _start += offset;
+        }
     }
 
     /// <summary>True once posed at least once.</summary>
@@ -481,6 +492,16 @@ internal sealed class CameraShotRuntime : IPhysicsPoseFollower
         {
             // The pass was a cut: the camera does not travel from the pose of the first run.
             Camera.ResetTransformInterpolation();
+        }
+    }
+
+    void IPhysicsPoseFollower.OnShifted(IReadOnlySet<Entity> translated, Vector3 offset)
+    {
+        if (translated.Contains(Camera.Owner))
+        {
+            _posedPosition += offset;
+            Eye?.ShiftMark(offset);
+            Focus?.ShiftMark(offset);
         }
     }
 

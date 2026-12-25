@@ -633,6 +633,11 @@ public sealed class World : ObjectBase
         }
 
         RuntimeSystems.CharacterMotion.ShiftMoveToRequests(translated, offset);
+
+        for (int i = 0; i < _poseFollowers.Count; i++)
+        {
+            _poseFollowers[i].OnShifted(translated, offset);
+        }
     }
 
     private static void CollectWithDescendants(Entity entity, HashSet<Entity> set)

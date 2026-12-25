@@ -104,6 +104,15 @@ public class Follow2dCameraComponent : EntityComponent, IPhysicsPoseFollower
         }
     }
 
+    void IPhysicsPoseFollower.OnShifted(IReadOnlySet<Entity> translated, Vector3 offset)
+    {
+        if (translated.Contains(Owner))
+        {
+            _beforeFollow += offset;
+            _afterFollow += offset;
+        }
+    }
+
     private void Follow(CameraComponent camera, Vector3 position)
     {
         Vector3 targetPosition = Target.RootComponent.Position;

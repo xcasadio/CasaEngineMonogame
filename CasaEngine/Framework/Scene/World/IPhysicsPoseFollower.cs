@@ -4,4 +4,10 @@ namespace CasaEngine.Framework.Scene.World;
 internal interface IPhysicsPoseFollower
 {
     void FollowPhysicsPose();
+
+    /// <summary>
+    /// The entities <paramref name="translated"/> were shifted by <paramref name="offset"/> since it was queued: the positions
+    /// kept for <see cref="FollowPhysicsPose"/> are shifted with a camera that is one of them.
+    /// </summary>
+    void OnShifted(IReadOnlySet<Scene.Entities.Entity> translated, Microsoft.Xna.Framework.Vector3 offset);
 }

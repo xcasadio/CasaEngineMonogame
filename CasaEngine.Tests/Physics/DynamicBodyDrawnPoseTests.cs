@@ -448,6 +448,76 @@ public sealed class DynamicBodyDrawnPoseTests
         Assert.InRange(still, 20, 60);
     }
 
+    private sealed class Shifter : EntityComponent
+    {
+        public Entity[] Group = null!;
+        public bool Armed;
+
+        public override void Update(float elapsedTime)
+        {
+            if (Armed)
+            {
+                Armed = false;
+                Owner.World.ShiftEntities(Group, new Vector3(100f, 0f, 0f));
+            }
+        }
+
+        public override EntityComponent Clone() => new Shifter();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ACameraShiftedWithItsTarget_StaysWithItInTheFrameOfTheShift(bool shot)
+    {
+        var camera = new PerspectiveCameraComponent();
+        var shifter = new Shifter();
+        var scene = shot
+            ? ShotScene(Following(new Vector3(0f, 0f, 10f)), out camera)
+            : new Scene((world, body) =>
+            {
+                var entity = new Entity { Name = "Camera follow", RootComponent = camera };
+                entity.AddComponent(new Follow2dCameraComponent { Target = body });
+                world.AddEntity(entity);
+            });
+        var driver = new Entity { Name = "shifter" };
+        driver.AddComponent(shifter);
+        scene.World.AddEntity(driver);
+        scene.Frame();
+        scene.Frame();
+        shifter.Group = [scene.Body, camera.Owner];
+        shifter.Armed = true;
+
+        scene.Frame();
+
+        Assert.True(scene.EntityX > 100f);
+        Assert.Equal(scene.EntityX, camera.LocalPosition.X, 1e-3f);
+    }
+
+    [Fact]
+    public void APositionAScriptGivesARestingBody_IsOverwrittenInTheSameFrame()
+    {
+        var scene = new Scene();
+        scene.Collision.Velocity = Vector3.Zero;
+        scene.Frame();
+        float rest = scene.BodyX;
+        var driver = new Entity { Name = "mover" };
+        driver.AddComponent(new Teleport { Target = scene.Body });
+        scene.World.AddEntity(driver);
+
+        scene.Frame();
+        scene.Frame();
+
+        Assert.Equal(rest, scene.EntityX, 1e-4f);
+    }
+
+    private sealed class Teleport : EntityComponent
+    {
+        public Entity Target = null!;
+        public override void Update(float elapsedTime) => Target.RootComponent!.Position = new Vector3(20f, 0f, 0f);
+        public override EntityComponent Clone() => new Teleport();
+    }
+
     private sealed class SteppedSource : ICameraTrackFollowSource
     {
         public Vector3 Position { get; set; }
