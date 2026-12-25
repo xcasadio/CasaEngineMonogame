@@ -1,7 +1,7 @@
 # Dialogue and bitmap fonts
 
 > **Status:** Partial
-> **Verified against:** `724ba94b7`
+> **Verified against:** `724ba94b7`; the choices, markup and commands the runner cannot handle against `1ab4146fb + this change`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** Entry point of the dialogue and bitmap font system: the `.dialogue` asset, `DialogueService` and the dialogue box (`DialogueScreen`), the Yarn Spinner runner and what it does and does not support, and the BMFont `.fnt` bitmap fonts a game registers for UI text. It says what a game can use today and what no code connects.
 > **Code:** `CasaEngine/Framework/Dialogue/` (`Runtime/DialogueService.cs`, `Presentation/IDialoguePresenter.cs`, `Assets/DialogueAsset.cs`, `Serialization/DialogueAssetJsonSerializer.cs`, `UI/DialogueScreen.cs`, `UI/DialogueScreen.xaml`, `Yarn/YarnDialogueRunner.cs`, `Yarn/YarnLineTextParser.cs`), `CasaEngine/Framework/Assets/Loaders/DialogueAssetLoader.cs`, `CasaEngine/Framework/Assets/Loaders/BitmapFontLoader.cs`, `CasaEngine/Framework/Assets/Fonts/` (`BitmapFont.cs`, `BitmapFontDescriptor.cs`), `CasaEngine/Framework/UI/UIFontRegistry.cs`, `CasaEngine.Compiler/Dialogue/YarnDialogueCompiler.cs`
@@ -47,7 +47,7 @@ The generic choice state and the font registration path are also described in th
 | Functions in lines and conditions | Works when declared at compile time and registered on the runner. |
 | Variables | Works; `VariableStorage` keeps them from one dialogue to the next when set. |
 | Markup (`[b]...[/b]`, `select`, `plural`, `ordinal`) | Parsed into `DialogueLine.Attributes`; the default box does not use the attributes. |
-| Options (`->`) | **Not connected.** The runner's options handler is empty: the runner shows nothing; what Yarn does on the next `Continue()` was not checked. See [Limitations](#limitations). |
+| Options (`->`) | **Not supported.** When the dialogue reaches a choice, the runner writes an error that names the dialogue, then stops it and closes the box. See [Limitations](#limitations). |
 | Saving variables, several locales, asynchronous commands, a cutscene action | Not built. `CutsceneActionTypes` has no dialogue action. |
 
 ## Prerequisites
@@ -214,15 +214,15 @@ There is no dialogue editor and no `.yarn` import in the editor (`rg` over `Casa
 - A command handler name and a function name can be registered once per runner.
 - `DialogueScreen.IsModal` is true. A screen stack with a modal screen updates only that screen and the ones above it, and a view with such a screen reports modal input (`ScreenStack.HasModalInput`); `InputRouter` and `ScriptArcBallCamera` read it. Whether other gameplay input stops is outside this system and not checked here.
 - The `.dialogue` format version is 1. A bitmap font page must be catalogued.
-- A `DialogueScreen` calls `Logs.WriteWarning` for replacement markup problems; nothing else in the dialogue code uses the engine log except the asset loader (`Logs.WriteException`).
+- A `DialogueScreen` calls `Logs.WriteWarning` for replacement markup problems; the runner logs an error for a choice and a warning for a command with no handler, `YarnLineTextParser` a warning for invalid markup, and the asset loader uses `Logs.WriteException`.
 
 ## Limitations
 
 These come from the [review of the system](../audits/retrodoc-review-dialogue-and-fonts.md). The first four change what you can do.
 
-1. **Yarn options do not work (D1).** `YarnDialogueRunner.OnOptions` is empty. A script with `->` options shows nothing for them, logs nothing and leaves `IsRunning` true. The presenter has `ShowChoices` and `SelectChoice`, but the runner never calls them. What `Continue()` then does inside Yarn Spinner was not checked.
+1. **Yarn options are not supported (D1).** A script that reaches `->` options writes an error to the log, then the runner stops: the box closes, `IsRunning` is false, `Continue` returns false and another dialogue can start. The presenter has `ShowChoices` and `SelectChoice`, but the runner never calls them.
 2. **Nothing attaches the service to a world (D2).** `DialogueService` references neither `World` nor `GameManager`, and nothing closes a dialogue when the world changes. The game owns that. [ADR-0022](../decisions/0022-yarn-spinner-dialogue-integration.md) says it is attached to the world or the game context and that the first version blocks gameplay input during a dialogue: no code of the dialogue folder does either. The only trace is `DialogueScreen.IsModal`.
-3. **Markup errors are swallowed (D3).** `YarnLineTextParser.Parse` catches every exception, writes `Debug.WriteLine` (absent from a Release build) and shows the raw text with no speaker and no attributes. An unhandled `<<command>>` is logged the same way, once per name, but also raises `UnhandledCommand`.
+3. **Invalid markup is only a warning (D3).** `YarnLineTextParser.Parse` does not throw: it writes a warning with the text of the line. An unhandled `<<command>>` writes a warning, once per name, and raises `UnhandledCommand`.
 4. **No chain from `.yarn` to `.dialogue` (D4).** `YarnDialogueCompiler` has no caller outside the tests, and `DialogueAssetJsonSerializer.Save` sits in the runtime project and is called only by tests. The only `.dialogue` in the repository is `CasaEngine.Demos/Content/Dialogues/greeting.dialogue`. To get a `.dialogue` you must call the compiler and the serializer yourself.
 5. **Loading is lenient (D5).** A missing `version`, `start_node`, `program_base64` or `line_texts` is accepted without a warning. A version of 0 or less is refused with the message "newer than supported". `Load` does not guard a `null` line text, which `FromCompiledProgram` does. `DialogueAssetLoader` logs the failure with the file name and returns `null`.
 6. **`Start` says nothing when it refuses (D6).** An asset with no program and a node that does not exist both return `false` with no log. A corrupted program throws the protobuf exception with no asset name.
@@ -256,7 +256,7 @@ These come from the [review of the system](../audits/retrodoc-review-dialogue-an
 | `ArgumentException` from `AddCommandHandler` or `RegisterFunction` | The name is already registered on this runner. |
 | `InvalidOperationException` "newer than supported" at load | The `version` of the `.dialogue` is 0 or less, or above 1. The asset loader logs it and returns `null`; a demo that gets `null` does nothing. |
 | `Start` returns `false` | No compiled program, or the node name is not in the program. No message. |
-| The dialogue stops on an option | Yarn options are not connected (D1). |
+| The dialogue closes on a choice, with an error in the log | Yarn options are not supported (D1). |
 | A line shows `line:xxxxxxxx` | The id is missing from `line_texts`. |
 | Dialogue box in the wrong font | `fontFamily` was not given, or the font was not held when the box was built; MGUI ignores an unknown `FontFamily` without a message ([asset-handles-and-bitmap-fonts.md](asset-handles-and-bitmap-fonts.md)). |
 | `InvalidDataException` "Bitmap font '...': no 'info face=' entry" or "no 'page' entry" or "malformed page line" | The `.fnt` file lacks a `face`, a page, or has a bad `page` line. |

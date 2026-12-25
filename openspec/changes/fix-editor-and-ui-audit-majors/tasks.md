@@ -12,7 +12,7 @@ Les voies A à H sont parallélisables : aucun fichier commun, sauf `tasks.md` e
 
 ## 2. Voie B : dialogues
 
-- [ ] ⏳ 2.1 S23-D1 et S23-D3, erreurs Yarn visibles (S). Test : `YarnDialogueRunnerTests` et `YarnLineTextParserTests` : un choix écrit une erreur, la boîte se ferme, `Continue` rend faux et un autre dialogue peut démarrer ; un balisage faux un avertissement avec le texte de la ligne, une commande sans gestionnaire un avertissement. Docs : `docs/engine/dialogue-and-fonts.md`, `docs/engine/yarn_spinner_integration.md`, `docs/architecture/dialogue-and-fonts.md`. Commit : `fix(dialogue): log the choices, markup and commands the runner cannot handle`
+- [x] ✅ 2.1 S23-D1 et S23-D3, erreurs Yarn visibles (S). Test : `YarnDialogueRunnerTests` et `YarnLineTextParserTests` : un choix écrit une erreur, la boîte se ferme, `Continue` rend faux et un autre dialogue peut démarrer ; un balisage faux un avertissement avec le texte de la ligne, une commande sans gestionnaire un avertissement. Docs : `docs/engine/dialogue-and-fonts.md`, `docs/engine/yarn_spinner_integration.md`, `docs/architecture/dialogue-and-fonts.md`. Commit : `fix(dialogue): log the choices, markup and commands the runner cannot handle`
 - [ ] ⏳ 2.2 S23-D2, propriétaire de `DialogueService` (S). Pas de test : documentation seule. Docs : note datée dans ADR-0022, `docs/engine/dialogue-and-fonts.md` : le jeu crée le service et le ferme au changement de monde. Commit : `docs(dialogue): state that the game owns the dialogue service`
 
 ## 3. Voie C : messages du monde

@@ -1,7 +1,7 @@
 # Yarn Spinner integration in CasaEngine
 
 > **Status:** Partial
-> **Verified against:** `724ba94b7`
+> **Verified against:** `724ba94b7`; the choices, markup and commands the runner cannot handle against `1ab4146fb + this change`
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** Yarn Spinner dialogue in CasaEngine: a compiler library, a `.dialogue` asset holding the compiled program, a runner with injectable variables, commands, functions and markup, and a presenter-based UI. Options, saving, localisation and editor import are not built.
 > **Code:** `CasaEngine/Framework/Dialogue/` (`YarnDialogueRunner`, `DialogueAsset`, `DialogueService`, `DialogueScreen`), `CasaEngine.Compiler/Dialogue/YarnDialogueCompiler.cs`
@@ -77,7 +77,7 @@ A refused `Start` (unknown node) touches neither the current dialogue nor the sh
 
 ### Commands (`<<command>>`)
 
-`AddCommandHandler(string name, Action<IReadOnlyList<string>> handler)` and `RemoveCommandHandler(string name)` (returns true if a handler was removed). The text of the command is split into tokens separated by spaces, the segments between double quotes forming a single argument (quotes removed); the first token is the name, the others are the arguments. A name that is already registered throws `ArgumentException`. The `UnhandledCommand` event (`UnhandledYarnCommandEventArgs`) is raised for a name with no handler or an empty text: a `Debug.WriteLine` message is written once per name (so nothing in a Release build, [D3](../audits/retrodoc-review-dialogue-and-fonts.md)), then the dialogue goes on anyway. The dialogue resumes automatically after a handler, unless it called `Stop()` or started another dialogue. An exception from a handler stops the runner (presenter closed) and then propagates.
+`AddCommandHandler(string name, Action<IReadOnlyList<string>> handler)` and `RemoveCommandHandler(string name)` (returns true if a handler was removed). The text of the command is split into tokens separated by spaces, the segments between double quotes forming a single argument (quotes removed); the first token is the name, the others are the arguments. A name that is already registered throws `ArgumentException`. The `UnhandledCommand` event (`UnhandledYarnCommandEventArgs`) is raised for a name with no handler or an empty text: a warning is written to the log once per name, then the dialogue goes on anyway. The dialogue resumes automatically after a handler, unless it called `Stop()` or started another dialogue. An exception from a handler stops the runner (presenter closed) and then propagates.
 
 ```csharp
 runner.AddCommandHandler("give_item", args => inventory.Give(args[0]));
@@ -102,7 +102,7 @@ Without a declaration, a call in the text of a line (`{...}`) fails to compile w
 
 ### Markup and attributes
 
-Each line is parsed by a shared `Yarn.Markup.LineParser` (markers `select`, `plural`, `ordinal` registered with `BuiltInMarkupReplacer`). ADR-0042 says one parser per runner; the code has one static parser for all runners ([D12](../audits/retrodoc-review-dialogue-and-fonts.md)). The `character` attribute (prefix `Name:`) becomes `DialogueLine.Speaker` and disappears from the text; the rest of the markup (`[b]...[/b]`, `[br/]`, ...) becomes `DialogueLine.Attributes` (`DialogueMarkupAttribute`: name, position, length, properties of type string, integer, float or boolean). Invalid markup never throws: the line is delivered with its raw text, with no speaker and no attributes, and the failure is written with `Debug.WriteLine` only. `YarnDialogueRunner.LocaleCode` (default `"en"`) drives the `plural` and `ordinal` markers.
+Each line is parsed by a shared `Yarn.Markup.LineParser` (markers `select`, `plural`, `ordinal` registered with `BuiltInMarkupReplacer`). ADR-0042 says one parser per runner; the code has one static parser for all runners ([D12](../audits/retrodoc-review-dialogue-and-fonts.md)). The `character` attribute (prefix `Name:`) becomes `DialogueLine.Speaker` and disappears from the text; the rest of the markup (`[b]...[/b]`, `[br/]`, ...) becomes `DialogueLine.Attributes` (`DialogueMarkupAttribute`: name, position, length, properties of type string, integer, float or boolean). Invalid markup never throws: the line is still delivered and a warning with its text is written to the log. `YarnDialogueRunner.LocaleCode` (default `"en"`) drives the `plural` and `ordinal` markers.
 
 ### Reading a line outside a dialogue
 
@@ -118,7 +118,7 @@ if (asset.TryGetLineText("menu.title", out string raw))
 
 ## Limits
 
-- **Yarn options (`->`).** The options handler of the runner is empty: no option is shown or selected by the runner, even though `IDialoguePresenter.ShowChoices` / `SelectChoice` exist. A script with options shows nothing for them, logs nothing, and `IsRunning` stays true ([D1](../audits/retrodoc-review-dialogue-and-fonts.md)). What a later `Continue()` does inside Yarn Spinner was not checked.
+- **Yarn options (`->`).** Not supported: when the dialogue reaches a choice, the runner writes an error that names the dialogue, then stops it (presenter closed, `IsRunning` false), although `IDialoguePresenter.ShowChoices` / `SelectChoice` exist ([D1](../audits/retrodoc-review-dialogue-and-fonts.md)).
 - Asynchronous commands, `.yarn` import in the editor, multi-language localisation, saving Yarn variables and a `StartDialogue` cutscene action do not exist (`CutsceneActionTypes` has no dialogue action).
 - No code of the dialogue folder pauses the world or blocks gameplay input, although ADR-0022 says the first version blocks it. `DialogueScreen` is a modal screen (`IsModal` is true, layer `Modal`): the screen stack freezes the screens below it, and its view reports modal input (`ScreenStack.HasModalInput`, read by `InputRouter`). `InputRouter` routes input to a view that reports modal input, and `ScriptArcBallCamera` switches off its mouse and keyboard input under a modal UI. Whether the rest of the gameplay input stops was not checked ([D2](../audits/retrodoc-review-dialogue-and-fonts.md)).
 - `YarnDialogueRunner.Stop` closes the presenter even when another caller opened it, and `Start` calls `Stop` first ([D14](../audits/retrodoc-review-dialogue-and-fonts.md), open question).
