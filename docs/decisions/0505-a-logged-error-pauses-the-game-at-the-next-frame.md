@@ -12,7 +12,8 @@ audio thread included, and `Logs` kept its loggers in a list that could not chan
 ## Decision
 
 - `errors.pause` is off by default. While on, a logger of the game notes the errors; the game thread pauses with
-  `SimulationClock.Pause` before it computes the next frame.
+  `SimulationClock.PauseAndDropSteps` before it computes the next frame: the steps still asked for are given up and counted as
+  an interruption, so `debug.run` reports them as abandoned.
 - A message that already paused the game does not pause it again. At most 32 messages are remembered, until `errors.clear` or the
   end of the play session.
 - `DebugToolRegistry.RequestPause(string reason)` is public and does nothing while the tools are off or left out of the build.

@@ -106,7 +106,7 @@ internal sealed class ErrorPause : ILogger, IDisposable
 
         if (isDue)
         {
-            _game.SimulationClock.Pause();
+            _game.SimulationClock.PauseAndDropSteps();
         }
     }
 

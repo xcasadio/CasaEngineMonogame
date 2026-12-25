@@ -83,6 +83,18 @@ public sealed class SimulationClock
     }
 
     /// <summary>Runs again, and drops the pending steps.</summary>
+    /// <summary>Pauses and gives up the steps asked for and not run, as a pause the game did not ask for does (ADR-0505).</summary>
+    internal void PauseAndDropSteps()
+    {
+        if (PendingSteps > 0)
+        {
+            StepInterruptions++;
+        }
+
+        PendingSteps = 0;
+        Pause();
+    }
+
     public void Resume()
     {
         if (PendingSteps > 0)

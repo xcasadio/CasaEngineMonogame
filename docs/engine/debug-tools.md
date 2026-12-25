@@ -159,7 +159,7 @@ The readouts are made at most four times a second, and only when read; in pause 
 
 | Tool | Kind | What it does |
 |---|---|---|
-| `errors.pause` | toggle, off | The first logged error pauses the game before its next frame. |
+| `errors.pause` | toggle, off | The first logged error pauses the game before its next frame. Steps still to run are given up, as on `time.pause` off. |
 | `errors.last` | readout | The last error or reason that paused, with its frame. |
 | `errors.count` | readout | How many errors were logged while the toggle was on. |
 | `errors.clear` | action | Forgets the errors seen. |

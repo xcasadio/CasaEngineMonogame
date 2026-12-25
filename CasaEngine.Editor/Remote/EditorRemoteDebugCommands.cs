@@ -266,7 +266,7 @@ internal static class EditorRemoteDebugCommands
                 if (EditorDebugToolState.Interruptions(tools, action) != interruptions)
                 {
                     throw new EditorRemoteRefusedException(RemoteErrorReasons.Failed,
-                        $"'{action.Id}' was abandoned before it was over: the game was resumed, or play mode ended.");
+                        $"'{action.Id}' was abandoned before it was over: the game was resumed, a pause on an error or on request dropped its steps, or play mode ended.");
                 }
 
                 var described = Describe(tools, action);

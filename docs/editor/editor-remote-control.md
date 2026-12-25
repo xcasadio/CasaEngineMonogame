@@ -96,7 +96,7 @@ The editor serves 66 commands: the handshake `editor.hello` and `commands.list` 
 | `debug.list` | [`search`], [`category`] | The debug tools of the game, described with their value (see Debug tools). | — |
 | `debug.get` | `tool` | One debug tool. | — |
 | `debug.set` | `tool`, `value` | Sets a debug tool and returns it with its new value. | No |
-| `debug.run` | `tool`, [`count`] | Runs a debug action and answers once it is done, with the last simulated `frame`. Steps given up before they all ran (the game was resumed, or play mode ended, a game that threw included) are refused with `abandoned` in the message. | No |
+| `debug.run` | `tool`, [`count`] | Runs a debug action and answers once it is done, with the last simulated `frame`. Steps given up before they all ran (the game was resumed, a pause on an error or on request dropped them, or play mode ended, a game that threw included) are refused with `abandoned` in the message. | No |
 | `selection.set` | [`entity_id`], [`component_id`] | Selects an entity and optionally a component; no `entity_id` clears the selection. | No |
 | `logs.read` | [`from_sequence`], [`max_entries`], [`source`] | Editor log from a cursor (`next_sequence`, `lost`); `source: diagnostics` reads the automation buffer, without a cursor (D6). | — |
 | `world.create` | `name` | Creates `<name>.world` at the project root and opens it. | No |

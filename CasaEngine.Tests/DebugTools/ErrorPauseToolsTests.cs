@@ -58,6 +58,34 @@ public class ErrorPauseToolsTests
         Assert.False(scene.IsPaused);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void APauseDueWhileSteppingDropsTheStepsLeft_AndCountsTheInterruption(bool byAnError)
+    {
+        using var scene = new Scene();
+        var clock = scene.Rig.Game.SimulationClock;
+        clock.RequestSteps(10);
+        scene.Update();
+        scene.Update();
+        int interruptions = clock.StepInterruptions;
+
+        if (byAnError)
+        {
+            Logs.WriteError("broken while stepping");
+        }
+        else
+        {
+            scene.Tools.RequestPause("stop stepping");
+        }
+
+        scene.Update();
+
+        Assert.Equal(0, clock.PendingSteps);
+        Assert.True(clock.IsFrameHalted);
+        Assert.Equal(interruptions + 1, clock.StepInterruptions);
+    }
+
     [Fact]
     public void AnError_PausesBeforeTheNextFrame_AndKeepsItsMessage()
     {
