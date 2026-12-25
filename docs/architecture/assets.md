@@ -185,7 +185,7 @@ Names of imported files: `ImportTexture` names the image entry `<model>_<file na
 
 Defects of [the review](../audits/retrodoc-review-assets.md) in this flow:
 
-- **D16.** `ImportFile` registers the destination file before it reads the source (`catalogChanged = EnsureFileAssetRegistered(...)`). A model that the reader refuses stays copied and catalogued; only its derived assets are not written. An exception halfway leaves the entries already added in memory, unsaved.
+- **D16.** `ImportFile` registers the destination file before it reads the source (`catalogChanged = EnsureFileAssetRegistered(...)`). A converted source that the reader refuses stays copied and catalogued; only its derived assets are not written (a refused `.gltf` or `.glb` sets `LastModelImportRefusal`, and the Content Browser takes its copy back). An exception halfway leaves the entries already added in memory, unsaved.
 - **D3** (catalog messages) is in Errors.
 - **D22.** A folder imported through the Content Browser is copied by `CopyDirectory` with no call to `ImportFile` and no `EnsureFileAssetRegistered` for its files: they get no catalog entry and no id, so they cannot be acquired, and no Tiled map or model of the folder is converted. The import dialog picks files only; a folder arrives by an operating-system drop (`FileOperationService.Import`).
 
