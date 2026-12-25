@@ -493,9 +493,10 @@ public class ParticleSystemComponent : SceneComponent
         }
 
         ReleaseParticleEffectAssetHandle();
-        var handle = Owner.World.Game.AssetContentManager.Acquire<ParticleEffectAsset>(ParticleEffectAssetId);
+        AssetHandle<ParticleEffectAsset> handle = null;
         try
         {
+            handle = Owner.World.Game.AssetContentManager.Acquire<ParticleEffectAsset>(ParticleEffectAssetId);
             RebuildRuntime(handle.Asset);
             _particleEffectAssetHandle = handle;
         }
@@ -504,7 +505,7 @@ public class ParticleSystemComponent : SceneComponent
             // The content is at fault, not the world: the effect is not shown and the world goes on loading.
             Logs.WriteError($"The particle effect {ParticleEffectAssetId} of entity '{Owner.Name}' cannot be played: {exception.Message}");
             DropRuntime();
-            handle.Dispose();
+            handle?.Dispose();
         }
     }
 

@@ -5,6 +5,7 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Tests.Serialization;
+using Newtonsoft.Json;
 using Xunit;
 using Component = CasaEngine.Framework.Scene.Entities.Components.ParticleSystemComponent;
 using World = CasaEngine.Framework.Scene.World.World;
@@ -111,6 +112,20 @@ public class ParticleSystemComponentAssetHandleTests
         Assert.Null(component.ParticleEffectAsset);
         Assert.Single(warnings.ErrorsContaining(ParticleEffectId.ToString()));
         Assert.Equal(1, manager.CollectUnreferenced());
+    }
+
+    [Fact]
+    public void AnEffectFileThatCannotBeRead_DoesNotStopTheWorld()
+    {
+        var manager = NewManager(out var loader);
+        loader.Make = () => throw new JsonReaderException("Unexpected character");
+        var warnings = WarningCapture.Start();
+
+        var component = CreateAttachedComponent(manager, ParticleEffectId, out _);
+
+        Assert.Null(component.RuntimeInstance);
+        Assert.Null(component.ParticleEffectAsset);
+        Assert.Single(warnings.ErrorsContaining(ParticleEffectId.ToString()));
     }
 
     [Fact]
