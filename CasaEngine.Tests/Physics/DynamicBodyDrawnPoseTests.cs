@@ -242,13 +242,19 @@ public sealed class DynamicBodyDrawnPoseTests
         var entity = rig.AddCamera(null);
         var camera = CameraTrackTestRig.Camera(entity);
         var track = CameraTrackTestRig.Track(entity);
-        var source = new CameraTrackComponentFollowTests.MovingSource();
+        var source = new SteppedSource();
         track.Play(source);
         entity.Update(0.05f);
         var posed = camera.LocalPosition;
         double time = track.StandaloneTimeSeconds;
 
         source.Position = new Vector3(0f, 3f, 0f);
+        ((IPhysicsPoseFollower)track).FollowPhysicsPose();
+
+        // A source the step did not move is not read again.
+        Assert.Equal(posed, camera.LocalPosition);
+
+        source.Moved = true;
         ((IPhysicsPoseFollower)track).FollowPhysicsPose();
 
         Assert.Equal(posed + source.Position, camera.LocalPosition);
@@ -367,6 +373,76 @@ public sealed class DynamicBodyDrawnPoseTests
         {
             scene.Frame();
             Assert.Equal(scene.BodyX, volume.Bodies[0].WorldTransform.Translation.X, 1e-4f);
+        }
+    }
+
+    [Fact]
+    public void AFollowCameraOfATargetAScriptMoves_KeepsItsBehaviour_WhileBodiesMove()
+    {
+        var camera = new PerspectiveCameraComponent();
+        var walker = new Entity { Name = "walker", RootComponent = new TransformComponent() };
+        var scene = new Scene((world, _) =>
+        {
+            var entity = new Entity { Name = "follow", RootComponent = camera };
+            entity.AddComponent(new Follow2dCameraComponent { Target = walker });
+            world.AddEntity(entity);
+            // Listed after the camera: it moves once the camera has followed it.
+            walker.AddComponent(new Walker());
+            world.AddEntity(walker);
+        });
+
+        for (int i = 0; i < 4; i++)
+        {
+            float before = walker.RootComponent!.Position.X;
+            scene.Frame();
+            Assert.Equal(before, camera.LocalPosition.X);
+        }
+    }
+
+    private sealed class Walker : EntityComponent
+    {
+        public override void Update(float elapsedTime) => Owner.RootComponent!.Position += Vector3.UnitX;
+        public override EntityComponent Clone() => new Walker();
+    }
+
+    [Fact]
+    public void AboveSixtyFramesASecond_TheCameraAndItsTargetStayTogether()
+    {
+        var camera = new PerspectiveCameraComponent();
+        var scene = new Scene((world, body) =>
+        {
+            var entity = new Entity { Name = "follow", RootComponent = camera };
+            entity.AddComponent(new Follow2dCameraComponent { Target = body });
+            world.AddEntity(entity);
+        });
+        scene.FrameTicks = TimeSpan.TicksPerSecond / 144;
+        int still = 0;
+
+        for (int i = 0; i < 72; i++)
+        {
+            float before = scene.EntityX;
+            scene.Frame();
+            Assert.Equal(scene.BodyX, scene.EntityX, 1e-4f);
+            Assert.Equal(scene.EntityX, camera.LocalPosition.X, 1e-4f);
+            Assert.True(scene.EntityX >= before);
+            still += scene.EntityX == before ? 1 : 0;
+        }
+
+        // Frames without a step happened, so both cases were seen.
+        Assert.InRange(still, 20, 60);
+    }
+
+    private sealed class SteppedSource : ICameraTrackFollowSource
+    {
+        public Vector3 Position { get; set; }
+        public bool Moved { get; set; }
+        public string Description => "stepped source";
+        public bool MovedByPhysicsStep() => Moved;
+
+        public bool TryGetWorldPosition(out Vector3 position)
+        {
+            position = Position;
+            return true;
         }
     }
 }

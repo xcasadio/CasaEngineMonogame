@@ -97,8 +97,8 @@ public class Follow2dCameraComponent : EntityComponent, IPhysicsPoseFollower
     {
         CameraComponent camera = Owner?.GetComponent<CameraComponent>();
 
-        // A camera something else moved since is left where it was put.
-        if (camera != null && Target?.RootComponent != null && camera.LocalPosition == _afterFollow)
+        // Only when the step moved this target; a camera something else moved since is left where it was put.
+        if (camera != null && Owner.World.WasMovedByStep(Target?.RootComponent) && camera.LocalPosition == _afterFollow)
         {
             Follow(camera, _beforeFollow);
         }

@@ -1245,6 +1245,9 @@ public sealed class World : ObjectBase
         }
     }
 
+    /// <summary>True when the last <see cref="ApplySteppedBodyPoses"/> moved this component (ADR-0499).</summary>
+    internal bool WasMovedByStep(SceneComponent component) => component != null && component.PhysicsPoseStamp == _poseStamp;
+
     /// <summary>
     /// Writes the pose of the dynamic bodies to their entities after the step of the physics, so that the frame that is drawn
     /// shows what the physics holds: what hangs under a written component derives its values again, those entities are moved

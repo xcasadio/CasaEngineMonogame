@@ -106,6 +106,25 @@ internal sealed class CameraShotPointState
     /// <summary>True when the value of this point can move with an entity from one pass to the next.</summary>
     public bool FollowsEntity => _follow && !_fixed.HasValue;
 
+    /// <summary>True when the last step of the physics moved an entity this point follows (ADR-0499).</summary>
+    public bool MovedByPhysicsStep()
+    {
+        if (!FollowsEntity || _sources == null)
+        {
+            return false;
+        }
+
+        for (int index = 0; index < _sources.Length; index++)
+        {
+            if (CutsceneActionCoroutineFactory.IsMovedByStep(_world, _sources[index]))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>
     /// Takes back the pass <paramref name="tick"/>, so that it can be run again from the same state (ADR-0499): the law of the
     /// point then advances once for the pass, however many times it is run. Does nothing for a point not posed at that pass.
@@ -449,6 +468,7 @@ internal sealed class CameraShotRuntime : IPhysicsPoseFollower
     {
         // A shot that ended since, or a camera something else posed, is left as it is.
         if (Eye is { Dead: true } || Focus is { Dead: true } || !OwnsCamera
+            || !(Eye?.MovedByPhysicsStep() == true || Focus?.MovedByPhysicsStep() == true)
             || Camera.LocalPosition != _posedPosition || Camera.LocalOrientation != _posedOrientation)
         {
             return;

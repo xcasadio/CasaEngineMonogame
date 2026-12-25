@@ -631,7 +631,8 @@ public class CameraTrackComponent : EntityComponent, IDisposable, IPhysicsPoseFo
     // ADR-0499: the same offset, added to the source where the physics left it. The time of the track does not move.
     void IPhysicsPoseFollower.FollowPhysicsPose()
     {
-        if (_follow == null || _followLost || _camera == null || _camera.LocalPosition != _followedCameraPosition)
+        if (_follow == null || _followLost || _camera == null || _camera.LocalPosition != _followedCameraPosition
+            || !_follow.MovedByPhysicsStep())
         {
             return;
         }
@@ -847,6 +848,9 @@ internal interface ICameraTrackFollowSource
 
     /// <summary>The current world position, or false when it can no longer be read (the entity left the world, the pose is gone).</summary>
     bool TryGetWorldPosition(out Vector3 position);
+
+    /// <summary>True when the last step of the physics moved the source (ADR-0499).</summary>
+    bool MovedByPhysicsStep() => false;
 
     /// <summary>Whether presentation can read the source, without sampling a joint or preparing its palette.</summary>
     bool CanReadDrawnWorldPosition(RenderInterpolationClock clock) => false;
