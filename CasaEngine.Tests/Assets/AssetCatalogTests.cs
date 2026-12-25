@@ -8,6 +8,8 @@ namespace CasaEngine.Tests.Assets;
 [Collection(ProjectEnvironmentCollection.Name)]
 public class AssetCatalogTests
 {
+    private readonly WarningCapture _warnings = WarningCapture.Start();
+
     private static readonly Guid FirstHomonym = Guid.Parse("10000000-0000-0000-0000-000000000000");
     private static readonly Guid SecondHomonym = Guid.Parse("20000000-0000-0000-0000-000000000000");
 
@@ -290,7 +292,6 @@ public class AssetCatalogTests
     [Fact]
     public void Load_TwoEqualEntries_KeepOne_AndWarn()
     {
-        WarningCapture.Start();
         string entry = $$"""{ "id": "{{DuplicatedId}}", "name": "rock", "file_name": "rock.texture" }""";
         string path = WriteCatalogFile($$"""{ "asset_infos": [ {{entry}}, {{entry}} ] }""");
         try
@@ -298,7 +299,7 @@ public class AssetCatalogTests
             AssetCatalog.Load(path);
 
             Assert.Single(AssetCatalog.AssetInfos);
-            Assert.Single(WarningCapture.Containing(path));
+            Assert.Single(_warnings.Containing(path));
         }
         finally
         {

@@ -1874,14 +1874,15 @@ public sealed class World : ObjectBase
         base.Load(element);
         EnvironmentSettings.ResetToDefaults();
 
-        foreach (var entityReferenceNode in element["entity_references"])
+        var owner = $"world '{Name}'";
+        foreach (var entityReferenceNode in element.ReadOptionalList("entity_references", owner))
         {
             var entityReference = new EntityReference();
             entityReference.Load((JObject)entityReferenceNode);
             _entityReferences.Add(entityReference);
         }
 
-        GameplayProxyClassName = element["script_class_name"].GetString();
+        GameplayProxyClassName = element.ReadOptionalText("script_class_name", owner, string.Empty);
         _gameplayProxyState = element["script"] as JObject;
 
         SpacePolicyName = element["space_policy"]?.Value<string>() ?? string.Empty;

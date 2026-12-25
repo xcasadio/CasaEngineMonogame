@@ -43,6 +43,27 @@ public static class JsonHelper
         }
     }
 
+    // A text that may be empty: a null is what the writer saves for "none", so it is read without a warning.
+    internal static string? ReadOptionalText(this JObject node, string key, string owner, string? defaultValue)
+        => node[key] is { Type: JTokenType.Null }
+            ? defaultValue
+            : node.ReadOptional(key, owner, ReadText, defaultValue);
+
+    // A list: absent it is empty, with a warning. Another shape is refused, since reading it as empty would drop its
+    // content at the next save.
+    internal static JArray ReadOptionalList(this JObject node, string key, string owner)
+    {
+        if (node[key] is not { Type: not JTokenType.Null } token)
+        {
+            Logs.WriteWarning($"The {owner} has no '{key}'. An empty list is used.");
+            return new JArray();
+        }
+
+        return token as JArray ?? throw new InvalidDataException($"The {owner} has a wrong '{key}': a list is expected.");
+    }
+
+    private static string? ReadText(JToken token) => token.GetString();
+
     internal static TEnum ReadRequiredEnum<TEnum>(this JObject node, string key, string owner) where TEnum : struct, Enum
         => node.ReadRequired(key, owner, ReadDefinedEnum<TEnum>);
 

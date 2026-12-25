@@ -1201,21 +1201,19 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
             localTransformNodeName = "coordinates";
         }
 
-        var localTransformNode = element[localTransformNodeName];
+        var owner = $"{GetType().Name} '{Name}' of entity '{Entity.LoadingEntity}'";
 
-        if (localTransformNode != null || !AllowsMissingSceneData)
+        if (element[localTransformNodeName] != null || !AllowsMissingSceneData)
         {
-            LocalTransform = localTransformNode.GetLocalTransform();
+            LocalTransform = element.ReadOptional(localTransformNodeName, owner, JsonHelper.GetLocalTransform, LocalTransform);
         }
 
-        var childrenNode = element["children_component"];
-
-        if (childrenNode == null && AllowsMissingSceneData)
+        if (element["children_component"] == null && AllowsMissingSceneData)
         {
             return;
         }
 
-        foreach (var childComponentNode in childrenNode)
+        foreach (var childComponentNode in element.ReadOptionalList("children_component", owner))
         {
             AddChildComponent(ElementFactory.LoadComponent<SceneComponent>((JObject)childComponentNode));
         }

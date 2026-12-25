@@ -1529,6 +1529,10 @@ public class Entity : ObjectBase
         }
     }
 
+    // The name of the entity whose components are being read, for their messages.
+    [ThreadStatic]
+    internal static string? LoadingEntity;
+
     public override void Load(JObject element)
     {
         base.Load(element);
@@ -1585,20 +1589,35 @@ public class Entity : ObjectBase
             ParentAttachmentName = parentAttachmentNode.Value<string>();
         }
 
-        GameplayProxyClassName = element["script_class_name"].GetString();
+        var owner = $"entity '{Name}'";
+        GameplayProxyClassName = element.ReadOptionalText("script_class_name", owner, string.Empty);
         _gameplayProxyState = element["script"] as JObject;
 
-        var node = element["root_component"];
-        if (node.Type == JTokenType.Object)
+        // The components read their own keys and name the entity in their warnings.
+        string? previousLoadingEntity = LoadingEntity;
+        LoadingEntity = Name;
+        try
         {
-            RootComponent = ElementFactory.LoadComponent<SceneComponent>((JObject)node);
-        }
+            var node = element["root_component"];
+            if (node == null)
+            {
+                Logs.WriteWarning($"The {owner} has no 'root_component'. It has no root.");
+            }
+            else if (node.Type == JTokenType.Object)
+            {
+                RootComponent = ElementFactory.LoadComponent<SceneComponent>((JObject)node);
+            }
 
-        foreach (var componentNode in element["components"])
+            foreach (var componentNode in element.ReadOptionalList("components", owner))
+            {
+                var entityComponent = ElementFactory.LoadComponent<EntityComponent>((JObject)componentNode);
+                //_components.Add(entityComponent);
+                AddComponent(entityComponent);
+            }
+        }
+        finally
         {
-            var entityComponent = ElementFactory.LoadComponent<EntityComponent>((JObject)componentNode);
-            //_components.Add(entityComponent);
-            AddComponent(entityComponent);
+            LoadingEntity = previousLoadingEntity;
         }
 
         if (element.TryGetValue("children", out var childrenNode))

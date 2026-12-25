@@ -1,7 +1,7 @@
 # World, entities and components
 
 > **Status:** Implemented
-> **Verified against:** `81ab6c5be`
+> **Verified against:** `81ab6c5be`; the named reads of world files against `19c4742bc` + this change
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How a game is built from a `World`, its entities and their components: what each one is, how entities and components are placed in a hierarchy, the update and draw policies of an entity, the `.world` and `.entity` keys, the gameplay mode and player start, and the limits of the transform properties.
 > **Code:** `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine/Framework/Scene/Entities/Entity.cs`, `CasaEngine/Framework/Scene/Entities/EntityPolicies.cs`, `EntityPolicyResolver.cs`, `EntityPolicyState.cs`, `EntityReference.cs`, `CasaEngine/Framework/Scene/Entities/Components/EntityComponent.cs`, `SceneComponent.cs`, `TransformComponent.cs`, `UnresolvedComponent.cs`, `PlayerStartComponent.cs`, `ChildActorComponent.cs`, `CasaEngine/Core/Math/LocalTransform.cs`, `CasaEngine/Framework/Gameplay/`
@@ -114,8 +114,8 @@ Read by `World.Load`; written by `EditorEntityJsonSerializer.SaveWorld` (`CasaEn
 | Key | Type | Notes |
 |---|---|---|
 | `id`, `name` | Guid, string | `ObjectBase.Load`. |
-| `entity_references` | array | Required. Each item: `asset_id`; when it is the empty Guid, an inline `entity` object; otherwise `name` and `initial_local_transform` (the older key `initial_coordinates` is also read). |
-| `script_class_name` | string or null | Required key. Full name of the world script class. |
+| `entity_references` | array | Absent: no entity, with a warning; another shape than a list is refused. Each item: `asset_id`; when it is the empty Guid, an inline `entity` object; otherwise `name` and `initial_local_transform` (the older key `initial_coordinates` is also read). |
+| `script_class_name` | string or null | Full name of the world script class; null: none. Absent: none, with a warning. |
 | `script` | object | Optional. State handed to the world script. |
 | `space_policy` | string | Optional. Name of the simulation space policy; empty means the project default. |
 | `character_motion_fixed_step` | float | Optional. Written only when positive; negative values are clamped to 0. |
@@ -150,8 +150,8 @@ Read by `Entity.Load`; written by `EditorEntityJsonSerializer.SaveEntity`.
 | `policy_source`, `mobility`, `tick_policy`, `spatial_policy`, `render_dynamic_policy` | enum names | Optional on load, case-insensitive. Always written. |
 | `updates_enabled` | bool | Legacy, read only (see [Policies of an entity](#policies-of-an-entity)). |
 | `is_visible` | bool | Optional; written only when false. A value that is not a boolean throws `InvalidDataException` naming the entity. |
-| `script_class_name`, `script` | string, object | `script_class_name` is required on load. |
-| `root_component` | object or the string `"null"` | Required key. The editor writes the string `"null"` for no root. |
+| `script_class_name`, `script` | string, object | Absent `script_class_name`: no script, with a warning. |
+| `root_component` | object or the string `"null"` | The editor writes the string `"null"` for no root. Absent: no root, with a warning. |
 | `components` | array | Required key. The components of the list. |
 
 No code reads or writes a `flow_graph` key, which older files such as `Projects/SampleProject/Entities/Box.entity` still contain; the editor does not write it back. Saving an entity removes the key from the file (D21). See [the review](../audits/retrodoc-review-world-and-entities.md), D21.
@@ -280,7 +280,7 @@ Remove: `entity.Destroy()` (or `world.RemoveEntity(entity)`, which calls it). Th
 - **Policy cache.** Adding or removing a scene component under a component already in the entity does not invalidate the cached policies (D23); see [Policies of an entity](#policies-of-an-entity). See [the review](../audits/retrodoc-review-world-and-entities.md), D23.
 - **Hierarchy calls.** `Entity.AddChild`, `RemoveChild`, `SceneComponent.AddChildComponent` and `RemoveChildComponent` do not refuse a cycle, a node that already has another parent, or the removal of a node that is not a child; `RemoveChild` raises `ChildRemoved` even then, and the world takes the entity out. `SceneComponent.Parent` and `Children` are public and can be edited without `Attach`. See [the review](../audits/retrodoc-review-world-and-entities.md), D7.
 - **Component lookup.** `GetComponent<T>` searches the root tree and then the list, but not the children of a scene component of the list (D11). See [the review](../audits/retrodoc-review-world-and-entities.md).
-- **Saved data.** The saved entity has no `children` and no `is_enabled`: child entities and a disabled flag are lost on save (D18). The loaders fail without the entity or key name on a missing required key (only the file name is logged, see [Common errors](#common-errors)) (`entity_references`, `script_class_name`, `root_component`, `components`, `local_transform`), and `player_index` is cast without a range check (D5). See [the review](../audits/retrodoc-review-world-and-entities.md).
+- **Saved data.** The saved entity has no `children` and no `is_enabled`: child entities and a disabled flag are lost on save (D18). A missing `id`, `asset_id` or inline `entity` refuses the file with the key and the object; `entity_references`, `script_class_name`, `root_component`, `components`, `local_transform`, `children_component`, an entity reference's `name` and `initial_local_transform`, and the player startup settings keys take their default with a warning that names the key and the object (ADR-0481). Other keys, such as the `type` of the loaders, are read as before, and `player_index` is cast without a range check (D5). See [the review](../audits/retrodoc-review-world-and-entities.md).
 - **Reload of a world.** `World.Load` keeps the player startup settings id, the older game mode id and the gameplay mode id of the previous document when the new one has no such key (D12). See [the review](../audits/retrodoc-review-world-and-entities.md).
 - **Player controllers.** `World.Clear` does not empty `World.PlayerControllers`, and a second `LoadContent` on the same object adds new ones (D13). See [the review](../audits/retrodoc-review-world-and-entities.md).
 - **Leaving.** A `Detach` that throws stops `World.Clear` before the entity list, the solids, the spatial index and the bus are emptied, and before the physics context is released (D14). See [the review](../audits/retrodoc-review-world-and-entities.md).
@@ -306,7 +306,7 @@ Remove: `entity.Destroy()` (or `world.RemoveEntity(entity)`, which calls it). Th
 - `ScriptTypeResolutionException` when a script class name is empty, not found, ambiguous or not of the right base type; in the editor preview it is logged and the object is created without its script.
 - `InvalidDataException` when `is_visible` is not a boolean; `InvalidOperationException` when `demo_world` is not a boolean.
 - An unknown component `type` is not an error: it is logged (`Unknown component type ...`) and the node becomes an `UnresolvedComponent`.
-- A `.world` or `.entity` file that fails to load: `AssetLoader<T>.LoadAsset` logs `Can't load asset <path>` with the original exception and returns null, then `AssetContentManager` throws `InvalidOperationException` (`IAssetLoader can't load <path>`). For a missing required key the original exception is a null reference or a Newtonsoft exception that does not name the key (D5).
+- A `.world` or `.entity` file that fails to load: `AssetLoader<T>.LoadAsset` logs `Can't load asset <path>` with the original exception and returns null, then `AssetContentManager` throws `InvalidOperationException` (`IAssetLoader can't load <path>`). A missing identifier names its key and its object; some other missing keys still give a null reference or a Newtonsoft exception that does not name the key (D5).
 - An entity that moves but still has `StaticIndex` (for example a `StaticModelComponent` root) is culled by the box it had at entry: it can vanish while it is on screen, and nothing is logged.
 - A child entity that disappears while it is in view, next to a parent that is out of view: the box used for the culling is the one of the parent entity, which does not include its child entities. Nothing is logged.
 - A `SpawnEntity` result is not in `World.Entities` until the next update.

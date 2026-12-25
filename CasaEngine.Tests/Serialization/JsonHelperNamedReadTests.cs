@@ -8,11 +8,9 @@ namespace CasaEngine.Tests.Serialization;
 
 public class JsonHelperNamedReadTests
 {
-    private static string Owner()
-    {
-        WarningCapture.Start();
-        return "thing " + Guid.NewGuid().ToString("N");
-    }
+    private readonly WarningCapture _warnings = WarningCapture.Start();
+
+    private static string Owner() => "thing " + Guid.NewGuid().ToString("N");
 
     [Theory]
     [InlineData("{}")]
@@ -41,7 +39,7 @@ public class JsonHelperNamedReadTests
 
         Assert.Equal(7, JObject.Parse(json).ReadOptional("count", owner, JsonHelper.GetInt32, 7));
 
-        string warning = Assert.Single(WarningCapture.Containing(owner));
+        string warning = Assert.Single(_warnings.Containing(owner));
         Assert.Contains("'count'", warning);
     }
 
@@ -51,7 +49,7 @@ public class JsonHelperNamedReadTests
         string owner = Owner();
 
         Assert.Equal(3, JObject.Parse("""{ "count": 3 }""").ReadOptional("count", owner, JsonHelper.GetInt32, 7));
-        Assert.Empty(WarningCapture.Containing(owner));
+        Assert.Empty(_warnings.Containing(owner));
     }
 
     [Theory]
@@ -66,7 +64,7 @@ public class JsonHelperNamedReadTests
         Assert.Contains("'mode'", exception.Message);
 
         Assert.Equal(TextureAddressMode.Clamp, node.ReadOptionalEnum("mode", owner, TextureAddressMode.Clamp));
-        Assert.Single(WarningCapture.Containing(owner));
+        Assert.Single(_warnings.Containing(owner));
     }
 
     [Fact]
@@ -83,7 +81,7 @@ public class JsonHelperNamedReadTests
         });
 
         Assert.Same(SamplerState.AnisotropicWrap, texture.PreferredSamplerState);
-        Assert.Contains("'sampler_state'", Assert.Single(WarningCapture.Containing(name)));
+        Assert.Contains("'sampler_state'", Assert.Single(_warnings.Containing(name)));
     }
 
     [Fact]
