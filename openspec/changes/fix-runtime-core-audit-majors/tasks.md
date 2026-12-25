@@ -49,7 +49,7 @@ Les voies A à G sont parallélisables : aucun fichier commun, sauf `tasks.md`, 
 
 ## 7. Voie G : création de projet
 
-- [ ] ⏳ 7.1 S07-D13, erreur avalée en Release (S). Test : `EditorProjectAuthoringServiceTests`, dossier impossible à créer : l'exception sort. Le défaut n'existe qu'en Release : lancer ce test avec `-c Release`, rouge avant. Docs : `docs/editor/scripting-and-coroutines-editor.md`, `docs/architecture/scripting-and-coroutines.md`. Commit : `fix(editor): show why a project cannot be created in release`
+- [x] ✅ 7.1 S07-D13, erreur avalée en Release (S). Test : `EditorProjectAuthoringServiceTests`, dossier impossible à créer : l'exception sort. Le défaut n'existe qu'en Release : lancer ce test avec `-c Release`, rouge avant. Docs : `docs/editor/scripting-and-coroutines-editor.md`, `docs/architecture/scripting-and-coroutines.md`. Commit : `fix(editor): show why a project cannot be created in release`
 
 ## 8. Validation finale unique
 
