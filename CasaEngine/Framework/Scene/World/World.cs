@@ -53,6 +53,8 @@ public sealed class World : ObjectBase
 
     // ADR-0499: what the update of this frame left to do once the physics has stepped. Emptied by ApplySteppedBodyPoses.
     private readonly List<PhysicsBaseComponent> _dynamicPoseWrites = new();
+    private readonly List<PhysicsBaseComponent> _unorderedPoseWrites = new();
+    private int[] _poseDepthSlots = new int[8];
     private readonly List<IPhysicsPoseFollower> _poseFollowers = new();
     private int _poseStamp;
     private Vector3[] _warpCullingCorners;
@@ -1301,10 +1303,15 @@ public sealed class World : ObjectBase
         _poseFollowers.Clear();
     }
 
-    // Insertion sort: stable, allocation free, and one pass over a queue already in order, which is the usual case.
+    // Counting sort by depth: stable and linear, and its buffers only grow. A queue already in order, the usual case, is left
+    // as it is.
     private void SortPoseWritesByDepth()
     {
-        for (int i = 0; i < _dynamicPoseWrites.Count; i++)
+        int count = _dynamicPoseWrites.Count;
+        int maxDepth = 0;
+        int previousDepth = 0;
+        bool ordered = true;
+        for (int i = 0; i < count; i++)
         {
             var component = _dynamicPoseWrites[i];
             int depth = 0;
@@ -1314,15 +1321,44 @@ public sealed class World : ObjectBase
             }
 
             component.PoseDepth = depth;
-            int slot = i;
-            while (slot > 0 && _dynamicPoseWrites[slot - 1].PoseDepth > depth)
-            {
-                _dynamicPoseWrites[slot] = _dynamicPoseWrites[slot - 1];
-                slot--;
-            }
-
-            _dynamicPoseWrites[slot] = component;
+            ordered &= depth >= previousDepth;
+            previousDepth = depth;
+            maxDepth = Math.Max(maxDepth, depth);
         }
+
+        if (ordered)
+        {
+            return;
+        }
+
+        if (_poseDepthSlots.Length <= maxDepth)
+        {
+            _poseDepthSlots = new int[Math.Max(maxDepth + 1, _poseDepthSlots.Length * 2)];
+        }
+
+        Array.Clear(_poseDepthSlots, 0, maxDepth + 1);
+        for (int i = 0; i < count; i++)
+        {
+            _poseDepthSlots[_dynamicPoseWrites[i].PoseDepth]++;
+        }
+
+        // From the number of components of each depth to the first slot of that depth.
+        int start = 0;
+        for (int depth = 0; depth <= maxDepth; depth++)
+        {
+            int ofDepth = _poseDepthSlots[depth];
+            _poseDepthSlots[depth] = start;
+            start += ofDepth;
+        }
+
+        _unorderedPoseWrites.AddRange(_dynamicPoseWrites);
+        for (int i = 0; i < count; i++)
+        {
+            var component = _unorderedPoseWrites[i];
+            _dynamicPoseWrites[_poseDepthSlots[component.PoseDepth]++] = component;
+        }
+
+        _unorderedPoseWrites.Clear();
     }
 
     private void MoveSubtree(SceneComponent component)
