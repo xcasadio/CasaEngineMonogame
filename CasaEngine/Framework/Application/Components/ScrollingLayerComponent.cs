@@ -224,6 +224,11 @@ public class ScrollingLayerComponent : GameComponent
             }
         }
 
+        if (!Service.HasCanvas)
+        {
+            return;
+        }
+
         for (var i = 0; i < Service.LayerCount; i++)
         {
             if (!Service.IsLayerActive(i) || !Service.TryGetLayerState(i, out var state))

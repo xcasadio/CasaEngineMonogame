@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.ScrollingLayers;
 using Microsoft.Xna.Framework;
@@ -13,8 +14,85 @@ namespace CasaEngine.Tests.Rendering.ScrollingLayers;
 /// push/consume contract, the "last pushed" state, and <see cref="ScrollingLayerService.LayersVersion"/>
 /// (plan plan-e9b-backdrops-moteur.md, D-E9b-1/D-E9b-3).
 /// </summary>
+[Collection(ProjectEnvironmentCollection.Name)]
 public class ScrollingLayerServiceTests
 {
+    private sealed class CapturingLogger : ILogger
+    {
+        public List<string> Warnings { get; } = new();
+
+        public void Close() { }
+        public void WriteTrace(string msg) { }
+        public void WriteDebug(string msg) { }
+        public void WriteInfo(string msg) { }
+        public void WriteWarning(string msg) => Warnings.Add(msg);
+        public void WriteError(string msg) { }
+    }
+
+    private static List<string> CaptureWarnings(Action action)
+    {
+        var logger = new CapturingLogger();
+        Logs.AddLogger(logger);
+        try
+        {
+            action();
+        }
+        finally
+        {
+            Logs.Close();
+        }
+
+        return logger.Warnings;
+    }
+
+    private static void AdvanceOneTick(ScrollingLayerService service)
+    {
+        service.SetFrame(0, 0, 1, Vector3.Zero);
+        service.Advance();
+    }
+
+    [Fact]
+    public void Advance_WithoutConfiguration_HoldsTheLayersAndWarnsOnce_UntilConfigured()
+    {
+        var service = new ScrollingLayerService();
+        service.SetLayers(new[] { MakeLayer(1, 0, scrollXSpeed: 2) });
+
+        var warnings = CaptureWarnings(() =>
+        {
+            AdvanceOneTick(service);
+            AdvanceOneTick(service);
+        });
+
+        Assert.Single(warnings);
+        Assert.False(service.HasPendingFrame);
+        Assert.True(service.TryGetLayerState(0, out var held));
+        Assert.Equal(0, held.AutoScrollOffsetX);
+
+        service.SetConfiguration(new ScrollingLayerConfiguration(640, 480, 320, 240));
+        AdvanceOneTick(service);
+
+        Assert.True(service.TryGetLayerState(0, out var advanced));
+        Assert.Equal(2, advanced.AutoScrollOffsetX);
+    }
+
+    [Fact]
+    public void Advance_AfterASessionReset_HoldsTheLayersAndWarnsAgain()
+    {
+        var service = new ScrollingLayerService();
+        service.SetLayers(new[] { MakeLayer(1, 0, scrollXSpeed: 2) });
+        var warnings = CaptureWarnings(() =>
+        {
+            AdvanceOneTick(service);
+
+            service.Clear();
+            service.SetConfiguration(default);
+            service.SetLayers(new[] { MakeLayer(1, 0, scrollXSpeed: 2) });
+            AdvanceOneTick(service);
+        });
+
+        Assert.Equal(2, warnings.Count);
+    }
+
     private static ScrollingLayerDefinition MakeLayer(int frameCount, int animTimer, int factorXNum = 1, int factorXDenom = 1,
         int factorYNum = 1, int factorYDenom = 1, int scrollXSpeed = 0, int scrollXPeriod = 0, int scrollYSpeed = 0, int scrollYPeriod = 0)
     {

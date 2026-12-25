@@ -9,7 +9,7 @@ Les voies A à G sont parallélisables : aucun fichier commun, sauf `tasks.md`, 
 ## 1. Voie A : couches de fond
 
 - [x] ✅ 1.1 S18-D1, image de fond absente. Test : `ScrollingLayerComponentLoggingTests` et `CellularLayerComponentSubmissionTests`, un chargeur qui lève : pas d'exception, un avertissement, couche ou cellule sautée. Docs : `docs/engine/{backdrop-layers-and-screen-effects,scrolling-layers,cellular-layers}.md`, `docs/architecture/backdrop-layers-and-screen-effects.md`. Commit : `fix(rendering): skip a backdrop layer whose texture is missing`
-- [ ] ⏳ 1.2 S18-D2, configuration absente. Test : `ScrollingLayerServiceTests`, plusieurs `Advance` sans `SetConfiguration` : pas d'exception, un avertissement ; puis configuration donnée : les couches avancent ; même cas après une remise à zéro de session. Docs : les mêmes, sauf `cellular-layers.md`. Commit : `fix(rendering): hold the scrolling layers until they are configured`
+- [x] ✅ 1.2 S18-D2, configuration absente. Test : `ScrollingLayerServiceTests`, plusieurs `Advance` sans `SetConfiguration` : pas d'exception, un avertissement ; puis configuration donnée : les couches avancent ; même cas après une remise à zéro de session. Docs : les mêmes, sauf `cellular-layers.md`. Commit : `fix(rendering): hold the scrolling layers until they are configured`
 
 ## 2. Voie B : animation 2D
 
