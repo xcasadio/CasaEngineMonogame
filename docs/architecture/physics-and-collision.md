@@ -1,7 +1,7 @@
 # Physics and collision architecture
 
 > **Status:** Implemented
-> **Verified against:** `cd06e20b1`
+> **Verified against:** `cd06e20b1`; the negative up axis of the height grid against `bf3293920` + this change; the unknown profile of a sprite volume against `f70755045` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How the physics system is built: `IPhysicsWorld` and the bepuphysics2 backend behind it, the fixed step and the contact bookkeeping, who drives the transforms, how a component owns and releases its bodies, the collision profiles and fields, and the defects the review found.
 > **Code:** `CasaEngine/Engine/Physics/`, `CasaEngine/Framework/Physics/`, `CasaEngine/Framework/Physics/Bepu/` (`BepuPhysicsEngine`, `BepuBodyBackend`, `BepuNarrowPhaseCallbacks`, `BepuPoseIntegratorCallbacks`, `BepuShapeCache`, `BepuPhysicsDebugRenderer`), `CasaEngine/Framework/Application/Components/Physics/` (`IPhysicsWorld`, `PhysicsWorld`, `PhysicsSystemComponent`, `PhysicsDebugViewRendererComponent`, `PhysicsDebugDrawComponent`), `CasaEngine/Framework/Scene/Entities/Components/` (`PhysicsBaseComponent`, `CollisionComponent`, `SpriteCollisionHelper`)
@@ -41,7 +41,7 @@ The editor chooses whether physics runs through `GameplayExecutionPolicy` (`Casa
 - The only code that uses Bepu types is `Framework/Physics/Bepu/`, plus `PhysicsWorld`, which creates the `BepuPhysicsEngine` (the only reference outside the folder, tests aside). `BepuPhysicsEngine` is a public sealed class; its simulation, collidable data and body handles are `internal`.
 - The backend interfaces `IPhysicsBodyBackend` (`Engine/Physics/PhysicsBody.cs`) and `IPhysicsQueryShapeBackend` (`PhysicsQueryShape.cs`) are `internal`, and so are the constructors of `PhysicsBody` and `PhysicsQueryShape`: a second backend would have to live in the `CasaEngine` assembly.
 - `Framework/Physics` depends on `Framework/Scene/Entities/Components`: `HitResult.Collider` is a `PhysicsBaseComponent` and `Collision` holds `ICollideableComponent`. The result types are therefore not separable from the scene.
-- Users of `IPhysicsWorld` (by search of the identifier): `World`, `PhysicsBaseComponent`, `StaticSpriteComponent`, `AnimatedSpriteComponent`, `TileMapComponent`, `SpriteCollisionHelper`, `RenderProjectionComponent`, `CollisionMeshComponent`, `CharacterControllerComponent`, `MovingObject` (AI navigation), `CutsceneActionCoroutineFactory`, and `PreviewWorldDriver` and `MaterialPreviewViewport` in the editor. This list comes from a text search, not from a graph.
+- Users of `IPhysicsWorld` (by search of the identifier): `World`, `PhysicsBaseComponent`, `StaticSpriteComponent`, `AnimatedSpriteComponent`, `TileMapComponent`, `SpriteCollisionHelper`, `RenderProjectionComponent`, `CollisionMeshComponent`, `CharacterControllerComponent`, `CutsceneActionCoroutineFactory`, and `PreviewWorldDriver` and `MaterialPreviewViewport` in the editor. This list comes from a text search, not from a graph.
 
 ```mermaid
 flowchart TD
@@ -201,12 +201,12 @@ Bodies have no asset of their own. The collision assets are the `.collisionMesh`
 The backend does not catch exceptions. What the code throws:
 
 - `PhysicsBaseComponent`: `InvalidOperationException` for a dynamic component with several profiles and for a fixture without a shape; neither names the entity (D3). `PhysicsDefinition.Load` throws a `NullReferenceException` when `physics_definition` is missing.
-- `CollisionProfileTable.GetProfileId`: `InvalidOperationException` "Unknown collision profile '<name>'" (D27 of [the sprite review](../audits/retrodoc-review-sprites.md); the physics review lists the component, fixture and `GetResolved(string)` callers). `BuildFixtureGroups` resolves every profile before the first body of the component is built, so no partial set of bodies stays; the groups already built stay in `_fixtureGroups` until the next build or `DestroyPhysicsObject`.
+- `CollisionProfileTable.GetProfileId`: `InvalidOperationException` "Unknown collision profile '<name>'" (D27 of [the sprite review](../audits/retrodoc-review-sprites.md); the physics review lists the component, fixture and `GetResolved(string)` callers). `BuildFixtureGroups` resolves every profile before the first body of the component is built, so no partial set of bodies stays. A sprite volume takes another path (`SpriteCollisionHelper.CreateCollisionBody`): an unknown name logs a warning and gives a `Trigger` body; the groups already built stay in `_fixtureGroups` until the next build or `DestroyPhysicsObject`.
 - `BepuShapeCache.ComputeDimensions`: `ArgumentOutOfRangeException` for a shape that is not box, sphere, capsule or cylinder; `ArgumentException` for a scale that is not strictly positive. `BepuPhysicsEngine.BuildFixtureShape`: `ArgumentException` for an empty fixture list.
 - `SimulationSpacePolicy.CreateByName`: `ArgumentException` for an unknown name; `Lower`: `NotSupportedException` for a 2D shape that is not a rectangle or a circle.
 - `BepuPhysicsEngine.GetBackend`: `InvalidOperationException` for a body of another backend.
 - Silent cases: a dynamic component with zero mass becomes a static body (D2); `LinearVelocity` and `ApplyImpulse` do nothing on a body that is not a dynamic one in the simulation; `PhysicsDebugViewRendererComponent` returns without drawing when the view's world has no physics world.
-- `NotImplementedException`: `WorldRayCast`, `NearBodyWorldRayCast`, `PhysicsDebugDrawComponent.Draw3dText`, `ReportErrorWarning` (D13). The two rays are called by `MovingObject` (AI navigation); the review found no instantiation of the types that call it.
+- `NotImplementedException`: `PhysicsDebugDrawComponent.Draw3dText`, `ReportErrorWarning` (D13). The two ray casts of `IPhysicsWorld`, which threw it too, are removed ([ADR-0465](../decisions/0465-remove-the-ai-code-nobody-calls.md)).
 - Nothing in the runtime path logs per frame; the backend logs nothing.
 
 ## Extension points
@@ -236,7 +236,7 @@ AGENTS.md section 9.3 lists the hot paths and the forbidden constructs. As the c
 - **Reference-counted cache:** `BepuShapeCache`.
 - **Struct callbacks:** `BepuNarrowPhaseCallbacks`, `BepuPoseIntegratorCallbacks` and the sweep handlers are structs that Bepu calls.
 - **Descriptor kept outside the simulation:** `BepuBodyBackend` holds a body description and an optional handle, so a body can be removed and added again (ghosts of the animated sprite).
-- **Duplicates the review lists (facts):** the axis choice and component reading is written three times (`CollisionTriangleMesh`, `HeightGridCollisionField`, `CollisionTriangleMeshNeighbours`), and the height grid version ignores the sign of a negative up axis (X1, D1); the 12 edges of a box are drawn by two functions (X2); `ContactTolerance` is defined in the engine and in the debug renderer (X3); the two sweep handlers build the same `HitResult` and report a different point for a contact at t = 0 (X4, D14); `AddCollisionObject`, `AddRigidBody(PhysicsBody)` and their removals do the same thing (X5); the two triangle walks `TriangleMeshCollisionField.Move` and `TriangleMeshLocator.TryWalk` follow a point over the same mesh with different stop rules (C1). All are in [the review](../audits/retrodoc-review-physics-and-collision.md).
+- **Duplicates the review lists (facts):** the axis choice and component reading is written three times (`CollisionTriangleMesh`, `HeightGridCollisionField`, `CollisionTriangleMeshNeighbours`) (X1); the 12 edges of a box are drawn by two functions (X2); `ContactTolerance` is defined in the engine and in the debug renderer (X3); the two sweep handlers build the same `HitResult` and report a different point for a contact at t = 0 (X4, D14); `AddCollisionObject`, `AddRigidBody(PhysicsBody)` and their removals do the same thing (X5); the two triangle walks `TriangleMeshCollisionField.Move` and `TriangleMeshLocator.TryWalk` follow a point over the same mesh with different stop rules (C1). All are in [the review](../audits/retrodoc-review-physics-and-collision.md).
 - Dead code (D17), the `ContactPoint` hash that depends on the order of its colliders (D15), the box of `CollisionComponent` that always contains the origin (D16) and the sweep that skips kinematic bodies (D6) are in the same review.
 
 ## Related ADRs

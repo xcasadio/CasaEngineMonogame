@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.Core.Math.Extensions;
 using CasaEngine.Engine.Geometry;
 using CasaEngine.Engine.Physics;
@@ -20,7 +21,10 @@ public static class SpriteCollisionHelper
         ArgumentNullException.ThrowIfNull(collision2d);
 
         var shape = physicsWorldContext.SpacePolicy.Lower(collision2d.Shape);
-        int profileId = ResolveProfileId(collision2d);
+        if (!TryResolveProfileId(collision2d, out int profileId))
+        {
+            Logs.WriteWarning($"A sprite collision volume names the collision profile '{collision2d.ProfileName}', which the project does not declare: the Trigger profile is used.");
+        }
 
         return physicsWorldContext.CreateGhostObject(worldMatrix, collideableComponent, shape, localScale, profileId,
             color: GetProfileDebugColor(profileId));
@@ -276,33 +280,39 @@ public static class SpriteCollisionHelper
         }
     }
 
-    /// <summary>Profile of a collision volume: the profile it names, the reserved Trigger when it names none.</summary>
+    /// <summary>
+    /// Profile of a collision volume: the profile it names, the reserved Trigger when it names none or names one the
+    /// project does not declare. <see cref="CreateCollisionBody"/> warns about the second case.
+    /// </summary>
     public static int ResolveProfileId(Collision2d collision2d)
     {
-        if (string.IsNullOrEmpty(collision2d.ProfileName))
-        {
-            return CollisionProfileIds.Trigger;
-        }
-
-        return GameSettings.PhysicsEngineSettings.CollisionProfiles.GetProfileId(collision2d.ProfileName);
+        TryResolveProfileId(collision2d, out int profileId);
+        return profileId;
     }
 
-    /// <summary>
-    /// Debug color of a collision volume. Drawing must never throw on authoring data, so an unknown
-    /// profile name falls back to the reserved Trigger profile like an empty one.
-    /// </summary>
-    public static Color GetDebugColor(Collision2d collision2d)
+    /// <summary>False when the volume names an unknown profile; <paramref name="profileId"/> is then the Trigger profile.</summary>
+    private static bool TryResolveProfileId(Collision2d collision2d, out int profileId)
     {
-        var profiles = GameSettings.PhysicsEngineSettings.CollisionProfiles;
-        int profileId = CollisionProfileIds.Trigger;
+        profileId = CollisionProfileIds.Trigger;
 
-        if (!string.IsNullOrEmpty(collision2d.ProfileName)
-            && profiles.TryGetProfileId(collision2d.ProfileName, out int namedProfileId))
+        if (string.IsNullOrEmpty(collision2d.ProfileName))
         {
-            profileId = namedProfileId;
+            return true;
         }
 
-        return GetProfileDebugColor(profileId);
+        if (GameSettings.PhysicsEngineSettings.CollisionProfiles.TryGetProfileId(collision2d.ProfileName, out int namedProfileId))
+        {
+            profileId = namedProfileId;
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Debug color of a collision volume: the color of <see cref="ResolveProfileId"/>.</summary>
+    public static Color GetDebugColor(Collision2d collision2d)
+    {
+        return GetProfileDebugColor(ResolveProfileId(collision2d));
     }
 
     private static Color GetProfileDebugColor(int profileId)

@@ -1,7 +1,7 @@
 # Cameras and views
 
 > **Status:** Implemented
-> **Verified against:** `766750000`
+> **Verified against:** `766750000`; the four view limit of the automatic layout against `e1068fa70` + this change; the requested size of a scaled render target against `5a30348af` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** Entry point of the camera and view system: the camera components, the camera behaviours and tracks, the `RenderView` and its `ViewManager`, split screen, render to a texture, the virtual resolution, the presenters and the debug overlay; it links the detailed pages instead of repeating them.
 > **Code:** `CasaEngine/Framework/Scene/Cameras/`, `CasaEngine/Framework/Scene/Entities/Components/CameraComponent.cs`, `Camera2dComponent.cs`, `PerspectiveCameraComponent.cs`, `OrbitCameraComponent.cs`, `Follow2dCameraComponent.cs`, `CameraTrackComponent.cs`, `CasaEngine/Framework/Rendering/RenderView.cs`, `ViewManager.cs`, `ViewDefinition.cs`, `SplitScreenLayout.cs`, `RenderTargetSurface.cs`, `RenderTargetPool.cs`, `VirtualResolutionLayout.cs`, `VirtualResolutionPresenter.cs`, `DebugOverlay.cs`, `PixelPerfectDiagnostics.cs`, `CasaEngine/Framework/Application/DefaultRuntimeViewBootstrapper.cs`, `VirtualResolutionRuntime.cs`
@@ -83,7 +83,7 @@ A view that is not due is skipped by `RenderPipeline.Render`, and no code keeps 
 
 ### Split screen
 
-`SplitScreenLayout.Compute(area, viewCount, SplitMode)` returns non-overlapping rectangles: `Vertical` (side by side), `Horizontal` (stacked), `Grid4` (2 x 2). `ViewManager.AutoLayoutMode` makes `ViewManager.ApplyBackBufferLayout(width, height)` place every back-buffer view with that layout and call `OnScreenResized` on its camera; the game calls it when the window is resized. `ViewManager.LayoutInsets` keeps margins of the window free of views (ADR-0070): `GetLayoutArea(width, height)` is the window minus the margins.
+`SplitScreenLayout.Compute(area, viewCount, SplitMode)` returns non-overlapping rectangles: `Vertical` (side by side), `Horizontal` (stacked), `Grid4` (2 x 2). `ViewManager.AutoLayoutMode` makes `ViewManager.ApplyBackBufferLayout(width, height)` place every back-buffer view with that layout and call `OnScreenResized` on its camera; the game calls it when the window is resized. `ViewManager.LayoutInsets` keeps margins of the window free of views (ADR-0070): `GetLayoutArea(width, height)` is the window minus the margins. The automatic layout takes at most four back-buffer views: with more, `ApplyBackBufferLayout` throws an `InvalidOperationException` that gives the number of views and the limit, and moves none. `SplitScreenLayout.Compute` itself returns at most four rectangles.
 
 ![Two views of one world side by side, each with its debug overlay, and a red UI window in the right view.](../images/engine/cameras-and-views-split-screen.png)
 
@@ -258,7 +258,7 @@ The system has no editor tool of its own. The editor hosts views of its own: the
 - A camera is posed by the transform of its component; the view matrix is the inverse of `WorldMatrixNoScale`, so the scale is ignored.
 - The behaviours write the local transform of the camera and expect a camera with no parent. A behaviour owns the pose while it acts: a pose written directly on the camera is overwritten.
 - `PerspectiveCameraComponent.FieldOfView` is vertical, in radians, clamped to 0.1 .. pi - 0.1. `Camera2dComponent` units are pixels, +Y up, the camera looks down -Z.
-- `RenderView.ResolutionScale` is clamped to 0.25 .. 2. `UISafeAreaInset` is clamped to 0 .. 0.45.
+- `RenderView.ResolutionScale` is clamped to 0.25 .. 2. For a view that draws into a texture, the pipeline gives the texture the requested size times the scale: the requested size is the size of the host, or the last size given to the `RenderTargetSurface`, and `RenderTargetHost.Width` and `Height` return it, not the size of the texture. `UISafeAreaInset` is clamped to 0 .. 0.45.
 - `ViewManager.LayoutInsets` cannot be combined with a virtual resolution: creating the default view or resizing the single view throws an `InvalidOperationException` when the layout area is not the whole window.
 - Views that draw into a texture are drawn before views that draw into the back buffer; inside each group, in the order they were added.
 - Resize every camera that draws into a surface smaller than the window after each window resize: the world resizes all its cameras to the window.
@@ -269,8 +269,6 @@ The system has no editor tool of its own. The editor hosts views of its own: the
 
 Defects of [the review](../audits/retrodoc-review-cameras-and-views.md) that touch the behaviour described here:
 
-- **Automatic layout, D1.** `ViewManager.ApplyBackBufferLayout` with an `AutoLayoutMode` and five or more back-buffer views throws an `IndexOutOfRangeException`: `SplitScreenLayout.Compute` clamps the count to four and returns at most four rectangles, and the loop reads one per view. `CasaEngineGame.OnScreenResized` calls it at each resize when an `AutoLayoutMode` is set and there is more than one view.
-- **Resolution scale, D2.** `RenderPipeline.ApplyResolutionScale` computes the size of a render-target view from the current size of its target (or of its host), so a `ResolutionScale` other than 1 shrinks or grows the target at each frame instead of keeping `base size * scale`. No view of the repository sets a scale other than 1.
 - **Back-buffer presenter, D3 and D8.** `BackBufferPresenter` draws no bar in `PresentMode.Fit` (its branch is empty and `LetterboxColor` is never read), does not crop in `Fill`, and does not put the GPU state back. Only a test builds it. `RenderTargetHost`, `BackBufferHost` and `TexturePresenter` also have no caller outside the tests. Use `VirtualResolutionPresenter`.
 - **Loading, D5.** A camera file without `zoom`, `fieldOfView`, `distance`, `yaw` or `view_distance` fails with an exception that names no component, entity or key. A `zoom` of 0 or less silently becomes 0.0001, a field of view of 0 or less silently becomes 45 degrees, and a field of view read above pi - 0.1 is not clamped (the setter is bypassed).
 - **Camera data, D15 and D32.** `view_distance` must be present but its value is discarded: `CameraComponent.Load` recomputes it as `max_depth - min_depth`. The viewport size is replaced by the window size when the camera joins a world, so an editor save rewrites `viewport` and `view_distance` in the world file. See [the sprite review](../audits/retrodoc-review-sprites.md) (D32).

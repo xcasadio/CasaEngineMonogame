@@ -1,7 +1,7 @@
 # 2D / 2.5D / 3D collision architecture
 
 > **Status:** Partial
-> **Verified against:** `cd06e20b1`
+> **Verified against:** `cd06e20b1`; the unknown profile of a sprite volume against `f70755045` + this change
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** One 3D physics simulation (bepuphysics2 behind `IPhysicsWorld`) serves 2D, 2.5D and 3D games; dimensionality is a world policy (`SimulationSpacePolicy`). Covers fixtures, collision profiles, animated fixtures, collision fields and their limits; unbuilt proposals are in the design notes.
 > **Code:** `CasaEngine/Engine/Physics/`, `CasaEngine/Framework/Physics/`, `CasaEngine/Framework/Application/Components/Physics/IPhysicsWorld.cs`, `CollisionComponent`, `SimulationSpacePolicy`, `ColliderFixture`, `ICollisionField`
@@ -114,7 +114,7 @@ Demo: `TopDownElevationDemo` (`CasaEngine.Demos/Demos/TopDownElevationDemo.cs`, 
 
 ### Sprite volumes
 
-[SpriteCollisionHelper](../../CasaEngine/Framework/Scene/Entities/Components/SpriteCollisionHelper.cs) creates the bodies of the `Collision2d` volumes: shape lowered by the world policy, ghost created on the profile of the volume. `UpdateBodyTransformation` places the volume from the authored top-left corner; it handles rectangle and circle (the circle is placed by its radius) and throws `NotSupportedException` for any other type. For a static sprite, with or without a spatial parent, the centre of a volume follows the matrix the sprite is drawn with and the body takes its rotation, without scale ([ADR-0432](../decisions/0432-world-pose-follows-the-matrices.md)). `StaticSpriteComponent` carries its `Collision2d` volumes. Tiles (`TileMapComponent`) create one static body per tile, each backed by a `TileCollisionManager` (`ICollideableComponent`); the tile `TileCollisionType` and its key `collision_type` are a concept distinct from profiles.
+[SpriteCollisionHelper](../../CasaEngine/Framework/Scene/Entities/Components/SpriteCollisionHelper.cs) creates the bodies of the `Collision2d` volumes: shape lowered by the world policy, ghost created on the profile of the volume (an unknown name: a warning and the `Trigger` profile). `UpdateBodyTransformation` places the volume from the authored top-left corner; it handles rectangle and circle (the circle is placed by its radius) and throws `NotSupportedException` for any other type. For a static sprite, with or without a spatial parent, the centre of a volume follows the matrix the sprite is drawn with and the body takes its rotation, without scale ([ADR-0432](../decisions/0432-world-pose-follows-the-matrices.md)). `StaticSpriteComponent` carries its `Collision2d` volumes. Tiles (`TileMapComponent`) create one static body per tile, each backed by a `TileCollisionManager` (`ICollideableComponent`); the tile `TileCollisionType` and its key `collision_type` are a concept distinct from profiles.
 
 ### Animated fixtures
 

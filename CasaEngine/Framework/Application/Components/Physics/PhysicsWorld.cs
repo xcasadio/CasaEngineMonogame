@@ -152,16 +152,6 @@ public sealed class PhysicsWorld : IPhysicsWorld, IDisposable
         _physicsEngine.ShapeSweepPenetrating(shape, localScale, from, to, resultsOutput, channelMask, hitTriggers, ignoredComponent);
     }
 
-    public bool WorldRayCast(ref Vector3 start, ref Vector3 end, Vector3 dir)
-    {
-        return _physicsEngine.WorldRayCast(ref start, ref end, dir);
-    }
-
-    public bool NearBodyWorldRayCast(ref Vector3 position, ref Vector3 feelers, out Vector3 contactPoint, out Vector3 contactNormal)
-    {
-        return _physicsEngine.NearBodyWorldRayCast(ref position, ref feelers, out contactPoint, out contactNormal);
-    }
-
     public void RefreshBodyAabb(PhysicsBody body)
     {
         _physicsEngine.RefreshBodyAabb(body);

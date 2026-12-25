@@ -8,30 +8,30 @@ Les voies A à I sont parallélisables : aucun fichier commun, sauf `tasks.md` e
 
 ## 1. Voie A : monde en attente
 
-- [ ] ⏳ 1.1 S01-D1, le dernier monde demandé gagne. Test : `GameManagerResumeWorldTests`, un nom en attente puis un monde donné : `PendingWorldToLoad` vide. Docs : `docs/engine/application-and-game-loop.md`. Commit : `fix(application): forget the pending world name when a world is given`
+- [x] ✅ 1.1 S01-D1, le dernier monde demandé gagne. Test : `GameManagerResumeWorldTests`, un nom en attente puis un monde donné : `PendingWorldToLoad` vide. Docs : `docs/engine/application-and-game-loop.md`. Commit : `fix(application): forget the pending world name when a world is given`
 
 ## 2. Voie B : vues
 
-- [ ] ⏳ 2.1 S03-D1, plus de quatre vues en écran partagé (dépend de Q1). Test : `ViewLayoutAreaTests`, cinq vues : exception claire, aucune vue modifiée. Docs : `docs/engine/cameras-and-views.md`. Commit : `fix(rendering): refuse more than four split screen views with a clear error`
-- [ ] ⏳ 2.2 S03-D2, échelle de rendu stable. Test `[GpuFact]`, en série : plusieurs dessins à 0,5 gardent la même taille ; échelle 1 inchangée. Docs : `docs/engine/cameras-and-views.md`, `docs/architecture/cameras-and-views.md`. Commit : `fix(rendering): keep the requested size of a scaled render target`
+- [x] ✅ 2.1 S03-D1, plus de quatre vues en écran partagé (dépend de Q1). Test : `ViewLayoutAreaTests`, cinq vues : exception claire, aucune vue modifiée. Docs : `docs/engine/cameras-and-views.md`. Commit : `fix(rendering): refuse more than four split screen views with a clear error`
+- [x] ✅ 2.2 S03-D2, échelle de rendu stable. Test `[GpuFact]`, en série : plusieurs dessins à 0,5 gardent la même taille ; échelle 1 inchangée. Docs : `docs/engine/cameras-and-views.md`, `docs/architecture/cameras-and-views.md`. Commit : `fix(rendering): keep the requested size of a scaled render target`
 
 ## 3. Voie C : entrée
 
-- [ ] ⏳ 3.1 S04-D1, molette et changement de cible. Test : `InputRouterTests`, molette tournée hors de la vue puis retour : delta nul ; même cas pour le repli. Docs : `docs/engine/input.md`, `docs/architecture/input.md`. Commit : `fix(input): forget the wheel state of a target the pointer left`
+- [x] ✅ 3.1 S04-D1, molette et changement de cible. Test : `InputRouterTests`, molette tournée hors de la vue puis retour : delta nul ; même cas pour le repli. Docs : `docs/engine/input.md`, `docs/architecture/input.md`. Commit : `fix(input): forget the wheel state of a target the pointer left`
 
 ## 4. Voie D : volumes de collision
 
-- [ ] ⏳ 4.1 S05-D1, axe vertical négatif. Test : grille de hauteurs en `-UnitY`, rouge avant ; `+UnitY` inchangé. Docs : `docs/engine/physics-and-collision.md`, `docs/architecture/physics-and-collision.md`. Commit : `fix(physics): honour a negative up axis in the height grid`
-- [ ] ⏳ 4.2 S15-D27, profil de collision inconnu. Test : à côté de `SimulationSpaceLoweringTests`, profil absent : corps `Trigger`, un avertissement qui nomme le profil. Docs : les deux documents de 4.1, `docs/architecture/sprites.md`. Commit : `fix(physics): fall back to the trigger profile when a sprite names an unknown one`
-- [ ] ⏳ 4.3 S15-D1, cercle dessiné par l'éditeur. Test : centre dessiné égal au centre physique. Docs : `docs/editor/sprites-editor.md`, `docs/architecture/sprites.md`. Contrôle visuel par l'auteur. Commit : `fix(editor): draw the collision circle of a sprite where its body is`
+- [x] ✅ 4.1 S05-D1, axe vertical négatif. Test : grille de hauteurs en `-UnitY`, rouge avant ; `+UnitY` inchangé. Docs : `docs/engine/physics-and-collision.md`, `docs/architecture/physics-and-collision.md`. Commit : `fix(physics): honour a negative up axis in the height grid`
+- [x] ✅ 4.2 S15-D27, profil de collision inconnu. Test : à côté de `SimulationSpaceLoweringTests`, profil absent : corps `Trigger`, un avertissement qui nomme le profil. Docs : les deux documents de 4.1, `docs/architecture/sprites.md`. Commit : `fix(physics): fall back to the trigger profile when a sprite names an unknown one`
+- [ ] 🧪 4.3 S15-D1, cercle dessiné par l'éditeur. Test : centre dessiné égal au centre physique. Docs : `docs/editor/sprites-editor.md`, `docs/architecture/sprites.md`. Contrôle visuel par l'auteur. Commit : `fix(editor): draw the collision circle of a sprite where its body is`
 
 ## 5. Voie E : catalogue d'assets
 
-- [ ] ⏳ 5.1 S09-D2, homonymes. Test : `AssetCatalogTests`, supprimer puis renommer un des deux homonymes : l'autre reste trouvé par son nom. Docs : `docs/engine/assets.md`. Commit : `fix(assets): keep the name of a homonym when an asset is removed or renamed`
+- [x] ✅ 5.1 S09-D2, homonymes. Test : `AssetCatalogTests`, supprimer puis renommer un des deux homonymes : l'autre reste trouvé par son nom. Docs : `docs/engine/assets.md`. Commit : `fix(assets): keep the name of a homonym when an asset is removed or renamed`
 
 ## 6. Voie F : environnement
 
-- [ ] ⏳ 6.1 S11-D14, cubemap linéaire. Test `[GpuFact]`, en série, avec un petit `.hdr` temporaire : les deux drapeaux sont vrais. Docs : `docs/engine/environment-and-sky.md`. Contrôle visuel par l'auteur. Commit : `fix(rendering): tell the shaders that an hdr environment is linear`
+- [ ] 🧪 6.1 S11-D14, cubemap linéaire. Test `[GpuFact]`, en série, avec un petit `.hdr` temporaire : les deux drapeaux sont vrais. Docs : `docs/engine/environment-and-sky.md`. Contrôle visuel par l'auteur. Commit : `fix(rendering): tell the shaders that an hdr environment is linear`
 
 ## 7. Voie G : animation squelettique
 
@@ -42,8 +42,8 @@ Les voies A à I sont parallélisables : aucun fichier commun, sauf `tasks.md` e
 
 ## 8. Voie H : cartes de tuiles
 
-- [ ] ⏳ 8.1 S17-D2, tuile cassable d'un autre tileset. Test : deux tilesets, tuile cassable du second. Docs : `docs/engine/tilemaps.md`. Commit : `fix(tilemap): look for a breakable tile in its own tileset`
-- [ ] ⏳ 8.2 S17-D3, tuile automatique dans un calque à tri dynamique (dépend de Q3). Test : `TileMapComponentDynamicSortedLayerTests`, plusieurs dessins : aucune exception, un seul avertissement. Docs : `docs/engine/tilemaps.md`. Commit : `fix(tilemap): survive an auto tile in a dynamically sorted layer`
+- [x] ✅ 8.1 S17-D2, tuile cassable d'un autre tileset. Test : deux tilesets, tuile cassable du second. Docs : `docs/engine/tilemaps.md`. Commit : `fix(tilemap): look for a breakable tile in its own tileset`
+- [x] ✅ 8.2 S17-D3, tuile automatique dans un calque à tri dynamique (dépend de Q3). Test : `TileMapComponentDynamicSortedLayerTests`, plusieurs dessins : aucune exception, un seul avertissement. Docs : `docs/engine/tilemaps.md`. Commit : `fix(tilemap): survive an auto tile in a dynamically sorted layer`
 
 ## 9. Voie I : éditeur et automatisation
 
@@ -62,4 +62,5 @@ Les voies A à I sont parallélisables : aucun fichier commun, sauf `tasks.md` e
 - Q3, S17-D3 : ne pas dessiner la tuile automatique, avec un avertissement, ou dessiner ses quatre quarts avec la même clé de tri ? Conseil : l'avertissement, plus petit et sans risque ; la tuile reste invisible dans ce calque.
 - Q4, S32-D1 : toute étape demandée et non faite donne le code 1, panneau inconnu compris ? Conseil : oui. Un test actuel, qui attend 0 pour un panneau inconnu, change.
 - Q5, S09-D2 : ajouter aussi la recherche par nom et type ? Conseil : pas maintenant, c'est une nouvelle API.
+- Réponses de l'auteur (2026-12-25), plan approuvé avec tous les conseils ci-dessus, sans aucun `[Obsolete]` (ce qui est inutile est supprimé) : Q1 = erreur claire au-delà de quatre vues ; Q2 = corriger l'aperçu seul ; Q3 = la tuile automatique est ignorée avec un avertissement ; Q4 = toute étape demandée et non faite donne le code 1 ; Q5 = pas de recherche par nom et type.
 - Numéro de l'ADR de 9.2 : à prendre au moment du commit. Le prochain libre sur `origin/main` est 0464, mais une branche d'union non fusionnée utilise déjà 0464 à 0483, et le changement `remove-unused-ai-code` en demande un aussi.

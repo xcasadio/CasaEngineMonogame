@@ -839,6 +839,7 @@ public class GameManager
         }
 
         _worldToResume = null;
+        _worldToLoad = null;
         SetCurrentWorld(world);
         _isNewWorld = true;
     }

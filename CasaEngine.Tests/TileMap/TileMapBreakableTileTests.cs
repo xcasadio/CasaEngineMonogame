@@ -474,6 +474,26 @@ public class TileMapBreakableTileTests
     }
 
     [Fact]
+    public void GetTileData_OfACellOfTheSecondTileset_ReadsThatTileset()
+    {
+        var fixture = BuildTileMapFixture();
+        var cell = FirstGrassTileIndex(fixture);
+        var second = new TileSetData();
+        second.Load(Newtonsoft.Json.Linq.JObject.Parse(
+            File.ReadAllText(Path.Combine(FindRepoRoot(), "Projects/RPGDemo/Maps/tile1.tileset"))));
+        fixture.TileSet.GetTileData(GrassTileId).IsBreakable = false;
+        second.GetTileData(GrassTileId).IsBreakable = true;
+        GetField<List<TileSetData>>(fixture.Component, "_tileSets").Add(second);
+        fixture.GrassLayerData.SetTileSourceIndex(cell, 1);
+
+        var manager = new TileCollisionManager(fixture.Component, GrassLayerIndex, cell % fixture.Width, cell / fixture.Width);
+
+        var tileData = manager.GetTileData();
+        Assert.Same(second.GetTileData(GrassTileId), tileData);
+        Assert.True(tileData.IsBreakable);
+    }
+
+    [Fact]
     public void DetachedManager_AnswersSafely()
     {
         var fixture = BuildTileMapFixture();
