@@ -1,7 +1,7 @@
 # Animation 2D architecture
 
 > **Status:** Implemented
-> **Verified against:** `3488c77ec`; the unknown collision profile against `7eaf7931f` with the change that adds the fallback
+> **Verified against:** `3488c77ec`; the unknown collision profile against `7eaf7931f` with the change that adds the fallback; the warning for an unreadable animation against `c83ab91bc` with the change that adds it
 > **Verification:** code, build, tests
 > **Summary:** How a `.anim2d` asset becomes a drawn, event-raising, collision-driving animation: the data types, the immutable composition snapshot, the sampler, `AnimatedSpriteComponent` and its two clocks, the collision timeline, the serializers and the defects the review found.
 > **Code:** `CasaEngine/Framework/Assets/Animations/Animation2d*.cs`, `AnimationType.cs`, `AnimationData.cs`, `AnimationClipAsset.cs`, `AnimationEventAssetJsonSerializer.cs`, `CasaEngine/Framework/Scene/Entities/Components/AnimatedSpriteComponent.cs`, `CasaEngine/Framework/Assets/AssetLoader.cs`, `AssetLoaderRegistry.cs`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs` (`SaveAnimation2dData`), `EditorEntityJsonSerializer.cs` (`SaveAnimatedSpriteComponent`), `CasaEngine.Editor/Controls/Animation2dAssetInspectorPanel.cs`
@@ -147,7 +147,7 @@ The extension `.anim2d` is `Constants.FileNameExtensions.Animation2d`. Assets re
 ## Errors
 
 - Load of the asset: any exception is logged as `Can't load asset <file>` and null is returned (`AssetLoader<T>.LoadAsset`).
-- Editor open: `TryLoadAsset` catches every exception and returns false with no log (D4).
+- Editor open: `TryLoadAsset` catches every exception, logs a warning with the file and the cause, and returns false.
 - `InitializeWithWorld`: an animation id the manager cannot resolve throws `InvalidOperationException` (D7); a sprite id that cannot be resolved is logged (`can't resolve sprite`) and skipped.
 - Sampler: a track with an interpolation other than `Step`, or with an unknown property, throws `NotSupportedException` (reachable only through numeric enum values, D13).
 - Collision timeline: a fixture without a shape throws `InvalidOperationException` from `Update`, after the active-keyframe index was already stored, so it is not retried (D5; C1 for the duplicate with `PhysicsBaseComponent`). An unknown profile name gives `Trigger` and one warning for each animation and profile (`WarnUnknownCollisionProfile`).

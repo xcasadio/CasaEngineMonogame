@@ -615,8 +615,9 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
             return true;
         }
-        catch
+        catch (Exception exception)
         {
+            Logs.WriteWarning($"Animation 2D '{fullPath}' cannot be opened: {exception.Message}");
             return false;
         }
     }

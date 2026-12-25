@@ -1,7 +1,7 @@
 # Animation2D editor
 
 > **Status:** Partial
-> **Verified against:** `400d3b82`
+> **Verified against:** `400d3b82`; the warning for an unreadable animation against `c83ab91bc` with the change that adds it
 > **Verification:** manual check missing
 > **Summary:** The document of a `.anim2d` asset: a preview of the composed animation, an Inspector for the animation type and for the part, keyframe or event selected, a timeline panel with Play, Pause and Stop, and keyframe and event editing with undo, redo and save. Corner tracks and collision keyframes are not shown or editable.
 > **Code:** `CasaEngine.Editor/Controls/Animation2dAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/Animation2dTimelineControl.cs`, `CasaEngine.Editor/Controls/Animation2dTimelinePanel.cs`, `CasaEngine.Editor/Controls/Animation2dInspectorView.cs`, `CasaEngine.Editor/Controls/Animation2dTimelineEditPolicy.cs`, `CasaEngine.Editor/Controls/Animation2dTimelinePlaybackController.cs`, `CasaEngine.Editor/Controls/Timeline/TimelineControl.cs`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs` (`SaveAnimation2dData`), `CasaEngine.Editor/GameEditor.cs` (`TryOpenAnimation2dAsset`, `TrySaveAnimation2dDocument`), `CasaEngine/Framework/Assets/Animations/Animation2dData.cs`
@@ -26,7 +26,7 @@ Edit one composed 2D animation without leaving the editor. An animation is made 
 
 Opening an animation that is already open only activates its tab: the panel is loaded from the file when it is created, not on a later open (`TryOpenAnimation2dAsset`, `LoadAsset` only when `createdPanel` is true). Unsaved changes are kept, and a change of the file on disk is not read. No code of the editor reloads an open Animation2D tab from its file (`ReloadFromDisk` has no caller outside the panel).
 
-A file that cannot be read does not open and nothing says why. See "Limitations" (D4).
+A file that cannot be read does not open; a warning in the log names the file and the cause.
 
 ## Interface
 
@@ -162,7 +162,6 @@ History uses the native asset serializer so that non-editable data such as `coll
 
 - **The `Corners` track and the collision keyframes are not editable and not shown.** The `Corners` track is kept by the snapshot and the save; it exists only through an import ([ADR-0069](../decisions/0069-anim2d-corner-track-draws-a-part-as-a-free-psx-quad.md)).
 - **The status line is not shown.** The panel builds a text for its messages (`SetStatus`: "Saved <path>", "Unsaved changes kept for <path>", "An identical event already exists at this time.", "Select a track lane to choose the target part for the new keyframe.", the count of unresolved sprites) but never puts it in a panel; no message of this kind appears on screen (D23). See [the review](../audits/retrodoc-review-animation2d.md).
-- **A file that cannot be read does not open, and nothing says why (D4).** `TryLoadAsset` catches every exception. See [the review](../audits/retrodoc-review-animation2d.md).
 - **`PingPong` is offered and plays as `Once` (D10).** See [the review](../audits/retrodoc-review-animation2d.md).
 - **A `Once` clip is stopped by the preview when its time reaches the duration (D2, X1).** The runtime sampler declares it finished only at a later update; the preview is not the runtime in this. See [the review](../audits/retrodoc-review-animation2d.md).
 - **At the end of a `Loop` clip the playhead shows the last keyframes (D15).** A click in the ruler at the duration seeks the sampler, which keeps the end state until the next update. See [the review](../audits/retrodoc-review-animation2d.md).
