@@ -53,7 +53,9 @@ Les voies A à I sont parallélisables : aucun fichier commun, sauf `tasks.md` e
 
 ## 10. Validation finale unique
 
-- [ ] ⏳ 10.1 Une fois toutes les voies réunies : build des deux solutions ; suite complète par groupes sous le chien de garde (`Tools/test-resources/run-test-groups.sh`, un groupe par dossier de `CasaEngine.Tests`, graphiques en série, aucun autre `testhost` en cours) ; `openspec validate --all` ; `bash Tools/check-docs.sh --strict` ; relecture indépendante. Commit : `docs(openspec): record the validation of the audit leftovers`
+- [ ] 🧪 10.1 Une fois toutes les voies réunies : build des deux solutions ; suite complète par groupes sous le chien de garde (`Tools/test-resources/run-test-groups.sh`, un groupe par dossier de `CasaEngine.Tests`, graphiques en série, aucun autre `testhost` en cours) ; `openspec validate --all` ; `bash Tools/check-docs.sh --strict` ; relecture indépendante. Commit : `docs(openspec): record the validation of the audit leftovers`
+
+Validation : 2026-12-25, sur `78b44469c` (`integration/audit-leftovers` ; `origin/main` `56f758009` inclus). Les deux solutions compilent. Suite complète par `Tools/test-resources/run-test-groups.sh`, 39 groupes : 19649 réussis, 0 échec, 0 ignoré ; le groupe `Diagnostics` n'a aucun test. Aucun arrêt par le chien de garde (pics : 18 objets USER, 17 GDI). Référence 19537 (`2e6d58e79`), écart +112 : +51 venus d'`origin/main` (action `SetVisible`, dont 2 cas pilotés par le catalogue des actions) ; +61 de `fix-audit-leftovers` et `remove-unused-ai-code` (68 cas ajoutés, dont 7 sur les types et rayons retirés, moins 7 cas de l'ancien code de sortie remplacés). Le retrait de l'IA n'a supprimé aucun test. `openspec validate --all` passe ; contrôle des documents avec `--strict` : 0 violation, par la version rapide du script (`check_docs_fast.py`), pas par `Tools/check-docs.sh`. Reste en 🧪 : les corrections faites après la relecture (`e75a3b4e9`, `639ec53d9`, `d545e1ab6`) n'ont pas eu de relecture indépendante.
 
 ## Points ouverts
 
