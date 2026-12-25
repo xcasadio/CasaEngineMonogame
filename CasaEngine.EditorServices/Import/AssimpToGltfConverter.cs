@@ -55,7 +55,13 @@ public static class AssimpToGltfConverter
     /// <c>.glb</c> at <paramref name="destinationGlbPath"/>. Returns the destination path on success.
     /// </summary>
     /// <exception cref="InvalidDataException">The model or one of its materials has invalid or ambiguous data.</exception>
-    public static string Convert(string sourceFilePath, string destinationGlbPath)
+    public static string Convert(string sourceFilePath, string destinationGlbPath) => Convert(sourceFilePath, destinationGlbPath, out _);
+
+    /// <summary>
+    /// As <see cref="Convert(string, string)"/>, and says what was left out of the <c>.glb</c>: <paramref name="warning"/> is null
+    /// when nothing was.
+    /// </summary>
+    internal static string Convert(string sourceFilePath, string destinationGlbPath, out string? warning)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceFilePath);
         ArgumentException.ThrowIfNullOrWhiteSpace(destinationGlbPath);
@@ -75,6 +81,7 @@ public static class AssimpToGltfConverter
 
         ExportDataBlob? intermediateGlb;
         ConvertedMaterial[] sourceMaterials;
+        int removedMorphTargets;
         string exportError = string.Empty;
         using (var context = new AssimpContext())
         {
@@ -92,6 +99,7 @@ public static class AssimpToGltfConverter
             }
 
             sourceMaterials = ReadMaterialProperties(scene, sourceFilePath);
+            removedMorphTargets = RemoveMorphTargets(scene);
             intermediateGlb = context.ExportToBlob(scene, GlbExportFormatId);
             if (intermediateGlb == null || !intermediateGlb.HasData)
             {
@@ -121,7 +129,46 @@ public static class AssimpToGltfConverter
             Logs.WriteWarning($"Model '{sourceFilePath}': texture '{missingTextureNames[i]}' was not found; a white placeholder was embedded in its place.");
         }
 
+        warning = null;
+        if (removedMorphTargets > 0)
+        {
+            warning = $"'{Path.GetFileName(sourceFilePath)}': {removedMorphTargets} morph target(s), counted on each mesh, were not imported. "
+                      + "Morph targets are kept only from a .gltf or a .glb of a static model.";
+            Logs.WriteWarning(warning);
+        }
+
         return destinationGlbPath;
+    }
+
+    // AssimpNetter 6.0 writes the morph targets of a scene as an array of structures where Assimp reads an array of pointers: the
+    // export of any of them ends the process with an access violation, which nothing catches. Returns how many were removed.
+    internal static int RemoveMorphTargets(Assimp.Scene scene)
+    {
+        int removed = 0;
+        foreach (var mesh in scene.Meshes)
+        {
+            removed += mesh.MeshAnimationAttachments.Count;
+            mesh.MeshAnimationAttachments.Clear();
+        }
+
+        if (removed == 0)
+        {
+            return 0;
+        }
+
+        // The channels of the targets go with them, and an animation that had no other channel.
+        for (int i = scene.Animations.Count - 1; i >= 0; i--)
+        {
+            var animation = scene.Animations[i];
+            animation.MeshAnimationChannels.Clear();
+            animation.MeshMorphAnimationChannels.Clear();
+            if (animation.NodeAnimationChannels.Count == 0)
+            {
+                scene.Animations.RemoveAt(i);
+            }
+        }
+
+        return removed;
     }
 
     private static ConvertedMaterial[] ReadMaterialProperties(Assimp.Scene scene, string sourceFilePath)

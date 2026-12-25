@@ -34,6 +34,9 @@ public static class EditorAssetImportService
     /// </summary>
     public static string? LastModelImportRefusal { get; private set; }
 
+    /// <summary>What the last model import left out of its source, for the author to read; null when nothing was.</summary>
+    public static string? LastModelImportWarning { get; private set; }
+
     public static bool ImportFile(
         string sourceFilePath,
         string destinationFilePath,
@@ -57,6 +60,7 @@ public static class EditorAssetImportService
         bool catalogChanged = EnsureFileAssetRegistered(destinationFilePath);
         LastTiledMapImportResult = null;
         LastModelImportRefusal = null;
+        LastModelImportWarning = null;
 
         if (TiledMapImporter.IsMapFileSupported(sourceFilePath))
         {
@@ -558,7 +562,8 @@ public static class EditorAssetImportService
         if (!reader.IsFileSupported(sourceFilePath))
         {
             temporaryGlbPath = CreateTemporaryGlbPath();
-            AssimpToGltfConverter.Convert(sourceFilePath, temporaryGlbPath);
+            AssimpToGltfConverter.Convert(sourceFilePath, temporaryGlbPath, out string? warning);
+            LastModelImportWarning = warning;
             readFilePath = temporaryGlbPath;
         }
 
