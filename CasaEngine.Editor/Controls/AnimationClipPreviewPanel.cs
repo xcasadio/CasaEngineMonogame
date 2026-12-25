@@ -568,11 +568,18 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         _lastRootMotionMagnitude = rootMotionDelta.Translation.Length();
         if (_applyRootMotion)
         {
-            _skinnedMeshComponent.LocalPosition += rootMotionDelta.Translation * _skinnedMeshComponent.LocalScale;
-            _skinnedMeshComponent.LocalOrientation = Quaternion.Normalize(_skinnedMeshComponent.LocalOrientation * rootMotionDelta.Rotation);
+            Quaternion orientation = _skinnedMeshComponent.LocalOrientation;
+            _skinnedMeshComponent.LocalPosition += GetRootMotionTranslation(rootMotionDelta.Translation, _skinnedMeshComponent.LocalScale, orientation);
+            _skinnedMeshComponent.LocalOrientation = Quaternion.Normalize(orientation * rootMotionDelta.Rotation);
         }
 
         RefreshMetricsText();
+    }
+
+    /// <summary>The move of the character for a root motion translation: scaled, then turned the way the character faces.</summary>
+    internal static Vector3 GetRootMotionTranslation(Vector3 translation, Vector3 scale, Quaternion orientation)
+    {
+        return Vector3.Transform(translation * scale, orientation);
     }
 
     public void Dispose()
