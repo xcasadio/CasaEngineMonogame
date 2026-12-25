@@ -473,6 +473,18 @@ public sealed class DebugToolsDemo : Demo
 
         AddModel(world, "leaves", model, new Vector3(-7.5f, 1.5f, -1f));
         AddModel(world, "more leaves", model, new Vector3(-6.3f, 1.5f, -3f));
+
+        // The same leaves blended rather than cut out, with the default blend of a transparent material: the empty texels
+        // are black and clear (premultiplied), and stay empty in the lighting and no-texture views.
+        AddModel(world, "blended leaves", CreateModel(game, new BoxPrimitive(3f, 3f, 0.05f), new LitDiffuseMaterial
+        {
+            BasColor = _leaves,
+            DiffuseColor = Color.White,
+            AmbientColor = new Vector3(0.4f),
+            Queue = RenderQueue.Transparent,
+            BlendState = BlendState.AlphaBlend,
+            DepthStencilState = DepthStencilState.DepthRead,
+        }), new Vector3(-6.9f, 4.4f, -1.5f));
     }
 
     // Two panes that overlap, one behind the other: see-through surfaces, and layers for the overdraw view.

@@ -201,7 +201,15 @@ float4 PS_WhiteCopy(VS_COPY input) : SV_TARGET
     return float4(1.0f, 1.0f, 1.0f, SAMPLE_TEXTURE(Texture, input.TexCoord).a);
 }
 
+// For a blend that adds the colour without scaling it by the alpha: black where the texture is empty.
+float4 PS_WhiteCopyPremultiplied(VS_COPY input) : SV_TARGET
+{
+    float alpha = SAMPLE_TEXTURE(Texture, input.TexCoord).a;
+    return float4(alpha, alpha, alpha, alpha);
+}
+
 TECHNIQUE(DebugWhiteCopy, VS_WhiteCopy, PS_WhiteCopy)
+TECHNIQUE(DebugWhiteCopyPremultiplied, VS_WhiteCopy, PS_WhiteCopyPremultiplied)
 TECHNIQUE(DebugUnlit, VS_Static, PS_Unlit)
 TECHNIQUE(DebugNormals, VS_Static, PS_Normals)
 TECHNIQUE(DebugNormalsMapped, VS_StaticMapped, PS_NormalsMapped)

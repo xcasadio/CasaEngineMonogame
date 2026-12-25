@@ -6,7 +6,8 @@ namespace CasaEngine.Framework.Rendering;
 
 /// <summary>
 /// The white textures of the lighting and no-texture debug views (ADR-0509): one white pixel, and for a material whose
-/// cut-out or blending reads the alpha of its texture, a copy of that texture with white colours and the same alpha, drawn
+/// cut-out or blending reads the alpha of its texture, a copy of that texture with white colours and the same alpha (colours equal
+/// to the alpha for a premultiplied blend), drawn
 /// on the graphics card. A draw asks for a copy; it is made at the start of the next render, before any view.
 /// </summary>
 internal sealed class DebugWhiteCopies
@@ -20,9 +21,9 @@ internal sealed class DebugWhiteCopies
         public long LastUsed;
     }
 
-    private readonly Dictionary<Texture2D, Entry> _copies = new();
-    private readonly List<Texture2D> _pending = new();
-    private readonly List<Texture2D> _stale = new();
+    private readonly Dictionary<(Texture2D Source, bool Premultiplied), Entry> _copies = new();
+    private readonly List<(Texture2D Source, bool Premultiplied)> _pending = new();
+    private readonly List<(Texture2D Source, bool Premultiplied)> _stale = new();
     private readonly VertexPositionTexture[] _quad =
     [
         new(new(-1f, 1f, 0f), new(0f, 0f)),
@@ -63,17 +64,19 @@ internal sealed class DebugWhiteCopies
     /// <summary>
     /// The white copy of <paramref name="source"/>, or null while it is not made or when it cannot be.
     /// </summary>
-    public Texture2D TryGet(Texture2D source)
+    /// <param name="premultiplied">True for the copy whose colours are its alpha, black where the texture is empty.</param>
+    public Texture2D TryGet(Texture2D source, bool premultiplied = false)
     {
-        if (_copies.TryGetValue(source, out var entry))
+        var key = (source, premultiplied);
+        if (_copies.TryGetValue(key, out var entry))
         {
             entry.LastUsed = _renderIndex;
             return entry.Copy;
         }
 
-        if (!_pending.Contains(source))
+        if (!_pending.Contains(key))
         {
-            _pending.Add(source);
+            _pending.Add(key);
         }
 
         return null;
@@ -88,7 +91,7 @@ internal sealed class DebugWhiteCopies
         _renderIndex = renderIndex;
         foreach (var pair in _copies)
         {
-            if (pair.Key.IsDisposed || renderIndex - pair.Value.LastUsed > UnusedRendersBeforeRelease)
+            if (pair.Key.Source.IsDisposed || renderIndex - pair.Value.LastUsed > UnusedRendersBeforeRelease)
             {
                 _stale.Add(pair.Key);
             }
@@ -111,10 +114,10 @@ internal sealed class DebugWhiteCopies
         {
             for (int i = 0; i < _pending.Count; i++)
             {
-                var source = _pending[i];
-                if (!source.IsDisposed)
+                var key = _pending[i];
+                if (!key.Source.IsDisposed)
                 {
-                    _copies[source] = new Entry { Copy = Copy(device, shader, source), LastUsed = renderIndex };
+                    _copies[key] = new Entry { Copy = Copy(device, shader, key.Source, key.Premultiplied), LastUsed = renderIndex };
                 }
             }
         }
@@ -138,7 +141,7 @@ internal sealed class DebugWhiteCopies
         _white = null;
     }
 
-    private RenderTarget2D Copy(GraphicsDevice device, ShaderWrapper shader, Texture2D source)
+    private RenderTarget2D Copy(GraphicsDevice device, ShaderWrapper shader, Texture2D source, bool premultiplied)
     {
         // The content of a render target changes: a copy made once would not follow it.
         if (source is RenderTarget2D)
@@ -156,7 +159,7 @@ internal sealed class DebugWhiteCopies
             device.DepthStencilState = DepthStencilState.None;
             device.RasterizerState = RasterizerState.CullNone;
             device.SamplerStates[0] = SamplerState.PointClamp;
-            shader.SelectTechnique("DebugWhiteCopy");
+            shader.SelectTechnique(premultiplied ? "DebugWhiteCopyPremultiplied" : "DebugWhiteCopy");
             shader.SetTextureParameter(ShaderParameterNames.BasColorTexture, source);
             shader.ApplyPass(0);
             device.DrawUserPrimitives(PrimitiveType.TriangleStrip, _quad, 0, 2);

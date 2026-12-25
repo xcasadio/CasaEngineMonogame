@@ -93,6 +93,47 @@ public class RenderDebugTexturesGpuTests
         });
     }
 
+    // AlphaBlend, the default of a transparent material, adds the colour as it is: an empty texel must stay black in the copy.
+    [GpuTheory]
+    [InlineData((int)DebugRenderMode.NoTexture)]
+    [InlineData((int)DebugRenderMode.LightingOnly)]
+    public void APremultipliedTexture_StaysEmptyWhereItIsEmpty(int mode)
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scene = new Scene(cutOut: true, premultiplied: true);
+            Color[] ordinary = scene.Draw();
+            var state = new RenderDebugState { Mode = (DebugRenderMode)mode };
+            scene.View.DebugState = state;
+            scene.Draw();
+            Color[] copied = scene.Draw();
+
+            Assert.Equal(0, state.SkippedItems);
+            Assert.NotEqual(ordinary, copied);
+            // What was empty stays empty; a pixel at the edge of a hole may round either way, so the drawn ones are only counted.
+            var spilled = Enumerable.Range(0, ordinary.Length)
+                .Where(index => ordinary[index] == ordinary[0] && copied[index] != ordinary[0]).ToList();
+            Assert.Empty(spilled);
+            Assert.Contains(ordinary[0], ordinary.Skip(Size / 2 * Size).Take(Size).Skip(20).Take(30));
+            Assert.True(copied.Count(pixel => pixel != ordinary[0]) > ordinary.Count(pixel => pixel != ordinary[0]) * 9 / 10);
+            state.Clear();
+        });
+    }
+
+    [GpuFact]
+    public void LightingOnly_KeepsAnInvisiblePremultipliedColourInvisible()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scene = new Scene(colour: Color.Transparent, premultiplied: true, textured: false);
+            Color[] ordinary = scene.Draw();
+            scene.View.DebugState = new RenderDebugState { Mode = DebugRenderMode.LightingOnly };
+
+            Assert.Equal(ordinary, scene.Draw());
+            scene.View.DebugState.Clear();
+        });
+    }
+
     [GpuFact]
     public void TheCopies_AreReleasedWithTheViewAndWithTheirTexture()
     {
@@ -189,7 +230,8 @@ public class RenderDebugTexturesGpuTests
         private readonly SkinnedGpuScene.Pose _pose = new(0f);
         private readonly RenderTargetSurface _surface;
 
-        public Scene(Color? texel = null, Color? colour = null, bool cutOut = false, float distance = 5f)
+        public Scene(Color? texel = null, Color? colour = null, bool cutOut = false, float distance = 5f, bool premultiplied = false,
+            bool textured = true)
         {
             GraphicsDevice device = _game.GraphicsDevice;
             _pool = new RenderTargetPool(device);
@@ -208,15 +250,24 @@ public class RenderDebugTexturesGpuTests
                 {
                     Color value = texel ?? new Color(90, 160, 220);
                     bool hole = cutOut && ((x - 16) * (x - 16) + (y - 20) * (y - 20) < 150 || (x - 44) * (x - 44) + (y - 40) * (y - 40) < 260);
-                    texels[y * side + x] = hole ? new Color(value.R, value.G, value.B, (byte)0) : value;
+                    texels[y * side + x] = hole ? premultiplied ? Color.Transparent : new Color(value.R, value.G, value.B, (byte)0) : value;
                 }
             }
 
             Texture = new Texture2D(device, side, side, true, SurfaceFormat.Color);
             MipmapChain.UploadChain(Texture, texels);
 
-            StaticMaterial = Material(colour ?? Painted, cutOut);
-            SkinnedMaterial = Material(colour ?? Painted, cutOut);
+            StaticMaterial = Material(colour ?? Painted, cutOut && !premultiplied);
+            SkinnedMaterial = Material(colour ?? Painted, cutOut && !premultiplied);
+            foreach (var material in new[] { StaticMaterial, SkinnedMaterial })
+            {
+                material.BasColor = textured ? Texture : null;
+                if (premultiplied)
+                {
+                    material.Queue = RenderQueue.Transparent;
+                    material.BlendState = BlendState.AlphaBlend;
+                }
+            }
             _quad = new StaticModelMesh { Name = "Quad", Material = StaticMaterial };
             _quad.SetData(
                 new VertexPositionNormalTexture[]

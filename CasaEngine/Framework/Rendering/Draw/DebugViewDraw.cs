@@ -152,10 +152,14 @@ internal static class DebugViewDraw
             LitPbrMaterial pbr => pbr.BaseColorTexture,
             _ => null,
         };
+        var blend = item.CompiledMaterial?.BlendState ?? material.BlendState;
+        // These shaders write the colour as they read it: a blend that adds it as it is needs it black where nothing shows.
+        bool premultiplied = IsPremultiplied(blend);
         if (texture != null)
         {
-            var white = WhiteFor(view, device, texture,
-                NeedsTextureAlpha(material, item.CompiledMaterial?.BlendState ?? material.BlendState));
+            var white = premultiplied
+                ? view.WhiteCopies.TryGet(texture, premultiplied: true)
+                : WhiteFor(view, device, texture, NeedsTextureAlpha(material, blend));
             if (white == null)
             {
                 return false;
@@ -170,13 +174,13 @@ internal static class DebugViewDraw
             switch (material)
             {
                 case UnlitTextureMaterial unlit:
-                    shader.SetParameter(ShaderParameterNames.TintColor, new Vector4(1f, 1f, 1f, unlit.Tint.A / 255f));
+                    shader.SetParameter(ShaderParameterNames.TintColor, White(unlit.Tint.A, premultiplied));
                     break;
                 case LitDiffuseMaterial lit:
-                    shader.SetParameter(ShaderParameterNames.DiffuseColor, new Vector4(1f, 1f, 1f, lit.DiffuseColor.A / 255f));
+                    shader.SetParameter(ShaderParameterNames.DiffuseColor, White(lit.DiffuseColor.A, premultiplied));
                     break;
                 case LitPbrMaterial pbr:
-                    shader.SetParameter(ShaderParameterNames.BaseColor, new Vector4(1f, 1f, 1f, pbr.BaseColor.A / 255f));
+                    shader.SetParameter(ShaderParameterNames.BaseColor, White(pbr.BaseColor.A, premultiplied));
                     break;
             }
         }
@@ -223,6 +227,16 @@ internal static class DebugViewDraw
     public static bool NeedsTextureAlpha(MaterialBase material, BlendState blend)
         => material.Queue != RenderQueue.Opaque || material.IsTransparent
             || (blend != null && !ReferenceEquals(blend, BlendState.Opaque));
+
+    /// <summary>True when the blend adds the source colour without scaling it by its alpha.</summary>
+    private static bool IsPremultiplied(BlendState blend)
+        => blend is { ColorSourceBlend: Blend.One } && blend.ColorDestinationBlend != Blend.Zero;
+
+    private static Vector4 White(byte alpha, bool premultiplied)
+    {
+        float value = alpha / 255f;
+        return premultiplied ? new Vector4(value) : new Vector4(1f, 1f, 1f, value);
+    }
 
     private static Texture2D WhiteFor(RenderDebugState view, GraphicsDevice device, Texture2D texture, bool needsAlpha)
         => needsAlpha ? view.WhiteCopies.TryGet(texture) : view.WhiteCopies.White(device);
