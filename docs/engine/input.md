@@ -1,7 +1,7 @@
 # Input
 
 > **Status:** Implemented
-> **Verified against:** `fef8d7e74`; the wheel delta at a change of target against `25fc167ba`; the mouse of an inactive window against `7cd9413a5` + this change
+> **Verified against:** `fef8d7e74`; the wheel delta at a change of target against `25fc167ba`; the mouse of an inactive window against `85f5dc890`, checked by hand by the author on 2026-12-25 (the rest of the page was not)
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How a game reads the keyboard, the mouse and the gamepads: the per-frame window snapshot, the device managers of `InputComponent`, named actions (`InputMapping`, the `.buttonsMapping` asset), key positions on every keyboard layout, the per-view `InputRouter`, and the `PlayerInput` facade that gameplay code reads through.
 > **Code:** `CasaEngine/Engine/Input/` (`KeyboardManager`, `MouseManager`, `GamePadManager`, `GamePad`, `KeyButton`, `InputDevices`, `ButtonBehaviors`, `AnalogAxis`, `MouseButtons`, `ButtonState`, `Providers/`), `CasaEngine/Framework/Input/` (`InputComponent`, `InputMappingManager`, `InputMapping`, `ButtonsMapping`, `InputRouter`, `ViewInputContext`, `InputRoutingState`, `PlayerInput`, `KeyboardLayout`, `IWindowInputSource`, `FrameCachedWindowInputSource`, `MonoGameWindowInputSource`, `InactiveWindowMouseFilter`, `ProjectedMouseInputSource`), `CasaEngine/Framework/Application/CasaEngineGame.cs`, `CasaEngine/Framework/Gameplay/PlayerController.cs`

@@ -29,3 +29,4 @@ A drag that leaves the window keeps the focus and is not concerned. Injected sna
 - A button held when the focus is lost is seen as released at the same place, so a press on a UI button completes as a click and a gizmo drag is kept.
 - A source built without a focus test, `Win32WindowInputSource` (no instance in the repository) and MGUI's `MonoGameRawInputSource` (used when no source is given) are unchanged.
 - The source expects one read per frame, which `FrameCachedWindowInputSource` gives.
+- The author tried the behaviour by hand in the editor (`85f5dc890`) and accepted it on 2026-12-25.

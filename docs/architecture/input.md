@@ -1,7 +1,7 @@
 # Input architecture
 
 > **Status:** Implemented
-> **Verified against:** `fef8d7e74`; the wheel delta at a change of target against `25fc167ba`; the mouse of an inactive window against `7cd9413a5` + this change
+> **Verified against:** `fef8d7e74`; the wheel delta at a change of target against `25fc167ba`; the mouse of an inactive window against `85f5dc890`, checked by hand by the author on 2026-12-25 (the rest of the page was not)
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How input reaches gameplay and the UI: the window sources and the per-frame snapshot, `InputComponent` and the device managers, the `InputRouter` and its view contexts, UI capture, `PlayerInput` and the button mappings, how a `.buttonsMapping` is loaded, the order inside a frame, and the defects the review found.
 > **Code:** `CasaEngine/Engine/Input/`, `CasaEngine/Framework/Input/`, `CasaEngine/Framework/Application/CasaEngineGame.cs` (`Initialize`, `Update`, `LoadUIInputMapping`), `CasaEngine/Framework/Application/GameManager.cs` (`SyncPlayerViewAssignments`, `FindButtonsMappingAsset`), `CasaEngine/Framework/Application/ComponentOrder.cs`, `CasaEngine/Framework/Application/EngineRuntimeContext.cs`, `CasaEngine/Framework/Gameplay/PlayerController.cs`, `CasaEngine/Framework/Scene/World/World.cs` (`CreateLocalPlayerController`), `CasaEngine/Framework/Cutscenes/CutsceneInputWatch.cs`, `CasaEngine/Framework/UI/ViewRenderHost.cs`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs` (`SaveButtonsMapping`), `CasaEngine.Editor/Controls/WorldViewportPanel.cs` (`RegisterViewportInput`)
