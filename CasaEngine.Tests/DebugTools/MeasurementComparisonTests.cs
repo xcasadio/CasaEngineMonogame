@@ -65,18 +65,18 @@ public sealed class MeasurementComparisonTests : IDisposable
 
         string comparison = Read("perf.comparison");
 
-        Assert.Contains("Frame: B is 6.000 ms shorter than A in median.", comparison);
+        Assert.Contains("Frame: observed difference, B is 6.000 ms shorter than A in median.", comparison);
         Assert.Contains("update/world/entities: -6.000 ms", comparison);
         Assert.Contains("Vertical sync is on", comparison);
     }
 
     [Fact]
-    public void TheSameSettings_AreNotProvenToDiffer()
+    public void TheSameFrames_GiveNoObservedDifference()
     {
         Measure("perf.measure_a", 10);
         Measure("perf.measure_b", 10);
 
-        Assert.Contains("Frame: difference not proven", Read("perf.comparison"));
+        Assert.Contains("Frame: no difference observed", Read("perf.comparison"));
     }
 
     [Fact]

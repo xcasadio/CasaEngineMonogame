@@ -48,7 +48,7 @@ internal sealed class MeasurementPeriod
 /// <summary>The median of a set of times, its 95% interval by ranks, and the 95th percentile.</summary>
 internal readonly record struct Spread(float Median, float Low, float High, float Percentile95)
 {
-    /// <summary>Fewer values than this prove nothing.</summary>
+    /// <summary>Fewer values than this show nothing.</summary>
     public const int MinimumCount = 10;
 
     public static Spread Of(float[] values)
@@ -61,7 +61,10 @@ internal readonly record struct Spread(float Median, float Low, float High, floa
         return new Spread(values[count / 2], values[low], values[high], values[(count - 1) * 95 / 100]);
     }
 
-    /// <summary>True when the two intervals do not touch: the difference of the medians is not chance.</summary>
-    public static bool IsProven(in Spread first, in Spread second, int firstCount, int secondCount)
+    /// <summary>
+    /// True when the two intervals do not touch: the difference of the medians is observed. It is not a proof that the
+    /// settings differ: the frames of a period are not independent, and two periods of the same settings can differ.
+    /// </summary>
+    public static bool IsObserved(in Spread first, in Spread second, int firstCount, int secondCount)
         => firstCount >= MinimumCount && secondCount >= MinimumCount && (first.High < second.Low || second.High < first.Low);
 }

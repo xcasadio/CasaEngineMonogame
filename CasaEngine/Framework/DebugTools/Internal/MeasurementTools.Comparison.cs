@@ -213,7 +213,7 @@ internal sealed partial class MeasurementTools
         {
             var first = StepSpread(_periodA, step);
             var second = StepSpread(_periodB, step);
-            if (Spread.IsProven(first, second, _periodA.Count, _periodB.Count))
+            if (Spread.IsObserved(first, second, _periodA.Count, _periodB.Count))
             {
                 changes.Add((StepPath(step), second.Median - first.Median));
             }
@@ -233,11 +233,11 @@ internal sealed partial class MeasurementTools
         return text.ToString().TrimEnd('\n');
 
         string Difference(in Spread first, in Spread second)
-            => Spread.IsProven(first, second, _periodA.Count, _periodB.Count)
+            => Spread.IsObserved(first, second, _periodA.Count, _periodB.Count)
                 ? string.Create(CultureInfo.InvariantCulture,
-                    $"B is {Math.Abs(second.Median - first.Median):F3} ms {(second.Median < first.Median ? "shorter" : "longer")} than A in median.")
+                    $"observed difference, B is {Math.Abs(second.Median - first.Median):F3} ms {(second.Median < first.Median ? "shorter" : "longer")} than A in median.")
                 : string.Create(CultureInfo.InvariantCulture,
-                    $"difference not proven ({second.Median - first.Median:+0.000;-0.000;0.000} ms in median).");
+                    $"no difference observed ({second.Median - first.Median:+0.000;-0.000;0.000} ms in median).");
 
         static void Append(StringBuilder text, string side, int count, in Spread spread)
             => text.Append(CultureInfo.InvariantCulture,
