@@ -12,7 +12,7 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 | Voie | Tâches | Attend |
 |---|---|---|
 | Lignes et dessins | 2.1, 1.1, puis 2.2 | rien pour 2.1 ; les deux branches fusionnées pour 1.1 ; 2.1 pour 2.2 |
-| Entités | 3.1, 3.2, puis 3.3 et 3.4 | fusion d'`integration/audit-majors` ; lot 2 pour 3.3 ; question 1 pour 3.4 |
+| Entités | 3.1, 3.2, puis 3.3 et 3.4 | fusion d'`integration/audit-majors` ; lot 2 pour 3.3  |
 | État et scripts | 4.1, 4.2 | 2.2 et 3.1 pour 4.1 ; `fix/dynamic-body-drawn-pose` pour 4.2 |
 | Interface | 5.1 | rien |
 | Fin | 6.1, 6.2 | tout |
@@ -33,7 +33,7 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 - [ ] ⏳ 3.1 Déplacer la règle des propriétés dans le moteur et ajouter l'inspecteur d'entités au menu et au panneau (M ; D4). Test rouge : `EntityInspectorPanelTests.cs` sur un bureau sans fenêtre : arbre, recherche, entité détruite, monde changé et relâché (référence faible), propriété qui lève, panneau fermé sans parcours ; tests de l'éditeur inchangés pour la règle. Docs : ADR-0511, guide, capture. Commit : `feat(debug): inspect the entities of a running game`
 - [ ] ⏳ 3.2 Choisir une entité par clic (S ; D4). Test rouge : `EntityPickingTests.cs` : la plus proche, deux vues, caméra libre, clic non reçu par le jeu, clic dans le vide. Docs : guide. Commit : `feat(debug): pick an entity in the picture`
 - [ ] ⏳ 3.3 Servir `world.entities` et `entity.get` dans un jeu seul (S ; D4). Test rouge : `GameRemoteEntityCommandsTests.cs` : même forme que l'éditeur, monde absent, entité inconnue. Validation : essai réel par le MCP. Docs : `editor-remote-control.md`, `remote-control-and-automation.md`. Commit : `feat(remote): read the entities of a running game`
-- [ ] ⏳ 3.4 Si la question 1 est approuvée, changer une valeur en jeu (M ; D5). Test rouge : `LiveEntityEditTests.cs` : valeur appliquée, monde édité, fichiers et historique identiques après Stop, propriété interdite refusée, refus hors du Play dans l'éditeur, commande marquée comme une modification. Docs : guide, `play-in-editor.md`. Commit : `feat(debug): change a value of a running game`
+- [ ] ⏳ 3.4 Changer une valeur en jeu, sans enregistrement (M ; D5). Test rouge : `LiveEntityEditTests.cs` : valeur appliquée, monde édité, fichiers et historique identiques après Stop, propriété interdite refusée, refus hors du Play dans l'éditeur, commande marquée comme une modification. Docs : guide, `play-in-editor.md`. Commit : `feat(debug): change a value of a running game`
 
 ## 4. État, scripts et cutscenes
 
@@ -53,7 +53,7 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 
 - **E1** Allumer chaque dessin ; formes et textes du script lisibles, à travers un mur aussi.
 - **E2** Cliquer sur le personnage, lire ses valeurs et l'état au-dessus de lui.
-- **E3** Changer une valeur en Play dans l'éditeur, puis Stop : rien n'est resté (si 3.4 est retenue).
+- **E3** Changer une valeur en Play dans l'éditeur, puis Stop : rien n'est resté .
 - **E4** Pointer un bouton de l'interface : cadre et explication clairs.
 
 ## Workflow follow-up

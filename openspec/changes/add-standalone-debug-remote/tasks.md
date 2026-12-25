@@ -12,7 +12,7 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 
 | Voie | Tâches | Attend |
 |---|---|---|
-| Serveur | 1.1, 1.2, puis 2.1, 2.2 | question 1, fusion d'`integration/audit-majors` |
+| Serveur | 1.1, 1.2, puis 2.1, 2.2 | fusion d'`integration/audit-majors` |
 | Erreurs | 3.1 | fusion d'`integration/audit-majors` |
 | Comparaison | 4.1, puis 4.2 | rien pour 4.1 ; 2.2 pour 4.2 |
 | Constat | 4.3 | 2.2, 3.1 |

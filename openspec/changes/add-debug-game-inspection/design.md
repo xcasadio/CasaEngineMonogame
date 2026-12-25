@@ -69,7 +69,7 @@ public readonly record struct DebugDrawOptions(float Seconds = 0f, string Catego
 - Clic : `ViewManager.ViewToWorldRay`, puis les boîtes des entités, la plus proche gagne. Avec la caméra libre, le rayon part du point de vue affiché, pas de `RenderView.Camera`. Le clic est pris par `DebugInputCapture.Mouse`.
 - Lecture à distance : la description d'une entité quitte `EditorRemoteWorldModel` pour `CasaEngine.Remote` (lot 2), et le jeu seul enregistre `world.entities` et `entity.get`.
 
-### D5. Changer une valeur (question 1)
+### D5. Changer une valeur (approuvé par l'auteur le 2026-12-25)
 
 L'écriture passe par la même règle de propriétés, sur le monde en marche. Dans l'éditeur, elle n'est possible que pendant le Play, et ne passe pas par l'historique : le monde du Play est jeté à Stop. À distance, une commande à part, `entity.set_live`, marquée comme une modification ; les commandes d'édition de l'éditeur restent refusées pendant le Play.
 

@@ -64,4 +64,6 @@ Aucune. `debug-tools`, non archivée, garde ses quatre commandes telles quelles.
 
 ## Questions à l'auteur
 
-1. **Un nouveau projet `CasaEngine.Remote` te convient-il ?** L'éditeur et le jeu doivent partager le même serveur. *Conseil : oui.* Le code reste écrit une seule fois, et le jeu publié ne contient tout simplement pas ce projet. Sinon, on le met dans `CasaEngine`, retiré à la publication ; le moteur dépendrait alors du projet du protocole. Bloque 1.1 et toute la suite, sauf 3.1 et 4.1.
+Aucune ouverte.
+
+1. **Un nouveau projet `CasaEngine.Remote` ?** L'éditeur et le jeu partagent le même serveur. **Réponse de l'auteur (2026-12-25) : oui.** Le code est écrit une seule fois, et le jeu publié ne contient pas ce projet.

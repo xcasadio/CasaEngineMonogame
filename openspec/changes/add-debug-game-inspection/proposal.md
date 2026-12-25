@@ -50,7 +50,7 @@ Aucune.
 
 - **Runtime** : `Framework/DebugTools/`, `CasaEngineGame.DebugTools.cs`, `Line3dRendererComponent`, `PhysicsDebugViewRendererComponent`, `World.Draw`.
 - **Éditeur** : `EditorPropertyRules` passe dans le moteur, l'éditeur la lit par `CasaEngine.EditorServices` ; `DebugToolsDockPanel`.
-- **Accès distant** : deux commandes de lecture pour un jeu seul, et une d'écriture selon la question 1.
+- **Accès distant** : deux commandes de lecture pour un jeu seul, et une d'écriture (`entity.set_live`).
 - Une API publique ajoutée, aucune retirée. Aucun format, aucune dépendance.
 
 ## Documentation Impact
@@ -66,4 +66,6 @@ Aucune.
 
 ## Questions à l'auteur
 
-1. **Pouvoir changer une valeur d'une entité pendant la partie ?** Par exemple régler la vitesse d'un personnage sans relancer. *Conseil : oui, en essai seulement* : la valeur disparaît à la fin de la partie, n'est jamais enregistrée, et seules les propriétés déjà modifiables dans l'éditeur le sont. Sinon, l'inspecteur est en lecture seule et la tâche 3.4 disparaît. Ne bloque que 3.4.
+Aucune ouverte.
+
+1. **Changer une valeur d'une entité pendant la partie ?** **Réponse de l'auteur (2026-12-25) : oui, sans enregistrement.** La valeur disparaît à la fin de la partie, n'est jamais enregistrée, et seules les propriétés déjà modifiables dans l'éditeur le sont (design D5, tâche 3.4).
