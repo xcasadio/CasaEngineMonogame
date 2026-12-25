@@ -1,6 +1,6 @@
 # ADR-0394: Scenery may give way to the camera
 
-- **Status**: Proposed
+- **Status**: Proposed (D11 amended by ADR-0519: there are no instanced batches)
 - **Date**: 2026-12-23
 - **Source**: this chantier: `docs/tasks/camera-occluders-tasks.md` (decisions P1 to P15, reserves R1 to R6 of the independent plan verification, open points O1 to O9; plan approved on 2026-12-23 by the coordinator on delegation of the author, who ordered the start on 2026-12-23)
 

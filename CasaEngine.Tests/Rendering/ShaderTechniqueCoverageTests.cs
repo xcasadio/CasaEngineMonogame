@@ -27,8 +27,6 @@ public class ShaderTechniqueCoverageTests
     {
         ShaderFeature.None,
         ShaderFeature.VertexColor,
-        ShaderFeature.Instanced,
-        ShaderFeature.VertexColor | ShaderFeature.Instanced,
     };
 
     [Fact]

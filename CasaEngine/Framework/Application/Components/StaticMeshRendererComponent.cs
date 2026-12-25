@@ -44,18 +44,6 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
     private ShaderVariantLibrary  _variantLibrary;
     private RenderShaderSelector  _shaderSelector;
 
-    // Phase 9 — hardware instancing
-    private InstanceBatcher _instanceBatcher;
-
-    // Phase 9 — per-frame instancing containers, cached to avoid Draw-path allocations.
-    // Groups are keyed by object identity (VertexBuffer + Material + receive-shadows); the
-    // group lists are pooled and reused each frame instead of being reallocated.
-    // ADR-0324, ADR-0436: the texture coordinate transform and the tint of the render group are part of the key, so the items of a
-    // group share those bound for the batch.
-    private readonly Dictionary<(VertexBuffer, MaterialBase, bool, MaterialUvTransform, RenderGroupTint), List<RenderItem>> _instanceGroups = new();
-    private readonly List<List<RenderItem>> _instanceListPool = new();
-    private int _instanceListPoolUsed;
-
     // Phase 10 — forward render pipeline
     private readonly ForwardRenderPipeline _pipeline = new();
     private readonly ForwardShadowResources _shadowResources = new();
@@ -300,9 +288,6 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         _shaderSelector.RegisterShader(EffectiveShaderResolver.UnlitTextureShaderId, _unlitShaderWrapper);
         _shaderSelector.RegisterShader(EffectiveShaderResolver.LitPbrShaderId, _pbrShaderWrapper);
 
-        // Phase 9: hardware instancing batcher
-        _instanceBatcher = new InstanceBatcher(_effect.GraphicsDevice);
-
         base.LoadContent();
     }
 
@@ -480,7 +465,6 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
                 continue;
             }
 
-            item.Features &= ~ShaderFeature.Instanced;
             item.ComponentReceiveShadows = false;
             pass.AddStatic(this, in item, in frame);
         }
@@ -563,86 +547,10 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         BuildShadowCasterItems();
         context.ShadowCasterItems = _shadowCasterItems;
 
-        if (transparentQueue is not null)
-        {
-            for (int i = 0; i < _renderItems.Count; i++)
-            {
-                var item = _renderItems[i];
-                if (item.Queue >= RenderQueue.Transparent)
-                {
-                    item.Features &= ~ShaderFeature.Instanced;
-                    _renderItems[i] = item;
-                }
-            }
-        }
-
         // Sort by state (queue/shader/material/mesh); for transparent items the SortKey
         // also encodes reversed distance so they end up back-to-front within a state group.
         // Items of equal key keep their submission order: the sort is not stable, so the comparison breaks the tie itself.
         _renderItems.Sort(RenderItemOrder.Comparison);
-
-        // --- Phase 9: hardware-instanced draw for groups with ShaderFeature.Instanced ---
-        // Items that go through instancing are removed from the regular draw list.
-        if (_instanceBatcher is not null)
-        {
-            // Group by object identity (VertexBuffer, Material, receive-shadows). Reference equality
-            // on the vertex buffer and material guarantees every item in a group shares the exact
-            // buffers and material that DrawInstancedGroup binds from items[0] for the whole batch.
-            _instanceGroups.Clear();
-            _instanceListPoolUsed = 0;
-
-            for (int i = 0; i < _renderItems.Count; i++)
-            {
-                var item = _renderItems[i];
-                if ((item.Features & ShaderFeature.Instanced) == 0 || item.IsCameraOccluded)
-                {
-                    continue;
-                }
-
-                var groupKey = (item.Mesh.VertexBuffer, item.Material, item.EffectiveReceiveShadows, item.UvTransform, item.GroupTint);
-                if (!_instanceGroups.TryGetValue(groupKey, out var list))
-                {
-                    if (_instanceListPoolUsed < _instanceListPool.Count)
-                    {
-                        list = _instanceListPool[_instanceListPoolUsed];
-                        list.Clear();
-                    }
-                    else
-                    {
-                        list = new List<RenderItem>();
-                        _instanceListPool.Add(list);
-                    }
-                    _instanceListPoolUsed++;
-                    _instanceGroups[groupKey] = list;
-                }
-                list.Add(item);
-            }
-
-            // Draw groups that exceed the threshold; put the rest back on the regular list
-            foreach (var group in _instanceGroups.Values)
-            {
-                if (group.Count < _instanceBatcher.MinInstanceThreshold)
-                {
-                    continue; // too small → handled by regular path
-                }
-
-                var firstItem = group[0];
-                if (firstItem.Material.Queue >= RenderQueue.Transparent)
-                {
-                    stats.TransparentItems += group.Count;
-                }
-                else
-                {
-                    stats.OpaqueItems += group.Count;
-                }
-
-                _stateCache.Apply(graphicsDevice, firstItem, stats);
-                var resolvedShader = _shaderSelector!.Resolve(in firstItem);
-                _shaderCache.BindGlobals(resolvedShader.Shader, in context);
-                _instanceBatcher.DrawInstancedGroup(group, resolvedShader.Shader, in context, resolvedShader.TechniqueSelectedBySelector);
-                stats.DrawCalls++;
-            }
-        }
 
         // --- Phase 10: delegate sorted items to ForwardRenderPipeline ---
         _pipeline.Render(context, _renderItems, _stateCache, _shaderCache, _shaderSelector!, transparentQueue is not null);
@@ -800,11 +708,6 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
             // A model an effect draws has its own tint (ADR-0351), never the one of its group (ADR-0436 D3).
             GroupTint = info.EffectDraw is not null || info.GroupTint.IsNone ? default : info.GroupTint,
         };
-        if (item.CameraOcclusion > 0f)
-        {
-            // A fading mesh carries its own dither constant: it leaves the instanced batches (ADR-0394).
-            item.Features &= ~ShaderFeature.Instanced;
-        }
         item.SortKey = _order.GenerateKey(item.Queue, item.EffectiveShaderId, material.Id, mesh.VertexBuffer, distance);
         _renderItems.Add(item);
     }
