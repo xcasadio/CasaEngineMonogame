@@ -30,6 +30,7 @@
 | World-space particles, visual effects and trails anchored on an entity, held cutscene sounds | one step behind |
 | Foot lock of a skinned mesh | one step behind: it runs with the animation in `Update` |
 | Last frame of a camera track whose follow ends on it | one step behind |
+| Scrolling and cellular layers | the game pushes their scroll from its own code during the update: behind a camera that was applied again after the step |
 | Orbit camera, camera shakes, neighbourhood and steering indexes | do not depend on it, or are prepared for the next frame |
 
 ## Consequences
