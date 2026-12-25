@@ -13,6 +13,8 @@ A game script needs to draw lines, shapes and texts in the world to show what it
 - `CasaEngineGame.DebugDraw` is a public type present in every build. Its calls do nothing, and allocate nothing, while the debug tools are off or left out of the build; `IsActive` lets a script avoid building a text.
 - The store of the drawings is internal to the debug tools and removed from a publication.
 - A drawing lives for its frame of the game, or for a number of seconds of game time, in every view of the game. Its category has a switch, `draw.script.<category>`, scoped to the session.
+- A change of the current world forgets the drawings, whatever their time left; their categories and switches stay.
+- 64 categories at most, `other` not counted: the ones beyond, and the names that cannot be one, go to `other`, with a warning. Turning the tools off and the end of a session remove the switches.
 
 *Rejected*: `[Conditional]` calls, as for the measured steps: the calls of a script compiled outside the repository would always disappear.
 

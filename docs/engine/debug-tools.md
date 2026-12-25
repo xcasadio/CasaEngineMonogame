@@ -322,7 +322,8 @@ if (draw.IsActive)
 
 - Without `Seconds`, a drawing lasts the frame of the game it was asked in: ask it again each frame. With it, it stays that long in game time, so it stays while the game is paused.
 - Every view of the game shows the drawings. `ThroughWalls` shows the lines through what stands in front of them.
-- A category gives the switch `draw.script.<category>` (lower case words), gone with the session; a name that cannot be one goes to `draw.script.other`, with a warning.
+- A category gives the switch `draw.script.<category>` (lower case words), gone with the session; a name that cannot be one goes to `draw.script.other`, with a warning. So do the categories beyond the 64th, with one warning. Turning the tools off removes these switches.
+- A change of world forgets the drawings, whatever their time left.
 - While the tools are off or left out of the build, the calls do nothing and allocate nothing.
 - 4096 drawings at most; the ones beyond are counted in `draw.lost_shapes`.
 

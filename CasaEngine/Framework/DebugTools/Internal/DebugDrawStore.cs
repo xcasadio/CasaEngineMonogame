@@ -3,6 +3,7 @@ using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Scene.World;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.DebugTools.Internal;
@@ -15,6 +16,7 @@ internal sealed class DebugDrawStore
 {
     public const int Capacity = 4096;
     public const string CategoryPrefix = "draw.script.";
+    public const int MaximumCategories = 64;
 
     private const string OtherCategory = "other";
     private const int CircleSegments = 24;
@@ -50,6 +52,11 @@ internal sealed class DebugDrawStore
     }
 
     private readonly CasaEngineGame _game;
+
+    // The switches made here: the registry may give one back at the end of a session, and it is still one to remove.
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<DebugTool, Category> _switches = new();
+    private WeakReference<World> _world;
+    private bool _isTooManyReported;
     private readonly Dictionary<string, Category> _categories = new(StringComparer.Ordinal);
     private readonly HashSet<string> _refusedNames = new(StringComparer.Ordinal);
     private Entry[] _entries;
@@ -70,8 +77,50 @@ internal sealed class DebugDrawStore
             () => (_game.GameManager is { } manager && manager.LastFrameTime.FrameIndex - _lostFrame <= 1 ? _lost : 0)
                 .ToString(CultureInfo.InvariantCulture)));
 
-    /// <summary>Forgets every drawing and every category.</summary>
+    /// <summary>Forgets every drawing and every category, and removes their switches.</summary>
     public void Clear()
+    {
+        var tools = _game.DebugTools.Tools;
+        for (int i = tools.Count - 1; i >= 0; i--)
+        {
+            if (_switches.TryGetValue(tools[i], out _))
+            {
+                _game.DebugTools.Unregister(tools[i]);
+            }
+        }
+
+        ForgetDrawings();
+        _categories.Clear();
+        _refusedNames.Clear();
+        _isTooManyReported = false;
+    }
+
+    // What was drawn in a world means nothing in the next one.
+    private void FollowTheWorld()
+    {
+        var current = _game.GameManager?.CurrentWorld;
+        if (_world == null || !_world.TryGetTarget(out var drawn))
+        {
+            drawn = null;
+        }
+
+        if (ReferenceEquals(drawn, current))
+        {
+            return;
+        }
+
+        ForgetDrawings();
+        if (_world == null)
+        {
+            _world = new WeakReference<World>(current);
+        }
+        else
+        {
+            _world.SetTarget(current);
+        }
+    }
+
+    private void ForgetDrawings()
     {
         if (_entries != null)
         {
@@ -81,7 +130,6 @@ internal sealed class DebugDrawStore
         _count = 0;
         _lost = 0;
         _lostFrame = -1;
-        _categories.Clear();
     }
 
     public void Line(Vector3 start, Vector3 end, Color color, in DebugDrawOptions options)
@@ -106,6 +154,7 @@ internal sealed class DebugDrawStore
             return;
         }
 
+        FollowTheWorld();
         var time = manager.LastFrameTime;
         if (_count >= Capacity)
         {
@@ -147,25 +196,66 @@ internal sealed class DebugDrawStore
             return known;
         }
 
-        if (tools.TryFind(CategoryPrefix + name, out _) || _refusedNames.Contains(name))
+        var category = TryMake(name);
+        // Once at most: 'other' goes nowhere else, and its drawings then have no switch.
+        return category != null || name == OtherCategory ? category : CategoryOf(OtherCategory);
+    }
+
+    private Category TryMake(string name)
+    {
+        if (_refusedNames.Contains(name))
         {
-            return CategoryOf(OtherCategory);
+            return null;
         }
 
+        if (name != OtherCategory && _categories.Count - (_categories.ContainsKey(OtherCategory) ? 1 : 0) >= MaximumCategories)
+        {
+            if (!_isTooManyReported)
+            {
+                _isTooManyReported = true;
+                Logs.WriteWarning(
+                    $"[DebugDraw] {MaximumCategories} categories already, the drawings of the next ones go to '{OtherCategory}'.");
+            }
+
+            return null;
+        }
+
+        if (!DebugTool.IsValidId(name))
+        {
+            Refuse(name, "it is not made of lower case words separated by dots.");
+            return null;
+        }
+
+        string id = CategoryPrefix + name;
+        if (_game.DebugTools.TryFind(id, out _))
+        {
+            Refuse(name, $"the tool '{id}' is taken.");
+            return null;
+        }
+
+        return Make(name, id);
+    }
+
+    // Apart from the checks, which would otherwise make room at every call for what the switch captures.
+    private Category Make(string name, string id)
+    {
         var category = new Category();
         category.Tool = new DebugToggle(
-            CategoryPrefix + name, name, "Drawing", $"Shows the drawings scripts put in the category '{name}'.",
+            id, name, "Drawing", $"Shows the drawings scripts put in the category '{name}'.",
             () => category.IsOn, value => category.IsOn = value);
-        if (category.Tool.Validate() is { } invalid)
-        {
-            _refusedNames.Add(name);
-            Logs.WriteWarning($"[DebugDraw] '{name}' cannot name a category, its drawings go to '{OtherCategory}': {invalid}");
-            return CategoryOf(OtherCategory);
-        }
-
-        tools.Register(category.Tool);
+        _game.DebugTools.Register(category.Tool);
         _categories.Add(name, category);
+        _switches.Add(category.Tool, category);
         return category;
+    }
+
+    // Bounded: a script may build its names.
+    private void Refuse(string name, string reason)
+    {
+        if (_refusedNames.Count < MaximumCategories && _refusedNames.Add(name))
+        {
+            Logs.WriteWarning($"[DebugDraw] '{name}' cannot name a category, its drawings go to '{OtherCategory}': {reason}");
+        }
     }
 
     private void Prune(long frame, float totalTime)
@@ -189,6 +279,7 @@ internal sealed class DebugDrawStore
     /// <summary>The lines of the drawings, for one view of the game.</summary>
     public void RenderForView(RenderView view)
     {
+        FollowTheWorld();
         if (_count == 0 || _game.Line3dRendererComponent is not { } lines || !IsGameView(view))
         {
             return;
@@ -228,6 +319,7 @@ internal sealed class DebugDrawStore
     /// <summary>The texts of the drawings, over the picture of a view of the game, once it is drawn and its surface bound.</summary>
     public void DrawTexts(RenderView view, in RenderFrame frame, DebugOverlay overlay)
     {
+        FollowTheWorld();
         if (_count == 0 || overlay == null || !IsGameView(view))
         {
             return;

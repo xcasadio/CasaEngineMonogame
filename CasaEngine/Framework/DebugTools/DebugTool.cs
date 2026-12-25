@@ -44,7 +44,7 @@ public abstract class DebugTool
         return null;
     }
 
-    private static bool IsValidId(string id)
+    internal static bool IsValidId(string id)
     {
         if (string.IsNullOrEmpty(id) || id[^1] == '.')
         {

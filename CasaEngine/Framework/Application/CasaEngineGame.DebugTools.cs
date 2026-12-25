@@ -252,6 +252,13 @@ public partial class CasaEngineGame
     {
 #if CASAENGINE_DEBUG_TOOLS
         EngineDraw?.Reset();
+#endif
+    }
+
+    /// <summary>Once the session of the tools is over, for the switches it may have given back.</summary>
+    internal void ForgetDebugDrawings()
+    {
+#if CASAENGINE_DEBUG_TOOLS
         DebugDrawStore?.Clear();
 #endif
     }

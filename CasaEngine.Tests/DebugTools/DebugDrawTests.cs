@@ -100,6 +100,99 @@ public sealed class DebugDrawTests
     }
 
     [Fact]
+    public void TurningTheToolsOffAndOn_GivesTheCategoriesBack_WithTheirSwitch()
+    {
+        for (int turn = 0; turn < 2; turn++)
+        {
+            DrawInCategory("ai");
+            DrawInCategory("Not A Name");
+            Assert.True(_tools.TryFind("draw.script.ai", out var ai));
+            Assert.True(_tools.TrySet(ai, DebugToolValue.Toggle(false)).Succeeded);
+            Assert.Equal(1, Rendered(View));
+
+            _tools.IsEnabled = false;
+            Assert.False(_tools.TryFind("draw.script.ai", out _));
+            Assert.False(_tools.TryFind("draw.script.other", out _));
+            _tools.IsEnabled = true;
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ACategory_DoesNotOutliveASession(bool toolsTurnedOffDuringIt)
+    {
+        DrawInCategory("ai");
+        _rig.Game.BeginGameSession(new HeadlessGameRig.StandInHost(HeadlessGameRig.NewView("Host")));
+        if (toolsTurnedOffDuringIt)
+        {
+            _tools.IsEnabled = false;
+        }
+
+        _rig.Game.EndGameSession();
+
+        Assert.False(_tools.TryFind("draw.script.ai", out _));
+    }
+
+    [Fact]
+    public void ACategoryNameTheGameTook_LeavesTheDrawingWithoutASwitch()
+    {
+        _tools.Register(new DebugToggle("draw.script.other", "Mine", "Game", "Mine.", () => false, _ => { }));
+
+        DrawInCategory("Not A Name");
+        DrawInCategory("other");
+
+        Assert.Equal(2, Rendered(View));
+    }
+
+    [Fact]
+    public void BeyondTheMostCategories_TheDrawingsGoToOther()
+    {
+        for (int i = 0; i < DebugDrawStore.MaximumCategories + 10; i++)
+        {
+            DrawInCategory("c" + i);
+        }
+
+        Assert.Equal(DebugDrawStore.MaximumCategories + 1,
+            _tools.Tools.Count(tool => tool.Id.StartsWith(DebugDrawStore.CategoryPrefix, StringComparison.Ordinal)));
+        Assert.True(_tools.TryFind("draw.script.other", out var other));
+        Assert.True(_tools.TrySet(other, DebugToolValue.Toggle(false)).Succeeded);
+        Assert.Equal(DebugDrawStore.MaximumCategories, Rendered(View));
+    }
+
+    [Fact]
+    public void AChangeOfWorld_ForgetsTheDrawings()
+    {
+        Draw.Line(Vector3.Zero, Vector3.One, Color.Red, new DebugDrawOptions(Seconds: 60f));
+        Draw.Text(Vector3.Zero, "text", Color.White, new DebugDrawOptions(Seconds: 60f));
+        _rig.Manager.SetWorldToLoad(HeadlessGameRig.NewWorld("Second", "Camera"));
+        _rig.UpdateWorld();
+
+        Assert.Equal(0, Rendered(View));
+
+        Draw.Line(Vector3.Zero, Vector3.One, Color.Red);
+        Assert.Equal(1, Rendered(View));
+    }
+
+    [Theory]
+    [InlineData("ai")]
+    [InlineData("Not A Name")]
+    public void DrawingInACategory_AllocatesNothingOnceItIsKnown(string category)
+    {
+        var draw = Draw;
+        var options = new DebugDrawOptions(Category: category);
+        draw.Line(Vector3.Zero, Vector3.One, Color.Red, in options);
+
+        var before = AllocationWindow.Start();
+        for (int i = 0; i < 100; i++)
+        {
+            draw.Line(Vector3.Zero, Vector3.One, Color.Red, in options);
+        }
+
+        Assert.Equal(0L, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    [Fact]
     public void TheDrawingsWithoutRoom_AreCounted()
     {
         for (int i = 0; i < DebugDrawStore.Capacity + 5; i++)
@@ -147,6 +240,9 @@ public sealed class DebugDrawTests
         Assert.Equal(seen, DebugDrawStore.TryProject(new Vector3(x, y, z), projection, 640, 360, out var pixel));
         Assert.Equal(new Vector2(pixelX, pixelY), pixel);
     }
+
+    private void DrawInCategory(string category)
+        => Draw.Line(Vector3.Zero, Vector3.One, Color.Red, new DebugDrawOptions(Category: category));
 
     private int Rendered(RenderView view)
     {
