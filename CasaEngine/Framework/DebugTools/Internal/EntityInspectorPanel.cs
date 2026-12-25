@@ -1,17 +1,21 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
+using System.Reflection;
+using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Scene.Entities;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Inspector;
+using Microsoft.Xna.Framework;
 using GameWorld = CasaEngine.Framework.Scene.World.World;
 
 namespace CasaEngine.Framework.DebugTools.Internal;
 
 /// <summary>
-/// The entities of the running world and the values of the one chosen, read only. It keeps identifiers and weak references,
-/// never the world or an entity, and walks the world only while it is updated, at most twice a second for the tree.
+/// The entities of the running world and the values of the one chosen. A value can be changed while the world is played, not
+/// while the editor edits it, and nothing is recorded. It keeps identifiers and weak references, never the world or an entity,
+/// and walks the world only while it is updated, at most twice a second for the tree.
 /// </summary>
 internal sealed class EntityInspectorPanel
 {
@@ -32,6 +36,7 @@ internal sealed class EntityInspectorPanel
     private string _searchText = string.Empty;
     private bool _isRebuildNeeded = true;
     private bool _isFillingTree;
+    private bool _isLive;
 
     public EntityInspectorPanel(MGWindow window, Func<GameWorld> world, Func<double> seconds = null)
     {
@@ -119,6 +124,12 @@ internal sealed class EntityInspectorPanel
             && (isNewWorld || !_selected.TryGetTarget(out var entity) || entity.ToBeRemoved || !ReferenceEquals(entity.World, world)))
         {
             Select(Guid.Empty);
+        }
+
+        // Play started or stopped in the editor: the rows of the chosen entity change between read only and editable.
+        if (_selected.TryGetTarget(out var chosen) && _selectedId != Guid.Empty && IsLive(chosen) != _isLive)
+        {
+            Show(chosen);
         }
 
         double now = _seconds();
@@ -270,23 +281,24 @@ internal sealed class EntityInspectorPanel
         var builder = new InspectorBuilder();
         if (entity != null)
         {
+            _isLive = IsLive(entity);
             var components = entity.ComponentList;
             int index = 0;
             if (entity.RootComponent is { } root)
             {
-                Add(builder, root, ref index);
+                Add(builder, root, ref index, _isLive);
             }
 
             for (int i = 0; i < components.Count; i++)
             {
-                Add(builder, components[i], ref index);
+                Add(builder, components[i], ref index, _isLive);
             }
         }
 
         Inspector.Tree = builder.Build();
     }
 
-    private static void Add(InspectorBuilder builder, object component, ref int index)
+    private static void Add(InspectorBuilder builder, object component, ref int index, bool isLive)
     {
         string key = index++.ToString(CultureInfo.InvariantCulture);
         var category = builder.Category(key, component.GetType().Name);
@@ -294,18 +306,77 @@ internal sealed class EntityInspectorPanel
         for (int i = 0; i < properties.Count; i++)
         {
             var property = properties[i];
-            category.Property(property.Name, new InspectorProperty<string>(() => Text(property, component)), property.DisplayName,
-                property.Description);
+            var row = (isLive ? Editable(property, component) : null)
+                      ?? new InspectorProperty<string>(() => Text(property, component));
+            category.Property(property.Name, row, property.DisplayName, property.Description);
         }
 
         if (component is Scene.Entities.Components.SceneComponent scene)
         {
             for (int i = 0; i < scene.Children.Count; i++)
             {
-                Add(builder, scene.Children[i], ref index);
+                Add(builder, scene.Children[i], ref index, isLive);
             }
         }
     }
+
+    private static bool IsLive(Entity entity) => entity.World?.ExecutionPolicy?.IsEditorPreview != true;
+
+    // Null when the type has no editor, or the getter throws: the row then shows the text, read only.
+    private static IInspectorProperty Editable(PropertyDescriptor property, object component)
+    {
+        try
+        {
+            property.GetValue(component);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+
+        var type = property.PropertyType;
+        if (type == typeof(bool)) return Typed<bool>(property, component);
+        if (type == typeof(int)) return Typed<int>(property, component);
+        if (type == typeof(float)) return Typed<float>(property, component);
+        if (type == typeof(double)) return Typed<double>(property, component);
+        if (type == typeof(string)) return Typed<string>(property, component);
+        if (type == typeof(Color)) return Typed<Color>(property, component);
+        if (type == typeof(Vector2)) return Typed<Vector2>(property, component);
+        if (type == typeof(Vector3)) return Typed<Vector3>(property, component);
+        return type.IsEnum
+            ? (IInspectorProperty)TypedMethod.MakeGenericMethod(type).Invoke(null, new[] { property, component })
+            : null;
+    }
+
+    private static readonly MethodInfo TypedMethod =
+        typeof(EntityInspectorPanel).GetMethod(nameof(Typed), BindingFlags.NonPublic | BindingFlags.Static);
+
+    private static IInspectorProperty Typed<T>(PropertyDescriptor property, object component)
+        => new InspectorProperty<T>(
+            () =>
+            {
+                try
+                {
+                    return (T)property.GetValue(component);
+                }
+                catch (Exception)
+                {
+                    return default;
+                }
+            },
+            value =>
+            {
+                try
+                {
+                    property.SetValue(component, value);
+                    return true;
+                }
+                catch (Exception exception)
+                {
+                    Logs.WriteWarning($"'{property.DisplayName}' refused the value: {exception.Message}");
+                    return false;
+                }
+            });
 
     // A getter of a game may throw: the row says it instead of the value.
     private static string Text(PropertyDescriptor property, object component)

@@ -328,7 +328,7 @@ if (draw.IsActive)
 
 The menu and the editor panel have a second tab, `Entities`: the tree of the entities of the current world, a search by name, and under it the values of the components of the chosen entity.
 
-- The values are those the editor lets a user change ([ADR-0511](../decisions/0511-one-rule-for-the-properties-that-can-be-inspected.md)), read only. A property that throws shows its error instead of a value.
+- The values are those the editor lets a user change ([ADR-0511](../decisions/0511-one-rule-for-the-properties-that-can-be-inspected.md)). While the world is played (a game, or Play in the editor) they can be changed; the change acts on the running game only, is saved nowhere and makes no history entry. In the editor outside Play they are read only. A property that throws shows its error instead of a value, and a type without an editor (a GUID) is read only.
 - The tree is read at most twice a second, while the tab is shown. A destroyed entity leaves the inspector, and a new world replaces the tree.
 - In a running game, a left click in the picture chooses the entity under the pointer while the `Entities` tab is shown; the game does not receive that click. The nearest visible entity whose box the ray enters is chosen, seen from the free camera when it is on; a box that holds the camera (a room) is passed over, and a click in the void chooses nothing. The editor panel does not pick.
 
@@ -350,7 +350,8 @@ It also serves two commands the editor does not have under these names:
 | Command | What it does |
 |---|---|
 | `capture.game` | Writes the picture the game shows after its next draw to a PNG file in `%TEMP%/CasaEngine/debug-tools/`, and returns its path and size. The in-game menu, the frame curve and the inspection frame are left out; `{"tools":true}` keeps them. Through the MCP server the picture comes back as an image. |
-| `world.entities`, `entity.get` | The entities of the current world and the editable properties of the components of one of them, read only, in the shape the editor answers ([../editor/editor-remote-control.md](../editor/editor-remote-control.md)). |
+| `world.entities`, `entity.get` | The entities of the current world and the editable properties of the components of one of them, in the shape the editor answers ([../editor/editor-remote-control.md](../editor/editor-remote-control.md)). |
+| `entity.set_live` | Changes one of those properties in the running game: `entity_id`, `component_id`, `property`, `value`. Nothing is saved. |
 | `logs.read` | The log of the game since the access opened: the last 2000 lines, at most 200 per read, from a cursor (`from_sequence`, `next_sequence`); `lost` counts the lines dropped before they were read. |
 
 `debug.report`, served by the editor too, answers in one command for one frame of the game: the picture (without the menu), the frame number, the world, the view cameras, the pause, the value of every tool that can be used and why the others cannot, the errors and the last 100 log lines. It writes `report.json` and `image.png` to a `report-<time>` folder of `%TEMP%/CasaEngine/debug-tools/`. A readout your game adds appears under `tools` without more work. A report whose picture does not come in 30 seconds fails and leaves no folder. The answer stays under one message: the log is cut first and `log_truncated` says so.

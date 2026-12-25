@@ -80,7 +80,7 @@ public sealed class GameRemoteEntityCommandsTests
     private static RemoteCommandRegistry Registry(Func<World?> world)
     {
         var registry = new RemoteCommandRegistry();
-        RemoteEntityCommands.Register(registry, world, refusesUnknownArguments: true);
+        RemoteEntityCommands.Register(registry, world, () => null, refusesUnknownArguments: true);
         return registry;
     }
 

@@ -22,7 +22,11 @@ internal static class EditorRemoteReadCommands
 
     public static void Register(RemoteCommandRegistry registry, IEditorRemoteHost host, Func<EditorRemoteLogReader> logReader)
     {
-        RemoteEntityCommands.Register(registry, () => host.CurrentWorld, refusesUnknownArguments: false);
+        RemoteEntityCommands.Register(
+            registry,
+            () => host.CurrentWorld,
+            () => host.IsPlaySessionActive ? null : "Only during Play: change the edited world with property.set.",
+            refusesUnknownArguments: false);
 
         registry.Register(new RemoteCommand(
             "component.types",

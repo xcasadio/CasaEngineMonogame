@@ -3,7 +3,7 @@
 > **Status:** Implemented
 > **Verified against:** `6d3557a9`; the exit code and the sound restore against `93f59cb71` with the changes that fix them; the report of the start-up options against `e249e3dc2 + this change`; the fields of the navigation and steering components against `47f7e5677` + this change
 > **Verification:** manual check missing
-> **Summary:** How a running editor is driven from outside by the `casa-editor` command line or the `casa-editor-mcp` MCP server (the 68 commands, their rules and refusals), and the start-up automation options of the editor with their exit code.
+> **Summary:** How a running editor is driven from outside by the `casa-editor` command line or the `casa-editor-mcp` MCP server (the 69 commands, their rules and refusals), and the start-up automation options of the editor with their exit code.
 > **Code:** `CasaEngine.Remote/` (`RemoteAccess`, `RemoteDispatcher`, `RemoteDebugCommands`), `CasaEngine.Editor/Remote/` (`EditorRemoteControl`, `EditorRemote*Commands`), `CasaEngine.Editor/GameEditor.Remote.cs`, `CasaEngine.Editor/EditorAutomationOptions.cs`, `CasaEngine.Editor/EditorAutomationOutcome.cs`, `Tools/CasaEngine.Editor.Cli/`, `Tools/CasaEngine.Editor.Mcp/`, `Tools/CasaEngine.Editor.Remote.Protocol/`, `Tools/automation-smokes.sh`
 
 A running editor can be driven from outside: by the `casa-editor` command line, or by an AI agent through the `casa-editor-mcp` MCP server. Both call the same typed commands, served by the editor on a local pipe. The editor can also run a scripted session from its own command line (the automation options). How it is built: [architecture](../architecture/remote-control-and-automation.md). Decisions: [ADR-0092](../decisions/0092-editor-remote-control-for-tools-and-ai-agents.md) (world, entities, captures, play), [ADR-0093](../decisions/0093-editor-remote-control-covers-assets-panels-and-automation.md) (assets, panels, reparenting, automation flags) and [ADR-0145](../decisions/0145-editor-remote-control-edits-entity-assets.md) (entity assets) and [ADR-0331](../decisions/0331-remote-command-for-material-render-states.md) (render states of materials). Defects named D1 to D14 are those of [the review](../audits/retrodoc-review-remote-control-and-automation.md).
@@ -84,12 +84,13 @@ Not applicable: the tool has no panel of its own. It opens, brings to the front 
 
 ### Commands
 
-The editor serves 68 commands: the handshake `editor.hello` and `commands.list` (used by the tools themselves, not listed below) and the 66 below. Arguments in brackets are optional. An asset (`asset`) is named by its catalog id or its project-relative file. Every command is refused during Play when it is in the list of the Rules below.
+The editor serves 69 commands: the handshake `editor.hello` and `commands.list` (used by the tools themselves, not listed below) and the 67 below. Arguments in brackets are optional. An asset (`asset`) is named by its catalog id or its project-relative file. Every command is refused during Play when it is in the list of the Rules below.
 
 | Command | Arguments | Does | Undoable |
 | --- | --- | --- | --- |
 | `editor.status` | none | Project file, current world name, play state, unsaved world changes. | — |
 | `world.entities` | none | Entity tree: id, name, path, parent, components (id, type, placement). | — |
+| `entity.set_live` | `entity_id`, `component_id`, `property`, `value` | Changes an editable property of the running game, only during Play: nothing is saved and no history entry is made (a game run alone serves it too). | — |
 | `entity.get` | `entity_id` | One entity and the editable properties of its components. A game run alone serves it and `world.entities` too, in the same shape ([../engine/debug-tools.md](../engine/debug-tools.md#drive-a-game-from-outside)). | — |
 | `component.types` | none | Component types `component.add` accepts. | — |
 | `selection.get` | none | The selected entity and component. | — |

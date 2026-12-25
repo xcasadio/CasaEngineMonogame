@@ -294,7 +294,7 @@ internal static class EditorRemoteEditCommands
                 string propertyName = call.GetString("property", 128);
                 PropertyDescriptor property = EditorPropertyRules.FindEditableProperty(component, propertyName)
                     ?? throw new RemoteArgumentException($"'{propertyName}' is not an editable property of this component (see entity.get).");
-                object value = EditorRemoteValidation.ConvertPropertyValue(call.GetArgument("value"), property.PropertyType, propertyName);
+                object value = RemoteValueConversion.Convert(call.GetArgument("value"), property.PropertyType, propertyName);
 
                 bool changed = EditorWorldOperations.SetProperty(
                     WorldContext,
