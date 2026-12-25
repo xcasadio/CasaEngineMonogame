@@ -1,7 +1,7 @@
 # Physics and collision architecture
 
 > **Status:** Implemented
-> **Verified against:** `cd06e20b1`; the negative up axis of the height grid against `bf3293920` + this change; the unknown profile of a sprite volume against `f70755045` + this change; the zero mass warning and the names in the component errors against `e249e3dc2 + this change`; the pose written after the physics step against `b2e46af06` + this change
+> **Verified against:** `cd06e20b1`; the negative up axis of the height grid against `bf3293920` + this change; the unknown profile of a sprite volume against `f70755045` + this change; the zero mass warning and the names in the component errors against `e249e3dc2 + this change`; the pose written after the physics step against `b2e46af06` + this change; the saved component settings against `221e27347` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How the physics system is built: `IPhysicsWorld` and the bepuphysics2 backend behind it, the fixed step and the contact bookkeeping, who drives the transforms, how a component owns and releases its bodies, the collision profiles and fields, and the defects the review found.
 > **Code:** `CasaEngine/Engine/Physics/`, `CasaEngine/Framework/Physics/`, `CasaEngine/Framework/Physics/Bepu/` (`BepuPhysicsEngine`, `BepuBodyBackend`, `BepuNarrowPhaseCallbacks`, `BepuPoseIntegratorCallbacks`, `BepuShapeCache`, `BepuPhysicsDebugRenderer`), `CasaEngine/Framework/Application/Components/Physics/` (`IPhysicsWorld`, `PhysicsWorld`, `PhysicsSystemComponent`, `PhysicsDebugViewRendererComponent`, `PhysicsDebugDrawComponent`), `CasaEngine/Framework/Scene/Entities/Components/` (`PhysicsBaseComponent`, `CollisionComponent`, `SpriteCollisionHelper`)
@@ -187,7 +187,7 @@ No thread dispatcher is given to the Bepu simulation (`Simulation.Timestep(dt)`)
 ## Serialization
 
 - Component: `physics_definition` and `fixtures` (keys in the engine guide), read by `PhysicsBaseComponent.Load`, `PhysicsDefinition.Load`, `CollisionComponent.Load` and `ColliderFixture.Load`; written by `EditorEntityJsonSerializer`. `PhysicsDefinition.Load` keeps the current value of a missing key and reads `physics_type` as optional, except `collision_profile`, whose absence sets `ProfileName` to null.
-- `SimulatePhysics` is not serialized (D11).
+- `SimulatePhysics` is saved as `simulate_physics` (`[SerializedProperty]`, [ADR-0118](../decisions/0118-serialized-properties-of-game-components.md)); a file without the key keeps `true`.
 - World: `space_policy` (`World.SpacePolicyName`).
 - Animation asset: `collision_keyframes` with `time_seconds`, sorted at load (`Animation2dData`).
 - Binary `.collisionMesh`: [triangle-collision-field.md](../engine/triangle-collision-field.md) and [walk-mesh.md](../engine/walk-mesh.md).

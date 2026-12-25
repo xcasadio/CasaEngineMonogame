@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using CasaEngine.Core.Logging;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Application;
@@ -59,6 +60,7 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
     public PhysicsType PhysicsType => PhysicsDefinition.PhysicsType;
     public PhysicsDefinition PhysicsDefinition { get; }
 
+    [SerializedProperty("simulate_physics")]
     public bool SimulatePhysics { get; set; } = true;
 
     /// <summary>
@@ -123,6 +125,7 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
         _maxForce = other._maxForce;
         _maxTurnRate = other._maxTurnRate;
         PhysicsDefinition = new(other.PhysicsDefinition);
+        SimulatePhysics = other.SimulatePhysics;
     }
 
     public override void InitializeWithWorld(CasaEngine.Framework.Scene.World.World world)

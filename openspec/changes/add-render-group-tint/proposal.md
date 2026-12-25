@@ -11,7 +11,7 @@ CasaEngine ne l'offre pas. La teinte existe seulement par composant de modèle �
 ### Faits vérifiés (`b59012862`)
 
 - `SkinnedMeshComponent.Draw` transmet `BaseTintColor` et `BaseTintAmount`, pris au pas dessiné quand une horloge de rendu existe (`CasaEngine/Framework/Scene/Entities/Components/SkinnedMeshComponent.cs:668-717`, ADR-0378).
-- `StaticModelSubMeshComponent.Draw` n'envoie aucune teinte (`CasaEngine/Framework/Scene/Entities/Components/StaticModelSubMeshComponent.cs:85`). Les groupes instanciés ont pour clé le tampon de sommets, le matériau, la réception d'ombre et la transformation d'UV (`CasaEngine/Framework/Application/Components/StaticMeshRendererComponent.cs`, phase 9).
+- `StaticModelSubMeshComponent.Draw` n'envoie aucune teinte (`CasaEngine/Framework/Scene/Entities/Components/StaticModelSubMeshComponent.cs:85`). Au moment de la proposition, des groupes instanciés avaient pour clé le tampon de sommets, le matériau, la réception d'ombre et la transformation d'UV ; ce rendu, jamais activé, a été supprimé depuis (ADR-0519).
 - `CameraOccluderComponent` est le modèle d'un composant marqueur : il s'enregistre dans un système de `WorldRuntimeSystems` (`CameraOccluderComponent.cs:166-187`). Il n'atteint pas les entités enfants (ADR-0394).
 - Aucune notion de groupe, d'étiquette ou de couche n'existe sur `Entity`.
 - Le format `.vfx` est en version 10. Ses éléments sont `mesh`, `particles`, `bound_meshes` et `trail` (`CasaEngine/Framework/Effects/VisualEffectAsset.cs`, `VisualEffectElements.cs`).
@@ -53,7 +53,7 @@ Aucun changement incompatible : sans marqueur ni contribution, l'image est ident
 
 ## Impact
 
-- **Runtime** : nouveau dossier `CasaEngine/Framework/Scene/RenderGroups/`, nouveau `RenderGroupComponent`, `WorldRuntimeSystems.cs`, `StaticModelSubMeshComponent.cs`, `SkinnedMeshComponent.cs`, `StaticMeshRendererComponent.cs`, `RenderItem.cs`, `RenderPass.cs`, `InstanceBatcher.cs`, `ShaderParameterNames.cs`, trois shaders et un nouveau `GroupTint.fxh`.
+- **Runtime** : nouveau dossier `CasaEngine/Framework/Scene/RenderGroups/`, nouveau `RenderGroupComponent`, `WorldRuntimeSystems.cs`, `StaticModelSubMeshComponent.cs`, `SkinnedMeshComponent.cs`, `StaticMeshRendererComponent.cs`, `RenderItem.cs`, `RenderPass.cs`, `ShaderParameterNames.cs`, trois shaders et un nouveau `GroupTint.fxh`.
 - **Effets** : `VisualEffectAsset.cs`, `VisualEffectElements.cs`, `VisualEffectRuntime.cs`, `VisualEffectValidator.cs`, `Serialization/VisualEffectAssetJsonSerializer.cs`.
 - **Cutscenes** : nouvelle classe de données, sérialiseur, validateur, fabrique de coroutines, `CutsceneDirector.cs`.
 - **Éditeur** : `CasaEngine.EditorServices/Effects/`, `CasaEngine.EditorServices/Cutscenes/`, `CasaEngine.Editor/Controls/VisualEffect*.cs`.
@@ -63,7 +63,7 @@ Aucun changement incompatible : sans marqueur ni contribution, l'image est ident
 
 - **Engine** : nouvelle page `docs/engine/render-groups.md` et son index ; `visual-effects.md`, `cutscenes.md`, `cutscene_commandes_sequentielles_async_coroutine.md`, `render-interpolation.md`, `materials-and-shaders.md`.
 - **Editor** : `docs/editor/cutscene-editor.md` ; la section de l'éditeur de `docs/engine/visual-effects.md`.
-- **Architecture** : `docs/architecture/materials-and-shaders.md` (constante de teinte et clé d'instanciation).
+- **Architecture** : `docs/architecture/materials-and-shaders.md` (constante de teinte).
 - **Tutorials** : aucun ; la page moteur porte l'exemple.
 - **ADR** : ADR-0436, `Proposed`, et l'index.
 - **Screenshots** : la démo avant, pendant et après la teinte.

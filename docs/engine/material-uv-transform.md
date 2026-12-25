@@ -1,7 +1,7 @@
 # Material UV transform
 
 > **Status:** Implemented
-> **Verified against:** `5bdc7410`
+> **Verified against:** `5bdc7410`; the removal of instanced rendering against `f98e3e462` + this change
 > **Verification:** manual check missing
 > **Summary:** The animated texture coordinate transform of the `lit-diffuse`, `unlit-texture` and `lit-pbr` materials: the `uv_` keys, the formula and its clock (the scaled time of the world), the offset set by the game per slot, the wrap inside a sub-rectangle of a shared texture, the passes and shaders that apply it, the limits and the UV scroll demo.
 > **Code:** `CasaEngine/Framework/Materials/Definitions/BuiltInMaterialDefinitions.cs`, `CasaEngine/Framework/Materials/Compilation/MaterialCompiler.cs`, `CasaEngine/Framework/Materials/Runtime/MaterialBase.cs`, `MaterialUvTransform.cs`, `MaterialUvOffsetOverrides.cs`, `CasaEngine/Framework/Rendering/UvTransformShaderBinder.cs`, `CasaEngine/Content/Shaders/UvTransform.fxh`, `CasaEngine/Framework/Application/Components/StaticMeshRendererComponent.cs`, `CasaEngine/Framework/Scene/Entities/Components/StaticModelComponent.cs`, `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine.Demos/Demos/UvScrollDemo.cs`
@@ -67,7 +67,7 @@ Limits:
 
 ## Passes and shaders
 
-`UvTransform.fxh` holds `ApplyUvTransform` (vertex shader) and `ApplyUvWrap` (start of each pixel shader that reads the coordinates). `LitForward.fx`, `LitPbr.fx`, `UnlitTexture.fx`, `SceneDepth.fx` and `ShadowDepth.fx` declare the three constants `UvTransform`, `UvWrapRect` and `UvWrapClamp`. The material `Bind` methods write the identity with no wrap; `RenderPass`, `InstanceBatcher`, `SceneDepthPass` and `ShadowPass` then write the values of the item (`UvTransformShaderBinder`). The `AlphaTest` cut-out of the depth pre-pass and of the shadow map therefore follows the colour. Two items whose transforms differ are not drawn in the same instanced batch. The HLSL initial value of `UvTransform` is not kept by the DesktopGL build, which is why every draw writes it.
+`UvTransform.fxh` holds `ApplyUvTransform` (vertex shader) and `ApplyUvWrap` (start of each pixel shader that reads the coordinates). `LitForward.fx`, `LitPbr.fx`, `UnlitTexture.fx`, `SceneDepth.fx` and `ShadowDepth.fx` declare the three constants `UvTransform`, `UvWrapRect` and `UvWrapClamp`. The material `Bind` methods write the identity with no wrap; `RenderPass`, `SceneDepthPass` and `ShadowPass` then write the values of the item (`UvTransformShaderBinder`). The `AlphaTest` cut-out of the depth pre-pass and of the shadow map therefore follows the colour. The HLSL initial value of `UvTransform` is not kept by the DesktopGL build, which is why every draw writes it.
 
 ## Not covered
 

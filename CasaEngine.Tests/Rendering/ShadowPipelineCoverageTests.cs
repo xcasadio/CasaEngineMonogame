@@ -47,14 +47,6 @@ public class ShadowPipelineCoverageTests
         Assert.Contains("SurfaceFormat.Single", source, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void RegularDrawPasses_SkipInstancedItems_WhenShadowPassKeepsFullList()
-    {
-        string source = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "CasaEngine", "Framework", "Rendering", "Draw", "OpaqueAndTransparentPasses.cs"));
-
-        Assert.Contains("ShaderFeature.Instanced", source, StringComparison.Ordinal);
-    }
-
     private static int FindPassIndex(IReadOnlyList<RenderPass> passes, RenderPassType type)
     {
         for (int i = 0; i < passes.Count; i++)

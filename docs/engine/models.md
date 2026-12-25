@@ -1,7 +1,7 @@
 # Static and skinned 3D models
 
 > **Status:** Implemented
-> **Verified against:** `e249e3dc2`; the per-model skeleton and clips against `f66aefe72` and the mesh range check against `7b6521bca` with the changes that add them; the reuse of the static mesh queue entries against `882fea7c9` with the change that adds it; what a reimport keeps of a rigged model against `8f08858df` with the change that adds it
+> **Verified against:** `e249e3dc2`; the per-model skeleton and clips against `f66aefe72` and the mesh range check against `7b6521bca` with the changes that add them; the reuse of the static mesh queue entries against `882fea7c9` with the change that adds it; what a reimport keeps of a rigged model against `8f08858df` with the change that adds it; the removal of instanced rendering against `f98e3e462` + this change
 > **Verification:** code, build, tests, demo, editor, manual check missing
 > **Summary:** Entry point of the 3D model system: the `.staticModel` asset and its `StaticModelComponent` (a generated hierarchy of sub-mesh components, material slots and slot overrides), the `.model` asset and its `SkinnedMeshComponent` (a glTF rigged model, a skeleton and clips), how glTF files are read, the skinning modes, and how the two mesh renderers draw them.
 > **Code:** `CasaEngine/Framework/Rendering/Models/`, `CasaEngine/Framework/Scene/Entities/Components/` (`StaticModelComponent.cs`, `StaticModelSubMeshComponent.cs`, `SkinnedMeshComponent.cs`, `ArrowComponent.cs`), `CasaEngine/Framework/Assets/Animations/` (`GltfRiggedModelReader.cs`, `GltfRiggedMaterialReader.cs`, `SkinnedMeshAsset.cs`), `CasaEngine/Framework/Assets/Loaders/ModelLoader.cs`, `CasaEngine/Framework/Materials/Runtime/MaterialSlotOverride.cs`, `CasaEngine/Framework/Rendering/` (`SkinningMode.cs`, `SkinningModeSelection.cs`, `SkinningModeSelectionResolver.cs`), `CasaEngine/Framework/Application/Components/` (`StaticMeshRendererComponent.cs`, `SkinnedMeshRendererComponent.cs`), `CasaEngine/Content/Shaders/skinEffect.fx`
@@ -211,7 +211,7 @@ Defects found by [the review of the models system](../audits/retrodoc-review-mod
 
 ## Performance
 
-- `StaticMeshRendererComponent` sorts its items by `RenderItemOrder`. Its hardware instancing path (`InstanceBatcher`) is never taken in production, see [the render pipeline review](../audits/retrodoc-review-render-pipeline.md) (D8). Skinned meshes are drawn one by one: each has its own palette.
+- `StaticMeshRendererComponent` sorts its items by `RenderItemOrder`. Each item is one draw call; there is no hardware instancing (ADR-0519). Skinned meshes are drawn one by one too: each has its own palette.
 - The cost per frame is listed in D4 above. The renderers keep their queues between frames and clear them in `Flush`; an exception in `Flush` leaves the static queue uncleared.
 - A skinned mesh is drawn in the colour pass, in the scene depth pass (its non-blend meshes) and in the shadow pass; `CastShadows` and `ReceiveShadows` are saved on the component.
 - The dual quaternion palette is 256 `Vector4`; linear blend skinning uses 128 matrices. Both go through the same vertex declaration (`VertexPositionTextureNormalTangentWeights`).

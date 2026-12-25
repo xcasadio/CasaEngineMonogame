@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using System.ComponentModel;
 using CasaEngine.Engine.Physics;
 using Microsoft.Xna.Framework;
@@ -49,6 +50,7 @@ public class RenderProjectionComponent : SceneComponent, IEntityPolicyDefaultsPr
     /// texel grid against the screen's and blurs it at non-unit zoom.
     /// </summary>
     [DefaultValue(false)]
+    [SerializedProperty("snap_to_pixel")]
     public bool SnapToPixel { get; set; }
 
     /// <summary>Draws nothing: its box only marks its place (ADR-0274).</summary>

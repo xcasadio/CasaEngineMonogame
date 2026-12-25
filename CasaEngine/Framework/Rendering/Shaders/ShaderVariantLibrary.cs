@@ -9,7 +9,7 @@ namespace CasaEngine.Framework.Rendering.Shaders;
 /// Technique name conventions (Phase 8):
 /// Opaque, Opaque_Textured, AlphaTest, AlphaTest_Textured, Transparent,
 /// Transparent_Textured, Skinned, Skinned_Textured, with optional draw-path
-/// suffixes _VertexColor and _Instanced.
+/// suffix _VertexColor.
 ///
 /// Alias maps translate these canonical names to the actual technique names defined
 /// in each .fx file (e.g. LitForward_PixelLighting_Texture_VertexColor).
@@ -33,13 +33,10 @@ public sealed class ShaderVariantLibrary
     {
         ShaderFeature.None,
         ShaderFeature.VertexColor,
-        ShaderFeature.Instanced,
-        ShaderFeature.VertexColor | ShaderFeature.Instanced,
     };
 
     private static readonly ShaderFeature[] TechniqueFallbackFeatureOrder =
     {
-        ShaderFeature.Instanced,
         ShaderFeature.VertexColor,
     };
 
@@ -48,7 +45,6 @@ public sealed class ShaderVariantLibrary
         ShaderFeature.VertexColor |
         ShaderFeature.AlphaTest |
         ShaderFeature.Skinned |
-        ShaderFeature.Instanced |
         ShaderFeature.Transparent;
 
     private readonly ShaderManager _shaderManager;
@@ -278,7 +274,7 @@ public sealed class ShaderVariantLibrary
 
         Guid shaderBaseId = key.ShaderBaseId;
         ShaderFeature features = key.Features;
-        Span<ShaderFeature> fallbackCandidates = stackalloc ShaderFeature[5];
+        Span<ShaderFeature> fallbackCandidates = stackalloc ShaderFeature[4];
         int fallbackCandidateCount = BuildTechniqueFallbackCandidates(features, fallbackCandidates);
 
         for (int i = 0; i < fallbackCandidateCount; i++)
@@ -364,7 +360,6 @@ public sealed class ShaderVariantLibrary
         bool skinned   = (features & ShaderFeature.Skinned)       != 0;
         bool transparent = (features & ShaderFeature.Transparent) != 0;
         bool vertexColor = (features & ShaderFeature.VertexColor) != 0;
-        bool instanced = (features & ShaderFeature.Instanced) != 0;
 
         string techniqueName;
 
@@ -388,11 +383,6 @@ public sealed class ShaderVariantLibrary
         if (vertexColor)
         {
             techniqueName += "_VertexColor";
-        }
-
-        if (instanced)
-        {
-            techniqueName += "_Instanced";
         }
 
         return techniqueName;

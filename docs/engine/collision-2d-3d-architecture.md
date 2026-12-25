@@ -1,7 +1,7 @@
 # 2D / 2.5D / 3D collision architecture
 
 > **Status:** Partial
-> **Verified against:** `cd06e20b1`; the unknown profile of a sprite volume against `f70755045` + this change
+> **Verified against:** `cd06e20b1`; the unknown profile of a sprite volume against `f70755045` + this change; the saved component settings against `221e27347` + this change
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** One 3D physics simulation (bepuphysics2 behind `IPhysicsWorld`) serves 2D, 2.5D and 3D games; dimensionality is a world policy (`SimulationSpacePolicy`). Covers fixtures, collision profiles, animated fixtures, collision fields and their limits; unbuilt proposals are in the design notes.
 > **Code:** `CasaEngine/Engine/Physics/`, `CasaEngine/Framework/Physics/`, `CasaEngine/Framework/Application/Components/Physics/IPhysicsWorld.cs`, `CollisionComponent`, `SimulationSpacePolicy`, `ColliderFixture`, `ICollisionField`
@@ -103,7 +103,7 @@ Physics bodies read the logical pose of the entity (the rotation of `WorldMatrix
 which places itself every frame at `DeriveRenderPosition` of the logical position of the entity root (translation only, inert under an identity policy). Constraints:
 
 - it must be a descendant of the entity root, not the root itself;
-- `SnapToPixel` (default `false`) rounds the render position through `SnapRenderPosition`;
+- `SnapToPixel` (default `false`, saved as `snap_to_pixel`) rounds the render position through `SnapRenderPosition`;
 - each real position change calls `Owner.RootComponent.MarkBoundingBoxDirty()` (`SceneComponent`), because the spatial index of the world inspects only the root and the entity-level components;
 - it implements `IEntityPolicyDefaultsProvider` and contributes `EntityPolicySet.DynamicDefault`: a projected entity is therefore not resolved as `StaticMaterialAnimated`;
 - an `AnimatedSpriteComponent` can live under it (its collision bodies stay in the logical space: on the root when the policy renders in another space); a `StaticSpriteComponent` with authored `Collision2d` volumes cannot, because it computes the pose of its volumes from its own world transform.

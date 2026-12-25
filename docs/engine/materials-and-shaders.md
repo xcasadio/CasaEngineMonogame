@@ -1,7 +1,7 @@
 # Materials and shaders
 
 > **Status:** Implemented
-> **Verified against:** `b254d97dd`; the failed shader loads against `12d8f9b69` with the change that remembers them; the texture holds of the material preview against `0db646e96` with the change that releases them; the retry of a repaired or added shader against `54022f395` with the change that makes it; the reports of a missing reference and of an unreadable material (D4) against `c1abd55e7` + this change; the live reload of a recompiled project effect against `ed0d5c36c` with the change that makes it (not seen in the running editor)
+> **Verified against:** `b254d97dd`; the failed shader loads against `12d8f9b69` with the change that remembers them; the texture holds of the material preview against `0db646e96` with the change that releases them; the retry of a repaired or added shader against `54022f395` with the change that makes it; the reports of a missing reference and of an unreadable material (D4) against `c1abd55e7` + this change; the live reload of a recompiled project effect against `ed0d5c36c` with the change that makes it (not seen in the running editor); the removal of instanced rendering against `f98e3e462` + this change
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** Entry point of the material and shader system for a game developer: the three built-in material definitions, the `.material` asset and its keys, parent inheritance, queues and render states, shader and technique selection, per-instance and per-slot overrides, project effects, hot reload, limits and common errors. It links the detailed pages instead of repeating them.
 > **Code:** `CasaEngine/Framework/Materials/`, `CasaEngine/Framework/Rendering/Shaders/`, `CasaEngine/Framework/Assets/Loaders/MaterialAssetLoader.cs`, `EffectLoader.cs`, `CasaEngine.Shaders/`, `CasaEngine/Content/Shaders/`, `CasaEngine.Demos/Demos/MaterialDemo.cs`
@@ -20,7 +20,7 @@ This page is the entry point. The detailed pages are listed in [Links](#links): 
 - **Compiled material** (`CompiledMaterial`): a read-only snapshot of the resolved values, textures, render states, features and effective shader of one asset. `MaterialCompiler` produces it together with the runtime material.
 - **Render queue** (`RenderQueue`): `Opaque` 2000, `AlphaTest` 2500, `Transparent` 3000, `Overlay` 4000. Lower values draw first.
 - **Effect and technique**: a shader is a MonoGame `Effect` (`.fx` source built to bytecode). A technique is one named entry of the effect. The engine picks the technique from the draw features.
-- **Shader feature** (`ShaderFeature`): flags of a draw: `BasColorTexture`, `VertexColor`, `AlphaTest`, `Skinned`, `Instanced`, `NormalMap`, `Emissive`, `Transparent`, `Reflection`.
+- **Shader feature** (`ShaderFeature`): flags of a draw: `BasColorTexture`, `VertexColor`, `AlphaTest`, `Skinned`, `NormalMap`, `Emissive`, `Transparent`, `Reflection`.
 - **Per-instance override**: a `MaterialInstanceData` (authored) maps to a `MaterialPropertyBlock` (runtime) that rewrites a few shader parameters for one draw without touching the asset.
 
 ## Features
@@ -210,11 +210,11 @@ The editor opens a `.material` in a material inspector panel (`MaterialAssetInsp
 
 ### Technique selection
 
-For a draw, the engine computes the features from the compiled material (`ResolveMaterialFeatures`) and the mesh (`RenderFeatureResolver.AdjustToMesh`): `NormalMap` is dropped when the mesh has no tangents or is skinned; `Skinned`, `Instanced` and `VertexColor` are added when the draw requires them. Then:
+For a draw, the engine computes the features from the compiled material (`ResolveMaterialFeatures`) and the mesh (`RenderFeatureResolver.AdjustToMesh`): `NormalMap` is dropped when the mesh has no tangents or is skinned; `Skinned` and `VertexColor` are added when the draw requires them. Then:
 
 1. `EffectiveShaderResolver` gives the shader id: the `shader_asset_id` when set; otherwise `UnlitTexture` for the unlit family, `LitPbr` for lit-pbr, `LitForward` for lit-diffuse (the same effect, under another id, when the material reflects); a skinned draw takes the `skinEffect` techniques (linear blend or dual quaternion, Blinn-Phong or PBR).
-2. `ShaderVariantLibrary` turns the features into a canonical name: `Opaque`, `Opaque_Textured`, `AlphaTest`, `AlphaTest_Textured`, `Transparent`, `Transparent_Textured`, `Skinned`, `Skinned_Textured`, each with the optional suffixes `_VertexColor` and `_Instanced`. The built-in effects have an alias table from these names to their real technique names. An effect without aliases must define techniques with the canonical names.
-3. If the exact name is missing, the library tries, in order: without `Instanced`, then without `VertexColor`, then `Opaque_Textured` or `Opaque`, whatever the queue (`ShaderVariantLibrary.BuildTechniqueFallbackCandidates`). The last step drops `AlphaTest`, `Transparent` and `Skinned` with no warning (D20, question; see [the review](../audits/retrodoc-review-materials-and-shaders.md)). When no candidate exists it logs a warning and keeps the current technique.
+2. `ShaderVariantLibrary` turns the features into a canonical name: `Opaque`, `Opaque_Textured`, `AlphaTest`, `AlphaTest_Textured`, `Transparent`, `Transparent_Textured`, `Skinned`, `Skinned_Textured`, each with the optional suffix `_VertexColor`. The built-in effects have an alias table from these names to their real technique names. An effect without aliases must define techniques with the canonical names.
+3. If the exact name is missing, the library tries, in order: without `VertexColor`, then `Opaque_Textured` or `Opaque`, whatever the queue (`ShaderVariantLibrary.BuildTechniqueFallbackCandidates`). The last step drops `AlphaTest`, `Transparent` and `Skinned` with no warning (D20, question; see [the review](../audits/retrodoc-review-materials-and-shaders.md)). When no candidate exists it logs a warning and keeps the current technique.
 4. The material may then choose its own technique: `LitDiffuseMaterial` for a normal map, a reflection or a one-light scene (`LitForward_PixelLighting_*` names), `LitPbrMaterial` for a normal map or transparency (`LitPbr[_NormalMap][_AlphaTest|_Transparent]`), `UnlitTextureMaterial` (`Unlit_Textured` or `Unlit_Colored`, or the `LitForward*` names when the effect lacks them).
 
 [effect-file-inventory.md](effect-file-inventory.md) lists the built-in effects and the techniques of the effects that have a technique table there (it is not a complete list of technique names).
