@@ -20,6 +20,7 @@ internal sealed class ParticleForceField
         public readonly FloatCurve OverLifetime = force.OverLifetime;
         public readonly Vector3 LocalCenter = force.Center;
         public readonly Vector3 LocalAxis = Vector3.Normalize(force.Axis);
+        public readonly bool IsWorldDirection = force.Type == ParticleForceType.Directional && force.Space == ParticleSimulationSpace.World;
     }
 
     private readonly Placed[] _forces;
@@ -27,8 +28,14 @@ internal sealed class ParticleForceField
     private readonly Vector3[] _axes;
     private readonly float[] _strengths;
 
-    /// <summary>True when a force changes the velocity (attraction, vortex).</summary>
+    /// <summary>True when a force changes the velocity (attraction, vortex, directional).</summary>
     public bool HasAccelerations { get; }
+
+    /// <summary>True when a force pushes the particles in one direction (ADR-0464).</summary>
+    public bool HasDirections { get; }
+
+    /// <summary>True when one of these directions is in the axes of the world.</summary>
+    public bool HasWorldDirections { get; }
 
     /// <summary>True when a force moves the particles without changing their velocity (orbit, radial).</summary>
     public bool HasMotions { get; }
@@ -44,9 +51,11 @@ internal sealed class ParticleForceField
             _forces[index] = new Placed(forces[index]);
             _centers[index] = _forces[index].LocalCenter;
             _axes[index] = _forces[index].LocalAxis;
-            bool accelerates = _forces[index].Type is ParticleForceType.Attraction or ParticleForceType.Vortex;
+            bool accelerates = _forces[index].Type is not (ParticleForceType.Orbit or ParticleForceType.Radial);
             HasAccelerations |= accelerates;
             HasMotions |= !accelerates;
+            HasDirections |= _forces[index].Type == ParticleForceType.Directional;
+            HasWorldDirections |= _forces[index].IsWorldDirection;
         }
     }
 
@@ -59,10 +68,41 @@ internal sealed class ParticleForceField
         for (int index = 0; index < _forces.Length; index++)
         {
             ref readonly Placed force = ref _forces[index];
+            if (force.IsWorldDirection)
+            {
+                continue;
+            }
+
             _centers[index] = Vector3.Transform(force.LocalCenter, worldMatrix);
             _axes[index] = Vector3.Normalize(emissionRotation is { } rotation
                 ? Vector3.Transform(force.LocalAxis, rotation)
                 : FixedParticleEmitterRuntimeModules.RotateWithoutScale(force.LocalAxis, worldMatrix));
+        }
+    }
+
+    /// <summary>
+    /// Brings the directions of the world into the axes of a local-space emitter for the coming step. They are not normalized: the
+    /// matrix that draws the particles gives them back their length, whatever its scale and its mirror. An emitter flattened by a
+    /// scale of zero has no such direction, so the force does nothing.
+    /// </summary>
+    public void PlaceWorldDirections(Matrix worldMatrix)
+    {
+        var right = new Vector3(worldMatrix.M11, worldMatrix.M12, worldMatrix.M13);
+        var up = new Vector3(worldMatrix.M21, worldMatrix.M22, worldMatrix.M23);
+        var backward = new Vector3(worldMatrix.M31, worldMatrix.M32, worldMatrix.M33);
+        Vector3 acrossRight = Vector3.Cross(up, backward);
+        Vector3 acrossUp = Vector3.Cross(backward, right);
+        Vector3 acrossBackward = Vector3.Cross(right, up);
+        float volume = Vector3.Dot(right, acrossRight);
+        for (int index = 0; index < _forces.Length; index++)
+        {
+            ref readonly Placed force = ref _forces[index];
+            if (force.IsWorldDirection)
+            {
+                Vector3 axis = new Vector3(Vector3.Dot(force.LocalAxis, acrossRight), Vector3.Dot(force.LocalAxis, acrossUp),
+                    Vector3.Dot(force.LocalAxis, acrossBackward)) / volume;
+                _axes[index] = float.IsFinite(axis.X) && float.IsFinite(axis.Y) && float.IsFinite(axis.Z) ? axis : Vector3.Zero;
+            }
         }
     }
 
@@ -77,13 +117,19 @@ internal sealed class ParticleForceField
         }
     }
 
-    /// <summary>The acceleration of the attractions and the vortices at a position, over a part of the life of the particle.</summary>
+    /// <summary>The acceleration of the attractions, the vortices and the directional forces at a position, over a part of the life of the particle.</summary>
     public Vector3 GetAcceleration(int particleIndex, Vector3 position, float fromLife, float toLife)
     {
         Vector3 acceleration = Vector3.Zero;
         for (int index = 0; index < _forces.Length; index++)
         {
             ref readonly Placed force = ref _forces[index];
+            if (force.Type == ParticleForceType.Directional)
+            {
+                acceleration += _axes[index] * GetStrength(particleIndex, index, fromLife, toLife);
+                continue;
+            }
+
             if (force.Type is not (ParticleForceType.Attraction or ParticleForceType.Vortex))
             {
                 continue;
@@ -99,6 +145,26 @@ internal sealed class ParticleForceField
         }
 
         return acceleration;
+    }
+
+    /// <summary>
+    /// How much further than the exact motion a step goes under the directional forces, because it moves the particle by the velocity
+    /// it has at its end. Without this excess the position does not depend on the number of steps.
+    /// </summary>
+    public Vector3 GetDirectionalExcess(int particleIndex, float seconds, float fromLife, float toLife)
+    {
+        Vector3 excess = Vector3.Zero;
+        for (int index = 0; index < _forces.Length; index++)
+        {
+            ref readonly Placed force = ref _forces[index];
+            if (force.Type == ParticleForceType.Directional)
+            {
+                excess += _axes[index] * (_strengths[particleIndex * _forces.Length + index]
+                    * force.OverLifetime.RampAverage(fromLife, toLife) * seconds * seconds);
+            }
+        }
+
+        return excess;
     }
 
     /// <summary>The velocity the orbits and the radials give a particle at a position and an age: what <see cref="Move"/> adds, per second.</summary>

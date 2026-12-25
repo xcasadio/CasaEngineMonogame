@@ -48,6 +48,11 @@ Source : ADR-0464 ; `CasaEngine/Framework/Particles/Runtime/ParticleForceField.c
 - **WHEN** un parent a l'échelle (−1, 1, 1) et que la force pousse le long de X
 - **THEN** les particules sont poussées le long de −X du monde, à la même intensité
 
+#### Scenario: Forces dans des repères différents
+
+- **WHEN** un émetteur tourné a une force en `local` et une autre en `world`
+- **THEN** chacune pousse dans son repère et leurs déplacements s'ajoutent
+
 #### Scenario: Échelle nulle
 
 - **WHEN** un axe d'un émetteur `Local` a une échelle nulle et que `space` vaut `world`
@@ -63,6 +68,11 @@ Source : ADR-0464 ; `CasaEngine/Framework/Particles/Authoring/FloatCurve.cs`
 
 - **WHEN** une force de 10 m/s² agit pendant 1 s sur une particule immobile, à 15, 30 ou 60 pas par seconde
 - **THEN** la particule a parcouru 5 m dans les trois cas
+
+#### Scenario: Gravité et force directionnelle ensemble
+
+- **WHEN** un émetteur a une gravité et une force `directional`
+- **THEN** la gravité garde son intégration et la force ajoute son déplacement exact ; à valeurs égales, les deux ne donnent pas la même position à basse cadence
 
 #### Scenario: Courbe montante
 
@@ -85,6 +95,11 @@ Source : ADR-0464 ; ADR-0371
 Un `.particle` dont un émetteur a une force `directional` SHALL être écrit en version 9. Tout autre fichier MUST garder sa version et ses octets. `directional` dans une version inférieure, `space` sur un autre type, et `center` ou `from` sur une force `directional` SHALL être refusés avec leur chemin.
 
 Source : ADR-0464 ; `CasaEngine/Framework/Particles/Serialization/ParticleEffectAssetJsonSerializer.cs`
+
+#### Scenario: Direction nulle
+
+- **WHEN** une force `directional` a l'axe (0, 0, 0)
+- **THEN** la lecture et la validation la refusent, avec le chemin de la force
 
 #### Scenario: Ancien fichier
 

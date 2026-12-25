@@ -1,10 +1,10 @@
 # Tasks
 
-Aucun code avant l'accord du coordinateur sur ce changement. Tests ciblés par tâche ; chaque test nouveau échoue sans le code. La suite complète est lancée par le relecteur.
+Change approuvé par le coordinateur le 2026-12-25. Tests ciblés par tâche ; chaque test nouveau échoue sans le code. La suite complète est lancée par le relecteur.
 
 ## 1. Runtime
 
-- [ ] ⏳ 1.1 Force `directional`, repère, intégration exacte et format version 9. Validation : chaque scénario de la spec, en `Update` et en `Step`, en simulation `Local` et `World`, avec et sans `WorldEmissionRotation` ; moment de courbe contre une intégration fine ; identité au bit près sans la force ; octets inchangés pour chaque `.particle` de `Projects/` ; aucune allocation par pas ; coût mesuré avant et après. Build runtime. ADR-0464 `Proposed` dans le même commit.
+- [x] ✅ 1.1 Force `directional`, repère, intégration exacte et format version 9. Validation : chaque scénario de la spec, en `Update` et en `Step`, en simulation `Local` et `World`, avec et sans `WorldEmissionRotation` ; moment de courbe contre une intégration fine ; identité au bit près sans la force ; octets inchangés pour chaque `.particle` de `Projects/` ; aucune allocation par pas ; coût mesuré avant et après. Build runtime. ADR-0464 `Proposed` dans le même commit. Fait le 2026-12-25 : 1182 tests de particules réussis ; neuf mutations du code (runtime, format, éditeur) font chacune échouer au moins un test. Mesure (Debug, 1000 particules, un pas) : 0,43 ms sans force, 1,09 ms avec les quatre types d'avant, 1,21 ms avec une directionnelle de plus, aucune allocation. Direction nulle refusée avec son chemin ; gravité et force ensemble, et repères mélangés, testés.
 
 ## 2. Éditeur
 

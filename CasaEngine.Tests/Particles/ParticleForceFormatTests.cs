@@ -77,8 +77,8 @@ public sealed class ParticleForceFormatTests
     [Theory]
     [InlineData("version", "emitters[1].simulation.forces: requires particle version 8.")]
     [InlineData("array", "emitters[1].simulation.forces: expected an array of forces.")]
-    [InlineData("type", "emitters[1].simulation.forces[0].type: must be attraction, vortex, orbit, radial, but is \"spin\".")]
-    [InlineData("no type", "emitters[1].simulation.forces[0].type: must be attraction, vortex, orbit, radial, but is missing.")]
+    [InlineData("type", "emitters[1].simulation.forces[0].type: must be attraction, vortex, orbit, radial, directional, but is \"spin\".")]
+    [InlineData("no type", "emitters[1].simulation.forces[0].type: must be attraction, vortex, orbit, radial, directional, but is missing.")]
     [InlineData("center", "emitters[1].simulation.forces[0].center.y: expected a finite single-precision number.")]
     [InlineData("strength", "emitters[1].simulation.forces[0].strength.max: expected a finite single-precision number.")]
     [InlineData("range", "emitters[1].simulation.forces[0].strength: min must not be above max.")]
@@ -101,6 +101,60 @@ public sealed class ParticleForceFormatTests
             case "range": force["strength"]!["min"] = 2f; break;
             case "curve": force["over_lifetime"] = new JObject { ["keys"] = new JArray() }; break;
             case "from": force["from"] = "axis"; break;
+            case "axis": force["axis"] = new JObject { ["x"] = 0, ["y"] = 0, ["z"] = 0 }; break;
+        }
+
+        Assert.Equal(message, Assert.Throws<JsonSerializationException>(() => new ParticleEffectAsset().Load(node)).Message);
+    }
+
+    /// <summary>The directional force writes version 9, and only what it reads (ADR-0464).</summary>
+    [Theory]
+    [InlineData(ParticleSimulationSpace.Local, null)]
+    [InlineData(ParticleSimulationSpace.World, "world")]
+    public void ADirectionalForce_WritesVersion9_AndIsReadBack(ParticleSimulationSpace space, string? name)
+    {
+        JObject saved = Save(Asset(new ParticleForce { Type = ParticleForceType.Orbit, Center = Vector3.One }, new ParticleForce
+        {
+            Type = ParticleForceType.Directional, Center = Vector3.One, From = ParticleForceOrigin.Axis, Axis = new Vector3(0, 0, -2), Space = space,
+            Strength = new FloatRange(4f, 6f), OverLifetime = FloatCurve.EaseOut(),
+        }));
+        Assert.Equal(9, (int)saved["version"]!);
+        var node = (JObject)saved.SelectToken("emitters[1].simulation.forces[1]")!;
+        Assert.Equal(name == null ? new[] { "type", "axis", "strength", "over_lifetime" } : new[] { "type", "axis", "space", "strength", "over_lifetime" },
+            node.Properties().Select(property => property.Name));
+        Assert.Equal("directional", (string)node["type"]!);
+        Assert.Equal(name, (string?)node["space"]);
+
+        var loaded = new ParticleEffectAsset();
+        loaded.Load(saved);
+        ParticleForce force = loaded.Emitters[1].Simulation.Forces[1];
+        Assert.Equal((ParticleForceType.Directional, space, new Vector3(0, 0, -2), new FloatRange(4f, 6f)), (force.Type, force.Space, force.Axis, force.Strength));
+        Assert.Equal(FloatCurve.EaseOut().Keys, force.OverLifetime.Keys);
+        Assert.Empty(loaded.Validate());
+        Assert.True(JToken.DeepEquals(saved, Save(loaded)));
+
+        loaded.Emitters[1].Simulation.Forces.RemoveAt(1);
+        Assert.Equal(8, (int)Save(loaded)["version"]!);
+    }
+
+    [Theory]
+    [InlineData("version", "emitters[1].simulation.forces[0].type directional: requires particle version 9.")]
+    [InlineData("center", "emitters[1].simulation.forces[0].center: is not read by directional, which acts the same way everywhere.")]
+    [InlineData("from", "emitters[1].simulation.forces[0].from: is only read by attraction and radial; directional pushes along its axis.")]
+    [InlineData("space", "emitters[1].simulation.forces[0].space: must be local, world, but is \"camera\".")]
+    [InlineData("other type", "emitters[1].simulation.forces[0].space: is only read by directional; vortex is in the axes of the emitter.")]
+    [InlineData("axis", "emitters[1].simulation.forces[0] (directional) axis cannot be zero.")]
+    public void ABadDirectionalForce_IsRefusedWithItsPath(string change, string message)
+    {
+        JObject node = Save(Asset(new ParticleForce { Type = ParticleForceType.Directional, Space = ParticleSimulationSpace.World }));
+        JToken force = node.SelectToken("emitters[1].simulation.forces[0]")!;
+        switch (change)
+        {
+            case "version": node["version"] = 8; break;
+            case "center": force["center"] = new JObject { ["x"] = 0, ["y"] = 0, ["z"] = 0 }; break;
+            case "from": force["from"] = "axis"; break;
+            case "space": force["space"] = "camera"; break;
+            case "other type": force["type"] = "vortex"; break;
             case "axis": force["axis"] = new JObject { ["x"] = 0, ["y"] = 0, ["z"] = 0 }; break;
         }
 

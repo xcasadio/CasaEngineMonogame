@@ -31,7 +31,11 @@ public static class ParticleEffectAssetJsonSerializer
         node["type"] = nameof(ParticleEffectAsset);
         var subEmitterTargets = GetSubEmitterTargets(asset);
         int version = ParticleEffectAsset.LegacyWriteVersion;
-        if (asset.Emitters.Exists(UsesMotionModules))
+        if (asset.Emitters.Exists(static emitter => emitter.Simulation.Forces.Exists(static force => force.Type == ParticleForceType.Directional)))
+        {
+            version = ParticleEffectAsset.DirectionalForceVersion;
+        }
+        else if (asset.Emitters.Exists(UsesMotionModules))
         {
             version = ParticleEffectAsset.MotionModulesVersion;
         }
@@ -657,13 +661,18 @@ public static class ParticleEffectAssetJsonSerializer
     private static JObject SaveForce(ParticleForce force)
     {
         var node = new JObject { ["type"] = force.Type.ToString().ToLowerInvariant() };
-        if (force.Center != Vector3.Zero)
+        bool isDirectional = force.Type == ParticleForceType.Directional;
+        if (!isDirectional && force.Center != Vector3.Zero)
         {
             node["center"] = SaveVector3(force.Center);
         }
         if (force.Axis != Vector3.Up)
         {
             node["axis"] = SaveVector3(force.Axis);
+        }
+        if (isDirectional && force.Space != ParticleSimulationSpace.Local)
+        {
+            node["space"] = force.Space.ToString().ToLowerInvariant();
         }
         if (force.ReadsFrom && force.From != ParticleForceOrigin.Point)
         {
@@ -693,9 +702,20 @@ public static class ParticleEffectAssetJsonSerializer
                 throw new JsonSerializationException($"{forcePath}: expected an object.");
             }
 
+            ParticleForceType type = ReadName(node["type"], $"{forcePath}.type", ForceTypeNames);
+            bool isDirectional = type == ParticleForceType.Directional;
+            if (isDirectional && version < ParticleEffectAsset.DirectionalForceVersion)
+            {
+                throw new JsonSerializationException($"{forcePath}.type directional: requires particle version {ParticleEffectAsset.DirectionalForceVersion}.");
+            }
+            if (isDirectional && node["center"] != null)
+            {
+                throw new JsonSerializationException($"{forcePath}.center: is not read by directional, which acts the same way everywhere.");
+            }
+
             var force = new ParticleForce
             {
-                Type = ReadName(node["type"], $"{forcePath}.type", ForceTypeNames),
+                Type = type,
                 Center = node["center"] is { } center ? ReadFiniteVector3(center, $"{forcePath}.center") : Vector3.Zero,
                 Axis = node["axis"] is { } axis ? ReadFiniteVector3(axis, $"{forcePath}.axis") : Vector3.Up,
                 Strength = ReadFiniteRange(node["strength"], $"{forcePath}.strength"),
@@ -704,9 +724,17 @@ public static class ParticleEffectAssetJsonSerializer
             {
                 if (!force.ReadsFrom)
                 {
-                    throw new JsonSerializationException($"{forcePath}.from: is only read by attraction and radial; {node["type"]} turns around its axis.");
+                    throw new JsonSerializationException($"{forcePath}.from: is only read by attraction and radial; {node["type"]} {(isDirectional ? "pushes along" : "turns around")} its axis.");
                 }
                 force.From = ReadName(from, $"{forcePath}.from", ForceOriginNames);
+            }
+            if (node["space"] is { } space)
+            {
+                if (!isDirectional)
+                {
+                    throw new JsonSerializationException($"{forcePath}.space: is only read by directional; {node["type"]} is in the axes of the emitter.");
+                }
+                force.Space = ReadName(space, $"{forcePath}.space", ForceSpaceNames);
             }
             if (node["over_lifetime"] is { } curve)
             {
@@ -720,6 +748,12 @@ public static class ParticleEffectAssetJsonSerializer
     {
         ("attraction", ParticleForceType.Attraction), ("vortex", ParticleForceType.Vortex),
         ("orbit", ParticleForceType.Orbit), ("radial", ParticleForceType.Radial),
+        ("directional", ParticleForceType.Directional),
+    };
+
+    private static readonly (string Name, ParticleSimulationSpace Value)[] ForceSpaceNames =
+    {
+        ("local", ParticleSimulationSpace.Local), ("world", ParticleSimulationSpace.World),
     };
 
     private static readonly (string Name, ParticleForceOrigin Value)[] ForceOriginNames =
