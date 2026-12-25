@@ -1,7 +1,7 @@
 # Application and game loop
 
 > **Status:** Implemented
-> **Verified against:** `1e22b3597`; a world given after a name against `7ce579df5` + this change; draw errors against `e249e3dc2` + this change
+> **Verified against:** `1e22b3597`; a world given after a name against `7ce579df5` + this change; draw errors and an unknown world name against `e249e3dc2` + this change
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How a CasaEngine game starts, which project file and settings it reads, what happens in one frame, how a world is loaded, replaced, put to sleep and resumed, which execution policy decides what runs, how the gameplay DLL and its plugin are loaded, and how the log works.
 > **Code:** `CasaEngine/Framework/Application/CasaEngineGame.cs`, `CasaEngine/Framework/Application/GameManager.cs`, `CasaEngine/Framework/Application/GameplayExecutionPolicy.cs`, `CasaEngine/Framework/Application/EngineRuntimeContext.cs`, `CasaEngine/Framework/Application/GameSettings.cs`, `CasaEngine/Framework/Application/LoadTimeDiscard.cs`, `CasaEngine/Framework/Application/ComponentOrder.cs`, `CasaEngine/Framework/Application/DefaultRuntimeViewBootstrapper.cs`, `CasaEngine/Framework/Configuration/Project/ProjectSettings.cs`, `CasaEngine/Framework/Configuration/Project/ProjectSettingsHelper.cs`, `CasaEngine/Engine/Plugins/AssemblyManager.cs`, `CasaEngine/Engine/Plugins/IPlugin.cs`, `CasaEngine/Engine/Plugins/ScriptAssemblyHost.cs`, `CasaEngine/Engine/Environment/EngineEnvironment.cs`, `CasaEngine/Core/Logging/`, `CasaEngine.Launcher/Program.cs`
@@ -321,7 +321,6 @@ The editor hosts a game of its own: `HostedEditorGameAdapter` (a `CasaEngineGame
 
 - **A world given by instance and then replaced by a name is cleared.** `SetWorldToLoad(B)` makes B current at once, so after `SetWorldToLoad("a.world")` the next update clears B like any current world replaced by name, although B was never loaded. In the other order the name is forgotten and only B loads (the last request wins).
 - **`SetWorldToLoad(World)` changes `CurrentWorld` during the call**, although `ResumeWorld` and ADR-0293 describe the change as deferred. The new world has not received `LoadContent` when `CurrentWorld` already returns it. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D2.
-- **An unknown world name clears the current world before the error, and the error repeats.** `UpdateWorld` calls `Clear()` on the current world, then throws; the name stays pending, so the next `UpdateWorld` throws again. `Update` does not catch it. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D3.
 - `SetWorldToLoad(World)` accepts null and fails one frame later with a `NullReferenceException`. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D17.
 - `GameManager.EndLoadContent` and `GameManager.UpdateWorld` read `FirstWorldLoaded` and `FirstScreenName` from the static `GameSettings.ProjectSettings`, while the game loads the project into its `RuntimeContext`. They are the same object when the host passes `GameSettings.CreateRuntimeContext()`, as the launcher does. With another `ProjectSettings` in the context, `EndLoadContent` fails with "FirstWorldLoaded is undefined". See [the review](../audits/retrodoc-review-application-and-game-loop.md), D8.
 - In a game, `Draw` catches every exception and logs each error once, told apart by type and message; a play session of the editor lets the exception out and stops Play (`GameplayExecutionPolicy.PropagatesDrawExceptions`, ADR-0481). `Update` catches nothing.
@@ -359,7 +358,7 @@ The behaviour of MonoGame itself was not read: what it does with an exception th
 | Message or symptom | Cause | Site |
 |---|---|---|
 | `FirstWorldLoaded is undefined` (`InvalidOperationException`) | Empty `FirstWorldLoaded`, under a policy that does not manage views externally, with no current world | `GameManager.EndLoadContent` |
-| `World not found in the asset catalog: '<name>'` | `SetWorldToLoad(string)` with a name the catalog does not know; also clears the current world (D3) | `GameManager.UpdateWorld` |
+| `World not found in the asset catalog: '<name>'` | `SetWorldToLoad(string)` with a name the catalog does not know; the current world is kept and the name is forgotten | `GameManager.UpdateWorld` |
 | `The current world '<name>' is asleep and would be cleared ...` | `SetWorldToLoad(string)` while the current world sleeps | `GameManager.SetWorldToLoad(string)` |
 | `The world '<name>' is a demo world (demo_world): the game does not load it ...` | A world flagged `demo_world` requested under `Runtime`; an error is logged when another world is current, an exception is thrown when none is | `GameManager.RefuseDemoWorld` |
 | `First screen '<name>' needs an active view that hosts a UI, and there is none.` | `FirstScreenName` is set but no view hosts a UI | `GameManager.OpenFirstScreen` |

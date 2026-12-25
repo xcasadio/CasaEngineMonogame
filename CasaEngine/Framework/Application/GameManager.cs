@@ -329,21 +329,21 @@ public class GameManager
             }
             else
             {
-                if (_currentWorld != null)
-                {
-                    _currentWorld.Clear();
-                }
-
                 // GetByFileName returns null for an unknown file name (AssetCatalog.GetByFileName), so a
                 // world path that is not in the catalog used to surface as a NullReferenceException on
                 // assetInfo.Id, one frame after whoever asked for the load - with nothing naming the path.
                 // Gameplay code can request a world by name (SetWorldToLoad(string)), so the caller needs
                 // to be told which path failed. Same exception shape EndLoadContent already uses for an
-                // undefined FirstWorldLoaded.
+                // undefined FirstWorldLoaded. Looked up before the current world is cleared, which stays as it is,
+                // and the name is forgotten so that the next update does not fail on it again.
                 if (assetInfo == null)
                 {
-                    throw new InvalidOperationException($"World not found in the asset catalog: '{_worldToLoad}'");
+                    string unknownWorld = _worldToLoad;
+                    _worldToLoad = null;
+                    throw new InvalidOperationException($"World not found in the asset catalog: '{unknownWorld}'");
                 }
+
+                _currentWorld?.Clear();
 
                 SetCurrentWorld(WorldSourceOverride?.Invoke(assetInfo)
                     ?? _game.AssetContentManager.LoadCopy<Scene.World.World>(assetInfo.Id));

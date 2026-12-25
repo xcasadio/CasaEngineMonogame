@@ -39,6 +39,23 @@ public class GameManagerWorldLoadTests
         Assert.Null(gameManager.CurrentWorld);
     }
 
+    [Fact]
+    public void UpdateWorld_WithAnUnknownName_KeepsTheCurrentWorld_AndForgetsTheName()
+    {
+        var rig = new HeadlessGameRig();
+        var world = HeadlessGameRig.NewWorld("played", "camera");
+        rig.Manager.SetWorldToLoad(world);
+        rig.UpdateWorld();
+        rig.Manager.SetWorldToLoad(@"Maps\No Such Zone\No Such Map-4242.world");
+
+        Assert.Throws<InvalidOperationException>(() => rig.UpdateWorld());
+
+        Assert.Same(world, rig.Manager.CurrentWorld);
+        Assert.NotEmpty(world.Entities);
+        Assert.Null(rig.Manager.PendingWorldToLoad);
+        rig.UpdateWorld();
+    }
+
     private static readonly Guid PendingId = Guid.Parse("33333333-3333-3333-3333-333333333333");
     private static readonly Guid HeldId = Guid.Parse("44444444-4444-4444-4444-444444444444");
 
