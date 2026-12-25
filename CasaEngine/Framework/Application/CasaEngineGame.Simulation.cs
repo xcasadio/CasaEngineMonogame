@@ -17,6 +17,26 @@ public partial class CasaEngineGame
         SimulationClock.DropFrameTime();
     }
 
+    /// <summary>True for the surface of a view of the game or of its window interface: not of a view of the editor.</summary>
+    internal bool IsGameSurface(IRenderSurface surface)
+    {
+        if (ReferenceEquals(surface, _windowUISurface))
+        {
+            return true;
+        }
+
+        var views = GameManager?.GameViews;
+        for (int i = 0; i < (views?.Count ?? 0); i++)
+        {
+            if (ReferenceEquals(views[i].Surface, surface))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>A view of the editor keeps its interface while the game is paused.</summary>
     private bool IsGameWorld(Scene.World.World world)
     {

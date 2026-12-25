@@ -145,6 +145,14 @@ public class GamePad
         Microsoft.Xna.Framework.Input.GamePad.SetVibration(_playerIndex, leftMotor, rightMotor);
     }
 
+    /// <summary>An update that reads nothing: nothing is just pressed, what is held stays held.</summary>
+    internal void Replay()
+    {
+        _previousState = _currentState;
+        // The raw state keeps what was read, or the filtered state: the device is not read now.
+        _isRawStateRead = true;
+    }
+
     internal void Update(IGamePadStateProvider gamePadStateProvider)
     {
         _previousState = _currentState;

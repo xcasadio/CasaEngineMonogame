@@ -61,6 +61,15 @@ public class GamePadManager
         return GamePadState(index).IsConnected;
     }
 
+    /// <summary>An update of the four pads that reads nothing (<see cref="GamePad.Replay"/>).</summary>
+    internal void Replay()
+    {
+        _gamePad1.Replay();
+        _gamePad2.Replay();
+        _gamePad3.Replay();
+        _gamePad4.Replay();
+    }
+
     public void Update(IGamePadStateProvider gamePadStateProvider, float elapsedTime)
     {
         _gamePad1.Update(gamePadStateProvider);

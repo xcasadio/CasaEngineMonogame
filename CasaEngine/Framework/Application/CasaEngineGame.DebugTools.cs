@@ -9,6 +9,9 @@ public partial class CasaEngineGame
     /// <summary>The debug tools of this game. Those a game adds during a session leave with it.</summary>
     public DebugToolRegistry DebugTools => _debugTools ??= CreateDebugTools();
 
+    /// <summary>What the debug tools take from the game this frame; the input component and the view interfaces read it.</summary>
+    internal DebugInputCapture DebugInputCapture { get; set; }
+
     private DebugToolRegistry CreateDebugTools()
     {
         var registry = new DebugToolRegistry();
