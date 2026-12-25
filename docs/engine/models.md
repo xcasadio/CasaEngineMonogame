@@ -1,7 +1,7 @@
 # Static and skinned 3D models
 
 > **Status:** Implemented
-> **Verified against:** `b254d97dd`
+> **Verified against:** `e249e3dc2`
 > **Verification:** code, build, tests, demo, editor, manual check missing
 > **Summary:** Entry point of the 3D model system: the `.staticModel` asset and its `StaticModelComponent` (a generated hierarchy of sub-mesh components, material slots and slot overrides), the `.model` asset and its `SkinnedMeshComponent` (a glTF rigged model, a skeleton and clips), how glTF files are read, the skinning modes, and how the two mesh renderers draw them.
 > **Code:** `CasaEngine/Framework/Rendering/Models/`, `CasaEngine/Framework/Scene/Entities/Components/` (`StaticModelComponent.cs`, `StaticModelSubMeshComponent.cs`, `SkinnedMeshComponent.cs`, `ArrowComponent.cs`), `CasaEngine/Framework/Assets/Animations/` (`GltfRiggedModelReader.cs`, `GltfRiggedMaterialReader.cs`, `SkinnedMeshAsset.cs`), `CasaEngine/Framework/Assets/Loaders/ModelLoader.cs`, `CasaEngine/Framework/Materials/Runtime/MaterialSlotOverride.cs`, `CasaEngine/Framework/Rendering/` (`SkinningMode.cs`, `SkinningModeSelection.cs`, `SkinningModeSelectionResolver.cs`), `CasaEngine/Framework/Application/Components/` (`StaticMeshRendererComponent.cs`, `SkinnedMeshRendererComponent.cs`), `CasaEngine/Content/Shaders/skinEffect.fx`
@@ -93,11 +93,11 @@ The skeleton and clip ids are applied only when the skeleton id and at least one
 | Component | Keys written | Keys read and not written |
 | --- | --- | --- |
 | `StaticModelComponent` | `static_model_asset_id`, `cast_shadows`, `receive_shadows`, `material_slot_overrides` (only when not empty) | none |
-| `SkinnedMeshComponent` | `skinned_mesh_id`, `cast_shadows`, `receive_shadows` | `skinning_mode_selection` (an integer or the name of the value) |
+| `SkinnedMeshComponent` | `skinned_mesh_id`, `cast_shadows`, `receive_shadows`, `skinning_mode_selection` (the name of the value, only when it is not `RiggedModelDefault`; an integer is read too) | none |
 
 The sub-mesh children of a `StaticModelComponent` are not saved (`IsGeneratedFromModel`); they are rebuilt from the model at load. An override entry in `material_slot_overrides` is `{ "slot_name": "Mesh", "slot_index": 0, "material_asset_id": "<guid>" }` in `Projects/WalkMeshSample/WalkMeshWorld.world`, with an optional `material_instance` block for property overrides (the older key `property_overrides` is also read, `MaterialSlotOverrideJsonSerializer`).
 
-`SkinnedMeshComponent.Load` reads `skinning_mode_selection`, but the editor serializer (`SaveSkinnedMeshComponent`) never writes it, and no world or entity file of the repository contains it: a skinning mode chosen in the editor is not saved. See [the review](../audits/retrodoc-review-models.md) (D16).
+`SkinnedMeshComponent.Load` reads `skinning_mode_selection`, and the editor serializer (`SaveSkinnedMeshComponent`) writes it only when the choice differs from `RiggedModelDefault`, so a component that keeps the default is saved as before.
 
 ## Required components
 

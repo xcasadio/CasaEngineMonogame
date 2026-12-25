@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Assets.Sprites;
 using CasaEngine.Framework.Audio.Mixing;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
@@ -1032,6 +1033,12 @@ internal static class EditorEntityJsonSerializer
         SaveMeshRenderLayer(component.RenderLayer, component.BackgroundPriority, node);
         // The id of the SkinnedMesh asset (.model), read back by SkinnedMeshComponent.Load; not the id of its rigged model.
         node.Add("skinned_mesh_id", component.SkinnedMeshAssetId);
+        // Written only when it differs from the rigged model's mode, so a component that keeps it is saved as before.
+        if (component.SkinningModeSelection != SkinningModeSelection.RiggedModelDefault)
+        {
+            node.Add("skinning_mode_selection", component.SkinningModeSelection.ToString());
+        }
+
         // Written only when set (ADR-0425), so a component without flipbooks is saved as before.
         SkinnedMeshTextureFlipbookJsonSerializer.Save(component, node);
     }
