@@ -3,6 +3,7 @@ using CasaEngine.Framework.Materials.Runtime;
 using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Rendering;
 using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Rendering.Shaders;
 using CasaEngine.Framework.Scene.Entities;
@@ -37,6 +38,7 @@ public class RenderDebugFamiliesGpuTests
         Particles = 8,
         Interface = 16,
         All = Sky | Opaque | Transparent | Particles | Interface,
+        BackgroundMesh = 32,
     }
 
     [GpuTheory]
@@ -61,6 +63,85 @@ public class RenderDebugFamiliesGpuTests
             Color[] without = scene.Draw(Parts.All & ~part);
             Assert.NotEqual(everything, without);
             Assert.Equal(without, hidden);
+        });
+    }
+
+    // The three other ways a sky is drawn, beside the sky of the view pipeline above.
+    [GpuFact]
+    public void AHiddenSky_HidesTheBackgroundMeshes()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scene = new Scene();
+            Color[] without = scene.Draw(Parts.None);
+            Color[] with = scene.Draw(Parts.BackgroundMesh);
+            scene.View.DebugState = new RenderDebugState { HideSky = true };
+
+            Assert.NotEqual(without, with);
+            Assert.Equal(without, scene.Draw(Parts.BackgroundMesh));
+        });
+    }
+
+    [GpuFact]
+    public void AHiddenSky_HidesTheCubemapOfTheEnvironment()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scene = new Scene();
+            Color[] without = scene.Draw(Parts.None);
+            var device = GpuDeviceHost.Instance.Game.GraphicsDevice;
+            using var cube = new TextureCube(device, 4, false, SurfaceFormat.Color);
+            var red = Enumerable.Repeat(Color.Red, 16).ToArray();
+            foreach (var face in Enum.GetValues<CubeMapFace>())
+            {
+                cube.SetData(face, red);
+            }
+
+            var environment = scene.View.World.EnvironmentSettings;
+            environment.BackgroundMode = EnvironmentBackgroundMode.Environment;
+            environment.BackgroundCubemap = cube;
+            environment.MarkDirty();
+            Color[] with = scene.Draw(Parts.None);
+            scene.View.DebugState = new RenderDebugState { HideSky = true };
+
+            Assert.NotEqual(without, with);
+            Assert.Equal(without, scene.Draw(Parts.None));
+        });
+    }
+
+    [GpuFact]
+    public void AHiddenSky_HidesThePictureOfTheViewBackground()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var game = GpuDeviceHost.Instance.Game;
+            var device = game.GraphicsDevice;
+            using var background = new ViewBackgroundRendererComponent(game);
+            background.UseEffect(game.Content.Load<Effect>(BuiltInShaderCatalog.SpriteBatchContentName).Clone());
+            using var picture = new Texture2D(device, 1, 1);
+            picture.SetData(new[] { Color.Red });
+            using var target = new RenderTarget2D(device, 8, 8);
+            var pixels = new Color[64];
+            try
+            {
+                device.SetRenderTarget(target);
+                device.Clear(Color.Black);
+                background.Submit(picture, Color.White);
+                background.Flush(new RenderFrame { DebugState = new RenderDebugState { HideSky = true } });
+                Assert.False(background.DrewBackground);
+
+                background.Submit(picture, Color.White);
+                background.Flush(new RenderFrame());
+                Assert.True(background.DrewBackground);
+            }
+            finally
+            {
+                device.SetRenderTarget(null);
+                game.Components.Remove(background);
+            }
+
+            target.GetData(pixels);
+            Assert.Equal(Color.Red, pixels[36]);
         });
     }
 
@@ -259,6 +340,11 @@ public class RenderDebugFamiliesGpuTests
                 });
             }
 
+            if (parts.HasFlag(Parts.BackgroundMesh))
+            {
+                Submit(Vector3.Zero, opacity: 1f, layer: MeshRenderLayer.Background);
+            }
+
             _pipeline.Render(new[] { View });
 
             _game.GraphicsDevice.SetRenderTarget(null);
@@ -300,10 +386,11 @@ public class RenderDebugFamiliesGpuTests
             _pool.Dispose();
         }
 
-        private void Submit(Vector3 position, float opacity, RiggedMaterialBlendMode? blendMode = null)
+        private void Submit(
+            Vector3 position, float opacity, RiggedMaterialBlendMode? blendMode = null, MeshRenderLayer layer = MeshRenderLayer.Default)
             => _skinned.AddMesh(_rig, Matrix.CreateTranslation(position), _pose,
                 SkinningModeSelection.LinearBlend, true, true, null, null, Vector3.One, 0f, blendMode, opacity,
-                Vector3.One, 0f, SkinnedBlendLayering.AllLayers, false, MeshRenderLayer.Default, 0, SkinnedDissolve.None, 0f);
+                Vector3.One, 0f, SkinnedBlendLayering.AllLayers, false, layer, 0, SkinnedDissolve.None, 0f);
 
         private static StaticModelMesh Quad(GraphicsDevice device, MaterialBase material)
         {

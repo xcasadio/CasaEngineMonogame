@@ -1,4 +1,6 @@
 using System.Text.Json;
+using CasaEngine.Framework.DebugTools;
+using CasaEngine.Framework.UI;
 using CasaEngine.Editor.Remote.Protocol;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.DebugTools.Internal;
@@ -96,6 +98,75 @@ public sealed class GameCaptureGpuTests
 
     private static (RenderTargetBinding[] Targets, Viewport Viewport, BlendState, DepthStencilState, RasterizerState, Rectangle) State(GraphicsDevice device)
         => (device.GetRenderTargets(), device.Viewport, device.BlendState, device.DepthStencilState, device.RasterizerState, device.ScissorRectangle);
+
+    /// <summary>A window interface that fills the top left corner.</summary>
+    private sealed class CornerWindowUI(SpriteBatch spriteBatch, Texture2D pixel) : IUIViewRuntime
+    {
+        public bool IsPointerOverUI => false;
+        public bool IsPointerCaptured => false;
+        public bool IsKeyboardCaptured => false;
+        public UIViewInputState InputState => new(false, false, false, false);
+        public bool HasModalInput => false;
+        public UIViewMetrics Metrics => default;
+
+        public void Draw()
+        {
+            spriteBatch.Begin();
+            spriteBatch.Draw(pixel, new Rectangle(0, 0, MarkSize, MarkSize), Color.Lime);
+            spriteBatch.End();
+        }
+
+        public void Update(GameTime gameTime) { }
+        public void UpdateMetrics(UIViewMetrics metrics) { }
+        public void PushScreen(IUIScreen screen) { }
+        public IUIScreen PopScreen() => null!;
+        public void RemoveScreen(IUIScreen screen) { }
+        public void Dispose() { }
+    }
+
+    [GpuFact]
+    public void TheWindowInterface_IsHiddenWithTheInterfaceFamily()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var device = GpuDeviceHost.Instance.GraphicsDevice;
+            var previousShared = RenderTargetPool.Shared;
+            using var pool = new RenderTargetPool(device);
+            RenderTargetPool.Shared = pool;
+            using var spriteBatch = new SpriteBatch(device);
+            using var pixel = new Texture2D(device, 1, 1);
+            pixel.SetData(new[] { Color.White });
+            using var pipeline = new RenderPipeline(device, Array.Empty<IViewFlushableRenderer>(), spriteBatch);
+            var rig = new HeadlessGameRig(GameplayExecutionPolicies.Runtime);
+            try
+            {
+                rig.Game.Services.AddService(typeof(IGraphicsDeviceService), new DeviceService(device));
+                rig.Set(typeof(CasaEngineGame), "_renderPipeline", pipeline);
+                rig.Game.SetWindowUI(new CornerWindowUI(spriteBatch, pixel), new BackBufferSurface(new Rectangle(0, 0, 640, 360)));
+                var tools = rig.Game.DebugTools;
+                tools.IsEnabled = true;
+                var corner = new Color[1];
+                var at = new Rectangle(1, 1, 1, 1);
+
+                rig.Draw();
+                device.GetBackBufferData(at, corner, 0, 1);
+                Assert.Equal(Color.Lime, corner[0]);
+
+                Assert.True(tools.TryFind("render.interface", out var family));
+                Assert.True(tools.TrySet(family, DebugToolValue.Toggle(false)).Succeeded);
+                device.Clear(Color.Black);
+                rig.Draw();
+                device.GetBackBufferData(at, corner, 0, 1);
+                Assert.NotEqual(Color.Lime, corner[0]);
+            }
+            finally
+            {
+                rig.Game.DebugTools.IsEnabled = false;
+                RenderTargetPool.Shared = previousShared;
+                device.SetRenderTarget(null);
+            }
+        });
+    }
 
     [GpuFact]
     public void TheCapture_IsTheBackBuffer_WithTheMenuOnlyWhenAsked_AndLeavesTheDeviceAsItWas()

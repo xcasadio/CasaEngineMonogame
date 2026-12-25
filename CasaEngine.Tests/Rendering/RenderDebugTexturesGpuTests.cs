@@ -1,4 +1,7 @@
+using CasaEngine.Framework.DebugTools;
+using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Application.Components;
+using CasaEngine.Framework.DebugTools.Internal;
 using CasaEngine.Framework.Assets.Loaders;
 using CasaEngine.Framework.Materials.Runtime;
 using CasaEngine.Framework.Rendering;
@@ -6,6 +9,7 @@ using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Rendering.Shaders;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
+using CasaEngine.Tests.Application;
 using CasaEngine.Tests.UI.Backend;
 using CasaEngine.Tests.Video;
 using Microsoft.Xna.Framework;
@@ -131,6 +135,79 @@ public class RenderDebugTexturesGpuTests
 
             Assert.Equal(ordinary, scene.Draw());
             scene.View.DebugState.Clear();
+        });
+    }
+
+    [GpuFact]
+    public void MakingACopy_LeavesTheStateOfTheDeviceAsItWas()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scene = new Scene(cutOut: true);
+            var state = new RenderDebugState { Mode = DebugRenderMode.NoTexture };
+            scene.View.DebugState = state;
+            scene.Draw();
+            scene.View.DebugState = null;
+            var device = GpuDeviceHost.Instance.Game.GraphicsDevice;
+            using var target = new RenderTarget2D(device, 16, 16);
+            device.SetRenderTarget(target);
+            device.BlendState = BlendState.Additive;
+            device.DepthStencilState = DepthStencilState.DepthRead;
+            device.RasterizerState = RasterizerState.CullClockwise;
+            device.SamplerStates[0] = SamplerState.LinearWrap;
+            var viewport = device.Viewport;
+
+            state.WhiteCopies.Make(device, state.ViewShader, 2);
+
+            Assert.Equal(1, state.WhiteCopies.TextureCount);
+            Assert.Same(target, device.GetRenderTargets().Single().RenderTarget);
+            Assert.Same(BlendState.Additive, device.BlendState);
+            Assert.Same(DepthStencilState.DepthRead, device.DepthStencilState);
+            Assert.Same(RasterizerState.CullClockwise, device.RasterizerState);
+            Assert.Same(SamplerState.LinearWrap, device.SamplerStates[0]);
+            Assert.Equal(viewport.Bounds, device.Viewport.Bounds);
+            device.SetRenderTarget(null);
+            state.Clear();
+        });
+    }
+
+    // A depth written by the nearer layer would reject the farther one.
+    [GpuFact]
+    public void Overdraw_CountsTheLayersBehind()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scene = new Scene();
+            scene.View.DebugState = new RenderDebugState { Mode = DebugRenderMode.Overdraw };
+
+            Color[] one = scene.Draw();
+            Color[] two = scene.Draw(2, depthStep: 0.3f);
+
+            int left = Size / 2 * Size + 38;
+            int right = Size / 2 * Size + 89;
+            Assert.True(two[left].R > one[left].R + 20, $"static: {two[left].R} after {one[left].R}");
+            Assert.True(two[right].R > one[right].R + 20, $"skinned: {two[right].R} after {one[right].R}");
+        });
+    }
+
+    [GpuFact]
+    public void ChangingTheViewWithTheTool_ReleasesTheCopies()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var rig = new HeadlessGameRig(GameplayExecutionPolicies.Runtime);
+            var tools = new DebugToolRegistry();
+            var render = new RenderDebugTools(rig.Game);
+            render.Register(tools);
+            Assert.True(tools.TryFind("render.view", out var view));
+            Assert.True(tools.TrySet(view, DebugToolValue.Choice((int)DebugRenderMode.NoTexture)).Succeeded);
+            var copies = render.State.WhiteCopies;
+            copies.White(GpuDeviceHost.Instance.Game.GraphicsDevice);
+            Assert.Equal(1, copies.TextureCount);
+
+            Assert.True(tools.TrySet(view, DebugToolValue.Choice((int)DebugRenderMode.Normal)).Succeeded);
+
+            Assert.Equal(0, copies.TextureCount);
         });
     }
 
@@ -306,13 +383,13 @@ public class RenderDebugTexturesGpuTests
 
         public LitDiffuseMaterial SkinnedMaterial { get; }
 
-        public Color[] Draw(int layers = 1)
+        public Color[] Draw(int layers = 1, float depthStep = 0f)
         {
             for (int i = 0; i < layers; i++)
             {
-                _static.AddMesh(_quad, Matrix.CreateTranslation(-1.1f, 0f, 0f), Matrix.Identity);
-                _skinned.AddMesh(_rig, Matrix.CreateTranslation(1.1f, 0f, 0f), _pose, SkinningModeSelection.LinearBlend, false, false,
-                    SkinnedMaterial);
+                _static.AddMesh(_quad, Matrix.CreateTranslation(-1.1f, 0f, -i * depthStep), Matrix.Identity);
+                _skinned.AddMesh(_rig, Matrix.CreateTranslation(1.1f, 0f, -i * depthStep), _pose, SkinningModeSelection.LinearBlend, false,
+                    false, SkinnedMaterial);
             }
 
             return DrawNothing();

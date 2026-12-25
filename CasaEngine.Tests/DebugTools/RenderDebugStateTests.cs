@@ -152,6 +152,26 @@ public sealed class RenderDebugStateTests
     }
 
     [Fact]
+    public void UnderTheEditorOutsidePlay_ThePreviewsAreLeftAlone()
+    {
+        var rig = new HeadlessGameRig(GameplayExecutionPolicies.EditorPreview);
+        rig.Manager.SetWorldToLoad(HeadlessGameRig.NewWorld("Edited", "Camera"));
+        rig.UpdateWorld();
+        rig.Update();
+        var preview = HeadlessGameRig.NewView("Preview");
+        preview.World = HeadlessGameRig.NewWorld("Preview", "Camera");
+        rig.Manager.ViewManager.Add(preview);
+        var tools = rig.Game.DebugTools;
+        tools.IsEnabled = true;
+        Assert.True(tools.TryFind("render.view", out var view));
+
+        Assert.True(tools.TrySet(view, DebugToolValue.Choice(1)).Succeeded);
+        rig.Game.UpdateDebugTools(default, default);
+
+        Assert.Null(preview.DebugState);
+    }
+
+    [Fact]
     public void TheFreeze_IsLiftedWhenTheWorldChanges()
     {
         Set("camera.free", DebugToolValue.Toggle(true));

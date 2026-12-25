@@ -48,6 +48,22 @@ public class RenderDebugWireframeGpuTests
     }
 
     [GpuFact]
+    public void Wireframe_LeavesTheRasterizerStateAsItFoundIt()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scene = new Scene(RasterizerState.CullNone);
+            scene.View.DebugState = new RenderDebugState { Mode = DebugRenderMode.Wireframe };
+            var device = GpuDeviceHost.Instance.Game.GraphicsDevice;
+            device.RasterizerState = RasterizerState.CullClockwise;
+
+            scene.Draw();
+
+            Assert.Same(RasterizerState.CullClockwise, device.RasterizerState);
+        });
+    }
+
+    [GpuFact]
     public void Wireframe_KeepsTheHiddenFaces_AndMakesItsStatesOnce()
     {
         GpuDeviceHost.Instance.Invoke(() =>

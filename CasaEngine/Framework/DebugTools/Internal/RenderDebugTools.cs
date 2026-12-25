@@ -124,6 +124,8 @@ internal sealed class RenderDebugTools
 
     public bool HidesInterface => _state.HideInterface;
 
+    internal RenderDebugState State => _state;
+
     /// <summary>Once per frame: nothing to do, and nothing allocated, while nothing is changed.</summary>
     public void Update()
     {
