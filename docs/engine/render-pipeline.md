@@ -1,7 +1,7 @@
 # Render pipeline
 
 > **Status:** Implemented
-> **Verified against:** `19ac21338`; the off-screen shadow casters and their demo capture against `6f76fd28f`; a transparent mesh with a non-finite depth against `92650ce04` + this change; the warning of a refused shadow map against `cc174c6e2` + this change
+> **Verified against:** `19ac21338`; the off-screen shadow casters and their demo capture against `6f76fd28f`; a transparent mesh with a non-finite depth against `92650ce04` + this change; the warning of a refused shadow map against `cc174c6e2` + this change; one scene target per view size against `626088161` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** What the 3D render pipeline draws for a view and in which order: the passes (shadow, scene depth, sky, opaque, transparent), the draw order inside them, the lights, the shadow and colour settings a game controls, the per-view statistics, and the limits.
 > **Code:** `CasaEngine/Framework/Rendering/RenderPipeline.cs`, `ForwardRenderPipeline.cs`, `Draw/` (`RenderPass.cs`, `OpaqueAndTransparentPasses.cs`, `ShadowPass.cs`, `SceneDepthPass.cs`, `SkyPass.cs`, `SortKeyGenerator.cs`, `RenderItemOrder.cs`, `ViewTransparentQueue.cs`), `LightingContext.cs`, `WorldLightCollector.cs`, `RenderStats.cs`, `Shadows/ShadowSettings.cs`, `Environment/ColorPipelineSettings.cs`, `CasaEngine/Framework/Scene/Entities/Components/LightComponent.cs`, `CasaEngine/Framework/Application/Components/StaticMeshRendererComponent.cs`
@@ -213,7 +213,7 @@ Two views of one world. The overlay of the left view reads `Draws: 9`, `O: 6`, `
 - The primitive count of a draw is the index count divided by 3: only triangle lists draw correctly. See D14.
 - Resources: `RenderPipeline.Dispose` does not release its scene target, its 1 x 1 texture or the blend states of bloom and SSAO. See D10.
 - The comments "Fully implemented in Phase 5" (`LightingContext`) and "Null until Phase 5" (`RenderContext.Lighting`) are old phase markers; the code is complete.
-- Not verified by a run: the behaviour with several views of different sizes and shadows on (D2), the effect of a throttled view on the eviction of its HDR target (`HdrTargetEviction.MaxIdleRenders` is counted in renders, not in time). `manual check missing`.
+- Not verified by a run: the effect of a throttled view on the eviction of its HDR target (`HdrTargetEviction.MaxIdleRenders` is counted in renders, not in time). `manual check missing`.
 - Sprites, particles and 3D lines are not part of the passes above: they flush after the mesh renderers and are described elsewhere ([sprites.md](sprites.md)).
 
 ## Performance
@@ -221,7 +221,7 @@ Two views of one world. The overlay of the left view reads `Draws: 9`, `O: 6`, `
 - The cost of a view grows with its items (one draw per item and shader pass), its lights (up to 24 slots) and each optional stage. The HDR target takes 8 bytes per pixel plus a depth-stencil buffer, created once per view size; the stages (bloom, FXAA, SSAO) add targets and full-rectangle draws, with numbers in [color-pipeline.md](color-pipeline.md).
 - The shadow map costs `Resolution` x `Resolution` texels (`Single`, with a 24-bit depth buffer) and one draw of every caster per view and frame. The soft edge costs `FilterTaps` map reads per shadowed pixel ([shadow-settings.md](shadow-settings.md)).
 - Measure with `RenderStats` (`DrawCalls`, `EffectBinds`, `TextureBinds`, `StateChanges`, `OpaqueItems`, `TransparentItems` and the CPU times) through the overlay.
-- Per-frame allocations in the code of the pipeline: two views of different sizes that share the scene target recreate it each frame (D2). See [the review](../audits/retrodoc-review-render-pipeline.md). The rest of the draw path reuses its lists.
+- Per-frame allocations in the code of the pipeline: `RenderPipeline` reads the current render targets into a new array each call. The rest of the draw path reuses its lists.
 - Cheap settings: lower the shadow `Resolution`, keep `FilterRadius` at 0, keep the colour pipeline in `Legacy`, set `CastShadows` to false on meshes and materials that need no shadow, lower the number of lights near a mesh.
 
 ## Common errors

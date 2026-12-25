@@ -1,7 +1,7 @@
 # Render pipeline architecture
 
 > **Status:** Implemented
-> **Verified against:** `19ac21338`; the off-screen shadow casters against `6f76fd28f`; a transparent mesh with a non-finite depth against `92650ce04` + this change; the warning of a refused shadow map against `cc174c6e2` + this change; the choice of the views without allocation against `9e10bd851` + this change
+> **Verified against:** `19ac21338`; the off-screen shadow casters against `6f76fd28f`; a transparent mesh with a non-finite depth against `92650ce04` + this change; the warning of a refused shadow map against `cc174c6e2` + this change; the choice of the views without allocation against `9e10bd851` + this change; one scene target per view size against `626088161` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How the 3D render pipeline works inside: the multi-view loop of `RenderPipeline`, the ordered passes of `ForwardRenderPipeline`, how render items are collected, sorted and drawn, the render targets, the GPU states set and restored, the order of one frame, and the boundary with the camera and view system.
 > **Code:** `CasaEngine/Framework/Rendering/` (`RenderPipeline.cs`, `ForwardRenderPipeline.cs`, `IRenderPipeline3D.cs`, `ColorPipelinePlanner.cs`, `HdrTargetEviction.cs`, `LightingContext.cs`, `WorldLightCollector.cs`, `RenderContext.cs`, `RenderFrame.cs`, `RenderFrameFactory.cs`, `RenderStats.cs`, `GraphicsStateGuard.cs`, `GraphicsStateSnapshot.cs`, `IPostTonemapRenderer.cs`, `ISceneDepthQueryRenderer.cs`, `Draw/`, `PostProcess/`, `Shadows/`), `CasaEngine/Framework/Rendering/Environment/` (`ColorPipelineSettings.cs`, `ColorPipelineMode.cs`, `TonemapOperator.cs`, `AntiAliasingMode.cs`), `CasaEngine/Framework/Application/Components/` (`StaticMeshRendererComponent.cs`, `SkinnedMeshRendererComponent.cs`), `CasaEngine/Framework/Application/CasaEngineGame.cs`, `CasaEngine/Framework/Scene/Entities/Components/LightComponent.cs`, `CasaEngine/Content/Shaders/`
@@ -80,7 +80,7 @@ flowchart LR
 
 ## Lifecycles
 
-- **`RenderPipeline`.** Created once. Its `_renderIndex` increases at each `Render`. It keeps `_sceneRt` (a `Color` target with `PreserveContents`, recreated on a size change, see "Memory and ownership"), the shader wrappers, a `BloomRenderer`, a `FxaaRenderer`, a `SsaoRenderer`, a `SceneDepthPrepass`, an `IblCache` and the dictionary of last-use render indices. `Dispose` releases the IBL cache and the IBL generator only.
+- **`RenderPipeline`.** Created once. Its `_renderIndex` increases at each `Render`. It keeps one scene target per view size (`Color` with `PreserveContents`, see "Memory and ownership"), the shader wrappers, a `BloomRenderer`, a `FxaaRenderer`, a `SsaoRenderer`, a `SceneDepthPrepass`, an `IblCache` and the dictionary of last-use render indices. `Dispose` releases the scene targets, the IBL cache and the IBL generator.
 - **`ForwardRenderPipeline`.** Created in the field initialiser of `StaticMeshRendererComponent`; the constructor adds the five passes in order. The shaders arrive at `LoadContent`.
 - **Per flush.** `StaticMeshRendererComponent.Flush` resets its `RenderStateCache` and `ShaderBindCache`, builds a `RenderContext`, copies the frame's shadow settings into its own `ForwardShadowResources.Settings`, clears the resources, builds and sorts the `RenderItem` list, runs the pipeline, then (with a view queue) hands the transparent items to the queue and clears its mesh list.
 - **Per view.** `ViewTransparentQueue` is cleared before the renderers flush, filled during the static and skinned flushes, drawn once after the last mesh renderer, cleared in `finally`.
@@ -174,15 +174,14 @@ The effects of each stage on the image are in [the colour pipeline guide](../eng
 
 ## Memory and ownership
 
-- `RenderPipeline` owns `_pixel` (a 1 x 1 texture), `_sceneRt`, the shader wrappers it was given, the three post-processing renderers, the `SceneDepthPrepass`, the `IblCache` and the IBL generator (disposed in `Dispose`).
-- `_sceneRt` is a `Color` target with a `Depth24Stencil8` buffer and `PreserveContents`, one instance for all views: `EnsureSceneRt` disposes and recreates it when the requested size differs from the current one.
+- `RenderPipeline` owns `_pixel` (a 1 x 1 texture), the scene targets, the shader wrappers it was given, the three post-processing renderers, the `SceneDepthPrepass`, the `IblCache` and the IBL generator (disposed in `Dispose`).
+- A scene target is a `Color` target with a `Depth24Stencil8` buffer and `PreserveContents`. `EnsureSceneRt` keeps one per view size in `_sceneTargets` and sets `_sceneRt` to the one of the view being drawn; once per `Render`, `ReleaseUnusedSceneTargets` disposes the sizes unused for more than four renders (`HdrTargetEviction.IsStale`).
 - The HDR scene target, the bloom levels and partners, the FXAA target, the scene depth target and the SSAO targets come from `RenderTargetPool.Shared` and are released to it in `finally` blocks. Their keys (width, height, surface format, depth format) are stamped in `_hdrLastUsedRender`; once per `Render`, `HdrTargetEviction.Sweep` removes the keys unused for more than four renders and trims the free targets of that key from the pool. The sweep classifies a released key by its depth and surface format to pick the counter (`Depth24` means scene depth, a one-channel format without depth means SSAO, `Color` without depth means FXAA, other without depth means bloom, else HDR scene). The shadow atlas has the key of a scene depth target when its resolution equals the view size; a free atlas of that key would be counted as a scene depth disposal (comment in `ReleaseUnusedHdrTargets`).
 - `ShadowPass` owns the atlas reference: a `Single` (else `Color`) target with `Depth24`, acquired from `RenderTargetPool.Resolve(null)` or created directly, released to the pool when the resolution changes. `ShadowPass` has no `Dispose`.
 - The static renderer owns its `ForwardRenderPipeline`, `RenderStateCache`, `ShaderBindCache`, `ForwardShadowResources`, its item list (`_renderItems`, cleared each flush) and its `RenderItemOrder` tables. `RenderItemOrder` and the sort use cached delegates and keep their dictionaries between frames.
 - `ViewTransparentQueue` keeps its lists between frames and clears them.
 - `LightingContext` arrays are fixed-size and reused by each `BeginCollection`.
-- `RenderPipeline.Dispose` does not release `_sceneRt`, `_pixel` or the `BlendState` objects created by `BloomRenderer` and `SsaoRenderer`; `ShadowPass` releases its atlas only on a resolution change. See [the review](../audits/retrodoc-review-render-pipeline.md), D10.
-- `RenderPipeline.EnsureSceneRt` recreates the shared scene target at every call whose size differs from the last: two views of different sizes that both take the scene target recreate it twice per frame. The case was read in the code and not run. See [the review](../audits/retrodoc-review-render-pipeline.md), D2.
+- `RenderPipeline.Dispose` does not release `_pixel` or the `BlendState` objects created by `BloomRenderer` and `SsaoRenderer`; `ShadowPass` releases its atlas only on a resolution change. See [the review](../audits/retrodoc-review-render-pipeline.md), D10.
 
 ## Threading
 
@@ -251,7 +250,6 @@ Followed (AGENTS.md section 9.3, 9.4):
 Broken or unchecked ([the review](../audits/retrodoc-review-render-pipeline.md)):
 
 - `RenderPipeline.Render` chooses the worlds and the views with indexed loops (`IsFirstViewOfItsWorld`, `NextViewToRender`), without allocating; it still allocates the array of `GetRenderTargets`.
-- `EnsureSceneRt` recreates a target per frame when two views of different sizes use it (D2).
 - `GraphicsStateGuard` reads the render targets at each capture; `RenderPipeline.Render` takes one per view and `ShadowPass.Execute` one per execution (see the S03 review, D14).
 - The transparent sort key saturates at 409.5 units and measures from the origin of the mesh (D12), see "Patterns in use" for the second sort.
 - The primitive count assumes a triangle list in four places (D14).

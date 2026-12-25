@@ -1,7 +1,7 @@
 # Colour pipeline
 
 > **Status:** Implemented
-> **Verified against:** `19ac21338`; the linear flags of the environment cubemaps against `df701394f` + this change; the settings loading warnings against `679b60b7f` + this change
+> **Verified against:** `19ac21338`; the linear flags of the environment cubemaps against `df701394f` + this change; the settings loading warnings against `679b60b7f` + this change; one scene target per view size against `626088161` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** The per-world colour pipeline (`Legacy` or `LinearHdr`): settings and `color_pipeline` keys, frame order with tonemapping, bloom, FXAA and SSAO, what is decoded to linear light and where, limits and cost.
 > **Code:** `CasaEngine/Framework/Rendering/Environment/ColorPipelineSettings.cs`, `CasaEngine/Framework/Rendering/RenderPipeline.cs` (`RenderHdrView`), `CasaEngine/Content/Shaders/ColorPipeline.fxh`, `Tonemap.fx`, `Bloom.fx`, `Fxaa.fx`, `Ssao.fx`
@@ -146,7 +146,6 @@ For the demos, the harness variables `CASAENGINE_DEMO_COLOR_PIPELINE`, `CASAENGI
 - **Format of the retained frozen frame.** The retained and captured frozen-frame targets stay `Color`: they receive the tonemapped image.
 - **A view with `ClearColorBuffer` false is not rendered in HDR.**
 - **Loading warns, code does not.** `ColorPipelineSettings.Load` keeps the default of a wrong value (an unknown `mode`, `tonemapper` or `anti_aliasing`, a text for a number) and corrects one out of range (a negative exposure becomes 0, brightness and contrast are capped at 8); both log a warning that names the block and the key ([ADR-0481](../decisions/0481-a-bad-value-in-a-data-file-is-named-refused-only-when-it-has-no-meaning.md)). A value set by code is corrected without a message.
-- **Allocations in the view loop.** `EnsureSceneRt` recreates the shared scene target at each call whose size differs from the last one, which happens when two views of different sizes write through it (shadows on and a colour clear on a back-buffer view, destination `SceneRt`); this case was read in the code and not run. See [the review](../audits/retrodoc-review-render-pipeline.md), D2, and [the architecture document](../architecture/render-pipeline.md).
 - **FXAA is not applied to a view that renders its interface with the scene.** A pipeline without `IScenePhaseViewPipeline` (the editor views, `OverlayViewPipeline`) draws everything into the HDR target and is tonemapped in one draw; filtering it would blur its interface, so `AntiAliasing` has no effect there (ADR-0114). The destinations that hold the retained frozen frame and the editor host texture are not exercised by the engine measurements.
 
 - **No SSAO in a view that renders its interface with the scene, nor with an orthographic projection.** The editor views (`OverlayViewPipeline`) have the grid, the handles and the interface in the HDR target, which a multiplication by an occlusion would darken, and the depth written is the clip-space w of a perspective projection: such a view has neither the pre-pass nor the composition, so `SsaoEnabled` has no effect there (ADR-0116), a limit that sits next to the FXAA one.
