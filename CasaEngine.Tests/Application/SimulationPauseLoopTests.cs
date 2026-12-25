@@ -35,6 +35,8 @@ public class SimulationPauseLoopTests
     private sealed class CountingInstance : GameInstance
     {
         public int Updates { get; private set; }
+        public Action<World>? Loaded { get; set; }
+        protected internal override void OnWorldLoaded(World world) => Loaded?.Invoke(world);
         protected internal override void OnUpdate(CasaEngine.Core.Time.FrameTime frameTime) => Updates++;
     }
 
@@ -175,6 +177,23 @@ public class SimulationPauseLoopTests
         scene.Frame();
 
         Assert.Same(next, scene.Rig.Manager.CurrentWorld);
+        Assert.Equal(0, counter.Updates);
+    }
+
+    [Fact]
+    public void AnEntityAddedAsAWorldIsLoadedWhilePaused_IsInItAtOnceAndDoesNotMove()
+    {
+        var scene = new Scene();
+        scene.Clock.Pause();
+        var counter = new CountingComponent();
+        var spawned = new Entity { Name = "Spawned" };
+        spawned.AddComponent(counter);
+        scene.Instance.Loaded = world => world.AddEntity(spawned);
+
+        scene.Rig.Manager.SetWorldToLoad(HeadlessGameRig.NewWorld("Second", "Camera"));
+        scene.Frame();
+
+        Assert.Contains(spawned, scene.Rig.Manager.CurrentWorld!.Entities);
         Assert.Equal(0, counter.Updates);
     }
 

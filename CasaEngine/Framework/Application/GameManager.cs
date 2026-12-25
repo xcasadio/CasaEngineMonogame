@@ -297,11 +297,18 @@ public class GameManager
 
     public void UpdateWorld(GameTime gameTime)
     {
+        bool isWorldAskedFor = HasPendingWorldLoad;
         bool isReplacedByTheGame = ChangeWorld(gameTime);
 
         // Paused: the world asked for is loaded and shown, and its time does not move (ADR-0486).
         if (_game?.SimulationClock.IsFrameHalted == true)
         {
+            // What the load made appear enters the world now: its first instant is shown complete.
+            if (isWorldAskedFor)
+            {
+                CurrentWorld?.EnterPendingEntities();
+            }
+
             return;
         }
 
