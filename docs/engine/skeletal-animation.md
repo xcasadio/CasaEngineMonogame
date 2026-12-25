@@ -195,7 +195,7 @@ skinnedMeshComponent.LocalPosition += Vector3.Transform(rootMotionDelta.Translat
 skinnedMeshComponent.LocalOrientation = Quaternion.Normalize(orientation * rootMotionDelta.Rotation);
 ```
 
-In `Observe` mode (the default) the root joint stays in the pose and the delta is only reported. In `Apply` mode the root joint of the output pose is reset to its bind transform after the delta is measured, so the entity moves by the delta and the mesh does not move twice. The delta is measured in the model frame: rotate it by the entity orientation, as the snippet does. The component does not move the entity by itself.
+In `Observe` mode (the default) the root joint stays in the pose and the delta is only reported. In `Apply` mode the root joint of the output pose is reset to its bind transform after the delta is measured, so the entity moves by the delta and the mesh does not move twice. The delta is measured in the model frame: rotate its translation by the entity orientation, as the snippet does. Its rotation is in that frame too, even when the root joint has a bind rotation, so compose it with the entity orientation as is (ADR-0495). The component does not move the entity by itself.
 
 Two-bone IK (from `AnimationIkDemo`, `UpdateIk`):
 
@@ -284,6 +284,7 @@ The findings below come from [the review of the system](../audits/retrodoc-revie
 - **Cost of sampling (D17).** Keys are found by a linear search, and a transition that preserves root velocity samples the source clip twice per frame.
 - **Morph vertex buffer (D18).** While a morph weight is non-zero, all the vertices of the mesh are deformed and sent to the GPU every frame, even in pause.
 - **Retargeting axes (D21).** The axis conversion applies to the translations of all mapped joints and to the rotation of the root only. The review leaves it as a question for the author.
+- **Root motion of a clip that turns and moves.** The snippet turns each translation by the current orientation, which already holds the turn of the clip: the path then differs from the path of the clip played in `Observe` mode. The posture is right. See [ADR-0495](../decisions/0495-the-turn-of-a-root-motion-delta-is-given-in-the-frame-of-the-model.md).
 - **Root motion at a loop turn.** `UpdateRootMotionDelta` subtracts the root transform of the previous step from the current one and never reads the loop flag or the period. On the step that wraps, the delta is the difference between the sampled root values on both sides of the turn. See [the review](../audits/retrodoc-review-skeletal-animation.md) (D24).
 - **Clip events and the execution policy.** `SkinnedMeshComponent` raises `AnimationEventTriggered` without testing the world execution policy, while `AnimationFinished` and `AnimationLooped` are silent where `RaisesGameplayNotifications` is false (the editor live preview). A handler of a clip event can therefore run in the editor preview. See [the review](../audits/retrodoc-review-skeletal-animation.md) (D25).
 - **Opening a `.skeletonAnim` (D23).** `GameEditor.TryLoadAnimationClipAsset` returns false, with no log, on an unreadable or malformed file and on a file without `skeleton_asset_id` or `joint_tracks`; `OnContentBrowserFileOpened` ignores the result. See [the review](../audits/retrodoc-review-skeletal-animation.md) (D23).

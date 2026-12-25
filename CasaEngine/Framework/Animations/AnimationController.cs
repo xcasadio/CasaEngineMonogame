@@ -674,7 +674,7 @@ public sealed class AnimationController
         var currentRotation = currentRootTransform.Rotation.LengthSquared() <= float.Epsilon
             ? Quaternion.Identity
             : currentRootTransform.Rotation;
-        var rotationDelta = Quaternion.Normalize(Quaternion.Inverse(previousRotation) * currentRotation);
+        var rotationDelta = ToModelFrame(Quaternion.Inverse(previousRotation) * currentRotation);
 
         _previousSampledRootTransform = currentRootTransform;
         CurrentRootMotionDelta = new RootMotionDelta(
@@ -685,6 +685,24 @@ public sealed class AnimationController
         {
             RemoveRootMotionFromOutputPose();
         }
+    }
+
+    /// <summary>
+    /// The turn of the root joint, given in the frame of the joint, in the frame of the model: a consumer applies it to a
+    /// component, which knows nothing of the bind rotation of the root (ADR-0495).
+    /// </summary>
+    private Quaternion ToModelFrame(Quaternion jointRotation)
+    {
+        if (RootJointIndex >= 0 && RootJointIndex < Skeleton.Count)
+        {
+            var bindRotation = Skeleton.GetBindLocalTransform(RootJointIndex).Rotation;
+            if (bindRotation != Quaternion.Identity && bindRotation.LengthSquared() > float.Epsilon)
+            {
+                jointRotation = bindRotation * jointRotation * Quaternion.Inverse(bindRotation);
+            }
+        }
+
+        return Quaternion.Normalize(jointRotation);
     }
 
     private void RemoveRootMotionFromOutputPose()
