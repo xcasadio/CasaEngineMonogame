@@ -16,6 +16,7 @@
   - `Algorithms.FuzzyLogic`, `Algorithms.Goals`, `Algorithms.NeuralNets.FeedForward`, `Algorithms.NeuralNets.HopField`, `Algorithms.Probability`, `Algorithms.ReinforcementLearning.QLearning`;
   - `Graphs`, `Pathfinding`, `Navigation.SteeringsBehaviors`.
 - These types of kept namespaces are removed too: `Messaging.IMessageManager`, `Messaging.MessageHandlerDelegate`, `Messaging.MessageManagerHandler`, `Navigation.MovingObject`, `Navigation.NavigationEdge`.
+- `WorldRayCast` and `NearBodyWorldRayCast` are removed from `IPhysicsWorld`, `PhysicsWorld` and `BepuPhysicsEngine`. They were never implemented (they threw `NotImplementedException`) and their only caller was `MovingObject`. No call was found in the engine, the editor, the demos, the tests, the tooling or the known consumer projects, all branches included. The author decided this on 2026-12-25, after the rest of the record.
 - Kept, because they are used: `StateMachines`, `Message`, `MessageType` (values unchanged), `IMessageable`, `WorldMessageBus`, `IWorldMessageBus`, `AiException`, the navigation grid, `GridPathfinder2D`, the navigation agent and driver, the steering components.
 - Kept, without a caller and without a blocking defect: the fourteen `*SteeringBehaviorRuntime` classes, `NavigationDebugDraw3D`, `ScheduledMessageQueue`, `MessageComparer`.
 
@@ -23,9 +24,10 @@ This supersedes the clause of [ADR-0023](0023-navigation-v1-on-tilemap-grids.md)
 
 ## Consequences
 
-- **Breaking change of the public API.** A project that uses one of these types no longer compiles. No user is known.
+- **Breaking change of the public API.** A project that uses one of these types or ray casts, or that implements `IPhysicsWorld` with explicit implementations of them, no longer compiles. No user is known.
 - The engine offers no behaviour tree, fuzzy logic, goals, neural network, evolutionary algorithm, reinforcement learning or search on a general graph. A new one is a new chantier.
 - `ElementFactory` finds a type by its simple name, so the name `Edge` is no longer taken (`Node` is still the name of another type of the editor).
+- A ray test is a `ShapeSweep` with a small shape.
 - No asset format changes.
 - The code stays in the history. Commit `56f758009` is the last state of `main` that holds it:
 

@@ -20,6 +20,8 @@ Après 1.1, les voies 2 et 3 sont parallélisables : aucun fichier commun, sauf 
 - [x] ✅ 3.1 Supprimer `Graphs/`, `Pathfinding/` et `NavigationEdge` (24 fichiers ; S25 D3 à D9). Test : `CasaEngine.Tests/AI/RemovedAiNavigationTypesTests.cs`, rouge avant ; tests de la grille de navigation verts. Docs : `docs/engine/ai-navigation.md`, `docs/engine/navigation-engine-features.md`, `docs/architecture/ai-navigation.md`, `docs/editor/graph_node_architecture_recommendation.md`. Commit : `refactor(ai): remove the unused graph search`
 - [x] ✅ 3.2 Supprimer `Navigation/SteeringsBehaviors/` et `MovingObject` (13 fichiers ; S25 D1, D2). Test : même fichier que 3.1, rouge avant ; tests des composants de conduite verts. Docs : `docs/engine/ai-navigation.md`, `docs/architecture/ai-navigation.md`. Commit : `refactor(ai): remove the older steering behaviours`
 
+- [x] ✅ 3.3 Supprimer `IPhysicsWorld.WorldRayCast` et `NearBodyWorldRayCast` (interface, `PhysicsWorld`, `BepuPhysicsEngine`, faux de test). Ajoutée après la réponse de l'auteur du 2026-12-25 ; aucun appelant, y compris dans les projets consommateurs (toutes branches). Test : `CasaEngine.Tests/Physics/RemovedRayCastTests.cs`, rouge avant. Docs : ADR-0465, pages physiques. Commit : `refactor(physics): remove the two ray casts that were never implemented`
+
 ## 4. Clôture et validation finale unique
 
 - [ ] 🧪 4.1 Une fois les voies réunies : lignes S25 et S26 de `docs/architecture/overview.md` et de `docs/documentation-coverage.md` ; build des deux solutions ; lancer une démo de navigation (`CutsceneNavigateToDemo`) ; suite complète par groupes sous le chien de garde (`Tools/test-resources/run-test-groups.sh`, un groupe par dossier de `CasaEngine.Tests`, graphiques en série, aucun autre `testhost` en cours) ; `openspec validate --all` ; `bash Tools/check-docs.sh --strict` ; relecture indépendante. Commit : `docs(ai): record the removal of the unused AI code`
@@ -27,7 +29,6 @@ Après 1.1, les voies 2 et 3 sont parallélisables : aucun fichier commun, sauf 
 ## Points ouverts
 
 - 4.1 reste en 🧪 : la suite complète par groupes sous le chien de garde n'a pas été lancée (demande du coordinateur, 2026-12-25), elle se fait à l'intégration. Le reste de 4.1 est fait : builds des deux solutions, démo `Cutscene NavigateTo demo` lancée et capturée, `openspec validate --all`, contrôle des documents, relecture indépendante.
-- `IPhysicsWorld.WorldRayCast` et `NearBodyWorldRayCast` n'ont plus d'appelant et lèvent toujours `NotImplementedException` : hors périmètre, non supprimés.
 
 Réponses de l'auteur (2026-12-25), qui ferment Q1 à Q3 : tout supprimer, d'un coup, sans `[Obsolete]` ; garder les 14 conduites récentes (`*SteeringBehaviorRuntime`) et les trois petites classes nommées (`NavigationDebugDraw3D`, `ScheduledMessageQueue`, `MessageComparer`). L'ADR est le 0465 (0464 est laissé à `fix-audit-leftovers`).
 

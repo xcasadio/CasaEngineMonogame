@@ -206,7 +206,7 @@ The backend does not catch exceptions. What the code throws:
 - `SimulationSpacePolicy.CreateByName`: `ArgumentException` for an unknown name; `Lower`: `NotSupportedException` for a 2D shape that is not a rectangle or a circle.
 - `BepuPhysicsEngine.GetBackend`: `InvalidOperationException` for a body of another backend.
 - Silent cases: a dynamic component with zero mass becomes a static body (D2); `LinearVelocity` and `ApplyImpulse` do nothing on a body that is not a dynamic one in the simulation; `PhysicsDebugViewRendererComponent` returns without drawing when the view's world has no physics world.
-- `NotImplementedException`: `WorldRayCast`, `NearBodyWorldRayCast`, `PhysicsDebugDrawComponent.Draw3dText`, `ReportErrorWarning` (D13). The two rays have no caller: their only one, the older AI `MovingObject`, is deleted ([ADR-0465](../decisions/0465-remove-the-ai-code-nobody-calls.md)).
+- `NotImplementedException`: `PhysicsDebugDrawComponent.Draw3dText`, `ReportErrorWarning` (D13). The two ray casts of `IPhysicsWorld`, which threw it too, are removed ([ADR-0465](../decisions/0465-remove-the-ai-code-nobody-calls.md)).
 - Nothing in the runtime path logs per frame; the backend logs nothing.
 
 ## Extension points
