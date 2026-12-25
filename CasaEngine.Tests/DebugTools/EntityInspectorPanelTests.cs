@@ -89,13 +89,13 @@ public sealed class EntityInspectorPanelTests
         _world = new World { Name = "Next" };
         _panel.Update();
 
-        for (int i = 0; i < 3 && old.TryGetTarget(out _); i++)
+        for (int i = 0; i < 3 && IsAlive(old); i++)
         {
             GC.Collect();
             GC.WaitForPendingFinalizers();
         }
 
-        Assert.False(old.TryGetTarget(out _));
+        Assert.False(IsAlive(old));
         Assert.Empty(_panel.Tree.Items);
     }
 
@@ -118,13 +118,18 @@ public sealed class EntityInspectorPanelTests
         return reference;
     }
 
+    // Its own frame: in a Debug build a discarded out value stays in a slot of the caller, and keeps the world alive.
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static bool IsAlive(WeakReference<World> reference) => reference.TryGetTarget(out _);
+
     private static World WorldWith(out Entity parent, out Entity child)
     {
         var world = new World { Name = "First" };
-        parent = new Entity { Name = "Parent", RootComponent = new PerspectiveCameraComponent() };
-        child = new Entity { Name = "Child", RootComponent = new PerspectiveCameraComponent() };
+        parent = new Entity { Name = "Parent", RootComponent = new StaticModelComponent() };
+        child = new Entity { Name = "Child", RootComponent = new StaticModelComponent() };
         parent.AddChild(child);
         world.AddEntity(parent);
+        world.EnterPendingEntities();
         return world;
     }
 }

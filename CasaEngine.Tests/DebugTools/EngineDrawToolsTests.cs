@@ -168,6 +168,8 @@ public sealed class EngineDrawToolsTests
         _rig.Manager.SetWorldToLoad(world);
         _rig.UpdateWorld();
         _rig.Update();
+        // What the input component of the game calls each frame, after the world of the frame is loaded.
+        _rig.Game.UpdateDebugTools(default, default);
     }
 
     private void Set(string id, DebugToolValue value)

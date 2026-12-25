@@ -134,9 +134,17 @@ public sealed class CaptureCompareCommandTests : IDisposable
             Params = RemoteMessageCodec.ToElement(new { first = picture, second = picture }),
         });
 
-        new RemoteDispatcher(_registry).ExecuteNow(call);
+        var dispatcher = new RemoteDispatcher(_registry);
+        dispatcher.ExecuteNow(call);
 
         Assert.True(call.IsDeferred);
+        Assert.False(call.IsCompleted);
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        while (!call.IsCompleted && waited.Elapsed < TimeSpan.FromSeconds(30))
+        {
+            Thread.Sleep(1);
+            dispatcher.Pump();
+        }
     }
 
     [Fact]
