@@ -1,5 +1,6 @@
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Rendering.Environment;
+using CasaEngine.Framework.Scene.Entities;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace CasaEngine.Framework.Rendering.Captures;
@@ -22,6 +23,11 @@ internal sealed class SceneCaptureService : IDisposable
     // Format of the images in linear light; falls back like the HDR scene target, down to an image in display colours.
     private SurfaceFormat _linearFormat = SurfaceFormat.HalfVector4;
     private long _renderIndex;
+
+    // An image given back while the images are served keeps its place and its target until the end: the list is being read, and
+    // the target may be the one being drawn.
+    private bool _isServing;
+    private bool _hasReleasedWhileServing;
 
     /// <summary>Test seam: the content of a target is never lost on this back end.</summary>
     internal Func<RenderTarget2D, bool> ContentLostProbe;
@@ -53,16 +59,22 @@ internal sealed class SceneCaptureService : IDisposable
         return capture;
     }
 
-    /// <summary>Gives an image back, or cancels it when it was not taken yet. Does nothing the second time.</summary>
+    /// <summary>
+    /// Gives an image back, or cancels it when it was not taken yet. Does nothing the second time. May be called while the images are
+    /// taken, by a requester that is asked or by an entity that is drawn.
+    /// </summary>
     public void Release(SceneCapture capture)
     {
         ArgumentNullException.ThrowIfNull(capture);
-        if (_captures.Remove(capture))
+        capture.State = SceneCaptureState.Released;
+        if (_isServing)
+        {
+            _hasReleasedWhileServing = true;
+        }
+        else if (_captures.Remove(capture))
         {
             ReleaseTarget(capture);
         }
-
-        capture.State = SceneCaptureState.Released;
     }
 
     /// <summary>
@@ -75,24 +87,81 @@ internal sealed class SceneCaptureService : IDisposable
     public void Serve(IReadOnlyList<RenderView> views, List<RenderView> redrawnViews, bool linearViews, IblCache ibl)
     {
         _renderIndex++;
-        for (int i = 0; i < _captures.Count; i++)
+        _isServing = true;
+        try
         {
-            SceneCapture capture = _captures[i];
-            if (capture.State == SceneCaptureState.Taken && IsContentLost(capture.Target))
+            for (int i = 0; i < _captures.Count; i++)
             {
-                OnContentLost(capture);
+                Serve(_captures[i], views, redrawnViews, linearViews, ibl);
             }
-
-            if (capture.State == SceneCaptureState.Waiting
-                && FindSourceView(views, capture.Description.World) is { } source
-                && (!capture.Description.Camera.UsesView || redrawnViews.Contains(source))
-                && capture.IsDue)
-            {
-                Take(capture, source, linearViews, ibl);
-            }
+        }
+        finally
+        {
+            _isServing = false;
+            RemoveReleasedWhileServing();
         }
 
         FreeUnusedTargets();
+    }
+
+    private void Serve(SceneCapture capture, IReadOnlyList<RenderView> views, List<RenderView> redrawnViews, bool linearViews, IblCache ibl)
+    {
+        if (capture.State == SceneCaptureState.Taken && IsContentLost(capture.Target))
+        {
+            OnContentLost(capture);
+        }
+
+        // A world that sleeps has no active entity (ADR-0259): its image waits for it to wake, and an image already taken stays.
+        if (capture.State == SceneCaptureState.Waiting
+            && !capture.Description.World.IsAsleep
+            && FindSourceView(views, capture.Description.World) is { } source
+            && (!capture.Description.Camera.UsesView || redrawnViews.Contains(source))
+            && IsDue(capture))
+        {
+            Take(capture, source, linearViews, ibl);
+        }
+    }
+
+    // The requester is code of its own: its failure gives up its image and nothing else. It may also give the image back.
+    private static bool IsDue(SceneCapture capture)
+    {
+        try
+        {
+            return capture.IsDue && capture.State == SceneCaptureState.Waiting;
+        }
+        catch (Exception exception)
+        {
+            Fail(capture);
+            Logs.WriteError($"[SceneCapture] The image '{capture.Description.Name}' is not taken nor shown: whoever requested it failed. {exception}");
+            return false;
+        }
+    }
+
+    private static void Fail(SceneCapture capture)
+    {
+        if (capture.State != SceneCaptureState.Released)
+        {
+            capture.State = SceneCaptureState.Failed;
+        }
+    }
+
+    private void RemoveReleasedWhileServing()
+    {
+        if (!_hasReleasedWhileServing)
+        {
+            return;
+        }
+
+        _hasReleasedWhileServing = false;
+        for (int i = _captures.Count - 1; i >= 0; i--)
+        {
+            SceneCapture capture = _captures[i];
+            if (capture.State == SceneCaptureState.Released)
+            {
+                _captures.RemoveAt(i);
+                ReleaseTarget(capture);
+            }
+        }
     }
 
     public void Dispose()
@@ -137,6 +206,13 @@ internal sealed class SceneCaptureService : IDisposable
     private void Take(SceneCapture capture, RenderView source, bool linearViews, IblCache ibl)
     {
         SceneCaptureDescription description = capture.Description;
+        if (!HasTargetInWorld(description))
+        {
+            Fail(capture);
+            Logs.WriteWarning($"[SceneCapture] The image '{description.Name}' is not taken nor shown: none of its entities is in the world any more.");
+            return;
+        }
+
         bool linear = linearViews && RenderPipeline.ResolveColorPipelineMode(source) == ColorPipelineMode.LinearHdr;
         try
         {
@@ -148,7 +224,7 @@ internal sealed class SceneCaptureService : IDisposable
                 RenderFrame frame = RenderFrameFactory.From(source.Camera, source.Surface.ViewportRect, in environment);
                 if (!description.Camera.TryCreateShot(in frame, out SceneCaptureShot created))
                 {
-                    capture.State = SceneCaptureState.Failed;
+                    Fail(capture);
                     Logs.WriteWarning($"[SceneCapture] The image '{description.Name}' is not taken nor shown: its anchor is not between the near and far planes of the view.");
                     return;
                 }
@@ -169,14 +245,34 @@ internal sealed class SceneCaptureService : IDisposable
         catch (Exception exception)
         {
             ReleaseTarget(capture);
-            capture.State = SceneCaptureState.Failed;
+            Fail(capture);
             Logs.WriteError($"[SceneCapture] The image '{description.Name}' could not be taken and is not shown: {exception}");
+            return;
+        }
+
+        if (capture.State == SceneCaptureState.Released)
+        {
             return;
         }
 
         capture.IsLinear = linear;
         capture.State = SceneCaptureState.Taken;
         TakenCount++;
+    }
+
+    // An entity that is only disabled is still there: it gives an empty image, as in the views.
+    private static bool HasTargetInWorld(SceneCaptureDescription description)
+    {
+        for (int i = 0; i < description.Targets.Count; i++)
+        {
+            Entity target = description.Targets[i];
+            if (ReferenceEquals(target.World, description.World) && !target.ToBeRemoved)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // The two working targets go back to the pool at once, whatever happens.

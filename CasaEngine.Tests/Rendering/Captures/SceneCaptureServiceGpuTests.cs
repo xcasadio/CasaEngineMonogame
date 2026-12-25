@@ -559,6 +559,136 @@ public sealed class SceneCaptureServiceGpuTests
     }
 
     [GpuFact]
+    public void ARequesterThatFails_GivesUpItsImageAlone_WithOneError()
+    {
+        Run(rig =>
+        {
+            RenderView view = rig.AddView();
+            int asked = 0;
+            SceneCapture failing = rig.RequestOfView(Vector3.Zero, () =>
+            {
+                asked++;
+                throw new InvalidOperationException("Broken requester");
+            });
+            SceneCapture after = rig.Request();
+            var drawn = new List<RenderView>();
+            rig.OnView = drawn.Add;
+            var log = new MessageLogger();
+            Logs.AddLogger(log);
+
+            rig.Render(view);
+            rig.Render(view);
+            log.Active = false;
+
+            Assert.Equal([view, view], drawn);
+            Assert.Equal(1, asked);
+            Assert.Equal(SceneCaptureState.Failed, failing.State);
+            Assert.Equal(Color.Lime, rig.Center(after));
+            string error = Assert.Single(log.Errors, message => message.StartsWith("[SceneCapture]", StringComparison.Ordinal));
+            Assert.Contains("'Panels'", error, StringComparison.Ordinal);
+            Assert.Contains("Broken requester", error, StringComparison.Ordinal);
+        });
+    }
+
+    [GpuTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnImageGivenBackWhileItIsServed_KeepsNoTarget_AndTheNextOneIsTakenInTheSameRender(bool whileDrawn)
+    {
+        Run(rig =>
+        {
+            RenderView view = rig.AddView();
+            SceneCapture released = null;
+            void GiveBack() => rig.Service.Release(released);
+            if (whileDrawn)
+            {
+                var entity = new Entity { Name = "Releasing", RootComponent = new BrokenComponent { Fails = false, OnDraw = GiveBack } };
+                rig.Scene.Harness.AddToWorld(entity);
+                released = rig.RequestNamed("Released", entity);
+            }
+            else
+            {
+                released = rig.RequestOfView(Vector3.Zero, () =>
+                {
+                    GiveBack();
+                    return true;
+                });
+            }
+
+            SceneCapture next = rig.Request();
+            rig.Render(view);
+
+            Assert.Equal(SceneCaptureState.Released, released.State);
+            Assert.Null(released.Texture);
+            Assert.Null(released.Target);
+            Assert.Equal(SceneCaptureState.Taken, next.State);
+            Assert.Equal(1, rig.Service.TakenCount);
+            Assert.Equal(whileDrawn ? 1 : 0, rig.Pool.FreeCount);
+            for (int render = 0; render < 8; render++)
+            {
+                rig.Render(view);
+            }
+
+            Assert.Equal(0, rig.Pool.FreeCount);
+            Assert.Equal(Color.Lime, rig.Center(next));
+        });
+    }
+
+    [GpuFact]
+    public void AnImageWhoseEntitiesAreGone_IsNotTaken_WithOneWarning_AndTheOthersStillShow()
+    {
+        Run(rig =>
+        {
+            RenderView view = rig.AddView();
+            var gone = new Entity { Name = "Gone", RootComponent = new BrokenComponent { Fails = false } };
+            rig.Scene.Harness.AddToWorld(gone);
+            SceneCapture alone = rig.RequestNamed("Alone", gone);
+            SceneCapture withGround = rig.RequestNamed("With the ground", gone, rig.Ground);
+            gone.Destroy();
+            var log = new MessageLogger();
+            Logs.AddLogger(log);
+
+            rig.Render(view);
+            rig.Render(view);
+            log.Active = false;
+
+            Assert.Equal(SceneCaptureState.Failed, alone.State);
+            Assert.Equal(Color.Lime, rig.Center(withGround));
+            Assert.Contains("'Alone'", Assert.Single(log.Warnings, message => message.StartsWith("[SceneCapture]", StringComparison.Ordinal)), StringComparison.Ordinal);
+        });
+    }
+
+    [GpuFact]
+    public void AWorldThatSleeps_KeepsItsImages_AndTakesNoneBeforeItWakes()
+    {
+        Run(rig =>
+        {
+            // An entity the world itself holds, unlike the ground of the rig: asleep, it is not active, so an image of it would be empty.
+            RenderView view = rig.AddView();
+            var ground = new Entity { Name = "Held", RootComponent = new StaticModelSubMeshComponent { ModelMesh = rig.Scene.Quad(16f, rig.GroundMaterial) } };
+            ground.RootComponent.LocalOrientation = LookDown;
+            rig.World.AddRuntimeEntityImmediate(ground);
+            SceneCapture taken = rig.Request(ground);
+            rig.Render(view);
+            rig.World.Sleep();
+            Assert.False(ground.IsActiveInWorld);
+            SceneCapture waiting = rig.Request(ground);
+
+            rig.Render(view);
+            rig.Render(view);
+
+            Assert.Equal(SceneCaptureState.Waiting, waiting.State);
+            Assert.Equal(Color.Lime, rig.Center(taken));
+            Assert.Equal(1, rig.Service.TakenCount);
+
+            rig.World.Wake();
+            rig.Render(view);
+            Assert.Equal(Color.Lime, rig.Center(waiting));
+            Assert.Equal(2, rig.Service.TakenCount);
+        });
+    }
+
+    [GpuFact]
     public void ThePipelineGivesTheImagesBack_WhenItIsDisposed()
     {
         Run(rig =>
@@ -746,9 +876,12 @@ public sealed class SceneCaptureServiceGpuTests
 
         public int Draws { get; private set; }
 
+        public Action OnDraw { get; init; }
+
         public override void Draw(float elapsedTime)
         {
             Draws++;
+            OnDraw?.Invoke();
             if (Fails)
             {
                 throw new InvalidOperationException("Broken component");
