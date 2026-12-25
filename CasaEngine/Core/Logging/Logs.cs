@@ -2,7 +2,9 @@
 
 public static class Logs
 {
-    private static readonly List<ILogger> _loggers = new();
+    // Replaced by a copy at each change, so a thread that writes keeps the array it started with.
+    private static volatile ILogger[] _loggers = [];
+    private static readonly object _gate = new();
     private static LogVerbosity _verbosity = LogVerbosity.Debug;
 
     public static LogVerbosity Verbosity
@@ -13,22 +15,42 @@ public static class Logs
 
     public static void AddLogger(ILogger logger)
     {
-        if (logger == null)
+        ArgumentNullException.ThrowIfNull(logger);
+        lock (_gate)
         {
-            throw new ArgumentNullException(nameof(logger));
+            _loggers = [.. _loggers, logger];
         }
+    }
 
-        _loggers.Add(logger);
+    /// <summary>Stops writing to a logger, without closing it. False when it was not added.</summary>
+    public static bool RemoveLogger(ILogger logger)
+    {
+        lock (_gate)
+        {
+            int index = Array.IndexOf(_loggers, logger);
+            if (index < 0)
+            {
+                return false;
+            }
+
+            _loggers = [.. _loggers[..index], .. _loggers[(index + 1)..]];
+            return true;
+        }
     }
 
     public static void Close()
     {
-        foreach (var log in _loggers)
+        ILogger[] loggers;
+        lock (_gate)
+        {
+            loggers = _loggers;
+            _loggers = [];
+        }
+
+        foreach (var log in loggers)
         {
             log.Close();
         }
-
-        _loggers.Clear();
     }
 
     public static void WriteTrace(string msg)

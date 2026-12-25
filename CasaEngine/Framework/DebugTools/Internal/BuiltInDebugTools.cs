@@ -28,6 +28,34 @@ internal static class BuiltInDebugTools
         RegisterTime(game, registry);
         RegisterCamera(game, registry);
         RegisterInterface(game, registry);
+        RegisterErrors(game, registry);
+    }
+
+    private static void RegisterErrors(CasaEngineGame game, DebugToolRegistry registry)
+    {
+        var errors = new ErrorPause(game);
+        game.ErrorPause = errors;
+        registry.PauseRequested = errors.RequestPause;
+        game.SimulationClock.FrameStarting = errors.ApplyDuePause;
+        game.SimulationClock.Resetting = errors.Clear;
+
+        registry.Register(new DebugToggle(
+            "errors.pause", "Pause on error", "Errors", "Pauses the game at the first logged error. The same message does not pause it twice.",
+            () => errors.IsOn, value => errors.IsOn = value)
+        {
+            Unavailable = () => game.IsEditorOutsideSession ? "No play session is running." : null,
+        });
+
+        registry.Register(new DebugReadout(
+            "errors.last", "Last", "Errors", "The last error or pause reason, with the frame it paused at.", () => errors.Last));
+
+        registry.Register(new DebugReadout(
+            "errors.count", "Count", "Errors", "How many errors were logged while the game pauses on them.",
+            () => errors.Count.ToString(CultureInfo.InvariantCulture)));
+
+        registry.Register(new DebugAction(
+            "errors.clear", "Clear", "Errors", "Forgets the errors seen, so that each can pause the game again.",
+            _ => errors.Clear(), 1));
     }
 
     private static void RegisterInterface(CasaEngineGame game, DebugToolRegistry registry)

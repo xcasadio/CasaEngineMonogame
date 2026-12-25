@@ -32,7 +32,8 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 
 ## 3. Erreurs
 
-- [ ] ⏳ 3.1 Ajouter `errors.*`, `RequestPause` et rendre `Logs` sûr entre fils (M ; D5). Test rouge : `ErrorPauseToolsTests.cs` : arrêt avant l'image suivante, erreur d'un autre fil, même message ignoré après reprise, message différent, décoché par défaut, raison d'un script, outils éteints sans effet ; `LogsTests.cs`, ajout et retrait pendant l'écriture. Ajouter le type à `Tools/publish-launcher.sh`. Docs : ADR-0505, guide. Commit : `feat(debug): pause a game on its first error`
+- [x] ✅ 3.1 Ajouter `errors.*`, `RequestPause` et rendre `Logs` sûr entre fils (M ; D5). Test rouge : `ErrorPauseToolsTests.cs` : arrêt avant l'image suivante, erreur d'un autre fil, même message ignoré après reprise, message différent, décoché par défaut, raison d'un script, outils éteints sans effet ; `LogsTests.cs`, ajout et retrait pendant l'écriture. Ajouter le type à `Tools/publish-launcher.sh`. Docs : ADR-0505, guide. Commit : `feat(debug): pause a game on its first error`
+  - Fait le 2026-12-25, avant la fusion d'`integration/audit-majors` : aucun de ses fichiers n'est touché (`git diff --name-only`), la pause passe par `SimulationClock` au lieu de `CasaEngineGame.cs`. `ErrorPauseToolsTests` et `LogsTests` verts ; la répétition et la fin de session tombent quand leur code est retiré ; les deux solutions et `CasaEngine` sans les outils compilent ; la publication n'a pas été relancée.
 
 ## 4. Constat et comparaison
 

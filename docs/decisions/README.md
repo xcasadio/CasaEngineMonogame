@@ -475,6 +475,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0486](0486-simulation-clock-apart-from-time-scale.md) | A simulation clock apart from TimeScale pauses, steps and slows a game | Accepted | 2026-12-25 |
 | [ADR-0490](0490-a-debug-camera-changes-the-viewpoint-of-the-picture-only.md) | A debug camera changes the viewpoint of the drawn picture only | Accepted | 2026-12-25 |
 | [ADR-0493](0493-window-without-focus-gets-no-mouse.md) | A window without the focus gets no mouse input | Accepted | 2026-12-25 |
+| [ADR-0505](0505-a-logged-error-pauses-the-game-at-the-next-frame.md) | A logged error pauses the game at the start of the next frame | Accepted | 2026-12-25 |
 | [ADR-0506](0506-frame-steps-removed-at-compile-time.md) | The steps of a frame are marked by calls removed at compile time, recorded per game | Accepted | 2026-12-25 |
 | [ADR-0507](0507-gpu-time-is-measured-with-opengl-timestamp-queries.md) | The GPU time of a render pass is measured with OpenGL timestamp queries | Accepted | 2026-12-25 |
 | [ADR-0509](0509-debug-views-draw-with-a-replacement-shader.md) | Debug views draw with a replacement shader | Accepted | 2026-12-25 |

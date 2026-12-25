@@ -19,6 +19,9 @@ public partial class CasaEngineGame
     internal global::CasaEngine.Framework.DebugTools.Internal.FreeCamera FreeCamera { get; set; }
 
     /// <summary>Made with the registry, which holds its tools.</summary>
+    internal global::CasaEngine.Framework.DebugTools.Internal.ErrorPause ErrorPause { get; set; }
+
+    /// <summary>Made with the registry, which holds its tools.</summary>
     internal global::CasaEngine.Framework.DebugTools.Internal.UIInspector UIInspector { get; set; }
 
     private global::CasaEngine.Framework.DebugTools.Internal.DebugToolsMenu _debugMenu;
@@ -168,6 +171,7 @@ public partial class CasaEngineGame
     internal void DisposeDebugMenu()
     {
 #if CASAENGINE_DEBUG_TOOLS
+        ErrorPause?.Dispose();
         UIInspector?.Dispose();
         _debugMenu?.Dispose();
         _debugMenu = null;

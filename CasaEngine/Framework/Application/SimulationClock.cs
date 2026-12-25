@@ -60,6 +60,12 @@ public sealed class SimulationClock
     /// <summary>True when this frame does not move the simulation: read it during and after the update of the game.</summary>
     public bool IsFrameHalted { get; private set; }
 
+    /// <summary>Run on the game thread before a frame is computed: a pause asked from another thread applies there.</summary>
+    internal Action FrameStarting { get; set; }
+
+    /// <summary>Run when the clock is reset, at the start and at the end of a play session.</summary>
+    internal Action Resetting { get; set; }
+
     /// <summary>Raised when <see cref="IsPaused"/> changes.</summary>
     public event Action PausedChanged;
 
@@ -104,6 +110,7 @@ public sealed class SimulationClock
     /// </summary>
     internal GameTime BeginFrame(GameTime real, float fixedStepSeconds)
     {
+        FrameStarting?.Invoke();
         RealElapsedSeconds = (float)real.ElapsedGameTime.TotalSeconds;
         IsFrameHalted = false;
         IsStepFrame = false;
@@ -186,6 +193,7 @@ public sealed class SimulationClock
         IsFrameHalted = false;
         IsStepFrame = false;
         SetPaused(false);
+        Resetting?.Invoke();
     }
 
     private void SetPaused(bool paused)

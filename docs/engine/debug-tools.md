@@ -155,6 +155,26 @@ Three tools of the `Interface` category read the interface of the running game: 
 
 The readouts are made at most four times a second, and only when read; in pause they stay current. The tools take neither the keyboard nor the mouse from the game. A part of a control with no name of its own (the border of a button) is reported as the control.
 
+## Pause on an error
+
+| Tool | Kind | What it does |
+|---|---|---|
+| `errors.pause` | toggle, off | The first logged error pauses the game before its next frame. |
+| `errors.last` | readout | The last error or reason that paused, with its frame. |
+| `errors.count` | readout | How many errors were logged while the toggle was on. |
+| `errors.clear` | action | Forgets the errors seen. |
+
+A message that already paused the game does not pause it again, until `errors.clear` or the end of the play session; another message does. A script pauses its game on a condition of its own:
+
+```csharp
+if (health < 0)
+{
+    game.DebugTools.RequestPause("health below zero");
+}
+```
+
+It does nothing while the tools are off or left out of the build.
+
 ## Debug lines
 
 `Line3dRendererComponent` draws the debug lines of a view. `AddLine` is hidden by what stands in front of it; `AddOverlayLine` is drawn without depth test and shows through. A flush draws up to `Line3dRendererComponent.MaximumLinesPerView` (50 000) lines of both kinds, in batches of 5 000; the lines beyond are dropped and counted in `FrameDroppedLineCount` until the next update.

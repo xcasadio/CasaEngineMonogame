@@ -60,6 +60,22 @@ public sealed class DebugToolRegistry
     /// <summary>Changes when a tool enters or leaves.</summary>
     public int Version { get; private set; }
 
+    /// <summary>What a request to pause does; set with the tools of the engine.</summary>
+    internal Action<string> PauseRequested { get; set; }
+
+    /// <summary>
+    /// Asks the game to pause at the start of its next frame, for <paramref name="reason"/>, which <c>errors.last</c> gives. Does
+    /// nothing while the tools are off or left out of the build.
+    /// </summary>
+    public void RequestPause(string reason)
+    {
+        ArgumentNullException.ThrowIfNull(reason);
+        if (IsAvailable && IsEnabled)
+        {
+            PauseRequested?.Invoke(reason);
+        }
+    }
+
     /// <summary>In the order they were registered.</summary>
     public IReadOnlyList<DebugTool> Tools => _view;
 
