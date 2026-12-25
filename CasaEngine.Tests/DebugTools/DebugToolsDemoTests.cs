@@ -1,7 +1,9 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.Demos.Demos;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Framework.DebugTools;
+using CasaEngine.Remote;
 using CasaEngine.Tests.Application;
 using Xunit;
 
@@ -35,7 +37,23 @@ public class DebugToolsDemoTests
             Assert.True(registry.TrySet(work, DebugToolValue.Number(40f)).Succeeded);
             Assert.Equal(40f, load);
 
+            Assert.True(registry.TryFind("demo.error", out var error));
+            var logged = new DebugLogBuffer();
+            Logs.AddLogger(logged);
+            try
+            {
+                Assert.True(registry.TryRun(error, 1).Succeeded);
+            }
+            finally
+            {
+                Logs.RemoveLogger(logged);
+            }
+
+            var line = Assert.Single(logged.Read(null, 10).Entries, entry => entry.Level == "error");
+            Assert.Equal(DebugToolsDemoTools.ErrorMessage, line.Message);
+
             tools.Remove(registry);
+            Assert.False(registry.TryFind("demo.error", out _));
             Assert.False(registry.TryFind("demo.drop_boxes", out _));
             Assert.False(registry.TryFind("demo.spin_speed", out _));
             Assert.False(registry.TryFind("demo.load_ms", out _));

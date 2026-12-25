@@ -50,7 +50,8 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 
 ## 5. Démo et validation
 
-- [ ] ⏳ 5.1 Ajouter à `DebugToolsDemo` une erreur à la demande, et écrire dans le guide une séance complète d'un agent (S). Test rouge : `DebugToolsDemoTests.cs`, l'action part avec la démo. Validation : la séance du guide rejouée telle quelle. Docs : guide, `demos-and-samples.md`. Commit : `feat(demos): raise an error on demand in the debug tools demo`
+- [ ] 🧪 5.1 Ajouter à `DebugToolsDemo` une erreur à la demande, et écrire dans le guide une séance complète d'un agent (S). Test rouge : `DebugToolsDemoTests.cs`, l'action part avec la démo. Validation : la séance du guide rejouée telle quelle. Docs : guide, `demos-and-samples.md`. Commit : `feat(demos): raise an error on demand in the debug tools demo`
+  - Fait le 2026-12-25 : action `demo.error`, `DebugToolsDemoTests` vert, séance du guide rejouée telle quelle sur une copie de `VideoSample` (toutes les commandes en code 0). Reste à voir à l'écran : `errors.pause` coché puis `demo.error` dans le menu de la démo (essai E2).
 - [ ] ⏳ 5.2 Validation finale : builds ; suite complète par groupes sous le chien de garde, graphiques en série, aucun autre `testhost` ; `Tools/publish-launcher.sh` ; `openspec validate --all` ; `bash Tools/check-docs.sh --strict` ; relecture par un agent indépendant, sécurité de l'accès comprise ; documents par `doc-verifier`. Commit : `docs(openspec): record the validation of the standalone debug remote`
 
 ## Essais à l'écran de l'auteur, en une fois

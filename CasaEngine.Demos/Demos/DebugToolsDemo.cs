@@ -28,7 +28,7 @@ namespace CasaEngine.Demos.Demos;
 /// <summary>
 /// The debug tools of the engine on a scene where everything moves: falling bodies, an animated character, particles, a script
 /// and coroutines that count, an interface, music and a fade. Pause, step, slow motion and the free camera are reached with the
-/// in-game menu (F10); pausing freezes all of it at once. The demo adds two tools of its own
+/// in-game menu (F10); pausing freezes all of it at once. The demo adds tools of its own
 /// (<see cref="DebugToolsDemoTools"/>) and removes them when it is left.
 /// </summary>
 public sealed class DebugToolsDemo : Demo
@@ -81,7 +81,8 @@ public sealed class DebugToolsDemo : Demo
         "Step (time.step) runs one frame; the speed (time.speed) slows everything but the sound.",
         "The free camera (camera.free) looks around, paused or not, without the game noticing.",
         "Measure the frames (perf.measure, perf.overlay), raise demo.load_ms and read the hitches and the steps.",
-        "The three Demo tools are added by the demo itself and leave with it.",
+        "Turn on errors.pause and run demo.error: the game stops on the error, once until errors.clear.",
+        "The Demo tools are added by the demo itself and leave with it.",
         "Leaving the demo gives back the time, the camera and the physics volumes as they were.",
     };
 

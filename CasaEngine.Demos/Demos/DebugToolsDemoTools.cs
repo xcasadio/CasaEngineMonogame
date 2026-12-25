@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using CasaEngine.Core.Logging;
 using CasaEngine.Framework.DebugTools;
 
 namespace CasaEngine.Demos.Demos;
@@ -14,6 +15,9 @@ internal sealed class DebugToolsDemoTools
     private static readonly string[] EngineToolIds = 
         { "time.pause", "time.speed", "camera.free", "physics.debug_draw", "perf.measure", "perf.overlay" };
 
+    /// <summary>The same each time: the pause on an error stops once per message, until errors.clear.</summary>
+    public const string ErrorMessage = "Debug tools demo: an error raised on demand.";
+
     private readonly DebugTool[] _tools;
     private readonly List<(DebugTool Tool, DebugToolValue Value)> _valuesBefore = new();
 
@@ -26,6 +30,7 @@ internal sealed class DebugToolsDemoTools
             new DebugNumber("demo.spin_speed", "Cube spin", "Demo", "How fast the scripted cube turns.", 0f, 4f, "turns/s", readSpin, writeSpin),
             new DebugNumber("demo.load_ms", "Extra load", "Demo", "Time the script of the cube wastes each frame, to see a hitch.",
                 0f, 100f, "ms", readLoad, writeLoad),
+            new DebugAction("demo.error", "Raise error", "Demo", "Logs an error, to try errors.pause.", _ => Logs.WriteError(ErrorMessage), 1),
         };
     }
 

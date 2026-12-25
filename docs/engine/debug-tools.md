@@ -139,7 +139,7 @@ if (game.DebugTools.TryFind("test.speed", out var tool))
 
 `DebugToolsPanelTests` and `DebugToolsMenuTests` (ran, without a window): one row per kind, the search, tools added and removed, refusals, the menu key, what the menu takes from the game and its closing.
 
-`Debug tools demo` of `CasaEngine.Demos` shows the tools on a living scene and adds three tools of its own, `demo.drop_boxes`, `demo.spin_speed` and `demo.load_ms` (0 to 100 ms that the script of the cube wastes each frame), which leave with it (`DebugToolsDemoTests`, ran). With `perf.overlay` on, a load above `perf.hitch_ms` shows as a hitch whose slowest step is `update/world/entities`, and `perf.measure_a`, a change of the load and `perf.measure_b` give a comparison with a known answer. Leaving the demo also gives back the pause, the speed, the free camera, the measure and the physics volumes as they were when it was entered, because the menu is off in the other demos. Run on 2026-12-25 with a temporary capture harness, not committed: paused, the boxes, the script and coroutine counters and the picture stayed the same over 180 frames, and the free camera moved the view.
+`Debug tools demo` of `CasaEngine.Demos` shows the tools on a living scene and adds four tools of its own, `demo.drop_boxes`, `demo.spin_speed`, `demo.load_ms` (0 to 100 ms that the script of the cube wastes each frame) and `demo.error` (logs one error, to try `errors.pause`), which leave with it (`DebugToolsDemoTests`, ran). With `perf.overlay` on, a load above `perf.hitch_ms` shows as a hitch whose slowest step is `update/world/entities`, and `perf.measure_a`, a change of the load and `perf.measure_b` give a comparison with a known answer. Leaving the demo also gives back the pause, the speed, the free camera, the measure and the physics volumes as they were when it was entered, because the menu is off in the other demos. Run on 2026-12-25 with a temporary capture harness, not committed: paused, the boxes, the script and coroutine counters and the picture stayed the same over 180 frames, and the free camera moved the view.
 
 `Tools/publish-launcher.sh`, run on 2026-12-25: the three types were absent from the published `CasaEngine.dll`, and the published game ran on `VideoSample` with the warning and no error in its log; `F10` was not pressed in it. The same check failed on a publication made without the property. `CasaEngine.MonoGame.sln` built without the tools with no error.
 
@@ -251,6 +251,28 @@ The access has the protections of the one of the editor ([../editor/editor-remot
 `casa-editor --target game` and `casa-editor-mcp --target game` (the `casa-game` entry of `.mcp.json` and `.vscode/mcp.json`) reach it; without `--target` both reach an editor. With several games, pass `--pid`.
 
 A game with its own executable does not get the access: `GameRemoteHost` is internal to the engine and only the launcher opens it.
+
+### A session of an agent
+
+On a copy of `Projects/VideoSample` (`<copy>`), with the launcher and `casa-editor` built:
+
+```bash
+CASAENGINE_DEBUG_REMOTE=1 CasaEngine.Launcher.exe <copy>/VideoSample.json &
+casa-editor targets                                                                     # one program of kind "game"
+casa-editor call debug.set '{"tool":"errors.pause","value":true}' --target game          # stop on the first error
+casa-editor call debug.set '{"tool":"time.pause","value":true}' --target game
+casa-editor call debug.run '{"tool":"time.step","count":3}' --target game               # answers with the frame reached
+casa-editor call debug.report --target game                                             # report.json and image.png
+casa-editor call capture.game --target game                                             # first picture: note "file"
+casa-editor call debug.run '{"tool":"time.step","count":30}' --target game
+casa-editor call capture.game --target game                                             # second picture
+casa-editor call capture.compare '{"first":"<file 1>","second":"<file 2>"}' --target game
+casa-editor call logs.read '{"max_entries":5}' --target game
+casa-editor call debug.get '{"tool":"errors.count"}' --target game
+casa-editor call debug.set '{"tool":"time.pause","value":false}' --target game
+```
+
+Each answer is JSON on the standard output; a refusal ends with exit code 1 and says why. To see `errors.pause` stop a game, turn it on in `Debug tools demo` and run `demo.error` from the menu; that demo is not reached from outside, since only the launcher opens the access.
 
 ## Editor integration
 
