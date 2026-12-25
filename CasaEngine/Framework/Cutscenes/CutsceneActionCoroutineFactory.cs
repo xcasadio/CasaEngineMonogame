@@ -1059,6 +1059,18 @@ internal static class CutsceneActionCoroutineFactory
             case SetVisibleCutsceneActionData setVisibleAction:
                 {
                     // ADR-0346: instantaneous. Visibility only affects rendering (ADR-0256), so the entity goes on updating.
+                    if (setVisibleAction.Group != null)
+                    {
+                        if (setVisibleAction.Visible is not { } groupVisible)
+                        {
+                            FailPlay(owner, $"SetVisible: the action on the render group '{setVisibleAction.Group}' has no visible value.", playToken);
+                            yield break;
+                        }
+
+                        owner.SetGroupVisible(setVisibleAction.Group, groupVisible, playToken);
+                        break;
+                    }
+
                     Entity visibleEntity = ResolveEntity(world, owner, setVisibleAction.EntityName);
                     if (visibleEntity == null)
                     {

@@ -309,6 +309,7 @@ public static class CutsceneActionPropertyEditor
             [CutsceneActionTypes.SetVisible] =
             [
                 Text<SetVisibleCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
+                Text<SetVisibleCutsceneActionData>("group", a => a.Group, (a, v) => a.Group = v),
                 NullableFlag<SetVisibleCutsceneActionData>("visible", a => a.Visible, (a, v) => a.Visible = v),
             ],
             [CutsceneActionTypes.CameraShot] = BuildCameraShotProperties(),

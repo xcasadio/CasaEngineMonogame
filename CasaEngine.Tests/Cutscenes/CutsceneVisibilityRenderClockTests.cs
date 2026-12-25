@@ -93,6 +93,79 @@ public sealed class CutsceneVisibilityRenderClockTests
         Assert.False(floor.Owner.IsVisible);
     }
 
+    [Fact]
+    public void AHiddenGroup_LeavesAndComesBackOnTheImageOfItsStep_WithThePosesOfThatStep()
+    {
+        DrawnComponent body = Add("Body");
+        DrawnComponent scenery = Add("Scenery");
+        scenery.Owner.AddComponent(new RenderGroupComponent { Group = "scenery" });
+        Play(Parallel(
+            new MoveByCutsceneActionData { EntityName = "Body", Seconds = 8f / Rate, Offset = Vector3.UnitX },
+            At(3, Visible("Body", false), VisibleGroup(false)),
+            At(6, Visible("Body", true), VisibleGroup(true)),
+            At(8)));
+
+        for (int step = 0; step < 11; step++)
+        {
+            for (int image = 0; image < ImagesPerStep; image++)
+            {
+                NextImage(steps: image == 0);
+                bool hidden = step - 1 is >= 3 and < 6;
+                Assert.True(Draws(body) == !hidden, $"body, step {step}, image {image}");
+                Assert.True(Draws(scenery) == !hidden, $"scenery, step {step}, image {image}");
+            }
+        }
+
+        Assert.True(scenery.Owner.IsVisible);
+        Assert.Null(scenery.RenderInterpolationClock);
+        Assert.False(_world.RuntimeSystems.RenderGroups.HasHides);
+    }
+
+    [Fact]
+    public void ACompletedPlay_GivesTheGroupBack_OnceItsLastStepWasDrawn()
+    {
+        DrawnComponent scenery = Add("Scenery");
+        scenery.Owner.AddComponent(new RenderGroupComponent { Group = "scenery" });
+        Play(Parallel(VisibleGroup(false), At(2)));
+
+        var drawn = new List<bool>();
+        for (int step = 0; step < 6; step++)
+        {
+            NextImage(steps: true);
+            drawn.Add(Draws(scenery));
+        }
+
+        // Hidden at step 0, given back at step 2: two steps without it on screen, one step late like everything on the clock.
+        Assert.Equal([true, false, false, true, true, true], drawn);
+        Assert.False(_world.RuntimeSystems.RenderGroups.HasHides);
+        Assert.Equal(0, _director.DrawnEndedElementCount);
+    }
+
+    [Fact]
+    public void AStoppedOrReplacedPlay_GivesTheGroupBackAtOnce()
+    {
+        DrawnComponent scenery = Add("Scenery");
+        scenery.Owner.AddComponent(new RenderGroupComponent { Group = "scenery" });
+        CutsceneActionData hide = Parallel(VisibleGroup(false), At(20));
+
+        Play(hide);
+        NextImage(steps: true);
+        NextImage(steps: true);
+        Assert.False(Draws(scenery));
+        _director.Stop();
+        Assert.True(Draws(scenery));
+
+        Play(hide);
+        NextImage(steps: true);
+        NextImage(steps: true);
+        Assert.False(Draws(scenery));
+        Play(At(20));
+        Assert.True(Draws(scenery));
+        Assert.False(_world.RuntimeSystems.RenderGroups.HasHides);
+    }
+
+    private static CutsceneActionData VisibleGroup(bool visible) => new SetVisibleCutsceneActionData { Group = "scenery", Visible = visible };
+
     private static CutsceneActionData Visible(string entity, bool visible) => new SetVisibleCutsceneActionData { EntityName = entity, Visible = visible };
 
     private static CutsceneActionData Tint(float amount) => new TintGroupCutsceneActionData { Group = "scenery", Color = Vector3.Zero, Amount = amount };

@@ -112,6 +112,9 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
     /// <summary>The tint of a render group, removed when the element is released (ADR-0436). Stale for every other element.</summary>
     public RenderGroupTintHandle GroupTint { get; init; }
 
+    /// <summary>The hide of a render group a play held, ended when this state is released (ADR-0463). Stale for every element.</summary>
+    public RenderGroupHideHandle GroupHide { get; init; }
+
     /// <summary>The screen veil of the element, removed when the element is released (ADR-0434). Null for every other element.</summary>
     public ScreenVeil Veil { get; init; }
 
@@ -297,6 +300,7 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
     {
         LogicVisible = false;
         _world.RuntimeSystems.RenderGroups.SetTint(GroupTint, Vector3.One, 0f);
+        _world.RuntimeSystems.RenderGroups.SetHidden(GroupHide, false);
         if (Veil != null)
         {
             Veil.Opacity = 0f;
@@ -332,6 +336,7 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
         }
 
         _world.RuntimeSystems.RenderGroups.RemoveTint(GroupTint);
+        _world.RuntimeSystems.RenderGroups.Show(GroupHide);
         VeilService?.RemoveVeil(Veil);
         ParticleHandle?.Dispose();
         ParticleHandle = null;

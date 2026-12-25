@@ -57,13 +57,16 @@ public sealed class CutsceneDirector
     // and the ones PlayEffect(...) started, which do not. Kept and reused; ended effects leave it at the end of the phase.
     private readonly List<VisualEffectRuntime> _effects = [];
 
-    // The elements of effects, and the tints of completed plays, drawn on a render clock whose logic ended, kept until their last step was drawn
+    // The elements of effects, and the tints and the hides of completed plays, drawn on a render clock whose logic ended, kept until their last step was drawn
     // (ADR-0378). Not seen by EffectCount nor IsEffectPlaying; its capacity is reserved when an effect starts.
     private readonly List<EffectElementRenderState> _drawnEndedElements = [];
     private int _nextEffectId;
 
     // The tints of render groups the play holds (ADR-0436 D7), one per group its TintGroup actions named.
     private readonly List<CutsceneGroupTint> _groupTints = [];
+
+    // The render groups the play hides, or showed again after it hid them (ADR-0463 D6), one per group its SetVisible actions hid.
+    private readonly List<(string Group, RenderGroupHideHandle Handle)> _groupHides = [];
 
     // The screen fades this director poses at its steps and that are not over (ADR-0434 D5).
     private readonly List<CutsceneSteppedScreenFade> _steppedScreenFades = new(4);
@@ -879,6 +882,7 @@ public sealed class CutsceneDirector
         EndCameraShots();
         StopPlayEffects(state);
         ReleaseGroupTints(state);
+        ReleaseGroupHides(state);
         FinishSteppedScreenFades();
         RestoreAnimatedTransforms();
         EndCameraShakes(state);
@@ -1270,7 +1274,7 @@ public sealed class CutsceneDirector
         for (int index = 0; index < _drawnEndedElements.Count; index++)
         {
             EffectElementRenderState element = _drawnEndedElements[index];
-            // The tint of a TintGroup action has no effect: only a completed play leaves one here.
+            // The tint of a TintGroup action and the hide of a SetVisible have no effect: only a completed play leaves one here.
             bool matches = element.Effect != null && (playToken != 0 ? element.Effect.PlayToken == playToken : element.Effect.Id == effectId);
             if (matches)
             {
@@ -1399,6 +1403,40 @@ public sealed class CutsceneDirector
         return true;
     }
 
+    /// <summary>
+    /// Hides <paramref name="group"/> for the play <paramref name="playToken"/>, or ends that hide (ADR-0463 D6). The play holds one
+    /// hide per group until it ends, so that what it shows again is drawn with its step. Showing a group the play did not hide does nothing.
+    /// </summary>
+    internal void SetGroupVisible(string group, bool visible, int playToken)
+    {
+        if (IsPlayAborted(playToken))
+        {
+            return;
+        }
+
+        RenderGroupSystem groups = _world.RuntimeSystems.RenderGroups;
+        for (int index = 0; index < _groupHides.Count; index++)
+        {
+            if (string.Equals(_groupHides[index].Group, group, StringComparison.Ordinal))
+            {
+                groups.SetHidden(_groupHides[index].Handle, !visible);
+                return;
+            }
+        }
+
+        if (visible)
+        {
+            return;
+        }
+
+        if (!groups.HasMembers(group))
+        {
+            Logs.WriteWarning($"Cutscene '{_currentAsset?.Name}', SetVisible: no entity of the world is in the render group '{group}'.");
+        }
+
+        _groupHides.Add((group, groups.Hide(group, _renderInterpolationClock)));
+    }
+
     /// <summary>Keeps a screen fade until it is over, so that the end of the play can finish it (ADR-0434 D5).</summary>
     internal void AddSteppedScreenFade(CutsceneSteppedScreenFade fade) => _steppedScreenFades.Add(fade);
 
@@ -1518,6 +1556,27 @@ public sealed class CutsceneDirector
         }
 
         _groupTints.Clear();
+    }
+
+    // The hides of the play that ends, by the same rule: the groups come back once the last step of a completed play was drawn.
+    private void ReleaseGroupHides(CutsceneRuntimeState state)
+    {
+        for (int index = 0; index < _groupHides.Count; index++)
+        {
+            RenderGroupHideHandle handle = _groupHides[index].Handle;
+            if (state == CutsceneRuntimeState.Completed && handle.IsValid && handle.Hold.Clock is { } clock)
+            {
+                var waiting = new EffectElementRenderState(_world, clock, null, null, null, null) { GroupHide = handle };
+                waiting.MarkEnded();
+                _drawnEndedElements.Add(waiting);
+            }
+            else
+            {
+                _world.RuntimeSystems.RenderGroups.Show(handle);
+            }
+        }
+
+        _groupHides.Clear();
     }
 
     /// <summary>
