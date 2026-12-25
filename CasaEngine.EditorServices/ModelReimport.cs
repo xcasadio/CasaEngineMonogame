@@ -171,7 +171,13 @@ public static class ModelReimport
         }
 
         message = Describe(target, plan, applied != null);
-        var warnings = ImportSourceStore.SaveOriginalPath(projectDirectory, target.SourceId, originalPath);
+        // The copy the project keeps is not where the source comes from: the remembered file stays.
+        bool isProjectCopy = AssetCatalog.Get(target.SourceId) is { } source && string.Equals(
+            Path.GetFullPath(originalPath), Path.GetFullPath(Path.Combine(projectDirectory, source.FileName)),
+            StringComparison.OrdinalIgnoreCase);
+        var warnings = isProjectCopy
+            ? Array.Empty<string>()
+            : ImportSourceStore.SaveOriginalPath(projectDirectory, target.SourceId, originalPath);
         if (warnings.Count > 0)
         {
             message += Environment.NewLine + string.Join(Environment.NewLine, warnings);

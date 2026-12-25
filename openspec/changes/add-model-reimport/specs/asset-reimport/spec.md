@@ -130,6 +130,18 @@ L'éditeur SHALL résumer un réimport : mis à jour, gardé, ajouté, devenu in
 - **WHEN** l'auteur glisse un `hero.glb` modifié et choisit de remplacer
 - **THEN** le modèle est réimporté et aucun « hero (1) » n'est créé
 
+#### Scenario: Autre casse
+- **WHEN** l'auteur glisse `CRATE.OBJ` sur un dossier qui contient `crate.obj` et son modèle
+- **THEN** la question vient
+
+#### Scenario: Deux fichiers du même nom
+- **WHEN** deux fichiers du même nom sont glissés ensemble
+- **THEN** la question les nomme tous les deux, Remplacer ne fait rien pour ce nom et rien n'est écrasé
+
+#### Scenario: Copie du projet
+- **WHEN** l'auteur remplace avec la copie que le projet garde déjà
+- **THEN** le chemin d'origine mémorisé ne change pas
+
 #### Scenario: Garder les deux
 - **WHEN** l'auteur choisit de garder les deux
 - **THEN** l'import crée « hero (1) » comme aujourd'hui

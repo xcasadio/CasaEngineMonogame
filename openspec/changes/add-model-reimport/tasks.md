@@ -54,7 +54,7 @@ Aucun.
 - ✅ B2. Une étape d'historique refusée reste en place, dans l'éditeur et à distance (ADR-0523).
 - ✅ B3. La boîte de message défile quand les notes sont nombreuses ; toutes les notes vont dans les logs.
 - ✅ B4. Un fichier déposé sous une autre casse pose la question.
-- ⏳ 5 à 9. Remise en échec, chemins masqués, homonymes déposés ensemble, copie du projet déposée, `geometry_asset_id` anormal.
+- ✅ 5 à 9. Remise en échec, chemins masqués, homonymes déposés ensemble, copie du projet déposée, `geometry_asset_id` anormal.
 
 ## Réponses de l'auteur (2026-12-25)
 

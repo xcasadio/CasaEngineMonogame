@@ -669,6 +669,21 @@ public sealed class RiggedModelReimportTests : IDisposable
         Assert.NotEqual(entry.Id.ToString(), (string)Json("hero.model")["geometry_asset_id"]!);
     }
 
+    // What the menu of the Content Browser asks: it never throws on what the file of a model holds.
+    [Theory]
+    [InlineData("{ \"id\": 1 }")]
+    [InlineData("[ 1 ]")]
+    [InlineData("12")]
+    [InlineData("null")]
+    public void FindingTheTarget_OfAModelWithAnAbnormalGeometryId_DoesNotThrow(string value)
+    {
+        Import(externalBuffer: true);
+        Edit("hero.model", model => model["geometry_asset_id"] = JToken.Parse(value));
+        File.Delete(ImportSourceStore.GetPath(_project));
+
+        Assert.Null(Record.Exception(() => ModelReimportTarget.Find(Full("hero.model"))));
+    }
+
     // One node that holds a triangle and moves along x.
     private static void WriteCollada(string path, float distance, string? image = null)
     {

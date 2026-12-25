@@ -93,6 +93,44 @@ public sealed class ContentBrowserImportConflictTests : IDisposable
     }
 
     [Fact]
+    public void TwoFilesOfTheSameName_AreBothNamed_AndReplaceIsRefusedForThatName()
+    {
+        string first = WriteSource("crate", 3);
+        string second = Path.Combine(Path.GetDirectoryName(first)!, "other folder", "CRATE.obj");
+        Directory.CreateDirectory(Path.GetDirectoryName(second)!);
+        File.Copy(first, second);
+        string barrel = WriteSource("barrel", 3);
+        byte[] before = File.ReadAllBytes(Full("crate.staticModel"));
+
+        Import(first, second, barrel);
+
+        Assert.Contains(first, OpenText());
+        Assert.Contains(second, OpenText());
+        Press("Replace");
+        Assert.Equal(barrel, Assert.Single(_reimports));
+        Assert.Empty(_imports);
+        Assert.Equal(before, File.ReadAllBytes(Full("crate.staticModel")));
+        string refusal = OpenText();
+        Assert.Contains(first, refusal);
+        Assert.Contains(second, refusal);
+        Press("OK");
+    }
+
+    [Fact]
+    public void Replace_WithTheCopyOfTheProject_KeepsTheRememberedFile()
+    {
+        Guid source = AssetCatalog.GetByFileName("crate.obj")!.Id;
+        string? remembered = ImportSourceStore.FindOriginalPath(_project, source);
+        Assert.NotNull(remembered);
+
+        Import(Full("crate.obj"));
+        Press("Replace");
+
+        Assert.Equal(Full("crate.obj"), Assert.Single(_reimports));
+        Assert.Equal(remembered, ImportSourceStore.FindOriginalPath(_project, source));
+    }
+
+    [Fact]
     public void Enter_AnswersKeepBoth_WhichImportsASecondModel()
     {
         string dropped = WriteSource("crate", 3);

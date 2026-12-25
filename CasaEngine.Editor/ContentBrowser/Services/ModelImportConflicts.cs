@@ -28,7 +28,7 @@ internal static class ModelImportConflicts
     public static void Import(IReadOnlyList<string> paths, string folderPath, ModelReimportHost host,
         EditorMessageBoxes messageBoxes, Action<string[]> import, Action<ModelReimportTarget, string> reimport)
     {
-        var all = paths.ToArray();
+        var all = paths.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         var conflicts = host == null ? [] : all.Where(path => FindModel(path, folderPath) != null).ToList();
         if (conflicts.Count == 0)
         {
@@ -40,6 +40,17 @@ internal static class ModelImportConflicts
         string message = $"Already in this folder, with the model made of it: {names}."
             + "\n\nReplace reimports the model from the file you chose. Keep Both imports it as a new model.";
 
+        // Several files of one name would reimport the same model one after the other, the last one winning.
+        var ambiguous = conflicts.GroupBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Count() > 1)
+            .SelectMany(group => group)
+            .ToList();
+        string ambiguousList = string.Join("\n", ambiguous);
+        if (ambiguous.Count > 0)
+        {
+            message += $"\n\nThese files have the same name, so Replace does nothing for them:\n{ambiguousList}";
+        }
+
         messageBoxes.Show("Import", message, Labels, KeepBoth, Cancel, answer =>
         {
             if (answer == KeepBoth)
@@ -48,21 +59,26 @@ internal static class ModelImportConflicts
             }
             else if (answer == Replace)
             {
-                ReplaceModels(all, conflicts, folderPath, host, messageBoxes, import, reimport);
+                ReplaceModels(all.Except(conflicts).ToArray(), conflicts.Except(ambiguous).ToList(), folderPath, host,
+                    messageBoxes, import, reimport);
+                if (ambiguous.Count > 0)
+                {
+                    messageBoxes.ShowMessage("Reimport",
+                        $"Not replaced, nothing was written over: these files have the same name. Choose one of them with Reimport From...\n{ambiguousList}");
+                }
             }
         });
     }
 
-    private static void ReplaceModels(string[] all, List<string> conflicts, string folderPath, ModelReimportHost host,
+    private static void ReplaceModels(string[] others, List<string> conflicts, string folderPath, ModelReimportHost host,
         EditorMessageBoxes messageBoxes, Action<string[]> import, Action<ModelReimportTarget, string> reimport)
     {
-        var others = all.Except(conflicts).ToArray();
         if (others.Length > 0)
         {
             import(others);
         }
 
-        if (ModelReimport.Refusal(host, []) is { } refusal)
+        if (conflicts.Count > 0 && ModelReimport.Refusal(host, []) is { } refusal)
         {
             messageBoxes.ShowMessage("Reimport", refusal);
             return;
