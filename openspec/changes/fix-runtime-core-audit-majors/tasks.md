@@ -16,7 +16,7 @@ Les voies A à G sont parallélisables : aucun fichier commun, sauf `tasks.md`, 
 
 ## 2. Voie B : rendu
 
-- [ ] ⏳ 2.1 S10-D5, objet transparent à position invalide (S). Test : `ViewTransparentQueueTests`, une profondeur `NaN` entre deux valides : les deux valides sont dessinées, un seul avertissement sur plusieurs images. Docs : `docs/engine/render-pipeline.md`, `docs/architecture/render-pipeline.md`. Commit : `fix(rendering): skip a transparent mesh with an invalid position`
+- [x] ✅ 2.1 S10-D5, objet transparent à position invalide (S). Test : `ViewTransparentQueueTests`, une profondeur `NaN` entre deux valides : les deux valides sont dessinées, un seul avertissement sur plusieurs images. Docs : `docs/engine/render-pipeline.md`, `docs/architecture/render-pipeline.md`. Commit : `fix(rendering): skip a transparent mesh with an invalid position`
 - [ ] ⏳ 2.2 S10-D4, texture d'ombre refusée (S). Test : création injectée qui lève : un avertissement avec la taille, un seul essai pour la même taille, nouvel essai pour une autre. Docs : les mêmes. Commit : `fix(rendering): report a shadow map that cannot be created`
 - [ ] ⏳ 2.3 S10-D1, requêtes de `Render` (S). Test : `AllocationWindow` sur le choix et l'ordre des vues : zéro ; vues vers une cible avant les vues d'écran, comme aujourd'hui. Docs : `docs/architecture/render-pipeline.md`. Commit : `perf(rendering): order the views without allocating`
 - [ ] ⏳ 2.4 S10-D2, écran partagé inégal avec ombres (S/M). Test `[GpuFact]`, en série : deux vues d'un pixel d'écart sur plusieurs images : deux cibles créées en tout ; taille abandonnée : cible libérée. Docs : les deux de 2.1. Lancer `SplitScreenDemo`. Commit : `perf(rendering): keep one scene target per view size`

@@ -1,7 +1,7 @@
 # Render pipeline
 
 > **Status:** Implemented
-> **Verified against:** `19ac21338`; the off-screen shadow casters and their demo capture against `6f76fd28f`
+> **Verified against:** `19ac21338`; the off-screen shadow casters and their demo capture against `6f76fd28f`; a transparent mesh with a non-finite depth against `92650ce04` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** What the 3D render pipeline draws for a view and in which order: the passes (shadow, scene depth, sky, opaque, transparent), the draw order inside them, the lights, the shadow and colour settings a game controls, the per-view statistics, and the limits.
 > **Code:** `CasaEngine/Framework/Rendering/RenderPipeline.cs`, `ForwardRenderPipeline.cs`, `Draw/` (`RenderPass.cs`, `OpaqueAndTransparentPasses.cs`, `ShadowPass.cs`, `SceneDepthPass.cs`, `SkyPass.cs`, `SortKeyGenerator.cs`, `RenderItemOrder.cs`, `ViewTransparentQueue.cs`), `LightingContext.cs`, `WorldLightCollector.cs`, `RenderStats.cs`, `Shadows/ShadowSettings.cs`, `Environment/ColorPipelineSettings.cs`, `CasaEngine/Framework/Scene/Entities/Components/LightComponent.cs`, `CasaEngine/Framework/Application/Components/StaticMeshRendererComponent.cs`
@@ -194,7 +194,7 @@ Two views of one world. The overlay of the left view reads `Draws: 9`, `O: 6`, `
 - One shadow-casting light per view: the first collected directional light with `CastShadows`.
 - Shadow map resolution is a free integer bounded below by 1; the pipeline does not bound it above.
 - Opaque and alpha-tested items are grouped by state, not sorted by depth.
-- Transparent items must have a finite view-space depth, or the flush throws.
+- A transparent mesh whose view-space depth is not finite is left out of the image, with one warning that names the mesh and its material.
 - The `queue` of a material decides the pass and the shadow casting: casters of the `Transparent` and `Overlay` queues are never drawn into the shadow map.
 - A transparent mesh part is sorted by the view depth of its draw centre.
 - The pipeline copies the shadow settings of the view (environment override first, then the world) at each flush.
@@ -213,7 +213,7 @@ Two views of one world. The overlay of the left view reads `Draws: 9`, `O: 6`, `
 - The primitive count of a draw is the index count divided by 3: only triangle lists draw correctly. See D14.
 - Resources: `RenderPipeline.Dispose` does not release its scene target, its 1 x 1 texture or the blend states of bloom and SSAO. See D10.
 - The comments "Fully implemented in Phase 5" (`LightingContext`) and "Null until Phase 5" (`RenderContext.Lighting`) are old phase markers; the code is complete.
-- Not verified by a run: the behaviour with several views of different sizes and shadows on (D2), the failure of the shadow map creation (D4), the throw on a non-finite transparent depth (D5), the effect of a throttled view on the eviction of its HDR target (`HdrTargetEviction.MaxIdleRenders` is counted in renders, not in time). `manual check missing`.
+- Not verified by a run: the behaviour with several views of different sizes and shadows on (D2), the failure of the shadow map creation (D4), the effect of a throttled view on the eviction of its HDR target (`HdrTargetEviction.MaxIdleRenders` is counted in renders, not in time). `manual check missing`.
 - Sprites, particles and 3D lines are not part of the passes above: they flush after the mesh renderers and are described elsewhere ([sprites.md](sprites.md)).
 
 ## Performance
@@ -229,7 +229,7 @@ Two views of one world. The overlay of the left view reads `Draws: 9`, `O: 6`, `
 - A shadow does not appear: check, in order, `Shadows.Enabled` of the world, `CastShadows` on a directional light (default `false`), `CastShadows` of the caster and its material, `ReceiveShadows` of the receiver and its material, and that the caster is not in the `Transparent` or `Overlay` queue.
 - A material set to an unknown `queue` name keeps the `Opaque` queue: `MaterialBase.Load` ignores a value that `Enum.TryParse` cannot read, with no message.
 - The `LinearHdr` mode has no effect on one view: its `ClearColorBuffer` is false, its rectangle is empty, or the tonemap effect is not loaded (one warning).
-- A transparent mesh with a transform that is not finite throws `InvalidOperationException` ("A transparent mesh has a non-finite view-space depth.") from inside the flush.
+- A transparent mesh with a transform that is not finite is not drawn; the rest of the view is, and one warning per mesh names the mesh and its material.
 - A world file with an unknown `mode` (shadows or colour pipeline) or `projection` name fails to load: `Enum.Parse` throws.
 - The statistics of a view read 0 for `ClearCpuMilliseconds` whatever its clear costs.
 
