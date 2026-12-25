@@ -47,8 +47,9 @@ public class RenderDebugWireframeGpuTests
         });
     }
 
+    // What is drawn after the meshes of the view, here its labels, must not get their line state.
     [GpuFact]
-    public void Wireframe_LeavesTheRasterizerStateAsItFoundIt()
+    public void Wireframe_LeavesTheRasterizerStateOfBeforeToWhatIsDrawnAfterTheView()
     {
         GpuDeviceHost.Instance.Invoke(() =>
         {
@@ -57,9 +58,9 @@ public class RenderDebugWireframeGpuTests
             var device = GpuDeviceHost.Instance.Game.GraphicsDevice;
             device.RasterizerState = RasterizerState.CullClockwise;
 
-            scene.Draw();
+            RasterizerState seen = scene.RasterizerStateAfterTheView();
 
-            Assert.Same(RasterizerState.CullClockwise, device.RasterizerState);
+            Assert.Equal(FillMode.Solid, seen.FillMode);
         });
     }
 
@@ -163,6 +164,15 @@ public class RenderDebugWireframeGpuTests
         }
 
         public RenderView View { get; }
+
+        public RasterizerState RasterizerStateAfterTheView()
+        {
+            RasterizerState seen = null;
+            _pipeline.HasViewLabels = () => true;
+            _pipeline.DrawViewLabels = (_, _) => seen = _game.GraphicsDevice.RasterizerState;
+            Draw();
+            return seen;
+        }
 
         public Color[] Draw()
         {

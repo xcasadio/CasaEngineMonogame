@@ -97,15 +97,16 @@ public class RenderDebugFamiliesGpuTests
                 cube.SetData(face, red);
             }
 
+            // With a background mesh, the mesh renderer draws the sky itself, before the mesh.
             var environment = scene.View.World.EnvironmentSettings;
             environment.BackgroundMode = EnvironmentBackgroundMode.Environment;
             environment.BackgroundCubemap = cube;
             environment.MarkDirty();
-            Color[] with = scene.Draw(Parts.None);
+            Color[] with = scene.Draw(Parts.BackgroundMesh);
             scene.View.DebugState = new RenderDebugState { HideSky = true };
 
             Assert.NotEqual(without, with);
-            Assert.Equal(without, scene.Draw(Parts.None));
+            Assert.Equal(without, scene.Draw(Parts.BackgroundMesh));
         });
     }
 
