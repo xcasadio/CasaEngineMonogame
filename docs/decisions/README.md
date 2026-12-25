@@ -450,7 +450,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0442](0442-the-editor-preview-tells-descendants-that-a-parent-moved.md) | The editor preview tells descendants that a parent moved | Proposed | 2026-12-24 |
 | [ADR-0443](0443-a-rectangle-collision-volume-turns-around-its-centre.md) | A rectangle collision volume turns around its centre | Accepted | 2026-12-24 |
 | [ADR-0444](0444-an-animation-event-can-play-a-sound.md) | An animation event can play a sound | Accepted | 2026-12-23 |
-| [ADR-0445](0445-a-model-asset-adds-events-to-the-clips-it-shows.md) | A model asset adds events to the clips it shows | Accepted | 2026-12-23 |
+| [ADR-0445](0445-a-model-asset-adds-events-to-the-clips-it-shows.md) | A model asset adds events to the clips it shows | Accepted, amended by ADR-0492 | 2026-12-23 |
 | [ADR-0446](0446-the-dialogue-box-continues-on-the-ui-submit-action.md) | The dialogue box continues on the UI submit action | Accepted | 2026-12-23 |
 | [ADR-0447](0447-every-screen-can-follow-the-design-scale-of-its-view.md) | Every screen can follow the design scale of its view | Accepted | 2026-12-23 |
 | [ADR-0448](0448-engine-specs-never-name-a-consuming-project.md) | Engine specs never name a consuming project or its game | Accepted | 2026-12-23 |
@@ -472,6 +472,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0465](0465-remove-the-ai-code-nobody-calls.md) | Remove the AI code nobody calls | Accepted | 2026-12-25 |
 | [ADR-0480](0480-an-automation-run-exits-with-one-as-soon-as-a-requested-step-is-not-done.md) | An automation run exits with 1 as soon as a requested step is not done | Accepted | 2026-12-25 |
 | [ADR-0491](0491-navigation-and-steering-components-save-their-settings.md) | Navigation and steering components save their settings | Accepted | 2026-12-25 |
+| [ADR-0492](0492-each-model-has-its-own-skeleton-and-clips.md) | Each model has its own skeleton and clips | Accepted | 2026-12-25 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

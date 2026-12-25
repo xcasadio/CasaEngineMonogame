@@ -1,7 +1,7 @@
 # Skeletal animation
 
 > **Status:** Implemented
-> **Verified against:** `de39d5746`; the declared attach points against `ee5e82177`; the layer times and the paused cross-fade against `93f59cb71` with the changes that fix them
+> **Verified against:** `de39d5746`; the declared attach points against `ee5e82177`; the layer times and the paused cross-fade against `93f59cb71` with the changes that fix them; the per-model skeleton and clips against `f66aefe72` with the change that adds them
 > **Verification:** code, build, tests, demo
 > **Summary:** How a game plays skeletal animation on a `SkinnedMeshComponent`: the `.skeleton`, `.skeletonAnim` and `.model` assets, playing a clip, cross-fades and inertialization, layers, blend graphs, clip events, root motion, IK, foot lock and retargeting, with the limits of each.
 > **Code:** `CasaEngine/Framework/Animations/` (`AnimationController`, `AnimationClip`, `AnimationClipSampler`, `AnimationState`, `AnimationLayer`, `BoneMask`, `AnimationCrossFadeSettings`, `AnimationClipNode`, `LinearBlendAnimationNode`, `BlendSpace1DNode`, `BlendSpace2DNode`, `WeightedBlendAnimationNode`, `RootMotionDelta`, `IkSolverTwoBone`, `IkSolverLookAt`, `FootLockController`, `RetargetProcessor`, `SkinnedMeshAnimationRuntime`), `CasaEngine/Framework/Assets/Animations/` (`SkeletonAsset`, `AnimationClipAsset`, `SkinnedMeshAsset`, `RetargetProfileAsset`), `CasaEngine/Framework/Scene/Entities/Components/SkinnedMeshComponent.cs`
@@ -62,7 +62,7 @@ No OpenSpec spec covers skeletal animation: `openspec/specs/` holds none for it.
 
 - A skinned model. The editor import writes it as a `.model` file that names a geometry asset, a `.skeleton` asset and one `.skeletonAnim` asset per clip (`EditorAssetImportService`, which compresses each clip with `AnimationClipCompressor` at the default tolerances). `Projects/SkinnedAnimationSample/Models/` holds such a set for a soldier. A game can also load a glTF file straight into a `RiggedModel`, as the demos do (`CasaEngine.Demos/Demos/AnimationBlendDemo.cs`, `CreateRiggedModel`).
 - The game component `SkinnedMeshRendererComponent` must exist: `SkinnedMeshComponent.Draw` adds nothing to the frame when `GetGameComponent<SkinnedMeshRendererComponent>()` returned null at `InitializeWithWorld`. This guide does not cover that component.
-- The skeleton of the clips and the skeleton of the model must be the same instance. `RiggedModel.OverrideRuntimeAnimationAssets` checks the joint count and names against the model and the instance of every clip, and throws `InvalidOperationException` otherwise.
+- The skeleton of the clips and the skeleton of the model must be the same instance. `RiggedModel.OverrideRuntimeAnimationAssets` checks the joint count and names against the model and the instance of every clip, and throws `InvalidOperationException` otherwise. A `.model` with its own separated clips goes through the same check and keeps them in its `SkinnedMesh`, without changing the shared `RiggedModel` ([ADR-0492](../decisions/0492-each-model-has-its-own-skeleton-and-clips.md)).
 
 ## Configuration
 

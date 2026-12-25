@@ -1,7 +1,7 @@
 # Skeletal animation architecture
 
 > **Status:** Implemented
-> **Verified against:** `de39d5746`; the declared attach points against `ee5e82177`; the layer times and the paused cross-fade against `93f59cb71` with the changes that fix them
+> **Verified against:** `de39d5746`; the declared attach points against `ee5e82177`; the layer times and the paused cross-fade against `93f59cb71` with the changes that fix them; the per-model skeleton and clips against `f66aefe72` with the change that adds them
 > **Verification:** code, build, tests, demo
 > **Summary:** How the skeletal animation runtime is built: the clip and pose types, the `AnimationController` and its three modes (state, graph, idle), the sampler, transitions and inertialization, layers, root motion, the conversion from assets to runtime objects, the `SkinnedMeshAnimationRuntime` that turns a pose into a skinning palette, and the order of one frame.
 > **Code:** `CasaEngine/Framework/Animations/` (`AnimationController`, `AnimationState`, `AnimationClip`, `AnimationClipSampler`, `AnimationPoseBlender`, `SkeletonPoseLocal`, `SkeletonPoseModel`, `SkinnedMeshAnimationRuntime`, `InertializationMath`, `IkSolverTwoBone`, `IkSolverLookAt`, `FootLockController`, `RetargetProcessor`), `CasaEngine/Framework/Assets/Animations/` (`AnimationAssetDataConverter`, `AnimationClipAsset`, `SkeletonAsset`, `SkinnedMeshAsset`), `CasaEngine/Framework/Assets/Loaders/` (`AnimationClipLoader`, `SkeletonDefinitionLoader`, `RetargetProfileLoader`), `CasaEngine/Framework/Rendering/Models/SkinnedMesh.cs`, `CasaEngine/Framework/Scene/Entities/Components/SkinnedMeshComponent.cs`
@@ -89,7 +89,7 @@ flowchart LR
 1. `SkeletonDefinitionLoader` reads the JSON and returns `AnimationAssetDataConverter.CreateSkeletonDefinition`.
 2. `AnimationClipLoader` reads the clip asset, refuses a missing `skeleton_asset_id`, acquires the skeleton by id (a counted handle, ADR-0037), converts the asset to an `AnimationClip` and gives the handle to the clip (`HoldSkeleton`). `AnimationClip.Dispose` gives it back. If the conversion throws, the handle is disposed at once.
 3. `RetargetProfileLoader` does the same with two skeletons (`HoldSkeletons`).
-4. `SkinnedMesh.Load` reads a `.model` through `SkinnedMeshAsset`. `Initialize` acquires the `RiggedModel` (geometry), then `ApplySeparatedAnimationAssets` acquires the skeleton and each clip (the default clip first, without duplicates) and calls `RiggedModel.OverrideRuntimeAnimationAssets`. That method checks the node count, the joint names against the model nodes and the skeleton instance of every clip, replaces the model's skeleton and clip list, and clears its own legacy controller and poses (`AnimationController = null`).
+4. `SkinnedMesh.Load` reads a `.model` through `SkinnedMeshAsset`. `Initialize` acquires the `RiggedModel` (geometry), then `ApplySeparatedAnimationAssets` acquires the skeleton and each clip (the default clip first, without duplicates) and checks them with `RiggedModel.CheckRuntimeAnimationAssets` (node count, joint names against the model nodes, skeleton instance of every clip). The `SkinnedMesh` keeps them as its own skeleton and clip list; the shared `RiggedModel` is not changed ([ADR-0492](../decisions/0492-each-model-has-its-own-skeleton-and-clips.md)).
 5. `SkinnedMesh.Dispose` gives back the model, skeleton and clip handles.
 
 ### The runtime
