@@ -1,7 +1,7 @@
 # Debug tools architecture
 
 > **Status:** Partial
-> **Verified against:** `455c5dff2`
+> **Verified against:** `91be35efb`
 > **Verification:** code, build, tests
 > **Summary:** How the debug tool registry of a game is built: ownership, the single write path, the session scope, the free camera, the in-game menu and the build without tools.
 > **Code:** `CasaEngine/Framework/DebugTools/`, `CasaEngine/Framework/Application/CasaEngineGame.DebugTools.cs`, `CasaEngine/Framework/Application/GameSession.cs`, `CasaEngine/Framework/Input/InputComponent.cs`, `Directory.Build.props`, `CasaEngine/CasaEngine.csproj`
@@ -45,6 +45,10 @@ The registry has no update and draws nothing. The free camera (`Internal/FreeCam
 The menu is drawn after the window interface, by its own `UIRoot` over the whole window (`UIRootMenuHost`, behind `IDebugMenuHost` so that tests give a desktop without a window). That surface is not a surface of the game: it keeps the real input and the real time. `DebugToolsPanel` is its content, built from the registry only: one `MGInspector`, rebuilt when `Version` or the search changes, its values refreshed each frame.
 
 The view interfaces of the game read `DebugInputCapture` before the menu reads the devices: what the menu takes reaches them one frame later.
+
+## Frame steps
+
+`FrameProfiler.Begin` and `End` (`DebugTools/FrameProfiler.cs`) mark the steps of a frame; a build without the tools does not compile the calls. `Internal/FrameRecorder.cs` records them: `BeginFrame` makes it the recorder of the calling thread, `EndFrame` keeps the frame in a ring of the last 600. A step is a name under a parent step, with its total time, its own time and its calls. A frame that ends with an open step is discarded and counted; a step beyond 128 steps or 16 levels is counted and its time stays in the step around it ([ADR-0506](../decisions/0506-frame-steps-removed-at-compile-time.md)). Nothing in the engine marks a step or makes a recorder yet.
 
 ## Data flows
 
@@ -93,3 +97,4 @@ A registry of descriptors with delegates.
 - [ADR-0485](../decisions/0485-debug-tool-registry-per-game.md) — one registry per game, six kinds, left out at compile time.
 - [ADR-0486](../decisions/0486-simulation-clock-apart-from-time-scale.md) — the clock the time tools drive.
 - [ADR-0490](../decisions/0490-a-debug-camera-changes-the-viewpoint-of-the-picture-only.md) — the free camera changes the picture only.
+- [ADR-0506](../decisions/0506-frame-steps-removed-at-compile-time.md) — the steps of a frame, removed at compile time, recorded per game.
