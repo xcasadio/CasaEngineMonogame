@@ -1,7 +1,7 @@
 # Editor shell architecture
 
 > **Status:** Implemented
-> **Verified against:** `76fcbb6ca`
+> **Verified against:** `76fcbb6ca`; the recent projects list against `e249e3dc2 + this change`
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How the editor application starts and runs: the projects, `GameEditor` and what it owns, the panel registry and the dock layout, the open documents and the active one, the shared history and the modified state, the questions asked before changes are lost, the project save, the log, the preferences, the order of update and draw, the input of the shell, the generic timeline control, and the defects the review found.
 > **Code:** `CasaEngine.Editor/Program.cs`, `CasaEngine.Editor/GameEditor.cs` (and the two companions `GameEditor.Remote.cs`, `GameEditor.DocumentUndoSmoke.cs`), `CasaEngine.Editor/EditorAutomationOptions.cs`, `CasaEngine.Editor/EditorAutomationOutcome.cs`, `CasaEngine.Editor/EditorContextService.cs`, `CasaEngine.Editor/EditorDocumentKind.cs`, `CasaEngine.Editor/Workspaces/`, `CasaEngine.Editor/Docking/`, `CasaEngine.Editor/History/`, `CasaEngine.EditorServices/History/`, `CasaEngine.Editor/Log/`, `CasaEngine.Editor/ProjectLauncher/`, `CasaEngine.Editor/Runtime/EditorPreferences*.cs`, `CasaEngine.Editor/Controls/LogsPanel.cs`, `CasaEngine.Editor/Controls/Timeline/`
@@ -98,7 +98,7 @@ Defects at these entry points:
 - `Program.Main` writes `editor-automation-error.txt` (or the `--diagnostics-out` path) for any crash, in the launch folder when no path is given. The write is unprotected, so a failure to write replaces the original exception ([D16](../audits/retrodoc-review-editor-shell.md)).
 - "New Project" and "Open Project" both open the launcher on the recent list, not on the creation form; Duplicate, Cut, Copy and Paste have no enabled state; "About CasaEngine" does nothing ([D12](../audits/retrodoc-review-editor-shell.md)).
 - The launcher can be closed by its cross. The menu bar is created only once a project is open (`EnsureShellChromeInitialized`, called by `PresentLoadedProject`), so an editor started without `--project` and whose launcher was closed has no menu and no way to open a project ([D9](../audits/retrodoc-review-editor-shell.md)).
-- The launcher keeps the recent projects in `mostRecentProjects.json`, a path relative to the current directory. An unreadable file gives an empty list and a refused write is lost, both without a message ([D10](../audits/retrodoc-review-editor-shell.md)).
+- The launcher keeps the recent projects through `RecentProjectsStore`, in `mostRecentProjects.json` in the folder of the preferences file (`%APPDATA%/CasaEngine`, or the temporary folder of an automation run). When that file does not exist, the one of the current directory is taken over and left in place. A read or write failure is logged as a warning.
 
 ## Lifecycles
 
@@ -204,7 +204,7 @@ MGUI removes the panel from the model before it raises `PanelRemoved`, and the g
 | `.casaeditor/layout.editor.json` (in the project folder) | Windows > Save Layout only | project load, Windows > Load Layout | the MGUI dock layout. |
 | `.casaeditor/viewport.editor.json` | `Dispose`, Windows > Save Layout | with the layout file (project load, Windows > Load Layout) | viewport state. |
 | `%APPDATA%/CasaEngine/editor.preferences.json` | `EditorPreferencesStore.Flush` | `EditorPreferencesStore.Load` | JSON, `CurrentVersion = 1`, blocks Camera3d, Camera2d, Viewport; values clamped by `EditorPreferenceBounds`. |
-| `mostRecentProjects.json` (current directory) | `ProjectLauncherWindow` | the same | JSON list of paths. |
+| `%APPDATA%/CasaEngine/mostRecentProjects.json` | `RecentProjectsStore.Save` | `RecentProjectsStore.Load` | JSON list of paths. |
 | `editor-automation-error.txt` or the `--diagnostics-out` path | `Program.Main` and `CaptureAutomationDiagnostics` | the automation caller | text. |
 
 - `SaveCurrentProject` runs through `TryPersistWorld`, which reports an `InvalidOperationException`, an `IOException` or an `UnauthorizedAccessException` (from `EditorProjectAuthoringService.SaveProject` or `EditorAssetCatalogService.Save`) in the log and in a message box and returns false, so the world stays modified and a close waiting for it stops. Save Layout reports the two file errors the same way. Any other exception ends in `Program.Main`'s `catch`, which rethrows. `SaveCurrentProject` logs "Project saved" only when nothing is left modified; otherwise it logs a warning that names what is (`ModifiedDocuments.DescribeProjectSave`).

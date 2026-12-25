@@ -1,7 +1,7 @@
 # Editor shell
 
 > **Status:** Implemented
-> **Verified against:** `354bcf49c`; the history of a closed Animation2D document against `93f59cb71` with the change that drops it
+> **Verified against:** `354bcf49c`; the history of a closed Animation2D document against `93f59cb71` with the change that drops it; the recent projects list against `e249e3dc2 + this change`
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** The main window of the editor: the project launcher, the default panel layout, the File, Edit, Windows, Tools and Help menus, the global shortcuts, undo and redo, saving, saved layouts, the Logs panel, the Editor Preferences panel and the start-up options a user needs.
 > **Code:** `CasaEngine.Editor/GameEditor.cs` (`GameEditor`), `CasaEngine.Editor/Program.cs`, `CasaEngine.Editor/EditorAutomationOptions.cs`, `CasaEngine.Editor/ProjectLauncher/ProjectLauncherWindow.cs`, `CasaEngine.Editor/Docking/EditorShellLayoutBuilder.cs`, `CasaEngine.Editor/Workspaces/`, `CasaEngine.Editor/History/EditorHistoryService.cs`, `CasaEngine.EditorServices/History/EditorHistoryStack.cs`, `CasaEngine.Editor/Controls/LogsPanel.cs`, `CasaEngine.Editor/Log/LoggerEditor.cs`, `CasaEngine.Editor/Controls/EditorPreferencesPanel.cs`, `CasaEngine.Editor/Runtime/EditorPreferencesStore.cs`
@@ -31,7 +31,7 @@ Open a project, work in a docked window with a menu bar, undo and redo what was 
 
 The editor has many other options (`--screenshot-out`, `--save-project`, the `--cutscene-...` family...). They are the automation options of the remote-control document, not a user feature. An unknown option or a value that cannot be read is ignored without any message (D15 of [the review](../audits/retrodoc-review-editor-shell.md)): a misspelt `--projet` starts the editor on the launcher, and an option that takes a value takes the next argument whatever it is (`--project --remote` reads `--remote` as the project path).
 
-Observed in the editor: started with `--remote --project <copy of a sample>`, the editor opened the project directly, without the launcher and without writing `mostRecentProjects.json` in its working folder.
+Observed in the editor: started with `--remote --project <copy of a sample>`, the editor opened the project directly, without the launcher and without writing `mostRecentProjects.json`.
 
 ### The project launcher
 
@@ -48,7 +48,7 @@ The launcher is a modal window titled "Open a project", 700 by 480 pixels, centr
 - "Create" with an empty name or path shows the box "Validation" ("Please enter a project name and path."). A folder that cannot be created shows the box "Error" ("Cannot create directory: ..."). A folder that already holds `AssetInfos.json`, `DefaultWorld.world` or `<Name>.json` shows the box "New Project" (`The folder already holds a project (...). Choose another folder.`) and the launcher stays open. Otherwise the folder is created if it does not exist, the launcher closes, and the project `<Path>/<Name>.json` is created and opened.
 - A project that fails to open or to create shows the box "Error" with "Failed to open project:" or "Failed to create project:" and the reason. The launcher comes back once the box is dismissed.
 - When documents or the world are modified, the choice is first confirmed by the question "Open Project" ([editor-message-boxes.md](editor-message-boxes.md)); every open document of the old project is then closed before the new one loads.
-- The recent list is the file `mostRecentProjects.json`, read and written in the working folder of the editor, not in a user folder (D10). The list therefore depends on the folder the editor was started from, an unreadable file gives an empty list, and a write that fails is lost, without any message.
+- The recent list is the file `%APPDATA%/CasaEngine/mostRecentProjects.json`, next to the editor preferences, so it is the same from any folder the editor is started from. When that file does not exist, a `mostRecentProjects.json` found in the working folder is read and written there; the old file is left as it is. A file that cannot be read or written gives a warning in the log with its path.
 - "New Project" under the File menu does not open this form: it opens the launcher on the recent list, like "Open Project" (D12). Each click on the "New Project" button adds another copy of the form under the first one, and the project is added to the recent list before it is created (D10).
 - Closing the launcher with its close button when no project is open leaves an editor without menu bar and without any way to open a project; the editor has to be restarted (D9).
 - The launcher is refused during a Play session: the Logs panel gets the warning "Play mode is active: stop the play session before switching project."
@@ -252,7 +252,7 @@ Defects of [the review](../audits/retrodoc-review-editor-shell.md) that touch th
 - **D7** A reloaded layout shows "Panel unavailable" for seven kinds of documents.
 - **D8** Reset Layout replaces the docked tree only and removes the tabs of the open documents without closing them.
 - **D9** Closing the launcher at start-up leaves the editor unusable until restarted.
-- **D10** The recent projects file lives in the working folder, and its errors are swallowed. A new project is listed before it is created; the name is not validated; the path is inserted without escaping in the formatted text of the list.
+- **D10** A new project is listed before it is created; the name is not validated; the path is inserted without escaping in the formatted text of the list.
 - **D11** Without a project, layout and viewport state are written in the working folder.
 - **D12** About CasaEngine does nothing; New Project opens the same window as Open Project; Duplicate, Cut, Copy and Paste are always enabled and act on the last screen opened.
 - **D23** Edit > Cut and Ctrl+X outside a screen or cutscene document call the copy first (`GameEditor.ExecuteCut` calls `ExecuteCopy` before the check of the active screen), so they replace the node clipboard with the selected node of the last screen opened and cut nothing. D12 states that Duplicate, Cut and Paste do nothing outside a screen; for Cut, D23 shows the clipboard is overwritten.

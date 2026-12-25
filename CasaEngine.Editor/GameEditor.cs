@@ -3171,7 +3171,8 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private void ShowProjectLauncher()
     {
-        var launcher = new ProjectLauncherWindow(_mainWindow, QueueProjectOpen, QueueProjectCreate, _messageBoxes);
+        var launcher = new ProjectLauncherWindow(_mainWindow, QueueProjectOpen, QueueProjectCreate, _messageBoxes,
+            Path.GetDirectoryName(_editorRuntime.Preferences.FilePath));
         launcher.Show();
     }
 
