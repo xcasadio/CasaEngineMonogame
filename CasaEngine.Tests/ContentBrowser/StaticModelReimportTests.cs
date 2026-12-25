@@ -401,6 +401,78 @@ public sealed class StaticModelReimportTests : IDisposable
     }
 
     [Fact]
+    public void Reimport_KeepsARetouchedImage()
+    {
+        string original = Import(new[] { new Part("Body", "Paint", Image: PngA) });
+        byte[] retouched = [.. Convert.FromBase64String(PngA), 0];
+        File.WriteAllBytes(Full("Paint.png"), retouched);
+        Write(original, new[] { new Part("Body", "Paint", Image: PngB) });
+
+        var plan = Plan(original);
+        Apply(plan);
+
+        Assert.Equal(retouched, File.ReadAllBytes(Full("Paint.png")));
+        Assert.Contains("Paint.png", plan.Report.Kept);
+    }
+
+    [Fact]
+    public void Reimport_OfAnImageAnotherSourceHolds_LeavesItAndMakesAnotherOne()
+    {
+        string original = Import(new[] { new Part("Body", "Paint", Image: PngA) });
+        var record = Assert.Single(ImportSourceStore.FindRecords(_project, AssetCatalog.GetByFileName("hero.gltf")!.Id));
+        Assert.True(FileReplacement.TryApply(_project, Array.Empty<FileContent>(), Array.Empty<AssetInfo>(), record with { SourceId = Guid.NewGuid() }, out _, out _));
+        Write(original, new[] { new Part("Body", "Paint", Image: PngB) });
+
+        var plan = Plan(original);
+        Apply(plan);
+
+        Assert.Equal(Convert.FromBase64String(PngA), File.ReadAllBytes(Full("Paint.png")));
+        Assert.Equal(Convert.FromBase64String(PngB), File.ReadAllBytes(Full("Paint_2.png")));
+    }
+
+    [Fact]
+    public void Reimport_OfAMaterialTheImportDidNotMake_LeavesItAndMakesAnotherOne()
+    {
+        string original = Import(new[] { new Part("Body", "Paint", 0.2f) });
+        NothingWasCreated();
+        byte[] paint = File.ReadAllBytes(Full("Paint.material"));
+        Write(original, new[] { new Part("Body", "Paint", 0.9f) });
+
+        var plan = Plan(original);
+        Apply(plan);
+
+        Assert.Equal(paint, File.ReadAllBytes(Full("Paint.material")));
+        Assert.True(File.Exists(Full("Paint_2.material")));
+    }
+
+    [Fact]
+    public void Reimport_FromAFileWithAnotherExtension_IsRefused()
+    {
+        Import(new[] { new Part("Body", "Paint") });
+        string other = Path.Combine(_source, "hero.obj");
+        File.WriteAllText(other, "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
+
+        Assert.Null(EditorAssetImportService.PlanStaticModelReimport(AssetCatalog.GetByFileName("hero.gltf")!.Id, other, out string? error));
+
+        Assert.Contains("extension", error);
+    }
+
+    [Fact]
+    public void Reimport_OfAChangedImage_RenewsItsHash_AndFollowsTheNextChange()
+    {
+        string original = Import(new[] { new Part("Body", "Paint", Image: PngA) });
+        Write(original, new[] { new Part("Body", "Paint", Image: PngB) });
+        Apply(Plan(original));
+        Write(original, new[] { new Part("Body", "Paint", Image: PngA) });
+
+        var plan = Plan(original);
+        Apply(plan);
+
+        Assert.Equal(Convert.FromBase64String(PngA), File.ReadAllBytes(Full("Paint.png")));
+        Assert.Empty(plan.Report.Kept);
+    }
+
+    [Fact]
     public void Reimport_OfASourceThatBecameRigged_IsRefused()
     {
         string original = Import(new[] { new Part("Body", "Paint") });

@@ -554,6 +554,63 @@ public sealed class RiggedModelReimportTests : IDisposable
         Assert.Contains(plan.Report.Notes, note => note.Contains("hero_walk.skeletonAnim") && note.Contains("movement"));
     }
 
+    [Theory]
+    [InlineData("hero.skeleton")]
+    [InlineData("hero_walk.skeletonAnim")]
+    [InlineData("hero.glb")]
+    public void Reimport_OfAFileAnotherSourceHolds_LeavesItAndMakesAnotherOne(string shared)
+    {
+        string original = Import(externalBuffer: true);
+        var record = Assert.Single(ImportSourceStore.FindRecords(_project, SourceId("hero.gltf")));
+        var other = record with { SourceId = Guid.NewGuid(), Products = [record.Products.Single(product => product.AssetId == SourceId(shared))] };
+        Assert.True(FileReplacement.TryApply(_project, Array.Empty<FileContent>(), Array.Empty<AssetInfo>(), other, out _, out _));
+        byte[] held = File.ReadAllBytes(Full(shared));
+        Write(original, bone: "Hand", externalBuffer: true, clips: [("walk", 3f)]);
+
+        var plan = Plan(original);
+        Apply(plan);
+
+        Assert.Equal(held, File.ReadAllBytes(Full(shared)));
+        Assert.Contains(plan.Report.Notes, note => note.Contains($"'{shared}' is used by another"));
+    }
+
+    [Fact]
+    public void Reimport_OfAnUnchangedConvertedSource_KeepsAGlbThatHoldsTheSameImagesInOtherBytes()
+    {
+        string original = Path.Combine(_source, "hero.dae");
+        File.WriteAllBytes(Path.Combine(_source, "skin.png"), Convert.FromBase64String(PngA));
+        WriteCollada(original, 1f, "skin.png");
+        Assert.True(_service.TryImportOperation(new[] { original }, _project, out _), string.Join("|", _errors));
+        // Stands for a conversion that gives other bytes for the same source.
+        var converted = SharpGLTF.Schema2.ModelRoot.Load(Full("hero.glb"));
+        converted.Asset.Generator = "another conversion";
+        converted.SaveGLB(Full("hero.glb"), new SharpGLTF.Schema2.WriteSettings { Validation = SharpGLTF.Validation.ValidationMode.Skip });
+
+        var plan = PlanOf("hero.dae", original);
+
+        Assert.Empty(plan.Files);
+    }
+
+    [Fact]
+    public void Reimport_WithoutARecord_OfAModelOnAGeometryWithAnotherName_LeavesThatFile()
+    {
+        string original = Import(externalBuffer: true);
+        byte[] mine = File.ReadAllBytes(Full("hero.glb"));
+        File.Move(Full("hero.glb"), Full("mine.glb"));
+        Assert.True(EditorAssetCatalogService.TryRemoveEntry(SourceId("hero.glb"), out _));
+        var entry = new AssetInfo(Guid.NewGuid()) { Name = "mine", FileName = "mine.glb", AssetType = AssetInfo.InferAssetType("mine.glb") };
+        EditorAssetCatalogService.Add(entry);
+        Edit("hero.model", model => model["geometry_asset_id"] = entry.Id.ToString());
+        File.Delete(ImportSourceStore.GetPath(_project));
+        Write(original, externalBuffer: true, clips: [("walk", 3f)]);
+
+        var plan = Plan(original);
+        Apply(plan);
+
+        Assert.Equal(mine, File.ReadAllBytes(Full("mine.glb")));
+        Assert.NotEqual(entry.Id.ToString(), (string)Json("hero.model")["geometry_asset_id"]!);
+    }
+
     // One node that holds a triangle and moves along x.
     private static void WriteCollada(string path, float distance, string? image = null)
     {
