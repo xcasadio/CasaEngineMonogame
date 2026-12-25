@@ -3,7 +3,7 @@
 > **Status:** Partial
 > **Verified against:** `ae728c0bf`
 > **Verification:** code, build, tests, manual check missing
-> **Summary:** The debug tool registry of a game: what a tool is, how a game adds its own, and how a build leaves the tools out. Built-in tools for the physics volumes, time and the free camera, and an in-game menu; no editor panel or remote command yet.
+> **Summary:** The debug tool registry of a game: what a tool is, how a game adds its own, and how a build leaves the tools out. Built-in tools for the physics volumes, time and the free camera, and an in-game menu; the same content in a panel of the editor; no remote command yet.
 > **Code:** `CasaEngine/Framework/DebugTools/` (`DebugToolRegistry`, `DebugTool` and its six kinds), `CasaEngine/Framework/Application/CasaEngineGame.DebugTools.cs`, `CasaEngine/Framework/DebugTools/Internal/FreeCamera.cs`, `CasaEngine/Framework/DebugTools/Internal/DebugToolsMenu.cs`, `CasaEngine/Framework/DebugTools/Internal/DebugToolsPanel.cs`, `CasaEngine.Launcher/Program.cs`, `Directory.Build.props`
 
 ## Objective
@@ -121,7 +121,7 @@ if (game.DebugTools.TryFind("test.speed", out var tool))
 
 ## Editor integration
 
-The editor play mode opens and closes the session scope, through `CasaEngineGame.BeginGameSession` and the end of the session. It turns the tools on for the session, starts with `physics.debug_draw` off and the clock running, and gives everything back at Stop ([../editor/play-in-editor.md](../editor/play-in-editor.md#pause)). Its Pause toggle and `time.pause` are one state. The editor shows no tool yet, and the in-game menu does not open under it.
+The editor play mode opens and closes the session scope, through `CasaEngineGame.BeginGameSession` and the end of the session. It turns the tools on for the session, starts with `physics.debug_draw` off and the clock running, and gives everything back at Stop ([../editor/play-in-editor.md](../editor/play-in-editor.md#pause)). Its Pause toggle and `time.pause` are one state. The editor shows the tools in its `Debug Tools` panel (`Windows > Debug Tools`), with the content of the in-game menu, which itself does not open under the editor.
 
 ## Constraints
 
@@ -130,7 +130,7 @@ The editor play mode opens and closes the session scope, through `CasaEngineGame
 
 ## Limitations
 
-- No editor panel or remote command yet (change `add-debug-tools-foundation`).
+- No remote command yet (change `add-debug-tools-foundation`).
 - The in-game menu was not looked at on screen: its look, its drop-down list and the typing in its fields are checked by tests without a window only.
 
 ## Performance

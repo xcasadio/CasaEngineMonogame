@@ -294,6 +294,8 @@ public partial class GameEditor : Game, IObservableUpdate
     private MGElement _audioProfilerContent;
     // True while the "Audio" tool panel is in the dock (docked, floating or hidden in a tab): only then are the meters read.
     private bool _isAudioProfilerPresent;
+    private DebugToolsDockPanel _debugToolsPanel;
+    private bool _isDebugToolsPresent;
     private EditorPreferencesPanel _editorPreferencesPanel;
     private Action _pendingProjectLauncherAction;
     private FrameCachedWindowInputSource _windowInputSource;
@@ -703,6 +705,7 @@ public partial class GameEditor : Game, IObservableUpdate
     private void BuildWindowsMenu(MGContextMenu menu)
     {
         menu.AddButton("Audio", _ => OpenAudioProfilerPanel());
+        menu.AddButton("Debug Tools", _ => OpenDebugToolsPanel());
         menu.AddButton("Editor Preferences", _ => OpenEditorPreferencesPanel());
         AddPluginPanelItems(menu);
         menu.AddSeparator();
@@ -1663,6 +1666,22 @@ public partial class GameEditor : Game, IObservableUpdate
         }
     }
 
+    private void StepPlayMode()
+    {
+        try
+        {
+            PlayModeService.TryStep();
+        }
+        catch (Exception ex)
+        {
+            Logs.WriteError($"Play mode step reported an error: {ex}");
+        }
+        finally
+        {
+            SynchronizePlayToolbar();
+        }
+    }
+
     private void SynchronizePlayToolbar()
     {
         _worldViewportPanel?.SynchronizePlayToolbarState(
@@ -1778,6 +1797,7 @@ public partial class GameEditor : Game, IObservableUpdate
             _worldViewportPanel.PlayRequested += StartPlayMode;
             _worldViewportPanel.StopRequested += StopPlayMode;
             _worldViewportPanel.PauseToggleRequested += TogglePlayModePause;
+            _worldViewportPanel.StepRequested += StepPlayMode;
             _worldViewportPanel.PlayOptionsChanged += OnPlayOptionsChanged;
             _worldViewportPanel.SetPlayOptions(_playOptions);
         }
@@ -2914,6 +2934,29 @@ public partial class GameEditor : Game, IObservableUpdate
         ActivateDockPanel(EditorPanelIds.EditorPreferences);
     }
 
+    private MGElement GetOrCreateDebugToolsContent()
+    {
+        _debugToolsPanel ??= new DebugToolsDockPanel(_mainWindow, () => _editorRuntime?.DebugTools);
+        return _debugToolsPanel.CreateContent();
+    }
+
+    /// <summary>Windows &gt; Debug Tools: docks the tool panel like Windows &gt; Audio, or makes it the active tab.</summary>
+    private void OpenDebugToolsPanel()
+    {
+        if (_dockHost?.LayoutModel == null)
+        {
+            return;
+        }
+
+        if (!IsDockPanelPresent(EditorPanelIds.DebugTools))
+        {
+            EnsureContextualToolPanelPresent(EditorPanelIds.DebugTools);
+        }
+
+        ActivateDockPanel(EditorPanelIds.DebugTools);
+        RefreshAudioProfilerPresence();
+    }
+
     private MGElement GetOrCreateAudioProfilerContent()
     {
         // The single audio service of the editor, which the play-in-editor session shares.
@@ -2958,6 +3001,9 @@ public partial class GameEditor : Game, IObservableUpdate
         }
 
         _isAudioProfilerPresent = isPresent;
+
+        // The "Debug Tools" panel reads its values each frame too, and its presence is found at the same points.
+        _isDebugToolsPresent = IsDockPanelPresent(EditorPanelIds.DebugTools);
     }
 
     private void OnDockHostLayoutChangedRefreshAudioProfilerPresence(object sender, EventArgs e)
@@ -3029,6 +3075,13 @@ public partial class GameEditor : Game, IObservableUpdate
                 Title = "Audio",
                 Kind = EditorPanelKind.Tool,
                 ContentFactory = GetOrCreateAudioProfilerContent,
+            },
+            new EditorPanelDescriptor
+            {
+                Id = EditorPanelIds.DebugTools,
+                Title = "Debug Tools",
+                Kind = EditorPanelKind.Tool,
+                ContentFactory = GetOrCreateDebugToolsContent,
             },
             new EditorPanelDescriptor
             {
@@ -4031,6 +4084,11 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             // Closed: the meters are no longer read. The model may not be settled yet, so the flag is not recomputed from it.
             _isAudioProfilerPresent = false;
+        }
+
+        if (string.Equals(panelId, EditorPanelIds.DebugTools, StringComparison.Ordinal))
+        {
+            _isDebugToolsPresent = false;
         }
 
         if (TryGetUIScreenPreviewPanel(panelId, out var previewPanel))
@@ -8659,6 +8717,11 @@ public partial class GameEditor : Game, IObservableUpdate
             {
                 _audioProfilerPanel.Update((float)gameTime.ElapsedGameTime.TotalSeconds);
             }
+        }
+
+        if (_isDebugToolsPresent)
+        {
+            _debugToolsPanel?.Update();
         }
 
         // Only the mixing document in front reads its meters: the others stay as they were.

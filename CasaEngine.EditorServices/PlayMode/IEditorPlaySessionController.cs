@@ -23,6 +23,9 @@ public interface IEditorPlaySessionController
 
     void SetPaused(bool paused);
 
+    /// <summary>Pauses the session, then runs one frame of it. A controller that cannot keeps this implementation.</summary>
+    void Step() { }
+
     /// <summary>
     /// The session was paused or resumed, by <see cref="SetPaused"/> or by anything else, a tool for example. True when it is
     /// paused now. A controller whose sessions only pause through <see cref="SetPaused"/> keeps this implementation.

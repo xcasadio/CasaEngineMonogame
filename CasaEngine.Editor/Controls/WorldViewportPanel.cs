@@ -57,6 +57,9 @@ public class WorldViewportPanel : IDisposable
     public event Action StopRequested;
     public event Action PauseToggleRequested;
 
+    /// <summary>The author asked for one frame of the played game.</summary>
+    public event Action StepRequested;
+
     /// <summary>The author chose another play mode or other arguments in the toolbar.</summary>
     internal event Action<EditorPlayOptions> PlayOptionsChanged;
 
@@ -329,6 +332,7 @@ public class WorldViewportPanel : IDisposable
     private MGToggleButton _view2dToggleButton;
     private MGToggleButton _playToggleButton;
     private MGToggleButton _pauseToggleButton;
+    private MGButton _stepButton;
     private MGComboBox<string> _playModeComboBox;
     private MGTextBox _playArgumentsBox;
     private EditorPlayOptions _playOptions = EditorPlayOptions.Default;
@@ -2424,6 +2428,7 @@ public class WorldViewportPanel : IDisposable
         {
             PauseToggleRequested?.Invoke();
         });
+        _stepButton = CreateStepButton();
 
         _worldSpaceToggleButton = CreateGizmoToggleButton(EditorIcons.Globe, "World", isChecked =>
         {
@@ -2500,6 +2505,7 @@ public class WorldViewportPanel : IDisposable
         });
         toolbar.TryAddChild(_playToggleButton);
         toolbar.TryAddChild(_pauseToggleButton);
+        toolbar.TryAddChild(_stepButton);
 
         _playModeComboBox = new MGComboBox<string>(_window)
         {
@@ -2621,6 +2627,30 @@ public class WorldViewportPanel : IDisposable
         return button;
     }
 
+    // Enabled during a play session only, see SynchronizePlayToolbarState.
+    private MGButton CreateStepButton()
+    {
+        var button = new MGButton(_window, _ => StepRequested?.Invoke())
+        {
+            Padding = new Thickness(4),
+            MinWidth = 28,
+            MinHeight = 28,
+            PreferredWidth = 40,
+            PreferredHeight = 30,
+            BorderBrush = new MGUniformBorderBrush(new MGSolidFillBrush(EditorThemePalette.PanelBorder)),
+            BackgroundBrush = new VisualStateFillBrush(new MGSolidFillBrush(new Color(34, 38, 46))),
+            IsEnabled = false,
+        };
+        button.SetContent(new MGTextBlock(_window, "Step")
+        {
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            FontSize = 10,
+        });
+        AttachToolbarToolTip(button, "Pause and run one frame");
+        return button;
+    }
+
     private static readonly Color PlayModeBorderColor = new(230, 140, 0);
 
     private void SetPlayModeBorderVisible(bool visible)
@@ -2650,6 +2680,7 @@ public class WorldViewportPanel : IDisposable
         {
             _playToggleButton.IsChecked = isSessionActive;
             _pauseToggleButton.IsChecked = isPaused;
+            _stepButton.IsEnabled = isSessionActive;
             _playModeComboBox.IsEnabled = !isSessionActive;
             _playArgumentsBox.IsEnabled = !isSessionActive;
         }

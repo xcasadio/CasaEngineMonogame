@@ -312,6 +312,8 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
         EditorWorldSleepService.CloseWorlds(editWorld, null);
     }
 
+    public void Step() => _gameProvider()?.SimulationClock.RequestSteps(1);
+
     // The clock freezes the simulation, its interface and its sounds; the time scale stays the one of the game (ADR-0486).
     public void SetPaused(bool paused)
     {

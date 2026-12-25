@@ -112,6 +112,19 @@ public sealed class EditorPlayModeService
         return true;
     }
 
+    /// <summary>Pauses the session, then runs one frame of it; refused outside a session.</summary>
+    public bool TryStep()
+    {
+        if (State is not (EditorPlayModeState.Playing or EditorPlayModeState.Paused))
+        {
+            return false;
+        }
+
+        // The controller says it paused, which changes the state.
+        _controller.Step();
+        return true;
+    }
+
     public bool TogglePlayStop()
     {
         return State == EditorPlayModeState.Editing ? TryStartPlay() : TryStopPlay();

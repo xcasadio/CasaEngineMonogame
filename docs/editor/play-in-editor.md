@@ -29,6 +29,7 @@ Play is on the toolbar of the **World Viewport** panel, in the row that also hol
 - **Mode list** (`Open world`, `Full game`). What Play starts. Greyed out during a session.
 - **Arguments box.** The launch arguments the game receives, as after the project file on the command line of the launcher ([launch-arguments.md](../engine/launch-arguments.md)). Quotes keep spaces together. Greyed out during a session.
 - **Pause toggle.** Checked only while the session is paused. Pressing it with no session does nothing: the toolbar is synchronised back to the editor state after every action.
+- **Step button.** Enabled during a session only. It pauses the session, if it runs, and runs one frame.
 - **Orange border.** An orange frame (colour 230, 140, 0) surrounds the viewport during the session.
 - **Viewport.** It shows the current world of the game through the first camera found in it, also after the game changes world (see [Camera during Play](#camera-during-play)). The editor gizmo is off, the grid (3D and 2D) and the axis triad at the bottom left are not drawn until Stop (pause included), and the editor camera controls do not run until Stop.
 - **Hierarchy.** It follows the current world of the runtime (`EntitiesPanel.Update`), so during Play it lists the entities of the world the game shows.
@@ -38,6 +39,7 @@ Play is on the toolbar of the **World Viewport** panel, in the row that also hol
 - **World Viewport**: the toolbar buttons, the mode and the arguments, the orange border and the played view.
 - **Logs** (`panel_output`): the session messages (see [Log messages](#log-messages)).
 - **Hierarchy**: the entities of the world currently running, as above.
+- **Debug Tools** (`Windows > Debug Tools`, `panel_debug_tools`): the debug tools of the game, under their category with a search field, those a game adds during a session included ([debug-tools.md](../engine/debug-tools.md)). Outside a session, the time and camera tools are disabled and say `No play session is running.`; `physics.debug_draw` is the one setting that applies to the edited world.
 
 ## Actions
 
@@ -45,6 +47,7 @@ Play is on the toolbar of the **World Viewport** panel, in the row that also hol
 | --- | --- | --- |
 | Start | Check the Play toggle, press `F5` (both follow the mode and the arguments of the toolbar), or the remote command `play.start` (its own `mode` and `arguments`) | `GameEditor.StartPlayMode`: gives up a gesture in progress, rebuilds the gameplay scripts, or all the plugins, if a source is newer ([Scripts and Play](#scripts-and-play)), then `EditorPlayModeService.TryStartPlay`. |
 | Pause or resume | Press the Pause toggle (no shortcut, no remote command) | `TogglePlayModePause`: `Playing` to `Paused` and back. Refused outside a session. |
+| Run one frame | Press the Step button | `StepPlayMode`: `EditorPlayModeService.TryStep`, from `Playing` or `Paused`; the session is then `Paused`. |
 | Stop | Uncheck the Play toggle, press `Shift+F5`, the remote command `play.stop`, or the game calls `RequestExit` | `StopPlayMode`: `EditorPlayModeService.TryStopPlay`, from `Playing` or `Paused`. An exit the game asks for is done after its update. |
 | Read the state | Remote command `play.status` | Returns `editing`, `starting`, `playing`, `paused` or `stopping`, and during a session the mode and the name of the current world. |
 
@@ -186,7 +189,7 @@ The remote refusals of `project.save`, `history.undo`, `entity.create` and `worl
 
 The review is [retrodoc-review-play-in-editor-guide.md](../audits/retrodoc-review-play-in-editor-guide.md). The four `question` items are written as what the code does; the author has not decided them.
 
-- **No step button nor eject button.** A frame step and the free camera are debug tools only; the toolbar offers neither, and nothing remote reaches them yet.
+- **No eject button.** The free camera is a debug tool only (`camera.free`, in the Debug Tools panel).
 - **No remote pause.** The pause toggle has no command and no shortcut.
 - **No first screen in the open world.** `FirstScreenName` opens in the full game only: the open world starts in the middle of the game (ADR-0400).
 - **No simulated size.** The picture keeps the size of the viewport whatever size the game asks for.
@@ -218,6 +221,7 @@ The first three were taken on a temporary copy of `SpriteDrawOrderSample`, befor
 
 - [play-in-editor-full-game.png](../images/editor/play-in-editor-full-game.png): the full game, with the menu of the sample in the viewport; the mode list and the Arguments box are greyed out.
 - [play-in-editor-paused.png](../images/editor/play-in-editor-paused.png): the same game paused, both toggles checked.
+- [debug-tools-panel.png](../images/editor/debug-tools-panel.png): during Play on a copy of `SampleProject`, the Step button next to Pause and the Debug Tools panel. The panel was docked by a layout file written into the copy.
 
 ## Links
 

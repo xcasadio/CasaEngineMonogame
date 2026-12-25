@@ -432,6 +432,21 @@ public sealed class EditorHostedPlaySessionTests : IDisposable
     }
 
     [Fact]
+    public void AStep_PausesTheSessionAndAsksTheClockForOneFrame_AndIsRefusedWhileEditing()
+    {
+        Assert.False(_service.TryStep());
+        Play(GameStartMode.FullGame);
+
+        Assert.True(_service.TryStep());
+
+        Assert.Equal(EditorPlayModeState.Paused, _service.State);
+        Assert.Equal(1, _rig.Game.SimulationClock.PendingSteps);
+        Assert.True(_service.TryStopPlay());
+        Assert.Equal(0, _rig.Game.SimulationClock.PendingSteps);
+        AssertEditing();
+    }
+
+    [Fact]
     public void AGameThatPausesAsItStarts_IsShownPaused()
     {
         _onStart = game => game.SimulationClock.Pause();
