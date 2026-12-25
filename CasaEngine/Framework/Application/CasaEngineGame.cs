@@ -174,6 +174,8 @@ public class CasaEngineGame : Game, IObservableUpdate
 
     private readonly MaterialDependencyIndex _materialDependencyIndex = new();
     private readonly List<Scene.World.World> _renderScopeWorlds = [];
+    private const int MaxLoggedDrawErrors = 32;
+    private HashSet<(Type, string)> _loggedDrawErrors;
 
     // ---- Multi-view render pipeline ----
     private RenderPipeline _renderPipeline;
@@ -1075,6 +1077,21 @@ public class CasaEngineGame : Game, IObservableUpdate
     }
     */
 
+    // The same error comes back at every draw: each kind is written once. Bounded, for messages that vary from frame to frame.
+    private void LogDrawErrorOnce(Exception exception)
+    {
+        _loggedDrawErrors ??= new HashSet<(Type, string)>();
+        if (_loggedDrawErrors.Count >= MaxLoggedDrawErrors)
+        {
+            _loggedDrawErrors.Clear();
+        }
+
+        if (_loggedDrawErrors.Add((exception.GetType(), exception.Message)))
+        {
+            Logs.WriteException(exception);
+        }
+    }
+
     private void OpenRenderScopes()
     {
         var views = GameManager?.ViewManager?.Views;
@@ -1206,9 +1223,10 @@ public class CasaEngineGame : Game, IObservableUpdate
                 }
             }
         }
-        catch (Exception e)
+        //  A play session of the editor lets the error out, once the finally below ran, and stops on it
+        catch (Exception e) when (!ExecutionPolicy.PropagatesDrawExceptions)
         {
-            Logs.WriteException(e);
+            LogDrawErrorOnce(e);
         }
         finally
         {
