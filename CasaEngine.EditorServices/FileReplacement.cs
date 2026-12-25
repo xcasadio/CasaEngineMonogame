@@ -1,0 +1,413 @@
+using System.Security.Cryptography;
+using CasaEngine.Framework.Assets;
+
+namespace CasaEngine.EditorServices;
+
+/// <summary>The content a file of the project must take; a file that does not exist is added.</summary>
+public sealed record FileContent(string Path, byte[] Content);
+
+/// <summary>
+/// Replaces a set of files of the project all or nothing, and takes it back exactly. The old and new contents are kept in <c>.editor-trash/reimport/</c>, so that neither undo nor redo
+/// reads the source again. Each file is written beside the final one, then exchanged with it. The catalog and
+/// <c>ImportSources.json</c> go last; when something else changed them since, only the entries of this replacement are
+/// taken out of them or put back.
+/// The kept copies are not ignored by git: never give it <c>import-sources.editor.json</c>, which holds local paths.
+/// </summary>
+public sealed class FileReplacement
+{
+    private const string CatalogFileName = "AssetInfos.json";
+
+    private readonly string _projectDirectory;
+    private readonly string _keepDirectory;
+    private readonly List<Item> _files = new();
+    private readonly List<AssetInfo> _addedEntries;
+    private Item? _records;
+    private Item? _catalog;
+    private Guid _recordSourceId;
+    private ImportSourceRecord? _previousRecord;
+    private ImportSourceRecord? _newRecord;
+    private bool _isApplied;
+
+    private FileReplacement(string projectDirectory, IReadOnlyList<AssetInfo> addedEntries)
+    {
+        _projectDirectory = Path.GetFullPath(projectDirectory);
+        _keepDirectory = Path.Combine(_projectDirectory, ".editor-trash", "reimport", Guid.NewGuid().ToString("N"));
+        _addedEntries = addedEntries.ToList();
+    }
+
+    /// <summary>Whether something was written; false when every content was already there.</summary>
+    public bool HasChanges => _files.Count > 0 || _records != null || _catalog != null;
+
+    /// <summary>
+    /// Writes <paramref name="files"/> (full paths inside the project), registers <paramref name="addedEntries"/> in the
+    /// catalog and saves it, and replaces the record of <paramref name="record"/> in <c>ImportSources.json</c>. When one of
+    /// these cannot be done, everything is left as it was and <paramref name="error"/> says why.
+    /// </summary>
+    public static bool TryApply(string projectDirectory, IReadOnlyList<FileContent> files, IReadOnlyList<AssetInfo> addedEntries,
+        ImportSourceRecord? record, out FileReplacement? replacement, out string? error)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(projectDirectory);
+        ArgumentNullException.ThrowIfNull(files);
+        ArgumentNullException.ThrowIfNull(addedEntries);
+
+        replacement = null;
+        var candidate = new FileReplacement(projectDirectory, addedEntries);
+        try
+        {
+            if (!candidate.TryPrepare(files, record, out error) || !candidate.TrySwitch(forward: true, out error))
+            {
+                return false;
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            error = $"Nothing was changed: {exception.Message}";
+            return false;
+        }
+
+        replacement = candidate;
+        return true;
+    }
+
+    /// <summary>Puts the previous contents back and removes what was added; refused when a file changed since.</summary>
+    public bool TryUndo(out string? error) => TrySwitch(forward: false, out error);
+
+    /// <summary>Writes the new contents again, from the copies kept; refused when a file changed since.</summary>
+    public bool TryRedo(out string? error) => TrySwitch(forward: true, out error);
+
+    // Keeps every old and new content on the disk of the project before anything is touched.
+    private bool TryPrepare(IReadOnlyList<FileContent> files, ImportSourceRecord? record, out string? error)
+    {
+        error = null;
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in files)
+        {
+            string path = Path.GetFullPath(file.Path);
+            if (!path.StartsWith(_projectDirectory + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+                || !seen.Add(path))
+            {
+                error = $"Nothing was changed: '{file.Path}' is outside the project or listed twice.";
+                return false;
+            }
+
+            if (!File.Exists(path) || !File.ReadAllBytes(path).AsSpan().SequenceEqual(file.Content))
+            {
+                _files.Add(Keep(path, file.Content, $"{_files.Count}"));
+            }
+        }
+
+        if (record != null)
+        {
+            if (!ImportSourceStore.TryBuildRecords(_projectDirectory, record.SourceId, record, out var content,
+                    out var previous, out error))
+            {
+                error = $"Nothing was changed. {error}";
+                return false;
+            }
+
+            _recordSourceId = record.SourceId;
+            _newRecord = record;
+            _previousRecord = previous;
+            string path = ImportSourceStore.GetPath(_projectDirectory);
+            if (!File.Exists(path) || !File.ReadAllBytes(path).AsSpan().SequenceEqual(content))
+            {
+                _records = Keep(path, content, "records");
+            }
+        }
+
+        if (_addedEntries.Count > 0)
+        {
+            foreach (var entry in _addedEntries)
+            {
+                if (AssetCatalog.Get(entry.Id) != null || AssetCatalog.GetByFileName(entry.FileName) != null)
+                {
+                    error = $"Nothing was changed: the catalog already has an entry for '{entry.FileName}'.";
+                    return false;
+                }
+            }
+
+            _catalog = Keep(Path.Combine(_projectDirectory, CatalogFileName), SerializeCatalog(forward: true), "catalog");
+        }
+
+        return true;
+    }
+
+    private Item Keep(string path, byte[] newContent, string name)
+    {
+        Directory.CreateDirectory(_keepDirectory);
+        string? before = null;
+        string beforeHash = string.Empty;
+        if (File.Exists(path))
+        {
+            byte[] content = File.ReadAllBytes(path);
+            before = Path.Combine(_keepDirectory, name + ".old");
+            File.WriteAllBytes(before, content);
+            beforeHash = Hash(content);
+        }
+
+        string after = Path.Combine(_keepDirectory, name + ".new");
+        File.WriteAllBytes(after, newContent);
+        return new Item(path, before, beforeHash, after, Hash(newContent));
+    }
+
+    private bool TrySwitch(bool forward, out string? error)
+    {
+        if (forward == _isApplied)
+        {
+            error = "Nothing was changed: the replacement is already in that state.";
+            return false;
+        }
+
+        List<Write> writes;
+        try
+        {
+            if (!TryPlan(forward, out writes, out error))
+            {
+                return false;
+            }
+
+            Stage(writes);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            error = $"Nothing was changed: {exception.Message}";
+            return false;
+        }
+
+        int done = 0;
+        try
+        {
+            for (; done < writes.Count; done++)
+            {
+                Exchange(writes[done]);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            var stuck = Restore(writes, done);
+            error = $"Cannot write '{writes[done].Path}': {exception.Message}"
+                    + (stuck.Count == 0 ? " Nothing was changed." : " These files could not be put back:\n" + string.Join("\n", stuck));
+            return false;
+        }
+        finally
+        {
+            foreach (var write in writes)
+            {
+                if (write.Staged != null)
+                {
+                    File.Delete(write.Staged);
+                }
+            }
+        }
+
+        // Once the files are in place: a failure leaves the catalog in memory as it was.
+        foreach (var entry in _addedEntries)
+        {
+            if (forward)
+            {
+                EditorAssetCatalogService.Add(entry);
+            }
+            else
+            {
+                EditorAssetCatalogService.TryRemoveEntry(entry.Id, out _);
+            }
+        }
+
+        _isApplied = forward;
+        error = null;
+        return true;
+    }
+
+    // What to write, after checking that nothing of the author would be written over.
+    private bool TryPlan(bool forward, out List<Write> writes, out string? error)
+    {
+        writes = new List<Write>();
+        var changed = new List<string>();
+        foreach (var item in _files)
+        {
+            byte[]? current = Read(item.Path);
+            string expected = forward ? item.BeforeHash : item.AfterHash;
+            if ((current == null ? string.Empty : Hash(current)) != expected)
+            {
+                changed.Add($"'{item.Path}'");
+                continue;
+            }
+
+            writes.Add(new Write(item.Path, ReadKept(item, forward), current, forward ? item.Before : item.After));
+        }
+
+        if (!forward)
+        {
+            foreach (var entry in _addedEntries)
+            {
+                var current = AssetCatalog.Get(entry.Id);
+                if (current == null || current.FileName != entry.FileName || current.Name != entry.Name)
+                {
+                    changed.Add($"the catalog entry of '{entry.FileName}'");
+                }
+            }
+        }
+        else if (_addedEntries.Any(entry => AssetCatalog.Get(entry.Id) != null || AssetCatalog.GetByFileName(entry.FileName) != null))
+        {
+            changed.Add($"'{CatalogFileName}'");
+        }
+
+        if (changed.Count > 0)
+        {
+            error = $"Nothing was changed, changed since: {string.Join(", ", changed)}.";
+            return false;
+        }
+
+        if (_records != null)
+        {
+            byte[]? current = Read(_records.Path);
+            byte[]? target;
+            if ((current == null ? string.Empty : Hash(current)) == (forward ? _records.BeforeHash : _records.AfterHash))
+            {
+                target = ReadKept(_records, forward);
+            }
+            else if (ImportSourceStore.TryBuildRecords(_projectDirectory, _recordSourceId, forward ? _newRecord : _previousRecord,
+                         out var merged, out _, out string? recordError))
+            {
+                target = merged;
+            }
+            else
+            {
+                error = $"Nothing was changed. {recordError}";
+                return false;
+            }
+
+            writes.Add(new Write(_records.Path, target, current, forward ? _records.Before : _records.After));
+        }
+
+        if (_catalog != null)
+        {
+            byte[]? current = Read(_catalog.Path);
+            byte[]? target;
+            if ((current == null ? string.Empty : Hash(current)) == (forward ? _catalog.BeforeHash : _catalog.AfterHash))
+            {
+                target = ReadKept(_catalog, forward);
+            }
+            else
+            {
+                target = SerializeCatalog(forward);
+            }
+
+            writes.Add(new Write(_catalog.Path, target, current, forward ? _catalog.Before : _catalog.After));
+        }
+
+        error = null;
+        return true;
+    }
+
+    // Every new content is on the disk beside its file before the first file changes.
+    private static void Stage(List<Write> writes)
+    {
+        try
+        {
+            foreach (var write in writes)
+            {
+                if (write.Content == null)
+                {
+                    continue;
+                }
+
+                Directory.CreateDirectory(Path.GetDirectoryName(write.Path)!);
+                write.Staged = $"{write.Path}.{Guid.NewGuid():N}.reimport-tmp";
+                File.WriteAllBytes(write.Staged, write.Content);
+            }
+        }
+        catch
+        {
+            foreach (var write in writes)
+            {
+                if (write.Staged != null)
+                {
+                    File.Delete(write.Staged);
+                }
+            }
+
+            throw;
+        }
+    }
+
+    private static void Exchange(Write write)
+    {
+        if (write.Staged == null)
+        {
+            File.Delete(write.Path);
+        }
+        else
+        {
+            File.Move(write.Staged, write.Path, true);
+        }
+    }
+
+    // In the reverse order; what cannot be put back is named with the copy that holds its content.
+    private static List<string> Restore(List<Write> writes, int done)
+    {
+        var stuck = new List<string>();
+        for (int i = done - 1; i >= 0; i--)
+        {
+            var write = writes[i];
+            try
+            {
+                if (write.Previous == null)
+                {
+                    File.Delete(write.Path);
+                }
+                else
+                {
+                    string staged = $"{write.Path}.{Guid.NewGuid():N}.reimport-tmp";
+                    File.WriteAllBytes(staged, write.Previous);
+                    File.Move(staged, write.Path, true);
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                stuck.Add(write.PreviousCopy == null
+                    ? $"'{write.Path}' (added): {exception.Message}"
+                    : $"'{write.Path}', saved as '{write.PreviousCopy}': {exception.Message}");
+            }
+        }
+
+        return stuck;
+    }
+
+    private static byte[]? ReadKept(Item item, bool forward)
+    {
+        string? kept = forward ? item.After : item.Before;
+        if (kept == null)
+        {
+            return null;
+        }
+
+        byte[] content = File.ReadAllBytes(kept);
+        return Hash(content) == (forward ? item.AfterHash : item.BeforeHash)
+            ? content
+            : throw new IOException($"The kept copy '{kept}' has changed.");
+    }
+
+    private byte[] SerializeCatalog(bool forward) => EditorAssetCatalogService.Serialize(
+        forward ? _addedEntries : Array.Empty<AssetInfo>(),
+        forward ? new HashSet<Guid>() : _addedEntries.Select(entry => entry.Id).ToHashSet());
+
+    private static byte[]? Read(string path) => File.Exists(path) ? File.ReadAllBytes(path) : null;
+
+    private static string Hash(byte[] content) => Convert.ToHexString(SHA256.HashData(content));
+
+    // Before is null for a file the replacement adds.
+    private sealed record Item(string Path, string? Before, string BeforeHash, string After, string AfterHash);
+
+    private sealed class Write(string path, byte[]? content, byte[]? previous, string? previousCopy)
+    {
+        public string Path { get; } = path;
+
+        /// <summary>Null: the file is removed.</summary>
+        public byte[]? Content { get; } = content;
+
+        public byte[]? Previous { get; } = previous;
+        public string? PreviousCopy { get; } = previousCopy;
+        public string? Staged { get; set; }
+    }
+}

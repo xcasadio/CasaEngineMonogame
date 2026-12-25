@@ -219,7 +219,46 @@ public static class ImportSourceStore
                 records[import.Record.SourceId] = import.Record;
             }
 
-            var sources = records.Values
+            Write(GetPath(projectDirectory), ToJson(records.Values));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            warnings.Add($"The source of the import is not remembered: {exception.Message}");
+        }
+    }
+
+    /// <summary>
+    /// The content <c>ImportSources.json</c> takes when the record of one source is set, or removed with a null record,
+    /// and the record it had before. False, with the reason, when the file cannot be read.
+    /// </summary>
+    internal static bool TryBuildRecords(string projectDirectory, Guid sourceId, ImportSourceRecord? record,
+        out byte[] content, out ImportSourceRecord? previous, out string? error)
+    {
+        content = Array.Empty<byte>();
+        previous = null;
+        if (!TryLoadRecords(projectDirectory, out var existing, out error))
+        {
+            return false;
+        }
+
+        var records = existing.ToDictionary(entry => entry.SourceId);
+        records.TryGetValue(sourceId, out previous);
+        if (record == null)
+        {
+            records.Remove(sourceId);
+        }
+        else
+        {
+            records[sourceId] = record;
+        }
+
+        content = Encoding.UTF8.GetBytes(ToJson(records.Values).ToString(Formatting.Indented));
+        return true;
+    }
+
+    private static JObject ToJson(IEnumerable<ImportSourceRecord> records)
+    {
+        var sources = records
                 .OrderBy(record => record.SourceId.ToString(), StringComparer.Ordinal)
                 .Select(record => new JObject
                 {
@@ -233,12 +272,7 @@ public static class ImportSourceStore
                         ["hash"] = product.Hash,
                     })),
                 });
-            Write(GetPath(projectDirectory), new JObject { ["version"] = Version, ["sources"] = new JArray(sources) });
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            warnings.Add($"The source of the import is not remembered: {exception.Message}");
-        }
+        return new JObject { ["version"] = Version, ["sources"] = new JArray(sources) };
     }
 
     // A missing file is a null root.

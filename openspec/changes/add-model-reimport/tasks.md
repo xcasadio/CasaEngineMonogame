@@ -7,7 +7,7 @@ Règles de chaque tâche : écrire le test et le voir rouge, coder, le voir vert
 ## 1. Base
 
 - [x] ✅ 1.1 Retenir la source et les produits d'un import (M), D1. Test : `ImportSourceStoreTests`, importer un modèle écrit le suivi ; renommer le modèle garde le lien ; `AssetInfos.json` a les mêmes clés qu'avant ; fichier abîmé ou de version plus récente jamais réécrit ; import annulé puis rétabli : le lien marche. Docs : `docs/architecture/assets.md`, ADR-0513 et index. Commit : `feat(assets): remember the source of an imported model`
-- [ ] ⏳ 1.2 Remplacer un groupe de fichiers, tout ou rien (M), D4 et D5. Test : `FileReplacementTests`, trois fichiers dont le dernier est tenu ouvert : tout est remis à l'octet près ; `AssetInfos.json` tenu : pareil ; annuler et rétablir à l'octet près ; fichier changé entre-temps : refus qui le nomme. Docs : `docs/architecture/assets.md`. Commit : `feat(assets): replace a set of files all or nothing`
+- [x] ✅ 1.2 Remplacer un groupe de fichiers, tout ou rien (M), D4 et D5. Test : `FileReplacementTests`, trois fichiers dont le dernier est tenu ouvert : tout est remis à l'octet près ; `AssetInfos.json` tenu : pareil ; annuler et rétablir à l'octet près ; fichier changé entre-temps : refus qui le nomme. Docs : `docs/architecture/assets.md`. Commit : `feat(assets): replace a set of files all or nothing`
 
 ## 2. Calcul du réimport
 

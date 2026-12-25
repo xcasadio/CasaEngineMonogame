@@ -90,7 +90,7 @@ Limite : si l'éditeur est tué pendant l'étape 5, aucun fichier n'est à moiti
 
 ### D5. Annuler et rétablir
 
-Une entrée « Reimport » dans l'historique du Content Browser, construite sur `ReversibleFileOperation`. Annuler échange les nouveaux contenus et les sauvegardes, déplace les ajouts dans la corbeille, remet le catalogue et le suivi. Rétablir fait l'inverse, sans relire la source. Si un fichier a changé depuis, par exemple une matière enregistrée entre-temps, l'opération est refusée et le nomme. Si l'auteur a désigné la copie du projet comme source, cette copie n'est pas dans l'annulation : c'est lui qui l'a modifiée.
+Une entrée « Reimport » dans l'historique du Content Browser, construite sur `ReversibleFileOperation`. Annuler échange les nouveaux contenus et les sauvegardes, retire les ajouts (leur contenu reste dans la corbeille), remet le catalogue et le suivi. Si `AssetInfos.json` ou `ImportSources.json` ont changé depuis par autre chose (un import, par exemple), l'annulation n'est pas refusée pour eux : seuls les entrées et l'enregistrement du réimport en sont retirés ou remis, pour ne rien perdre des autres. Rétablir fait l'inverse, sans relire la source. Si un fichier a changé depuis, par exemple une matière enregistrée entre-temps, l'opération est refusée et le nomme. Si l'auteur a désigné la copie du projet comme source, cette copie n'est pas dans l'annulation : c'est lui qui l'a modifiée.
 
 ### D6. Montrer le nouveau modèle (ADR-0515)
 

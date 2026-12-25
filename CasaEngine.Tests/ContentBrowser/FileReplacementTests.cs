@@ -1,0 +1,178 @@
+using CasaEngine.EditorServices;
+using CasaEngine.Engine.Environment;
+using CasaEngine.Framework.Assets;
+using Xunit;
+
+namespace CasaEngine.Tests.ContentBrowser;
+
+/// <summary>A set of files is replaced all or nothing, and undone and redone byte for byte.</summary>
+[Collection(ProjectEnvironmentCollection.Name)]
+public sealed class FileReplacementTests : IDisposable
+{
+    private readonly string _project = Path.Combine(Path.GetTempPath(), "CasaEngineFileReplacement", Guid.NewGuid().ToString("N"));
+    private readonly string? _previousProjectPath = EngineEnvironment.ProjectPath;
+
+    public FileReplacementTests()
+    {
+        Directory.CreateDirectory(_project);
+        EngineEnvironment.ProjectPath = _project;
+        EditorAssetCatalogService.Clear();
+        File.WriteAllText(Full("a.material"), "old a");
+        File.WriteAllText(Full("b.material"), "old b");
+        File.WriteAllText(Full("c.material"), "old c");
+        EditorAssetImportService.EnsureFileAssetRegistered(Full("a.material"));
+        EditorAssetCatalogService.Save();
+    }
+
+    public void Dispose()
+    {
+        EditorAssetCatalogService.Clear();
+        EngineEnvironment.ProjectPath = _previousProjectPath;
+        Directory.Delete(_project, true);
+    }
+
+    [Fact]
+    public void Apply_WritesEveryFile_AddsTheEntryAndTheRecord()
+    {
+        var added = Added("new.material");
+        var record = Record(added.Id);
+
+        Assert.True(Apply(out var replacement, out var error, record, added), error);
+
+        Assert.True(replacement!.HasChanges);
+        Assert.Equal("new a", File.ReadAllText(Full("a.material")));
+        Assert.Equal("added", File.ReadAllText(Full("new.material")));
+        Assert.Contains("new.material", File.ReadAllText(Full("AssetInfos.json")));
+        Assert.Equal(added.Id, Assert.Single(ImportSourceStore.FindRecords(_project, added.Id)).Products.Single().AssetId);
+        Assert.Empty(Directory.GetFiles(_project, "*.reimport-tmp", SearchOption.AllDirectories));
+    }
+
+    [Theory]
+    [InlineData("c.material")]
+    [InlineData("AssetInfos.json")]
+    public void Apply_WithAHeldFile_LeavesEveryFileAsItWas(string held)
+    {
+        var before = Snapshot();
+        var added = Added("new.material");
+        using (new FileStream(Full(held), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Assert.False(Apply(out var replacement, out var error, Record(added.Id), added));
+
+            Assert.Null(replacement);
+            Assert.Contains(held, error);
+        }
+
+        Assert.Equal(before, Snapshot());
+        Assert.Null(AssetCatalog.Get(added.Id));
+    }
+
+    [Fact]
+    public void Apply_WithAnUnreadableRecordFile_ChangesNothing()
+    {
+        File.WriteAllText(ImportSourceStore.GetPath(_project), "not json");
+        var before = Snapshot();
+
+        Assert.False(Apply(out _, out var error, Record(Guid.NewGuid())));
+
+        Assert.Contains(ImportSourceStore.FileName, error);
+        Assert.Equal(before, Snapshot());
+    }
+
+    [Fact]
+    public void UndoThenRedo_RestoresEveryByte()
+    {
+        var before = Snapshot();
+        var added = Added("new.material");
+        Assert.True(Apply(out var replacement, out _, Record(added.Id), added));
+        var after = Snapshot();
+
+        Assert.True(replacement!.TryUndo(out var error), error);
+        Assert.Equal(before, Snapshot());
+        Assert.Null(AssetCatalog.Get(added.Id));
+
+        Assert.True(replacement.TryRedo(out error), error);
+        Assert.Equal(after, Snapshot());
+        Assert.NotNull(AssetCatalog.Get(added.Id));
+    }
+
+    [Theory]
+    [InlineData("b.material")]
+    [InlineData("new.material")]
+    public void Undo_AfterAFileChanged_IsRefusedAndNamesIt(string changed)
+    {
+        var added = Added("new.material");
+        Assert.True(Apply(out var replacement, out _, Record(added.Id), added));
+        File.WriteAllText(Full(changed), "saved since");
+        var before = Snapshot();
+
+        Assert.False(replacement!.TryUndo(out var error));
+
+        Assert.Contains(changed, error);
+        Assert.Equal(before, Snapshot());
+        Assert.NotNull(AssetCatalog.Get(added.Id));
+    }
+
+    [Fact]
+    public void Undo_AfterAnotherImport_KeepsItsCatalogEntryAndItsRecord()
+    {
+        var added = Added("new.material");
+        Assert.True(Apply(out var replacement, out _, Record(added.Id), added));
+        File.WriteAllText(Full("other.material"), "other");
+        EditorAssetImportService.EnsureFileAssetRegistered(Full("other.material"));
+        EditorAssetCatalogService.Save();
+        var other = AssetCatalog.GetByFileName("other.material")!;
+        ImportSourceStore.Save(_project, new[] { (Record(other.Id, other.Id), Full("other.material")) });
+
+        Assert.True(replacement!.TryUndo(out var error), error);
+
+        Assert.Null(AssetCatalog.Get(added.Id));
+        Assert.Contains("other.material", File.ReadAllText(Full("AssetInfos.json")));
+        Assert.DoesNotContain("new.material", File.ReadAllText(Full("AssetInfos.json")));
+        Assert.Single(ImportSourceStore.FindRecords(_project, other.Id));
+        Assert.Empty(ImportSourceStore.FindRecords(_project, added.Id));
+    }
+
+    [Fact]
+    public void Apply_WithTheSameContents_HasNoChange()
+    {
+        Assert.True(FileReplacement.TryApply(_project, new[] { Content("a.material", "old a") }, Array.Empty<AssetInfo>(),
+            null, out var replacement, out _));
+
+        Assert.False(replacement!.HasChanges);
+    }
+
+    private bool Apply(out FileReplacement? replacement, out string? error, ImportSourceRecord record, AssetInfo? added = null)
+    {
+        var files = new List<FileContent>
+        {
+            Content("a.material", "new a"), Content("b.material", "new b"), Content("c.material", "new c"),
+        };
+        if (added != null)
+        {
+            files.Insert(0, Content(added.FileName, "added"));
+        }
+
+        return FileReplacement.TryApply(_project, files,
+            added == null ? Array.Empty<AssetInfo>() : new[] { added }, record, out replacement, out error);
+    }
+
+    private string Full(string fileName) => Path.Combine(_project, fileName);
+
+    private FileContent Content(string fileName, string text) => new(Full(fileName), System.Text.Encoding.UTF8.GetBytes(text));
+
+    private static AssetInfo Added(string fileName) => new(Guid.NewGuid())
+    {
+        Name = Path.GetFileNameWithoutExtension(fileName),
+        FileName = fileName,
+        AssetType = AssetInfo.InferAssetType(fileName),
+    };
+
+    private static ImportSourceRecord Record(Guid productId, Guid? sourceId = null) => new(sourceId ?? Guid.NewGuid(), "LitDiffuse",
+        new[] { new ImportSourceProduct(productId, ImportedProductRole.Material, "Paint", "hash") });
+
+    // Every file of the project outside the trash, with its bytes.
+    private SortedDictionary<string, string> Snapshot() => new(Directory
+        .GetFiles(_project, "*", SearchOption.AllDirectories)
+        .Where(path => !path.Contains(".editor-trash"))
+        .ToDictionary(path => path, path => Convert.ToBase64String(File.ReadAllBytes(path))));
+}
