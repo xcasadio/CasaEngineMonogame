@@ -34,7 +34,7 @@ Les faits sont dans `proposal.md`. Trois contraintes de code décident de la for
 
 ### D2. Règle fichier par fichier (ADR-0514)
 
-« Retouché » veut dire : le contenu diffère de l'empreinte de l'import.
+« Retouché » veut dire : le contenu diffère de l'empreinte de l'import. L'empreinte des fichiers texte du moteur (`.material`, `.texture`, `.staticModel`, `.model`, `.skeleton`, `.skeletonAnim`) ignore les fins de ligne CRLF ou LF ; images, sources et binaires gardent l'empreinte de leurs octets.
 
 | Fichier | Au réimport |
 |---|---|

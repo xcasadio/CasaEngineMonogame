@@ -76,6 +76,25 @@ public sealed class ImportSourceStoreTests : IDisposable
         Assert.Contains(record.Products, product => product.Role == ImportedProductRole.Clip);
     }
 
+    [Theory]
+    [InlineData("a.material", true)]
+    [InlineData("a.texture", true)]
+    [InlineData("a.staticModel", true)]
+    [InlineData("a.model", true)]
+    [InlineData("a.skeleton", true)]
+    [InlineData("a.skeletonAnim", true)]
+    [InlineData("a.png", false)]
+    [InlineData("a.glb", false)]
+    [InlineData("a.gltf", false)]
+    public void ComputeHash_IgnoresTheLineEndingsOfEngineTextFilesOnly(string fileName, bool same)
+    {
+        File.WriteAllText(Full(fileName), "{\n  \"a\": 1\n}\n");
+        string lf = ImportSourceStore.ComputeHash(Full(fileName));
+        File.WriteAllText(Full(fileName), "{\r\n  \"a\": 1\r\n}\r\n");
+
+        Assert.Equal(same, lf == ImportSourceStore.ComputeHash(Full(fileName)));
+    }
+
     [Fact]
     public void Import_WritesNoPathInTheSharedFile_AndKeepsTheKeysOfTheCatalog()
     {

@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Configuration;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -26,6 +27,12 @@ public static class ImportSourceStore
     private const int Version = 1;
     private const string LocalFolderName = ".casaeditor";
     private const string IgnoreFileName = ".gitignore";
+
+    private static readonly HashSet<string> TextExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        Constants.FileNameExtensions.Material, Constants.FileNameExtensions.Texture, Constants.FileNameExtensions.StaticModel,
+        Constants.FileNameExtensions.Model, Constants.FileNameExtensions.Skeleton, Constants.FileNameExtensions.SkeletonAnimation,
+    };
 
     // The star takes the temporary file the local file is written through.
     private const string IgnoreLine = LocalFileName + "*";
@@ -65,7 +72,7 @@ public static class ImportSourceStore
         return new ImportSourceRecord(source.Id, materialTemplate, recorded.Distinct().ToList());
     }
 
-    /// <summary>The SHA-256 of a file in lower case hexadecimal; empty when there is no file.</summary>
+    /// <summary>The hash of a file, as <see cref="ComputeHash(string, byte[])"/>; empty when there is no file.</summary>
     public static string ComputeHash(string filePath)
     {
         if (!File.Exists(filePath))
@@ -75,14 +82,48 @@ public static class ImportSourceStore
 
         try
         {
-            using var stream = File.OpenRead(filePath);
-            return Convert.ToHexStringLower(SHA256.HashData(stream));
+            return ComputeHash(filePath, File.ReadAllBytes(filePath));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             // As unknown as a missing one: a reimport then keeps the file.
             return string.Empty;
         }
+    }
+
+    /// <summary>
+    /// The SHA-256, in lower case hexadecimal, of the content of <paramref name="filePath"/>. The text files the engine writes
+    /// for a model are hashed with LF line endings, so that git checking them out with CRLF does not make them look changed;
+    /// every other file is hashed byte for byte. Use it for any content compared with a recorded hash.
+    /// </summary>
+    public static string ComputeHash(string filePath, byte[] content)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
+        ArgumentNullException.ThrowIfNull(content);
+
+        string extension = Path.GetExtension(filePath);
+        if (TextExtensions.Contains(extension))
+        {
+            content = WithoutCarriageReturns(content);
+        }
+
+        return Convert.ToHexStringLower(SHA256.HashData(content));
+    }
+
+    // A carriage return before a line feed; alone it is part of the content.
+    private static byte[] WithoutCarriageReturns(byte[] content)
+    {
+        var kept = new byte[content.Length];
+        int length = 0;
+        for (int i = 0; i < content.Length; i++)
+        {
+            if (content[i] != '\r' || i + 1 >= content.Length || content[i + 1] != '\n')
+            {
+                kept[length++] = content[i];
+            }
+        }
+
+        return kept.AsSpan(0, length).ToArray();
     }
 
     /// <summary>
