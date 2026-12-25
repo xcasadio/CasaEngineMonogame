@@ -1,7 +1,7 @@
 # World, entities and components
 
 > **Status:** Implemented
-> **Verified against:** `81ab6c5be`; the named reads of world files against `19c4742bc` + this change
+> **Verified against:** `81ab6c5be`; the named reads of world files against `19c4742bc` + this change; the `components` key against `2c0093922` + this change
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How a game is built from a `World`, its entities and their components: what each one is, how entities and components are placed in a hierarchy, the update and draw policies of an entity, the `.world` and `.entity` keys, the gameplay mode and player start, and the limits of the transform properties.
 > **Code:** `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine/Framework/Scene/Entities/Entity.cs`, `CasaEngine/Framework/Scene/Entities/EntityPolicies.cs`, `EntityPolicyResolver.cs`, `EntityPolicyState.cs`, `EntityReference.cs`, `CasaEngine/Framework/Scene/Entities/Components/EntityComponent.cs`, `SceneComponent.cs`, `TransformComponent.cs`, `UnresolvedComponent.cs`, `PlayerStartComponent.cs`, `ChildActorComponent.cs`, `CasaEngine/Core/Math/LocalTransform.cs`, `CasaEngine/Framework/Gameplay/`
@@ -152,7 +152,7 @@ Read by `Entity.Load`; written by `EditorEntityJsonSerializer.SaveEntity`.
 | `is_visible` | bool | Optional; written only when false. A value that is not a boolean throws `InvalidDataException` naming the entity. |
 | `script_class_name`, `script` | string, object | Absent `script_class_name`: no script, with a warning. |
 | `root_component` | object or the string `"null"` | The editor writes the string `"null"` for no root. Absent: no root, with a warning. |
-| `components` | array | Required key. The components of the list. |
+| `components` | array | The components of the list. Absent or null: none, with a warning. Another shape is refused, naming the entity. |
 
 No code reads or writes a `flow_graph` key, which older files such as `Projects/SampleProject/Entities/Box.entity` still contain; the editor does not write it back. Saving an entity removes the key from the file (D21). See [the review](../audits/retrodoc-review-world-and-entities.md), D21.
 

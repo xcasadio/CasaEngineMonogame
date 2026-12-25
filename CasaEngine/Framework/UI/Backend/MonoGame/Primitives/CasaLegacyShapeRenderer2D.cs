@@ -379,12 +379,12 @@ internal sealed class CasaLegacyShapeRenderer2D : IShapeRenderer2D
     /// once they have grown to the biggest polygon seen (MGUI ADR-0038). It gives the triangles that <c>PrimitiveDrawing.DrawSolidPolygon</c> would give.</summary>
     private readonly PolygonTriangulator _fillTriangulator = new();
 
-    /// <summary>The four vertices of the rectangle that <see cref="FillRectangle"/> fills in the primitives context. Rewritten at each call, read during it.</summary>
     /// <summary>The points of the outline <see cref="StrokeCircle"/> or <see cref="StrokeEllipse"/> is drawing.</summary>
     private readonly Vector2[] _outlineVertices = new Vector2[CircleMaxSides];
 
     private Span<Vector2> GetOutlineBuffer(int numSides) => _outlineVertices.AsSpan(0, Math.Max(numSides, 0));
 
+    /// <summary>The four vertices of the rectangle that <see cref="FillRectangle"/> fills in the primitives context. Rewritten at each call, read during it.</summary>
     private readonly Vector2[] _rectangleVertices = new Vector2[4];
 
     /// <summary>The array of <see cref="FillPolygonPrimitive"/> for a polygon of two vertices that does not come as an array (<c>DrawSolidPolygon</c> takes an array).</summary>
