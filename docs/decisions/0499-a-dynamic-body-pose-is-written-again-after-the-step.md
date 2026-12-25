@@ -32,6 +32,9 @@
 | Foot lock of a skinned mesh | one step behind: it runs with the animation in `Update` |
 | Last frame of a camera track whose follow ends on it | one step behind |
 | Scrolling and cellular layers | the game pushes their scroll from its own code during the update: behind a camera that was applied again after the step |
+| What hangs under a camera that was applied again: what is read from its transform when drawn | right |
+| What hangs under a camera that was applied again: what it derived in `Update` (`RenderProjectionComponent`, kinetic and sprite volumes, audio listener and emitters) | one step behind: applying a follow again writes the camera only, its subtree derives nothing again |
+| `EffectQuadComponent` quads placed from a dynamic entity | one step behind: the game pushes their positions from its own code during the update |
 | Orbit camera, camera shakes, neighbourhood and steering indexes | do not depend on it, or are prepared for the next frame |
 
 ## Consequences

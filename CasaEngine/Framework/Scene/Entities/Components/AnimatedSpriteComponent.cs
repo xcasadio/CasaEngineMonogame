@@ -745,11 +745,6 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         IsBoundingBoxDirty = true;
     }
 
-    /// <summary>
-    /// Activates the collision fixture set of the current animation time. The bodies of a set are built
-    /// once and pooled: a keyframe change removes the outgoing bodies from the world and re-adds the
-    /// incoming ones, so the steady state allocates nothing.
-    /// </summary>
     internal override void OnMovedByPhysics()
     {
         base.OnMovedByPhysics();
@@ -760,6 +755,11 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         }
     }
 
+    /// <summary>
+    /// Activates the collision fixture set of the current animation time. The bodies of a set are built
+    /// once and pooled: a keyframe change removes the outgoing bodies from the world and re-adds the
+    /// incoming ones, so the steady state allocates nothing.
+    /// </summary>
     private void UpdateCollisionTimeline()
     {
         if (_physicsWorldContext == null)

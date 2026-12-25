@@ -2374,15 +2374,15 @@ internal static class CutsceneActionCoroutineFactory
         }
     }
 
+    /// <summary>True when the last step of the physics moved what the source is read from (ADR-0499).</summary>
+    internal static bool IsMovedByStep(World world, in SoundSource source)
+        => world.WasMovedByStep((SceneComponent)source.Mesh ?? source.Entity.RootComponent);
+
     /// <summary>
     /// The world position of a sound source now: the root component's, or the origin of the joint in the mesh's current pose,
     /// placed by the mesh's world matrix as the skinned renderer places it. False when the joint can no longer be read (the
     /// mesh lost its pose or changed skeleton), which a follow takes as its end.
     /// </summary>
-    /// <summary>True when the last step of the physics moved what the source is read from (ADR-0499).</summary>
-    internal static bool IsMovedByStep(World world, in SoundSource source)
-        => world.WasMovedByStep((SceneComponent)source.Mesh ?? source.Entity.RootComponent);
-
     internal static bool TryGetSoundSourcePosition(in SoundSource source, out System.Numerics.Vector3 position)
     {
         if (source.Mesh == null)
