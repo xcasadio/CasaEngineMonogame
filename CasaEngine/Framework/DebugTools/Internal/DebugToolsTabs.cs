@@ -29,11 +29,15 @@ internal sealed class DebugToolsTabs
 
     public EntityInspectorPanel Entities { get; }
 
+    public bool IsEntitiesShown => ReferenceEquals(_tabs.SelectedTab, _entitiesTab);
+
+    public void ShowEntities() => _tabs.TrySelectTab(_entitiesTab);
+
     /// <summary>Each frame while it is shown; the entities are read only while their tab is.</summary>
     public void Update()
     {
         Tools.Update();
-        if (ReferenceEquals(_tabs.SelectedTab, _entitiesTab))
+        if (IsEntitiesShown)
         {
             Entities.Update();
         }

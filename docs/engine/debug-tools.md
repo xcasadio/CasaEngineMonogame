@@ -330,6 +330,7 @@ The menu and the editor panel have a second tab, `Entities`: the tree of the ent
 
 - The values are those the editor lets a user change ([ADR-0511](../decisions/0511-one-rule-for-the-properties-that-can-be-inspected.md)), read only. A property that throws shows its error instead of a value.
 - The tree is read at most twice a second, while the tab is shown. A destroyed entity leaves the inspector, and a new world replaces the tree.
+- In a running game, a left click in the picture chooses the entity under the pointer while the `Entities` tab is shown; the game does not receive that click. The nearest visible entity whose box the ray enters is chosen, seen from the free camera when it is on; a box that holds the camera (a room) is passed over, and a click in the void chooses nothing. The editor panel does not pick.
 
 ## Drive a game from outside
 

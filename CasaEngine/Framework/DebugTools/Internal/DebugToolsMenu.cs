@@ -25,6 +25,7 @@ internal sealed class DebugToolsMenu : IDisposable
     private bool _wasKeyDown;
     private bool _wasMousePressed;
     private bool _isGestureOnMenu;
+    private bool _wasPickDown;
     private bool _hasShownMouse;
 
     public DebugToolsMenu(CasaEngineGame game, Func<IDebugMenuHost> createHost)
@@ -53,6 +54,10 @@ internal sealed class DebugToolsMenu : IDisposable
         }
 
         var capture = IsOpen && isEnabled ? Capture(mouse) : DebugInputCapture.None;
+        if (IsOpen && isEnabled)
+        {
+            capture |= Pick(mouse);
+        }
         bool isKeyDown = isEnabled && keyboard.IsKeyDown(tools.MenuKey);
         if (!isEnabled)
         {
@@ -119,6 +124,28 @@ internal sealed class DebugToolsMenu : IDisposable
             ? DebugInputCapture.Keyboard | DebugInputCapture.Mouse
             : DebugInputCapture.Keyboard;
     }
+
+    // While the entities are shown, a left click outside the menu chooses the entity under it; the game does not get it.
+    private DebugInputCapture Pick(in MouseState mouse)
+    {
+        bool isDown = mouse.LeftButton == ButtonState.Pressed;
+        bool isStart = isDown && !_wasPickDown;
+        _wasPickDown = isDown;
+        if (!_panel.IsEntitiesShown || !isDown || _isGestureOnMenu)
+        {
+            return DebugInputCapture.None;
+        }
+
+        if (isStart && _game.GameManager is { } manager)
+        {
+            _panel.Entities.Select(EntityPicker.At(manager.GameViews, mouse.Position)?.Id ?? Guid.Empty);
+        }
+
+        return DebugInputCapture.Mouse;
+    }
+
+    /// <summary>The tabs of the open menu; null before it was opened once.</summary>
+    internal DebugToolsTabs Tabs => _panel;
 
     // The drop-down of a choice is a window nested in the menu, which may go beyond it.
     private static bool Covers(MGWindow window, Point position)

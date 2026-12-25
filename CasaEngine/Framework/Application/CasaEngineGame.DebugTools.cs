@@ -349,6 +349,10 @@ public partial class CasaEngineGame
 #endif
     }
 
+#if CASAENGINE_DEBUG_TOOLS
+    internal global::CasaEngine.Framework.DebugTools.Internal.DebugToolsTabs DebugMenuTabs => _debugMenu?.Tabs;
+#endif
+
     internal void UpdateDebugMenu(GameTime realTime)
     {
 #if CASAENGINE_DEBUG_TOOLS
