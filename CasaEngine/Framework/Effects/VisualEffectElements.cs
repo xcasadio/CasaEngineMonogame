@@ -536,13 +536,13 @@ public abstract class VisualEffectElement
 /// <summary>An element with two anchors: one on a path (ADR-0411) or a beam between them (ADR-0416).</summary>
 public interface IVisualEffectTwoAnchorElement
 {
-    /// <summary>Where the element is placed, or null to take the anchor of the action. The start of its path when it has an end.</summary>
+    /// <summary>Where the element is placed, or null to take the anchor of the action: the start of its path, or the first end of a beam.</summary>
     EffectAnchorData? Anchor { get; set; }
 
     /// <summary>
-    /// Where the element arrives, or null for an element that stays on <see cref="Anchor"/>. Its <c>follow</c> is its own: true goes to
-    /// where the target is now, false to where it was when the element started. It takes neither a rotation nor a bone walk nor a
-    /// camera.
+    /// Where a path arrives, or the second end of a beam. Null is an element that stays on <see cref="Anchor"/>, except for a beam:
+    /// a beam requires its second end, and the validator refuses one without it. Its <c>follow</c> is its own: true goes to where the
+    /// target is now, false to where it was when the element started. It takes neither a rotation nor a bone walk nor a camera.
     /// </summary>
     EffectAnchorData? EndAnchor { get; set; }
 }

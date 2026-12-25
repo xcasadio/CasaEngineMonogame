@@ -127,6 +127,15 @@ public sealed class VisualEffectPreviewPlaybackTests
         Assert.False(VisualEffectPreviewPlayback.TryGetTrailBounds(beam, out _));
     }
 
+    [Fact]
+    public void TheRolesOfABeam_AreThoseOfItsTwoEnds()
+    {
+        var effect = new VisualEffectAsset();
+        effect.Elements.Add(new VisualEffectBeamElement { Anchor = new EffectAnchorData { Target = "$actor" }, EndAnchor = new EffectAnchorData { Target = "$target" } });
+        Assert.Equal(["actor", "target"], VisualEffectAssetEditing.CollectRoles(effect));
+        Assert.Equal(["target"], VisualEffectAssetEditing.CollectEndRoles(effect));
+    }
+
     // The preview opens on the first step with something to see: a bolt drawn end to end has nothing at its first one.
     [Theory]
     [InlineData(VisualEffectProperty.VisibleLength)]
@@ -159,7 +168,7 @@ public sealed class VisualEffectPreviewPlaybackTests
     public void AnEffectThatDrawsItsSeed_KeepsTheOneOfItsFileInThePreview(int stepsPerSecond)
     {
         using var fixture = new Fixture();
-        using var playback = new VisualEffectPreviewPlayback(fixture.World) { StepsPerSecond = stepsPerSecond, Loop = false };
+        var playback = new VisualEffectPreviewPlayback(fixture.World) { StepsPerSecond = stepsPerSecond, Loop = false };
         var effect = new VisualEffectAsset { DurationSeconds = 1.0, Seed = uint.MaxValue, RandomSeed = true };
         effect.Elements.Add(new VisualEffectBeamElement
         {
@@ -172,6 +181,10 @@ public sealed class VisualEffectPreviewPlaybackTests
             Assert.Equal(EffectBeamShape.GetElementSeed(uint.MaxValue, 0), beam.GetDrawnPose(out _).Seed);
             playback.Stop();
         }
+
+        // Without a rate the preview borrows the director of the world: it gives it back as it was.
+        playback.Dispose();
+        Assert.True(fixture.World.CutsceneDirector.DrawsEffectSeeds);
     }
 
     [Fact]

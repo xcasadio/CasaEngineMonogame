@@ -1675,7 +1675,7 @@ public sealed class VisualEffectRuntime
             component.UvOffsetJumps = _stepsPerSecond > 0 && state.UvOffsetTrack.JumpsAtStep(_step, _stepsPerSecond);
         }
 
-        // The second end moves without the root.
+        // The second end can move alone: a root that keeps its place marks nothing, and the spatial index would keep the old box.
         component.MarkBoundingBoxDirty();
         return true;
     }

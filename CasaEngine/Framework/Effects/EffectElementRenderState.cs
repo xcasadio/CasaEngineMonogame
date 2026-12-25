@@ -219,8 +219,9 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
         if (!keepPrevious)
         {
             // A motion draws on from where the drawing is, as the transform; before its birth the element drew nothing.
+            bool wasDrawn = _previous.Visible;
             StaticModelEffectDrawValues drawn = _current.Values;
-            if (_previous.Visible && fromAlpha < 1f)
+            if (wasDrawn && fromAlpha < 1f)
             {
                 if (InterpolatesUvOffset && !_current.UvOffsetJumps)
                 {
@@ -246,7 +247,7 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
             _previousTrail = _currentTrail;
             if (_beam != null)
             {
-                _previousBeam = _previous.Visible ? EffectBeamDrawnState.Between(in _previousBeam, in _currentBeam, fromAlpha) : _currentBeam;
+                _previousBeam = wasDrawn ? EffectBeamDrawnState.Between(in _previousBeam, in _currentBeam, fromAlpha) : _currentBeam;
             }
         }
 

@@ -1,5 +1,6 @@
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Application.Components;
+using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Particles;
@@ -9,6 +10,7 @@ using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Tests.Particles;
 using CasaEngine.Tests.UI.Backend;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -275,7 +277,8 @@ public sealed partial class VisualEffectRuntimeTests
         beam.AddChildComponent(probe);
         AssertSeen(new Vector3(0f, 0f, 200f));
 
-        // The second end moves alone.
+        // The second end moves alone, after a step that takes the arrival of the probe into the index.
+        director.Step();
         foe.LocalPosition = Far + new Vector3(0f, 200f, 0f);
         director.Step();
         AssertSeen(new Vector3(0f, 200f, 0f));
@@ -530,19 +533,25 @@ public sealed class VisualEffectBeamRenderClockTests(Xunit.Abstractions.ITestOut
     public void AtItsBirth_ABeamIsDrawnFromItsOwnPlace()
     {
         var scene = new VisualEffectRenderClockTests.TrackedScene();
-        VisualEffectBeamElement element = Beam();
+        VisualEffectBeamElement element = Beam(Growing(), Sliding());
         element.StartSeconds = 2 * StepSeconds;
         var beam = (EffectBeamComponent)scene.PlayOne(element).RootComponent!;
         scene.Frame();
         scene.Frame();
+        Vector3 bornAt = scene.Body.WorldMatrixWithScale.Translation;
         scene.Drawn(() => Assert.False(beam.EffectRenderState!.IsDrawnVisible));
+
+        // The step after comes early: what is drawn starts from the birth, not from a way between the state before it and the birth.
         scene.Frame(advance: StepSeconds / 2d);
         scene.Drawn(() =>
         {
             Assert.True(beam.EffectRenderState!.IsDrawnVisible);
-            EffectBeamPose pose = beam.GetDrawnPose(out _);
+            EffectBeamPose pose = beam.GetDrawnPose(out EffectBeamDrawnState drawn);
             Assert.Equal(new Vector3(0f, 10f, 0f), pose.Start);
+            Assert.True(Vector3.Distance(bornAt, pose.End) < 1e-4f, $"expected {bornAt}, but was {pose.End}");
             Assert.Equal(0.0, pose.Age, 6);
+            Assert.Equal(0.2f, pose.VisibleLength, 4);
+            Assert.Equal(-0.4f, drawn.UvOffset.X, 4);
         });
     }
 
@@ -687,20 +696,66 @@ public sealed class VisualEffectBeamDrawTests
             });
 
             // Magenta has no green, white has all of it; the filter mixes a little of the next texel.
-            Color[] left = Columns(-0.9f, -0.1f);
-            Color[] right = Columns(0.1f, 0.9f);
+            Color[] left = Columns(pixels, -0.9f, -0.1f);
+            Color[] right = Columns(pixels, 0.1f, 0.9f);
             Assert.Equal([false, true, false, true], left.Select(IsWhite));
             Assert.Equal([true, true, true, true], right.Select(IsWhite));
             Assert.All(left.Concat(right), color => Assert.Equal((255, 255), (color.R, color.B)));
             Assert.Equal(2, renderer.FrameDrawCallCount);
             renderer.ReleaseExplicitQuads(2);
-
-            static bool IsWhite(Color color) => color.G > 200 || (color.G < 55 ? false : throw new InvalidOperationException($"{color} is between two texels."));
-
-            Color[] Columns(float from, float to)
-                => Enumerable.Range(0, 4).Select(texel => pixels[16 * 32 + (int)((MathHelper.Lerp(from, to, (texel + 0.5f) / 4f) + 1f) * 16f)]).ToArray();
         });
     }
+
+    // A mesh takes the sampler for itself: a beam that repeats its texture sets it again, even right after another one that did.
+    [GpuFact]
+    public void AMeshBetweenTwoWrappedPackets_LeavesTheSecondOneRepeated()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            GpuDeviceHost host = GpuDeviceHost.Instance;
+            using var renderer = new ParticleRendererComponent(host.Game);
+            renderer.Initialize();
+            renderer.ReserveExplicitQuads(2);
+            StaticModel model = ParticleHdrColorGpuTests.CreateModel();
+            var assets = new AssetContentManager();
+            assets.Initialize(host.GraphicsDevice);
+            ParticleHdrColorGpuTests.ConfigureCatalog(assets, model);
+            using var resources = new ParticleMeshResources(ParticleHdrColorGpuTests.CreateMeshAsset().Emitters[0], assets);
+            try
+            {
+                ParticleRenderPacket mesh = Packet(wraps: false, distance: 6f);
+                mesh.RenderMode = ParticleRenderMode.Mesh;
+                mesh.MeshResources = resources;
+                mesh.MeshOrientation = Quaternion.Identity;
+                mesh.Position = new Vector3(0f, 0f, 0.8f);
+                mesh.Size = new Vector2(0.2f);
+                mesh.Color = Color.White;
+                mesh.Alpha = 1f;
+                Color[] pixels = VisualEffectTrailDrawTests.Render(renderer, host.GraphicsDevice, () =>
+                {
+                    renderer.SubmitExplicitQuad(Packet(wraps: true, distance: 9f), Quad(-0.9f, -0.1f));
+                    renderer.Submit(in mesh);
+                    renderer.SubmitExplicitQuad(Packet(wraps: true, distance: 4f), Quad(0.1f, 0.9f));
+                });
+
+                Assert.Equal([false, true, false, true], Columns(pixels, -0.9f, -0.1f).Select(IsWhite));
+                Assert.Equal([false, true, false, true], Columns(pixels, 0.1f, 0.9f).Select(IsWhite));
+                Assert.Equal(3, renderer.FrameDrawCallCount);
+                renderer.ReleaseExplicitQuads(2);
+            }
+            finally
+            {
+                model.Meshes[0].VertexBuffer?.Dispose();
+                model.Meshes[0].IndexBuffer?.Dispose();
+            }
+        });
+    }
+
+    private static bool IsWhite(Color color) => color.G > 200 || (color.G < 55 ? false : throw new InvalidOperationException($"{color} is between two texels."));
+
+    // The middle of the four texels a quad shows from one side to the other.
+    private static Color[] Columns(Color[] pixels, float from, float to)
+        => Enumerable.Range(0, 4).Select(texel => pixels[16 * 32 + (int)((MathHelper.Lerp(from, to, (texel + 0.5f) / 4f) + 1f) * 16f)]).ToArray();
 
     private static ParticleRenderPacket Packet(bool wraps, float distance) => new()
     {

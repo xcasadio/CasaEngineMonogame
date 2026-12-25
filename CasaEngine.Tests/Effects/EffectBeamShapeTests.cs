@@ -114,6 +114,7 @@ public sealed class EffectBeamShapeTests
         RibbonPoint[] before = Line(beam, Pose(0.0));
         const int Steps = 2000;
         float moved = 0f;
+        float slowest = float.MaxValue;
         for (int step = 1; step <= Steps; step++)
         {
             RibbonPoint[] now = Line(beam, Pose(step * 0.0005));
@@ -127,12 +128,14 @@ public sealed class EffectBeamShapeTests
                 total += distance;
             }
 
-            Assert.True(total > 0f, $"every point stopped at step {step}");
+            slowest = MathF.Min(slowest, total);
             moved += total;
             before = now;
         }
 
         Assert.True(moved > 5f, $"the points moved by {moved} only");
+        // With one phase for all, every point would slow down to nothing at the same instant, once per interval.
+        Assert.True(slowest > 0.1f * moved / Steps, $"the points moved by {slowest} at the slowest step, {moved / Steps} on average");
     }
 
     [Theory]
@@ -396,6 +399,28 @@ public sealed class EffectBeamShapeTests
             JitterScrollSpeed = 3f,
             Branches = new VisualEffectBeamBranches { Count = 8, LengthMin = 0.5f, LengthMax = 1f, AngleDegrees = 90f, Segments = 3, WidthScale = 1f },
         };
+        AssertDrawnInItsBox(beam, length);
+    }
+
+    // Each beam has one cause of width and hardly anything else, so the box has no spare room to hide it: the widest key of the
+    // curve, then the jitter of a branch on top of the one of the beam it leaves from.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheBox_CountsTheWidestKey_AndTheJitterOfTheBranches(bool wide)
+    {
+        VisualEffectBeamElement beam = wide
+            ? new VisualEffectBeamElement { Segments = 8, Width = 1f, WidthOverLength = FloatCurve.Constant(3f) }
+            : new VisualEffectBeamElement
+            {
+                Segments = 8, Width = 0.001f, Jitter = 1f,
+                Branches = new VisualEffectBeamBranches { Count = 8, LengthMin = 1f, LengthMax = 1f, AngleDegrees = 0f, Segments = 8 },
+            };
+        AssertDrawnInItsBox(beam, wide ? 10f : 0.01f);
+    }
+
+    private static void AssertDrawnInItsBox(VisualEffectBeamElement beam, float length)
+    {
         Vector3 end = Sky + Vector3.Normalize(new Vector3(1f, -2f, 0.5f)) * length;
         Vector3 margin = new(EffectBeamShape.GetMargin(beam, length) + 1e-3f);
         var box = new BoundingBox(Vector3.Min(Sky, end) - margin, Vector3.Max(Sky, end) + margin);
@@ -405,7 +430,7 @@ public sealed class EffectBeamShapeTests
             var pose = new EffectBeamPose((uint)step, Sky, end, Vector3.Up, step * 0.013, 1f);
             RibbonPoint[] main = Line(beam, in pose, out EffectBeamLine line);
             AssertInside(main, in line);
-            for (int branch = 0; branch < 8; branch++)
+            for (int branch = 0; branch < (beam.Branches?.Count ?? 0); branch++)
             {
                 AssertInside(Branch(beam, in pose, branch, out _, out EffectBeamLine branchLine), in branchLine);
             }
