@@ -254,6 +254,26 @@ public class SkinnedMeshDissolveShaderGpuTests
         });
     }
 
+    /// <summary>
+    /// A double-sided mesh is drawn with <see cref="RasterizerState.CullNone"/>, which leaves the front face winding of the device as
+    /// the last culled draw set it, while the shader flips the normal of a back face (VFACE): the light depends on what was drawn
+    /// before. Fails today; also why the frozen images above are those of a flipped normal (ambient light only).
+    /// </summary>
+    [GpuFact(Skip = "Engine defect: the lighting of a double-sided skinned mesh depends on the cull mode of the draw before it.")]
+    public void ADoubleSidedSquare_IsLitTheSame_WhateverTheCullModeDrawnBefore()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var rig = new Rig();
+            rig.Draw("RiggedModelDraw", false, 0.0f, Vector3.One, 0.0f, Vector4.Zero, before: RasterizerState.CullCounterClockwise);
+            Color[] afterCounterClockwise = rig.Draw("RiggedModelDraw", false, 0.0f, Vector3.One, 0.0f, Vector4.Zero);
+            rig.Draw("RiggedModelDraw", false, 0.0f, Vector3.One, 0.0f, Vector4.Zero, before: RasterizerState.CullClockwise);
+            Color[] afterClockwise = rig.Draw("RiggedModelDraw", false, 0.0f, Vector3.One, 0.0f, Vector4.Zero);
+
+            Assert.True(afterCounterClockwise[0] == afterClockwise[0], $"{afterCounterClockwise[0]} against {afterClockwise[0]}");
+        });
+    }
+
     private static IEnumerable<string> AllTechniques()
     {
         foreach (string technique in ColourTechniques)
@@ -348,13 +368,13 @@ public class SkinnedMeshDissolveShaderGpuTests
             _linearFrame = _displayFrame with { Environment = _displayFrame.Environment with { LinearColorActive = true } };
         }
 
-        public Color[] Draw(string technique, bool linear, float amount, Vector3 edgeColor, float edgeWidth, Vector4 noise, bool finalTint = false)
+        public Color[] Draw(string technique, bool linear, float amount, Vector3 edgeColor, float edgeWidth, Vector4 noise, bool finalTint = false, RasterizerState before = null)
         {
             _device.SetRenderTarget(_target);
             _device.Viewport = new Viewport(0, 0, Size, Size);
             _device.BlendState = BlendState.Opaque;
             _device.DepthStencilState = DepthStencilState.Default;
-            _device.RasterizerState = RasterizerState.CullNone;
+            _device.RasterizerState = before ?? RasterizerState.CullNone;
             _device.SamplerStates[0] = SamplerState.PointClamp;
             _device.Clear(ClearOptions.Target | ClearOptions.DepthBuffer | ClearOptions.Stencil, Background, 1.0f, 0);
 
