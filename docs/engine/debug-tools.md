@@ -226,6 +226,8 @@ Three tools of the `Interface` category read the interface of the running game: 
 
 The readouts are made at most four times a second, and only when read; in pause they stay current. The tools take neither the keyboard nor the mouse from the game. A part of a control with no name of its own (the border of a button) is reported as the control.
 
+![A magenta frame around the text of the button Count a click of Debug tools demo, the element under the mouse](../images/engine/debug-tools-interface.png)
+
 ## Pause on an error
 
 | Tool | Kind | What it does |
@@ -290,7 +292,7 @@ The drawings the engine already had, as tools of the categories `Physics` and `D
 | `physics.debug_mode` | choice | What `physics.debug_draw` shows: `Volumes`, `Volumes and contacts` (the default) or `Boxes`. It writes `PhysicsDebugViewRendererComponent.DebugMode`. |
 | `draw.spatial_index` | toggle | The cells of the spatial index (`World.DisplaySpacePartitioning`). |
 | `draw.camera_occluders` | toggle | What the camera occlusion tests (`World.DisplayCameraOccluders`). |
-| `draw.skeletons` | toggle | The bones and axes of the visible skinned meshes. |
+| `draw.skeletons` | toggle | The bones and axes of the visible skinned meshes, over the mesh that holds them. |
 | `draw.navigation` | toggle | The path each `NavigationAgentComponent` follows, in cyan. |
 | `draw.lost_lines` | readout | The debug lines the last frame could not draw (see below). |
 
@@ -324,6 +326,8 @@ if (draw.IsActive)
 - While the tools are off or left out of the build, the calls do nothing and allocate nothing.
 - 4096 drawings at most; the ones beyond are counted in `draw.lost_shapes`.
 
+![Debug tools demo: a box, a sphere and the text script: 507 drawn by a script around a blue cube, the bones of the character over its mesh, the path of the walker, and its state written above it](../images/engine/debug-tools-drawings.png)
+
 ## Inspect the entities
 
 The menu and the editor panel have a second tab, `Entities`: the tree of the entities of the current world, a search by name, and under it the values of the components of the chosen entity.
@@ -333,6 +337,8 @@ The menu and the editor panel have a second tab, `Entities`: the tree of the ent
 - With `inspect.overlay` (category `Inspection`) on, the state of the chosen entity is written above it: its name, then the movement state, ground contact and speed of its character controller, and the animation its sprite or skinned mesh plays. What it does not have is left out. The text is made at most four times a second and the choice stays when the menu is closed.
 - The tree is read at most twice a second, while the tab is shown. A destroyed entity leaves the inspector, and a new world replaces the tree.
 - In a running game, a left click in the picture chooses the entity under the pointer while the `Entities` tab is shown; the game does not receive that click. The nearest visible entity whose box the ray enters is chosen, seen from the free camera when it is on; a box that holds the camera (a room) is passed over, and a click in the void chooses nothing. The editor panel does not pick.
+
+![The Entities tab of the in-game menu in Debug tools demo: the list of entities and, under it, the editable position and scale of the chosen one](../images/engine/debug-tools-entities.png)
 
 ## Drive a game from outside
 

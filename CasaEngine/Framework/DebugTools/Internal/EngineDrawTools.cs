@@ -146,7 +146,8 @@ internal sealed class EngineDrawTools
         if (component is SkinnedMeshComponent { CurrentModelPose: { } pose } mesh
             && entity.IsDrawnVisibleInHierarchy && !entity.IsGroupDrawnHidden)
         {
-            SkeletonDebugVisualizer.Draw(_game.Line3dRendererComponent, pose, mesh.WorldMatrixWithScale);
+            SkeletonDebugVisualizer.Draw(
+                _game.Line3dRendererComponent, pose, mesh.WorldMatrixWithScale, SkeletonDebugDrawOptions.Default with { ThroughWalls = true });
         }
 
         for (int i = 0; i < component.Children.Count; i++)

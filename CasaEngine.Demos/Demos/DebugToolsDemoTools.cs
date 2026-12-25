@@ -13,7 +13,14 @@ internal sealed class DebugToolsDemoTools
 {
     // What a player changes in the menu and that would follow them to the other demos, where the menu is off.
     private static readonly string[] EngineToolIds = 
-        { "time.pause", "time.speed", "camera.free", "physics.debug_draw", "perf.measure", "perf.overlay" };
+        {
+            "time.pause", "time.speed", "camera.free", "physics.debug_draw", "physics.debug_mode", "perf.measure", "perf.overlay",
+            "draw.spatial_index", "draw.camera_occluders", "draw.skeletons", "draw.navigation", "inspect.overlay", "ui.inspect",
+        };
+
+    /// <summary>The category of the shapes the script of the demo draws.</summary>
+    public const string DrawCategory = "demo";
+
 
     /// <summary>The same each time: the pause on an error stops once per message, until errors.clear.</summary>
     public const string ErrorMessage = "Debug tools demo: an error raised on demand.";
@@ -65,6 +72,12 @@ internal sealed class DebugToolsDemoTools
         foreach (var tool in _tools)
         {
             registry.Unregister(tool);
+        }
+
+        // The switch of the category the script drew in: the engine keeps it until the session ends.
+        if (registry.TryFind("draw.script." + DrawCategory, out var category))
+        {
+            registry.Unregister(category);
         }
     }
 }

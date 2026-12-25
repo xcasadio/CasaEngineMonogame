@@ -5,6 +5,7 @@ using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Framework.DebugTools;
 using CasaEngine.Remote;
 using CasaEngine.Tests.Application;
+using Microsoft.Xna.Framework;
 using Xunit;
 
 namespace CasaEngine.Tests.DebugTools;
@@ -60,6 +61,27 @@ public class DebugToolsDemoTests
         }
 
         Assert.Equal(6, dropped);
+    }
+
+    [Fact]
+    public void LeavingTheDemo_RemovesTheCategoryItsScriptDrewIn()
+    {
+        var rig = new HeadlessGameRig(GameplayExecutionPolicies.Runtime);
+        rig.Game.DebugTools.IsEnabled = true;
+        rig.Manager.SetWorldToLoad(HeadlessGameRig.NewWorld("First", "Camera"));
+        rig.UpdateWorld();
+        rig.Update();
+        var registry = rig.Game.DebugTools;
+        var tools = new DebugToolsDemoTools(_ => { }, () => 0f, _ => { }, () => 0f, _ => { });
+        tools.Add(registry);
+        rig.Game.DebugDraw.Line(Vector3.Zero, Vector3.One, Color.Red,
+            new DebugDrawOptions { Category = DebugToolsDemoTools.DrawCategory });
+        Assert.True(registry.TryFind("draw.script." + DebugToolsDemoTools.DrawCategory, out _));
+
+        tools.Remove(registry);
+
+        Assert.False(registry.TryFind("draw.script." + DebugToolsDemoTools.DrawCategory, out _));
+        rig.Game.DebugTools.IsEnabled = false;
     }
 
     [Fact]

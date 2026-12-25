@@ -1,9 +1,11 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
 using CasaEngine.Engine.Geometry;
+using CasaEngine.Framework.AI.Navigation;
+using CasaEngine.Framework.DebugTools;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Engine.Primitives.ThreeD;
 using CasaEngine.Framework.Application;
@@ -33,7 +35,8 @@ namespace CasaEngine.Demos.Demos;
 /// The debug tools of the engine on a scene where everything moves: falling bodies, an animated character, particles, a script
 /// and coroutines that count, an interface, music and a fade. Pause, step, slow motion and the free camera are reached with the
 /// in-game menu (F10); pausing freezes all of it at once. It also has what each rendering tool acts on: cut-out leaves,
-/// see-through panes, a glowing block, bloom, ambient occlusion and fog. The demo adds tools of its own
+/// see-through panes, a glowing block, bloom, ambient occlusion and fog. A walker follows a path, a character jumps and a
+/// script draws shapes, for the inspection tools. The demo adds tools of its own
 /// (<see cref="DebugToolsDemoTools"/>) and removes them when it is left.
 /// </summary>
 public sealed class DebugToolsDemo : Demo
@@ -45,6 +48,9 @@ public sealed class DebugToolsDemo : Demo
 
     private static readonly Guid MusicAssetId = new("7c9e5d31-4b62-4a08-8e17-2f6ba0c4d5e9");
     private static readonly Vector3 CharacterPosition = new(-5f, 0f, 0f);
+    private static readonly Vector3 WalkStart = new(-6.5f, 0.5f, 5.5f);
+    private static readonly Vector3 WalkEnd = new(1.5f, 0.5f, 5.5f);
+    private const float JumperHalfHeight = 0.9f;
 
     private readonly StaticModelComponent[] _boxes = new StaticModelComponent[BoxCount];
     private readonly CollisionComponent[] _bodies = new CollisionComponent[BoxCount];
@@ -54,6 +60,8 @@ public sealed class DebugToolsDemo : Demo
     private SkinnedMeshComponent? _character;
     private ParticleSystemComponent? _sparks;
     private Texture2D? _leaves;
+    private NavigationAgentComponent? _walker;
+    private CharacterControllerComponent? _jumper;
     private DebugToolsDemoHudScreen? _hud;
     private AssetHandle<SoundAsset>? _musicHandle;
     private MusicTrackHandle _musicTrack = MusicTrackHandle.None;
@@ -88,6 +96,7 @@ public sealed class DebugToolsDemo : Demo
         "The free camera (camera.free) looks around, paused or not, without the game noticing.",
         "Measure the frames (perf.measure, perf.overlay), raise demo.load_ms and read the hitches and the steps.",
         "Turn on errors.pause and run demo.error: the game stops on the error, once until errors.clear.",
+        "The walker, the jumper and the script's shapes are for draw.navigation, the Entities tab and inspect.overlay.",
         "Cut the effects (render.fog, render.bloom, render.ssao) or hide a family (render.transparent).",
         "Change render.view: wireframe, unlit, normals, depth, overdraw, lighting only or no texture; the leaves keep their holes.",
         "The Demo tools are added by the demo itself and leave with it.",
@@ -115,6 +124,8 @@ public sealed class DebugToolsDemo : Demo
         CreateLeaves(game, world);
         CreatePanes(game, world);
         CreateGlowingBlock(game, world);
+        CreateWalker(game, world);
+        CreateJumper(game, world);
         SetEnvironment(world);
     }
 
@@ -143,6 +154,8 @@ public sealed class DebugToolsDemo : Demo
         coroutines.StartCoroutine(Count(), this, "DebugToolsDemo.Count");
         coroutines.StartCoroutine(Drop(), this, "DebugToolsDemo.Drop");
         coroutines.StartCoroutine(FadeAndAnimate(), this, "DebugToolsDemo.Fade");
+        coroutines.StartCoroutine(Patrol(), this, "DebugToolsDemo.Patrol");
+        coroutines.StartCoroutine(Jump(), this, "DebugToolsDemo.Jump");
     }
 
     // Not called while the simulation is halted (DemosGame), so the panel keeps what it showed.
@@ -174,6 +187,8 @@ public sealed class DebugToolsDemo : Demo
         _script = null;
         _character = null;
         _sparks = null;
+        _walker = null;
+        _jumper = null;
         _game = null;
         Array.Clear(_boxes);
         Array.Clear(_bodies);
@@ -235,6 +250,90 @@ public sealed class DebugToolsDemo : Demo
 
     private void Veil(byte from, byte to)
         => _game?.ScreenEffectComponent?.Service.StartFade(0, 0, 30, from, 0, 0, 30, to, FadeSeconds, SpriteBlendMode.AlphaBlend);
+
+    // From one end of its lane to the other, forever: the path drawn is the one it follows.
+    private IEnumerator Patrol()
+    {
+        bool toTheEnd = true;
+        while (true)
+        {
+            _walker?.MoveTo(toTheEnd ? WalkEnd : WalkStart);
+            toTheEnd = !toTheEnd;
+            yield return new WaitForSeconds(4f);
+        }
+    }
+
+    private IEnumerator Jump()
+    {
+        while (true)
+        {
+            yield return new WaitForSeconds(2f);
+            _jumper?.RequestJump();
+        }
+    }
+
+    private void CreateWalker(CasaEngineGame game, World world)
+    {
+        // A grid of one lane, in the XZ plane, under the walker.
+        var grid = new NavigationGrid2D(10, 1, 1f, new Vector3(-7f, 0.5f, 5f));
+        for (int x = 0; x < grid.Width; x++)
+        {
+            grid.SetCell(x, 0, new NavigationGridCell(true, 1f, NavigationLayerMask.Ground));
+        }
+
+        var entity = CreateCharacterBody(game, world, "walker", WalkStart, new Vector3(0.8f, 1f, 0.8f), new Color(190, 86, 74));
+        _walker = new NavigationAgentComponent
+        {
+            NavigationMap = grid,
+            Query = new NavigationQuery { LayerMask = NavigationLayerMask.Ground },
+            StoppingDistance = 0.12f,
+        };
+        entity.AddComponent(_walker);
+        entity.AddComponent(new CharacterControllerNavigationDriverComponent());
+        entity.AddComponent(new CharacterControllerComponent
+        {
+            Settings = new CharacterControllerSettings
+            {
+                MaxHorizontalSpeed = 2.5f,
+                Radius = 0.4f,
+                Height = 1f,
+                Acceleration = 18f,
+                Deceleration = 24f,
+            },
+        });
+        world.AddEntity(entity);
+    }
+
+    private void CreateJumper(CasaEngineGame game, World world)
+    {
+        var entity = CreateCharacterBody(game, world, "jumper", new Vector3(-2.5f, JumperHalfHeight, -2f),
+            new Vector3(0.8f, 1.8f, 0.8f), new Color(210, 182, 74));
+        _jumper = new CharacterControllerComponent
+        {
+            Settings = new CharacterControllerSettings { Radius = 0.4f, Height = 1.8f },
+        };
+        entity.AddComponent(_jumper);
+        world.AddEntity(entity);
+    }
+
+    // The character controller moves the root; the mesh is a child and follows.
+    private static Entity CreateCharacterBody(
+        CasaEngineGame game, World world, string name, Vector3 position, Vector3 size, Color color)
+    {
+        var mesh = new StaticModelComponent
+        {
+            StaticModel = CreateModel(game, new BoxPrimitive(size.X, size.Y, size.Z), new LitDiffuseMaterial { DiffuseColor = color }),
+        };
+        var root = new CharacterRootComponent { Position = position };
+        root.AddChildComponent(mesh);
+        // The character controller sweeps the shape of this body; it is what stands on the ground.
+        var body = new CollisionComponent();
+        body.PhysicsDefinition.PhysicsType = PhysicsType.Kinetic;
+        body.PhysicsDefinition.ProfileName = CollisionProfileNames.Pawn;
+        body.Fixtures.Add(new ColliderFixture(new Box { Size = size }));
+        root.AddChildComponent(body);
+        return new Entity { Name = name, RootComponent = root };
+    }
 
     // The boxes are made once and dropped again in turn.
     private void DropBoxes(int count)
@@ -326,7 +425,7 @@ public sealed class DebugToolsDemo : Demo
         // An entity whose root is a static model is not updated by default; its script needs it to be.
         entity.Policies.PolicySourceMode = EntityPolicySourceMode.Explicit;
         entity.Policies.TickPolicy = TickPolicy.EveryFrame;
-        _script = new SpinningScript(() => _spin, () => _loadMilliseconds);
+        _script = new SpinningScript(() => _spin, () => _loadMilliseconds, game.DebugDraw);
         entity.SetGameplayProxy(_script);
         world.AddEntity(entity);
     }
@@ -452,14 +551,23 @@ public sealed class DebugToolsDemo : Demo
         return model;
     }
 
-    /// <summary>A script: turns its cube, counts the frames and the time it received and wastes the asked load.</summary>
+    // A root with no mesh of its own: it only holds the place of its children.
+    private sealed class CharacterRootComponent : SceneComponent
+    {
+        public override EntityComponent Clone() => new CharacterRootComponent();
+    }
+
+    /// <summary>A script: turns its cube, counts the frames and the time it received, draws around it and wastes the asked load.</summary>
     private sealed class SpinningScript : GameplayProxy
     {
         private readonly Func<float> _turnsPerSecond;
         private readonly Func<float> _loadMilliseconds;
 
-        public SpinningScript(Func<float> turnsPerSecond, Func<float> loadMilliseconds)
+        private readonly DebugDraw _draw;
+
+        public SpinningScript(Func<float> turnsPerSecond, Func<float> loadMilliseconds, DebugDraw draw)
         {
+            _draw = draw;
             _turnsPerSecond = turnsPerSecond;
             _loadMilliseconds = loadMilliseconds;
         }
@@ -477,10 +585,21 @@ public sealed class DebugToolsDemo : Demo
             {
                 root.LocalOrientation *= Quaternion.CreateFromYawPitchRoll(
                     elapsedTime * _turnsPerSecond() * MathHelper.TwoPi, elapsedTime * _turnsPerSecond() * 2f, 0f);
+                Show(root.Position);
             }
         }
 
-        public override IGameplayProxy Clone() => new SpinningScript(_turnsPerSecond, _loadMilliseconds);
+        public override IGameplayProxy Clone() => new SpinningScript(_turnsPerSecond, _loadMilliseconds, _draw);
+
+        // Shapes and a text around the cube, in a category of their own: drawn each frame, gone with the next.
+        private void Show(Vector3 center)
+        {
+            var category = new DebugDrawOptions { Category = DebugToolsDemoTools.DrawCategory };
+            var box = new BoundingBox(center - new Vector3(1.2f), center + new Vector3(1.2f));
+            _draw.Box(in box, Color.Yellow, in category);
+            _draw.Sphere(center, 1.9f, Color.Cyan, in category);
+            _draw.Text(center + new Vector3(0f, 1.9f, 0f), "script: " + Frames, Color.White, in category);
+        }
 
         // A busy wait: the time shows in the step of the entities, whatever the machine.
         private static void Waste(float milliseconds)

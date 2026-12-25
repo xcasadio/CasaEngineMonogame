@@ -74,7 +74,7 @@ The table of each theme lists the demos in the order of the main screen. "Guide"
 | Player input and possession demo | `PlayerInputDemo` | One player, three pawns: the controller possesses one at a time; the player's input can be cut. | [gameplay-possession.md](gameplay-possession.md), [player-input.md](player-input.md) |
 | Coroutine demo | `CoroutineDemo` | A cube patrols four corners from one coroutine method; its colour shows the running line. | [coroutines_specifications.md](coroutines_specifications.md) |
 | Save game demo | `SaveGameDemo` | Move a cube, save, move, load: the cube returns to the saved place, kept in a file on disk. | [save-games.md](save-games.md) |
-| Debug tools demo | `DebugToolsDemo` | Falling boxes, an animated character, particles, a counting script and coroutine, an interface, music and a veil, to pause, step, slow down and look around from (`F10`); adds four tools of its own, among them an extra load (`demo.load_ms`) to see a hitch and compare two settings with the `perf.*` tools, and an error on demand (`demo.error`) for `errors.pause`. Its cut-out leaves, two see-through panes, glowing block, bloom, ambient occlusion, fog and anti-aliasing give each `render.*` switch and view something to show. | [debug-tools.md](debug-tools.md) |
+| Debug tools demo | `DebugToolsDemo` | Falling boxes, an animated character, particles, a walker on a navigation path, a jumping character, a counting script that draws around its cube, a counting coroutine, an interface, music and a veil, to pause, step, slow down and look around from (`F10`); adds four tools of its own, among them an extra load (`demo.load_ms`) to see a hitch and compare two settings with the `perf.*` tools, and an error on demand (`demo.error`) for `errors.pause`. Its cut-out leaves, two see-through panes, glowing block, bloom, ambient occlusion, fog and anti-aliasing give each `render.*` switch and view something to show. | [debug-tools.md](debug-tools.md) |
 
 ### Scene and views
 
@@ -304,6 +304,7 @@ Run on 2026-12-23 at `f041715a5` (no code change since `8ae432136`), on a copy o
 - `VideoSample` started by `CasaEngine.Launcher.exe` from a copy in a temporary folder: the process ran for 12 seconds, was ended by its process id, and `log.txt` holds no error. The picture was not looked at.
 - Tests: `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --no-build --filter` on `DemoMainMenuTests`, `DemoInputConfigurationTests`, `DemoHelpOverlayTests` and `MainMenuScreenTests`: 37 passed, 0 failed.
 - `Debug tools demo`, run on 2026-12-25 with a temporary capture harness, not committed: running, paused (two captures 180 frames apart are identical) and paused from the free camera. The in-game menu was not opened and nothing was listened to.
+- `Debug tools demo`, run on 2026-12-26 with a temporary capture harness, not committed, after the walker, the jumper and the shapes of the script were added: the three captures of [debug-tools.md](debug-tools.md) were looked at, and `DebugToolsDemoTests` passed (3 tests). Nothing was listened to.
 
 ## Editor integration
 
