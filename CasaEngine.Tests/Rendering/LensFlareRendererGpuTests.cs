@@ -5,6 +5,7 @@ using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.Shaders;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.RenderGroups;
 using CasaEngine.Tests.UI.Backend;
 using CasaEngine.Tests.Video;
 using Microsoft.Xna.Framework;
@@ -710,6 +711,26 @@ public sealed class LensFlareRendererGpuTests
             Assert.All(fakes, query => Assert.Equal(1, query.EndCount));
             Assert.False(rig.Renderer.GetOcclusionState(flare, rig.View)!.HasResult);
             Assert.Equal(2, rig.Renderer.GetOcclusionState(flare, rig.View)!.PendingCount);
+        });
+    }
+
+    [GpuFact]
+    public void Occlusion_OfAHiddenRenderGroup_IsNotMeasured()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var rig = new Rig();
+            LensFlareComponent flare = AddOccludedFlare(rig, new Vector3(0f, 0f, -10f));
+            flare.Owner.AddComponent(new RenderGroupComponent { Group = "sky" });
+            RenderGroupSystem groups = rig.Harness.World.RuntimeSystems.RenderGroups;
+
+            RenderGroupHideHandle hide = groups.Hide("sky");
+            rig.Render(Vector3.Zero, postTonemap: true);
+            Assert.Equal(0, rig.Renderer.OcclusionStateCount);
+
+            groups.Show(hide);
+            rig.Render(Vector3.Zero, postTonemap: true);
+            Assert.Equal(1, rig.Renderer.OcclusionStateCount);
         });
     }
 
