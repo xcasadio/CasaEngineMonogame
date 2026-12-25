@@ -1,7 +1,7 @@
 # World editing architecture
 
 > **Status:** Implemented
-> **Verified against:** `93c158860`
+> **Verified against:** `93c158860`; the graphics states of `Gizmo.Draw` against `913573d87` + this change
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How the editor edits a world: the shared selection, the write path that turns every edit into a history entry, the Hierarchy, the Inspector, the world viewport with its cameras, picking and gizmo, the asset drops, and what reaches the world file on save.
 > **Code:** `CasaEngine.Editor/EditorSelection.cs`, `CasaEngine.Editor/Runtime/EditorWorldOperations.cs`, `CasaEngine.EditorServices/EditorWorldEditingService.cs`, `CasaEngine.EditorServices/EntityWorldPlacement.cs`, `CasaEngine.Editor/Controls/EntitiesPanel.cs`, `CasaEngine.Editor/Controls/EntityDetailsPanel.cs`, `CasaEngine.Editor/Controls/ComponentEditors/`, `CasaEngine.Editor/Inspector/EditorInspectorValueWriter.cs`, `CasaEngine.Editor/Controls/WorldViewportPanel.cs`, `CasaEngine.Editor/Runtime/EditorViewportGizmoController.cs`, `CasaEngine.Editor/Runtime/EditorViewportGizmoInput.cs`, `CasaEngine.Editor/Runtime/EditorViewportCameraController.cs`, `CasaEngine.Editor/Runtime/EditorViewport2dCameraController.cs`, `CasaEngine.Editor/Runtime/EditorCameraPilotSession.cs`, `CasaEngine.Editor/Runtime/DebugTools/TransformGizmoComponent.cs`, `CasaEngine.Editor/Runtime/DebugTools/GizmoTransformableAdapter.cs`, `CasaEngine.Editor/Runtime/Rendering/OverlayViewPipeline.cs`, `GizmoTool/` (`Gizmo`, `ITransformable`, `TransformationEventArgs`), `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`, `CasaEngine.Editor/GameEditor.cs`
@@ -130,7 +130,7 @@ Inside `WorldViewportPanel.UpdateInput` (comment of the code: ADR-0089, plan P8)
 
 Render, through `OverlayViewPipeline.RenderView`: opaque world draw (`World.Draw(in frame, true)` when hidden entities are shown), grid, gizmo (`RenderGizmosAction` set by `EditorViewportGizmoController.EnsureInitialized`), axis, vector overlays (light, camera frustum, particle and hidden-entity wire boxes), selection outline, UI overlay (light and camera icons). The panel installs the grid, axis and overlay delegates in `EnsureEditorOverlays`. The selection outline pass has no delegate: `OverlayViewPipeline.RenderSelectionOutlineAction` is declared and invoked, but nothing assigns it and no class derives from the pipeline, so no selection outline is drawn; only the selection box of the gizmo marks the selection ([D24](../audits/retrodoc-review-world-editing.md)).
 
-`Gizmo.Draw` sets `RasterizerState`, `DepthStencilState` and `BlendState` for its own drawing and restores only the depth state to `Default`; the passes after it start from `CullCounterClockwise` and `Opaque` ([D6](../audits/retrodoc-review-world-editing.md)). `GridComponent` sets its own states too and does not restore them (`GridComponent.DrawLines`); the grid and overlay renderers were not read beyond that.
+`Gizmo.Draw` sets `RasterizerState`, `DepthStencilState` and `BlendState` for its own drawing and gives back the three states it found (`GizmoDrawStateGpuTests`). The passes drawn after it (axis, vector and UI overlays, read for this point) set their own states. `GridComponent.DrawLines` gives back the states it changes too.
 
 ## Data flows
 

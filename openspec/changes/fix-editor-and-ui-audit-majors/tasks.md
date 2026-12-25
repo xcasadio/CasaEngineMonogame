@@ -40,7 +40,7 @@ Les voies A à H sont parallélisables : aucun fichier commun, sauf `tasks.md` e
 
 ## 7. Voie G : gizmo
 
-- [ ] ⏳ 7.1 S29-D6, états graphiques rendus (S). Test `[GpuFact]`, en série : les trois états après `Draw` sont ceux d'avant. Docs : `docs/architecture/world-editing.md`. Commit : `fix(gizmo): restore the graphics states after the draw`
+- [x] ✅ 7.1 S29-D6, états graphiques rendus (S). Test `[GpuFact]`, en série : les trois états après `Draw` sont ceux d'avant. Docs : `docs/architecture/world-editing.md`. Commit : `fix(gizmo): restore the graphics states after the draw`
 
 ## 8. Voie H : projet d'exemple
 
