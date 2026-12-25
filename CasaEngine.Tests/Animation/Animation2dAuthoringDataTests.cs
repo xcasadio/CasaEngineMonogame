@@ -8,6 +8,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Animation;
 
+[Collection(ProjectEnvironmentCollection.Name)]
 public class Animation2dAuthoringDataTests
 {
     [Fact]

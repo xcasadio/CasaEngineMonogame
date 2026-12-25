@@ -19,6 +19,7 @@ namespace CasaEngine.Tests.Animation;
 /// (both <c>internal</c>, reachable from this assembly via <c>InternalsVisibleTo</c>) — it does not
 /// re-implement the key derivation, so it fails if that production logic regresses.
 /// </summary>
+[Collection(ProjectEnvironmentCollection.Name)]
 public class AnimatedSpriteComposedSortTests
 {
     [Fact]

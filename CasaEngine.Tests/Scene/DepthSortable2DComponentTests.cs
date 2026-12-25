@@ -8,6 +8,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Scene;
 
+[Collection(ProjectEnvironmentCollection.Name)]
 public sealed class DepthSortable2DComponentTests
 {
     [Fact]

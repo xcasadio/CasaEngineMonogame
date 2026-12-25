@@ -18,6 +18,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Physics;
 
+[Collection(ProjectEnvironmentCollection.Name)]
 public class AnimatedSpriteCollisionTimelineTests
 {
     [Fact]
