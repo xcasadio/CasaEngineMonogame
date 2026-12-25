@@ -1227,6 +1227,11 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         {
             depthOverride = coverage.IsBlend ? DepthStencilState.DepthRead : DepthStencilState.Default;
             rasterizerOverride = backgroundPass.GetRasterizer(rasterizerOverride ?? material.RasterizerState ?? RasterizerState.CullCounterClockwise);
+            // This draw sets its rasterizer again after each pass, so the line version has to be chosen here too.
+            if (context.Frame.DebugState is { Mode: DebugRenderMode.Wireframe } debug)
+            {
+                rasterizerOverride = debug.Wireframe(rasterizerOverride);
+            }
         }
         else if (depthOnly)
         {
@@ -1236,6 +1241,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
             depthOverride = DepthStencilState.Default;
         }
 
+        _stateCache.DebugState = context.Frame.DebugState;
         _stateCache.Apply(context.Device, material, blendOverride, depthOverride, rasterizerOverride, samplerOverride, context.Stats);
         if (supportsCoverage)
         {

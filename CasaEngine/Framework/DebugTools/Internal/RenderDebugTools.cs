@@ -14,6 +14,9 @@ internal sealed class RenderDebugTools
     private const string Category = "Rendering";
     private const float ExposureRange = 8f;
 
+    // In the order of DebugRenderMode.
+    private static readonly string[] ViewNames = ["Normal", "Wireframe"];
+
     private readonly CasaEngineGame _game;
     private readonly RenderDebugState _state = new();
     private readonly List<RenderView> _attached = new(2);
@@ -75,6 +78,15 @@ internal sealed class RenderDebugTools
             () => _state.HideParticles, value => _state.HideParticles = value);
         Family(registry, "render.interface", "Interface", "Draws the interface of the game. The tools menu stays.",
             () => _state.HideInterface, value => _state.HideInterface = value);
+
+        registry.Register(new DebugChoice(
+            "render.view", "View", Category, "What the meshes are drawn as.", ViewNames,
+            () => (int)_state.Mode,
+            value =>
+            {
+                _state.Mode = (DebugRenderMode)value;
+                Apply();
+            }));
 
         registry.Register(new DebugAction(
             "render.reset", "Reset", Category, "Draws the world as it asks again.", _ => Reset(), 1));

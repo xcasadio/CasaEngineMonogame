@@ -83,6 +83,11 @@ public abstract class RenderPass
         var depth = transparent ? DepthStencilState.DepthRead : DepthStencilState.Default;
         var rasterizer = pass.GetRasterizer(item.CompiledMaterial?.RasterizerState
             ?? item.Material.RasterizerState ?? RasterizerState.CullCounterClockwise);
+        if (context.Frame.DebugState is { Mode: DebugRenderMode.Wireframe } debug)
+        {
+            rasterizer = debug.Wireframe(rasterizer);
+        }
+
         DrawItem(in item, in context, stateCache, shaderCache, shaderSelector, context.Stats, depth, rasterizer);
     }
 
@@ -109,6 +114,7 @@ public abstract class RenderPass
         device.SetVertexBuffer(item.Mesh.VertexBuffer);
         device.Indices = item.Mesh.IndexBuffer;
 
+        stateCache.DebugState = context.Frame.DebugState;
         stateCache.Apply(device, in item, depth, rasterizer, stats);
         if (item.Material.RequiresMaterialTechniqueSelection(
             resolvedShader.TechniqueSelectedBySelector,

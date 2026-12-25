@@ -1,6 +1,14 @@
 using CasaEngine.Framework.Rendering.Environment;
+using Microsoft.Xna.Framework.Graphics;
 
 namespace CasaEngine.Framework.Rendering;
+
+/// <summary>What the meshes of a view are drawn as. The values are the indexes of the <c>render.view</c> choice.</summary>
+internal enum DebugRenderMode
+{
+    Normal,
+    Wireframe,
+}
 
 /// <summary>
 /// What the debug tools change in the drawing of a view (ADR-0508). One object per game, shared by its views; a view holds
@@ -25,10 +33,45 @@ internal sealed class RenderDebugState
     public bool HideParticles;
     public bool HideInterface;
 
+    /// <summary>What the static and skinned meshes are drawn as.</summary>
+    public DebugRenderMode Mode;
+
+    // One line version of each rasterizer state the meshes were drawn with, made once.
+    private readonly Dictionary<RasterizerState, RasterizerState> _wireframeStates = new();
+
+    internal int WireframeStateCount => _wireframeStates.Count;
+
+    /// <summary>The same state filling the edges of the triangles only: same culling, depth bias and scissor.</summary>
+    public RasterizerState Wireframe(RasterizerState state)
+    {
+        if (state.FillMode == FillMode.WireFrame)
+        {
+            return state;
+        }
+
+        if (!_wireframeStates.TryGetValue(state, out var wireframe))
+        {
+            wireframe = new RasterizerState
+            {
+                CullMode = state.CullMode,
+                FillMode = FillMode.WireFrame,
+                DepthBias = state.DepthBias,
+                SlopeScaleDepthBias = state.SlopeScaleDepthBias,
+                MultiSampleAntiAlias = state.MultiSampleAntiAlias,
+                DepthClipEnable = state.DepthClipEnable,
+                ScissorTestEnable = state.ScissorTestEnable,
+            };
+            _wireframeStates.Add(state, wireframe);
+        }
+
+        return wireframe;
+    }
+
     /// <summary>True while the views are drawn as their world asks.</summary>
     public bool IsNeutral
         => !HideShadows && !HideBloom && !HideSsao && !HideFog && !HideAntiAliasing && !HideTonemap && ExposureOffset == 0f
-            && !HideSky && !HideOpaque && !HideTransparent && !HideParticles && !HideInterface;
+            && !HideSky && !HideOpaque && !HideTransparent && !HideParticles && !HideInterface
+            && Mode == DebugRenderMode.Normal;
 
     /// <summary>
     /// The environment of a frame with the cuts applied. A copy: the resolved value cached per view stays the one of the
@@ -59,5 +102,6 @@ internal sealed class RenderDebugState
         HideTransparent = false;
         HideParticles = false;
         HideInterface = false;
+        Mode = DebugRenderMode.Normal;
     }
 }

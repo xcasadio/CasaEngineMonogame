@@ -26,7 +26,7 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 
 ## 2. Fil de fer
 
-- [ ] ⏳ 2.1 Ajouter `render.view` avec `Normal` et `Wireframe` sur les deux chemins (M ; D4). Test rouge : `[GpuFact]`, un quadrilatère statique et skinné : bords peints, centre vide, biais de profondeur et faces cachées gardés, aucun état créé par image. Docs : guide. Commit : `feat(debug): show the triangles of a scene`
+- [x] ✅ 2.1 Ajouter `render.view` avec `Normal` et `Wireframe` sur les deux chemins (M ; D4). Test rouge : `[GpuFact]`, un quadrilatère statique et skinné : bords peints, centre vide, biais de profondeur et faces cachées gardés, aucun état créé par image. Docs : guide. Commit : `feat(debug): show the triangles of a scene`
 
 ## 3. Vues de contrôle
 

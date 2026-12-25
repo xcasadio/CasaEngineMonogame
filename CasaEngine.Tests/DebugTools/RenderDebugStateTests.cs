@@ -123,6 +123,16 @@ public sealed class RenderDebugStateTests
         Assert.False(_rig.Game.RenderDebug.HidesInterface);
     }
 
+    [Fact]
+    public void TheView_ReachesTheViews_AndNormalGivesThemBack()
+    {
+        Set("render.view", DebugToolValue.Choice(1));
+        Assert.Equal(DebugRenderMode.Wireframe, View.DebugState.Mode);
+
+        Set("render.view", DebugToolValue.Choice(0));
+        Assert.Null(View.DebugState);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

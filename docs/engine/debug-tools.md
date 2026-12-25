@@ -85,6 +85,17 @@ A whole family can be hidden too, to find which one draws what is wrong. These t
 - Only the drawing is skipped: the game keeps submitting what is hidden, and nothing piles up meanwhile.
 - Sprites, tiles and debug lines belong to none of these families.
 
+### Views
+
+`render.view` is a choice of what the meshes are drawn as. `render.reset` brings `Normal` back.
+
+| Value | What is drawn |
+|---|---|
+| `Normal` | The picture as the world asks. |
+| `Wireframe` | The edges of the triangles of the static and skinned meshes, moving with their animation. |
+
+- In `Wireframe` a face that is hidden stays hidden, and the depth bias of the materials is kept. The sky, the sprites, the particles, the shadows and the interface are drawn as usual.
+
 ## Free camera
 
 Draws the game from a camera of its own, to look at a scene from anywhere while it runs, is paused or is slowed. Only the picture moves: the camera the game reads, its screen to world conversions and the camera occluders stay those of the game ([ADR-0490](../decisions/0490-a-debug-camera-changes-the-viewpoint-of-the-picture-only.md)). Under the editor the camera tools are unavailable while nothing is played.

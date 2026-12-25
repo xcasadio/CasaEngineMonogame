@@ -14,6 +14,9 @@ public sealed class RenderStateCache
     private RasterizerState   _currentRasterizer;
     private SamplerState      _currentSampler;
 
+    // Set by the mesh draws before each Apply; null while the debug tools change nothing (ADR-0508).
+    internal RenderDebugState DebugState;
+
     /// <summary>
     /// Applies the material's render states to <paramref name="device"/>,
     /// using sensible defaults when the material leaves a state at <c>null</c>.
@@ -71,6 +74,11 @@ public sealed class RenderStateCache
             ?? (useDepthBias
                 ? MaterialRasterizerStates.WithDepthBias(material, compiledMaterial)
                 : MaterialRasterizerStates.WithoutDepthBias(material, compiledMaterial));
+        if (DebugState is { Mode: DebugRenderMode.Wireframe } debug)
+        {
+            raster = debug.Wireframe(raster);
+        }
+
         var sampler   = samplerOverride    ?? compiledMaterial?.SamplerState    ?? material.SamplerState    ?? SamplerState.AnisotropicClamp;
 
         if (!ReferenceEquals(blend, _currentBlend))

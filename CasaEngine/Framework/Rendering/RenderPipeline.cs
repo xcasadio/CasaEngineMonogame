@@ -637,7 +637,9 @@ public sealed class RenderPipeline : IDisposable
             }
             else
             {
+                var rasterizerBeforeView = _graphicsDevice.RasterizerState;
                 pipeline.RenderView(_graphicsDevice, view, in frame, _renderers);
+                RestoreRasterizerAfterWireframe(in frame, rasterizerBeforeView);
             }
             view.RenderStats.RenderedThisFrame = true;
             view.RenderStats.TotalCpuMilliseconds += GetElapsedMilliseconds(pipelineStartTimestamp);
@@ -870,6 +872,15 @@ public sealed class RenderPipeline : IDisposable
         }
 
         return false;
+    }
+
+    // In wireframe the meshes leave a line state on the device: what is drawn after them gets the state of before.
+    private void RestoreRasterizerAfterWireframe(in RenderFrame frame, RasterizerState before)
+    {
+        if (frame.DebugState is { Mode: DebugRenderMode.Wireframe })
+        {
+            _graphicsDevice.RasterizerState = before;
+        }
     }
 
     private bool HasFxaaShader()
@@ -1226,6 +1237,8 @@ public sealed class RenderPipeline : IDisposable
                 sceneDepthActive = BeginSceneDepth(view.Surface.ViewportRect);
             }
 
+            var rasterizerBeforeScene = _graphicsDevice.RasterizerState;
+
             if (composeInterfaceAfter)
             {
                 scenePipeline.RenderScene(_graphicsDevice, view, in frame, _renderers);
@@ -1240,6 +1253,8 @@ public sealed class RenderPipeline : IDisposable
 
                 pipeline.RenderView(_graphicsDevice, view, in frame, _renderers);
             }
+
+            RestoreRasterizerAfterWireframe(in frame, rasterizerBeforeScene);
 
             var viewRectangle = view.Surface.ViewportRect;
 
