@@ -1,6 +1,8 @@
 using System.Collections;
 using CasaEngine.Engine.Geometry;
 using CasaEngine.Engine.Physics;
+using CasaEngine.Framework.Particles.Authoring;
+using CasaEngine.Framework.Scripting.Coroutines;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Framework.Rendering;
@@ -41,7 +43,7 @@ public class SimulationPauseLoopTests
     {
         private TimeSpan _total;
 
-        public Scene()
+        public Scene(Action<World>? configure = null)
         {
             Rig = new HeadlessGameRig(GameplayExecutionPolicies.EditorFullGame);
             View = HeadlessGameRig.NewView("Main");
@@ -54,6 +56,7 @@ public class SimulationPauseLoopTests
             Counter = new CountingComponent();
             entity.AddComponent(Counter);
             World.AddEntity(entity);
+            configure?.Invoke(World);
             View.World = World;
 
             Recorder = new TimeRecorder(Rig.Game);
@@ -128,7 +131,7 @@ public class SimulationPauseLoopTests
         Assert.Equal(ui + 1, scene.UI.Updates);
         Assert.Equal(instance + 1, scene.Instance.Updates);
         Assert.Equal(frame + 1, scene.Rig.Manager.LastFrameTime.FrameIndex);
-        Assert.Equal([TimeSpan.FromSeconds(1f / 60f), TimeSpan.Zero], scene.Recorder.Elapsed.TakeLast(2));
+        Assert.Equal([TimeSpan.FromTicks(166667), TimeSpan.Zero], scene.Recorder.Elapsed.TakeLast(2));
     }
 
     [Fact]
@@ -236,6 +239,70 @@ public class SimulationPauseLoopTests
         Assert.NotEqual(0f, expected.LinearVelocity.Y);
         Assert.Equal(expected.LinearVelocity, stepped.LinearVelocity);
         Assert.Equal(expected.WorldTransform.Translation, stepped.WorldTransform.Translation);
+    }
+
+    [Fact]
+    public void TenSteps_MoveTheWorldAsTenNormalFramesDo()
+    {
+        var stepped = Run((scene, _) =>
+        {
+            scene.Clock.RequestSteps(10);
+            for (int i = 0; i < 10; i++)
+            {
+                scene.Frame();
+            }
+        });
+        var normal = Run((scene, frameMilliseconds) =>
+        {
+            for (int i = 0; i < 10; i++)
+            {
+                scene.Frame(frameMilliseconds);
+            }
+        });
+
+        Assert.Equal(10, normal.CharacterSteps);
+        Assert.True(normal.IsCoroutineOver);
+        Assert.Equal(normal, stepped);
+    }
+
+    private readonly record struct Moved(long CharacterSteps, Vector3 Body, int Particles, bool IsCoroutineOver);
+
+    /// <summary>A world with a fixed step character motion, a falling body, particles and a coroutine that waits.</summary>
+    private static Moved Run(Action<Scene, double> frames)
+    {
+        var particles = new ParticleSystemComponent();
+        var scene = new Scene(world =>
+        {
+            var entity = new Entity { Name = "Particles", RootComponent = particles };
+            world.AddEntity(entity);
+        });
+        var asset = new ParticleEffectAsset();
+        var emitter = new ParticleEmitterDefinition { EmitterId = Guid.NewGuid(), Duration = 10f, MaxParticles = 100 };
+        emitter.Emission.RateOverTime = 60f;
+        emitter.Initial.Lifetime = FloatRange.Constant(5f);
+        asset.Emitters.Add(emitter);
+        particles.SetParticleEffectAsset(asset, 4242u);
+
+        var motion = scene.World.RuntimeSystems.CharacterMotion;
+        motion.FixedTimeStep = 1f / 60f;
+        // A fresh context, so that nothing is left in the accumulator of the physics.
+        scene.Rig.Game.PhysicsSystemComponent.ReleaseContext(scene.World);
+        var body = AddFallingBody(scene.Rig.Game.PhysicsSystemComponent.GetOrCreateContext(scene.World));
+        bool isCoroutineOver = false;
+        scene.World.CoroutineManager.StartCoroutine(Wait());
+        long steps = motion.ExecutedFixedStepCount;
+
+        // One frame of a MonoGame loop at its default 60 updates per second: 166 667 ticks.
+        frames(scene, TimeSpan.FromTicks(166667).TotalMilliseconds);
+
+        return new Moved(motion.ExecutedFixedStepCount - steps, body.WorldTransform.Translation,
+            particles.RuntimeInstance!.AliveCount, isCoroutineOver);
+
+        IEnumerator Wait()
+        {
+            yield return new WaitForSeconds(0.14f);
+            isCoroutineOver = true;
+        }
     }
 
     private static PhysicsBody AddFallingBody(PhysicsWorld world)

@@ -115,7 +115,7 @@ public sealed class SimulationClock
         {
             PendingSteps--;
             IsStepFrame = true;
-            elapsed = TimeSpan.FromSeconds(fixedStepSeconds > 0f ? fixedStepSeconds : DefaultStepSeconds);
+            elapsed = StepDuration(fixedStepSeconds > 0f ? fixedStepSeconds : DefaultStepSeconds);
         }
         else
         {
@@ -129,6 +129,10 @@ public sealed class SimulationClock
         _drawElapsedSeconds += (float)elapsed.TotalSeconds;
         return _simulated;
     }
+
+    // Rounded up to the tick: a step is as long as a frame of MonoGame at that rate (166 667 ticks at 60 Hz), and never short of
+    // the step of a system that accumulates the time, which a truncation would be.
+    private static TimeSpan StepDuration(float seconds) => TimeSpan.FromTicks((long)Math.Ceiling(seconds * (double)TimeSpan.TicksPerSecond));
 
     /// <summary>
     /// The time simulated since the last draw, or <paramref name="realDrawSeconds"/> while the clock never changed the time.

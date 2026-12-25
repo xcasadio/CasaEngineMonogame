@@ -9,7 +9,8 @@ public class SimulationClockTests
 {
     private const float Step = 1f / 60f;
 
-    private static readonly TimeSpan Fixed = TimeSpan.FromSeconds(Step);
+    // A step is the fixed step rounded up to the tick: one frame of MonoGame at 60 Hz.
+    private static readonly TimeSpan Fixed = TimeSpan.FromTicks(166667);
 
     private readonly SimulationClock _clock = new();
     private TimeSpan _realTotal;
@@ -110,7 +111,7 @@ public class SimulationClockTests
     {
         _clock.RequestSteps(1);
 
-        Assert.Equal(TimeSpan.FromSeconds(1f / 60f), _clock.BeginFrame(Real(), 0f).ElapsedGameTime);
+        Assert.Equal(Fixed, _clock.BeginFrame(Real(), 0f).ElapsedGameTime);
     }
 
     [Fact]
