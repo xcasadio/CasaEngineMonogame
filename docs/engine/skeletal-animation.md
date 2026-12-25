@@ -310,6 +310,8 @@ Not verified by running: the visual results of D8, D12 and D15, and the controls
 - Calling `PlayAnimation` before the model is set: nothing plays, and the pose stays at the bind pose.
 - Reading root motion in `Apply` mode and also moving the mesh: the character moves twice; in `Apply` mode move only the entity.
 
+In a running game, the `draw.skeletons` debug tool draws the bones of the visible skinned meshes ([debug-tools.md](debug-tools.md#debug-drawings-of-the-engine)).
+
 ## Links
 
 - Architecture: [skeletal-animation.md](../architecture/skeletal-animation.md).

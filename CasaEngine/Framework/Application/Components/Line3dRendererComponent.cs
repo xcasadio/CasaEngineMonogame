@@ -29,6 +29,9 @@ public class Line3dRendererComponent : DrawableGameComponent, IViewFlushableRend
     /// <summary>The lines refused since the last update because <see cref="MaximumLinesPerView"/> were already waiting.</summary>
     public int FrameDroppedLineCount { get; private set; }
 
+    /// <summary>The lines refused during the frame before the last update.</summary>
+    public int LastFrameDroppedLineCount { get; private set; }
+
     public int FrameFlushedLineCount { get; private set; }
 
     public double FrameFlushDurationMs { get; private set; }
@@ -76,6 +79,7 @@ public class Line3dRendererComponent : DrawableGameComponent, IViewFlushableRend
     {
         FrameFlushedLineCount = 0;
         FrameFlushDurationMs = 0.0;
+        LastFrameDroppedLineCount = FrameDroppedLineCount;
         FrameDroppedLineCount = 0;
         FramePeakPendingLineCount = PendingLineCount;
         base.Update(gameTime);

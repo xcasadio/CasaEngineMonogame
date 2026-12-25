@@ -281,6 +281,21 @@ A period is given up if the game is paused, the world changes, the measure is tu
 
 `Line3dRendererComponent` draws the debug lines of a view. `AddLine` is hidden by what stands in front of it; `AddOverlayLine` is drawn without depth test and shows through. A flush draws up to `Line3dRendererComponent.MaximumLinesPerView` (50 000) lines of both kinds, in batches of 5 000; the lines beyond are dropped and counted in `FrameDroppedLineCount` until the next update.
 
+## Debug drawings of the engine
+
+The drawings the engine already had, as tools of the categories `Physics` and `Drawing`. All are off at start.
+
+| Tool | Kind | What it draws or does |
+|---|---|---|
+| `physics.debug_mode` | choice | What `physics.debug_draw` shows: `Volumes`, `Volumes and contacts` (the default) or `Boxes`. It writes `PhysicsDebugViewRendererComponent.DebugMode`. |
+| `draw.spatial_index` | toggle | The cells of the spatial index (`World.DisplaySpacePartitioning`). |
+| `draw.camera_occluders` | toggle | What the camera occlusion tests (`World.DisplayCameraOccluders`). |
+| `draw.skeletons` | toggle | The bones and axes of the visible skinned meshes. |
+| `draw.navigation` | toggle | The path each `NavigationAgentComponent` follows, in cyan. |
+| `draw.lost_lines` | readout | The debug lines the last frame could not draw (see below). |
+
+The two world settings are the ones of the game code: the tool reads them, puts the value asked for on each world loaded while it is on, and gives each world its own value back. Turning the tools off, or ending a session, gives everything back.
+
 ## Drive a game from outside
 
 Start the launcher with `CASAENGINE_DEBUG_REMOTE=1`, from a build that has the tools:

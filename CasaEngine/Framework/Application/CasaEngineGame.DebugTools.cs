@@ -39,6 +39,8 @@ public partial class CasaEngineGame
     /// <summary>Made with the registry, which holds its tools.</summary>
     internal global::CasaEngine.Framework.DebugTools.Internal.RenderDebugTools RenderDebug { get; set; }
 
+    internal global::CasaEngine.Framework.DebugTools.Internal.EngineDrawTools EngineDraw { get; set; }
+
     /// <summary>Made with the registry, which holds its tools.</summary>
     internal global::CasaEngine.Framework.DebugTools.Internal.UIInspector UIInspector { get; set; }
 
@@ -117,6 +119,7 @@ public partial class CasaEngineGame
 
         // Before the draw: the views of a world loaded in this update take the state with them.
         RenderDebug?.Update();
+        EngineDraw?.Update();
 
         if (FreeCamera is { IsOn: true })
         {
@@ -240,6 +243,20 @@ public partial class CasaEngineGame
     {
 #if CASAENGINE_DEBUG_TOOLS
         RenderDebug?.Reset();
+#endif
+    }
+
+    internal void ResetEngineDraw()
+    {
+#if CASAENGINE_DEBUG_TOOLS
+        EngineDraw?.Reset();
+#endif
+    }
+
+    private void DrawEngineDebugFor(global::CasaEngine.Framework.Rendering.RenderView view)
+    {
+#if CASAENGINE_DEBUG_TOOLS
+        EngineDraw?.RenderForView(view);
 #endif
     }
 

@@ -1242,6 +1242,7 @@ public partial class CasaEngineGame : Game, IObservableUpdate
     internal void PrepareViewForRendering(RenderView view)
     {
         PhysicsDebugViewRendererComponent.RenderForView(view);
+        DrawEngineDebugFor(view);
         LensFlareRendererComponent.BeginView(view);
         Renderer2DComponent.RegisterOn(view);
         ScreenEffectComponent.BeginView(view);

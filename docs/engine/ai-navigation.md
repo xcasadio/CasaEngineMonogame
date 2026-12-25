@@ -211,6 +211,8 @@ The older steering stack (`Steeringbehaviors`, `MovingObject` and their behaviou
 | `NavigateTo` on an entity that lacks the agent, the map, the driver or the controller | The play fails with a message naming the missing part. See [cutscenes.md](cutscenes.md). |
 | No grid on the agent | `RequestPath()` returns `false`, no message. |
 
+In a running game, the `draw.navigation` debug tool draws the path of each agent ([debug-tools.md](debug-tools.md#debug-drawings-of-the-engine)).
+
 ## Links
 
 - Architecture: [ai-navigation.md](../architecture/ai-navigation.md).

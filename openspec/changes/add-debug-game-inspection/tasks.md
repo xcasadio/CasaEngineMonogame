@@ -21,7 +21,8 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 
 ## 1. Dessins du moteur
 
-- [ ] ⏳ 1.1 Ajouter `physics.debug_mode` et les outils `draw.*` des dessins existants (M ; D1). Test rouge : `EngineDrawToolsTests.cs` : valeur du jeu lue et rendue, nouveau monde, fin de session, agent avec et sans chemin, modèle invisible ignoré, zéro octet éteint. Docs : guide `debug-tools.md` du moteur, renvois des trois guides. Commit : `feat(debug): gather the debug drawings of the engine`
+- [ ] 🧪 1.1 Ajouter `physics.debug_mode` et les outils `draw.*` des dessins existants (M ; D1). Test rouge : `EngineDrawToolsTests.cs` : valeur du jeu lue et rendue, nouveau monde, fin de session, agent avec et sans chemin, modèle invisible ignoré, zéro octet éteint. Docs : guide `debug-tools.md` du moteur, renvois des trois guides. Commit : `feat(debug): gather the debug drawings of the engine`
+  - Fait : les six outils, guide et renvois, tests écrits et compilés. **Manque** : l'exécution des tests (suite d'un autre lot en cours) et un essai à l'écran (avec 6.1).
 
 ## 2. Dessin par script
 

@@ -295,6 +295,8 @@ The editor serializes the component through `EditorEntityJsonSerializer`. The ed
 - A 2D sprite volume that is a line or a polygon: `NotSupportedException`.
 - Moving the entity of a static or dynamic body and expecting the body to follow: call `SyncTransformFromScene()`.
 
+The `physics.debug_mode` tool of the debug tools chooses what the view draws in a running game ([debug-tools.md](debug-tools.md#debug-drawings-of-the-engine)).
+
 ## Links
 
 - Architecture: [physics-and-collision.md](../architecture/physics-and-collision.md).
