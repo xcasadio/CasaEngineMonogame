@@ -1,7 +1,7 @@
 # Skeletal animation
 
 > **Status:** Implemented
-> **Verified against:** `de39d5746`; the declared attach points against `ee5e82177`; the layer times against `93f59cb71` with the change that advances them
+> **Verified against:** `de39d5746`; the declared attach points against `ee5e82177`; the layer times and the paused cross-fade against `93f59cb71` with the changes that fix them
 > **Verification:** code, build, tests, demo
 > **Summary:** How a game plays skeletal animation on a `SkinnedMeshComponent`: the `.skeleton`, `.skeletonAnim` and `.model` assets, playing a clip, cross-fades and inertialization, layers, blend graphs, clip events, root motion, IK, foot lock and retargeting, with the limits of each.
 > **Code:** `CasaEngine/Framework/Animations/` (`AnimationController`, `AnimationClip`, `AnimationClipSampler`, `AnimationState`, `AnimationLayer`, `BoneMask`, `AnimationCrossFadeSettings`, `AnimationClipNode`, `LinearBlendAnimationNode`, `BlendSpace1DNode`, `BlendSpace2DNode`, `WeightedBlendAnimationNode`, `RootMotionDelta`, `IkSolverTwoBone`, `IkSolverLookAt`, `FootLockController`, `RetargetProcessor`, `SkinnedMeshAnimationRuntime`), `CasaEngine/Framework/Assets/Animations/` (`SkeletonAsset`, `AnimationClipAsset`, `SkinnedMeshAsset`, `RetargetProfileAsset`), `CasaEngine/Framework/Scene/Entities/Components/SkinnedMeshComponent.cs`
@@ -266,7 +266,7 @@ The import of a glTF file, or of a format the editor converts to glTF first, wri
 The findings below come from [the review of the system](../audits/retrodoc-review-skeletal-animation.md), checked against the code read for this page.
 
 - **Layers of a driven clip.** `DriveAnimation` (cutscenes) applies the layers to the pose but does not advance their clips.
-- **Pause and cross-fade (D2).** `Pause` pauses the two states of a transition, but the transition clock (`_crossFadeElapsedSeconds`) keeps adding the elapsed time. During a pause the pose goes from the source to the target pose and the target is promoted. `IsAnimationPlaying` stays true while a transition runs.
+- **Pause and cross-fade.** `PauseAnimation` also stops a running transition, which resumes where it was. A new play or cross-fade request ends the pause. `IsAnimationPlaying` stays true while a transition runs, paused or not.
 - **Events in a graph (D3).** Clip events are dispatched from the state paths only. A graph fires none, and the editor clip preview, which plays its clip as a graph, never shows an event.
 - **Events of a layer clip (D26).** `DispatchAnimationEvents` is called with the current state only; `ApplyLayers` samples a layer clip without dispatching its events. An event carried by a layer clip never fires, whatever the mode. `AnimationBlendDemo` plays its only event clip (`UpperBody/Peak`) as a layer, so its "Animation event" message cannot appear. See [the review](../audits/retrodoc-review-skeletal-animation.md) (D26).
 - **Event at time 0 (D20).** An event whose time is 0 never fires, at the first step or after a loop turn (the interval is open at its start).
@@ -289,7 +289,7 @@ The findings below come from [the review of the system](../audits/retrodoc-revie
 - **Opening a `.skeletonAnim` (D23).** `GameEditor.TryLoadAnimationClipAsset` returns false, with no log, on an unreadable or malformed file and on a file without `skeleton_asset_id` or `joint_tracks`; `OnContentBrowserFileOpened` ignores the result. See [the review](../audits/retrodoc-review-skeletal-animation.md) (D23).
 - **No importer for morph data**, no runtime use of `RetargetProcessor`, and no motion matching: see the pages linked above.
 
-Not verified by running: the visual results of D2, D8, D12 and D15, and the controls of the demos. They are read from the code.
+Not verified by running: the visual results of D8, D12 and D15, and the controls of the demos. They are read from the code.
 
 ## Performance
 

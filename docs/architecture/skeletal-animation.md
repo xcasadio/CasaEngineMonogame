@@ -1,7 +1,7 @@
 # Skeletal animation architecture
 
 > **Status:** Implemented
-> **Verified against:** `de39d5746`; the declared attach points against `ee5e82177`; the layer times against `93f59cb71` with the change that advances them
+> **Verified against:** `de39d5746`; the declared attach points against `ee5e82177`; the layer times and the paused cross-fade against `93f59cb71` with the changes that fix them
 > **Verification:** code, build, tests, demo
 > **Summary:** How the skeletal animation runtime is built: the clip and pose types, the `AnimationController` and its three modes (state, graph, idle), the sampler, transitions and inertialization, layers, root motion, the conversion from assets to runtime objects, the `SkinnedMeshAnimationRuntime` that turns a pose into a skinning palette, and the order of one frame.
 > **Code:** `CasaEngine/Framework/Animations/` (`AnimationController`, `AnimationState`, `AnimationClip`, `AnimationClipSampler`, `AnimationPoseBlender`, `SkeletonPoseLocal`, `SkeletonPoseModel`, `SkinnedMeshAnimationRuntime`, `InertializationMath`, `IkSolverTwoBone`, `IkSolverLookAt`, `FootLockController`, `RetargetProcessor`), `CasaEngine/Framework/Assets/Animations/` (`AnimationAssetDataConverter`, `AnimationClipAsset`, `SkeletonAsset`, `SkinnedMeshAsset`), `CasaEngine/Framework/Assets/Loaders/` (`AnimationClipLoader`, `SkeletonDefinitionLoader`, `RetargetProfileLoader`), `CasaEngine/Framework/Rendering/Models/SkinnedMesh.cs`, `CasaEngine/Framework/Scene/Entities/Components/SkinnedMeshComponent.cs`
@@ -139,7 +139,7 @@ sequenceDiagram
 
 In graph mode: advance the root node and the graph clock if `_graphPlaying`, advance every layer state, evaluate the graph, `ApplyLayers`, `UpdateRootMotionDelta`, `CaptureOutputPoseHistory`, and return. Two things the state path does are absent: no clip event is dispatched (D3) and no signal is collected. The clip preview of the editor takes this path for every clip. `Advance` is the same two paths without the pause gate, layers included (`AnimationLayer.AdvanceForced`). `DriveCurrentState` applies the layers without advancing them.
 
-The transition clock `_crossFadeElapsedSeconds` takes `elapsedSeconds` whether or not the states are paused. In `Update`, a paused controller therefore still moves a transition forward and promotes the target (D2). `Advance` is documented as bypassing the pause, and shares the code.
+`Pause` raises a controller flag that `Resume`, `Play`, `CrossFade`, `PlayGraph` and `Stop` lower. While it is raised, `Update` does not add to the transition clock `_crossFadeElapsedSeconds`, and keeps the last root offset of `PreserveRootTranslationVelocity`, so the pose does not move. The flag does not read `AnimationState.IsPlaying`, which is also false for a finished clip: a finished source clip does not stop a transition. `Advance` bypasses the pause and moves the clock.
 
 Drawing: `SkinnedMeshComponent.Draw` calls `SkinnedMeshRendererComponent.AddMesh` with the runtime as `ISkinnedMeshPoseProvider`. The renderer reads `SkinningPalette` (or `DualQuaternionSkinningPalette` when `CanUseDualQuaternionSkinning`), `GetMeshNodeTransform` and `GetVertexBufferOverride` (the morph buffer). That code belongs to the models system.
 
