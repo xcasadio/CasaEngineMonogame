@@ -470,7 +470,9 @@ public sealed class RenderPipeline : IDisposable
 
             // The colour pipeline is read ahead, like the shadow settings, because it decides how the view's target is
             // bound. Legacy (the default) never takes the HDR path: every line below behaves as before it existed.
-            var colorMode = debug is { HideTonemap: true } ? ColorPipelineMode.Legacy : ResolveColorPipelineMode(view);
+            var colorMode = debug is { HideTonemap: true } or { ReplacesShaders: true }
+                ? ColorPipelineMode.Legacy
+                : ResolveColorPipelineMode(view);
             var colorPlan = ColorPipelinePlanner.Plan(new ColorPipelineInputs(
                 colorMode,
                 view.ClearColorBuffer,
@@ -620,6 +622,12 @@ public sealed class RenderPipeline : IDisposable
             if (debug != null)
             {
                 frame = frame with { DebugState = debug };
+                // The views of one render add up to one count.
+                if (debug.SkippedRenderIndex != _renderIndex)
+                {
+                    debug.SkippedRenderIndex = _renderIndex;
+                    debug.SkippedItems = 0;
+                }
             }
 
             long viewStartTimestamp = Stopwatch.GetTimestamp();

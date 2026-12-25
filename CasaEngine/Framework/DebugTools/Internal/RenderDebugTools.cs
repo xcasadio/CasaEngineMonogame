@@ -1,3 +1,4 @@
+using System.Globalization;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Environment;
@@ -15,7 +16,7 @@ internal sealed class RenderDebugTools
     private const float ExposureRange = 8f;
 
     // In the order of DebugRenderMode.
-    private static readonly string[] ViewNames = ["Normal", "Wireframe"];
+    private static readonly string[] ViewNames = ["Normal", "Wireframe", "Unlit", "Normals", "Depth"];
 
     private readonly CasaEngineGame _game;
     private readonly RenderDebugState _state = new();
@@ -87,6 +88,16 @@ internal sealed class RenderDebugTools
                 _state.Mode = (DebugRenderMode)value;
                 Apply();
             }));
+
+        registry.Register(new DebugNumber(
+            "render.depth_range", "Depth range", Category, "The distance the depth view shows as white.",
+            1f, 10000f, "units",
+            () => _state.DepthRange,
+            value => _state.DepthRange = value));
+
+        registry.Register(new DebugReadout(
+            "render.view_skipped", "Not replaced", Category, "The draws the view kept as they are.",
+            () => _state.SkippedItems.ToString(CultureInfo.InvariantCulture)));
 
         registry.Register(new DebugAction(
             "render.reset", "Reset", Category, "Draws the world as it asks again.", _ => Reset(), 1));

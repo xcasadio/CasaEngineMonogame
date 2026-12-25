@@ -17,6 +17,9 @@ lighting) and `SkinedDebugModelDraw`.
 - `DebugView.fx` holds one technique per view for static vertices (its instanced techniques were removed on 2026-12-25 with the
   instanced rendering of the engine, ADR-0519). `skinEffect.fx` holds the same
   views for both skinning modes, over the vertex shaders of its colour techniques.
+- The normals view shows the normal the lighting uses: a second static technique, `DebugNormalsMapped`, reads the normal map
+  of a mesh whose lit technique reads it, and the skinned technique turns the normal on the back of a double-sided face
+  ([ADR-0518](0518-the-seen-side-of-a-double-sided-skinned-face-comes-from-geometry.md)).
 - A view cuts the pixels the ordinary shader cuts (alpha test, camera occlusion dither, and for skinned meshes coverage and
   dissolve) and applies the depth warp and the texture coordinate transform. The colour pass of a PBR skinned material also
   cuts on the base colour alpha: the caller of a skinned view writes `DebugBaseColorAlphaCut` = 1 for such a material.

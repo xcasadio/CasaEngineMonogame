@@ -1223,6 +1223,19 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         }
 
         DepthStencilState depthOverride = !supportsCoverage || coverage.IsLegacy ? null : coverage.IsBlend ? DepthStencilState.DepthRead : DepthStencilState.Default;
+
+        // A debug view (ADR-0509) replaces the technique of the skinning effect only: a shader of the project is drawn as it
+        // is, and counted once, not for its depth-only draw.
+        var debugView = context.Frame.DebugState is { ReplacesShaders: true } state ? state : null;
+        bool replaced = debugView != null && ReferenceEquals(resolvedShader.Shader, _shader) && material.ShaderAssetId == Guid.Empty;
+        if (replaced && !depthOnly)
+        {
+            blendOverride = BlendState.Opaque;
+        }
+        else if (debugView != null && !replaced && !depthOnly)
+        {
+            debugView.SkippedItems++;
+        }
         if (backgroundPass is not null)
         {
             depthOverride = coverage.IsBlend ? DepthStencilState.DepthRead : DepthStencilState.Default;
@@ -1339,6 +1352,11 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         else
         {
             resolvedShader.Shader.SetParameter(ShaderParameterNames.Bones, poseProvider.SkinningPalette);
+        }
+
+        if (replaced)
+        {
+            DebugViewDraw.SelectSkinned(_shader, debugView, skinningMode, diffuseMaterial, in context);
         }
 
         bool dithered = CameraOcclusionShaderBinder.Begin(resolvedShader.Shader, cameraOcclusion, context.Device);

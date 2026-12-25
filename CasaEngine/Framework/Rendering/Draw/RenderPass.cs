@@ -101,6 +101,18 @@ public abstract class RenderPass
         DepthStencilState depth,
         RasterizerState rasterizer)
     {
+        if (context.Frame.DebugState is { ReplacesShaders: true } view)
+        {
+            if (view.ViewShader != null && DebugViewDraw.CanReplace(item.Material))
+            {
+                DebugViewDraw.DrawStatic(in item, in context, view, stateCache, stats, depth, rasterizer);
+                return;
+            }
+
+            // Drawn as it is, and counted (render.view_skipped).
+            view.SkippedItems++;
+        }
+
         var resolvedShader = shaderSelector.Resolve(in item);
         var shader = resolvedShader.Shader;
         if (!CameraOcclusionShaderBinder.CanDraw(shader, item.CameraOcclusion))

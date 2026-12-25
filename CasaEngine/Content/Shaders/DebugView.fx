@@ -41,7 +41,11 @@ float4 UvWrapClamp;
 #include "CameraOcclusionDither.fxh"
 #include "UvTransform.fxh"
 
+// The strength of the normal map, as the material of the mesh applies it (1 for a material without that setting).
+float NormalScale;
+
 DECLARE_TEXTURE(Texture, 0);
+DECLARE_TEXTURE(NormalTexture, 1);
 
 static const float4 OverdrawStep = float4(0.12f, 0.06f, 0.02f, 1.0f);
 
@@ -50,6 +54,14 @@ struct VS_INPUT
     float3 Position : POSITION;
     float3 Normal   : NORMAL;
     float2 TexCoord : TEXCOORD0;
+};
+
+struct VS_INPUT_TANGENT
+{
+    float3 Position : POSITION;
+    float3 Normal   : NORMAL;
+    float2 TexCoord : TEXCOORD0;
+    float4 Tangent  : TANGENT;  // .w = bitangent sign
 };
 
 struct VS_OUTPUT
@@ -83,6 +95,34 @@ VS_OUTPUT VS_Static(VS_INPUT input)
         input.TexCoord);
 }
 
+struct VS_OUTPUT_MAPPED
+{
+    float4 Position      : SV_POSITION;
+    float2 TexCoord      : TEXCOORD0;
+    float3 Normal        : TEXCOORD1;
+    float3 WorldPosition : TEXCOORD2;
+    float4 OcclusionClip : TEXCOORD3;
+    float3 Tangent       : TEXCOORD4;
+    float3 Bitangent     : TEXCOORD5;
+};
+
+VS_OUTPUT_MAPPED VS_StaticMapped(VS_INPUT_TANGENT input)
+{
+    float4 position = float4(input.Position, 1.0f);
+    float3 normal = normalize(mul(input.Normal, WorldInverseTranspose));
+    VS_OUTPUT basic = BuildOutput(mul(position, WorldViewProj), mul(position, World).xyz, normal, input.TexCoord);
+
+    VS_OUTPUT_MAPPED output;
+    output.Position = basic.Position;
+    output.TexCoord = basic.TexCoord;
+    output.Normal = basic.Normal;
+    output.WorldPosition = basic.WorldPosition;
+    output.OcclusionClip = basic.OcclusionClip;
+    output.Tangent = normalize(mul(input.Tangent.xyz, (float3x3)World));
+    output.Bitangent = cross(normal, output.Tangent) * input.Tangent.w;
+    return output;
+}
+
 // Rejects the pixels the ordinary shaders reject and returns the base colour.
 float4 SampleSurface(VS_OUTPUT input)
 {
@@ -110,6 +150,23 @@ float4 PS_Normals(VS_OUTPUT input) : SV_TARGET
     return float4(normalize(input.Normal) * 0.5f + 0.5f, 1.0f);
 }
 
+// The normal the lit shaders light the pixel with: the one of the normal map, built the way LitForward and LitPbr do.
+float4 PS_NormalsMapped(VS_OUTPUT_MAPPED input) : SV_TARGET
+{
+    VS_OUTPUT surface;
+    surface.Position = input.Position;
+    surface.TexCoord = input.TexCoord;
+    surface.Normal = input.Normal;
+    surface.WorldPosition = input.WorldPosition;
+    surface.OcclusionClip = input.OcclusionClip;
+    float4 color = SampleSurface(surface);
+
+    float3 sampled = SAMPLE_TEXTURE(NormalTexture, ApplyUvWrap(input.TexCoord)).rgb * 2.0f - 1.0f;
+    sampled.xy *= NormalScale;
+    float3x3 basis = float3x3(normalize(input.Tangent), normalize(input.Bitangent), normalize(input.Normal));
+    return float4(normalize(mul(sampled, basis)) * 0.5f + 0.5f, 1.0f);
+}
+
 float4 PS_Depth(VS_OUTPUT input) : SV_TARGET
 {
     float4 color = SampleSurface(input);
@@ -125,5 +182,6 @@ float4 PS_Overdraw(VS_OUTPUT input) : SV_TARGET
 
 TECHNIQUE(DebugUnlit, VS_Static, PS_Unlit)
 TECHNIQUE(DebugNormals, VS_Static, PS_Normals)
+TECHNIQUE(DebugNormalsMapped, VS_StaticMapped, PS_NormalsMapped)
 TECHNIQUE(DebugDepth, VS_Static, PS_Depth)
 TECHNIQUE(DebugOverdraw, VS_Static, PS_Overdraw)

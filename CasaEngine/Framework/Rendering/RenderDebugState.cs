@@ -1,4 +1,5 @@
 using CasaEngine.Framework.Rendering.Environment;
+using CasaEngine.Framework.Rendering.Shaders;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace CasaEngine.Framework.Rendering;
@@ -8,6 +9,9 @@ internal enum DebugRenderMode
 {
     Normal,
     Wireframe,
+    Unlit,
+    Normals,
+    Depth,
 }
 
 /// <summary>
@@ -35,6 +39,24 @@ internal sealed class RenderDebugState
 
     /// <summary>What the static and skinned meshes are drawn as.</summary>
     public DebugRenderMode Mode;
+
+    /// <summary>True when the view replaces the shader of the meshes (ADR-0509): it then draws with the legacy colours and
+    /// without post effects, so the values read on screen are the ones written.</summary>
+    public bool ReplacesShaders => Mode is DebugRenderMode.Unlit or DebugRenderMode.Normals or DebugRenderMode.Depth;
+
+    internal const float DefaultDepthRange = 100f;
+
+    /// <summary>The distance the depth view shows as white, in world units.</summary>
+    public float DepthRange = DefaultDepthRange;
+
+    /// <summary>The draws the view could not replace in the last frame rendered.</summary>
+    public int SkippedItems;
+
+    // The render that SkippedItems counts.
+    public long SkippedRenderIndex;
+
+    /// <summary>The compiled <c>DebugView</c> effect of the static meshes, given by their renderer.</summary>
+    public ShaderWrapper ViewShader;
 
     // One line version of each rasterizer state the meshes were drawn with, made once.
     private readonly Dictionary<RasterizerState, RasterizerState> _wireframeStates = new();
@@ -80,7 +102,7 @@ internal sealed class RenderDebugState
     public ResolvedEnvironmentSettings Apply(in ResolvedEnvironmentSettings environment)
         => environment with
         {
-            ColorPipelineMode = HideTonemap ? ColorPipelineMode.Legacy : environment.ColorPipelineMode,
+            ColorPipelineMode = HideTonemap || ReplacesShaders ? ColorPipelineMode.Legacy : environment.ColorPipelineMode,
             BloomEnabled = environment.BloomEnabled && !HideBloom,
             SsaoEnabled = environment.SsaoEnabled && !HideSsao,
             FogMode = HideFog ? FogMode.Off : environment.FogMode,
@@ -103,5 +125,7 @@ internal sealed class RenderDebugState
         HideParticles = false;
         HideInterface = false;
         Mode = DebugRenderMode.Normal;
+        DepthRange = DefaultDepthRange;
+        SkippedItems = 0;
     }
 }

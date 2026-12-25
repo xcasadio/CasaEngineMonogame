@@ -890,7 +890,15 @@ float4 PixelShaderRiggedModelDebugUnlit(VsOutputSkinnedQuad input) : COLOR0
 float4 PixelShaderRiggedModelDebugNormals(VsOutputSkinnedQuad input) : COLOR0
 {
     float4 color = SampleSkinnedDebugSurface(input);
-    return float4(normalize(input.Normal3D) * 0.5f + 0.5f, 1.0f);
+    // The normal of the lit techniques: turned over on the back of a double-sided face (ADR-0518).
+    float3 worldNormal = normalize(input.Normal3D);
+    [branch]
+    if (SkinnedDoubleSided > 0.5f)
+    {
+        worldNormal *= SkinnedFaceSign(input.Position3D, input.OcclusionClip, input.Normal3D);
+    }
+
+    return float4(worldNormal * 0.5f + 0.5f, 1.0f);
 }
 
 float4 PixelShaderRiggedModelDebugDepth(VsOutputSkinnedQuad input) : COLOR0

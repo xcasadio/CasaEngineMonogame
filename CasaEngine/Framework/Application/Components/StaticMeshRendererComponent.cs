@@ -415,6 +415,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
 
     private void Flush(in RenderFrame frame, RenderStats stats, ViewTransparentQueue transparentQueue)
     {
+        GiveDebugViewShader(in frame);
         stats ??= new RenderStats();
         bool skipSky = frame.BackgroundMeshesComposited;
         try
@@ -488,8 +489,21 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         _pipeline.DrawSky(in context);
     }
 
+    // The effect of the debug views is loaded the first time a view asks for one.
+    private ShaderWrapper _debugViewShaderWrapper;
+
+    private void GiveDebugViewShader(in RenderFrame frame)
+    {
+        if (frame.DebugState is { ReplacesShaders: true } debug)
+        {
+            _debugViewShaderWrapper ??= new ShaderWrapper(Game.Content.Load<Effect>(BuiltInShaderCatalog.DebugViewContentName));
+            debug.ViewShader = _debugViewShaderWrapper;
+        }
+    }
+
     internal void DrawBackground(in RenderItem item, BackgroundMeshPass pass, in RenderFrame frame, RenderStats stats)
     {
+        GiveDebugViewShader(in frame);
         var context = new RenderContext
         {
             Device = _effect.GraphicsDevice,

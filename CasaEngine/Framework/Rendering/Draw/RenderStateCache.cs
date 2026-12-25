@@ -28,6 +28,10 @@ public sealed class RenderStateCache
     internal bool Apply(GraphicsDevice device, in RenderItem item, DepthStencilState depth, RasterizerState rasterizer, RenderStats stats)
         => Apply(device, item.Material, item.CompiledMaterial, null, depth, rasterizer, null, stats);
 
+    // A debug view replaces the shader and writes opaque pixels; depth, culling and depth bias stay those of the material.
+    internal bool ApplyDebugView(GraphicsDevice device, in RenderItem item, DepthStencilState depth, RasterizerState rasterizer, RenderStats stats)
+        => Apply(device, item.Material, item.CompiledMaterial, BlendState.Opaque, depth, rasterizer, null, stats, useDepthBias: true);
+
     public bool Apply(GraphicsDevice device, MaterialBase material, RenderStats stats = null)
         => Apply(device, material, null, null, null, null, null, stats);
 

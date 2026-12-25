@@ -93,6 +93,14 @@ A whole family can be hidden too, to find which one draws what is wrong. These t
 |---|---|
 | `Normal` | The picture as the world asks. |
 | `Wireframe` | The edges of the triangles of the static and skinned meshes, moving with their animation. |
+| `Unlit` | The base colour of each surface: texture and material colour, without any light. |
+| `Normals` | The normal each pixel is lit with, in world space, from -1..1 to a colour: facing +X is red, +Y green, +Z blue. |
+| `Depth` | The distance to the camera, black at 0 and white at `render.depth_range` (100 units by default). |
+
+- `Unlit`, `Normals` and `Depth` replace the shader of the meshes. The picture is then drawn with the legacy colours and without post effects, so what is read on screen is the value itself. Cut-out textures keep their holes.
+- `Normals` includes the normal map of a static mesh, and turns the normal on the back of a double-sided skinned face, as the lighting does ([ADR-0518](../decisions/0518-the-seen-side-of-a-double-sided-skinned-face-comes-from-geometry.md)). The lit shaders of the static meshes turn none, so neither does the view.
+- A mesh drawn with a shader of the project, or with the effect material of a played model, keeps its draw. `render.view_skipped` says how many draws of the last frame were kept that way.
+- Not shown by these views: detail textures, the colour or texture overrides of one instance, and in `Unlit` the vertex colours of a static mesh.
 
 - In `Wireframe` a face that is hidden stays hidden, and the depth bias of the materials is kept. The sky, the sprites, the particles, the shadows and the interface are drawn as usual.
 
