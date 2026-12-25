@@ -633,50 +633,6 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         };
     }
 
-    // DrawDirectly reads the active view camera for ViewProjection. It is used for
-    // full-screen texture display and always applies to the primary (active) view.
-    public void DrawDirectly(Texture2D texture)
-    {
-        PoseAlphaWindow(NeutralAlphaMin, NeutralAlphaMax);
-        // No frame here: a full-screen texture display keeps its own colours whatever a previous flush left on the shared effect.
-        PoseColorPipeline(_effect, false);
-
-        var graphicsDevice = _effect.GraphicsDevice;
-
-        graphicsDevice.DepthStencilState = DepthStencilState.None;
-        graphicsDevice.RasterizerState = RasterizerState.CullCounterClockwise;
-        graphicsDevice.BlendState = BlendState.AlphaBlend; //BlendState.AlphaBlend; //_blendState
-
-        var camera = _game.GameManager.ViewManager.ActiveView?.Camera;
-        if (camera == null)
-        {
-            return;
-        }
-
-        _effect.Parameters["ViewProj"].SetValue(camera.ViewMatrix * camera.ProjectionMatrix);
-        _effect.Parameters["Texture"].SetValue(texture);
-        _effect.Parameters["Color"].SetValue(Color.White.ToVector4());
-        _effect.Parameters["World"].SetValue(Matrix.Identity);
-        var z = 0.0f;
-
-        var vertices = new VertexPositionColorTexture[]
-        {
-            new(new Vector3(0, 0, z), Color.White, Vector2.UnitY),
-            new(new Vector3(texture.Width, 0, z), Color.White, Vector2.One),
-            new(new Vector3(texture.Width, texture.Height, z), Color.White, Vector2.UnitX),
-            new(new Vector3(0, texture.Height, z), Color.White, Vector2.Zero)
-        };
-
-        for (var j = 0; j < _effect.CurrentTechnique.Passes.Count; j++)
-        {
-            _effect.CurrentTechnique.Passes[j].Apply();
-            graphicsDevice.DrawUserIndexedPrimitives(PrimitiveType.TriangleList,
-                vertices, 0, 4,
-                new short[] { 0, 2, 1, 0, 3, 2 }, 0,
-                2);
-        }
-    }
-
     /// <summary>
     /// Set by a component around its own draw when its quads wind the other way (a mirrored tile map or sprite, or a tile
     /// map painted into its offscreen surface from behind): what it submits meanwhile, queued or in static batches, is not

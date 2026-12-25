@@ -1,7 +1,7 @@
 # Sprites architecture
 
 > **Status:** Implemented
-> **Verified against:** `be615027a`; the unknown profile of a sprite volume against `f70755045` + this change; the circle of the collision overlay against `e0d2a88a6` + this change; the own copy of the sprite effect against `081ae8daa` with the change that adds it; the warning for an unreadable sprite against `4f1365fd7` with the change that adds it; the warnings of the depth sort keys against `8abdf5613` with the change that adds them; the release of the preview sprite against `b971e6064` with the change that adds it
+> **Verified against:** `be615027a`; the unknown profile of a sprite volume against `f70755045` + this change; the circle of the collision overlay against `e0d2a88a6` + this change; the own copy of the sprite effect against `081ae8daa` with the change that adds it; the warning for an unreadable sprite against `4f1365fd7` with the change that adds it; the warnings of the depth sort keys against `8abdf5613` with the change that adds them; the release of the preview sprite against `b971e6064` with the change that adds it; the removal of `DrawDirectly` against `cc2261609` with the change that removes it
 > **Verification:** code, build, manual check missing
 > **Summary:** How a `.sprite` asset becomes pixels: the asset types, the sprite renderer queue and its sort and draw order, the three sprite shaders, the GPU states it sets, who owns what, how the file is read and written, the editor tooling around it, and the defects the review found.
 > **Code:** `CasaEngine/Framework/Assets/Sprites/`, `CasaEngine/Framework/Application/Components/SpriteRendererComponent.cs`, `CasaEngine/Framework/Application/Components/Renderer2DComponent.cs`, `CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs`, `CasaEngine/Framework/Scene/Entities/Components/SpriteCollisionHelper.cs`, `CasaEngine/Framework/Scene/Entities/Components/DepthSortable2DComponent.cs`, `CasaEngine/Framework/Rendering/Depth/`, `CasaEngine/Framework/Rendering/Draw2D/`, `CasaEngine/Framework/Rendering/ScreenTexelGrid.cs`, `CasaEngine/Content/Shaders/SpriteBatch.fx`, `PsxQuad.fx`, `ScreenTexelSprite.fx`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs` (`SaveSpriteData`), `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`, `CasaEngine.Editor/Controls/SpriteAssetInspectorPanel.cs`, `SpritePreviewViewport.cs`, `CasaEngine.Editor/Runtime/EditorSpritePreviewComponent.cs`, `CasaEngine.Editor/Runtime/Overlays/EditorSpriteOverlayRenderer.cs`, `CasaEngine.Editor/ContentBrowser/Services/SpriteSceneThumbnailRenderer.cs`
@@ -110,7 +110,7 @@ Drawing:
 
 - The renderer is created in `CasaEngineGame` (`new SpriteRendererComponent(this)`) and is the fourth entry of the `IViewFlushableRenderer` list given to `RenderPipeline`.
 - `SpriteRendererComponent.DrawSprite` is a family of overloads. They differ by the way the sprite is placed (position, rotation and scale, or a world matrix), the way it is ordered (a `RenderSortKey2D`, or the Z with a `drawOrder`), and the extras (`SpriteBlendMode`, `translucent`, `colorScale`, scissor, PSX mode, `ignoresDepth`, screen texel owner). All of them end in one private `DrawSprite(Texture2D, ...)` that fills a `SpriteDisplayData`.
-- Other entries: `DrawPsxQuad` (four free corners), `DrawStaticBatch` (a prepared vertex buffer, used by the tile map; it draws at once, nothing is queued), `DrawDirectly` (a full-screen texture), `Flush` (called by the view pipeline, and directly by `TileMapSurfaceComponent` and `ScreenEffectComponent`).
+- Other entries: `DrawPsxQuad` (four free corners), `DrawStaticBatch` (a prepared vertex buffer, used by the tile map; it draws at once, nothing is queued), `Flush` (called by the view pipeline, and directly by `TileMapSurfaceComponent` and `ScreenEffectComponent`).
 
 Editor:
 
@@ -425,7 +425,6 @@ Costs and breaks:
 - The comparator takes its two entries by value, and the draw loop copies each entry out of the list.
 - `List<T>.Sort` runs on the whole queue at every flush, once per view.
 - The `PsxQuad` and `ScreenTexelSprite` effects are loaded from content inside the draw loop at the first entry that uses them.
-- `DrawDirectly` allocates a vertex array and an index array on every call and sets the depth-stencil, rasterizer and blend states without restoring them, and returns early after having set the states when there is no active camera. It has no caller outside its test. See [the review](../audits/retrodoc-review-sprites.md) (D4).
 - `Renderer2DComponent.FlushQueues` does not restore the device states (D3, above), and its sprite path computes `hotspot` wrongly for `FlipVertically`, ignores the rotation and the scissor, and `DrawRectangle` passes the device scissor instead of its parameter; the sprite overloads have no caller outside the class. See [the review](../audits/retrodoc-review-sprites.md) (D9).
 - The scissor rectangle is set per entry from the entry; the rasterizer states used are the MonoGame stock `CullCounterClockwise` and `CullNone`. Whether those states enable the scissor test was not verified.
 
