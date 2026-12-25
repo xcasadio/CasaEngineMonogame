@@ -467,6 +467,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0459](0459-an-effect-anchor-reads-the-place-its-target-is-drawn-at.md) | An effect anchor reads the place its target is drawn at | Proposed | 2026-12-24 |
 | [ADR-0460](0460-a-particle-is-born-with-its-curves.md) | A particle is born with its curves | Proposed | 2026-12-25 |
 | [ADR-0461](0461-a-mirroring-parent-mirrors-collision-fixtures.md) | A mirroring parent mirrors the fixtures of a collision component | Accepted | 2026-12-25 |
+| [ADR-0462](0462-the-mask-of-a-flipbook-region-follows-the-frame-when-it-is-in-the-same-texture.md) | The mask of a flipbook region follows the frame when it is in the same texture | Proposed | 2026-12-25 |
 | [ADR-0463](0463-a-cutscene-hides-a-render-group-and-shows-it-with-its-step.md) | A cutscene hides a render group, and what it shows or hides is drawn with its step | Proposed | 2026-12-25 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).

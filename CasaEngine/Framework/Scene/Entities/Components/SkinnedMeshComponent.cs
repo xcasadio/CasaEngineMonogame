@@ -785,6 +785,8 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
             ? drawn
             : LogicMaterialValues;
         poseProvider ??= GetPoseProvider(SkinnedMesh.RiggedModel);
+        // Both paths cut the shadow with the frame the flipbooks show (ADR-0462).
+        ISkinnedMeshTextureRegionSource textureRegions = _textureFlipbookPlayers.Count > 0 ? this : null;
         if (shadowCasterOnly)
         {
             _skinnedMeshRendererComponent.AddShadowCaster(
@@ -796,7 +798,8 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
                 PbrMaterial,
                 values.BlendModeOverride,
                 values.Opacity,
-                values.Dissolve);
+                values.Dissolve,
+                textureRegions);
             return;
         }
 
@@ -830,7 +833,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
             values.Dissolve,
             GetCameraOcclusion(),
             Owner?.CameraOccluder,
-            _textureFlipbookPlayers.Count > 0 ? this : null);
+            textureRegions);
     }
 
     private Matrix GetSubmissionWorldMatrix()
