@@ -230,7 +230,7 @@ public sealed class IsolatedSubmissionsGpuTests
             else
             {
                 _scene.Skinned.AddShadowCaster(_rig, Matrix.Identity, _pose, SkinningModeSelection.LinearBlend, null, null, null, 1f,
-                    SkinnedDissolve.None);
+                    SkinnedDissolve.None, null);
             }
         }
 

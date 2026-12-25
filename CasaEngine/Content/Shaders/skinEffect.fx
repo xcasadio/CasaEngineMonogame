@@ -239,7 +239,7 @@ float3 ComputeSkinnedAmbientContribution(float3 worldNormal)
 
 // ADR-0450: a coordinate inside the source rectangle (minimum included, maximum excluded) reads the current frame rectangle, kept
 // half a texel inside it so a bilinear sample never reads the texels around the frame. With the region off it is returned bit for bit.
-// Only the base colour texture (Texture) reads the redirected coordinate.
+// The base colour texture (Texture) always reads the redirected coordinate; the mask, only when it is the same texture (ADR-0462).
 float2 ApplySkinnedFlipbook(float2 uv)
 {
     float2 local = uv - SkinnedFlipbookSource.xy;
@@ -275,7 +275,10 @@ float ComputeSkinnedCoverage(float primaryAlpha, float vertexAlpha, float2 uv)
     float sourceAlpha = SkinnedSourceCoverage.y * vertexAlpha;
     if (SkinnedSourceCoverage.x > 1.5f && SkinnedSourceCoverage.w > 0.5f)
     {
-        sourceAlpha *= SAMPLE_TEXTURE(OpacityTexture, uv).a;
+        // ADR-0462: a mask read from the texture of the colour (SkinnedOverrideCoverage.w) shows the frame of the region with it; a
+        // mask of another texture keeps the coordinate of the mesh.
+        float2 maskUv = SkinnedOverrideCoverage.w > 0.5f ? ApplySkinnedFlipbook(uv) : uv;
+        sourceAlpha *= SAMPLE_TEXTURE(OpacityTexture, maskUv).a;
     }
 
     if (SkinnedSourceCoverage.x > 1.5f && SkinnedSourceCoverage.x < 2.5f)

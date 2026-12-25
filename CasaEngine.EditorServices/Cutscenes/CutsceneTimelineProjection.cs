@@ -305,7 +305,8 @@ public static class CutsceneTimelineProjection
                     }
 
                 case SetVisibleCutsceneActionData setVisible:
-                    AddMarker(action, setVisible.Group != null ? CutsceneTimelineRowKind.RenderGroups : CutsceneTimelineRowKind.Entity, setVisible.Group != null ? null : setVisible.EntityName, start);
+                    bool hidesGroup = !string.IsNullOrEmpty(setVisible.Group);
+                    AddMarker(action, hidesGroup ? CutsceneTimelineRowKind.RenderGroups : CutsceneTimelineRowKind.Entity, hidesGroup ? null : setVisible.EntityName, start);
                     return 0;
 
                 case StartVideoSpriteCutsceneActionData startVideoSprite:

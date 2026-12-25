@@ -505,6 +505,32 @@ public sealed class ShadowCasterSubmissionTests
         Assert.Empty(SkinnedSubmissions(skinned, "_meshInfos"));
     }
 
+    // The shadow of a texture flipbook region is cut by the frame it shows: the caster reads it from the component, as the drawn
+    // mesh does (ADR-0462).
+    [Fact]
+    public void ASkinnedMesh_GivesItsTextureRegions_InViewAndBehindTheCamera()
+    {
+        var harness = new Harness();
+        var (aheadRenderer, ahead) = AddSkinned(harness, Ahead);
+        var (behindRenderer, behind) = AddSkinned(harness, Behind);
+        var frame = CreateFrame(Shadows(), Sun());
+
+        harness.Video.World.Draw(in frame);
+        Assert.Null(Assert.Single(SkinnedSubmissions(aheadRenderer, "_meshInfos")).TextureRegions);
+        Assert.Null(Assert.Single(SkinnedSubmissions(behindRenderer, "_shadowOnlyCasters")).TextureRegions);
+        aheadRenderer.ClearSubmissions();
+        behindRenderer.ClearSubmissions();
+
+        ahead.AddTextureFlipbook(Blink());
+        behind.AddTextureFlipbook(Blink());
+        harness.Video.World.Draw(in frame);
+        Assert.Same(ahead, Assert.Single(SkinnedSubmissions(aheadRenderer, "_meshInfos")).TextureRegions);
+        Assert.Same(behind, Assert.Single(SkinnedSubmissions(behindRenderer, "_shadowOnlyCasters")).TextureRegions);
+    }
+
+    private static SkinnedMeshTextureFlipbook Blink() => new("Face", new Rectangle(0, 0, 1, 1),
+        [new TextureFlipbookFrame(new Point(0, 0), 0.1f), new TextureFlipbookFrame(new Point(2, 0), 0.1f)]);
+
     // The query of the camera already allocates its frustum at each draw, so the same scene without shadows is the reference.
     // The flush of the static renderer needs an effect: its step that builds the caster items is called alone here, and
     // ShadowCasterGpuTests measures the draws.
@@ -519,7 +545,8 @@ public sealed class ShadowCasterSubmissionTests
             AddBox(harness, Behind + new Vector3(i - 8, 0f, 0f));
         }
 
-        var (skinned, _) = AddSkinned(harness, Behind);
+        var (skinned, skinnedMesh) = AddSkinned(harness, Behind);
+        skinnedMesh.AddTextureFlipbook(Blink());
         Action buildCasterItems = typeof(StaticMeshRendererComponent)
             .GetMethod("BuildShadowCasterItems", BindingFlags.Instance | BindingFlags.NonPublic)!
             .CreateDelegate<Action>(harness.Static);

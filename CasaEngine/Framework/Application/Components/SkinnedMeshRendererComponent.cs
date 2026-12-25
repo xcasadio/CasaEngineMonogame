@@ -298,7 +298,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         LitPbrMaterial pbrMaterial,
         RiggedMaterialBlendMode? blendModeOverride,
         float opacity,
-        SkinnedDissolve dissolve)
+        SkinnedDissolve dissolve,
+        ISkinnedMeshTextureRegionSource textureRegions)
     {
         ArgumentNullException.ThrowIfNull(mesh);
         ArgumentNullException.ThrowIfNull(poseProvider);
@@ -318,6 +319,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         info.BlendModeOverride = blendModeOverride;
         info.Opacity = opacity;
         info.Dissolve = dissolve;
+        info.TextureRegions = textureRegions;
         _shadowOnlyCasters.Add(info);
     }
 

@@ -330,12 +330,12 @@ public static class CutsceneReadOnlyDocumentBuilder
                 break;
 
             case SetVisibleCutsceneActionData setVisibleAction:
-                if (setVisibleAction.Group == null || setVisibleAction.EntityName != null)
+                if (string.IsNullOrEmpty(setVisibleAction.Group) || !string.IsNullOrEmpty(setVisibleAction.EntityName))
                 {
                     node.AddProperty("entity", setVisibleAction.EntityName ?? string.Empty);
                 }
 
-                if (setVisibleAction.Group != null)
+                if (!string.IsNullOrEmpty(setVisibleAction.Group))
                 {
                     node.AddProperty("group", setVisibleAction.Group);
                 }

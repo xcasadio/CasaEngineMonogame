@@ -617,12 +617,13 @@ public static class CutsceneAssetJsonSerializer
                 break;
 
             case SetVisibleCutsceneActionData setVisibleAction:
-                if (setVisibleAction.EntityName != null)
+                // The editor leaves an empty text in a cleared field: it is written as an absent target.
+                if (!string.IsNullOrEmpty(setVisibleAction.EntityName))
                 {
                     node["entity"] = setVisibleAction.EntityName;
                 }
 
-                if (setVisibleAction.Group != null)
+                if (!string.IsNullOrEmpty(setVisibleAction.Group))
                 {
                     node["group"] = setVisibleAction.Group;
                 }

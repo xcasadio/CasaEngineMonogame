@@ -26,6 +26,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     private Matrix _lastWorldInvertTransposeMatrix;
     private LocalTransform _localTransform = null!;
     private EntityVisibilityRenderState _visibilityRenderState;
+    private RenderInterpolationClock _visibilityOnlyClock;
     private bool _placementCapturePending;
 
     public LocalTransform LocalTransform
@@ -545,16 +546,58 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     private void AttachRenderInterpolationCore(RenderInterpolationClock clock)
     {
         // The visibility of the entity is captured with the transform of its root, by the same target of the clock (ADR-0378);
-        // built once, kept across attachments.
+        // built once, kept across attachments. A visibility already drawn on this clock goes on with its two steps (ADR-0463).
         _visibilityRenderState ??= new EntityVisibilityRenderState(this);
+        bool keepsVisibility = ReferenceEquals(_visibilityOnlyClock, clock);
+        if (!keepsVisibility)
+        {
+            DetachVisibilityRendering(_visibilityOnlyClock);
+            _visibilityRenderState.Reset();
+        }
+
+        _visibilityOnlyClock = null;
         _visibilityRenderState.Transform = _localTransform.AttachRenderScope(clock);
-        _visibilityRenderState.Reset();
         clock.Attach(_visibilityRenderState);
         RenderInterpolationClock = clock;
         OnRenderInterpolationClockChanged(null);
         if (clock.CaptureSkinnedPosesSynchronously)
         {
             RefreshSkinnedRenderPoses(detach: false);
+        }
+    }
+
+    /// <summary>
+    /// The clock the visibility of the owner is drawn on: the clock of this root, else the one of
+    /// <see cref="TryAttachVisibilityRendering"/>; null when the logic visibility is drawn.
+    /// </summary>
+    internal RenderInterpolationClock DrawnVisibilityClock => RenderInterpolationClock ?? _visibilityOnlyClock;
+
+    /// <summary>
+    /// Draws the visibility of the owner of this root with the steps of <paramref name="clock"/>, and nothing else (ADR-0463): the
+    /// transform and the poses stay drawn at their logic state. Returns false, and changes nothing, when the visibility is
+    /// already drawn on a clock. A later <see cref="AttachRenderInterpolation"/> takes the visibility over.
+    /// </summary>
+    internal bool TryAttachVisibilityRendering(RenderInterpolationClock clock)
+    {
+        if (DrawnVisibilityClock != null)
+        {
+            return false;
+        }
+
+        _visibilityRenderState ??= new EntityVisibilityRenderState(this);
+        _visibilityRenderState.Reset();
+        clock.Attach(_visibilityRenderState);
+        _visibilityOnlyClock = clock;
+        return true;
+    }
+
+    /// <summary>Ends <see cref="TryAttachVisibilityRendering"/> on <paramref name="clock"/>; ignored when it is not, or no longer, the case.</summary>
+    internal void DetachVisibilityRendering(RenderInterpolationClock clock)
+    {
+        if (clock != null && ReferenceEquals(_visibilityOnlyClock, clock))
+        {
+            clock.Detach(_visibilityRenderState);
+            _visibilityOnlyClock = null;
         }
     }
 
@@ -815,12 +858,12 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     }
 
     /// <summary>
-    /// The visibility of the owner of this root at the drawn step, inside the render scope of its clock (ADR-0378); false
+    /// The visibility of the owner of this root at the drawn step, inside the render scope of <see cref="DrawnVisibilityClock"/> (ADR-0378); false
     /// without a clock or outside the scope, where the logic visibility is drawn.
     /// </summary>
     internal bool TryGetDrawnVisibility(out bool visible)
     {
-        RenderInterpolationClock clock = RenderInterpolationClock;
+        RenderInterpolationClock clock = DrawnVisibilityClock;
         if (clock == null || _visibilityRenderState == null || !clock.IsRenderScopeOpen)
         {
             visible = false;
@@ -967,6 +1010,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     {
         // An entity that leaves its world leaves the clock of that world: the clock no longer keeps it nor captures it.
         DetachRenderInterpolation();
+        DetachVisibilityRendering(_visibilityOnlyClock);
         base.Detach();
         IsBoundingBoxDirty = true;
 

@@ -62,7 +62,8 @@ world.RuntimeSystems.RenderGroups.Show(hide);
 - The hide covers everything the entity draws (sprites, particles and films included), its shadows and its lights. Its logic, its animations, its physics and its sounds go on.
 - A child that a marker puts in another group, or in none, is still drawn. Give an empty marker to a light that must stay on.
 - A group is hidden while one source hides it. `Show` ends one hide and no other.
-- `IsVisibleInHierarchy` and `OnVisibilityChanged` do not tell about a hidden group. An editing view that draws hidden entities draws it too.
+- `IsVisibleInHierarchy` and `OnVisibilityChanged` do not tell about a hidden group. An editing view that draws hidden entities draws it too, and the picking, the icons and the entity list of the editor ignore it.
+- An interface attached to an entity of the world does not follow the group, as it does not follow `IsVisible`.
 - With a render clock, the group leaves and comes back with the poses of the same step.
 
 ## Rules
