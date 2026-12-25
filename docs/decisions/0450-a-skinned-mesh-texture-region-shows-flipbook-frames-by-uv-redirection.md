@@ -1,6 +1,6 @@
 # ADR-0450: A skinned mesh texture region shows flipbook frames by UV redirection
 
-- **Status**: Accepted
+- **Status**: Accepted; the coordinates of `OpacityTexture` amended by [ADR-0462](0462-the-mask-of-a-flipbook-region-follows-the-frame-when-it-is-in-the-same-texture.md)
 - **Date**: 2026-12-23
 - **Source**: this chantier: OpenSpec change `openspec/changes/add-mesh-texture-flipbook-and-bone-attachment/` (`design.md` decision 1, question Q1 answered (a) and Q2 answered (a) by the author on 2026-12-23), branch `chantier/mesh-flipbook-and-bone-attachment`.
 

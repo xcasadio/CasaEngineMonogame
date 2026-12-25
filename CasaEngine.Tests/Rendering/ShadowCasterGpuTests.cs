@@ -139,7 +139,7 @@ public sealed class ShadowCasterGpuTests
             else if (caster == true)
             {
                 _skinnedRenderer.AddShadowCaster(_rig, behind, _pose, SkinningModeSelection.LinearBlend, null, null, null, 1f,
-                    SkinnedDissolve.None);
+                    SkinnedDissolve.None, null);
             }
 
             IViewFlushableRenderer[] renderers = skinnedFirst
@@ -177,7 +177,7 @@ public sealed class ShadowCasterGpuTests
                 {
                     _staticRenderer.AddShadowCaster(_casterQuad, behind, null, null, 0d, null);
                     _skinnedRenderer.AddShadowCaster(_rig, behind, _pose, SkinningModeSelection.LinearBlend, null, null, null,
-                        1f, SkinnedDissolve.None);
+                        1f, SkinnedDissolve.None, null);
                 }
 
                 DefaultViewPipeline.FlushRenderers(device, _view, in frame, renderers, skipPostTonemapRenderers: false);

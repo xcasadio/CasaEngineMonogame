@@ -11,6 +11,7 @@ using CasaEngine.Framework.Scene.CameraShakes;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.Interpolation;
+using CasaEngine.Framework.Scene.RenderGroups;
 using CasaEngine.Tests.Cutscenes;
 using CasaEngine.Tests.Video;
 using Microsoft.Xna.Framework;
@@ -978,6 +979,22 @@ public sealed class CameraOccluderSystemTests : IDisposable
         Assert.Equal(1f, DrawOneView(marker, camera));
         Assert.Equal(0, System.LastViewOccludersTested);
         Assert.False(marker.Owner.IsVisible);
+    }
+
+    [Fact]
+    public void AnOccluderOfAHiddenRenderGroup_IsNotTested_UntilTheGroupIsShown()
+    {
+        CameraOccluderComponent marker = AddOccluder("Beam", Plate);
+        marker.Owner.AddComponent(new RenderGroupComponent { Group = "scenery" });
+        PerspectiveCameraComponent camera = AddCamera();
+        camera.SetPositionAndTarget(EyeBelow, TargetAbove);
+
+        RenderGroupHideHandle hide = World.RuntimeSystems.RenderGroups.Hide("scenery");
+        Assert.Equal(1f, DrawOneView(marker, camera));
+        Assert.Equal(0, System.LastViewOccludersTested);
+
+        World.RuntimeSystems.RenderGroups.Show(hide);
+        Assert.Equal(0f, DrawOneView(marker, camera));
     }
 
     [Fact]

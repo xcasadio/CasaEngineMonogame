@@ -520,8 +520,7 @@ public static class CutsceneValidator
                 break;
 
             case SetVisibleCutsceneActionData setVisibleAction:
-                ValidateRequiredString(setVisibleAction.EntityName, "entity", setVisibleAction.FormatErrors, path, "SetVisible", result);
-                ValidateRequired(setVisibleAction.Visible, "visible", setVisibleAction.FormatErrors, path, "SetVisible", result);
+                ValidateSetVisible(setVisibleAction, path, result);
                 break;
 
             case RestoreTransformCutsceneActionData restoreTransformAction:
@@ -917,6 +916,38 @@ public static class CutsceneValidator
                 result.AddError(path, $"{actionName}.{error}");
             }
         }
+    }
+
+    /// <summary>
+    /// SetVisible (ADR-0346, ADR-0463 D6): an entity or a render group, not both, and what it becomes. An empty target, as the
+    /// editor leaves a cleared field, is an absent one.
+    /// </summary>
+    private static void ValidateSetVisible(SetVisibleCutsceneActionData action, string path, CutsceneValidationResult result)
+    {
+        const string actionName = "SetVisible";
+        bool hasEntity = !string.IsNullOrEmpty(action.EntityName);
+        bool hasGroup = !string.IsNullOrEmpty(action.Group);
+        ReportFormatError("group", action.FormatErrors, path, actionName, result);
+        if (!hasGroup && !action.FormatErrors.ContainsKey("group"))
+        {
+            ValidateRequiredString(hasEntity ? action.EntityName : null, "entity", action.FormatErrors, path, actionName, result);
+        }
+        else
+        {
+            ReportFormatError("entity", action.FormatErrors, path, actionName, result);
+        }
+
+        if (hasGroup && hasEntity)
+        {
+            result.AddError(path, "SetVisible names an entity or a group, not both.");
+        }
+
+        if (hasGroup && string.IsNullOrWhiteSpace(action.Group))
+        {
+            result.AddError(path, "SetVisible.group must name a render group.");
+        }
+
+        ValidateRequired(action.Visible, "visible", action.FormatErrors, path, actionName, result);
     }
 
     /// <summary>TintGroup (ADR-0436 D7): a group, a colour or an amount at least, each in its range.</summary>

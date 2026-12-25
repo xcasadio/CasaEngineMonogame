@@ -6,7 +6,7 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 
 /// <summary>
 /// Puts the models of its entity and of its child entities in a named render group (ADR-0436), which an effect, a cutscene or the
-/// game tints as a whole (<see cref="RenderGroupSystem"/>). The nearest marker wins, on the entity then on its parents: a marker
+/// game tints as a whole (<see cref="RenderGroupSystem"/>). A cutscene or the game can also hide the entities of the group (ADR-0463). The nearest marker wins, on the entity then on its parents: a marker
 /// with an empty group takes an entity and its children out of the group of their parent. An entity has one marker; a second one
 /// is ignored, with a warning.
 /// </summary>
