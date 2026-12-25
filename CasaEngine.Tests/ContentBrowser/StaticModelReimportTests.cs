@@ -305,6 +305,35 @@ public sealed class StaticModelReimportTests : IDisposable
         Assert.Contains("Paint.png", plan.Report.Kept);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Reimport_WithoutARecord_OfAModelAnotherSourceMayHaveMade_IsRefusedAndNamesIt(bool otherIsRemembered)
+    {
+        string obj = Path.Combine(_source, "hero.obj");
+        File.WriteAllText(obj, "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
+        Assert.True(_service.TryImportOperation(new[] { obj }, _project, out _), string.Join("|", _errors));
+        string original = Import(new[] { new Part("Body", "Paint") });
+        var record = JObject.Parse(File.ReadAllText(ImportSourceStore.GetPath(_project)));
+        if (!otherIsRemembered)
+        {
+            File.Delete(ImportSourceStore.GetPath(_project));
+        }
+        else
+        {
+            var mine = AssetCatalog.GetByFileName("hero.gltf")!.Id.ToString();
+            record["sources"]!.Children<JObject>().Single(source => (string)source["id"]! == mine).Remove();
+            File.WriteAllText(ImportSourceStore.GetPath(_project), record.ToString());
+        }
+
+        byte[] model = File.ReadAllBytes(Full("hero.staticModel"));
+
+        Assert.Null(EditorAssetImportService.PlanStaticModelReimport(AssetCatalog.GetByFileName("hero.gltf")!.Id, original, out string? error));
+
+        Assert.Contains("hero.obj", error);
+        Assert.Equal(model, File.ReadAllBytes(Full("hero.staticModel")));
+    }
+
     [Fact]
     public void Reimport_OfASourceThatBecameRigged_IsRefused()
     {

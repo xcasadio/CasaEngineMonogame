@@ -56,6 +56,11 @@ public static partial class EditorAssetImportService
             return null;
         }
 
+        if (record == null && (error = WhyTheModelIsAGuess(context!, modelEntry)) != null)
+        {
+            return null;
+        }
+
         if (RefuseModelImport(originalPath, GltfExternalFiles.FindBroken(originalPath)))
         {
             error = LastModelImportRefusal;

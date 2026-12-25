@@ -67,6 +67,11 @@ public static partial class EditorAssetImportService
             return null;
         }
 
+        if (record == null && (error = WhyTheModelIsAGuess(context!, modelEntry)) != null)
+        {
+            return null;
+        }
+
         if (RefuseModelImport(originalPath, GltfExternalFiles.FindBroken(originalPath)))
         {
             error = LastModelImportRefusal;
@@ -153,6 +158,38 @@ public static partial class EditorAssetImportService
             records.FirstOrDefault(candidate => candidate.SourceId == sourceCopyId), records, fileName);
         return true;
     }
+
+    // Without a record, the model is found by its name: another source may have made it. Null when no other one can have.
+    private static string? WhyTheModelIsAGuess(ReimportContext context, AssetInfo model)
+    {
+        var holder = context.Records.FirstOrDefault(other => other.Products.Any(product => product.AssetId == model.Id
+            && product.Role is ImportedProductRole.StaticModel or ImportedProductRole.Model));
+        if (holder != null)
+        {
+            return $"'{context.FileName}' is not reimported: '{model.FileName}' was made by '{AssetCatalog.Get(holder.SourceId)?.FileName ?? holder.SourceId.ToString()}'.";
+        }
+
+        string modelPath = Path.Combine(context.ProjectDirectory, model.FileName);
+        var geometry = Guid.TryParse((string?)JObject.Parse(File.ReadAllText(modelPath))["geometry_asset_id"], out var geometryId)
+            ? AssetCatalog.Get(geometryId)
+            : null;
+        var others = Directory.EnumerateFiles(Path.GetDirectoryName(context.CopyPath)!)
+            .Where(path => !IsSameFullPath(path, context.CopyPath)
+                && ModelSourceExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase)
+                && string.Equals(Path.GetFileNameWithoutExtension(path), Path.GetFileNameWithoutExtension(context.CopyPath), StringComparison.OrdinalIgnoreCase)
+                && (geometry == null || !IsSameFullPath(path, Path.Combine(context.ProjectDirectory, geometry.FileName))))
+            // A source with a record of its own says what it made, and this model is not part of it.
+            .Where(path => AssetCatalog.GetByFileName(Path.GetRelativePath(context.ProjectDirectory, path)) is not { } entry
+                || context.Records.All(other => other.SourceId != entry.Id))
+            .Select(path => $"'{Path.GetFileName(path)}'")
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        return others.Count == 0
+            ? null
+            : $"'{context.FileName}' is not reimported: nothing says which source made '{model.FileName}', and {string.Join(", ", others)} may have too.";
+    }
+
+    private static readonly string[] ModelSourceExtensions = [".gltf", ".glb", ".fbx", ".dae", ".obj"];
 
     // A texture a material of the source uses.
     private sealed record SourceTexture(int MaterialIndex, string Property, string Path, bool IsCube);
