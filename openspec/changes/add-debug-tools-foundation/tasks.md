@@ -77,6 +77,9 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 ## 7. Validation finale
 
 - [ ] ⏳ 7.1 Une fois toutes les voies réunies : builds ; suite complète par groupes sous le chien de garde (`Tools/test-resources/run-test-groups.sh`), graphiques en série, aucun autre `testhost` ; `Tools/publish-launcher.sh` ; `openspec validate --all` ; `bash Tools/check-docs.sh --strict` ; relecture du code par un agent indépendant et des deux nouveaux documents par `doc-verifier` ; allocations par image comparées à `main`, outils éteints. Vérification : tout est vert et noté ici ; reste 🧪 tant que V1 à V6 ne sont pas faits. Commit : `docs(openspec): record the validation of the debug tools foundation`
+## 8. Relecture du lot 1 (2026-12-25)
+
+- [x] ✅ 8.1 (B1) `F10`, le menu et la caméra libre répondent quand le jeu montre un écran modal : un jeu seul lit la fenêtre (`RuntimeContext.WindowInputSource`) ; le routeur et le jeu sont inchangés. `DebugToolsModalInputTests.cs` : trois tests rouges puis verts.
 
 ## Contrôles à l'écran de l'auteur
 

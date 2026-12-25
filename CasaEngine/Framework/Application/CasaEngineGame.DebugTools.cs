@@ -41,10 +41,23 @@ public partial class CasaEngineGame
         DebugInputCapture = capture;
     }
 
-    /// <summary>What the tools do with the devices, as the input component read them, before the game receives them.</summary>
-    internal void UpdateDebugTools(in KeyboardState keyboard, in MouseState mouse)
+    /// <summary>
+    /// What the tools do with the devices, before the game receives them. <paramref name="keyboard"/> and
+    /// <paramref name="mouse"/> are what the input router gives the game: a game run alone reads the window itself instead, so
+    /// that the tools still answer while a modal screen of the game takes the devices from the game.
+    /// </summary>
+    internal void UpdateDebugTools(KeyboardState keyboard, MouseState mouse)
     {
 #if CASAENGINE_DEBUG_TOOLS
+        // Under a host, its router says which panel types and points.
+        if ((_debugTools?.IsEnabled == true || _debugMenu != null || FreeCamera is { IsOn: true })
+            && GameManager.Host == null && RuntimeContext.WindowInputSource is { } window)
+        {
+            var snapshot = window.GetSnapshot();
+            keyboard = snapshot.KeyboardState;
+            mouse = snapshot.MouseState;
+        }
+
         ReadDebugMenuInput(keyboard, mouse);
         if (FreeCamera is { IsOn: true })
         {

@@ -47,6 +47,7 @@ In a game run alone, `F10` opens and closes a window listing every tool of the r
 - The tools are listed under their category, one row per tool: a box for a toggle, a field for a number or a vector, a list for a choice, a text for a readout, a `Run` button for an action (it runs it once). The field above keeps the tools whose identifier or title contains the text.
 - A row is disabled and says why while its tool is unavailable; a refused value is shown in its row.
 - While it is open, the keyboard is the menu's. The mouse is the menu's over it, or for a gesture that started on it; elsewhere it stays with the game, or with the free camera when that one is on. The gamepad stays with the game. The game still sees the key press that opens the menu.
+- The menu and the free camera of a game run alone read the window itself: they answer while a modal screen of the game takes the keyboard and the mouse from the game.
 - The menu works while the game is paused or slowed. To fly the free camera by the keyboard, turn it on, then close the menu.
 
 ## Free camera
