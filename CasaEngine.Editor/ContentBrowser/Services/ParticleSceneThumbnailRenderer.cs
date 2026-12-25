@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.Editor.Runtime.Rendering.Environment;
 using CasaEngine.Editor.Styling;
@@ -316,7 +317,7 @@ internal sealed class ParticleSceneThumbnailRenderer : IAssetThumbnailRenderer
         => asset.Emitters.Exists(emitter => emitter.Enabled
             && emitter.Renderer.BlendMode is ParticleBlendMode.Subtractive or ParticleBlendMode.Multiply);
 
-    private static ParticleEffectAsset TryLoadParticleAsset(string path)
+    internal static ParticleEffectAsset TryLoadParticleAsset(string path)
     {
         try
         {
@@ -327,10 +328,17 @@ internal sealed class ParticleSceneThumbnailRenderer : IAssetThumbnailRenderer
             asset.AssetId = asset.Id;
 
             IReadOnlyList<string> errors = asset.Validate();
-            return errors.Count == 0 ? asset : null;
+            if (errors.Count > 0)
+            {
+                Logs.WriteWarning($"No thumbnail for the particle effect '{path}': {string.Join(" ", errors)}");
+                return null;
+            }
+
+            return asset;
         }
-        catch
+        catch (Exception exception)
         {
+            Logs.WriteWarning($"No thumbnail for the particle effect '{path}': {exception.Message}");
             return null;
         }
     }

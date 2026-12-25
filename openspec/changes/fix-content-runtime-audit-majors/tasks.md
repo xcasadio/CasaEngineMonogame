@@ -48,7 +48,7 @@ Les voies A à G sont parallélisables : aucun fichier commun, sauf `tasks.md`, 
 ## 6. Voie F : particules
 
 - [x] ✅ 6.1 S19-D2, effet invalide. Test : `ParticleEffectAssetJsonSerializerTests`, problèmes écrits une fois avec le fichier ; `ParticleSystemComponentAssetHandleTests`, `max_particles` à zéro : le monde se charge, une erreur, prise rendue ; un effet donné par code lève toujours. Docs : `docs/engine/particles.md`, `docs/architecture/particles.md`, `docs/editor/particles-editor.md`. Commit : `fix(particles): keep the world loading when an effect is invalid`
-- [ ] ⏳ 6.2 S19-D4 et S19-D5, effet ou vignette illisible. Test : `ParticleAssetInspectorPanelTests`, JSON abîmé, `emitters` absent, version trop récente : fichier et cause ; vignette d'un effet invalide : un avertissement. Docs : `docs/editor/particles-editor.md`, `docs/architecture/particles.md`. Commit : `fix(editor): say why a particle effect does not open`
+- [x] ✅ 6.2 S19-D4 et S19-D5, effet ou vignette illisible. Test : `ParticleAssetInspectorPanelTests`, JSON abîmé, `emitters` absent, version trop récente : fichier et cause ; vignette d'un effet invalide : un avertissement. Docs : `docs/editor/particles-editor.md`, `docs/architecture/particles.md`. Commit : `fix(editor): say why a particle effect does not open`
 - [ ] ⏳ 6.3 S19-D3, texture absente. Test : `ParticleTextureRecoveryTests`, plusieurs demandes : un avertissement avec l'identifiant ; après oubli des échecs : un nouvel essai. Docs : `docs/engine/particles.md`, `docs/architecture/particles.md`. Commit : `fix(particles): report a missing particle texture once`
 
 ## 7. Voie G : import Tiled

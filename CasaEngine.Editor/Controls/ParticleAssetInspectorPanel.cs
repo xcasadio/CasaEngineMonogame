@@ -492,6 +492,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             var document = JObject.Parse(File.ReadAllText(fullPath));
             if (document["emitters"] is not JArray)
             {
+                Logs.WriteWarning($"The particle effect '{fullPath}' does not open: it has no 'emitters' list.");
                 return false;
             }
 
@@ -513,8 +514,9 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
 
             return true;
         }
-        catch
+        catch (Exception exception)
         {
+            Logs.WriteWarning($"The particle effect '{fullPath}' does not open: {exception.Message}");
             return false;
         }
     }
