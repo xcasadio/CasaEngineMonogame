@@ -161,10 +161,10 @@ internal sealed class DebugToolsPanel
 
     private DebugToolValue Read(DebugTool tool) => _registry.Read(tool);
 
-    private static bool IsAvailable(DebugTool tool) => tool.Unavailable?.Invoke() == null;
+    private bool IsAvailable(DebugTool tool) => _registry.UnavailableReason(tool) == null;
 
     private string Message(DebugTool tool)
-        => tool.Unavailable?.Invoke() ?? (_refusals.TryGetValue(tool.Id, out var refusal) ? refusal : null);
+        => _registry.UnavailableReason(tool) ?? (_refusals.TryGetValue(tool.Id, out var refusal) ? refusal : null);
 
     private bool Set(DebugTool tool, in DebugToolValue value) => Accept(tool, _registry.TrySet(tool, value));
 

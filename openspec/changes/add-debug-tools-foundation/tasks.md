@@ -80,6 +80,7 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 ## 8. Relecture du lot 1 (2026-12-25)
 
 - [x] ✅ 8.1 (B1) `F10`, le menu et la caméra libre répondent quand le jeu montre un écran modal : un jeu seul lit la fenêtre (`RuntimeContext.WindowInputSource`) ; le routeur et le jeu sont inchangés. `DebugToolsModalInputTests.cs` : trois tests rouges puis verts.
+- [x] ✅ 8.2 (B2) Un délégué d'outil qui lève (`Unavailable`, attente d'une action) ne fait plus tomber le panneau, le menu, l'éditeur ni les commandes : `DebugToolRegistry.UnavailableReason` (public, additif) et `IsPending` le protègent, un message par outil. Quatre tests rouges puis verts.
 
 ## Contrôles à l'écran de l'auteur
 

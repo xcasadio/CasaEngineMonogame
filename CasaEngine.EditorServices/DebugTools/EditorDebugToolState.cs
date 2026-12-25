@@ -6,5 +6,6 @@ namespace CasaEngine.EditorServices.DebugTools;
 internal static class EditorDebugToolState
 {
     /// <summary>True while the runs of <paramref name="action"/> are not all done.</summary>
-    public static bool IsPending(DebugAction action) => action.IsPending?.Invoke() == true;
+    public static bool IsPending(DebugToolRegistry tools, DebugAction action, out string error)
+        => tools.IsPending(action, out error);
 }

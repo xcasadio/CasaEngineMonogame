@@ -117,6 +117,40 @@ public sealed class DebugToolRegistry
     }
 
     /// <summary>
+    /// Why the tool cannot be used now, or null. A tool that throws is unavailable and the reason says the error. Ask this
+    /// rather than <see cref="DebugTool.Unavailable"/>, which belongs to the tool and may throw.
+    /// </summary>
+    public string UnavailableReason(DebugTool tool)
+    {
+        ArgumentNullException.ThrowIfNull(tool);
+        try
+        {
+            return tool.Unavailable?.Invoke();
+        }
+        catch (Exception exception)
+        {
+            return Report(tool, exception);
+        }
+    }
+
+    /// <summary>
+    /// True while what an action ran is not over. False with <paramref name="error"/> when the tool cannot tell.
+    /// </summary>
+    internal bool IsPending(DebugAction action, out string error)
+    {
+        error = null;
+        try
+        {
+            return action.IsPending?.Invoke() == true;
+        }
+        catch (Exception exception)
+        {
+            error = Report(action, exception);
+            return false;
+        }
+    }
+
+    /// <summary>
     /// The current value. An action has none. A tool that throws gives a value of kind <see cref="DebugToolKind.Readout"/> with
     /// the error.
     /// </summary>
@@ -286,7 +320,7 @@ public sealed class DebugToolRegistry
             return $"'{tool.Id}' is not registered.";
         }
 
-        string reason = tool.Unavailable?.Invoke();
+        string reason = UnavailableReason(tool);
         return reason == null ? null : $"'{tool.Id}' is not available: {reason}";
     }
 

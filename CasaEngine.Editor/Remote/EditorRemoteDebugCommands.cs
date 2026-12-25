@@ -147,7 +147,7 @@ internal static class EditorRemoteDebugCommands
             described["value"] = Value(tools, tool);
         }
 
-        string reason = tool.Unavailable?.Invoke();
+        string reason = tools.UnavailableReason(tool);
         described["available"] = reason == null;
         if (reason != null)
         {
@@ -252,9 +252,14 @@ internal static class EditorRemoteDebugCommands
         call.Defer(
             deferred =>
             {
-                if (EditorDebugToolState.IsPending(action))
+                if (EditorDebugToolState.IsPending(tools, action, out string error))
                 {
                     return false;
+                }
+
+                if (error != null)
+                {
+                    throw new EditorRemoteRefusedException(RemoteErrorReasons.Failed, error);
                 }
 
                 var described = Describe(tools, action);

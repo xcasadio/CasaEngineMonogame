@@ -169,6 +169,31 @@ public class DebugToolsPanelTests
     }
 
     [Fact]
+    public void AToolWhoseAvailabilityThrows_IsDisabledAndSaysWhy_AndTheOthersStayUsable()
+    {
+        var scene = new Scene();
+        int asked = 0;
+        scene.Registry.Register(new DebugToggle("game.broken", "Broken", "Game", "Throws.", () => false, _ => { })
+        {
+            Unavailable = () => { asked++; throw new InvalidOperationException("boom"); },
+        });
+        scene.Registry.Register(new DebugAction("game.broken_run", "Broken run", "Game", "Throws.", _ => { })
+        {
+            Unavailable = () => throw new InvalidOperationException("boom"),
+        });
+
+        scene.Frame();
+        scene.Frame();
+
+        var broken = scene.Property<bool>("Broken");
+        Assert.False(broken.IsEnabled);
+        Assert.Contains("boom", broken.ErrorMessage);
+        Assert.True(asked > 0);
+        Assert.True(scene.Property<bool>("Flag").TrySetValue(true));
+        Assert.True(scene.Model.Flag);
+    }
+
+    [Fact]
     public void TheButtonOfAnAction_RunsIt()
     {
         var scene = new Scene();

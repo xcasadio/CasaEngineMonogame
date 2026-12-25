@@ -35,6 +35,26 @@ public class DebugToolRegistryTests
         public int Runs;
     }
 
+    [Fact]
+    public void AnAvailabilityThatThrows_IsAReason_LoggedOncePerTool()
+    {
+        var logger = new CapturingLogger();
+        Logs.AddLogger(logger);
+        var registry = new DebugToolRegistry();
+        var tool = new DebugToggle("test.broken", "Broken", "Test", "Throws.", () => false, _ => { })
+        {
+            Unavailable = () => throw new InvalidOperationException("boom"),
+        };
+        registry.Register(tool);
+
+        string first = registry.UnavailableReason(tool);
+        string second = registry.UnavailableReason(tool);
+
+        Assert.Contains("boom", first);
+        Assert.Equal(first, second);
+        Assert.Single(logger.Errors, error => error.Contains("test.broken"));
+    }
+
     private static DebugToggle Toggle(Model model, string id = "test.flag")
         => new(id, "Flag", "Test", "A flag.", () => model.Flag, value => model.Flag = value);
 

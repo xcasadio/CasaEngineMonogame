@@ -178,6 +178,23 @@ public class DebugToolsMenuTests
     }
 
     [Fact]
+    public void AToolOfTheGameWhoseAvailabilityThrows_DoesNotBreakTheMenu()
+    {
+        var scene = new Scene();
+        scene.Game.DebugTools.Register(new DebugToggle("game.broken", "Broken", "Game", "Throws.", () => false, _ => { })
+        {
+            Unavailable = () => throw new InvalidOperationException("boom"),
+        });
+
+        scene.PressMenuKey();
+        scene.Input();
+
+        Assert.True(scene.Game.IsDebugMenuOpen);
+        scene.PressMenuKey();
+        Assert.False(scene.Game.IsDebugMenuOpen);
+    }
+
+    [Fact]
     public void ClosingTheGame_DisposesTheMenu()
     {
         var scene = new Scene();

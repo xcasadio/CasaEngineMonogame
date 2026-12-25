@@ -72,7 +72,7 @@ Not applicable: no asset.
 
 ## Errors
 
-`Register` throws for a duplicate or invalid tool. `TrySet` and `TryRun` return a refusal. An exception of a delegate is caught, logged once per tool identifier and returned as text.
+`Register` throws for a duplicate or invalid tool. `TrySet` and `TryRun` return a refusal. An exception of a delegate is caught, logged once per tool identifier and returned as text. This holds for every delegate of a tool, `Unavailable` and the pending test of an action included: the interfaces ask `UnavailableReason`, so a tool that throws there reads as unavailable with the error as its reason.
 
 ## Extension points
 

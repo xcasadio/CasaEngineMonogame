@@ -231,6 +231,28 @@ public sealed class EditorRemoteDebugCommandsTests : IDisposable
     }
 
     [Fact]
+    public void AToolOfAGameThatThrows_IsListedUnavailable_AndTheOthersStayUsable()
+    {
+        _host.DebugTools.Register(new DebugToggle("game.broken", "Broken", "Game", "Throws.", () => false, _ => { })
+        {
+            Unavailable = () => throw new InvalidOperationException("boom"),
+        });
+        _host.DebugTools.Register(new DebugAction("game.pending", "Pending", "Game", "Throws.", _ => { }, 1,
+            () => throw new InvalidOperationException("bang")));
+
+        var listed = Succeed("debug.list").GetProperty("tools").EnumerateArray()
+            .ToDictionary(tool => tool.GetProperty("id").GetString()!);
+
+        Assert.False(listed["game.broken"].GetProperty("available").GetBoolean());
+        Assert.Contains("boom", listed["game.broken"].GetProperty("reason").GetString());
+        Assert.True(listed["test.flag"].GetProperty("available").GetBoolean());
+
+        var run = Start("debug.run", new { tool = "game.pending" });
+        _control.Pump();
+        Assert.Contains("bang", run.Completion.Result.Error!.Message);
+    }
+
+    [Fact]
     public void WithoutAGame_TheCommandsSayIt()
     {
         _host.DebugTools = null!;

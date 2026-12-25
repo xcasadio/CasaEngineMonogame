@@ -162,6 +162,7 @@ The registry does nothing per frame; a frame of the free camera allocates nothin
 
 ## Common errors
 
+- A delegate of a tool that throws does not stop the game or the editor: the error is logged once per tool; a throwing `Unavailable` makes the tool unavailable, with the error as the reason. Code that shows tools asks `DebugTools.UnavailableReason(tool)`, not `tool.Unavailable`.
 - A second tool with the same identifier: `ArgumentException` naming the identifier.
 - An identifier with a capital or a space: `ArgumentException`.
 
