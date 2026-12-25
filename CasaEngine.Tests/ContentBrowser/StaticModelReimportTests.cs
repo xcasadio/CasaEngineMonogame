@@ -261,6 +261,51 @@ public sealed class StaticModelReimportTests : IDisposable
     }
 
     [Fact]
+    public void Reimport_KeepsTheImageTheAuthorGaveATexture()
+    {
+        string original = Import(new[] { new Part("Body", "Paint", 0.2f, PngA) });
+        var other = new AssetInfo(Guid.NewGuid()) { Name = "other", FileName = "other.png", AssetType = AssetInfo.InferAssetType("other.png") };
+        File.WriteAllBytes(Full("other.png"), Convert.FromBase64String(PngB));
+        EditorAssetCatalogService.Add(other);
+        var wrapper = JObject.Parse(File.ReadAllText(Full("Paint.texture")));
+        wrapper["texture_asset_id"] = other.Id.ToString();
+        File.WriteAllText(Full("Paint.texture"), wrapper.ToString());
+        byte[] retouched = File.ReadAllBytes(Full("Paint.texture"));
+        var wrapperId = AssetCatalog.GetByFileName("Paint.texture")!.Id;
+        Write(original, new[] { new Part("Body", "Paint", 0.9f, PngA) });
+
+        var plan = Plan(original);
+        Apply(plan);
+
+        Assert.Empty(plan.AddedEntries);
+        Assert.Equal(retouched, File.ReadAllBytes(Full("Paint.texture")));
+        Assert.Contains(wrapperId.ToString(), File.ReadAllText(Full("Paint.material")));
+        Assert.Contains(plan.Report.Notes, note => note.Contains("Paint.texture"));
+    }
+
+    [Fact]
+    public void Reimport_OfARetouchedFileAnotherSourceAlsoUses_KeepsItAndMakesNoOther()
+    {
+        string original = Import(new[] { new Part("Body", "Paint", 0.2f, PngA) });
+        var record = Assert.Single(ImportSourceStore.FindRecords(_project, AssetCatalog.GetByFileName("hero.gltf")!.Id));
+        Assert.True(FileReplacement.TryApply(_project, Array.Empty<FileContent>(), Array.Empty<AssetInfo>(), record with { SourceId = Guid.NewGuid() }, out _, out _));
+        File.WriteAllText(Full("Paint.material"), File.ReadAllText(Full("Paint.material")).Replace("\"name\"", "\"note\": 1,\n  \"name\""));
+        File.WriteAllBytes(Full("Paint.png"), Convert.FromBase64String(PngB));
+        byte[] paint = File.ReadAllBytes(Full("Paint.material"));
+        Write(original, new[] { new Part("Body", "Paint", 0.9f, PngA) });
+        File.WriteAllBytes(Path.Combine(_source, "Paint.png"), [.. Convert.FromBase64String(PngA), 0]);
+
+        var plan = Plan(original);
+        Apply(plan);
+
+        Assert.Empty(plan.AddedEntries);
+        Assert.Equal(paint, File.ReadAllBytes(Full("Paint.material")));
+        Assert.Equal(Convert.FromBase64String(PngB), File.ReadAllBytes(Full("Paint.png")));
+        Assert.Contains("Paint.material", plan.Report.Kept);
+        Assert.Contains("Paint.png", plan.Report.Kept);
+    }
+
+    [Fact]
     public void Reimport_OfASourceThatBecameRigged_IsRefused()
     {
         string original = Import(new[] { new Part("Body", "Paint") });

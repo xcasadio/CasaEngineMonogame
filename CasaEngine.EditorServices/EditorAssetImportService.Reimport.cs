@@ -491,19 +491,19 @@ public static partial class EditorAssetImportService
 
                 recordedHash = contentHash;
             }
-            else if (_sharedIds.Contains(image.Id) || untouched && !created)
+            else if (!untouched)
+            {
+                _report.Kept.Add(image.FileName);
+            }
+            else if (_sharedIds.Contains(image.Id) || !created)
             {
                 _claimed.Add(image.Id);
                 return AddImage(sourceName, content, isCube, image);
             }
-            else if (untouched)
+            else
             {
                 Write(path, content);
                 recordedHash = contentHash;
-            }
-            else
-            {
-                _report.Kept.Add(image.FileName);
             }
 
             _products.Add(new ImportSourceProduct(image.Id, ImportedProductRole.Image, sourceName, recordedHash, created));
@@ -512,7 +512,37 @@ public static partial class EditorAssetImportService
                 return image.Id;
             }
 
-            return WrapperOf(image, sourceName);
+            return AuthorWrapper(sourceName) ?? WrapperOf(image, sourceName);
+        }
+
+        // A .texture the author changed to sample an image that is not one of the import: the materials keep using it.
+        private Guid? AuthorWrapper(string sourceName)
+        {
+            var images = (_record?.Products ?? []).Where(product => product.Role == ImportedProductRole.Image)
+                .Select(product => product.AssetId).ToHashSet();
+            foreach (var product in _record?.Products ?? [])
+            {
+                if (product.Role != ImportedProductRole.Texture || product.SourceName != sourceName || _claimed.Contains(product.AssetId)
+                    || AssetCatalog.Get(product.AssetId) is not { } wrapper || !File.Exists(FullPath(wrapper))
+                    || ImportSourceStore.ComputeHash(FullPath(wrapper)) == product.Hash)
+                {
+                    continue;
+                }
+
+                Guid imageId = ImageOfWrapper(wrapper.Id);
+                if (imageId == Guid.Empty || images.Contains(imageId))
+                {
+                    continue;
+                }
+
+                _claimed.Add(wrapper.Id);
+                _products.Add(product);
+                _report.Kept.Add(wrapper.FileName);
+                _report.Notes.Add($"'{wrapper.FileName}' samples another image, chosen by the author: it is kept.");
+                return wrapper.Id;
+            }
+
+            return null;
         }
 
         private ImportSourceProduct? MatchByUse(List<ImportSourceProduct> candidates, List<SourceTexture> uses,
@@ -634,7 +664,7 @@ public static partial class EditorAssetImportService
             }
 
             _products.Add(new ImportSourceProduct(image.Id, ImportedProductRole.Image, sourceName, ImportSourceStore.ComputeHash(path, content), true));
-            return isCube ? image.Id : AddWrapper(image.Id, path, sourceName);
+            return isCube ? image.Id : AuthorWrapper(sourceName) ?? AddWrapper(image.Id, path, sourceName);
         }
 
         private Guid AddWrapper(Guid imageId, string imagePath, string sourceName)
@@ -756,18 +786,18 @@ public static partial class EditorAssetImportService
 
                 recordedHash = ImportSourceStore.ComputeHash(path, content);
             }
-            else if (_sharedIds.Contains(entry.Id) || untouched && !created)
+            else if (!untouched)
+            {
+                _report.Kept.Add(entry.FileName);
+            }
+            else if (_sharedIds.Contains(entry.Id) || !created)
             {
                 return AddMaterial(material, textures, entry);
             }
-            else if (untouched)
+            else
             {
                 Write(path, content);
                 recordedHash = ImportSourceStore.ComputeHash(path, content);
-            }
-            else
-            {
-                _report.Kept.Add(entry.FileName);
             }
 
             _claimed.Add(entry.Id);

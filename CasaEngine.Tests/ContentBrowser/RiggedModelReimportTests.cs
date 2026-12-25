@@ -439,6 +439,54 @@ public sealed class RiggedModelReimportTests : IDisposable
         Assert.Equal(Convert.FromBase64String(PngB), Assert.Single(images).Content.Content.ToArray());
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Reimport_KeepsTheSkeletonTheAuthorGaveTheModel(bool remembered)
+    {
+        string original = Import();
+        Guid skeletonId = GiveAnotherSkeleton();
+        byte[] chosen = File.ReadAllBytes(Full("custom.skeleton"));
+        if (!remembered)
+        {
+            File.Delete(ImportSourceStore.GetPath(_project));
+        }
+
+        Write(original, clips: [("walk", 3f)]);
+
+        var plan = Plan(original);
+        Apply(plan);
+
+        Assert.Equal(skeletonId.ToString(), (string)Json("hero.model")["skeleton_asset_id"]!);
+        Assert.Equal(chosen, File.ReadAllBytes(Full("custom.skeleton")));
+        Assert.Contains(plan.Report.Notes, note => note.Contains("custom.skeleton"));
+    }
+
+    [Fact]
+    public void Reimport_WhenTheSkeletonOfTheAuthorDoesNotFitTheSource_IsRefusedAndNamesIt()
+    {
+        string original = Import();
+        GiveAnotherSkeleton();
+        Write(original, bone: "Hand", clips: [("walk", 1f)]);
+
+        Assert.Null(EditorAssetImportService.PlanRiggedModelReimport(SourceId("hero.gltf"), original, out string? error));
+
+        Assert.Contains("custom.skeleton", error);
+    }
+
+    // A copy of the skeleton of the import, that the author made the model and its clip use (the game wants the same one).
+    private Guid GiveAnotherSkeleton()
+    {
+        var entry = new AssetInfo(Guid.NewGuid()) { Name = "custom", FileName = "custom.skeleton", AssetType = AssetInfo.InferAssetType("custom.skeleton") };
+        var document = Json("hero.skeleton");
+        document["id"] = entry.Id.ToString();
+        File.WriteAllText(Full("custom.skeleton"), document.ToString());
+        EditorAssetCatalogService.Add(entry);
+        Edit("hero.model", model => model["skeleton_asset_id"] = entry.Id.ToString());
+        Edit("hero_walk.skeletonAnim", clip => clip["skeleton_asset_id"] = entry.Id.ToString());
+        return entry.Id;
+    }
+
     // One node that holds a triangle and moves along x.
     private static void WriteCollada(string path, float distance, string? image = null)
     {

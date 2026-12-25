@@ -135,9 +135,17 @@ public static partial class EditorAssetImportService
 
             var skeletonAsset = AnimationAssetDataConverter.CreateSkeletonAsset(_riggedModel.SkeletonDefinition);
             var skeleton = AnimationAssetDataConverter.CreateSkeletonDefinition(skeletonAsset);
-            Guid skeletonId = PlanSkeleton(oldAsset.SkeletonAssetId, skeletonAsset);
+            var chosenSkeleton = SkeletonOfTheAuthor(oldAsset.SkeletonAssetId);
+            Guid skeletonId = PlanSkeleton(oldAsset.SkeletonAssetId, skeletonAsset, chosenSkeleton);
+            string? refusal = chosenSkeleton == null ? null : SkeletonFault(chosenSkeleton, skeleton);
+            if (refusal != null)
+            {
+                RefuseModelImport(_originalPath, [refusal]);
+                error = LastModelImportRefusal;
+                return null;
+            }
 
-            var clipIds = PlanClips(oldAsset, skeletonId, skeleton, out string? refusal);
+            var clipIds = PlanClips(oldAsset, skeletonId, skeleton, out refusal);
             if (refusal != null)
             {
                 RefuseModelImport(_originalPath, [refusal]);
@@ -170,9 +178,51 @@ public static partial class EditorAssetImportService
 
         // ---- skeleton ----
 
-        private Guid PlanSkeleton(Guid oldSkeletonId, SkeletonAsset skeletonAsset)
+        // The skeleton the .model uses when it is not the one of the import: it is the author's link. Without a record, only a
+        // skeleton with the name the import gives is taken for the one of the import.
+        private AssetInfo? SkeletonOfTheAuthor(Guid linkedId)
+        {
+            var linked = AssetCatalog.Get(linkedId);
+            if (linked == null || !File.Exists(FullPath(linked)))
+            {
+                return null;
+            }
+
+            if (_record == null)
+            {
+                return IsNumberedCopy(FullPath(linked), Path.Combine(_directory, _baseName + Constants.FileNameExtensions.Skeleton))
+                    ? null
+                    : linked;
+            }
+
+            var recorded = _record.Products.FirstOrDefault(product => product.Role == ImportedProductRole.Skeleton);
+            return recorded == null || recorded.AssetId == linkedId ? null : linked;
+        }
+
+        // Why the geometry of the source cannot be animated with that skeleton (the rule the game applies at load); null when it can.
+        private string? SkeletonFault(AssetInfo chosen, SkeletonDefinition source)
+        {
+            var asset = new SkeletonAsset();
+            asset.Load(JObject.Parse(File.ReadAllText(FullPath(chosen))));
+            var skeleton = AnimationAssetDataConverter.CreateSkeletonDefinition(asset);
+            bool fits = skeleton.Count == source.Count && Enumerable.Range(0, skeleton.Count).All(index =>
+                skeleton.GetJoint(index).Name == source.GetJoint(index).Name
+                && skeleton.GetJoint(index).IsDeclaredAttachPoint == source.GetJoint(index).IsDeclaredAttachPoint);
+            return fits ? null : $"the model uses the skeleton '{chosen.FileName}', chosen by the author, and its bones are not those of the source";
+        }
+
+        private Guid PlanSkeleton(Guid oldSkeletonId, SkeletonAsset skeletonAsset, AssetInfo? chosen)
         {
             var recorded = _record?.Products.FirstOrDefault(product => product.Role == ImportedProductRole.Skeleton);
+            if (chosen != null)
+            {
+                _report.Notes.Add($"The model uses '{chosen.FileName}', chosen by the author: it is kept and not written.");
+                if (recorded == null)
+                {
+                    return chosen.Id;
+                }
+            }
+
             var entry = AssetCatalog.Get(recorded?.AssetId ?? oldSkeletonId);
             if (entry != null && File.Exists(FullPath(entry)))
             {
@@ -191,7 +241,7 @@ public static partial class EditorAssetImportService
                 skeletonEntry => Serialize(SerializeAsset(skeletonAsset, skeletonEntry.Id, skeletonEntry.Name)));
             _products.Add(new ImportSourceProduct(target.Id, ImportedProductRole.Skeleton, _baseName,
                 ImportSourceStore.ComputeHash(target.FileName, content), created));
-            return target.Id;
+            return chosen?.Id ?? target.Id;
         }
 
         // ---- clips ----
