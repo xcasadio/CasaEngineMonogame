@@ -17,6 +17,7 @@ namespace CasaEngine.Tests.Scene;
 /// The depth range of a camera when it joins a world: the camera keeps the near and far planes it carries when they
 /// are valid, and gets the default 1..1000 otherwise.
 /// </summary>
+[Collection(ProjectEnvironmentCollection.Name)]
 public sealed class CameraDepthRangeTests
 {
     private const int ScreenWidth = 320;
