@@ -264,6 +264,99 @@ public sealed class RefusedModelImportTests : IDisposable
         return path;
     }
 
+    public static TheoryData<string, bool, string> RefusedByTheReader()
+    {
+        var cases = new TheoryData<string, bool, string>();
+        foreach (bool animated in new[] { true, false })
+        {
+            cases.Add("empty image no texture cites", animated, "valid image");
+            cases.Add("invalid image of an extension", animated, "valid image");
+            cases.Add("required extension", animated, "CASA_unknown");
+            cases.Add("dds without fallback", animated, "texture");
+        }
+
+        cases.Add("too many joints", true, "has 128 joints; a skinned model holds at most 127");
+        return cases;
+    }
+
+    [Theory]
+    [MemberData(nameof(RefusedByTheReader))]
+    public void Import_OfAFileTheReaderRefuses_LeavesNothingAndShowsWhy(string refusal, bool animated, string reason)
+    {
+        string gltf = WriteRefusedByTheReader(refusal, animated);
+
+        Assert.False(_service.TryImportOperation(new[] { gltf }, _project, out _));
+
+        Assert.Empty(ProjectFiles());
+        Assert.Empty(AssetCatalog.AssetInfos);
+        string error = Assert.Single(_errors);
+        Assert.StartsWith("'hero.gltf' is not imported: ", error);
+        Assert.Contains(reason, error);
+    }
+
+    [Fact]
+    public void Import_OfAGlbCutShort_LeavesNothingAndShowsWhy()
+    {
+        string glb = Path.Combine(_source, "hero.glb");
+        File.WriteAllBytes(glb, new byte[] { 0x67, 0x6C, 0x54, 0x46, 2, 0, 0, 0, 99, 0, 0, 0 });
+
+        Assert.False(_service.TryImportOperation(new[] { glb }, _project, out _));
+
+        Assert.Empty(ProjectFiles());
+        Assert.StartsWith("'hero.glb' is not imported: ", Assert.Single(_errors));
+    }
+
+    private string WriteRefusedByTheReader(string refusal, bool animated)
+    {
+        string gltf = WriteGltf("hero.gltf", uri: null, binLength: null, citesImage: false, animated: animated);
+        var json = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(gltf));
+        var primitive = json["meshes"]![0]!["primitives"]![0]!;
+        switch (refusal)
+        {
+            case "empty image no texture cites":
+            case "invalid image of an extension":
+                File.WriteAllBytes(Path.Combine(_source, "unused.png"),
+                    refusal.StartsWith("empty", StringComparison.Ordinal) ? Array.Empty<byte>() : new byte[] { 1, 2, 3, 4 });
+                File.WriteAllBytes(Path.Combine(_source, "skin.png"), Png);
+                json["images"] = Newtonsoft.Json.Linq.JArray.Parse("[{\"uri\":\"skin.png\"},{\"uri\":\"unused.png\"}]");
+                if (refusal.StartsWith("invalid", StringComparison.Ordinal))
+                {
+                    json["textures"] = Newtonsoft.Json.Linq.JArray.Parse(
+                        "[{\"source\":0,\"extensions\":{\"EXT_texture_webp\":{\"source\":1}}}]");
+                    json["extensionsUsed"] = new Newtonsoft.Json.Linq.JArray("EXT_texture_webp");
+                }
+
+                break;
+            case "required extension":
+                json["extensionsUsed"] = new Newtonsoft.Json.Linq.JArray("CASA_unknown");
+                json["extensionsRequired"] = new Newtonsoft.Json.Linq.JArray("CASA_unknown");
+                break;
+            case "dds without fallback":
+                File.WriteAllBytes(Path.Combine(_source, "skin.dds"), "DDS "u8.ToArray().Concat(new byte[124]).ToArray());
+                json["images"] = Newtonsoft.Json.Linq.JArray.Parse("[{\"uri\":\"skin.dds\"}]");
+                json["textures"] = Newtonsoft.Json.Linq.JArray.Parse("[{\"extensions\":{\"MSFT_texture_dds\":{\"source\":0}}}]");
+                json["extensionsUsed"] = new Newtonsoft.Json.Linq.JArray("MSFT_texture_dds");
+                json["materials"] = Newtonsoft.Json.Linq.JArray.Parse("[{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}}}]");
+                primitive["material"] = 0;
+                break;
+            default:
+                var nodes = (Newtonsoft.Json.Linq.JArray)json["nodes"]!;
+                var joints = new Newtonsoft.Json.Linq.JArray();
+                for (int i = 0; i < 128; i++)
+                {
+                    joints.Add(nodes.Count);
+                    nodes.Add(new Newtonsoft.Json.Linq.JObject { ["name"] = "J" + i });
+                }
+
+                json["skins"] = new Newtonsoft.Json.Linq.JArray(new Newtonsoft.Json.Linq.JObject { ["joints"] = joints });
+                nodes[0]!["skin"] = 0;
+                break;
+        }
+
+        File.WriteAllText(gltf, json.ToString());
+        return gltf;
+    }
+
     private IEnumerable<string> ProjectFiles()
         => Directory.GetFiles(_project, "*", SearchOption.AllDirectories).Where(path => !path.Contains(".editor-trash")
             && !path.EndsWith("AssetInfos.json", StringComparison.OrdinalIgnoreCase));
