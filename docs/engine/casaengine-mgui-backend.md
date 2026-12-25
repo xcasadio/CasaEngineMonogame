@@ -1,7 +1,7 @@
 # CasaEngine MGUI backend
 
 > **Status:** Implemented
-> **Verified against:** `6ca39ee7d`
+> **Verified against:** `6ca39ee7d`; the warning of an image that does not load against `c9cd00865` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How the engine and the editor boot MGUI through the CasaEngine-owned MonoGame backend (`CasaDesktopRuntime`, `CasaDrawTransaction`, clip and surface adapters) and what the text and desktop frame allocate.
 > **Code:** `CasaEngine/Framework/UI/Backend/MonoGame/`, `CasaEngine/Framework/UI/UIRoot.cs`, `CasaEngine/Framework/UI/ViewRenderHost.cs`, `CasaEngine/Framework/UI/UIWorldProjection.cs`
@@ -76,6 +76,10 @@ if (camera != null && UIWorldProjection.TryProject(camera, Window.Desktop.ValidS
 - It holds in every virtual resolution mode: the desktop has the size of the target the view is drawn into.
 - It answers false for a point behind the camera or outside its near and far planes, and allocates nothing.
 - `UIRoot.View` is the render view of a root the game created for a view, null otherwise. A view may change camera: read `View.Camera` when projecting.
+
+## Images that do not load
+
+`CasaUIAssetProvider` never throws from `TryLoadImage`, `TryLoadTexture` or `TryResolveImage`: the image is missing and one warning per name gives the cause, until the provider is attached to another asset manager or releases its assets.
 
 ## Build and test commands
 
