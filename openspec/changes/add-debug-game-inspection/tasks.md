@@ -46,7 +46,8 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 
 - [ ] 🧪 4.1 Ajouter `inspect.overlay` (S ; D6). Test rouge : `EntityOverlayTests.cs` : saut puis sol, entité sans contrôleur, entité détruite, zéro octet éteint. Docs : guide. Commit : `feat(debug): show the state of an entity above it`
   - Fait : `EntityOverlay`, choix partagé entre le menu et le panneau, guide, `EntityOverlayTests` verts. **Manque** : la lecture du texte à l'écran (avec 6.1).
-- [ ] ⏳ 4.2 Ajouter `inspect.coroutines` et `inspect.cutscene` (S ; D6). Test rouge : `ScriptReadoutTests.cs` : attente décrite, liste vide, cutscene en cours et finie, aucun calcul sans lecture. Docs : guide. Commit : `feat(debug): list the running coroutines and cutscene`
+- [x] ✅ 4.2 Ajouter `inspect.coroutines` et `inspect.cutscene` (S ; D6). Test rouge : `ScriptReadoutTests.cs` : attente décrite, liste vide, cutscene en cours et finie, aucun calcul sans lecture. Docs : guide. Commit : `feat(debug): list the running coroutines and cutscene`
+  - Fait : `ScriptReadouts`, guide ; `ScriptReadoutTests` verts.
 
 ## 5. Interface
 

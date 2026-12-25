@@ -46,6 +46,8 @@ internal static class BuiltInDebugTools
         game.EntityOverlay = new EntityOverlay(game);
         game.EntityOverlay.Register(registry);
 
+        new ScriptReadouts(() => game.GameManager?.CurrentWorld, () => game.RealTotalTime.TotalSeconds).Register(registry);
+
         game.Measurement = new MeasurementTools(game);
         game.Measurement.Register(registry);
 
