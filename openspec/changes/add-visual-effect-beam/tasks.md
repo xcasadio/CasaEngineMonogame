@@ -13,7 +13,7 @@ Chaque tâche est un commit, avec ses tests. Builds : `CasaEngine.MonoGame.sln` 
 
 ## 2. Éditeur, démo et documentation
 
-- [ ] ⏳ 2.1 Partager les éditeurs de courbe et de dégradé de l'inspecteur de particules, sans changer leur comportement. Validation : tests existants de l'inspecteur de particules verts sans modification.
+- [x] ✅ 2.1 Partager les éditeurs de courbe et de dégradé de l'inspecteur de particules, sans changer leur comportement. Validation : tests existants de l'inspecteur de particules verts sans modification. Résultat : 2026-12-25, 118 tests des inspecteurs de particules et d'effet et de leur timeline, sans en modifier aucun ; classe `CurveAndGradientEditors`.
 - [ ] ⏳ 2.2 Ajouter le `beam` et `random_seed` à l'inspecteur d'effet, à la liste des éléments et à l'aperçu : rôles des deux bouts, cadrage, graine du fichier dans l'aperçu d'effet et dans celui de cutscene. Validation : tests d'ajout, de modification, d'annulation et de sauvegarde de chaque réglage, aperçus relancés identiques avec une graine au-delà de 2^24, capture de fenêtre par handle.
 - [ ] ⏳ 2.3 Ajouter dix éclairs qui se dessinent depuis le ciel et l'arc entre deux mains à `EffectAssetDemo`, avec leurs assets. Validation : démo lancée et capturée. Reste 🧪 jusqu'à la recette de l'auteur.
 - [ ] ⏳ 2.4 Mettre à jour les documents de « Documentation Impact ». Validation : contrôles de `Tools/check-docs.sh` et `openspec validate add-visual-effect-beam --strict`.
