@@ -1002,6 +1002,7 @@ public partial class CasaEngineGame : Game, IObservableUpdate
 
             // Fire MGUI PreviewUpdate so all ViewRenderHost instances refresh their input state.
             PreviewUpdate?.Invoke(this, gameTime.TotalGameTime);
+            UpdateDebugMenu(realTime);
 
             // Update all per-view UI runtimes BEFORE gameplay so the UI has first-chance input.
             // Snapshot Views so that a demo change (ViewManager.Clear inside a button callback)
@@ -1233,6 +1234,8 @@ public partial class CasaEngineGame : Game, IObservableUpdate
                     _windowUISurface.Apply(GraphicsDevice);
                     _windowUI.Draw();
                 }
+
+                DrawDebugMenu();
             }
         }
         catch (Exception e)
@@ -1352,6 +1355,7 @@ public partial class CasaEngineGame : Game, IObservableUpdate
     protected override void UnloadContent()
     {
         EndGame();
+        DisposeDebugMenu();
         StopPlugins();
         base.UnloadContent();
     }

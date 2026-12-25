@@ -1,0 +1,165 @@
+using CasaEngine.Framework.Application;
+using MGUI.Core.UI;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
+
+namespace CasaEngine.Framework.DebugTools.Internal;
+
+/// <summary>
+/// The in-game menu of a game run alone: <see cref="DebugToolRegistry.MenuKey"/> opens and closes a window that shows the
+/// <see cref="DebugToolsPanel"/>, drawn over everything. While open it takes the keyboard, and the mouse over it.
+/// </summary>
+internal sealed class DebugToolsMenu : IDisposable
+{
+    private const int Margin = 20;
+    private const int Width = 420;
+    private const int MaximumHeight = 560;
+
+    private readonly CasaEngineGame _game;
+    private readonly Func<IDebugMenuHost> _createHost;
+
+    // Created at the first opening, and kept.
+    private IDebugMenuHost _host;
+    private MGWindow _window;
+    private DebugToolsPanel _panel;
+    private bool _wasKeyDown;
+    private bool _wasMousePressed;
+    private bool _isGestureOnMenu;
+
+    public DebugToolsMenu(CasaEngineGame game, Func<IDebugMenuHost> createHost)
+    {
+        _game = game;
+        _createHost = createHost;
+    }
+
+    public bool IsOpen { get; private set; }
+
+    /// <summary>
+    /// The real devices of this frame: follows the menu key, and says what the menu takes. The frame that opens the menu still
+    /// belongs to the game.
+    /// </summary>
+    public DebugInputCapture UpdateInput(in KeyboardState keyboard, in MouseState mouse)
+    {
+        var tools = _game.DebugTools;
+        bool isEnabled = tools.IsEnabled && !_game.ExecutionPolicy.UseExternalViewManagement;
+
+        // Closed by its own button.
+        if (IsOpen && !_host.Desktop.Windows.Contains(_window))
+        {
+            IsOpen = false;
+            _window = null;
+        }
+
+        var capture = IsOpen && isEnabled ? Capture(mouse) : DebugInputCapture.None;
+        bool isKeyDown = isEnabled && keyboard.IsKeyDown(tools.MenuKey);
+        if (!isEnabled)
+        {
+            Close();
+        }
+        else if (isKeyDown && !_wasKeyDown)
+        {
+            if (IsOpen)
+            {
+                Close();
+            }
+            else
+            {
+                Open();
+            }
+        }
+
+        _wasKeyDown = isKeyDown;
+        return capture;
+    }
+
+    /// <summary>In real time, paused or not.</summary>
+    public void Update(GameTime gameTime)
+    {
+        if (IsOpen)
+        {
+            _panel.Update();
+            _host.Update(gameTime);
+        }
+    }
+
+    public void Draw()
+    {
+        if (IsOpen)
+        {
+            _host.Draw();
+        }
+    }
+
+    public void Dispose()
+    {
+        Close();
+        _host?.Dispose();
+        _host = null;
+    }
+
+    private DebugInputCapture Capture(in MouseState mouse)
+    {
+        bool isOver = Covers(_window, mouse.Position);
+        bool isPressed = mouse.LeftButton == ButtonState.Pressed || mouse.RightButton == ButtonState.Pressed
+            || mouse.MiddleButton == ButtonState.Pressed;
+
+        // A gesture keeps the side it started on.
+        if (isPressed && !_wasMousePressed)
+        {
+            _isGestureOnMenu = isOver;
+        }
+
+        _wasMousePressed = isPressed;
+        return (isPressed ? _isGestureOnMenu : isOver)
+            ? DebugInputCapture.Keyboard | DebugInputCapture.Mouse
+            : DebugInputCapture.Keyboard;
+    }
+
+    // The drop-down of a choice is a window nested in the menu, which may go beyond it.
+    private static bool Covers(MGWindow window, Point position)
+    {
+        if (window.LayoutBounds.Contains(position))
+        {
+            return true;
+        }
+
+        var nested = window.NestedWindows;
+        for (int i = 0; i < nested.Count; i++)
+        {
+            if (Covers(nested[i], position))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void Open()
+    {
+        _host ??= _createHost();
+        if (_window == null)
+        {
+            int height = Math.Min(MaximumHeight, _game.ScreenSizeHeight - 2 * Margin);
+            _window = new MGWindow(_host.Desktop, Margin, Margin, Width, Math.Max(height, 100)) { TitleText = "Debug tools" };
+            _panel = new DebugToolsPanel(_window, _game.DebugTools);
+            _window.SetContent(_panel.Root);
+        }
+
+        _panel.Update();
+        _host.Desktop.Windows.Add(_window);
+        _wasMousePressed = false;
+        IsOpen = true;
+    }
+
+    private void Close()
+    {
+        if (!IsOpen)
+        {
+            return;
+        }
+
+        IsOpen = false;
+        _host.Desktop.Windows.Remove(_window);
+    }
+}

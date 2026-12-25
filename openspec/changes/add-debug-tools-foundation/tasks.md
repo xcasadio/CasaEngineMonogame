@@ -55,7 +55,8 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 
 ## 4. Menu en jeu
 
-- [ ] ⏳ 4.1 Ajouter `DebugToolsPanel`, `DebugToolsMenu`, la touche `F10` et l'activation du launcher par `CASAENGINE_DEBUG_TOOLS` (M ; D7, D11). Dépend de 2.4. Test rouge : `DebugToolsPanelTests.cs` sur un bureau MGUI sans fenêtre (six types, recherche, outil ajouté et retiré, valeur changée ailleurs, refus affiché) et `DebugToolsMenuTests.cs` (éteint : aucune touche ; interface de fenêtre du jeu présente ; fermeture). Docs : guide `debug-tools.md` du moteur, capture. Contrôle visuel par l'auteur (V2). Commit : `feat(debug): add the in-game menu of the debug tools`
+- [ ] 🧪 4.1 Ajouter `DebugToolsPanel`, `DebugToolsMenu`, la touche `F10` et l'activation du launcher par `CASAENGINE_DEBUG_TOOLS` (M ; D7, D11). Dépend de 2.4. Test rouge : `DebugToolsPanelTests.cs` sur un bureau MGUI sans fenêtre (six types, recherche, outil ajouté et retiré, valeur changée ailleurs, refus affiché) et `DebugToolsMenuTests.cs` (éteint : aucune touche ; interface de fenêtre du jeu présente ; fermeture). Docs : guide `debug-tools.md` du moteur, capture. Contrôle visuel par l'auteur (V2). Commit : `feat(debug): add the in-game menu of the debug tools`
+  - Fait le 2026-12-25 : les deux solutions et `CasaEngine` sans les outils compilent ; 7293 tests non graphiques ciblés verts ; rouge montré par mutation pour le menu non relié et pour la caméra non filtrée (les tests du panneau et du menu, écrits avant leurs types, n'ont pas été vus rouges). Reste : capture du guide (le menu ne s'ouvre qu'au clavier) et V2 par l'auteur.
 
 ## 5. Éditeur et accès distant
 

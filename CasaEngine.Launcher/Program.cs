@@ -31,6 +31,12 @@ public static class Program
         runtimeContext.LaunchArguments = args[1..];
 
         using var game = new CasaEngineGame(projectFileName, runtimeContext: runtimeContext);
+        // The debug tools are off unless the environment asks for them; a build without them writes a warning.
+        if (Environment.GetEnvironmentVariable("CASAENGINE_DEBUG_TOOLS") == "1")
+        {
+            game.DebugTools.IsEnabled = true;
+        }
+
 #if !FINAL
         // Set here so that the positional reading of CasaEngineGame never takes a game argument for the content folder.
         game.ContentPath = Path.Combine(AppContext.BaseDirectory, "Content");

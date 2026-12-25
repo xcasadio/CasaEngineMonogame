@@ -1,10 +1,10 @@
 # Debug tools
 
 > **Status:** Partial
-> **Verified against:** `19e4b7d05`
+> **Verified against:** `ae728c0bf`
 > **Verification:** code, build, tests, manual check missing
-> **Summary:** The debug tool registry of a game: what a tool is, how a game adds its own, and how a build leaves the tools out. Built-in tools for the physics volumes, time and the free camera; no menu, panel or remote command yet.
-> **Code:** `CasaEngine/Framework/DebugTools/` (`DebugToolRegistry`, `DebugTool` and its six kinds), `CasaEngine/Framework/Application/CasaEngineGame.DebugTools.cs`, `CasaEngine/Framework/DebugTools/Internal/FreeCamera.cs`, `Directory.Build.props`
+> **Summary:** The debug tool registry of a game: what a tool is, how a game adds its own, and how a build leaves the tools out. Built-in tools for the physics volumes, time and the free camera, and an in-game menu; no editor panel or remote command yet.
+> **Code:** `CasaEngine/Framework/DebugTools/` (`DebugToolRegistry`, `DebugTool` and its six kinds), `CasaEngine/Framework/Application/CasaEngineGame.DebugTools.cs`, `CasaEngine/Framework/DebugTools/Internal/FreeCamera.cs`, `CasaEngine/Framework/DebugTools/Internal/DebugToolsMenu.cs`, `CasaEngine/Framework/DebugTools/Internal/DebugToolsPanel.cs`, `CasaEngine.Launcher/Program.cs`, `Directory.Build.props`
 
 ## Objective
 
@@ -37,6 +37,16 @@ Give a game one place to declare what it lets a developer change or read while i
   While paused the game gets no new input, its interface is still ([input.md](input.md)) and its sound is silent, after a step too ([audio.md](audio.md)); the previews of the editor still play. A slowed game keeps the sound at its normal speed.
 - `physics.debug_draw`: the physics debug view (`PhysicsDebugViewRendererComponent.DisplayPhysics`), off by default in a game; the editor turns it on. Unavailable before the game is initialized.
 
+## In-game menu
+
+In a game run alone, `F10` opens and closes a window listing every tool of the registry, those a game adds too. The editor never opens it.
+
+- Turn the tools on first: `game.DebugTools.IsEnabled = true`, or start `CasaEngine.Launcher` with the environment variable `CASAENGINE_DEBUG_TOOLS` set to `1`. Another key: `DebugTools.MenuKey`.
+- The tools are listed under their category, one row per tool: a box for a toggle, a field for a number or a vector, a list for a choice, a text for a readout, a `Run` button for an action (it runs it once). The field above keeps the tools whose identifier or title contains the text.
+- A row is disabled and says why while its tool is unavailable; a refused value is shown in its row.
+- While it is open, the keyboard is the menu's. The mouse is the menu's over it, or for a gesture that started on it; elsewhere it stays with the game, or with the free camera when that one is on. The gamepad stays with the game. The game still sees the key press that opens the menu.
+- The menu works while the game is paused or slowed. To fly the free camera by the keyboard, turn it on, then close the menu.
+
 ## Free camera
 
 Draws the game from a camera of its own, to look at a scene from anywhere while it runs, is paused or is slowed. Only the picture moves: the camera the game reads, its screen to world conversions and the camera occluders stay those of the game ([ADR-0490](../decisions/0490-a-debug-camera-changes-the-viewpoint-of-the-picture-only.md)). Under the editor the tools are unavailable while nothing is played.
@@ -56,7 +66,7 @@ Draws the game from a camera of its own, to look at a scene from anywhere while 
 - The projection stays the one of the game: a 2D scene pans but does not zoom. In a scene whose unit is a pixel, raise `camera.speed`.
 - A view drawn on demand is drawn again when the camera moves.
 
-There is no key to turn it on: it is reached through the registry only, as long as the menu and the panel are not built.
+There is no key to turn it on: tick `Free camera` in the in-game menu, or use the registry.
 
 ```csharp
 game.DebugTools.TryFind("camera.free", out var free);
@@ -69,8 +79,9 @@ Not applicable: the registry exists on every `CasaEngineGame`.
 
 ## Configuration
 
-- `DebugTools.IsEnabled`: false by default. Nothing reads it yet: no menu opens.
-- `DebugTools.MenuKey`: `F10` by default. Nothing reads it yet.
+- `DebugTools.IsEnabled`: false by default. While false, no key is answered and no menu is created.
+- `DebugTools.MenuKey`: `F10` by default.
+- `CASAENGINE_DEBUG_TOOLS=1`: `CasaEngine.Launcher` turns the tools on. Read by the launcher only.
 - MSBuild property `CasaEngineDebugTools`, `true` by default. With `-p:CasaEngineDebugTools=false`, `IsAvailable` is false, `Register` and `IsEnabled = true` do nothing, and the first such request writes one warning. The public types stay, so a game assembly built with the tools still loads. The property must be global (on the command line): it has to reach `CasaEngine.csproj`, which other projects build by reference.
 
 ## Required components
@@ -79,7 +90,7 @@ Not applicable: no component.
 
 ## Visible lifecycle
 
-Not applicable: nothing is shown yet.
+The menu is created at its first opening and kept until the game closes.
 
 ## C# usage
 
@@ -106,9 +117,11 @@ if (game.DebugTools.TryFind("test.speed", out var tool))
 
 `FreeCameraTests` (ran): the start from the game viewpoint, the game camera left unchanged, pause and slow motion, the next world, the vertical of a Z-up world, the input the game sees. The gestures were not tried on screen.
 
+`DebugToolsPanelTests` and `DebugToolsMenuTests` (ran, without a window): one row per kind, the search, tools added and removed, refusals, the menu key, what the menu takes from the game and its closing.
+
 ## Editor integration
 
-The editor play mode opens and closes the session scope, through `CasaEngineGame.BeginGameSession` and the end of the session. The editor shows no tool yet.
+The editor play mode opens and closes the session scope, through `CasaEngineGame.BeginGameSession` and the end of the session. The editor shows no tool yet, and the in-game menu does not open under it.
 
 ## Constraints
 
@@ -117,7 +130,8 @@ The editor play mode opens and closes the session scope, through `CasaEngineGame
 
 ## Limitations
 
-- No in-game menu, editor panel or remote command yet (change `add-debug-tools-foundation`).
+- No editor panel or remote command yet (change `add-debug-tools-foundation`).
+- The in-game menu was not looked at on screen: its look, its drop-down list and the typing in its fields are checked by tests without a window only.
 - A play session of the editor does not turn `physics.debug_draw` off when it starts: the volumes stay visible in play mode until a tool or the game turns them off.
 
 ## Performance

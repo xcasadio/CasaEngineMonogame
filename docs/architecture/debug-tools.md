@@ -1,10 +1,10 @@
 # Debug tools architecture
 
 > **Status:** Partial
-> **Verified against:** `19e4b7d05`
+> **Verified against:** `ae728c0bf`
 > **Verification:** code, build, tests, manual check missing
-> **Summary:** How the debug tool registry of a game is built: ownership, the single write path, the session scope, the free camera and the build without tools.
-> **Code:** `CasaEngine/Framework/DebugTools/`, `CasaEngine/Framework/Application/CasaEngineGame.DebugTools.cs`, `CasaEngine/Framework/Application/GameSession.cs`, `Directory.Build.props`, `CasaEngine/CasaEngine.csproj`
+> **Summary:** How the debug tool registry of a game is built: ownership, the single write path, the session scope, the free camera, the in-game menu and the build without tools.
+> **Code:** `CasaEngine/Framework/DebugTools/`, `CasaEngine/Framework/Application/CasaEngineGame.DebugTools.cs`, `CasaEngine/Framework/Application/GameSession.cs`, `CasaEngine/Framework/Input/InputComponent.cs`, `Directory.Build.props`, `CasaEngine/CasaEngine.csproj`
 
 ## Solutions and projects
 
@@ -34,12 +34,17 @@ The registry lives as long as its game. `BeginGameSession` calls `BeginSession`,
 
 ## Update and render order
 
-The registry has no update and draws nothing. The free camera (`Internal/FreeCamera.cs`, made with the registry and held by the game) runs at two points of `CasaEngineGame.Update`:
+The registry has no update and draws nothing. The free camera (`Internal/FreeCamera.cs`, made with the registry and held by the game) and the in-game menu (`Internal/DebugToolsMenu.cs`, made at the first input read with the tools on, outside the editor) run at these points of `CasaEngineGame.Update`:
 
-1. after the simulation clock, before any view interface updates, `UpdateDebugInputCapture` sets `DebugInputCapture` (keyboard and mouse while the camera is on);
-2. in `InputComponent.Update`, after the routing and before the managers, `UpdateDebugTools` gives it the devices as read, and `SimulationClock.RealElapsedSeconds`. It moves with `ViewportCameraNavigation`, then sets `RenderView.ViewpointOverride` on the active view among `GameManager.GameViews`, clears it on the view it left and calls `Invalidate` when it changed.
+1. after the simulation clock, before any view interface updates, `UpdateDebugInputCapture` sets `DebugInputCapture`: what the menu took at its last reading of the devices, plus keyboard and mouse while the camera is on;
+2. after the view interfaces were given the chance to read the input, `UpdateDebugMenu` updates the menu in real time;
+3. in `InputComponent.Update`, after the routing and before the managers, `UpdateDebugTools` first gives the devices as read to the menu (its key, what it takes), then to the camera without what the menu takes, with `SimulationClock.RealElapsedSeconds`. The camera moves with `ViewportCameraNavigation`, then sets `RenderView.ViewpointOverride` on the active view among `GameManager.GameViews`, clears it on the view it left and calls `Invalidate` when it changed.
 
 `InputRouter` may give the input of a view of the editor: the camera then ignores it. A write of the registry applies at once, without waiting for a frame. `GameSession.End` calls `ResetFreeCamera` after `EndSession`.
+
+The menu is drawn after the window interface, by its own `UIRoot` over the whole window (`UIRootMenuHost`, behind `IDebugMenuHost` so that tests give a desktop without a window). That surface is not a surface of the game: it keeps the real input and the real time. `DebugToolsPanel` is its content, built from the registry only: one `MGInspector`, rebuilt when `Version` or the search changes, its values refreshed each frame.
+
+The view interfaces of the game read `DebugInputCapture` before the menu reads the devices: what the menu takes reaches them one frame later.
 
 ## Data flows
 
@@ -75,7 +80,7 @@ Not applicable: no asset.
 
 ## Performance constraints
 
-The registry runs nothing per frame. A frame of the free camera allocates nothing.
+The registry runs nothing per frame. A frame of the free camera allocates nothing. The open menu refreshes its values each frame and was not measured.
 
 ## Patterns in use
 

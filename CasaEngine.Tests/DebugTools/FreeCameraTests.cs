@@ -2,10 +2,14 @@ using CasaEngine.Engine.Input.Providers;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.DebugTools;
+using CasaEngine.Framework.DebugTools.Internal;
 using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Tests.Application;
+using CasaEngine.Tests.UI;
+using MGUI.Core.UI;
+using MGUI.Core.UI.Inspector;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using Xunit;
@@ -33,12 +37,14 @@ public class FreeCameraTests
     private sealed class Scene
     {
         private readonly RenderView _hostView = HeadlessGameRig.NewView("Host");
+        private readonly bool _isGameAlone;
         private TimeSpan _total;
 
-        public Scene()
+        public Scene(bool isGameAlone = false)
         {
-            // The loop of the editor policy updates the components of the list itself.
-            Rig = new HeadlessGameRig(GameplayExecutionPolicies.EditorFullGame);
+            // The loop of the editor policy updates the components of the list itself; for a game run alone, Frame does it.
+            _isGameAlone = isGameAlone;
+            Rig = new HeadlessGameRig(isGameAlone ? GameplayExecutionPolicies.Runtime : GameplayExecutionPolicies.EditorFullGame);
             Input = new InputComponent(Rig.Game);
             Input.SetProviders(Devices, Devices, Devices);
             Rig.Set(typeof(CasaEngineGame), "<InputComponent>k__BackingField", Input);
@@ -72,7 +78,12 @@ public class FreeCameraTests
         {
             var elapsed = TimeSpan.FromMilliseconds(milliseconds);
             _total += elapsed;
-            Rig.Update(new GameTime(_total, elapsed));
+            var time = new GameTime(_total, elapsed);
+            Rig.Update(time);
+            if (_isGameAlone)
+            {
+                Input.Update(time);
+            }
         }
 
         public void StartSession()
@@ -335,6 +346,60 @@ public class FreeCameraTests
     }
 
     [Fact]
+    public void WithTheMenuOpen_TheCameraGetsNoKey_AndTheMouseOnlyOutsideIt()
+    {
+        var scene = new Scene(isGameAlone: true);
+        scene.Tools.IsEnabled = true;
+        scene.Rig.Game.CreateDebugMenuHost = () => new DebugToolsMenuTests.Host();
+        scene.Load(Scene.NewWorld("First", string.Empty));
+        scene.TurnOn();
+        scene.Devices.Down = [Keys.F10];
+        scene.Frame();
+        scene.Devices.Down = [];
+        scene.Devices.Mouse = Mouse(x: 600, y: 340);
+        scene.Frame();
+        Assert.True(scene.Rig.Game.IsDebugMenuOpen);
+        var position = scene.Position;
+        float yaw = scene.Number("camera.yaw");
+
+        Fly(scene, 3);
+        AssertNear(position, scene.Position);
+
+        // Beside the menu, the mouse still looks around.
+        scene.Devices.Mouse = Mouse(x: 600, y: 340, right: true);
+        scene.Frame();
+        scene.Devices.Mouse = Mouse(x: 620, y: 340, right: true);
+        scene.Frame();
+        Assert.NotEqual(yaw, scene.Number("camera.yaw"));
+        scene.Devices.Mouse = Mouse(x: 620, y: 340);
+        scene.Frame();
+        position = scene.Position;
+
+        // Over it, the wheel is the menu's.
+        scene.Devices.Mouse = Mouse(x: 40, y: 40);
+        scene.Frame();
+        scene.Devices.Mouse = Mouse(x: 40, y: 40, wheel: 120);
+        scene.Frame();
+        scene.Frame();
+        AssertNear(position, scene.Position);
+    }
+
+    [Fact]
+    public void TheMenu_TurnsTheCameraOnByItsRow()
+    {
+        var scene = InSession();
+        var (desktop, _) = HeadlessUiTestHarness.NewDesktop(800, 600);
+        var panel = new DebugToolsPanel(new MGWindow(desktop, 0, 0, 500, 560), scene.Tools);
+        panel.Update();
+        var row = (IInspectorProperty<bool>)panel.Inspector.VisibleNodes.Single(node => node.DisplayName == "Free camera").Property;
+
+        Assert.True(row.TrySetValue(true));
+        scene.Frame();
+
+        Assert.NotNull(scene.View.ViewpointOverride);
+    }
+
+    [Fact]
     public void TheNextWorld_IsSeenFromTheSamePlace()
     {
         var scene = InSession();
@@ -465,7 +530,7 @@ public class FreeCameraTests
         scene.Devices.Mouse = Mouse();
     }
 
-    private static MouseState Mouse(int x = 0, int y = 0, bool right = false)
-        => new(x, y, 0, ButtonState.Released, ButtonState.Released, right ? ButtonState.Pressed : ButtonState.Released,
+    private static MouseState Mouse(int x = 0, int y = 0, bool right = false, int wheel = 0)
+        => new(x, y, wheel, ButtonState.Released, ButtonState.Released, right ? ButtonState.Pressed : ButtonState.Released,
             ButtonState.Released, ButtonState.Released);
 }

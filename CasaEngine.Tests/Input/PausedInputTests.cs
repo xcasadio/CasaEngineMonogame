@@ -3,6 +3,7 @@ using CasaEngine.Engine.Input.Providers;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.DebugTools;
 using CasaEngine.Framework.Input;
+using CasaEngine.Tests.DebugTools;
 using CasaEngine.Tests.Application;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
@@ -84,6 +85,29 @@ public class PausedInputTests
         rig.Clock.Resume();
 
         Assert.Equal([0.5f, 0f, 0.5f], output);
+    }
+
+    [Fact]
+    public void TheMenuOfTheTools_OpensFromTheRealKeyboardAndThenTakesIt()
+    {
+        var rig = new Rig();
+        rig.Game.DebugTools.IsEnabled = true;
+        rig.Game.CreateDebugMenuHost = () => new DebugToolsMenuTests.Host();
+
+        rig.Devices.Down = [Keys.F10];
+        rig.Frame();
+        Assert.True(rig.Game.IsDebugMenuOpen);
+        Assert.True(rig.Input.KeyboardManager.IsKeyJustPressed(Keys.F10));
+
+        rig.Devices.Down = [Keys.A];
+        rig.Frame();
+        Assert.False(rig.Input.KeyboardManager.IsKeyPressed(Keys.A));
+
+        // Read on the real keyboard: the key closes the menu that holds it, paused too.
+        rig.Clock.Pause();
+        rig.Devices.Down = [Keys.F10];
+        rig.Frame();
+        Assert.False(rig.Game.IsDebugMenuOpen);
     }
 
     [Fact]
