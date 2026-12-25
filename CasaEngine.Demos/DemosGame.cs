@@ -270,6 +270,8 @@ public class DemosGame : CasaEngineGame
         AddDemo(new CameraShakeDemo(), ThemeCutscenes);
         // Registered last for the same reason; the main screen shows it in its theme.
         AddDemo(new ScreenTransitionDemo(), ThemeRendering);
+        // Registered last for the same reason; the main screen shows it in its theme.
+        AddDemo(new DebugToolsDemo(), ThemeGameplay);
 
         _mainMenuEntries = new MainMenuScreen.Entry[_demos.Count];
         for (int i = 0; i < _demos.Count; i++)
@@ -753,11 +755,19 @@ public class DemosGame : CasaEngineGame
         ReadMenuInput();
         ApplyWorldRequests();
 
-        _currentDemo?.Update(gameTime);
+        // A demo is game logic too: it does not run while the debug tools hold the simulation (ADR-0486). Read before the update.
+        bool isHalted = SimulationClock.IsNextFrameHalted;
+        if (!isHalted)
+        {
+            _currentDemo?.Update(gameTime);
+        }
 
         base.Update(gameTime);
 
-        _currentDemo?.PostUpdate(gameTime);
+        if (!isHalted)
+        {
+            _currentDemo?.PostUpdate(gameTime);
+        }
     }
 
     /// <summary>Harness of <c>CASAENGINE_THEN_DEMO</c>: one switch to the named demo once the first one has run its frames.</summary>
