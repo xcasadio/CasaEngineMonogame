@@ -26,6 +26,16 @@ Source : ADR-0413 ; `CasaEngine/Framework/Rendering/RenderPipeline.cs`
 - **WHEN** l'entité désignée porte son ombre dans une entité enfant, et que la cutscene cache les deux au pas où l'effet démarre
 - **THEN** l'image montre l'entité sans son ombre
 
+#### Scenario: Entité d'un élément d'effet
+
+- **WHEN** `targets` nomme l'entité d'un élément d'effet
+- **THEN** le départ échoue avec un message, et rien n'est capturé
+
+#### Scenario: Caméra tournée par le cap de la cible
+
+- **WHEN** l'ancre d'une caméra déclarée hérite du cap de la racine, et que la cible est tournée d'un quart de tour
+- **THEN** l'image montre la même face de la cible
+
 #### Scenario: Texture d'alpha partiel sur un matériau opaque
 
 - **WHEN** le sol a un matériau opaque dont la texture a un alpha de 0,5, et un décalque transparent posé dessus
@@ -145,6 +155,11 @@ Source : ADR-0413 ; `CasaEngine/Framework/Materials/Runtime/StaticEffectMaterial
 - **WHEN** la vue applique une déformation de profondeur
 - **THEN** le maillage opaque reste à la place du sol qu'il remplace, et sa profondeur est la même dans la passe de profondeur et dans la passe de couleur
 
+#### Scenario: Relais avec un élément additif
+
+- **WHEN** un maillage opaque à `morph` finit au pas où un élément additif reprend le même clip au même instant du clip, à 15 pas et 60 images par seconde
+- **THEN** chaque image affichée montre un seul des deux, et la forme continue sans saut
+
 #### Scenario: Bosse devant un creux
 
 - **WHEN** une partie du maillage en cache une autre
@@ -152,7 +167,7 @@ Source : ADR-0413 ; `CasaEngine/Framework/Materials/Runtime/StaticEffectMaterial
 
 ### Requirement: Image mise à jour
 
-Une capture `entities` avec `update: every_frame` SHALL être redessinée avant les vues à chaque rendu qui dessine son monde, de `start_seconds` à la fin de l'effet, dans une seule cible. Avec `once`, ou sans la clé, l'image MUST rester celle de la première prise. `update` MUST être refusé avec la source `view`, et `camera.anchor.follow` avec `once`.
+Une capture `entities` avec `update: every_frame` SHALL être redessinée avant les vues à chaque rendu qui dessine son monde, de `start_seconds` à la fin du dernier élément qui la montre, dans une seule cible. Avec `once`, ou sans la clé, l'image MUST rester celle de la première prise. `update` MUST être refusé avec la source `view`, et `camera.anchor.follow` avec `once`.
 
 Source : ADR-0413 ; `CasaEngine/Framework/Rendering/Captures/SceneCaptureService.cs`
 
@@ -160,6 +175,11 @@ Source : ADR-0413 ; `CasaEngine/Framework/Rendering/Captures/SceneCaptureService
 
 - **WHEN** un `mesh` à `morph` montre l'image mise à jour d'un groupe dont les membres s'animent
 - **THEN** à chaque image affichée, la surface porte la pose de ses membres à cet instant
+
+#### Scenario: Dernier maillage fini
+
+- **WHEN** le dernier élément qui cite l'image est fini, et que l'effet continue
+- **THEN** l'image n'est plus redessinée
 
 #### Scenario: Aucune vue
 
@@ -181,6 +201,11 @@ Source : ADR-0413 ; ADR-0436 ; `CasaEngine/Framework/Scene/RenderGroups/RenderGr
 
 - **WHEN** le même effet est joué avec un groupe de deux membres, puis de trois
 - **THEN** chaque image montre tous les membres, sans changer l'effet
+
+#### Scenario: Groupe caché au même pas
+
+- **WHEN** la cutscene cache le groupe avec `SetVisible` au pas où elle joue l'effet, à 15 pas et 60 images par seconde
+- **THEN** l'image montre les membres, et chaque image affichée montre les membres ou la surface, jamais les deux ni aucun
 
 #### Scenario: Enfant d'un autre groupe
 
@@ -208,6 +233,11 @@ Source : ADR-0413 ; ADR-0378 ; `CasaEngine/Framework/Rendering/RenderTargetPool.
 
 - **WHEN** l'effet finit sur une horloge dessinée avec interpolation
 - **THEN** la cible n'est rendue qu'après le dernier pas dessiné
+
+#### Scenario: Monde détruit
+
+- **WHEN** le monde est vidé pendant qu'un effet montre une image mise à jour
+- **THEN** la cible retourne à la réserve et rien n'est redessiné
 
 #### Scenario: Cent lectures
 

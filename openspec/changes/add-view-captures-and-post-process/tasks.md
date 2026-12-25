@@ -1,14 +1,14 @@
 # Tasks
 
-Mêmes règles, builds et préalables que `add-visual-effect-scene-captures`, qui passe avant. Aucun code avant l'accord d'un relecteur. Tests ciblés : `CasaEngine.Tests.Effects.`, `CasaEngine.Tests.Rendering.Captures.`, `CasaEngine.Tests.Rendering.ScreenFeedback.`.
+Mêmes règles, builds et préalables que `add-visual-effect-scene-captures`, qui passe avant. Plan approuvé avec réserves par le relecteur le 2026-12-25, réserves écrites ici ; accord du coordinateur pour toute l'étape. Tests ciblés : `CasaEngine.Tests.Effects.`, `CasaEngine.Tests.Rendering.Captures.`, `CasaEngine.Tests.Rendering.ScreenFeedback.`.
 
 ## 1. Runtime
 
-- [ ] ⏳ 1.1 Rendre la vue relisible quand une capture ou un `post_process` l'attend. Validation : tests du planificateur, chemin inchangé sans demande, écran partagé. Build runtime.
-- [ ] ⏳ 1.2 Ajouter la source `view`. Validation GPU : interface absente, `Legacy` et `LinearHdr`, pipeline à deux résolutions, maillage absent de sa propre image, vue non relisible, redimensionnement, contenu perdu.
-- [ ] ⏳ 1.3 Ajouter `post_process` au modèle, au validateur et au format. Validation : aller-retour, défauts non écrits, chaque erreur avec son chemin, version trop ancienne refusée.
+- [ ] ⏳ 1.1 Rendre la vue relisible quand une capture ou un `post_process` l'attend. Validation : tests du planificateur, chemin inchangé sans demande, écran partagé, vue à résolution virtuelle. Build runtime.
+- [ ] ⏳ 1.2 Ajouter la source `view`. Validation GPU : interface absente, `Legacy` et `LinearHdr`, occlusion ambiante dans l'image, pipeline à deux résolutions, maillage absent de sa propre image, vue non relisible, redimensionnement, contenu perdu.
+- [ ] ⏳ 1.3 Ajouter `post_process` au modèle, au validateur et au format. Validation : aller-retour, défauts non écrits, chaque erreur avec son chemin, version trop ancienne refusée, départ refusé avec un message jusqu'à 1.5.
 - [ ] ⏳ 1.4 Dessiner la couche et ses entrées standard. Validation GPU : interface intacte, opacité avec un shader d'alpha nul, deux éléments, les quatre sortes de cible, état restauré, avec la passe de l'ADR-0288 et l'image figée ; aucune allocation de plus que sans effet ; aucune cible restante après un redimensionnement.
-- [ ] ⏳ 1.4a Ajouter `ScreenDistortion.fx` et `preset: distortion`. Validation GPU : force nulle identique à l'arrondi près, décalage mesuré selon la formule de D12 à deux formats de vue, défilement d'une période identique, bord prolongé, `effect` et `preset` ensemble ou absents refusés, paramètre inconnu refusé. Build runtime et shaders.
+- [ ] ⏳ 1.4a Ajouter `ScreenDistortion.fx` et `preset: distortion`. Validation GPU : force nulle identique à l'arrondi près, décalage mesuré selon la formule de D12 à deux formats de vue, défilement d'une période identique, sens d'un défilement positif, bord prolongé, bandes noires d'une vue à résolution virtuelle inchangées, `effect` et `preset` ensemble ou absents refusés, paramètre inconnu refusé. Build runtime et shaders.
 - [ ] ⏳ 1.5 Brancher les pistes, le pas dessiné et la fin. Validation : deux cadences, pause, arrêt, remplacement, `PlayEffect` sur les deux horloges ; sous une caméra 2D, voile `BelowUI` net dès la première image et jusqu'à la dernière.
 
 ## 2. Éditeur, démo et documentation

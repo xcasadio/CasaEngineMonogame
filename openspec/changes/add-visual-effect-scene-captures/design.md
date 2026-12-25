@@ -48,14 +48,20 @@ La capture parcourt elle-même les entités, avec ces règles :
 - L'ombre reçue ou projetée n'est jamais prise (D5). Une ombre dessinée par une entité enfant est un descendant comme un autre : la cutscene cache cet enfant au pas où l'effet démarre, avec l'entité. La prise lit la visibilité de ce pas, et l'enfant n'y est pas.
 - `GameplayProxy.Draw()` n'est pas appelé : c'est du code de jeu, prévu pour une vue du joueur.
 - Une entité désignée deux fois, ou descendante d'une autre, n'est dessinée qu'une fois.
+- Le masquage d'un groupe (ADR-0463) compte comme la visibilité : le groupe de l'entité désignée ne la cache pas, ni ses descendants du même groupe ; un descendant d'un autre groupe caché n'est pas dessiné.
+- Une entité d'un élément d'effet est refusée, avec un message : une image se contiendrait elle-même. Ces entités ont un nom dans le monde (`Effect '…' element 0`), donc `targets` pourrait les nommer.
 
 Un groupe de rendu peut remplacer cette liste : voir D15.
 
 ### 3. La caméra (D3)
 
-Orthographique, `width` et `height` en mètres. `anchor` est une ancre d'élément, lue une fois ; `follow` y est refusé, sauf pour une image mise à jour (D14). Sans rotation la caméra regarde vers −Z, le haut vers +Y ; à −90° en X elle regarde le sol, et le haut de l'image est vers −Z.
+Orthographique, `width` et `height` en mètres. `anchor` est une ancre d'élément, lue une fois ; `follow` y est refusé, sauf pour une image mise à jour (D14).
 
-Pour cette vue de dessus, un sommet au point `(x, z)` autour de l'ancre a les UV `u = 0,5 + x / width`, `v = 0,5 + z / height`. L'auteur du modèle les écrit sur la pose de repos ; la déformation ne les change pas.
+**Ce qui tourne la caméra.** `rotation_degrees`, puis la rotation de l'ancre si elle en demande une. `inherit_bone_rotation`, `offset_in_bone_space` et `axes` (ADR-0385, ADR-0396) sont donc permis avec une caméra déclarée : `axes: root_yaw` filme un groupe de face quel que soit son cap. Sans eux, le cap de la cible ne tourne rien. Avec la caméra de la vue, l'ancre ne donne qu'un point : `inherit_bone_rotation` y est refusé. `bone_walk` (un tirage par élément), `camera` et `capture` sont refusés partout.
+
+ Sans rotation la caméra regarde vers −Z, le haut vers +Y ; à −90° en X elle regarde le sol, et le haut de l'image est vers −Z.
+
+Les UV se lisent dans les axes de la caméra, `u` vers sa droite et `v` vers son bas, quelle que soit sa rotation. Pour cette vue de dessus, un sommet au point `(x, z)` autour de l'ancre a les UV `u = 0,5 + x / width`, `v = 0,5 + z / height`. L'auteur du modèle les écrit sur la pose de repos ; la déformation ne les change pas.
 
 `pixel_width` et `pixel_height` vont de 16 à 4096. `background` est une couleur RVB, noire par défaut, montrée là où la caméra ne voit aucune des entités.
 
@@ -95,12 +101,14 @@ Un sol en file transparente serait trié par son centre : une flamme plus lointa
 `surface` vaut `transparent` (défaut, comportement actuel) ou `opaque` : file opaque, profondeur lue et écrite, pixels d'alpha inférieur à 0,5 rejetés. Avec une image capturée, aucun pixel n'est rejeté. Le maillage ne projette pas d'ombre et n'en reçoit pas. La clé vaut pour tout `mesh`, avec ou sans capture.
 
 - `blend`, les pistes `blend` et `opacity`, et `render_layer: background` (ADR-0415) sont refusés avec `opaque`.
-- Une image prise par la caméra de la vue, ou à fond transparent, est refusée avec `opaque` : la première contient déjà la déformation de profondeur (D11), la seconde a besoin du mélange.
+- Une image prise par la caméra de la vue, une image de la source `view` ou une image à fond transparent est refusée avec `opaque` : les deux premières contiennent déjà la déformation de profondeur (D11), la dernière a besoin du mélange.
 - `facing`, l'ancre `camera` (ADR-0412), `morph` (ADR-0410), `flipbook` et `uv_offset` (ADR-0414) sont permis.
 
 `SceneDepthPass` lit `ShadowMaskTexture`, que `StaticEffectMaterial` ne donne pas, et la transformation d'UV de l'item, pas celle de l'effet. La découpe de la profondeur doit utiliser la texture, le seuil et la transformation de la couleur. La déformation est dans le tampon de sommets (ADR-0410) : la passe de profondeur la dessine déjà.
 
 **Déformation de profondeur (ADR-0322).** `SceneDepth.fx` l'applique à tout ce qu'il dessine ; les techniques d'effet d'`UnlitTexture.fx` ne l'appliquent pas (`VS_Effect`, `VS_EffectVertexColor`). Un maillage opaque aurait donc deux profondeurs, et un sol de remplacement ne suivrait pas le décor déformé. La surface opaque a ses propres techniques, qui appliquent la déformation comme `VS_Main` et rejettent les pixels sous le seuil. `StaticEffectMaterial` y écrit les constantes par `DepthWarpShaderBinder`. Les techniques transparentes ne changent pas.
+
+**Sans capture.** La même surface sert un maillage non éclairé à `morph` et à couleurs de sommet, texturé ou non, dont une partie surplombe l'autre. Relais avec un élément transparent : le premier finit à l'instant où le second commence, et le second reprend le clip de formes où le premier l'a laissé, par `morph.start_seconds` (ADR-0410). Les deux éléments suivent la même horloge et l'intervalle d'un élément exclut sa fin : chaque rendu dessine l'un ou l'autre, jamais les deux, jamais aucun.
 
 ### 8. Durée de vie (D8)
 
@@ -114,13 +122,27 @@ La cible vient de `RenderTargetPool` à la prise et y retourne quand l'effet est
 
 ### 9. Format (D9)
 
-`captures`, `texture_capture` ou `surface: opaque` demandent la version 14 ; dans une version plus ancienne, ils sont refusés avec leur chemin. Un défaut n'est pas écrit. Les clés de D11 à D15 en font partie. Aucune migration n'est nécessaire : les fichiers existants n'ont pas ces clés. Une source inconnue est une erreur de validation, ce qui laisse la place à d'autres sources.
+`captures`, `texture_capture` ou `surface: opaque` demandent la version 14 ; dans une version plus ancienne, ils sont refusés avec leur chemin. Un défaut n'est pas écrit. Les clés de D11 à D15 en font partie. Aucune migration n'est nécessaire : les fichiers existants n'ont pas ces clés.
+
+**Avec la version 13 du faisceau.** Trois règles, quel que soit l'ordre des fusions :
+
+1. `CurrentVersion` vaut 14 dès que les captures sont fusionnées ; le faisceau, s'il vient après, ne le ramène pas à 13.
+2. `Save` choisit la version par affectations successives, la dernière gagne : le bloc de la version 14 reste **après** celui de la 13.
+3. La seconde branche fusionnée ajoute un test d'aller-retour avec un `beam` et une capture dans le même fichier.
+
+**Clés pas encore branchées.** Entre la tâche qui ajoute une clé au format et celle qui la branche, le départ de l'effet échoue avec un message qui nomme la clé : elle n'est jamais ignorée en silence.
+
+ Une source inconnue est une erreur de validation, ce qui laisse la place à d'autres sources.
 
 ### 10. Éditeur et aperçu (D10)
 
 L'inspecteur gagne une section « Captures » : ajouter, dupliquer, renommer, supprimer, régler. Renommer met à jour les éléments qui citent l'image, dans la même entrée d'historique. Supprimer une image citée laisse une erreur de validation visible. Le `mesh` choisit son image dans une liste. Une vignette montre l'image prise par l'aperçu.
 
-L'aperçu lie les rôles des captures au sol témoin du chantier de la scène, visible, et le dit. Après un saut dans le temps, l'image est celle du moment où l'aperçu l'a dessinée. Une caméra `view` y est celle de l'aperçu ; la vignette d'une image transparente est posée sur un damier.
+**Témoins.** Chaque rôle reste lié à l'entité témoin, comme aujourd'hui : c'est elle que l'aperçu capture et coupe. Un réglage « Captured stand-in » choisit le sol témoin à la place ; seuls les rôles nommés par `targets` changent alors de témoin, avec les ancres qui citent les mêmes rôles. Pour une capture par `group`, le témoin choisi porte le groupe demandé. Le sol témoin paraît donc aussi pour une capture, et plus seulement pour un `group_tint`.
+
+**Original.** « Hide the original », coché par défaut, cache le témoin capturé à partir du pas de la première prise, comme le ferait la cutscene : sinon il masque ses propres morceaux. Le panneau dit quel témoin est pris.
+
+Après un saut dans le temps, l'image est celle du moment où l'aperçu l'a dessinée. Une caméra `view` y est celle de l'aperçu ; la vignette d'une image transparente est posée sur un damier.
 
 ### 11. La caméra de la vue (D11)
 
@@ -200,7 +222,7 @@ Une nouvelle source d'ancre d'un `mesh` : `"anchor": { "capture": "cut" }`. Le r
 
 La pose est connue au rendu, pas au pas. Le mécanisme est celui de l'ancre `camera` de l'ADR-0412 : la pose de l'élément reste dans le repère, une matrice s'applique au dessin, et `World` dessine l'élément hors de l'index spatial. La matrice est celle du cadre au lieu de celle de la vue.
 
-**Instant de la prise.** Une demande est servie au premier rendu qui dessine le pas de `start_seconds`, celui où ses maillages paraissent. Sur une horloge interpolée (ADR-0378), ce rendu peut venir après la demande : prise plus tôt, l'image aurait une autre caméra que les panneaux. La règle vaut pour toutes les captures. Pour un relais sans image vide ni double, la cutscene cache l'entité au pas où elle joue l'effet, et l'entité est dessinée sur la même horloge que lui.
+**Instant de la prise.** Une demande est servie au premier rendu qui dessine le pas de `start_seconds`, celui où ses maillages paraissent. Sur une horloge interpolée (ADR-0378), ce rendu peut venir après la demande : prise plus tôt, l'image aurait une autre caméra que les panneaux. La règle vaut pour toutes les captures. Pour un relais sans image vide ni double, la cutscene cache l'entité au pas où elle joue l'effet. `SetVisible` l'attache à l'horloge de rendu du directeur (ADR-0463) : même un sol que rien ne bouge disparaît au rendu où l'image paraît.
 
 **Contenu perdu.** La reprise de D8 garde l'œil et le cadre de la première prise ; la pose est celle du moment.
 
@@ -210,6 +232,7 @@ Besoin : un groupe de personnages en mouvement est repris sur une surface elle-m
 
 `"update": "every_frame"` redessine l'image à chaque rendu, de `start_seconds` à la fin de l'effet. `once` (défaut, non écrit) garde la prise unique. C'est le choix d'Unreal (`bCaptureEveryFrame`) et de Godot (`SubViewport.render_target_update_mode`, `Once` ou `Always`).
 
+- **Jusqu'à quand.** Tant qu'un élément vivant ou à venir cite l'image. Après le dernier, elle n'est plus redessinée, et sa cible attend la fin de l'effet. Une image que personne ne cite est prise une seule fois.
 - **Quand.** Avant les vues, comme D4, si une vue du monde est redessinée à ce rendu ; avec la caméra de la vue, si la vue source l'est. L'image et les vues montrent donc le même instant. Un monde qu'aucune vue ne redessine ne coûte rien.
 - **Cible.** Une seule cible, la même d'un rendu à l'autre. Elle n'est rendue à la réserve et reprise que si la vue source change de mode de couleur.
 - **Caméra.** `camera.anchor.follow` est permis avec `every_frame`, et refusé avec `once` : l'ancre est alors relue à chaque pas. Avec la caméra de la vue, le cadre de D13 est celui de la dernière prise, et un `mesh` ancré à la capture le suit. Un centre qui sort des plans de la vue suspend l'image et ses maillages jusqu'à son retour, avec un seul avertissement par lecture.
@@ -227,7 +250,8 @@ Besoin : un groupe de personnages en mouvement est repris sur une surface elle-m
 `"group": "party"` désigne à la place les membres d'un groupe de rendu (`RenderGroupComponent`, ADR-0436), sans nouveau composant. Exactement une des deux clés, `targets` ou `group`, est obligatoire. L'équivalent est la liste par étiquette d'Unreal ou la couche de rendu d'Unity et de Godot.
 
 - Les membres sont lus à chaque prise, avec la règle du groupe : le marqueur actif le plus proche, sur l'entité puis ses parents (`RenderGroupSystem.GetGroup`). Un descendant qui appartient à un autre groupe n'est pas dessiné.
-- Un membre est dessiné même caché, comme une entité désignée (D2) : la cutscene cache le groupe au pas où l'effet démarre. Un membre absent est donc désactivé, ou sans marqueur, pas seulement caché. La page le dit.
+- Un membre est dessiné même caché, comme une entité désignée (D2) : la cutscene cache le groupe au pas où l'effet démarre, par `SetVisible` avec `group` (ADR-0463), qui vaut aussi pour les membres arrivés ensuite. Un membre absent est donc désactivé, ou sans marqueur, pas seulement caché. La page le dit.
+- `group` ne donne pas le centre du cadre : l'ancre de la caméra nomme un rôle, une position ou `targets`. La taille du cadre est fixe, et un membre qui en sort est coupé.
 - Un groupe sans membre à la prise donne le fond seul, avec un avertissement par lecture.
 
 Le rejet de D2 tenait à l'absence de besoin. Sa seconde raison reste : un modèle n'a qu'un groupe. Un sol qui suit la teinte du décor se désigne par `targets`.
@@ -255,6 +279,9 @@ L'effet seul déclare des images. Une cutscene les demande par `PlayEffect`, qui
 Le sol est pris de dessus, pas découpé dans l'image du joueur : chaque point a sa couleur même caché ou hors de l'écran, et les UV du modèle ne dépendent pas de la caméra.
 
 ## Risks / Trade-offs
+
+- **Scintillement** : une cible de la réserve n'a pas de niveaux de détail. Un sol vu en biais ou de loin peut scintiller quand la caméra bouge. À mesurer contre le sol d'origine (tâche 2.4a) avant de décider d'en produire.
+- **Dix effets à la fois** : chaque lecture a sa propre cible. Dix images de 1024 × 1024 prennent 80 Mo en 8 bits et 120 Mo en virgule flottante, profondeur comprise. À mesurer, figées puis mises à jour (tâche 2.4a).
 
 - **Coût d'une image mise à jour** : les entités désignées sont redessinées à chaque rendu, deux fois sur fond transparent. La page conseille `once` par défaut.
 

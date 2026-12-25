@@ -21,7 +21,7 @@ Les faits lus sont dans `proposal.md`. La notion d'image nommée, son alpha de 1
 L'image est celle de la scène, à la taille de la vue : ni interface, ni couche d'écran, ni voile en espace écran. Elle n'a ni caméra, ni cibles, ni taille, ni fond : ces clés y sont refusées.
 
 - **`Legacy`** : prise au début de `ComposeScreen`, avant la première couche.
-- **`LinearHdr`** : prise dans la cible HDR, avant le bloom et la courbe de tons. Le maillage qui la montre les reçoit donc une seule fois.
+- **`LinearHdr`** : prise dans la cible HDR, après l'occlusion ambiante, qui est donc dans l'image, et avant le bloom et la courbe de tons. Le maillage qui la montre les reçoit donc une seule fois.
 
 Sous une caméra 2D, un voile `BelowUI` dessiné comme quad du monde (ADR-0391) fait partie de la scène, donc de l'image. Les reflets d'objectif y sont en `Legacy` et pas en `LinearHdr`, où ils se dessinent après la courbe de tons.
 
@@ -76,7 +76,7 @@ Le moteur fournit, si l'effet les déclare, les entrées de l'ADR-0288 qui ont u
 | `Scale` | nombre | ondes dans la hauteur de la vue | 4 |
 | `Scroll` | deux nombres | décalage des ondes, en périodes : une piste linéaire donne une vitesse constante | 0 |
 
-Le point lu est décalé en largeur de `Strength.x × sin(2π (Scale × y + Scroll.y))` et en hauteur de `Strength.y × sin(2π (Scale × x + Scroll.x))`, `x` et `y` en hauteurs de vue : l'onde est la même quel que soit le format de la fenêtre. Une lecture hors de la vue prend le pixel du bord. La durée est celle de l'élément, en secondes.
+Le point lu est décalé en largeur de `Strength.x × sin(2π (Scale × y + Scroll.y))` et en hauteur de `Strength.y × sin(2π (Scale × x + Scroll.x))`, `x` et `y` en hauteurs de vue depuis le coin **haut gauche** de la vue, `y` vers le bas : l'onde est la même quel que soit le format de la fenêtre. Un `Scroll` positif déplace les ondes vers le haut (`Scroll.y`) ou vers la gauche (`Scroll.x`). La lecture est filtrée linéairement ; hors de la vue, elle prend le pixel du bord. Avec une grande force, ce bord étiré se voit : la page conseille 0,05 au plus. La durée est celle de l'élément, en secondes.
 
 Raison : la demande nomme ces réglages, et sans ce choix chaque jeu porterait son propre shader compilé. L'ADR-0456 a déjà refusé ce coût pour les transitions. Un besoin plus riche (carte de normales, choc circulaire) garde `effect`, comme le Post Process Material d'Unreal, le Full Screen Pass d'Unity ou un shader lisant `screen_texture` dans Godot.
 
@@ -121,6 +121,9 @@ L'inspecteur choisit l'effet dans le catalogue, propose les paramètres que son 
 - **`PlayEffect`** : il suffit pour la cutscene ; aucune action neuve.
 
 ## Risks / Trade-offs
+
+- **Éléments d'interface attachés au monde (ADR-0435)** : ils sont dans l'interface, donc ne suivent pas l'ondulation du décor qu'ils désignent. Documenté.
+- **Bandes noires** : une vue à résolution virtuelle a sa propre cible, et ses bandes sont hors de celle-ci. Ni l'image ni l'ondulation ne les touchent ; vérifié par test.
 
 - **Coût** : deux passes plein écran par élément actif et par vue, plus la cible de scène forcée.
 - **Mémoire** : une vue de 1920 × 1080 coûte 8 Mo, ou 17 Mo en virgule flottante.
