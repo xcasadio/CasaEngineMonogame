@@ -31,6 +31,9 @@ public sealed class FileReplacement
     // Set once a file of the project may hold a new content that only the copies can take back.
     private bool _copiesNeeded;
 
+    // Called with the path of each file before it is exchanged; a test throws there to stop as a killed editor would.
+    [ThreadStatic] internal static Action<string>? BeforeExchange;
+
     private FileReplacement(string projectDirectory, IReadOnlyList<AssetInfo> addedEntries)
     {
         _projectDirectory = Path.GetFullPath(projectDirectory);
@@ -227,6 +230,7 @@ public sealed class FileReplacement
         {
             for (; done < writes.Count; done++)
             {
+                BeforeExchange?.Invoke(writes[done].Path);
                 Exchange(writes[done]);
             }
         }
@@ -349,6 +353,23 @@ public sealed class FileReplacement
             }
 
             writes.Add(new Write(_catalog.Path, target, current, forward ? _catalog.Before : _catalog.After));
+        }
+
+        // Numbers of parts that are about to leave the files are reserved first: an editor stopped before the records are
+        // written must not give them again.
+        if (forward && _records != null && _files.Count > 0 && _newRecord != null
+            && _newRecord.NextSlotIndex > (_previousRecord?.NextSlotIndex ?? 0))
+        {
+            var reservation = (_previousRecord ?? new ImportSourceRecord(_recordSourceId, _newRecord.MaterialTemplate,
+                Array.Empty<ImportSourceProduct>(), 0)) with { NextSlotIndex = _newRecord.NextSlotIndex };
+            if (!ImportSourceStore.TryBuildRecords(_projectDirectory, _recordSourceId, reservation, out var reserved, out _,
+                    out string? recordError))
+            {
+                error = $"Nothing was changed. {recordError}";
+                return false;
+            }
+
+            writes.Insert(0, new Write(_records.Path, reserved, Read(_records.Path), _records.Before));
         }
 
         error = null;

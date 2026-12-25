@@ -487,6 +487,38 @@ public sealed class RiggedModelReimportTests : IDisposable
         return entry.Id;
     }
 
+    [Theory]
+    [InlineData("ImportSources.json")]
+    [InlineData("AssetInfos.json")]
+    public void Reimport_RunAgainAfterAStoppedEditor_DoublesNothing(string stoppedBefore)
+    {
+        string original = Import();
+        Write(original, clips: [("jump", 2f), ("walk", 1f)]);
+        var stopped = Plan(original);
+        FileReplacement.BeforeExchange = path =>
+        {
+            if (Path.GetFileName(path) == stoppedBefore)
+            {
+                throw new OperationCanceledException("stopped");
+            }
+        };
+        try
+        {
+            Assert.Throws<OperationCanceledException>(() => FileReplacement.TryApply(_project, stopped.Files, stopped.AddedEntries, stopped.Record, out _, out _));
+        }
+        finally
+        {
+            FileReplacement.BeforeExchange = null;
+        }
+
+        var plan = Plan(original);
+        Apply(plan);
+
+        Assert.Empty(Directory.GetFiles(_project, "*_2.*"));
+        Assert.Equal(new[] { IdOf("hero_walk.skeletonAnim"), IdOf("hero_jump.skeletonAnim") }, ClipIds(Json("hero.model")));
+        Assert.DoesNotContain(plan.Report.Notes, note => note.Contains("taken out"));
+    }
+
     // One node that holds a triangle and moves along x.
     private static void WriteCollada(string path, float distance, string? image = null)
     {

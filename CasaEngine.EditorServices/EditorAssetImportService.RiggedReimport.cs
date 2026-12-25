@@ -44,7 +44,7 @@ public static partial class EditorAssetImportService
             return null;
         }
 
-        var (projectDirectory, source, copyPath, record, _, fileName) = context!;
+        var (projectDirectory, source, copyPath, record, _, fileName, _) = context!;
         var modelEntry = record == null
             ? AssetCatalog.GetByFileName(GetRelativeProjectPath(Path.ChangeExtension(copyPath, Constants.FileNameExtensions.Model)))
             : record.Products.Where(product => product.Role == ImportedProductRole.Model)
@@ -172,7 +172,7 @@ public static partial class EditorAssetImportService
             var record = new ImportSourceRecord(_source.Id,
                 _record?.MaterialTemplate ?? new EditorAssetImportOptions().MaterialTemplate.ToString(),
                 _products.DistinctBy(product => (product.AssetId, product.Role, product.SourceName)).ToList(),
-                _record?.NextSlotIndex ?? 0);
+                _nextSlotFloor);
             if (_record != null && record.Products.ToHashSet().SetEquals(_record.Products))
             {
                 record = _record;
@@ -380,7 +380,8 @@ public static partial class EditorAssetImportService
             var listed = new List<Guid>();
             foreach (var oldId in oldIds)
             {
-                var fromSource = clipIds.FirstOrDefault(clip => clip.OldId == oldId);
+                // The new id is listed already when a stopped reimport wrote the model.
+                var fromSource = clipIds.FirstOrDefault(clip => clip.OldId == oldId || clip.Id == oldId);
                 if (fromSource.Id != Guid.Empty)
                 {
                     listed.Add(fromSource.Id);
@@ -475,8 +476,10 @@ public static partial class EditorAssetImportService
                 left = own;
             }
 
-            string freePath = FreePath(glbName);
-            var target = Register(freePath, _baseName);
+            // The .glb a stopped reimport wrote: the model already names the id it was to take.
+            string? orphan = IsUnknownId(oldGeometryId) ? Candidates(glbName).FirstOrDefault() : null;
+            string freePath = orphan ?? FreePath(glbName);
+            var target = Register(freePath, _baseName, orphan == null ? null : oldGeometryId);
             byte[] content = ReadGlb();
             Write(freePath, content);
             _report.Added.Add(target.FileName);

@@ -334,6 +334,55 @@ public sealed class StaticModelReimportTests : IDisposable
         Assert.Equal(model, File.ReadAllBytes(Full("hero.staticModel")));
     }
 
+    [Theory]
+    [InlineData("ImportSources.json")]
+    [InlineData("AssetInfos.json")]
+    public void Reimport_RunAgainAfterAStoppedEditor_DoublesNothing_AndNeverGivesBackANumber(string stoppedBefore)
+    {
+        var parts = new[] { new Part("Body", "Paint"), new Part("Wheel", "Paint") };
+        string original = Import(parts);
+        var before = SlotNumbers();
+        Write(original, new[] { new Part("Body", "Gold", Image: DataUri(PngA)) });
+
+        // The editor is killed: the files are written, the named file and what follows are not.
+        ApplyStoppedBefore(Plan(original), stoppedBefore);
+
+        Apply(Plan(original));
+
+        Assert.Empty(Directory.GetFiles(_project, "*_2.*"));
+        var mesh = Assert.Single(Model()["meshes"]!);
+        Assert.NotNull(AssetCatalog.Get(Guid.Parse((string)mesh["material_asset_id"]!)));
+        Assert.Equal(AssetCatalog.GetByFileName("Gold.material")!.Id.ToString(), (string)mesh["material_asset_id"]!);
+        Assert.NotNull(AssetCatalog.GetByFileName("hero-image-0.png"));
+        Assert.NotNull(AssetCatalog.GetByFileName("hero-image-0.texture"));
+
+        Write(original, new[] { new Part("Body", "Gold", Image: DataUri(PngA)), new Part("Wing", "Paint") });
+        Apply(Plan(original));
+
+        Assert.Equal(before.Values.Max() + 1, SlotNumbers().Single(pair => pair.Key.Contains("Wing")).Value);
+    }
+
+    // As a killed editor leaves it: nothing is put back.
+    private void ApplyStoppedBefore(ModelReimportPlan plan, string fileName)
+    {
+        FileReplacement.BeforeExchange = path =>
+        {
+            // ImportSources.json is also written before the files, to reserve the numbers: stop at the write that follows them.
+            if (Path.GetFileName(path) == fileName && File.Exists(Full("Gold.material")))
+            {
+                throw new OperationCanceledException("stopped");
+            }
+        };
+        try
+        {
+            Assert.Throws<OperationCanceledException>(() => FileReplacement.TryApply(_project, plan.Files, plan.AddedEntries, plan.Record, out _, out _));
+        }
+        finally
+        {
+            FileReplacement.BeforeExchange = null;
+        }
+    }
+
     [Fact]
     public void Reimport_OfASourceThatBecameRigged_IsRefused()
     {

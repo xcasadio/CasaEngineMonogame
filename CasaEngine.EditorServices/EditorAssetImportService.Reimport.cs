@@ -55,7 +55,7 @@ public static partial class EditorAssetImportService
             return null;
         }
 
-        var (projectDirectory, source, copyPath, record, records, fileName) = context!;
+        var (projectDirectory, source, copyPath, record, _, fileName, _) = context!;
         var modelEntry = record == null
             ? AssetCatalog.GetByFileName(GetRelativeProjectPath(Path.ChangeExtension(copyPath, Constants.FileNameExtensions.StaticModel)))
             : record.Products.Where(product => product.Role == ImportedProductRole.StaticModel)
@@ -117,7 +117,7 @@ public static partial class EditorAssetImportService
     }
 
     private sealed record ReimportContext(string ProjectDirectory, AssetInfo Source, string CopyPath, ImportSourceRecord? Record,
-        IReadOnlyList<ImportSourceRecord> Records, string FileName);
+        IReadOnlyList<ImportSourceRecord> Records, string FileName, int NextSlotFloor);
 
     // What both kinds of reimport need before they read the source.
     private static bool TryOpenReimport(Guid sourceCopyId, string originalPath, out ReimportContext? context, out string? error)
@@ -154,8 +154,10 @@ public static partial class EditorAssetImportService
             return false;
         }
 
-        context = new ReimportContext(projectDirectory, source, copyPath,
-            records.FirstOrDefault(candidate => candidate.SourceId == sourceCopyId), records, fileName);
+        var record = records.FirstOrDefault(candidate => candidate.SourceId == sourceCopyId);
+        // A record without products only reserves numbers: an import that was stopped left it.
+        context = new ReimportContext(projectDirectory, source, copyPath, record?.Products.Count > 0 ? record : null, records, fileName,
+            record?.NextSlotIndex ?? 0);
         return true;
     }
 
@@ -203,6 +205,7 @@ public static partial class EditorAssetImportService
         protected readonly AssetInfo _source;
         protected readonly string _copyPath;
         protected readonly ImportSourceRecord? _record;
+        protected readonly int _nextSlotFloor;
         protected readonly string _directory;
         protected readonly string _baseName;
 
@@ -222,6 +225,7 @@ public static partial class EditorAssetImportService
             _source = context.Source;
             _copyPath = context.CopyPath;
             _record = context.Record;
+            _nextSlotFloor = context.NextSlotFloor;
             _directory = Path.GetDirectoryName(_copyPath)!;
             _baseName = Path.GetFileNameWithoutExtension(_copyPath);
             _sharedIds = context.Records.Where(other => other.SourceId != _source.Id)
@@ -281,11 +285,16 @@ public static partial class EditorAssetImportService
                 }
             }
 
-            string freePath = FreePath(newPath);
-            var target = Register(freePath, Path.GetFileNameWithoutExtension(freePath));
-            byte[] content = build(target);
-            Write(freePath, content);
-            _report.Added.Add(target.FileName);
+            var target = Adopt(newPath, Path.GetFileNameWithoutExtension!, build, out var content);
+            if (target == null)
+            {
+                string freePath = FreePath(newPath);
+                target = Register(freePath, Path.GetFileNameWithoutExtension(freePath));
+                content = build(target);
+                Write(freePath, content);
+                _report.Added.Add(target.FileName);
+            }
+
             if (entry != null)
             {
                 NoteLeftAlone(target, entry);
@@ -293,6 +302,67 @@ public static partial class EditorAssetImportService
 
             return (target, content, true);
         }
+
+        // A file a stopped reimport wrote and did not catalog holds its id: it takes it back instead of being doubled. Only a
+        // file that holds exactly what the import writes under that id is taken.
+        protected AssetInfo? Adopt(string firstPath, Func<string, string> nameOf, Func<AssetInfo, byte[]> build, out byte[] content)
+        {
+            foreach (var path in Candidates(firstPath))
+            {
+                if (TryReadUncataloged(path, "id") is not { } id)
+                {
+                    continue;
+                }
+
+                var entry = Entry(id, path, nameOf(path));
+                content = build(entry);
+                if (SameContent(path, content))
+                {
+                    _reserved.Add(path);
+                    _added.Add(entry);
+                    _report.Added.Add(entry.FileName);
+                    return entry;
+                }
+            }
+
+            content = [];
+            return null;
+        }
+
+        // The files FreePath would pass over: hero.material, hero_2.material, ...
+        protected IEnumerable<string> Candidates(string firstPath)
+        {
+            string stem = Path.Combine(Path.GetDirectoryName(firstPath)!, Path.GetFileNameWithoutExtension(firstPath));
+            string path = firstPath;
+            for (int suffix = 2; File.Exists(path); suffix++)
+            {
+                if (!_reserved.Contains(path) && AssetCatalog.GetByFileName(Path.GetRelativePath(_projectDirectory, path)) == null)
+                {
+                    yield return path;
+                }
+
+                path = $"{stem}_{suffix}{Path.GetExtension(firstPath)}";
+            }
+        }
+
+        // The asset id a document of an uncataloged file holds under this key, when no asset has it.
+        protected Guid? TryReadUncataloged(string path, string key)
+        {
+            try
+            {
+                return File.Exists(path) && AssetCatalog.GetByFileName(Path.GetRelativePath(_projectDirectory, path)) == null
+                       && Guid.TryParse((string?)JObject.Parse(File.ReadAllText(path))[key], out var id) && IsUnknownId(id)
+                    ? id
+                    : null;
+            }
+            catch (JsonException)
+            {
+                // Not a file the import wrote.
+                return null;
+            }
+        }
+
+        protected bool IsUnknownId(Guid id) => id != Guid.Empty && AssetCatalog.Get(id) == null && _added.All(entry => entry.Id != id);
 
         protected string FullPath(AssetInfo entry) => Path.Combine(_projectDirectory, entry.FileName);
 
@@ -312,15 +382,20 @@ public static partial class EditorAssetImportService
             }
         }
 
-        protected AssetInfo Register(string path, string name)
+        private AssetInfo Entry(Guid id, string path, string name)
         {
             string relativePath = Path.GetRelativePath(_projectDirectory, path);
-            var entry = new AssetInfo(Guid.NewGuid())
+            return new AssetInfo(id)
             {
                 Name = name,
                 FileName = relativePath,
                 AssetType = AssetInfo.InferAssetType(relativePath),
             };
+        }
+
+        protected AssetInfo Register(string path, string name, Guid? id = null)
+        {
+            var entry = Entry(id ?? Guid.NewGuid(), path, name);
             _added.Add(entry);
             return entry;
         }
@@ -691,26 +766,58 @@ public static partial class EditorAssetImportService
 
         private Guid AddImage(string sourceName, byte[] content, bool isCube, AssetInfo? shared)
         {
-            string path = FreePath(Path.Combine(_directory, sourceName));
-            var image = Register(path, $"{_baseName}_{Path.GetFileName(path)}");
-            Write(path, content);
+            var (path, image, created) = AdoptImage(Path.Combine(_directory, sourceName), content);
+            if (image == null)
+            {
+                path = FreePath(Path.Combine(_directory, sourceName));
+                image = Register(path, $"{_baseName}_{Path.GetFileName(path)}");
+                Write(path, content);
+                created = true;
+            }
+
             _report.Added.Add(image.FileName);
             if (shared != null)
             {
                 NoteLeftAlone(image, shared);
             }
 
-            _products.Add(new ImportSourceProduct(image.Id, ImportedProductRole.Image, sourceName, ImportSourceStore.ComputeHash(path, content), true));
+            _products.Add(new ImportSourceProduct(image.Id, ImportedProductRole.Image, sourceName, ImportSourceStore.ComputeHash(path, content), created));
             return isCube ? image.Id : AuthorWrapper(sourceName) ?? AddWrapper(image.Id, path, sourceName);
+        }
+
+        // An image a stopped reimport left. Its .texture, not cataloged either, says which id it had and that the import made
+        // it; without one the file may be the author's: it is taken but never written over.
+        private (string Path, AssetInfo? Image, bool Created) AdoptImage(string firstPath, byte[] content)
+        {
+            foreach (var path in Candidates(firstPath))
+            {
+                if (!SameContent(path, content))
+                {
+                    continue;
+                }
+
+                var id = TryReadUncataloged(Path.ChangeExtension(path, Constants.FileNameExtensions.Texture), "texture_asset_id");
+                _reserved.Add(path);
+                return (path, Register(path, $"{_baseName}_{Path.GetFileName(path)}", id), id != null);
+            }
+
+            return (firstPath, null, false);
         }
 
         private Guid AddWrapper(Guid imageId, string imagePath, string sourceName)
         {
-            string path = FreePath(Path.ChangeExtension(imagePath, Constants.FileNameExtensions.Texture));
-            var wrapper = Register(path, $"{_baseName}_{Path.GetFileNameWithoutExtension(path)}");
-            byte[] content = Serialize(CreateTextureWrapperDocument(wrapper.Id, wrapper.Name, imageId));
-            Write(path, content);
-            _report.Added.Add(wrapper.FileName);
+            string firstPath = Path.ChangeExtension(imagePath, Constants.FileNameExtensions.Texture);
+            byte[] Build(AssetInfo entry) => Serialize(CreateTextureWrapperDocument(entry.Id, entry.Name, imageId));
+            var wrapper = Adopt(firstPath, path => $"{_baseName}_{Path.GetFileNameWithoutExtension(path)}", Build, out var content);
+            string path = wrapper == null ? FreePath(firstPath) : FullPath(wrapper);
+            if (wrapper == null)
+            {
+                wrapper = Register(path, $"{_baseName}_{Path.GetFileNameWithoutExtension(path)}");
+                content = Build(wrapper);
+                Write(path, content);
+                _report.Added.Add(wrapper.FileName);
+            }
+
             _products.Add(new ImportSourceProduct(wrapper.Id, ImportedProductRole.Texture, sourceName, ImportSourceStore.ComputeHash(path, content), true));
             return wrapper.Id;
         }
@@ -844,11 +951,18 @@ public static partial class EditorAssetImportService
 
         private Guid AddMaterial(StaticModelImportedMaterial material, ImportedTextureAssets textures, AssetInfo? shared)
         {
-            string path = FreePath(Path.Combine(_directory, SanitizeFileName(material.DisplayName) + Constants.FileNameExtensions.Material));
-            var entry = Register(path, $"{_baseName}_{Path.GetFileNameWithoutExtension(path)}");
-            byte[] content = MaterialContent(material, textures, entry.Id, entry.Name);
-            Write(path, content);
-            _report.Added.Add(entry.FileName);
+            string firstPath = Path.Combine(_directory, SanitizeFileName(material.DisplayName) + Constants.FileNameExtensions.Material);
+            byte[] Build(AssetInfo asset) => MaterialContent(material, textures, asset.Id, asset.Name);
+            var entry = Adopt(firstPath, path => $"{_baseName}_{Path.GetFileNameWithoutExtension(path)}", Build, out var content);
+            string path = entry == null ? FreePath(firstPath) : FullPath(entry);
+            if (entry == null)
+            {
+                entry = Register(path, $"{_baseName}_{Path.GetFileNameWithoutExtension(path)}");
+                content = Build(entry);
+                Write(path, content);
+                _report.Added.Add(entry.FileName);
+            }
+
             if (shared != null)
             {
                 NoteLeftAlone(entry, shared);
@@ -880,7 +994,7 @@ public static partial class EditorAssetImportService
         private int AssignSlots(Dictionary<int, Guid> sourceMaterialIds, Dictionary<string, Slot> oldSlots)
         {
             int highest = oldSlots.Count == 0 ? -1 : oldSlots.Values.Max(slot => slot.Index);
-            int next = Math.Max(_record?.NextSlotIndex ?? 0, highest + 1);
+            int next = Math.Max(_nextSlotFloor, highest + 1);
             var formerNames = MatchParts(oldSlots);
 
             foreach (var mesh in _result.Model.Meshes)
@@ -919,6 +1033,12 @@ public static partial class EditorAssetImportService
         // Without a record nothing says what the import gave: the material of the part is taken for the author's.
         private bool IsAuthorChoice(string partName, Slot old)
         {
+            // An id the catalog does not know is what a stopped reimport wrote in the model, not a choice.
+            if (old.MaterialId != Guid.Empty && AssetCatalog.Get(old.MaterialId) == null)
+            {
+                return false;
+            }
+
             var imported = _record?.Products.FirstOrDefault(product => product.Role == ImportedProductRole.Part
                 && string.Equals(product.SourceName, partName, StringComparison.OrdinalIgnoreCase));
             return imported == null || imported.AssetId != old.MaterialId;
