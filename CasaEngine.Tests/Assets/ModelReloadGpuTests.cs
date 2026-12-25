@@ -193,6 +193,25 @@ public sealed class ModelReloadGpuTests
         });
     }
 
+    // What the undo of a reimport does to a clip it had added: the file and its entry are gone while it is still held.
+    [GpuFact]
+    public void AHeldAssetThatLeftTheCatalogue_DoesNotFailTheReload()
+    {
+        using var project = new ModelProject();
+        Guid profileId = project.AddRetargetProfile(SkeletonId);
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            AssetContentManager assets = project.NewManager();
+            World world = project.NewWorld(assets);
+            using AssetHandle<RetargetProfile> held = assets.Acquire<RetargetProfile>(profileId);
+            project.Remove(profileId);
+
+            ModelAssetReloader.Reload(assets, new[] { profileId }, new[] { world });
+
+            Assert.Equal(1, assets.RetiredCount);
+        });
+    }
+
     [GpuFact]
     public void AnUnreadableImage_FailsAndKeepsTheOldTexture()
         => AssertFailureKeepsTheModel(project => project.Break("Images/box.png"), ImageId);
@@ -463,6 +482,8 @@ public sealed class ModelReloadGpuTests
             _infos[id] = new AssetInfo(id) { Name = "Soldier_Retarget", FileName = "Models\\Soldier.retarget" };
             return id;
         }
+
+        public void Remove(Guid id) => _infos.Remove(id);
 
         // What CasaEngineGame.ReloadModelAssets reads besides the content.
         public void MakeReloadable(World world)

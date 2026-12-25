@@ -348,13 +348,13 @@ internal static class ModelAssetReloader
     }
 
     // Loads and initialises the new assets, which loads what they are made of: a broken file is found before anything changes.
-    // An evicted instance nobody held is not read again.
+    // An evicted instance nobody held is not read again, nor one whose entry left the catalogue (a reimport taken back).
     private static void Preload(AssetContentManager assets, List<RetiredAsset> evicted, List<StaticModelComponent> statics,
         List<SkinnedMeshComponent> skinned, List<IDisposable> preloaded)
     {
         foreach (RetiredAsset retired in evicted)
         {
-            if (retired.Lease.HandleCount == 0)
+            if (retired.Lease.HandleCount == 0 || assets.FindAssetInfo(retired.Id) == null)
             {
                 continue;
             }
