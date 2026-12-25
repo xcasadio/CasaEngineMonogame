@@ -127,6 +127,14 @@ public sealed class ImportSourceStoreTests : IDisposable
     [InlineData("not json")]
     [InlineData("{\"version\":2,\"sources\":[],\"paths\":{}}")]
     [InlineData("{\"sources\":[]}")]
+    // The same source twice with two contents.
+    [InlineData("{\"version\":1,\"sources\":[" + SourceEntry + "," + OtherSourceEntry + "],\"paths\":{\"a\":5}}")]
+    // Elements that are no object.
+    [InlineData("{\"version\":1,\"sources\":[1],\"paths\":[1]}")]
+    [InlineData("{\"version\":1,\"sources\":[{\"id\":\"11111111-1111-1111-1111-111111111111\",\"material_template\":\"LitDiffuse\",\"products\":[\"x\"]}],\"paths\":{\"a\":[1]}}")]
+    // Values of the wrong type, and a key twice in one object.
+    [InlineData("{\"version\":1,\"sources\":[{\"id\":\"11111111-1111-1111-1111-111111111111\",\"material_template\":5,\"products\":[]}],\"paths\":{\"a\":{}}}")]
+    [InlineData("{\"version\":1,\"sources\":[],\"sources\":[],\"paths\":{},\"paths\":{}}")]
     public void Import_NextToAnUnreadableOrNewerFile_NeverRewritesIt(string content)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(LocalPath)!);
@@ -141,6 +149,28 @@ public sealed class ImportSourceStoreTests : IDisposable
         string warning = Assert.Single(_warnings);
         Assert.Contains(ImportSourceStore.FileName, warning);
         Assert.Contains(ImportSourceStore.LocalFileName, warning);
+    }
+
+    [Fact]
+    public void Import_NextToASourceListedTwiceTheSameWay_KeepsOneOfThem()
+    {
+        File.WriteAllText(SharedPath, "{\"version\":1,\"sources\":[" + SourceEntry + "," + SourceEntry + "]}");
+
+        Import(WriteGltf("hero.gltf", animated: false));
+
+        Assert.Empty(_warnings);
+        Assert.Single(ImportSourceStore.FindRecords(_project, Guid.Parse("11111111-1111-1111-1111-111111111111")));
+        Assert.Equal(2, ((JArray)JObject.Parse(File.ReadAllText(SharedPath))["sources"]!).Count);
+    }
+
+    [Fact]
+    public void FindOriginalPath_WithAValueThatIsNoText_KnowsNoPath()
+    {
+        var id = Guid.NewGuid();
+        Directory.CreateDirectory(Path.GetDirectoryName(LocalPath)!);
+        File.WriteAllText(LocalPath, "{\"version\":1,\"paths\":{\"" + id + "\":[\"a\"]}}");
+
+        Assert.Null(ImportSourceStore.FindOriginalPath(_project, id));
     }
 
     [Theory]
@@ -182,6 +212,9 @@ public sealed class ImportSourceStoreTests : IDisposable
         Assert.False(File.Exists(SharedPath));
         Assert.False(File.Exists(LocalPath));
     }
+
+    private const string SourceEntry = "{\"id\":\"11111111-1111-1111-1111-111111111111\",\"material_template\":\"LitDiffuse\",\"products\":[]}";
+    private const string OtherSourceEntry = "{\"id\":\"11111111-1111-1111-1111-111111111111\",\"material_template\":\"LitPbr\",\"products\":[]}";
 
     private void Import(string original)
     {

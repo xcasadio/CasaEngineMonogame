@@ -9,6 +9,17 @@ Règles de chaque tâche : écrire le test et le voir rouge, coder, le voir vert
 - [x] ✅ 1.1 Retenir la source et les produits d'un import (M), D1. Test : `ImportSourceStoreTests`, importer un modèle écrit le suivi ; renommer le modèle garde le lien ; `AssetInfos.json` a les mêmes clés qu'avant ; fichier abîmé ou de version plus récente jamais réécrit ; import annulé puis rétabli : le lien marche. Docs : `docs/architecture/assets.md`, ADR-0513 et index. Commit : `feat(assets): remember the source of an imported model`
 - [x] ✅ 1.2 Remplacer un groupe de fichiers, tout ou rien (M), D4 et D5. Test : `FileReplacementTests`, trois fichiers dont le dernier est tenu ouvert : tout est remis à l'octet près ; `AssetInfos.json` tenu : pareil ; annuler et rétablir à l'octet près ; fichier changé entre-temps : refus qui le nomme. Docs : `docs/architecture/assets.md`. Commit : `feat(assets): replace a set of files all or nothing`
 
+### Corrections après la relecture de 1.1 et 1.2 (2026-12-25)
+
+Rapport : `revue-model-reimport-20261225.md`. Un commit par ligne.
+
+- [x] ✅ 1.3 Contenu anormal de `ImportSources.json` (B1) : l'import réussit avec un avertissement, le fichier n'est jamais réécrit ; une source listée deux fois à l'identique est gardée une fois. Commit : `fix(assets): refuse abnormal import source files instead of failing the import`
+- [ ] ⏳ 1.4 Chemin d'origine et git : ligne `import-sources.editor.json*`, répétée après une règle `!` ; `.gitignore` non UTF-8 : chemin non enregistré. Commit : `fix(assets): keep the original path out of git in every gitignore`
+- [ ] ⏳ 1.5 Remplacement : liste des copies, annulation refusée si l'enregistrement a changé, copies effacées après un refus, racine avec séparateur final. Commit : `fix(assets): harden the replacement of a set of files`
+- [ ] ⏳ 1.6 Empreinte des fichiers texte du moteur indépendante des fins de ligne. Commit : `fix(assets): hash engine text files without their line endings`
+- [ ] ⏳ 1.7 Produit créé ou réutilisé dans le suivi. Commit : `feat(assets): record whether an import created each product`
+- [ ] ⏳ 1.8 Copies de `.editor-trash/reimport` ignorées par git. Commit : `fix(assets): keep the reimport copies out of git`
+
 ## 2. Calcul du réimport
 
 - [ ] ⏳ 2.1 Modèle statique (L), D2. Séparer « construire » et « écrire » dans `EditorAssetImportService`. Test : `StaticModelReimportTests`, géométrie changée, identifiants gardés ; matière retouchée gardée et l'autre mise à jour ; matière choisie gardée ; partie ajoutée : numéros des autres inchangés ; image insérée avant une autre : pas d'échange ; matière disparue : fichier gardé ; sans suivi : toutes les matières gardées. Tous les tests d'import existants verts sans modification. Docs : `docs/architecture/models.md`, ADR-0514 et index. Commit : `feat(assets): compute the reimport of a static model`

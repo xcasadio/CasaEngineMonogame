@@ -23,7 +23,7 @@ Les faits sont dans `proposal.md`. Trois contraintes de code décident de la for
 
 - Tout est repéré par identifiant : renommer ou déplacer un fichier ne casse rien.
 - L'éditeur écrit le suivi à la fin d'un import réussi. Un outil qui appelle `ImportFile` par code n'écrit rien de plus qu'aujourd'hui.
-- Fichier illisible ou de version plus récente : un avertissement, il n'est pas réécrit, et le réimport est refusé.
+- Fichier illisible ou de version plus récente : un avertissement, il n'est pas réécrit, et le réimport est refusé. « Illisible » comprend un élément qui n'est pas un objet, une valeur du mauvais type, une clé répétée et une source (ou un produit) listée deux fois avec deux contenus ; une répétition strictement égale est lue une seule fois.
 - Le chemin ne doit jamais être suivi par git, et `.casaeditor/` n'est pas ignoré de lui-même : avant d'écrire le chemin, l'éditeur crée `.casaeditor/.gitignore` ou y ajoute la seule ligne `import-sources.editor.json`, une fois, en gardant ses lignes et sa fin de ligne (réponse du coordinateur, 2026-12-25). S'il ne peut pas l'écrire, l'import réussit avec un avertissement et le chemin n'est pas enregistré. Limite : un fichier déjà suivi par git le reste, l'éditeur ne peut pas le retirer.
 - Chaque produit de rôle `part` retient la matière que l'import a donnée à une partie (`slot_name`), sans empreinte : D2 en a besoin pour savoir si l'auteur l'a changée.
 - Écartés : une clé dans `AssetInfos.json` (effacée par un ancien éditeur) ; une clé dans chaque asset (perdue à l'enregistrement du document, lue par le jeu pour rien) ; le chemin dans le fichier partagé (dossiers personnels visibles, faux sur un autre PC). Ce dernier point est confirmé par l'auteur (Q2, 2026-12-25).

@@ -66,10 +66,14 @@ public sealed class FileReplacementTests : IDisposable
         Assert.Null(AssetCatalog.Get(added.Id));
     }
 
-    [Fact]
-    public void Apply_WithAnUnreadableRecordFile_ChangesNothing()
+    [Theory]
+    [InlineData("not json")]
+    [InlineData("{\"version\":1,\"sources\":[1]}")]
+    [InlineData("{\"version\":1,\"sources\":[{\"id\":\"11111111-1111-1111-1111-111111111111\",\"material_template\":\"a\",\"products\":[]},"
+        + "{\"id\":\"11111111-1111-1111-1111-111111111111\",\"material_template\":\"b\",\"products\":[]}]}")]
+    public void Apply_WithAnUnreadableRecordFile_ChangesNothing(string content)
     {
-        File.WriteAllText(ImportSourceStore.GetPath(_project), "not json");
+        File.WriteAllText(ImportSourceStore.GetPath(_project), content);
         var before = Snapshot();
 
         Assert.False(Apply(out _, out var error, Record(Guid.NewGuid())));

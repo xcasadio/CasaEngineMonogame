@@ -121,22 +121,33 @@ public static class ImportSourceStore
         }
 
         var read = new List<ImportSourceRecord>();
+        var bySource = new Dictionary<Guid, ImportSourceRecord>();
         try
         {
-            foreach (var source in (JArray)root["sources"]!)
+            foreach (var source in Objects(root, "sources"))
             {
-                var products = ((JArray)source["products"]!)
-                    .Select(product => new ImportSourceProduct(
-                        Guid.Parse((string)product["id"]!),
-                        (string)product["role"]!,
-                        (string)product["name"]!,
-                        (string)product["hash"]!))
-                    .ToList();
-                read.Add(new ImportSourceRecord(Guid.Parse((string)source["id"]!), (string)source["material_template"]!, products));
+                var record = new ImportSourceRecord(Id(source, "id"), Text(source, "material_template"), Objects(source, "products")
+                    .Select(product => new ImportSourceProduct(Id(product, "id"), Text(product, "role"), Text(product, "name"),
+                        Text(product, "hash")))
+                    .Distinct()
+                    .ToList());
+                if (record.Products.DistinctBy(product => (product.AssetId, product.Role, product.SourceName)).Count() != record.Products.Count)
+                {
+                    throw new FormatException($"A product of the source {record.SourceId} is listed twice with two contents.");
+                }
+
+                if (!bySource.TryGetValue(record.SourceId, out var known))
+                {
+                    bySource.Add(record.SourceId, record);
+                    read.Add(record);
+                }
+                else if (!IsSame(known, record))
+                {
+                    throw new FormatException($"The source {record.SourceId} is listed twice with two contents.");
+                }
             }
         }
-        catch (Exception exception) when (exception is InvalidCastException or FormatException or ArgumentException
-            or NullReferenceException)
+        catch (FormatException exception)
         {
             error = $"'{GetPath(projectDirectory)}' cannot be read: {exception.Message}";
             return false;
@@ -158,10 +169,55 @@ public static class ImportSourceStore
     /// <summary>The full path the source was imported from on this computer; null when it is not known here.</summary>
     public static string? FindOriginalPath(string projectDirectory, Guid sourceId)
     {
-        return TryLoad(GetLocalPath(projectDirectory), out var root, out _)
-            ? (root?["paths"] as JObject)?[sourceId.ToString()]?.Value<string>()
+        return TryLoadPaths(GetLocalPath(projectDirectory), out var paths, out _)
+            ? (string?)paths?[sourceId.ToString()]
             : null;
     }
+
+    // The paths of the local file; null when there is no file. False when the file holds anything else than texts.
+    private static bool TryLoadPaths(string path, out JObject? paths, out string? error)
+    {
+        paths = null;
+        if (!TryLoad(path, out var root, out error))
+        {
+            return false;
+        }
+
+        if (root == null)
+        {
+            return true;
+        }
+
+        if (root["paths"] is not JObject read || read.Properties().Any(property => property.Value.Type != JTokenType.String))
+        {
+            error = $"'{path}' has no list of paths.";
+            return false;
+        }
+
+        paths = read;
+        return true;
+    }
+
+    // Two records that say the same thing, their products compared one by one.
+    private static bool IsSame(ImportSourceRecord first, ImportSourceRecord second)
+        => (first with { Products = second.Products }).Equals(second) && first.Products.SequenceEqual(second.Products);
+
+    private static IEnumerable<JObject> Objects(JObject owner, string name)
+    {
+        if (owner[name] is not JArray array || array.Any(element => element is not JObject))
+        {
+            throw new FormatException($"'{name}' is not a list of objects.");
+        }
+
+        return array.Cast<JObject>();
+    }
+
+    private static string Text(JObject owner, string name)
+        => owner[name] is { Type: JTokenType.String } value
+            ? (string)value!
+            : throw new FormatException($"'{name}' is not a text.");
+
+    private static Guid Id(JObject owner, string name) => Guid.Parse(Text(owner, name));
 
     private static void SaveLocalPaths(string projectDirectory,
         IReadOnlyList<(ImportSourceRecord Record, string OriginalPath)> imports, List<string> warnings)
@@ -169,22 +225,16 @@ public static class ImportSourceStore
         string path = GetLocalPath(projectDirectory);
         try
         {
-            if (!TryLoad(path, out var root, out var error))
+            if (!TryLoadPaths(path, out var known, out var error))
             {
                 warnings.Add($"The path of the imported file is not remembered. {error}");
-                return;
-            }
-
-            if (root != null && root["paths"] is not JObject)
-            {
-                warnings.Add($"The path of the imported file is not remembered. '{path}' has no list of paths.");
                 return;
             }
 
             // Before the path is written anywhere: it must never be in a file git tracks.
             EnsureIgnored(Path.GetDirectoryName(path)!);
 
-            var paths = root?["paths"] as JObject ?? new JObject();
+            var paths = known ?? new JObject();
             foreach (var import in imports)
             {
                 paths[import.Record.SourceId.ToString()] = Path.GetFullPath(import.OriginalPath);
@@ -287,7 +337,7 @@ public static class ImportSourceStore
 
         try
         {
-            var read = JObject.Parse(File.ReadAllText(path));
+            var read = Parse(File.ReadAllText(path));
             if (read["version"] is not { Type: JTokenType.Integer } version || (int)version < 1)
             {
                 error = $"'{path}' has no version.";
@@ -309,6 +359,22 @@ public static class ImportSourceStore
             error = $"'{path}' cannot be read: {exception.Message}";
             return false;
         }
+    }
+
+    // Like JObject.Parse, but a text stays a text even when it looks like a date, and a key given twice is refused.
+    private static JObject Parse(string text)
+    {
+        using var reader = new JsonTextReader(new StringReader(text)) { DateParseHandling = DateParseHandling.None };
+        var root = JObject.Load(reader, new JsonLoadSettings { DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error });
+        while (reader.Read())
+        {
+            if (reader.TokenType != JsonToken.Comment)
+            {
+                throw new JsonReaderException("Text follows the end of the document.");
+            }
+        }
+
+        return root;
     }
 
     // The lines and line ending of an existing .gitignore are kept.
