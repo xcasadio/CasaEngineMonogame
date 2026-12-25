@@ -239,8 +239,9 @@ public class Texture : ObjectBase, IAssetable
     {
         base.Load(element);
 
-        PreferredSamplerState = element["sampler_state"].GetSamplerState();
-        _texture2dAssetId = element["texture_asset_id"].GetGuid();
+        var owner = $"texture '{Name}'";
+        _texture2dAssetId = element.ReadRequired("texture_asset_id", owner, JsonHelper.GetGuid);
+        PreferredSamplerState = element.ReadOptional("sampler_state", owner, JsonHelper.GetSamplerState, PreferredSamplerState);
         GenerateMipmaps = element["generate_mipmaps"] is { } generateMipmaps && generateMipmaps.GetBoolean();
 
         //if (!string.IsNullOrEmpty(AssetInfo.FileName) && File.Exists(AssetInfo.FileName))

@@ -1,7 +1,7 @@
 # Play in the editor architecture
 
 > **Status:** Implemented
-> **Verified against:** `ec1996176`
+> **Verified against:** `ec1996176`; draw errors against `e249e3dc2` + this change
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** How a play session is built: the state machine, the two modes and their options, the controller that copies the edit world, puts it to sleep and reinstalls it, the host that shows the game in the viewport, the engine calls it relies on, the suspended history, the lifecycle and the failure cases.
 > **Code:** `CasaEngine.Editor/PlayMode/` (`EditorPlaySessionController`, `EditorGameHost`), `CasaEngine.EditorServices/PlayMode/` (`EditorPlayModeService`, `IEditorPlaySessionController`, `EditorPlayModeState`, `EditorPlayModeStateChangedEventArgs`, `EditorPlayOptions`, `EditorPlayOptionsStore`, `EditorGameSessionService`, `EditorPlaySaveGameFolder`, `EditorWorldPlaySnapshot`, `EditorWorldSleepService`), `CasaEngine/Framework/Application/GameSession.cs`, `CasaEngine.Editor/GameEditor.cs`, `CasaEngine.Editor/Controls/WorldViewportPanel.cs`, `CasaEngine/Framework/Application/GameManager.cs` (`RestoreWorld`, `SetWorldToLoad`, `TimeScale`), `CasaEngine/Framework/Scene/World/World.cs` (`Sleep`, `Wake`)
@@ -165,7 +165,7 @@ Not applicable: Play adds no asset path. The play world loads through the normal
 - A start that finds no world returns `false` with a warning; the service returns to `Editing`.
 - A failed script build cancels Play before the service is called (`GameEditor.StartPlayMode`); `StartPlayMode`, `StopPlayMode` and `TogglePlayModePause` catch every exception, log it as an error and resynchronise the toolbar.
 - A start that fails after the copy ends the session: see [Start](#start).
-- Fail-stop: `GameEditor.Update` and `Draw` catch any exception of `UpdateHost` and `DrawHost` while a session is active, log it and call `StopPlayMode`. The catch applies to engine exceptions too.
+- Fail-stop: `GameEditor.Update` and `Draw` catch any exception of `UpdateHost` and `DrawHost` while a session is active, log it and call `StopPlayMode`. The catch applies to engine exceptions too. An exception of the drawing of the game reaches it because the two Play policies set `PropagatesDrawExceptions` (ADR-0503).
 - D10 of the review is fixed: a project opened or created from a launcher that was already open runs through `GameEditor.RunProjectAction`, which stops the session first and leaves the project unchanged when the session does not stop.
 - D7 (question): `IsSuspended` makes `Execute` and `RefuseWhileSuspended` refuse with a warning, and `Undo` and `Redo` return `false` silently. `DocumentInspectorHistory.CanRecord` is false while suspended, so the Sound, Sprite, StaticModel and Texture writes are applied untracked.
 - D9: three of the checks of `--play-smoke` are written only when the three conditions they test are true, so they cannot fail.

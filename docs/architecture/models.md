@@ -1,7 +1,7 @@
 # Models architecture
 
 > **Status:** Implemented
-> **Verified against:** `b254d97dd`; the off-screen shadow casters against `6f76fd28f`
+> **Verified against:** `e249e3dc2`; the off-screen shadow casters against `6f76fd28f`; the per-model skeleton and clips against `f66aefe72` and the mesh range check against `7b6521bca` with the changes that add them; the reuse of the static mesh queue entries against `882fea7c9` with the change that adds it
 > **Verification:** code, build, tests, demo, editor, manual check missing
 > **Summary:** How static and skinned 3D models work inside: the types that own the model data, the glTF reader and the import that feed them, the components that submit meshes, the two mesh renderers, the ownership of GPU and asset handles, the formats, and the places where the code duplicates itself or leaves state behind.
 > **Code:** `CasaEngine/Framework/Rendering/Models/`, `CasaEngine/Framework/Assets/Animations/` (`GltfRiggedModelReader.cs`, `GltfRiggedMaterialReader.cs`, `SkinnedMeshAsset.cs`), `CasaEngine/Framework/Assets/Loaders/ModelLoader.cs`, `CasaEngine/Framework/Assets/AssetLoaderRegistry.cs`, `CasaEngine/Framework/Scene/Entities/Components/` (`StaticModelComponent.cs`, `StaticModelSubMeshComponent.cs`, `SkinnedMeshComponent.cs`, `ArrowComponent.cs`, `PrimitiveComponent.cs`), `CasaEngine/Framework/Materials/Runtime/MaterialSlotOverride.cs`, `CasaEngine/Framework/Application/Components/` (`StaticMeshRendererComponent.cs`, `SkinnedMeshRendererComponent.cs`), `CasaEngine/Framework/Rendering/` (`SkinningMode.cs`, `SkinningModeSelection.cs`, `SkinningModeSelectionResolver.cs`, `Shaders/SkinningModeShaderResolver.cs`), `CasaEngine/Content/Shaders/skinEffect.fx`, `CasaEngine.EditorServices/` (`EditorAssetImportService.cs`, `Import/AssimpToGltfConverter.cs`, `Import/RiggedModelToStaticModelConverter.cs`, `StaticModels/StaticModelAssetDocument.cs`), `CasaEngine.Editor/Controls/` (`StaticModelAssetDocumentPanel.cs`, `ModelPreviewViewport.cs`, `GltfModelPreview.cs`)
@@ -64,14 +64,14 @@ The area has a lot of code that is not used. `RiggedModel` keeps a legacy immedi
 
 **`StaticModel`**:
 
-1. `StaticModel.Load` reads the nodes and meshes. `StaticModelMesh.Load` reads the vertices, optional tangents and colours, indices, sub-meshes and ids, and does not check the index ranges.
+1. `StaticModel.Load` reads the nodes and meshes. `StaticModelMesh.Load` reads the vertices, optional tangents and colours, indices, sub-meshes and ids, then checks the indices and sub-mesh ranges against the buffers.
 2. `Initialize(AssetContentManager)` runs once (`_isInitialized`): `StaticModelMaterialSlots.EnsureMetadata`, `mesh.Initialize(GraphicsDevice)` (creates a `VertexBuffer` and an `IndexBuffer`, the vertex type depends on the presence of colours and tangents), then `StaticModelMaterialResolver.ResolveMeshMaterial` and `ResolveSubMeshMaterial`.
 3. `RefreshResolvedMaterials` resolves the materials again (after a material change); it also sets `_isInitialized` to true, even when `Initialize` never ran (D12).
 4. `Dispose` gives back the texture handles of the meshes. It does not release the buffers (D5).
 
 **`StaticModelComponent`**: `InitializeWithWorld` takes an `AssetHandle<StaticModel>` when `StaticModelAssetId` is not empty and `StaticModel` is null, initialises the model, normalises the overrides (`NormalizeMaterialOverrides`), deletes the children generated before and rebuilds them (`BuildHierarchy`). `Detach` gives the handle back.
 
-**`SkinnedMesh`**: `Load` reads the ids; `Initialize` acquires the `RiggedModel` by id and, when a skeleton and clips are named, acquires them and calls `RiggedModel.OverrideRuntimeAnimationAssets`, which replaces the skeleton and the clips of the shared model (D2). `Dispose` gives all the handles back.
+**`SkinnedMesh`**: `Load` reads the ids; `Initialize` acquires the `RiggedModel` by id and, when a skeleton and clips are named, acquires them and keeps them as its own `SkeletonDefinition` and `AnimationClips` after `RiggedModel.CheckRuntimeAnimationAssets`; the shared model is not changed ([ADR-0492](../decisions/0492-each-model-has-its-own-skeleton-and-clips.md)). The clips that get the `animation_events` of the model are copies held the same way. `Dispose` gives all the handles back.
 
 **`SkinnedMeshComponent`**: `InitializeWithWorld` acquires the `SkinnedMesh`, then `EnsureAnimationRuntime` creates the runtime of the animation. `Update(elapsedTime)` advances the runtime. `Draw` submits the mesh. `Detach` releases the handle and the runtime.
 
@@ -117,8 +117,8 @@ flowchart LR
 - **Duplicated skinned entity.** The copy constructor of `SkinnedMeshComponent` copies the `SkinnedMesh` reference but not `SkinnedMeshAssetId`, so the copy has the object without the handle or the id (D1, blocking). If the original is detached first, the shared `SkinnedMesh` may be disposed while the copy draws it; the asset manager was not read to confirm this.
 - **GPU buffers of a static model.** `StaticModelMesh.Initialize` creates the buffers, and nothing at runtime releases them: `StaticModel.Dispose` only gives back the texture handles. The editor releases them by hand (`StaticModelAssetDocumentPanel.ReleaseModel`, `MaterialPreviewViewport.Dispose`). `StaticModelMesh.Initialize` does not release buffers it replaces. `ArrowComponent` builds a new model per instance with no handle (D5, X5).
 - **Skinned buffers and textures.** `RiggedModel.Dispose` releases the buffers of its meshes (`ReleaseMeshGraphicsResources`) and the images it owns (`RiggedMaterialImage`). After a device reset `AssetContentManager.OnDeviceReset` calls `RiggedModel.OnDeviceReset`, which loads the images again and remaps the textures of the meshes; `TrackedTexture` assigns the texture slots again.
-- **Shared `RiggedModel`.** One instance per glTF asset is shared by the `SkinnedMesh` objects that name it; `OverrideRuntimeAnimationAssets` changes it (D2).
-- **Per-frame allocations.** `AddMesh` of both renderers allocates one queue entry per call (`MeshInfo` and `SkinnedMeshInfo` are classes), and the renderers allocate a `RenderStats` and a `GraphicsStateGuard` when none is given (D4; the guard allocation is also in [the render pipeline review](../audits/retrodoc-review-render-pipeline.md), X1). The queues themselves are kept and cleared.
+- **Shared `RiggedModel`.** One instance per glTF asset is shared by the `SkinnedMesh` objects that name it; a call to `OverrideRuntimeAnimationAssets` changes it for every model without clips of its own.
+- **Per-frame allocations.** Both renderers take their queue entries (`MeshInfo`, `SkinnedMeshInfo`) from a pool and give them back when the queue is cleared, and `StaticModelSubMeshComponent.GetBoundingBox` reads the vertices by index, so neither allocates per call. The renderers still allocate a `RenderStats` and a `GraphicsStateGuard` when none is given (D4; the guard allocation is also in [the render pipeline review](../audits/retrodoc-review-render-pipeline.md), X1). The queues themselves are kept and cleared.
 
 ## Threading
 
@@ -135,7 +135,7 @@ No threading found in the model types, the readers, the components or the two re
 
 - `.staticModel`: written by `EditorAssetJsonSerializer.SaveStaticModel`, `SaveStaticModelNode`, `SaveStaticModelMesh` and `SaveSubMesh`; read by `StaticModel.Load`, `StaticModelNode.Load`, `StaticModelMesh.Load` and `SubMesh.Load`. The keys are in [the engine guide](../engine/models.md). Optional blocks (`material_asset_id`, `sub_meshes`, `tangents`, `colors`, `morph`, `morph_weights`, `morph_clips`) are written only when not empty.
 - `.model`: `SkinnedMeshAssetJsonSerializer.Save` and `Load`; the older key `rigged_model_asset_id` is still read when `geometry_asset_id` is missing.
-- Components: `EditorEntityJsonSerializer` writes `static_model_asset_id`, `cast_shadows`, `receive_shadows` and `material_slot_overrides` for a `StaticModelComponent` (the generated children are skipped), and `skinned_mesh_id`, `cast_shadows`, `receive_shadows` for a `SkinnedMeshComponent`. `SkinnedMeshComponent.Load` also reads `skinning_mode_selection`, which nothing writes (D16 of [the review](../audits/retrodoc-review-models.md)). The root motion mode of the component is neither read nor written, so a reloaded component starts in `Observe` (D17, an open question of [the review](../audits/retrodoc-review-models.md)).
+- Components: `EditorEntityJsonSerializer` writes `static_model_asset_id`, `cast_shadows`, `receive_shadows` and `material_slot_overrides` for a `StaticModelComponent` (the generated children are skipped), and `skinned_mesh_id`, `cast_shadows`, `receive_shadows` for a `SkinnedMeshComponent`. The serializer also writes `skinning_mode_selection` for a `SkinnedMeshComponent` when the choice is not `RiggedModelDefault`. The root motion mode of the component is neither read nor written, so a reloaded component starts in `Observe` (D17, an open question of [the review](../audits/retrodoc-review-models.md)).
 - A malformed value in a model file raises a bare `FormatException`, or, for a missing key, an `ArgumentNullException` or a `NullReferenceException`, that does not name the mesh or the key: see [the review](../audits/retrodoc-review-models.md) (D7) and [the assets review](../audits/retrodoc-review-assets.md) (D1, D15).
 - A change of key or structure of these formats was not found in the code; there is no version field.
 
@@ -155,8 +155,8 @@ No threading found in the model types, the readers, the components or the two re
 
 - `ModelLoader.LoadAsset` catches every exception of the reader, logs it and returns null; the caller sees a missing model, not the exception.
 - A glTF with an unsupported required extension returns null with an error; an unsupported used extension is a warning. Out-of-range material values are bounded with a warning.
-- `StaticModelMesh.Load` logs an error and loads the mesh without tangents or colours when their count does not match the vertex count. It does not check indices, sub-mesh ranges or the format of ids (D7): the error comes out in `GetDrawCenter` as an `InvalidOperationException` at each `Flush` for a transparent item, and the queue of the renderer is not cleared that frame.
-- A skinned model with 128 joints or more fails with an `IndexOutOfRangeException` without context (D3). The animation runtime has a clear message for the same case, never reached.
+- `StaticModelMesh.Load` logs an error and loads the mesh without tangents or colours when their count does not match the vertex count. Indices or sub-mesh ranges outside the buffers are reported once with the mesh name, and `StaticMeshRendererComponent` never takes that mesh (`AddMesh`, `AddShadowCaster`). The format of ids is not checked (D7).
+- A skinned model with more than 127 joints is refused by the reader before anything is written into the palette arrays, with the file, the count and the limit in one logged error.
 - An unresolvable material becomes the magenta "[Missing Material]" with an error in the log; this is a visible default, not an exception.
 - `AssimpToGltfConverter.Convert` throws `NotSupportedException` when the export format `glb2` is missing in AssimpNetter (deliberate, per the review).
 - The editor panel reports a failed save or a failed material change in its status line and does not throw.
@@ -172,7 +172,7 @@ No threading found in the model types, the readers, the components or the two re
 
 ## Performance constraints
 
-- Hot paths of AGENTS.md section 9.3: `Update`, `Draw`, `Flush`. The code breaks the allocation rule in these places: a queue object per `AddMesh` in both renderers; a `RenderStats` and a `GraphicsStateGuard` per flush when none is given; a `foreach` over an `IReadOnlyList` in `StaticModelSubMeshComponent.GetBoundingBox`, which also transforms every vertex of the mesh when the world asks for the bounds of a dynamic entity (D4). The renderers keep their lists between frames.
+- Hot paths of AGENTS.md section 9.3: `Update`, `Draw`, `Flush`. The code breaks the allocation rule in these places: a `RenderStats` and a `GraphicsStateGuard` per flush when none is given; and `StaticModelSubMeshComponent.GetBoundingBox` transforms every vertex of the mesh when the world asks for the bounds of a dynamic entity (D4). The renderers keep their lists between frames.
 - The skinning palette is limited to 128 matrices (`Bones[128]` in `skinEffect.fx`, `RiggedModel.MaxGlobalBones`) and 256 `Vector4` for dual quaternions.
 - `VertexPositionTextureNormalTangentWeights.VertexDeclaration` is built with a static mutable counter (`VertexElementByteOffset.CurrentByteSize`), and declares the tangent and bitangent with the usage `Normal` and indices 1 and 2; correctness depends on the order of evaluation of the static initialiser (D14).
 - State is restored: `SkinnedMeshRendererComponent` restores the blend, depth, rasterizer and sampler state in a `finally` after drawing. The states of the static passes are described in [the render pipeline architecture](render-pipeline.md).

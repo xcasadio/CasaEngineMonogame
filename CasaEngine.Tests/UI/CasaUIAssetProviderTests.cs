@@ -62,6 +62,21 @@ public class CasaUIAssetProviderTests : IDisposable
         public void WriteError(string msg) { }
     }
 
+    [Fact]
+    public void AContentImageThatDoesNotLoad_IsWarnedOnce_ForItsName()
+    {
+        var provider = NewProvider(NewManager(out _));
+        string name = "missing-" + Guid.NewGuid().ToString("N");
+
+        var warnings = CaptureWarnings(() =>
+        {
+            Assert.False(provider.TryLoadImage(name, out _));
+            Assert.False(provider.TryLoadImage(name, out _));
+        });
+
+        Assert.Single(warnings, warning => warning.Contains(name));
+    }
+
     private static List<string> CaptureWarnings(Action action)
     {
         var logger = new CapturingLogger();

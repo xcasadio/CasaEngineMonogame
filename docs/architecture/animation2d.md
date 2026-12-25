@@ -1,7 +1,7 @@
 # Animation 2D architecture
 
 > **Status:** Implemented
-> **Verified against:** `3488c77ec`
+> **Verified against:** `3488c77ec`; the unknown collision profile against `7eaf7931f` with the change that adds the fallback; the warning for an unreadable animation against `c83ab91bc` with the change that adds it; the report of a missing part sprite against `3103c90a1` with the change that limits it; the sort of the track keyframes at load against `d91ee5848` with the change that adds it; the end of a `Once` clip on its exact duration against `89e086104` with the change that fixes it
 > **Verification:** code, build, tests
 > **Summary:** How a `.anim2d` asset becomes a drawn, event-raising, collision-driving animation: the data types, the immutable composition snapshot, the sampler, `AnimatedSpriteComponent` and its two clocks, the collision timeline, the serializers and the defects the review found.
 > **Code:** `CasaEngine/Framework/Assets/Animations/Animation2d*.cs`, `AnimationType.cs`, `AnimationData.cs`, `AnimationClipAsset.cs`, `AnimationEventAssetJsonSerializer.cs`, `CasaEngine/Framework/Scene/Entities/Components/AnimatedSpriteComponent.cs`, `CasaEngine/Framework/Assets/AssetLoader.cs`, `AssetLoaderRegistry.cs`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs` (`SaveAnimation2dData`), `EditorEntityJsonSerializer.cs` (`SaveAnimatedSpriteComponent`), `CasaEngine.Editor/Controls/Animation2dAssetInspectorPanel.cs`
@@ -56,7 +56,7 @@ The runtime reads `.anim2d` (`Animation2dData.Load`) and has no save method for 
 
 ## Lifecycles
 
-**The clip.** `Animation2dData.Load` clears the four lists, reads parts, tracks and collision keyframes in file order (collision keyframes then sorted by time), reads events, diverts `restart` events, sorts events by part, time, name, infers `Loop` from `restart` when `animation_type` is absent, then `EnsureTrackNames`. The asset is shared and held through counted handles.
+**The clip.** `Animation2dData.Load` clears the four lists, reads parts, tracks and collision keyframes in file order (track keyframes out of time order are then sorted, stably, with one warning; collision keyframes are sorted by time), reads events, diverts `restart` events, sorts events by part, time, name, infers `Loop` from `restart` when `animation_type` is absent, then `EnsureTrackNames`. The asset is shared and held through counted handles.
 
 **The component.**
 
@@ -147,13 +147,13 @@ The extension `.anim2d` is `Constants.FileNameExtensions.Animation2d`. Assets re
 ## Errors
 
 - Load of the asset: any exception is logged as `Can't load asset <file>` and null is returned (`AssetLoader<T>.LoadAsset`).
-- Editor open: `TryLoadAsset` catches every exception and returns false with no log (D4).
+- Editor open: `TryLoadAsset` catches every exception, logs a warning with the file and the cause, and returns false.
 - `InitializeWithWorld`: an animation id the manager cannot resolve throws `InvalidOperationException` (D7); a sprite id that cannot be resolved is logged (`can't resolve sprite`) and skipped.
 - Sampler: a track with an interpolation other than `Step`, or with an unknown property, throws `NotSupportedException` (reachable only through numeric enum values, D13).
-- Collision timeline: a fixture without a shape throws `InvalidOperationException`; an unknown profile name throws from `CollisionProfiles.GetProfileId`. Both come from `Update`, after the active-keyframe index was already stored, so they are not retried (D5; C1 for the duplicate with `PhysicsBaseComponent`).
-- Draw: a visible part whose sprite is not in `_spriteById` logs an error on every frame (D3).
+- Collision timeline: a fixture without a shape throws `InvalidOperationException` from `Update`, after the active-keyframe index was already stored, so it is not retried (D5; C1 for the duplicate with `PhysicsBaseComponent`). An unknown profile name gives `Trigger` and one warning for each animation and profile (`WarnUnknownCollisionProfile`).
+- Draw: a visible part without a sprite is skipped silently; a named sprite that is not in `_spriteById` is reported once, until the animation changes (`_reportedMissingSprites`).
 - `AdvanceLogicalTicks`: `InvalidOperationException` (rate 0), `ArgumentOutOfRangeException` (negative ticks). `SetLogicalTickRate` throws for a negative rate.
-- Data errors in keyframe order are not detected (D6). `GetInvalidTrackTargetPartIds` and `GetInvalidEventTargetPartIds` exist for callers who want to check; nothing in the runtime calls them.
+- Track keyframes out of time order are sorted at load with a warning (`Animation2dData.SortTrackKeyframes`). `GetInvalidTrackTargetPartIds` and `GetInvalidEventTargetPartIds` exist for callers who want to check; nothing in the runtime calls them.
 
 ## Extension points
 
@@ -167,7 +167,7 @@ The extension `.anim2d` is `Constants.FileNameExtensions.Animation2d`. Assets re
 Rules of AGENTS.md section 9.3 (hot paths) against the code:
 
 - Followed: the sampler iterates with `for` loops over `List<T>`, reuses its runtime state, dispatches events through its event field; the collision bodies are pooled; the logical advance allocates nothing.
-- Broken: `DrawComposedAnimation` interpolates a string on each frame for each unresolved visible part (D3, also section 9.10). The editor panel formats two strings in each `Update` (D18, editor side).
+- Broken: the editor panel formats two strings in each `Update` (D18, editor side). `DrawComposedAnimation` formats its error string only the first time a named sprite is missing.
 - `ApplyTracks` runs the six `TryEvaluate*` scans from the start of each keyframe list at every sample (linear in the keyframe count), and `ApplyDefaults` resets every part each time.
 - `GetOrCreateCollisionBodies` builds bodies at the first passage of a keyframe, inside `Update` (D5 for its failure).
 
@@ -178,7 +178,7 @@ Rules of AGENTS.md section 9.3 (hot paths) against the code:
 - Counted handles for shared assets.
 - Step (hold) sampling for tracks and for collision keyframes.
 - Duplicates stated by the review: the editor preview repeats the `Once`/`Loop` advance with another end rule (X1); two serializers of the same data diverge (X2); two editor hosts have the same body (X3); collision keyframes are sorted twice (X4); six copies of step evaluation and of last-time reading (X5); the fixture grouping by profile is shared in form with `PhysicsBaseComponent` (C1). Details in [the review](../audits/retrodoc-review-animation2d.md).
-- Sampler rule D2: a `Once` clip finishes when the time is strictly greater than the duration in `Update`, and when it is greater or equal in `Seek`, so three end tests exist for one clip (with X1).
+- A `Once` clip finishes when the time is greater or equal to the duration, in `Update` and in `Seek`; the editor preview keeps its own advance rule (X1).
 
 ## Related ADRs
 

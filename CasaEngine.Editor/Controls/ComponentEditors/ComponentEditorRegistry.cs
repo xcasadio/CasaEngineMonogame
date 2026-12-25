@@ -2,6 +2,7 @@ using System;
 using CasaEngine.Editor.Extensibility;
 using CasaEngine.Editor.Extensibility.Registries;
 using CasaEngine.Editor.History;
+using CasaEngine.Framework.AI.Navigation;
 using CasaEngine.Framework.Scene.Entities.Components;
 using MGUI.Core.UI;
 
@@ -18,6 +19,8 @@ public static class ComponentEditorRegistry
         (typeof(CameraComponent), (window, component, _) => new CameraComponentEditor(window, (CameraComponent)component)),
         (typeof(PhysicsBaseComponent), (window, component, _) => new PhysicsComponentEditor(window, (PhysicsBaseComponent)component)),
         (typeof(SplineComponent), (window, component, _) => new SplineComponentEditor(window, (SplineComponent)component)),
+        (typeof(SteeringAgentComponent), (window, component, _) => new SteeringAgentComponentEditor(window, (SteeringAgentComponent)component)),
+        (typeof(NavigationAgentComponent), (window, component, _) => new NavigationAgentComponentEditor(window, (NavigationAgentComponent)component)),
         (typeof(SceneComponent), (window, component, _) => new TransformComponentEditor(window, (SceneComponent)component)),
         (typeof(EntityComponent), (window, component, _) => new GenericComponentEditor(window, component)),
     ];

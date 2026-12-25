@@ -1,7 +1,7 @@
 # Render pipeline
 
 > **Status:** Implemented
-> **Verified against:** `19ac21338`; the off-screen shadow casters and their demo capture against `6f76fd28f`
+> **Verified against:** `19ac21338`; the off-screen shadow casters and their demo capture against `6f76fd28f`; a transparent mesh with a non-finite depth against `92650ce04` + this change; the warning of a refused shadow map against `cc174c6e2` + this change; one scene target per view size against `626088161` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** What the 3D render pipeline draws for a view and in which order: the passes (shadow, scene depth, sky, opaque, transparent), the draw order inside them, the lights, the shadow and colour settings a game controls, the per-view statistics, and the limits.
 > **Code:** `CasaEngine/Framework/Rendering/RenderPipeline.cs`, `ForwardRenderPipeline.cs`, `Draw/` (`RenderPass.cs`, `OpaqueAndTransparentPasses.cs`, `ShadowPass.cs`, `SceneDepthPass.cs`, `SkyPass.cs`, `SortKeyGenerator.cs`, `RenderItemOrder.cs`, `ViewTransparentQueue.cs`), `LightingContext.cs`, `WorldLightCollector.cs`, `RenderStats.cs`, `Shadows/ShadowSettings.cs`, `Environment/ColorPipelineSettings.cs`, `CasaEngine/Framework/Scene/Entities/Components/LightComponent.cs`, `CasaEngine/Framework/Application/Components/StaticMeshRendererComponent.cs`
@@ -194,7 +194,7 @@ Two views of one world. The overlay of the left view reads `Draws: 9`, `O: 6`, `
 - One shadow-casting light per view: the first collected directional light with `CastShadows`.
 - Shadow map resolution is a free integer bounded below by 1; the pipeline does not bound it above.
 - Opaque and alpha-tested items are grouped by state, not sorted by depth.
-- Transparent items must have a finite view-space depth, or the flush throws.
+- A transparent mesh whose view-space depth is not finite is left out of the image, with one warning that names the mesh and its material.
 - The `queue` of a material decides the pass and the shadow casting: casters of the `Transparent` and `Overlay` queues are never drawn into the shadow map.
 - A transparent mesh part is sorted by the view depth of its draw centre.
 - The pipeline copies the shadow settings of the view (environment override first, then the world) at each flush.
@@ -202,7 +202,7 @@ Two views of one world. The overlay of the left view reads `Draws: 9`, `O: 6`, `
 ## Limitations
 
 - Shadows: one directional light and one map per view. The `CastShadows` flag of a point or spot light is stored and has no effect: no shadow map is built for them. See [the review](../audits/retrodoc-review-render-pipeline.md), D9.
-- If the shadow map cannot be created (no format works), the shadows disappear with no message and the pipeline tries again at every frame; an oversized `Resolution` leads there. See D4.
+- If the shadow map cannot be created (no format works), a warning gives the size, the image is drawn without shadows, and that size is not tried again; an oversized `Resolution` leads there.
 - Shadow casters outside the camera frustum: when the shadows of the view are active and a directional light casts them, `World.Draw` queries the spatial index a second time with the volume of the shadow map and draws what the camera missed into the shadow map only (static and skinned meshes; ADR-0429). The limits: an entity is found by the box of its root, so a child entity far from its parent can be missed by both queries, as for the camera; and a component that submits a mesh from its own `Draw` casts no shadow from outside the frustum, only the mesh components do.
 - The `Resolution`, bias and colour values of `shadows` and `color_pipeline` are corrected silently when out of range (a negative bias becomes 0, a negative exposure becomes 0); a mode or projection name that does not exist makes the loading throw, with no key name in the message. See D6.
 - The CPU clear time of a view is always 0 in its `RenderStats` (`ClearCpuMilliseconds`, `TotalCpuMilliseconds` of the frame are overwritten). See D7. `DrawCalls` counts one per drawn item, not one per shader pass.
@@ -213,7 +213,7 @@ Two views of one world. The overlay of the left view reads `Draws: 9`, `O: 6`, `
 - The primitive count of a draw is the index count divided by 3: only triangle lists draw correctly. See D14.
 - Resources: `RenderPipeline.Dispose` does not release its scene target, its 1 x 1 texture or the blend states of bloom and SSAO. See D10.
 - The comments "Fully implemented in Phase 5" (`LightingContext`) and "Null until Phase 5" (`RenderContext.Lighting`) are old phase markers; the code is complete.
-- Not verified by a run: the behaviour with several views of different sizes and shadows on (D2), the failure of the shadow map creation (D4), the throw on a non-finite transparent depth (D5), the effect of a throttled view on the eviction of its HDR target (`HdrTargetEviction.MaxIdleRenders` is counted in renders, not in time). `manual check missing`.
+- Not verified by a run: the effect of a throttled view on the eviction of its HDR target (`HdrTargetEviction.MaxIdleRenders` is counted in renders, not in time). `manual check missing`.
 - Sprites, particles and 3D lines are not part of the passes above: they flush after the mesh renderers and are described elsewhere ([sprites.md](sprites.md)).
 
 ## Performance
@@ -221,7 +221,7 @@ Two views of one world. The overlay of the left view reads `Draws: 9`, `O: 6`, `
 - The cost of a view grows with its items (one draw per item and shader pass), its lights (up to 24 slots) and each optional stage. The HDR target takes 8 bytes per pixel plus a depth-stencil buffer, created once per view size; the stages (bloom, FXAA, SSAO) add targets and full-rectangle draws, with numbers in [color-pipeline.md](color-pipeline.md).
 - The shadow map costs `Resolution` x `Resolution` texels (`Single`, with a 24-bit depth buffer) and one draw of every caster per view and frame. The soft edge costs `FilterTaps` map reads per shadowed pixel ([shadow-settings.md](shadow-settings.md)).
 - Measure with `RenderStats` (`DrawCalls`, `EffectBinds`, `TextureBinds`, `StateChanges`, `OpaqueItems`, `TransparentItems` and the CPU times) through the overlay.
-- Per-frame allocations in the code of the pipeline: `RenderPipeline.Render` builds LINQ iterators and a set of worlds each call (D1); two views of different sizes that share the scene target recreate it each frame (D2). See [the review](../audits/retrodoc-review-render-pipeline.md). The rest of the draw path reuses its lists.
+- Per-frame allocations in the code of the pipeline: `RenderPipeline` reads the current render targets into a new array each call. The rest of the draw path reuses its lists.
 - Cheap settings: lower the shadow `Resolution`, keep `FilterRadius` at 0, keep the colour pipeline in `Legacy`, set `CastShadows` to false on meshes and materials that need no shadow, lower the number of lights near a mesh.
 
 ## Common errors
@@ -229,8 +229,8 @@ Two views of one world. The overlay of the left view reads `Draws: 9`, `O: 6`, `
 - A shadow does not appear: check, in order, `Shadows.Enabled` of the world, `CastShadows` on a directional light (default `false`), `CastShadows` of the caster and its material, `ReceiveShadows` of the receiver and its material, and that the caster is not in the `Transparent` or `Overlay` queue.
 - A material set to an unknown `queue` name keeps the `Opaque` queue: `MaterialBase.Load` ignores a value that `Enum.TryParse` cannot read, with no message.
 - The `LinearHdr` mode has no effect on one view: its `ClearColorBuffer` is false, its rectangle is empty, or the tonemap effect is not loaded (one warning).
-- A transparent mesh with a transform that is not finite throws `InvalidOperationException` ("A transparent mesh has a non-finite view-space depth.") from inside the flush.
-- A world file with an unknown `mode` (shadows or colour pipeline) or `projection` name fails to load: `Enum.Parse` throws.
+- A transparent mesh with a transform that is not finite is not drawn; the rest of the view is, and one warning per mesh names the mesh and its material.
+- A world file with an unknown `mode` (shadows or colour pipeline) or `projection` name loads with the default value and a warning ([ADR-0500](../decisions/0500-a-bad-value-in-a-data-file-is-named-refused-only-when-it-has-no-meaning.md)).
 - The statistics of a view read 0 for `ClearCpuMilliseconds` whatever its clear costs.
 
 ## Links

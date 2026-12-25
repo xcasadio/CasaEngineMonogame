@@ -33,8 +33,12 @@ internal static class PanoramaEnvironmentGenerator
             return null;
         }
 
+        return GetOrCreateCubemap(view.World.Game.AssetContentManager, panoramaAssetId, requestedCubemapSize);
+    }
+
+    internal static XnaTextureCube GetOrCreateCubemap(AssetContentManager assetContentManager, Guid panoramaAssetId, int requestedCubemapSize)
+    {
         int cubemapSize = NormalizeCubemapSize(requestedCubemapSize);
-        var assetContentManager = view.World.Game.AssetContentManager;
         Guid generatedAssetId = CreateGeneratedCubemapAssetId(panoramaAssetId, cubemapSize);
 
         if (GeneratedAssetHandleCache<XnaTextureCube>.TryGetCached(assetContentManager, generatedAssetId, IsCubemapDisposed, out var cachedCubemap))
@@ -65,6 +69,7 @@ internal static class PanoramaEnvironmentGenerator
 
         if (!File.Exists(panoramaPath))
         {
+            Logs.WriteWarning($"[PanoramaEnvironmentGenerator] The panorama file does not exist: '{panoramaPath}'.");
             GeneratedAssetHandleCache<XnaTextureCube>.RememberFailure(assetContentManager, generatedAssetId);
             return null;
         }

@@ -734,7 +734,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         _previewSkinnedMeshHandle = null;
     }
 
-    private AssetInfo ResolvePreviewMeshAsset(AnimationClipAsset animationClipAsset)
+    internal AssetInfo ResolvePreviewMeshAsset(AnimationClipAsset animationClipAsset)
     {
         AssetInfo bestMatch = null;
         Guid currentClipId = animationClipAsset.AssetId != Guid.Empty ? animationClipAsset.AssetId : animationClipAsset.Id;
@@ -1068,11 +1068,6 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
     private static bool TryLoadSkinnedMeshAsset(string fullPath, out SkinnedMeshAsset skinnedMeshAsset)
     {
         skinnedMeshAsset = new SkinnedMeshAsset();
-        if (!File.Exists(fullPath))
-        {
-            return false;
-        }
-
         try
         {
             var document = JObject.Parse(File.ReadAllText(fullPath));
@@ -1084,8 +1079,10 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
             skinnedMeshAsset.Load(document);
             return true;
         }
-        catch
+        catch (Exception exception)
         {
+            // Each load of a clip reads each model once, so a bad model is named once per opening.
+            Logs.WriteWarning($"Animation clip preview: the model '{fullPath}' cannot be read and is skipped. {exception.Message}");
             return false;
         }
     }

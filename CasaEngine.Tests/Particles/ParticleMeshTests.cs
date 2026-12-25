@@ -1,3 +1,4 @@
+using System.Reflection;
 using CasaEngine.Core.Math.Geometry;
 using CasaEngine.EditorServices.Effects;
 using CasaEngine.Framework.Application;
@@ -478,6 +479,31 @@ public sealed class ParticleMeshTests
             {
                 device.SetVertexBuffer(null);
                 device.SetRenderTargets(previousTargets);
+                DisposeGeometry(model);
+            }
+        });
+    }
+
+    [GpuFact]
+    public void AMeshWhoseIndicesLeaveItsBuffersIsRefused()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var assets = new AssetContentManager();
+            assets.Initialize(GpuDeviceHost.Instance.GraphicsDevice);
+            var model = CreateModel(null);
+            // What StaticModelMesh.Load records for a file whose indices or ranges leave its buffers.
+            typeof(StaticModelMesh).GetProperty("HasValidRanges", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(model.Meshes[0], false);
+            ConfigureCatalog(assets, new ModelLoader(model));
+            var emitter = CreateParticleAsset().Emitters[0];
+            try
+            {
+                var error = Assert.Throws<InvalidOperationException>(() => new ParticleMeshResources(emitter, assets));
+                Assert.Contains("leaves its buffers", error.Message);
+            }
+            finally
+            {
                 DisposeGeometry(model);
             }
         });

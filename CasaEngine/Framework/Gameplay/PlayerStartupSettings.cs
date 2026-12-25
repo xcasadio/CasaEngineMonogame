@@ -18,16 +18,16 @@ public sealed class PlayerStartupSettings : ObjectBase
     {
         base.Load(element);
 
-        DefaultPawnAssetId = element["default_pawn_asset_id"].GetGuid();
-        PlayerControllerClass = element["player_controller_class"].GetString();
+        var owner = $"player startup settings '{Name}'";
+        DefaultPawnAssetId = element.ReadOptional("default_pawn_asset_id", owner, JsonHelper.GetGuid, Guid.Empty);
+        PlayerControllerClass = element.ReadOptionalText("player_controller_class", owner, string.Empty)!;
 
         if (element.ContainsKey("ai_controller_class"))
         {
             AIControllerClass = element["ai_controller_class"].GetString();
         }
 
-        HUDClass = element.ContainsKey("hud_class")
-            ? element["hud_class"].GetString()
-            : element["hud_classClass"].GetString();
+        // "hud_classClass" is the legacy name, still read.
+        HUDClass = element.ReadOptionalText(element.ContainsKey("hud_class") || !element.ContainsKey("hud_classClass") ? "hud_class" : "hud_classClass", owner, null)!;
     }
 }

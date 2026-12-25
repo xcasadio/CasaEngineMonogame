@@ -16,7 +16,7 @@ public sealed class AnimationClipLoader : IAssetLoader
         try
         {
             var jsonDocument = JObject.Parse(File.ReadAllText(fileName));
-            var animationClipAsset = new AnimationClipAsset();
+            var animationClipAsset = new AnimationClipAsset { FileName = fileName };
             animationClipAsset.Load(jsonDocument);
 
             if (animationClipAsset.SkeletonAssetId == Guid.Empty)

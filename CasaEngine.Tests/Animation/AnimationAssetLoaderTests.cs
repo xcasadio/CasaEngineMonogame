@@ -1,3 +1,5 @@
+using CasaEngine.Framework.Assets.Loaders;
+using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Animations;
@@ -146,6 +148,116 @@ public class AnimationAssetLoaderTests
             EngineEnvironment.ProjectPath = previousProjectPath;
             Directory.Delete(projectDirectory, recursive: true);
         }
+    }
+
+    [Fact]
+    public void AKeyWithoutAValue_IsIgnored_WithOneWarningForTheFile()
+    {
+        var document = JObject.Parse("""
+            { "id": "c0000000-0000-0000-0000-000000000001", "name": "Walk", "duration_seconds": 1,
+              "joint_tracks": [ { "joint_name": "Root",
+                "translation_keyframes": [ { "time_seconds": 0 } ],
+                "rotation_keyframes": [],
+                "scale_keyframes": [ { "time_seconds": 0 }, { "time_seconds": 1, "value": { "x": 2, "y": 2, "z": 2 } }, { "value": { "x": 1, "y": 1, "z": 1 } } ] } ] }
+            """);
+        var asset = new AnimationClipAsset { FileName = "Walk.skeletonAnim" };
+
+        var warnings = CaptureWarnings(() => asset.Load(document));
+
+        var track = Assert.Single(asset.JointTracks);
+        Assert.Empty(track.TranslationKeyframes);
+        Assert.Equal(2, track.ScaleKeyframes.Count);
+        var warning = Assert.Single(warnings);
+        Assert.Contains("Walk.skeletonAnim", warning);
+        Assert.Contains("scale_keyframes.value", warning);
+        Assert.Contains("scale_keyframes.time_seconds", warning);
+        Assert.Contains("translation_keyframes.value", warning);
+    }
+
+    [Fact]
+    public void AJointWithMissingValues_KeepsTheDefaults_WithOneWarningNamingTheFile()
+    {
+        string directory = CreateTempDirectory();
+        try
+        {
+            string path = Path.Combine(directory, "Hero.skeleton");
+            File.WriteAllText(path, """
+                { "id": "c0000000-0000-0000-0000-000000000002", "name": "Hero",
+                  "joints": [ { "name": "Root", "parent_index": -1, "skin_palette_index": 0,
+                    "local_bind_transform": { "translation": { "x": 0, "y": 0, "z": 0 }, "rotation": { "x": 0, "y": 0, "z": 0, "w": 1 } } } ] }
+                """);
+            SkeletonDefinition skeleton = null;
+
+            var warnings = CaptureWarnings(() => skeleton = (SkeletonDefinition)new SkeletonDefinitionLoader().LoadAsset(path, null));
+
+            Assert.Equal(Microsoft.Xna.Framework.Vector3.One, skeleton.GetBindLocalTransform(0).Scale);
+            var warning = Assert.Single(warnings);
+            Assert.Contains(path, warning);
+            Assert.Contains("local_bind_transform.scale", warning);
+            Assert.Contains("inverse_bind_matrix", warning);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ACompleteSkeletonAndClip_AreReadWithoutAWarning()
+    {
+        var skeletonAsset = new SkeletonAsset { Name = "Hero" };
+        skeletonAsset.Joints.Add(new SkeletonJointAsset
+        {
+            Name = "Root",
+            ParentIndex = -1,
+            LocalBindTransform = BoneTransform.Identity,
+            InverseBindMatrix = Microsoft.Xna.Framework.Matrix.Identity,
+            SkinPaletteIndex = 0,
+        });
+        var skeletonDocument = new JObject();
+        SkeletonAssetJsonSerializer.Save(skeletonAsset, skeletonDocument);
+        var clipAsset = new AnimationClipAsset { Name = "Walk" };
+        var track = new AnimationJointTrackAsset { JointName = "Root" };
+        track.ScaleKeyframes.Add(new Vector3AnimationKeyframeAsset(0f, Microsoft.Xna.Framework.Vector3.One));
+        clipAsset.JointTracks.Add(track);
+        var clipDocument = new JObject();
+        AnimationClipAssetJsonSerializer.Save(clipAsset, clipDocument);
+
+        var warnings = CaptureWarnings(() =>
+        {
+            new SkeletonAsset().Load(JObject.Parse(skeletonDocument.ToString()));
+            new AnimationClipAsset().Load(JObject.Parse(clipDocument.ToString()));
+        });
+
+        Assert.Empty(warnings);
+    }
+
+    private static List<string> CaptureWarnings(Action action)
+    {
+        var logger = new WarningLogger();
+        Logs.AddLogger(logger);
+        try
+        {
+            action();
+        }
+        finally
+        {
+            Logs.Close();
+        }
+
+        return logger.Warnings;
+    }
+
+    private sealed class WarningLogger : ILogger
+    {
+        public List<string> Warnings { get; } = new();
+
+        public void Close() { }
+        public void WriteTrace(string msg) { }
+        public void WriteDebug(string msg) { }
+        public void WriteInfo(string msg) { }
+        public void WriteWarning(string msg) => Warnings.Add(msg);
+        public void WriteError(string msg) { }
     }
 
     private static string CreateTempDirectory()

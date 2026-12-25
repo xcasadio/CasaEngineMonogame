@@ -1,7 +1,7 @@
 # Input
 
 > **Status:** Implemented
-> **Verified against:** `fef8d7e74`; the wheel delta at a change of target against `25fc167ba`; the mouse of an inactive window against `85f5dc890`, checked by hand by the author on 2026-12-25 (the rest of the page was not)
+> **Verified against:** `fef8d7e74`; the wheel delta at a change of target against `25fc167ba`; the mouse of an inactive window against `85f5dc890`, checked by hand by the author on 2026-12-25 (the rest of the page was not); the errors of a wrong entry against `e249e3dc2 + this change`; the UI capture in the actions of a player against `ba60bd643 + this change`
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How a game reads the keyboard, the mouse and the gamepads: the per-frame window snapshot, the device managers of `InputComponent`, named actions (`InputMapping`, the `.buttonsMapping` asset), key positions on every keyboard layout, the per-view `InputRouter`, and the `PlayerInput` facade that gameplay code reads through.
 > **Code:** `CasaEngine/Engine/Input/` (`KeyboardManager`, `MouseManager`, `GamePadManager`, `GamePad`, `KeyButton`, `InputDevices`, `ButtonBehaviors`, `AnalogAxis`, `MouseButtons`, `ButtonState`, `Providers/`), `CasaEngine/Framework/Input/` (`InputComponent`, `InputMappingManager`, `InputMapping`, `ButtonsMapping`, `InputRouter`, `ViewInputContext`, `InputRoutingState`, `PlayerInput`, `KeyboardLayout`, `IWindowInputSource`, `FrameCachedWindowInputSource`, `MonoGameWindowInputSource`, `InactiveWindowMouseFilter`, `ProjectedMouseInputSource`), `CasaEngine/Framework/Application/CasaEngineGame.cs`, `CasaEngine/Framework/Gameplay/PlayerController.cs`
@@ -87,7 +87,7 @@ The example is `Projects/PixelUiSample/ui-input.buttonsMapping` reduced to its f
 | `key_button`, `alternative_key_button` | A `KeyButton`: `input_device` (`NoDevice`, `Keyboard`, `GamePad`, `Mouse`, `AnyKey`) and `key`, `game_pad_button`, `mouse_button`. Only the field of the chosen device is read. |
 | `repeat_initial_delay_ms`, `repeat_interval_ms` | Optional integers. Read by the UI navigation only. A value that is not a JSON integer fails the load and names the key. |
 
-Enum values are read case-insensitively by name. Every key of an entry is required: the loader does not give a default to a missing key (see Limitations, D5). The writer writes every key of every entry, and writes the two repeat keys only when they are set.
+Enum values are read case-insensitively by name. Every key of an entry is required: the loader does not give a default to a missing key (see Common errors). The writer writes every key of every entry, and writes the two repeat keys only when they are set.
 
 ### Project setting
 
@@ -215,9 +215,7 @@ No editor guide was written for the input system; nothing was opened in the edit
 ## Limitations
 
 - **`PlayerInput.GetButtonState` is not per player (D2).** It goes to the shared `InputMappingManager`, which has no player index. Two players that read the same name get the same answer, and the pad it reads is the mapping's `GamePadNumber`. See [the review](../audits/retrodoc-review-input.md). The pairing of devices to players is left open by ADR-0027.
-- **`GetButtonState` reads the keyboard while the UI holds it, as soon as a pad is connected (D3).** See [player-input.md](player-input.md) and [the review](../audits/retrodoc-review-input.md).
-- **`GetButtonState` allocates (D4).** It returns a new `ButtonState` object on every call and looks the name up three times. See [the review](../audits/retrodoc-review-input.md).
-- **A `.buttonsMapping` entry is not validated at load (D5).** A missing key gives a null passed to the reader; an unknown enum name gives the exception of `Enum.Parse`. Neither message names the file, the entry or the key. The repeat fields are the exception: they name their key. The exact exception for a missing key was not checked in Newtonsoft's sources. See [the review](../audits/retrodoc-review-input.md).
+- **`GetButtonState` allocates (D4).** It returns a new `ButtonState` object on every call and looks the name up once through `PlayerInput`, three times through `InputMappingManager`. See [the review](../audits/retrodoc-review-input.md).
 - **Mouse deltas and "just pressed" jump when the routing changes source (D10).** `MouseManager` and `KeyboardManager` compare a frame to the one before, whichever view it came from. A frame with no target gives an empty state; the next routed frame then reports the whole position as a move and every held key as just pressed. The first update also reports the whole position. Analog mouse mappings read these deltas. See [the review](../audits/retrodoc-review-input.md).
 - **A modal or captured view without a registered source cuts all input (D11).** `ResolveModalView` and the engine capture do not check that the view has a source. When it has none, `TryDispatchContext` returns false even with a fallback source, and `InputComponent` gives empty states to the managers. The game registers only the fallback source, so a view of the game with modal UI (`HasModalInput`) has no source. `ViewManager.CaptureInput` is called only by the editor, which registers its view. Whether cutting the gameplay under a modal UI is intended is an open question in the review. See [the review](../audits/retrodoc-review-input.md).
 - **An `AnyKey` binding is pressed for one frame only (D14).** `KeyButton.IsPressed` reads `IsAnyKeyJustPressed` for this device, so `Pressed` is not true while the key stays held. See [the review](../audits/retrodoc-review-input.md).
@@ -236,7 +234,7 @@ No editor guide was written for the input system; nothing was opened in the edit
 ## Performance
 
 - Reading the managers, `InputMapping.Pressed` and `Value` allocates nothing. `KeyboardManager.IsAnyKeyJustPressed` and `KeyboardLayout.FromQwertyPosition` are written not to allocate (their comments say so; the code uses a reused buffer and a table built once).
-- `PlayerInput.GetButtonState` allocates one object and walks the mapping list three times per call (D4). Read an action once per frame, or read `InputMapping.Pressed` and `PressedPreviousFrame` directly, as `DemoInput.WasPressed` does.
+- `PlayerInput.GetButtonState` allocates one object and walks the mapping list once per call (D4). Read an action once per frame, or read `InputMapping.Pressed` and `PressedPreviousFrame` directly, as `DemoInput.WasPressed` does.
 - `PlayerInput.IsKeyboardAvailable` and `IsMouseAvailable` do dictionary lookups on each read (`InputRouter.GetRenderViewForPlayer`). Read them once per frame and keep the result, as `PlayerInputDemo` does.
 - `MonoGameWindowInputSource` keeps one key array per distinct combination of keys merged from window events, and never frees them (D15). The review did not measure how many combinations a game produces.
 - The number of mappings is a linear cost: each is updated every frame, and a lookup by name is a linear search.
@@ -247,7 +245,7 @@ No editor guide was written for the input system; nothing was opened in the edit
 - **`NullReferenceException` on every frame.** A digital mapping built in code without its two `KeyButton` (`InputMapping.Update` calls both). Set both, with `new KeyButton()` for an unused one (D12).
 - **`InvalidOperationException` "No buttons mapping asset 'X' is registered in this project."** The name given to `ProjectSettings.UIInputMapping` or to an `ExitOnInput` action is not a `buttonsmapping` asset of the catalog.
 - **`InvalidDataException` naming `repeat_initial_delay_ms` or `repeat_interval_ms`.** The value in the file is not an integer (`ButtonsMapping.ReadOptionalMilliseconds`).
-- **A load that fails with no file name.** A key missing or an enum name misspelled in a `.buttonsMapping` entry (D5).
+- **`InvalidDataException` "Input mapping entry '<action>': '<key>' is missing" (or "is <value>, which cannot be read").** A key is absent or a value is misspelled in a `.buttonsMapping` entry. The message names the action and the key (`key_button.key`), not the file.
 - **`PlayerController.Input` is null.** The controller was created outside `World.CreateLocalPlayerController`, or there is no game. Build the facade yourself: see [player-input.md](player-input.md).
 - **Keys that are wrong on AZERTY.** A mapping written for letters of an AZERTY keyboard is now read by position. Write mappings as QWERTY positions (ADR-0096).
 - **`InvalidOperationException` "Fallback input source must implement keyboard and mouse state providers."** `InputComponent.SetFallbackInputSource` on a component that has no router, with a source that is not an `IKeyboardStateProvider` and an `IMouseStateProvider`.

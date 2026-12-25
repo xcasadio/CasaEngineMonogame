@@ -1,7 +1,7 @@
 # Dialogue and bitmap fonts architecture
 
 > **Status:** Partial
-> **Verified against:** `724ba94b7`
+> **Verified against:** `724ba94b7`; the choices, markup and commands the runner cannot handle against `1ab4146fb + this change`
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How the dialogue pipeline (`DialogueService`, `IDialoguePresenter`, `DialogueScreen`, `YarnDialogueRunner`, the `.dialogue` asset, the Yarn compiler) and the bitmap font path (`BitmapFontLoader`, `BitmapFont`, `UIFontRegistry`) are built, who owns what, and where the code leaves a gap.
 > **Code:** `CasaEngine/Framework/Dialogue/`, `CasaEngine/Framework/Assets/Loaders/DialogueAssetLoader.cs`, `CasaEngine/Framework/Assets/Loaders/BitmapFontLoader.cs`, `CasaEngine/Framework/Assets/Fonts/`, `CasaEngine/Framework/UI/UIFontRegistry.cs`, `CasaEngine.Compiler/Dialogue/`
@@ -97,7 +97,7 @@ The dialogue code has no `Update` and no frame-based step. `DialogueScreen` over
 
 1. Source to asset: `.yarn` text to `YarnDialogueCompiler.CompileString` (`CompilationJob.CreateFromString`, `Compiler.Compile`), then `program.ToByteArray()` and the `StringTable` text, then `DialogueAsset.FromCompiledProgram`, then `DialogueAssetJsonSerializer.Save` to a `.dialogue` file. Every step is called by tests; no production code chains them.
 2. Asset to screen: file, `DialogueAssetLoader`, `DialogueAssetJsonSerializer.Load`, `YarnDialogueRunner.Start`, `OnLine`, `YarnLineTextParser.Parse`, `DialogueService.ShowLine`, `PresentationChanged`, `DialogueScreen.RefreshLine` (`MGTextBlock.SetText`).
-3. Choice: `DialogueScreen` button click, `IDialoguePresenter.SelectChoice(index)`, state `Open`, `ChoiceSelected`. No production code subscribes to `ChoiceSelected`, and the Yarn runner never shows choices (review D1).
+3. Choice: `DialogueScreen` button click, `IDialoguePresenter.SelectChoice(index)`, state `Open`, `ChoiceSelected`. No production code subscribes to `ChoiceSelected`, and the Yarn runner never shows choices: it logs an error and stops on an option set (review D1).
 4. Font: `.fnt` file, `BitmapFontDescriptor.Parse`, `ResolveAssetInfoNextTo` per page, `Acquire<Texture2D>`, `StaticSpriteFont.FromBMFont`, `BitmapFont`, `UIFontRegistry.Register`, `FontStashSharpTextEngine.AddStaticFont`, then `ResolveFont` returns it for the family at any size ([the mechanism reference](../engine/dialogue-choices-and-bitmap-fonts.md)).
 
 ## Memory and ownership
@@ -142,8 +142,8 @@ The `.fnt` file is read as BMFont text, not through JSON.
 ## Errors
 
 - `DialogueService`: `ArgumentNullException` for a null line or list, `ArgumentException` for an empty list, `ArgumentOutOfRangeException` for a bad index.
-- Runner: `Start` returns `false` without a message for a program-less asset or an unknown node (D6); a corrupted program throws the protobuf exception; a throwing command handler stops the runner and rethrows; an unhandled command writes `Debug.WriteLine` once per name and raises `UnhandledCommand`; a line with no text shows its id (D7); an option set is dropped (D1).
-- Markup: `YarnLineTextParser.Parse` catches every exception and returns the raw text with `Debug.WriteLine` only (D3).
+- Runner: `Start` returns `false` without a message for a program-less asset or an unknown node (D6); a corrupted program throws the protobuf exception; a throwing command handler stops the runner and rethrows; an unhandled command writes a warning once per name and raises `UnhandledCommand`; a line with no text shows its id (D7); an option set writes an error naming the dialogue and stops the runner (D1).
+- Markup: `YarnLineTextParser.Parse` does not throw; it reads the diagnostics of the Yarn parser (`ParseStringAndIncludeMarkupDiagnostics`) and writes a warning with the text of the line.
 - Compiler: `CompileString` catches every exception and returns one diagnostic at line 0 with the message only (D11).
 - Loader: `DialogueAssetLoader` logs through `Logs.WriteException` with the file name and returns `null`. `BitmapFontDescriptor.Parse` throws `InvalidDataException` with the file name for a missing face, no page or a bad page line; `BitmapFontLoader` throws `InvalidOperationException` for an uncatalogued page and disposes the holds already taken. Other `.fnt` errors come from FontStashSharp without the file name (D10).
 - Screen: markup replacement problems are one `Logs.WriteWarning` per window build; a load failure falls back to the embedded markup with a warning.

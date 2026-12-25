@@ -16,6 +16,7 @@ public sealed class UniformGridSteeringSpatialIndex : ISteeringSpatialIndex2D
     private readonly GameWorld _world;
     private readonly float _cellSize;
     private readonly Dictionary<long, List<SteeringNeighborSnapshot>> _neighborCells = [];
+    private readonly Stack<List<SteeringNeighborSnapshot>> _freeNeighborCells = [];
     private readonly Dictionary<long, List<SteeringObstacleSnapshot>> _obstacleCells = [];
     private readonly Dictionary<long, List<SteeringWallSnapshot>> _wallCells = [];
     private readonly List<ObstacleProviderRegistration> _obstacleProviders = [];
@@ -161,7 +162,7 @@ public sealed class UniformGridSteeringSpatialIndex : ISteeringSpatialIndex2D
 
     private void RebuildNeighborIndex()
     {
-        _neighborCells.Clear();
+        ReleaseNeighborCells();
         int activeAgentCount = 0;
         int maxCellOccupancy = 0;
 
@@ -216,7 +217,11 @@ public sealed class UniformGridSteeringSpatialIndex : ISteeringSpatialIndex2D
             long cellKey = CombineCellKey(cellX, cellY);
             if (!_neighborCells.TryGetValue(cellKey, out List<SteeringNeighborSnapshot> cellSnapshots))
             {
-                cellSnapshots = [];
+                if (!_freeNeighborCells.TryPop(out cellSnapshots))
+                {
+                    cellSnapshots = [];
+                }
+
                 _neighborCells.Add(cellKey, cellSnapshots);
             }
 
@@ -238,6 +243,18 @@ public sealed class UniformGridSteeringSpatialIndex : ISteeringSpatialIndex2D
             maxCellOccupancy);
 
         _builtNeighborUpdateSequence = _world.UpdateSequence;
+    }
+
+    // Only the occupied cells stay in the dictionary; the lists of the previous update are emptied and used again.
+    private void ReleaseNeighborCells()
+    {
+        foreach (KeyValuePair<long, List<SteeringNeighborSnapshot>> cell in _neighborCells)
+        {
+            cell.Value.Clear();
+            _freeNeighborCells.Push(cell.Value);
+        }
+
+        _neighborCells.Clear();
     }
 
     private void RebuildStaticIndexIfNeeded()

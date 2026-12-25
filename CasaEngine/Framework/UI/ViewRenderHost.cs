@@ -113,7 +113,7 @@ internal sealed class ViewRenderHost : IRenderHost, IRawInputSource, IDisposable
 
         var state = _windowInputSource.GetSnapshot().MouseState;
         var vp = _surface.ViewportRect;
-        var view = _game.GameManager.ViewManager.Views.FirstOrDefault(v => ReferenceEquals(v.Surface, _surface));
+        var view = FindView(_game.GameManager.ViewManager.Views, _surface);
 
         if (view is { Host: IViewScreenBoundsHost screenBoundsHost })
         {
@@ -145,6 +145,20 @@ internal sealed class ViewRenderHost : IRenderHost, IRawInputSource, IDisposable
             state.XButton1,
             state.XButton2,
             state.HorizontalScrollWheelValue - _hiddenHorizontalWheel);
+    }
+
+    // A loop, not a query with a closure: the mouse is read each frame.
+    internal static RenderView FindView(IReadOnlyList<RenderView> views, IRenderSurface surface)
+    {
+        for (int i = 0; i < views.Count; i++)
+        {
+            if (ReferenceEquals(views[i].Surface, surface))
+            {
+                return views[i];
+            }
+        }
+
+        return null;
     }
 
     public KeyboardState GetKeyboardState()

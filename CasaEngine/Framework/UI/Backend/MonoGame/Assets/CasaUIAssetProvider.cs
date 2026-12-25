@@ -142,8 +142,9 @@ public sealed class CasaUIAssetProvider : IUIAssetProvider, IUIVideoCreationScop
             texture = LoadTexture(assetName);
             return true;
         }
-        catch
+        catch (Exception exception)
         {
+            WarnOnce(assetName, exception.Message);
             texture = null!;
             return false;
         }

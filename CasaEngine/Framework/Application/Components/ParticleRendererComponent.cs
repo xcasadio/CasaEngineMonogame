@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Rendering;
@@ -592,8 +593,10 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
             handle.Asset.Load(_casaEngineGame.AssetContentManager);
             return handle;
         }
-        catch
+        catch (Exception exception)
         {
+            // Once for each id: the null is kept until the failures are forgotten.
+            Logs.WriteWarning($"The particle texture {textureAssetId} cannot be loaded: {exception.Message} A placeholder is drawn.");
             handle?.Dispose();
             return null;
         }

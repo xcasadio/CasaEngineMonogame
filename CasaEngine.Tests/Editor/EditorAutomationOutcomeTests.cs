@@ -5,6 +5,15 @@ namespace CasaEngine.Tests.Editor;
 
 public class EditorAutomationOutcomeTests
 {
+    [Theory]
+    [InlineData(new[] { "--save-project", "--projet" }, true)]
+    [InlineData(new[] { "--projet" }, false)]
+    [InlineData(new[] { "--save-project" }, false)]
+    public void StartFailed_OnlyInAnAutomationRunWithAnUnreadableOption(string[] args, bool expected)
+    {
+        Assert.Equal(expected, EditorAutomationOutcome.StartFailed(EditorAutomationOptions.Parse(args)));
+    }
+
     [Fact]
     public void ComputeExitCode_IsZero_WhenEveryStepSucceeded()
     {

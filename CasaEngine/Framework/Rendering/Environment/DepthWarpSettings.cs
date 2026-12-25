@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.Framework.Rendering.Environment;
@@ -61,20 +62,9 @@ public sealed class DepthWarpSettings
             return;
         }
 
-        if (element.TryGetValue("enabled", StringComparison.OrdinalIgnoreCase, out var enabledNode))
-        {
-            Enabled = enabledNode.Value<bool>();
-        }
-
-        if (element.TryGetValue("pivot_height", StringComparison.OrdinalIgnoreCase, out var pivotHeightNode))
-        {
-            PivotHeight = pivotHeightNode.Value<float>();
-        }
-
-        if (element.TryGetValue("strength", StringComparison.OrdinalIgnoreCase, out var strengthNode))
-        {
-            Strength = strengthNode.Value<float>();
-        }
+        SettingsBlock.Read(element, "depth_warp", "enabled", JsonHelper.GetBoolean, value => Enabled = value);
+        SettingsBlock.Read(element, "depth_warp", "pivot_height", JsonHelper.GetSingle, value => PivotHeight = value, () => PivotHeight);
+        SettingsBlock.Read(element, "depth_warp", "strength", JsonHelper.GetSingle, value => Strength = value, () => Strength);
     }
 
     public void Save(JObject element)

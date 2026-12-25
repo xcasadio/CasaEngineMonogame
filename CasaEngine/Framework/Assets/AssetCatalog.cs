@@ -88,7 +88,8 @@ public static class AssetCatalog
             reader.Read();
             if (reader.TokenType != JsonTokenType.StartArray)
             {
-                return 0;
+                // Read as an empty catalogue, the next save would drop every entry of the file.
+                throw new InvalidDataException($"Asset catalog 'asset_infos' must be a list: {fileName}");
             }
 
             return ReadAssetInfoArray(ref reader, fileName);
@@ -109,11 +110,34 @@ public static class AssetCatalog
                 continue;
             }
 
-            AddEntry(ReadAssetInfo(ref reader, fileName));
-            count++;
+            if (AddReadEntry(ReadAssetInfo(ref reader, fileName), fileName))
+            {
+                count++;
+            }
         }
 
         return count;
+    }
+
+    // Two equal entries are the common trace of a merge: one is kept. Two assets under one id are refused, since keeping
+    // one would drop the other at the next save.
+    private static bool AddReadEntry(AssetInfo assetInfo, string fileName)
+    {
+        if (!_assetInfos.TryGetValue(assetInfo.Id, out var existing))
+        {
+            AddEntry(assetInfo);
+            return true;
+        }
+
+        NormalizeAssetInfo(assetInfo);
+        if (existing.Name == assetInfo.Name && existing.FileName == assetInfo.FileName && existing.AssetType == assetInfo.AssetType)
+        {
+            Logs.WriteWarning($"Asset catalog {fileName}: the entry '{assetInfo.Name}' ({assetInfo.Id}) is listed twice; one is kept.");
+            return false;
+        }
+
+        throw new InvalidDataException(
+            $"Asset catalog {fileName}: the id {assetInfo.Id} is shared by '{existing.Name}' ({existing.FileName}) and '{assetInfo.Name}' ({assetInfo.FileName}).");
     }
 
     private static AssetInfo ReadAssetInfo(ref Utf8JsonReader reader, string fileName)

@@ -1,3 +1,7 @@
+using Newtonsoft.Json.Linq;
+using CasaEngine.Framework.Assets;
+using CasaEngine.Engine.Environment;
+using CasaEngine.Core.Logging;
 using System.Runtime.CompilerServices;
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.History;
@@ -176,5 +180,53 @@ public sealed class AnimationClipPreviewPanelTests : IDisposable
 
         panel.ShowClipEvents(Array.Empty<AnimationEventAsset>());
         Assert.Equal(new[] { "playback" }, InspectorAdoptionAssert.CategoryIds(panel.Inspector));
+    }
+
+    [Fact]
+    public void An_Unreadable_Model_Is_Named_Once_And_The_Next_One_Is_Chosen()
+    {
+        var (panel, _) = OpenPanel();
+        string project = Path.Combine(Path.GetTempPath(), "CasaEngineTests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(project);
+        string? previousProjectPath = EngineEnvironment.ProjectPath;
+        var skeletonId = Guid.NewGuid();
+        var logger = new WarningLogger();
+        AssetCatalog.ClearInternal();
+        try
+        {
+            EngineEnvironment.ProjectPath = project;
+            File.WriteAllText(Path.Combine(project, "Broken.model"), "{ not json");
+            var good = new SkinnedMeshAsset { Name = "Good", SkeletonAssetId = skeletonId };
+            var document = new JObject();
+            SkinnedMeshAssetJsonSerializer.Save(good, document);
+            File.WriteAllText(Path.Combine(project, "Good.model"), document.ToString());
+            AssetCatalog.AddInternal(new AssetInfo(Guid.NewGuid()) { Name = "Broken", FileName = "Broken.model" });
+            AssetCatalog.AddInternal(new AssetInfo(Guid.NewGuid()) { Name = "Good", FileName = "Good.model" });
+            Logs.AddLogger(logger);
+
+            AssetInfo? chosen = panel.ResolvePreviewMeshAsset(new AnimationClipAsset { SkeletonAssetId = skeletonId });
+
+            Assert.Equal("Good", chosen!.Name);
+            Assert.Contains("Broken.model", Assert.Single(logger.Warnings));
+        }
+        finally
+        {
+            Logs.Close();
+            AssetCatalog.ClearInternal();
+            EngineEnvironment.ProjectPath = previousProjectPath;
+            Directory.Delete(project, recursive: true);
+        }
+    }
+
+    private sealed class WarningLogger : ILogger
+    {
+        public List<string> Warnings { get; } = new();
+
+        public void Close() { }
+        public void WriteTrace(string msg) { }
+        public void WriteDebug(string msg) { }
+        public void WriteInfo(string msg) { }
+        public void WriteWarning(string msg) => Warnings.Add(msg);
+        public void WriteError(string msg) { }
     }
 }

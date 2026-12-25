@@ -132,21 +132,24 @@ internal sealed class CasaLegacyShapeRenderer2D : IShapeRenderer2D
                 break;
 
             case DrawContext.Primitives:
-                List<Vector2> vertices = CasaShapeGeometry.GetCircleVertices(center, radius, numSides)
-                    .Select(vertex => vertex + (center - vertex).NormalizedCopy().Scale(thickness / 2f))
-                    .ToList();
-
-                List<(Vector2 Start, Vector2 End)> edges = vertices.SelectConsecutivePairs(true).ToList();
-                for (int i = 0; i < edges.Count; i++)
+                Span<Vector2> vertices = GetOutlineBuffer(numSides);
+                CasaShapeGeometry.FillEllipseVertices(vertices, center, radius, radius);
+                for (int i = 0; i < vertices.Length; i++)
                 {
-                    (Vector2 Start, Vector2 End) currentEdge = edges[i];
-                    (Vector2 Start, Vector2 End) previousEdge = edges[(i - 1 + edges.Count) % edges.Count];
+                    vertices[i] += (center - vertices[i]).NormalizedCopy().Scale(thickness / 2f);
+                }
 
-                    StrokeLineSegment(Vector2.Zero, currentEdge.Start, currentEdge.End, color, thickness, context);
+                for (int i = 0; i < vertices.Length; i++)
+                {
+                    Vector2 currentStart = vertices[i];
+                    Vector2 currentEnd = vertices[(i + 1) % vertices.Length];
+                    Vector2 previousStart = vertices[(i - 1 + vertices.Length) % vertices.Length];
 
-                    Vector2 v0 = currentEdge.Start;
-                    Vector2 v1 = v0 + (currentEdge.End - currentEdge.Start).RightNormal().NormalizedCopy().Scale(thickness / 2f);
-                    Vector2 v2 = v0 + (previousEdge.Start - currentEdge.Start).LeftNormal().NormalizedCopy().Scale(thickness / 2f);
+                    StrokeLineSegment(Vector2.Zero, currentStart, currentEnd, color, thickness, context);
+
+                    Vector2 v0 = currentStart;
+                    Vector2 v1 = v0 + (currentEnd - currentStart).RightNormal().NormalizedCopy().Scale(thickness / 2f);
+                    Vector2 v2 = v0 + (previousStart - currentStart).LeftNormal().NormalizedCopy().Scale(thickness / 2f);
                     FillTrianglePrimitive(Vector2.Zero, v0, v1, v2, color);
                 }
                 break;
@@ -209,7 +212,8 @@ internal sealed class CasaLegacyShapeRenderer2D : IShapeRenderer2D
         DrawContext context = _owner.ResolveDrawContext(preferredContext, DrawContext.Sprites);
         _owner.EnsureDrawContext(context);
 
-        Vector2[] vertices = CasaShapeGeometry.GetEllipseVertices(center, radiusX, radiusY, numSides);
+        Span<Vector2> vertices = GetOutlineBuffer(numSides);
+        CasaShapeGeometry.FillEllipseVertices(vertices, center, radiusX, radiusY);
         for (int i = 0; i < numSides; i++)
         {
             StrokeLineSegment(Vector2.Zero, vertices[i], vertices[(i + 1) % numSides], color, thickness, context);
@@ -374,6 +378,11 @@ internal sealed class CasaLegacyShapeRenderer2D : IShapeRenderer2D
     /// <summary>Triangulates the polygons that <see cref="FillPolygon"/> and <see cref="FillRectangle"/> (primitives context) fill: it keeps its buffers, so a fill allocates nothing
     /// once they have grown to the biggest polygon seen (MGUI ADR-0038). It gives the triangles that <c>PrimitiveDrawing.DrawSolidPolygon</c> would give.</summary>
     private readonly PolygonTriangulator _fillTriangulator = new();
+
+    /// <summary>The points of the outline <see cref="StrokeCircle"/> or <see cref="StrokeEllipse"/> is drawing.</summary>
+    private readonly Vector2[] _outlineVertices = new Vector2[CircleMaxSides];
+
+    private Span<Vector2> GetOutlineBuffer(int numSides) => _outlineVertices.AsSpan(0, Math.Max(numSides, 0));
 
     /// <summary>The four vertices of the rectangle that <see cref="FillRectangle"/> fills in the primitives context. Rewritten at each call, read during it.</summary>
     private readonly Vector2[] _rectangleVertices = new Vector2[4];

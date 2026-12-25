@@ -42,6 +42,7 @@ internal static class EditorPropertyRules
             || valueType == typeof(int)
             || valueType == typeof(float)
             || valueType == typeof(double)
+            || valueType == typeof(Vector2)
             || valueType == typeof(Vector3)
             || valueType == typeof(Color)
             || valueType == typeof(Guid)

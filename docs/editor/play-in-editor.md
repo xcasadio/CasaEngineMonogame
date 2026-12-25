@@ -1,7 +1,7 @@
 # Play in the editor
 
 > **Status:** Implemented
-> **Verified against:** `ec1996176`
+> **Verified against:** `ec1996176`; draw errors against `e249e3dc2` + this change
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** How to run the open world or the full game inside the world viewport: the two modes and the launch arguments, start, pause and stop, what a game may do to the display, what the editor refuses during a session, what is restored at the end, the remote commands and the `--play-smoke` automation, with the defects the review found.
 > **Code:** `CasaEngine.Editor/PlayMode/` (`EditorPlaySessionController`, `EditorGameHost`), `CasaEngine.EditorServices/PlayMode/` (`EditorPlayModeService`, `EditorPlayOptions`, `EditorPlayOptionsStore`, `EditorWorldPlaySnapshot`, `EditorWorldSleepService`), `CasaEngine.Editor/GameEditor.cs` (`StartPlayMode`, `StopPlayMode`, `TogglePlayModePause`), `CasaEngine.Editor/Controls/WorldViewportPanel.cs`, `CasaEngine.Editor/Remote/EditorRemoteViewCommands.cs`, `CasaEngine.Editor/History/EditorHistoryService.cs`

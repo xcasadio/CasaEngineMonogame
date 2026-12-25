@@ -58,6 +58,7 @@ public static class SkeletonAssetJsonSerializer
         ArgumentNullException.ThrowIfNull(node);
 
         skeletonAsset.Joints.Clear();
+        var warnings = new AnimationAssetWarnings();
 
         if (node["joints"] is not JArray jointsNode)
         {
@@ -68,9 +69,11 @@ public static class SkeletonAssetJsonSerializer
         {
             if (jointsNode[index] is JObject jointNode)
             {
-                skeletonAsset.Joints.Add(LoadJoint(skeletonAsset, jointNode));
+                skeletonAsset.Joints.Add(LoadJoint(skeletonAsset, jointNode, warnings));
             }
         }
+
+        warnings.Write("Skeleton", skeletonAsset);
     }
 
     private static JObject SaveJoint(SkeletonJointAsset joint)
@@ -93,17 +96,17 @@ public static class SkeletonAssetJsonSerializer
         return node;
     }
 
-    private static SkeletonJointAsset LoadJoint(SkeletonAsset skeletonAsset, JObject node)
+    private static SkeletonJointAsset LoadJoint(SkeletonAsset skeletonAsset, JObject node, AnimationAssetWarnings warnings)
     {
         ArgumentNullException.ThrowIfNull(node);
 
         return new SkeletonJointAsset
         {
-            Name = node["name"]?.Value<string>() ?? string.Empty,
-            ParentIndex = node["parent_index"]?.Value<int>() ?? -1,
-            LocalBindTransform = AnimationAuthoringJsonSerialization.LoadBoneTransform(node["local_bind_transform"]),
-            InverseBindMatrix = AnimationAuthoringJsonSerialization.LoadMatrix(node["inverse_bind_matrix"]),
-            SkinPaletteIndex = node["skin_palette_index"]?.Value<int>() ?? -1,
+            Name = warnings.Read(node, "name", "name")?.Value<string>() ?? string.Empty,
+            ParentIndex = warnings.Read(node, "parent_index", "parent_index")?.Value<int>() ?? -1,
+            LocalBindTransform = AnimationAuthoringJsonSerialization.LoadBoneTransform(node["local_bind_transform"], warnings),
+            InverseBindMatrix = AnimationAuthoringJsonSerialization.LoadMatrix(node["inverse_bind_matrix"], warnings),
+            SkinPaletteIndex = warnings.Read(node, "skin_palette_index", "skin_palette_index")?.Value<int>() ?? -1,
             IsDeclaredAttachPoint = LoadAttachPoint(skeletonAsset, node),
         };
     }

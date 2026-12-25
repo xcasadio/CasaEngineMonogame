@@ -346,6 +346,16 @@ internal static partial class EditorRemoteValidation
             return ReadFinite(value, propertyName);
         }
 
+        if (type == typeof(Vector2))
+        {
+            if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() != 2)
+            {
+                throw Invalid(propertyName, "an array [x, y]");
+            }
+
+            return new Vector2(ReadFloat(value[0], propertyName), ReadFloat(value[1], propertyName));
+        }
+
         if (type == typeof(Vector3))
         {
             if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() != 3)

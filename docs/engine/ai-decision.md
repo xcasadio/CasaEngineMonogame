@@ -1,12 +1,10 @@
 # AI: decision and learning
 
-> **Status:** Partial
-> **Verified against:** `5cabd000f`
+> **Status:** Implemented
+> **Verified against:** `5cabd000f`; the delayed delivery against `6fe08b99a` + this change
 > **Verification:** code, build, tests
-> **Summary:** What the engine offers for AI decisions: the world message bus (immediate delivery only in practice), the finite state machine used by the RPGDemo sample, the message types, and the message code that only tests call.
+> **Summary:** What the engine offers for AI decisions: the world message bus (immediate and delayed delivery), the finite state machine used by the RPGDemo sample, the message types, and the message code that only tests call.
 > **Code:** `CasaEngine/Framework/AI/Messaging/` (`WorldMessageBus`, `IWorldMessageBus`, `IMessageable`, `Message`, `MessageType`), `CasaEngine/Framework/AI/StateMachines/` (`FiniteStateMachine<T>`, `IFiniteStateMachine<T>`, `IState<T>`), `CasaEngine/Framework/Scene/World/World.cs` (`World.MessageBus`), `CasaEngine/Framework/AI/AIException.cs` (`AiException`)
-
-**Deferred messages are never delivered.** `WorldMessageBus.SendMessage` with a delay above zero queues the message and returns `true`, but no code in the repository calls `WorldMessageBus.DispatchDueMessages`, so the queue is only emptied by `Reset`. `CurrentSimulationTime` also stays at 0 for the whole life of a world. See [the review](../audits/retrodoc-review-ai-decision.md) (D1).
 
 ## Objective
 
@@ -47,9 +45,9 @@ Not applicable: no component is required. An entity receives bus messages throug
 1. The `World` constructor creates a `WorldMessageBus` (`World.cs`).
 2. When an entity enters the world, `RegisterEntity` runs for it and its children. An entity with no `IMessageable` gets no endpoint, and one added later does not get one either (D5 in the review).
 3. `SendMessage` with a delay of 0 or less builds a `Message` and passes it to the endpoint at once. It returns the endpoint's own `HandleMessage` result, or `false` when no endpoint is registered for the receiver `Guid`.
-4. `SendMessage` with a delay above 0 queues the message with `DispatchTime = CurrentSimulationTime + delayTime`, ordered by dispatch time and then by send order, and returns `true`. Nothing delivers it (see the notice above).
+4. `SendMessage` with a delay above 0 queues the message with `DispatchTime = CurrentSimulationTime + delayTime`, ordered by dispatch time and then by send order, and returns `true`. `World.UpdateBody` delivers the messages whose time has come, on the scaled time of the world, once the entities that wait have entered ([ADR-0501](../decisions/0501-the-world-delivers-the-delayed-messages-of-its-bus.md)).
 5. When an entity leaves the world, `UnregisterEntity` removes its endpoint and its children's. Messages already queued for it stay in the queue.
-6. When the world is cleared, `Reset` empties the endpoints and the queue and sets the simulation time back to 0. It is called from `World.ClearEntitiesCore`.
+6. When the world is cleared, `Reset` empties the endpoints and the queue and sets the simulation time to the scaled time of the world. It is called from `World.ClearEntitiesCore`.
 
 The state machine runs only when the game calls it: `Update(elapsedTime)` calls the global state then the current state. `Transition(newState)` calls `Exit` on the current state, keeps it as the previous state, then calls `Enter` on the new one. `HandleMessage` asks the current state first, then the global state, and returns `true` as soon as one of them handles the message.
 
@@ -120,7 +118,6 @@ Not applicable: no editor panel, inspector or asset type exposes the bus or the 
 
 ## Limitations
 
-- **Deferred messages are never delivered** (D1). `DispatchDueMessages`, `CurrentSimulationTime` and `PendingMessagesCount` have no caller. A game could call `World.MessageBus.DispatchDueMessages(time)` itself, but no test checks it. [ADR-0245](../decisions/0245-backfill-world-message-bus-migration.md) (status `Proposed`) states that the bus empties its queue at each world tick; the code does not. See [the migration notes](world-message-bus-migration-notes.md).
 - A message to a receiver with no endpoint is dropped without a log. An immediate send returns `false`; a queued message would be removed from the queue and lost (D4).
 - Endpoints are resolved only when an entity enters the world (D5).
 - `SendMessage` allocates a `Message` each call, and a queued one a second object; removing the head of the queue is O(n) (D6).
@@ -143,7 +140,6 @@ The global message router (`MessageManagerHandler`) and the decision and learnin
 
 ## Common errors
 
-- Expecting a delayed message to arrive: it never does, and the send still returns `true`.
 - Sending to an entity that has no `IMessageable` endpoint or has left the world: the send returns `false`, no log.
 - Using `Guid.Empty` as sender: `AiException`.
 - Assuming the global state's `Enter` ran after `GlobalState = ...`: it does not.

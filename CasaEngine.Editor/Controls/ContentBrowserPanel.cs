@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using CasaEngine.Core.Logging;
 using CasaEngine.Core.Design;
 using CasaEngine.Editor.Diagnostics;
 using CasaEngine.Editor.History;
@@ -302,7 +303,7 @@ public class ContentBrowserPanel
             Config.ThumbnailSize,
             500,
             assetThumbnailRenderers);
-        _thumbnailCache.ThumbnailReady += OnThumbnailReady;
+        ConfigureThumbnailCacheInteractions(_thumbnailCache);
         _contextMenu = new ContentContextMenu(window);
         _inlineRenameOverlay = new InlineRenameOverlay(window);
         _fileOperationService.ErrorOccurred += OnFileOperationError;
@@ -728,6 +729,12 @@ public class ContentBrowserPanel
         };
     }
 
+    private void ConfigureThumbnailCacheInteractions(ThumbnailCache cache)
+    {
+        cache.ThumbnailReady += OnThumbnailReady;
+        cache.ThumbnailEvicted += OnThumbnailEvicted;
+    }
+
     private void ConfigureContentViewInteractions(MGElement element)
     {
         element.AllowDrop = true;
@@ -970,7 +977,8 @@ public class ContentBrowserPanel
 
     private void OnAssetListRightClick(object sender, BaseMouseReleasedEventArgs e)
     {
-        var selected = GetSelectedItem();
+        //  The grid view selects its card itself; the details view has to select the row under the pointer
+        var selected = _activeContentView == _detailView ? _detailView.SelectRowAt(e.Position) : GetSelectedItem();
 
         var menu = _contextMenu.CreateContentMenu(
             selected,
@@ -1076,7 +1084,7 @@ public class ContentBrowserPanel
 
         if (!TryGetRenameAnchorBounds(item, out var anchorBounds, out var focusAfterRename))
         {
-            Debug.WriteLine($"[ContentBrowser] Cannot start rename without a valid anchor: {item.FullPath}");
+            Logs.WriteWarning($"[ContentBrowser] Cannot start rename without a valid anchor: {item.FullPath}");
             return;
         }
 
@@ -1085,6 +1093,12 @@ public class ContentBrowserPanel
 
     private void OnDeleteItemRequested(ContentItem item)
     {
+        //  The root has no parent: it is the project folder itself, which the menu does not offer to delete either
+        if (item.Parent == null)
+        {
+            return;
+        }
+
         _messageBoxes.AskYesNo("Content Browser", $"Delete '{item.Name}'?", confirmed =>
         {
             if (confirmed)
@@ -1310,7 +1324,7 @@ public class ContentBrowserPanel
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[ContentBrowser] Show in explorer failed: {ex.Message}");
+            Logs.WriteWarning($"[ContentBrowser] Cannot show '{item.FullPath}' in Explorer: {ex.Message}");
         }
     }
 
@@ -2462,6 +2476,29 @@ public class ContentBrowserPanel
             foreach (var dimensionLabel in dimensionLabels)
             {
                 dimensionLabel.SetText($"Dimensions: {sourceSize.X} x {sourceSize.Y}", MGTextInvalidationMode.ReflowLocal);
+            }
+        }
+    }
+
+    //  The texture is about to be released: nothing may keep drawing it. The preview is requested again when the item is shown.
+    private void OnThumbnailEvicted(string path)
+    {
+        var item = _rootItem == null ? null : FindItemByPath(_rootItem, path);
+        if (item == null)
+        {
+            return;
+        }
+
+        item.Thumbnail = null;
+        var icon = GetIconForType(item.Type);
+        //  Not a refresh of the card: asking the cache again here would evict another entry, without end
+        _gridView?.ShowPreview(item, icon);
+
+        if (_tooltipPreviewImages.TryGetValue(path, out var previewImages))
+        {
+            foreach (var previewImage in previewImages)
+            {
+                previewImage.Source = icon == null ? null : new MGTextureData(EditorIcons.AsImage(icon)!);
             }
         }
     }

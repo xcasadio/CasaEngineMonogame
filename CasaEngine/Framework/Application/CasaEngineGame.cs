@@ -174,6 +174,13 @@ public partial class CasaEngineGame : Game, IObservableUpdate
 
     private readonly MaterialDependencyIndex _materialDependencyIndex = new();
     private readonly List<Scene.World.World> _renderScopeWorlds = [];
+    private const int MaxLoggedDrawErrors = 32;
+    // Reused from one frame to the next by Update and Draw.
+    private readonly List<RenderView> _updatedViews = [];
+    private readonly List<Scene.World.World> _updatedWorlds = [];
+    private readonly List<GameComponent> _orderedUpdateables = [];
+    private List<IDrawable> _orderedDrawables;
+    private HashSet<(Type, string)> _loggedDrawErrors;
 
     // ---- Multi-view render pipeline ----
     private RenderPipeline _renderPipeline;
@@ -1007,8 +1014,16 @@ public partial class CasaEngineGame : Game, IObservableUpdate
             // Update all per-view UI runtimes BEFORE gameplay so the UI has first-chance input.
             // Snapshot Views so that a demo change (ViewManager.Clear inside a button callback)
             // does not throw "Collection was modified" during enumeration.
-            foreach (var view in GameManager.ViewManager.Views.ToArray())
+            _updatedViews.Clear();
+            var liveViews = GameManager.ViewManager.Views;
+            for (int i = 0; i < liveViews.Count; i++)
             {
+                _updatedViews.Add(liveViews[i]);
+            }
+
+            for (int i = 0; i < _updatedViews.Count; i++)
+            {
+                var view = _updatedViews[i];
                 SyncUIViewMetrics(view);
                 if (!GameManager.GameViews.Contains(view))
                 {
@@ -1020,6 +1035,9 @@ public partial class CasaEngineGame : Game, IObservableUpdate
                 }
             }
 
+            // No view is held between two frames
+            _updatedViews.Clear();
+
             if (_windowUI != null)
             {
                 SyncWindowUIMetrics();
@@ -1029,18 +1047,24 @@ public partial class CasaEngineGame : Game, IObservableUpdate
                 }
             }
 
-            var worldsWithUI = GameManager.ViewManager.Views
-                .Select(static view => view.World)
-                .Distinct()
-                .ToList();
-
-            if (GameManager.CurrentWorld != null && !worldsWithUI.Contains(GameManager.CurrentWorld))
+            _updatedWorlds.Clear();
+            var views = GameManager.ViewManager.Views;
+            for (int i = 0; i < views.Count; i++)
             {
-                worldsWithUI.Add(GameManager.CurrentWorld);
+                if (!_updatedWorlds.Contains(views[i].World))
+                {
+                    _updatedWorlds.Add(views[i].World);
+                }
             }
 
-            foreach (var world in worldsWithUI)
+            if (GameManager.CurrentWorld != null && !_updatedWorlds.Contains(GameManager.CurrentWorld))
             {
+                _updatedWorlds.Add(GameManager.CurrentWorld);
+            }
+
+            for (int i = 0; i < _updatedWorlds.Count; i++)
+            {
+                var world = _updatedWorlds[i];
                 if (!IsGameWorld(world))
                 {
                     world.UpdateWorldUI(realTime);
@@ -1051,19 +1075,16 @@ public partial class CasaEngineGame : Game, IObservableUpdate
                 }
             }
 
+            _updatedWorlds.Clear();
+
             GameManager.UpdateWorld(gameTime);
 
             if (ExecutionPolicy.UseExternalViewManagement)
             {
-                var sortedGameComponents = new List<GameComponent>(Components.Count);
-                sortedGameComponents.AddRange(Components
-                    .Where(x => x is IUpdateable { Enabled: true })
-                    .Cast<GameComponent>()
-                    .OrderBy(x => x.UpdateOrder));
-
-                foreach (var component in sortedGameComponents)
+                CollectUpdateables(Components, _orderedUpdateables);
+                for (int i = 0; i < _orderedUpdateables.Count; i++)
                 {
-                    component.Update(gameTime);
+                    _orderedUpdateables[i].Update(gameTime);
                 }
             }
             else
@@ -1106,6 +1127,63 @@ public partial class CasaEngineGame : Game, IObservableUpdate
         return base.DrawWorld();
     }
     */
+
+    // The same error comes back at every draw: each kind is written once. Bounded, for messages that vary from frame to frame.
+    private void LogDrawErrorOnce(Exception exception)
+    {
+        _loggedDrawErrors ??= new HashSet<(Type, string)>();
+        if (_loggedDrawErrors.Count >= MaxLoggedDrawErrors)
+        {
+            _loggedDrawErrors.Clear();
+        }
+
+        if (_loggedDrawErrors.Add((exception.GetType(), exception.Message)))
+        {
+            Logs.WriteException(exception);
+        }
+    }
+
+    internal static void CollectUpdateables(GameComponentCollection components, List<GameComponent> target)
+    {
+        target.Clear();
+        // Insertion sort, stable: equal orders keep the order of registration. Indexed, the enumerator would allocate.
+        for (int i = 0; i < components.Count; i++)
+        {
+            if (components[i] is not IUpdateable { Enabled: true })
+            {
+                continue;
+            }
+
+            var component = (GameComponent)components[i];
+            int index = target.Count;
+            while (index > 0 && target[index - 1].UpdateOrder > component.UpdateOrder)
+            {
+                index--;
+            }
+
+            target.Insert(index, component);
+        }
+    }
+
+    internal static void CollectDrawables(GameComponentCollection components, List<IDrawable> target)
+    {
+        target.Clear();
+        for (int i = 0; i < components.Count; i++)
+        {
+            if (components[i] is not IDrawable { Visible: true } drawable)
+            {
+                continue;
+            }
+
+            int index = target.Count;
+            while (index > 0 && target[index - 1].DrawOrder > drawable.DrawOrder)
+            {
+                index--;
+            }
+
+            target.Insert(index, drawable);
+        }
+    }
 
     private void OpenRenderScopes()
     {
@@ -1182,11 +1260,8 @@ public partial class CasaEngineGame : Game, IObservableUpdate
                 //
                 // We therefore iterate components manually and split at ComponentDrawOrder.MeshComponent.
 
-                var sortedComponents = Components
-                    .Where(x => x is IDrawable { Visible: true })
-                    .Cast<IDrawable>()
-                    .OrderBy(x => x.DrawOrder)
-                    .ToList();
+                var sortedComponents = _orderedDrawables ??= new List<IDrawable>();
+                CollectDrawables(Components, sortedComponents);
 
                 // Phase 1 — components whose DrawOrder < MeshComponent (e.g. GUIBegin / UI setup).
                 int meshDrawOrder = (int)ComponentDrawOrder.MeshComponent;
@@ -1240,9 +1315,10 @@ public partial class CasaEngineGame : Game, IObservableUpdate
                 DrawDebugMenu();
             }
         }
-        catch (Exception e)
+        //  A play session of the editor lets the error out, once the finally below ran, and stops on it
+        catch (Exception e) when (!ExecutionPolicy.PropagatesDrawExceptions)
         {
-            Logs.WriteException(e);
+            LogDrawErrorOnce(e);
         }
         finally
         {

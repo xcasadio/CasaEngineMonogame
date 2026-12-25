@@ -17,7 +17,8 @@ internal sealed class EditorShaderSourceHotReloadService : IDisposable
     private FileSystemWatcher _watcher;
     private ShaderDependencyIndex _dependencyIndex;
     private string _contentSourceRoot;
-    private TargetPlatform _targetPlatform = TargetPlatform.Windows;
+    // The editor runs on OpenGL: its built-in shaders are compiled for it, as the project effects are (ProjectEffectSet).
+    private readonly TargetPlatform _targetPlatform = TargetPlatform.DesktopGL;
 
     public EditorShaderSourceHotReloadService(HostedEditorGameAdapter editorRuntime)
     {
@@ -49,7 +50,6 @@ internal sealed class EditorShaderSourceHotReloadService : IDisposable
         }
 
         _contentSourceRoot = contentSourceRoot;
-        _targetPlatform = ResolveTargetPlatform(contentSourceRoot);
         _dependencyIndex = new ShaderDependencyIndex(contentSourceRoot, GetRuntimeShaderSourcePaths());
         _watcher = new FileSystemWatcher(shaderSourceDirectory)
         {
@@ -268,31 +268,5 @@ internal sealed class EditorShaderSourceHotReloadService : IDisposable
 
         contentSourceRoot = string.Empty;
         return false;
-    }
-
-    private static TargetPlatform ResolveTargetPlatform(string contentSourceRoot)
-    {
-        string mgcbPath = Path.Combine(contentSourceRoot, "Content.mgcb");
-        if (!File.Exists(mgcbPath))
-        {
-            return TargetPlatform.Windows;
-        }
-
-        foreach (string line in File.ReadLines(mgcbPath))
-        {
-            string trimmedLine = line.Trim();
-            if (!trimmedLine.StartsWith("/platform:", StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            string platformName = trimmedLine.Substring("/platform:".Length).Trim();
-            if (Enum.TryParse(platformName, true, out TargetPlatform targetPlatform))
-            {
-                return targetPlatform;
-            }
-        }
-
-        return TargetPlatform.Windows;
     }
 }

@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
+using CasaEngine.Core.Logging;
 using CasaEngine.Editor.ContentBrowser.Models;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.Tiled;
@@ -202,12 +203,32 @@ public sealed class FileOperationService : IDisposable
         }
 
         var createdPaths = BuildCopyDestinationPaths(normalizedPaths, targetDirectoryPath);
-        if (!TryApplyCopies(normalizedPaths, createdPaths))
+        using var created = EditorCreatedPaths.Record();
+        if (!TryApplyCopies(normalizedPaths, createdPaths, created))
         {
             return false;
         }
 
-        var addedAssetEntries = RegisterAssetsUnderPaths(createdPaths);
+        var addedAssetEntries = new List<AssetInfo>();
+        try
+        {
+            RegisterAssetsUnderPaths(createdPaths, addedAssetEntries);
+        }
+        catch (Exception ex)
+        {
+            var stuck = new List<string>();
+            var modified = new List<string>();
+            RemoveAddedEntries(addedAssetEntries);
+            using (SuspendWatcherNotifications())
+            {
+                RemoveCreated(created, stuck, modified);
+            }
+
+            ReportError(DescribeRollback("Cannot copy: the asset catalog, AssetInfos.json, cannot be updated.", stuck, modified), ex);
+            RefreshRootModel();
+            return false;
+        }
+
         RefreshRootModel();
 
         operation = CreateCopyLikeOperation(createdPaths, addedAssetEntries, selectionAfterUndo: normalizedPaths);
@@ -224,14 +245,18 @@ public sealed class FileOperationService : IDisposable
 
         var snapshotBeforeImport = CaptureDirectorySnapshot(targetDirectoryPath);
         var targetDirectory = new ContentItem(targetDirectoryPath, true);
-        if (!Import(externalPaths, targetDirectory))
+        // What to take back is what the import wrote: a file another program put in the folder meanwhile is not ours.
+        using var created = EditorCreatedPaths.Record();
+        if (!Import(externalPaths, targetDirectory, created))
         {
             return false;
         }
 
         var snapshotAfterImport = CaptureDirectorySnapshot(targetDirectoryPath);
-        var createdPaths = GetCreatedRootPaths(snapshotBeforeImport, snapshotAfterImport);
-        var addedAssetEntries = GetAddedAssetEntries(snapshotBeforeImport, snapshotAfterImport);
+        var createdPaths = GetRecordedRootPaths(created);
+        var addedAssetEntries = GetAddedAssetEntries(snapshotBeforeImport, snapshotAfterImport)
+            .Where(entry => !IsNewFileNotWritten(entry, snapshotBeforeImport, created))
+            .ToList();
         RefreshRootModel();
 
         // Everything chosen was already there: nothing to undo.
@@ -431,8 +456,18 @@ public sealed class FileOperationService : IDisposable
             return false;
         }
 
+        using var created = EditorCreatedPaths.Record();
+        return Import(externalPaths, targetDirectory, created);
+    }
+
+    // A failed import takes back the files it recorded in <paramref name="created"/>, and the catalog entries added since
+    // the snapshot taken here.
+    private bool Import(string[] externalPaths, ContentItem targetDirectory, EditorCreatedPaths created)
+    {
+        DirectorySnapshot snapshotBefore = null;
         try
         {
+            snapshotBefore = CaptureDirectorySnapshot(targetDirectory.FullPath);
             bool assetCatalogChanged = false;
             var reused = new List<string>();
             using (SuspendWatcherNotifications())
@@ -463,7 +498,7 @@ public sealed class FileOperationService : IDisposable
                         }
 
                         string destinationFile = GetUniqueDestinationPath(targetDirectory.FullPath, Path.GetFileName(externalPath), false);
-                        File.Copy(externalPath, destinationFile);
+                        EditorCreatedPaths.Write(destinationFile, () => File.Copy(externalPath, destinationFile));
                         assetCatalogChanged |= EditorAssetImportService.ImportFile(externalPath, destinationFile);
                         ReportTiledMapImportWarnings(EditorAssetImportService.LastTiledMapImportResult);
                     }
@@ -485,7 +520,15 @@ public sealed class FileOperationService : IDisposable
         }
         catch (Exception ex)
         {
-            ReportError($"Cannot import into '{targetDirectory.Name}'.", ex);
+            var stuck = new List<string>();
+            var modified = new List<string>();
+            if (snapshotBefore != null)
+            {
+                DiscardImported(created, snapshotBefore, targetDirectory.FullPath, stuck, modified);
+            }
+
+            ReportError(DescribeRollback($"Cannot import into '{targetDirectory.Name}'.", stuck, modified), ex);
+            RefreshRootModel();
             return false;
         }
     }
@@ -619,8 +662,15 @@ public sealed class FileOperationService : IDisposable
 
     private bool TryRedoMoveOperation(IReadOnlyList<PathMove> pathMoves, IReadOnlyList<AssetInfo> previousAssetEntries, IReadOnlyList<AssetInfo> nextAssetEntries)
     {
-        if (!TryApplyPathMoves(pathMoves) || !TryReplaceAssetEntries(previousAssetEntries, nextAssetEntries))
+        if (!TryApplyPathMoves(pathMoves))
         {
+            return false;
+        }
+
+        if (!TryReplaceAssetEntries(previousAssetEntries, nextAssetEntries))
+        {
+            TryApplyPathMovesReverse(pathMoves);
+            RefreshRootModel();
             return false;
         }
 
@@ -630,8 +680,15 @@ public sealed class FileOperationService : IDisposable
 
     private bool TryUndoMoveOperation(IReadOnlyList<PathMove> pathMoves, IReadOnlyList<AssetInfo> previousAssetEntries, IReadOnlyList<AssetInfo> nextAssetEntries)
     {
-        if (!TryApplyPathMovesReverse(pathMoves) || !TryReplaceAssetEntries(nextAssetEntries, previousAssetEntries))
+        if (!TryApplyPathMovesReverse(pathMoves))
         {
+            return false;
+        }
+
+        if (!TryReplaceAssetEntries(nextAssetEntries, previousAssetEntries))
+        {
+            TryApplyPathMoves(pathMoves);
+            RefreshRootModel();
             return false;
         }
 
@@ -985,7 +1042,18 @@ public sealed class FileOperationService : IDisposable
         }
         catch (Exception ex)
         {
-            ReportError("Cannot replace asset catalog entries.", ex);
+            // The save failed, AssetInfos.json held by another program for one: the catalog in memory goes back too.
+            for (int i = 0; i < nextAssetEntries.Count; i++)
+            {
+                EditorAssetCatalogService.TryRemoveEntry(nextAssetEntries[i].Id, out _);
+            }
+
+            for (int i = 0; i < previousAssetEntries.Count; i++)
+            {
+                EditorAssetCatalogService.RestoreEntry(CloneAssetInfo(previousAssetEntries[i]));
+            }
+
+            ReportError("Cannot save AssetInfos.json, the asset catalog is unchanged.", ex);
             return false;
         }
     }
@@ -1242,6 +1310,14 @@ public sealed class FileOperationService : IDisposable
     private static string DescribeRollback(string message, List<string> stuck)
         => stuck.Count == 0 ? message : $"{message}\nThese items could not be put back:\n{string.Join("\n", stuck)}";
 
+    private static string DescribeRollback(string message, List<string> stuck, List<string> modified)
+    {
+        string described = DescribeRollback(message, stuck);
+        return modified.Count == 0
+            ? described
+            : $"{described}\nThese files were changed after they were written, they are kept:\n{string.Join("\n", modified)}";
+    }
+
     private static List<string> GetTopLevelExistingPaths(IReadOnlyList<string> sourcePaths)
     {
         var normalizedPaths = new List<string>();
@@ -1340,68 +1416,94 @@ public sealed class FileOperationService : IDisposable
     }
 
     private bool TryApplyPathMoves(IReadOnlyList<PathMove> pathMoves)
-    {
-        try
-        {
-            using (SuspendWatcherNotifications())
-            {
-                for (int i = 0; i < pathMoves.Count; i++)
-                {
-                    MovePathExact(pathMoves[i].SourcePath, pathMoves[i].DestinationPath, pathMoves[i].IsDirectory);
-                    FollowTakenItems(pathMoves[i].SourcePath, pathMoves[i].DestinationPath);
-                }
-            }
-
-            return true;
-        }
-        catch (Exception ex)
-        {
-            ReportError("Cannot move items.", ex);
-            return false;
-        }
-    }
+        => TryMoveAll(pathMoves, reverse: false, "Cannot move");
 
     private bool TryApplyPathMovesReverse(IReadOnlyList<PathMove> pathMoves)
-    {
-        try
-        {
-            using (SuspendWatcherNotifications())
-            {
-                for (int i = pathMoves.Count - 1; i >= 0; i--)
-                {
-                    MovePathExact(pathMoves[i].DestinationPath, pathMoves[i].SourcePath, pathMoves[i].IsDirectory);
-                    FollowTakenItems(pathMoves[i].DestinationPath, pathMoves[i].SourcePath);
-                }
-            }
+        => TryMoveAll(pathMoves, reverse: true, "Cannot restore");
 
-            return true;
-        }
-        catch (Exception ex)
+    // Every item moves or none: what already moved goes back, in reverse order.
+    private bool TryMoveAll(IReadOnlyList<PathMove> pathMoves, bool reverse, string failure)
+    {
+        var moved = new List<(string From, string To, bool IsDirectory)>(pathMoves.Count);
+        using (SuspendWatcherNotifications())
         {
-            ReportError("Cannot restore moved items.", ex);
-            return false;
+            for (int i = 0; i < pathMoves.Count; i++)
+            {
+                var pathMove = pathMoves[reverse ? pathMoves.Count - 1 - i : i];
+                string from = reverse ? pathMove.DestinationPath : pathMove.SourcePath;
+                string to = reverse ? pathMove.SourcePath : pathMove.DestinationPath;
+                try
+                {
+                    MovePathExact(from, to, pathMove.IsDirectory);
+                }
+                catch (Exception ex)
+                {
+                    var stuck = MoveBack(moved);
+                    ReportError(DescribeRollback($"{failure} '{from}'.", stuck), ex);
+                    if (stuck.Count > 0)
+                    {
+                        RefreshRootModel();
+                    }
+
+                    return false;
+                }
+
+                FollowTakenItems(from, to);
+                moved.Add((from, to, pathMove.IsDirectory));
+            }
         }
+
+        return true;
     }
 
-    private bool TryApplyCopies(IReadOnlyList<string> sourcePaths, IReadOnlyList<string> destinationPaths)
+    private List<string> MoveBack(List<(string From, string To, bool IsDirectory)> moved)
     {
-        try
+        var stuck = new List<string>();
+        for (int i = moved.Count - 1; i >= 0; i--)
         {
-            using (SuspendWatcherNotifications())
+            var (from, to, isDirectory) = moved[i];
+            try
             {
-                for (int i = 0; i < sourcePaths.Count; i++)
+                MovePathExact(to, from, isDirectory);
+                FollowTakenItems(to, from);
+            }
+            catch (Exception ex)
+            {
+                stuck.Add($"'{from}' stays in '{to}': {ex.Message}");
+            }
+        }
+
+        return stuck;
+    }
+
+    private bool TryApplyCopies(IReadOnlyList<string> sourcePaths, IReadOnlyList<string> destinationPaths,
+        EditorCreatedPaths created)
+    {
+        using (SuspendWatcherNotifications())
+        {
+            for (int i = 0; i < sourcePaths.Count; i++)
+            {
+                try
                 {
                     CopyPathExact(sourcePaths[i], destinationPaths[i], Directory.Exists(sourcePaths[i]));
                 }
-            }
+                catch (Exception ex)
+                {
+                    var stuck = new List<string>();
+                    var modified = new List<string>();
+                    RemoveCreated(created, stuck, modified);
+                    ReportError(DescribeRollback($"Cannot copy '{sourcePaths[i]}'.", stuck, modified), ex);
+                    if (stuck.Count > 0)
+                    {
+                        RefreshRootModel();
+                    }
 
-            return true;
+                    return false;
+                }
+            }
         }
-        catch (Exception ex)
-        {
-            ReportError("Cannot copy items.", ex);
-            return false;
-        }
+
+        return true;
     }
 
     private static void MovePathExact(string sourcePath, string destinationPath, bool isDirectory)
@@ -1435,12 +1537,105 @@ public sealed class FileOperationService : IDisposable
             return;
         }
 
-        File.Copy(sourcePath, destinationPath);
+        EditorCreatedPaths.Write(destinationPath, () => File.Copy(sourcePath, destinationPath));
     }
 
-    private List<AssetInfo> RegisterAssetsUnderPaths(IReadOnlyList<string> createdPaths)
+    private void DiscardImported(EditorCreatedPaths created, DirectorySnapshot snapshotBefore, string directoryPath,
+        List<string> stuck, List<string> modified)
     {
-        var addedAssetEntries = new List<AssetInfo>();
+        var addedAssetEntries = GetAddedAssetEntries(snapshotBefore, CaptureDirectorySnapshot(directoryPath));
+        RemoveAddedEntries(addedAssetEntries);
+        using (SuspendWatcherNotifications())
+        {
+            RemoveCreated(created, stuck, modified);
+        }
+
+        if (addedAssetEntries.Count > 0)
+        {
+            // A step of the import may have saved the catalog before another one failed.
+            try
+            {
+                EditorAssetCatalogService.Save();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Logs.WriteWarning($"AssetInfos.json could not be saved after a failed import: {ex.Message}");
+            }
+        }
+    }
+
+    // Removes what was recorded and nothing else: a file that has changed since stays, a folder goes only when empty.
+    private void RemoveCreated(EditorCreatedPaths created, List<string> stuck, List<string> modified)
+    {
+        foreach (string file in created.Files)
+        {
+            if (!File.Exists(file))
+            {
+                continue;
+            }
+
+            if (!created.IsUnchanged(file))
+            {
+                modified.Add(file);
+                continue;
+            }
+
+            try
+            {
+                DiscardFile(file);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                stuck.Add($"'{file}': {ex.Message}");
+            }
+        }
+
+        foreach (string directory in created.Directories)
+        {
+            try
+            {
+                if (Directory.Exists(directory) && !Directory.EnumerateFileSystemEntries(directory).Any())
+                {
+                    Directory.Delete(directory);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                stuck.Add($"'{directory}': {ex.Message}");
+            }
+        }
+    }
+
+    // To the editor trash when it can take the file, deleted otherwise.
+    private void DiscardFile(string file)
+    {
+        try
+        {
+            if (_trashService.TryMoveToTrash(file, out _))
+            {
+                return;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            Logs.WriteWarning($"'{file}' could not go to the editor trash, it is deleted: {ex.Message}");
+        }
+
+        // The copy of a read-only source is read-only itself.
+        File.SetAttributes(file, File.GetAttributes(file) & ~FileAttributes.ReadOnly);
+        File.Delete(file);
+    }
+
+    private static void RemoveAddedEntries(IReadOnlyList<AssetInfo> addedAssetEntries)
+    {
+        for (int i = 0; i < addedAssetEntries.Count; i++)
+        {
+            EditorAssetCatalogService.TryRemoveEntry(addedAssetEntries[i].Id, out _);
+        }
+    }
+
+    private void RegisterAssetsUnderPaths(IReadOnlyList<string> createdPaths, List<AssetInfo> addedAssetEntries)
+    {
         bool changed = false;
         for (int i = 0; i < createdPaths.Count; i++)
         {
@@ -1451,8 +1646,6 @@ public sealed class FileOperationService : IDisposable
         {
             EditorAssetCatalogService.Save();
         }
-
-        return addedAssetEntries;
     }
 
     private void RegisterAssetsUnderPath(string path, List<AssetInfo> addedAssetEntries, ref bool changed)
@@ -1555,6 +1748,36 @@ public sealed class FileOperationService : IDisposable
         return createdPaths;
     }
 
+    // The files and folders to take back for an undo. A folder the operation created is taken as a whole only when all it
+    // holds was created by it; else its recorded content is taken one by one and the folder stays.
+    private static List<string> GetRecordedRootPaths(EditorCreatedPaths created)
+    {
+        var recorded = new HashSet<string>(created.Files.Concat(created.Directories), StringComparer.OrdinalIgnoreCase);
+        var roots = new List<string>();
+        foreach (string path in created.Directories.Reverse().Concat(created.Files))
+        {
+            if (roots.Exists(root => IsSamePathOrDescendant(path, root)) || !PathExists(path))
+            {
+                continue;
+            }
+
+            if (!Directory.Exists(path)
+                || Directory.EnumerateFileSystemEntries(path, "*", SearchOption.AllDirectories).All(recorded.Contains))
+            {
+                roots.Add(path);
+            }
+        }
+
+        return roots;
+    }
+
+    // An entry for a file that appeared during the import and that the import did not write belongs to someone else.
+    private static bool IsNewFileNotWritten(AssetInfo entry, DirectorySnapshot snapshotBefore, EditorCreatedPaths created)
+    {
+        string path = Path.GetFullPath(Path.Combine(EngineEnvironment.ProjectPath, entry.FileName));
+        return !snapshotBefore.Paths.Contains(path) && File.Exists(path) && !created.Files.Contains(path);
+    }
+
     private static List<AssetInfo> GetAddedAssetEntries(DirectorySnapshot snapshotBefore, DirectorySnapshot snapshotAfter)
     {
         var addedAssetEntries = new List<AssetInfo>();
@@ -1582,12 +1805,12 @@ public sealed class FileOperationService : IDisposable
 
     private static void CopyDirectory(string sourceDirectory, string destinationDirectory)
     {
-        Directory.CreateDirectory(destinationDirectory);
+        EditorCreatedPaths.CreateDirectory(destinationDirectory);
 
         foreach (string filePath in Directory.GetFiles(sourceDirectory))
         {
             string destinationFilePath = Path.Combine(destinationDirectory, Path.GetFileName(filePath));
-            File.Copy(filePath, destinationFilePath);
+            EditorCreatedPaths.Write(destinationFilePath, () => File.Copy(filePath, destinationFilePath));
         }
 
         foreach (string directoryPath in Directory.GetDirectories(sourceDirectory))

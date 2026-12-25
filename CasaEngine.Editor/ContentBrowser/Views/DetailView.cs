@@ -133,6 +133,38 @@ public sealed class DetailView : IContentView
         ClearSelection();
     }
 
+    /// <summary>Selects the row under <paramref name="screenPosition"/> and returns its item; null, selection unchanged, outside any row.</summary>
+    public ContentItem SelectRowAt(Point screenPosition)
+    {
+        var grid = _listView.DataGrid;
+        //  ActualLayoutBounds is the visible part of the grid: a row scrolled out of view is not under the pointer
+        var unscaled = grid.ConvertCoordinateSpace(CoordinateSpace.Screen, CoordinateSpace.UnscaledScreen, screenPosition);
+        if (_listView.RowItems == null || !grid.ActualLayoutBounds.Contains(unscaled))
+        {
+            return null;
+        }
+
+        var position = grid.ConvertCoordinateSpace(CoordinateSpace.Screen, CoordinateSpace.Layout, screenPosition);
+        foreach (var cellBounds in grid.CellBounds)
+        {
+            if (!cellBounds.Value.Contains(position))
+            {
+                continue;
+            }
+
+            var index = grid.GetRowIndex(cellBounds.Key.Row);
+            if (index < 0 || index >= _listView.RowItems.Count)
+            {
+                return null;
+            }
+
+            grid.CurrentSelection = new GridSelection(grid, cellBounds.Key, GridSelectionMode.Row);
+            return _listView.RowItems[index].Data;
+        }
+
+        return null;
+    }
+
     public bool TryGetPrimarySelectionBounds(out Rectangle bounds)
     {
         var rowItem = GetSelectedRowItem();

@@ -290,7 +290,7 @@ public class IblCacheCoverageTests
         string pipeline = Read("Rendering", "RenderPipeline.cs");
         int flush = pipeline.IndexOf("_iblCache.Flush(_iblCubeGenerator);", StringComparison.Ordinal);
         int firstTarget = pipeline.IndexOf("DrawWorldUIToTextures();", StringComparison.Ordinal);
-        int viewLoop = pipeline.IndexOf("foreach (var view in orderedViews)", StringComparison.Ordinal);
+        int viewLoop = pipeline.IndexOf("while (NextViewToRender(views, ref viewCursor) is { } view)", StringComparison.Ordinal);
         int renderStart = pipeline.IndexOf("public void Render(IReadOnlyList<RenderView> views", StringComparison.Ordinal);
 
         Assert.True(renderStart > 0 && flush > renderStart, "the flush is inside Render");

@@ -159,17 +159,19 @@ internal static class EditorRemoteWorldModel
         if (valueType == typeof(int)) return "int";
         if (valueType == typeof(float)) return "float";
         if (valueType == typeof(double)) return "double";
+        if (valueType == typeof(Vector2)) return "vector2";
         if (valueType == typeof(Vector3)) return "vector3";
         if (valueType == typeof(Color)) return "color";
         if (valueType == typeof(Guid)) return "guid";
         return valueType.Name;
     }
 
-    /// <summary>A JSON-friendly copy of a supported value: vectors as [x, y, z], colours as [r, g, b, a].</summary>
+    /// <summary>A JSON-friendly copy of a supported value: vectors as [x, y] or [x, y, z], colours as [r, g, b, a].</summary>
     public static object ToJsonValue(object value) => value switch
     {
         null => null,
         string text => Truncate(text),
+        Vector2 vector => new[] { vector.X, vector.Y },
         Vector3 vector => new[] { vector.X, vector.Y, vector.Z },
         Color color => new[] { (int)color.R, color.G, color.B, color.A },
         Guid guid => guid.ToString(),
