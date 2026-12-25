@@ -14,7 +14,7 @@ internal static class GltfExternalFiles
     /// <summary>
     /// The cited files that cannot be imported: cited by an absolute path, missing or unreadable, a buffer shorter than the
     /// <c>.gltf</c> declares, or the source image of a texture that is not a whole PNG or JPEG. The content of another image is not
-    /// checked, and a WebP or KTX2 source is left to the reader (<see cref="FindUnsupported"/>). Each file is named once. Empty for
+    /// checked, and a WebP, KTX2 or DDS source is left to the reader (<see cref="FindUnsupported"/>). Each file is named once. Empty for
     /// another kind of file and for a <c>.gltf</c> that cannot be parsed.
     /// </summary>
     public static List<string> FindBroken(string gltfFilePath)
@@ -61,7 +61,49 @@ internal static class GltfExternalFiles
     }
 
     /// <summary>
-    /// The cited WebP and KTX2 images that are the only image of a texture, to say why the reader refused the file.
+    /// The cited images that are empty or are of no image format, to name them when the reader refuses the file for one of them.
+    /// </summary>
+    public static List<string> FindNotImages(string gltfFilePath)
+    {
+        var notImages = new List<string>();
+        if (!Path.GetExtension(gltfFilePath).Equals(".gltf", StringComparison.OrdinalIgnoreCase))
+        {
+            return notImages;
+        }
+
+        try
+        {
+            string directory = Path.GetDirectoryName(Path.GetFullPath(gltfFilePath))!;
+            var named = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var image in Entries(Parse(gltfFilePath), "images"))
+            {
+                if (ExternalName(image) is not { } name || CheckPath(name, directory, out string path) != null)
+                {
+                    continue;
+                }
+
+                var content = File.ReadAllBytes(path).AsSpan();
+                if (content.Length == 0)
+                {
+                    AddOnce(notImages, named, name, "is empty");
+                }
+                else if (!content.StartsWith(PngSignature) && content is not [0xFF, 0xD8, ..] && UnsupportedFormat(content) == null)
+                {
+                    AddOnce(notImages, named, name, "is not an image");
+                }
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException
+                                              or ArgumentException or FormatException or InvalidCastException or OverflowException)
+        {
+            // The reader has already logged why it refuses the file.
+        }
+
+        return notImages;
+    }
+
+    /// <summary>
+    /// The cited WebP, KTX2 and DDS images that are the only image of a texture, to say why the reader refused the file.
     /// </summary>
     public static List<string> FindUnsupported(string gltfFilePath)
     {
@@ -118,6 +160,11 @@ internal static class GltfExternalFiles
         if (content.Length >= 12 && content.StartsWith("RIFF"u8) && content.Slice(8, 4).SequenceEqual("WEBP"u8))
         {
             return "WebP";
+        }
+
+        if (content.StartsWith("DDS "u8))
+        {
+            return "DDS";
         }
 
         return content.StartsWith(Ktx2Signature) ? "KTX2" : null;
@@ -309,6 +356,7 @@ internal static class GltfExternalFiles
     {
         "WebP" => "image/webp",
         "KTX2" => "image/ktx2",
+        "DDS" => "image/vnd-ms.dds",
         _ => content is [0x89, (byte)'P', ..] ? "image/png" : "image/jpeg",
     };
 

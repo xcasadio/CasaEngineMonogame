@@ -238,6 +238,21 @@ public sealed class RefusedModelImportTests : IDisposable
         }
     }
 
+    // The mesh samples the PNG; the other texture, which nothing uses, has a DDS source.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Import_WithADdsSourceNoMeshUses_IsImported(bool animated)
+    {
+        string gltf = WriteTexturedGltf(animated, "{\"source\":0},{\"source\":1}", ("skin.png", Png),
+            ("spare.dds", "DDS "u8.ToArray().Concat(new byte[124]).ToArray()));
+
+        Assert.True(_service.TryImportOperation(new[] { gltf }, _project, out _));
+
+        Assert.Empty(_errors);
+        Assert.Contains(Directory.GetFiles(_project), path => path.EndsWith(animated ? ".model" : ".staticModel"));
+    }
+
     [Fact]
     public void Import_WithABrokenImageNoTextureCites_IsImported()
     {
@@ -269,10 +284,10 @@ public sealed class RefusedModelImportTests : IDisposable
         var cases = new TheoryData<string, bool, string>();
         foreach (bool animated in new[] { true, false })
         {
-            cases.Add("empty image no texture cites", animated, "valid image");
-            cases.Add("invalid image of an extension", animated, "valid image");
-            cases.Add("required extension", animated, "CASA_unknown");
-            cases.Add("dds without fallback", animated, "texture");
+            cases.Add("empty image no texture cites", animated, "'unused.png' is empty");
+            cases.Add("invalid image of an extension", animated, "'unused.png' is not an image");
+            cases.Add("required extension", animated, "the glTF extension 'CASA_unknown' is not supported");
+            cases.Add("dds without fallback", animated, "'skin.dds' is a DDS image, which is not supported");
         }
 
         cases.Add("too many joints", true, "has 128 joints; a skinned model holds at most 127");
