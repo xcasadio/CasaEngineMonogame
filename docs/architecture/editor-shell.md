@@ -1,7 +1,7 @@
 # Editor shell architecture
 
 > **Status:** Implemented
-> **Verified against:** `76fcbb6ca`; the recent projects list, the start-up options and the clipboard warnings against `e249e3dc2 + this change`
+> **Verified against:** `76fcbb6ca`; the recent projects list, the start-up options, the clipboard warnings and the timeline allocations against `e249e3dc2 + this change`
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How the editor application starts and runs: the projects, `GameEditor` and what it owns, the panel registry and the dock layout, the open documents and the active one, the shared history and the modified state, the questions asked before changes are lost, the project save, the log, the preferences, the order of update and draw, the input of the shell, the generic timeline control, and the defects the review found.
 > **Code:** `CasaEngine.Editor/Program.cs`, `CasaEngine.Editor/GameEditor.cs` (and the two companions `GameEditor.Remote.cs`, `GameEditor.DocumentUndoSmoke.cs`), `CasaEngine.Editor/EditorAutomationOptions.cs`, `CasaEngine.Editor/EditorAutomationOutcome.cs`, `CasaEngine.Editor/EditorContextService.cs`, `CasaEngine.Editor/EditorDocumentKind.cs`, `CasaEngine.Editor/Workspaces/`, `CasaEngine.Editor/Docking/`, `CasaEngine.Editor/History/`, `CasaEngine.EditorServices/History/`, `CasaEngine.Editor/Log/`, `CasaEngine.Editor/ProjectLauncher/`, `CasaEngine.Editor/Runtime/EditorPreferences*.cs`, `CasaEngine.Editor/Controls/LogsPanel.cs`, `CasaEngine.Editor/Controls/Timeline/`
@@ -265,8 +265,7 @@ The shell looks panels up in the docked tree only (`DockLayoutModel.FindPanelByI
 
 AGENTS.md section 9.3 applies to the timeline control, which is drawn and hit-tested every frame it is visible:
 
-- `TimelineRuler.DrawSelf` calls `TimelineTickCalculator.FormatTimeLabel`, which formats a string for each visible major tick on each draw, with no cache ([D19](../audits/retrodoc-review-editor-shell.md)).
-- `TimelineViewport.DrawItems` creates a `TimelineRenderContext` per draw and resolves the font per draw; `OnMouseMovedInside` creates a `TimelineHitTestResult` per pointer move over a track, outside a drag, even when the hovered item does not change ([D24](../audits/retrodoc-review-editor-shell.md) for the render context and the font, [D25](../audits/retrodoc-review-editor-shell.md) for the hit-test result).
+- The ruler takes its tick texts from `TimelineTimeLabelCache` (formatted once per time, unit and frame rate), `TimelineViewport` reuses one `TimelineRenderContext` from a draw to the next (a renderer must not keep it), `TimelineHitTestResult` is a struct, and the font lookup is answered by the text engine's cache from a `FontSpec` struct.
 - The MGUI draw calls used by the control were not read, so the cost of each draw is not known.
 
 The shell itself uses a `Stopwatch` clock for the preferences flush, not a frame count. `GameEditor.Update` has no allocation-free guarantee that was checked.
