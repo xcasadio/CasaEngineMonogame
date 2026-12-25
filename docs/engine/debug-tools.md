@@ -1,7 +1,7 @@
 # Debug tools
 
 > **Status:** Partial
-> **Verified against:** `ae728c0bf`
+> **Verified against:** `455c5dff2`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** The debug tool registry of a game: what a tool is, how a game adds its own, and how a build leaves the tools out. Built-in tools for the physics volumes, time and the free camera, and an in-game menu; the same content in a panel of the editor, and remote commands of the editor.
 > **Code:** `CasaEngine/Framework/DebugTools/` (`DebugToolRegistry`, `DebugTool` and its six kinds), `CasaEngine/Framework/Application/CasaEngineGame.DebugTools.cs`, `CasaEngine/Framework/DebugTools/Internal/FreeCamera.cs`, `CasaEngine/Framework/DebugTools/Internal/DebugToolsMenu.cs`, `CasaEngine/Framework/DebugTools/Internal/DebugToolsPanel.cs`, `CasaEngine.Launcher/Program.cs`, `Directory.Build.props`, `Tools/publish-launcher.sh`
@@ -25,7 +25,7 @@ Give a game one place to declare what it lets a developer change or read while i
 - An exception of a tool is caught by the registry, logged once for that tool, and returned as an error. `Read` then gives a value of kind `Readout` with the error text.
 - `Unavailable`: a function that returns why the tool cannot be used now, or null.
 - At the end of a session the tools added during it are removed, a tool from before it that the game removed comes back, and those tools get back the values they had when the session began.
-- Time tools, which drive `CasaEngineGame.SimulationClock` ([application-and-game-loop.md](application-and-game-loop.md)). Under the editor they are unavailable while nothing is played.
+- Time tools, which drive `CasaEngineGame.SimulationClock` ([application-and-game-loop.md](application-and-game-loop.md)). Under the editor `time.pause`, `time.step` and `time.speed` are unavailable while nothing is played.
 
   | Tool | Kind | What it does |
   |---|---|---|
@@ -48,12 +48,12 @@ In a game run alone, `F10` opens and closes a window listing every tool of the r
 - A row is disabled and says why while its tool is unavailable; a refused value is shown in its row.
 - While it is open, the keyboard is the menu's. The mouse is the menu's over it, or for a gesture that started on it; elsewhere it stays with the game, or with the free camera when that one is on. The gamepad stays with the game. The game still sees the key press that opens the menu.
 - The menu and the free camera of a game run alone read the window itself: they answer while a modal screen of the game takes the keyboard and the mouse from the game.
-- A game that hides the system cursor gets it shown while the menu is open, and hidden again when it closes.
+- A game that hides the system cursor gets it shown while the menu is open, and hidden again when it closes. A game that itself shows the cursor while the menu is open has it hidden at the close all the same: the value it writes is the one already there, and nothing tells them apart. Set `IsMouseVisible` after the menu closed (`IsDebugMenuOpen`).
 - The menu works while the game is paused or slowed. To fly the free camera by the keyboard, turn it on, then close the menu.
 
 ## Free camera
 
-Draws the game from a camera of its own, to look at a scene from anywhere while it runs, is paused or is slowed. Only the picture moves: the camera the game reads, its screen to world conversions and the camera occluders stay those of the game ([ADR-0490](../decisions/0490-a-debug-camera-changes-the-viewpoint-of-the-picture-only.md)). Under the editor the tools are unavailable while nothing is played.
+Draws the game from a camera of its own, to look at a scene from anywhere while it runs, is paused or is slowed. Only the picture moves: the camera the game reads, its screen to world conversions and the camera occluders stay those of the game ([ADR-0490](../decisions/0490-a-debug-camera-changes-the-viewpoint-of-the-picture-only.md)). Under the editor the camera tools are unavailable while nothing is played.
 
 | Tool | Kind | What it does |
 |---|---|---|
@@ -171,3 +171,5 @@ The registry does nothing per frame; a frame of the free camera allocates nothin
 
 - [../architecture/debug-tools.md](../architecture/debug-tools.md)
 - [ADR-0485](../decisions/0485-debug-tool-registry-per-game.md)
+- [ADR-0486](../decisions/0486-simulation-clock-apart-from-time-scale.md)
+- [ADR-0490](../decisions/0490-a-debug-camera-changes-the-viewpoint-of-the-picture-only.md)

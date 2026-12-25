@@ -39,7 +39,7 @@ Play is on the toolbar of the **World Viewport** panel, in the row that also hol
 - **World Viewport**: the toolbar buttons, the mode and the arguments, the orange border and the played view.
 - **Logs** (`panel_output`): the session messages (see [Log messages](#log-messages)).
 - **Hierarchy**: the entities of the world currently running, as above.
-- **Debug Tools** (`Windows > Debug Tools`, `panel_debug_tools`): the debug tools of the game, under their category with a search field, those a game adds during a session included ([debug-tools.md](../engine/debug-tools.md)). Outside a session, the time and camera tools are disabled and say `No play session is running.`; `physics.debug_draw` is the one setting that applies to the edited world.
+- **Debug Tools** (`Windows > Debug Tools`, `panel_debug_tools`): the debug tools of the game, under their category with a search field, those a game adds during a session included ([debug-tools.md](../engine/debug-tools.md)). Outside a session, `time.pause`, `time.step`, `time.speed` and the camera tools are disabled and say `No play session is running.`; `physics.debug_draw` is the one setting that applies to the edited world.
 
 ## Actions
 

@@ -1081,6 +1081,8 @@ public partial class CasaEngineGame : Game, IObservableUpdate
             {
                 GameInstance?.OnUpdate(GameManager.LastFrameTime);
             }
+
+            SimulationClock.EndFrame();
         }
         catch when (GameInstance != null && Host == null)
         {

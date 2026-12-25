@@ -1,7 +1,7 @@
 # Debug tools architecture
 
 > **Status:** Partial
-> **Verified against:** `ae728c0bf`
+> **Verified against:** `455c5dff2`
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How the debug tool registry of a game is built: ownership, the single write path, the session scope, the free camera, the in-game menu and the build without tools.
 > **Code:** `CasaEngine/Framework/DebugTools/`, `CasaEngine/Framework/Application/CasaEngineGame.DebugTools.cs`, `CasaEngine/Framework/Application/GameSession.cs`, `CasaEngine/Framework/Input/InputComponent.cs`, `Directory.Build.props`, `CasaEngine/CasaEngine.csproj`
@@ -30,7 +30,7 @@ The registry depends on `Logs` and on MonoGame value types (`Vector3`, `Keys`). 
 
 ## Lifecycles
 
-The registry lives as long as its game. `BeginGameSession` calls `BeginSession`, which notes how many tools exist and the values of those that can be written. `GameSession.End` calls `EndSession` after the shutdown of the game instance: it removes the later tools, puts back the earlier ones the game removed, then writes the noted values back, without the availability check. Each write that fails is logged and the next one runs.
+The registry lives as long as its game. `BeginGameSession` calls `BeginSession`, which notes the tools that exist and the values of those that can be written. `GameSession.End` calls `EndSession` after the shutdown of the game instance: it removes the later tools, puts back the earlier ones the game removed, then writes the noted values back, without the availability check. Each write that fails is logged and the next one runs.
 
 ## Update and render order
 
@@ -49,6 +49,8 @@ The view interfaces of the game read `DebugInputCapture` before the menu reads t
 ## Data flows
 
 Caller, `TrySet`, checks (registered, available, kind, bounds), delegate of the tool.
+
+`debug.run` reads, before and after a run, a counter of the runs given up (`DebugAction.Interruptions`, internal, set by `time.step` only): `SimulationClock` raises it when pending steps are dropped, or when it is reset during a step whose update did not end (`EndFrame` closes the update).
 
 ## Memory and ownership
 
@@ -89,3 +91,5 @@ A registry of descriptors with delegates.
 ## Related ADRs
 
 - [ADR-0485](../decisions/0485-debug-tool-registry-per-game.md) — one registry per game, six kinds, left out at compile time.
+- [ADR-0486](../decisions/0486-simulation-clock-apart-from-time-scale.md) — the clock the time tools drive.
+- [ADR-0490](../decisions/0490-a-debug-camera-changes-the-viewpoint-of-the-picture-only.md) — the free camera changes the picture only.

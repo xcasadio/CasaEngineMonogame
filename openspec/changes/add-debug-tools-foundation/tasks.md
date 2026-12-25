@@ -87,6 +87,7 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 - [x] ✅ 8.5 (N3) `publish-launcher.sh` : `set -o pipefail`, une `CasaEngine.dll` illisible est une erreur. Rouge (sortie 0 sur un faux fichier) puis vert (sortie 1) avec `--check`.
 - [x] ✅ 8.6 (N4, N5, N6) Fermer l'éditeur en Play désabonne de `PausedChanged` et rend les outils (`ReleaseDebugTools`) ; un outil d'avant la session retiré par le jeu revient à Stop ; le menu montre le curseur puis rend la valeur d'origine. Tests rouges puis verts. La fermeture réelle de l'éditeur n'a pas été jouée.
 - [x] ✅ 8.7 (N2, N7, N8) `play-in-editor.md` et l'architecture des outils disent ce qui existe ; dans les démos, Échap ne quitte plus la démo quand le menu `F10` est ouvert (`IsDebugMenuOpen` devient public). N8 sans test : `DemosGame` n'est pas compilé par le projet de test.
+- [x] ✅ 8.8 (relecture) `debug.run` réussit quand le Play s'arrête après la dernière avance finie (test rouge puis vert) ; commentaires d'`EditorDebugToolState` remis en place ; le test du clic couvre la surface de la vue modale ; documents et ADR contrôlés contre le code. F1 non corrigé : une écriture de `IsMouseVisible = true` par le jeu pendant que le menu est ouvert ne se distingue pas de la valeur posée par le menu, la limite est documentée.
 
 ## Contrôles à l'écran de l'auteur
 

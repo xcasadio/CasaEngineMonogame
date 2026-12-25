@@ -106,6 +106,7 @@ public class DebugToolsModalInputTests
         var surface = new BackBufferSurface(new Rectangle(0, 0, 640, 360));
         scene.Game.SetWindowUI(new FirstScreenTests.StubUIViewRuntime(), surface);
         var gameInterface = new ViewRenderHost(scene.Game, surface, scene.Window);
+        var modalScreen = new ViewRenderHost(scene.Game, scene.View.Surface, scene.Window);
         scene.Press(Keys.F10);
         var menu = scene.Host!.Desktop.Windows[0];
 
@@ -116,6 +117,7 @@ public class DebugToolsModalInputTests
 
         Assert.NotEqual(DebugInputCapture.None, scene.Game.DebugInputCapture & DebugInputCapture.Mouse);
         Assert.Equal(ButtonState.Released, gameInterface.GetMouseState().LeftButton);
+        Assert.Equal(ButtonState.Released, modalScreen.GetMouseState().LeftButton);
     }
 
     [Fact]

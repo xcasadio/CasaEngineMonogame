@@ -111,7 +111,7 @@ A game that calls `RequestExit` only sets `EditorGameHost.IsExitRequested`; `Gam
 
 `SetPaused` calls `Pause` or `Resume` of `CasaEngineGame.SimulationClock`; the clock stops the loop and suspends the sounds and the pads ([ADR-0486](../decisions/0486-simulation-clock-apart-from-time-scale.md)). The controller listens to `SimulationClock.PausedChanged` for the length of the session and raises its own `PausedChanged`, which `EditorPlayModeService` turns into `Playing` or `Paused`: the toggle, the tool `time.pause` and the game cannot disagree. A pause raised while the session starts is applied once it plays.
 
-Before the session scope opens, `StartSession` enables the debug tools of the game, hides the physics volumes and resets the clock, so that the values the end of the session restores are those. After the end of the session, `StopSession` resets the clock, shows the volumes and enables the tools as they were before Play, each step in its own `try`; the free camera is forgotten by the session itself.
+Before the session scope opens, `StartSession` enables the debug tools of the game, hides the physics volumes and resets the clock, so that the values the end of the session restores are those. After the end of the session, `StopSession` resets the clock, shows the volumes and enables the tools as they were before Play, each step in its own `try`; the free camera is forgotten by the session itself. An editor closed during a session ends none: `GameEditor.Dispose` calls `ReleaseDebugTools`, which stops listening to the clock and does the same giving back.
 
 ### Close of the editor
 

@@ -281,6 +281,25 @@ public sealed class EditorRemoteDebugCommandsTests : IDisposable
     }
 
     [Fact]
+    public void Run_Succeeds_WhenPlayEndsAfterTheLastStepRanToItsEnd()
+    {
+        var game = new HeadlessGameRig().Game;
+        _host.DebugTools = game.DebugTools;
+        var clock = game.SimulationClock;
+        var call = Start("debug.run", new { tool = "time.step", count = 2 });
+        for (int frame = 0; frame < 2; frame++)
+        {
+            clock.BeginFrame(HeadlessGameRig.Time(), 0f);
+            clock.EndFrame();
+        }
+
+        clock.Reset();
+        _control.Pump();
+
+        Assert.Null(call.Completion.Result.Error);
+    }
+
+    [Fact]
     public void WithoutAGame_TheCommandsSayIt()
     {
         _host.DebugTools = null!;

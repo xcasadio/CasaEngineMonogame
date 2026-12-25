@@ -22,6 +22,9 @@ public sealed class SimulationClock
     // True once the time given was not the one of MonoGame, until Reset: the total is then the simulated one.
     private bool _hasDiverged;
 
+    // True from the start of a step to the end of its update; an exception of the game leaves it true.
+    private bool _isStepRunning;
+
     public bool IsPaused { get; private set; }
 
     /// <summary>From <see cref="MinimumSpeed"/> to 1. A step ignores it.</summary>
@@ -43,8 +46,8 @@ public sealed class SimulationClock
     }
 
     /// <summary>
-    /// Changes when steps asked for may not all have run: pending ones were dropped, or the clock was reset (start or end of a
-    /// play session, which a game that throws during a step also goes through).
+    /// Changes when steps asked for were given up: pending ones dropped, or the clock reset (start or end of a play session) with
+    /// steps pending or a step whose update did not end, as when the game throws during it.
     /// </summary>
     internal int StepInterruptions { get; private set; }
 
@@ -126,6 +129,7 @@ public sealed class SimulationClock
         {
             PendingSteps--;
             IsStepFrame = true;
+            _isStepRunning = true;
             elapsed = StepDuration(fixedStepSeconds > 0f ? fixedStepSeconds : DefaultStepSeconds);
         }
         else
@@ -155,6 +159,9 @@ public sealed class SimulationClock
         return _hasDiverged ? simulated : realDrawSeconds;
     }
 
+    /// <summary>The update of the frame ran to its end: its step is not lost if the clock is reset now.</summary>
+    internal void EndFrame() => _isStepRunning = false;
+
     /// <summary>With the reset of <see cref="LoadTimeDiscard"/>: the time of this frame is zero; the total stays, as in MonoGame.</summary>
     internal void DropFrameTime()
     {
@@ -166,7 +173,12 @@ public sealed class SimulationClock
     /// <summary>Running at full speed, with the time of MonoGame again.</summary>
     internal void Reset()
     {
-        StepInterruptions++;
+        if (PendingSteps > 0 || _isStepRunning)
+        {
+            StepInterruptions++;
+        }
+
+        _isStepRunning = false;
         PendingSteps = 0;
         _speed = 1f;
         _hasDiverged = false;
