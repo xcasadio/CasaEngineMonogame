@@ -53,7 +53,7 @@ Faits lus dans `integration/audit-majors` (`34e10cce8`). Rien n'a été buildé,
 - Correspondance devinée entre un ancien et un nouveau nom d'os, de clip ou de matière.
 - Modèle qui passe de statique à animé, ou l'inverse : refusé avec un message.
 - Choix des options d'import dans l'éditeur, import d'un dossier.
-- Défaut voisin, déduit du code : un `.gltf` animé avec un `.bin` à part est copié sans son `.bin` (`FOS:500-501`), alors que le jeu lit cette copie. Le réimport le refuse ; l'import n'est pas corrigé ici.
+- Défaut voisin, déduit du code : un `.gltf` animé avec un `.bin` à part est copié sans son `.bin` (`FOS:500-501`), alors que le jeu lit cette copie. Le réimport le refuse ; l'import n'est pas corrigé ici (constat à part dans `tasks.md`).
 
 ## Capabilities
 

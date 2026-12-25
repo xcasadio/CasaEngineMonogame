@@ -24,7 +24,7 @@ Les faits sont dans `proposal.md`. Trois contraintes de code décident de la for
 - Tout est repéré par identifiant : renommer ou déplacer un fichier ne casse rien.
 - L'éditeur écrit le suivi à la fin d'un import réussi. Un outil qui appelle `ImportFile` par code n'écrit rien de plus qu'aujourd'hui.
 - Fichier illisible ou de version plus récente : un avertissement, il n'est pas réécrit, et le réimport est refusé.
-- Écartés : une clé dans `AssetInfos.json` (effacée par un ancien éditeur) ; une clé dans chaque asset (perdue à l'enregistrement du document, lue par le jeu pour rien) ; le chemin dans le fichier partagé (dossiers personnels visibles, faux sur un autre PC). Ce dernier point est la question Q2.
+- Écartés : une clé dans `AssetInfos.json` (effacée par un ancien éditeur) ; une clé dans chaque asset (perdue à l'enregistrement du document, lue par le jeu pour rien) ; le chemin dans le fichier partagé (dossiers personnels visibles, faux sur un autre PC). Ce dernier point est confirmé par l'auteur (Q2, 2026-12-25).
 
 **Retrouver la source.** Chemin connu et présent : utilisé. Sinon l'éditeur ouvre le choix de fichier et retient la réponse.
 
@@ -39,7 +39,7 @@ Les faits sont dans `proposal.md`. Trois contraintes de code décident de la for
 | Copie de la source, `.glb` converti | mis à jour, même identifiant |
 | `.staticModel` : géométrie, nœuds, morphs | mis à jour |
 | `.staticModel` : matière de chaque partie | gardée si l'auteur l'a changée, sinon suit la source |
-| `.material` | jamais retouché : suit la source ; retouché ou sans empreinte : gardé entier (Q1) |
+| `.material` | jamais retouché : suit la source ; retouché ou sans empreinte : gardé entier (Q1, oui de l'auteur le 2026-12-25) |
 | Image | mise à jour ; gardée si l'auteur l'a modifiée dans le projet |
 | `.texture` | gardé |
 | `.skeleton` | mis à jour |

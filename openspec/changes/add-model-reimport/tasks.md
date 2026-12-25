@@ -1,8 +1,8 @@
-Plan écrit sur `integration/audit-majors` (`34e10cce8`), à approuver par l'auteur. À exécuter sur une branche dédiée créée depuis `main` après la fusion de `integration/audit-majors`. Si les lignes citées ont bougé, les relire d'abord.
+Plan écrit sur `integration/audit-majors` (`34e10cce8`), approuvé par l'auteur le 2026-12-25. L'exécution commence quand `integration/audit-majors` est fusionnée et envoyée dans `main`, sur une branche dédiée créée depuis `main`. Si les lignes citées ont bougé, les relire d'abord.
 
 Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked
 
-Règles de chaque tâche : écrire le test et le voir rouge, coder, le voir vert ; builder `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` ; mettre à jour les documents cités, leur en-tête, `docs/documentation-coverage.md` et ce fichier dans le même commit. Tests ciblés seulement ; fichiers d'essai dans un dossier temporaire du test. Tests graphiques en série. Tailles : M = plusieurs fichiers, L = un système. Les tâches se suivent, sauf indication.
+Règles de chaque tâche : écrire le test et le voir rouge, coder, le voir vert ; builder `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` ; mettre à jour les documents cités, leur en-tête, `docs/documentation-coverage.md` et ce fichier dans le même commit. Tests ciblés seulement ; fichiers d'essai dans un dossier temporaire du test. Tests graphiques en série. Tailles : M = plusieurs fichiers, L = un système. L'ordre est dans « Ordre et parallèle ».
 
 ## 1. Base
 
@@ -12,7 +12,7 @@ Règles de chaque tâche : écrire le test et le voir rouge, coder, le voir vert
 ## 2. Calcul du réimport
 
 - [ ] ⏳ 2.1 Modèle statique (L), D2. Séparer « construire » et « écrire » dans `EditorAssetImportService`. Test : `StaticModelReimportTests`, géométrie changée, identifiants gardés ; matière retouchée gardée et l'autre mise à jour ; matière choisie gardée ; partie ajoutée : numéros des autres inchangés ; image insérée avant une autre : pas d'échange ; matière disparue : fichier gardé ; sans suivi : toutes les matières gardées. Tous les tests d'import existants verts sans modification. Docs : `docs/architecture/models.md`, ADR-0514 et index. Commit : `feat(assets): compute the reimport of a static model`
-- [ ] ⏳ 2.2 Modèle animé (L), D2 et D3. Test : `RiggedModelReimportTests`, mouvement changé et événements gardés ; clip ajouté, renommé, disparu lisible, disparu illisible ; os renommé ; son sur un os disparu : refus ; source `.dae` : même `.glb` converti ; statique devenu animé : refus. Chaque résultat accepté se charge avec `SkinnedMesh.Initialize`. Docs : `docs/architecture/models.md`, `docs/engine/models.md`. Commit : `feat(assets): compute the reimport of a rigged model`
+- [ ] ⏳ 2.2 Modèle animé (L), D2 et D3. Test : `RiggedModelReimportTests`, mouvement changé et événements gardés ; clip ajouté, renommé, disparu lisible, disparu illisible ; os renommé ; son sur un os disparu : refus ; source `.dae` : même `.glb` converti ; statique devenu animé : refus ; `.gltf` animé sans son `.bin` dans le projet : refus sans écriture. Chaque résultat accepté se charge avec `SkinnedMesh.Initialize`. Docs : `docs/architecture/models.md`, `docs/engine/models.md`. Commit : `feat(assets): compute the reimport of a rigged model`
 
 ## 3. Dans l'éditeur
 
@@ -35,5 +35,39 @@ Règles de chaque tâche : écrire le test et le voir rouge, coder, le voir vert
 
 ## Points ouverts
 
-- **Q1. Une matière que tu n'as jamais retouchée doit-elle suivre ton logiciel 3D ?** Exemple : tu changes le rouge du manteau dans le `.glb`. Conseil : oui. Une matière retouchée dans l'éditeur reste comme tu l'as faite. Si non : aucune matière existante ne change jamais (2.1 plus simple). Le plan est écrit avec « oui ».
-- **Q2. Le chemin de ton fichier d'origine peut-il rester seulement sur ton PC ?** Exemple : `D:\Art\hero.glb`. Conseil : oui. Tes dossiers ne partent pas dans le dépôt, et sur un autre PC l'éditeur demande le fichier une fois. Si non : le chemin va dans `ImportSources.json` avec le reste (1.1). Le plan est écrit avec « oui ».
+Aucun.
+
+## Réponses de l'auteur (2026-12-25)
+
+- **Q1. Une matière jamais retouchée suit-elle le logiciel 3D ?** Oui. Une matière retouchée dans l'éditeur reste comme elle est (D2, tâche 2.1).
+- **Q2. Le chemin du fichier d'origine reste-t-il seulement sur son PC ?** Oui. Il va dans `.casaeditor/import-sources.editor.json`, jamais dans `ImportSources.json` ; un autre PC demande le fichier une fois (D1, tâche 1.1).
+
+## Ordre et parallèle
+
+| Étape | Tâches | Attend | En parallèle |
+|---|---|---|---|
+| 0 | envoi de `integration/audit-majors` dans `main` | | rien ne commence avant |
+| 1 | 1.1, 1.2, 3.1 | étape 0 | oui, les trois : suivi, écriture des fichiers, rechargement |
+| 2 | 2.1 | 1.1 | oui, avec 1.2 et 3.1 si elles ne sont pas finies |
+| 3 | 2.2 | 2.1 | non avec 2.1 : même service d'import |
+| 4 | 3.2 | 1.1, 1.2, 2.1, 2.2, 3.1 | non : elle réunit tout |
+| 5 | 3.3, 3.4 | 3.2 | oui, les deux |
+| 6 | 5.1, première livraison | 3.3, 3.4 | non |
+| 7 | 4.1, 4.2 | étape 6 | calcul et tests oui ; branchement dans le menu et `GameEditor.cs` l'une après l'autre |
+| 8 | 4.3 | 4.1 | oui, avec 4.2, même réserve |
+| 9 | 5.1, suite | 4.1 à 4.3 | non |
+
+- Chemin le plus long de la première livraison : 1.1, 2.1, 2.2, 3.2, puis 3.3 ou 3.4, puis 5.1.
+- En parallèle, chaque tâche a son worktree et sa branche. Ce fichier, les index et `docs/architecture/assets.md` ou `models.md` sont touchés par plusieurs tâches : fusionner une tâche à la fois.
+- Une seule exécution de tests graphiques à la fois sur la machine, donc 3.1 ne partage pas ce moment avec une autre tâche.
+- Pas d'autre chantier en même temps sur `GameEditor.cs` ou `ContentBrowserPanel` pendant 3.1 à 3.4.
+
+## Constat à part : `.gltf` animé sans son `.bin`
+
+Hors de ce plan, à traiter séparément. Déduit du code, pas essayé.
+
+- L'import copie seulement le fichier choisi (`FileOperationService.cs:500-501`). Un `.gltf` peut garder ses données dans un `.bin` et des images à côté : ils ne sont pas copiés.
+- L'import lit le fichier d'origine (`:502`), avec son `.bin` : il réussit donc sans avertir.
+- Un modèle animé relit ensuite la copie du projet (`geometry_asset_id`). Sans le `.bin`, il ne devrait pas se charger. Un modèle statique n'est pas touché : sa géométrie est dans le `.staticModel`.
+- En attendant, exporter en `.glb`, qui contient tout. Le réimport refuse ce cas sans rien écrire (2.2).
+- À faire dans un autre chantier : un test rouge qui importe un tel `.gltf` et charge le modèle, puis choisir entre copier les fichiers voisins et convertir en `.glb`.
