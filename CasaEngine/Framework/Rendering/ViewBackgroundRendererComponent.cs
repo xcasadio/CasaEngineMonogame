@@ -88,7 +88,7 @@ public sealed class ViewBackgroundRendererComponent : DrawableGameComponent, IVi
         _texture = null;
         DrewBackground = false;
 
-        if (texture == null || texture.IsDisposed || _effect == null)
+        if (texture == null || texture.IsDisposed || _effect == null || frame.DebugState is { HideSky: true })
         {
             return;
         }

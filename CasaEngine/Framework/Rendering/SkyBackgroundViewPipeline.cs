@@ -101,7 +101,7 @@ public sealed class SkyBackgroundViewPipeline : IViewRenderPipeline, IScenePhase
 
     private void DrawBackground(in RenderFrame frame)
     {
-        if (_spriteBatch == null || _gradientTexture == null || _sunTexture == null)
+        if (_spriteBatch == null || _gradientTexture == null || _sunTexture == null || frame.DebugState is { HideSky: true })
         {
             return;
         }

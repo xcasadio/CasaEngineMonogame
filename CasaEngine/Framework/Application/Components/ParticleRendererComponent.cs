@@ -181,6 +181,14 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
             return;
         }
 
+        // Hidden by the debug tools (ADR-0508): the queue is emptied all the same.
+        if (frame.DebugState is { HideParticles: true })
+        {
+            _packets.Clear();
+            ExplicitQuads.Clear();
+            return;
+        }
+
         long flushStartTimestamp = Stopwatch.GetTimestamp();
         int particleCount = _packets.Count;
         try

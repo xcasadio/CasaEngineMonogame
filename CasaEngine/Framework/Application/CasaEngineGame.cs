@@ -1319,7 +1319,7 @@ public partial class CasaEngineGame : Game, IObservableUpdate
                 // Window-level UI (ADR-0070): drawn last, over everything, on its own surface. Every state the UI
                 // changes is restored, as the pipeline does for each view, so the next frame starts from the state the
                 // pipeline expects.
-                if (_windowUI != null)
+                if (_windowUI != null && !IsInterfaceHidden)
                 {
                     using var guard = new GraphicsStateGuard(GraphicsDevice);
                     _windowUISurface.Apply(GraphicsDevice);

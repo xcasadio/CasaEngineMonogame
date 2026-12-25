@@ -70,6 +70,21 @@ Cuts effects of the picture to find which one spoils it. Only the picture change
 - The cuts are the same for every view of the game. A new world gets them too; the end of a session takes them back.
 - Under the editor, outside a play session, they apply to the views of the edited world, not to the asset previews.
 
+### Families of draws
+
+A whole family can be hidden too, to find which one draws what is wrong. These toggles are always available, and `render.reset` puts them back with the rest.
+
+| Tool | What it hides |
+|---|---|
+| `render.sky` | The sky and the other backgrounds behind the scene. |
+| `render.opaque` | The opaque static and skinned meshes. They keep casting their shadows. |
+| `render.transparent` | The transparent static and skinned meshes. |
+| `render.particles` | The particles. |
+| `render.interface` | The interface of the game, of the views and of the window. The menu of the tools stays. |
+
+- Only the drawing is skipped: the game keeps submitting what is hidden, and nothing piles up meanwhile.
+- Sprites, tiles and debug lines belong to none of these families.
+
 ## Free camera
 
 Draws the game from a camera of its own, to look at a scene from anywhere while it runs, is paused or is slowed. Only the picture moves: the camera the game reads, its screen to world conversions and the camera occluders stay those of the game ([ADR-0490](../decisions/0490-a-debug-camera-changes-the-viewpoint-of-the-picture-only.md)). Under the editor the camera tools are unavailable while nothing is played.

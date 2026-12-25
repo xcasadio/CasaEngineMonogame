@@ -599,7 +599,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
                 DrawRiggedModel(meshInfo, effectiveSkinningMode, in context);
             }
 
-            if (transparentQueue is null)
+            if (transparentQueue is null && context.Frame.DebugState is not { HideTransparent: true })
             {
                 _transparentMeshes.Sort(TransparentOrder);
                 foreach (var item in _transparentMeshes)
@@ -613,7 +613,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
                         cameraOcclusion: item.Info.CameraOcclusion, cameraOccluder: item.Info.CameraOccluder);
                 }
             }
-            else if (_transparentMeshes.Count > 0 || transparentQueue.RetainSkinnedShadowCasters)
+            else if (transparentQueue is not null && (_transparentMeshes.Count > 0 || transparentQueue.RetainSkinnedShadowCasters))
             {
                 int sourceOrder = transparentQueue.RegisterSkinnedSource(this);
                 transparentQueue.RetainSkinnedSubmissions(this, _meshInfos);
@@ -815,7 +815,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
     private void DrawSceneDepth(in RenderContext context)
     {
         var prepass = context.SceneDepth;
-        if (prepass is null || !prepass.IsActive || !prepass.BeginDraw(context.Device))
+        if (prepass is null || !prepass.IsActive || context.Frame.DebugState is { HideOpaque: true } || !prepass.BeginDraw(context.Device))
         {
             return;
         }
@@ -1080,7 +1080,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
                 _transparentMeshes.Add(new TransparentMesh(info, mesh, texture, skinningMode, depth, _transparentMeshes.Count,
                     UsesNearestLayer(info, coverage)));
             }
-            else
+            else if (context.Frame.DebugState is not { HideOpaque: true })
             {
                 DrawRiggedMesh(riggedModel, mesh, texture, info.World, info.PoseProvider, skinningMode,
                     info.ReceiveShadows, info.Material, info.PbrMaterial, info.TintColor, info.TintAmount,

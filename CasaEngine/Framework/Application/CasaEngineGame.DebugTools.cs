@@ -230,6 +230,12 @@ public partial class CasaEngineGame
 #endif
     }
 
+#if CASAENGINE_DEBUG_TOOLS
+    private bool IsInterfaceHidden => RenderDebug is { HidesInterface: true };
+#else
+    private bool IsInterfaceHidden => false;
+#endif
+
     internal void ResetRenderDebug()
     {
 #if CASAENGINE_DEBUG_TOOLS

@@ -105,6 +105,24 @@ public sealed class RenderDebugStateTests
         Assert.True(Read("render.shadows").AsBool());
     }
 
+    [Fact]
+    public void AHiddenFamily_IsAlwaysAvailable_AndComesBackWithTheReset()
+    {
+        foreach (string id in new[] { "render.sky", "render.opaque", "render.transparent", "render.particles", "render.interface" })
+        {
+            Set(id, DebugToolValue.Toggle(false));
+            Assert.False(Read(id).AsBool(), id);
+        }
+
+        Assert.True(View.DebugState is { HideSky: true, HideOpaque: true, HideTransparent: true, HideParticles: true });
+        Assert.True(_rig.Game.RenderDebug.HidesInterface);
+
+        Assert.True(_tools.TryRun(Find("render.reset")).Succeeded);
+
+        Assert.Null(View.DebugState);
+        Assert.False(_rig.Game.RenderDebug.HidesInterface);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

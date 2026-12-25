@@ -473,7 +473,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
 
     internal void DrawBackgroundSky(in RenderFrame frame, RenderStats stats)
     {
-        if (frame.ViewSkyDrawn || (ViewBackgroundRenderer?.DrewBackground ?? false))
+        if (frame.ViewSkyDrawn || (ViewBackgroundRenderer?.DrewBackground ?? false) || frame.DebugState is { HideSky: true })
         {
             return;
         }

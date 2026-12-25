@@ -50,6 +50,15 @@ public sealed class ForwardRenderPipeline : IRenderPipeline3D
         _skyPass.Renderer = skyRenderer;
     }
 
+    private static bool IsHidden(RenderPassType type, RenderDebugState debug)
+        => type switch
+        {
+            RenderPassType.SkyPass => debug.HideSky,
+            RenderPassType.SceneDepthPass or RenderPassType.OpaquePass => debug.HideOpaque,
+            RenderPassType.TransparentPass => debug.HideTransparent,
+            _ => false,
+        };
+
     internal void DrawSky(in RenderContext context)
     {
         if (_passes.Contains(_skyPass))
@@ -122,6 +131,12 @@ public sealed class ForwardRenderPipeline : IRenderPipeline3D
         foreach (var pass in _passes)
         {
             if (deferTransparency && ReferenceEquals(pass, _transparentPass))
+            {
+                continue;
+            }
+
+            // The families the debug tools hide (ADR-0508): their items stay listed, so the shadows are the same.
+            if (context.Frame.DebugState is { } debug && IsHidden(pass.Type, debug))
             {
                 continue;
             }

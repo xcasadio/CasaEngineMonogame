@@ -617,6 +617,11 @@ public sealed class RenderPipeline : IDisposable
                 frame = viewpoint.ApplyTo(in frame);
             }
 
+            if (debug != null)
+            {
+                frame = frame with { DebugState = debug };
+            }
+
             long viewStartTimestamp = Stopwatch.GetTimestamp();
 
             long beforeViewStartTimestamp = Stopwatch.GetTimestamp();

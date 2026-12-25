@@ -18,9 +18,17 @@ internal sealed class RenderDebugState
     /// <summary>Added to the exposure of the world, in stops.</summary>
     public float ExposureOffset;
 
+    // The families hidden at draw time: their queues are still filled and emptied, and a hidden object keeps its shadow.
+    public bool HideSky;
+    public bool HideOpaque;
+    public bool HideTransparent;
+    public bool HideParticles;
+    public bool HideInterface;
+
     /// <summary>True while the views are drawn as their world asks.</summary>
     public bool IsNeutral
-        => !HideShadows && !HideBloom && !HideSsao && !HideFog && !HideAntiAliasing && !HideTonemap && ExposureOffset == 0f;
+        => !HideShadows && !HideBloom && !HideSsao && !HideFog && !HideAntiAliasing && !HideTonemap && ExposureOffset == 0f
+            && !HideSky && !HideOpaque && !HideTransparent && !HideParticles && !HideInterface;
 
     /// <summary>
     /// The environment of a frame with the cuts applied. A copy: the resolved value cached per view stays the one of the
@@ -46,5 +54,10 @@ internal sealed class RenderDebugState
         HideAntiAliasing = false;
         HideTonemap = false;
         ExposureOffset = 0f;
+        HideSky = false;
+        HideOpaque = false;
+        HideTransparent = false;
+        HideParticles = false;
+        HideInterface = false;
     }
 }

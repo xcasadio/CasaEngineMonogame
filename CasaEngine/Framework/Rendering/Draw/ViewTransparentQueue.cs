@@ -80,7 +80,7 @@ internal sealed class ViewTransparentQueue
 
     internal void Draw(GraphicsDevice device, in RenderFrame frame, RenderStats stats)
     {
-        if (_entries.Count == 0)
+        if (_entries.Count == 0 || frame.DebugState is { HideTransparent: true })
         {
             Clear();
             return;

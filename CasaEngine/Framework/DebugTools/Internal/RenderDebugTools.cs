@@ -65,9 +65,22 @@ internal sealed class RenderDebugTools
             Unavailable = () => Unavailable(IsLinearHdr, "The world uses the legacy colours."),
         });
 
+        Family(registry, "render.sky", "Sky", "Draws the sky and what is behind the scene.",
+            () => _state.HideSky, value => _state.HideSky = value);
+        Family(registry, "render.opaque", "Opaque", "Draws the opaque meshes. Hidden, they keep their shadows.",
+            () => _state.HideOpaque, value => _state.HideOpaque = value);
+        Family(registry, "render.transparent", "Transparent", "Draws the transparent meshes.",
+            () => _state.HideTransparent, value => _state.HideTransparent = value);
+        Family(registry, "render.particles", "Particles", "Draws the particles.",
+            () => _state.HideParticles, value => _state.HideParticles = value);
+        Family(registry, "render.interface", "Interface", "Draws the interface of the game. The tools menu stays.",
+            () => _state.HideInterface, value => _state.HideInterface = value);
+
         registry.Register(new DebugAction(
             "render.reset", "Reset", Category, "Draws the world as it asks again.", _ => Reset(), 1));
     }
+
+    public bool HidesInterface => _state.HideInterface;
 
     /// <summary>Once per frame: nothing to do, and nothing allocated, while nothing is changed.</summary>
     public void Update()
@@ -133,6 +146,19 @@ internal sealed class RenderDebugTools
         {
             Unavailable = () => Unavailable(isUsed, unused),
         });
+    }
+
+    private void Family(
+        DebugToolRegistry registry, string id, string title, string help, Func<bool> isHidden, Action<bool> hide)
+    {
+        registry.Register(new DebugToggle(
+            id, title, Category, help,
+            () => !isHidden(),
+            value =>
+            {
+                hide(!value);
+                Apply();
+            }));
     }
 
     // A change is seen at once, also by a view drawn on demand.
