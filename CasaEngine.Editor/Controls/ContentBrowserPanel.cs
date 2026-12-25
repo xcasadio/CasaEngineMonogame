@@ -112,6 +112,8 @@ public class ContentBrowserPanel
 
         public MGImage PreviewImage { get; set; }
 
+        public bool IsTexture { get; set; }
+
         public MGTextBlock NameText { get; }
 
         public MGTextBlock TypeText { get; }
@@ -194,7 +196,7 @@ public class ContentBrowserPanel
     private readonly ConditionalWeakTable<MGElement, ContentItem> _externalDropTargetFolders = new();
     private readonly ConditionalWeakTable<MGElement, GridItemDropTargetRegistration> _gridItemDropTargetRegistrations = new();
     private readonly ConditionalWeakTable<MGElement, ItemToolTipBinding> _itemToolTipBindings = new();
-    private readonly Dictionary<string, List<MGImage>> _tooltipPreviewImages = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, List<ItemToolTipBinding>> _tooltipPreviewBindings = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, List<MGTextBlock>> _tooltipDimensionTexts = new(StringComparer.OrdinalIgnoreCase);
     private string _pendingOperationError = string.Empty;
     private string _pendingOperationWarning = string.Empty;
@@ -2463,11 +2465,11 @@ public class ContentBrowserPanel
         item.Thumbnail = texture;
         _gridView.RefreshItemPresentation(item);
 
-        if (_tooltipPreviewImages.TryGetValue(path, out var previewImages))
+        if (_tooltipPreviewBindings.TryGetValue(path, out var bindings))
         {
-            foreach (var previewImage in previewImages)
+            foreach (var binding in bindings)
             {
-                previewImage.Source = new MGTextureData(EditorIcons.AsImage(texture)!);
+                ShowToolTipPreview(binding, texture);
             }
         }
 
@@ -2483,6 +2485,15 @@ public class ContentBrowserPanel
     //  The texture is about to be released: nothing may keep drawing it. The preview is requested again when the item is shown.
     private void OnThumbnailEvicted(string path)
     {
+        //  The tooltips first: the item of a deleted or renamed file is no longer in the tree
+        if (_tooltipPreviewBindings.TryGetValue(path, out var bindings))
+        {
+            foreach (var binding in bindings)
+            {
+                ShowToolTipPreview(binding, null);
+            }
+        }
+
         var item = _rootItem == null ? null : FindItemByPath(_rootItem, path);
         if (item == null)
         {
@@ -2490,17 +2501,8 @@ public class ContentBrowserPanel
         }
 
         item.Thumbnail = null;
-        var icon = GetIconForType(item.Type);
         //  Not a refresh of the card: asking the cache again here would evict another entry, without end
-        _gridView?.ShowPreview(item, icon);
-
-        if (_tooltipPreviewImages.TryGetValue(path, out var previewImages))
-        {
-            foreach (var previewImage in previewImages)
-            {
-                previewImage.Source = icon == null ? null : new MGTextureData(EditorIcons.AsImage(icon)!);
-            }
-        }
+        _gridView?.ShowPreview(item, GetIconForType(item.Type));
     }
 
     private void InvalidateThumbnailForItem(ContentItem item)
@@ -2523,10 +2525,10 @@ public class ContentBrowserPanel
     {
         var previewResult = _thumbnailCache.GetOrRequest(item, GetIconForType(item.Type));
         var binding = GetOrCreateItemToolTipBinding(host);
-        binding.ToolTip.WindowWidth = item.Type == ContentItemType.Texture ? 280 : 260;
-        binding.ToolTip.WindowHeight = item.Type == ContentItemType.Texture ? 340 : 190;
-
-        UpdateItemToolTipPreview(binding, item, previewResult.Texture ?? item.Thumbnail ?? GetIconForType(item.Type));
+        binding.IsTexture = item.Type == ContentItemType.Texture;
+        //  Only a real thumbnail: the icon of the type, returned as a placeholder, is not a preview
+        ShowToolTipPreview(binding, previewResult.IsLoaded ? previewResult.Texture : null);
+        UpdateTooltipPreviewRegistration(binding, item.FullPath);
         SetToolTipText(binding.NameText, item.Name);
         SetToolTipText(binding.TypeText, $"Type: {ContentItemDisplay.GetTypeLabel(item)}");
         SetToolTipText(binding.PathText, $"Path: {ContentItemDisplay.GetRelativePath(GetConfiguredRootPath(), item)}");
@@ -2618,17 +2620,21 @@ public class ContentBrowserPanel
         return binding;
     }
 
-    private void UpdateItemToolTipPreview(ItemToolTipBinding binding, ContentItem item, Texture2D previewTexture)
+    //  A null texture removes the preview and keeps the text
+    private void ShowToolTipPreview(ItemToolTipBinding binding, Texture2D previewTexture)
     {
-        if (previewTexture == null)
+        bool hasPreview = previewTexture != null;
+        binding.ToolTip.WindowWidth = binding.IsTexture ? 280 : 260;
+        binding.ToolTip.WindowHeight = hasPreview && binding.IsTexture ? 340 : 190;
+        binding.PreviewPresenter.Visibility = hasPreview ? Visibility.Visible : Visibility.Collapsed;
+
+        if (!hasPreview)
         {
             if (binding.PreviewImage != null)
             {
                 binding.PreviewImage.Source = null;
             }
 
-            binding.PreviewPresenter.Visibility = Visibility.Collapsed;
-            UpdateTooltipPreviewRegistration(binding, null);
             return;
         }
 
@@ -2646,9 +2652,6 @@ public class ContentBrowserPanel
         {
             binding.PreviewImage.Source = new MGTextureData(EditorIcons.AsImage(previewTexture)!);
         }
-
-        binding.PreviewPresenter.Visibility = Visibility.Visible;
-        UpdateTooltipPreviewRegistration(binding, item.FullPath);
     }
 
     private static void SetToolTipText(MGTextBlock textBlock, string value)
@@ -2658,15 +2661,15 @@ public class ContentBrowserPanel
 
     private void UpdateTooltipPreviewRegistration(ItemToolTipBinding binding, string path)
     {
-        if (!string.IsNullOrWhiteSpace(binding.RegisteredPreviewPath) && binding.PreviewImage != null)
+        if (!string.IsNullOrWhiteSpace(binding.RegisteredPreviewPath))
         {
-            UnregisterTooltipPreview(binding.RegisteredPreviewPath, binding.PreviewImage);
+            UnregisterTooltipPreview(binding.RegisteredPreviewPath, binding);
         }
 
         binding.RegisteredPreviewPath = null;
-        if (!string.IsNullOrWhiteSpace(path) && binding.PreviewImage != null)
+        if (!string.IsNullOrWhiteSpace(path))
         {
-            RegisterTooltipPreview(path, binding.PreviewImage);
+            RegisterTooltipPreview(path, binding);
             binding.RegisteredPreviewPath = path;
         }
     }
@@ -2686,28 +2689,28 @@ public class ContentBrowserPanel
         }
     }
 
-    private void RegisterTooltipPreview(string path, MGImage preview)
+    private void RegisterTooltipPreview(string path, ItemToolTipBinding binding)
     {
-        if (!_tooltipPreviewImages.TryGetValue(path, out var previews))
+        if (!_tooltipPreviewBindings.TryGetValue(path, out var bindings))
         {
-            previews = new List<MGImage>();
-            _tooltipPreviewImages[path] = previews;
+            bindings = new List<ItemToolTipBinding>();
+            _tooltipPreviewBindings[path] = bindings;
         }
 
-        previews.Add(preview);
+        bindings.Add(binding);
     }
 
-    private void UnregisterTooltipPreview(string path, MGImage preview)
+    private void UnregisterTooltipPreview(string path, ItemToolTipBinding binding)
     {
-        if (!_tooltipPreviewImages.TryGetValue(path, out var previews))
+        if (!_tooltipPreviewBindings.TryGetValue(path, out var bindings))
         {
             return;
         }
 
-        previews.Remove(preview);
-        if (previews.Count == 0)
+        bindings.Remove(binding);
+        if (bindings.Count == 0)
         {
-            _tooltipPreviewImages.Remove(path);
+            _tooltipPreviewBindings.Remove(path);
         }
     }
 
@@ -2738,7 +2741,7 @@ public class ContentBrowserPanel
 
     private void ClearTooltipRegistrations()
     {
-        _tooltipPreviewImages.Clear();
+        _tooltipPreviewBindings.Clear();
         _tooltipDimensionTexts.Clear();
     }
 
