@@ -148,7 +148,9 @@ internal static partial class EditorRemoteReimportCommands
         return RootedFolders().Replace(text, string.Empty);
     }
 
-    // The folders of a rooted path, up to its last separator: a drive or a network share.
-    [GeneratedRegex(@"(?:(?<![A-Za-z])[A-Za-z]:[\\/]|\\\\)(?:[^'""\r\n:]*[\\/])?")]
+    // The folders of a rooted path, or of a relative one that goes up, up to its last separator: a drive or a network share.
+    // An apostrophe belongs to a folder name when a separator still follows it before the next quote; the one that closes a
+    // quoted path has none.
+    [GeneratedRegex(@"(?:(?<![A-Za-z])[A-Za-z]:[\\/]|\\\\|(?<![\w.])\.\.[\\/])(?:(?:[^'""\r\n:]|'(?=[^'""\r\n:]*[\\/]))*[\\/])?")]
     private static partial Regex RootedFolders();
 }
