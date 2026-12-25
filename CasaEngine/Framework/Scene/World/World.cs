@@ -782,7 +782,8 @@ public sealed class World : ObjectBase
         SpatialServices.WorldIndex.Clear();
         _observedEntities.Clear();
         _warnedPolicyEntities.Clear();
-        MessageBus.Reset();
+        // The world time runs on after a clear: the delays asked from now on count from it.
+        MessageBus.Reset(ScaledTime);
         PolicyDiagnostics = EntityPolicyDiagnosticsSnapshot.Empty;
 
         if (clearReferences)
@@ -1244,6 +1245,8 @@ public sealed class World : ObjectBase
         bool invalidateOnDemandViews = false;
 
         InternalAddEntities();
+        // Delayed messages reach their receivers on the scaled time of the world, the entities that just entered included.
+        MessageBus.DispatchDueMessages(ScaledTime);
         SpatialServices.SteeringIndex.PrepareForWorldUpdate();
         SpatialServices.NeighborhoodService.PrepareForWorldUpdate();
         RuntimeSystems.Update(frameTime);

@@ -17,7 +17,7 @@ Les voies A à H sont parallélisables : aucun fichier commun, sauf `tasks.md` e
 
 ## 3. Voie C : messages du monde
 
-- [ ] ⏳ 3.1 S26-D1, messages différés livrés par le monde (M). Test : nouveau `WorldDelayedMessageTests` : livré une fois à l'échéance, pas avant ; monde en pause : pas livré ; délai demandé après `Clear` : respecté ; récepteur qui renvoie un message différé : pas de boucle. Docs : ADR nouveau, `docs/engine/ai-decision.md`, `docs/engine/world-message-bus-migration-notes.md`. Commit : `fix(world): deliver the delayed messages from the world update`
+- [x] ✅ 3.1 S26-D1, messages différés livrés par le monde (M). Test : nouveau `WorldDelayedMessageTests` : livré une fois à l'échéance, pas avant ; monde en pause : pas livré ; délai demandé après `Clear` : respecté ; récepteur qui renvoie un message différé : pas de boucle. Docs : ADR nouveau, `docs/engine/ai-decision.md`, `docs/engine/world-message-bus-migration-notes.md`. Commit : `fix(world): deliver the delayed messages from the world update`
 
 ## 4. Voie D : éditeur
 
