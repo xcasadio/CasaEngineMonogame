@@ -23,6 +23,12 @@ internal sealed class UIRootMenuHost : IDebugMenuHost
 
     public MGDesktop Desktop => _root.Desktop;
 
+    public bool IsMouseVisible
+    {
+        get => _game.IsMouseVisible;
+        set => _game.IsMouseVisible = value;
+    }
+
     public void Update(GameTime gameTime)
     {
         FollowWindow();

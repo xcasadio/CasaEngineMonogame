@@ -55,6 +55,28 @@ public class DebugToolRegistryTests
         Assert.Single(logger.Errors, error => error.Contains("test.broken"));
     }
 
+    [Fact]
+    public void AToolThatWasThereBeforeTheSession_AndWasRemovedDuringIt_ComesBack()
+    {
+        var model = new Model();
+        var registry = new DebugToolRegistry();
+        var first = Toggle(model, "test.first");
+        var second = Toggle(model, "test.second");
+        registry.Register(first);
+        registry.Register(second);
+        registry.BeginSession();
+
+        registry.Unregister(first);
+        registry.Register(Toggle(model, "test.first"));
+        int version = registry.Version;
+        registry.EndSession();
+
+        Assert.Equal([first, second], registry.Tools);
+        Assert.True(registry.TryFind("test.first", out var found));
+        Assert.Same(first, found);
+        Assert.NotEqual(version, registry.Version);
+    }
+
     private static DebugToggle Toggle(Model model, string id = "test.flag")
         => new(id, "Flag", "Test", "A flag.", () => model.Flag, value => model.Flag = value);
 

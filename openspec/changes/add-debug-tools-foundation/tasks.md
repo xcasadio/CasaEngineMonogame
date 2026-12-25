@@ -84,6 +84,7 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 - [x] ✅ 8.3 (B3) Quitter `DebugToolsDemo` rend la pause, la vitesse, la caméra libre et les volumes physiques tels qu'à l'entrée, avant d'éteindre les outils. Test rouge puis vert dans `DebugToolsDemoTests.cs`.
 - [x] ✅ 8.4 (N1) `debug.run` refuse, en le disant, des avances abandonnées (reprise, fin du Play, exception du jeu qui arrête le Play) au lieu de répondre réussi. Test rouge puis vert, trois cas. Une action d'un jeu avec sa propre attente n'a pas cette détection.
 - [x] ✅ 8.5 (N3) `publish-launcher.sh` : `set -o pipefail`, une `CasaEngine.dll` illisible est une erreur. Rouge (sortie 0 sur un faux fichier) puis vert (sortie 1) avec `--check`.
+- [x] ✅ 8.6 (N4, N5, N6) Fermer l'éditeur en Play désabonne de `PausedChanged` et rend les outils (`ReleaseDebugTools`) ; un outil d'avant la session retiré par le jeu revient à Stop ; le menu montre le curseur puis rend la valeur d'origine. Tests rouges puis verts. La fermeture réelle de l'éditeur n'a pas été jouée.
 
 ## Contrôles à l'écran de l'auteur
 

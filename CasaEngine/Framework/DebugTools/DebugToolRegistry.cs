@@ -26,7 +26,7 @@ public sealed class DebugToolRegistry
 
     // The values of the tools of the engine when the session began; null without a session.
     private List<(DebugTool Tool, DebugToolValue Value)> _sessionStart;
-    private int _engineToolCount;
+    private DebugTool[] _toolsAtStart;
     private bool _isEnabled;
     private bool _isMissingToolsReported;
 
@@ -101,11 +101,6 @@ public sealed class DebugToolRegistry
         _tools.RemoveAt(index);
         _toolsById.Remove(tool.Id);
         _failedIds.Remove(tool.Id);
-        if (index < _engineToolCount)
-        {
-            _engineToolCount--;
-        }
-
         Version++;
         return true;
     }
@@ -249,7 +244,7 @@ public sealed class DebugToolRegistry
     /// <summary>What is registered from here belongs to the game, and the values of the tools of the engine are noted.</summary>
     internal void BeginSession()
     {
-        _engineToolCount = _tools.Count;
+        _toolsAtStart = [.. _tools];
         _sessionStart = new List<(DebugTool, DebugToolValue)>(_tools.Count);
         foreach (var tool in _tools)
         {
@@ -265,8 +260,8 @@ public sealed class DebugToolRegistry
     }
 
     /// <summary>
-    /// Removes the tools of the game, then gives the tools of the engine the values they had when the session began. Without a
-    /// session, nothing.
+    /// Removes the tools of the game, puts back those of before the session the game removed, then gives the tools of the engine
+    /// the values they had when the session began. Without a session, nothing.
     /// </summary>
     internal void EndSession()
     {
@@ -277,10 +272,29 @@ public sealed class DebugToolRegistry
         }
 
         _sessionStart = null;
-        for (int index = _tools.Count - 1; index >= _engineToolCount; index--)
+        for (int index = _tools.Count - 1; index >= 0; index--)
         {
-            Unregister(_tools[index]);
+            if (Array.IndexOf(_toolsAtStart, _tools[index]) < 0)
+            {
+                Unregister(_tools[index]);
+            }
         }
+
+        // What is left is part of the start; fewer means that the game removed one.
+        if (_tools.Count != _toolsAtStart.Length)
+        {
+            _tools.Clear();
+            _toolsById.Clear();
+            foreach (var tool in _toolsAtStart)
+            {
+                _tools.Add(tool);
+                _toolsById.Add(tool.Id, tool);
+            }
+
+            Version++;
+        }
+
+        _toolsAtStart = null;
 
         // Written directly: a tool may be unavailable once the session is over.
         foreach (var (tool, value) in sessionStart)

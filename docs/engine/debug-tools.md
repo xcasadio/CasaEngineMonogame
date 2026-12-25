@@ -24,7 +24,7 @@ Give a game one place to declare what it lets a developer change or read while i
 - `TrySet` and `TryRun` are the only path that writes. They check the kind, the bounds, that numbers are finite, the choice index and availability. A refused value changes nothing, and the error says what is allowed and the current value of a number, a choice or a vector.
 - An exception of a tool is caught by the registry, logged once for that tool, and returned as an error. `Read` then gives a value of kind `Readout` with the error text.
 - `Unavailable`: a function that returns why the tool cannot be used now, or null.
-- At the end of a session the tools added during it are removed, and the other tools get back the values they had when the session began.
+- At the end of a session the tools added during it are removed, a tool from before it that the game removed comes back, and those tools get back the values they had when the session began.
 - Time tools, which drive `CasaEngineGame.SimulationClock` ([application-and-game-loop.md](application-and-game-loop.md)). Under the editor they are unavailable while nothing is played.
 
   | Tool | Kind | What it does |
@@ -48,6 +48,7 @@ In a game run alone, `F10` opens and closes a window listing every tool of the r
 - A row is disabled and says why while its tool is unavailable; a refused value is shown in its row.
 - While it is open, the keyboard is the menu's. The mouse is the menu's over it, or for a gesture that started on it; elsewhere it stays with the game, or with the free camera when that one is on. The gamepad stays with the game. The game still sees the key press that opens the menu.
 - The menu and the free camera of a game run alone read the window itself: they answer while a modal screen of the game takes the keyboard and the mouse from the game.
+- A game that hides the system cursor gets it shown while the menu is open, and hidden again when it closes.
 - The menu works while the game is paused or slowed. To fly the free camera by the keyboard, turn it on, then close the menu.
 
 ## Free camera

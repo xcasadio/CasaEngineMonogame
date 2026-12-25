@@ -25,6 +25,7 @@ internal sealed class DebugToolsMenu : IDisposable
     private bool _wasKeyDown;
     private bool _wasMousePressed;
     private bool _isGestureOnMenu;
+    private bool _hasShownMouse;
 
     public DebugToolsMenu(CasaEngineGame game, Func<IDebugMenuHost> createHost)
     {
@@ -48,6 +49,7 @@ internal sealed class DebugToolsMenu : IDisposable
         {
             IsOpen = false;
             _window = null;
+            HideShownMouse();
         }
 
         var capture = IsOpen && isEnabled ? Capture(mouse) : DebugInputCapture.None;
@@ -150,6 +152,13 @@ internal sealed class DebugToolsMenu : IDisposable
         _host.Desktop.Windows.Add(_window);
         _wasMousePressed = false;
         IsOpen = true;
+
+        // A game that hides the mouse gets it back while the menu is there to be clicked.
+        if (!_host.IsMouseVisible)
+        {
+            _host.IsMouseVisible = true;
+            _hasShownMouse = true;
+        }
     }
 
     private void Close()
@@ -161,5 +170,15 @@ internal sealed class DebugToolsMenu : IDisposable
 
         IsOpen = false;
         _host.Desktop.Windows.Remove(_window);
+        HideShownMouse();
+    }
+
+    private void HideShownMouse()
+    {
+        if (_hasShownMouse)
+        {
+            _hasShownMouse = false;
+            _host.IsMouseVisible = false;
+        }
     }
 }

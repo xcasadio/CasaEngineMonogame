@@ -26,6 +26,7 @@ public class DebugToolsMenuTests
         }
 
         public MGDesktop Desktop { get; }
+        public bool IsMouseVisible { get; set; }
         public int Draws { get; private set; }
         public bool IsDisposed { get; private set; }
 
@@ -45,13 +46,14 @@ public class DebugToolsMenuTests
             Game.CreateDebugMenuHost = () =>
             {
                 Hosts++;
-                return Host = new Host();
+                return Host = new Host { IsMouseVisible = IsMouseVisible };
             };
         }
 
         public HeadlessGameRig Rig { get; }
         public CasaEngineGame Game => Rig.Game;
         public Host? Host { get; private set; }
+        public bool IsMouseVisible { get; set; }
         public int Hosts { get; private set; }
 
         public DebugInputCapture Input(Keys[]? keys = null, int x = 700, int y = 500, bool pressed = false)
@@ -192,6 +194,32 @@ public class DebugToolsMenuTests
         Assert.True(scene.Game.IsDebugMenuOpen);
         scene.PressMenuKey();
         Assert.False(scene.Game.IsDebugMenuOpen);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void TheMouse_IsShownWhileTheMenuIsOpen_AndGivenBack(bool wasVisible, bool closedByItsButton)
+    {
+        var scene = new Scene();
+        scene.IsMouseVisible = wasVisible;
+
+        scene.PressMenuKey();
+        Assert.True(scene.Host!.IsMouseVisible);
+
+        if (closedByItsButton)
+        {
+            scene.Host!.Desktop.Windows[0].TryCloseWindow();
+            scene.Input();
+        }
+        else
+        {
+            scene.PressMenuKey();
+        }
+
+        Assert.False(scene.Game.IsDebugMenuOpen);
+        Assert.Equal(wasVisible, scene.Host!.IsMouseVisible);
     }
 
     [Fact]

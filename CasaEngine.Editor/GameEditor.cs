@@ -570,6 +570,7 @@ public partial class GameEditor : Game, IObservableUpdate
             // Companion viewport state only: the docking layout keeps its explicit save command.
             SavePersistedViewportViewState();
             _remoteControl?.Dispose();
+            _playSessionController?.ReleaseDebugTools();
             RestoreAutomationEditedFilesIfNeeded();
             EditorAssetWriterService.AssetSaved -= OnEditorAssetSaved;
             EditorProjectAuthoringService.ProjectClosed -= OnProjectClosedDetachAudioMixers;

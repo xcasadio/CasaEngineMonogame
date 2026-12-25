@@ -30,7 +30,7 @@ The registry depends on `Logs` and on MonoGame value types (`Vector3`, `Keys`). 
 
 ## Lifecycles
 
-The registry lives as long as its game. `BeginGameSession` calls `BeginSession`, which notes how many tools exist and the values of those that can be written. `GameSession.End` calls `EndSession` after the shutdown of the game instance: it removes the later tools, then writes the noted values back, without the availability check. Each write that fails is logged and the next one runs.
+The registry lives as long as its game. `BeginGameSession` calls `BeginSession`, which notes how many tools exist and the values of those that can be written. `GameSession.End` calls `EndSession` after the shutdown of the game instance: it removes the later tools, puts back the earlier ones the game removed, then writes the noted values back, without the availability check. Each write that fails is logged and the next one runs.
 
 ## Update and render order
 

@@ -237,6 +237,20 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
         _clock = null;
     }
 
+    /// <summary>
+    /// For the editor closing during a session, which ends no session: stops listening to the clock and gives the tools back.
+    /// </summary>
+    internal void ReleaseDebugTools()
+    {
+        if (_host == null || _clock == null)
+        {
+            return;
+        }
+
+        _clock.PausedChanged -= OnClockPausedChanged;
+        EndDebugTools(_gameProvider());
+    }
+
     private void OnClockPausedChanged() => PausedChanged?.Invoke(_clock.IsPaused);
 
     /// <summary>The sounds, the worlds, the instance and the services of the game; never the edit world.</summary>

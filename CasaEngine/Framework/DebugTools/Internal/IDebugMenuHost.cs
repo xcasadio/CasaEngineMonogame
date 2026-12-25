@@ -8,6 +8,9 @@ internal interface IDebugMenuHost : IDisposable
 {
     MGDesktop Desktop { get; }
 
+    /// <summary>The cursor of the system over the window.</summary>
+    bool IsMouseVisible { get; set; }
+
     void Update(GameTime gameTime);
 
     void Draw();

@@ -484,6 +484,24 @@ public sealed class EditorHostedPlaySessionTests : IDisposable
     }
 
     [Fact]
+    public void ClosingTheEditorDuringPlay_LetsTheClockAndTheToolsGo()
+    {
+        var volumes = AddPhysicsVolumes();
+        Play(GameStartMode.FullGame);
+        SetTool("time.pause", DebugToolValue.Toggle(true));
+        int changes = 0;
+        _controller.PausedChanged += _ => changes++;
+
+        _controller.ReleaseDebugTools();
+
+        Assert.False(_rig.Game.SimulationClock.IsPaused);
+        Assert.True(volumes.DisplayPhysics);
+        Assert.False(_rig.Game.DebugTools.IsEnabled);
+        _rig.Game.SimulationClock.Pause();
+        Assert.Equal(0, changes);
+    }
+
+    [Fact]
     public void AStartThatFails_GivesTheToolsBackToo()
     {
         var volumes = AddPhysicsVolumes();
