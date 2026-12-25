@@ -12,7 +12,7 @@ Après 1.1, les voies 2 et 3 sont parallélisables : aucun fichier commun, sauf 
 
 ## 2. Voie décision et messages
 
-- [ ] ⏳ 2.1 Supprimer `Algorithms/` (65 fichiers ; S26 D9, D10, D12, D13, D15, D16, D18). Test : `CasaEngine.Tests/AI/RemovedAiDecisionTypesTests.cs`, rouge avant. Docs : `docs/engine/ai-decision.md`. Commit : `refactor(ai): remove the unused decision and learning algorithms`
+- [x] ✅ 2.1 Supprimer `Algorithms/` (65 fichiers ; S26 D9, D10, D12, D13, D15, D16, D18). Test : `CasaEngine.Tests/AI/RemovedAiDecisionTypesTests.cs`, rouge avant. Docs : `docs/engine/ai-decision.md`. Commit : `refactor(ai): remove the unused decision and learning algorithms`
 - [ ] ⏳ 2.2 Supprimer `MessageManagerHandler`, `IMessageManager` et `MessageHandlerDelegate` (3 fichiers ; S26 D3). Test : même fichier, rouge avant ; tests existants qui passent par `World.MessageBus` verts (`EntityLeavesWorldDetachTests`, `FailedEntryRollbackTests`). Docs : `docs/engine/ai-decision.md`, `docs/engine/world-message-bus-migration-notes.md` (y compris son renvoi à `PathPlanner`). Commit : `refactor(ai): remove the unused global message manager`
 
 ## 3. Voie navigation

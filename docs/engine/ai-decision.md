@@ -1,14 +1,12 @@
 # AI: decision and learning
 
 > **Status:** Partial
-> **Verified against:** `eddd3b224`
+> **Verified against:** `c7fb45bb3`
 > **Verification:** code, build, tests
 > **Summary:** What the engine offers for AI decisions: the world message bus (immediate delivery only in practice), the finite state machine used by the RPGDemo sample, the message types, and the list of AI code that has no caller and no test.
 > **Code:** `CasaEngine/Framework/AI/Messaging/` (`WorldMessageBus`, `IWorldMessageBus`, `IMessageable`, `Message`, `MessageType`), `CasaEngine/Framework/AI/StateMachines/` (`FiniteStateMachine<T>`, `IFiniteStateMachine<T>`, `IState<T>`), `CasaEngine/Framework/Scene/World/World.cs` (`World.MessageBus`), `CasaEngine/Framework/AI/AIException.cs` (`AiException`)
 
 **Deferred messages are never delivered.** `WorldMessageBus.SendMessage` with a delay above zero queues the message and returns `true`, but no code in the repository calls `WorldMessageBus.DispatchDueMessages`, so the queue is only emptied by `Reset`. `CurrentSimulationTime` also stays at 0 for the whole life of a world. See [the review](../audits/retrodoc-review-ai-decision.md) (D1).
-
-None of `CasaEngine/Framework/AI/Algorithms/` has a caller or a test, and the review found defects that make several parts fail. Read [Code without a caller](#code-without-a-caller) before using any of it.
 
 ## Objective
 
@@ -111,7 +109,7 @@ The sample sends messages to the machine directly, without the bus: `Character.c
 
 ## Editor integration
 
-Not applicable: no editor panel, inspector or asset type exposes the bus, the state machine or the algorithms (`rg` on the main type names in `CasaEngine.Editor` and `CasaEngine.EditorServices`: no match).
+Not applicable: no editor panel, inspector or asset type exposes the bus or the state machine (`rg` on the main type names in `CasaEngine.Editor` and `CasaEngine.EditorServices`: no match).
 
 ## Constraints
 
@@ -139,17 +137,8 @@ Nothing below has a caller in the repository outside this list and its tests (`r
 |---|---|---|
 | `MessageManagerHandler`, `IMessageManager`, `MessageHandlerDelegate` | no caller, no test; a global singleton on the machine clock | D2 (major), D3 (blocking: first registration throws `KeyNotFoundException`) |
 | `ScheduledMessageQueue`, `MessageComparer` | tests only (`CollectionBehaviorTests`); the queue is used only by `MessageManagerHandler` | none of their own; see the duplicates X1, X2 and C1 |
-| `Algorithms/BehaviourTree/` | no caller, no test | D9, D10 (both blocking), D11 |
-| `Algorithms/EvolutionaryComputing/` | no caller, no test | D12, D13 (both blocking), D14 |
-| `Algorithms/FuzzyLogic/` | no caller, no test | D20 |
-| `Algorithms/Goals/` | no caller, no test | none of their own |
-| `Algorithms/NeuralNets/` | no caller, no test | D15, D16 (both blocking), D17 |
-| `Algorithms/Probability/Bayesian` | no caller, no test | D19 |
-| `Algorithms/ReinforcementLearning/QLearning/` | no caller, no test | D18 (blocking) |
 
-All defects are in [the review](../audits/retrodoc-review-ai-decision.md). A sentence from it that matters here: all eight blocking defects (D3, D9, D10, D12, D13, D15, D16, D18) are in code that nothing calls.
-
-Provenance: the fuzzy logic files carry C++ comments (for example `//FuzzyRule& operator=(const FuzzyRule&);` in `FuzzyLogic/FuzzyRule.cs`), which shows a port from C++. No file names its source.
+All defects are in [the review](../audits/retrodoc-review-ai-decision.md). A sentence from it that matters here: all eight blocking defects (D3, D9, D10, D12, D13, D15, D16, D18) are in code that nothing calls. Seven of them were in `Algorithms/`, which is deleted ([ADR-0465](../decisions/0465-remove-the-ai-code-nobody-calls.md)); D3 is the one left.
 
 ## Performance
 
