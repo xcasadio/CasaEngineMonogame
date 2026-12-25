@@ -278,6 +278,7 @@ public sealed class RiggedModelReimportTests : IDisposable
         Assert.All(before, file => Assert.Equal(file.Value, File.ReadAllBytes(file.Key)));
         Assert.Contains("hero_2.model", plan.AddedEntries.Select(entry => entry.FileName));
         Assert.Contains(plan.Report.Notes, note => note.Contains("hero_2.model") && note.Contains("hero.model"));
+        Assert.Contains(plan.Report.Notes, note => note.Contains("worlds") && note.Contains("hero.model"));
     }
 
     // ---- helpers ----
@@ -532,6 +533,25 @@ public sealed class RiggedModelReimportTests : IDisposable
         Assert.Null(EditorAssetImportService.PlanRiggedModelReimport(SourceId("hero.dae"), original, out string? error));
 
         Assert.Contains("skin.png", error);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Reimport_OfAClipCorrectedByHand_SaysThatItsMovementIsReplaced(bool remembered)
+    {
+        string original = Import();
+        Edit("hero_walk.skeletonAnim", clip => clip["joint_tracks"]![0]!["translation_keyframes"]![1]!["value"]!["x"] = 7f);
+        if (!remembered)
+        {
+            File.Delete(ImportSourceStore.GetPath(_project));
+        }
+
+        var plan = Plan(original);
+        Apply(plan);
+
+        Assert.DoesNotContain("\"x\": 7", Json("hero_walk.skeletonAnim").ToString());
+        Assert.Contains(plan.Report.Notes, note => note.Contains("hero_walk.skeletonAnim") && note.Contains("movement"));
     }
 
     // One node that holds a triangle and moves along x.

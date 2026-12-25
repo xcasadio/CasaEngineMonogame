@@ -491,6 +491,7 @@ public sealed class StaticModelReimportTests : IDisposable
         Assert.Equal(model, File.ReadAllBytes(Full("hero.staticModel")));
         Assert.Contains("3", File.ReadAllText(Full("hero_2.staticModel")));
         Assert.Contains(plan.Report.Notes, note => note.Contains("hero_2.staticModel") && note.Contains("hero.staticModel"));
+        Assert.Contains(plan.Report.Notes, note => note.Contains("worlds") && note.Contains("hero.staticModel"));
     }
 
     [Fact]

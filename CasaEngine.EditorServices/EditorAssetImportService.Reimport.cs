@@ -329,6 +329,10 @@ public static partial class EditorAssetImportService
             if (entry != null)
             {
                 NoteLeftAlone(target, entry);
+                if (isTheModel)
+                {
+                    _report.Notes.Add($"The worlds that use '{entry.FileName}' still show it, not '{target.FileName}'.");
+                }
             }
 
             return (target, content, true);

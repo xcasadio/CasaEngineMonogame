@@ -311,6 +311,11 @@ public static partial class EditorAssetImportService
                     _claimed.Add(entry.Id);
                 }
 
+                if (entry != null && target == entry && oldDocument != null)
+                {
+                    NoteReplacedMovement(entry, oldDocument, JObject.Parse(Encoding.UTF8.GetString(content)));
+                }
+
                 _products.Add(new ImportSourceProduct(target.Id, ImportedProductRole.Clip, sourceName,
                     ImportSourceStore.ComputeHash(target.FileName, content), created));
                 clips.Add((oldId, target.Id));
@@ -339,6 +344,25 @@ public static partial class EditorAssetImportService
             var exact = named.FirstOrDefault(clip => string.Equals(clip.Stem, baseName, StringComparison.OrdinalIgnoreCase));
             return exact.Entry ?? named.FirstOrDefault(clip => clip.Stem.StartsWith(baseName + "_", StringComparison.OrdinalIgnoreCase)
                 && int.TryParse(clip.Stem.AsSpan(baseName.Length + 1), out _)).Entry;
+        }
+
+        // The source wins over a movement corrected by hand in the clip: the author is told.
+        private void NoteReplacedMovement(AssetInfo entry, JObject oldDocument, JObject document)
+        {
+            if (JToken.DeepEquals(oldDocument["joint_tracks"], document["joint_tracks"]))
+            {
+                return;
+            }
+
+            var recorded = _record?.Products.FirstOrDefault(product => product.AssetId == entry.Id);
+            if (recorded == null)
+            {
+                _report.Notes.Add($"The movement of '{entry.FileName}' is replaced by the one of the source.");
+            }
+            else if (ImportSourceStore.ComputeHash(FullPath(entry), File.ReadAllBytes(FullPath(entry))) != recorded.Hash)
+            {
+                _report.Notes.Add($"'{entry.FileName}' was changed by hand since the last import: its movement is now the one of the source. Its events are kept.");
+            }
         }
 
         // The events, and any key the import does not write, are the author's.
