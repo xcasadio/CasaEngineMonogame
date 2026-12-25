@@ -21,7 +21,8 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 
 ## 1. Test insensible à la charge
 
-- [ ] ⏳ 1.1 Rendre `OpenAlCallbackDeviceLossTests` indépendant de l'horloge (S ; D7). Fichier : ce test seulement. Test rouge par mutation : sans l'appel à `Drain`, le test échoue ; avec lui, chaque commande au-delà de la capacité passe en un seul nouvel essai, aucune n'est perdue, la sortie reste disponible. Garder un essai avec un second fil qui vérifie seulement que toutes les commandes passent, sans borne de durée. Validation : classe lancée 50 fois avec tous les cœurs occupés, au plus une minute, 0 échec ; groupe `Audio`. Docs : note de fin sous O7 dans `docs/tasks/alloc-test-stability-tasks.md`. Commit : `test(audio): prove the device loss drain without a clock`
+- [x] ✅ 1.1 Rendre `OpenAlCallbackDeviceLossTests` indépendant de l'horloge (S ; D7). Fichier : ce test seulement. Test rouge par mutation : sans l'appel à `Drain`, le test échoue ; avec lui, chaque commande au-delà de la capacité passe en un seul nouvel essai, aucune n'est perdue, la sortie reste disponible. Garder un essai avec un second fil qui vérifie seulement que toutes les commandes passent, sans borne de durée. Validation : classe lancée 50 fois avec tous les cœurs occupés, au plus une minute, 0 échec ; groupe `Audio`. Docs : note de fin sous O7 dans `docs/tasks/alloc-test-stability-tasks.md`. Commit : `test(audio): prove the device loss drain without a clock`
+  - Fait le 2026-12-25 : deux essais. Rouge par mutation, les deux fois « Command 4095 needed 30 new attempts » : `OpenAlCallbackFeeder.Drain` du moteur neutralisé (les deux essais rouges), puis l'appel à `Drain` retiré de la sortie de test (l'essai à un fil rouge). Cinquante répétitions des deux essais (théorie temporaire, non committée), 52 sur 52 en 105 s, les 24 cœurs occupés pendant les 60 premières secondes seulement. Groupe `Audio` non graphique : 1574 sur 1574.
 
 ## 2. Mesure
 

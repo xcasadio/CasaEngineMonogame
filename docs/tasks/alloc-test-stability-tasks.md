@@ -242,6 +242,8 @@ Tous tranchés le 2026-12-21 (coordinateur, sur délégation explicite de l'aute
 | O6 | Les points ouverts d'autres plans qui citent ces échecs (`origin-main-integration-4-tasks.md` O5, notes de validation de `particle-shape-velocity-tasks.md`) : (a) ajouter dans chacun un renvoi d'une ligne vers ce plan, dans le commit de T3.1, sans rien changer d'autre ; (b) les laisser tels quels. Recommandation : (a). | T3.1 |
 | O7 | Tests instables sans rapport avec l'allocation, vus pendant les mesures (`OpenAlCallbackDeviceLossTests…`, borne de 5 ms dépassée 4 suites sur 20 ; `FailedEntryRollbackTests…`, 1 sur 20) : (a) un chantier à part pour les tests de durée et les tests fonctionnels instables, hors de ce plan, ces échecs restant listés à part dans T3.1 ; (b) les traiter dans ce plan. Recommandation : (a). | T3.1 |
 
+**O7, suite pour `OpenAlCallbackDeviceLossTests` (2026-12-25, tâche 1.1 d'`openspec/changes/add-debug-measurements`)** : la borne de 5 ms est supprimée. Dans une sortie de test, la lecture d'`IsAvailable` par une commande qui trouve l'anneau plein joue un passage du vidage, sur une horloge du test ; le test exige au plus un nouvel essai par commande. Un second essai garde un second fil et vérifie seulement qu'aucune commande n'est perdue. `FailedEntryRollbackTests` n'est pas traité.
+
 ## Suites
 
 Travail constaté pendant le chantier et laissé hors de ses tâches, à reprendre dans un chantier à part :
