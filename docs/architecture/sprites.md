@@ -1,7 +1,7 @@
 # Sprites architecture
 
 > **Status:** Implemented
-> **Verified against:** `be615027a`; the unknown profile of a sprite volume against `f70755045` + this change; the circle of the collision overlay against `e0d2a88a6` + this change; the own copy of the sprite effect against `081ae8daa` with the change that adds it; the warning for an unreadable sprite against `4f1365fd7` with the change that adds it
+> **Verified against:** `be615027a`; the unknown profile of a sprite volume against `f70755045` + this change; the circle of the collision overlay against `e0d2a88a6` + this change; the own copy of the sprite effect against `081ae8daa` with the change that adds it; the warning for an unreadable sprite against `4f1365fd7` with the change that adds it; the warnings of the depth sort keys against `8abdf5613` with the change that adds them
 > **Verification:** code, build, manual check missing
 > **Summary:** How a `.sprite` asset becomes pixels: the asset types, the sprite renderer queue and its sort and draw order, the three sprite shaders, the GPU states it sets, who owns what, how the file is read and written, the editor tooling around it, and the defects the review found.
 > **Code:** `CasaEngine/Framework/Assets/Sprites/`, `CasaEngine/Framework/Application/Components/SpriteRendererComponent.cs`, `CasaEngine/Framework/Application/Components/Renderer2DComponent.cs`, `CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs`, `CasaEngine/Framework/Scene/Entities/Components/SpriteCollisionHelper.cs`, `CasaEngine/Framework/Scene/Entities/Components/DepthSortable2DComponent.cs`, `CasaEngine/Framework/Rendering/Depth/`, `CasaEngine/Framework/Rendering/Draw2D/`, `CasaEngine/Framework/Rendering/ScreenTexelGrid.cs`, `CasaEngine/Content/Shaders/SpriteBatch.fx`, `PsxQuad.fx`, `ScreenTexelSprite.fx`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs` (`SaveSpriteData`), `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`, `CasaEngine.Editor/Controls/SpriteAssetInspectorPanel.cs`, `SpritePreviewViewport.cs`, `CasaEngine.Editor/Runtime/EditorSpritePreviewComponent.cs`, `CasaEngine.Editor/Runtime/Overlays/EditorSpriteOverlayRenderer.cs`, `CasaEngine.Editor/ContentBrowser/Services/SpriteSceneThumbnailRenderer.cs`
@@ -359,7 +359,7 @@ The sprite component keys (`spriteDataName`, `color`, `blend_mode`, `draw_order`
 
 Behaviours of the readers that differ between the two components:
 
-- `DepthSortable2DComponent.Load` replaces a value of the wrong type or an undefined enum name with the default, without a log; an integer outside the `int` range reaches `token.Value<int>()` in its `ReadInt32`, which the review expects to throw an `OverflowException` (not run). See [the review](../audits/retrodoc-review-sprites.md) (D5).
+- `DepthSortable2DComponent.Load` replaces a value of the wrong type, out of range or an undefined enum name with the default and logs a warning with the key and the value.
 - A missing `location`, `hotspot` or `position` key makes `GetRectangle`, `GetPoint` or `GetVector2` index a null token, a `NullReferenceException` that does not name the field; a missing `sprite_sheet_asset_id`, or a missing `id` (read by `ObjectBase.Load`), makes `GetGuid` throw an `ArgumentNullException`. A missing `orientation`, or a missing `name` of the sprite or of a socket, throws in `GetSingle` or `GetString` on a null token; the exception type was not checked. See [the review](../audits/retrodoc-review-sprites.md) (D6).
 - `psx_semi_transparency` is parsed with `Enum.TryParse`, which in .NET also accepts a number written as a string. See [the review](../audits/retrodoc-review-sprites.md) (D16).
 - `StaticSpriteComponent.SpriteEffect` is a public property that `Load` does not read, the copy constructor does not copy and the saver does not write; the draw path does not use it either. See [the review](../audits/retrodoc-review-sprites.md) (D10).
@@ -385,7 +385,7 @@ Spec: [sprite-rendering](../../openspec/specs/sprite-rendering/spec.md).
 | Unknown `psx_semi_transparency` name | `Logs.WriteError` with the sprite and the value, read as `None`. |
 | Sprite name not in the catalog (`StaticSpriteComponent`) | The component removes its bodies, releases its handles, clears `_spriteData` and throws `InvalidDataException`. |
 | Malformed component key | `InvalidDataException` naming the key and the expected form. |
-| `DepthSortable2DComponent` key of the wrong type | Silent default; an integer outside the `int` range is expected to throw an `OverflowException` (D5, not run). |
+| `DepthSortable2DComponent` key of the wrong type | Default value, with a warning that gives the key and the value. |
 | Null or disposed texture in `DrawSprite` or `DrawPsxQuad` | `ArgumentNullException`, or `ArgumentException` (`... is disposed`). |
 | `colorScale` outside 0 to 2 or NaN | `ArgumentOutOfRangeException` (`ValidateColorScale`; `StaticSpriteComponent.ColorScale` setter). |
 | Sprite asks for the screen texel snap without a screen grid | One warning per owner, then the plain path. |
