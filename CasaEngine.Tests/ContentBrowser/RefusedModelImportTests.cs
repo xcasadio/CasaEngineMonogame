@@ -72,7 +72,6 @@ public sealed class RefusedModelImportTests : IDisposable
         Assert.Single(_errors);
     }
 
-    // The buffer of the .gltf is written beside it: whether the imported model then loads from the project is another matter.
     [Fact]
     public void Import_WithItsBufferBesideIt_IsNotRefused()
     {

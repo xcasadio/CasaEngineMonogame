@@ -84,6 +84,13 @@ public static class EditorAssetImportService
 
             if (IsRig(riggedModel))
             {
+                // Only the .gltf is copied into the project, and the game reads the geometry of a rig from there.
+                if (temporaryGlbPath == null && GltfExternalFiles.CitesFiles(sourceFilePath))
+                {
+                    temporaryGlbPath = CreateTemporaryGlbPath();
+                    GltfExternalFiles.PackIntoGlb(sourceFilePath, temporaryGlbPath);
+                }
+
                 ImportSeparatedAnimationAssets(destinationFilePath, riggedModel, temporaryGlbPath);
                 return true;
             }
@@ -547,7 +554,8 @@ public static class EditorAssetImportService
     /// <summary>
     /// Writes the skeleton, animation clip and skinned mesh assets of <paramref name="riggedModel"/> next to
     /// <paramref name="destinationFilePath"/>. The runtime reads the geometry as glTF only: when the source was
-    /// converted, <paramref name="convertedGlbPath"/> is kept next to the source as <c>&lt;name&gt;.glb</c>, registered
+    /// converted, or is a <c>.gltf</c> that cites other files (ADR-0517), <paramref name="convertedGlbPath"/> is kept next to the
+    /// source as <c>&lt;name&gt;.glb</c>, registered
     /// in the catalog, and becomes the geometry of the skinned mesh; otherwise the source itself is the geometry.
     /// </summary>
     private static void ImportSeparatedAnimationAssets(string destinationFilePath, RiggedModel riggedModel, string? convertedGlbPath)
