@@ -465,14 +465,15 @@ public sealed class FileOperationService : IDisposable
     private bool Import(string[] externalPaths, ContentItem targetDirectory, EditorCreatedPaths created)
     {
         DirectorySnapshot snapshotBefore = null;
+        // Outside the try: a refused file is still reported when another one fails the whole import.
+        var refused = new List<string>();
+        var stuck = new List<string>();
+        var modified = new List<string>();
         try
         {
             snapshotBefore = CaptureDirectorySnapshot(targetDirectory.FullPath);
             bool assetCatalogChanged = false;
             var reused = new List<string>();
-            var refused = new List<string>();
-            var stuck = new List<string>();
-            var modified = new List<string>();
             using (SuspendWatcherNotifications())
             {
                 foreach (string externalPath in externalPaths)
@@ -537,14 +538,13 @@ public sealed class FileOperationService : IDisposable
         }
         catch (Exception ex)
         {
-            var stuck = new List<string>();
-            var modified = new List<string>();
             if (snapshotBefore != null)
             {
                 DiscardImported(created, snapshotBefore, targetDirectory.FullPath, stuck, modified);
             }
 
-            ReportError(DescribeRollback($"Cannot import into '{targetDirectory.Name}'.", stuck, modified), ex);
+            string message = string.Join("\n", refused.Append($"Cannot import into '{targetDirectory.Name}'."));
+            ReportError(DescribeRollback(message, stuck, modified), ex);
             RefreshRootModel();
             return false;
         }

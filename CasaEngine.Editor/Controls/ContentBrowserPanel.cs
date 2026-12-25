@@ -1180,7 +1180,7 @@ public class ContentBrowserPanel
             Title = "Import files into the Content Browser",
             CheckFileExists = true,
             Multiselect = true,
-            Filter = "Supported assets (*.tmx;*.tmj;*.png;*.jpg;*.jpeg;*.bmp;*.fbx)|*.tmx;*.tmj;*.png;*.jpg;*.jpeg;*.bmp;*.fbx|Tiled maps (*.tmx;*.tmj)|*.tmx;*.tmj|All files (*.*)|*.*",
+            Filter = "Supported assets (*.tmx;*.tmj;*.png;*.jpg;*.jpeg;*.bmp;*.fbx;*.gltf;*.glb)|*.tmx;*.tmj;*.png;*.jpg;*.jpeg;*.bmp;*.fbx;*.gltf;*.glb|Tiled maps (*.tmx;*.tmj)|*.tmx;*.tmj|All files (*.*)|*.*",
         };
 
         if (dialog.ShowDialog() != FormsDialogResult.OK || dialog.FileNames.Length == 0)

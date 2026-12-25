@@ -19,5 +19,5 @@ The Content Browser copies only the chosen file into the project (`FileOperation
 
 - The project copy of the `.gltf` still cites files that are not there: it cannot be opened by itself (content browser preview). The `.glb` is the file to open.
 - A `.gltf` imported before this change keeps its broken `geometry_asset_id` until it is imported again.
-- An extension that stores buffer positions of its own (`EXT_meshopt_compression`) is not rewritten; the engine reader does not support it.
+- An extension that stores buffer positions of its own is not rewritten. With `EXT_meshopt_compression` used but not required, the packed `.glb` keeps the extension pointing at buffers that no longer exist: the engine reader ignores it and reads the fallback data, another tool may not.
 - A `.glb` that cites external files is not packed.
