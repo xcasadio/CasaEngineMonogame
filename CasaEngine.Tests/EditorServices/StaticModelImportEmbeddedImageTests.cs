@@ -132,6 +132,27 @@ public class StaticModelImportEmbeddedImageTests
         });
     }
 
+    [Fact]
+    public void ImportFile_AgainWithAnExternalImage_KeepsTheSamplerOfTheTexture()
+    {
+        WithProject(directory =>
+        {
+            File.WriteAllBytes(Path.Combine(directory, "paint.png"), Convert.FromBase64String(StaticModelImportOutputTests.PngBase64));
+            string gltfPath = StaticModelImportOutputTests.WriteGltf(directory, "hero", Body.Replace(
+                "data:image/png;base64," + StaticModelImportOutputTests.PngBase64, "paint.png"));
+            Assert.True(EditorAssetImportService.ImportFile(gltfPath, gltfPath));
+            string texturePath = Path.Combine(directory, "paint" + Constants.FileNameExtensions.Texture);
+            JObject texture = JObject.Parse(File.ReadAllText(texturePath));
+            texture["sampler_state"] = new JObject { ["edited_by_the_author"] = true };
+            File.WriteAllText(texturePath, texture.ToString());
+            byte[] edited = File.ReadAllBytes(texturePath);
+
+            Assert.True(EditorAssetImportService.ImportFile(gltfPath, gltfPath));
+
+            Assert.Equal(edited, File.ReadAllBytes(texturePath));
+        });
+    }
+
     private static void WithProject(Action<string> test)
     {
         string directory = Path.Combine(Path.GetTempPath(), "CasaEngineMonogame", Guid.NewGuid().ToString("N"));

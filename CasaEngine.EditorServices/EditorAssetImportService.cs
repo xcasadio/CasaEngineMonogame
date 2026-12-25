@@ -1024,7 +1024,7 @@ public static class EditorAssetImportService
         var rawTextureAssetInfo = EnsureAssetInfo(copiedTextureRelativePath, rawTextureAssetName);
 
         string wrapperRelativePath = Path.ChangeExtension(copiedTextureRelativePath, Constants.FileNameExtensions.Texture);
-        if (keepInPlaceWithOtherWrapper || identicalImagePath != null)
+        if (isInPlace || identicalImagePath != null)
         {
             // A wrapper that already samples the image is kept as it is, with its sampler.
             var existingWrapper = FindTextureWrapperOf(copiedTextureFullPath);
