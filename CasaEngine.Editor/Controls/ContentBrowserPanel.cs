@@ -50,6 +50,8 @@ namespace CasaEngine.Editor.Controls;
 /// </summary>
 public class ContentBrowserPanel
 {
+    private const int ToolTipMaxHeight = 600;
+
     private static readonly Color ToolbarBackgroundColor = EditorThemePalette.ToolbarBackground;
     private static readonly Color TreeBackgroundColor = EditorThemePalette.TreeBackground;
     private static readonly Color ContentBackgroundColor = EditorThemePalette.ContentBackground;
@@ -2551,6 +2553,8 @@ public class ContentBrowserPanel
         }
 
         SetToolTipText(binding.ModifiedText, $"Modified: {(item.LastModified == default ? "-" : item.LastModified.ToString("yyyy-MM-dd HH:mm"))}");
+        //  Again now that the texts are those of this item
+        FitToolTipHeight(binding);
     }
 
     private ItemToolTipBinding GetOrCreateItemToolTipBinding(MGElement host)
@@ -2624,8 +2628,6 @@ public class ContentBrowserPanel
     private void ShowToolTipPreview(ItemToolTipBinding binding, Texture2D previewTexture)
     {
         bool hasPreview = previewTexture != null;
-        binding.ToolTip.WindowWidth = binding.IsTexture ? 280 : 260;
-        binding.ToolTip.WindowHeight = hasPreview && binding.IsTexture ? 340 : 190;
         binding.PreviewPresenter.Visibility = hasPreview ? Visibility.Visible : Visibility.Collapsed;
 
         if (!hasPreview)
@@ -2635,6 +2637,7 @@ public class ContentBrowserPanel
                 binding.PreviewImage.Source = null;
             }
 
+            FitToolTipHeight(binding);
             return;
         }
 
@@ -2652,6 +2655,15 @@ public class ContentBrowserPanel
         {
             binding.PreviewImage.Source = new MGTextureData(EditorIcons.AsImage(previewTexture)!);
         }
+
+        FitToolTipHeight(binding);
+    }
+
+    //  The width depends on the type, the height on the content; MGUI measures it again when a text changes
+    private static void FitToolTipHeight(ItemToolTipBinding binding)
+    {
+        int width = binding.IsTexture ? 280 : 260;
+        binding.ToolTip.ApplySizeToContent(SizeToContent.Height, width, 1, width, ToolTipMaxHeight, false);
     }
 
     private static void SetToolTipText(MGTextBlock textBlock, string value)

@@ -63,7 +63,24 @@ public sealed class ContentBrowserToolTipPreviewTests : IDisposable
 
         AssertNoImage(toolTip);
         Assert.Equal(name, ((MGTextBlock)Panel(toolTip).Children[1]).Text);
-        Assert.Equal(190, toolTip.WindowHeight);
+        Assert.InRange(toolTip.WindowHeight, 1, 199);
+    }
+
+    [Theory]
+    [InlineData("hero.sprite")]
+    [InlineData("hero.png")]
+    public void TheToolTip_IsAsTallAsItsContent_WithAndWithoutThePreview(string name)
+    {
+        ContentItem item = AddItem(name);
+        MGToolTip toolTip = Hover(item);
+        int textOnly = toolTip.WindowHeight;
+        Assert.InRange(textOnly, 1, 189);
+
+        Invoke("OnThumbnailReady", item.FullPath, NewTexture(), new Point(32, 16));
+
+        Assert.InRange(toolTip.WindowHeight, textOnly + 200, textOnly + 220);
+        Invoke("OnThumbnailEvicted", item.FullPath);
+        Assert.Equal(textOnly, toolTip.WindowHeight);
     }
 
     [Fact]
@@ -97,7 +114,6 @@ public sealed class ContentBrowserToolTipPreviewTests : IDisposable
         Invoke("OnThumbnailEvicted", item.FullPath);
 
         AssertNoImage(toolTip);
-        Assert.Equal(190, toolTip.WindowHeight);
     }
 
     [Fact]
