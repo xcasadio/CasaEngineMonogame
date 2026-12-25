@@ -1,4 +1,4 @@
-Plan écrit sur `93f59cb71` (code identique à `56f758009`). À exécuter sur une branche dédiée créée depuis `main`, après approbation de l'auteur et après `fix-audit-leftovers`.
+Plan écrit sur `93f59cb71` (code identique à `56f758009`). Approuvé par l'auteur le 2026-12-25. À exécuter sur une branche dédiée créée depuis `main`, après `fix-audit-leftovers`.
 
 Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked
 
@@ -66,5 +66,5 @@ Les voies A à G sont parallélisables : aucun fichier commun, sauf `tasks.md`, 
 
 ## Points ouverts
 
-- Trois défauts écartés, à reprendre si l'auteur le souhaite (liste et raisons dans `proposal.md`). Conseil : les laisser.
+- Écartés S15-D8, S16-D18 et S19-D9 : confirmés par l'auteur le 2026-12-25 (raisons dans `proposal.md`).
 - Numéros des ADR de 3.1 et 5.6 : à prendre au moment du commit. D'autres changements ouverts et une branche non fusionnée en réservent aussi.

@@ -94,4 +94,4 @@ Aucune migration de données. Une voie se retire en annulant ses commits, sauf 5
 
 ## Open Questions
 
-Aucune question ne bloque. Les trois défauts écartés restent au choix de l'auteur (`tasks.md`, « Points ouverts »).
+Aucune question ne bloque. Les trois défauts écartés le restent (auteur, 2026-12-25). L'ordre commun aux quatre changements de la relecture est dans `openspec/changes/fix-editor-file-safety/ordre-execution.md`.

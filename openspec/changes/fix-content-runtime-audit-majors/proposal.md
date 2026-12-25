@@ -61,7 +61,7 @@ Tout ce qui suit est lu dans le code. Rien n'a été buildé, testé ni lancé p
 
 ## Défauts écartés
 
-Trois défauts confirmés dont le correctif coûte plus qu'il ne rapporte. L'auteur peut les reprendre.
+Trois défauts confirmés dont le correctif coûte plus qu'il ne rapporte. L'auteur a approuvé le plan et ces trois mises à l'écart le 2026-12-25.
 
 - **S15-D8**, volume rond non dessiné par `IsDrawCollisionsEnabled` : cet affichage n'est allumé nulle part, ni ici ni dans les projets de jeu lus ; les 2119 volumes des sprites du dépôt sont des rectangles ; l'affichage de la physique dessine déjà les sphères (`BepuPhysicsDebugRenderer.cs:198-201`).
 - **S16-D18**, textes de la timeline 2D refaits à chaque image : éditeur seulement, aucun effet trouvé, coût non mesuré.
