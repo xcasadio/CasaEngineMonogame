@@ -629,7 +629,273 @@ public sealed class StaticModelReimportTests : IDisposable
         Assert.StartsWith("'hero.gltf' is not reimported:", error);
     }
 
+    [Fact]
+    public void Reimport_OfATextureGivenAnotherImageOfTheImport_ChangesNothing_AndEveryMaterialKeepsItsTexture()
+    {
+        var parts = new[] { new Part("Body", "Paint", Image: PngA), new Part("Wheel", "Rubber", Image: PngB) };
+        string original = Import(parts);
+        Retarget("Paint.texture", "Rubber.png");
+
+        var plan = Plan(original);
+
+        Assert.Empty(plan.Files);
+        Assert.Empty(plan.AddedEntries);
+        Assert.Contains(plan.Report.Notes, note => note.Contains("'Paint.texture'"));
+        Assert.DoesNotContain(plan.Report.Notes, note => note.Contains("'Rubber.texture'"));
+
+        Write(original, new[] { parts[0] with { Red = 0.9f }, parts[1] with { Red = 0.9f } });
+        Apply(Plan(original));
+
+        AssertUses("Paint.material", "Paint.texture");
+        AssertUses("Rubber.material", "Rubber.texture");
+    }
+
+    [Fact]
+    public void Reimport_WithARetargetedTexture_AndAnImageInsertedBefore_LeavesTheLinkWhereItWas()
+    {
+        string original = Import(new[] { new Part("Body", "Paint", Image: DataUri(PngA)) });
+        AddImageAsset("mine.png", PngB);
+        Retarget("hero-image-0.texture", "mine.png");
+        byte[] retouched = File.ReadAllBytes(Full("hero-image-0.texture"));
+        Write(original, new[] { new Part("Wheel", "Rubber", Image: DataUri(Png(1))), new Part("Body", "Paint", Image: DataUri(PngA)) });
+
+        var plan = Plan(original);
+        Apply(plan);
+
+        Assert.Equal(retouched, File.ReadAllBytes(Full("hero-image-0.texture")));
+        AssertUses("Paint.material", "hero-image-0.texture");
+        Assert.DoesNotContain(IdOf("hero-image-0.texture"), File.ReadAllText(Full("Rubber.material")));
+        Assert.Contains(plan.Report.Notes, note => note.Contains("'hero-image-0.texture'"));
+    }
+
+    [Fact]
+    public void Reimport_WithARetargetedTexture_AndARenamedImage_KeepsTheLink()
+    {
+        string original = Import(new[] { new Part("Body", "Paint", Image: PngA) });
+        AddImageAsset("mine.png", PngB);
+        Retarget("Paint.texture", "mine.png");
+        File.Move(Path.Combine(_source, "Paint.png"), Path.Combine(_source, "skin.png"));
+        File.WriteAllText(original, File.ReadAllText(original).Replace("Paint.png", "skin.png"));
+
+        var plan = Plan(original);
+        Apply(plan);
+
+        AssertUses("Paint.material", "Paint.texture");
+        Assert.Contains(plan.Report.Notes, note => note.Contains("'Paint.texture'"));
+    }
+
+    [Fact]
+    public void Reimport_OfAChangedEmbeddedImage_UnderATextureGivenAnotherImage_NeverWritesOverThatImage()
+    {
+        string original = Import(new[] { new Part("Body", "Paint", Image: DataUri(PngA)), new Part("Wheel", "Rubber", Image: DataUri(PngB)) });
+        Retarget("hero-image-0.texture", "hero-image-1.png");
+        Write(original, new[] { new Part("Body", "Paint", Image: DataUri(Png(1))), new Part("Wheel", "Rubber", Image: DataUri(PngB)) });
+
+        Apply(Plan(original));
+
+        Assert.Equal(Convert.FromBase64String(Png(1)), File.ReadAllBytes(Full("hero-image-0.png")));
+        Assert.Equal(Convert.FromBase64String(PngB), File.ReadAllBytes(Full("hero-image-1.png")));
+        AssertUses("Paint.material", "hero-image-0.texture");
+        AssertUses("Rubber.material", "hero-image-1.texture");
+    }
+
+    [Fact]
+    public void Reimport_WhenAMaterialTheAuthorChangedSamplesAnotherTexture_DoesNotGiveItThatImage()
+    {
+        string original = Import(new[] { new Part("Body", "Paint", Image: DataUri(PngA)), new Part("Wheel", "Rubber", Image: DataUri(PngB)) });
+        File.WriteAllText(Full("Paint.material"),
+            File.ReadAllText(Full("Paint.material")).Replace(IdOf("hero-image-0.texture"), IdOf("hero-image-1.texture")));
+        Write(original, new[] { new Part("Body", "Paint", Image: DataUri(Png(1))), new Part("Wheel", "Rubber", Image: DataUri(Png(2))) });
+
+        Apply(Plan(original));
+
+        Assert.Equal(Convert.FromBase64String(Png(2)), File.ReadAllBytes(Full("hero-image-1.png")));
+        AssertUses("Rubber.material", "hero-image-1.texture");
+    }
+
+    [Fact]
+    public void Reimport_OfATextureWithAnotherSampler_StillFollowsTheImage_WithoutSayingItIsAnother()
+    {
+        string original = Import(new[] { new Part("Body", "Paint", Image: PngA) });
+        var wrapper = JObject.Parse(File.ReadAllText(Full("Paint.texture")));
+        wrapper["note"] = 1;
+        File.WriteAllText(Full("Paint.texture"), wrapper.ToString());
+        Write(original, new[] { new Part("Body", "Paint", Image: PngB) });
+
+        var plan = Plan(original);
+        Apply(plan);
+
+        Assert.Equal(Convert.FromBase64String(PngB), File.ReadAllBytes(Full("Paint.png")));
+        AssertUses("Paint.material", "Paint.texture");
+        Assert.DoesNotContain(plan.Report.Notes, note => note.Contains("another image"));
+    }
+
+    [Fact]
+    public void Reimport_WithoutARecord_KeepsTheImageATextureWasGiven_AndTheNextOneToo()
+    {
+        var parts = new[] { new Part("Body", "Paint", Image: PngA), new Part("Wheel", "Rubber", Image: PngB) };
+        string original = Import(parts);
+        File.Delete(ImportSourceStore.GetPath(_project));
+        Retarget("Paint.texture", "Rubber.png");
+
+        Apply(Plan(original));
+        var second = Plan(original);
+        Apply(second);
+
+        AssertUses("Paint.material", "Paint.texture");
+        AssertUses("Rubber.material", "Rubber.texture");
+        Assert.Empty(second.AddedEntries);
+    }
+
+    [Theory]
+    [InlineData("hero.ply")]
+    [InlineData("hero.stl")]
+    [InlineData("HERO.PLY")]
+    public void Reimport_WithoutARecord_TakesEveryFormatTheImportReadsForAPossibleSource(string other)
+    {
+        string original = Import(new[] { new Part("Body", "Paint") });
+        File.Delete(ImportSourceStore.GetPath(_project));
+        File.WriteAllText(Full(other), "another source");
+
+        Assert.Null(EditorAssetImportService.PlanStaticModelReimport(AssetCatalog.GetByFileName("hero.gltf")!.Id, original, out string? error));
+
+        Assert.Contains(other, error);
+    }
+
+    // Stopped before the catalog was written: the material cites a .texture that is nowhere; the source then changes again.
+    [Fact]
+    public void Reimport_OfAMaterialThatCitesAnUnknownTexture_RepairsTheLink_AndKeepsTheRest()
+    {
+        string original = Import(new[] { new Part("Body", "Paint") });
+        Write(original, new[] { new Part("Body", "Paint", Image: PngA) });
+        var stopped = Plan(original);
+        foreach (var file in stopped.Files)
+        {
+            File.WriteAllBytes(file.Path, file.Content);
+        }
+
+        var retouched = JObject.Parse(File.ReadAllText(Full("Paint.material")));
+        retouched["note"] = 1;
+        retouched["properties"]!["reflection_texture"] = Guid.NewGuid().ToString();
+        File.WriteAllText(Full("Paint.material"), retouched.ToString());
+        Write(original, new[] { new Part("Body", "Paint", Image: PngB) });
+
+        var plan = Plan(original);
+        Apply(plan);
+
+        var material = JObject.Parse(File.ReadAllText(Full("Paint.material")));
+        Assert.Equal(1, (int)material["note"]!);
+        Assert.Null(material["properties"]!["reflection_texture"]);
+        Assert.NotNull(AssetCatalog.Get(Guid.Parse((string)material["properties"]!["base_color_texture"]!)));
+        Assert.Contains("Paint.material", plan.Report.Kept);
+        Assert.Contains(plan.Report.Notes, note => note.Contains("'Paint.material'") && note.Contains("repaired"));
+    }
+
+    [Theory]
+    [InlineData("mtllib\tlib.mtl", "lib.mtl")]
+    [InlineData("mtllib   lib.mtl", "lib.mtl")]
+    [InlineData("mtllib \t lib.mtl", "lib.mtl")]
+    [InlineData("mtllib my lib.mtl", "my lib.mtl")]
+    public void Reimport_OfAnObj_MissingTheLibraryItCites_IsRefused(string line, string library)
+    {
+        string original = ImportObj(line, library);
+        File.Delete(Path.Combine(_source, library));
+
+        Assert.Null(EditorAssetImportService.PlanStaticModelReimport(AssetCatalog.GetByFileName("crate.obj")!.Id, original, out string? error));
+
+        Assert.Contains($"'{library}'", error);
+    }
+
+    // Lines Assimp does not read, and a missing library it replaces by the one with the name of the .obj.
+    [Theory]
+    [InlineData("MTLLIB gone.mtl", "lib.mtl")]
+    [InlineData(" mtllib gone.mtl", "lib.mtl")]
+    [InlineData("mtllib gone.mtl", "crate.mtl")]
+    [InlineData("mtllib lib.mtl two.mtl", "lib.mtl")]
+    public void Reimport_OfAnObj_WhoseLineAssimpReadsNoMissingFileFrom_IsNotRefused(string line, string library)
+    {
+        File.WriteAllText(Path.Combine(_source, "two.mtl"), "newmtl other\n");
+        string original = ImportObj(line, library);
+
+        Assert.NotNull(EditorAssetImportService.PlanStaticModelReimport(AssetCatalog.GetByFileName("crate.obj")!.Id, original, out string? error));
+        Assert.Null(error);
+    }
+
+    [Fact]
+    public void Reimport_OfAPartThatCitesAnUnknownMaterial_GivesItTheOneOfTheSource()
+    {
+        string original = Import(new[] { new Part("Body", "Paint") });
+        var model = Model();
+        model["meshes"]![0]!["material_asset_id"] = Guid.NewGuid().ToString();
+        File.WriteAllText(Full("hero.staticModel"), model.ToString());
+
+        Apply(Plan(original));
+
+        Assert.Equal(IdOf("Paint.material"), (string)Model()["meshes"]![0]!["material_asset_id"]!);
+    }
+
+    [Theory]
+    [InlineData("Body [Paint]|Body [Rubber]", "Body [Gold]")]
+    [InlineData("Body [Paint]", "Body [Gold]|Body [Steel]")]
+    public void Reimport_WhenOnlyOneSideOfTheRenameIsSingle_GuessesNothing(string before, string after)
+    {
+        static Part[] Parts(string names) => names.Split('|').Select(name => new Part(name, name[6..^1])).ToArray();
+        string original = Import(Parts(before));
+        int highest = SlotNumbers().Values.Max();
+        Write(original, Parts(after));
+
+        var plan = Plan(original);
+        Apply(plan);
+
+        Assert.True(SlotNumbers().Values.Min() > highest);
+        Assert.DoesNotContain(plan.Report.Notes, note => note.Contains("keeps its number"));
+    }
+
+    // Without its .texture nothing says the import wrote the image that was found: it may be the author's.
+    [Fact]
+    public void Reimport_TakingBackAnImageWithoutItsTexture_NeverSaysTheImportCreatedIt()
+    {
+        string original = Import(new[] { new Part("Body", "Paint") });
+        File.WriteAllBytes(Full("Paint.png"), Convert.FromBase64String(PngA));
+        Write(original, new[] { new Part("Body", "Paint", Image: PngA) });
+
+        Apply(Plan(original));
+
+        var record = Assert.Single(ImportSourceStore.FindRecords(_project, AssetCatalog.GetByFileName("hero.gltf")!.Id));
+        Assert.False(Assert.Single(record.Products, product => product.Role == ImportedProductRole.Image).Created);
+    }
+
     // ---- helpers ----
+
+    private static string Png(int variant) => Convert.ToBase64String([.. Convert.FromBase64String(PngA), (byte)variant]);
+
+    private static string IdOf(string relative) => AssetCatalog.GetByFileName(relative)!.Id.ToString();
+
+    private void AssertUses(string material, string wrapper)
+        => Assert.Equal(IdOf(wrapper), (string)JObject.Parse(File.ReadAllText(Full(material)))["properties"]!["base_color_texture"]!);
+
+    private void AddImageAsset(string fileName, string png)
+    {
+        File.WriteAllBytes(Full(fileName), Convert.FromBase64String(png));
+        EditorAssetCatalogService.Add(new AssetInfo(Guid.NewGuid()) { Name = fileName, FileName = fileName, AssetType = AssetInfo.InferAssetType(fileName) });
+    }
+
+    private void Retarget(string wrapper, string image)
+    {
+        var document = JObject.Parse(File.ReadAllText(Full(wrapper)));
+        document["texture_asset_id"] = IdOf(image);
+        File.WriteAllText(Full(wrapper), document.ToString());
+    }
+
+    private string ImportObj(string mtllibLine, string library)
+    {
+        string original = Path.Combine(_source, "crate.obj");
+        File.WriteAllText(original, mtllibLine + "\nv 0 0 0\nv 1 0 0\nv 0 1 0\nusemtl red\nf 1 2 3\n");
+        File.WriteAllText(Path.Combine(_source, library), "newmtl red\nKd 1 0 0\n");
+        Assert.True(_service.TryImportOperation(new[] { original }, _project, out _), string.Join("|", _errors));
+        return original;
+    }
+
 
     private string Import(Part[] parts)
     {
