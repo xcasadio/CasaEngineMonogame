@@ -225,10 +225,16 @@ public sealed class RefusedModelImportTests : IDisposable
     public void Import_WithOnlyAnUnsupportedImage_IsRefusedAndSaysSo(string extension, string fileName, string format)
     {
         byte[] content = format == "WebP" ? WebP : Ktx2;
+        foreach (bool declared in new[] { false, true })
         foreach (string texture in new[] { "{\"extensions\":{\"" + extension + "\":{\"source\":0}}}", "{\"source\":0}" })
         {
             _errors.Clear();
             string gltf = WriteTexturedGltf(animated: true, texture, (fileName, content));
+            if (declared)
+            {
+                File.WriteAllText(gltf, File.ReadAllText(gltf).Replace("\"scene\":0", "\"extensionsUsed\":[\"" + extension + "\"],\"scene\":0"));
+            }
+
 
             Assert.False(_service.TryImportOperation(new[] { gltf }, _project, out _));
 
@@ -236,6 +242,63 @@ public sealed class RefusedModelImportTests : IDisposable
             Assert.Contains($"'hero.gltf' is not imported: '{fileName}' is a {format} image, which is not supported.",
                 Assert.Single(_errors));
         }
+    }
+
+    // The file also holds a texture the reader does not support, which is not why it is refused here.
+    [Theory]
+    [InlineData("skin.dds", "MSFT_texture_dds")]
+    [InlineData("skin.webp", "EXT_texture_webp")]
+    [InlineData("skin.ktx2", "KHR_texture_basisu")]
+    public void Import_WithAnUnknownRequiredExtension_SaysSoAndNotTheImage(string fileName, string extension)
+    {
+        byte[] content = fileName.EndsWith("webp", StringComparison.Ordinal) ? WebP
+            : fileName.EndsWith("ktx2", StringComparison.Ordinal) ? Ktx2
+            : "DDS "u8.ToArray().Concat(new byte[124]).ToArray();
+        string gltf = WriteTexturedGltf(animated: true, "{\"extensions\":{\"" + extension + "\":{\"source\":0}}}",
+            (fileName, content));
+        File.WriteAllText(gltf, File.ReadAllText(gltf).Replace("\"scene\":0",
+            "\"extensionsUsed\":[\"" + extension + "\",\"CASA_unknown\"],\"extensionsRequired\":[\"CASA_unknown\"],\"scene\":0"));
+
+        Assert.False(_service.TryImportOperation(new[] { gltf }, _project, out _));
+
+        Assert.Empty(ProjectFiles());
+        Assert.Contains("'hero.gltf' is not imported: the glTF extension 'CASA_unknown' is not supported", Assert.Single(_errors));
+    }
+
+    // A source of a texture is refused before the reader reads the file; an image no texture cites, when the reader refuses it.
+    [Theory]
+    [InlineData("skin.gif", "GIF89a", "GIF")]
+    [InlineData("skin.bmp", "BM", "BMP")]
+    [InlineData("skin.tga", "\0\0\u0002", "TGA")]
+    public void Import_WithAnImageOfAnotherFormat_SaysItIsNotSupported(string fileName, string start, string format)
+    {
+        byte[] content = System.Text.Encoding.ASCII.GetBytes(start).Concat(new byte[64]).ToArray();
+        foreach (var images in new[] { new[] { (fileName, content) }, new[] { ("skin.png", Png), (fileName, content) } })
+        {
+            _errors.Clear();
+            string gltf = WriteTexturedGltf(animated: true, "{\"source\":0}", images);
+
+            Assert.False(_service.TryImportOperation(new[] { gltf }, _project, out _));
+
+            Assert.Empty(ProjectFiles());
+            Assert.Contains($"'hero.gltf' is not imported: '{fileName}' is a {format} image, which is not supported.",
+                Assert.Single(_errors));
+        }
+    }
+
+    // The mesh samples the PNG; the other texture, which nothing uses, has a DDS source.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Import_WithADdsSourceNoMeshUses_IsImported(bool animated)
+    {
+        string gltf = WriteTexturedGltf(animated, "{\"source\":0},{\"source\":1}", ("skin.png", Png),
+            ("spare.dds", "DDS "u8.ToArray().Concat(new byte[124]).ToArray()));
+
+        Assert.True(_service.TryImportOperation(new[] { gltf }, _project, out _));
+
+        Assert.Empty(_errors);
+        Assert.Contains(Directory.GetFiles(_project), path => path.EndsWith(animated ? ".model" : ".staticModel"));
     }
 
     [Fact]
@@ -269,10 +332,10 @@ public sealed class RefusedModelImportTests : IDisposable
         var cases = new TheoryData<string, bool, string>();
         foreach (bool animated in new[] { true, false })
         {
-            cases.Add("empty image no texture cites", animated, "valid image");
-            cases.Add("invalid image of an extension", animated, "valid image");
-            cases.Add("required extension", animated, "CASA_unknown");
-            cases.Add("dds without fallback", animated, "texture");
+            cases.Add("empty image no texture cites", animated, "'unused.png' is empty");
+            cases.Add("invalid image of an extension", animated, "'unused.png' is not an image");
+            cases.Add("required extension", animated, "the glTF extension 'CASA_unknown' is not supported");
+            cases.Add("dds without fallback", animated, "'skin.dds' is a DDS image, which is not supported");
         }
 
         cases.Add("too many joints", true, "has 128 joints; a skinned model holds at most 127");
