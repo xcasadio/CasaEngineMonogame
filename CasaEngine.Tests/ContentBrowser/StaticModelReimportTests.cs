@@ -2,6 +2,8 @@ using CasaEngine.Editor.ContentBrowser.Services;
 using CasaEngine.EditorServices;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Materials.Runtime;
+using CasaEngine.Framework.Rendering.Models;
 using Newtonsoft.Json.Linq;
 using Xunit;
 
@@ -196,6 +198,66 @@ public sealed class StaticModelReimportTests : IDisposable
         Assert.True(File.Exists(Full("Paint_2.material")));
         Assert.Contains(plan.Report.Notes, note => note.Contains("Paint_2.material") && note.Contains("Paint.material"));
         Assert.Equal(AssetCatalog.GetByFileName("Paint_2.material")!.Id.ToString(), (string)Model()["meshes"]![0]!["material_asset_id"]!);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Reimport_OfAPartWhoseMaterialChanged_KeepsItsNumber_AndTheChoiceOfTheAuthor(bool authorChose)
+    {
+        var parts = new[] { new Part("Body", "Paint"), new Part("Wheel", "Rubber") };
+        string original = Import(parts);
+        var before = SlotNumbers();
+        var body = before.Keys.Single(name => name.Contains("Body"));
+        var rubber = AssetCatalog.GetByFileName("Rubber.material")!.Id;
+        if (authorChose)
+        {
+            var model = Model();
+            model["meshes"]!.Single(mesh => (string)mesh["slot_name"]! == body)["material_asset_id"] = rubber.ToString();
+            File.WriteAllText(Full("hero.staticModel"), model.ToString());
+        }
+
+        Write(original, new[] { new Part("Body", "Gold"), new Part("Wheel", "Rubber") });
+
+        var plan = Plan(original);
+        Apply(plan);
+
+        var renamed = Model()["meshes"]!.Single(mesh => ((string)mesh["slot_name"]!).Contains("Body"));
+        var name = (string)renamed["slot_name"]!;
+        Assert.NotEqual(body, name);
+        Assert.Equal(before[body], (int)renamed["material_slot_index"]!);
+        var expected = authorChose ? rubber : AssetCatalog.GetByFileName("Gold.material")!.Id;
+        Assert.Equal(expected.ToString(), (string)renamed["material_asset_id"]!);
+        Assert.Contains(plan.Report.Notes, note => note.Contains(body) && note.Contains(name));
+        Assert.Equal(authorChose, plan.Report.Notes.Any(note => note.Contains("Gold.material") && note.Contains("Rubber.material")));
+
+        // What a world chose for the part follows: its name is gone, its number is not.
+        var chosenByAWorld = new MaterialSlotOverride { SlotName = body, SlotIndex = before[body], MaterialAssetId = Guid.NewGuid() };
+        var slot = new StaticModelMaterialSlot(before[body], name, 0, -1, new StaticModelMesh(), null);
+        Assert.Same(chosenByAWorld, StaticModelMaterialSlots.FindMatchingOverride(new[] { chosenByAWorld }, slot));
+    }
+
+    [Fact]
+    public void Reimport_WhenSeveralPartsCouldBeTheRenamedOne_GuessesNothingAndNamesThem()
+    {
+        // A node named after its material gets no suffix: two parts then have the same name apart from the material.
+        var parts = new[] { new Part("Body [Paint]", "Paint"), new Part("Body [Rubber]", "Rubber") };
+        string original = Import(parts);
+        var before = SlotNumbers();
+        var chosen = before.Keys.First();
+        var model = Model();
+        model["meshes"]![0]!["material_asset_id"] = (string)model["meshes"]![1]!["material_asset_id"]!;
+        File.WriteAllText(Full("hero.staticModel"), model.ToString());
+        Write(original, new[] { new Part("Body [Gold]", "Gold"), new Part("Body [Steel]", "Steel") });
+
+        var plan = Plan(original);
+        Apply(plan);
+
+        var after = SlotNumbers();
+        Assert.True(after.Values.Min() > before.Values.Max());
+        Assert.All(before.Keys, name => Assert.Contains(plan.Report.Notes, note => note.Contains($"'{name}' is not in the source")));
+        Assert.All(after.Keys, name => Assert.Contains(plan.Report.Notes, note => note.Contains($"'{name}' is new")));
+        Assert.Contains(plan.Report.Notes, note => note.Contains($"'{chosen}'") && note.Contains("Rubber.material"));
     }
 
     [Fact]

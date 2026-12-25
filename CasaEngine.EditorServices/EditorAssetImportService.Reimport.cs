@@ -8,6 +8,7 @@ using Microsoft.Xna.Framework.Graphics;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace CasaEngine.EditorServices;
 
@@ -813,19 +814,23 @@ public static partial class EditorAssetImportService
         {
             int highest = oldSlots.Count == 0 ? -1 : oldSlots.Values.Max(slot => slot.Index);
             int next = Math.Max(_record?.NextSlotIndex ?? 0, highest + 1);
+            var formerNames = MatchParts(oldSlots);
 
             foreach (var mesh in _result.Model.Meshes)
             {
                 Guid sourceMaterial = sourceMaterialIds.GetValueOrDefault(mesh.MaterialIndex);
                 Guid chosen = sourceMaterial;
-                if (oldSlots.TryGetValue(mesh.SlotName, out var old))
+                string formerName = formerNames.GetValueOrDefault(mesh.SlotName, mesh.SlotName);
+                if (oldSlots.TryGetValue(formerName, out var old))
                 {
                     mesh.MaterialSlotIndex = old.Index >= 0 ? old.Index : next++;
-                    var imported = _record?.Products.FirstOrDefault(product => product.Role == ImportedProductRole.Part
-                        && string.Equals(product.SourceName, mesh.SlotName, StringComparison.OrdinalIgnoreCase));
-                    if (imported == null || imported.AssetId != old.MaterialId)
+                    if (IsAuthorChoice(formerName, old))
                     {
                         chosen = old.MaterialId;
+                        if (formerName != mesh.SlotName && chosen != sourceMaterial)
+                        {
+                            _report.Notes.Add($"Part '{mesh.SlotName}' keeps the material chosen for it, '{MaterialName(chosen)}'; the source now gives it '{MaterialName(sourceMaterial)}'.");
+                        }
                     }
                 }
                 else
@@ -843,6 +848,56 @@ public static partial class EditorAssetImportService
             int highestNow = _result.Model.Meshes.Count == 0 ? -1 : _result.Model.Meshes.Max(mesh => mesh.MaterialSlotIndex);
             return next > highestNow + 1 ? next : 0;
         }
+
+        // Without a record nothing says what the import gave: the material of the part is taken for the author's.
+        private bool IsAuthorChoice(string partName, Slot old)
+        {
+            var imported = _record?.Products.FirstOrDefault(product => product.Role == ImportedProductRole.Part
+                && string.Equals(product.SourceName, partName, StringComparison.OrdinalIgnoreCase));
+            return imported == null || imported.AssetId != old.MaterialId;
+        }
+
+        // The name of a part holds the one of its material. A part that is gone and one that is new with the same name apart
+        // from the material are the same part, when there is one of each; else nothing is guessed. New names to former ones.
+        private Dictionary<string, string> MatchParts(Dictionary<string, Slot> oldSlots)
+        {
+            var names = _result.Model.Meshes.Select(mesh => mesh.SlotName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var gone = oldSlots.Keys.Where(name => !names.Contains(name)).ToList();
+            var added = names.Where(name => !oldSlots.ContainsKey(name)).ToList();
+            var formerNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var name in added)
+            {
+                string baseName = WithoutMaterial(name);
+                var former = gone.Where(other => string.Equals(WithoutMaterial(other), baseName, StringComparison.OrdinalIgnoreCase)).ToList();
+                if (former.Count == 1 && added.Count(other => string.Equals(WithoutMaterial(other), baseName, StringComparison.OrdinalIgnoreCase)) == 1)
+                {
+                    formerNames[name] = former[0];
+                    _report.Notes.Add($"Part '{former[0]}' is now '{name}' in the source: it keeps its number.");
+                }
+            }
+
+            foreach (var name in added.Where(name => !formerNames.ContainsKey(name)))
+            {
+                _report.Notes.Add($"Part '{name}' is new in the source.");
+            }
+
+            foreach (var name in gone.Where(name => !formerNames.ContainsValue(name)))
+            {
+                var old = oldSlots[name];
+                string lost = old.MaterialId != Guid.Empty && IsAuthorChoice(name, old)
+                    ? $" The material chosen for it, '{MaterialName(old.MaterialId)}', is not given to another part."
+                    : string.Empty;
+                _report.Notes.Add($"Part '{name}' is not in the source any more.{lost}");
+            }
+
+            return formerNames;
+        }
+
+        // "Body [Paint] 2" without its material: "Body 2".
+        private static string WithoutMaterial(string partName) => Regex.Replace(partName, @" \[[^\]]*\](?=( \d+)?$)", string.Empty);
+
+        private string MaterialName(Guid id)
+            => (_added.FirstOrDefault(entry => entry.Id == id) ?? AssetCatalog.Get(id))?.FileName ?? id.ToString();
 
         private void PlanModel(Dictionary<(int, string), Guid> textureIds, bool keepFile)
         {
