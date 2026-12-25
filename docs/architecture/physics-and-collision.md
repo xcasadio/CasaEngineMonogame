@@ -41,7 +41,7 @@ The editor chooses whether physics runs through `GameplayExecutionPolicy` (`Casa
 - The only code that uses Bepu types is `Framework/Physics/Bepu/`, plus `PhysicsWorld`, which creates the `BepuPhysicsEngine` (the only reference outside the folder, tests aside). `BepuPhysicsEngine` is a public sealed class; its simulation, collidable data and body handles are `internal`.
 - The backend interfaces `IPhysicsBodyBackend` (`Engine/Physics/PhysicsBody.cs`) and `IPhysicsQueryShapeBackend` (`PhysicsQueryShape.cs`) are `internal`, and so are the constructors of `PhysicsBody` and `PhysicsQueryShape`: a second backend would have to live in the `CasaEngine` assembly.
 - `Framework/Physics` depends on `Framework/Scene/Entities/Components`: `HitResult.Collider` is a `PhysicsBaseComponent` and `Collision` holds `ICollideableComponent`. The result types are therefore not separable from the scene.
-- Users of `IPhysicsWorld` (by search of the identifier): `World`, `PhysicsBaseComponent`, `StaticSpriteComponent`, `AnimatedSpriteComponent`, `TileMapComponent`, `SpriteCollisionHelper`, `RenderProjectionComponent`, `CollisionMeshComponent`, `CharacterControllerComponent`, `MovingObject` (AI navigation), `CutsceneActionCoroutineFactory`, and `PreviewWorldDriver` and `MaterialPreviewViewport` in the editor. This list comes from a text search, not from a graph.
+- Users of `IPhysicsWorld` (by search of the identifier): `World`, `PhysicsBaseComponent`, `StaticSpriteComponent`, `AnimatedSpriteComponent`, `TileMapComponent`, `SpriteCollisionHelper`, `RenderProjectionComponent`, `CollisionMeshComponent`, `CharacterControllerComponent`, `CutsceneActionCoroutineFactory`, and `PreviewWorldDriver` and `MaterialPreviewViewport` in the editor. This list comes from a text search, not from a graph.
 
 ```mermaid
 flowchart TD
@@ -206,7 +206,7 @@ The backend does not catch exceptions. What the code throws:
 - `SimulationSpacePolicy.CreateByName`: `ArgumentException` for an unknown name; `Lower`: `NotSupportedException` for a 2D shape that is not a rectangle or a circle.
 - `BepuPhysicsEngine.GetBackend`: `InvalidOperationException` for a body of another backend.
 - Silent cases: a dynamic component with zero mass becomes a static body (D2); `LinearVelocity` and `ApplyImpulse` do nothing on a body that is not a dynamic one in the simulation; `PhysicsDebugViewRendererComponent` returns without drawing when the view's world has no physics world.
-- `NotImplementedException`: `WorldRayCast`, `NearBodyWorldRayCast`, `PhysicsDebugDrawComponent.Draw3dText`, `ReportErrorWarning` (D13). The two rays are called by `MovingObject` (AI navigation); the review found no instantiation of the types that call it.
+- `NotImplementedException`: `PhysicsDebugDrawComponent.Draw3dText`, `ReportErrorWarning` (D13). The two ray casts of `IPhysicsWorld`, which threw it too, are removed ([ADR-0465](../decisions/0465-remove-the-ai-code-nobody-calls.md)).
 - Nothing in the runtime path logs per frame; the backend logs nothing.
 
 ## Extension points

@@ -8,23 +8,29 @@ Après 1.1, les voies 2 et 3 sont parallélisables : aucun fichier commun, sauf 
 
 ## 1. Décision
 
-- [ ] ⏳ 1.1 ADR de suppression, avec la liste des espaces de noms, la rupture d'API et la commande pour retrouver le code ; statuts d'ADR-0023 et d'ADR-0245 (« superseded in part ») ; index `docs/decisions/README.md`. Validation : `bash Tools/check-docs.sh --strict`. Commit : `docs(decisions): remove the AI code nobody calls`
+- [x] ✅ 1.1 ADR de suppression, avec la liste des espaces de noms, la rupture d'API et la commande pour retrouver le code ; statuts d'ADR-0023 et d'ADR-0245 (« superseded in part ») ; index `docs/decisions/README.md`. Validation : `bash Tools/check-docs.sh --strict`. Commit : `docs(decisions): remove the AI code nobody calls`
 
 ## 2. Voie décision et messages
 
-- [ ] ⏳ 2.1 Supprimer `Algorithms/` (65 fichiers ; S26 D9, D10, D12, D13, D15, D16, D18). Test : `CasaEngine.Tests/AI/RemovedAiDecisionTypesTests.cs`, rouge avant. Docs : `docs/engine/ai-decision.md`. Commit : `refactor(ai): remove the unused decision and learning algorithms`
-- [ ] ⏳ 2.2 Supprimer `MessageManagerHandler`, `IMessageManager` et `MessageHandlerDelegate` (3 fichiers ; S26 D3). Test : même fichier, rouge avant ; tests existants qui passent par `World.MessageBus` verts (`EntityLeavesWorldDetachTests`, `FailedEntryRollbackTests`). Docs : `docs/engine/ai-decision.md`, `docs/engine/world-message-bus-migration-notes.md` (y compris son renvoi à `PathPlanner`). Commit : `refactor(ai): remove the unused global message manager`
+- [x] ✅ 2.1 Supprimer `Algorithms/` (65 fichiers ; S26 D9, D10, D12, D13, D15, D16, D18). Test : `CasaEngine.Tests/AI/RemovedAiDecisionTypesTests.cs`, rouge avant. Docs : `docs/engine/ai-decision.md`. Commit : `refactor(ai): remove the unused decision and learning algorithms`
+- [x] ✅ 2.2 Supprimer `MessageManagerHandler`, `IMessageManager` et `MessageHandlerDelegate` (3 fichiers ; S26 D3). Test : même fichier, rouge avant ; tests existants qui passent par `World.MessageBus` verts (`EntityLeavesWorldDetachTests`, `FailedEntryRollbackTests`). Docs : `docs/engine/ai-decision.md`, `docs/engine/world-message-bus-migration-notes.md` (y compris son renvoi à `PathPlanner`). Commit : `refactor(ai): remove the unused global message manager`
 
 ## 3. Voie navigation
 
-- [ ] ⏳ 3.1 Supprimer `Graphs/`, `Pathfinding/` et `NavigationEdge` (24 fichiers ; S25 D3 à D9). Test : `CasaEngine.Tests/AI/RemovedAiNavigationTypesTests.cs`, rouge avant ; tests de la grille de navigation verts. Docs : `docs/engine/ai-navigation.md`, `docs/engine/navigation-engine-features.md`, `docs/architecture/ai-navigation.md`, `docs/editor/graph_node_architecture_recommendation.md`. Commit : `refactor(ai): remove the unused graph search`
-- [ ] ⏳ 3.2 Supprimer `Navigation/SteeringsBehaviors/` et `MovingObject` (13 fichiers ; S25 D1, D2). Test : même fichier que 3.1, rouge avant ; tests des composants de conduite verts. Docs : `docs/engine/ai-navigation.md`, `docs/architecture/ai-navigation.md`. Commit : `refactor(ai): remove the older steering behaviours`
+- [x] ✅ 3.1 Supprimer `Graphs/`, `Pathfinding/` et `NavigationEdge` (24 fichiers ; S25 D3 à D9). Test : `CasaEngine.Tests/AI/RemovedAiNavigationTypesTests.cs`, rouge avant ; tests de la grille de navigation verts. Docs : `docs/engine/ai-navigation.md`, `docs/engine/navigation-engine-features.md`, `docs/architecture/ai-navigation.md`, `docs/editor/graph_node_architecture_recommendation.md`. Commit : `refactor(ai): remove the unused graph search`
+- [x] ✅ 3.2 Supprimer `Navigation/SteeringsBehaviors/` et `MovingObject` (13 fichiers ; S25 D1, D2). Test : même fichier que 3.1, rouge avant ; tests des composants de conduite verts. Docs : `docs/engine/ai-navigation.md`, `docs/architecture/ai-navigation.md`. Commit : `refactor(ai): remove the older steering behaviours`
+
+- [x] ✅ 3.3 Supprimer `IPhysicsWorld.WorldRayCast` et `NearBodyWorldRayCast` (interface, `PhysicsWorld`, `BepuPhysicsEngine`, faux de test). Ajoutée après la réponse de l'auteur du 2026-12-25 ; aucun appelant, y compris dans les projets consommateurs (toutes branches). Test : `CasaEngine.Tests/Physics/RemovedRayCastTests.cs`, rouge avant. Docs : ADR-0465, pages physiques. Commit : `refactor(physics): remove the two ray casts that were never implemented`
 
 ## 4. Clôture et validation finale unique
 
-- [ ] ⏳ 4.1 Une fois les voies réunies : lignes S25 et S26 de `docs/architecture/overview.md` et de `docs/documentation-coverage.md` ; build des deux solutions ; lancer une démo de navigation (`CutsceneNavigateToDemo`) ; suite complète par groupes sous le chien de garde (`Tools/test-resources/run-test-groups.sh`, un groupe par dossier de `CasaEngine.Tests`, graphiques en série, aucun autre `testhost` en cours) ; `openspec validate --all` ; `bash Tools/check-docs.sh --strict` ; relecture indépendante. Commit : `docs(ai): record the removal of the unused AI code`
+- [ ] 🧪 4.1 Une fois les voies réunies : lignes S25 et S26 de `docs/architecture/overview.md` et de `docs/documentation-coverage.md` ; build des deux solutions ; lancer une démo de navigation (`CutsceneNavigateToDemo`) ; suite complète par groupes sous le chien de garde (`Tools/test-resources/run-test-groups.sh`, un groupe par dossier de `CasaEngine.Tests`, graphiques en série, aucun autre `testhost` en cours) ; `openspec validate --all` ; `bash Tools/check-docs.sh --strict` ; relecture indépendante. Commit : `docs(ai): record the removal of the unused AI code`
 
 ## Points ouverts
+
+- 4.1 reste en 🧪 : la suite complète par groupes sous le chien de garde n'a pas été lancée (demande du coordinateur, 2026-12-25), elle se fait à l'intégration. Le reste de 4.1 est fait : builds des deux solutions, démo `Cutscene NavigateTo demo` lancée et capturée, `openspec validate --all`, contrôle des documents, relecture indépendante.
+
+Réponses de l'auteur (2026-12-25), qui ferment Q1 à Q3 : tout supprimer, d'un coup, sans `[Obsolete]` ; garder les 14 conduites récentes (`*SteeringBehaviorRuntime`) et les trois petites classes nommées (`NavigationDebugDraw3D`, `ScheduledMessageQueue`, `MessageComparer`). L'ADR est le 0465 (0464 est laissé à `fix-audit-leftovers`).
 
 - Q1 : tout supprimer, ou garder et réparer une partie (arbre de comportement, logique floue, buts, A* sur graphe) ? Conseil : tout supprimer ; git garde le code, et aucune partie n'a d'utilisateur connu.
 - Q2 : supprimer d'un coup, ou marquer `[Obsolete]` d'abord ? Conseil : d'un coup.

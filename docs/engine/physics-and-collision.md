@@ -266,7 +266,7 @@ The editor serializes the component through `EditorEntityJsonSerializer`. The ed
 - **Overlap and block are not a pair rule (D18 of [the review](../audits/retrodoc-review-physics-and-collision.md)).** The narrow phase reads only the channel bit, the not-ignored mask and the sensor flag of a body (`BepuCollidableData`); `ResolvedCollisionProfile.BlockMask` is read only to decide `IsSensor` and by the character controller's sweep mask, and `OverlapMask` is not read. Two non-sensor bodies that do not ignore each other's channel push each other even where one of the two answers `Overlap`.
 - **Bounding box (D16).** `CollisionComponent.ComputeBoundingBox` starts from an empty box at the origin, so a volume that is off the origin gives a box that reaches the origin.
 - **Debug view on by default (D7).** `PhysicsDebugViewRendererComponent.DisplayPhysics` is true after construction. `DemosGame` sets it to true explicitly; no other game code in the repository sets it.
-- **`NotImplementedException` members.** `IPhysicsWorld.WorldRayCast` and `NearBodyWorldRayCast` throw (D13); do not use them. Use `ShapeSweep` with a small shape for a ray test (the 3D demo does). `PhysicsDebugDrawComponent.Draw3dText` and `ReportErrorWarning` throw too; the engine never calls them.
+- **`NotImplementedException` members.** `PhysicsDebugDrawComponent.Draw3dText` and `ReportErrorWarning` throw (D13); the engine never calls them. There is no ray cast method: use `ShapeSweep` with a small shape for a ray test (the 3D demo does).
 - **Sweeps.** A sweep reports the tag of the fixture only for a body with a single fixture (`HitResult.Tag` is null for a compound body). For a sweep that starts in contact, the point is the sweep origin for `ShapeSweep` and the world origin for `ShapeSweepPenetrating` (D14).
 - **Cone and compound shapes cannot be bodies.** `BepuShapeCache` accepts only box, sphere, capsule and cylinder; `Cone` and `Shape3dCompound` throw `ArgumentOutOfRangeException` when a body is built, and `ShapeLoader.LoadShape3d` rejects a `Cone` node. A body with several volumes uses several fixtures.
 - **`ContactPoint` hashing (D15)** is not consistent with its equality.
@@ -295,7 +295,6 @@ The editor serializes the component through `EditorEntityJsonSerializer`. The ed
 - A world with a space policy name that is not one of the four: `ArgumentException` listing the known names, when the world is loaded.
 - A 2D sprite volume that is a line or a polygon: `NotSupportedException`.
 - Moving the entity of a static or dynamic body and expecting the body to follow: call `SyncTransformFromScene()`.
-- Calling `WorldRayCast` or `NearBodyWorldRayCast`: `NotImplementedException`.
 
 ## Links
 
