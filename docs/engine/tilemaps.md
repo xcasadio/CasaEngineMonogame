@@ -1,7 +1,7 @@
 # Tile maps
 
 > **Status:** Implemented
-> **Verified against:** `3488c77ec`; the collision bodies of breakable tiles against `6f76fd28f`; the tileset of a breakable tile against `78332cc40` + this change
+> **Verified against:** `3488c77ec`; the collision bodies of breakable tiles against `6f76fd28f`; the tileset of a breakable tile against `78332cc40` + this change; an auto tile in a dynamically sorted layer against `ccb9be537` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** Entry point of the tile map system for game makers: the `.tileMap` and `.tileset` assets, layers, static, animated and auto tiles, flip flags, collisions of tiles and the `TileCollisionManager`, the `TileMapComponent` (changing tiles at run time, sorted overlay), the offscreen `TileMapSurfaceComponent`, the data produced by the Tiled import, and the limits found by the review.
 > **Code:** `CasaEngine/Framework/Assets/TileMap/`, `CasaEngine/Framework/Scene/Entities/Components/TileMapComponent.cs`, `CasaEngine/Framework/Rendering/TileMapSurfaceComponent.cs`, `CasaEngine/Framework/Rendering/Depth/RenderPassDepthOffset.cs`, `CasaEngine.EditorServices/Tiled/TiledMapImporter.cs`, `CasaEngine.EditorServices/EditorAssetImportService.cs`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs`
@@ -211,7 +211,7 @@ Defects of [the review](../audits/retrodoc-review-tilemaps.md) that touch the be
 
 - **Breakable cells cost one body each.** A cell with `is_breakable` and a collision has its own body, and its `TileCollisionManager` reads and removes that cell; a hit that touches several cells can remove several of them, one per physics step: removing a cell rebuilds the collision chunk and ends the other contacts, so a hit that lasts a single step removes one. A map with many breakable cells therefore has as many static bodies (RPGDemo has 58 in `map_1_1.tileMap`).
 - **D1, merged walls**: a rectangle made of several merged cells (none of them breakable) has one `TileCollisionManager`, created for its top-left cell. `GetTileData` reads that cell and `RemoveTile` removes it, whichever cell was touched.
-- **D3** (blocking): an auto tile in a layer that uses dynamic sort (`depth.sortMode` or `depth.ySort`) makes `DrawDynamicSortedLayerTiles` call `AutoTile.GetCurrentSourceRectangle`, which throws `NotSupportedException`, at every draw. The sorted overlay refuses auto tiles when the tile is added; dynamic sort layers do not.
+- **Auto tile in a dynamically sorted layer**: a layer with dynamic sort (`depth.sortMode` or `depth.ySort`) does not draw its auto tiles, which have no single sprite to sort; the other tiles are drawn and the component writes one warning. The sorted overlay refuses auto tiles when the tile is added.
 - **D4**: the Tiled importer writes `z_offset = layer index * 0.1`, so the eleventh layer has 1.0, the step between two render passes (`RenderPassDepthOffset`). [ADR-0241](../decisions/0241-backfill-tilemap-depth-settings.md) (status Proposed) expects content `zOffset` below 1.
 - **D5**: the children of a `TileMapComponent` are updated but not drawn. Question left open by the review: no spec says whether a map should draw them.
 - **D6**: `FlipDiagonal` (rotation) and `HexagonalRotation` are imported and saved but never drawn; the importer warns once per layer.
@@ -239,7 +239,7 @@ Defects of [the review](../audits/retrodoc-review-tilemaps.md) that touch the be
 - Animated and auto tiles, and every tile of a dynamically sorted layer, are submitted one by one to the sprite queue, every frame. Keep animated tiles few on large maps, and prefer chunked layers for the ground.
 - Only the visible range of cells is visited: the view frustum is clipped to the Z range of the drawn layers (with a margin of one cell). If the camera has no far plane, the whole map is visited.
 - Counters: `LastVisitedTileCount`, `LastDrawnTileCount`, `LastVisitedChunkCount`, `LastStaticBatchCount`, `LastStaticBatchTileCount` describe the last draw.
-- The review found no allocation per frame in the draw and update paths, except the exception of D3.
+- The review found no allocation per frame in the draw and update paths.
 - A collision rebuild covers one chunk: raising `ChunkTileSize` makes each rebuild and each buffer larger.
 
 ## Common errors

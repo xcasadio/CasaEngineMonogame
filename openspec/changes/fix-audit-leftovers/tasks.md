@@ -43,7 +43,7 @@ Les voies A à I sont parallélisables : aucun fichier commun, sauf `tasks.md` e
 ## 8. Voie H : cartes de tuiles
 
 - [x] ✅ 8.1 S17-D2, tuile cassable d'un autre tileset. Test : deux tilesets, tuile cassable du second. Docs : `docs/engine/tilemaps.md`. Commit : `fix(tilemap): look for a breakable tile in its own tileset`
-- [ ] ⏳ 8.2 S17-D3, tuile automatique dans un calque à tri dynamique (dépend de Q3). Test : `TileMapComponentDynamicSortedLayerTests`, plusieurs dessins : aucune exception, un seul avertissement. Docs : `docs/engine/tilemaps.md`. Commit : `fix(tilemap): survive an auto tile in a dynamically sorted layer`
+- [x] ✅ 8.2 S17-D3, tuile automatique dans un calque à tri dynamique (dépend de Q3). Test : `TileMapComponentDynamicSortedLayerTests`, plusieurs dessins : aucune exception, un seul avertissement. Docs : `docs/engine/tilemaps.md`. Commit : `fix(tilemap): survive an auto tile in a dynamically sorted layer`
 
 ## 9. Voie I : éditeur et automatisation
 

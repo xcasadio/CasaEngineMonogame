@@ -1,7 +1,7 @@
 # Tile maps architecture
 
 > **Status:** Implemented
-> **Verified against:** `3488c77ec`; the collision bodies of breakable tiles against `6f76fd28f`; the tileset of a breakable tile against `78332cc40` + this change
+> **Verified against:** `3488c77ec`; the collision bodies of breakable tiles against `6f76fd28f`; the tileset of a breakable tile against `78332cc40` + this change; an auto tile in a dynamically sorted layer against `ccb9be537` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How a `.tileMap` asset becomes pixels and bodies: the data classes, the runtime tile objects, the chunked draw paths, the order of the layers, the collision chunks and their merged rectangles, the offscreen surface, the Tiled import and the asset JSON, with the defects the review found.
 > **Code:** `CasaEngine/Framework/Assets/TileMap/`, `CasaEngine/Framework/Scene/Entities/Components/TileMapComponent.cs`, `CasaEngine/Framework/Rendering/TileMapSurfaceComponent.cs`, `CasaEngine/Framework/Rendering/Depth/RenderPassDepthOffset.cs`, `CasaEngine/Framework/Assets/AssetLoaderRegistry.cs`, `CasaEngine.EditorServices/Tiled/TiledMapImporter.cs`, `CasaEngine.EditorServices/EditorAssetImportService.cs`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`, `CasaEngine.Editor/Controls/TileMapEditorPanel.cs`, `TileMapHierarchyPanel.cs`, `TileMapInspectorPanel.cs`
@@ -115,7 +115,7 @@ The order of `Update` between the component and others is that of the entity upd
 
 D5: `Draw` does not call the base draw, so the children of the component are never drawn (the base `Update` is called).
 
-D3: `DrawDynamicSortedLayerTiles` reads `layer.Tiles[tileIndex].GetCurrentSourceRectangle()` for every non-empty cell. `AutoTile` throws `NotSupportedException` there, once per frame for as long as the layer is drawn.
+`DrawDynamicSortedLayerTiles` skips an `AutoTile` cell, which has no single source rectangle, and warns once for the component (`_warnedDynamicSortAutoTile`).
 
 ## Data flows
 
@@ -194,7 +194,7 @@ At run time the loaders (`AssetLoader<TileMapData>`, `AssetLoader<TileSetData>`)
 
 - Load: `Validate` throws `InvalidOperationException` with the layer or tileset index (sizes, counts, source index); `TileSetData.Load` throws a generic exception for an unknown tile type and the dictionary exception for a duplicate id, without the tileset name; an `AutoTileData` with more than six locations throws `IndexOutOfRangeException` (D12).
 - Initialisation: unknown tile id in a layer, `InvalidOperationException` with the layer and cell; different tile sizes, `NotSupportedException`; no tileset, `InvalidOperationException`.
-- Draw: once-per-component warnings (`_loggedMissingStaticBatchResources`, `_loggedStaticBatchDrawRefused`) when a chunk batch cannot be drawn; once-per-layer warning for the rotated dynamic-sort case; `depth.*` parse warnings at load with the layer name; D3 throws every frame.
+- Draw: once-per-component warnings (`_loggedMissingStaticBatchResources`, `_loggedStaticBatchDrawRefused`) when a chunk batch cannot be drawn; once-per-layer warning for the rotated dynamic-sort case; `depth.*` parse warnings at load with the layer name; once-per-component warning for an auto tile in a dynamically sorted layer.
 - Runtime API: `EnsureTileMapLoaded` and `EnsureValidTileReference` throw `InvalidOperationException` and `ArgumentException`.
 - Import: `NotSupportedException` for unsupported formats, `InvalidDataException` for broken data, `FileNotFoundException` for a missing sheet image; skipped content goes to `Warnings`, except group layers and image layers, which are dropped silently (D14).
 - D13, corrected by D21 ([the review](../audits/retrodoc-review-tilemaps.md)): `ChunkTileSize` accepts any positive value while the chunk indices are 16 bits. A chunk of N x N cells of one tileset has 4 N² vertices; at 128 cells per side the highest index is 65 535, which fits if the indices are read as unsigned, and above 128 cells per side the indices overflow. That reading by MonoGame and the GPU is a hypothesis, not checked in the repository.
@@ -212,12 +212,12 @@ At run time the loaders (`AssetLoader<TileMapData>`, `AssetLoader<TileSetData>`)
 
 ## Performance constraints
 
-- Hot paths: `DrawTileMap`, `DrawDynamicSortedLayerTiles`, `DrawSortedOverlayTiles`, `TryDrawStaticChunkBatch`, `Update`. The review read them for allocation and found none per frame (explicit `for` loops, struct keys, warnings logged once), except the exception of D3. The frustum and its corners are cached (`_cullingFrustum`, `_frustumCorners`).
+- Hot paths: `DrawTileMap`, `DrawDynamicSortedLayerTiles`, `DrawSortedOverlayTiles`, `TryDrawStaticChunkBatch`, `Update`. The review read them for allocation and found none per frame (explicit `for` loops, struct keys, warnings logged once). The frustum and its corners are cached (`_cullingFrustum`, `_frustumCorners`).
 - Static tiles cost one draw per batch and nothing per tile; dynamic tiles cost one sprite submission each, every frame; an `AutoTile` submits up to four.
 - A change rebuilds the static buffers of up to four chunks (visual dirty flag), and the bodies of one chunk. Collision rebuilds recreate all the chunk's bodies, not only the changed cell.
 - Culling is by cell range for the axis-aligned path and by chunk bounding box for the rotated path; the plane-slab clipping has a conservative fallback to the full range when the frustum is unbounded.
 - `TileMapSurfaceComponent` repaints a static map only when `TileRevision` changed; a map with animated tiles repaints each frame.
-- Rule of `AGENTS.md` 9.3 that the code breaks in these paths: D3 (an exception at every draw). `Update` and the draw loops use `for` over `List<T>` by index.
+- `Update` and the draw loops use `for` over `List<T>` by index.
 
 ## Patterns in use
 

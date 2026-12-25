@@ -307,6 +307,35 @@ public class TileMapComponentDynamicSortedLayerTests
     /// the production loader hands the component. A real <see cref="SpriteRendererComponent"/> is wired
     /// so the keyed submissions the new draw path makes can be inspected.
     /// </summary>
+    [Fact]
+    public void DynamicSortLayer_WithAnAutoTile_DrawsTheOtherTiles_AndWarnsOnce()
+    {
+        var (component, _, _, spriteRendererComponent) = CreateComponent(
+            translationZ: 0f,
+            customProperties: new JObject { ["depth.ySort"] = "true" });
+        var autoTile = new AutoTile(
+            (Texture2D)RuntimeHelpers.GetUninitializedObject(typeof(Texture2D)), new AutoTileData());
+        GetLayers(component)[0].Tiles[0] = autoTile;
+        var logger = new CapturingLogger();
+        Logs.AddLogger(logger);
+
+        const int draws = 10;
+        try
+        {
+            for (var draw = 0; draw < draws; draw++)
+            {
+                component.Draw(0f);
+            }
+        }
+        finally
+        {
+            Logs.Close();
+        }
+
+        Assert.Equal(draws * (MapSize * MapSize - 1), GetSpriteDatas(spriteRendererComponent).Count);
+        Assert.Single(logger.Warnings, w => w.Contains("auto tile", StringComparison.Ordinal));
+    }
+
     private static (TileMapComponent Component, World World, List<RecordingTile> Tiles, SpriteRendererComponent SpriteRendererComponent) CreateComponent(
         float translationZ,
         JObject customProperties,
