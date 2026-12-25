@@ -237,6 +237,12 @@ public sealed class EditorRemoteEditCommandsTests : IDisposable
         Ok(Call("property.set", new { entity_id = id, component_id = cid, property = "Tint", value = new[] { 10, 20, 30 } }));
         Ok(Call("property.set", new { entity_id = id, component_id = cid, property = "Mode", value = "Fast" }));
         Ok(Call("property.set", new { entity_id = id, component_id = cid, property = "Label", value = "hello" }));
+        Ok(Call("property.set", new { entity_id = id, component_id = cid, property = "Pivot", value = new[] { 4, 5 } }));
+
+        Assert.Equal(new Vector2(4, 5), component.Pivot);
+        Assert.Equal(new[] { 4f, 5f }, Assert.IsType<float[]>(EditorRemoteWorldModel.ToJsonValue(component.Pivot)));
+        Ok(Call("history.undo"));
+        Assert.Equal(Vector2.Zero, component.Pivot);
 
         Assert.Equal(4.5f, component.Speed);
         Assert.Equal(new Vector3(1, 2, 3), component.Offset);
@@ -264,6 +270,8 @@ public sealed class EditorRemoteEditCommandsTests : IDisposable
     [InlineData("Mode", "\"1\"")]
     [InlineData("Mode", "1")]
     [InlineData("Offset", "[1, 2]")]
+    [InlineData("Pivot", "[1, 2, 3]")]
+    [InlineData("Pivot", "1")]
     [InlineData("Tint", "[1, 2, 300]")]
     [InlineData("Label", "12")]
     public void PropertySet_RejectsWhatTheInspectorWouldNotDo(string property, string valueJson)
@@ -442,6 +450,8 @@ public sealed class EditorRemoteEditCommandsTests : IDisposable
         public float Speed { get; set; }
 
         public Vector3 Offset { get; set; }
+
+        public Vector2 Pivot { get; set; }
 
         public Color Tint { get; set; }
 

@@ -1,7 +1,7 @@
 # AI navigation and steering
 
 > **Status:** Partial
-> **Verified against:** `b26a2a1c8`
+> **Verified against:** `b26a2a1c8`; the fields of the navigation and steering components against `47f7e5677` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How to send a character along a path found on a navigation grid: the grid, the grid pathfinder, the navigation agent and its driver, the cutscene `NavigateTo` action. The steering code is driven by the world's motion system and steering index, but no engine, demo or sample code creates a steering agent or registers a behaviour on one. The page says so and does not teach it.
 > **Code:** `CasaEngine/Framework/AI/Navigation/` (`NavigationGrid2D`, `NavigationGridCell`, `NavigationLayerMask`, `NavigationQuery`, `NavigationAgentSettings`, `NavigationPath`, `GridPathfinder2D`, `NavigationAgentComponent`, `CharacterControllerNavigationDriverComponent`, `NavigationDebugDraw2D`, `NavigationDebugDraw3D`, `NavigationDebugDrawBudget`), `CasaEngine/Framework/Scene/CharacterMotion/CharacterMotionSystem.cs`, `CasaEngine/Framework/Cutscenes/CutsceneActionCoroutineFactory.cs` (`TryStartNavigateTo`), `CasaEngine.Demos/Demos/CutsceneNavigateToDemo.cs`
@@ -154,7 +154,7 @@ To follow a list of points or an entity without a grid, call `SetPath`, `MoveTo`
 
 ## Editor integration
 
-There is no navigation tool, panel or asset type in the editor: no file of `CasaEngine.Editor` or `CasaEngine.EditorServices` names a navigation or steering type (`rg` on the names of the system). The generic add-component list offers every `EntityComponent` that has a parameterless constructor and is not marked `[Browsable(false)]` (`EntityDetailsPanel.BuildAddableComponentTypes`), and none of the navigation or steering components is marked; so they appear in it. What they keep when the world is saved is in [Limitations](#limitations). This was read in the code; the editor was not opened for this page.
+There is no navigation tool, panel or asset type in the editor. The inspector has its own section builders for the Steering Agent and the Navigation Agent, which show their settings and path query; the other navigation and steering components use the generic section ([editor inspector](../editor/editor-inspector.md)). The generic add-component list offers every `EntityComponent` that has a parameterless constructor and is not marked `[Browsable(false)]` (`EntityDetailsPanel.BuildAddableComponentTypes`), and none of the navigation or steering components is marked; so they appear in it. What they keep when the world is saved is in [Limitations](#limitations). This was read in the code; the editor was not opened for this page.
 
 ## Constraints
 
@@ -178,7 +178,7 @@ The defects below come from [the review](../audits/retrodoc-review-ai-navigation
 - **A `NavigateTo` failure is not logged (D6 of [the cutscene review](../audits/retrodoc-review-cutscenes.md)).** See [cutscenes.md](cutscenes.md).
 - **Steering and navigation use different axes (D18, open question).** Steering works in X/Y, navigation in X/Z; the two cannot be mixed on one entity without conversion, and how the controller reads a steering intent in a world with Y up was not checked. See [the architecture page](../architecture/ai-navigation.md).
 - **A grid built from a tile map is always at the world origin (D30, open question).** `NavigationGrid2D.TryCreateFromTileMap` (both overloads) takes no origin and does not read the position of the map; the grid is created with `Origin` at `Vector3.Zero`, which has no setter, and map row `y` becomes world Z. A map placed elsewhere than (0, 0, 0) gives paths that are shifted. `cellSize` is free and is not compared with the tile size. Only tests call the method (`NavigationGrid2DTests`). Whether the grid should follow the map was not decided. See [the review](../audits/retrodoc-review-ai-navigation.md).
-- **Not checked.** A grid built from a tile map in a running game; the inspector's handling of these components; any run of the steering code.
+- **Not checked.** A grid built from a tile map in a running game; the inspector of these components on screen; any run of the steering code.
 
 ### Code that has no caller
 
