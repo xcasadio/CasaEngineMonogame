@@ -1,7 +1,7 @@
 # Content Browser
 
 > **Status:** Implemented
-> **Verified against:** `463c8f54e`; right-click in Details view and a failed move or copy against `e249e3dc2 + this change`
+> **Verified against:** `463c8f54e`; right-click in Details view and a failed move or copy and Delete on the root against `e249e3dc2 + this change`
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** The Content Browser panel: a folder tree and a grid or details list of the project files, search, the file and folder menus, file operations that the editor can undo, thumbnails, drag and drop out of the panel, and what opening a file does.
 > **Code:** `CasaEngine.Editor/Controls/ContentBrowserPanel.cs`, `CasaEngine.Editor/ContentBrowser/` (`ContentBrowserConfig`, `ContentBrowserItemQuery`, `ContentItemDisplay`, `Controls/ContentContextMenu`, `Controls/InlineRenameOverlay`, `Models/ContentItem`, `Services/FileOperationService`, `Services/ContentBrowserTrashService`, `Services/RestoredScreenReferences`, `Services/ThumbnailCache`, `Services/SpriteSceneThumbnailRenderer`, `Services/ParticleSceneThumbnailRenderer`, `Views/GridView`, `Views/DetailView`), `CasaEngine.Editor/Controls/AssetPreviewPanel.cs`, `CasaEngine.Editor/GameEditor.cs` (`GetOrCreateContentBrowserContent`, `OnContentBrowserFileOpened`, `TryOpenEditorAsset`, `TryOpenAssetPreview`)
@@ -204,7 +204,7 @@ Not applicable: the panel edits files and folders, not properties. The name in t
 |---|---|---|---|
 | Enter | Tree | Shows the selected folder. | `ContentBrowserPanel.OnTreeViewKeyPressed` |
 | F2 | Tree | Renames the selected folder. | same |
-| Delete | Tree | Asks to delete the selected folder. | same |
+| Delete | Tree | Asks to delete the selected folder; does nothing on the root folder. | same |
 | Backspace | Tree | Goes to the parent folder. | same |
 | Enter | List | A folder: goes into it. A file: opens it. | `ContentBrowserPanel.OnAssetListKeyPressed` |
 | F2 | List | Renames the first selected item. | same |
@@ -251,7 +251,6 @@ These are defects of the code as read, described in the review [retrodoc-review-
 - A reference written as a path, such as the pages of a bitmap font, does not follow a rename or a move, and a duplicate gets a new catalog id while its content is not rewritten ([D18](../audits/retrodoc-review-content-browser.md)). A catalog entry written with `/` instead of `\` may escape the delete and move tracking ([D17](../audits/retrodoc-review-content-browser.md)).
 - The editor trash is never emptied ([D8](../audits/retrodoc-review-content-browser.md)). The search lists the files of the trash and of `.casaeditor`, which can then be opened, renamed or moved ([D7](../audits/retrodoc-review-content-browser.md)). The trash was seen at `.editor-trash/content-browser/<id>/<folder>/` in the copy.
 - Errors are swallowed in places: an unreadable image gives no thumbnail and no log, **Show in Explorer** failing and a rename with no anchor write only a debug trace, and a protected folder is skipped by the scan without a word ([D9](../audits/retrodoc-review-content-browser.md)).
-- Pressing Delete in the tree with the root folder selected has no guard in the code (the tree menu hides **Delete** for the root, the key does not) ([D21](../audits/retrodoc-review-content-browser.md)). The question "Delete '<project folder>'?" is asked; after Yes every thumbnail of the project is released, then the code tries to move the project folder into its own trash, `<project>/.editor-trash/content-browser/<id>/`, reports "Cannot move items to the editor trash." on failure, and leaves an empty `<id>` folder; nothing enters the history. That the file system refuses the move, and that the message box appears, are the hypotheses of D21 and were not tried.
 
 ### Menus, selection and keys
 

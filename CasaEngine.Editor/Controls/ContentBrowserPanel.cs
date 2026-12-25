@@ -1086,6 +1086,12 @@ public class ContentBrowserPanel
 
     private void OnDeleteItemRequested(ContentItem item)
     {
+        //  The root has no parent: it is the project folder itself, which the menu does not offer to delete either
+        if (item.Parent == null)
+        {
+            return;
+        }
+
         _messageBoxes.AskYesNo("Content Browser", $"Delete '{item.Name}'?", confirmed =>
         {
             if (confirmed)
