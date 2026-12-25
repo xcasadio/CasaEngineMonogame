@@ -470,6 +470,9 @@ public sealed class FileOperationService : IDisposable
             snapshotBefore = CaptureDirectorySnapshot(targetDirectory.FullPath);
             bool assetCatalogChanged = false;
             var reused = new List<string>();
+            var refused = new List<string>();
+            var stuck = new List<string>();
+            var modified = new List<string>();
             using (SuspendWatcherNotifications())
             {
                 foreach (string externalPath in externalPaths)
@@ -499,7 +502,16 @@ public sealed class FileOperationService : IDisposable
 
                         string destinationFile = GetUniqueDestinationPath(targetDirectory.FullPath, Path.GetFileName(externalPath), false);
                         EditorCreatedPaths.Write(destinationFile, () => File.Copy(externalPath, destinationFile));
-                        assetCatalogChanged |= EditorAssetImportService.ImportFile(externalPath, destinationFile);
+                        bool added = EditorAssetImportService.ImportFile(externalPath, destinationFile);
+                        if (EditorAssetImportService.LastModelImportRefusal is { } refusal)
+                        {
+                            // Nothing was imported from it: the copy and its entry go, the source stays where it is.
+                            refused.Add(refusal);
+                            DiscardRefused(created, destinationFile, added, stuck, modified);
+                            continue;
+                        }
+
+                        assetCatalogChanged |= added;
                         ReportTiledMapImportWarnings(EditorAssetImportService.LastTiledMapImportResult);
                     }
                 }
@@ -516,6 +528,11 @@ public sealed class FileOperationService : IDisposable
                 WarningOccurred?.Invoke($"Identical image already imported, reused:\n{string.Join("\n", reused)}");
             }
 
+            if (refused.Count > 0)
+            {
+                ReportError(DescribeRollback(string.Join("\n", refused), stuck, modified), null);
+            }
+
             return true;
         }
         catch (Exception ex)
@@ -530,6 +547,32 @@ public sealed class FileOperationService : IDisposable
             ReportError(DescribeRollback($"Cannot import into '{targetDirectory.Name}'.", stuck, modified), ex);
             RefreshRootModel();
             return false;
+        }
+    }
+
+    // The copy of a file whose import was refused, and the catalog entry the refused import added for it.
+    private void DiscardRefused(EditorCreatedPaths created, string copiedFile, bool entryAdded,
+        List<string> stuck, List<string> modified)
+    {
+        if (!created.IsUnchanged(copiedFile))
+        {
+            modified.Add(copiedFile);
+            return;
+        }
+
+        try
+        {
+            DiscardFile(copiedFile);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            stuck.Add($"'{copiedFile}': {ex.Message}");
+            return;
+        }
+
+        if (entryAdded && AssetCatalog.GetByFileName(GetRelativeProjectPath(copiedFile)) is { } entry)
+        {
+            EditorAssetCatalogService.TryRemoveEntry(entry.Id, out _);
         }
     }
 

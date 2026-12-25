@@ -23,6 +23,13 @@ public static class EditorAssetImportService
 {
     public static TiledMapImportResult? LastTiledMapImportResult { get; private set; }
 
+    /// <summary>
+    /// Why the last <see cref="ImportFile(string, string, ILegacyMaterialImportProfile?, EditorAssetImportOptions)"/> imported nothing
+    /// from a <c>.gltf</c> whose buffers or images are missing or truncated; null otherwise. The caller that copied the file into the
+    /// project takes that copy back.
+    /// </summary>
+    public static string? LastModelImportRefusal { get; private set; }
+
     public static bool ImportFile(
         string sourceFilePath,
         string destinationFilePath,
@@ -45,6 +52,7 @@ public static class EditorAssetImportService
 
         bool catalogChanged = EnsureFileAssetRegistered(destinationFilePath);
         LastTiledMapImportResult = null;
+        LastModelImportRefusal = null;
 
         if (TiledMapImporter.IsMapFileSupported(sourceFilePath))
         {
@@ -64,6 +72,13 @@ public static class EditorAssetImportService
         {
             if (riggedModel == null)
             {
+                List<string> broken = GltfExternalFiles.FindBroken(sourceFilePath);
+                if (broken.Count > 0)
+                {
+                    LastModelImportRefusal = $"'{Path.GetFileName(sourceFilePath)}' is not imported: {string.Join(", ", broken)}.";
+                    Logs.WriteError(LastModelImportRefusal);
+                }
+
                 return catalogChanged;
             }
 
