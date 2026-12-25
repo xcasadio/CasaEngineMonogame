@@ -45,6 +45,12 @@ public sealed class GameplayExecutionPolicy
     public bool PropagatesDrawExceptions { get; init; }
 
     /// <summary>
+    /// True when a script that throws in its draw is put aside and the rest of the world is drawn (ADR-0516). Set by the
+    /// policies of a world the editor shows without playing it.
+    /// </summary>
+    internal bool IsolatesScriptDrawErrors { get; init; }
+
+    /// <summary>
     /// True when the user interface of the game opens although something else manages the views
     /// (<see cref="UseExternalViewManagement"/>): the first screen of the project, the screens and the videos of the cutscenes,
     /// and the UI input mapping of the project. Only <see cref="GameplayExecutionPolicies.EditorFullGame"/> sets it; a game that
@@ -84,6 +90,7 @@ public static class GameplayExecutionPolicies
         UpdatePhysicsEngine = false,
         RaiseGameplayNotifications = true,
         ThrowOnScriptTypeResolution = false,
+        IsolatesScriptDrawErrors = true,
     };
 
     /// <summary>
@@ -108,6 +115,7 @@ public static class GameplayExecutionPolicies
         UpdatePhysicsEngine = false,
         RaiseGameplayNotifications = false,
         ThrowOnScriptTypeResolution = false,
+        IsolatesScriptDrawErrors = true,
     };
 
     public static GameplayExecutionPolicy EditorSimulation { get; } = new()
