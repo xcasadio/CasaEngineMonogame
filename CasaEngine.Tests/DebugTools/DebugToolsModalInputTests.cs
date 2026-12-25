@@ -1,4 +1,6 @@
+using CasaEngine.Engine.Input;
 using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Gameplay;
 using CasaEngine.Framework.DebugTools;
 using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Rendering;
@@ -9,6 +11,7 @@ using CasaEngine.Tests.UI;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using Xunit;
+using ButtonState = Microsoft.Xna.Framework.Input.ButtonState;
 
 namespace CasaEngine.Tests.DebugTools;
 
@@ -30,7 +33,7 @@ public class DebugToolsModalInputTests
     /// <summary>A game run alone, its whole input update, with a modal screen on its only view.</summary>
     private sealed class Scene
     {
-        public Scene()
+        public Scene(bool modal = true)
         {
             Rig = new HeadlessGameRig(GameplayExecutionPolicies.Runtime);
             Input = new InputComponent(Game);
@@ -46,7 +49,7 @@ public class DebugToolsModalInputTests
             Game.DebugTools.IsEnabled = true;
             Game.CreateDebugMenuHost = () => Host = new DebugToolsMenuTests.Host();
 
-            View.UIView = new FirstScreenTests.StubUIViewRuntime { IsModal = true };
+            View.UIView = new FirstScreenTests.StubUIViewRuntime { IsModal = modal };
         }
 
         public HeadlessGameRig Rig { get; }
@@ -136,6 +139,65 @@ public class DebugToolsModalInputTests
 
         Assert.True(Vector3.Distance(start, scene.Game.DebugTools.Read(Tool(scene, "camera.position")).AsVector()) > 0f);
     }
+
+    /// <summary>A game run alone, no modal screen: its player reads its actions from the input component.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheActionsOfThePlayer_DoNotFire_WhileTheMenuOrTheFreeCameraHoldsTheDevices(bool freeCamera)
+    {
+        var scene = new Scene(modal: false);
+        scene.Input.InputMappingManager.AddInputMapping(Action("Jump", new KeyButton(Keys.Space)));
+        scene.Input.InputMappingManager.AddInputMapping(Action("Fire", new KeyButton(MouseButtons.LeftButton)));
+        var player = new PlayerInput(new PlayerController(), scene.Input);
+
+        var at = new Point(5, 5);
+        Devices(scene, at, held: true);
+        Assert.True(player.GetButtonState("Jump").IsKeyPressed);
+        Assert.True(player.GetButtonState("Fire").IsKeyPressed);
+        Devices(scene, at, held: false);
+
+        if (freeCamera)
+        {
+            Assert.True(scene.Game.DebugTools.TrySet(Tool(scene, "camera.free"), DebugToolValue.Toggle(true)).Succeeded);
+            scene.Frame();
+        }
+        else
+        {
+            scene.Press(Keys.F10);
+            Assert.True(scene.Game.IsDebugMenuOpen);
+
+            // Beside the menu the mouse stays with the game; the keyboard is the menu's.
+            Devices(scene, at, held: true);
+            Assert.False(player.GetButtonState("Jump").IsKeyPressed);
+            Assert.True(player.GetButtonState("Fire").IsKeyPressed);
+            Devices(scene, at, held: false);
+
+            var menu = scene.Host!.Desktop.Windows[0];
+            at = new Point(menu.Left + 30, menu.Top + 30);
+            Devices(scene, at, held: false);
+        }
+
+        Devices(scene, at, held: true);
+
+        Assert.False(player.GetButtonState("Jump").IsKeyPressed);
+        Assert.False(player.GetButtonState("Fire").IsKeyPressed);
+    }
+
+    private static void Devices(Scene scene, Point at, bool held)
+    {
+        scene.Window.Down = held ? [Keys.Space] : [];
+        scene.Window.Mouse = Mouse(at.X, at.Y, left: held);
+        scene.Frame();
+    }
+
+    private static InputMapping Action(string name, KeyButton button) => new()
+    {
+        Name = name,
+        ButtonBehavior = ButtonBehaviors.DigitalInput,
+        KeyButton = button,
+        AlternativeKeyButton = new KeyButton(),
+    };
 
     private static DebugTool Tool(Scene scene, string id)
     {
