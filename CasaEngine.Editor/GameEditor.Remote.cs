@@ -5,6 +5,7 @@ using CasaEngine.Editor.History;
 using CasaEngine.Editor.ViewportHandles;
 using CasaEngine.Editor.Workspaces;
 using CasaEngine.Framework.Application;
+using CasaEngine.Remote;
 using CasaEngine.Framework.Assets;
 using System.IO;
 using CasaEngine.Core.Logging;
@@ -91,6 +92,7 @@ public partial class GameEditor
                 SaveDesktopAsPng(request.Path, FileMode.CreateNew, out width, out height);
             }
 
+            CaptureCard.Write(request.Path, GraphicsDevice);
             request.Result = new RemoteCaptureResult { Succeeded = true, Width = width, Height = height };
         }
         catch (Exception ex)

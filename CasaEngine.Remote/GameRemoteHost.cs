@@ -29,6 +29,8 @@ internal sealed class GameRemoteHost : IDebugRemoteHost, IDisposable
             discoveryDirectory);
         RemoteDebugCommands.Register(Access.Registry, this);
         RemoteGameCommands.Register(Access.Registry, this);
+        RemoteCompareCommands.Register(
+            Access.Registry, () => DebugOutputFolder.NewFile(_pictureDirectory, "difference", DateTime.Now, ".png") + ".png");
     }
 
     public RemoteAccess Access { get; }

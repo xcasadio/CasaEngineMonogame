@@ -191,6 +191,7 @@ internal sealed class EditorRemoteControl : IDisposable
         EditorRemoteEditCommands.Register(Registry, host);
         EditorRemoteViewCommands.Register(Registry, host, NewCapturePath);
         RemoteDebugCommands.Register(Registry, host);
+        RemoteCompareCommands.Register(Registry, NewCapturePath);
         EditorRemoteAssetCommands.Register(Registry, host);
         EditorRemoteMaterialCommands.Register(Registry, host);
         EditorRemoteParticleCommands.Register(Registry, host);
@@ -225,6 +226,7 @@ internal sealed class EditorRemoteControl : IDisposable
         {
             try
             {
+                File.Delete(CaptureCard.PathOf(_capturePaths[i]));
                 if (File.Exists(_capturePaths[i]))
                 {
                     File.Delete(_capturePaths[i]);

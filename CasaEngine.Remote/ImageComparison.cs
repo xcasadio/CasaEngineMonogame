@@ -1,6 +1,6 @@
 using Microsoft.Xna.Framework;
 
-namespace CasaEngine.Framework.DebugTools.Internal;
+namespace CasaEngine.Remote;
 
 /// <summary>How two pictures of the same size differ.</summary>
 /// <param name="DifferentPixels">Pixels with a channel that differs by more than the tolerance.</param>

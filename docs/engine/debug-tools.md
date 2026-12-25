@@ -4,7 +4,7 @@
 > **Verified against:** `6a99fc656`; a game driven from outside against `ff657028c` + this change
 > **Verification:** code, build, tests, demo
 > **Summary:** The debug tool registry of a game: what a tool is, how a game adds its own, and how a build leaves the tools out. Built-in tools for the physics volumes, time, measures and the free camera, and an in-game menu; the same content in a panel of the editor, and remote commands of the editor and of a game run alone.
-> **Code:** `CasaEngine/Framework/DebugTools/` (`DebugToolRegistry`, `DebugTool` and its six kinds), `CasaEngine/Framework/Application/CasaEngineGame.DebugTools.cs`, `CasaEngine/Framework/DebugTools/Internal/FreeCamera.cs`, `CasaEngine/Framework/DebugTools/Internal/DebugToolsMenu.cs`, `CasaEngine/Framework/DebugTools/Internal/DebugToolsPanel.cs`, `CasaEngine.Launcher/Program.cs`, `CasaEngine.Remote/GameRemoteHost.cs`, `CasaEngine.Remote/GamePicture.cs`, `CasaEngine.Remote/DebugLogBuffer.cs`, `Directory.Build.props`, `Tools/publish-launcher.sh`
+> **Code:** `CasaEngine/Framework/DebugTools/` (`DebugToolRegistry`, `DebugTool` and its six kinds), `CasaEngine/Framework/Application/CasaEngineGame.DebugTools.cs`, `CasaEngine/Framework/DebugTools/Internal/FreeCamera.cs`, `CasaEngine/Framework/DebugTools/Internal/DebugToolsMenu.cs`, `CasaEngine/Framework/DebugTools/Internal/DebugToolsPanel.cs`, `CasaEngine.Launcher/Program.cs`, `CasaEngine.Remote/GameRemoteHost.cs`, `CasaEngine.Remote/GamePicture.cs`, `CasaEngine.Remote/RemoteCompareCommands.cs`, `CasaEngine.Remote/DebugLogBuffer.cs`, `Directory.Build.props`, `Tools/publish-launcher.sh`
 
 ## Objective
 
@@ -229,6 +229,14 @@ It also serves two commands the editor does not have under these names:
 |---|---|
 | `capture.game` | Writes the picture the game shows after its next draw to a PNG file in `%TEMP%/CasaEngine/debug-tools/`, and returns its path and size. The in-game menu, the frame curve and the inspection frame are left out; `{"tools":true}` keeps them. Through the MCP server the picture comes back as an image. |
 | `logs.read` | The log of the game since the access opened: the last 2000 lines, at most 200 per read, from a cursor (`from_sequence`, `next_sequence`); `lost` counts the lines dropped before they were read. |
+
+`capture.compare`, served by the editor too ([../editor/editor-remote-control.md](../editor/editor-remote-control.md)), compares two PNG files with a tolerance and writes where they differ: the first picture in grey, the different pixels in red. Here, a paused game with and without `perf.overlay` (`capture.game` with `tools` true for the second):
+
+![Difference picture of two captures of VideoSample: the frame curve of perf.overlay in red over the grey video frame](../images/engine/debug-tools-difference.png)
+
+```bash
+casa-editor call capture.compare '{"first":"C:/.../game-A.png","second":"C:/.../game-B.png"}' --target game
+```
 
 A picture or a log sent to an agent leaves the machine with the requests of the model.
 

@@ -50,6 +50,7 @@ internal sealed class GamePicture
             File = DebugOutputFolder.NewFile(_directory, "game", DateTime.Now, ".png") + ".png";
             using var stream = new FileStream(File, FileMode.CreateNew, FileAccess.Write, FileShare.None);
             texture.SaveAsPng(stream, width, height);
+            CaptureCard.Write(File, device);
             Width = width;
             Height = height;
         }

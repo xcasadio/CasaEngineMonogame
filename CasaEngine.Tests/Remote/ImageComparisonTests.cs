@@ -1,8 +1,8 @@
-using CasaEngine.Framework.DebugTools.Internal;
+using CasaEngine.Remote;
 using Microsoft.Xna.Framework;
 using Xunit;
 
-namespace CasaEngine.Tests.DebugTools;
+namespace CasaEngine.Tests.Remote;
 
 public class ImageComparisonTests
 {
