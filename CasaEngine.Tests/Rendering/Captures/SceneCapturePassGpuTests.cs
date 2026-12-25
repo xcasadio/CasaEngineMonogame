@@ -455,6 +455,45 @@ public sealed class SceneCapturePassGpuTests
     }
 
     [GpuFact]
+    public void AGroup_IsDrawnWithItsMembersOnly_HiddenOnesToo()
+    {
+        Run(rig =>
+        {
+            // The marker is on a parent without a model; one of its children belongs to another group, and holds a member of its own.
+            var party = new Entity { Name = "Party", RootComponent = new StaticModelSubMeshComponent() };
+            party.AddComponent(new RenderGroupComponent { Group = "party" });
+            Entity first = rig.Create("First", Color.Lime, new Vector3(-12f, 0f, 0f));
+            Entity second = rig.Create("Second", Color.Red, new Vector3(-6f, 0f, 0f));
+            Entity outsider = rig.Create("Outsider", Color.Yellow, new Vector3(6f, 0f, 0f), orientation: Quaternion.Identity);
+            outsider.AddComponent(new RenderGroupComponent { Group = "scenery" });
+            Entity guest = rig.Create("Guest", Color.Blue, new Vector3(6f, 0f, 0f), orientation: Quaternion.Identity);
+            guest.AddComponent(new RenderGroupComponent { Group = "party" });
+            Entity under = rig.Create("Under the outsider", Color.White, new Vector3(0f, 6f, 0f), orientation: Quaternion.Identity);
+            party.AddChild(first);
+            party.AddChild(second);
+            first.AddChild(outsider);
+            outsider.AddChild(guest);
+            outsider.AddChild(under);
+            rig.Scene.Harness.AddToWorld(party);
+            Entity alone = rig.Add("Alone", Color.Magenta, new Vector3(12f, 0f, 0f));
+            SceneCaptureDescription description = rig.OfGroup("party");
+
+            Color[] members = rig.CaptureColor(description);
+            Assert.All([Color.Lime, Color.Red, Color.Blue], color => Assert.Contains(color, members));
+            Assert.All([Color.Yellow, Color.White, Color.Magenta], color => Assert.DoesNotContain(color, members));
+
+            party.IsVisible = false;
+            rig.World.RuntimeSystems.RenderGroups.Hide("party");
+            Assert.Equal(members, rig.CaptureColor(description));
+
+            alone.AddComponent(new RenderGroupComponent { Group = "party" });
+            Assert.Contains(Color.Magenta, rig.CaptureColor(description));
+            alone.IsEnabled = false;
+            Assert.Equal(members, rig.CaptureColor(description));
+        });
+    }
+
+    [GpuFact]
     public void ADescendant_FollowsItsVisibilityAtTheDrawnStep()
     {
         Run(rig =>
@@ -621,6 +660,12 @@ public sealed class SceneCapturePassGpuTests
         {
             var camera = new SceneCaptureCamera(new Vector3(0f, 10f, 0f), LookDown, Size, Size, 0.1f, 50f);
             return new SceneCaptureDescription("Capture", World, targets, in camera, Size, Size, background);
+        }
+
+        public SceneCaptureDescription OfGroup(string group)
+        {
+            var camera = new SceneCaptureCamera(new Vector3(0f, 10f, 0f), LookDown, Size, Size, 0.1f, 50f);
+            return new SceneCaptureDescription("Capture", World, null, in camera, Size, Size, Color.Black, group);
         }
 
         public RenderTarget2D NewTarget(SceneCaptureDescription description, SurfaceFormat format)

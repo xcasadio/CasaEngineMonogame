@@ -6,7 +6,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Framework.Rendering.Captures;
 
 /// <summary>
-/// Takes the requested images of a scene before the views are drawn, once each, and owns the life of their targets (ADR-0413).
+/// Takes the requested images of a scene before the views are drawn, once each or at every render, and owns the life of their targets (ADR-0413).
 /// Held and served by <see cref="RenderPipeline"/>. The targets come from <see cref="RenderTargetPool.Shared"/>; a target given
 /// back and left unused is freed by the rule of the HDR targets (<see cref="HdrTargetEviction"/>), on counters of its own.
 /// </summary>
@@ -37,7 +37,7 @@ internal sealed class SceneCaptureService : IDisposable
         _pass = pass;
     }
 
-    /// <summary>Number of images taken since the start, retaken ones included.</summary>
+    /// <summary>Number of images drawn since the start, the ones drawn again included.</summary>
     internal int TakenCount { get; private set; }
 
     /// <summary>Number of unused targets disposed since the start.</summary>
@@ -49,7 +49,8 @@ internal sealed class SceneCaptureService : IDisposable
     /// </summary>
     /// <param name="isDue">
     /// Asked at every render while the image waits, inside the render scope: false makes it wait more. The requester uses it to have
-    /// the image taken in the render that first draws the step it belongs to. Null: due at once.
+    /// the image taken in the render that first draws the step it belongs to, and to move <see cref="SceneCapture.Camera"/>. An image
+    /// drawn at every render goes on asking: false then leaves it as it is, for this render. Null: always due.
     /// </param>
     public SceneCapture Request(SceneCaptureDescription description, Func<bool> isDue = null)
     {
@@ -112,25 +113,51 @@ internal sealed class SceneCaptureService : IDisposable
         }
 
         // A world that sleeps has no active entity (ADR-0259): its image waits for it to wake, and an image already taken stays.
-        if (capture.State == SceneCaptureState.Waiting
+        bool isUpdate = capture.State == SceneCaptureState.Taken && capture.Description.UpdatesEveryRender;
+        if ((capture.State == SceneCaptureState.Waiting || isUpdate)
             && !capture.Description.World.IsAsleep
             && FindSourceView(views, capture.Description.World) is { } source
-            && (!capture.Description.Camera.UsesView || redrawnViews.Contains(source))
+            && IsShownNow(capture.Description, source, redrawnViews)
             && IsDue(capture))
         {
             Take(capture, source, linearViews, ibl);
         }
     }
 
+    // An image drawn at every render is not drawn for a world that no view draws now.
+    private static bool IsShownNow(SceneCaptureDescription description, RenderView source, List<RenderView> redrawnViews)
+    {
+        if (description.Camera.UsesView)
+        {
+            return redrawnViews.Contains(source);
+        }
+
+        if (!description.UpdatesEveryRender)
+        {
+            return true;
+        }
+
+        for (int i = 0; i < redrawnViews.Count; i++)
+        {
+            if (ReferenceEquals(redrawnViews[i].World, description.World))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     // The requester is code of its own: its failure gives up its image and nothing else. It may also give the image back.
-    private static bool IsDue(SceneCapture capture)
+    private bool IsDue(SceneCapture capture)
     {
         try
         {
-            return capture.IsDue && capture.State == SceneCaptureState.Waiting;
+            return capture.IsDue && capture.State != SceneCaptureState.Released;
         }
         catch (Exception exception)
         {
+            ReleaseTarget(capture);
             Fail(capture);
             Logs.WriteError($"[SceneCapture] The image '{capture.Description.Name}' is not taken nor shown: whoever requested it failed. {exception}");
             return false;
@@ -206,8 +233,17 @@ internal sealed class SceneCaptureService : IDisposable
     private void Take(SceneCapture capture, RenderView source, bool linearViews, IblCache ibl)
     {
         SceneCaptureDescription description = capture.Description;
-        if (!HasTargetInWorld(description))
+        if (description.Group != null)
         {
+            if (!capture.WarnedEmptyGroup && !description.World.RuntimeSystems.RenderGroups.HasMembers(description.Group))
+            {
+                capture.WarnedEmptyGroup = true;
+                Logs.WriteWarning($"[SceneCapture] The image '{description.Name}' is empty: no entity is in the render group '{description.Group}'.");
+            }
+        }
+        else if (!HasTargetInWorld(description))
+        {
+            ReleaseTarget(capture);
             Fail(capture);
             Logs.WriteWarning($"[SceneCapture] The image '{description.Name}' is not taken nor shown: none of its entities is in the world any more.");
             return;
@@ -219,11 +255,17 @@ internal sealed class SceneCaptureService : IDisposable
             // The frame of the view as it is drawn next, not the position of its camera component: what moves the picture of the
             // view alone moves the image with it.
             ResolvedEnvironmentSettings environment = EnvironmentResolver.Resolve(source);
-            if (capture.Shot == null)
+            if (capture.Shot == null || description.UpdatesEveryRender)
             {
                 RenderFrame frame = RenderFrameFactory.From(source.Camera, source.Surface.ViewportRect, in environment);
-                if (!description.Camera.TryCreateShot(in frame, out SceneCaptureShot created))
+                if (!capture.Camera.TryCreateShot(in frame, out SceneCaptureShot created))
                 {
+                    if (description.UpdatesEveryRender)
+                    {
+                        Suspend(capture);
+                        return;
+                    }
+
                     Fail(capture);
                     Logs.WriteWarning($"[SceneCapture] The image '{description.Name}' is not taken nor shown: its anchor is not between the near and far planes of the view.");
                     return;
@@ -238,7 +280,7 @@ internal sealed class SceneCaptureService : IDisposable
             }
             else
             {
-                capture.Target = AcquireTarget(description, DepthFormat.Depth24, ref linear);
+                KeepOrAcquireTarget(capture, DepthFormat.Depth24, ref linear);
                 _pass.Render(description, capture.Shot.Value, environment, capture.Target, linear, ibl);
             }
         }
@@ -258,6 +300,17 @@ internal sealed class SceneCaptureService : IDisposable
         capture.IsLinear = linear;
         capture.State = SceneCaptureState.Taken;
         TakenCount++;
+    }
+
+    // Its rectangle left the depths of the view: it is not shown until it comes back. The target waits for it.
+    private static void Suspend(SceneCapture capture)
+    {
+        capture.State = SceneCaptureState.Waiting;
+        if (!capture.WarnedOutOfView)
+        {
+            capture.WarnedOutOfView = true;
+            Logs.WriteWarning($"[SceneCapture] The image '{capture.Description.Name}' is not shown while its anchor is not between the near and far planes of the view.");
+        }
     }
 
     // An entity that is only disabled is still there: it gives an empty image, as in the views.
@@ -285,7 +338,7 @@ internal sealed class SceneCaptureService : IDisposable
         {
             onBlack = AcquireTarget(description, DepthFormat.Depth24, ref linear);
             onWhite = AcquireTarget(description, DepthFormat.Depth24, ref linear);
-            capture.Target = AcquireTarget(description, DepthFormat.None, ref linear);
+            KeepOrAcquireTarget(capture, DepthFormat.None, ref linear);
             _pass.RenderTransparent(description, capture.Shot.Value, environment, onBlack, onWhite, capture.Target, linear, ibl);
         }
         finally
@@ -293,6 +346,20 @@ internal sealed class SceneCaptureService : IDisposable
             ReleaseTarget(onBlack);
             ReleaseTarget(onWhite);
         }
+    }
+
+    // An image drawn at every render keeps its target from one to the next, as long as the format of the image is the same.
+    private void KeepOrAcquireTarget(SceneCapture capture, DepthFormat depth, ref bool linear)
+    {
+        SurfaceFormat format = linear ? _linearFormat : SurfaceFormat.Color;
+        if (capture.Target is { IsDisposed: false } target && target.Format == format)
+        {
+            linear = format != SurfaceFormat.Color;
+            return;
+        }
+
+        ReleaseTarget(capture);
+        capture.Target = AcquireTarget(capture.Description, depth, ref linear);
     }
 
     private RenderTarget2D AcquireTarget(SceneCaptureDescription description, DepthFormat depth, ref bool linear)
@@ -320,10 +387,16 @@ internal sealed class SceneCaptureService : IDisposable
     private bool IsContentLost(RenderTarget2D target)
         => target.IsDisposed || target.IsContentLost || (ContentLostProbe?.Invoke(target) ?? false);
 
-    // Taken again once, in the state of the moment; one warning per image.
+    // Taken again once, in the state of the moment; one warning per image. An image drawn at every render is simply drawn again.
     private void OnContentLost(SceneCapture capture)
     {
         ReleaseTarget(capture);
+        if (capture.Description.UpdatesEveryRender)
+        {
+            capture.State = SceneCaptureState.Waiting;
+            return;
+        }
+
         if (capture.WasLost)
         {
             capture.State = SceneCaptureState.Lost;

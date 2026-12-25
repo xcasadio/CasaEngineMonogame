@@ -234,9 +234,7 @@ public sealed class RenderGroupSystem
 
         for (int index = 0; index < _markers.Count; index++)
         {
-            RenderGroupComponent marker = _markers[index];
-            if (string.Equals(marker.Group, group, StringComparison.Ordinal)
-                && ReferenceEquals(_markerByEntity.GetValueOrDefault(marker.Owner), marker))
+            if (IsMarkerOf(_markers[index], group))
             {
                 return true;
             }
@@ -244,6 +242,10 @@ public sealed class RenderGroupSystem
 
         return false;
     }
+
+    /// <summary>True when <paramref name="marker"/> is the one that counts on its entity and names <paramref name="group"/>.</summary>
+    internal bool IsMarkerOf(RenderGroupComponent marker, string group)
+        => string.Equals(marker.Group, group, StringComparison.Ordinal) && ReferenceEquals(_markerByEntity.GetValueOrDefault(marker.Owner), marker);
 
     /// <summary>
     /// The tint to draw the models of <paramref name="entity"/> with: inside the render scope of a clock, a tint on this clock is

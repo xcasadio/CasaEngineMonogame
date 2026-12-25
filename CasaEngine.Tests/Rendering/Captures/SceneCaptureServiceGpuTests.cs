@@ -8,6 +8,7 @@ using CasaEngine.Framework.Rendering.Shaders;
 using CasaEngine.Framework.Scene.CameraShakes;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.RenderGroups;
 using CasaEngine.Framework.Scene.World;
 using CasaEngine.Framework.UI;
 using CasaEngine.Tests.UI.Backend;
@@ -688,6 +689,249 @@ public sealed class SceneCaptureServiceGpuTests
         });
     }
 
+    [GpuTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnUpdatedImage_ShowsTheEntitiesAsTheyAre_InOneTarget(bool transparent)
+    {
+        Run(rig =>
+        {
+            RenderView view = rig.AddView();
+            SceneCapture once = rig.Request();
+            SceneCapture updated = rig.RequestUpdated(transparent: transparent);
+            rig.Render(view);
+            Texture2D texture = updated.Texture;
+            Assert.Equal(Color.Lime, rig.Center(updated));
+
+            rig.GroundMaterial.Tint = Color.Red;
+            rig.Render(view);
+
+            Assert.Same(texture, updated.Texture);
+            Assert.Equal(Color.Red, rig.Center(updated));
+            Assert.Equal(Color.Lime, rig.Center(once));
+            Assert.Equal(3, rig.Service.TakenCount);
+
+            // Nothing of the drawing before stays.
+            rig.Ground.RootComponent.LocalPosition = new Vector3(100f, 0f, 0f);
+            rig.Render(view);
+            Assert.Equal(transparent ? Color.Transparent : Color.Black, rig.Center(updated));
+        });
+    }
+
+    [GpuFact]
+    public void AnUpdatedImage_IsDrawnOnlyWithAViewOfItsWorld_AndWhileItsRequesterWantsIt()
+    {
+        Run(rig =>
+        {
+            RenderView view = rig.AddView();
+            RenderView elsewhere = rig.AddView(world: rig.Scene.Harness.NewWorld("Elsewhere"));
+            view.UpdateMode = ViewUpdateMode.OnDemand;
+            view.Invalidate();
+            bool due = true;
+            SceneCapture capture = rig.RequestUpdated(() => due);
+
+            rig.Render(view, elsewhere);
+            Assert.Equal(1, rig.Service.TakenCount);
+            rig.Render(view, elsewhere);
+            Assert.Equal(1, rig.Service.TakenCount);
+            view.Invalidate();
+            rig.Render(view, elsewhere);
+            Assert.Equal(2, rig.Service.TakenCount);
+
+            due = false;
+            rig.GroundMaterial.Tint = Color.Red;
+            view.Invalidate();
+            rig.Render(view, elsewhere);
+            Assert.Equal(2, rig.Service.TakenCount);
+            Assert.Equal(Color.Lime, rig.Center(capture));
+        });
+    }
+
+    [GpuFact]
+    public void AnUpdatedImage_FollowsTheCameraItsRequesterMoves()
+    {
+        Run(rig =>
+        {
+            RenderView view = rig.AddView();
+            float x = 0f;
+            SceneCapture capture = null;
+            capture = rig.RequestUpdated(() =>
+            {
+                capture!.Camera = capture.Camera with { Position = new Vector3(x, 10f, 0f) };
+                return true;
+            });
+            rig.Render(view);
+            Assert.Equal(Color.Lime, rig.Center(capture));
+
+            x = 30f;
+            rig.Render(view);
+            Assert.Equal(Color.Black, rig.Center(capture));
+            Assert.Equal(30f, capture.Shot!.Value.Frame.Translation.X);
+        });
+    }
+
+    [GpuFact]
+    public void AnUpdatedImageOfTheViewCamera_IsNotShownWhileItsRectangleIsOutOfTheView()
+    {
+        Run(rig =>
+        {
+            RenderView view = rig.AddView();
+            view.Camera.SetPositionAndTarget(new Vector3(0f, 9f, 3f), Vector3.Zero);
+            SceneCapture capture = rig.RequestUpdated(ofView: true);
+            var log = new MessageLogger();
+            Logs.AddLogger(log);
+            rig.Render(view);
+            Matrix first = capture.Shot!.Value.Frame;
+            Assert.Equal(Color.Lime, rig.Center(capture));
+
+            for (int turn = 0; turn < 2; turn++)
+            {
+                view.Camera.SetPositionAndTarget(new Vector3(0f, 9f, 3f), new Vector3(0f, 20f, 6f));
+                rig.Render(view);
+                Assert.Equal(SceneCaptureState.Waiting, capture.State);
+                Assert.Null(capture.Texture);
+
+                view.Camera.SetPositionAndTarget(new Vector3(0f, 9f, 4f), Vector3.Zero);
+                rig.Render(view);
+                Assert.Equal(Color.Lime, rig.Center(capture));
+            }
+
+            log.Active = false;
+            Assert.NotEqual(first, capture.Shot!.Value.Frame);
+            Assert.Single(log.Warnings, message => message.StartsWith("[SceneCapture]", StringComparison.Ordinal));
+        });
+    }
+
+    [GpuFact]
+    public void AnUpdatedImage_ChangesItsTargetWithTheColourMode_AndSurvivesEveryLoss()
+    {
+        Run(rig =>
+        {
+            RenderView legacy = rig.AddView(ColorPipelineMode.Legacy);
+            RenderView linear = rig.AddView(ColorPipelineMode.LinearHdr);
+            SceneCapture capture = rig.RequestUpdated();
+            rig.Render(legacy);
+            Assert.Equal(SurfaceFormat.Color, capture.Texture.Format);
+            rig.Render(linear);
+            Assert.True(capture.IsLinear);
+            Assert.Equal(SurfaceFormat.HalfVector4, capture.Texture.Format);
+            rig.Render(legacy);
+            Assert.False(capture.IsLinear);
+
+            var log = new MessageLogger();
+            Logs.AddLogger(log);
+            rig.Service.ContentLostProbe = target => ReferenceEquals(target, capture.Target);
+            for (int loss = 0; loss < 3; loss++)
+            {
+                rig.Render(legacy);
+                Assert.Equal(Color.Lime, rig.Center(capture));
+            }
+
+            log.Active = false;
+            Assert.Empty(log.Warnings);
+        });
+    }
+
+    [GpuFact]
+    public void AnUpdatedImageThatFails_IsGivenUp_AndItsTargetGoesBack()
+    {
+        Run(rig =>
+        {
+            RenderView view = rig.AddView();
+            var broken = new BrokenComponent { Fails = false };
+            var entity = new Entity { Name = "Broken", RootComponent = broken };
+            rig.Scene.Harness.AddToWorld(entity);
+            SceneCapture capture = rig.RequestUpdated(targets: entity);
+            rig.Render(view);
+            Assert.Equal(SceneCaptureState.Taken, capture.State);
+
+            broken.Fails = true;
+            var log = new MessageLogger();
+            Logs.AddLogger(log);
+            rig.Render(view);
+            rig.Render(view);
+            log.Active = false;
+
+            Assert.Equal(SceneCaptureState.Failed, capture.State);
+            Assert.Null(capture.Target);
+            Assert.Equal(1, rig.Pool.FreeCount);
+            Assert.Single(log.Errors, message => message.StartsWith("[SceneCapture]", StringComparison.Ordinal));
+        });
+    }
+
+    [GpuFact]
+    public void AnImageOfAGroup_ReadsItsMembersEachTime_AndWarnsOnceWithoutAny()
+    {
+        Run(rig =>
+        {
+            RenderView view = rig.AddView();
+            var log = new MessageLogger();
+            Logs.AddLogger(log);
+            SceneCapture capture = rig.Service.Request(new SceneCaptureDescription("Party", rig.World, null, Rig.TopDown, Size, Size, Color.Blue, "party", true));
+
+            rig.Render(view);
+            rig.Render(view);
+            Assert.Equal(Color.Blue, rig.Center(capture));
+
+            rig.Ground.AddComponent(new RenderGroupComponent { Group = "party" });
+            rig.Render(view);
+            log.Active = false;
+            Assert.Equal(Color.Lime, rig.Center(capture));
+            Assert.Contains("'party'", Assert.Single(log.Warnings, message => message.StartsWith("[SceneCapture]", StringComparison.Ordinal)), StringComparison.Ordinal);
+        });
+    }
+
+    [GpuFact]
+    public void UpdatedImages_AllocateNothingPerRender()
+    {
+        // The entity draws no model: a submitted model costs the same allocation here as in a view.
+        Run(rig =>
+        {
+            RenderView view = rig.AddView();
+            RenderView[] views = [view];
+            var elsewhere = new Entity { Name = "Elsewhere", RootComponent = new BrokenComponent { Fails = false } };
+            elsewhere.AddComponent(new RenderGroupComponent { Group = "party" });
+            rig.Scene.Harness.AddToWorld(elsewhere);
+            for (int warmUp = 0; warmUp < 3; warmUp++)
+            {
+                rig.Pipeline.Render(views);
+            }
+
+            long without = Measure();
+            SceneCapture opaque = rig.RequestUpdated(static () => true, targets: elsewhere);
+            SceneCapture transparent = rig.RequestUpdated(static () => true, transparent: true, targets: elsewhere);
+            SceneCapture ofView = rig.RequestUpdated(static () => true, ofView: true, targets: elsewhere);
+            SceneCapture group = rig.Service.Request(new SceneCaptureDescription("Party", rig.World, null, Rig.TopDown, Size, Size, Color.Blue, "party", true));
+            for (int warmUp = 0; warmUp < 6; warmUp++)
+            {
+                rig.Pipeline.Render(views);
+            }
+
+            long with = Measure();
+            Assert.All([opaque, transparent, ofView, group], capture => Assert.NotNull(capture.Texture));
+            Assert.Equal(without, with);
+
+            long Measure()
+            {
+                long before = AllocationWindow.Start();
+                for (int render = 0; render < 3; render++)
+                {
+                    rig.Pipeline.Render(views);
+                }
+
+                return GC.GetAllocatedBytesForCurrentThread() - before;
+            }
+        });
+    }
+
+    [Fact]
+    public void ADescription_TakesEntitiesOrAGroup_NotBothNorNone()
+    {
+        var world = new World();
+        Assert.Throws<ArgumentException>(() => new SceneCaptureDescription("Both", world, [], Rig.TopDown, Size, Size, null, "party"));
+        Assert.Throws<ArgumentException>(() => new SceneCaptureDescription("None", world, null, Rig.TopDown, Size, Size, null));
+    }
+
     [GpuFact]
     public void ThePipelineGivesTheImagesBack_WhenItIsDisposed()
     {
@@ -827,6 +1071,16 @@ public sealed class SceneCaptureServiceGpuTests
         {
             var camera = new SceneCaptureCamera(new Vector3(0f, 10f, 0f), LookDown, Size, Size, 0.1f, 50f);
             return Service.Request(new SceneCaptureDescription("Transparent", World, targets, in camera, Size, Size, null));
+        }
+
+        public static SceneCaptureCamera TopDown => new(new Vector3(0f, 10f, 0f), LookDown, Size, Size, 0.1f, 50f);
+
+        public SceneCapture RequestUpdated(Func<bool> isDue = null, bool transparent = false, bool ofView = false, params Entity[] targets)
+        {
+            SceneCaptureCamera camera = ofView ? SceneCaptureCamera.OfView(Vector3.Zero, 4f, 4f) : TopDown;
+            return Service.Request(
+                new SceneCaptureDescription("Updated", World, targets.Length > 0 ? targets : [Ground], in camera, Size, Size,
+                    transparent ? null : Color.Black, updatesEveryRender: true), isDue);
         }
 
         public SceneCapture RequestOfView(Vector3 center, Func<bool> isDue = null)

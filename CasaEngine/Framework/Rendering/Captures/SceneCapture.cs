@@ -5,7 +5,10 @@ namespace CasaEngine.Framework.Rendering.Captures;
 /// <summary>Where a <see cref="SceneCapture"/> stands.</summary>
 internal enum SceneCaptureState
 {
-    /// <summary>Waits for a render that draws its world, and its source view for an image of the camera of the view.</summary>
+    /// <summary>
+    /// Waits for a render that draws its world, and its source view for an image of the camera of the view. An image drawn at every
+    /// render waits again while its rectangle is out of the depths of the view.
+    /// </summary>
     Waiting,
 
     /// <summary>Its image can be shown.</summary>
@@ -32,10 +35,17 @@ internal sealed class SceneCapture
     internal SceneCapture(SceneCaptureDescription description, Func<bool> isDue)
     {
         Description = description;
+        Camera = description.Camera;
         _isDue = isDue;
     }
 
     public SceneCaptureDescription Description { get; }
+
+    /// <summary>
+    /// The camera of the next drawing. The requester moves it when it is asked whether the image is due; an image taken once keeps
+    /// what it was first drawn with.
+    /// </summary>
+    public SceneCaptureCamera Camera { get; set; }
 
     public SceneCaptureState State { get; internal set; }
 
@@ -48,13 +58,22 @@ internal sealed class SceneCapture
     /// <summary>True when the image holds linear light, before the tone curve; false when it holds display colours.</summary>
     public bool IsLinear { get; internal set; }
 
-    /// <summary>What the image was first drawn with, null before. An image taken again is drawn with it too.</summary>
+    /// <summary>
+    /// What the image was drawn with, null before. An image taken once keeps it, even when it is taken again; an image drawn at every
+    /// render has that of the last one.
+    /// </summary>
     public SceneCaptureShot? Shot { get; internal set; }
 
     internal RenderTarget2D Target { get; set; }
 
     /// <summary>False while the requester still wants the image to wait.</summary>
     internal bool IsDue => _isDue == null || _isDue();
+
+    /// <summary>An image drawn at every render already warned that its rectangle was out of the view.</summary>
+    internal bool WarnedOutOfView { get; set; }
+
+    /// <summary>The image already warned that its group had no member.</summary>
+    internal bool WarnedEmptyGroup { get; set; }
 
     /// <summary>The device already lost the image once.</summary>
     internal bool WasLost { get; set; }
