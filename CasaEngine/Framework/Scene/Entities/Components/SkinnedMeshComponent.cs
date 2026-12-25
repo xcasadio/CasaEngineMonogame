@@ -26,6 +26,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
     // ADR-0444: plays the sounds of the animation events this component crosses; null while its clips carry none.
     private AnimationEventSoundPlayer _eventSoundPlayer;
     private SkinnedMeshRenderPose _renderPose;
+    private Interpolation.SkinnedFadeRenderState _fadeRenderState;
     private SkeletonPoseModel _anchorPose;
     private AnimationState _anchorState;
     private int _anchorGeneration;
@@ -649,6 +650,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
     public override void Detach()
     {
         ClearDrawnJointXZ();
+        DetachFadeRendering();
         ReleaseSkinnedMeshHandle();
         ReleaseAnimationRuntime();
         base.Detach();
@@ -693,6 +695,38 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         if (!ReferenceEquals(before, _renderPose))
         {
             _renderPose?.ApplyPendingCapture();
+        }
+    }
+
+    /// <summary>
+    /// Draws the opacity and the blending of this mesh with the steps of <paramref name="clock"/>, and nothing else (ADR-0463).
+    /// Returns false, and changes nothing, when they already are drawn on a clock.
+    /// </summary>
+    internal bool TryAttachFadeRendering(Interpolation.RenderInterpolationClock clock)
+    {
+        if (_fadeRenderState != null || Owner?.RootComponent?.RenderInterpolationClock != null)
+        {
+            return false;
+        }
+
+        _fadeRenderState = new Interpolation.SkinnedFadeRenderState(this, clock);
+        clock.Attach(_fadeRenderState);
+        return true;
+    }
+
+    /// <summary>Ends <see cref="TryAttachFadeRendering"/>: the opacity and the blending are drawn as those of the rest of the mesh.</summary>
+    internal void DetachFadeRendering()
+    {
+        _fadeRenderState?.Clock.Detach(_fadeRenderState);
+        _fadeRenderState = null;
+    }
+
+    /// <summary>The render pose was cut with its root (ADR-0379): its values are drawn, the ones of a fade included.</summary>
+    internal void HandFadeOverToRenderPose()
+    {
+        if (_fadeRenderState != null)
+        {
+            _fadeRenderState.IsHandedOver = true;
         }
     }
 
@@ -805,6 +839,11 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         SkinnedMaterialValues values = poseProvider != null && _renderPose.TryGetDrawnMaterialValues(out SkinnedMaterialValues drawn)
             ? drawn
             : LogicMaterialValues;
+        if (_fadeRenderState != null)
+        {
+            values = _fadeRenderState.Apply(in values);
+        }
+
         poseProvider ??= GetPoseProvider(SkinnedMesh.RiggedModel);
         // Both paths cut the shadow with the frame the flipbooks show (ADR-0462).
         ISkinnedMeshTextureRegionSource textureRegions = _textureFlipbookPlayers.Count > 0 ? this : null;

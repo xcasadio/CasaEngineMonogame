@@ -17,7 +17,7 @@ Une cutscene cache souvent tout un décor d'un coup, puis le rend. Unity le fait
 ## What Changes
 
 - **Même image** : `SetVisible` sur une entité attache sa visibilité, et elle seule, à l'horloge de rendu du directeur.
-- **Même règle partout** : `ShowSprite`, `HideSprite` et `FadeEntity` attachent aussi leur entité à cette horloge.
+- **Même règle partout** : `ShowSprite` et `HideSprite` attachent la visibilité de leur entité, `FadeEntity` l'opacité et le mélange de son maillage, et rien d'autre.
 - **Groupe** : `SetVisible` accepte `group` à la place de `entity`. Le groupe entier est caché, membres présents ou à venir, sans écrire `IsVisible`.
 - **Code de jeu** : `RenderGroupSystem.Hide` et `Show`, avec une poignée.
 - **Éditeur** : champ `group`, résumé, ligne « Render groups » de la timeline, document en lecture seule.

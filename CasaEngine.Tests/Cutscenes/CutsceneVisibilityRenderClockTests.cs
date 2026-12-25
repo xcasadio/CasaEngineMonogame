@@ -347,8 +347,49 @@ public sealed class CutsceneVisibilityRenderClockTests
 
         NextImage(steps: true);
 
-        Assert.Null(sprite.RenderInterpolationClock);
+        Assert.Null(sprite.DrawnVisibilityClock);
         Assert.False(DrawsSprite(sprite));
+    }
+
+    [Fact]
+    public void ASpriteTheGameMovesAtEachImage_IsDrawnAtItsPlace_ThoughTheCutsceneShowsAndHidesIt()
+    {
+        DrawnSprite sprite = AddSprite();
+        Play(Parallel(
+            At(2, new HideSpriteCutsceneActionData { EntityName = "Sprite" }),
+            At(4, new ShowSpriteCutsceneActionData { EntityName = "Sprite" }),
+            At(6)));
+
+        for (int image = 0; image < 10 * ImagesPerStep; image++)
+        {
+            NextImage(steps: image % ImagesPerStep == 0);
+            sprite.LocalPosition = new Vector3(image + 1f, 0f, 0f);
+            bool drawn = DrawsSprite(sprite);
+
+            Assert.True(drawn == ((image / ImagesPerStep) - 1 is not (>= 2 and < 4)), $"image {image}");
+            Assert.True(!drawn || sprite.DrawnAt == sprite.LocalPosition, $"image {image}: drawn at {sprite.DrawnAt}");
+            Assert.Null(sprite.RenderInterpolationClock);
+        }
+    }
+
+    [Fact]
+    public void ASpriteAGestureMoves_IsPlacedByShowSpriteWithoutASlide()
+    {
+        DrawnSprite sprite = AddSprite();
+        Play(Parallel(
+            new MoveByCutsceneActionData { EntityName = "Sprite", Seconds = 2f / Rate, Offset = Vector3.UnitX * 2f },
+            At(4, new ShowSpriteCutsceneActionData { EntityName = "Sprite", X = 9f, Y = 0f }),
+            At(6)));
+
+        for (int step = 0; step < 7; step++)
+        {
+            for (int image = 0; image < ImagesPerStep; image++)
+            {
+                NextImage(steps: image == 0);
+                Assert.True(DrawsSprite(sprite));
+                Assert.True(step < 4 ? sprite.DrawnAt.X <= 2f : sprite.DrawnAt.X == 9f, $"step {step}, image {image}: {sprite.DrawnAt.X}");
+            }
+        }
     }
 
     private static CutsceneActionData VisibleGroup(bool visible) => new SetVisibleCutsceneActionData { Group = "scenery", Visible = visible };

@@ -36,7 +36,7 @@ Le moteur SHALL fournir l'action instantanée SetVisible avec `visible` et une c
 
 ### Requirement: Même règle pour les sprites et les fondus
 
-ShowSprite, HideSprite et FadeEntity SHALL attacher la racine de leur entité à l'horloge de rendu du directeur avant leur premier changement, comme SetVisible. La visibilité d'un sprite et l'opacité d'un maillage à squelette SHALL se dessiner au pas. Un sprite placé par ShowSprite ne SHALL pas glisser vers sa place.
+ShowSprite, HideSprite et FadeEntity SHALL attacher à l'horloge de rendu du directeur ce qu'elles changent, avant leur premier changement, et rien d'autre. La visibilité d'un sprite et l'opacité d'un maillage à squelette SHALL se dessiner au pas. Un sprite placé par ShowSprite ne SHALL pas glisser vers sa place.
 
 #### Scenario: Sprite montré et entité cachée au même pas
 
@@ -47,6 +47,11 @@ ShowSprite, HideSprite et FadeEntity SHALL attacher la racine de leur entité à
 
 - **WHEN** FadeEntity sans durée change l'opacité d'un corps sans horloge
 - **THEN** la nouvelle opacité est dessinée avec son pas, pas avant
+
+#### Scenario: Corps animé et déplacé par le jeu pendant un fondu
+
+- **WHEN** le jeu déplace, anime ou teinte à chaque image un corps que FadeEntity fond
+- **THEN** sa place, sa pose et sa teinte sont dessinées sans retard, et son opacité au pas
 
 ### Requirement: Fin d'un masquage de groupe
 
