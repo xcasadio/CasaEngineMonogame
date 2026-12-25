@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
@@ -1195,6 +1196,81 @@ public sealed class FileOperationServiceTests : IDisposable
             EngineEnvironment.ProjectPath = previousProjectPath;
         }
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ARenameWithTheCatalogHeldOpen_LeavesFileAndCatalogAsBefore(bool move)
+    {
+        WithHeroInTheCatalog((hero, assetId) =>
+        {
+            string folder = Path.Combine(_rootPath, "Sub");
+            Directory.CreateDirectory(folder);
+            var errors = new List<string>();
+            _service.ErrorOccurred += errors.Add;
+            using (HoldTheCatalog())
+            {
+                bool done = move
+                    ? _service.TryMoveOperation(new[] { hero }, folder, out _)
+                    : _service.TryRenameOperation(hero, "other.png", out _);
+                Assert.False(done);
+            }
+
+            Assert.True(File.Exists(hero));
+            Assert.Equal("hero.png", AssetCatalog.Get(assetId).FileName);
+            Assert.Contains(errors, error => error.Contains("AssetInfos.json"));
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnUndoOrRedoOfARenameWithTheCatalogHeldOpen_LeavesFileAndCatalogAsBefore(bool redo)
+    {
+        WithHeroInTheCatalog((hero, assetId) =>
+        {
+            string renamed = Path.Combine(_rootPath, "other.png");
+            Assert.True(_service.TryRenameOperation(hero, "other.png", out var operation));
+            if (redo)
+            {
+                Assert.True(operation.Undo(_service));
+            }
+
+            using (HoldTheCatalog())
+            {
+                Assert.False(redo ? operation.Redo(_service) : operation.Undo(_service));
+            }
+
+            Assert.True(File.Exists(redo ? hero : renamed));
+            Assert.False(File.Exists(redo ? renamed : hero));
+            Assert.Equal(redo ? "hero.png" : "other.png", AssetCatalog.Get(assetId).FileName);
+            Assert.True(redo ? operation.Redo(_service) : operation.Undo(_service));
+        });
+    }
+
+    private void WithHeroInTheCatalog(Action<string, Guid> test)
+    {
+        string previousProjectPath = EngineEnvironment.ProjectPath;
+        try
+        {
+            EngineEnvironment.ProjectPath = _rootPath;
+            EditorAssetCatalogService.Clear();
+            string hero = CreateItem("hero.png", isDirectory: false, "seed");
+            var assetId = Guid.NewGuid();
+            EditorAssetCatalogService.Add(assetId, "hero", "hero.png");
+            EditorAssetCatalogService.Save();
+            _service.SetRoot(FileSystemScanner.ScanDirectory(_rootPath));
+            test(hero, assetId);
+        }
+        finally
+        {
+            EditorAssetCatalogService.Clear();
+            EngineEnvironment.ProjectPath = previousProjectPath;
+        }
+    }
+
+    private FileStream HoldTheCatalog()
+        => new(Path.Combine(_rootPath, "AssetInfos.json"), FileMode.Open, FileAccess.Read, FileShare.None);
 
     // A directory item carries its content in an inner file.
     private string CreateItem(string name, bool isDirectory, string content)

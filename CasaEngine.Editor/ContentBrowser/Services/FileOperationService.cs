@@ -619,8 +619,15 @@ public sealed class FileOperationService : IDisposable
 
     private bool TryRedoMoveOperation(IReadOnlyList<PathMove> pathMoves, IReadOnlyList<AssetInfo> previousAssetEntries, IReadOnlyList<AssetInfo> nextAssetEntries)
     {
-        if (!TryApplyPathMoves(pathMoves) || !TryReplaceAssetEntries(previousAssetEntries, nextAssetEntries))
+        if (!TryApplyPathMoves(pathMoves))
         {
+            return false;
+        }
+
+        if (!TryReplaceAssetEntries(previousAssetEntries, nextAssetEntries))
+        {
+            TryApplyPathMovesReverse(pathMoves);
+            RefreshRootModel();
             return false;
         }
 
@@ -630,8 +637,15 @@ public sealed class FileOperationService : IDisposable
 
     private bool TryUndoMoveOperation(IReadOnlyList<PathMove> pathMoves, IReadOnlyList<AssetInfo> previousAssetEntries, IReadOnlyList<AssetInfo> nextAssetEntries)
     {
-        if (!TryApplyPathMovesReverse(pathMoves) || !TryReplaceAssetEntries(nextAssetEntries, previousAssetEntries))
+        if (!TryApplyPathMovesReverse(pathMoves))
         {
+            return false;
+        }
+
+        if (!TryReplaceAssetEntries(nextAssetEntries, previousAssetEntries))
+        {
+            TryApplyPathMoves(pathMoves);
+            RefreshRootModel();
             return false;
         }
 
@@ -985,7 +999,18 @@ public sealed class FileOperationService : IDisposable
         }
         catch (Exception ex)
         {
-            ReportError("Cannot replace asset catalog entries.", ex);
+            // The save failed, AssetInfos.json held by another program for one: the catalog in memory goes back too.
+            for (int i = 0; i < nextAssetEntries.Count; i++)
+            {
+                EditorAssetCatalogService.TryRemoveEntry(nextAssetEntries[i].Id, out _);
+            }
+
+            for (int i = 0; i < previousAssetEntries.Count; i++)
+            {
+                EditorAssetCatalogService.RestoreEntry(CloneAssetInfo(previousAssetEntries[i]));
+            }
+
+            ReportError("Cannot save AssetInfos.json, nothing is changed.", ex);
             return false;
         }
     }
