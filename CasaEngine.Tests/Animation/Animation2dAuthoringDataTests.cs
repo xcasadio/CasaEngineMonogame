@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Assets.Animations;
 using CasaEngine.Framework.Assets.Sprites;
 using CasaEngine.EditorServices;
@@ -7,6 +8,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Animation;
 
+[Collection(ProjectEnvironmentCollection.Name)]
 public class Animation2dAuthoringDataTests
 {
     [Fact]
@@ -90,6 +92,97 @@ public class Animation2dAuthoringDataTests
         Assert.Equal(0.25f, bodySpriteTrack.SpriteKeyframes[1].TimeSeconds);
         Assert.Equal(2, weaponPositionTrack.PositionKeyframes.Count);
         Assert.Equal(new Vector2(8f, -3f), weaponPositionTrack.PositionKeyframes[1].Value);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Load_SortsTheTrackKeyframesOfEveryType_AndWarnsOnceWhenTheyWereOutOfOrder(bool outOfOrder)
+    {
+        var (early, late) = (0.25f, 0.5f);
+        var (first, second) = outOfOrder ? (late, early) : (early, late);
+        var authored = new Animation2dData { Name = "unsorted-clip" };
+        authored.Parts.Add(new Animation2dPartData { Id = "body" });
+        foreach (var property in Enum.GetValues<Animation2dTrackProperty>())
+        {
+            var track = new Animation2dTrackData { TargetPartId = "body", Property = property };
+            foreach (var time in new[] { first, second })
+            {
+                var high = time > early;
+                switch (property)
+                {
+                    case Animation2dTrackProperty.Sprite:
+                        track.SpriteKeyframes.Add(new Animation2dGuidKeyframeData(time, Guid.Empty));
+                        break;
+                    case Animation2dTrackProperty.Position:
+                        track.PositionKeyframes.Add(new Animation2dVector2KeyframeData(time, new Vector2(high ? 2f : 1f, 0f)));
+                        break;
+                    case Animation2dTrackProperty.Visible:
+                        track.VisibleKeyframes.Add(new Animation2dBoolKeyframeData(time, high));
+                        break;
+                    case Animation2dTrackProperty.DrawOrder:
+                        track.DrawOrderKeyframes.Add(new Animation2dIntKeyframeData(time, high ? 2 : 1));
+                        break;
+                    case Animation2dTrackProperty.FlipX:
+                    case Animation2dTrackProperty.FlipY:
+                        track.FlipKeyframes.Add(new Animation2dBoolKeyframeData(time, high));
+                        break;
+                    case Animation2dTrackProperty.Rotation:
+                        track.RotationKeyframes.Add(new Animation2dFloatKeyframeData(time, high ? 2f : 1f));
+                        break;
+                    default:
+                        track.CornerKeyframes.Add(new Animation2dCornersKeyframeData(
+                            time, high, Vector2.Zero, Vector2.Zero, Vector2.Zero, Vector2.Zero, Point.Zero));
+                        break;
+                }
+            }
+
+            authored.Tracks.Add(track);
+        }
+
+        Assert.True(EditorAssetJsonSerializer.TrySerialize(authored, out var document));
+        var warnings = new WarningLogger();
+        Logs.AddLogger(warnings);
+        var loaded = new Animation2dData();
+        try
+        {
+            loaded.Load(document);
+        }
+        finally
+        {
+            Logs.Close();
+        }
+
+        Assert.Equal(late, loaded.GetDurationSeconds());
+        Assert.Equal(authored.Tracks.Count, loaded.Tracks.Count);
+        var positions = loaded.Tracks.Single(track => track.Property == Animation2dTrackProperty.Position).PositionKeyframes;
+        Assert.Equal(new[] { 1f, 2f }, positions.Select(keyframe => keyframe.Value.X));
+        foreach (var track in loaded.Tracks)
+        {
+            var times = track.SpriteKeyframes.Select(k => k.TimeSeconds)
+                .Concat(track.PositionKeyframes.Select(k => k.TimeSeconds))
+                .Concat(track.VisibleKeyframes.Select(k => k.TimeSeconds))
+                .Concat(track.DrawOrderKeyframes.Select(k => k.TimeSeconds))
+                .Concat(track.FlipKeyframes.Select(k => k.TimeSeconds))
+                .Concat(track.RotationKeyframes.Select(k => k.TimeSeconds))
+                .Concat(track.CornerKeyframes.Select(k => k.TimeSeconds));
+            Assert.Equal(new[] { early, late }, times);
+        }
+
+        var messages = warnings.Messages.Where(message => message.Contains("unsorted-clip")).ToList();
+        Assert.Equal(outOfOrder ? 1 : 0, messages.Count);
+    }
+
+    private sealed class WarningLogger : ILogger
+    {
+        public List<string> Messages { get; } = new();
+
+        public void Close() { }
+        public void WriteTrace(string msg) { }
+        public void WriteDebug(string msg) { }
+        public void WriteInfo(string msg) { }
+        public void WriteWarning(string msg) => Messages.Add(msg);
+        public void WriteError(string msg) { }
     }
 
     [Fact]

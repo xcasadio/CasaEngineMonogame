@@ -23,14 +23,20 @@ public sealed class SkinnedMeshAnimationRuntime : ISkinnedMeshPoseProvider, IDis
     private int _currentAnimationIndex;
 
     public SkinnedMeshAnimationRuntime(RiggedModel riggedModel)
+        : this(riggedModel, riggedModel?.SkeletonDefinition, riggedModel?.AnimationClips)
+    {
+    }
+
+    // The skeleton and clips of a model that has its own (ADR-0492), on the shared geometry.
+    internal SkinnedMeshAnimationRuntime(RiggedModel riggedModel, SkeletonDefinition skeletonDefinition, IReadOnlyList<AnimationClip> animationClips)
     {
         _riggedModel = riggedModel ?? throw new ArgumentNullException(nameof(riggedModel));
-        SkeletonDefinition = riggedModel.SkeletonDefinition
+        SkeletonDefinition = skeletonDefinition
             ?? throw new InvalidOperationException("The rigged model does not expose runtime skeleton data.");
 
-        for (var clipIndex = 0; clipIndex < riggedModel.AnimationClips.Count; clipIndex++)
+        for (var clipIndex = 0; clipIndex < animationClips.Count; clipIndex++)
         {
-            _animationClips.Add(riggedModel.AnimationClips[clipIndex]);
+            _animationClips.Add(animationClips[clipIndex]);
         }
 
         for (var morphClipIndex = 0; morphClipIndex < riggedModel.MorphClips.Count; morphClipIndex++)

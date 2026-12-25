@@ -1113,16 +1113,29 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         }
     }
 
-    public override void Update(float elapsedTime)
-    {
-        base.Update(elapsedTime);
+    /// <summary>The number of the pass of <c>World.ApplySteppedBodyPoses</c> that last moved this component (ADR-0499).</summary>
+    internal int PhysicsPoseStamp { get; set; }
 
+    /// <summary>
+    /// The write of a dynamic body moved this component after the update of the world: what it derived from its place in
+    /// <see cref="Update"/> is derived again (ADR-0499). Called before the children.
+    /// </summary>
+    internal virtual void OnMovedByPhysics() => RefreshWorldMatrixCache();
+
+    private void RefreshWorldMatrixCache()
+    {
         if (_lastWorldMatrix != WorldMatrixWithScale)
         {
             _lastWorldMatrix = WorldMatrixWithScale;
             _lastWorldInvertTransposeMatrix = _lastWorldMatrix.Invert().Transpose();
             IsBoundingBoxDirty = true;
         }
+    }
+
+    public override void Update(float elapsedTime)
+    {
+        base.Update(elapsedTime);
+        RefreshWorldMatrixCache();
 
         for (int i = 0; i < Children.Count; i++)
         {
@@ -1201,21 +1214,19 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
             localTransformNodeName = "coordinates";
         }
 
-        var localTransformNode = element[localTransformNodeName];
+        var owner = $"{GetType().Name} '{Name}' of entity '{Entity.LoadingEntity}'";
 
-        if (localTransformNode != null || !AllowsMissingSceneData)
+        if (element[localTransformNodeName] != null || !AllowsMissingSceneData)
         {
-            LocalTransform = localTransformNode.GetLocalTransform();
+            LocalTransform = element.ReadOptional(localTransformNodeName, owner, JsonHelper.GetLocalTransform, LocalTransform);
         }
 
-        var childrenNode = element["children_component"];
-
-        if (childrenNode == null && AllowsMissingSceneData)
+        if (element["children_component"] == null && AllowsMissingSceneData)
         {
             return;
         }
 
-        foreach (var childComponentNode in childrenNode)
+        foreach (var childComponentNode in element.ReadOptionalList("children_component", owner))
         {
             AddChildComponent(ElementFactory.LoadComponent<SceneComponent>((JObject)childComponentNode));
         }

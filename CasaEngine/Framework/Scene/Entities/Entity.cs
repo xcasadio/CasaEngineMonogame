@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Runtime.ExceptionServices;
 using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.Interpolation;
 using CasaEngine.Framework.Scripting;
@@ -160,6 +161,14 @@ public class Entity : ObjectBase
     public IGameplayProxy GameplayProxy { get; private set; }
 
     /// <summary>
+    /// True once the proxy threw in its draw while its world was edited: it is not drawn again in editing. A new proxy, as the
+    /// reload of the scripts makes, starts enabled (ADR-0516).
+    /// </summary>
+    internal bool IsGameplayProxyDrawDisabled { get; private set; }
+
+    private ScriptDrawState _scriptDrawState;
+
+    /// <summary>
     /// Sets the gameplay proxy of this entity from code, for an engine-owned script such as
     /// <see cref="CasaEngine.Framework.Scripting.ScriptArcBallCamera"/>: no name is looked up (ADR-0075).
     /// <see cref="GameplayProxyClassName"/> is set to the full name of the proxy type so that
@@ -170,6 +179,7 @@ public class Entity : ObjectBase
         ArgumentNullException.ThrowIfNull(proxy);
 
         GameplayProxy = proxy;
+        IsGameplayProxyDrawDisabled = false;
         GameplayProxyClassName = proxy.GetType().FullName;
 
         if (IsInitialized)
@@ -448,6 +458,7 @@ public class Entity : ObjectBase
                 || !string.Equals(GameplayProxy.GetType().FullName, GameplayProxyClassName, StringComparison.Ordinal)))
         {
             GameplayProxy = ElementFactory.CreateScriptObject<GameplayProxy>(GameplayProxyClassName, "script_class_name", this);
+            IsGameplayProxyDrawDisabled = false;
 
             if (GameplayProxy != null && _gameplayProxyState != null)
             {
@@ -1480,9 +1491,39 @@ public class Entity : ObjectBase
             _children[i].Draw(elapsedTime, drawHidden);
         }
 
-        if (!isGroupHidden)
+        if (!isGroupHidden && GameplayProxy != null)
         {
-            GameplayProxy?.Draw();
+            DrawGameplayProxy();
+        }
+    }
+
+    // While the world is edited, a script that fails is put aside and the rest of the scene is drawn (ADR-0516). Elsewhere the
+    // exception leaves as it is (ADR-0503).
+    private void DrawGameplayProxy()
+    {
+        if (World?.ExecutionPolicy?.IsolatesScriptDrawErrors != true)
+        {
+            GameplayProxy.Draw();
+            return;
+        }
+
+        if (IsGameplayProxyDrawDisabled)
+        {
+            return;
+        }
+
+        _scriptDrawState ??= new ScriptDrawState();
+        _scriptDrawState.Capture(World.Game?.SpriteBatch);
+        var proxy = GameplayProxy;
+        try
+        {
+            proxy.Draw();
+        }
+        catch (Exception exception)
+        {
+            IsGameplayProxyDrawDisabled = true;
+            _scriptDrawState.Restore();
+            Logs.WriteError($"Entity '{Name}': the draw of the script {proxy.GetType().FullName} failed. It is not drawn again until the scripts are compiled again. {exception}");
         }
     }
 
@@ -1528,6 +1569,10 @@ public class Entity : ObjectBase
             }
         }
     }
+
+    // The name of the entity whose components are being read, for their messages.
+    [ThreadStatic]
+    internal static string? LoadingEntity;
 
     public override void Load(JObject element)
     {
@@ -1585,20 +1630,39 @@ public class Entity : ObjectBase
             ParentAttachmentName = parentAttachmentNode.Value<string>();
         }
 
-        GameplayProxyClassName = element["script_class_name"].GetString();
+        var owner = $"entity '{Name}'";
+        GameplayProxyClassName = element.ReadOptionalText("script_class_name", owner, string.Empty);
         _gameplayProxyState = element["script"] as JObject;
 
-        var node = element["root_component"];
-        if (node.Type == JTokenType.Object)
+        // The components read their own keys and name the entity in their warnings; their errors get it here.
+        string? previousLoadingEntity = LoadingEntity;
+        LoadingEntity = Name;
+        try
         {
-            RootComponent = ElementFactory.LoadComponent<SceneComponent>((JObject)node);
-        }
+            var node = element["root_component"];
+            if (node == null)
+            {
+                Logs.WriteWarning($"The {owner} has no 'root_component'. It has no root.");
+            }
+            else if (node.Type == JTokenType.Object)
+            {
+                RootComponent = ElementFactory.LoadComponent<SceneComponent>((JObject)node);
+            }
 
-        foreach (var componentNode in element["components"])
+            foreach (var componentNode in element.ReadOptionalList("components", owner))
+            {
+                var entityComponent = ElementFactory.LoadComponent<EntityComponent>((JObject)componentNode);
+                //_components.Add(entityComponent);
+                AddComponent(entityComponent);
+            }
+        }
+        catch (InvalidDataException exception)
         {
-            var entityComponent = ElementFactory.LoadComponent<EntityComponent>((JObject)componentNode);
-            //_components.Add(entityComponent);
-            AddComponent(entityComponent);
+            throw new InvalidDataException($"Entity '{Name}': {exception.Message}", exception);
+        }
+        finally
+        {
+            LoadingEntity = previousLoadingEntity;
         }
 
         if (element.TryGetValue("children", out var childrenNode))

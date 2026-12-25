@@ -148,17 +148,20 @@ public sealed class EditorRemoteServerTests : IDisposable
         server.Start();
 
         await using var client = new NamedPipeClientStream(serverName, name, PipeDirection.InOut, PipeOptions.Asynchronous);
-        await client.ConnectAsync(5000);
-        Exception writeError = await Record.ExceptionAsync(async () =>
+        var buffer = new byte[64];
+        using var readTimeout = new CancellationTokenSource(Timeout);
+        int read = 0;
+        Exception drop = await Record.ExceptionAsync(async () =>
         {
+            await client.ConnectAsync(5000);
             await RemoteMessageCodec.WriteAsync(client, new RemoteRequest { Id = 1, Method = RemoteProtocol.HelloMethod }, CancellationToken.None);
+            dispatcher.Pump();
+            read = await client.ReadAsync(buffer, readTimeout.Token);
         });
         dispatcher.Pump();
 
-        var buffer = new byte[64];
-        using var readTimeout = new CancellationTokenSource(Timeout);
-        int read = writeError == null ? await client.ReadAsync(buffer, readTimeout.Token) : 0;
-
+        // The server drops the client without waiting for it: the client can learn it at the connection, the write or the read.
+        Assert.True(drop is null or IOException, drop?.ToString());
         Assert.Equal(0, read);
         Assert.False(ran);
     }

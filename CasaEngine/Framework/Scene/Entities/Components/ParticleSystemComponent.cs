@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using CasaEngine.Core.Logging;
 using CasaEngine.Core.Math.Geometry;
 using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Application;
@@ -492,17 +493,32 @@ public class ParticleSystemComponent : SceneComponent
         }
 
         ReleaseParticleEffectAssetHandle();
-        var handle = Owner.World.Game.AssetContentManager.Acquire<ParticleEffectAsset>(ParticleEffectAssetId);
+        AssetHandle<ParticleEffectAsset> handle = null;
         try
         {
+            handle = Owner.World.Game.AssetContentManager.Acquire<ParticleEffectAsset>(ParticleEffectAssetId);
             RebuildRuntime(handle.Asset);
             _particleEffectAssetHandle = handle;
         }
-        catch
+        catch (Exception exception)
         {
-            handle.Dispose();
-            throw;
+            // The content is at fault, not the world: the effect is not shown and the world goes on loading.
+            Logs.WriteError($"The particle effect {ParticleEffectAssetId} of entity '{Owner.Name}' cannot be played: {exception.Message}");
+            DropRuntime();
+            handle?.Dispose();
         }
+    }
+
+    private void DropRuntime()
+    {
+        ReleaseRendering(_runtimeInstance);
+        _runtimeInstance = null;
+        _particleEffectAsset = null;
+        _renderPackets.Clear();
+        LastEmittedCount = 0;
+        LastExtractedPacketCount = 0;
+        LastExtractionCpuMilliseconds = 0.0;
+        IsBoundingBoxDirty = true;
     }
 
     private void PrepareRendering(ParticleRuntimeInstance instance, AssetContentManager assets)

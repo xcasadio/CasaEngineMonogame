@@ -643,7 +643,7 @@ public sealed class EditorRemoteEntityAssetCreateTests : IDisposable
             Assert.Equal(EditorRemoteAssetTypes.Entity, info.AssetType);
 
             Assert.True(File.Exists(file.FullPath));
-            Assert.True(EntityAssetEditorPanel.TryLoadAsset(file.FullPath, out Entity loaded));
+            Assert.True(EntityAssetEditorPanel.TryLoadAsset(file.FullPath, out Entity loaded, out _));
             Assert.Equal(assetId, loaded.AssetId);
             Assert.Equal(assetId, loaded.Id);
             Assert.Equal(name, loaded.Name);

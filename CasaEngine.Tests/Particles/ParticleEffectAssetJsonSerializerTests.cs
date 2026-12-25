@@ -8,6 +8,7 @@ using CasaEngine.Framework.Particles.Serialization;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using CasaEngine.Tests.Serialization;
 using Xunit;
 
 namespace CasaEngine.Tests.Particles;
@@ -90,6 +91,29 @@ public class ParticleEffectAssetJsonSerializerTests
             {
                 File.Delete(fileName);
             }
+        }
+    }
+
+    [Fact]
+    public void Loader_WritesTheProblemsOfAnEffectOnce_WithItsFile()
+    {
+        string fileName = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + Constants.FileNameExtensions.Particle);
+        try
+        {
+            var asset = CreateAsset(Guid.Empty);
+            asset.Emitters[0].MaxParticles = 0;
+            var node = new JObject();
+            ParticleEffectAssetJsonSerializer.Save(asset, node);
+            File.WriteAllText(fileName, node.ToString(Formatting.Indented));
+            var warnings = WarningCapture.Start();
+
+            Assert.NotNull(new ParticleEffectAssetLoader().LoadAsset(fileName, new AssetContentManager()));
+
+            Assert.Single(warnings.Containing(fileName));
+        }
+        finally
+        {
+            File.Delete(fileName);
         }
     }
 

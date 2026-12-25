@@ -303,11 +303,13 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
         try
         {
             var document = JObject.Parse(File.ReadAllText(fullPath));
-            if (document["sprite_sheet_asset_id"] == null
-                || document["location"] == null
-                || document["hotspot"] == null)
+            foreach (string key in new[] { "sprite_sheet_asset_id", "location", "hotspot" })
             {
-                return false;
+                if (document[key] == null)
+                {
+                    Logs.WriteWarning($"Sprite '{fullPath}' cannot be opened: the key '{key}' is missing.");
+                    return false;
+                }
             }
 
             spriteData.Load(document);
@@ -328,8 +330,9 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
 
             return true;
         }
-        catch
+        catch (Exception exception)
         {
+            Logs.WriteWarning($"Sprite '{fullPath}' cannot be opened: {exception.Message}");
             return false;
         }
     }

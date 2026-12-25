@@ -314,7 +314,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         }
     }
 
-    public SkeletonDefinition SkeletonDefinition => _animationRuntime?.SkeletonDefinition ?? SkinnedMesh?.RiggedModel?.SkeletonDefinition;
+    public SkeletonDefinition SkeletonDefinition => _animationRuntime?.SkeletonDefinition ?? SkinnedMesh?.SkeletonDefinition;
 
     public SkeletonPoseModel CurrentModelPose => _animationRuntime?.ModelPose;
 
@@ -431,7 +431,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         return true;
     }
 
-    public IReadOnlyList<AnimationClip> AnimationClips => _animationRuntime?.AnimationClips ?? SkinnedMesh?.RiggedModel?.AnimationClips ?? Array.Empty<AnimationClip>();
+    public IReadOnlyList<AnimationClip> AnimationClips => _animationRuntime?.AnimationClips ?? SkinnedMesh?.AnimationClips ?? Array.Empty<AnimationClip>();
 
     public IReadOnlyList<MorphTarget> MorphTargets => _animationRuntime?.MorphTargets ?? SkinnedMesh?.RiggedModel?.MorphTargets ?? Array.Empty<MorphTarget>();
 
@@ -1622,10 +1622,29 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         return _animationRuntime?.ConsumeRootMotionDelta() ?? RootMotionDelta.Identity;
     }
 
+    private static bool HasSameClips(IReadOnlyList<AnimationClip> first, IReadOnlyList<AnimationClip> second)
+    {
+        if (first.Count != second.Count)
+        {
+            return false;
+        }
+
+        for (var clipIndex = 0; clipIndex < first.Count; clipIndex++)
+        {
+            if (!ReferenceEquals(first[clipIndex], second[clipIndex]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private void EnsureAnimationRuntime(bool registerSynchronousPose = true)
     {
         var riggedModel = SkinnedMesh?.RiggedModel;
-        if (riggedModel == null || riggedModel.SkeletonDefinition == null)
+        var skeletonDefinition = SkinnedMesh?.SkeletonDefinition;
+        if (riggedModel == null || skeletonDefinition == null)
         {
             ReleaseAnimationRuntime();
             return;
@@ -1633,8 +1652,8 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
 
         if (_animationRuntime != null
             && ReferenceEquals(_animationRuntime.RiggedModel, riggedModel)
-            && ReferenceEquals(_animationRuntime.SkeletonDefinition, riggedModel.SkeletonDefinition)
-            && _animationRuntime.AnimationClips.Count == riggedModel.AnimationClips.Count
+            && ReferenceEquals(_animationRuntime.SkeletonDefinition, skeletonDefinition)
+            && HasSameClips(_animationRuntime.AnimationClips, SkinnedMesh.AnimationClips)
             && _animationRuntime.MorphClips.Count == riggedModel.MorphClips.Count)
         {
             return;
@@ -1642,7 +1661,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
 
         ReleaseAnimationRuntime();
 
-        _animationRuntime = new SkinnedMeshAnimationRuntime(riggedModel)
+        _animationRuntime = new SkinnedMeshAnimationRuntime(riggedModel, skeletonDefinition, SkinnedMesh.AnimationClips)
         {
             RootMotionMode = _rootMotionMode,
         };

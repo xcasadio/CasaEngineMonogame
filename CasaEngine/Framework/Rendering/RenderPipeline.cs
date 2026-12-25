@@ -40,7 +40,16 @@ public sealed class RenderPipeline : IDisposable
     private readonly DefaultViewPipeline                  _defaultPipeline = DefaultViewPipeline.Instance;
     // Scene render target used when shadows are active on a back-buffer view.
     // Prevents D3D11 back-buffer discards caused by shadow-pass RT switches.
+    // The scene target of the view being drawn, one of the targets below.
     private RenderTarget2D _sceneRt;
+
+    // One scene target per view size, so that views of different sizes do not recreate it in turn (ADR-0105 eviction).
+    private readonly Dictionary<(int Width, int Height), (RenderTarget2D Target, int LastUsedRender)> _sceneTargets = new();
+    private readonly List<(int Width, int Height)> _staleSceneSizes = new();
+
+    internal int SceneTargetCreationCount { get; private set; }
+
+    internal int SceneTargetDisposalCount { get; private set; }
 
     // Tonemapping shader of the linear HDR colour pipeline (ADR-0105). Loaded by the game once its content root is set;
     // null until then (the editor, tests), which only matters for a view in LinearHdr.
@@ -292,9 +301,17 @@ public sealed class RenderPipeline : IDisposable
     /// <summary>The cache of the IBL textures; the binders request through it and <see cref="Render"/> executes the requests (ADR-0110).</summary>
     public IblCache IblCache => _iblCache;
 
-    /// <summary>Releases the IBL textures, the BRDF table and the generator.</summary>
+    /// <summary>Releases the scene targets, the IBL textures, the BRDF table and the generator.</summary>
     public void Dispose()
     {
+        foreach (var entry in _sceneTargets.Values)
+        {
+            entry.Target.Dispose();
+            SceneTargetDisposalCount++;
+        }
+
+        _sceneTargets.Clear();
+        _sceneRt = null;
         _iblCache.Dispose();
         _iblCubeGenerator?.Dispose();
     }
@@ -366,8 +383,14 @@ public sealed class RenderPipeline : IDisposable
         _iblCache.ViewLoopActive = false;
         _iblCache.Flush(_iblCubeGenerator);
 
-        foreach (var world in views.Select(static view => view.World).Distinct())
+        for (int i = 0; i < views.Count; i++)
         {
+            if (!IsFirstViewOfItsWorld(views, i))
+            {
+                continue;
+            }
+
+            var world = views[i].World;
             world.DrawWorldUIToTextures();
             world.DrawTileMapSurfacesToTextures();
         }
@@ -380,13 +403,9 @@ public sealed class RenderPipeline : IDisposable
             ? initialTargets[0].RenderTarget as RenderTarget2D
             : null;
 
-        // RenderTarget views first, then BackBuffer views.
-        var orderedViews = views
-            .Where(v => v.Enabled && IsViewPresented(v) && !v.Surface.IsBackBuffer)
-            .Concat(views.Where(v => v.Enabled && IsViewPresented(v) && v.Surface.IsBackBuffer));
-
         _iblCache.ViewLoopActive = true;
-        foreach (var view in orderedViews)
+        int viewCursor = 0;
+        while (NextViewToRender(views, ref viewCursor) is { } view)
         {
             if (!ShouldRenderThisFrame(view, deltaSeconds))
             {
@@ -715,6 +734,7 @@ public sealed class RenderPipeline : IDisposable
 
         _iblCache.ViewLoopActive = false;
         ReleaseUnusedHdrTargets();
+        ReleaseUnusedSceneTargets();
 
         // After all views: restore initial target + full-screen viewport.
         _graphicsDevice.SetRenderTarget(initialRenderTarget);
@@ -1474,6 +1494,42 @@ public sealed class RenderPipeline : IDisposable
         renderTargetSurface.ResizeTargetForScale(scaledWidth, scaledHeight);
     }
 
+    /// <summary>
+    /// The enabled, presented views one after the other: those drawn into a render target first, then those drawn into the back
+    /// buffer. <paramref name="cursor"/> starts at 0. Nothing is allocated.
+    /// </summary>
+    internal static RenderView NextViewToRender(IReadOnlyList<RenderView> views, ref int cursor)
+    {
+        // Two walks of the list: the first half of the cursor keeps the target views, the second the back buffer ones.
+        while (cursor < views.Count * 2)
+        {
+            bool backBuffer = cursor >= views.Count;
+            var view = views[cursor % views.Count];
+            cursor++;
+            if (view.Enabled && IsViewPresented(view) && view.Surface.IsBackBuffer == backBuffer)
+            {
+                return view;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>True when no earlier view of the list looks at the world of the view at <paramref name="index"/>.</summary>
+    internal static bool IsFirstViewOfItsWorld(IReadOnlyList<RenderView> views, int index)
+    {
+        var world = views[index].World;
+        for (int i = 0; i < index; i++)
+        {
+            if (ReferenceEquals(views[i].World, world))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private static bool IsViewPresented(RenderView view)
     {
         return view.Host?.IsVisible ?? view.IsVisible;
@@ -1485,29 +1541,57 @@ public sealed class RenderPipeline : IDisposable
     }
 
     /// <summary>
-    /// Creates or resizes <see cref="_sceneRt"/> to cover <paramref name="width"/>×<paramref name="height"/>.
-    /// Uses <see cref="RenderTargetUsage.PreserveContents"/> so that switching to the shadow-map
+    /// The scene target of <paramref name="width"/>×<paramref name="height"/>, created at the first view of this size and kept
+    /// while views use it. Uses <see cref="RenderTargetUsage.PreserveContents"/> so that switching to the shadow-map
     /// atlas and back does not discard the scene content.
     /// </summary>
     private RenderTarget2D EnsureSceneRt(int width, int height)
     {
-        if (_sceneRt != null && !_sceneRt.IsDisposed
-            && _sceneRt.Width == width && _sceneRt.Height == height)
+        var size = (width, height);
+        RenderTarget2D target = _sceneTargets.TryGetValue(size, out var entry) && !entry.Target.IsDisposed ? entry.Target : null;
+        if (target is null)
         {
-            return _sceneRt;
+            target = new RenderTarget2D(
+                _graphicsDevice,
+                width,
+                height,
+                false,
+                SurfaceFormat.Color,
+                DepthFormat.Depth24Stencil8,
+                0,
+                RenderTargetUsage.PreserveContents);
+            SceneTargetCreationCount++;
         }
 
-        _sceneRt?.Dispose();
-        _sceneRt = new RenderTarget2D(
-            _graphicsDevice,
-            width,
-            height,
-            false,
-            SurfaceFormat.Color,
-            DepthFormat.Depth24Stencil8,
-            0,
-            RenderTargetUsage.PreserveContents);
-        return _sceneRt;
+        _sceneTargets[size] = (target, _renderIndex);
+        _sceneRt = target;
+        return target;
+    }
+
+    // Once per Render: a size that no view has drawn for a few renders is released, so a window resize leaves nothing behind.
+    private void ReleaseUnusedSceneTargets()
+    {
+        _staleSceneSizes.Clear();
+        foreach (var entry in _sceneTargets)
+        {
+            if (HdrTargetEviction.IsStale(entry.Value.LastUsedRender, _renderIndex))
+            {
+                _staleSceneSizes.Add(entry.Key);
+            }
+        }
+
+        for (int i = 0; i < _staleSceneSizes.Count; i++)
+        {
+            var target = _sceneTargets[_staleSceneSizes[i]].Target;
+            if (ReferenceEquals(target, _sceneRt))
+            {
+                _sceneRt = null;
+            }
+
+            target.Dispose();
+            _sceneTargets.Remove(_staleSceneSizes[i]);
+            SceneTargetDisposalCount++;
+        }
     }
 
 #if DEBUG

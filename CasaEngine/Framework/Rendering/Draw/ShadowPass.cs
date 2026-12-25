@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Materials.Runtime;
 using CasaEngine.Framework.Rendering.Shaders;
 using CasaEngine.Framework.Rendering.Shadows;
@@ -16,6 +17,12 @@ public sealed class ShadowPass : RenderPass
     private const SurfaceFormat FallbackShadowMapSurfaceFormat = SurfaceFormat.Color;
 
     private RenderTarget2D _shadowMapAtlas;
+
+    // The sizes the device refused: each is tried once and warned about once.
+    private readonly HashSet<int> _refusedResolutions = new();
+
+    // A seam for a test: the creation of the map for a size and a format.
+    internal Func<GraphicsDevice, int, SurfaceFormat, RenderTarget2D> CreateShadowMapAtlas { get; set; } = AcquireShadowMapAtlas;
 
     public ShaderWrapper ShadowShader { get; set; }
 
@@ -163,7 +170,7 @@ public sealed class ShadowPass : RenderPass
         return false;
     }
 
-    private void EnsureShadowMapAtlas(GraphicsDevice device, int resolution)
+    internal void EnsureShadowMapAtlas(GraphicsDevice device, int resolution)
     {
         if (_shadowMapAtlas is not null
             && !_shadowMapAtlas.IsDisposed
@@ -175,22 +182,38 @@ public sealed class ShadowPass : RenderPass
 
         ReleaseShadowMapAtlas();
 
+        if (_refusedResolutions.Contains(resolution))
+        {
+            return;
+        }
+
         _shadowMapAtlas = TryAcquireShadowMapAtlas(device, resolution, PreferredShadowMapSurfaceFormat)
             ?? TryAcquireShadowMapAtlas(device, resolution, FallbackShadowMapSurfaceFormat);
+
+        if (_shadowMapAtlas is null)
+        {
+            _refusedResolutions.Add(resolution);
+            Logs.WriteWarning($"The shadow map of {resolution} x {resolution} cannot be created: the image is drawn without shadows.");
+        }
     }
 
-    private static RenderTarget2D TryAcquireShadowMapAtlas(GraphicsDevice device, int resolution, SurfaceFormat surfaceFormat)
+    private RenderTarget2D TryAcquireShadowMapAtlas(GraphicsDevice device, int resolution, SurfaceFormat surfaceFormat)
     {
         try
         {
-            var renderTargetPool = RenderTargetPool.Resolve(null);
-            return renderTargetPool?.Acquire(resolution, resolution, surfaceFormat, DepthFormat.Depth24)
-                ?? new RenderTarget2D(device, resolution, resolution, false, surfaceFormat, DepthFormat.Depth24);
+            return CreateShadowMapAtlas(device, resolution, surfaceFormat);
         }
         catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or NotSupportedException)
         {
             return null;
         }
+    }
+
+    private static RenderTarget2D AcquireShadowMapAtlas(GraphicsDevice device, int resolution, SurfaceFormat surfaceFormat)
+    {
+        var renderTargetPool = RenderTargetPool.Resolve(null);
+        return renderTargetPool?.Acquire(resolution, resolution, surfaceFormat, DepthFormat.Depth24)
+            ?? new RenderTarget2D(device, resolution, resolution, false, surfaceFormat, DepthFormat.Depth24);
     }
 
     private void ReleaseShadowMapAtlas()

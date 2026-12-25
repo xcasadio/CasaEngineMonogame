@@ -1,4 +1,5 @@
 using CasaEngine.Core.Logging;
+using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
 using Microsoft.Xna.Framework;
@@ -38,6 +39,12 @@ internal sealed class CameraShotPointState
     private bool _hasAnchor;
     private bool _lostWarned;
     private bool _held;
+    private Mark _mark;
+
+    // What the last Advance started from.
+    private readonly record struct Mark(
+        long LastTick, double Elapsed, bool Started, Vector3 Current, bool Finished, bool JustCut,
+        Vector3 LastAnchor, bool HasAnchor, bool Held);
 
     public CameraShotPointState(
         World world,
@@ -97,6 +104,60 @@ internal sealed class CameraShotPointState
     /// <summary>The pass at which this point starts: its first pose is at elapsed zero.</summary>
     public long StartTick { get; set; }
 
+    /// <summary>True when the value of this point can move with an entity from one pass to the next.</summary>
+    public bool FollowsEntity => _follow && !_fixed.HasValue;
+
+    /// <summary>True when the last step of the physics moved an entity this point follows (ADR-0499).</summary>
+    public bool MovedByPhysicsStep()
+    {
+        if (!FollowsEntity || _sources == null)
+        {
+            return false;
+        }
+
+        for (int index = 0; index < _sources.Length; index++)
+        {
+            if (CutsceneActionCoroutineFactory.IsMovedByStep(_world, _sources[index]))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Takes back the pass <paramref name="tick"/>, so that it can be run again from the same state (ADR-0499): the law of the
+    /// point then advances once for the pass, however many times it is run. Does nothing for a point not posed at that pass.
+    /// </summary>
+    public void Rewind(long tick)
+    {
+        if (_lastTick != tick)
+        {
+            return;
+        }
+
+        _lastTick = _mark.LastTick;
+        _elapsed = _mark.Elapsed;
+        Started = _mark.Started;
+        Current = _mark.Current;
+        Finished = _mark.Finished;
+        JustCut = _mark.JustCut;
+        _lastAnchor = _mark.LastAnchor;
+        _hasAnchor = _mark.HasAnchor;
+        _held = _mark.Held;
+    }
+
+    /// <summary>The world was shifted since the last pass: what a following point would be taken back to is shifted too.</summary>
+    public void ShiftMark(Vector3 offset)
+    {
+        if (FollowsEntity)
+        {
+            _mark = _mark with { Current = _mark.Current + offset, LastAnchor = _mark.LastAnchor + offset };
+            _start += offset;
+        }
+    }
+
     /// <summary>True once posed at least once.</summary>
     public bool Started { get; private set; }
 
@@ -131,6 +192,7 @@ internal sealed class CameraShotPointState
             return;
         }
 
+        _mark = new Mark(_lastTick, _elapsed, Started, Current, Finished, JustCut, _lastAnchor, _hasAnchor, _held);
         _lastTick = tick;
         bool first = !Started;
         JustCut = false;
@@ -192,6 +254,7 @@ internal sealed class CameraShotPointState
             if (!_hasStart)
             {
                 _start = LiveValue(camera, target);
+                _hasStart = true;
             }
 
             Current = _start;
@@ -322,11 +385,20 @@ internal sealed class CameraShotPointState
 /// The camera shot that lives on one camera (ADR-0355 P4): its eye point and its focus point, each replaced by the next shot
 /// that gives one, from the value the point has at that step. The director poses it once per pass, after the actions.
 /// </summary>
-internal sealed class CameraShotRuntime
+internal sealed class CameraShotRuntime : IPhysicsPoseFollower
 {
     private readonly CameraTrackComponent _track;
     private readonly int _trackGeneration;
     private bool _lookWarned;
+
+    // The last pass, and the pose it left on the camera (ADR-0499).
+    private CutsceneDirector _director;
+    private long _tick;
+    private float _dt;
+    private Vector3 _up;
+    private string _cutsceneName;
+    private Vector3 _posedPosition;
+    private Quaternion _posedOrientation;
 
     public CameraShotRuntime(PerspectiveCameraComponent camera, CameraTrackComponent track, int playToken)
     {
@@ -402,6 +474,37 @@ internal sealed class CameraShotRuntime
         }
     }
 
+    // ADR-0499: the same pass, run again with the entities where the physics left them.
+    void IPhysicsPoseFollower.FollowPhysicsPose()
+    {
+        // A shot that ended since, or a camera something else posed, is left as it is.
+        if (Eye is { Dead: true } || Focus is { Dead: true } || !OwnsCamera
+            || !(Eye?.MovedByPhysicsStep() == true || Focus?.MovedByPhysicsStep() == true)
+            || Camera.LocalPosition != _posedPosition || Camera.LocalOrientation != _posedOrientation)
+        {
+            return;
+        }
+
+        Focus?.Rewind(_tick);
+        Eye?.Rewind(_tick);
+        if (Pose(_director, _tick, _dt, _up, _cutsceneName)
+            && ReferenceEquals(Camera.RenderInterpolationClock, _director.RenderClock) && _director.RenderClock != null)
+        {
+            // The pass was a cut: the camera does not travel from the pose of the first run.
+            Camera.ResetTransformInterpolation();
+        }
+    }
+
+    void IPhysicsPoseFollower.OnShifted(IReadOnlySet<Entity> translated, Vector3 offset)
+    {
+        if (translated.Contains(Camera.Owner))
+        {
+            _posedPosition += offset;
+            Eye?.ShiftMark(offset);
+            Focus?.ShiftMark(offset);
+        }
+    }
+
     /// <summary>Poses the camera for the pass <paramref name="tick"/>. Returns true when a point took its value by a cut on this pass.</summary>
     public bool Pose(CutsceneDirector director, long tick, float dt, Vector3 up, string cutsceneName)
     {
@@ -427,6 +530,18 @@ internal sealed class CameraShotRuntime
             }
 
             camera.SetKeptTarget(focus.Value);
+        }
+
+        if ((Eye != null && Eye.FollowsEntity) || (Focus != null && Focus.FollowsEntity))
+        {
+            _director = director;
+            _tick = tick;
+            _dt = dt;
+            _up = up;
+            _cutsceneName = cutsceneName;
+            _posedPosition = camera.LocalPosition;
+            _posedOrientation = camera.LocalOrientation;
+            camera.Owner?.World?.QueuePoseFollower(this);
         }
 
         return (Eye != null && Eye.JustCut) || (Focus != null && Focus.JustCut);

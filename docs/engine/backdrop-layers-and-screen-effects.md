@@ -1,7 +1,7 @@
 # 2D backdrop layers and screen effects
 
 > **Status:** Implemented
-> **Verified against:** `4696b8f74`; the removal of the frame fade (ADR-0392) against `5a4351c74`
+> **Verified against:** `4696b8f74`; the removal of the frame fade (ADR-0392) against `5a4351c74`; the loader failures of the backdrop layers against `447c438ed` with the change that catches them; the scrolling layers without a configuration against `99874affb` with the change that holds them
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** Entry point of the system that draws what lies behind, between and over a 2D scene without being an entity: scrolling layers, cellular layers, effect quads, the screen veil (fade and wipe), the screen feedback pass and the frozen frame. For each feature it says what it is for, which service the game drives and when, and links the page that details it.
 > **Code:** `CasaEngine/Framework/Rendering/ScrollingLayers/`, `CasaEngine/Framework/Rendering/CellularLayers/`, `CasaEngine/Framework/Rendering/EffectQuads/`, `CasaEngine/Framework/Rendering/ScreenEffects/`, `CasaEngine/Framework/Rendering/ScreenFeedback/`, `CasaEngine/Framework/Rendering/FrozenFrames/`, `CasaEngine/Framework/Application/Components/` (`ScrollingLayerComponent`, `CellularLayerComponent`, `EffectQuadComponent`, `ScreenEffectComponent`, `FrozenFrameComponent`, `ScreenFeedbackComponent`), `CasaEngine/Framework/Application/ComponentOrder.cs`
@@ -143,14 +143,12 @@ Not applicable: no editor tool or panel exposes these seven features. The editor
 - **Time is counted by the game.** The two tick-driven features (scrolling and cellular layers) advance by the ticks the game gives to `SetFrame`, not by elapsed time; effect quads have no clock and follow the pushes and the updates. Converting time to ticks is the game's job; the engine never does it. The veil ramp is in seconds and uses elapsed time (the ramp in updates, `StartFadeFrames`, is removed by [ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)); the feedback `Step` advances by calls, whatever the elapsed time.
 - **Submission is per `Update`, not per drawn frame.** The layers, the quads and the veil below the interface queue their quads in their `Update`; the queue is emptied when the view is flushed. See the limitations.
 - **Push before the components run.** The game pushes from `GameManager.UpdateWorld`, which `CasaEngineGame.Update` runs before the update of every game component, so the components read the state of the current frame.
-- **A configuration is needed for scrolling layers.** `SetConfiguration` must be called before layers advance.
+- **A configuration is needed for scrolling layers.** Until `SetConfiguration` gives the canvas a size, the layers are neither advanced nor drawn, and one warning is logged.
 - **One active view.** The veil, the frozen frame and the feedback pass work on the active view only (`ViewManager.ActiveView`).
 - **The game releases.** `Release` (frozen frame), `Stop` (feedback), `Clear` (the others) are the game's duty.
 
 ## Limitations
 
-- **A texture id missing from the catalog throws at every update (D1).** In scrolling and cellular layers, `Update` resolves textures with `AssetContentManager.Acquire`; an id absent from the catalog raises an exception, the resolved version is not recorded, and the next `Update` raises it again. Effect quads catch the exception and log once. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D1.
-- **Scrolling layers without `SetConfiguration` divide by zero at every update (D2).** The configuration has no default; with at least one active layer and a canvas size of 0, `Advance` raises `DivideByZeroException` before it clears the pending frame, so the next `Update` calls it again. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D2.
 - **Several updates before one draw submit several times (D3, open question).** The layers, the quads and the veil below the interface are submitted once per `Update`, with the same sort key and depth. With a fixed time step that runs several updates per drawn frame, the copies pile up; for a blend other than opaque, each copy blends with the previous one. The project setting `IsFixedTimeStep` decides this. Whether the engine must support it with these components is not decided. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D3.
 - **The scissor rectangle is read at update time (D4, open question).** `ScrollingLayerComponent`, `CellularLayerComponent` and `EffectQuadComponent` take `GraphicsDevice.ScissorRectangle` in `Update`, outside any render pass, although the doc comment of their `Submit` says the device scissor is never used. The veil below the interface takes the rectangle of the surface for a view drawn into its own target. Whether the device scissor is applied by the rasterizer states used is not checked. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D4.
 - Defects that touch one feature only are in its page: [scrolling-layers.md](scrolling-layers.md#8-known-limits), [cellular-layers.md](cellular-layers.md#12-known-limits), [frozen-frame.md](frozen-frame.md#limits).
@@ -165,8 +163,8 @@ Not applicable: no editor tool or panel exposes these seven features. The editor
 
 ## Common errors
 
-- Forgetting `SetConfiguration` before `SetLayers` and `SetFrame` on scrolling layers: `DivideByZeroException` at every update (D2).
-- Naming a texture id the catalog does not hold in a layer: exception at every update (D1); in an effect quad sheet: one warning, quads skipped.
+- Forgetting `SetConfiguration` before `SetFrame` on scrolling layers: the layers are held and not drawn, with one warning.
+- Naming a texture id the catalog does not hold: one warning with the cause, the layer, cells or quads are skipped.
 - Cellular layer with `FallRespawn` cells and no `RandomSource`: one warning, cells come back at abscissa 0.
 - `StartFade` with a start colour different from the colour on screen: the ramp restarts from the colour given.
 - Forgetting `FrozenFrameService.Release`: the screen stays frozen.

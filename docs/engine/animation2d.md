@@ -1,7 +1,7 @@
 # Animation 2D
 
 > **Status:** Implemented
-> **Verified against:** `bbb01da66`
+> **Verified against:** `bbb01da66`; the unknown collision profile against `7eaf7931f` with the change that adds the fallback; the report of a missing part sprite against `3103c90a1` with the change that limits it; the sort of the track keyframes at load against `d91ee5848` with the change that adds it; the end of a `Once` clip on its exact duration against `89e086104` with the change that fixes it
 > **Verification:** code, manual check missing
 > **Summary:** How to play composed 2D animations in a game: the `.anim2d` asset (parts, tracks, events, collision keyframes), the `AnimatedSpriteComponent` that plays it, `Once` and `Loop` playback, the events and notifications it raises, the collision volumes driven by the animation, the free-quad corner track and the logical clock of animation ends. The file format keys are in the linked format reference.
 > **Code:** `CasaEngine/Framework/Assets/Animations/Animation2d*.cs`, `AnimationType.cs`, `AnimationClipAsset.cs` (`AnimationEventAsset`), `CasaEngine/Framework/Scene/Entities/Components/AnimatedSpriteComponent.cs`, `CasaEngine/Framework/Configuration/Constants.cs` (`Animation2d`)
@@ -32,7 +32,7 @@ Each sample starts from the default values of every part, then applies every tra
 
 ### Playback: `Once` and `Loop`
 
-`Once` is the default. A `Once` clip stops at its duration and is declared finished; a clip of duration 0 or less is finished at once. A `Loop` clip wraps its time modulo the duration and is never finished. `AnimationType` also declares `PingPong`, which the runtime plays like `Once` (see [Limitations](#limitations)).
+`Once` is the default. A `Once` clip stops at its duration and is declared finished on the update that reaches it; a clip of duration 0 or less is finished at once. A `Loop` clip wraps its time modulo the duration and is never finished. `AnimationType` also declares `PingPong`, which the runtime plays like `Once` (see [Limitations](#limitations)).
 
 An old file without `animation_type` that holds an event named `restart` loads as `Loop`, and the event is dropped (details in the format reference).
 
@@ -151,7 +151,7 @@ The demo run and the test run below were made at `3488c77ec`, before the merge o
 ## Constraints
 
 - Times are in seconds, as floats; the clip duration is the largest keyframe, event or collision time.
-- Keyframes of a track must be in ascending time order in the file. The loader does not sort them (only events and collision keyframes are sorted).
+- Keyframes of a track are expected in ascending time order. A track that is out of order is sorted at load (equal times keep their order), with one warning for the file.
 - Part ids are strings, unique per clip; tracks and events refer to them by `target_part_id`. The loader does not reject an unknown target.
 - Only `Step` interpolation exists.
 - Positions of parts are in pixels, y up, scaled by the entity scale. The draw reads the `Position` and `Scale` of the component only. Under a single mirror the angle of a turned part is reversed, so the image is the mirror of the ordinary one.
@@ -162,10 +162,7 @@ The demo run and the test run below were made at `3488c77ec`, before the merge o
 
 The defects below come from the [review](../audits/retrodoc-review-animation2d.md); this page corrects none of them.
 
-- **D2.** A `Once` clip whose time lands exactly on its duration is not finished yet: `Animation2dCompositionSampler.Update` tests `CurrentTime > DurationSeconds`, so the end comes on the next update with a positive step. `Seek` tests `>=`.
-- **D3.** `DrawComposedAnimation` writes an error to the log on every frame for each visible part whose sprite is not resolved, including a part with no sprite (`Guid.Empty`).
-- **D5.** A collision keyframe with a fixture without a shape, or naming an unknown collision profile, throws from `Update` the first time the time reaches that keyframe. The keyframe then stays without volume while it remains the active one; when the time comes back to it (a loop, a seek, a reset), the bodies are built again and it throws again.
-- **D6.** Track keyframes out of order give a wrong duration (the last keyframe of the list, not the largest) and a wrong sampled value, with no message.
+- **D5.** A collision keyframe with a fixture without a shape throws from `Update` the first time the time reaches that keyframe. The keyframe then stays without volume while it remains the active one; when the time comes back to it (a loop, a seek, a reset), the bodies are built again and it throws again. An unknown collision profile name no longer throws: the volume is a trigger and one warning names the animation and the profile.
 - **D7.** An animation asset id that cannot be acquired makes `InitializeWithWorld` throw, whereas a missing sprite is logged and skipped.
 - **D8.** `Update` reads `World.ExecutionPolicy` without a null check, which other members of the component have.
 - **D9.** `SetCurrentAnimation(Animation2d, bool)` compares animations by `Name`: two different animations with the same name cannot replace each other, and a null argument raises a `NullReferenceException`.
@@ -188,15 +185,15 @@ The defects below come from the [review](../audits/retrodoc-review-animation2d.m
 ## Performance
 
 - The update and draw paths follow the engine hot-path rules in most places: the sampler reuses its runtime state, the collision bodies are built once per keyframe and swapped, and `AdvanceLogicalTicks` allocates nothing (field-only state, a loop over ticks).
-- `DrawComposedAnimation` formats a log string on each frame for each unresolved part (D3) and allocates nothing otherwise on the code read.
+- `DrawComposedAnimation` allocates nothing on the code read, except the error string the first time a named sprite is missing.
 - The part draw order is sorted with a cached comparer on each sample.
 - No measure was taken for this page.
 
 ## Common errors
 
-- Keyframes not in ascending time order: no message, wrong result (D6).
-- A part with no sprite, or a sprite missing from the catalog: an error line in the log every frame (D3); a missing sprite at load time is logged once (`can't resolve sprite`).
-- A collision fixture without a shape or with an unknown profile name: exception during `Update` (D5).
+- Keyframes not in ascending time order: sorted at load, with one warning for the file.
+- A part with no sprite: not drawn, without a message. A named sprite that cannot be found: one error in the log for each animation; a missing sprite at load time is also logged once (`can't resolve sprite`).
+- A collision fixture without a shape: exception during `Update` (D5). An unknown profile name: trigger volume and one warning.
 - `AdvanceLogicalTicks` before `SetLogicalTickRate`: `InvalidOperationException`.
 - A negative tick count or tick rate: `ArgumentOutOfRangeException`.
 - An asset file that cannot be parsed: `AssetLoader<T>` logs `Can't load asset <file>` and returns null, and `AssetContentManager` then throws `InvalidOperationException` (`IAssetLoader can't load <file>`), which comes out of `InitializeWithWorld` (D7).

@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.Editor;
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.History;
@@ -370,5 +371,43 @@ public sealed class SpriteAssetInspectorPanelTests : IDisposable
     {
         Assert.True(rig.Panel.Inspector!.Tree.TryFind(id, out InspectorNode node), $"No node '{id}'.");
         return node;
+    }
+
+    [Theory]
+    [InlineData("{ not json", "parsing")]
+    [InlineData("{ \"location\": {}, \"hotspot\": {} }", "sprite_sheet_asset_id")]
+    public void A_Sprite_That_Cannot_Be_Read_Gives_False_And_One_Warning_With_The_File_And_The_Cause(string content, string cause)
+    {
+        string directory = Path.Combine(Path.GetTempPath(), "CasaEngineTests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        string path = Path.Combine(directory, "broken.sprite");
+        File.WriteAllText(path, content);
+        var logger = new WarningLogger();
+        Logs.AddLogger(logger);
+        try
+        {
+            Assert.False(SpriteAssetInspectorPanel.TryLoadAsset(path, out _));
+
+            string warning = Assert.Single(logger.Warnings);
+            Assert.Contains(path, warning);
+            Assert.Contains(cause, warning, StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            Logs.Close();
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    private sealed class WarningLogger : ILogger
+    {
+        public List<string> Warnings { get; } = new();
+
+        public void Close() { }
+        public void WriteTrace(string msg) { }
+        public void WriteDebug(string msg) { }
+        public void WriteInfo(string msg) { }
+        public void WriteWarning(string msg) => Warnings.Add(msg);
+        public void WriteError(string msg) { }
     }
 }

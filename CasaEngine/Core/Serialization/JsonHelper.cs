@@ -1,4 +1,5 @@
-﻿using CasaEngine.Core.Math;
+﻿using CasaEngine.Core.Logging;
+using CasaEngine.Core.Math;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Newtonsoft.Json.Linq;
@@ -8,6 +9,89 @@ namespace CasaEngine.Core.Serialization;
 
 public static class JsonHelper
 {
+    //================================ Named reads ===============================
+    // Reads by object and key, so that a file at fault is explained (ADR-0500). A required value is one without which the
+    // object has no sense: it is refused. Any other takes its default, with a warning, once per load. owner names the object.
+
+    internal static T ReadRequired<T>(this JObject node, string key, string owner, Func<JToken, T> read)
+    {
+        if (node[key] is not { Type: not JTokenType.Null } token)
+        {
+            throw new InvalidDataException($"The {owner} has no '{key}'.");
+        }
+
+        try
+        {
+            return read(token);
+        }
+        catch (Exception exception) when (IsWrongValue(exception))
+        {
+            throw new InvalidDataException($"The {owner} has a wrong '{key}': {Describe(token)}.", exception);
+        }
+    }
+
+    internal static T ReadOptional<T>(this JObject node, string key, string owner, Func<JToken, T> read, T defaultValue)
+    {
+        try
+        {
+            return node.ReadRequired(key, owner, read);
+        }
+        catch (InvalidDataException exception)
+        {
+            Logs.WriteWarning($"{exception.Message} The default value is used.");
+            return defaultValue;
+        }
+    }
+
+    // A text that may be empty: a null is what the writer saves for "none", so it is read without a warning.
+    internal static string? ReadOptionalText(this JObject node, string key, string owner, string? defaultValue)
+        => node[key] is { Type: JTokenType.Null }
+            ? defaultValue
+            : node.ReadOptional(key, owner, ReadText, defaultValue);
+
+    // A list: absent it is empty, with a warning. Another shape is refused, since reading it as empty would drop its
+    // content at the next save.
+    internal static JArray ReadOptionalList(this JObject node, string key, string owner)
+    {
+        if (node[key] is not { Type: not JTokenType.Null } token)
+        {
+            Logs.WriteWarning($"The {owner} has no '{key}'. An empty list is used.");
+            return new JArray();
+        }
+
+        return token as JArray ?? throw new InvalidDataException($"The {owner} has a wrong '{key}': a list is expected.");
+    }
+
+    private static string? ReadText(JToken token) => token.GetString();
+
+    internal static TEnum ReadRequiredEnum<TEnum>(this JObject node, string key, string owner) where TEnum : struct, Enum
+        => node.ReadRequired(key, owner, ReadDefinedEnum<TEnum>);
+
+    internal static TEnum ReadOptionalEnum<TEnum>(this JObject node, string key, string owner, TEnum defaultValue) where TEnum : struct, Enum
+        => node.ReadOptional(key, owner, ReadDefinedEnum<TEnum>, defaultValue);
+
+    // A number or a name outside the list is as wrong as an unknown name.
+    internal static TEnum ReadDefinedEnum<TEnum>(JToken token) where TEnum : struct, Enum
+    {
+        var value = token.GetEnum<TEnum>();
+        if (!Enum.IsDefined(value) && !typeof(TEnum).IsDefined(typeof(FlagsAttribute), false))
+        {
+            throw new FormatException($"'{token}' is not a value of {typeof(TEnum).Name}.");
+        }
+
+        return value;
+    }
+
+    private static bool IsWrongValue(Exception exception)
+        => exception is FormatException or InvalidCastException or ArgumentException or NullReferenceException
+            or OverflowException or InvalidOperationException or KeyNotFoundException;
+
+    private static string Describe(JToken token)
+    {
+        string text = token.ToString(Newtonsoft.Json.Formatting.None);
+        return text.Length <= 80 ? text : text[..80] + "...";
+    }
+
     //================================ Load ======================================
     public static string GetString(this JToken element)
     {

@@ -362,6 +362,27 @@ technique Accumulate { pass P0 { PixelShader = compile PS_MODEL PS_Accumulate();
         }
     }
 
+    /// <summary>A presenter the pass does not know: it stretches the target of the view over a rectangle of the window.</summary>
+    private sealed class StretchPresenter : IViewPresenter
+    {
+        private readonly SpriteBatch _spriteBatch;
+        private readonly Rectangle _destination;
+
+        public StretchPresenter(SpriteBatch spriteBatch, Rectangle destination)
+        {
+            _spriteBatch = spriteBatch;
+            _destination = destination;
+        }
+
+        public void Present(GraphicsDevice graphicsDevice, RenderView view)
+        {
+            _spriteBatch.Begin(SpriteSortMode.Immediate, BlendState.Opaque, SamplerState.LinearClamp,
+                DepthStencilState.None, RasterizerState.CullNone);
+            _spriteBatch.Draw(view.Surface.RenderTarget, _destination, Color.White);
+            _spriteBatch.End();
+        }
+    }
+
     private sealed class WindowScope : IDisposable
     {
         private readonly GraphicsDevice _device;
@@ -403,7 +424,7 @@ technique Accumulate { pass P0 { PixelShader = compile PS_MODEL PS_Accumulate();
                     View.Presenter = _texturePresenter;
                     break;
                 case PresenterKind.BackBuffer:
-                    View.Presenter = new BackBufferPresenter(_spriteBatch, new Rectangle(0, 0, WindowWidth, WindowHeight));
+                    View.Presenter = new StretchPresenter(_spriteBatch, new Rectangle(0, 0, WindowWidth, WindowHeight));
                     break;
             }
 

@@ -1,7 +1,7 @@
 # Cameras and views
 
 > **Status:** Implemented
-> **Verified against:** `766750000`; the four view limit of the automatic layout against `e1068fa70` + this change; the requested size of a scaled render target against `5a30348af` + this change
+> **Verified against:** `766750000`; the four view limit of the automatic layout against `e1068fa70` + this change; the requested size of a scaled render target against `5a30348af` + this change; the camera loading messages against `93c5daebf` + this change; the removal of the back buffer presenter against `d71e1d9a5` + this change; the refresh of the debug overlay text against `9bea60fa0` + this change; the pose written after the physics step against `b2e46af06` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** Entry point of the camera and view system: the camera components, the camera behaviours and tracks, the `RenderView` and its `ViewManager`, split screen, render to a texture, the virtual resolution, the presenters and the debug overlay; it links the detailed pages instead of repeating them.
 > **Code:** `CasaEngine/Framework/Scene/Cameras/`, `CasaEngine/Framework/Scene/Entities/Components/CameraComponent.cs`, `Camera2dComponent.cs`, `PerspectiveCameraComponent.cs`, `OrbitCameraComponent.cs`, `Follow2dCameraComponent.cs`, `CameraTrackComponent.cs`, `CasaEngine/Framework/Rendering/RenderView.cs`, `ViewManager.cs`, `ViewDefinition.cs`, `SplitScreenLayout.cs`, `RenderTargetSurface.cs`, `RenderTargetPool.cs`, `VirtualResolutionLayout.cs`, `VirtualResolutionPresenter.cs`, `DebugOverlay.cs`, `PixelPerfectDiagnostics.cs`, `CasaEngine/Framework/Application/DefaultRuntimeViewBootstrapper.cs`, `VirtualResolutionRuntime.cs`
@@ -33,6 +33,7 @@ This page is the entry point. The detailed pages are [perspective-camera-compone
 - A camera that stops being active (`OnDisable`) tells its world. The game manager then moves the views of the game (`GameManager.GameViews`) that looked through it to the first active camera of the world (ADR-0260, [decision](../decisions/0260-a-view-keeps-an-active-camera.md)). It does this once, after the whole update, and logs one warning when the world has no active camera (the view keeps its camera).
 - Shakes of a perspective camera: an additive offset of its view, see [Camera shakes](#camera-shakes-adr-0417).
 - Behaviours: orbit, 2D follow, camera track. See [camera-behaviour-components.md](camera-behaviour-components.md). The viewport navigation of the editor (`ViewportCameraNavigation`) is shared with `ScriptArcBallCamera` (ADR-0089).
+- A camera that follows an entity driven by a dynamic body (2D follow, a camera track with a follow, a camera shot) shows it at the same instant: it is applied again after the physics step, once per frame for dead zones and damping ([ADR-0499](../decisions/0499-a-dynamic-body-pose-is-written-again-after-the-step.md)).
 
 ### Camera shakes (ADR-0417)
 
@@ -119,7 +120,7 @@ A world may also declare `"virtual_resolution": { "mode": "Window" }` to use the
 
 ### Pixel-perfect check and debug overlay
 
-- `RenderView.ShowDebugOverlay = true` draws a `DebugOverlay` over the view: view name, frame rate and update mode, game update and draw times, view size and scale, camera position, draw statistics, entity policy counters, and the number of render targets in the pool. With a `Camera2dComponent` it adds one line, `PixelPerfect: OK` or `PixelPerfect: degraded (reason)`. [render-stats-demo-workflow.md](render-stats-demo-workflow.md) is the checklist that uses the statistics.
+- `RenderView.ShowDebugOverlay = true` draws a `DebugOverlay` over the view: view name, frame rate and update mode, game update and draw times, view size and scale, camera position, draw statistics, entity policy counters, and the number of render targets in the pool. With a `Camera2dComponent` it adds one line, `PixelPerfect: OK` or `PixelPerfect: degraded (reason)`. [render-stats-demo-workflow.md](render-stats-demo-workflow.md) is the checklist that uses the statistics. The text of a view is rebuilt every half second, so the values are up to half a second old and the overlay does not allocate in between.
 - When a view whose camera is a pixel-snapped `Camera2dComponent` runs with a resolution scale other than 1 or a non-integer zoom, the engine logs one warning for that view (`PixelPerfectDiagnostics.WarnOnce`).
 
 ### Post-UI overlays
@@ -266,12 +267,21 @@ The system has no editor tool of its own. The editor hosts views of its own: the
 - `ViewId` values are assigned by the manager (`Add` assigns one when the view has none).
 - The graphics device is used from the game thread. No thread API appears in the files of this system, except `Interlocked` in `ViewId.Next`.
 
+## Messages of a camera file
+
+Loading a camera never stops on one value ([ADR-0500](../decisions/0500-a-bad-value-in-a-data-file-is-named-refused-only-when-it-has-no-meaning.md)). Each case logs a warning that names the camera, its entity and the key:
+
+- a missing or wrong `view_distance`, `viewport`, `zoom`, `pixel_snap`, `fieldOfView`, `target`, `distance`, `yaw` or `pitch` takes the default of the camera;
+- a `zoom` below 0.0001 becomes 0.0001;
+- a `fieldOfView` of 0 or less is replaced by 45 degrees when the camera joins a world;
+- a `fieldOfView` of pi or more becomes pi - 0.1.
+
 ## Limitations
 
 Defects of [the review](../audits/retrodoc-review-cameras-and-views.md) that touch the behaviour described here:
 
-- **Back-buffer presenter, D3 and D8.** `BackBufferPresenter` draws no bar in `PresentMode.Fit` (its branch is empty and `LetterboxColor` is never read), does not crop in `Fill`, and does not put the GPU state back. Only a test builds it. `RenderTargetHost`, `BackBufferHost` and `TexturePresenter` also have no caller outside the tests. Use `VirtualResolutionPresenter`.
-- **Loading, D5.** A camera file without `zoom`, `fieldOfView`, `distance`, `yaw` or `view_distance` fails with an exception that names no component, entity or key. A `zoom` of 0 or less silently becomes 0.0001, a field of view of 0 or less silently becomes 45 degrees, and a field of view read above pi - 0.1 is not clamped (the setter is bypassed).
+- **Unused hosts, D8.** `RenderTargetHost`, `BackBufferHost` and `TexturePresenter` have no caller outside the tests. To show a view in the window, use `VirtualResolutionPresenter`.
+- **Loading.** A missing or wrong camera value takes its default and is warned about with the camera, its entity and the key; see [Messages of a camera file](#messages-of-a-camera-file).
 - **Camera data, D15 and D32.** `view_distance` must be present but its value is discarded: `CameraComponent.Load` recomputes it as `max_depth - min_depth`. The viewport size is replaced by the window size when the camera joins a world, so an editor save rewrites `viewport` and `view_distance` in the world file. See [the sprite review](../audits/retrodoc-review-sprites.md) (D32).
 - **Ray position, D13 (open question).** `ViewManager.ViewToWorldRay` takes a view-local point and `RayHelper` also subtracts the `x` and `y` of the camera viewport read from the file; with a non-zero `x` or `y` in the file the ray is shifted.
 - **Active view, D9.** `ViewManager.SetActive` does not check that the view was added.

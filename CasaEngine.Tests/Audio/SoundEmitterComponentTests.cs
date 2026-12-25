@@ -2,12 +2,15 @@ using CasaEngine.EditorServices;
 using CasaEngine.Framework.Audio.Mixing;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Tests.Serialization;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 using Xunit;
 
 namespace CasaEngine.Tests.Audio;
 
+// The warnings of the engine log are read: never next to a test that closes the log.
+[Collection(ProjectEnvironmentCollection.Name)]
 public class SoundEmitterComponentTests
 {
     private static SoundEmitterComponent CreateConfiguredComponent(Guid soundAssetId)
@@ -184,12 +187,14 @@ public class SoundEmitterComponentTests
     }
 
     [Fact]
-    public void AnotherSceneComponent_WithoutATransform_StillThrows()
+    public void AnotherSceneComponent_WithoutATransformOrChildren_LoadsWithTheDefault_AndSaysWhichKeyIsMissing()
     {
+        var warnings = WarningCapture.Start();
+        string name = $"root {Guid.NewGuid()}";
         var withoutTransform = new JObject
         {
             ["id"] = Guid.NewGuid().ToString(),
-            ["name"] = "root",
+            ["name"] = name,
             ["type"] = nameof(TransformComponent),
             ["children_component"] = new JArray(),
         };
@@ -197,13 +202,17 @@ public class SoundEmitterComponentTests
         var withoutChildren = new JObject
         {
             ["id"] = Guid.NewGuid().ToString(),
-            ["name"] = "root",
+            ["name"] = name,
             ["type"] = nameof(TransformComponent),
             ["local_transform"] = SaveTransform(new TransformComponent()),
         };
 
-        Assert.ThrowsAny<Exception>(() => new TransformComponent().Load(withoutTransform));
-        Assert.ThrowsAny<Exception>(() => new TransformComponent().Load(withoutChildren));
+        new TransformComponent().Load(withoutTransform);
+        Assert.Contains("local_transform", Assert.Single(warnings.Containing(name)));
+
+        new TransformComponent().Load(withoutChildren);
+        Assert.Contains("children_component", warnings.Containing(name)[^1]);
+        Assert.Equal(2, warnings.Containing(name).Length);
     }
 
     [Fact]

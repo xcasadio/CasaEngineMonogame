@@ -74,12 +74,15 @@ public static class RetargetProfileAssetJsonSerializer
 
         retargetProfileAsset.SourceSkeletonAssetId = node["source_skeleton_asset_id"]?.GetGuid() ?? Guid.Empty;
         retargetProfileAsset.TargetSkeletonAssetId = node["target_skeleton_asset_id"]?.GetGuid() ?? Guid.Empty;
-        retargetProfileAsset.ReferencePoseMode = ParseEnum(node["reference_pose_mode"], RetargetReferencePoseMode.BindPose);
-        retargetProfileAsset.SourceForwardAxis = ParseEnum(node["source_forward_axis"], RetargetAxis.PositiveZ);
-        retargetProfileAsset.SourceUpAxis = ParseEnum(node["source_up_axis"], RetargetAxis.PositiveY);
-        retargetProfileAsset.TargetForwardAxis = ParseEnum(node["target_forward_axis"], RetargetAxis.PositiveZ);
-        retargetProfileAsset.TargetUpAxis = ParseEnum(node["target_up_axis"], RetargetAxis.PositiveY);
+        var warnings = new AnimationAssetWarnings();
+        retargetProfileAsset.ReferencePoseMode = ParseEnum(node, "reference_pose_mode", RetargetReferencePoseMode.BindPose, warnings);
+        retargetProfileAsset.SourceForwardAxis = ParseEnum(node, "source_forward_axis", RetargetAxis.PositiveZ, warnings);
+        retargetProfileAsset.SourceUpAxis = ParseEnum(node, "source_up_axis", RetargetAxis.PositiveY, warnings);
+        retargetProfileAsset.TargetForwardAxis = ParseEnum(node, "target_forward_axis", RetargetAxis.PositiveZ, warnings);
+        retargetProfileAsset.TargetUpAxis = ParseEnum(node, "target_up_axis", RetargetAxis.PositiveY, warnings);
         retargetProfileAsset.RootTranslationScale = node["root_translation_scale"]?.Value<float>() ?? 1f;
+
+        warnings.Write("Retarget profile", retargetProfileAsset);
 
         retargetProfileAsset.JointMappings.Clear();
 
@@ -121,18 +124,20 @@ public static class RetargetProfileAssetJsonSerializer
         };
     }
 
-    private static TEnum ParseEnum<TEnum>(JToken token, TEnum fallbackValue) where TEnum : struct
+    private static TEnum ParseEnum<TEnum>(JObject node, string key, TEnum fallbackValue, AnimationAssetWarnings warnings) where TEnum : struct, Enum
     {
+        var token = node[key];
         if (token == null)
         {
             return fallbackValue;
         }
 
-        if (Enum.TryParse<TEnum>(token.Value<string>(), ignoreCase: true, out var parsedValue))
+        if (Enum.TryParse<TEnum>(token.Value<string>(), ignoreCase: true, out var parsedValue) && Enum.IsDefined(parsedValue))
         {
             return parsedValue;
         }
 
+        warnings.Add($"unknown '{key}' value '{token}' (default used)");
         return fallbackValue;
     }
 }

@@ -100,7 +100,7 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 
 Résultat (2026-12-25) : **l'auteur a validé V1 à V6 et l'écoute du son**, tous bons ; les tâches 1.2, 2.3, 3.2, 4.1, 5.1, 5.2 et 6.2 passent en ✅. Les mentions « Reste : V… » sous ces tâches datent d'avant cet essai.
 
-Limite connue, seul défaut vu à l'essai : les maillages sont dessinés en retard d'un pas de physique. La correction est faite à part (branche `fix/dynamic-body-drawn-pose`), elle n'est pas dans ce changement.
+Limite connue, seul défaut vu à l'essai : les maillages sont dessinés en retard d'un pas de physique. La correction est faite à part (branche `fix/dynamic-body-drawn-pose`), elle n'est pas dans ce changement. Essai des caisses de cette correction validé par l'auteur le 2026-12-25 (« caisses ok, pousse »).
 
 ## Workflow follow-up
 

@@ -1,7 +1,7 @@
 # Particles architecture
 
 > **Status:** Implemented
-> **Verified against:** `bbb01da66`; format version 7 and the HDR colour keys against `ee5e82177`; the presets and the start gradients against `6f76fd28f`
+> **Verified against:** `bbb01da66`; format version 7 and the HDR colour keys against `ee5e82177`; the presets and the start gradients against `6f76fd28f`; the loading of an invalid effect against `76fc251fb` + this change; the warnings of an effect that does not open against `a20a6f7f0` + this change; the warning of a missing particle texture against `59674e243` + this change; the loading of an unreadable effect against `2c0093922` + this change; the refusal of a mesh with invalid ranges against `54022f395` with the change that adds it
 > **Verification:** code, manual check missing
 > **Summary:** How a `.particle` asset becomes quads on screen: the authoring types, the per-emitter runtime pools, the packet extraction and sort, `ParticleRendererComponent`, the serialization and its version handling, who owns what, and the defects of the review that sit in these paths.
 > **Code:** `CasaEngine/Framework/Particles/` (`Authoring/`, `Runtime/`, `Rendering/`, `Serialization/`), `CasaEngine/Framework/Scene/Entities/Components/ParticleSystemComponent.cs`, `CasaEngine/Framework/Application/Components/ParticleRendererComponent.cs`, `CasaEngine/Framework/Assets/Loaders/ParticleEffectAssetLoader.cs`, `CasaEngine/Framework/Rendering/DefaultViewPipeline.cs`
@@ -121,7 +121,7 @@ flowchart LR
 - `ParticleSystemComponent` keeps one `List<ParticleRenderPacket>` (initial capacity 64), cleared by `Extract`; it grows only when needed.
 - `ParticleRendererComponent` keeps its own packet list (1024), a sort key array, vertex and index arrays (sized by the capacities the components reserve, and grown when a frame needs more) and, per texture id, an `AssetHandle<Texture>` held for the life of the component and released in `Dispose` (ADR-0037). `_effect` is a clone of the content effect, disposed by the component.
 - The effect asset is held by the component through `AssetHandle<ParticleEffectAsset>` when loaded by id, and not held when given directly.
-- A texture load failure: `TryAcquireTexture` catches every exception, disposes the handle and returns null, which `ResolveTexture` stores in the dictionary. The failure is not logged and the fallback texture is drawn (D3). It is not retried, except when the editor preview calls `ForgetFailedTextures` (`ParticlePreviewResources.BeginPreview`).
+- A texture load failure: `TryAcquireTexture` catches every exception, disposes the handle and returns null, which `ResolveTexture` stores in the dictionary. One warning with the texture id is logged and the fallback texture is drawn (D3). It is not retried, except when the editor preview calls `ForgetFailedTextures` (`ParticlePreviewResources.BeginPreview`).
 
 ## Threading
 
@@ -146,15 +146,15 @@ The component keys are written by `EditorEntityJsonSerializer.SaveParticleSystem
 
 ## Asset pipeline
 
-`.particle` files are listed in the project asset catalog. `AssetContentManager.LoadNew` finds the loader by type through the registry, and `ParticleEffectAssetLoader.LoadAsset` parses the file and calls `ParticleEffectAsset.Load`. The loader catches any exception, logs it wrapped with the file name and returns `null`; `LoadNew` turns that `null` into `InvalidOperationException` ("IAssetLoader can't load <path>"), and an id missing from the catalog throws "Asset not found with id". `ParticleSystemComponent.LoadParticleEffectAsset` calls `Acquire` without a `try`, so the exception leaves `InitializeWithWorld` (D15, see [the review](../audits/retrodoc-review-particles.md)). The asset is shared and reference counted (ADR-0037). The editor creates files from presets and saves through the editor writer; those paths are in the editor guide.
+`.particle` files are listed in the project asset catalog. `AssetContentManager.LoadNew` finds the loader by type through the registry, and `ParticleEffectAssetLoader.LoadAsset` parses the file and calls `ParticleEffectAsset.Load`. The loader catches any exception, logs it wrapped with the file name and returns `null`; `LoadNew` turns that `null` into `InvalidOperationException` ("IAssetLoader can't load <path>"), and an id missing from the catalog throws "Asset not found with id". `ParticleSystemComponent.LoadParticleEffectAsset` calls `Acquire` inside its `try`: the exception is logged as one error with the asset id and the entity, and the world goes on loading (D15 of [the review](../audits/retrodoc-review-particles.md)). The asset is shared and reference counted (ADR-0037). The editor creates files from presets and saves through the editor writer; those paths are in the editor guide.
 
 ## Errors
 
-- Loader: logs with the file name and returns null (the only particle read path that logs, X1). For the component the failure is not a null asset: `AssetContentManager.LoadNew` throws, and nothing in `LoadParticleEffectAsset` or `InitializeWithWorld` catches it (D15). The refused-version message is only in the log.
-- `ParticleEffectAsset.Validate()` returns a list of messages but `Load` does not call it. Outside tests the only caller found by the review is the thumbnail renderer, which drops the list (D2, D5).
-- Runtime: `ParticleEmitterRuntime` throws `ArgumentOutOfRangeException` for `MaxParticles <= 0` with no asset name, from `RebuildRuntime` when the entity is initialized (D2). An invalid collision or sub-emitter route throws `ArgumentException`, and `PrepareRendering` rethrows what preparing a mesh model throws. `SimulationSpeed` and `EmissionScale` throw on non-finite or negative values at the component, the instance and the emitter (X4).
+- Loader: logs with the file name and returns null (the only particle read path that logs, X1). For the component the failure is not a null asset: `AssetContentManager.LoadNew` throws, and `LoadParticleEffectAsset` catches it (D15). The refused-version message is only in the log.
+- `ParticleEffectAssetLoader` calls `ParticleEffectAsset.Validate()` and logs the problems once with the file; `Load` itself does not. The thumbnail renderer also calls it and logs the problems; `ParticleAssetInspectorPanel.TryLoadAsset` logs why a file does not open.
+- Runtime: `ParticleEmitterRuntime` throws `ArgumentOutOfRangeException` for `MaxParticles <= 0`; for an asset loaded by id, `ParticleSystemComponent.LoadParticleEffectAsset` catches a failure of `Acquire` or of `RebuildRuntime`, logs one error with the asset id and the entity, drops the runtime and gives back its hold. An invalid collision or sub-emitter route throws `ArgumentException`, and `PrepareRendering` rethrows what preparing a mesh model throws. `SimulationSpeed` and `EmissionScale` throw on non-finite or negative values at the component, the instance and the emitter (X4). A mesh whose indices or ranges leave its buffers is refused when the mesh resources are built, as the static renderer never submits it.
 - A null runtime (no asset) is tolerated: update, draw and play are no-ops.
-- Rendering: texture failures are swallowed (D3).
+- Rendering: a texture failure is warned about once per id and the fallback is drawn (D3).
 - Extraction throws `InvalidOperationException` for a mesh emitter with living particles whose model was not prepared. Otherwise, nothing was seen thrown or logged per frame in the paths read.
 
 ## Extension points

@@ -124,95 +124,36 @@ public sealed class WorldEnvironmentSettings
         // ResetToDefaults bumps the version, so a load always invalidates the resolved-environment cache (ADR-0321).
         ResetToDefaults();
 
-        if (element.TryGetValue("type", StringComparison.OrdinalIgnoreCase, out var typeNode))
+        SettingsBlock.ReadEnum<EnvironmentType>(element, "environment", "type", value => Type = value);
+        SettingsBlock.ReadEnum<EnvironmentBackgroundMode>(element, "environment", "background_mode", value => BackgroundMode = value);
+        SettingsBlock.Read(element, "environment", "background_color", JsonHelper.GetColor, value => BackgroundColor = value);
+        SettingsBlock.Read(element, "environment", "environment_asset_id", JsonHelper.GetGuid, value => EnvironmentAssetId = value);
+
+        if (SettingsBlock.ReadBlock(element, "block 'environment'", "procedural_sky") is { } proceduralSky)
         {
-            Type = typeNode.GetEnum<EnvironmentType>();
+            ProceduralSky = ProceduralSkySettingsJsonSerializer.Load(proceduralSky);
         }
 
-        if (element.TryGetValue("background_mode", StringComparison.OrdinalIgnoreCase, out var backgroundModeNode))
+        if (SettingsBlock.ReadBlock(element, "block 'environment'", "physical_atmosphere") is { } physicalAtmosphere)
         {
-            BackgroundMode = backgroundModeNode.GetEnum<EnvironmentBackgroundMode>();
+            PhysicalAtmosphere = PhysicalAtmosphereSettingsJsonSerializer.Load(physicalAtmosphere);
         }
 
-        if (element.TryGetValue("background_color", StringComparison.OrdinalIgnoreCase, out var backgroundColorNode))
-        {
-            BackgroundColor = backgroundColorNode.GetColor();
-        }
+        SettingsBlock.Read(element, "environment", "panorama_asset_id", JsonHelper.GetGuid, value => PanoramaAssetId = value);
+        SettingsBlock.Read(element, "environment", "panorama_cubemap_size", JsonHelper.GetInt32,
+            value => PanoramaCubemapSize = PanoramaEnvironmentGenerator.NormalizeCubemapSize(value), () => PanoramaCubemapSize);
+        SettingsBlock.Read(element, "environment", "background_cubemap_asset_id", JsonHelper.GetGuid, value => BackgroundCubemapAssetId = value);
+        SettingsBlock.Read(element, "environment", "specular_cubemap_asset_id", JsonHelper.GetGuid, value => SpecularEnvironmentCubemapAssetId = value);
+        SettingsBlock.Read(element, "environment", "ambient_color", JsonHelper.GetVector3, value => AmbientColor = value, () => AmbientColor);
+        SettingsBlock.Read(element, "environment", "ambient_intensity", JsonHelper.GetSingle, value => AmbientIntensity = value, () => AmbientIntensity);
+        SettingsBlock.Read(element, "environment", "specular_intensity", JsonHelper.GetSingle, value => SpecularIntensity = value, () => SpecularIntensity);
+        SettingsBlock.ReadEnum<AmbientSource>(element, "environment", "ambient_source", value => AmbientSource = value);
 
-        if (element.TryGetValue("environment_asset_id", StringComparison.OrdinalIgnoreCase, out var environmentAssetIdNode))
-        {
-            EnvironmentAssetId = environmentAssetIdNode.GetGuid();
-        }
-
-        if (element.TryGetValue("procedural_sky", StringComparison.OrdinalIgnoreCase, out var proceduralSkyNode))
-        {
-            ProceduralSky = ProceduralSkySettingsJsonSerializer.Load(proceduralSkyNode as JObject);
-        }
-
-        if (element.TryGetValue("physical_atmosphere", StringComparison.OrdinalIgnoreCase, out var physicalAtmosphereNode))
-        {
-            PhysicalAtmosphere = PhysicalAtmosphereSettingsJsonSerializer.Load(physicalAtmosphereNode as JObject);
-        }
-
-        if (element.TryGetValue("panorama_asset_id", StringComparison.OrdinalIgnoreCase, out var panoramaAssetIdNode))
-        {
-            PanoramaAssetId = panoramaAssetIdNode.GetGuid();
-        }
-
-        if (element.TryGetValue("panorama_cubemap_size", StringComparison.OrdinalIgnoreCase, out var panoramaCubemapSizeNode))
-        {
-            PanoramaCubemapSize = PanoramaEnvironmentGenerator.NormalizeCubemapSize(panoramaCubemapSizeNode.GetInt32());
-        }
-
-        if (element.TryGetValue("background_cubemap_asset_id", StringComparison.OrdinalIgnoreCase, out var backgroundCubemapAssetIdNode))
-        {
-            BackgroundCubemapAssetId = backgroundCubemapAssetIdNode.GetGuid();
-        }
-
-        if (element.TryGetValue("specular_cubemap_asset_id", StringComparison.OrdinalIgnoreCase, out var specularCubemapAssetIdNode))
-        {
-            SpecularEnvironmentCubemapAssetId = specularCubemapAssetIdNode.GetGuid();
-        }
-
-        if (element.TryGetValue("ambient_color", StringComparison.OrdinalIgnoreCase, out var ambientColorNode))
-        {
-            AmbientColor = ambientColorNode.GetVector3();
-        }
-
-        if (element.TryGetValue("ambient_intensity", StringComparison.OrdinalIgnoreCase, out var ambientIntensityNode))
-        {
-            AmbientIntensity = ambientIntensityNode.GetSingle();
-        }
-
-        if (element.TryGetValue("specular_intensity", StringComparison.OrdinalIgnoreCase, out var specularIntensityNode))
-        {
-            SpecularIntensity = specularIntensityNode.GetSingle();
-        }
-
-        if (element.TryGetValue("ambient_source", StringComparison.OrdinalIgnoreCase, out var ambientSourceNode))
-        {
-            AmbientSource = ambientSourceNode.GetEnum<AmbientSource>();
-        }
-
-        if (element.TryGetValue("shadows", StringComparison.OrdinalIgnoreCase, out var shadowsNode))
-        {
-            Shadows.Load(shadowsNode as JObject);
-        }
-
-        if (element.TryGetValue("color_pipeline", StringComparison.OrdinalIgnoreCase, out var colorPipelineNode))
-        {
-            ColorPipeline.Load(colorPipelineNode as JObject);
-        }
-
-        if (element.TryGetValue("fog", StringComparison.OrdinalIgnoreCase, out var fogNode))
-        {
-            Fog.Load(fogNode as JObject);
-        }
-
-        if (element.TryGetValue("depth_warp", StringComparison.OrdinalIgnoreCase, out var depthWarpNode))
-        {
-            DepthWarp.Load(depthWarpNode as JObject);
-        }
+        // A block with the wrong shape leaves the defaults that ResetToDefaults put there.
+        Shadows.Load(SettingsBlock.ReadBlock(element, "block 'environment'", "shadows"));
+        ColorPipeline.Load(SettingsBlock.ReadBlock(element, "block 'environment'", "color_pipeline"));
+        Fog.Load(SettingsBlock.ReadBlock(element, "block 'environment'", "fog"));
+        DepthWarp.Load(SettingsBlock.ReadBlock(element, "block 'environment'", "depth_warp"));
     }
 
     public void Save(JObject element)

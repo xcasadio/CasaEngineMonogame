@@ -247,6 +247,7 @@ public class AssetContentManager
         ValidateTypedDataId(id, asset);
 
         _assets[id] = asset;
+        ReplacementCount++;
         if (!_leases.TryGetValue(id, out var lease))
         {
             lease = new AssetLease();
@@ -306,6 +307,18 @@ public class AssetContentManager
         _collectCandidates.Clear();
         return freed;
     }
+
+    /// <summary>Grows at each <see cref="Replace{T}(Guid, T)"/>: a holder compares it to know when to look for new instances.</summary>
+    internal int ReplacementCount { get; private set; }
+
+    /// <summary>The instance present under <paramref name="id"/>, or null.</summary>
+    internal object GetCached(Guid id) => _assets.GetValueOrDefault(id);
+
+    /// <summary>True when an instance of <typeparamref name="T"/> is present under <paramref name="id"/>, held or pending.</summary>
+    internal bool IsCached<T>(Guid id) where T : class => _assets.TryGetValue(id, out var asset) && asset is T;
+
+    /// <summary>True when the catalog this manager resolves ids with has an entry for <paramref name="id"/>.</summary>
+    internal bool IsCatalogued(Guid id) => ResolveAssetInfo(id) != null;
 
     private static void ValidateTypedDataId(Guid id, object asset)
     {

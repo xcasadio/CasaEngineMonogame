@@ -553,6 +553,33 @@ public class EditorProjectAuthoringServiceTests
         }
     }
 
+    // Run with -c Release too: the creation swallowed its errors there only.
+    [Fact]
+    public void CreateProject_InAFolderThatCannotBeCreated_Throws()
+    {
+        string tempDirectory = CreateTempDirectory();
+        string? previousProjectPath = EngineEnvironment.ProjectPath;
+        string? previousProjectFilePath = EditorProjectSession.CurrentProjectFilePath;
+        var snapshot = ProjectSettingsSnapshot.Capture();
+
+        try
+        {
+            string file = Path.Combine(tempDirectory, "taken");
+            File.WriteAllText(file, "a file where the folder should be");
+
+            Assert.ThrowsAny<IOException>(
+                () => EditorProjectAuthoringService.CreateProject("SampleProject", Path.Combine(file, "project"), buildGameplayProject: false));
+        }
+        finally
+        {
+            EditorProjectAuthoringService.ClearProject();
+            RestoreProjectSettings(snapshot);
+            EditorProjectSessionAccessor.TryRestoreProjectFilePath(previousProjectFilePath);
+            EngineEnvironment.ProjectPath = previousProjectPath;
+            Directory.Delete(tempDirectory, recursive: true);
+        }
+    }
+
     [Fact]
     public void FindExistingProjectFile_AcceptsAnEmptyFolder_AndAProjectOfAnotherName()
     {

@@ -2,8 +2,10 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using CasaEngine.Engine.Physics;
+using CasaEngine.Framework.AI.Navigation;
 using CasaEngine.Framework.Assets.Sprites;
 using CasaEngine.Framework.Audio.Mixing;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
@@ -448,10 +450,52 @@ internal static class EditorEntityJsonSerializer
                 SaveSceneComponent(sceneComponent, node);
                 return;
 
+            case SteeringAgentComponent steeringAgentComponent:
+                SaveSteeringAgentComponent(steeringAgentComponent, node);
+                return;
+            case NavigationAgentComponent navigationAgentComponent:
+                SaveNavigationAgentComponent(navigationAgentComponent, node);
+                return;
             default:
                 SaveEntityComponent(component, node);
                 return;
         }
+    }
+
+    private static void SaveSteeringAgentComponent(SteeringAgentComponent component, JObject node)
+    {
+        SaveEntityComponent(component, node);
+        var settings = component.Settings;
+        node.Add("settings", new JObject
+        {
+            ["mass"] = settings.Mass,
+            ["max_speed"] = settings.MaxSpeed,
+            ["max_force"] = settings.MaxForce,
+            ["max_turn_rate"] = settings.MaxTurnRate,
+            ["output_mode"] = settings.OutputMode.ToString(),
+            ["use_prioritized_accumulation"] = settings.UsePrioritizedAccumulation,
+            ["neighborhood_participation_mask"] = settings.NeighborhoodParticipationMask,
+        });
+    }
+
+    private static void SaveNavigationAgentComponent(NavigationAgentComponent component, JObject node)
+    {
+        SaveEntityComponent(component, node);
+        var query = component.Query;
+        var agent = query.AgentSettings;
+        node.Add("query", new JObject
+        {
+            ["layer_mask"] = query.LayerMask.ToString(),
+            ["allow_diagonal_movement"] = query.AllowDiagonalMovement,
+            ["prevent_diagonal_corner_cutting"] = query.PreventDiagonalCornerCutting,
+            ["agent_settings"] = new JObject
+            {
+                ["radius"] = agent.Radius,
+                ["height"] = agent.Height,
+                ["max_speed"] = agent.MaxSpeed,
+                ["layer_mask"] = agent.LayerMask.ToString(),
+            },
+        });
     }
 
     /// <summary>Writes back the node the component was loaded from (ADR-0119), with the component's current id (a clone
@@ -1032,6 +1076,12 @@ internal static class EditorEntityJsonSerializer
         SaveMeshRenderLayer(component.RenderLayer, component.BackgroundPriority, node);
         // The id of the SkinnedMesh asset (.model), read back by SkinnedMeshComponent.Load; not the id of its rigged model.
         node.Add("skinned_mesh_id", component.SkinnedMeshAssetId);
+        // Written only when it differs from the rigged model's mode, so a component that keeps it is saved as before.
+        if (component.SkinningModeSelection != SkinningModeSelection.RiggedModelDefault)
+        {
+            node.Add("skinning_mode_selection", component.SkinningModeSelection.ToString());
+        }
+
         // Written only when set (ADR-0425), so a component without flipbooks is saved as before.
         SkinnedMeshTextureFlipbookJsonSerializer.Save(component, node);
     }

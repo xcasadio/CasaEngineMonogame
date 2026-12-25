@@ -369,6 +369,16 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         return (byte)MathF.Round(from + (to - from) * t, MidpointRounding.AwayFromZero);
     }
 
+    internal override void OnMovedByPhysics()
+    {
+        base.OnMovedByPhysics();
+
+        foreach (var (collision2d, collisionObject) in _collisionObjects)
+        {
+            PlaceBody(collisionObject, collision2d);
+        }
+    }
+
     public override void Update(float elapsedTime)
     {
         if (_isMoving)

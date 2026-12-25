@@ -56,7 +56,7 @@ public sealed class SkinnedAnimationSampleSoundDataTests
         var skinnedMesh = manager.LoadCopy<SkinnedMesh>(GltfClipsModelId);
         skinnedMesh.Initialize(manager);
 
-        var walk = skinnedMesh.RiggedModel.AnimationClips.Single(clip => clip.Name == "Walk");
+        var walk = skinnedMesh.AnimationClips.Single(clip => clip.Name == "Walk");
         var keyframes = walk.EventTrack!.Keyframes;
         Assert.Equal(new[] { "FootstepLeft", "FootstepRight" }, keyframes.Select(keyframe => keyframe.EventName));
         AssertFootstep(keyframes[0], "mixamorig:LeftFoot");

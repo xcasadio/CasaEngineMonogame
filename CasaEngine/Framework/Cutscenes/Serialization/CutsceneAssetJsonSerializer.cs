@@ -671,37 +671,15 @@ public static class CutsceneAssetJsonSerializer
         string actionType = node["type"]?.GetString() ?? string.Empty;
         return actionType switch
         {
-            CutsceneActionTypes.Wait => new WaitCutsceneActionData
-            {
-                Seconds = node["seconds"]?.GetSingle() ?? 0f
-            },
-            CutsceneActionTypes.MoveTo => new MoveToCutsceneActionData
-            {
-                EntityName = node["entity"]?.GetString() ?? string.Empty,
-                Destination = node["destination"] is { } destinationNode ? destinationNode.GetVector3() : Vector3.Zero,
-                StoppingDistance = node["stopping_distance"]?.GetSingle() ?? 0.1f,
-                TimeoutSeconds = node["timeout_seconds"]?.GetSingle() ?? 0f,
-            },
-            CutsceneActionTypes.NavigateTo => new NavigateToCutsceneActionData
-            {
-                EntityName = node["entity"]?.GetString() ?? string.Empty,
-                Destination = node["destination"] is { } destinationNode ? destinationNode.GetVector3() : Vector3.Zero,
-                StoppingDistance = node["stopping_distance"]?.GetSingle() ?? 0.1f,
-                TimeoutSeconds = node["timeout_seconds"]?.GetSingle() ?? 0f,
-            },
+            CutsceneActionTypes.Wait => LoadWait(node),
+            CutsceneActionTypes.MoveTo => LoadMoveTo(node),
+            CutsceneActionTypes.NavigateTo => LoadNavigateTo(node),
             CutsceneActionTypes.PlaySound => LoadPlaySound(node),
             CutsceneActionTypes.PlayEffect => LoadPlayEffect(node),
             CutsceneActionTypes.PlayMusic => LoadPlayMusic(node),
-            CutsceneActionTypes.StopMusic => new StopMusicCutsceneActionData
-            {
-                FadeOutSeconds = node["fade_out_seconds"]?.GetSingle() ?? 0f,
-            },
+            CutsceneActionTypes.StopMusic => LoadStopMusic(node),
             CutsceneActionTypes.StopSound => LoadStopSound(node),
-            CutsceneActionTypes.FadeMusic => new FadeMusicCutsceneActionData
-            {
-                TargetVolume = node["target_volume"]?.GetSingle() ?? 0f,
-                DurationSeconds = node["duration_seconds"]?.GetSingle() ?? 0f,
-            },
+            CutsceneActionTypes.FadeMusic => LoadFadeMusic(node),
             CutsceneActionTypes.FadeScreen => LoadFadeScreen(node),
             CutsceneActionTypes.OpenScreen => new OpenScreenCutsceneActionData { Target = ReadTarget(node) },
             CutsceneActionTypes.PlayVideo => new PlayVideoCutsceneActionData { Target = ReadTarget(node) },
@@ -737,12 +715,52 @@ public static class CutsceneAssetJsonSerializer
         };
     }
 
+    private static WaitCutsceneActionData LoadWait(JObject node)
+    {
+        var action = new WaitCutsceneActionData();
+        action.Seconds = ReadNumber(node, "seconds", action.FormatErrors) ?? 0f;
+        return action;
+    }
+
+    private static MoveToCutsceneActionData LoadMoveTo(JObject node)
+    {
+        var action = new MoveToCutsceneActionData();
+        action.EntityName = ReadOptionalText(node, "entity", action.FormatErrors) ?? string.Empty;
+        action.Destination = ReadVector3(node, "destination", action.FormatErrors) ?? Vector3.Zero;
+        action.StoppingDistance = ReadNumber(node, "stopping_distance", action.FormatErrors) ?? 0.1f;
+        action.TimeoutSeconds = ReadNumber(node, "timeout_seconds", action.FormatErrors) ?? 0f;
+        return action;
+    }
+
+    private static NavigateToCutsceneActionData LoadNavigateTo(JObject node)
+    {
+        var action = new NavigateToCutsceneActionData();
+        action.EntityName = ReadOptionalText(node, "entity", action.FormatErrors) ?? string.Empty;
+        action.Destination = ReadVector3(node, "destination", action.FormatErrors) ?? Vector3.Zero;
+        action.StoppingDistance = ReadNumber(node, "stopping_distance", action.FormatErrors) ?? 0.1f;
+        action.TimeoutSeconds = ReadNumber(node, "timeout_seconds", action.FormatErrors) ?? 0f;
+        return action;
+    }
+
+    private static StopMusicCutsceneActionData LoadStopMusic(JObject node)
+    {
+        var action = new StopMusicCutsceneActionData();
+        action.FadeOutSeconds = ReadNumber(node, "fade_out_seconds", action.FormatErrors) ?? 0f;
+        return action;
+    }
+
+    private static FadeMusicCutsceneActionData LoadFadeMusic(JObject node)
+    {
+        var action = new FadeMusicCutsceneActionData();
+        action.TargetVolume = ReadNumber(node, "target_volume", action.FormatErrors) ?? 0f;
+        action.DurationSeconds = ReadNumber(node, "duration_seconds", action.FormatErrors) ?? 0f;
+        return action;
+    }
+
     private static PlayEffectCutsceneActionData LoadPlayEffect(JObject node)
     {
-        var action = new PlayEffectCutsceneActionData
-        {
-            EffectAssetId = node["effect"] is { } idNode ? idNode.GetGuid() : Guid.Empty,
-        };
+        var action = new PlayEffectCutsceneActionData();
+        action.EffectAssetId = ReadAssetId(node, "effect", action.FormatErrors);
         action.EntityName = ReadString(node, "entity", action.FormatErrors);
         action.Bone = ReadString(node, "bone", action.FormatErrors);
         action.Offset = ReadVector3(node, "offset", action.FormatErrors) ?? Vector3.Zero;
@@ -753,12 +771,10 @@ public static class CutsceneAssetJsonSerializer
 
     private static PlaySoundCutsceneActionData LoadPlaySound(JObject node)
     {
-        var action = new PlaySoundCutsceneActionData
-        {
-            SoundAssetId = node["sound_asset_id"] is { } idNode ? idNode.GetGuid() : Guid.Empty,
-            Volume = node["volume"]?.GetSingle() ?? 1f,
-            BusName = node["bus_name"]?.GetString() ?? string.Empty,
-        };
+        var action = new PlaySoundCutsceneActionData();
+        action.SoundAssetId = ReadAssetId(node, "sound_asset_id", action.FormatErrors);
+        action.Volume = ReadNumber(node, "volume", action.FormatErrors) ?? 1f;
+        action.BusName = ReadOptionalText(node, "bus_name", action.FormatErrors) ?? string.Empty;
         action.EntityName = ReadString(node, "entity", action.FormatErrors);
         action.Bone = ReadString(node, "bone", action.FormatErrors);
         action.Follow = ReadBoolean(node, "follow", action.FormatErrors) ?? false;
@@ -777,12 +793,10 @@ public static class CutsceneAssetJsonSerializer
 
     private static PlayMusicCutsceneActionData LoadPlayMusic(JObject node)
     {
-        var action = new PlayMusicCutsceneActionData
-        {
-            SoundAssetId = node["sound_asset_id"] is { } idNode ? idNode.GetGuid() : Guid.Empty,
-            FadeInSeconds = node["fade_in_seconds"]?.GetSingle() ?? 0f,
-            Crossfade = node["crossfade"]?.GetBoolean() ?? true,
-        };
+        var action = new PlayMusicCutsceneActionData();
+        action.SoundAssetId = ReadAssetId(node, "sound_asset_id", action.FormatErrors);
+        action.FadeInSeconds = ReadNumber(node, "fade_in_seconds", action.FormatErrors) ?? 0f;
+        action.Crossfade = ReadBoolean(node, "crossfade", action.FormatErrors) ?? true;
         action.Lifetime = ReadEnum<CutsceneAudioLifetime>(node, "lifetime", action.FormatErrors) ?? CutsceneAudioLifetime.World;
         return action;
     }
@@ -795,13 +809,13 @@ public static class CutsceneAssetJsonSerializer
     {
         var action = new FadeScreenCutsceneActionData
         {
-            R = node["r"]?.GetByte() ?? 0,
-            G = node["g"]?.GetByte() ?? 0,
-            B = node["b"]?.GetByte() ?? 0,
-            DurationSeconds = node["duration_seconds"]?.GetSingle() ?? 0f,
-            BlendMode = ParseBlendMode(node["blend_mode"]),
             HasColourChannels = node["r"] != null || node["g"] != null || node["b"] != null,
         };
+        action.R = ReadByte(node, "r", action.FormatErrors) ?? 0;
+        action.G = ReadByte(node, "g", action.FormatErrors) ?? 0;
+        action.B = ReadByte(node, "b", action.FormatErrors) ?? 0;
+        action.DurationSeconds = ReadNumber(node, "duration_seconds", action.FormatErrors) ?? 0f;
+        action.BlendMode = ReadEnum<SpriteBlendMode>(node, "blend_mode", action.FormatErrors) ?? SpriteBlendMode.Additive;
         action.From = ReadColor(node, "from", action.FormatErrors);
         action.To = ReadColor(node, "to", action.FormatErrors);
         action.Layer = ReadEnum<ScreenEffectLayer>(node, "layer", action.FormatErrors);
@@ -1799,6 +1813,40 @@ public static class CutsceneAssetJsonSerializer
         return null;
     }
 
+    /// <summary>The text of an asset id; anything else is a format error, a missing key reads as no asset.</summary>
+    private static Guid ReadAssetId(JObject node, string key, Dictionary<string, string> errors)
+    {
+        if (node[key] is not { } value)
+        {
+            return Guid.Empty;
+        }
+
+        if (value.Type == JTokenType.String && Guid.TryParse(value.GetString(), out var id))
+        {
+            return id;
+        }
+
+        errors[key] = $"{key} must be an asset id, but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
+        return Guid.Empty;
+    }
+
+    /// <summary>An integer from 0 to 255; anything else is a format error, a missing key reads as absent.</summary>
+    private static byte? ReadByte(JObject node, string key, Dictionary<string, string> errors)
+    {
+        if (node[key] is not { } value)
+        {
+            return null;
+        }
+
+        if (TryGetInteger(value, out long integer) && integer is >= byte.MinValue and <= byte.MaxValue)
+        {
+            return (byte)integer;
+        }
+
+        errors[key] = $"{key} must be an integer from 0 to 255, but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
+        return null;
+    }
+
     /// <summary>An exact name of the enum: a number parses as an enum too.</summary>
     internal static TEnum? ReadEnum<TEnum>(JObject node, string key, Dictionary<string, string> errors)
         where TEnum : struct, Enum
@@ -1993,14 +2041,6 @@ public static class CutsceneAssetJsonSerializer
                 actions.Add(LoadAction(actionNode));
             }
         }
-    }
-
-    private static SpriteBlendMode ParseBlendMode(JToken node)
-    {
-        var text = node?.GetString();
-        return !string.IsNullOrEmpty(text) && Enum.TryParse<SpriteBlendMode>(text, out var blendMode)
-            ? blendMode
-            : SpriteBlendMode.Additive;
     }
 
     private static JObject SaveVector3(Vector3 value)

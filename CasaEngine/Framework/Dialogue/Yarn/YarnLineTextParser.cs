@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Dialogue.Runtime;
 
 namespace CasaEngine.Framework.Dialogue.Yarn;
@@ -34,7 +35,7 @@ public static class YarnLineTextParser
     /// <summary>
     /// Parses <paramref name="rawText"/> (already substituted, e.g. by <see cref="ExpandSubstitutions"/>)
     /// and returns the resulting <see cref="DialogueLine"/>. Malformed markup never throws: the line is
-    /// returned with <paramref name="rawText"/> unchanged as its text, no speaker and no attributes.
+    /// returned with <paramref name="rawText"/> unchanged as its text, no speaker and no attributes, and a warning is logged.
     /// </summary>
     public static DialogueLine Parse(string rawText, string localeCode = "en")
     {
@@ -43,7 +44,13 @@ public static class YarnLineTextParser
 
         try
         {
-            global::Yarn.Markup.MarkupParseResult parsed = LineParser.ParseString(rawText, localeCode);
+            // ParseString drops the diagnostics of a malformed markup without a word: ask for them to report them.
+            var (parsed, diagnostics) = LineParser.ParseStringAndIncludeMarkupDiagnostics(rawText, localeCode);
+            if (diagnostics.Count > 0)
+            {
+                Logs.WriteWarning($"YarnLineTextParser: the markup of the line '{rawText}' is invalid: {diagnostics[0].Message}");
+            }
+
             string speaker = string.Empty;
 
             if (parsed.TryGetAttributeWithName(global::Yarn.Markup.LineParser.CharacterAttribute, out global::Yarn.Markup.MarkupAttribute characterAttribute))
@@ -60,7 +67,7 @@ public static class YarnLineTextParser
         }
         catch (Exception exception)
         {
-            System.Diagnostics.Debug.WriteLine($"YarnLineTextParser: failed to parse markup: {exception.Message}");
+            Logs.WriteWarning($"YarnLineTextParser: the markup of the line '{rawText}' is invalid, it is shown as is: {exception.Message}");
             return new DialogueLine(rawText);
         }
     }

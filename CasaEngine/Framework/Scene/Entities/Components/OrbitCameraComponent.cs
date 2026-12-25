@@ -154,10 +154,11 @@ public class OrbitCameraComponent : EntityComponent
     {
         base.Load(element);
 
-        _target = element["target"].GetVector3();
-        _distance = element["distance"].GetSingle();
-        _yaw = element["yaw"].GetSingle();
-        _pitch = element["pitch"].GetSingle();
+        var owner = $"{GetType().Name} '{Name}' of entity '{Entity.LoadingEntity}'";
+        _target = element.ReadOptional("target", owner, JsonHelper.GetVector3, _target);
+        _distance = element.ReadOptional("distance", owner, JsonHelper.GetSingle, _distance);
+        _yaw = element.ReadOptional("yaw", owner, JsonHelper.GetSingle, _yaw);
+        _pitch = element.ReadOptional("pitch", owner, JsonHelper.GetSingle, _pitch);
     }
 
     private Quaternion ComputeOrientation()
