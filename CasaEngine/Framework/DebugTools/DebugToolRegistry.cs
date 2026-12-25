@@ -69,6 +69,9 @@ public sealed class DebugToolRegistry
     public int Version { get; private set; }
 
     /// <summary>Ends the effects of the tools of the engine; set with them.</summary>
+    /// <summary>The entity chosen in the entities inspector, for the tools that act on it; held weakly.</summary>
+    internal WeakReference<CasaEngine.Framework.Scene.Entities.Entity> Selection { get; } = new(null);
+
     internal Action TurnedOff { get; set; }
 
     /// <summary>What a request to pause does; set with the tools of the engine.</summary>

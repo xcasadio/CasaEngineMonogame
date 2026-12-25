@@ -43,6 +43,9 @@ internal static class BuiltInDebugTools
         game.DebugDrawStore = new DebugDrawStore(game);
         game.DebugDrawStore.Register(registry);
 
+        game.EntityOverlay = new EntityOverlay(game);
+        game.EntityOverlay.Register(registry);
+
         game.Measurement = new MeasurementTools(game);
         game.Measurement.Register(registry);
 
@@ -60,6 +63,11 @@ internal static class BuiltInDebugTools
             game.RenderDebug?.Reset();
             game.EngineDraw?.Reset();
             game.DebugDrawStore?.Clear();
+            if (game.EntityOverlay is { } overlay)
+            {
+                overlay.IsOn = false;
+            }
+
             if (game.UIInspector is { } inspector)
             {
                 inspector.IsOn = false;

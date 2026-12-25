@@ -13,7 +13,7 @@ internal sealed class DebugToolsTabs
     public DebugToolsTabs(MGWindow window, DebugToolRegistry registry, Func<CasaEngine.Framework.Scene.World.World> world)
     {
         Tools = new DebugToolsPanel(window, registry);
-        Entities = new EntityInspectorPanel(window, world);
+        Entities = new EntityInspectorPanel(window, world, chosen: entity => registry.Selection.SetTarget(entity));
         _tabs = new MGTabControl(window)
         {
             HorizontalAlignment = HorizontalAlignment.Stretch,

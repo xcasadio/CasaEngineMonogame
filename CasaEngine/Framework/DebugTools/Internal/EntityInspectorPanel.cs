@@ -24,6 +24,7 @@ internal sealed class EntityInspectorPanel
     private readonly MGWindow _window;
     private readonly Func<GameWorld> _world;
     private readonly Func<double> _seconds;
+    private readonly Action<Entity> _chosen;
     private readonly MGTreeView _tree;
     private readonly Dictionary<MGTreeViewItem, Guid> _ids = new();
     private readonly Dictionary<Guid, MGTreeViewItem> _items = new();
@@ -38,9 +39,11 @@ internal sealed class EntityInspectorPanel
     private bool _isFillingTree;
     private bool _isLive;
 
-    public EntityInspectorPanel(MGWindow window, Func<GameWorld> world, Func<double> seconds = null)
+    public EntityInspectorPanel(
+        MGWindow window, Func<GameWorld> world, Func<double> seconds = null, Action<Entity> chosen = null)
     {
         _window = window;
+        _chosen = chosen;
         _world = world;
         _seconds = seconds ?? (() => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency);
 
@@ -108,6 +111,7 @@ internal sealed class EntityInspectorPanel
         var entity = id == Guid.Empty || world == null ? null : Find(world.Entities, id);
         _selectedId = entity?.Id ?? Guid.Empty;
         _selected.SetTarget(entity);
+        _chosen?.Invoke(entity);
         Show(entity);
 
         _isFillingTree = true;

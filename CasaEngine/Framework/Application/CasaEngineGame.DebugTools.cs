@@ -48,6 +48,8 @@ public partial class CasaEngineGame
 
     internal global::CasaEngine.Framework.DebugTools.Internal.DebugDrawStore DebugDrawStore { get; set; }
 
+    internal global::CasaEngine.Framework.DebugTools.Internal.EntityOverlay EntityOverlay { get; set; }
+
     /// <summary>Made with the registry, which holds its tools.</summary>
     internal global::CasaEngine.Framework.DebugTools.Internal.UIInspector UIInspector { get; set; }
 
@@ -263,7 +265,7 @@ public partial class CasaEngineGame
 
     private bool HasDebugTexts()
 #if CASAENGINE_DEBUG_TOOLS
-        => DebugDrawStore is { Count: > 0 };
+        => DebugDrawStore is { Count: > 0 } || EntityOverlay is { HasSomething: true };
 #else
         => false;
 #endif
@@ -272,6 +274,7 @@ public partial class CasaEngineGame
     {
 #if CASAENGINE_DEBUG_TOOLS
         DebugDrawStore?.DrawTexts(view, in frame, _renderPipeline?.DebugOverlay);
+        EntityOverlay?.Draw(view, in frame, _renderPipeline?.DebugOverlay);
 #endif
     }
 
