@@ -118,7 +118,7 @@ Before a project switch, `CloseAllDocumentsOfCurrentProject` closes the document
 
 ### Document
 
-A document is opened by a `TryOpen<Kind>Asset` route. If a panel with the id already exists in the dock model it is activated; otherwise a panel is docked as a tab in the document area. Closing a panel goes through `ReleaseDocumentPanel`, which removes the document from its table, from the dirty state and from the history, and re-synchronises the active document. The branch for Animation2D removes the dirty state but not the history stack: the same asset reopened gets the same panel id, so it gets the old stack, whose commands point at the disposed panel ([D3](../audits/retrodoc-review-editor-shell.md)).
+A document is opened by a `TryOpen<Kind>Asset` route. If a panel with the id already exists in the dock model it is activated; otherwise a panel is docked as a tab in the document area. Closing a panel goes through `ReleaseDocumentPanel`, which removes the document from its table, from the dirty state and from the history, and re-synchronises the active document. The same asset reopened gets the same panel id, hence the stack is removed with the document for every kind, Animation2D included.
 
 ### World
 
@@ -174,7 +174,7 @@ flowchart LR
 | Panel registry, dock host, desktop | `GameEditor` | the process; the registry and the dock host are created at the first project presented. |
 | Preferences store | the editor runtime (`HostedEditorGameAdapter.Preferences`, created by `GameEditor`) | created with the runtime: in `Initialize` under automation, otherwise at the first project presented. |
 | `EditorHistoryService.Current`, `EditorDirtyStateService.Current`, `EditorContextService.Current` | static singletons | the process; reset at each project load (`ClearAll` for the history and the modified state, an empty active document and no selection for the context); at a world open only the world context of the history and the modified state is cleared. |
-| One `EditorHistoryStack` and one dirty entry per context | the two services | from the first edit until `Remove` at the close of the document (see D3 for Animation2D). |
+| One `EditorHistoryStack` and one dirty entry per context | the two services | from the first edit until `Remove` at the close of the document. |
 | Document tables (one per document kind) | `GameEditor` | from the open to `ReleaseDocumentPanel`. After a Reset Layout the documents stay in the tables without a tab ([D8](../audits/retrodoc-review-editor-shell.md)). |
 | `LoggerEditor` entries | the logger | at most 10 000; trimmed by a tenth at a time. |
 | `EditorDiagnosticsBuffer` | static | at most 256 entries. |

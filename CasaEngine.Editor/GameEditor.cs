@@ -4224,6 +4224,7 @@ public partial class GameEditor : Game, IObservableUpdate
             animation2dInspectorPanel.Dispose();
             _animation2dInspectorPanels.Remove(panelId);
             _animation2dInspectorPanelTitles.Remove(panelId);
+            _editorHistory.Remove(new EditorHistoryContext(EditorHistoryContextKind.Animation2d, panelId));
             _editorDirtyState.Remove(new EditorHistoryContext(EditorHistoryContextKind.Animation2d, panelId));
             if (ReferenceEquals(_activeAnimation2dInspectorPanel, animation2dInspectorPanel))
             {
