@@ -335,6 +335,33 @@ public sealed class DynamicBodyDrawnPoseTests
         }
     }
 
+    [Fact]
+    public void ADeepBodyListedBeforeAShallowerOne_IsWrittenAfterIt()
+    {
+        var mid = new TransformComponent { LocalPosition = new Vector3(0f, 5f, 0f) };
+        var deep = new CollisionComponent();
+        deep.Fixtures.Add(new ColliderFixture(new Box { Size = Vector3.One }));
+        deep.PhysicsDefinition.PhysicsType = PhysicsType.Dynamic;
+        deep.PhysicsDefinition.Mass = 1f;
+        deep.PhysicsDefinition.ApplyGravity = false;
+        var scene = new Scene((_, body) =>
+        {
+            // The deep branch comes first in the tree, so it is updated and queued before the body under the root.
+            var shallow = body.RootComponent!.Children[0];
+            body.RootComponent.RemoveChildComponent(shallow);
+            body.RootComponent.AddChildComponent(mid);
+            mid.AddChildComponent(deep);
+            body.RootComponent.AddChildComponent(shallow);
+        });
+
+        for (int i = 0; i < 4; i++)
+        {
+            scene.Frame();
+            Assert.True(scene.BodyX > 0f);
+            Assert.Equal(deep.Bodies[0].WorldTransform.Translation.X, mid.Position.X, 1e-4f);
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
