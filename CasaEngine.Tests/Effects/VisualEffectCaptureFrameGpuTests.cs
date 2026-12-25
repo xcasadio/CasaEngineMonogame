@@ -3,6 +3,7 @@ using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Captures;
 using CasaEngine.Framework.Rendering.Environment;
+using CasaEngine.Framework.Scene.CameraShakes;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Tests.UI.Backend;
@@ -117,6 +118,37 @@ public sealed class VisualEffectCaptureFrameGpuTests
             float angle = image * 0.04f;
             scene.Camera.SetPositionAndTarget(new Vector3(MathF.Sin(angle), 0f, MathF.Cos(angle)) * 10f, Vector3.Zero);
         }
+    }
+
+    [GpuFact]
+    public void DuringAShakeOfTheCamera_ThePanelsAreTheEntityAsThisPictureShowsIt()
+    {
+        Run(scene =>
+        {
+            Entity body = AddBody(scene);
+            Color[] steady = scene.Render();
+
+            // The eye and the axes of the picture, not those of the camera component.
+            var shake = new CameraOffsetLayer { Offset = new CameraShakeOffset(new Vector3(0.35f, -0.2f, 0.4f), new Vector3(2f, -1.5f, 12f)) };
+            scene.Camera.AddOffset(shake);
+            Matrix shaken = scene.Camera.ViewMatrix;
+            Color[] before = scene.Render();
+            Assert.True(Different(steady, before) > 200, "the shake should move the picture");
+
+            // The rectangle has the size of the picture, that nothing cuts: its pixels are close to those of the view, not the same.
+            VisualEffectRuntime effect = scene.Play(Effect(
+                20, [ViewCapture("cut", "Body", 5f, pixels: 512)], FramePanel(scene.AddPart(5f, 0f, 0.5f), "cut"), FramePanel(scene.AddPart(5f, 0.5f, 1f), "cut")));
+            body.IsVisible = false;
+            Color[] after = scene.Render();
+            Assert.True(Different(before, after) <= 24, $"{Different(before, after)} pixels differ");
+            Assert.Equal(shaken, effect.FindCapture("cut").Shot!.Value.View);
+
+            // The shake ends: the panels stay in the world, where the picture was taken.
+            scene.Camera.RemoveOffset(shake);
+            Color[] rest = scene.Render();
+            Assert.Equal(Color.Red, scene.At(rest, new Vector3(-0.77f, 0.41f, 0f)));
+            Assert.Equal(1, scene.Service.TakenCount);
+        }, interpolated: false);
     }
 
     // ---- After it -------------------------------------------------------------------------------------------------
@@ -375,6 +407,12 @@ public sealed class VisualEffectCaptureFrameGpuTests
     // A pixel on the edge of a face can go to either side of it.
     private static void AssertSame(Color[] expected, Color[] actual)
     {
+        int different = Different(expected, actual);
+        Assert.True(different <= 4, $"{different} pixels differ");
+    }
+
+    private static int Different(Color[] expected, Color[] actual)
+    {
         int different = 0;
         for (int index = 0; index < expected.Length; index++)
         {
@@ -383,7 +421,7 @@ public sealed class VisualEffectCaptureFrameGpuTests
             different += Math.Abs(a.R - b.R) > 1 || Math.Abs(a.G - b.G) > 1 || Math.Abs(a.B - b.B) > 1 ? 1 : 0;
         }
 
-        Assert.True(different <= 4, $"{different} pixels differ");
+        return different;
     }
 
     private sealed class OrthographicCamera : PerspectiveCameraComponent

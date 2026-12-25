@@ -28,7 +28,7 @@ Ordre : 1.8, 1.9, 2.1, puis 2.4 avant 2.2, car un autre usage attend la surface 
 - [ ] ⏳ 2.4a Mesurer, puis décider des niveaux de détail d'une image. Mesures : scintillement d'un sol capturé et du sol d'origine pendant un mouvement de caméra, vu en biais et de loin ; dix lectures simultanées, figées puis mises à jour (mémoire et temps). Validation : chiffres et décision écrits dans `design.md`.
 - [x] ✅ 2.5 Exclure la teinte de groupe d'une image à caméra déclarée, la garder avec la caméra de la vue. Validation GPU : même image avec et sans teinte pour la première, couleur de la vue pour la seconde, teinte intacte dans les vues, même après une exception. Build runtime.
 - [x] ✅ 2.6 Ajouter l'ancre `capture` d'un `mesh` : cadre de la dernière prise, dessin hors de l'index. Validation GPU : les scénarios « Caméra de la vue et panneaux » de la spec, glissement sur une horloge interpolée, coupe sans trou ni recouvrement, refus de D13 ; aucune allocation par image.
-- [ ] ⏳ 2.7 Prendre l'image pendant une secousse de caméra. La prise elle-même est faite (1.7). Validation GPU : le panneau couvre l'entité, œil et orientation secoués.
+- [x] ✅ 2.7 Prendre l'image pendant une secousse de caméra. La prise elle-même est faite (1.7). Validation GPU : le panneau couvre l'entité, œil et orientation secoués.
 
 ## 3. Éditeur, démo et documentation
 
