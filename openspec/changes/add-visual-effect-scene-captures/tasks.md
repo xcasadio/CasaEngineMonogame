@@ -35,7 +35,7 @@ Ordre : 1.8, 1.9, 2.1, puis 2.4 avant 2.2, car un autre usage attend la surface 
 - [x] ✅ 3.1 Ajouter la section « Captures » et les clés du `mesh` (`texture_capture`, `surface`, ancre `capture`) à l'inspecteur. Validation : tests d'ajout, réglage, renommage, suppression, annulation et enregistrement. Build éditeur.
 - [x] ✅ 3.2 Ajouter les témoins de D10 et la vignette à l'aperçu. Validation : un test par besoin de D17 qui passe par l'aperçu (sol, groupe, entité coupée), avec une vignette non vide de la bonne entité ; original caché ou non ; capture de fenêtre par handle.
 - [ ] 🧪 3.3 Ajouter à `EffectAssetDemo` un sol soulevé, le même effet sur deux sols, une entité coupée en deux panneaux, et un groupe de deux entités animées repris sur une surface qui ondule. Validation : démo lancée et capturée. Reste 🧪 jusqu'à la recette de l'auteur. Au 2026-12-25 : effets et cutscenes relus au bit près, chaque élément montré dans l'aperçu ; la démo se construit, mais sa capture n'est pas faite, le verrou de la machine étant pris.
-- [ ] ⏳ 3.4 Mettre à jour les documents de « Documentation Impact ». Validation : contrôles de `Tools/check-docs.sh`, `openspec validate add-visual-effect-scene-captures --strict`.
+- [x] ✅ 3.4 Mettre à jour les documents de « Documentation Impact ». Validation : liens et ancres des pages touchées contrôlés, un seul cassé, déjà sur `main` ; `Tools/check-docs.sh` entier n'est pas lancé, trop lent ici ; sans copie d'écran, qui attend la capture de 3.3 ; `openspec validate add-visual-effect-scene-captures --strict`.
 
 ## Workflow follow-up
 

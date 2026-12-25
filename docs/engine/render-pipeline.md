@@ -1,7 +1,7 @@
 # Render pipeline
 
 > **Status:** Implemented
-> **Verified against:** `19ac21338`; the off-screen shadow casters and their demo capture against `6f76fd28f`
+> **Verified against:** `19ac21338`; the off-screen shadow casters and their demo capture against `6f76fd28f`; the captured images against `ec91b32e2`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** What the 3D render pipeline draws for a view and in which order: the passes (shadow, scene depth, sky, opaque, transparent), the draw order inside them, the lights, the shadow and colour settings a game controls, the per-view statistics, and the limits.
 > **Code:** `CasaEngine/Framework/Rendering/RenderPipeline.cs`, `ForwardRenderPipeline.cs`, `Draw/` (`RenderPass.cs`, `OpaqueAndTransparentPasses.cs`, `ShadowPass.cs`, `SceneDepthPass.cs`, `SkyPass.cs`, `SortKeyGenerator.cs`, `RenderItemOrder.cs`, `ViewTransparentQueue.cs`), `LightingContext.cs`, `WorldLightCollector.cs`, `RenderStats.cs`, `Shadows/ShadowSettings.cs`, `Environment/ColorPipelineSettings.cs`, `CasaEngine/Framework/Scene/Entities/Components/LightComponent.cs`, `CasaEngine/Framework/Application/Components/StaticMeshRendererComponent.cs`
@@ -40,6 +40,7 @@ A view of a world is drawn once per frame by the render pipeline. This page tell
 - An optional linear HDR colour pipeline with tonemapping, bloom, FXAA and SSAO.
 - Per-view statistics and an optional on-screen overlay.
 - Several views per frame; render-texture views are drawn before back-buffer views.
+- Images of chosen entities, taken for the visual effects that ask for them before the views are drawn (see [Captured images](visual-effects.md#captured-images)).
 - A view can be redrawn every frame, only on request or at a limited rate (`ViewUpdateMode`, see [cameras-and-views.md](cameras-and-views.md)).
 
 ## Prerequisites
@@ -219,6 +220,7 @@ Two views of one world. The overlay of the left view reads `Draws: 9`, `O: 6`, `
 ## Performance
 
 - The cost of a view grows with its items (one draw per item and shader pass), its lights (up to 24 slots) and each optional stage. The HDR target takes 8 bytes per pixel plus a depth-stencil buffer, created once per view size; the stages (bloom, FXAA, SSAO) add targets and full-rectangle draws, with numbers in [color-pipeline.md](color-pipeline.md).
+- An image captured by an effect costs one more drawing of its entities, two with a transparent background, once or at every render ([ADR-0413](../decisions/0413-an-effect-captures-the-scene-and-the-view-as-named-images.md)). Its target comes from the pool and is freed after more than four renders without use.
 - The shadow map costs `Resolution` x `Resolution` texels (`Single`, with a 24-bit depth buffer) and one draw of every caster per view and frame. The soft edge costs `FilterTaps` map reads per shadowed pixel ([shadow-settings.md](shadow-settings.md)).
 - Measure with `RenderStats` (`DrawCalls`, `EffectBinds`, `TextureBinds`, `StateChanges`, `OpaqueItems`, `TransparentItems` and the CPU times) through the overlay.
 - Per-frame allocations in the code of the pipeline: `RenderPipeline.Render` builds LINQ iterators and a set of worlds each call (D1); two views of different sizes that share the scene target recreate it each frame (D2). See [the review](../audits/retrodoc-review-render-pipeline.md). The rest of the draw path reuses its lists.

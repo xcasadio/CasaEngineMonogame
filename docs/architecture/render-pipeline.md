@@ -1,7 +1,7 @@
 # Render pipeline architecture
 
 > **Status:** Implemented
-> **Verified against:** `19ac21338`; the off-screen shadow casters against `6f76fd28f`
+> **Verified against:** `19ac21338`; the off-screen shadow casters against `6f76fd28f`; the scene captures against `ec91b32e2`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How the 3D render pipeline works inside: the multi-view loop of `RenderPipeline`, the ordered passes of `ForwardRenderPipeline`, how render items are collected, sorted and drawn, the render targets, the GPU states set and restored, the order of one frame, and the boundary with the camera and view system.
 > **Code:** `CasaEngine/Framework/Rendering/` (`RenderPipeline.cs`, `ForwardRenderPipeline.cs`, `IRenderPipeline3D.cs`, `ColorPipelinePlanner.cs`, `HdrTargetEviction.cs`, `LightingContext.cs`, `WorldLightCollector.cs`, `RenderContext.cs`, `RenderFrame.cs`, `RenderFrameFactory.cs`, `RenderStats.cs`, `GraphicsStateGuard.cs`, `GraphicsStateSnapshot.cs`, `IPostTonemapRenderer.cs`, `ISceneDepthQueryRenderer.cs`, `Draw/`, `PostProcess/`, `Shadows/`), `CasaEngine/Framework/Rendering/Environment/` (`ColorPipelineSettings.cs`, `ColorPipelineMode.cs`, `TonemapOperator.cs`, `AntiAliasingMode.cs`), `CasaEngine/Framework/Application/Components/` (`StaticMeshRendererComponent.cs`, `SkinnedMeshRendererComponent.cs`), `CasaEngine/Framework/Application/CasaEngineGame.cs`, `CasaEngine/Framework/Scene/Entities/Components/LightComponent.cs`, `CasaEngine/Content/Shaders/`
@@ -68,6 +68,8 @@ flowchart LR
 | `BloomRenderer`, `SsaoRenderer`, `FxaaRenderer`, `SceneDepthPrepass` (`PostProcess/`) | The post-processing draws and the host of the scene depth target. |
 | `LightingContext`, `WorldLightCollector` | The per-view light arrays (8 directional, 8 point, 8 spot) and their collection from the world. |
 | `RenderContext`, `RenderFrame`, `RenderFrameFactory`, `RenderStats` | The per-flush data bundle, the camera data of one view, its factory, the per-view counters. |
+| `SceneCaptureService`, `SceneCapturePass`, `SceneCapture`, `SceneCaptureDescription`, `SceneCaptureCamera` (`Captures/`) | The images of the scene a visual effect asks for ([ADR-0413](../decisions/0413-an-effect-captures-the-scene-and-the-view-as-named-images.md)): the requests, which view decides, the targets; the drawing of the chosen entities. |
+| `IIsolatedSubmissions` (`Captures/`) | A renderer that sets its pending submissions aside while an image is drawn, then takes them back. |
 | `GraphicsStateGuard`, `GraphicsStateSnapshot` | Capture and restore the device state (S03). |
 
 ## Entry points
@@ -160,6 +162,15 @@ The sky is drawn by `SkyPass` inside the static mesh flush, and `StaticMeshRende
 **Off-screen casters.** After the frustum query, `World.Draw` asks `ShadowPass.TryCreateShadowLight` for the light of the view; if there is one, it queries the index with the volume of the map (widened with `DepthWarp.GetCullingBounds` when the depth warp is active) and calls `Entity.SubmitShadowCasters` on the entities the first query did not return. That walk visits the components `Draw` visits; only the mesh components submit, into lists of their own (`StaticMeshRendererComponent` as `ShadowCasterItems`, `SkinnedMeshRendererComponent` as shadow-only casters), which no colour, depth or transparent pass reads. The lists take no submission number and are emptied at the end of the view, or by `ClearSubmissions` when a flush throws. When the skinned renderer flushes before the static one, its casters stay in its own list and the `ViewTransparentQueue` only keeps the renderer as their source, until the static flush has drawn them ([ADR-0429](../decisions/0429-shadow-casters-are-queried-with-the-light-volume-and-kept-out-of-the-colour-passes.md)). The walk is internal: a game component cannot override it.
 
 **Colour.** `ColorPipelineSettings` → `EnvironmentResolver` → `ResolvedEnvironmentSettings` (mode, tonemapper, exposure, bloom, anti-aliasing, SSAO, image colour) → `ColorPipelinePlanner.Plan` → `RenderHdrView`. The planner returns "no HDR target" for `Legacy`, for an empty view rectangle and for a view that keeps its colour buffer (`ClearColorBuffer` false). Otherwise the destination is `RetainedTarget` or `SceneRt` when the capture plan uses the shared scene target, else `InitialTarget` for a back-buffer surface and `ViewSurface` for the others. The HDR target is used only if the tonemap shader is loaded (`HasTonemapShader`, logged once when missing).
+
+**Scene captures.** An effect gives a `SceneCaptureDescription` (its entities or its render group, a camera, a size) to `SceneCaptureService.Request` and holds the `SceneCapture` it returns, until `Release`. `Serve` runs once per render, before the views:
+
+1. The view that decides is the active view of the world of the image, else its first drawn view. It gives the environment, the colour mode and, for the camera of the view, the eye and the projection, read in a `RenderFrame` of `RenderFrameFactory`, camera shake included. An image that uses this camera waits until that view is redrawn in this render.
+2. An image is due when the render clock of the effect draws the step of its start, so it appears with the meshes that show it.
+3. `SceneCapturePass` sets the submissions of the renderers aside (`IIsolatedSubmissions`), walks the chosen entities itself, flushes the renderers into a pooled target, restores the device state and gives the submissions back, also when the drawing throws. An opaque image gets an alpha of 1. A transparent one is drawn over black, then over white, and `CaptureCoverage.fx` turns the difference into a premultiplied image.
+4. An image drawn once is kept until its release; one drawn at every render goes into the same target. The idle targets follow the rule of `HdrTargetEviction`, with counters of their own.
+
+`StaticModelEffectDraw` reads the texture of the image at draw time and tells the effect shader whether it is linear and premultiplied. The texture is a `Color` target in display colours, or a floating-point one in linear light when the deciding view uses `LinearHdr`.
 
 **HDR view (`RenderHdrView`).**
 
