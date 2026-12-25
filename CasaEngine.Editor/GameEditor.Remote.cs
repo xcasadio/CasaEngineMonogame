@@ -265,6 +265,8 @@ public partial class GameEditor
 
         public string EditorVersion => typeof(GameEditor).Assembly.GetName().Version?.ToString() ?? "0.0.0.0";
 
+        public CasaEngine.Framework.DebugTools.DebugToolRegistry DebugTools => _editor._editorRuntime?.DebugTools;
+
         public string ProjectFilePath => EditorProjectSession.CurrentProjectFilePath;
 
         public string CurrentWorldName => _editor._editorRuntime?.GameManager.CurrentWorld?.Name;

@@ -301,6 +301,35 @@ public class TileMapComponentDynamicSortedLayerTests
         return textureCoordinate.X;
     }
 
+    [Fact]
+    public void DynamicSortLayer_WithAnAutoTile_DrawsTheOtherTiles_AndWarnsOnce()
+    {
+        var (component, _, _, spriteRendererComponent) = CreateComponent(
+            translationZ: 0f,
+            customProperties: new JObject { ["depth.ySort"] = "true" });
+        var autoTile = new AutoTile(
+            (Texture2D)RuntimeHelpers.GetUninitializedObject(typeof(Texture2D)), new AutoTileData());
+        GetLayers(component)[0].Tiles[0] = autoTile;
+        var logger = new CapturingLogger();
+        Logs.AddLogger(logger);
+
+        const int draws = 10;
+        try
+        {
+            for (var draw = 0; draw < draws; draw++)
+            {
+                component.Draw(0f);
+            }
+        }
+        finally
+        {
+            Logs.Close();
+        }
+
+        Assert.Equal(draws * (MapSize * MapSize - 1), GetSpriteDatas(spriteRendererComponent).Count);
+        Assert.Single(logger.Warnings, w => w.Contains("auto tile", StringComparison.Ordinal));
+    }
+
     /// <summary>
     /// A 2x2 tile map with a single layer, loaded from real JSON custom properties through
     /// <see cref="TileMapData.Load"/> and <see cref="TileMapData.CreateWorldWorkingCopy"/>, exactly like

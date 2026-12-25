@@ -6,7 +6,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 
 - [overview.md](overview.md) — Implemented. First page for a game maker: what the repository holds, prerequisites, build and test commands, how to start the demos, a sample project and the editor, and a map from each system to its engine guide, editor guide and tutorial.
 - [core-concepts.md](core-concepts.md) — Implemented. Entry point to the engine guides: project, world, entity, component, asset and the update and draw loop, each with its type, birth, death, registration and the guide that details it.
-- [demos-and-samples.md](demos-and-samples.md) — Implemented. Catalogue of the 60 demos of CasaEngine.Demos and the 23 projects of Projects/, how to start each, and the guide that explains what it shows.
+- [demos-and-samples.md](demos-and-samples.md) — Implemented. Catalogue of the 72 demos of CasaEngine.Demos and the 23 projects of Projects/, how to start each, and the guide that explains what it shows.
 
 ## Animation
 
@@ -104,7 +104,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 
 ## Debug tools
 
-- [debug-tools.md](debug-tools.md) — Partial. The debug tool registry of a game (`CasaEngineGame.DebugTools`): the six kinds of tool, how a game adds its own, the session scope, the tools of time and of the free camera, the in-game menu (`F10`), and the build without the tools. No editor panel or remote command yet.
+- [debug-tools.md](debug-tools.md) — Partial. The debug tool registry of a game (`CasaEngineGame.DebugTools`): the six kinds of tool, how a game adds its own, the session scope, the tools of time and of the free camera, the in-game menu (`F10`), and the build without the tools. The editor shows them in a panel and serves them to its remote commands.
 
 ## Gameplay and scripting
 
@@ -140,8 +140,8 @@ One line per document, grouped by theme. Each document starts with a header bloc
 - [scripting-and-coroutines.md](scripting-and-coroutines.md): writing gameplay scripts (GameplayProxy) and coroutines, their lifecycle, the update order and the limits.
 - [dialogue-and-fonts.md](dialogue-and-fonts.md) — Partial. Entry point of dialogue and bitmap fonts: the `.dialogue` asset, `DialogueService` and the dialogue box, the Yarn runner (options not connected), and `.fnt` bitmap fonts for UI text.
 - [cutscenes.md](cutscenes.md) — Implemented. How a game plays a cutscene: the `.cutscene` asset, the 32 actions by family, roles and play parameters, play, stop and end states, time counting, errors and limits.
-- [ai-navigation.md](ai-navigation.md) — Partial. How to send a character along a path found on a navigation grid (grid, grid pathfinder, navigation agent and driver, cutscene `NavigateTo`); no engine, demo or sample code creates the steering components, the older graph code has no caller, and neither is taught.
-- [ai-decision.md](ai-decision.md) — Partial. The world message bus (immediate delivery only), the finite state machine used by RPGDemo, the message types, and the AI code that has no caller.
+- [ai-navigation.md](ai-navigation.md) — Partial. How to send a character along a path found on a navigation grid (grid, grid pathfinder, navigation agent and driver, cutscene `NavigateTo`); no engine, demo or sample code creates the steering components, which are not taught.
+- [ai-decision.md](ai-decision.md) — Partial. The world message bus (immediate delivery only), the finite state machine used by RPGDemo, the message types, and the message code that only tests call.
 
 ## Audio
 

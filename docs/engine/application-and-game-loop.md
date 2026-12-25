@@ -1,7 +1,7 @@
 # Application and game loop
 
 > **Status:** Implemented
-> **Verified against:** `1e22b3597`
+> **Verified against:** `1e22b3597`; a world given after a name against `7ce579df5` + this change
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How a CasaEngine game starts, which project file and settings it reads, what happens in one frame, how a world is loaded, replaced, put to sleep and resumed, which execution policy decides what runs, how the gameplay DLL and its plugin are loaded, and how the log works.
 > **Code:** `CasaEngine/Framework/Application/CasaEngineGame.cs`, `CasaEngine/Framework/Application/GameManager.cs`, `CasaEngine/Framework/Application/GameplayExecutionPolicy.cs`, `CasaEngine/Framework/Application/EngineRuntimeContext.cs`, `CasaEngine/Framework/Application/GameSettings.cs`, `CasaEngine/Framework/Application/LoadTimeDiscard.cs`, `CasaEngine/Framework/Application/ComponentOrder.cs`, `CasaEngine/Framework/Application/DefaultRuntimeViewBootstrapper.cs`, `CasaEngine/Framework/Configuration/Project/ProjectSettings.cs`, `CasaEngine/Framework/Configuration/Project/ProjectSettingsHelper.cs`, `CasaEngine/Engine/Plugins/AssemblyManager.cs`, `CasaEngine/Engine/Plugins/IPlugin.cs`, `CasaEngine/Engine/Plugins/ScriptAssemblyHost.cs`, `CasaEngine/Engine/Environment/EngineEnvironment.cs`, `CasaEngine/Core/Logging/`, `CasaEngine.Launcher/Program.cs`
@@ -232,7 +232,7 @@ GameManager.SetWorldToLoad(world);   // first: the world must be installed befor
 base.LoadContent();                  // GameManager.EndLoadContent runs here
 ```
 
-The world must be installed before `base.LoadContent()`. `EndLoadContent` asks for `FirstWorldLoaded` only when `CurrentWorld` is null, and the sample relies on `SetWorldToLoad(World)` changing `CurrentWorld` during the call ([the review](../audits/retrodoc-review-application-and-game-loop.md), D2, D24). If `base.LoadContent()` runs first, `EndLoadContent` either throws `FirstWorldLoaded is undefined` or leaves a world name pending, and the case of a world given after a name is the one of D1.
+The world must be installed before `base.LoadContent()`. `EndLoadContent` asks for `FirstWorldLoaded` only when `CurrentWorld` is null, and the sample relies on `SetWorldToLoad(World)` changing `CurrentWorld` during the call ([the review](../audits/retrodoc-review-application-and-game-loop.md), D2, D24). If `base.LoadContent()` runs first, `EndLoadContent` either throws `FirstWorldLoaded is undefined` or leaves a world name pending, which a world given afterwards cancels.
 
 The sample also calls `world.LoadContent(this)` after `base.LoadContent()` (`SandBoxGame.cs`). The call is redundant: `SetWorldToLoad(World)` marks the world as new, and the manager calls `World.LoadContent` again at the first `UpdateWorld`, so the world is loaded twice ([the review](../audits/retrodoc-review-application-and-game-loop.md), D25).
 
@@ -322,7 +322,7 @@ The editor hosts a game of its own: `HostedEditorGameAdapter` (a `CasaEngineGame
 
 ## Limitations
 
-- **A world requested by name and then by instance is mishandled.** After `SetWorldToLoad("a.world")` then `SetWorldToLoad(B)`, the name stays pending, the world B (already current) is cleared and then replaced by the world loaded by name. The reverse order also clears B. Neither sequence has a test. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D1.
+- **A world given by instance and then replaced by a name is cleared.** `SetWorldToLoad(B)` makes B current at once, so after `SetWorldToLoad("a.world")` the next update clears B like any current world replaced by name, although B was never loaded. In the other order the name is forgotten and only B loads (the last request wins).
 - **`SetWorldToLoad(World)` changes `CurrentWorld` during the call**, although `ResumeWorld` and ADR-0293 describe the change as deferred. The new world has not received `LoadContent` when `CurrentWorld` already returns it. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D2.
 - **An unknown world name clears the current world before the error, and the error repeats.** `UpdateWorld` calls `Clear()` on the current world, then throws; the name stays pending, so the next `UpdateWorld` throws again. `Update` does not catch it. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D3.
 - `SetWorldToLoad(World)` accepts null and fails one frame later with a `NullReferenceException`. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D17.

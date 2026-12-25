@@ -1,7 +1,7 @@
 # Physics and collision
 
 > **Status:** Implemented
-> **Verified against:** `cd06e20b1`
+> **Verified against:** `cd06e20b1`; the negative up axis of the height grid against `bf3293920` + this change; the unknown profile of a sprite volume against `f70755045` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How a game gives an entity a physics body (static, kinetic or dynamic), shapes it with collider fixtures, filters it with collision channels and profiles, reads its contacts and sweeps, picks the simulation space of a world, and shows the result with the physics debug view.
 > **Code:** `CasaEngine/Engine/Physics/` (`PhysicsDefinition`, `PhysicsType`, `ColliderFixture`, `CollisionProfiles.cs`, `SimulationSpacePolicy.cs`, `PhysicsEngineSettings`, `PhysicsQueryShape`), `CasaEngine/Framework/Physics/` (`Collision`, `ContactPoint`, `HitResult`), `CasaEngine/Framework/Application/Components/Physics/` (`IPhysicsWorld`, `PhysicsWorld`, `PhysicsSystemComponent`, `PhysicsDebugViewRendererComponent`), `CasaEngine/Framework/Scene/Entities/Components/` (`PhysicsBaseComponent`, `CollisionComponent`)
@@ -26,7 +26,7 @@ Give entities solid, trigger and moving collision volumes, make them push each o
 - **Collision channel and profile** (`CollisionProfileTable`, `CollisionProfile`): a profile has a name, one channel (what the object is) and one response per channel (`Ignore`, `Overlap`, `Block`). A project has at most 32 channels. The engine reserves six channels and six profiles with the same names: `WorldStatic`, `WorldDynamic`, `Pawn`, `Trigger`, `AttackVolume`, `DamageableVolume`.
 - **Body** (`PhysicsBody`): the handle of one body in the physics world, with its resolved profile, pose and velocity. One component owns one body per collision profile its fixtures use (`PhysicsBaseComponent.Bodies`).
 - **Simulation space policy** (`SimulationSpacePolicy`): a world setting that says which axis is up, how 2D shapes become 3D shapes, which axes a body is locked to by default, and how a simulated position maps to a rendered position.
-- **Collision field** (`ICollisionField`): dense environment data (height grid, triangle mesh) sampled analytically. It is not a body and never enters the physics world. Pages: [triangle-collision-field.md](triangle-collision-field.md) and [walk-mesh.md](walk-mesh.md).
+- **Collision field** (`ICollisionField`): dense environment data (height grid, triangle mesh) sampled analytically. It is not a body and never enters the physics world. A height grid accepts a negative up axis (`-Vector3.UnitY`, or `-X`, `-Z`): heights and `GroundSample.GroundHeight` are then measured along that axis, so a positive cell height raises the ground toward its negative side, as for a triangle mesh. Pages: [triangle-collision-field.md](triangle-collision-field.md) and [walk-mesh.md](walk-mesh.md).
 
 ## Features
 
@@ -257,7 +257,7 @@ The editor serializes the component through `EditorEntityJsonSerializer`. The ed
 - Behaviours below come from [the review](../audits/retrodoc-review-physics-and-collision.md) (D numbers) and from the code. Nothing is corrected by this document.
 - **Dynamic without mass is static (D2).** `BepuPhysicsEngine.CreateRigidBody` makes the body dynamic only when `Mass` is not 0. A `Dynamic` component with a zero mass gets a static body; its `Velocity` write and `ApplyImpulse` are lost without a message. A negative mass is not rejected.
 - **Data errors lack the entity (D3).** `PhysicsBaseComponent` throws `InvalidOperationException` for a dynamic component with several profiles and for a fixture without shape, without naming the entity or the component. A `physics_definition` node that is missing makes `PhysicsDefinition.Load` throw a `NullReferenceException`.
-- **Unknown profile name throws (D27 of [the sprite review](../audits/retrodoc-review-sprites.md); [the physics review](../audits/retrodoc-review-physics-and-collision.md) adds the component and fixture callers).** A profile name that is not in the table throws `InvalidOperationException` ("Unknown collision profile") from `CollisionProfileTable.GetProfileId`, for a component (`PhysicsDefinition.ProfileName`, `ColliderFixture.ProfileName`), for a sprite volume and for a reload after a save. Only the debug colour of a sprite volume falls back to `Trigger`.
+- **Unknown profile name throws for a component (D27 of [the sprite review](../audits/retrodoc-review-sprites.md); [the physics review](../audits/retrodoc-review-physics-and-collision.md) adds the component and fixture callers).** A profile name that is not in the table throws `InvalidOperationException` ("Unknown collision profile") from `CollisionProfileTable.GetProfileId` for a component (`PhysicsDefinition.ProfileName`, `ColliderFixture.ProfileName`). A sprite volume does not throw: its body takes the `Trigger` profile and a warning names the unknown profile when the body is built.
 - **A dynamic body drives the parent of its component.** `Update` turns and moves the parent so that the component is where the body is drawn, with its local offset kept, under any parent entity ([ADR-0431](../decisions/0431-dynamic-body-driven-in-world-coordinates.md)). The scales are not written. A dynamic component with no parent component moves nothing, and moving the parent entity does not move a child whose body is dynamic.
 - **Dynamic definition rewritten at run time (D4).** `PhysicsWorld.AddStaticObject` sets `Mass = 0` on the component's own `PhysicsDefinition`, and `Planar2d` rewrites its factors; the editor serializer writes `PhysicsDefinition` back.
 - **`SimulatePhysics` (D11).** It is read only when bodies are created, is not serialized, and is not copied by the copy constructor. Changing it creates or destroys nothing. `DisablePhysics()` destroys the bodies and the next `OnEnable` rebuilds them.
@@ -265,10 +265,9 @@ The editor serializes the component through `EditorEntityJsonSerializer`. The ed
 - **`Kinetic` bodies are invisible to default sweeps (D6).** A ghost is a sensor; a sweep with `hitTriggers` false (the default) never reports it.
 - **Overlap and block are not a pair rule (D18 of [the review](../audits/retrodoc-review-physics-and-collision.md)).** The narrow phase reads only the channel bit, the not-ignored mask and the sensor flag of a body (`BepuCollidableData`); `ResolvedCollisionProfile.BlockMask` is read only to decide `IsSensor` and by the character controller's sweep mask, and `OverlapMask` is not read. Two non-sensor bodies that do not ignore each other's channel push each other even where one of the two answers `Overlap`.
 - **Bounding box (D16).** `CollisionComponent.ComputeBoundingBox` starts from an empty box at the origin, so a volume that is off the origin gives a box that reaches the origin.
-- **`NotImplementedException` members.** `IPhysicsWorld.WorldRayCast` and `NearBodyWorldRayCast` throw (D13); do not use them. Use `ShapeSweep` with a small shape for a ray test (the 3D demo does). `PhysicsDebugDrawComponent.Draw3dText` and `ReportErrorWarning` throw too; the engine never calls them.
+- **`NotImplementedException` members.** `PhysicsDebugDrawComponent.Draw3dText` and `ReportErrorWarning` throw (D13); the engine never calls them. There is no ray cast method: use `ShapeSweep` with a small shape for a ray test (the 3D demo does).
 - **Sweeps.** A sweep reports the tag of the fixture only for a body with a single fixture (`HitResult.Tag` is null for a compound body). For a sweep that starts in contact, the point is the sweep origin for `ShapeSweep` and the world origin for `ShapeSweepPenetrating` (D14).
 - **Cone and compound shapes cannot be bodies.** `BepuShapeCache` accepts only box, sphere, capsule and cylinder; `Cone` and `Shape3dCompound` throw `ArgumentOutOfRangeException` when a body is built, and `ShapeLoader.LoadShape3d` rejects a `Cone` node. A body with several volumes uses several fixtures.
-- **Height grid with a negative up axis (D1).** `HeightGridCollisionField` accepts `-Vector3.UnitY` (or `-X`, `-Z`) and then reads the height without the sign: its ground answers are wrong for that axis. Only tests build one.
 - **`ContactPoint` hashing (D15)** is not consistent with its equality.
 - **Gravity (D8).** The default is -9.87, while the character settings and the particle emitter use 9.81 and [collision-2d-3d-architecture-design-notes.md](collision-2d-3d-architecture-design-notes.md) writes -9.81 in a proposed preset.
 - The dead code (D17) has no effect: `EventCollisionArgs`, `PhysicsBaseComponent.ReCreatePhysicsObject`, `PhysicsEngineFlags.CollisionsOnly`.
@@ -288,14 +287,13 @@ The editor serializes the component through `EditorEntityJsonSerializer`. The ed
 
 - A dynamic component with mass 0: the body is static and ignores velocity and impulses.
 - A dynamic component at the root of an entity: nothing moves the entity (see Limitations).
-- A profile name with a typo: `InvalidOperationException: Unknown collision profile '<name>'` when the body is built.
+- A profile name with a typo in a component or a fixture: `InvalidOperationException: Unknown collision profile '<name>'` when the body is built. In a sprite volume: a warning and a `Trigger` body.
 - A dynamic component whose fixtures name two different profiles: `InvalidOperationException` ("must use a single collision profile").
 - A fixture with no shape: `InvalidOperationException` ("has no shape").
 - A cone or compound shape: `ArgumentOutOfRangeException` ("This kind of shape cannot be lowered to a Bepu shape").
 - A world with a space policy name that is not one of the four: `ArgumentException` listing the known names, when the world is loaded.
 - A 2D sprite volume that is a line or a polygon: `NotSupportedException`.
 - Moving the entity of a static or dynamic body and expecting the body to follow: call `SyncTransformFromScene()`.
-- Calling `WorldRayCast` or `NearBodyWorldRayCast`: `NotImplementedException`.
 
 ## Links
 

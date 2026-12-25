@@ -61,10 +61,6 @@ public interface IPhysicsWorld
 
     void ShapeSweepPenetrating(Shape3d shape, Vector3 localScale, Matrix from, Matrix to, ICollection<HitResult> resultsOutput, uint channelMask = ChannelMask.All, bool hitTriggers = false, ICollideableComponent ignoredComponent = null);
 
-    bool WorldRayCast(ref Vector3 start, ref Vector3 end, Vector3 dir);
-
-    bool NearBodyWorldRayCast(ref Vector3 position, ref Vector3 feelers, out Vector3 contactPoint, out Vector3 contactNormal);
-
     void RefreshBodyAabb(PhysicsBody body);
 
     void DrawDebugWorld(IPhysicsDebugDrawer debugDrawer);

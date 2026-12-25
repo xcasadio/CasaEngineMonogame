@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Security.Principal;
+using CasaEngine.Framework.DebugTools;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Log;
 using CasaEngine.Editor.Remote.Protocol;
@@ -18,6 +19,9 @@ namespace CasaEngine.Editor.Remote;
 internal interface IEditorRemoteHost
 {
     string EditorVersion { get; }
+
+    /// <summary>The debug tools of the hosted game; null while there is none.</summary>
+    DebugToolRegistry DebugTools { get; }
 
     string ProjectFilePath { get; }
 
@@ -198,6 +202,7 @@ internal sealed class EditorRemoteControl : IDisposable
         EditorRemoteReadCommands.Register(Registry, host, () => _logReader);
         EditorRemoteEditCommands.Register(Registry, host);
         EditorRemoteViewCommands.Register(Registry, host, NewCapturePath);
+        EditorRemoteDebugCommands.Register(Registry, host);
         EditorRemoteAssetCommands.Register(Registry, host);
         EditorRemoteMaterialCommands.Register(Registry, host);
         EditorRemoteParticleCommands.Register(Registry, host);

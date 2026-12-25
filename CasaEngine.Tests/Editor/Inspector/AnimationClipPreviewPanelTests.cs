@@ -3,10 +3,12 @@ using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.EditorServices.History;
+using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Assets.Animations;
 using CasaEngine.Tests.UI;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Inspector;
+using Microsoft.Xna.Framework;
 using Xunit;
 
 namespace CasaEngine.Tests.Editor.Inspector;
@@ -105,6 +107,39 @@ public sealed class AnimationClipPreviewPanelTests : IDisposable
         Assert.True(EditorHistoryService.Current.Redo());
         Assert.Equal(0.25f, InspectorAdoptionAssert.Property<float>(inspector, "playback/blendweight").GetValue());
         Assert.Equal(2f, InspectorAdoptionAssert.Property<float>(inspector, "playback/speed").GetValue());
+    }
+
+    [Theory]
+    [InlineData(MathHelper.Pi, 0f, 2f)]
+    [InlineData(MathHelper.PiOver2, -2f, 0f)]
+    public void The_Root_Motion_Follows_The_Way_The_Character_Faces(float yaw, float expectedX, float expectedZ)
+    {
+        var orientation = Quaternion.CreateFromAxisAngle(Vector3.Up, yaw);
+
+        Vector3 translation = AnimationClipPreviewPanel.GetRootMotionTranslation(new Vector3(0f, 0f, -1f), new Vector3(2f), orientation);
+
+        Assert.Equal(expectedX, translation.X, 5);
+        Assert.Equal(0f, translation.Y, 5);
+        Assert.Equal(expectedZ, translation.Z, 5);
+    }
+
+    [Theory]
+    [InlineData(0.1f, 0.3f, "Step")]
+    [InlineData(0.1f, 0.7f, "Hit")]
+    [InlineData(0.2f, 0.3f, null)]
+    [InlineData(0.3f, 0.3f, null)]
+    [InlineData(0.9f, 0.1f, "Start")]
+    [InlineData(0.5f, 0.01f, "Hit")]
+    public void The_Last_Event_Crossed_By_The_Playback_Is_Found_Loop_Included(float previousTime, float currentTime, string? expected)
+    {
+        var events = new AnimationEventTrack(new[]
+        {
+            new AnimationEventKeyframe(0.05f, "Start"),
+            new AnimationEventKeyframe(0.2f, "Step"),
+            new AnimationEventKeyframe(0.6f, "Hit"),
+        });
+
+        Assert.Equal(expected, AnimationClipPreviewPanel.FindLastCrossedEvent(events, previousTime, currentTime));
     }
 
     [Fact]

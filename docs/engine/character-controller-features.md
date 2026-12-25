@@ -96,7 +96,7 @@ In the heading mode (`field_move_mode` `HeadingDeflect` with a `TriangleMeshColl
 6. `MoveWithCollisions`: field/probe stage (see below), then up to 3 shape-sweep iterations (`MaxSweepIterations`): no hit, advance; hit, try a step offset (`TryStepMove`, if `StepHeight > 0` and on the ground), otherwise advance to the hit minus `SkinWidth` and project the rest on the collision plane (slide).
 7. The velocity becomes the applied displacement divided by `elapsedTime`, then `UpdateGround` resolves the ground (a short downward sweep of `GroundSnapDistance`, `MaxSlopeAngle` limit, snap to the ground; or a field sample), publishes `GroundInfo`, `MovementState` and the events.
 
-The sweep shape of a capsule is the capsule shrunk by `SkinWidth` (radius `Radius - SkinWidth`, cylinder length `Height - 2 * Radius`, floors at `0.001`); that of a box is the box of the fixture shrunk by `SkinWidth` per face. Sweeps go through `IPhysicsWorld.ShapeSweep` with the channel mask of the profile, `HitTriggers` and the collision component of the character as the exclusion. `IPhysicsWorld` also exposes `ShapeSweepPenetrating` (multi-hit), `WorldRayCast` and `NearBodyWorldRayCast`; the controller uses only `ShapeSweep`.
+The sweep shape of a capsule is the capsule shrunk by `SkinWidth` (radius `Radius - SkinWidth`, cylinder length `Height - 2 * Radius`, floors at `0.001`); that of a box is the box of the fixture shrunk by `SkinWidth` per face. Sweeps go through `IPhysicsWorld.ShapeSweep` with the channel mask of the profile, `HitTriggers` and the collision component of the character as the exclusion. `IPhysicsWorld` also exposes `ShapeSweepPenetrating` (multi-hit); the controller uses only `ShapeSweep`.
 
 ## Collision field (`World.CollisionField`)
 

@@ -412,16 +412,6 @@ public sealed class BepuPhysicsEngine
         ShapeSweepPenetrating(queryShape, from, to, resultsOutput, channelMask, hitTriggers, ignoredComponent);
     }
 
-    public bool NearBodyWorldRayCast(ref Vector3 position, ref Vector3 feelers, out Vector3 contactPoint, out Vector3 contactNormal)
-    {
-        throw new NotImplementedException();
-    }
-
-    public bool WorldRayCast(ref Vector3 start, ref Vector3 end, Vector3 dir)
-    {
-        throw new NotImplementedException();
-    }
-
     [ThreadStatic]
     private static ClosestSweepHitHandler _closestSweepHandlerStatic;
 

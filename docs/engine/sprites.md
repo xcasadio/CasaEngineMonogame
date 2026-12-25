@@ -1,7 +1,7 @@
 # Sprites
 
 > **Status:** Implemented
-> **Verified against:** `be615027a`
+> **Verified against:** `be615027a`; the unknown profile of a sprite volume against `f70755045` + this change
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** Entry point of the sprite system: the `.sprite` asset, the `StaticSpriteComponent` that draws it in the world, the shared `SpriteRendererComponent` queue, draw ordering (z, draw order, translucent, sort key), blend modes, colour scale, screen texel snap, collision volumes, PSX semi-transparency and free quads; it links the detailed pages instead of repeating them.
 > **Code:** `CasaEngine/Framework/Assets/Sprites/`, `CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs`, `SpriteCollisionHelper.cs`, `DepthSortable2DComponent.cs`, `CasaEngine/Framework/Application/Components/SpriteRendererComponent.cs`, `CasaEngine/Framework/Rendering/Depth/`, `CasaEngine/Content/Shaders/SpriteBatch.fx`, `PsxQuad.fx`, `ScreenTexelSprite.fx`
@@ -210,7 +210,6 @@ Defects of [the review](../audits/retrodoc-review-sprites.md) that touch the beh
 - **Static sprite and PSX, D11 (open question).** `StaticSpriteComponent.Submit` does not pass `SpriteData.PsxSemiTransparency` to the renderer: a sprite that carries the field is drawn with the `blend_mode` of the component. Whether this is intended is not decided.
 - **Mirror, D10.** A sprite is mirrored by a negative scale ([static sprite component](static-sprite-component.md#mirrors-and-zero-size), [ADR-0458](../decisions/0458-bodies-and-images-under-a-mirror-or-no-size.md) for animated and video sprites). `StaticSpriteComponent.SpriteEffect` is a public property that nothing reads: `Submit` draws through overloads that force `SpriteEffects.None`, `Load` does not read it and the editor does not save it.
 - **Collision debug draw, D8.** The runtime outline (`IsDrawCollisionsEnabled`) draws rectangle volumes only; circle volumes (created by "Add Circle", simulated by the physics) are not drawn. Compound, polygon and line shapes are not drawn either. `SpriteCollisionHelper.UpdateBodyTransformation` places rectangles and circles only and throws a `NotSupportedException` for another shape.
-- **Collision overlay of the editor, D1.** The sprite document draws a circle volume centred on `location` minus the origin, while the physics body is centred one radius further on both axes: the drawn circle is offset from the body by one radius on X and Y.
 - **Sprite document loading, D7 and D21.** `SpriteAssetInspectorPanel.TryLoadAsset` catches every exception and returns false without a log, so a corrupted `.sprite` does not open and says nothing. The inspector edits neither `psx_semi_transparency` nor the sheet.
 - **Reload, D18.** `StaticSpriteComponent.ReloadSpriteAsset` also recognises the sprite by its name (ordinal): two different assets of the same name are confused. Without an asset content manager it replaces `_spriteData` but keeps the previous `Sprite`, and the drawing reads the `SpriteData` of that `Sprite`.
 - **Sort comparator, D22 (open question).** An entry without a key counts as `RenderSortKey2D.Default`. A keyed entry whose key equals `Default` compares equal to every non-keyed entry, although these are ordered by z among themselves; the comparison is then not a strict weak order. The case is rare.
@@ -233,7 +232,7 @@ Defects of [the review](../audits/retrodoc-review-sprites.md) that touch the beh
 - `StartMove` with a speed that is not a finite number above 0, or a non-finite target; `StartTint` with a negative or infinite duration; `ColorScale` outside 0..2: `ArgumentOutOfRangeException`.
 - Drawing a disposed texture: `ArgumentException` (`SpriteRendererComponent.DrawSprite`, `DrawPsxQuad`); a null one: `ArgumentNullException`.
 - An unknown `psx_semi_transparency` name: logged as an error and read as `None`. A name of a mode that is a number: see D16.
-- A collision volume whose `collision_profile` is a name that the project does not define: `InvalidOperationException` "Unknown collision profile '<name>'." (`CollisionProfiles.GetProfileId`, called by `SpriteCollisionHelper.ResolveProfileId` when `StaticSpriteComponent` builds its bodies). An empty name is the Trigger profile. The debug outline falls back to Trigger instead of throwing.
+- A collision volume whose `collision_profile` is a name that the project does not define: its body takes the `Trigger` profile and a warning names the profile each time the body is built (`SpriteCollisionHelper.CreateCollisionBody`). An empty name is the Trigger profile, without warning. The debug outline takes the Trigger color.
 - A snapped sprite without a screen grid: one warning per component, "screen_texel_snap is set but the sprite does not project to an axis-aligned rectangle with a constant texel size; it is drawn without the snap."
 - A `draw_order` on an entity that has a `DepthSortable2DComponent`: it is ignored, the sort key decides.
 

@@ -294,6 +294,8 @@ public partial class GameEditor : Game, IObservableUpdate
     private MGElement _audioProfilerContent;
     // True while the "Audio" tool panel is in the dock (docked, floating or hidden in a tab): only then are the meters read.
     private bool _isAudioProfilerPresent;
+    private DebugToolsDockPanel _debugToolsPanel;
+    private bool _isDebugToolsPresent;
     private EditorPreferencesPanel _editorPreferencesPanel;
     private Action _pendingProjectLauncherAction;
     private FrameCachedWindowInputSource _windowInputSource;
@@ -703,6 +705,7 @@ public partial class GameEditor : Game, IObservableUpdate
     private void BuildWindowsMenu(MGContextMenu menu)
     {
         menu.AddButton("Audio", _ => OpenAudioProfilerPanel());
+        menu.AddButton("Debug Tools", _ => OpenDebugToolsPanel());
         menu.AddButton("Editor Preferences", _ => OpenEditorPreferencesPanel());
         AddPluginPanelItems(menu);
         menu.AddSeparator();
@@ -1663,6 +1666,22 @@ public partial class GameEditor : Game, IObservableUpdate
         }
     }
 
+    private void StepPlayMode()
+    {
+        try
+        {
+            PlayModeService.TryStep();
+        }
+        catch (Exception ex)
+        {
+            Logs.WriteError($"Play mode step reported an error: {ex}");
+        }
+        finally
+        {
+            SynchronizePlayToolbar();
+        }
+    }
+
     private void SynchronizePlayToolbar()
     {
         _worldViewportPanel?.SynchronizePlayToolbarState(
@@ -1778,6 +1797,7 @@ public partial class GameEditor : Game, IObservableUpdate
             _worldViewportPanel.PlayRequested += StartPlayMode;
             _worldViewportPanel.StopRequested += StopPlayMode;
             _worldViewportPanel.PauseToggleRequested += TogglePlayModePause;
+            _worldViewportPanel.StepRequested += StepPlayMode;
             _worldViewportPanel.PlayOptionsChanged += OnPlayOptionsChanged;
             _worldViewportPanel.SetPlayOptions(_playOptions);
         }
@@ -2914,6 +2934,29 @@ public partial class GameEditor : Game, IObservableUpdate
         ActivateDockPanel(EditorPanelIds.EditorPreferences);
     }
 
+    private MGElement GetOrCreateDebugToolsContent()
+    {
+        _debugToolsPanel ??= new DebugToolsDockPanel(_mainWindow, () => _editorRuntime?.DebugTools);
+        return _debugToolsPanel.CreateContent();
+    }
+
+    /// <summary>Windows &gt; Debug Tools: docks the tool panel like Windows &gt; Audio, or makes it the active tab.</summary>
+    private void OpenDebugToolsPanel()
+    {
+        if (_dockHost?.LayoutModel == null)
+        {
+            return;
+        }
+
+        if (!IsDockPanelPresent(EditorPanelIds.DebugTools))
+        {
+            EnsureContextualToolPanelPresent(EditorPanelIds.DebugTools);
+        }
+
+        ActivateDockPanel(EditorPanelIds.DebugTools);
+        RefreshAudioProfilerPresence();
+    }
+
     private MGElement GetOrCreateAudioProfilerContent()
     {
         // The single audio service of the editor, which the play-in-editor session shares.
@@ -2958,6 +3001,9 @@ public partial class GameEditor : Game, IObservableUpdate
         }
 
         _isAudioProfilerPresent = isPresent;
+
+        // The "Debug Tools" panel reads its values each frame too, and its presence is found at the same points.
+        _isDebugToolsPresent = IsDockPanelPresent(EditorPanelIds.DebugTools);
     }
 
     private void OnDockHostLayoutChangedRefreshAudioProfilerPresence(object sender, EventArgs e)
@@ -3029,6 +3075,13 @@ public partial class GameEditor : Game, IObservableUpdate
                 Title = "Audio",
                 Kind = EditorPanelKind.Tool,
                 ContentFactory = GetOrCreateAudioProfilerContent,
+            },
+            new EditorPanelDescriptor
+            {
+                Id = EditorPanelIds.DebugTools,
+                Title = "Debug Tools",
+                Kind = EditorPanelKind.Tool,
+                ContentFactory = GetOrCreateDebugToolsContent,
             },
             new EditorPanelDescriptor
             {
@@ -4033,6 +4086,11 @@ public partial class GameEditor : Game, IObservableUpdate
             _isAudioProfilerPresent = false;
         }
 
+        if (string.Equals(panelId, EditorPanelIds.DebugTools, StringComparison.Ordinal))
+        {
+            _isDebugToolsPresent = false;
+        }
+
         if (TryGetUIScreenPreviewPanel(panelId, out var previewPanel))
         {
             previewPanel.ReleaseFonts();
@@ -4226,6 +4284,7 @@ public partial class GameEditor : Game, IObservableUpdate
             animation2dInspectorPanel.Dispose();
             _animation2dInspectorPanels.Remove(panelId);
             _animation2dInspectorPanelTitles.Remove(panelId);
+            _editorHistory.Remove(new EditorHistoryContext(EditorHistoryContextKind.Animation2d, panelId));
             _editorDirtyState.Remove(new EditorHistoryContext(EditorHistoryContextKind.Animation2d, panelId));
             if (ReferenceEquals(_activeAnimation2dInspectorPanel, animation2dInspectorPanel))
             {
@@ -8661,6 +8720,11 @@ public partial class GameEditor : Game, IObservableUpdate
             }
         }
 
+        if (_isDebugToolsPresent)
+        {
+            _debugToolsPanel?.Update();
+        }
+
         // Only the mixing document in front reads its meters: the others stay as they were.
         if (_editorContext.ActiveDocument is { Kind: EditorDocumentKind.AudioMixer, Payload: AudioMixerPanel activeAudioMixerPanel })
         {
@@ -9006,6 +9070,9 @@ public partial class GameEditor : Game, IObservableUpdate
     private CasaEngine.Framework.Scene.World.World _automationPlaySmokeEditWorld;
     private int _automationPlaySmokeEditEntityCount;
     private readonly List<string> _automationPlaySmokeResults = new();
+
+    // A requested automation step was not done. Never reset: a project opened during the run does not undo the failure.
+    private bool _automationStepFailed;
     private GameInstance _automationPlaySmokeInstance;
     private CasaEngine.Framework.Scene.World.World _automationPlaySmokePlayedWorld;
 
@@ -9031,6 +9098,11 @@ public partial class GameEditor : Game, IObservableUpdate
             case 0:
             {
                 if (phaseElapsed < TimeSpan.FromSeconds(2))
+                {
+                    return;
+                }
+
+                if (!TryApplyAutomationStepsBeforePlaySmoke(totalGameTime))
                 {
                     return;
                 }
@@ -9113,7 +9185,7 @@ public partial class GameEditor : Game, IObservableUpdate
                 }
 
                 RecordPlaySmokeCheck("paused state reached", _playModeService?.State == EditorPlayModeState.Paused);
-                RecordPlaySmokeCheck("timescale is 0 while paused", gameManager.TimeScale == 0f);
+                RecordPlaySmokeCheck("simulation clock paused", _editorRuntime.SimulationClock.IsPaused);
                 _pendingPlaySmokeAction = TogglePlayModePause;
                 AdvancePlaySmokePhase(3, totalGameTime);
                 return;
@@ -9127,7 +9199,7 @@ public partial class GameEditor : Game, IObservableUpdate
                 }
 
                 RecordPlaySmokeCheck("resumed state reached", _playModeService?.State == EditorPlayModeState.Playing);
-                RecordPlaySmokeCheck("timescale restored on resume", gameManager.TimeScale == 1f);
+                RecordPlaySmokeCheck("simulation clock running on resume", !_editorRuntime.SimulationClock.IsPaused);
                 _pendingPlaySmokeAction = StopPlayMode;
                 AdvancePlaySmokePhase(4, totalGameTime);
                 return;
@@ -9235,7 +9307,7 @@ public partial class GameEditor : Game, IObservableUpdate
         }
         catch (Exception ex)
         {
-            EditorDiagnosticsBuffer.Append(LogVerbosity.Warning, $"[Automation] Screenshot capture failed: {ex.Message}");
+            ReportAutomationFailure($"[Automation] Screenshot capture failed: {ex.Message}");
         }
     }
 
@@ -9588,7 +9660,121 @@ public partial class GameEditor : Game, IObservableUpdate
     }
 
     private int ComputeAutomationExitCode()
-        => EditorAutomationOutcome.ComputeExitCode(EditorDiagnosticsBuffer.GetEntriesSnapshot(), _automationPlaySmokeResults, _automationTimedOut);
+        => EditorAutomationOutcome.ComputeExitCode(_automationStepFailed, _automationPlaySmokeResults, _automationTimedOut);
+
+    /// <summary>
+    /// Writes the line of an automation step. A step that was asked and not done is remembered for the exit code, whatever the
+    /// diagnostics buffer still holds at the end of the run.
+    /// </summary>
+    private void ReportAutomationStep(bool succeeded, string message)
+    {
+        _automationStepFailed |= !succeeded;
+        EditorDiagnosticsBuffer.Append(succeeded ? LogVerbosity.Info : LogVerbosity.Warning, message);
+    }
+
+    private void ReportAutomationFailure(string message) => ReportAutomationStep(false, message);
+
+    /// <summary>
+    /// The steps the options of the run ask for. A step is done once it was applied, or refused and then already reported.
+    /// </summary>
+    private IEnumerable<(string Option, bool Done)> EnumerateAutomationSteps()
+    {
+        var options = _automationOptions;
+        if (!string.IsNullOrWhiteSpace(options.EntityName)) yield return ("--entity", _automationSelectionApplied);
+        if (options.HasEntityIndex) yield return ("--entity-index", _automationSelectionApplied);
+        if (!string.IsNullOrWhiteSpace(options.ComponentName)) yield return ("--component", _automationSelectionApplied);
+        if (!string.IsNullOrWhiteSpace(options.OpenAssetPath)) yield return ("--open-asset", _automationAssetOpened);
+        if (!string.IsNullOrWhiteSpace(options.ActivatePanelId)) yield return ("--activate-panel", _automationPanelActivationApplied);
+        if (!string.IsNullOrWhiteSpace(options.LogsFilter)) yield return ("--logs-filter", _automationLogsFilterApplied);
+        if (!string.IsNullOrWhiteSpace(options.ContentBrowserFolderPath)) yield return ("--content-folder", _automationContentFolderSelectionAttempted);
+        if (!string.IsNullOrWhiteSpace(options.ContentBrowserScrollTarget)) yield return ("--content-scroll", _automationContentScrollAttempted);
+        if (!string.IsNullOrWhiteSpace(options.DockResizeTarget)) yield return ("--dock-resize", _automationDockResizeCompleted);
+        if (!string.IsNullOrWhiteSpace(options.DockInputDragTarget)) yield return ("--dock-input-drag", _automationDockInputDragCompleted);
+        if (!string.IsNullOrWhiteSpace(options.CreateParticleAssetFolder)) yield return ("--create-particle-asset", _automationParticleCreateAttempted);
+        if (!string.IsNullOrWhiteSpace(options.DropParticleAssetPath)) yield return ("--drop-particle-asset", _automationParticleDropAttempted);
+        if (!string.IsNullOrWhiteSpace(options.SetParticlePropertyKey)) yield return ("--set-particle-property", _automationParticleEditAttempted);
+        if (options.ParticleUndoRedoSmoke) yield return ("--particle-undo-redo-smoke", _automationParticleUndoRedoAttempted);
+        if (options.DocumentUndoSmoke) yield return ("--document-undo-smoke", _automationDocumentUndoAttempted);
+        if (!string.IsNullOrWhiteSpace(options.SetMaterialPropertyKey)) yield return ("--set-material-property", _automationMaterialEditAttempted);
+        if (!string.IsNullOrWhiteSpace(options.SetTextureSamplerKey)) yield return ("--set-texture-sampler", _automationTextureEditAttempted);
+        if (!string.IsNullOrWhiteSpace(options.SetStaticModelMaterialMeshIndex)) yield return ("--set-static-model-material", _automationStaticModelEditAttempted);
+        if (!string.IsNullOrWhiteSpace(options.SetScreenPropertyNodeName)) yield return ("--set-screen-property", _automationScreenEditAttempted);
+        if (options.SaveProject) yield return ("--save-project", _automationSaveProjectLogged);
+        if (options.CutscenePreviewSound) yield return ("--cutscene-preview-sound", _automationCutsceneSoundDone);
+        if (options.AnimationClipBlend) yield return ("--animation-clip-blend", _automationAnimationClipBlendDone);
+        if (options.CutscenePreviewPlay) yield return ("--cutscene-preview-play", _automationCutscenePlayStarted);
+        if (IsAutomationCutsceneEditRequested()) yield return ("cutscene edit options", IsAutomationCutsceneEditCompleted() && IsAutomationCutsceneEditSettled());
+        if (IsAutomationCutscenePreviewTransportRequested()) yield return ("cutscene preview transport options", IsAutomationCutscenePreviewTransportCompleted());
+        if (options.PlaySmoke) yield return ("--play-smoke", _automationPlaySmokeCompleted);
+    }
+
+    /// <summary>
+    /// Names each step still not done when the run times out. Before the world is loaded no step was tried, so none is known
+    /// to be missing.
+    /// </summary>
+    private void ReportAutomationStepsNotDone()
+    {
+        if (!_automationWorldLoaded)
+        {
+            return;
+        }
+
+        foreach (var (option, done) in EnumerateAutomationSteps())
+        {
+            if (!done)
+            {
+                ReportAutomationFailure($"[Automation] Not done: {option} (timed out).");
+            }
+        }
+    }
+
+    /// <summary>
+    /// The play smoke runs alone: the selection, the panel and the logs filter are applied before Play, every other step is
+    /// refused by name. False when a step needs another frame.
+    /// </summary>
+    private bool TryApplyAutomationStepsBeforePlaySmoke(TimeSpan totalGameTime)
+    {
+        bool selectionRequested = !string.IsNullOrWhiteSpace(_automationOptions.EntityName)
+            || _automationOptions.HasEntityIndex
+            || !string.IsNullOrWhiteSpace(_automationOptions.ComponentName);
+        if (selectionRequested && !_automationSelectionApplied)
+        {
+            if (TryApplyAutomationSelection())
+            {
+                _automationSelectionApplied = true;
+            }
+            else
+            {
+                ReportAutomationFailure($"[Automation] Not done: the selection asked before the play smoke (entity='{_automationOptions.EntityName ?? "<first>"}' index={_automationOptions.EntityIndex}).");
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(_automationOptions.ActivatePanelId) && !_automationPanelActivationApplied)
+        {
+            if (!TryApplyAutomationDockPanelActivation(totalGameTime))
+            {
+                return false;
+            }
+
+            _automationPanelActivationApplied = true;
+        }
+
+        if (!string.IsNullOrWhiteSpace(_automationOptions.LogsFilter) && !_automationLogsFilterApplied)
+        {
+            ApplyAutomationLogsFilter(totalGameTime);
+            _automationLogsFilterApplied = true;
+        }
+
+        foreach (var (option, _) in EnumerateAutomationSteps())
+        {
+            if (option is not ("--entity" or "--entity-index" or "--component" or "--activate-panel" or "--logs-filter" or "--play-smoke"))
+            {
+                ReportAutomationFailure($"[Automation] '{option}' cannot be used with --play-smoke: the step is not done.");
+            }
+        }
+
+        return true;
+    }
 
     /// <summary>Ends an automation run with the exit code of its outcome (<see cref="EditorAutomationOutcome"/>).</summary>
     private void ExitAutomation()
@@ -9602,6 +9788,7 @@ public partial class GameEditor : Game, IObservableUpdate
         _automationTimedOut = true;
         EditorDiagnosticsBuffer.Append(LogVerbosity.Error,
             $"[Automation] Timed out after {_automationOptions.AutomationTimeoutSeconds:0.#} s (world loaded: {_automationWorldLoaded}, asset opened: {_automationAssetOpened}).");
+        ReportAutomationStepsNotDone();
         CaptureAutomationDiagnostics();
         RestoreAutomationEditedFilesIfNeeded();
         DeleteAutomationCreatedParticleAssetIfNeeded();
@@ -9636,8 +9823,7 @@ public partial class GameEditor : Game, IObservableUpdate
         GetOrCreateLogsContent();
         if (!_logsPanel.TrySetFilter(_automationOptions.LogsFilter))
         {
-            EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-                $"[Automation] Unknown logs filter '{_automationOptions.LogsFilter}'.");
+            ReportAutomationFailure($"[Automation] Unknown logs filter '{_automationOptions.LogsFilter}'.");
             return;
         }
 
@@ -9651,8 +9837,7 @@ public partial class GameEditor : Game, IObservableUpdate
         string panelId = ResolveAutomationPanelId(_automationOptions.ActivatePanelId);
         if (string.IsNullOrWhiteSpace(panelId))
         {
-            EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-                $"[Automation] Unknown dock panel alias '{_automationOptions.ActivatePanelId}'.");
+            ReportAutomationFailure($"[Automation] Unknown dock panel alias '{_automationOptions.ActivatePanelId}'.");
             return true;
         }
 
@@ -9669,15 +9854,13 @@ public partial class GameEditor : Game, IObservableUpdate
 
         if (!TryFindTabGroupByPanelId(panelId, out _))
         {
-            EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-                $"[Automation] Dock panel '{panelId}' was not found in the current layout.");
+            ReportAutomationFailure($"[Automation] Dock panel '{panelId}' was not found in the current layout.");
             return true;
         }
 
         if (!TryRunAutomationCommand("panel.activate", new { panel_id = panelId }, out _, out string activateError))
         {
-            EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-                $"[Automation] Dock panel '{panelId}' was not activated: {activateError}");
+            ReportAutomationFailure($"[Automation] Dock panel '{panelId}' was not activated: {activateError}");
             return true;
         }
 
@@ -9698,8 +9881,7 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             if (!TryResolveDockResizeTarget(_automationOptions.DockResizeTarget, out string targetKey))
             {
-                EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-                    $"[Automation] Unknown dock resize target '{_automationOptions.DockResizeTarget}'. Expected 'bottom' or 'left'.");
+                ReportAutomationFailure($"[Automation] Unknown dock resize target '{_automationOptions.DockResizeTarget}'. Expected 'bottom' or 'left'.");
                 _automationDockResizeCompletedAt = totalGameTime;
                 return true;
             }
@@ -9748,8 +9930,7 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             if (!TryResolveDockResizeTarget(_automationOptions.DockInputDragTarget, out string targetKey))
             {
-                EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-                    $"[Automation] Unknown dock input drag target '{_automationOptions.DockInputDragTarget}'. Expected 'bottom' or 'left'.");
+                ReportAutomationFailure($"[Automation] Unknown dock input drag target '{_automationOptions.DockInputDragTarget}'. Expected 'bottom' or 'left'.");
                 _automationDockInputDragCompleted = true;
                 _automationDockInputDragCompletedAt = totalGameTime;
                 return;
@@ -9779,7 +9960,8 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private bool CanStartAutomationDockInputDrag()
     {
-        if (!_automationWorldLoaded || _dockHost?.Content == null || !_automationSelectionApplied)
+        if (_automationOptions.PlaySmoke
+            || !_automationWorldLoaded || _dockHost?.Content == null || !_automationSelectionApplied)
         {
             return false;
         }
@@ -9861,15 +10043,13 @@ public partial class GameEditor : Game, IObservableUpdate
         ApplyAutomationProjectDirectory();
         if (!TryResolveAutomationProjectPath(_automationOptions.ContentBrowserFolderPath!, out string folderPath, out _, out string pathError))
         {
-            EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-                $"[Automation] Content folder '{_automationOptions.ContentBrowserFolderPath}' refused: {pathError}");
+            ReportAutomationFailure($"[Automation] Content folder '{_automationOptions.ContentBrowserFolderPath}' refused: {pathError}");
             return true;
         }
 
         if (!Directory.Exists(folderPath))
         {
-            EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-                $"[Automation] Content folder '{_automationOptions.ContentBrowserFolderPath}' does not exist (resolved='{folderPath}').");
+            ReportAutomationFailure($"[Automation] Content folder '{_automationOptions.ContentBrowserFolderPath}' does not exist (resolved='{folderPath}').");
             return true;
         }
 
@@ -9888,8 +10068,7 @@ public partial class GameEditor : Game, IObservableUpdate
             return true;
         }
 
-        EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-            $"[Automation] Unable to select content folder '{_automationOptions.ContentBrowserFolderPath}' (resolved='{folderPath}').");
+        ReportAutomationFailure($"[Automation] Unable to select content folder '{_automationOptions.ContentBrowserFolderPath}' (resolved='{folderPath}').");
         return true;
     }
 
@@ -9904,8 +10083,7 @@ public partial class GameEditor : Game, IObservableUpdate
         string target = NormalizeAutomationToken(_automationOptions.ContentBrowserScrollTarget!);
         if (!string.Equals(target, "bottom", StringComparison.Ordinal))
         {
-            EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-                $"[Automation] Unknown content scroll target '{_automationOptions.ContentBrowserScrollTarget}'. Expected 'bottom'.");
+            ReportAutomationFailure($"[Automation] Unknown content scroll target '{_automationOptions.ContentBrowserScrollTarget}'. Expected 'bottom'.");
             return true;
         }
 
@@ -10161,8 +10339,7 @@ public partial class GameEditor : Game, IObservableUpdate
         ApplyAutomationProjectDirectory();
         if (!TryResolveAutomationProjectPath(_automationOptions.OpenAssetPath, out string fullPath, out string relativePath, out string pathError))
         {
-            EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-                $"[Automation] Unable to open asset='{_automationOptions.OpenAssetPath}': {pathError}");
+            ReportAutomationFailure($"[Automation] Unable to open asset='{_automationOptions.OpenAssetPath}': {pathError}");
             return;
         }
 
@@ -10175,8 +10352,7 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
-        EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-            $"[Automation] Unable to open asset='{_automationOptions.OpenAssetPath}' (resolved='{fullPath}')");
+        ReportAutomationFailure($"[Automation] Unable to open asset='{_automationOptions.OpenAssetPath}' (resolved='{fullPath}')");
     }
 
     /// <summary>Switches the opened animation clip document to its blend preview, once (<c>--animation-clip-blend</c>).</summary>
@@ -10197,7 +10373,7 @@ public partial class GameEditor : Game, IObservableUpdate
         bool done = animationClipPanel.SetBlendMode(true);
         _automationAnimationClipBlendDone = true;
         _automationAnimationClipBlendResult = done ? "blend: done" : "blend: refused";
-        EditorDiagnosticsBuffer.Append(done ? LogVerbosity.Info : LogVerbosity.Warning,
+        ReportAutomationStep(done,
             $"[Automation] Animation clip {_automationAnimationClipBlendResult}");
     }
 
@@ -10225,7 +10401,7 @@ public partial class GameEditor : Game, IObservableUpdate
         bool done = cutscenePanel.SetPreviewSound(true);
         _automationCutsceneSoundDone = true;
         _automationCutsceneSoundResult = done ? "sound on: done" : "sound on: refused";
-        EditorDiagnosticsBuffer.Append(done ? LogVerbosity.Info : LogVerbosity.Warning,
+        ReportAutomationStep(done,
             $"[Automation] Cutscene preview {_automationCutsceneSoundResult}");
     }
 
@@ -10356,7 +10532,7 @@ public partial class GameEditor : Game, IObservableUpdate
             _automationCutsceneSelectDone = true;
             _automationCutsceneEditedAt = totalGameTime;
             _automationCutsceneEditResult = selected ? "selected" : "select failed";
-            EditorDiagnosticsBuffer.Append(selected ? LogVerbosity.Info : LogVerbosity.Warning,
+            ReportAutomationStep(selected,
                 $"[Automation] Cutscene select-action '{path}': {_automationCutsceneEditResult}");
             return;
         }
@@ -10368,7 +10544,7 @@ public partial class GameEditor : Game, IObservableUpdate
             _automationCutsceneAddDone = true;
             _automationCutsceneEditedAt = totalGameTime;
             _automationCutsceneEditResult = error == null ? "added" : $"add failed: {error}";
-            EditorDiagnosticsBuffer.Append(error == null ? LogVerbosity.Info : LogVerbosity.Warning,
+            ReportAutomationStep(error == null,
                 $"[Automation] Cutscene add-action '{type}': {_automationCutsceneEditResult}");
             return;
         }
@@ -10408,7 +10584,7 @@ public partial class GameEditor : Game, IObservableUpdate
         _automationCutsceneEditResult = result;
         string line = $"{_automationCutsceneOpIndex}. {operation.Text}: {result}";
         _automationCutsceneOpResults.Add(line);
-        EditorDiagnosticsBuffer.Append(result.StartsWith("refused", StringComparison.Ordinal) ? LogVerbosity.Warning : LogVerbosity.Info,
+        ReportAutomationStep(!result.StartsWith("refused", StringComparison.Ordinal),
             $"[Automation] Cutscene edit operation {line}");
     }
 
@@ -10714,7 +10890,7 @@ public partial class GameEditor : Game, IObservableUpdate
                 bool accepted = cutscenePanel.SeekPreview(target);
                 _automationCutsceneTransportResult = string.Create(
                     CultureInfo.InvariantCulture, $"seek {target:0.###} s: {(accepted ? "requested" : "refused")}");
-                EditorDiagnosticsBuffer.Append(accepted ? LogVerbosity.Info : LogVerbosity.Warning,
+                ReportAutomationStep(accepted,
                     $"[Automation] Cutscene preview {_automationCutsceneTransportResult}");
                 if (accepted)
                 {
@@ -10748,7 +10924,7 @@ public partial class GameEditor : Game, IObservableUpdate
             {
                 bool accepted = cutscenePanel.StepPreviewFrames(stepFrames);
                 _automationCutsceneTransportResult = $"step {stepFrames} frames: {(accepted ? "requested" : "refused (no play runs)")}";
-                EditorDiagnosticsBuffer.Append(accepted ? LogVerbosity.Info : LogVerbosity.Warning,
+                ReportAutomationStep(accepted,
                     $"[Automation] Cutscene preview {_automationCutsceneTransportResult}");
                 _automationCutsceneStepState = accepted ? 1 : 2;
                 _automationCutsceneTransportAt = totalGameTime;
@@ -10784,7 +10960,7 @@ public partial class GameEditor : Game, IObservableUpdate
             bool accepted = cutscenePanel.StepPreviewBack();
             _automationCutsceneBackSteps++;
             _automationCutsceneTransportResult = $"step back {_automationCutsceneBackSteps} of {-stepFrames}: {(accepted ? "requested" : "refused")}";
-            EditorDiagnosticsBuffer.Append(accepted ? LogVerbosity.Info : LogVerbosity.Warning,
+            ReportAutomationStep(accepted,
                 $"[Automation] Cutscene preview {_automationCutsceneTransportResult}");
             _automationCutsceneStepState = accepted ? 1 : 2;
             _automationCutsceneTransportAt = totalGameTime;
@@ -10797,7 +10973,7 @@ public partial class GameEditor : Game, IObservableUpdate
             _automationCutsceneStopDone = true;
             _automationCutsceneTransportAt = totalGameTime;
             _automationCutsceneTransportResult = $"stop: {(done ? "done" : "failed")}";
-            EditorDiagnosticsBuffer.Append(done ? LogVerbosity.Info : LogVerbosity.Warning,
+            ReportAutomationStep(done,
                 $"[Automation] Cutscene preview {_automationCutsceneTransportResult}");
             return;
         }
@@ -10812,7 +10988,7 @@ public partial class GameEditor : Game, IObservableUpdate
             _automationCutsceneResumeDone = true;
             _automationCutsceneTransportAt = totalGameTime;
             _automationCutsceneTransportResult = resumed ? "resume: done" : $"resume: refused (status is {status}, not Paused)";
-            EditorDiagnosticsBuffer.Append(resumed ? LogVerbosity.Info : LogVerbosity.Warning,
+            ReportAutomationStep(resumed,
                 $"[Automation] Cutscene preview {_automationCutsceneTransportResult}");
             return;
         }
@@ -10874,7 +11050,7 @@ public partial class GameEditor : Game, IObservableUpdate
         _automationCutsceneTransportAt = totalGameTime;
         _automationCutsceneInputResult = result;
         _automationCutsceneTransportResult = result;
-        EditorDiagnosticsBuffer.Append(refused ? LogVerbosity.Warning : LogVerbosity.Info,
+        ReportAutomationStep(!refused,
             $"[Automation] Cutscene preview {result}");
     }
 
@@ -10987,7 +11163,7 @@ public partial class GameEditor : Game, IObservableUpdate
             return true;
         }
 
-        EditorDiagnosticsBuffer.Append(LogVerbosity.Warning, $"[Automation] asset.open refused '{relativePath}': {error}");
+        ReportAutomationFailure($"[Automation] asset.open refused '{relativePath}': {error}");
         return false;
     }
 
@@ -11025,23 +11201,20 @@ public partial class GameEditor : Game, IObservableUpdate
         _automationParticleCreateAttempted = true;
         if (!TryParseParticlePreset(_automationOptions.CreateParticlePresetName, out var presetKind))
         {
-            EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-                $"[Automation] Unknown particle preset '{_automationOptions.CreateParticlePresetName}'.");
+            ReportAutomationFailure($"[Automation] Unknown particle preset '{_automationOptions.CreateParticlePresetName}'.");
             return;
         }
 
         ApplyAutomationProjectDirectory();
         if (!TryResolveAutomationProjectPath(_automationOptions.CreateParticleAssetFolder, out string folderPath, out string folderRelativePath, out string pathError))
         {
-            EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-                $"[Automation] Unable to create particle asset in '{_automationOptions.CreateParticleAssetFolder}': {pathError}");
+            ReportAutomationFailure($"[Automation] Unable to create particle asset in '{_automationOptions.CreateParticleAssetFolder}': {pathError}");
             return;
         }
 
         if (!Directory.Exists(folderPath))
         {
-            EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-                $"[Automation] Unable to create particle asset in '{_automationOptions.CreateParticleAssetFolder}': Cannot create particle asset because folder '{folderPath}' does not exist.");
+            ReportAutomationFailure($"[Automation] Unable to create particle asset in '{_automationOptions.CreateParticleAssetFolder}': Cannot create particle asset because folder '{folderPath}' does not exist.");
             return;
         }
 
@@ -11053,8 +11226,7 @@ public partial class GameEditor : Game, IObservableUpdate
                 out var created,
                 out string errorMessage))
         {
-            EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-                $"[Automation] Unable to create particle asset in '{_automationOptions.CreateParticleAssetFolder}': {errorMessage}");
+            ReportAutomationFailure($"[Automation] Unable to create particle asset in '{_automationOptions.CreateParticleAssetFolder}': {errorMessage}");
             return;
         }
 
@@ -11076,8 +11248,7 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
-        EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-            $"[Automation] Created particle asset='{relativePath}' but failed to open it.");
+        ReportAutomationFailure($"[Automation] Created particle asset='{relativePath}' but failed to open it.");
     }
 
     private void TryApplyAutomationMaterialEdit(TimeSpan totalGameTime)
@@ -11097,8 +11268,7 @@ public partial class GameEditor : Game, IObservableUpdate
         _automationMaterialEditAttempted = true;
         if (!TrySnapshotAutomationEditableFile(inspectorPanel, out string snapshotError))
         {
-            EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-                $"[Automation] Refused to update material property '{_automationOptions.SetMaterialPropertyKey}': {snapshotError}");
+            ReportAutomationFailure($"[Automation] Refused to update material property '{_automationOptions.SetMaterialPropertyKey}': {snapshotError}");
             return;
         }
 
@@ -11125,8 +11295,7 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
-        EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-            $"[Automation] Failed to update material property '{_automationOptions.SetMaterialPropertyKey}': {statusMessage}");
+        ReportAutomationFailure($"[Automation] Failed to update material property '{_automationOptions.SetMaterialPropertyKey}': {statusMessage}");
     }
 
     private void TryApplyAutomationTextureEdit(TimeSpan totalGameTime)
@@ -11144,8 +11313,7 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             // The open failure is already reported ("Unable to open asset"); there is no document to edit.
             _automationTextureEditAttempted = true;
-            EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-                $"[Automation] Refused to update texture sampler '{key}': the texture asset was not opened.");
+            ReportAutomationFailure($"[Automation] Refused to update texture sampler '{key}': the texture asset was not opened.");
             return;
         }
 
@@ -11157,16 +11325,14 @@ public partial class GameEditor : Game, IObservableUpdate
         _automationTextureEditAttempted = true;
         if (!TrySnapshotAutomationEditableFile(texturePanel, out string snapshotError))
         {
-            EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-                $"[Automation] Refused to update texture sampler '{key}': {snapshotError}");
+            ReportAutomationFailure($"[Automation] Refused to update texture sampler '{key}': {snapshotError}");
             return;
         }
 
         if (!texturePanel.TryApplySamplerEdit(key, value, out string errorMessage)
             || !texturePanel.TrySaveLoadedAsset(out errorMessage))
         {
-            EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-                $"[Automation] Failed to update texture sampler '{key}'='{value}': {errorMessage}");
+            ReportAutomationFailure($"[Automation] Failed to update texture sampler '{key}'='{value}': {errorMessage}");
             return;
         }
 
@@ -11177,8 +11343,7 @@ public partial class GameEditor : Game, IObservableUpdate
         string fullPath = Path.Combine(EngineEnvironment.ProjectPath, texturePanel.LoadedRelativePath);
         if (!TextureAssetDocument.TryReadSamplerValue(fullPath, key, out string readBack))
         {
-            EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-                $"[Automation] Failed to update texture sampler '{key}'='{value}': the saved file has no such field.");
+            ReportAutomationFailure($"[Automation] Failed to update texture sampler '{key}'='{value}': the saved file has no such field.");
             return;
         }
 
@@ -11223,8 +11388,7 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             // The open failure is already reported ("Unable to open asset"); there is no document to edit.
             _automationStaticModelEditAttempted = true;
-            EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-                $"[Automation] Refused to update static model material '{meshIndexText}': the static model asset was not opened.");
+            ReportAutomationFailure($"[Automation] Refused to update static model material '{meshIndexText}': the static model asset was not opened.");
             return;
         }
 
@@ -11236,16 +11400,14 @@ public partial class GameEditor : Game, IObservableUpdate
         _automationStaticModelEditAttempted = true;
         if (!TrySnapshotAutomationEditableFile(staticModelPanel, out string snapshotError))
         {
-            EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-                $"[Automation] Refused to update static model material '{meshIndexText}': {snapshotError}");
+            ReportAutomationFailure($"[Automation] Refused to update static model material '{meshIndexText}': {snapshotError}");
             return;
         }
 
         if (!staticModelPanel.TryApplyMaterialEdit(meshIndexText, materialIdText, out string errorMessage)
             || !staticModelPanel.TrySaveLoadedAsset(out errorMessage))
         {
-            EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-                $"[Automation] Failed to update static model material '{meshIndexText}'='{materialIdText}': {errorMessage}");
+            ReportAutomationFailure($"[Automation] Failed to update static model material '{meshIndexText}'='{materialIdText}': {errorMessage}");
             return;
         }
 
@@ -11257,8 +11419,7 @@ public partial class GameEditor : Game, IObservableUpdate
         if (!int.TryParse(meshIndexText.Trim(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int meshIndex)
             || !StaticModelAssetDocument.TryReadMeshMaterialId(fullPath, meshIndex, out Guid readBack))
         {
-            EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-                $"[Automation] Failed to update static model material '{meshIndexText}'='{materialIdText}': the saved file has no such mesh.");
+            ReportAutomationFailure($"[Automation] Failed to update static model material '{meshIndexText}'='{materialIdText}': the saved file has no such mesh.");
             return;
         }
 
@@ -11311,8 +11472,7 @@ public partial class GameEditor : Game, IObservableUpdate
             : null;
         if (node == null)
         {
-            EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-                $"[Automation] Screen node '{_automationOptions.SetScreenPropertyNodeName}' or property '{_automationOptions.SetScreenPropertyName}' not found.");
+            ReportAutomationFailure($"[Automation] Screen node '{_automationOptions.SetScreenPropertyNodeName}' or property '{_automationOptions.SetScreenPropertyName}' not found.");
             return;
         }
 
@@ -11329,8 +11489,7 @@ public partial class GameEditor : Game, IObservableUpdate
                 out _,
                 out screenError))
         {
-            EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-                $"[Automation] Refused to update screen property '{_automationOptions.SetScreenPropertyNodeName}.{propertyName}': {screenError}");
+            ReportAutomationFailure($"[Automation] Refused to update screen property '{_automationOptions.SetScreenPropertyNodeName}.{propertyName}': {screenError}");
             return;
         }
 
@@ -11392,7 +11551,7 @@ public partial class GameEditor : Game, IObservableUpdate
             // ADR-0093 P9: project.save, which also reports a world left unsaved.
             if (!TryRunAutomationCommand("project.save", null, out _, out string saveError))
             {
-                EditorDiagnosticsBuffer.Append(LogVerbosity.Warning, $"[Automation] project.save failed: {saveError}");
+                ReportAutomationFailure($"[Automation] project.save failed: {saveError}");
             }
 
             _automationSaveProjectFramesRemaining = 60;
@@ -11410,7 +11569,7 @@ public partial class GameEditor : Game, IObservableUpdate
             bool sameDocumentInstance = _screenPreviewPanels.TryGetValue(record.PanelId, out var previewPanel)
                 && ReferenceEquals(previewPanel.CurrentDocument, record.DocumentBeforeSave);
             bool stillDirty = _editorDirtyState.IsDirty(new EditorHistoryContext(EditorHistoryContextKind.UIScreen, record.PanelId));
-            EditorDiagnosticsBuffer.Append(LogVerbosity.Info,
+            ReportAutomationStep(!stillDirty,
                 $"[Automation] Screen '{record.Title}' after save: dirty={stillDirty}, same document instance={sameDocumentInstance}");
         }
 
@@ -11435,8 +11594,7 @@ public partial class GameEditor : Game, IObservableUpdate
         _automationParticleEditAttempted = true;
         if (!TrySnapshotAutomationEditableFile(inspectorPanel, out string snapshotError))
         {
-            EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-                $"[Automation] Refused to update particle property '{_automationOptions.SetParticlePropertyKey}': {snapshotError}");
+            ReportAutomationFailure($"[Automation] Refused to update particle property '{_automationOptions.SetParticlePropertyKey}': {snapshotError}");
             return;
         }
 
@@ -11463,8 +11621,7 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
-        EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-            $"[Automation] Failed to update particle property '{_automationOptions.SetParticlePropertyKey}': {statusMessage}");
+        ReportAutomationFailure($"[Automation] Failed to update particle property '{_automationOptions.SetParticlePropertyKey}': {statusMessage}");
     }
 
     private void TryApplyAutomationParticleUndoRedo(TimeSpan totalGameTime)
@@ -11492,8 +11649,7 @@ public partial class GameEditor : Game, IObservableUpdate
         _automationParticleRedoSucceeded = _automationParticleUndoSucceeded && _editorHistory.Redo();
         _automationParticleUndoRedoAt = totalGameTime;
 
-        EditorDiagnosticsBuffer.Append(
-            _automationParticleUndoSucceeded && _automationParticleRedoSucceeded ? LogVerbosity.Info : LogVerbosity.Warning,
+        ReportAutomationStep(_automationParticleUndoSucceeded && _automationParticleRedoSucceeded,
             $"[Automation] Particle undo/redo smoke undo={_automationParticleUndoSucceeded} redo={_automationParticleRedoSucceeded}");
     }
 
@@ -11514,30 +11670,26 @@ public partial class GameEditor : Game, IObservableUpdate
         var entity = _editorSelection.SelectedEntity ?? FindAutomationEntity(world);
         if (entity == null)
         {
-            EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-                $"[Automation] Unable to drop particle asset because no entity is selected.");
+            ReportAutomationFailure($"[Automation] Unable to drop particle asset because no entity is selected.");
             return;
         }
 
         if (!TryResolveAutomationProjectPath(_automationOptions.DropParticleAssetPath, out string fullPath, out _, out string pathError))
         {
-            EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-                $"[Automation] Unable to resolve particle asset drop '{_automationOptions.DropParticleAssetPath}': {pathError}");
+            ReportAutomationFailure($"[Automation] Unable to resolve particle asset drop '{_automationOptions.DropParticleAssetPath}': {pathError}");
             return;
         }
 
         if (!TryResolveAutomationAssetInfo(fullPath, Constants.FileNameExtensions.Particle, out var assetInfo, out string resolveError))
         {
-            EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-                $"[Automation] Unable to resolve particle asset drop '{_automationOptions.DropParticleAssetPath}': {resolveError}");
+            ReportAutomationFailure($"[Automation] Unable to resolve particle asset drop '{_automationOptions.DropParticleAssetPath}': {resolveError}");
             return;
         }
 
         // ADR-0093 P9: particle.drop (one undoable world change), then the dropped component is selected as before.
         if (!TryRunAutomationCommand("particle.drop", new { entity_id = entity.Id, asset = assetInfo.Id.ToString() }, out _, out string dropError))
         {
-            EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-                $"[Automation] Unable to drop particle asset '{assetInfo.FileName}' on entity='{entity.Name}': {dropError}");
+            ReportAutomationFailure($"[Automation] Unable to drop particle asset '{assetInfo.FileName}' on entity='{entity.Name}': {dropError}");
             return;
         }
 
@@ -11989,8 +12141,7 @@ public partial class GameEditor : Game, IObservableUpdate
         }
         else if (!string.IsNullOrWhiteSpace(_automationOptions.ComponentName))
         {
-            EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-                $"[Automation] Component not found on entity='{entity.Name}': '{_automationOptions.ComponentName}'");
+            ReportAutomationFailure($"[Automation] Component not found on entity='{entity.Name}': '{_automationOptions.ComponentName}'");
         }
 
         SynchronizeAutomationWorldViewportSelection();
