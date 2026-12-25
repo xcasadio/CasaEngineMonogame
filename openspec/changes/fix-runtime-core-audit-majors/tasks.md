@@ -12,7 +12,7 @@ Les voies A à G sont parallélisables : aucun fichier commun, sauf `tasks.md`, 
 - [x] ✅ 1.2 S01-D3, monde introuvable (S). Test : `GameManagerWorldLoadTests`, nom inconnu : exception avec le nom, monde courant non vidé, plus de nom en attente, mise à jour suivante sans erreur. Docs : `docs/engine/application-and-game-loop.md`, `docs/architecture/application-and-game-loop.md`. Commit : `fix(application): keep the current world when the requested one is unknown`
 - [x] ✅ 1.3 S02-D6, entité illisible (S). Test : `EntityAssetEditorPanel.TryLoadAsset`, marques de conflit git, puis bloc de composants absent : `false`, fichier et cause. Docs : `docs/editor/world-and-entities-editor.md`. Commit : `fix(editor): say why an entity does not open`
 - [x] ✅ 1.4 S01-D4, listes de chaque image (S). Test : ordre de composants de même `DrawOrder` inchangé ; `AllocationWindow` sur le tri : zéro après le premier passage. Docs : `docs/architecture/application-and-game-loop.md`. Commit : `perf(application): reuse the lists of the update and draw loops`
-- [ ] ⏳ 1.5 S01-D2, monde donné par objet (S). Pas de test : documentation seule. Docs : commentaire de `GameManager.ResumeWorld`, note datée dans ADR-0293, `docs/engine/application-and-game-loop.md`. Commit : `docs(application): state that SetWorldToLoad(World) is immediate`
+- [x] ✅ 1.5 S01-D2, monde donné par objet (S). Pas de test : documentation seule. Docs : commentaire de `GameManager.ResumeWorld`, note datée dans ADR-0293, `docs/engine/application-and-game-loop.md`. Commit : `docs(application): state that SetWorldToLoad(World) is immediate`
 
 ## 2. Voie B : rendu
 

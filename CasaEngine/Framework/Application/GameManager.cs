@@ -895,9 +895,9 @@ public class GameManager
 
     /// <summary>
     /// Gives back a world that was loaded, played and put to sleep (<see cref="Scene.World.World.Sleep"/>) while another
-    /// world played, and makes it the current world again (ADR-0293). Like <see cref="SetWorldToLoad(Scene.World.World)"/>
-    /// the call is deferred: it only notes the world, so the current world does not change during the call and it can be made
-    /// from the update of the current world or from a screen action. It cancels a pending load (a world given to
+    /// world played, and makes it the current world again (ADR-0293). Unlike <see cref="SetWorldToLoad(Scene.World.World)"/>,
+    /// which makes its world current during the call, this one is deferred: it only notes the world, so the current world does
+    /// not change during the call and it can be made from the update of the current world or from a screen action. It cancels a pending load (a world given to
     /// <see cref="SetWorldToLoad(Scene.World.World)"/> and not yet loaded is neither loaded nor cleared: its caller keeps it),
     /// and a later <see cref="SetWorldToLoad(string)"/>, <see cref="SetWorldToLoad(Scene.World.World)"/> or
     /// <see cref="RestoreWorld"/> cancels the resume: the last request wins.
