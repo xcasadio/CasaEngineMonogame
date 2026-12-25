@@ -1,3 +1,4 @@
+using CasaEngine.Editor.Controls;
 using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Assets.Animations;
 using CasaEngine.Framework.Rendering.Models;
@@ -10,7 +11,7 @@ using Xunit;
 namespace CasaEngine.Tests.Animation;
 
 /// <summary>
-/// The rotation of a root motion delta when the root joint has a bind rotation (ADR-0495). The clips come from a glTF file read by
+/// The root motion delta of a root joint that turns, with and without a bind rotation (ADR-0495). The clips come from a glTF file read by
 /// <see cref="GltfRiggedModelReader"/>: a rotation channel of glTF replaces the rotation of the node, so a turn about the vertical
 /// axis of the model is written <c>yaw * bind</c>. The character moved by the deltas must show the pose of the clip read without
 /// extraction.
@@ -28,81 +29,173 @@ public sealed class RootMotionBindRotationTests
         Layer,
     }
 
-    [Theory]
-    [InlineData(Playback.Once, 0f)]
-    [InlineData(Playback.Once, 90f)]
-    [InlineData(Playback.Loop, 90f)]
-    [InlineData(Playback.CrossFade, 90f)]
-    [InlineData(Playback.Layer, 90f)]
-    public void ATurningRootWithABindRotation_KeepsThePostureOfTheClip(Playback playback, float facingDegrees)
+    public static TheoryData<Playback, Motion, bool, bool, float> MotionCases()
     {
-        RiggedModel model = LoadTurningModel(LyingBind);
+        var cases = new TheoryData<Playback, Motion, bool, bool, float>();
+        foreach (Playback playback in Enum.GetValues<Playback>())
+        {
+            foreach (bool lyingBind in new[] { false, true })
+            {
+                cases.Add(playback, Motion.Arc, lyingBind, false, 0f);
+                cases.Add(playback, Motion.Arc, lyingBind, false, 90f);
+                cases.Add(playback, Motion.Arc, lyingBind, true, 90f);
+                cases.Add(playback, Motion.Turn, lyingBind, false, 90f);
+                cases.Add(playback, Motion.Straight, lyingBind, false, 90f);
+            }
+        }
+
+        return cases;
+    }
+
+    public enum Motion
+    {
+        Straight,
+        Turn,
+        Arc,
+    }
+
+    [Theory]
+    [MemberData(nameof(MotionCases))]
+    public void TheCharacter_KeepsThePostureAndThePathOfTheClip(Playback playback, Motion motion, bool lyingBind, bool offsetBind, float facingDegrees)
+    {
+        const float scale = 0.1f;
+        RiggedModel model = LoadModel(lyingBind ? LyingBind : Quaternion.Identity, motion, offsetBind ? new Vector3(0.5f, 0.9f, 0.3f) : Vector3.Zero);
         AnimationController observed = CreateController(model, playback, RootMotionMode.Observe);
         AnimationController applied = CreateController(model, playback, RootMotionMode.Apply);
         Quaternion start = Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.ToRadians(facingDegrees));
-        Quaternion previewed = start;
-        Entity bridged = CreateBridgedEntity(out CharacterControllerRootMotionBridgeComponent bridge);
+
+        // The clip preview and AnimationBlendDemo: the same formula, on a scaled component.
+        Quaternion previewOrientation = start;
+        Vector3 previewPosition = Vector3.Zero;
+        Entity bridged = CreateBridgedEntity(applyRotation: true, out CharacterControllerRootMotionBridgeComponent bridge);
         bridged.RootComponent!.Orientation = start;
 
         for (int step = 0; step < 45; step++)
         {
-            if (playback == Playback.CrossFade && step == 10)
+            if (step == 10)
             {
-                var still = new AnimationClip("Still", model.SkeletonDefinition, [], 1f);
-                observed.CrossFade(still, 0.4f);
-                applied.CrossFade(still, 0.4f);
+                StartTransition(model, playback, observed);
+                StartTransition(model, playback, applied);
             }
 
             observed.Update(StepSeconds);
             applied.Update(StepSeconds);
             RootMotionDelta delta = applied.ConsumeRootMotionDelta();
-            previewed = Quaternion.Normalize(previewed * delta.Rotation);
+            previewPosition += AnimationClipPreviewPanel.GetRootMotionTranslation(delta.Translation, new Vector3(scale), previewOrientation);
+            previewOrientation = Quaternion.Normalize(previewOrientation * delta.Rotation);
             bridge.ApplyRootMotionDelta(delta);
 
-            Quaternion expected = start * observed.OutputPose.GetTransform(0).Rotation;
-            Quaternion kept = applied.OutputPose.GetTransform(0).Rotation;
-            AssertSameRotation(expected, previewed * kept);
-            AssertSameRotation(expected, bridged.RootComponent.Orientation * kept);
+            BoneTransform clip = observed.OutputPose.GetTransform(0);
+            BoneTransform kept = applied.OutputPose.GetTransform(0);
+            Quaternion expectedRotation = start * clip.Rotation;
+            Vector3 expectedPlace = Vector3.Transform(clip.Translation, start);
+            AssertSameRotation(expectedRotation, previewOrientation * kept.Rotation);
+            AssertSamePlace(expectedPlace * scale, previewPosition + Vector3.Transform(kept.Translation * scale, previewOrientation));
+            AssertSameRotation(expectedRotation, bridged.RootComponent.Orientation * kept.Rotation);
+            AssertSamePlace(expectedPlace, bridged.RootComponent.Position + Vector3.Transform(kept.Translation, bridged.RootComponent.Orientation));
         }
     }
 
-    [Fact]
-    public void ARootWithoutBindRotation_GivesTheSameDeltaAsBefore()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheBridgeWithoutRotation_MovesTheWayTheEntityFaces(bool lyingBind)
     {
-        RiggedModel model = LoadTurningModel(Quaternion.Identity);
-        AnimationController controller = CreateController(model, Playback.Once, RootMotionMode.Observe);
+        AnimationController controller = CreateController(LoadModel(lyingBind ? LyingBind : Quaternion.Identity, Motion.Arc), Playback.Once, RootMotionMode.Apply);
+        Quaternion start = Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.PiOver2);
+        Entity entity = CreateBridgedEntity(applyRotation: false, out CharacterControllerRootMotionBridgeComponent bridge);
+        entity.RootComponent!.Orientation = start;
+
+        for (int step = 0; step < 30; step++)
+        {
+            controller.Update(StepSeconds);
+            bridge.ApplyRootMotionDelta(controller.ConsumeRootMotionDelta());
+        }
+
+        // The arc, 3.14 long, is walked straight ahead: the entity faces -X and does not turn. Each step of an arc leaves the
+        // facing by half the angle of the step, 1.5 degrees.
+        AssertSameRotation(start, entity.RootComponent.Orientation);
+        Assert.Equal(-MathF.PI, entity.RootComponent.Position.X, 0.01f);
+        Assert.InRange(MathF.Abs(entity.RootComponent.Position.Z), 0f, 0.1f);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AClipThatDoesNotTurn_GivesTheSameDeltaAsBefore(bool lyingBind)
+    {
+        AnimationController controller = CreateController(LoadModel(lyingBind ? LyingBind : Quaternion.Identity, Motion.Straight, new Vector3(0.5f, 0.9f, 0.3f)), Playback.Loop, RootMotionMode.Observe);
         BoneTransform previous = controller.OutputPose.GetTransform(0);
 
-        for (int step = 0; step < 25; step++)
+        for (int step = 0; step < 45; step++)
         {
             controller.Update(StepSeconds);
             BoneTransform current = controller.OutputPose.GetTransform(0);
 
             RootMotionDelta delta = controller.ConsumeRootMotionDelta();
 
-            Assert.Equal(Quaternion.Normalize(Quaternion.Inverse(previous.Rotation) * current.Rotation), delta.Rotation);
             Assert.Equal(current.Translation - previous.Translation, delta.Translation);
+            AssertSameRotation(Quaternion.Identity, delta.Rotation);
             previous = current;
         }
     }
 
     [Fact]
-    public void ARootWithABindRotation_KeepsTheTranslationOfTheModel()
+    public void AClipHeldAsideOfItsBind_KeepsItsPath()
     {
-        AnimationController controller = CreateController(LoadTurningModel(LyingBind), Playback.Once, RootMotionMode.Apply);
+        // The root is turned by 30 degrees from its bind during the whole clip: a sidestep, not a turn.
+        SkeletonDefinition skeleton = LoadModel(LyingBind, Motion.Straight).SkeletonDefinition;
+        Quaternion held = Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.ToRadians(30f)) * LyingBind;
+        var clip = new AnimationClip("Side", skeleton,
+        [
+            new JointAnimationTrack(0,
+                new Vector3AnimationTrack([new AnimationKeyframe<Vector3>(0f, Vector3.Zero), new AnimationKeyframe<Vector3>(1f, new Vector3(0f, 0f, -3f))]),
+                new QuaternionAnimationTrack([new AnimationKeyframe<Quaternion>(0f, held)]),
+                null),
+        ], 1f);
+        var controller = new AnimationController(skeleton) { RootMotionMode = RootMotionMode.Apply };
+        controller.Play(clip);
 
         controller.Update(0.25f);
+        controller.Update(0.25f);
 
+        Assert.Equal(new Vector3(0f, 0f, -0.75f), controller.ConsumeRootMotionDelta().Translation);
+    }
+
+    [Fact]
+    public void ATurningRootWithoutBindRotation_GivesTheSameTurnAsBefore()
+    {
+        AnimationController controller = CreateController(LoadModel(Quaternion.Identity, Motion.Arc), Playback.Once, RootMotionMode.Observe);
+        Quaternion previous = controller.OutputPose.GetTransform(0).Rotation;
+
+        for (int step = 0; step < 25; step++)
+        {
+            controller.Update(StepSeconds);
+            Quaternion current = controller.OutputPose.GetTransform(0).Rotation;
+
+            Assert.Equal(Quaternion.Normalize(Quaternion.Inverse(previous) * current), controller.ConsumeRootMotionDelta().Rotation);
+            previous = current;
+        }
+    }
+
+    [Fact]
+    public void ASeek_LeavesTheMoveAheadOfTheCharacter()
+    {
+        AnimationController controller = CreateController(LoadModel(LyingBind, Motion.Arc), Playback.Once, RootMotionMode.Apply);
+
+        controller.Seek(0.5f);
+        controller.Update(StepSeconds);
+
+        // The character did not turn during the seek, so the arc goes on from the way it faces, not from the way of the clip.
         Vector3 translation = controller.ConsumeRootMotionDelta().Translation;
-        Assert.Equal(0f, translation.X, 5);
-        Assert.Equal(0f, translation.Y, 5);
-        Assert.Equal(-0.75f, translation.Z, 5);
+        Assert.InRange(MathF.Abs(translation.X), 0f, 0.01f);
+        Assert.Equal(-MathF.PI * StepSeconds, translation.Z, 0.001f);
     }
 
     [Fact]
     public void ATurningRootWithABindRotation_AllocatesNothing()
     {
-        AnimationController controller = CreateController(LoadTurningModel(LyingBind), Playback.Loop, RootMotionMode.Apply);
+        AnimationController controller = CreateController(LoadModel(LyingBind, Motion.Arc, new Vector3(0.5f, 0.9f, 0.3f)), Playback.Loop, RootMotionMode.Apply);
         for (int step = 0; step < 100; step++)
         {
             controller.Update(StepSeconds);
@@ -135,11 +228,19 @@ public sealed class RootMotionBindRotationTests
         return controller;
     }
 
-    private static Entity CreateBridgedEntity(out CharacterControllerRootMotionBridgeComponent bridge)
+    private static void StartTransition(RiggedModel model, Playback playback, AnimationController controller)
+    {
+        if (playback == Playback.CrossFade)
+        {
+            controller.CrossFade(new AnimationClip("Still", model.SkeletonDefinition, [], 1f), 0.4f);
+        }
+    }
+
+    private static Entity CreateBridgedEntity(bool applyRotation, out CharacterControllerRootMotionBridgeComponent bridge)
     {
         var entity = new Entity { RootComponent = new RootSceneComponent() };
         entity.AddComponent(new CharacterControllerComponent { Settings = new CharacterControllerSettings { Gravity = 0f } });
-        bridge = new CharacterControllerRootMotionBridgeComponent { ApplyRotation = true };
+        bridge = new CharacterControllerRootMotionBridgeComponent { ApplyRotation = applyRotation };
         entity.AddComponent(bridge);
         return entity;
     }
@@ -151,8 +252,16 @@ public sealed class RootMotionBindRotationTests
         Assert.InRange(Vector3.Distance(Vector3.Transform(Vector3.Right, expected), Vector3.Transform(Vector3.Right, actual)), 0f, 1e-3f);
     }
 
-    /// <summary>One second: the root turns by 90 degrees about the vertical axis of the model and moves by 3 along -Z.</summary>
-    private static RiggedModel LoadTurningModel(Quaternion bind)
+    private static void AssertSamePlace(Vector3 expected, Vector3 actual)
+    {
+        Assert.InRange(Vector3.Distance(expected, actual), 0f, 1e-3f);
+    }
+
+    /// <summary>
+    /// One second: 3 along -Z, a turn of 90 degrees about the vertical axis of the model, or a quarter of a circle of radius 2 walked
+    /// facing ahead (-Z at the start).
+    /// </summary>
+    private static RiggedModel LoadModel(Quaternion bind, Motion motion, Vector3 bindTranslation = default)
     {
         const int keyCount = 65;
         using var bytes = new MemoryStream();
@@ -164,7 +273,8 @@ public sealed class RootMotionBindRotationTests
 
         for (int index = 0; index < keyCount; index++)
         {
-            Quaternion rotation = Quaternion.CreateFromAxisAngle(Vector3.Up, index / 64f * MathHelper.PiOver2) * bind;
+            float angle = motion == Motion.Straight ? 0f : index / 64f * MathHelper.PiOver2;
+            Quaternion rotation = motion == Motion.Straight ? bind : Quaternion.CreateFromAxisAngle(Vector3.Up, angle) * bind;
             writer.Write(rotation.X);
             writer.Write(rotation.Y);
             writer.Write(rotation.Z);
@@ -173,9 +283,16 @@ public sealed class RootMotionBindRotationTests
 
         for (int index = 0; index < keyCount; index++)
         {
-            writer.Write(0f);
-            writer.Write(0f);
-            writer.Write(index / 64f * -3f);
+            float time = index / 64f;
+            Vector3 position = bindTranslation + motion switch
+            {
+                Motion.Straight => new Vector3(0f, 0f, -3f * time),
+                Motion.Arc => new Vector3(MathF.Cos(time * MathHelper.PiOver2) - 1f, 0f, -MathF.Sin(time * MathHelper.PiOver2)) * 2f,
+                _ => Vector3.Zero,
+            };
+            writer.Write(position.X);
+            writer.Write(position.Y);
+            writer.Write(position.Z);
         }
 
         byte[] buffer = bytes.ToArray();
@@ -184,7 +301,7 @@ public sealed class RootMotionBindRotationTests
             asset = new { version = "2.0" },
             scene = 0,
             scenes = new[] { new { nodes = new[] { 0 } } },
-            nodes = new[] { new { name = "Armature", rotation = new[] { bind.X, bind.Y, bind.Z, bind.W } } },
+            nodes = new[] { new { name = "Armature", rotation = new[] { bind.X, bind.Y, bind.Z, bind.W }, translation = new[] { bindTranslation.X, bindTranslation.Y, bindTranslation.Z } } },
             buffers = new[] { new { byteLength = buffer.Length, uri = "data:application/octet-stream;base64," + Convert.ToBase64String(buffer) } },
             bufferViews = new[]
             {

@@ -124,7 +124,7 @@ Footprint and triangle mover modes only. With `IsVerticalOwnedExternally` true, 
 ### Companion components
 
 - `CharacterControllerAnimationBridgeComponent`: each step, builds `CharacterControllerLocomotionAnimationData` from the controller (`LocomotionData`) for the animation side.
-- `CharacterControllerRootMotionBridgeComponent`: applies the root motion delta of an animated mesh through `Move`, so it goes through the collision solver (see the limitation D1 below for the heading mode).
+- `CharacterControllerRootMotionBridgeComponent`: applies the root motion delta of an animated mesh through `Move`, turned by the orientation of the entity, so it goes through the collision solver; with `ApplyRotation = false` (the default) the entity does not turn and the move goes the way it faces (ADR-0495) (see the limitation D1 below for the heading mode).
 - `CharacterControllerRagdollBridgeComponent`: `EnterRagdoll` / exit transition; it is not driven by the system, you call it.
 - `CharacterControllerMoveToDriverComponent`: an older driver of the same job as `MoveTo`; hidden from the editor (`[Browsable(false)]`). Prefer `MoveTo`.
 - The navigation driver and the steering bridge (`CasaEngine/Framework/AI/Navigation/`) belong to the navigation system.

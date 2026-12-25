@@ -16,6 +16,7 @@ public sealed class AnimationController
     private readonly List<AnimationLayer> _layers = new();
     private BoneTransform _previousSampledRootTransform = BoneTransform.Identity;
     private bool _hasPreviousSampledRootTransform;
+    private Quaternion _rootMotionStartRotation = Quaternion.Identity;
     private float _lastFrameDeltaSeconds;
     private bool _isPaused;
     private Vector3 _preservedRootOffset;
@@ -171,7 +172,7 @@ public sealed class AnimationController
         _crossFadeElapsedSeconds = 0f;
         _crossFadeSettings = AnimationCrossFadeSettings.Default;
         _sampler.Sample(clip, 0f, OutputPose, loop);
-        ResetRootMotionTrackingFromOutputPose();
+        StartRootMotionTrackingFromOutputPose();
         if (RootMotionMode == RootMotionMode.Apply)
         {
             RemoveRootMotionFromOutputPose();
@@ -195,7 +196,7 @@ public sealed class AnimationController
         _crossFadeElapsedSeconds = 0f;
         _crossFadeSettings = AnimationCrossFadeSettings.Default;
         graphRoot.Evaluate(OutputPose);
-        ResetRootMotionTrackingFromOutputPose();
+        StartRootMotionTrackingFromOutputPose();
         if (RootMotionMode == RootMotionMode.Apply)
         {
             RemoveRootMotionFromOutputPose();
@@ -249,7 +250,7 @@ public sealed class AnimationController
             _layers[layerIndex].Clear();
         }
         OutputPose.ResetToBindPose();
-        ResetRootMotionTrackingFromOutputPose();
+        StartRootMotionTrackingFromOutputPose();
         CurrentRootMotionDelta = RootMotionDelta.Identity;
         CaptureOutputPoseHistory(0f);
     }
@@ -395,7 +396,7 @@ public sealed class AnimationController
         if (_currentState == null)
         {
             OutputPose.ResetToBindPose();
-            ResetRootMotionTrackingFromOutputPose();
+            StartRootMotionTrackingFromOutputPose();
             CurrentRootMotionDelta = RootMotionDelta.Identity;
             CaptureOutputPoseHistory(elapsedSeconds);
             return;
@@ -644,6 +645,14 @@ public sealed class AnimationController
         return pose.GetTransform(RootJointIndex);
     }
 
+    /// <summary>A playback starts: from here the frame of the character is the frame of the model.</summary>
+    private void StartRootMotionTrackingFromOutputPose()
+    {
+        ResetRootMotionTrackingFromOutputPose();
+        _rootMotionStartRotation = RotationOrIdentity(_previousSampledRootTransform.Rotation);
+    }
+
+    /// <summary>The root jumps without moving the character (<see cref="Seek"/>), which keeps facing the same way.</summary>
     private void ResetRootMotionTrackingFromOutputPose()
     {
         _previousSampledRootTransform = GetCurrentRootTransform();
@@ -655,8 +664,7 @@ public sealed class AnimationController
         var currentRootTransform = GetCurrentRootTransform();
         if (!_hasPreviousSampledRootTransform)
         {
-            _previousSampledRootTransform = currentRootTransform;
-            _hasPreviousSampledRootTransform = true;
+            StartRootMotionTrackingFromOutputPose();
 
             if (RootMotionMode == RootMotionMode.Apply)
             {
@@ -667,19 +675,8 @@ public sealed class AnimationController
             return;
         }
 
-        var previousRootTransform = _previousSampledRootTransform;
-        var previousRotation = previousRootTransform.Rotation.LengthSquared() <= float.Epsilon
-            ? Quaternion.Identity
-            : previousRootTransform.Rotation;
-        var currentRotation = currentRootTransform.Rotation.LengthSquared() <= float.Epsilon
-            ? Quaternion.Identity
-            : currentRootTransform.Rotation;
-        var rotationDelta = ToModelFrame(Quaternion.Inverse(previousRotation) * currentRotation);
-
+        CurrentRootMotionDelta = ComputeRootMotionDelta(_previousSampledRootTransform, currentRootTransform);
         _previousSampledRootTransform = currentRootTransform;
-        CurrentRootMotionDelta = new RootMotionDelta(
-            currentRootTransform.Translation - previousRootTransform.Translation,
-            rotationDelta);
 
         if (RootMotionMode == RootMotionMode.Apply)
         {
@@ -688,21 +685,48 @@ public sealed class AnimationController
     }
 
     /// <summary>
-    /// The turn of the root joint, given in the frame of the joint, in the frame of the model: a consumer applies it to a
-    /// component, which knows nothing of the bind rotation of the root (ADR-0495).
+    /// The step of the character that shows the root at its bind transform, in the frame this character had at the previous step
+    /// (ADR-0495): a consumer turns the translation by the orientation of its component, then composes the rotation with it. That
+    /// frame is the frame of the model when the playback starts, so a clip that does not turn gives the plain difference of the
+    /// two root positions.
     /// </summary>
-    private Quaternion ToModelFrame(Quaternion jointRotation)
+    private RootMotionDelta ComputeRootMotionDelta(in BoneTransform previous, in BoneTransform current)
     {
-        if (RootJointIndex >= 0 && RootJointIndex < Skeleton.Count)
+        var bind = RootJointIndex >= 0 && RootJointIndex < Skeleton.Count
+            ? Skeleton.GetBindLocalTransform(RootJointIndex)
+            : BoneTransform.Identity;
+        var bindRotation = RotationOrIdentity(bind.Rotation);
+        var inverseBindRotation = Quaternion.Inverse(bindRotation);
+        var previousRotation = RotationOrIdentity(previous.Rotation);
+        var inversePreviousRotation = Quaternion.Inverse(previousRotation);
+
+        var rotation = inversePreviousRotation * RotationOrIdentity(current.Rotation);
+        if (bindRotation != Quaternion.Identity)
         {
-            var bindRotation = Skeleton.GetBindLocalTransform(RootJointIndex).Rotation;
-            if (bindRotation != Quaternion.Identity && bindRotation.LengthSquared() > float.Epsilon)
-            {
-                jointRotation = bindRotation * jointRotation * Quaternion.Inverse(bindRotation);
-            }
+            rotation = bindRotation * rotation * inverseBindRotation;
         }
 
-        return Quaternion.Normalize(jointRotation);
+        rotation = Quaternion.Normalize(rotation);
+
+        var translation = current.Translation - previous.Translation;
+        if (previousRotation != _rootMotionStartRotation)
+        {
+            var modelToCharacter = bindRotation * inversePreviousRotation * _rootMotionStartRotation * inverseBindRotation;
+            translation = Vector3.Transform(translation, Quaternion.Normalize(modelToCharacter));
+        }
+
+        // The component turns about its own origin, the clip about the root joint.
+        if (bind.Translation != Vector3.Zero && rotation != Quaternion.Identity)
+        {
+            translation += bind.Translation - Vector3.Transform(bind.Translation, rotation);
+        }
+
+        return new RootMotionDelta(translation, rotation);
+    }
+
+    private static Quaternion RotationOrIdentity(Quaternion rotation)
+    {
+        return rotation.LengthSquared() <= float.Epsilon ? Quaternion.Identity : rotation;
     }
 
     private void RemoveRootMotionFromOutputPose()
