@@ -1,7 +1,7 @@
 # Sprites architecture
 
 > **Status:** Implemented
-> **Verified against:** `be615027a`; the unknown profile of a sprite volume against `f70755045` + this change
+> **Verified against:** `be615027a`; the unknown profile of a sprite volume against `f70755045` + this change; the circle of the collision overlay against `e0d2a88a6` + this change
 > **Verification:** code, build, manual check missing
 > **Summary:** How a `.sprite` asset becomes pixels: the asset types, the sprite renderer queue and its sort and draw order, the three sprite shaders, the GPU states it sets, who owns what, how the file is read and written, the editor tooling around it, and the defects the review found.
 > **Code:** `CasaEngine/Framework/Assets/Sprites/`, `CasaEngine/Framework/Application/Components/SpriteRendererComponent.cs`, `CasaEngine/Framework/Application/Components/Renderer2DComponent.cs`, `CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs`, `CasaEngine/Framework/Scene/Entities/Components/SpriteCollisionHelper.cs`, `CasaEngine/Framework/Scene/Entities/Components/DepthSortable2DComponent.cs`, `CasaEngine/Framework/Rendering/Depth/`, `CasaEngine/Framework/Rendering/Draw2D/`, `CasaEngine/Framework/Rendering/ScreenTexelGrid.cs`, `CasaEngine/Content/Shaders/SpriteBatch.fx`, `PsxQuad.fx`, `ScreenTexelSprite.fx`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs` (`SaveSpriteData`), `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`, `CasaEngine.Editor/Controls/SpriteAssetInspectorPanel.cs`, `SpritePreviewViewport.cs`, `CasaEngine.Editor/Runtime/EditorSpritePreviewComponent.cs`, `CasaEngine.Editor/Runtime/Overlays/EditorSpriteOverlayRenderer.cs`, `CasaEngine.Editor/ContentBrowser/Services/SpriteSceneThumbnailRenderer.cs`
@@ -256,7 +256,7 @@ Steps and symbols:
 
 The `orientation` of a volume (`Collision2d.Rotation`) is read by `Collision2d.Load`, written by `EditorEntityJsonSerializer.SaveCollision2d` and edited by the inspector row `Collision Rotation` (-360 to 360). It turns a rectangle volume around its centre, in degrees, clockwise on the image ([ADR-0443](../decisions/0443-a-rectangle-collision-volume-turns-around-its-centre.md)): `UpdateBodyTransformation` adds it to the body it places (`TryGetTurnedBox`), and the overlay and the two `DrawCollision` methods draw the corners of `Collision2d.GetRectangleCorners`. When a new angle changes the size of a body (uneven scale), `StaticSpriteComponent.Update` gives it another shape in place (`PhysicsBody.Reshape`, internal), so its contacts are kept. A circle volume ignores it.
 
-The overlay of the editor puts the centre of a circle at `LocalPosition − origin`, without the radius that `UpdateBodyTransformation` adds, so the circle it draws is offset by a radius on X and Y from the body. The rectangle is placed the same way in both. See [the review](../audits/retrodoc-review-sprites.md) (D1).
+The overlay of the editor places a circle and a rectangle as `UpdateBodyTransformation` does: the centre of a circle is `LocalPosition − origin + radius` (`EditorSpriteOverlayRenderer.GetCircleCenter`).
 
 The runtime debug draw (`SpriteRendererComponent.DrawCollision`, `Renderer2DComponent.DrawCollision`) draws rectangles only: the `Circle`, `Line`, `Polygone` and `Compound` cases are empty. See [the review](../audits/retrodoc-review-sprites.md) (D8).
 

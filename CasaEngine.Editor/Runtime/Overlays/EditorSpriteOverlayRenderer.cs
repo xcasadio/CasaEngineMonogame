@@ -185,9 +185,8 @@ internal sealed class EditorSpriteOverlayRenderer : IDisposable
             return;
         }
 
-        Vector2 center = mapper.WorldToScreen(new Vector2(
-            spritePosition.X + (localPosition.X - origin.X) * spriteScale.X,
-            spritePosition.Y - (localPosition.Y - origin.Y) * spriteScale.Y));
+        Vector2 center = mapper.WorldToScreen(
+            GetCircleCenter(spritePosition, spriteScale, origin, localPosition, circle.Radius));
         float strokeThickness = Math.Max(1f, MathF.Max(mapper.PixelWidth, mapper.PixelHeight));
 
         for (int index = 0; index < CircleSegments; index++)
@@ -204,6 +203,15 @@ internal sealed class EditorSpriteOverlayRenderer : IDisposable
             Vector2 end = new(center.X + nextPoint.X * radiusX, center.Y - nextPoint.Y * radiusY);
             drawContext.StrokeLineSegment(Vector2.Zero, start, end, color, strokeThickness);
         }
+    }
+
+    /// <summary>The world centre of a circle volume of a sprite: its position is the top-left corner of the square that holds it.</summary>
+    internal static Vector2 GetCircleCenter(Vector3 spritePosition, Vector2 spriteScale, Point origin, Vector2 localPosition,
+        float radius)
+    {
+        return new Vector2(
+            spritePosition.X + (localPosition.X - origin.X + radius) * spriteScale.X,
+            spritePosition.Y - (localPosition.Y - origin.Y + radius) * spriteScale.Y);
     }
 
     private static void DrawRectangleOutline(IUIDrawContext drawContext, RectangleF rectangle, Color color, float verticalStrokeThickness, float horizontalStrokeThickness)
