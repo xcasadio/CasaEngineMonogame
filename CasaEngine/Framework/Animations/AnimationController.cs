@@ -369,6 +369,7 @@ public sealed class AnimationController
                 _graphTimeSeconds += elapsedSeconds;
             }
 
+            AdvanceLayers(elapsedSeconds, forced: false);
             _graphRoot.Evaluate(OutputPose);
             ApplyLayers();
             UpdateRootMotionDelta();
@@ -385,11 +386,7 @@ public sealed class AnimationController
             return;
         }
 
-        for (var layerIndex = 0; layerIndex < _layers.Count; layerIndex++)
-        {
-            _layers[layerIndex].Update(elapsedSeconds);
-        }
-
+        AdvanceLayers(elapsedSeconds, forced: false);
         EvaluateStateTransition(elapsedSeconds, forced: false);
         CaptureOutputPoseHistory(elapsedSeconds);
         RaisePendingSignals();
@@ -415,6 +412,7 @@ public sealed class AnimationController
                 _graphTimeSeconds += elapsedSeconds;
             }
 
+            AdvanceLayers(elapsedSeconds, forced: true);
             _graphRoot.Evaluate(OutputPose);
             ApplyLayers();
             UpdateRootMotionDelta();
@@ -427,6 +425,7 @@ public sealed class AnimationController
             return;
         }
 
+        AdvanceLayers(elapsedSeconds, forced: true);
         EvaluateStateTransition(elapsedSeconds, forced: true);
         CaptureOutputPoseHistory(elapsedSeconds);
         RaisePendingSignals();
@@ -693,6 +692,21 @@ public sealed class AnimationController
         }
 
         return _layers[layerIndex];
+    }
+
+    private void AdvanceLayers(float elapsedSeconds, bool forced)
+    {
+        for (var layerIndex = 0; layerIndex < _layers.Count; layerIndex++)
+        {
+            if (forced)
+            {
+                _layers[layerIndex].AdvanceForced(elapsedSeconds);
+            }
+            else
+            {
+                _layers[layerIndex].Update(elapsedSeconds);
+            }
+        }
     }
 
     private void ApplyLayers()

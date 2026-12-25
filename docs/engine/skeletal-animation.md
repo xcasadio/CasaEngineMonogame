@@ -1,7 +1,7 @@
 # Skeletal animation
 
 > **Status:** Implemented
-> **Verified against:** `de39d5746`; the declared attach points against `ee5e82177`
+> **Verified against:** `de39d5746`; the declared attach points against `ee5e82177`; the layer times against `93f59cb71` with the change that advances them
 > **Verification:** code, build, tests, demo
 > **Summary:** How a game plays skeletal animation on a `SkinnedMeshComponent`: the `.skeleton`, `.skeletonAnim` and `.model` assets, playing a clip, cross-fades and inertialization, layers, blend graphs, clip events, root motion, IK, foot lock and retargeting, with the limits of each.
 > **Code:** `CasaEngine/Framework/Animations/` (`AnimationController`, `AnimationClip`, `AnimationClipSampler`, `AnimationState`, `AnimationLayer`, `BoneMask`, `AnimationCrossFadeSettings`, `AnimationClipNode`, `LinearBlendAnimationNode`, `BlendSpace1DNode`, `BlendSpace2DNode`, `WeightedBlendAnimationNode`, `RootMotionDelta`, `IkSolverTwoBone`, `IkSolverLookAt`, `FootLockController`, `RetargetProcessor`, `SkinnedMeshAnimationRuntime`), `CasaEngine/Framework/Assets/Animations/` (`SkeletonAsset`, `AnimationClipAsset`, `SkinnedMeshAsset`, `RetargetProfileAsset`), `CasaEngine/Framework/Scene/Entities/Components/SkinnedMeshComponent.cs`
@@ -173,7 +173,7 @@ skinnedMeshComponent.SetAnimationLayer(
     AnimationLayerBlendMode.Additive, loop: true);
 ```
 
-A `BoneMask` gives a weight from 0 to 1 per joint (`SetWeight`, `SetWeightRecursive`); without a mask the layer covers the whole body. An additive layer adds the difference between the layer clip and the bind pose to the base pose. A layer is applied on top of the pose of the current state. `ClearAnimationLayer` removes it and `SetAnimationLayerWeight` changes its weight. See Limitations for the graph case.
+A `BoneMask` gives a weight from 0 to 1 per joint (`SetWeight`, `SetWeightRecursive`); without a mask the layer covers the whole body. An additive layer adds the difference between the layer clip and the bind pose to the base pose. A layer is applied on top of the pose of the current state or of the graph, and its clip advances with the elapsed time in both cases, `AdvanceAnimation` included. `ClearAnimationLayer` removes it and `SetAnimationLayerWeight` changes its weight.
 
 Clip events (from `AnimationBlendDemo`, `Initialize` and `OnAnimationEventTriggered`):
 
@@ -265,7 +265,7 @@ The import of a glTF file, or of a format the editor converts to glTF first, wri
 
 The findings below come from [the review of the system](../audits/retrodoc-review-skeletal-animation.md), checked against the code read for this page.
 
-- **Layers and graphs (D1).** While a graph plays, `AnimationController.Update` evaluates the graph and applies the layers, but only the state path advances the layer clips. A layer set during a graph shows its clip at time 0. `Advance` and `DriveCurrentState` do the same. `AnimationBlendDemo` sets layers on graph playback on its upper-body, additive and root-motion pages; the effect was not looked at in the running demo.
+- **Layers of a driven clip.** `DriveAnimation` (cutscenes) applies the layers to the pose but does not advance their clips.
 - **Pause and cross-fade (D2).** `Pause` pauses the two states of a transition, but the transition clock (`_crossFadeElapsedSeconds`) keeps adding the elapsed time. During a pause the pose goes from the source to the target pose and the target is promoted. `IsAnimationPlaying` stays true while a transition runs.
 - **Events in a graph (D3).** Clip events are dispatched from the state paths only. A graph fires none, and the editor clip preview, which plays its clip as a graph, never shows an event.
 - **Events of a layer clip (D26).** `DispatchAnimationEvents` is called with the current state only; `ApplyLayers` samples a layer clip without dispatching its events. An event carried by a layer clip never fires, whatever the mode. `AnimationBlendDemo` plays its only event clip (`UpperBody/Peak`) as a layer, so its "Animation event" message cannot appear. See [the review](../audits/retrodoc-review-skeletal-animation.md) (D26).
@@ -289,7 +289,7 @@ The findings below come from [the review of the system](../audits/retrodoc-revie
 - **Opening a `.skeletonAnim` (D23).** `GameEditor.TryLoadAnimationClipAsset` returns false, with no log, on an unreadable or malformed file and on a file without `skeleton_asset_id` or `joint_tracks`; `OnContentBrowserFileOpened` ignores the result. See [the review](../audits/retrodoc-review-skeletal-animation.md) (D23).
 - **No importer for morph data**, no runtime use of `RetargetProcessor`, and no motion matching: see the pages linked above.
 
-Not verified by running: the visual results of D1, D2, D8, D12 and D15, and the controls of the demos. They are read from the code.
+Not verified by running: the visual results of D2, D8, D12 and D15, and the controls of the demos. They are read from the code.
 
 ## Performance
 

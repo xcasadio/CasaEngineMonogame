@@ -501,6 +501,49 @@ public class AnimationControllerTests
     }
 
     [Fact]
+    public void Update_UnderAGraph_AdvancesTheLayers()
+    {
+        var skeleton = CreateSkeleton();
+        var clipNode = new AnimationClipNode(CreateClip(skeleton, "Base", Vector3.Zero, Vector3.Zero), loop: false);
+        var layerClip = CreateClip(skeleton, "Layer", Vector3.Zero, new Vector3(4f, 0f, 0f));
+        var controller = new AnimationController(skeleton);
+
+        controller.PlayGraph(clipNode);
+        controller.SetLayerAnimation(0, layerClip, loop: false);
+        controller.Update(0.5f);
+
+        Assert.Equal(0.5f, controller.Layers[0].State.TimeSeconds);
+        Assert.Equal(new Vector3(2f, 0f, 0f), controller.OutputPose.GetTransform(0).Translation);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Advance_WhilePaused_AdvancesTheLayers(bool underAGraph)
+    {
+        var skeleton = CreateSkeleton();
+        var baseClip = CreateClip(skeleton, "Base", Vector3.Zero, Vector3.Zero);
+        var layerClip = CreateClip(skeleton, "Layer", Vector3.Zero, new Vector3(4f, 0f, 0f));
+        var controller = new AnimationController(skeleton);
+
+        if (underAGraph)
+        {
+            controller.PlayGraph(new AnimationClipNode(baseClip, loop: false));
+        }
+        else
+        {
+            controller.Play(baseClip, loop: false);
+        }
+
+        controller.SetLayerAnimation(0, layerClip, loop: false);
+        controller.Pause();
+        controller.Advance(0.5f);
+
+        Assert.Equal(0.5f, controller.Layers[0].State.TimeSeconds);
+        Assert.Equal(new Vector3(2f, 0f, 0f), controller.OutputPose.GetTransform(0).Translation);
+    }
+
+    [Fact]
     public void Inertialize_FirstUpdateAfterTransitionStart_HasNoPop()
     {
         var skeleton = CreateThreeJointSkeleton();

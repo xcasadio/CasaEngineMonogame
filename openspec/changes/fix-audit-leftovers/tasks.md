@@ -35,7 +35,7 @@ Les voies A à I sont parallélisables : aucun fichier commun, sauf `tasks.md` e
 
 ## 7. Voie G : animation squelettique
 
-- [ ] ⏳ 7.1 S14-D1, couches sous un graphe et par `Advance`. Test : `AnimationControllerTests`, temps de la couche dans les deux cas. Docs : `docs/engine/skeletal-animation.md`, `docs/architecture/skeletal-animation.md`. Commit : `fix(animation): advance the layers under a graph and with Advance`
+- [x] ✅ 7.1 S14-D1, couches sous un graphe et par `Advance`. Test : `AnimationControllerTests`, temps de la couche dans les deux cas. Docs : `docs/engine/skeletal-animation.md`, `docs/architecture/skeletal-animation.md`. Commit : `fix(animation): advance the layers under a graph and with Advance`
 - [ ] ⏳ 7.2 S14-D2, fondu en pause. Test : `AnimationControllerTests`, pause : poids du fondu fixe ; clip source terminé : le fondu continue. Docs : les mêmes. Commit : `fix(animation): stop the cross fade while the controller is paused`
 - [ ] ⏳ 7.3 S14-D4, déplacement racine de l'aperçu. Test : fonction pure, demi-tour puis quart de tour. Docs : `docs/editor/skeletal-animation-editor.md`. Contrôle visuel par l'auteur. Commit : `fix(editor): move the previewed character the way it faces`
 - [ ] ⏳ 7.4 S14-D3, événements de l'aperçu (dépend de Q2). Test : `AnimationClipPreviewPanelTests`, événement franchi, boucle comprise. Docs : `docs/editor/skeletal-animation-editor.md`. Commit : `fix(editor): show the events the clip preview plays`

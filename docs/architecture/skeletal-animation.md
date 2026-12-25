@@ -1,7 +1,7 @@
 # Skeletal animation architecture
 
 > **Status:** Implemented
-> **Verified against:** `de39d5746`; the declared attach points against `ee5e82177`
+> **Verified against:** `de39d5746`; the declared attach points against `ee5e82177`; the layer times against `93f59cb71` with the change that advances them
 > **Verification:** code, build, tests, demo
 > **Summary:** How the skeletal animation runtime is built: the clip and pose types, the `AnimationController` and its three modes (state, graph, idle), the sampler, transitions and inertialization, layers, root motion, the conversion from assets to runtime objects, the `SkinnedMeshAnimationRuntime` that turns a pose into a skinning palette, and the order of one frame.
 > **Code:** `CasaEngine/Framework/Animations/` (`AnimationController`, `AnimationState`, `AnimationClip`, `AnimationClipSampler`, `AnimationPoseBlender`, `SkeletonPoseLocal`, `SkeletonPoseModel`, `SkinnedMeshAnimationRuntime`, `InertializationMath`, `IkSolverTwoBone`, `IkSolverLookAt`, `FootLockController`, `RetargetProcessor`), `CasaEngine/Framework/Assets/Animations/` (`AnimationAssetDataConverter`, `AnimationClipAsset`, `SkeletonAsset`, `SkinnedMeshAsset`), `CasaEngine/Framework/Assets/Loaders/` (`AnimationClipLoader`, `SkeletonDefinitionLoader`, `RetargetProfileLoader`), `CasaEngine/Framework/Rendering/Models/SkinnedMesh.cs`, `CasaEngine/Framework/Scene/Entities/Components/SkinnedMeshComponent.cs`
@@ -137,7 +137,7 @@ sequenceDiagram
 4. `CaptureOutputPoseHistory`.
 5. `RaisePendingSignals`: looped first (once per turn), then finished, then the finished signal of a promoted target.
 
-In graph mode: advance the root node and the graph clock if `_graphPlaying`, evaluate the graph, `ApplyLayers`, `UpdateRootMotionDelta`, `CaptureOutputPoseHistory`, and return. Three things the state path does are absent: the layer states are not advanced (`AnimationLayer.Update` is not called, so a layer clip stays at its start time: D1), no clip event is dispatched (D3) and no signal is collected. The clip preview of the editor takes this path for every clip. `Advance` is the same two paths without the pause gate; it does not advance the layers in state mode either.
+In graph mode: advance the root node and the graph clock if `_graphPlaying`, advance every layer state, evaluate the graph, `ApplyLayers`, `UpdateRootMotionDelta`, `CaptureOutputPoseHistory`, and return. Two things the state path does are absent: no clip event is dispatched (D3) and no signal is collected. The clip preview of the editor takes this path for every clip. `Advance` is the same two paths without the pause gate, layers included (`AnimationLayer.AdvanceForced`). `DriveCurrentState` applies the layers without advancing them.
 
 The transition clock `_crossFadeElapsedSeconds` takes `elapsedSeconds` whether or not the states are paused. In `Update`, a paused controller therefore still moves a transition forward and promotes the target (D2). `Advance` is documented as bypassing the pause, and shares the code.
 
