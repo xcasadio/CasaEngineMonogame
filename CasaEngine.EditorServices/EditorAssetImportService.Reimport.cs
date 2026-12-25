@@ -163,17 +163,22 @@ public static partial class EditorAssetImportService
 
         public ModelReimportPlan Plan(string originalPath, string? warning)
         {
-            if (!IsSameFullPath(originalPath, _copyPath))
-            {
-                Write(_copyPath, File.ReadAllBytes(originalPath));
-            }
+            byte[]? newCopy = IsSameFullPath(originalPath, _copyPath) ? null : File.ReadAllBytes(originalPath);
+            // Converting the same source again may give other bytes: whether it changed is read from the source and its copy.
+            bool isSameConvertedSource = newCopy != null && AssimpToGltfConverter.RequiresConversion(originalPath)
+                && SameContent(_copyPath, newCopy);
 
             var oldModel = JObject.Parse(File.ReadAllText(FullPath(_model)));
             var oldSlots = ReadSlots(oldModel);
             var sourceMaterialIds = PlanMaterials(PlanTextures(oldModel, out var textureIds), textureIds, oldModel, oldSlots);
             int nextSlotIndex = AssignSlots(sourceMaterialIds, oldSlots);
-            PlanModel(textureIds);
+            PlanModel(textureIds, isSameConvertedSource && _files.Count == 0);
             KeepAbsentProducts();
+            if (newCopy != null)
+            {
+                // Last: until it is written, the copy tells the next reimport that this one was not finished.
+                Write(_copyPath, newCopy);
+            }
 
             var record = new ImportSourceRecord(_source.Id, _template.ToString(), _products.Distinct().ToList(), nextSlotIndex);
             if (_record != null && record.NextSlotIndex == _record.NextSlotIndex
@@ -592,8 +597,15 @@ public static partial class EditorAssetImportService
             return next > highestNow + 1 ? next : 0;
         }
 
-        private void PlanModel(Dictionary<(int, string), Guid> textureIds)
+        private void PlanModel(Dictionary<(int, string), Guid> textureIds, bool keepFile)
         {
+            if (keepFile)
+            {
+                _products.Add(new ImportSourceProduct(_model.Id, ImportedProductRole.StaticModel, _model.Name,
+                    ImportSourceStore.ComputeHash(FullPath(_model))));
+                return;
+            }
+
             var model = _result.Model;
             ApplyDiffuseTextureSlots(model, TexturesOf("base_color_texture", textureIds));
             model.Name = _model.Name;

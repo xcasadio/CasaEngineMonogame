@@ -16,6 +16,9 @@ A reimport writes over files of the project that the author may have changed: ma
 - A material is matched by its name in the source (in order for a name given twice), or without a record by the part that carries it. An image is matched by content, then by name for a file, then by the material and use that sample it, never by its number.
 - A material or an image that another record also holds is never written over: the new version goes to a new file with a free name, and the report says which file and why.
 - The static model itself (geometry, nodes, morph targets) always follows the source. A source that became rigged is refused.
+- A file that already holds what the reimport computed is up to date, and its recorded hash is renewed: a reimport interrupted before its record was written does not make its files look changed by the author.
+- Converting a `.fbx`, `.dae` or `.obj` source again may give other bytes. When the source equals its copy in the project, and no other file of the model is to be written, the converted model is left as it is.
+- The copy of the source is written last: until then it tells the next reimport that this one was not finished.
 
 ## Consequences
 

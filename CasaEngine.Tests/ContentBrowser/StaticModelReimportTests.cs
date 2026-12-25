@@ -209,6 +209,44 @@ public sealed class StaticModelReimportTests : IDisposable
         Assert.StartsWith("'hero.gltf' is not imported: it now has a skeleton", error);
     }
 
+    [Fact]
+    public void Reimport_AfterAnInterruptedOne_RenewsTheRecordedHashes_AndFollowsTheNextChange()
+    {
+        string original = Import(new[] { new Part("Body", "Paint", 0.2f) });
+        byte[] oldRecords = File.ReadAllBytes(ImportSourceStore.GetPath(_project));
+        Write(original, new[] { new Part("Body", "Paint", 0.5f) });
+        var interrupted = Plan(original);
+        Assert.Equal(Full("hero.gltf"), interrupted.Files[^1].Path);
+        Apply(interrupted);
+        File.WriteAllBytes(ImportSourceStore.GetPath(_project), oldRecords);
+
+        var plan = Plan(original);
+        Apply(plan);
+
+        Assert.Empty(plan.Files);
+        Assert.Empty(plan.Report.Kept);
+        Write(original, new[] { new Part("Body", "Paint", 0.9f) });
+        var next = Plan(original);
+        Assert.Contains("Paint.material", next.Report.Updated);
+        Assert.Empty(next.Report.Kept);
+    }
+
+    [Fact]
+    public void Reimport_OfAnUnchangedConvertedSource_DoesNotTrustTheNewConversion()
+    {
+        string original = Path.Combine(_source, "crate.obj");
+        File.WriteAllText(original, "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
+        Assert.True(_service.TryImportOperation(new[] { original }, _project, out _), string.Join("|", _errors));
+        var model = JObject.Parse(File.ReadAllText(Full("crate.staticModel")));
+        // Stands for a conversion that gives other bytes for the same source.
+        File.WriteAllText(Full("crate.staticModel"), model.ToString(Newtonsoft.Json.Formatting.None));
+
+        var plan = EditorAssetImportService.PlanStaticModelReimport(AssetCatalog.GetByFileName("crate.obj")!.Id, original, out string? error);
+
+        Assert.True(plan != null, error);
+        Assert.Empty(plan!.Files);
+    }
+
     // ---- helpers ----
 
     private string Import(Part[] parts)
