@@ -15,6 +15,9 @@ namespace CasaEngine.Editor.ContentBrowser.Services;
 
 public sealed class FileOperationService : IDisposable
 {
+    // The material option of an import from the Content Browser, which offers no choice of it.
+    private static readonly string DefaultMaterialTemplate = new EditorAssetImportOptions().MaterialTemplate.ToString();
+
     private readonly ContentBrowserTrashService _trashService = new();
     private ContentItem _rootItem;
     private FileSystemWatcher _watcher;
@@ -474,6 +477,7 @@ public sealed class FileOperationService : IDisposable
             snapshotBefore = CaptureDirectorySnapshot(targetDirectory.FullPath);
             bool assetCatalogChanged = false;
             var reused = new List<string>();
+            var sources = new List<(ImportSourceRecord Record, string OriginalPath)>();
             using (SuspendWatcherNotifications())
             {
                 foreach (string externalPath in externalPaths)
@@ -513,6 +517,13 @@ public sealed class FileOperationService : IDisposable
                         }
 
                         assetCatalogChanged |= added;
+                        // Now: a later file of this import may rewrite one of these.
+                        if (ImportSourceStore.CreateRecord(EngineEnvironment.ProjectPath, destinationFile,
+                                DefaultMaterialTemplate, EditorAssetImportService.LastImportProducts) is { } record)
+                        {
+                            sources.Add((record, externalPath));
+                        }
+
                         ReportTiledMapImportWarnings(EditorAssetImportService.LastTiledMapImportResult);
                     }
                 }
@@ -523,7 +534,19 @@ public sealed class FileOperationService : IDisposable
                 EditorAssetCatalogService.Save();
             }
 
+            // Last, once the import is kept: a failed one leaves no record.
+            IReadOnlyList<string> sourceWarnings;
+            using (SuspendWatcherNotifications())
+            {
+                sourceWarnings = ImportSourceStore.Save(EngineEnvironment.ProjectPath, sources);
+            }
+
             RefreshRootModel();
+            if (sourceWarnings.Count > 0)
+            {
+                WarningOccurred?.Invoke(string.Join("\n", sourceWarnings));
+            }
+
             if (reused.Count > 0)
             {
                 WarningOccurred?.Invoke($"Identical image already imported, reused:\n{string.Join("\n", reused)}");

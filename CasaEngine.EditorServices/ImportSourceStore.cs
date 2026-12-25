@@ -1,0 +1,311 @@
+using System.Security.Cryptography;
+using System.Text;
+using CasaEngine.Framework.Assets;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
+namespace CasaEngine.EditorServices;
+
+/// <summary>A product of an import and the hash of what the import left in its file; empty for a part.</summary>
+public sealed record ImportSourceProduct(Guid AssetId, string Role, string SourceName, string Hash);
+
+/// <summary>What the project remembers of one imported source: the copy of the source, its option and its products.</summary>
+public sealed record ImportSourceRecord(Guid SourceId, string MaterialTemplate, IReadOnlyList<ImportSourceProduct> Products);
+
+/// <summary>
+/// Remembers where an imported model comes from and what the import produced, by asset id, so that it can be imported
+/// again (ADR-0513). The products go to <c>ImportSources.json</c>, shared with the project; the full path of the original
+/// file only goes to <c>.casaeditor/import-sources.editor.json</c>, which <c>.casaeditor/.gitignore</c> keeps out of git.
+/// A file that cannot be read, or that a newer editor wrote, is never written over.
+/// </summary>
+public static class ImportSourceStore
+{
+    public const string FileName = "ImportSources.json";
+    public const string LocalFileName = "import-sources.editor.json";
+
+    private const int Version = 1;
+    private const string LocalFolderName = ".casaeditor";
+    private const string IgnoreFileName = ".gitignore";
+
+    public static string GetPath(string projectDirectory) => Path.Combine(projectDirectory, FileName);
+
+    public static string GetLocalPath(string projectDirectory) => Path.Combine(projectDirectory, LocalFolderName, LocalFileName);
+
+    /// <summary>
+    /// The record of one import: the hash of each product is that of its file now, so call it right after the import. Null
+    /// when the products hold no model, or when the source copy has no catalog entry.
+    /// </summary>
+    public static ImportSourceRecord? CreateRecord(string projectDirectory, string sourceCopyFullPath, string materialTemplate,
+        IReadOnlyList<ImportedProduct> products)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(projectDirectory);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourceCopyFullPath);
+        ArgumentNullException.ThrowIfNull(materialTemplate);
+        ArgumentNullException.ThrowIfNull(products);
+
+        if (!products.Any(product => product.Role is ImportedProductRole.StaticModel or ImportedProductRole.Model)
+            || AssetCatalog.GetByFileName(Path.GetRelativePath(projectDirectory, sourceCopyFullPath)) is not { } source)
+        {
+            return null;
+        }
+
+        var recorded = new List<ImportSourceProduct>(products.Count);
+        foreach (var product in products)
+        {
+            var entry = AssetCatalog.Get(product.AssetId);
+            string hash = product.Role == ImportedProductRole.Part || entry == null
+                ? string.Empty
+                : ComputeHash(Path.Combine(projectDirectory, entry.FileName));
+            recorded.Add(new ImportSourceProduct(product.AssetId, product.Role, product.SourceName, hash));
+        }
+
+        return new ImportSourceRecord(source.Id, materialTemplate, recorded.Distinct().ToList());
+    }
+
+    /// <summary>The SHA-256 of a file in lower case hexadecimal; empty when there is no file.</summary>
+    public static string ComputeHash(string filePath)
+    {
+        if (!File.Exists(filePath))
+        {
+            return string.Empty;
+        }
+
+        try
+        {
+            using var stream = File.OpenRead(filePath);
+            return Convert.ToHexStringLower(SHA256.HashData(stream));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // As unknown as a missing one: a reimport then keeps the file.
+            return string.Empty;
+        }
+    }
+
+    /// <summary>
+    /// Writes the records of an import and the path of the file each source came from. Never throws for a file it cannot
+    /// read or write: the import stays, and the returned warnings say what was not remembered.
+    /// </summary>
+    public static IReadOnlyList<string> Save(string projectDirectory,
+        IReadOnlyList<(ImportSourceRecord Record, string OriginalPath)> imports)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(projectDirectory);
+        ArgumentNullException.ThrowIfNull(imports);
+
+        var warnings = new List<string>();
+        if (imports.Count == 0)
+        {
+            return warnings;
+        }
+
+        SaveLocalPaths(projectDirectory, imports, warnings);
+        SaveRecords(projectDirectory, imports, warnings);
+        return warnings;
+    }
+
+    /// <summary>
+    /// Reads the records of a project. False, with the reason, when the file cannot be read or comes from a newer editor; a
+    /// project without the file has no record.
+    /// </summary>
+    public static bool TryLoadRecords(string projectDirectory, out IReadOnlyList<ImportSourceRecord> records, out string? error)
+    {
+        records = Array.Empty<ImportSourceRecord>();
+        if (!TryLoad(GetPath(projectDirectory), out var root, out error))
+        {
+            return false;
+        }
+
+        if (root == null)
+        {
+            return true;
+        }
+
+        var read = new List<ImportSourceRecord>();
+        try
+        {
+            foreach (var source in (JArray)root["sources"]!)
+            {
+                var products = ((JArray)source["products"]!)
+                    .Select(product => new ImportSourceProduct(
+                        Guid.Parse((string)product["id"]!),
+                        (string)product["role"]!,
+                        (string)product["name"]!,
+                        (string)product["hash"]!))
+                    .ToList();
+                read.Add(new ImportSourceRecord(Guid.Parse((string)source["id"]!), (string)source["material_template"]!, products));
+            }
+        }
+        catch (Exception exception) when (exception is InvalidCastException or FormatException or ArgumentException
+            or NullReferenceException)
+        {
+            error = $"'{GetPath(projectDirectory)}' cannot be read: {exception.Message}";
+            return false;
+        }
+
+        records = read;
+        return true;
+    }
+
+    /// <summary>The records that produced an asset, or whose source it is. Empty when nothing is known or readable.</summary>
+    public static IReadOnlyList<ImportSourceRecord> FindRecords(string projectDirectory, Guid assetId)
+    {
+        TryLoadRecords(projectDirectory, out var records, out _);
+        return records.Where(record => record.SourceId == assetId
+                || record.Products.Any(product => product.AssetId == assetId && product.Role != ImportedProductRole.Part))
+            .ToList();
+    }
+
+    /// <summary>The full path the source was imported from on this computer; null when it is not known here.</summary>
+    public static string? FindOriginalPath(string projectDirectory, Guid sourceId)
+    {
+        return TryLoad(GetLocalPath(projectDirectory), out var root, out _)
+            ? (root?["paths"] as JObject)?[sourceId.ToString()]?.Value<string>()
+            : null;
+    }
+
+    private static void SaveLocalPaths(string projectDirectory,
+        IReadOnlyList<(ImportSourceRecord Record, string OriginalPath)> imports, List<string> warnings)
+    {
+        string path = GetLocalPath(projectDirectory);
+        try
+        {
+            if (!TryLoad(path, out var root, out var error))
+            {
+                warnings.Add($"The path of the imported file is not remembered. {error}");
+                return;
+            }
+
+            if (root != null && root["paths"] is not JObject)
+            {
+                warnings.Add($"The path of the imported file is not remembered. '{path}' has no list of paths.");
+                return;
+            }
+
+            // Before the path is written anywhere: it must never be in a file git tracks.
+            EnsureIgnored(Path.GetDirectoryName(path)!);
+
+            var paths = root?["paths"] as JObject ?? new JObject();
+            foreach (var import in imports)
+            {
+                paths[import.Record.SourceId.ToString()] = Path.GetFullPath(import.OriginalPath);
+            }
+
+            Write(path, new JObject
+            {
+                ["version"] = Version,
+                ["paths"] = new JObject(paths.Properties().OrderBy(property => property.Name, StringComparer.Ordinal)),
+            });
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            warnings.Add($"The path of the imported file is not remembered: {exception.Message}");
+        }
+    }
+
+    private static void SaveRecords(string projectDirectory,
+        IReadOnlyList<(ImportSourceRecord Record, string OriginalPath)> imports, List<string> warnings)
+    {
+        try
+        {
+            if (!TryLoadRecords(projectDirectory, out var existing, out var error))
+            {
+                warnings.Add($"The source of the import is not remembered. {error}");
+                return;
+            }
+
+            var records = existing.ToDictionary(record => record.SourceId);
+            foreach (var import in imports)
+            {
+                records[import.Record.SourceId] = import.Record;
+            }
+
+            var sources = records.Values
+                .OrderBy(record => record.SourceId.ToString(), StringComparer.Ordinal)
+                .Select(record => new JObject
+                {
+                    ["id"] = record.SourceId.ToString(),
+                    ["material_template"] = record.MaterialTemplate,
+                    ["products"] = new JArray(record.Products.Select(product => new JObject
+                    {
+                        ["id"] = product.AssetId.ToString(),
+                        ["role"] = product.Role,
+                        ["name"] = product.SourceName,
+                        ["hash"] = product.Hash,
+                    })),
+                });
+            Write(GetPath(projectDirectory), new JObject { ["version"] = Version, ["sources"] = new JArray(sources) });
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            warnings.Add($"The source of the import is not remembered: {exception.Message}");
+        }
+    }
+
+    // A missing file is a null root.
+    private static bool TryLoad(string path, out JObject? root, out string? error)
+    {
+        root = null;
+        error = null;
+        if (!File.Exists(path))
+        {
+            return true;
+        }
+
+        try
+        {
+            var read = JObject.Parse(File.ReadAllText(path));
+            if (read["version"] is not { Type: JTokenType.Integer } version || (int)version < 1)
+            {
+                error = $"'{path}' has no version.";
+                return false;
+            }
+
+            if ((int)version > Version)
+            {
+                error = $"'{path}' was written by a newer editor (version {(int)version}).";
+                return false;
+            }
+
+            root = read;
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException
+            or OverflowException)
+        {
+            error = $"'{path}' cannot be read: {exception.Message}";
+            return false;
+        }
+    }
+
+    // The lines and line ending of an existing .gitignore are kept.
+    private static void EnsureIgnored(string directory)
+    {
+        Directory.CreateDirectory(directory);
+        string path = Path.Combine(directory, IgnoreFileName);
+        string text = File.Exists(path) ? File.ReadAllText(path) : string.Empty;
+        if (text.Split('\n').Any(line => line.TrimEnd() is LocalFileName or "/" + LocalFileName))
+        {
+            return;
+        }
+
+        string newLine = text.Contains("\r\n") ? "\r\n" : text.Contains('\n') ? "\n" : Environment.NewLine;
+        string separator = text.Length == 0 || text.EndsWith('\n') ? string.Empty : newLine;
+        // Appended, so that what is there is not rewritten.
+        File.AppendAllText(path, separator + LocalFileName + newLine, new UTF8Encoding(false));
+    }
+
+    // Written beside the file, then exchanged with it: a file of the project is never half written.
+    private static void Write(string path, JObject root)
+    {
+        string temporaryPath = path + ".tmp";
+        try
+        {
+            File.WriteAllText(temporaryPath, root.ToString(Formatting.Indented));
+            File.Move(temporaryPath, path, true);
+        }
+        finally
+        {
+            File.Delete(temporaryPath);
+        }
+    }
+}
