@@ -26,8 +26,9 @@ public static class EditorAssetImportService
     /// <summary>
     /// Why the last <see cref="ImportFile(string, string, ILegacyMaterialImportProfile?, EditorAssetImportOptions)"/> imported nothing
     /// from a <c>.gltf</c> that cites a buffer or an image that cannot be imported (missing, unreadable, truncated, not a PNG or JPEG,
-    /// absolute path), whose texture only has a format the reader does not take, or from any <c>.gltf</c> or <c>.glb</c> the reader of
-    /// the runtime refuses; null otherwise. The caller that copied the file into the project takes that copy back.
+    /// absolute path) or whose texture only has a format the reader does not take, or from any model source the reader of the runtime
+    /// refuses or the static converter makes no model of; null otherwise. The caller that copied the file into the project takes
+    /// that copy back.
     /// </summary>
     public static string? LastModelImportRefusal { get; private set; }
 
@@ -73,7 +74,7 @@ public static class EditorAssetImportService
         }
 
         // One read, by the reader of the runtime (ADR-0298): a rig becomes skeleton, clip and skinned mesh assets, anything
-        // else a static model. A file that reader refuses is not imported: neither the game nor the editor could show it.
+        // else a static model. A source no model is made of is not imported: neither the game nor the editor could show it.
         var readErrors = new List<string>();
         RiggedModel? riggedModel = ReadModelForImport(sourceFilePath, out string? temporaryGlbPath, out string readFilePath, readErrors);
 
@@ -81,10 +82,10 @@ public static class EditorAssetImportService
         {
             if (riggedModel == null)
             {
-                // A .gltf or .glb the reader refuses gives nothing, whatever the reason; a converted source is left as it was.
-                if (temporaryGlbPath == null && !RefuseModelImport(sourceFilePath, GltfExternalFiles.FindUnsupported(sourceFilePath)))
+                // Whatever the reader's reason. It names the file it read, which is the temporary .glb of a converted source.
+                if (!RefuseModelImport(sourceFilePath, GltfExternalFiles.FindUnsupported(sourceFilePath)))
                 {
-                    RefuseModelImport(sourceFilePath, [ReadReason(readErrors)]);
+                    RefuseModelImport(sourceFilePath, [ReadReason(readErrors).Replace(readFilePath, sourceFilePath)]);
                 }
 
                 return catalogChanged;
@@ -103,10 +104,20 @@ public static class EditorAssetImportService
                 return true;
             }
 
-            var result = RiggedModelToStaticModelConverter.Convert(riggedModel, readFilePath, legacyMaterialImportProfile);
-            return result != null
-                ? WriteStaticModel(result, destinationFilePath, options) || catalogChanged
-                : catalogChanged;
+            var conversionErrors = new List<string>();
+            StaticModelImportResult? result;
+            using (Logs.CaptureErrors(conversionErrors))
+            {
+                result = RiggedModelToStaticModelConverter.Convert(riggedModel, readFilePath, legacyMaterialImportProfile);
+            }
+
+            if (result == null)
+            {
+                RefuseModelImport(sourceFilePath, [ReadReason(conversionErrors).Replace(readFilePath, sourceFilePath)]);
+                return catalogChanged;
+            }
+
+            return WriteStaticModel(result, destinationFilePath, options) || catalogChanged;
         }
         finally
         {
