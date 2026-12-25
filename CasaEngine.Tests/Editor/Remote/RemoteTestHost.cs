@@ -1,3 +1,5 @@
+using CasaEngine.Editor.ContentBrowser.Services;
+using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.History;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.History;
@@ -42,23 +44,18 @@ internal sealed class RemoteTestHost : IEditorRemoteHost
     public void AddReimportToHistory(AppliedModelReimport applied)
     {
         ReimportEntry = applied;
-        bool executed = false;
-        EditorHistoryService.Current.Execute(EditorHistoryContext.ContentBrowser, new EditorDelegateCommand("Reimport",
-            () =>
-            {
-                if (executed)
-                {
-                    bool done = applied.TryRedo(ModelReimportHost, out string error);
-                    _reimportStep = (done, error);
-                }
+        // The command of the Content Browser, so that a refused step behaves here as it does in the editor.
+        var operation = new ReversibleFileOperation(
+            _ => Step(applied.TryRedo(ModelReimportHost, out string redoError), redoError),
+            _ => Step(applied.TryUndo(ModelReimportHost, out string undoError), undoError));
+        EditorHistoryService.Current.Execute(EditorHistoryContext.ContentBrowser,
+            new ContentBrowserPanel.ExecutedContentBrowserCommand("Reimport", new FileOperationService(), operation, () => { }, () => { }));
+    }
 
-                executed = true;
-            },
-            () =>
-            {
-                bool done = applied.TryUndo(ModelReimportHost, out string error);
-                _reimportStep = (done, error);
-            }));
+    private bool Step(bool done, string error)
+    {
+        _reimportStep = (done, error);
+        return done;
     }
 
     public (bool Done, string Error)? TakeReimportStepResult()

@@ -94,6 +94,14 @@ Un réimport SHALL être une seule entrée d'historique. L'annuler SHALL remettr
 - **WHEN** un fichier du réimport a été enregistré depuis
 - **THEN** l'annulation est refusée, nomme ce fichier et ne change rien
 
+#### Scenario: Étape refusée
+- **WHEN** une annulation ou un rétablissement est refusé, puis redemandé
+- **THEN** l'entrée reste à sa place, l'opération d'avant n'est pas annulée, et la commande à distance répond `done: false` avec la raison
+
+#### Scenario: Matière ouverte
+- **WHEN** une matière ouverte et non modifiée est changée par un réimport, son annulation ou son rétablissement
+- **THEN** le panneau la relit et vide son historique, et l'enregistrer ne remet pas l'ancienne
+
 ### Requirement: Refus sans perte
 
 L'éditeur SHALL refuser un réimport pendant le Play, quand un document touché n'est pas enregistré, ou quand un modèle passe de statique à animé ou l'inverse.

@@ -412,13 +412,13 @@ internal static class EditorRemoteEditCommands
 
         string description = undo ? stack.UndoDescription : stack.RedoDescription;
         host.TakeReimportStepResult();
-        if (undo)
+        if (!(undo ? stack.TryUndo(out string refusal) : stack.TryRedo(out refusal)))
         {
-            stack.Undo();
-        }
-        else
-        {
-            stack.Redo();
+            // The entry stays where it was.
+            refusal ??= host.TakeReimportStepResult()?.Error;
+            string reason = refusal == null ? null : EditorRemoteReimportCommands.HidePaths(refusal, host.ProjectDirectory, null);
+            call.Succeed(new { done = false, description, reason });
+            return;
         }
 
         if (context.Equals(WorldContext))
@@ -430,12 +430,8 @@ internal static class EditorRemoteEditCommands
         host.RefreshAfterHistory(context);
         if (host.TakeReimportStepResult() is { } step)
         {
-            // A refused step leaves the files; a done one may still say that the model cannot be loaded.
+            // A step that was done may still say that the model cannot be loaded.
             string error = step.Error == null ? null : EditorRemoteReimportCommands.HidePaths(step.Error, host.ProjectDirectory, null);
-            if (!step.Done)
-            {
-                throw new EditorRemoteRefusedException(RemoteErrorReasons.Failed, error);
-            }
 
             call.Succeed(new { done = true, description, warning = error });
             return;

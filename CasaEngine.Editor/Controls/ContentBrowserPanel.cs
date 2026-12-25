@@ -134,14 +134,14 @@ public class ContentBrowserPanel
         public string RegisteredDimensionPath { get; set; }
     }
 
-    internal sealed class ExecutedContentBrowserCommand : IEditorCommand
+    internal sealed class ExecutedContentBrowserCommand : IRefusableEditorCommand
     {
         private readonly FileOperationService _fileOperationService;
         private readonly ReversibleFileOperation _operation;
         private readonly Action _applyExecuteViewState;
         private readonly Action _applyUndoViewState;
         private bool _isInitialized;
-        // The history moves the entry even when the operation failed: a redo after a refused undo must not touch any file.
+        // A composite or a transaction runs Undo without reading the answer: a redo after a refused undo must not touch any file.
         private bool _isApplied = true;
 
         public ExecutedContentBrowserCommand(
@@ -175,19 +175,62 @@ public class ContentBrowserPanel
                 return;
             }
 
-            if (!_isApplied && _operation.Redo(_fileOperationService))
-            {
-                _isApplied = true;
-                _applyExecuteViewState();
-            }
+            TryRedo(out _);
         }
 
-        public void Undo()
+        public void Undo() => TryUndo(out _);
+
+        public bool TryRedo(out string refusal)
         {
-            if (_isApplied && _operation.Undo(_fileOperationService))
+            refusal = null;
+            if (_isApplied)
             {
-                _isApplied = false;
-                _applyUndoViewState();
+                return true;
+            }
+
+            if (!Run(_operation.Redo, out refusal))
+            {
+                return false;
+            }
+
+            _isApplied = true;
+            _applyExecuteViewState();
+            return true;
+        }
+
+        public bool TryUndo(out string refusal)
+        {
+            refusal = null;
+            if (!_isApplied)
+            {
+                return true;
+            }
+
+            if (!Run(_operation.Undo, out refusal))
+            {
+                return false;
+            }
+
+            _isApplied = false;
+            _applyUndoViewState();
+            return true;
+        }
+
+        // What the operation reports while it runs is the reason of its refusal.
+        private bool Run(Func<FileOperationService, bool> step, out string refusal)
+        {
+            string reported = null;
+            void Keep(string message) => reported = message;
+            _fileOperationService.ErrorOccurred += Keep;
+            try
+            {
+                bool done = step(_fileOperationService);
+                refusal = done ? null : reported;
+                return done;
+            }
+            finally
+            {
+                _fileOperationService.ErrorOccurred -= Keep;
             }
         }
     }

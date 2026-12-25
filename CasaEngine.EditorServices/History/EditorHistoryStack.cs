@@ -79,34 +79,72 @@ public sealed class EditorHistoryStack
         PushExecutedCommand(command);
     }
 
-    public void Undo()
+    /// <summary>Undoes the newest entry. It stays in place when the command refuses (<see cref="IRefusableEditorCommand"/>).</summary>
+    public void Undo() => TryUndo(out _);
+
+    /// <summary>Redoes the newest undone entry. It stays in place when the command refuses.</summary>
+    public void Redo() => TryRedo(out _);
+
+    /// <summary>
+    /// False when nothing was undone: there is no entry, a transaction is open, or the command refused, in which case
+    /// <paramref name="refusal"/> says why when the command knows it.
+    /// </summary>
+    public bool TryUndo(out string? refusal)
     {
+        refusal = null;
         if (IsTransactionOpen || _undoStack.Last == null)
         {
-            return;
+            return false;
         }
 
+        // Removed first: what the command calls must not run it again.
         var entry = _undoStack.Last.Value;
         _undoStack.RemoveLast();
-        entry.Command.Undo();
-        _redoStack.AddLast(entry);
+        if (entry.Command is IRefusableEditorCommand refusable)
+        {
+            if (!refusable.TryUndo(out refusal))
+            {
+                _undoStack.AddLast(entry);
+                return false;
+            }
+        }
+        else
+        {
+            entry.Command.Undo();
+        }
 
+        _redoStack.AddLast(entry);
         OnStackChanged(EditorHistoryStackChangeKind.Undone);
+        return true;
     }
 
-    public void Redo()
+    /// <summary>Same as <see cref="TryUndo"/>, for the newest undone entry.</summary>
+    public bool TryRedo(out string? refusal)
     {
+        refusal = null;
         if (IsTransactionOpen || _redoStack.Last == null)
         {
-            return;
+            return false;
         }
 
         var entry = _redoStack.Last.Value;
         _redoStack.RemoveLast();
-        entry.Command.Execute();
-        _undoStack.AddLast(entry);
+        if (entry.Command is IRefusableEditorCommand refusable)
+        {
+            if (!refusable.TryRedo(out refusal))
+            {
+                _redoStack.AddLast(entry);
+                return false;
+            }
+        }
+        else
+        {
+            entry.Command.Execute();
+        }
 
+        _undoStack.AddLast(entry);
         OnStackChanged(EditorHistoryStackChangeKind.Redone);
+        return true;
     }
 
     public void CommitTransaction(string? description = null)

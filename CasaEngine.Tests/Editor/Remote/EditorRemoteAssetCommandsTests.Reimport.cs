@@ -61,19 +61,36 @@ public sealed partial class EditorRemoteAssetCommandsTests
     }
 
     [Fact]
-    public void Reimport_UndoneOverAnUnsavedDocument_IsRefusedWithoutPaths()
+    public void Reimport_UndoneOrRedoneOverAnUnsavedDocument_IsNotDoneAndStaysInTheHistory()
     {
         using var project = new ImportedProject(this);
+        byte[] before = project.Model();
         project.WriteSource(3);
         Ok(Call("asset.reimport", new { asset = "crate.staticModel" }));
         byte[] after = project.Model();
+
+        AssertRefusedStep("history.undo", project, after);
+        Assert.True(Ok(Call("history.undo", new { context = "content_browser" })).GetProperty("done").GetBoolean());
+        Assert.Equal(before, project.Model());
+
+        AssertRefusedStep("history.redo", project, before);
+        Assert.True(Ok(Call("history.redo", new { context = "content_browser" })).GetProperty("done").GetBoolean());
+        Assert.Equal(after, project.Model());
+    }
+
+    // The step over an unsaved document is not done, says why without a path, and can be asked again once it is saved.
+    private void AssertRefusedStep(string command, ImportedProject project, byte[] model)
+    {
         _host.ModifiedReimportDocuments.Add(("Crate", project.Full("crate.staticModel")));
 
-        RemoteError error = Call("history.undo", new { context = "content_browser" }).Error!;
+        JsonElement result = Ok(Call(command, new { context = "content_browser" }));
 
-        Assert.Contains("'Crate'", error.Message);
-        project.AssertNoPersonalPath(error.Message);
-        Assert.Equal(after, project.Model());
+        Assert.False(result.GetProperty("done").GetBoolean());
+        string reason = result.GetProperty("reason").GetString()!;
+        Assert.Contains("'Crate'", reason);
+        project.AssertNoPersonalPath(reason);
+        Assert.Equal(model, project.Model());
+        _host.ModifiedReimportDocuments.Clear();
     }
 
     [Theory]

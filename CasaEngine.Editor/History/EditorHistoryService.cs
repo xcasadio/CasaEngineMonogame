@@ -300,7 +300,7 @@ public sealed class EditorHistoryService
     }
 
     /// <summary>
-    /// Returns true when something was done: an entry was undone, or the open interactive edit was cancelled, in which case the
+    /// Returns true when something was done: an entry was undone (not one whose command refused), or the open interactive edit was cancelled, in which case the
     /// entries stay as they are.
     /// </summary>
     public bool Undo()
@@ -315,12 +315,11 @@ public sealed class EditorHistoryService
             return false;
         }
 
-        _activeStack.Undo();
-        return true;
+        return _activeStack.TryUndo(out _);
     }
 
     /// <summary>
-    /// Returns true when something was done: an entry was redone, or the open interactive edit was cancelled, in which case the
+    /// Returns true when something was done: an entry was redone (not one whose command refused), or the open interactive edit was cancelled, in which case the
     /// entries stay as they are.
     /// </summary>
     public bool Redo()
@@ -335,8 +334,7 @@ public sealed class EditorHistoryService
             return false;
         }
 
-        _activeStack.Redo();
-        return true;
+        return _activeStack.TryRedo(out _);
     }
 
     public void Clear(EditorHistoryContext context)

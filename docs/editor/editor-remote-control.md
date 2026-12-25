@@ -110,7 +110,7 @@ The editor serves 67 commands: the handshake `editor.hello` and `commands.list` 
 | `component.add` | `entity_id`, `type`, [`parent_component_id`] | Adds a component (rules below); returns its id and placement. | Yes |
 | `component.remove` | `entity_id`, `component_id` | Removes a component; refused for a SceneComponent that has children. | Yes |
 | `property.set` | `entity_id`, `component_id`, `property`, `value` | Sets an editable component property. | Yes |
-| `history.undo`, `history.redo` | [`context`] | Steps a history: `world` (default), an open asset panel (`context` = the asset id) or the Content Browser (`context` = `content_browser`). | — |
+| `history.undo`, `history.redo` | [`context`] | Steps a history: `world` (default), an open asset panel (`context` = the asset id) or the Content Browser (`context` = `content_browser`). A refused step answers `done: false` with a `reason` (without a path of this computer) and stays in the history. | — |
 | `capture.window` | none | PNG of the editor window. | — |
 | `capture.viewport` | none | PNG of the world viewport. | — |
 | `viewport.handles` | `entity_id`, `component_id` | Lists the viewport handles of a component (`kind`, `index`, `label`, `world_position`, `screen_position` or null, `can_move`), its actions (`enabled`, `reason`) and its selected handle. | — |
