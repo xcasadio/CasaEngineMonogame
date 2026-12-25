@@ -555,6 +555,41 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         FrameCharacter();
     }
 
+    /// <summary>
+    /// Takes the current instances of the previewed mesh and clips again (ADR-0515); the edited clip asset and its history stay.
+    /// </summary>
+    public void ReloadModel()
+    {
+        if (_animationClipAsset == null || _resolvedPreviewMeshAssetInfo == null || _previewWorldDriver.World == null)
+        {
+            return;
+        }
+
+        ClearPreviewMesh();
+        ReleaseClipHandles();
+        _selectedClipNode = null;
+        _blendReferenceClipNode = null;
+        _linearBlendNode = null;
+        _playingGraphRoot = null;
+
+        try
+        {
+            Guid clipAssetId = _animationClipAsset.AssetId != Guid.Empty ? _animationClipAsset.AssetId : _animationClipAsset.Id;
+            _selectedClipHandle = _editorRuntime.AssetContentManager.Acquire<AnimationClip>(clipAssetId);
+            _selectedClip = _selectedClipHandle.Asset;
+            LoadCompatibleSkinnedMesh(_resolvedPreviewMeshAssetInfo);
+            _blendReferenceClip = ResolveBlendReferenceClip(clipAssetId);
+        }
+        catch (Exception exception)
+        {
+            Logs.WriteException(exception);
+            ReleaseClipHandles();
+            SetStatusMessage($"Preview reload failed: {exception.Message}");
+        }
+
+        ApplyPreviewPlaybackConfiguration(resetTime: true);
+    }
+
     public void Update(GameTime gameTime)
     {
         if (_previewWorldDriver.World == null || _skinnedMeshComponent == null)

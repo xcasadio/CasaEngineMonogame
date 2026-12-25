@@ -2,6 +2,7 @@ using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Assets.Data;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Rendering.Models;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace CasaEngine.Framework.Assets;
@@ -25,6 +26,9 @@ public class AssetContentManager
     private readonly Dictionary<Guid, object> _assets = new();
     private readonly Dictionary<Guid, AssetLease> _leases = new();
     private readonly List<Guid> _collectCandidates = new();
+
+    // ADR-0515: instances taken out of the cache by a model reload, each with the lease of its own holders.
+    private readonly List<RetiredAsset> _retired = new();
 
     public GraphicsDevice GraphicsDevice { get; private set; }
 
@@ -305,7 +309,83 @@ public class AssetContentManager
         while (freedThisPass);
 
         _collectCandidates.Clear();
+        FreeRetired();
         return freed;
+    }
+
+    /// <summary>The assets present in the cache, held or pending.</summary>
+    internal IReadOnlyDictionary<Guid, object> CachedAssets => _assets;
+
+    /// <summary>The number of replaced instances that someone still holds (ADR-0515).</summary>
+    internal int RetiredCount => _retired.Count;
+
+    /// <summary>
+    /// Takes the instance of <paramref name="id"/> out of the cache with its own count of holders (ADR-0515), so that the next
+    /// acquisition loads a fresh one; null when nothing is cached. Give the result to <see cref="Retire"/> or <see cref="Restore"/>.
+    /// Unlike <see cref="Replace{T}(Guid, T)"/>, the holders of the old instance are not counted with those of the new one.
+    /// </summary>
+    internal RetiredAsset Evict(Guid id)
+    {
+        if (!_assets.Remove(id, out var asset))
+        {
+            return null;
+        }
+
+        _leases.Remove(id, out var lease);
+        return new RetiredAsset(id, asset, lease);
+    }
+
+    /// <summary>Frees the evicted instance once nobody holds it, at the next <see cref="FreeRetired"/>.</summary>
+    internal void Retire(RetiredAsset retired) => _retired.Add(retired);
+
+    /// <summary>Puts an evicted instance back; what was loaded under its id meanwhile is retired.</summary>
+    internal void Restore(RetiredAsset retired)
+    {
+        if (Evict(retired.Id) is { } loaded)
+        {
+            Retire(loaded);
+        }
+
+        _assets[retired.Id] = retired.Asset;
+        _leases[retired.Id] = retired.Lease;
+    }
+
+    /// <summary>Frees the retired instances nobody holds, and those that this releases.</summary>
+    internal void FreeRetired()
+    {
+        bool freedThisPass;
+        do
+        {
+            freedThisPass = false;
+            for (var index = _retired.Count - 1; index >= 0; index--)
+            {
+                var retired = _retired[index];
+                if (retired.Lease.HandleCount > 0)
+                {
+                    continue;
+                }
+
+                _retired.RemoveAt(index);
+                freedThisPass = true;
+                try
+                {
+                    DisposeFreedAsset(retired.Asset);
+                    // A replaced static model takes its GPU buffers with it: Dispose only gives back its textures.
+                    if (retired.Asset is StaticModel model)
+                    {
+                        foreach (var mesh in model.Meshes)
+                        {
+                            mesh.ReleaseGraphicsBuffers();
+                        }
+                    }
+                }
+                catch (Exception exception)
+                {
+                    Logs.WriteError($"Replaced asset '{retired.Id}' of type '{retired.Asset.GetType().FullName}' could not be freed: {exception}");
+                }
+            }
+        }
+        while (freedThisPass);
     }
 
     /// <summary>Grows at each <see cref="Replace{T}(Guid, T)"/>: a holder compares it to know when to look for new instances.</summary>
@@ -492,6 +572,9 @@ public class AssetContentManager
 }
 
 /// <summary>Who holds one cached asset. The handles keep it, so that a hold on a withdrawn asset never counts for its successor.</summary>
+/// <summary>An instance a model reload took out of the cache, with the lease its holders count in (ADR-0515).</summary>
+internal sealed record RetiredAsset(Guid Id, object Asset, AssetLease Lease);
+
 internal sealed class AssetLease
 {
     public int HandleCount;

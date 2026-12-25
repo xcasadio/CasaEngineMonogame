@@ -299,6 +299,13 @@ public class StaticModelComponent : PrimitiveComponent
         RefreshGeneratedMaterialOverrides();
     }
 
+    /// <summary>Takes the current instance of the model again and rebuilds its parts (ADR-0515); the placement and the chosen materials stay.</summary>
+    internal void ReloadStaticModel()
+    {
+        StaticModel = null;
+        InitializeWithWorld(Owner.World);
+    }
+
     public override void InitializeWithWorld(CasaEngine.Framework.Scene.World.World world)
     {
         base.InitializeWithWorld(world);

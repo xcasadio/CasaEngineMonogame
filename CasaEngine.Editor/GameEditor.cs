@@ -4771,6 +4771,33 @@ public partial class GameEditor : Game, IObservableUpdate
         return _textureDocumentPanels.TryGetValue(panelId, out texturePanel);
     }
 
+    /// <summary>
+    /// Shows the changed model files in the worlds and in the open documents (ADR-0515). A static model document with unsaved
+    /// changes keeps its own copy.
+    /// </summary>
+    internal void ReloadModelAssets(IReadOnlyCollection<Guid> assetIds)
+    {
+        _editorRuntime.ReloadModelAssets(assetIds);
+
+        foreach (var staticModelPanel in _staticModelDocumentPanels.Values)
+        {
+            if (!staticModelPanel.IsDirty)
+            {
+                staticModelPanel.ReloadFromDisk();
+            }
+        }
+
+        foreach (var animationClipPreviewPanel in _animationClipPreviewPanels.Values)
+        {
+            animationClipPreviewPanel.ReloadModel();
+        }
+
+        foreach (var assetPreviewPanel in _assetPreviewPanels.Values)
+        {
+            assetPreviewPanel.ReloadModel();
+        }
+    }
+
     private bool TryGetStaticModelDocumentPanel(string panelId, out StaticModelAssetDocumentPanel staticModelPanel)
     {
         staticModelPanel = null!;

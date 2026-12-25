@@ -614,6 +614,25 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         EnsureAnimationRuntime(registerSynchronousPose: false);
     }
 
+    /// <summary>
+    /// Takes the current instance of the skinned mesh again (ADR-0515); the clip that was current starts over, paused if it was
+    /// not playing. An animation graph is not restarted.
+    /// </summary>
+    internal void ReloadSkinnedMesh()
+    {
+        int index = CurrentAnimationIndex;
+        string clipName = index >= 0 ? _animationRuntime.AnimationClips[index].Name : null;
+        bool loop = _animationRuntime?.AnimationController.CurrentState?.Loop ?? true;
+        bool playing = IsAnimationPlaying;
+
+        InitializeWithWorld(Owner.World);
+
+        if (clipName != null && PlayAnimation(clipName, loop) && !playing)
+        {
+            PauseAnimation();
+        }
+    }
+
     public override void InitializeWithWorld(CasaEngine.Framework.Scene.World.World world)
     {
         base.InitializeWithWorld(world);

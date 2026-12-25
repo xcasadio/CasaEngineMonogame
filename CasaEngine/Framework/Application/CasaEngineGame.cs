@@ -1533,6 +1533,44 @@ public partial class CasaEngineGame : Game, IObservableUpdate
     public MaterialHotReloadMetrics ReloadMaterialAsset(Guid materialAssetId)
         => ReloadMaterialAsset(materialAssetId, null);
 
+    /// <summary>
+    /// Shows the files of models that changed on disk (ADR-0515): images, textures, materials, skeletons, geometry, clips and
+    /// models whose id is in <paramref name="assetIds"/>, and the cached assets made of them, are read again and given to the
+    /// components of the current world and of the worlds of the views. Call it between two frames. A running animation starts
+    /// over. Old instances are freed once nobody holds them.
+    /// </summary>
+    /// <exception cref="Exception">A new file cannot be loaded; the old instances stay in use.</exception>
+    public void ReloadModelAssets(IReadOnlyCollection<Guid> assetIds)
+    {
+        ArgumentNullException.ThrowIfNull(assetIds);
+
+        var worlds = new List<CasaEngine.Framework.Scene.World.World>();
+        if (GameManager.CurrentWorld is { } currentWorld)
+        {
+            worlds.Add(currentWorld);
+        }
+
+        foreach (var view in GameManager.ViewManager.Views)
+        {
+            if (view.World is { } world && !worlds.Contains(world))
+            {
+                worlds.Add(world);
+            }
+        }
+
+        foreach (Guid id in assetIds)
+        {
+            var info = RuntimeContext?.ResolveAssetInfo(id) ?? AssetCatalog.Get(id);
+            if (info != null && string.Equals(info.AssetType ?? AssetInfo.InferAssetType(info.FileName), "material", StringComparison.OrdinalIgnoreCase))
+            {
+                ReloadMaterialAsset(id);
+            }
+        }
+
+        ModelAssetReloader.Reload(AssetContentManager, assetIds, worlds, MaterialCache.Clear);
+        InvalidateAllViews();
+    }
+
     public ParticleHotReloadMetrics ReloadParticleAsset(Guid particleAssetId)
         => ReloadParticleAsset(particleAssetId, null);
 

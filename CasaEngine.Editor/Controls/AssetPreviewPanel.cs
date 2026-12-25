@@ -847,6 +847,38 @@ internal sealed class AssetPreviewPanel : IDisposable
         return content;
     }
 
+    /// <summary>Reads the previewed model file again (ADR-0515). The old model stays shown when the file cannot be read.</summary>
+    public void ReloadModel()
+    {
+        if (_model == null || _modelViewport == null)
+        {
+            return;
+        }
+
+        RiggedModel reloaded;
+        try
+        {
+            reloaded = GltfModelPreview.Load(_info.FullPath, _editorRuntime.AssetContentManager);
+        }
+        catch (Exception exception) when (exception is IOException or InvalidOperationException or NotSupportedException or ArgumentException)
+        {
+            Logs.WriteWarning($"Model preview of '{_info.FullPath}': {exception.Message}");
+            return;
+        }
+
+        if (reloaded?.Meshes == null || reloaded.Meshes.Length == 0)
+        {
+            reloaded?.Dispose();
+            return;
+        }
+
+        // The viewport drops the entity of the previous model first; only then are its buffers released.
+        _modelViewport.ShowSkinnedModel(reloaded, Path.GetFileNameWithoutExtension(_info.FullPath));
+        _model.Dispose();
+        _model = reloaded;
+        _viewportPanel?.FocusEntity(_modelViewport.ModelEntity);
+    }
+
     private void ReleaseModel()
     {
         if (_model == null)

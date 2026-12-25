@@ -99,6 +99,28 @@ Une entrée « Reimport » dans l'historique du Content Browser, construite sur 
 - Si le rechargement échoue, les fichiers sont remis et l'ancien modèle reste affiché.
 - Écarté : recharger tout le monde ouvert, qui perdrait les changements non enregistrés.
 
+#### Détenteurs d'un modèle ou de ses données (relevé avant la tâche 3.1, avec Serena et `rg`)
+
+CodeGraph n'a pas d'index dans ce worktree ; il n'a pas été initialisé.
+
+| Détenteur | Ce qu'il tient | Au rechargement |
+|---|---|---|
+| `StaticModelComponent` (monde, aperçus, maillages des effets de `VisualEffectRuntime`) | poignée `StaticModel`, sous-composants générés, formes de morph (`StaticMorphMeshInstance`, ses tampons) | `InitializeWithWorld` |
+| `SkinnedMeshComponent` | poignée `SkinnedMesh`, `SkinnedMeshAnimationRuntime` (tampons de morph), pose de rendu, voix des sons d'événements, flipbooks liés aux maillages | `InitializeWithWorld`, puis la même animation reprise au début |
+| `ParticleSystemComponent` | `ParticleMeshResources` par émetteur : poignée `StaticModel` et parties du maillage | recréées |
+| `SkinnedMesh` (`.model`) | poignées géométrie, squelette, clips et sons d'événements | instance nouvelle |
+| `StaticModelMesh` (`.staticModel`) | poignée `Texture` ; tampons GPU, que `StaticModel.Dispose` ne libère pas | libérés avec l'ancienne instance |
+| `Texture` (`.texture`) | poignée `Texture2D`, copie avec mipmaps | instance nouvelle |
+| `MaterialCache`, matières résolues des modèles | poignées de textures | cache vidé si une texture change ; `ReloadMaterialAsset` pour une matière |
+| `AssetPreviewPanel` (aperçu `.glb`), `ModelPreviewViewport` | `RiggedModel` lu du fichier, à lui | relu |
+| `StaticModelAssetDocumentPanel` | sa propre copie du `.staticModel` | `ReloadFromDisk`, sauf si non enregistré |
+| `AnimationClipPreviewPanel` | poignées `SkinnedMesh` et clips, assignées sans identifiant d'asset | reprises |
+| File de rendu, ombres, paquets de particules | références le temps d'une image | rien : le rechargement a lieu entre deux images |
+
+Sans donnée de modèle gardée d'une image à l'autre : collisions et corps physiques (aucun n'est construit à partir d'un modèle), `BoneAttachmentComponent` (indice d'os relu de la pose), vignettes (mondes jetables), outils de débogage.
+
+Une ancienne instance est retirée du cache avec son compte de poignées à elle (`AssetContentManager.Replace` partagerait ce compte avec la nouvelle et ne libérerait jamais l'ancienne). Elle est libérée quand ce compte tombe à zéro ; un détenteur oublié la garde donc vivante au lieu de dessiner des tampons libérés.
+
 ### D7. Refus
 
 - **Pendant le Play** : refusé, menu et commande. Le jeu tient les anciens assets.

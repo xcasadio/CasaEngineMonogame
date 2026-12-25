@@ -14,6 +14,9 @@ public class Texture : ObjectBase, IAssetable
     private Guid _texture2dAssetId = Guid.Empty;
     protected Texture2D Texture2d;
 
+    /// <summary>The id of the image of this texture.</summary>
+    internal Guid ImageAssetId => _texture2dAssetId;
+
     // ADR-0037: a texture loaded from its asset shares its Texture2D with every other user of that image, so it
     // holds it through a handle instead of owning it. A texture built on a raw Texture2D owns it.
     private AssetHandle<Texture2D> _texture2dHold;

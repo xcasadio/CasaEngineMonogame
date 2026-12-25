@@ -321,6 +321,13 @@ public class StaticModelMesh
         }
     }
 
+    /// <summary>Frees the vertex and index buffers; only for a model that nothing draws any more (ADR-0515).</summary>
+    internal void ReleaseGraphicsBuffers()
+    {
+        VertexBuffer?.Dispose();
+        IndexBuffer?.Dispose();
+    }
+
     /// <summary>Gives back the texture handle taken by <see cref="LoadTexture"/> (ADR-0037). No-op if none was taken.</summary>
     public void ReleaseTextureHandle()
     {
