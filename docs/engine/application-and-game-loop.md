@@ -347,7 +347,7 @@ The behaviour of MonoGame itself was not read: what it does with an exception th
 
 ## Performance
 
-- `Update` and `Draw` of `CasaEngineGame` allocate every frame: a snapshot array of the views, a list of the worlds shown, and in `Draw` a sorted list of the visible components built with LINQ (and, when the editor manages the views, another sorted list in `Update`). The repository rules for hot paths (`AGENTS.md` section 9.3) forbid this. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D4.
+- `Update` and `Draw` of `CasaEngineGame` reuse their lists of views, worlds and ordered components from one frame to the next.
 - A world change calls `AssetContentManager.CollectUnreferenced()` and logs one `Info` line.
 - `GameManager` keeps its list of views to rebind between frames (no allocation once it has grown).
 - `LoadTimeDiscard` costs nothing after the first two frames of a world.

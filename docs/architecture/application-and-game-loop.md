@@ -1,7 +1,7 @@
 # Application and game loop architecture
 
 > **Status:** Implemented
-> **Verified against:** `1e22b3597`; a world given after a name against `7ce579df5` + this change; draw errors and an unknown world name against `e249e3dc2` + this change
+> **Verified against:** `1e22b3597`; a world given after a name against `7ce579df5` + this change; draw errors, an unknown world name and the lists of the loops against `e249e3dc2` + this change
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How `CasaEngineGame` and `GameManager` build and run a game: the projects that hold them, who owns what, the start sequence, the order of update and draw, the deferred world change, the execution policy, the load-time discard, the loading of the gameplay assembly, the journal, and the defects the review found.
 > **Code:** `CasaEngine/Framework/Application/` (root: `CasaEngineGame.cs`, `GameManager.cs`, `ComponentOrder.cs`, `GameplayExecutionPolicy.cs`, `EngineRuntimeContext.cs`, `GameSettings.cs`, `LoadTimeDiscard.cs`, `DefaultRuntimeViewBootstrapper.cs`, `IRuntimeViewBootstrapper.cs`, `ActiveCameraSearch.cs`, `VirtualResolutionRuntime.cs`, `WorldVirtualResolutionState.cs`, `DisplaySettings.cs`, `DisplaySettingsPersistence.cs`, `GraphicsSettings.cs`, `ScreenGameServices.cs`, `GameExtension.cs`, `*HotReloadMetrics.cs`), `CasaEngine/Framework/Application/Components/Physics/`, `CasaEngine/Framework/Application/Components/AudioSystemComponent.cs`, `CasaEngine/Framework/Configuration/`, `CasaEngine/Engine/Environment/EngineEnvironment.cs`, `CasaEngine/Engine/Plugins/`, `CasaEngine/Core/Logging/`, `CasaEngine.Launcher/Program.cs`, `CasaEngine.Editor/Runtime/HostedEditorGameAdapter.cs`
@@ -303,7 +303,7 @@ The catalog (`AssetInfos.json`) is loaded by `ProjectSettingsHelper.Load`. World
 
 ## Performance constraints
 
-- `CasaEngineGame.Update` allocates every frame: `Views.ToArray()` for the snapshot, `Select(...).Distinct().ToList()` for the worlds that have a UI, and, under external view management, a new `List<GameComponent>` filled with `Where`, `Cast` and `OrderBy`. `CasaEngineGame.Draw` builds `Components.Where(...).Cast<IDrawable>().OrderBy(...).ToList()` every frame. This breaks the hot-path rule of `AGENTS.md` section 9.3 (no LINQ, no temporary lists) ([D4](../audits/retrodoc-review-application-and-game-loop.md)). The same repository keeps lists across frames elsewhere (`_viewsToRebind`, `_worldsToUpdate`).
+- `CasaEngineGame.Update` and `Draw` walk lists kept from one frame to the next: the snapshot of the views, the worlds that have a UI, and the updateables and drawables ordered by a stable insertion sort (`CollectUpdateables`, `CollectDrawables`), so equal orders keep the order of registration. After the first pass the ordering allocates nothing (test `GameComponentOrderTests`); the rest of the two methods was not measured.
 - What follows the rule: `RebindViewsOfInactiveCameras` reads a count when nothing is marked; `ActiveCameraSearch` allocates nothing; the virtual resolution is composed once per world load; `PhysicsSystemComponent` reuses `_worldsToUpdate`, though its `Contains` is linear and `GetOrCreateContext` is a dictionary lookup per world per frame.
 - `OnScreenResized` allocates a list per call; it runs on resizes, not per frame.
 - `Logs.Write*` takes a built string: interpolation at the call site costs even when the verbosity drops the level. `Update` and `Draw` record their cost in `DebugOverlay` through `Stopwatch.GetTimestamp`, in a `finally`.
