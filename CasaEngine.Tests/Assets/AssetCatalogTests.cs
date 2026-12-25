@@ -1,5 +1,6 @@
 using System.Text;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Tests.Serialization;
 using Xunit;
 
 namespace CasaEngine.Tests.Assets;
@@ -281,6 +282,68 @@ public class AssetCatalogTests
         finally
         {
             CleanUp(catalogFilePath);
+        }
+    }
+
+    private const string DuplicatedId = "11111111-2222-3333-4444-555555555555";
+
+    [Fact]
+    public void Load_TwoEqualEntries_KeepOne_AndWarn()
+    {
+        WarningCapture.Start();
+        string entry = $$"""{ "id": "{{DuplicatedId}}", "name": "rock", "file_name": "rock.texture" }""";
+        string path = WriteCatalogFile($$"""{ "asset_infos": [ {{entry}}, {{entry}} ] }""");
+        try
+        {
+            AssetCatalog.Load(path);
+
+            Assert.Single(AssetCatalog.AssetInfos);
+            Assert.Single(WarningCapture.Containing(path));
+        }
+        finally
+        {
+            CleanUp(path);
+        }
+    }
+
+    [Fact]
+    public void Load_AnIdSharedByTwoAssets_IsRefusedWithTheFileAndBothNames()
+    {
+        string path = WriteCatalogFile($$"""
+            { "asset_infos": [
+                { "id": "{{DuplicatedId}}", "name": "rock", "file_name": "rock.texture" },
+                { "id": "{{DuplicatedId}}", "name": "tree", "file_name": "tree.texture" } ] }
+            """);
+        try
+        {
+            var exception = Assert.Throws<InvalidDataException>(() => AssetCatalog.Load(path));
+
+            Assert.Contains(path, exception.Message);
+            Assert.Contains("rock", exception.Message);
+            Assert.Contains("tree", exception.Message);
+        }
+        finally
+        {
+            CleanUp(path);
+        }
+    }
+
+    [Theory]
+    [InlineData("""{ "asset_infos": {} }""")]
+    [InlineData("""{ "asset_infos": "none" }""")]
+    public void Load_AssetInfosThatIsNotAList_IsRefusedWithTheFile(string content)
+    {
+        string path = WriteCatalogFile(content);
+        try
+        {
+            var exception = Assert.Throws<InvalidDataException>(() => AssetCatalog.Load(path));
+
+            Assert.Contains(path, exception.Message);
+            Assert.Contains("asset_infos", exception.Message);
+        }
+        finally
+        {
+            CleanUp(path);
         }
     }
 

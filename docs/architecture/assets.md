@@ -195,8 +195,9 @@ Defects of [the review](../audits/retrodoc-review-assets.md) in this flow:
 |---|---|---|
 | Catalog root is not an object | `InvalidDataException` naming the file | `AssetCatalog.ParseAssetInfos` |
 | Entry without `id` | `InvalidDataException` naming the file | `AssetCatalog.ReadAssetInfo` |
-| Duplicate id, unreadable id | Dictionary `ArgumentException`, `FormatException`; no file name; the entries already read stay, `IsLoaded` is false (**D3**) | `AssetCatalog.AddEntry`, `ReadAssetInfo` |
-| `asset_infos` not an array | Empty catalog, no message (**D3**) | `ParseAssetInfos` |
+| Id shared by two different assets | `InvalidDataException` with the file and both assets; two equal entries give one, with a warning. The entries already read stay, `IsLoaded` is false | `AssetCatalog.AddReadEntry` |
+| Unreadable id | `FormatException`, no file name (**D3**) | `ReadAssetInfo` |
+| `asset_infos` not a list | `InvalidDataException` with the file | `ParseAssetInfos` |
 | No loader, no catalog entry | `InvalidOperationException` with the type or id | `AssetContentManager.LoadNew` |
 | Loader returns `null` | `InvalidOperationException` with the full path | `LoadNew` |
 | `AssetLoader<T>` fails to read | The exception is logged as `Can't load asset <path>` with the cause and `null` is returned | `AssetLoader<T>.LoadAsset` |
