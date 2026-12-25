@@ -225,8 +225,9 @@ internal sealed class ParticleSceneThumbnailRenderer : IAssetThumbnailRenderer
                 new Point(renderTarget.Width, renderTarget.Height),
                 true));
         }
-        catch
+        catch (Exception exception)
         {
+            ContentBrowserWarnings.WarnOnce(_activeRequest.Path, "Cannot render the thumbnail of", exception);
             _completedResults.Enqueue(new AssetThumbnailRenderResult(_activeRequest.RequestId, _activeRequest.Path, null, null, false));
         }
         finally
@@ -338,7 +339,7 @@ internal sealed class ParticleSceneThumbnailRenderer : IAssetThumbnailRenderer
         }
         catch (Exception exception)
         {
-            Logs.WriteWarning($"No thumbnail for the particle effect '{path}': {exception.Message}");
+            ContentBrowserWarnings.WarnOnce(path, "Cannot read the particle effect", exception);
             return null;
         }
     }

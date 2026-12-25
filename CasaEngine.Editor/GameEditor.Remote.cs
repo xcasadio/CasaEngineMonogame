@@ -331,8 +331,12 @@ public partial class GameEditor
 
         public bool CreateWorld(string worldName, string fileName, out string error)
         {
+            string fullPath = Path.Combine(EngineEnvironment.ProjectPath, fileName);
+            bool reserved = false;
             try
             {
+                EditorRemoteAssetCreation.Reserve(fullPath);
+                reserved = true;
                 var world = new World
                 {
                     Name = worldName,
@@ -346,6 +350,12 @@ public partial class GameEditor
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
+                // Only the file this creation reserved: one that was already there is not its own.
+                if (reserved)
+                {
+                    File.Delete(fullPath);
+                }
+
                 error = $"'{fileName}' could not be written: {ex.Message}";
                 return false;
             }
@@ -626,7 +636,8 @@ public partial class GameEditor
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                EditorAssetCatalogService.Remove(particleAsset.Id);
+                // In memory only: nothing was saved, and the save that failed would fail again.
+                EditorAssetCatalogService.TryRemoveEntry(particleAsset.Id, out _);
                 File.Delete(file.FullPath);
                 error = $"'{file.RelativeFile}' could not be written: {ex.Message}";
                 return false;
@@ -697,7 +708,8 @@ public partial class GameEditor
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                EditorAssetCatalogService.Remove(soundAsset.Id);
+                // In memory only: nothing was saved, and the save that failed would fail again.
+                EditorAssetCatalogService.TryRemoveEntry(soundAsset.Id, out _);
                 File.Delete(file.FullPath);
                 error = $"'{file.RelativeFile}' could not be written: {ex.Message}";
                 return false;

@@ -111,7 +111,7 @@ public static class EditorAssetImportService
         ApplyMaterialImports(model, result.Materials, importedTextureAssets, destinationFilePath, options.MaterialTemplate, ownMaterialIds);
 
         string staticModelDirectory = Path.GetDirectoryName(staticModelFullPath)!;
-        Directory.CreateDirectory(staticModelDirectory);
+        EditorCreatedPaths.CreateDirectory(staticModelDirectory);
         SaveImportedDocument(
             staticModelDirectory,
             Path.GetFileName(staticModelFullPath),
@@ -176,7 +176,7 @@ public static class EditorAssetImportService
     {
         var mapBaseName = Path.GetFileNameWithoutExtension(destinationFilePath);
         var importedAssetsDirectory = Path.GetDirectoryName(destinationFilePath)!;
-        Directory.CreateDirectory(importedAssetsDirectory);
+        EditorCreatedPaths.CreateDirectory(importedAssetsDirectory);
 
         var importedTexturesBySourcePath = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
         var usedTextureFileNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -544,8 +544,8 @@ public static class EditorAssetImportService
         if (convertedGlbPath != null)
         {
             geometryFullPath = Path.ChangeExtension(destinationFilePath, ".glb");
-            Directory.CreateDirectory(Path.GetDirectoryName(geometryFullPath)!);
-            File.Copy(convertedGlbPath, geometryFullPath, overwrite: true);
+            EditorCreatedPaths.CreateDirectory(Path.GetDirectoryName(geometryFullPath)!);
+            EditorCreatedPaths.Write(geometryFullPath, () => File.Copy(convertedGlbPath, geometryFullPath, overwrite: true));
             EnsureFileAssetRegistered(geometryFullPath);
         }
 
@@ -555,7 +555,7 @@ public static class EditorAssetImportService
 
         Guid skeletonAssetId = Guid.Empty;
         string animationDirectory = Path.GetDirectoryName(destinationFilePath)!;
-        Directory.CreateDirectory(animationDirectory);
+        EditorCreatedPaths.CreateDirectory(animationDirectory);
         var usedAnimationFileNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         if (riggedModel.SkeletonDefinition != null)
@@ -620,7 +620,7 @@ public static class EditorAssetImportService
             skinnedMeshAsset.AnimationClipAssetIds.Add(clipAssetIds[clipIndex]);
         }
 
-        Directory.CreateDirectory(Path.GetDirectoryName(modelFullPath)!);
+        EditorCreatedPaths.CreateDirectory(Path.GetDirectoryName(modelFullPath)!);
         var skinnedMeshDocument = SerializeAsset(skinnedMeshAsset, modelAssetInfo.Id, modelAssetInfo.Name);
         EditorAssetWriterService.SaveDocument(modelRelativePath, skinnedMeshDocument);
     }
@@ -647,7 +647,7 @@ public static class EditorAssetImportService
     {
         string modelBaseName = Path.GetFileNameWithoutExtension(destinationSourceFilePath);
         string texturesDirectory = Path.GetDirectoryName(destinationSourceFilePath)!;
-        Directory.CreateDirectory(texturesDirectory);
+        EditorCreatedPaths.CreateDirectory(texturesDirectory);
 
         var importedTexturesBySourcePath = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
         var importedCubeTexturesBySourcePath = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
@@ -778,7 +778,7 @@ public static class EditorAssetImportService
     {
         string modelBaseName = Path.GetFileNameWithoutExtension(destinationSourceFilePath);
         string materialsDirectory = Path.GetDirectoryName(destinationSourceFilePath)!;
-        Directory.CreateDirectory(materialsDirectory);
+        EditorCreatedPaths.CreateDirectory(materialsDirectory);
 
         var materialAssetIdsByMaterialIndex = new Dictionary<int, Guid>();
         var usedMaterialFileNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -1012,11 +1012,12 @@ public static class EditorAssetImportService
         {
             // Content mode: the returned bytes are the source of truth, always written (an existing file is overwritten),
             // even when the logical image path is the destination path.
-            File.WriteAllBytes(copiedTextureFullPath, imageBytes);
+            EditorCreatedPaths.Write(copiedTextureFullPath, () => File.WriteAllBytes(copiedTextureFullPath, imageBytes));
         }
         else if (!IsSameFullPath(sourceTexturePath, copiedTextureFullPath))
         {
-            File.Copy(sourceTexturePath, copiedTextureFullPath, !avoidExistingDestinationFileCollisions);
+            EditorCreatedPaths.Write(copiedTextureFullPath,
+                () => File.Copy(sourceTexturePath, copiedTextureFullPath, !avoidExistingDestinationFileCollisions));
         }
 
         string copiedTextureRelativePath = GetRelativeProjectPath(copiedTextureFullPath);
@@ -1075,7 +1076,8 @@ public static class EditorAssetImportService
         string copiedTextureFullPath = Path.Combine(texturesDirectory, copiedTextureFileName);
         if (!IsSameFullPath(sourceTexturePath, copiedTextureFullPath))
         {
-            File.Copy(sourceTexturePath, copiedTextureFullPath, !avoidExistingDestinationFileCollisions);
+            EditorCreatedPaths.Write(copiedTextureFullPath,
+                () => File.Copy(sourceTexturePath, copiedTextureFullPath, !avoidExistingDestinationFileCollisions));
         }
 
         string copiedTextureRelativePath = GetRelativeProjectPath(copiedTextureFullPath);

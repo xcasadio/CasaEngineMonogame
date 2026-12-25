@@ -227,7 +227,7 @@ public class LogsPanel
     private MGContextMenu BuildLogEntryContextMenu(LogEntry entry)
     {
         var menu = new MGContextMenu(_window);
-        menu.AddButton("Copy line", _ => CopyToClipboard(FormatClipboardEntry(entry)));
+        menu.AddButton("Copy line", _ => EditorClipboard.Copy(FormatClipboardEntry(entry)));
         return menu;
     }
 
@@ -324,7 +324,7 @@ public class LogsPanel
             builder.Append(FormatClipboardEntry(_visibleEntries[i]));
         }
 
-        CopyToClipboard(builder.ToString());
+        EditorClipboard.Copy(builder.ToString());
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -373,18 +373,6 @@ public class LogsPanel
     private bool TryGetEntryAtPosition(Point screenPosition, out LogEntry entry)
     {
         return _listBox.TryGetItemAtPosition(screenPosition, out entry);
-    }
-
-    private static void CopyToClipboard(string text)
-    {
-        try
-        {
-            System.Windows.Forms.Clipboard.SetText(text);
-        }
-        catch
-        {
-            // clipboard access can fail in some environments; silently ignore
-        }
     }
 
     private bool PassesFilter(LogEntry entry) =>

@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Application.Components.Physics;
@@ -13,6 +14,9 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
     private BoundingBox _boundingBox;
     private bool _lock;
     private bool _disabledWhileRebuilding;
+
+    // A dynamic body without mass is reported once, whatever the number of times its bodies are built.
+    private bool _reportedNoMass;
 
     // True while bodies are wanted but the component has no size on an axis: Update builds them once it has one.
     private bool _awaitsSize;
@@ -378,7 +382,7 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
             int profileCount = _fixtureGroups.Count;
             _fixtureGroups.Clear();
             throw new InvalidOperationException(
-                $"A dynamic collision component must use a single collision profile, this one uses {profileCount} of them.");
+                $"Entity '{Owner?.Name}': the dynamic collision component '{Name}' must use a single collision profile, it uses {profileCount} of them.");
         }
 
         //A shape takes the size of the scale; a negative axis, of the component or of a parent, mirrors the poses of the
@@ -402,6 +406,12 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
             }
 
             _bodies.Add(CreateBody(group, bodyScale, ref worldMatrix));
+        }
+
+        if (PhysicsType == PhysicsType.Dynamic && PhysicsDefinition.Mass == 0f && !_reportedNoMass)
+        {
+            _reportedNoMass = true;
+            Logs.WriteWarning($"Entity '{Owner?.Name}': the dynamic collision component '{Name}' has no mass, so it does not move.");
         }
 
         if (_pendingDynamicVelocity != Vector3.Zero && DynamicBody is { } dynamicBody)
@@ -457,7 +467,8 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
             var fixture = fixtures[i];
             if (fixture.Shape == null)
             {
-                throw new InvalidOperationException($"Collider fixture {i} of this collision component has no shape.");
+                throw new InvalidOperationException(
+                    $"Entity '{Owner?.Name}': collider fixture {i} of the collision component '{Name}' has no shape.");
             }
 
             int profileId = string.IsNullOrEmpty(fixture.ProfileName)
@@ -547,7 +558,13 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
     public override void Load(JObject element)
     {
         base.Load(element);
-        PhysicsDefinition.Load((JObject)element["physics_definition"]);
+
+        if (element["physics_definition"] is not JObject definition)
+        {
+            throw new InvalidDataException($"Collision component '{Name}' has no 'physics_definition'.");
+        }
+
+        PhysicsDefinition.Load(definition);
     }
 
     protected void ReCreatePhysicsObject()

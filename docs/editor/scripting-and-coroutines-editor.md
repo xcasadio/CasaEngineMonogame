@@ -1,7 +1,7 @@
 # Scripts editor
 
 > **Status:** Implemented
-> **Verified against:** `82f80707d`
+> **Verified against:** `82f80707d`; the errors of a project creation against `e249e3dc2 + this change`
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** How the editor handles the gameplay scripts of a project: the C# gameplay project that New Project generates, the File > Build Scripts command and the rebuild that Play runs, what happens to the open world when the scripts are reloaded, and the Script row of the Inspector that assigns a script to a world or an entity.
 > **Code:** `CasaEngine.Editor/GameEditor.cs` (`BuildMenuBar`, `RebuildScriptsNow`, `EnsureScriptsUpToDateForPlay`, `PrepareWorldsForScriptReload`, `StartPlayMode`), `CasaEngine.Editor/Controls/EntityDetailsPanel.cs`, `CasaEngine.Editor/Inspector/ScriptValueEditor.cs`, `CasaEngine.Editor/ProjectLauncher/ProjectLauncherWindow.cs`, `CasaEngine.EditorServices/Scripting/` (`EditorScriptBuildService`, `EditorScriptReloadCoordinator`, `EditorScriptAssemblyService`, `ScriptBuildResult`), `CasaEngine.EditorServices/Scaffolding/EditorGameplayProjectScaffolder.cs`, `CasaEngine.EditorServices/EditorProjectAuthoringService.cs`
@@ -115,7 +115,7 @@ Steps 1 to 4 were checked in the code. In the running editor, only the opening o
 - The generated `GamePlugin.cs` and `CasaEngine.EnginePath.props` carry a French comment, and the generated C# project a French error message (`CasaEnginePath est introuvable : ...`) (D9). See [the review](../audits/retrodoc-review-scripting-and-coroutines.md).
 - The engine folder is written in `CasaEngine.EnginePath.props` without XML escaping: an installation path that contains `&` produces a file that is not valid XML (D10; the effect on the build was not checked). See [the review](../audits/retrodoc-review-scripting-and-coroutines.md).
 - The test that decides if the scripts are out of date looks only at the date of the `.csproj` and of the `.cs` files under its folder: a deleted or renamed `.cs` file, or a change in a project that the C# project references (the engine, for the RPGDemo project), does not trigger a rebuild at Play (D11). See [the review](../audits/retrodoc-review-scripting-and-coroutines.md).
-- Outside the Debug configuration (`#if !DEBUG`), `CreateProject` swallows every other exception with an empty `catch` (the first build has its own `catch`, which logs a warning): the message `Failed to create project:` of `GameEditor` is never reached, the launcher is already closed and nothing is logged (D13). Which configuration the shipped editor uses was not established. See [the review](../audits/retrodoc-review-scripting-and-coroutines.md).
+- A project that cannot be created shows the message `Failed to create project:` with the cause and reopens the launcher, in every configuration. A failed first build only logs a warning.
 - Only the C# file `Scripts/SampleProxy.cs` is generated (besides `GamePlugin.cs`). There is no command in the editor to create another script class, and no command to open the C# project in an IDE.
 - `File` > `Build Scripts` is listed even when the project has no gameplay C# project; it only logs the warning above.
 - The projects of `Projects/` build their scripts from sources of the repository that need the engine projects (`ProjectReference`), so a copy of such a sample made outside the repository cannot run Build Scripts: no sample copy could be used to run the command in this verification, and the build itself is exercised only by the tests.

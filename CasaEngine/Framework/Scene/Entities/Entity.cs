@@ -1593,7 +1593,7 @@ public class Entity : ObjectBase
         GameplayProxyClassName = element.ReadOptionalText("script_class_name", owner, string.Empty);
         _gameplayProxyState = element["script"] as JObject;
 
-        // The components read their own keys and name the entity in their warnings.
+        // The components read their own keys and name the entity in their warnings; their errors get it here.
         string? previousLoadingEntity = LoadingEntity;
         LoadingEntity = Name;
         try
@@ -1614,6 +1614,10 @@ public class Entity : ObjectBase
                 //_components.Add(entityComponent);
                 AddComponent(entityComponent);
             }
+        }
+        catch (InvalidDataException exception)
+        {
+            throw new InvalidDataException($"Entity '{Name}': {exception.Message}", exception);
         }
         finally
         {

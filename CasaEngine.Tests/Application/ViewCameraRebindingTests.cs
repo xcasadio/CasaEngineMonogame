@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using CasaEngine.Framework.Assets;
 using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices;
 using CasaEngine.Framework.Application;
@@ -412,11 +413,22 @@ public class ViewCameraRebindingTests
         var (_, firstCamera) = rig.AddCamera("First");
         rig.AddCamera("Second");
         var view = rig.Install(firstCamera);
-        rig.Manager.SetWorldToLoad(@"Maps\No Such World\No Such World.world");
+        const string unloadableWorld = @"Maps\No Such World\Unloadable.world";
+        var unloadableId = Guid.NewGuid();
+        AssetCatalog.AddInternal(unloadableId, "unloadable", unloadableWorld);
+        rig.Manager.WorldSourceOverride = _ => throw new InvalidOperationException("no world");
+        rig.Manager.SetWorldToLoad(unloadableWorld);
         rig.DetachTheGameFromTheWorld();
 
-        // The manager clears the current world, then fails on the unknown file: the clearing is what is under test.
-        Assert.Throws<InvalidOperationException>(() => rig.Manager.UpdateWorld(new GameTime()));
+        // The manager clears the current world, then fails to load the other one: the clearing is what is under test.
+        try
+        {
+            Assert.Throws<InvalidOperationException>(() => rig.Manager.UpdateWorld(new GameTime()));
+        }
+        finally
+        {
+            AssetCatalog.RemoveInternal(unloadableId, out _);
+        }
         rig.Manager.RebindViewsOfInactiveCameras();
 
         Assert.Empty(rig.World.Entities);

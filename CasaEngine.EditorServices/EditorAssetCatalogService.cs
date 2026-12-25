@@ -33,6 +33,28 @@ public static class EditorAssetCatalogService
         AssetAdded?.Invoke(null, assetInfo);
     }
 
+    /// <summary>
+    /// Adds the entry of a new asset and saves the catalog. When the save fails (AssetInfos.json held by another program,
+    /// for one) the entry is removed again and the exception goes to the caller.
+    /// </summary>
+    public static void AddAndSave(ObjectBase objectBase)
+    {
+        Add(objectBase);
+        try
+        {
+            Save();
+        }
+        catch
+        {
+            if (AssetCatalog.RemoveInternal(objectBase.Id, out var assetInfo))
+            {
+                AssetRemoved?.Invoke(null, assetInfo!);
+            }
+
+            throw;
+        }
+    }
+
     public static bool TryRemoveEntry(Guid id, out AssetInfo? assetInfo)
         => AssetCatalog.RemoveInternal(id, out assetInfo);
 

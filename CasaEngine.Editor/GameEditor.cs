@@ -498,6 +498,7 @@ public partial class GameEditor : Game, IObservableUpdate
         Logs.AddLogger(_loggerEditor);
         Logs.AddLogger(new DebugLogger());
         Logs.Verbosity = LogVerbosity.Trace;
+        ReportStartOptionErrors();
 
         ApplyEditorTheme();
 
@@ -2778,17 +2779,7 @@ public partial class GameEditor : Game, IObservableUpdate
         var document = _activeScreenPreviewPanel.CurrentDocument;
         if (document == null) return;
 
-        UIScreenDocument parsedDoc;
-        try
-        {
-            parsedDoc = new UIScreenXamlParser().Parse(_nodeClipboard);
-        }
-        catch
-        {
-            return; // invalid clipboard content
-        }
-
-        if (parsedDoc.Root == null) return;
+        if (!EditorClipboard.TryReadScreenNode(_nodeClipboard, out var parsedDoc)) return;
         var pasteNode = parsedDoc.Root.DeepClone();
         var cmd = new PasteNodeCommand(document, pasteNode, _screenSelection.SelectedNodeId, _nodeClipboardAttachments);
         if (!TryGetActiveScreenCommandStack(out var commandStack))
@@ -3171,7 +3162,8 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private void ShowProjectLauncher()
     {
-        var launcher = new ProjectLauncherWindow(_mainWindow, QueueProjectOpen, QueueProjectCreate, _messageBoxes);
+        var launcher = new ProjectLauncherWindow(_mainWindow, QueueProjectOpen, QueueProjectCreate, _messageBoxes,
+            Path.GetDirectoryName(_editorRuntime.Preferences.FilePath));
         launcher.Show();
     }
 
@@ -5424,8 +5416,7 @@ public partial class GameEditor : Game, IObservableUpdate
             if (AssetCatalog.GetByFileName(relativePath) == null
                 && AssetCatalog.GetByFileName(relativePath.Replace(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)) == null)
             {
-                EditorAssetCatalogService.Add(soundAsset);
-                EditorAssetCatalogService.Save();
+                EditorAssetCatalogService.AddAndSave(soundAsset);
                 addedToCatalog = true;
             }
 
@@ -5527,8 +5518,7 @@ public partial class GameEditor : Game, IObservableUpdate
             if (AssetCatalog.GetByFileName(relativePath) == null
                 && AssetCatalog.GetByFileName(relativePath.Replace(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)) == null)
             {
-                EditorAssetCatalogService.Add(mixerAsset);
-                EditorAssetCatalogService.Save();
+                EditorAssetCatalogService.AddAndSave(mixerAsset);
                 addedToCatalog = true;
             }
 
@@ -5635,8 +5625,7 @@ public partial class GameEditor : Game, IObservableUpdate
             if (AssetCatalog.GetByFileName(relativePath) == null
                 && AssetCatalog.GetByFileName(relativePath.Replace(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)) == null)
             {
-                EditorAssetCatalogService.Add(particleAsset);
-                EditorAssetCatalogService.Save();
+                EditorAssetCatalogService.AddAndSave(particleAsset);
                 addedToCatalog = true;
             }
 
@@ -6898,8 +6887,9 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private bool TryOpenEntityAsset(string fullPath)
     {
-        if (!EntityAssetEditorPanel.TryLoadAsset(fullPath, out var entityAsset))
+        if (!EntityAssetEditorPanel.TryLoadAsset(fullPath, out var entityAsset, out string loadError))
         {
+            Logs.WriteWarning(loadError);
             return false;
         }
 
@@ -8056,12 +8046,13 @@ public partial class GameEditor : Game, IObservableUpdate
     private string DecorateDirtyTitle(EditorHistoryContext context, string title)
         => _editorDirtyState.IsDirty(context) ? $"{title} *" : title;
 
-    private static bool TryLoadUIScreenAsset(string fullPath, out UIScreenAsset screenAsset)
+    internal static bool TryLoadUIScreenAsset(string fullPath, out UIScreenAsset screenAsset)
     {
         screenAsset = new UIScreenAsset();
 
         if (!File.Exists(fullPath))
         {
+            Logs.WriteWarning($"'{fullPath}' does not exist.");
             return false;
         }
 
@@ -8070,6 +8061,7 @@ public partial class GameEditor : Game, IObservableUpdate
             var document = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(fullPath));
             if (document["source_xaml_file"] == null)
             {
+                Logs.WriteWarning($"'{fullPath}' is not a UI screen: it has no 'source_xaml_file'.");
                 return false;
             }
 
@@ -8087,8 +8079,9 @@ public partial class GameEditor : Game, IObservableUpdate
 
             return true;
         }
-        catch
+        catch (Exception exception)
         {
+            Logs.WriteWarning($"'{fullPath}' could not be loaded: {exception.Message}");
             return false;
         }
     }
@@ -9608,6 +9601,20 @@ public partial class GameEditor : Game, IObservableUpdate
     }
 
     private void ReportAutomationFailure(string message) => ReportAutomationStep(false, message);
+
+    // An automation run that was asked something the editor cannot read has not done it, hence the exit code 1.
+    private void ReportStartOptionErrors()
+    {
+        bool fails = EditorAutomationOutcome.StartFailed(_automationOptions);
+        foreach (var error in _automationOptions.Errors)
+        {
+            Logs.WriteWarning(error);
+            if (fails)
+            {
+                ReportAutomationFailure($"[Automation] {error}");
+            }
+        }
+    }
 
     /// <summary>
     /// The steps the options of the run ask for. A step is done once it was applied, or refused and then already reported.
@@ -12786,34 +12793,9 @@ public partial class GameEditor : Game, IObservableUpdate
 
         if (dialog.ShowDialog() != true) return;
 
-        // Render the preview surface to a RenderTarget2D, then save
-        try
-        {
-            var surfaceBounds = panel.PreviewSurfaceBounds;
-            if (surfaceBounds == null) return;
+        if (panel.PreviewFrame is not { } frame) return;
 
-            int w = Math.Max(1, surfaceBounds.Value.Width);
-            int h = Math.Max(1, surfaceBounds.Value.Height);
-
-            using var rt = new RenderTarget2D(GraphicsDevice, w, h,
-                false, SurfaceFormat.Color, DepthFormat.None);
-
-            var prevTargets = GraphicsDevice.GetRenderTargets();
-            GraphicsDevice.SetRenderTarget(rt);
-            GraphicsDevice.Clear(Color.Transparent);
-
-            // Re-run the MGUI desktop draw so the preview paints onto our target
-            _desktop?.Draw();
-
-            GraphicsDevice.SetRenderTargets(prevTargets);
-
-            using var fs = File.OpenWrite(dialog.FileName);
-            rt.SaveAsPng(fs, w, h);
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"[ExportPNG] {ex.Message}");
-        }
+        UIScreenPngExport.Export(GraphicsDevice, () => _desktop?.Draw(), frame.Size, frame.Visible, dialog.FileName);
     }
 
     private static bool IsShortcutJustPressed(KeyboardState current, KeyboardState previous, Keys key)

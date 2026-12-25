@@ -8,11 +8,11 @@ Les voies A à G sont parallélisables : aucun fichier commun, sauf `tasks.md`, 
 
 ## 1. Voie A : application et ouverture
 
-- [ ] ⏳ 1.1 S01-D5, erreur pendant le dessin (M). Test : `GameplayExecutionPolicyTests`, l'option n'est allumée que pour le Play ; un composant qui lève à chaque dessin : hors Play, une seule erreur au journal après dix images ; en Play, l'exception sort et les portées de rendu sont fermées. Docs : `docs/engine/application-and-game-loop.md`, `docs/architecture/application-and-game-loop.md`, `docs/editor/play-in-editor.md`, `docs/architecture/play-in-editor-guide.md`, ADR et index. Contrôle manuel : un script qui lève dans `Draw` arrête le Play. Commit : `fix(application): stop play on a draw error and log it once elsewhere`
-- [ ] ⏳ 1.2 S01-D3, monde introuvable (S). Test : `GameManagerWorldLoadTests`, nom inconnu : exception avec le nom, monde courant non vidé, plus de nom en attente, mise à jour suivante sans erreur. Docs : `docs/engine/application-and-game-loop.md`, `docs/architecture/application-and-game-loop.md`. Commit : `fix(application): keep the current world when the requested one is unknown`
-- [ ] ⏳ 1.3 S02-D6, entité illisible (S). Test : `EntityAssetEditorPanel.TryLoadAsset`, marques de conflit git, puis bloc de composants absent : `false`, fichier et cause. Docs : `docs/editor/world-and-entities-editor.md`. Commit : `fix(editor): say why an entity does not open`
-- [ ] ⏳ 1.4 S01-D4, listes de chaque image (S). Test : ordre de composants de même `DrawOrder` inchangé ; `AllocationWindow` sur le tri : zéro après le premier passage. Docs : `docs/architecture/application-and-game-loop.md`. Commit : `perf(application): reuse the lists of the update and draw loops`
-- [ ] ⏳ 1.5 S01-D2, monde donné par objet (S). Pas de test : documentation seule. Docs : commentaire de `GameManager.ResumeWorld`, note datée dans ADR-0293, `docs/engine/application-and-game-loop.md`. Commit : `docs(application): state that SetWorldToLoad(World) is immediate`
+- [ ] 🧪 1.1 S01-D5, erreur pendant le dessin (M). Test : `GameplayExecutionPolicyTests`, l'option n'est allumée que pour le Play ; un composant qui lève à chaque dessin : hors Play, une seule erreur au journal après dix images ; en Play, l'exception sort et les portées de rendu sont fermées. Docs : `docs/engine/application-and-game-loop.md`, `docs/architecture/application-and-game-loop.md`, `docs/editor/play-in-editor.md`, `docs/architecture/play-in-editor-guide.md`, ADR et index. Contrôle manuel : un script qui lève dans `Draw` arrête le Play. Commit : `fix(application): stop play on a draw error and log it once elsewhere`
+- [x] ✅ 1.2 S01-D3, monde introuvable (S). Test : `GameManagerWorldLoadTests`, nom inconnu : exception avec le nom, monde courant non vidé, plus de nom en attente, mise à jour suivante sans erreur. Docs : `docs/engine/application-and-game-loop.md`, `docs/architecture/application-and-game-loop.md`. Commit : `fix(application): keep the current world when the requested one is unknown`
+- [x] ✅ 1.3 S02-D6, entité illisible (S). Test : `EntityAssetEditorPanel.TryLoadAsset`, marques de conflit git, puis bloc de composants absent : `false`, fichier et cause. Docs : `docs/editor/world-and-entities-editor.md`. Commit : `fix(editor): say why an entity does not open`
+- [x] ✅ 1.4 S01-D4, listes de chaque image (S). Test : ordre de composants de même `DrawOrder` inchangé ; `AllocationWindow` sur le tri : zéro après le premier passage. Docs : `docs/architecture/application-and-game-loop.md`. Commit : `perf(application): reuse the lists of the update and draw loops`
+- [x] ✅ 1.5 S01-D2, monde donné par objet (S). Pas de test : documentation seule. Docs : commentaire de `GameManager.ResumeWorld`, note datée dans ADR-0293, `docs/engine/application-and-game-loop.md`. Commit : `docs(application): state that SetWorldToLoad(World) is immediate`
 
 ## 2. Voie B : rendu
 
@@ -39,17 +39,17 @@ Les voies A à G sont parallélisables : aucun fichier commun, sauf `tasks.md`, 
 
 ## 5. Voie E : entrées
 
-- [ ] ⏳ 5.1 S04-D3 et S04-D4, clavier et souris pris par l'interface (M). Test : `PlayerInputTests`, manette branchée et clavier pris : la touche ne déclenche rien, le bouton de la manette oui ; clic sur l'interface, avec puis sans manette : l'action liée à la souris ne part pas ; clic hors de l'interface : elle part ; affichage plein écran non cliquable : elle part ; prise terminée, touche ou bouton tenu : pas de nouvel appui ; joueur sans vue attribuée : inchangé ; une recherche par lecture. Docs : `docs/engine/player-input.md`, `docs/engine/input.md`, `docs/architecture/input.md`. Commit : `fix(input): ignore the captured keyboard and mouse in the actions of a player`
-- [ ] ⏳ 5.2 S04-D5, fichier d'actions (S). Test : dans `Input`, touche inconnue et clé absente : le message nomme l'action, la clé et la valeur. Docs : `docs/engine/input.md`. Commit : `fix(input): name the action of a wrong binding`
+- [x] ✅ 5.1 S04-D3 et S04-D4, clavier et souris pris par l'interface (M). Test : `PlayerInputTests`, manette branchée et clavier pris : la touche ne déclenche rien, le bouton de la manette oui ; clic sur l'interface, avec puis sans manette : l'action liée à la souris ne part pas ; clic hors de l'interface : elle part ; affichage plein écran non cliquable : elle part ; prise terminée, touche ou bouton tenu : pas de nouvel appui ; joueur sans vue attribuée : inchangé ; une recherche par lecture. Docs : `docs/engine/player-input.md`, `docs/engine/input.md`, `docs/architecture/input.md`. Commit : `fix(input): ignore the captured keyboard and mouse in the actions of a player`
+- [x] ✅ 5.2 S04-D5, fichier d'actions (S). Test : dans `Input`, touche inconnue et clé absente : le message nomme l'action, la clé et la valeur. Docs : `docs/engine/input.md`. Commit : `fix(input): name the action of a wrong binding`
 
 ## 6. Voie F : physique
 
-- [ ] ⏳ 6.1 S05-D2, Dynamic sans masse (S). Test : dans `Physics`, corps immobile comme avant et un avertissement avec l'entité ; dans `Editor`, passage à Dynamic : masse 1, une annulation rend les deux valeurs, une masse déjà donnée ne change pas. Docs : `docs/engine/physics-and-collision.md`, `docs/architecture/physics-and-collision.md`. Commit : `fix(physics): warn about a dynamic body without mass`
-- [ ] ⏳ 6.2 S05-D3, erreurs nommées (S). Test : deux profils, forme absente, bloc `physics_definition` absent : message avec l'entité et le composant. Docs : les mêmes. Commit : `fix(physics): name the entity of a wrong collision component`
+- [x] ✅ 6.1 S05-D2, Dynamic sans masse (S). Test : dans `Physics`, corps immobile comme avant et un avertissement avec l'entité ; dans `Editor`, passage à Dynamic : masse 1, une annulation rend les deux valeurs, une masse déjà donnée ne change pas. Docs : `docs/engine/physics-and-collision.md`, `docs/architecture/physics-and-collision.md`. Commit : `fix(physics): warn about a dynamic body without mass`
+- [x] ✅ 6.2 S05-D3, erreurs nommées (S). Test : deux profils, forme absente, bloc `physics_definition` absent : message avec l'entité et le composant. Docs : les mêmes. Commit : `fix(physics): name the entity of a wrong collision component`
 
 ## 7. Voie G : création de projet
 
-- [ ] ⏳ 7.1 S07-D13, erreur avalée en Release (S). Test : `EditorProjectAuthoringServiceTests`, dossier impossible à créer : l'exception sort. Le défaut n'existe qu'en Release : lancer ce test avec `-c Release`, rouge avant. Docs : `docs/editor/scripting-and-coroutines-editor.md`, `docs/architecture/scripting-and-coroutines.md`. Commit : `fix(editor): show why a project cannot be created in release`
+- [x] ✅ 7.1 S07-D13, erreur avalée en Release (S). Test : `EditorProjectAuthoringServiceTests`, dossier impossible à créer : l'exception sort. Le défaut n'existe qu'en Release : lancer ce test avec `-c Release`, rouge avant. Docs : `docs/editor/scripting-and-coroutines-editor.md`, `docs/architecture/scripting-and-coroutines.md`. Commit : `fix(editor): show why a project cannot be created in release`
 
 ## 8. Validation finale unique
 
@@ -57,8 +57,9 @@ Les voies A à G sont parallélisables : aucun fichier commun, sauf `tasks.md`, 
 
 ## Points ouverts
 
+- 5.1, affichage plein écran non cliquable : **réponse A** (auteur, 2026-12-25) : tout élément sous la souris prend le clic ; un affichage décoratif porte `IsHitTestVisible="False"`, documenté dans `player-input.md` et `ui-screens.md`. Aucun jeu d'actions des démos et des samples ne lie la souris : aucun affichage à marquer.
 - Q1, clic pris par l'interface : **ignoré par les actions du jeu, comme le clavier** (auteur, 2026-12-25), dans 5.1.
 - Écartés S01-D6, S04-D2 et S02-D7 : confirmés par l'auteur le 2026-12-25.
-- Voie E : une branche du moteur non fusionnée change les mêmes fichiers (`design.md`, « Ordre avec les autres changements »). Regarder si elle est fusionnée avant de commencer 5.1.
+- Voie E : la branche `436f4d624`, non fusionnée au 2026-12-25, réécrit `PlayerInput.GetButtonState` (`ReadAction`) et change `InputMapping` : à la fusion, appliquer le filtre de 5.1 (`InputMapping.Read`) dans sa lecture, y compris pour les actions par joueur et les séquences.
 - Numéros des ADR de 1.1, 3.1 et 4.4 : à prendre au moment du commit, d'autres changements et une branche non fusionnée en réservent aussi.
 - Résolu (coordinateur, 2026-12-25) : `DefaultWorld.world`, sans `id` ni `name`, reçoit un identifiant neuf (absent du catalogue des démos), le nom `DefaultWorld` et `script_class_name: null`, au format des autres mondes ; son bloc `asset` est retiré. La règle « identifiant absent refusé » reste, testée. Seul fichier `.world` du dépôt sans identifiant.
