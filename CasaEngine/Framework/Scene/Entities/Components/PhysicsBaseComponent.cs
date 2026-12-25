@@ -12,6 +12,7 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
     protected IPhysicsWorld PhysicsWorld;
     private BoundingBox _boundingBox;
     private bool _lock;
+    private bool _disabledWhileRebuilding;
 
     // True while bodies are wanted but the component has no size on an axis: Update builds them once it has one.
     private bool _awaitsSize;
@@ -193,12 +194,15 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
             CreatePhysicsObject();
         }
 
-        // A parent mirrored in play: a static or kinetic body is built again with its fixtures on the side of the image. A
-        // dynamic one keeps its bodies, and with them its motion.
-        if (_bodies.Count > 0 && PhysicsType != PhysicsType.Dynamic
-            && _parentMirrorSigns != SpriteCollisionHelper.GetParentMirrorSigns(this))
+        if (_bodies.Count > 0 && PhysicsType != PhysicsType.Dynamic)
         {
-            ReCreatePhysicsObject();
+            FollowParentMirrors();
+
+            // Rebuilding ends the contacts, and a script told so may remove this component.
+            if (Owner?.World == null)
+            {
+                return;
+            }
         }
 
         if (!Owner.World.ExecutionPolicy.UpdatePhysicsComponents)
@@ -231,6 +235,36 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
                 WriteBodyPoseToParent(dynamicBody.WorldTransform);
             }
         }
+    }
+
+    // A parent mirrored in play: a static or kinetic body is built again with its fixtures on the side of the image. Where
+    // the mirror moves no fixture, the body and its contacts are kept and only turned. A dynamic body keeps its bodies, and
+    // with them its motion.
+    private void FollowParentMirrors()
+    {
+        var parentSigns = SpriteCollisionHelper.GetParentMirrorSigns(this);
+        if (parentSigns == _parentMirrorSigns)
+        {
+            return;
+        }
+
+        for (int groupIndex = 0; groupIndex < _fixtureGroups.Count; groupIndex++)
+        {
+            var fixtures = _fixtureGroups[groupIndex].Fixtures;
+            for (int i = 0; i < fixtures.Count; i++)
+            {
+                if (!fixtures[i].HasIdentityPose)
+                {
+                    ReCreatePhysicsObject();
+                    return;
+                }
+            }
+        }
+
+        // A sign is its own inverse: the mirror of the component's own scale stays in the product.
+        _bodyMirrorSigns *= _parentMirrorSigns * parentSigns;
+        _parentMirrorSigns = parentSigns;
+        ApplyPhysicsWorldTransform();
     }
 
     /// <summary>
@@ -269,7 +303,7 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
         var frame = SpriteCollisionHelper.GetMirroredFrame(Parent, out var signs);
         var local = SpriteCollisionHelper.Conjugate(parentTurn * Matrix.Transpose(frame), signs);
 
-        Parent.LocalOrientation = Quaternion.CreateFromRotationMatrix(local);
+        Parent.LocalOrientation = Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(local));
         Parent.Position += position - Position;
     }
 
@@ -312,6 +346,7 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
 
     public void DisablePhysics()
     {
+        _disabledWhileRebuilding = true;
         DestroyPhysicsObject();
     }
 
@@ -523,9 +558,15 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
         }
 
         _lock = true;
+        _disabledWhileRebuilding = false;
 
         DestroyPhysicsObject();
-        CreatePhysicsObject();
+
+        // A script told that a contact ended may have disabled the physics.
+        if (!_disabledWhileRebuilding)
+        {
+            CreatePhysicsObject();
+        }
 
         _lock = false;
     }

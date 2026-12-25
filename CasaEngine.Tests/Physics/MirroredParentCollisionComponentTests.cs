@@ -7,6 +7,7 @@ using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Framework.Physics;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scripting;
 using CasaEngine.Tests.Animation;
 using CasaEngine.Tests.Application;
 using Microsoft.Xna.Framework;
@@ -277,6 +278,152 @@ public sealed class MirroredParentCollisionComponentTests
         }
 
         Assert.Equal(0L, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    // Turns about three axes: the write-back reads a quaternion from a matrix at each rebuild, and its error must not grow.
+    [Theory]
+    [InlineData(-1f, 1f, 1f)]
+    [InlineData(1f, -1f, 1f)]
+    [InlineData(-3f, 1f, 1f)]
+    [InlineData(-1f, 2f, 0.5f)]
+    [InlineData(2f, 2f, 2f)]
+    public void ADynamicBodyTurnedIn3D_RebuiltFortyTimes_DoesNotTurnItsEntity(float x, float y, float z)
+    {
+        var random = new Random(20261225);
+        Quaternion Turn() => Quaternion.CreateFromYawPitchRoll(Angle(), Angle(), Angle());
+        float Angle() => (float)(random.NextDouble() * MathHelper.TwoPi - MathHelper.Pi);
+
+        for (var draw = 0; draw < 40; draw++)
+        {
+            using var rig = new Rig();
+            var placed = Enter(rig, PhysicsType.Dynamic, new Vector3(x, y, z), 0f);
+            placed.Component.Owner.IsEnabled = false;
+            placed.Parent.RootComponent!.LocalOrientation = Turn();
+            placed.Component.LocalOrientation = Turn();
+            var authored = Turn();
+            placed.Root.LocalOrientation = authored;
+
+            for (var i = 0; i < 50; i++)
+            {
+                placed.Component.Owner.IsEnabled = false;
+                rig.World.Update(Step);
+                placed.Component.Owner.IsEnabled = true;
+                rig.World.Update(Step);
+            }
+
+            var turn = placed.Root.LocalOrientation;
+            var dot = MathF.Min(1f, MathF.Abs(Quaternion.Dot(authored, Quaternion.Normalize(turn))));
+            var degrees = MathHelper.ToDegrees(2f * MathF.Acos(dot));
+            Assert.True(degrees < 0.2f && MathF.Abs(turn.Length() - 1f) < 1e-5f,
+                $"Draw {draw}: turned by {degrees} degrees, length {turn.Length()}.");
+        }
+    }
+
+    private sealed class HitScript : GameplayProxy
+    {
+        public int Hits;
+        public int HitsEnded;
+        public Action Ended = () => { };
+
+        public override void InitializeWithWorld(World world) { }
+        public override void Update(float elapsedTime) { }
+        public override void Draw() { }
+        public override void OnHit(Collision collision) => Hits++;
+
+        public override void OnHitEnded(Collision collision)
+        {
+            HitsEnded++;
+            Ended();
+        }
+
+        public override void OnBeginPlay(World world) { }
+        public override void OnEndPlay(World world) { }
+        public override IGameplayProxy Clone() => throw new NotSupportedException();
+    }
+
+    // A kinetic component under a mirroring-capable parent, touching another one; its entity records the contacts.
+    private static (Placed Placed, HitScript Script) EnterTouching(Rig rig, Vector3 fixturePosition)
+    {
+        var placed = Enter(rig, PhysicsType.Kinetic, Vector3.One, 0f, turn: 0f);
+        placed.Component.DisablePhysics();
+        placed.Component.Fixtures[0] = new ColliderFixture(new Box { Size = new Vector3(8f, 8f, 8f) })
+        {
+            LocalPosition = fixturePosition,
+        };
+        placed.Component.Owner.IsEnabled = false;
+        rig.World.Update(Step);
+        placed.Component.Owner.IsEnabled = true;
+        var script = new HitScript();
+        typeof(Entity).GetProperty(nameof(Entity.GameplayProxy))!.SetValue(placed.Component.Owner, script);
+
+        var other = new CollisionComponent { LocalPosition = new Vector3(3f, 2f, 0f) };
+        other.Fixtures.Add(new ColliderFixture(new Box { Size = new Vector3(30f, 8f, 8f) }));
+        other.PhysicsDefinition.PhysicsType = PhysicsType.Kinetic;
+        rig.World.AddEntity(new Entity { Name = "other", RootComponent = other });
+        for (var i = 0; i < 3; i++)
+        {
+            rig.World.Update(Step);
+            rig.Physics.Update(Step);
+        }
+
+        Assert.Equal(1, script.Hits);
+        return (placed, script);
+    }
+
+    private static void Flip(Rig rig, Placed placed, float x)
+    {
+        placed.Parent.RootComponent!.LocalScale = new Vector3(x, 1f, 1f);
+        rig.World.Update(Step);
+        rig.Physics.Update(Step);
+    }
+
+    [Fact]
+    public void AMirrorThatMovesNoFixture_KeepsTheBodyAndItsContacts()
+    {
+        using var rig = new Rig();
+        var (placed, script) = EnterTouching(rig, Vector3.Zero);
+        var body = placed.Component.Bodies[0];
+
+        for (var i = 0; i < 4; i++)
+        {
+            Flip(rig, placed, i % 2 == 0 ? -1f : 1f);
+        }
+
+        Assert.Same(body, placed.Component.Bodies[0]);
+        Assert.Equal(1, script.Hits);
+        Assert.Equal(0, script.HitsEnded);
+    }
+
+    [Fact]
+    public void AComponentRemovedByTheEndOfAContactOfItsRebuild_EndsItsUpdate()
+    {
+        using var rig = new Rig();
+        var (placed, script) = EnterTouching(rig, new Vector3(1f, 0f, 0f));
+        script.Ended = () =>
+        {
+            script.Ended = () => { };
+            placed.Root.RemoveChildComponent(placed.Component);
+        };
+
+        placed.Parent.RootComponent!.LocalScale = new Vector3(-1f, 1f, 1f);
+        placed.Component.Update(Step);
+
+        Assert.Equal(1, script.HitsEnded);
+        Assert.Empty(placed.Component.Bodies);
+    }
+
+    [Fact]
+    public void PhysicsDisabledByTheEndOfAContactOfItsRebuild_StaysDisabled()
+    {
+        using var rig = new Rig();
+        var (placed, script) = EnterTouching(rig, new Vector3(1f, 0f, 0f));
+        script.Ended = () => placed.Component.DisablePhysics();
+
+        Flip(rig, placed, -1f);
+        rig.World.Update(Step);
+
+        Assert.Equal(1, script.HitsEnded);
+        Assert.Empty(placed.Component.Bodies);
     }
 
     [Fact]
