@@ -41,6 +41,9 @@ public sealed class FileReplacement
         _addedEntries = addedEntries.ToList();
     }
 
+    /// <summary>The folder of the kept contents, relative to the project.</summary>
+    internal string KeptCopies => Path.GetRelativePath(_projectDirectory, _keepDirectory);
+
     /// <summary>Whether something was written; false when every content was already there.</summary>
     public bool HasChanges => _files.Count > 0 || _records != null || _catalog != null;
 

@@ -236,6 +236,47 @@ public sealed class ContentBrowserReimportTests : IDisposable
     }
 
     [Fact]
+    public void WhenTheFilesCannotBePutBack_TheEntryStays_AndTheMessageSaysWhereTheCopiesAre()
+    {
+        WriteSource(3);
+        byte[] before = File.ReadAllBytes(Full("crate.staticModel"));
+        FileStream? held = null;
+        var host = new ModelReimportHost
+        {
+            IsPlaySessionActive = () => false,
+            ModifiedDocuments = () => _unsaved,
+            // The new model does not load, and another program holds its file.
+            ReloadAssets = _ =>
+            {
+                held = new FileStream(Full("crate.staticModel"), FileMode.Open, FileAccess.Read, FileShare.None);
+                throw new InvalidDataException("broken");
+            },
+        };
+        var target = ModelReimportTarget.Find(Full("crate.staticModel"))!;
+        var plan = ModelReimport.Plan(target, _original, out string? error);
+        Assert.True(plan != null, error);
+        AppliedModelReimport? applied;
+        string message;
+        try
+        {
+            Assert.True(ModelReimport.TryApply(host, target, plan!, _original, out applied, out message));
+        }
+        finally
+        {
+            held?.Dispose();
+        }
+
+        Assert.NotNull(applied);
+        Assert.Contains("broken", message);
+        Assert.DoesNotContain("Nothing was changed", message);
+        string copies = Assert.Single(Directory.GetDirectories(Path.Combine(_project, ".editor-trash", "reimport")));
+        Assert.Contains(Path.GetRelativePath(_project, copies), message);
+        Assert.NotEqual(before, File.ReadAllBytes(Full("crate.staticModel")));
+        Assert.True(applied!.TryUndo(Host(), out error), error);
+        Assert.Equal(before, File.ReadAllBytes(Full("crate.staticModel")));
+    }
+
+    [Fact]
     public void AnUnchangedSource_LeavesNoHistory()
     {
         Assert.True(TryReimport(out var applied, out string message), message);

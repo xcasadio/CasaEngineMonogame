@@ -114,6 +114,8 @@ public static class ModelReimport
     /// <summary>
     /// Writes a plan that was just computed: nothing may run between the two, the files are not checked again. False, with the
     /// reason, when everything is left as it was. <paramref name="applied"/> is null when no file of the project changed.
+    /// True with <paramref name="applied"/> set also when the new model cannot be loaded and the former files cannot be put
+    /// back; <paramref name="message"/> says so.
     /// </summary>
     public static bool TryApply(ModelReimportHost host, ModelReimportTarget target, ModelReimportPlan plan, string originalPath,
         out AppliedModelReimport? applied, out string message)
@@ -154,8 +156,15 @@ public static class ModelReimport
             catch (Exception exception) when (exception is not OutOfMemoryException)
             {
                 Logs.WriteException(exception);
-                message = TakeBack(host, replacement, changedIds, exception.Message);
-                return false;
+                if (TryTakeBack(host, replacement, changedIds, exception.Message, out message))
+                {
+                    return false;
+                }
+
+                // The new files are in place: the history entry stays, so that an undo can try again.
+                applied = new AppliedModelReimport(replacement, paths, changedIds);
+                Logs.WriteError($"[Reimport] {message}");
+                return true;
             }
 
             applied = new AppliedModelReimport(replacement, paths, changedIds);
@@ -171,12 +180,17 @@ public static class ModelReimport
         return true;
     }
 
-    private static string TakeBack(ModelReimportHost host, FileReplacement replacement, IReadOnlyCollection<Guid> changedIds,
-        string reason)
+    // False when the former files could not be put back; the message then says where their copies are.
+    private static bool TryTakeBack(ModelReimportHost host, FileReplacement replacement, IReadOnlyCollection<Guid> changedIds,
+        string reason, out string message)
     {
         if (!replacement.TryUndo(out var error))
         {
-            return $"The new model cannot be loaded ({reason}), and the files could not be put back. {error}";
+            // What the replacement says of its own attempt is not true of the reimport, which did write.
+            message = $"The new model cannot be loaded ({reason}), and the former files could not be put back: "
+                      + $"{error!.Replace("Nothing was changed: ", string.Empty).Replace("Nothing was changed. ", string.Empty).Replace("Nothing was changed, ", string.Empty).Replace(" Nothing was changed.", string.Empty)}"
+                      + $"\n\nThe reimport is in the history of the Content Browser: undoing it tries again. Both the former and the new files are kept in '{replacement.KeptCopies}'.";
+            return false;
         }
 
         try
@@ -188,7 +202,8 @@ public static class ModelReimport
             Logs.WriteException(exception);
         }
 
-        return $"The new model cannot be loaded, the files were put back: {reason}";
+        message = $"The new model cannot be loaded, the files were put back: {reason}";
+        return true;
     }
 
     /// <summary>The message of a reimport: every note and warning; long lists of files go on in the log.</summary>
