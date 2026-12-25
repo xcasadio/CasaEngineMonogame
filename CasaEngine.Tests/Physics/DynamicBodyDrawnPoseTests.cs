@@ -354,4 +354,19 @@ public sealed class DynamicBodyDrawnPoseTests
             Assert.True(Vector3.Distance(expected, projection.Position) < 1e-3f, $"{expected} {projection.Position}");
         }
     }
+
+    [Fact]
+    public void AKineticVolumeCarriedByADynamicEntity_IsWhereTheEntityIs()
+    {
+        var volume = new CollisionComponent();
+        volume.Fixtures.Add(new ColliderFixture(new Box { Size = Vector3.One }));
+        volume.PhysicsDefinition.PhysicsType = PhysicsType.Kinetic;
+        var scene = new Scene((_, body) => body.RootComponent!.AddChildComponent(volume));
+
+        for (int i = 0; i < 4; i++)
+        {
+            scene.Frame();
+            Assert.Equal(scene.BodyX, volume.Bodies[0].WorldTransform.Translation.X, 1e-4f);
+        }
+    }
 }

@@ -248,6 +248,17 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
         }
     }
 
+    // A kinetic volume carried by a moved entity goes with it, so that it is not left a step behind what is drawn.
+    internal override void OnMovedByPhysics()
+    {
+        base.OnMovedByPhysics();
+
+        if (PhysicsType == PhysicsType.Kinetic && _bodies.Count > 0 && Owner.World.ExecutionPolicy.UpdatePhysicsComponents)
+        {
+            SyncTransformFromScene();
+        }
+    }
+
     /// <summary>
     /// Writes the pose of the dynamic body to the scene after a step of the physics (ADR-0499). False when there is nothing
     /// to write: no dynamic body any more, or neither the body nor this component moved since the last write.
