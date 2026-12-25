@@ -838,6 +838,54 @@ public sealed class FileOperationServiceTests : IDisposable
         }));
     }
 
+    [Fact]
+    public void UndoOfAnImport_KeepsWhatTheAuthorPutInTheFolderWhileItRan()
+    {
+        WithProject(() => WithExternalDirectory(external =>
+        {
+            EditorAssetCatalogService.Save();
+            string pack = Path.Combine(external, "pack");
+            Directory.CreateDirectory(pack);
+            File.WriteAllText(Path.Combine(pack, "inner.txt"), "in");
+            string note = WriteExternal(external, "note.txt", "new");
+            _service.SetRoot(FileSystemScanner.ScanDirectory(_rootPath));
+            string beside = Path.Combine(_rootPath, "mine.txt");
+            string inside = Path.Combine(_rootPath, "pack", "mine.txt");
+
+            // What another program does while the import runs.
+            void OnAssetAdded(object? sender, AssetInfo info)
+            {
+                File.WriteAllText(beside, "mine");
+                File.WriteAllText(inside, "mine");
+            }
+
+            ReversibleFileOperation operation;
+            EditorAssetCatalogService.AssetAdded += OnAssetAdded;
+            try
+            {
+                Assert.True(_service.TryImportOperation(new[] { pack, note }, _rootPath, out operation));
+            }
+            finally
+            {
+                EditorAssetCatalogService.AssetAdded -= OnAssetAdded;
+            }
+
+            var history = new EditorHistoryStack();
+            history.Execute(new ContentBrowserPanel.ExecutedContentBrowserCommand("Import", _service, operation, () => { }, () => { }));
+            history.Undo();
+
+            Assert.Equal("mine", File.ReadAllText(beside));
+            Assert.Equal("mine", File.ReadAllText(inside));
+            Assert.False(File.Exists(Path.Combine(_rootPath, "note.txt")));
+            Assert.False(File.Exists(Path.Combine(_rootPath, "pack", "inner.txt")));
+
+            history.Redo();
+
+            Assert.Equal("new", File.ReadAllText(Path.Combine(_rootPath, "note.txt")));
+            Assert.Equal("in", File.ReadAllText(Path.Combine(_rootPath, "pack", "inner.txt")));
+        }));
+    }
+
     private Dictionary<string, string> ReadFiles()
         => Directory.GetFiles(_rootPath).ToDictionary(path => Path.GetFileName(path), path => Convert.ToBase64String(File.ReadAllBytes(path)));
 

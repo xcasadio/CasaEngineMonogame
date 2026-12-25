@@ -245,14 +245,18 @@ public sealed class FileOperationService : IDisposable
 
         var snapshotBeforeImport = CaptureDirectorySnapshot(targetDirectoryPath);
         var targetDirectory = new ContentItem(targetDirectoryPath, true);
-        if (!Import(externalPaths, targetDirectory))
+        // What to take back is what the import wrote: a file another program put in the folder meanwhile is not ours.
+        using var created = EditorCreatedPaths.Record();
+        if (!Import(externalPaths, targetDirectory, created))
         {
             return false;
         }
 
         var snapshotAfterImport = CaptureDirectorySnapshot(targetDirectoryPath);
-        var createdPaths = GetCreatedRootPaths(snapshotBeforeImport, snapshotAfterImport);
-        var addedAssetEntries = GetAddedAssetEntries(snapshotBeforeImport, snapshotAfterImport);
+        var createdPaths = GetRecordedRootPaths(created);
+        var addedAssetEntries = GetAddedAssetEntries(snapshotBeforeImport, snapshotAfterImport)
+            .Where(entry => !IsNewFileNotWritten(entry, snapshotBeforeImport, created))
+            .ToList();
         RefreshRootModel();
 
         // Everything chosen was already there: nothing to undo.
@@ -452,8 +456,14 @@ public sealed class FileOperationService : IDisposable
             return false;
         }
 
-        // A failed import takes back the files it recorded, and the catalog entries added since this snapshot.
         using var created = EditorCreatedPaths.Record();
+        return Import(externalPaths, targetDirectory, created);
+    }
+
+    // A failed import takes back the files it recorded in <paramref name="created"/>, and the catalog entries added since
+    // the snapshot taken here.
+    private bool Import(string[] externalPaths, ContentItem targetDirectory, EditorCreatedPaths created)
+    {
         DirectorySnapshot snapshotBefore = null;
         try
         {
@@ -1736,6 +1746,36 @@ public sealed class FileOperationService : IDisposable
         }
 
         return createdPaths;
+    }
+
+    // The files and folders to take back for an undo. A folder the operation created is taken as a whole only when all it
+    // holds was created by it; else its recorded content is taken one by one and the folder stays.
+    private static List<string> GetRecordedRootPaths(EditorCreatedPaths created)
+    {
+        var recorded = new HashSet<string>(created.Files.Concat(created.Directories), StringComparer.OrdinalIgnoreCase);
+        var roots = new List<string>();
+        foreach (string path in created.Directories.Reverse().Concat(created.Files))
+        {
+            if (roots.Exists(root => IsSamePathOrDescendant(path, root)) || !PathExists(path))
+            {
+                continue;
+            }
+
+            if (!Directory.Exists(path)
+                || Directory.EnumerateFileSystemEntries(path, "*", SearchOption.AllDirectories).All(recorded.Contains))
+            {
+                roots.Add(path);
+            }
+        }
+
+        return roots;
+    }
+
+    // An entry for a file that appeared during the import and that the import did not write belongs to someone else.
+    private static bool IsNewFileNotWritten(AssetInfo entry, DirectorySnapshot snapshotBefore, EditorCreatedPaths created)
+    {
+        string path = Path.GetFullPath(Path.Combine(EngineEnvironment.ProjectPath, entry.FileName));
+        return !snapshotBefore.Paths.Contains(path) && File.Exists(path) && !created.Files.Contains(path);
     }
 
     private static List<AssetInfo> GetAddedAssetEntries(DirectorySnapshot snapshotBefore, DirectorySnapshot snapshotAfter)
