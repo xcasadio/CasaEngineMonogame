@@ -133,6 +133,9 @@ public sealed class DebugToolRegistry
         }
     }
 
+    /// <summary>Read before and after a run: a change means what was run was given up.</summary>
+    internal int Interruptions(DebugAction action) => action.Interruptions?.Invoke() ?? 0;
+
     /// <summary>
     /// True while what an action ran is not over. False with <paramref name="error"/> when the tool cannot tell.
     /// </summary>

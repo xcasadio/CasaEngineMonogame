@@ -21,6 +21,9 @@ public sealed class DebugAction : DebugTool
     /// <summary>True while what was run is not over; null when it is over at once.</summary>
     internal Func<bool> IsPending { get; }
 
+    /// <summary>Changes when what was pending was given up before it was over; null when it cannot be.</summary>
+    internal Func<int> Interruptions { get; init; }
+
     internal override string Validate()
         => base.Validate() ?? (MaximumCount >= 1 ? null : "The maximum count must be at least 1.");
 }

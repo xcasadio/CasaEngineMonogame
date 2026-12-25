@@ -242,6 +242,7 @@ internal static class EditorRemoteDebugCommands
     {
         var tool = Find(call, tools);
         int count = call.GetOptionalInt("count", 1, 1, int.MaxValue);
+        int interruptions = tool is DebugAction asked ? EditorDebugToolState.Interruptions(tools, asked) : 0;
         var result = tools.TryRun(tool, count);
         if (!result.Succeeded)
         {
@@ -260,6 +261,12 @@ internal static class EditorRemoteDebugCommands
                 if (error != null)
                 {
                     throw new EditorRemoteRefusedException(RemoteErrorReasons.Failed, error);
+                }
+
+                if (EditorDebugToolState.Interruptions(tools, action) != interruptions)
+                {
+                    throw new EditorRemoteRefusedException(RemoteErrorReasons.Failed,
+                        $"'{action.Id}' was abandoned before it was over: the game was resumed, or play mode ended.");
                 }
 
                 var described = Describe(tools, action);

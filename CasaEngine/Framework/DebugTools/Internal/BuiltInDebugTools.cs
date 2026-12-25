@@ -102,6 +102,7 @@ internal static class BuiltInDebugTools
             count => game.SimulationClock.RequestSteps(count), MaximumSteps,
             () => game.SimulationClock.PendingSteps > 0)
         {
+            Interruptions = () => game.SimulationClock.StepInterruptions,
             Unavailable = unavailable,
         });
 

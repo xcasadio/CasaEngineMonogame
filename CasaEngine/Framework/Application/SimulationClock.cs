@@ -42,6 +42,12 @@ public sealed class SimulationClock
         }
     }
 
+    /// <summary>
+    /// Changes when steps asked for may not all have run: pending ones were dropped, or the clock was reset (start or end of a
+    /// play session, which a game that throws during a step also goes through).
+    /// </summary>
+    internal int StepInterruptions { get; private set; }
+
     /// <summary>The steps still to run.</summary>
     public int PendingSteps { get; private set; }
 
@@ -70,6 +76,11 @@ public sealed class SimulationClock
     /// <summary>Runs again, and drops the pending steps.</summary>
     public void Resume()
     {
+        if (PendingSteps > 0)
+        {
+            StepInterruptions++;
+        }
+
         PendingSteps = 0;
         SetPaused(false);
     }
@@ -155,6 +166,7 @@ public sealed class SimulationClock
     /// <summary>Running at full speed, with the time of MonoGame again.</summary>
     internal void Reset()
     {
+        StepInterruptions++;
         PendingSteps = 0;
         _speed = 1f;
         _hasDiverged = false;

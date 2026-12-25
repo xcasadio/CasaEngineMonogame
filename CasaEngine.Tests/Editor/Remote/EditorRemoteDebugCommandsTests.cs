@@ -2,6 +2,7 @@ using System.Text.Json;
 using CasaEngine.Editor.Remote;
 using CasaEngine.Editor.Remote.Protocol;
 using CasaEngine.Framework.DebugTools;
+using CasaEngine.Tests.Application;
 using Microsoft.Xna.Framework;
 using Xunit;
 
@@ -250,6 +251,33 @@ public sealed class EditorRemoteDebugCommandsTests : IDisposable
         var run = Start("debug.run", new { tool = "game.pending" });
         _control.Pump();
         Assert.Contains("bang", run.Completion.Result.Error!.Message);
+    }
+
+    [Theory]
+    [InlineData("resume", 3)]
+    [InlineData("end of play", 3)]
+    // The game threw during the last step: nothing is pending any more when play mode ends.
+    [InlineData("end of play", 1)]
+    public void Run_IsRefused_WhenTheStepsAreAbandoned(string how, int count)
+    {
+        var game = new HeadlessGameRig().Game;
+        _host.DebugTools = game.DebugTools;
+        var clock = game.SimulationClock;
+        var call = Start("debug.run", new { tool = "time.step", count });
+        clock.BeginFrame(HeadlessGameRig.Time(), 0f);
+
+        if (how == "resume")
+        {
+            clock.Resume();
+        }
+        else
+        {
+            clock.Reset();
+        }
+
+        _control.Pump();
+
+        Assert.Contains("abandoned", call.Completion.Result.Error?.Message);
     }
 
     [Fact]
