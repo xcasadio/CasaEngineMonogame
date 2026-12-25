@@ -1,7 +1,7 @@
 # AI navigation and steering architecture
 
 > **Status:** Partial
-> **Verified against:** `c954f81bd`
+> **Verified against:** `b26a2a1c8`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How the two parts of `CasaEngine/Framework/AI/Navigation/` are built and how little links them: the grid route that the engine uses and the steering route that only tests exercise. Who moves an agent, in what order it is updated, what is rebuilt every frame, and what the components save.
 > **Code:** `CasaEngine/Framework/AI/Navigation/` (grid: `NavigationGrid2D`, `GridPathfinder2D`, `NavigationAgentComponent`, `CharacterControllerNavigationDriverComponent`; steering: `SteeringAgentComponent`, `SteeringBehaviorRuntime`, `SteeringPhysicsBridgeComponent`, `CharacterControllerSteeringBridgeComponent`, `UniformGridSteeringSpatialIndex`, `UniformGridSteeringNeighborhoodService`), `CasaEngine/Framework/Scene/CharacterMotion/CharacterMotionSystem.cs`, `CasaEngine/Framework/Scene/World/WorldSpatialServices.cs`, `CasaEngine/Framework/Scene/World/WorldRuntimeSystems.cs`, `CasaEngine/Framework/Cutscenes/CutsceneActionCoroutineFactory.cs`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`
@@ -144,8 +144,8 @@ The two routes also use different planes: steering in X/Y (`SteeringUsesXYPlane`
 - The grid owns its cell array (`NavigationGridCell` is a readonly struct). A path is a `NavigationPath` created per search; the agent holds `CurrentPath`, the driver holds a copy in `_waypoints` (C4).
 - Per search, `GridPathfinder2D` allocates three arrays of the grid's size, a priority queue and a list (D28). `Shared` has no state to reuse.
 - The neighbourhood service reuses its arrays (`SteeringNeighborhoodFrame2D.EnsureCapacity`, `SteeringNeighborhoodCellGrid2D.EnsureCapacity`); its aggregate answers allocate one `SteeringNeighborhoodAggregateContext` per request, cached per agent in a `ConditionalWeakTable`.
-- The steering index clears its cell dictionary and creates a new list for each occupied cell at each update (D12).
-- Alignment, Cohesion and Separation iterate neighbours with `foreach` over `IReadOnlyList<SteeringNeighborSnapshot>`, which boxes the enumerator (D11). `SteeringAgentComponent` keeps per-agent lists for its queries (`_neighborCache`, `_boundedQueryCache`, `_obstacleQueryCache`, `_wallQueryCache`) and reuses them.
+- The steering index empties its cell dictionary at each update and keeps the cell lists in a free list, so a rebuild allocates only when more cells are occupied than at any earlier update.
+- Alignment, Cohesion and Separation iterate neighbours by index over `IReadOnlyList<SteeringNeighborSnapshot>`, so no enumerator is boxed. `SteeringAgentComponent` keeps per-agent lists for its queries (`_neighborCache`, `_boundedQueryCache`, `_obstacleQueryCache`, `_wallQueryCache`) and reuses them.
 - Obstacles and walls registered in the index are read once when the static index is built; moving one, or changing its size, does not update the index until another provider registers or withdraws (D16, open question about whether they are meant to be static).
 - No disposal: none of these types holds a native resource.
 
@@ -185,7 +185,7 @@ The system has no asset type. The grid comes from `TileMapData` and `TileSetData
 The rules of `AGENTS.md` section 9.3 against what the code does:
 
 - Followed: the motion system loops with `for`; the lambdas of the steering index are `static`; the neighbourhood service reuses its arrays; a path request happens once per `MoveTo`, not per frame.
-- Not followed in a hot path: D11 (`foreach` on an interface in three behaviours, no caller today), D12 (a list per occupied cell per update), D13 (two neighbour structures rebuilt every update, by scanning all entities with `GetComponent`, even in a world without steering agent; one has no production query), D14 (a target found by name each evaluation), D28 (three grid-sized arrays per search).
+- Not followed in a hot path: D13 (two neighbour structures rebuilt every update, by scanning all entities with `GetComponent`, even in a world without steering agent; one has no production query), D14 (a target found by name each evaluation), D28 (three grid-sized arrays per search).
 - `SteeringPerformanceDiagnostics` is a static mutable class (`AGENTS.md` section 9.2) that is never enabled (D24). If enabled, its `CompleteFrame` uses LINQ.
 
 ## Patterns in use

@@ -1,7 +1,7 @@
 # AI navigation and steering
 
 > **Status:** Partial
-> **Verified against:** `c954f81bd`
+> **Verified against:** `b26a2a1c8`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How to send a character along a path found on a navigation grid: the grid, the grid pathfinder, the navigation agent and its driver, the cutscene `NavigateTo` action. The steering code is driven by the world's motion system and steering index, but no engine, demo or sample code creates a steering agent or registers a behaviour on one. The page says so and does not teach it.
 > **Code:** `CasaEngine/Framework/AI/Navigation/` (`NavigationGrid2D`, `NavigationGridCell`, `NavigationLayerMask`, `NavigationQuery`, `NavigationAgentSettings`, `NavigationPath`, `GridPathfinder2D`, `NavigationAgentComponent`, `CharacterControllerNavigationDriverComponent`, `NavigationDebugDraw2D`, `NavigationDebugDraw3D`, `NavigationDebugDrawBudget`), `CasaEngine/Framework/Scene/CharacterMotion/CharacterMotionSystem.cs`, `CasaEngine/Framework/Cutscenes/CutsceneActionCoroutineFactory.cs` (`TryStartNavigateTo`), `CasaEngine.Demos/Demos/CutsceneNavigateToDemo.cs`
@@ -195,7 +195,7 @@ The older steering stack (`Steeringbehaviors`, `MovingObject` and their behaviou
 ## Performance
 
 - **Cost of a search.** Each `TryFindPath` allocates three arrays of the size of the grid, a priority queue and a list (D28). It runs on a request, not on every frame: `RequestPath` is called once per `MoveTo`. A big grid costs time and memory at each request, even for a short trip.
-- **Steering.** Every world rebuilds two neighbour structures at each update, even without a steering agent, and one of them allocates a list per occupied cell (D12, D13). See [the architecture page](../architecture/ai-navigation.md).
+- **Steering.** Every world rebuilds two neighbour structures at each update, even without a steering agent (D13). See [the architecture page](../architecture/ai-navigation.md).
 - **Debug draw.** `NavigationDebugDraw2D.DrawGrid` stops at the primitive budget (2048 by default); call `ResetFrameBudget()` each frame.
 
 ## Common errors
