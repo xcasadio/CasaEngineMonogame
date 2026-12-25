@@ -260,6 +260,39 @@ public class ProjectEffectSetTests
         }
     }
 
+    [GpuFact]
+    public void ARepairedEffect_IsToldOnceItIsLoaded()
+    {
+        string root = SourceEffectSampleCopy.Create();
+        try
+        {
+            GpuDeviceHost.Instance.Invoke(() =>
+            {
+                AssetContentManager manager = EffectSourceLoaderGpuTests.NewManager(GpuDeviceHost.Instance.GraphicsDevice, root);
+                using var set = new ProjectEffectSet(manager, root, Catalogue(root), null);
+                set.CompileStaleAndAcquire();
+                ProjectEffectSet.Entry entry = Assert.Single(set.Entries);
+                string sourcePath = Path.Combine(root, "Effects", "Ripple.fx");
+                string source = File.ReadAllText(sourcePath);
+                int before = ShaderCompileLogTests.Logger.About("Ripple.fx").Length;
+
+                File.WriteAllText(sourcePath, source.Replace("return float4(scene.rgb, 1.0f);", "return float4(scene.rgb, 1.0f)"));
+                Assert.False(set.Apply(entry, set.Compile(entry)));
+                File.WriteAllText(sourcePath, source);
+                Assert.True(set.Apply(entry, set.Compile(entry)));
+
+                var told = ShaderCompileLogTests.Logger.About("Ripple.fx")[before..];
+                Assert.Equal(2, told.Length);
+                Assert.Contains("last valid shader stays displayed", told[0].Message);
+                Assert.Contains("compiles again", told[1].Message);
+            });
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
     private static List<AssetInfo> Catalogue(string root)
     {
         var infos = new List<AssetInfo>();
