@@ -11,6 +11,7 @@ using CasaEngine.EditorServices.History;
 using CasaEngine.EditorServices.ScreenEditor.Session;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.UI.MGUI;
 using Newtonsoft.Json.Linq;
 using CasaEngine.Tests;
@@ -1245,6 +1246,49 @@ public sealed class FileOperationServiceTests : IDisposable
             Assert.False(File.Exists(redo ? renamed : hero));
             Assert.Equal(redo ? "hero.png" : "other.png", AssetCatalog.Get(assetId).FileName);
             Assert.True(redo ? operation.Redo(_service) : operation.Undo(_service));
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ACopyOrImportWithTheCatalogHeldOpen_LeavesNothingBehind(bool import)
+    {
+        WithHeroInTheCatalog((hero, assetId) =>
+        {
+            string folder = Path.Combine(_rootPath, "Sub");
+            Directory.CreateDirectory(folder);
+            string external = CreateItem("external.bin", isDirectory: false, "outside");
+            var errors = new List<string>();
+            _service.ErrorOccurred += errors.Add;
+
+            using (HoldTheCatalog())
+            {
+                bool done = import
+                    ? _service.TryImportOperation(new[] { external }, folder, out _)
+                    : _service.TryCopyOperation(new[] { hero }, folder, out _);
+                Assert.False(done);
+            }
+
+            Assert.Empty(Directory.GetFileSystemEntries(folder));
+            Assert.Equal(assetId, Assert.Single(AssetCatalog.AssetInfos).Id);
+            Assert.NotEmpty(errors);
+        });
+    }
+
+    [Fact]
+    public void AnAssetAddedWhileTheCatalogIsHeldOpen_LeavesNoEntry()
+    {
+        WithHeroInTheCatalog((_, assetId) =>
+        {
+            var sound = new SoundAsset { Name = "new", FileName = "new.sound" };
+
+            using (HoldTheCatalog())
+            {
+                Assert.Throws<IOException>(() => EditorAssetCatalogService.AddAndSave(sound));
+            }
+
+            Assert.Equal(assetId, Assert.Single(AssetCatalog.AssetInfos).Id);
         });
     }
 

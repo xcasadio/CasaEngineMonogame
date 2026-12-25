@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
+using CasaEngine.Core.Logging;
 using CasaEngine.Editor.ContentBrowser.Models;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.Tiled;
@@ -207,7 +208,19 @@ public sealed class FileOperationService : IDisposable
             return false;
         }
 
-        var addedAssetEntries = RegisterAssetsUnderPaths(createdPaths);
+        var addedAssetEntries = new List<AssetInfo>();
+        try
+        {
+            RegisterAssetsUnderPaths(createdPaths, addedAssetEntries);
+        }
+        catch (Exception ex)
+        {
+            var stuck = DiscardCreated(createdPaths, addedAssetEntries);
+            ReportError(DescribeRollback("Cannot copy: the asset catalog, AssetInfos.json, cannot be updated.", stuck), ex);
+            RefreshRootModel();
+            return false;
+        }
+
         RefreshRootModel();
 
         operation = CreateCopyLikeOperation(createdPaths, addedAssetEntries, selectionAfterUndo: normalizedPaths);
@@ -431,8 +444,11 @@ public sealed class FileOperationService : IDisposable
             return false;
         }
 
+        // What a failed import leaves in the folder and in the catalog is found by comparing with this.
+        DirectorySnapshot snapshotBefore = null;
         try
         {
+            snapshotBefore = CaptureDirectorySnapshot(targetDirectory.FullPath);
             bool assetCatalogChanged = false;
             var reused = new List<string>();
             using (SuspendWatcherNotifications())
@@ -485,7 +501,9 @@ public sealed class FileOperationService : IDisposable
         }
         catch (Exception ex)
         {
-            ReportError($"Cannot import into '{targetDirectory.Name}'.", ex);
+            var stuck = snapshotBefore == null ? new List<string>() : DiscardImported(snapshotBefore, targetDirectory.FullPath);
+            ReportError(DescribeRollback($"Cannot import into '{targetDirectory.Name}'.", stuck), ex);
+            RefreshRootModel();
             return false;
         }
     }
@@ -1518,9 +1536,43 @@ public sealed class FileOperationService : IDisposable
         File.Copy(sourcePath, destinationPath);
     }
 
-    private List<AssetInfo> RegisterAssetsUnderPaths(IReadOnlyList<string> createdPaths)
+    private List<string> DiscardImported(DirectorySnapshot snapshotBefore, string directoryPath)
     {
-        var addedAssetEntries = new List<AssetInfo>();
+        var snapshotAfter = CaptureDirectorySnapshot(directoryPath);
+        var addedAssetEntries = GetAddedAssetEntries(snapshotBefore, snapshotAfter);
+        var stuck = DiscardCreated(GetCreatedRootPaths(snapshotBefore, snapshotAfter), addedAssetEntries);
+        if (addedAssetEntries.Count > 0)
+        {
+            // A step of the import may have saved the catalog before another one failed.
+            try
+            {
+                EditorAssetCatalogService.Save();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Logs.WriteWarning($"AssetInfos.json could not be saved after a failed import: {ex.Message}");
+            }
+        }
+
+        return stuck;
+    }
+
+    // Takes back the files and the catalog entries an operation created before it failed.
+    private List<string> DiscardCreated(IReadOnlyList<string> createdPaths, IReadOnlyList<AssetInfo> addedAssetEntries)
+    {
+        for (int i = 0; i < addedAssetEntries.Count; i++)
+        {
+            EditorAssetCatalogService.TryRemoveEntry(addedAssetEntries[i].Id, out _);
+        }
+
+        using (SuspendWatcherNotifications())
+        {
+            return RemoveCopies(new List<string>(createdPaths));
+        }
+    }
+
+    private void RegisterAssetsUnderPaths(IReadOnlyList<string> createdPaths, List<AssetInfo> addedAssetEntries)
+    {
         bool changed = false;
         for (int i = 0; i < createdPaths.Count; i++)
         {
@@ -1531,8 +1583,6 @@ public sealed class FileOperationService : IDisposable
         {
             EditorAssetCatalogService.Save();
         }
-
-        return addedAssetEntries;
     }
 
     private void RegisterAssetsUnderPath(string path, List<AssetInfo> addedAssetEntries, ref bool changed)

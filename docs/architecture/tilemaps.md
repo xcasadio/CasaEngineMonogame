@@ -1,7 +1,7 @@
 # Tile maps architecture
 
 > **Status:** Implemented
-> **Verified against:** `3488c77ec`; the collision bodies of breakable tiles against `6f76fd28f`; the tileset of a breakable tile against `78332cc40` + this change; an auto tile in a dynamically sorted layer against `ccb9be537` + this change
+> **Verified against:** `3488c77ec`; the collision bodies of breakable tiles against `6f76fd28f`; the tileset of a breakable tile against `78332cc40` + this change; an auto tile in a dynamically sorted layer against `ccb9be537` + this change; the rollback of a failed import against `6e8019811 + this change`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How a `.tileMap` asset becomes pixels and bodies: the data classes, the runtime tile objects, the chunked draw paths, the order of the layers, the collision chunks and their merged rectangles, the offscreen surface, the Tiled import and the asset JSON, with the defects the review found.
 > **Code:** `CasaEngine/Framework/Assets/TileMap/`, `CasaEngine/Framework/Scene/Entities/Components/TileMapComponent.cs`, `CasaEngine/Framework/Rendering/TileMapSurfaceComponent.cs`, `CasaEngine/Framework/Rendering/Depth/RenderPassDepthOffset.cs`, `CasaEngine/Framework/Assets/AssetLoaderRegistry.cs`, `CasaEngine.EditorServices/Tiled/TiledMapImporter.cs`, `CasaEngine.EditorServices/EditorAssetImportService.cs`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`, `CasaEngine.Editor/Controls/TileMapEditorPanel.cs`, `TileMapHierarchyPanel.cs`, `TileMapInspectorPanel.cs`
@@ -198,7 +198,7 @@ At run time the loaders (`AssetLoader<TileMapData>`, `AssetLoader<TileSetData>`)
 - Runtime API: `EnsureTileMapLoaded` and `EnsureValidTileReference` throw `InvalidOperationException` and `ArgumentException`.
 - Import: `NotSupportedException` for unsupported formats, `InvalidDataException` for broken data, `FileNotFoundException` for a missing sheet image; skipped content goes to `Warnings`, except group layers and image layers, which are dropped silently (D14).
 - D13, corrected by D21 ([the review](../audits/retrodoc-review-tilemaps.md)): `ChunkTileSize` accepts any positive value while the chunk indices are 16 bits. A chunk of N x N cells of one tileset has 4 N² vertices; at 128 cells per side the highest index is 65 535, which fits if the indices are read as unsigned, and above 128 cells per side the indices overflow. That reading by MonoGame and the GPU is a hypothesis, not checked in the repository.
-- D14: the Tiled importer does not refuse a map of size 0; the editor import refuses it later, at `TileMapData.Validate` (`EditorAssetImportService.CreateTileMapData`), after the tilesets and textures are written (D22; the review text of D14 says the error comes at load).
+- D14: the Tiled importer does not refuse a map of size 0; the editor import refuses it later, at `TileMapData.Validate` (`EditorAssetImportService.CreateTileMapData`), after the tilesets and textures are written, then taken back by the failed import (the review text of D14 says the error comes at load).
 - D15: the XML importer requires a `gid` on each `<tile>`; whether that matches Tiled is open.
 - Not verified: how `AssetContentManager` reports a missing tileset or texture (`LoadTileSets` assumes a non-null `Asset`); review part 6 did not read it either.
 

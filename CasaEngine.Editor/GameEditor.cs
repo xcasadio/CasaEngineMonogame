@@ -5416,8 +5416,7 @@ public partial class GameEditor : Game, IObservableUpdate
             if (AssetCatalog.GetByFileName(relativePath) == null
                 && AssetCatalog.GetByFileName(relativePath.Replace(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)) == null)
             {
-                EditorAssetCatalogService.Add(soundAsset);
-                EditorAssetCatalogService.Save();
+                EditorAssetCatalogService.AddAndSave(soundAsset);
                 addedToCatalog = true;
             }
 
@@ -5519,8 +5518,7 @@ public partial class GameEditor : Game, IObservableUpdate
             if (AssetCatalog.GetByFileName(relativePath) == null
                 && AssetCatalog.GetByFileName(relativePath.Replace(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)) == null)
             {
-                EditorAssetCatalogService.Add(mixerAsset);
-                EditorAssetCatalogService.Save();
+                EditorAssetCatalogService.AddAndSave(mixerAsset);
                 addedToCatalog = true;
             }
 
@@ -5627,8 +5625,7 @@ public partial class GameEditor : Game, IObservableUpdate
             if (AssetCatalog.GetByFileName(relativePath) == null
                 && AssetCatalog.GetByFileName(relativePath.Replace(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)) == null)
             {
-                EditorAssetCatalogService.Add(particleAsset);
-                EditorAssetCatalogService.Save();
+                EditorAssetCatalogService.AddAndSave(particleAsset);
                 addedToCatalog = true;
             }
 
