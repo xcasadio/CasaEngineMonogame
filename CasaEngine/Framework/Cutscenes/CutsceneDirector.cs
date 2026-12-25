@@ -296,6 +296,24 @@ public sealed class CutsceneDirector
     /// </summary>
     public ICutsceneEffectHost EffectHost { get; set; }
 
+    private Random _effectSeedRandom = Random.Shared;
+
+    /// <summary>
+    /// Random source of the seeds drawn for the effects whose asset asks for a new one at each play (<see cref="VisualEffectAsset.RandomSeed"/>).
+    /// Game thread only. Injectable for tests or a deterministic replay; null restores <see cref="Random.Shared"/>.
+    /// </summary>
+    public Random EffectSeedRandom
+    {
+        get => _effectSeedRandom;
+        set => _effectSeedRandom = value ?? Random.Shared;
+    }
+
+    /// <summary>
+    /// False to play every effect with the seed of its asset, even one that asks for a new one at each play: a preview, where going back is
+    /// playing again, shows the same effect each time. True by default.
+    /// </summary>
+    public bool DrawsEffectSeeds { get; set; } = true;
+
     /// <summary>
     /// Raised when the code of an action starts, containers included, with the play clock at that moment. Only while the
     /// play is neither failed, superseded nor stopped. Without a subscriber nothing is done. An exception thrown by a
@@ -1309,6 +1327,7 @@ public sealed class CutsceneDirector
             _renderInterpolationClock,
             IsManualClock ? _drawnEndedElements : null,
             CutsceneActionCoroutineFactory.GetScreenEffectService(_world, this),
+            DrawsEffectSeeds ? _effectSeedRandom : null,
             out failure);
         if (effect == null)
         {

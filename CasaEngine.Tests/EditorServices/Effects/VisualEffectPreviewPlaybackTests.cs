@@ -108,6 +108,28 @@ public sealed class VisualEffectPreviewPlaybackTests
         Assert.DoesNotContain(replacement, fixture.World.Entities);
     }
 
+    // A seed above the largest one a play parameter gives back exactly.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(Rate)]
+    public void AnEffectThatDrawsItsSeed_KeepsTheOneOfItsFileInThePreview(int stepsPerSecond)
+    {
+        using var fixture = new Fixture();
+        using var playback = new VisualEffectPreviewPlayback(fixture.World) { StepsPerSecond = stepsPerSecond, Loop = false };
+        var effect = new VisualEffectAsset { DurationSeconds = 1.0, Seed = uint.MaxValue, RandomSeed = true };
+        effect.Elements.Add(new VisualEffectBeamElement
+        {
+            Anchor = new EffectAnchorData { Position = Vector3.Zero }, EndAnchor = new EffectAnchorData { Position = Vector3.UnitY }, Width = 0.1f,
+        });
+        for (int play = 0; play < 3; play++)
+        {
+            Assert.True(playback.Start(effect), playback.Failure);
+            var beam = Assert.IsType<EffectBeamComponent>(Assert.Single(fixture.Elements()).RootComponent);
+            Assert.Equal(EffectBeamShape.GetElementSeed(uint.MaxValue, 0), beam.GetDrawnPose(out _).Seed);
+            playback.Stop();
+        }
+    }
+
     [Fact]
     public void Update_ShowsOneWholeStepPerStepDuration_AndNothingWhilePaused()
     {

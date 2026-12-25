@@ -490,6 +490,7 @@ public sealed class CutscenePreviewCompanionSetTests
         var preview = new Preview(world);
         preview.Launch(Asset("Edited", Wait(1f)), _ => Asset("Actors", Wait(1f), ActorsId), Companion(ActorsId, 0f), Companion(SecondId, 0f));
         CutsceneDirector first = preview.Companions.GetDirector(0)!;
+        Assert.False(first.DrawsEffectSeeds);
         Assert.Equal(2, ExtraDirectorCount(world));
 
         preview.Companions.Release();

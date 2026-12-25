@@ -647,6 +647,7 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
         _directorRate = rate;
         _director = rate > 0 ? _world.RuntimeSystems.CreateCutsceneDirector(rate) : _world.RuntimeSystems.CutsceneDirector;
         _director.EffectHost = _host;
+        _director.DrawsEffectSeeds = false;
     }
 
     private void ReleaseDirector()
@@ -664,6 +665,7 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
         if (_director != null)
         {
             _director.EffectHost = null;
+            _director.DrawsEffectSeeds = true;
         }
 
         _director = null;

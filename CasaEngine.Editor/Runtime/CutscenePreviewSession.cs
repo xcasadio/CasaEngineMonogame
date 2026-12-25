@@ -761,6 +761,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         _binding = CutscenePreviewBindings.Resolve(_driver.World!.Entities, BoundCutsceneId);
         _director = _driver.World!.CutsceneDirector;
         _director.EffectHost = _host;
+        _director.DrawsEffectSeeds = false;
         _director.Ended += OnEnded;
         _director.ActionStarted += OnActionStarted;
         _director.ActionEnded += OnActionEnded;

@@ -125,6 +125,7 @@ public sealed class CutscenePreviewCompanionSet
             companion.Host = new CutscenePreviewCompanionHost(_previewHost, RebuildNote);
             companion.Director = world.RuntimeSystems.CreateCutsceneDirector();
             companion.Director.EffectHost = companion.Host;
+            companion.Director.DrawsEffectSeeds = false;
             companion.Director.Ended += _onEnded;
             earliest = Math.Min(earliest, companion.StartSeconds);
         }

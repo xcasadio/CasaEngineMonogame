@@ -153,6 +153,9 @@ public sealed class VisualEffectRuntime
     /// <summary>The seed of the random draws of this play: the seed of the asset, or the play parameter <c>seed</c>.</summary>
     public uint Seed => _seed;
 
+    // The play parameter of the seed is a float, exact up to here: a drawn seed can be given back as it is.
+    private const int MaxDrawnSeed = 1 << 24;
+
     /// <summary>The value a play parameter has for this play (the supplied one, else the default of the asset), false for an undeclared name.</summary>
     public bool TryGetParameter(string name, out float value) => _parameters.TryGetValue(name, out value);
 
@@ -201,6 +204,7 @@ public sealed class VisualEffectRuntime
         RenderInterpolationClock directorClock,
         List<EffectElementRenderState> pendingReleases,
         ScreenEffectService screenEffects,
+        Random seedRandom,
         out string failure)
     {
         ArgumentNullException.ThrowIfNull(world);
@@ -221,6 +225,10 @@ public sealed class VisualEffectRuntime
             && seedValue <= uint.MaxValue)
         {
             seed = (uint)MathF.Round(seedValue);
+        }
+        else if (asset.RandomSeed && seedRandom != null)
+        {
+            seed = (uint)seedRandom.Next(MaxDrawnSeed + 1);
         }
 
         var effect = new VisualEffectRuntime(world, asset, stepsPerSecond, playToken, label, seed, directorClock, pendingReleases, screenEffects);

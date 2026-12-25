@@ -50,6 +50,12 @@ public sealed class VisualEffectAsset : ObjectBase
     /// <summary>The seed of the random draws of the effect: an effect is deterministic for a seed (the play parameter <c>seed</c> replaces it).</summary>
     public uint Seed { get; set; } = DefaultSeed;
 
+    /// <summary>
+    /// True to draw a new seed at each play that gives none (ADR-0416): each play then differs. False, the default, plays <see cref="Seed"/>.
+    /// The previews of the editor keep <see cref="Seed"/>.
+    /// </summary>
+    public bool RandomSeed { get; set; }
+
     /// <summary>The play parameters the effect reads, with the value each takes when the player does not supply it.</summary>
     public List<VisualEffectParameter> Parameters { get; } = new();
 

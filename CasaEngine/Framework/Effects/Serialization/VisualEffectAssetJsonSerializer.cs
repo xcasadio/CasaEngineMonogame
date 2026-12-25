@@ -101,7 +101,7 @@ public static partial class VisualEffectAssetJsonSerializer
         }
 
         // The last condition met gives the version: a newer version goes below.
-        if (asset.Elements.Exists(static element => element is VisualEffectBeamElement))
+        if (asset.RandomSeed || asset.Elements.Exists(static element => element is VisualEffectBeamElement))
         {
             version = VisualEffectAsset.BeamVersion;
         }
@@ -113,6 +113,11 @@ public static partial class VisualEffectAssetJsonSerializer
         if (asset.Seed != VisualEffectAsset.DefaultSeed)
         {
             node["seed"] = asset.Seed;
+        }
+
+        if (asset.RandomSeed)
+        {
+            node["random_seed"] = true;
         }
 
         if (asset.Parameters.Count > 0)
@@ -170,6 +175,12 @@ public static partial class VisualEffectAssetJsonSerializer
         ValidateBonePoseSampleKeys(node, version, errors);
         asset.DurationSeconds = ReadNumber(node, "duration_seconds", string.Empty, errors) ?? 1.0;
         asset.Seed = ReadSeed(node, errors) ?? VisualEffectAsset.DefaultSeed;
+        asset.RandomSeed = ReadBoolean(node, "random_seed", string.Empty, errors) ?? false;
+        if (version < VisualEffectAsset.BeamVersion && node.ContainsKey("random_seed"))
+        {
+            AddError(errors, "random_seed", "requires visual effect version 13.");
+        }
+
         LoadParameters(asset, node, errors);
         LoadBoneWalks(asset, node, version, errors);
 
