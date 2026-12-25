@@ -16,6 +16,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
 {
     private readonly List<MeshInfo> _meshInfos = new();
     private readonly List<MeshInfo> _backgroundMeshes = new();
+    private readonly Stack<MeshInfo> _freeMeshInfos = new();
     // Meshes the camera does not see, drawn in the shadow map only: they never enter the colour, depth or transparent lists.
     private readonly List<ShadowCasterInfo> _shadowCasters = new();
     private readonly List<RenderItem> _shadowCasterItems = new();
@@ -183,26 +184,49 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         }
 
         var submissions = renderLayer == MeshRenderLayer.Background ? _backgroundMeshes : _meshInfos;
-        submissions.Add(new MeshInfo
+        if (!_freeMeshInfos.TryPop(out var info))
         {
-            StaticModelMesh  = staticModelMesh,
-            World            = world,
-            WorldInvertTranspose = worldInvertTranspose,
-            Material         = staticModelMesh.Material,
-            MaterialOverridesBySlotIndex = materialOverridesBySlotIndex,
-            PropertyOverrides = propertyOverrides,
-            PropertyOverridesBySlotIndex = propertyOverridesBySlotIndex,
-            CastShadows = castShadows,
-            ReceiveShadows = receiveShadows,
-            EffectDraw = effectDraw,
-            BackgroundPriority = backgroundPriority,
-            SubmissionOrder = _submissionOrder.Next(),
-            UvTime = uvTime,
-            UvOffsetOverrides = uvOffsetOverrides,
-            CameraOcclusion = cameraOcclusion,
-            CameraOccluder = cameraOccluder,
-            GroupTint = groupTint,
-        });
+            info = new MeshInfo();
+        }
+
+        info.StaticModelMesh = staticModelMesh;
+        info.World = world;
+        info.WorldInvertTranspose = worldInvertTranspose;
+        info.Material = staticModelMesh.Material;
+        info.MaterialOverridesBySlotIndex = materialOverridesBySlotIndex;
+        info.PropertyOverrides = propertyOverrides;
+        info.PropertyOverridesBySlotIndex = propertyOverridesBySlotIndex;
+        info.CastShadows = castShadows;
+        info.ReceiveShadows = receiveShadows;
+        info.EffectDraw = effectDraw;
+        info.BackgroundPriority = backgroundPriority;
+        info.SubmissionOrder = _submissionOrder.Next();
+        info.UvTime = uvTime;
+        info.UvOffsetOverrides = uvOffsetOverrides;
+        info.CameraOcclusion = cameraOcclusion;
+        info.CameraOccluder = cameraOccluder;
+        info.GroupTint = groupTint;
+        submissions.Add(info);
+    }
+
+    // Gives the entries back to the pool, without what they referenced.
+    private void Recycle(List<MeshInfo> submissions)
+    {
+        for (int i = 0; i < submissions.Count; i++)
+        {
+            MeshInfo info = submissions[i];
+            info.StaticModelMesh = null;
+            info.Material = null;
+            info.MaterialOverridesBySlotIndex = null;
+            info.PropertyOverrides = null;
+            info.PropertyOverridesBySlotIndex = null;
+            info.EffectDraw = null;
+            info.UvOffsetOverrides = null;
+            info.CameraOccluder = null;
+            _freeMeshInfos.Push(info);
+        }
+
+        submissions.Clear();
     }
 
     /// <summary>
@@ -437,8 +461,8 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
 
     internal void ClearSubmissions()
     {
-        _meshInfos.Clear();
-        _backgroundMeshes.Clear();
+        Recycle(_meshInfos);
+        Recycle(_backgroundMeshes);
         _renderItems.Clear();
         _shadowCasters.Clear();
         _shadowCasterItems.Clear();
@@ -460,7 +484,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
             item.ComponentReceiveShadows = false;
             pass.AddStatic(this, in item, in frame);
         }
-        _backgroundMeshes.Clear();
+        Recycle(_backgroundMeshes);
     }
 
     internal void DrawBackgroundSky(in RenderFrame frame, RenderStats stats)

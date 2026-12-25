@@ -58,7 +58,7 @@ Les voies A à G sont parallélisables : aucun fichier commun, sauf `tasks.md`, 
 ## 8. Voie H : après C et D
 
 - [ ] ⏳ 8.1 S14-D23, clip illisible. Test : `TryLoadAnimationClipAsset`, rendue interne, JSON abîmé et clé absente : fichier et cause. Docs : `docs/engine/skeletal-animation.md`, `docs/editor/skeletal-animation-editor.md`. Commit : `fix(editor): say why an animation clip does not open`
-- [ ] ⏳ 8.2 S13-D4, objets créés par maillage statique. Test : `StaticMeshDrawOrderTests` avec `AllocationWindow`, soumissions répétées : zéro octet après la première, ordre inchangé ; même boîte englobante. Docs : `docs/engine/models.md`, `docs/architecture/models.md`. Commit : `perf(rendering): reuse the static mesh queue entries`
+- [x] ✅ 8.2 S13-D4, objets créés par maillage statique. Test : `StaticMeshDrawOrderTests` avec `AllocationWindow`, soumissions répétées : zéro octet après la première, ordre inchangé ; même boîte englobante. Docs : `docs/engine/models.md`, `docs/architecture/models.md`. Commit : `perf(rendering): reuse the static mesh queue entries`
 
 ## 9. Validation finale unique
 

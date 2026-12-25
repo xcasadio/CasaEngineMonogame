@@ -1,7 +1,7 @@
 # Static and skinned 3D models
 
 > **Status:** Implemented
-> **Verified against:** `e249e3dc2`; the per-model skeleton and clips against `f66aefe72` and the mesh range check against `7b6521bca` with the changes that add them
+> **Verified against:** `e249e3dc2`; the per-model skeleton and clips against `f66aefe72` and the mesh range check against `7b6521bca` with the changes that add them; the reuse of the static mesh queue entries against `882fea7c9` with the change that adds it
 > **Verification:** code, build, tests, demo, editor, manual check missing
 > **Summary:** Entry point of the 3D model system: the `.staticModel` asset and its `StaticModelComponent` (a generated hierarchy of sub-mesh components, material slots and slot overrides), the `.model` asset and its `SkinnedMeshComponent` (a glTF rigged model, a skeleton and clips), how glTF files are read, the skinning modes, and how the two mesh renderers draw them.
 > **Code:** `CasaEngine/Framework/Rendering/Models/`, `CasaEngine/Framework/Scene/Entities/Components/` (`StaticModelComponent.cs`, `StaticModelSubMeshComponent.cs`, `SkinnedMeshComponent.cs`, `ArrowComponent.cs`), `CasaEngine/Framework/Assets/Animations/` (`GltfRiggedModelReader.cs`, `GltfRiggedMaterialReader.cs`, `SkinnedMeshAsset.cs`), `CasaEngine/Framework/Assets/Loaders/ModelLoader.cs`, `CasaEngine/Framework/Materials/Runtime/MaterialSlotOverride.cs`, `CasaEngine/Framework/Rendering/` (`SkinningMode.cs`, `SkinningModeSelection.cs`, `SkinningModeSelectionResolver.cs`), `CasaEngine/Framework/Application/Components/` (`StaticMeshRendererComponent.cs`, `SkinnedMeshRendererComponent.cs`), `CasaEngine/Content/Shaders/skinEffect.fx`
@@ -193,7 +193,7 @@ Defects found by [the review of the models system](../audits/retrodoc-review-mod
 
 - **D1 (blocking).** Duplicating an entity that has a `SkinnedMeshComponent` loses the asset id: the copy constructor does not copy `SkinnedMeshAssetId`, so the copy shares the mesh instance of the original but is saved with an empty `skinned_mesh_id`, and has no mesh after the world is reloaded. A clone made by `World.SpawnEntity` from a stored entity has no mesh at all. See [the review](../audits/retrodoc-review-models.md).
 - **Joint limit.** A glTF with more than 127 joints does not load: one error gives the file, the number of joints and the limit, and `ModelLoader` returns null.
-- **D4.** Each frame, `AddMesh` allocates a queue entry per mesh in both renderers, and `StaticModelSubMeshComponent.GetBoundingBox` enumerates and transforms every vertex of the mesh. See [the review](../audits/retrodoc-review-models.md).
+- **D4.** `StaticModelSubMeshComponent.GetBoundingBox` transforms every vertex of the mesh at each request. The queue entries of both renderers are reused, so submitting allocates nothing. See [the review](../audits/retrodoc-review-models.md).
 - **D5.** The vertex and index buffers of a `StaticModel` are not released when the asset is freed (`StaticModel.Dispose` only gives back the texture handles); an `ArrowComponent` builds a new model per instance and never releases it. See [the review](../audits/retrodoc-review-models.md).
 - **Bad index ranges.** A mesh whose indices or sub-mesh ranges leave its buffers logs one error at load, with its name, and is never drawn; it keeps its place and material slots, and the other meshes of the model are drawn.
 - **D7.** A malformed `material_asset_id` raises a `FormatException` that does not name the mesh or the key. See [the review](../audits/retrodoc-review-models.md).
@@ -211,7 +211,7 @@ Defects found by [the review of the models system](../audits/retrodoc-review-mod
 ## Performance
 
 - `StaticMeshRendererComponent` sorts its items by `RenderItemOrder`. Its hardware instancing path (`InstanceBatcher`) is never taken in production, see [the render pipeline review](../audits/retrodoc-review-render-pipeline.md) (D8). Skinned meshes are drawn one by one: each has its own palette.
-- Allocations per frame are listed in D4 above. The renderers keep their queues between frames and clear them in `Flush`; an exception in `Flush` leaves the static queue uncleared.
+- The cost per frame is listed in D4 above. The renderers keep their queues between frames and clear them in `Flush`; an exception in `Flush` leaves the static queue uncleared.
 - A skinned mesh is drawn in the colour pass, in the scene depth pass (its non-blend meshes) and in the shadow pass; `CastShadows` and `ReceiveShadows` are saved on the component.
 - The dual quaternion palette is 256 `Vector4`; linear blend skinning uses 128 matrices. Both go through the same vertex declaration (`VertexPositionTextureNormalTangentWeights`).
 - No measure was taken for this page.
