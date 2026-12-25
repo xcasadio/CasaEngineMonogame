@@ -1,7 +1,7 @@
 # Materials and shaders architecture
 
 > **Status:** Implemented
-> **Verified against:** `b254d97dd`; the failed shader loads against `12d8f9b69` with the change that remembers them; the platform and the ownership of the built-in shader reload against `25a917204` with the change that fixes them (not seen in the running editor)
+> **Verified against:** `b254d97dd`; the failed shader loads against `12d8f9b69` with the change that remembers them; the platform and the ownership of the built-in shader reload against `25a917204` with the change that fixes them (not seen in the running editor); the allocations of the variant lookup against `b8e45e99e` with the change that removes them
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How a `.material` file becomes a drawn surface: definitions and assets, the compiler, the caches, the choice of effect and technique, the per-instance block, the hot reload paths and the project effect cache. Lists who owns what, the order of a draw and the defects of the code as it stands.
 > **Code:** `CasaEngine/Framework/Materials/`, `CasaEngine/Framework/Rendering/Shaders/`, `CasaEngine/Framework/Rendering/Draw/RenderPass.cs`, `CasaEngine/Framework/Assets/Loaders/`, `CasaEngine.Shaders/`, `CasaEngine.Editor/Runtime/`
@@ -149,7 +149,7 @@ sequenceDiagram
 ### Shader and technique
 
 1. `EffectiveShaderResolver.Resolve`: a non-empty `ShaderAssetId` wins; otherwise `UnlitTexture`, `LitPbr`, the reflective or plain `LitForward`, or the skinned id from `SkinningModeShaderResolver`.
-2. `ShaderVariantLibrary.Get(key)`: `GetOrResolve` (cache, null is cached), `ResolveShader` (a variant asset, then `ShaderManager.GetShader(base)`; a warning when none), `ApplyTechnique`.
+2. `ShaderVariantLibrary.Get(key)`: `GetOrResolve` (cache, null is cached), `ResolveShader` (a variant asset, then `ShaderManager.GetShader(base)`; a warning when none), `ApplyTechnique`. The two delegates are kept in fields and the selected technique name is remembered for each key (forgotten by `RegisterVariant`, `RegisterTechniqueAliases` and `InvalidateAll`), so a resolved variant allocates nothing.
 3. `ApplyTechnique` builds a canonical name from the features (`CanonicalTechniqueFeatureMask`) and maps it through the alias table of the shader. Fallback order (`BuildTechniqueFallbackCandidates`): exact name, without `Instanced`, without `VertexColor`, then `Opaque_Textured` (or `Opaque` when the features carry no texture), then `Opaque`. The last steps drop `AlphaTest`, `Transparent` and `Skinned`: an `AlphaTest_Textured` draw on an effect that has no such technique is drawn with `Opaque_Textured`, with no warning (the warning is logged only when no candidate exists). See D20 in [the review](../audits/retrodoc-review-materials-and-shaders.md). Aliases exist only for built-in effects (`BuildLitForwardAliases`, `BuildLitPbrAliases`, `BuildUnlitTextureAliases`, and four builders for the skinned effects).
 4. A material may override the choice: `LitDiffuseMaterial` (`LitForward_PixelLighting[_OneLight][_Texture][_NormalMap][_Reflection][_VertexColor]`, `OneLight` when the context has exactly one directional light and no point or spot light), `LitPbrMaterial` (`LitPbr[_NormalMap][_AlphaTest|_Transparent][_VertexColor]`, checked at load by `ValidateLitPbrTechniques`), `UnlitTextureMaterial`.
 

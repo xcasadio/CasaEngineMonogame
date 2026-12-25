@@ -61,9 +61,18 @@ public sealed class ShaderVariantLibrary
     // Per-shader alias maps: shaderBaseId -> (canonicalName -> actualTechniqueName)
     private readonly Dictionary<Guid, Dictionary<string, string>> _aliasMap = new();
 
+    // The technique selected for each key, so a later draw builds no name.
+    private readonly Dictionary<ShaderVariantKey, string> _techniqueNames = new();
+
+    // Cached once: Get runs at each draw.
+    private readonly Func<ShaderVariantKey, ShaderWrapper> _resolveShader;
+    private readonly Action<ShaderWrapper, ShaderVariantKey> _applyTechnique;
+
     public ShaderVariantLibrary(ShaderManager shaderManager)
     {
         _shaderManager = shaderManager ?? throw new ArgumentNullException(nameof(shaderManager));
+        _resolveShader = ResolveShader;
+        _applyTechnique = ApplyTechnique;
     }
 
     // Registration -------------------------------------------------------
@@ -72,6 +81,7 @@ public sealed class ShaderVariantLibrary
     {
         _variantAssets[key] = effectAssetId;
         _resolved.Remove(key);
+        _techniqueNames.Remove(key);
     }
 
     /// <summary>
@@ -87,7 +97,7 @@ public sealed class ShaderVariantLibrary
         }
         foreach (var (canonical, actual) in aliases)
             map[canonical] = actual;
-        _resolved.Clear();
+        InvalidateAll();
     }
 
     /// <summary>Returns alias map for mapping canonical technique names to LitForward.fx ones.</summary>
@@ -130,11 +140,7 @@ public sealed class ShaderVariantLibrary
     /// Returns null when the base shader itself is unavailable.
     /// </summary>
     public ShaderWrapper Get(ShaderVariantKey key)
-        => GetOrResolve(
-            key,
-            _resolved,
-            ResolveShader,
-            (shader, resolvedKey) => ApplyTechnique(shader, resolvedKey.ShaderBaseId, resolvedKey.Features));
+        => GetOrResolve(key, _resolved, _resolveShader, _applyTechnique);
 
     internal static TShader GetOrResolve<TShader>(
         ShaderVariantKey key,
@@ -188,7 +194,11 @@ public sealed class ShaderVariantLibrary
         return result;
     }
 
-    public void InvalidateAll() => _resolved.Clear();
+    public void InvalidateAll()
+    {
+        _resolved.Clear();
+        _techniqueNames.Clear();
+    }
 
     // Technique helpers --------------------------------------------------
 
@@ -242,8 +252,17 @@ public sealed class ShaderVariantLibrary
     private static string ResolveUnlitTechnique(ShaderFeature features)
         => (features & ShaderFeature.BasColorTexture) != 0 ? "Unlit_Textured" : "Unlit_Colored";
 
-    private void ApplyTechnique(ShaderWrapper shader, Guid shaderBaseId, ShaderFeature features)
+    private void ApplyTechnique(ShaderWrapper shader, ShaderVariantKey key)
     {
+        // A reload can replace the effect of the wrapper: the remembered name is used only while the effect still has it.
+        if (_techniqueNames.TryGetValue(key, out var remembered) && shader.HasTechnique(remembered))
+        {
+            shader.SelectTechnique(remembered);
+            return;
+        }
+
+        Guid shaderBaseId = key.ShaderBaseId;
+        ShaderFeature features = key.Features;
         Span<ShaderFeature> fallbackCandidates = stackalloc ShaderFeature[5];
         int fallbackCandidateCount = BuildTechniqueFallbackCandidates(features, fallbackCandidates);
 
@@ -265,6 +284,7 @@ public sealed class ShaderVariantLibrary
             if (shader.HasTechnique(techniqueName))
             {
                 shader.SelectTechnique(techniqueName);
+                _techniqueNames[key] = techniqueName;
                 return;
             }
         }
