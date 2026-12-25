@@ -1,7 +1,7 @@
 # Material Hot Reload Flow
 
 > **Status:** Implemented
-> **Verified against:** `b254d97dd`
+> **Verified against:** `b254d97dd`; the texture holds of the material preview against `0db646e96` with the change that releases them
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** End-to-end path of a saved `.material` from the editor save event to the refreshed runtime views, the isolated preview path, and the separate shader source (`.fx` / `.fxh`) hot reload.
 > **Code:** `CasaEngine.Editor/GameEditor.cs`, `CasaEngine/Framework/Application/CasaEngineGame.cs`, `CasaEngine.Editor/Runtime/EditorShaderSourceHotReloadService.cs`, `CasaEngine.Editor/Controls/MaterialPreviewViewport.cs`
@@ -27,7 +27,7 @@ Current end-to-end hot reload path for material authoring changes.
 ## Preview path in the editor
 
 - `MaterialPreviewViewport` is isolated from the main runtime hot reload loop.
-- The preview owns a local `MaterialCompiler` instance and recompiles the currently edited `MaterialAsset` directly with `CompileRuntimeMaterial(...)`.
+- The preview owns a `MaterialCache` of its own and recompiles the currently edited `MaterialAsset` with `RecompileRuntimeMaterial(...)`, which gives back the texture holds of the previous compile; closing the preview gives back the rest.
 - After compilation, the preview reapplies the runtime material to its preview meshes and invalidates only the preview render view.
 - Practical consequence: preview feedback is immediate even before the saved asset propagates through the runtime caches.
 
@@ -66,7 +66,6 @@ Scope limit: only the shaders of `BuiltInShaderCatalog.RuntimeShaders` are watch
 
 Defects of the code as it stands, from [the review of the system](../audits/retrodoc-review-materials-and-shaders.md):
 
-- **D3.** The editor preview recompiles with `MaterialCompiler.CompileRuntimeMaterial`, which discards the texture holds: each preview compile takes counted texture handles that nothing releases.
 - **D6 (question).** A project effect replaced through `AssetContentManager.Replace` does not reach a `ShaderWrapper` that `ShaderManager` already holds for the same id, so a material that names it keeps the old effect until its manager is recreated.
 - **D12 (question).** The built-in shader compile runs on the game thread, from `ProcessPendingChanges`: the editor waits for `mgfxc` to finish.
 - **D16 (question).** `MaterialCache.Invalidate` releases the texture holds of a material even if a draw still uses the runtime material it built.
