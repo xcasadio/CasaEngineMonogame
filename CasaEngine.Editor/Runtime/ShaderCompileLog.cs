@@ -7,8 +7,8 @@ using CasaEngine.Core.Logging;
 namespace CasaEngine.Editor.Runtime;
 
 /// <summary>
-/// Tells in the Logs tab that a shader source does not compile, with its file, line and message, once per save,
-/// and tells when it compiles again. The full compiler output stays in the editor diagnostics. On the game thread.
+/// Tells in the Logs tab that a shader source does not compile, with its file, line and message, once per save and per message,
+/// and tells when it is loaded again. The full compiler output stays in the editor diagnostics. On the game thread.
 /// </summary>
 internal sealed class ShaderCompileLog
 {
@@ -16,8 +16,9 @@ internal sealed class ShaderCompileLog
         @"(?<file>(?:[A-Za-z]:)?[^:\r\n]*?)\((?<line>\d+)(?:,\d+(?:-\d+)?)?\)\s*:\s*(?<message>[^\r\n]+)",
         RegexOptions.Compiled);
 
-    // The save already told for each failing source: a second compilation of the same files says nothing.
-    private readonly Dictionary<string, long> _failing = new(StringComparer.OrdinalIgnoreCase);
+    // The save and the error already told for each failing source: a second compilation of the same files says nothing.
+    // The error counts too: a file locked during the save must not hide the error that the next compilation finds.
+    private readonly Dictionary<string, (long SaveStamp, string Output)> _failing = new(StringComparer.OrdinalIgnoreCase);
 
     /// <param name="source">The source that was compiled, as the message names it.</param>
     /// <param name="saveStamp">Changes when one of the files of the source is saved again.</param>
@@ -25,12 +26,12 @@ internal sealed class ShaderCompileLog
     /// <param name="hasLastValid">True when a shader compiled earlier is still the one drawn.</param>
     public void Failed(string source, long saveStamp, string compilerOutput, bool hasLastValid)
     {
-        if (_failing.TryGetValue(source, out long toldStamp) && toldStamp == saveStamp)
+        if (_failing.TryGetValue(source, out var told) && told == (saveStamp, compilerOutput))
         {
             return;
         }
 
-        _failing[source] = saveStamp;
+        _failing[source] = (saveStamp, compilerOutput);
         string consequence = hasLastValid
             ? "The last valid shader stays displayed."
             : "No valid version of this shader is available.";
@@ -62,6 +63,13 @@ internal sealed class ShaderCompileLog
         return stamp;
     }
 
+    // ShaderCompiler starts its message with "Compile shader <full path>: ", which names the source a second time.
+    private static string WithoutSourcePath(string source, string output)
+    {
+        string name = Regex.Escape(Path.GetFileName(source));
+        return Regex.Replace(output, $@"^(?:Compile shader )?(?:(?:[A-Za-z]:)?[^:]*?{name}\s*:\s*)+", string.Empty, RegexOptions.IgnoreCase);
+    }
+
     private static string Describe(string source, string compilerOutput)
     {
         string output = compilerOutput ?? string.Empty;
@@ -78,7 +86,7 @@ internal sealed class ShaderCompileLog
 
         if (first == null)
         {
-            return $"{source}: {output.ReplaceLineEndings(" ").Trim()}.";
+            return $"{source}: {WithoutSourcePath(source, output.ReplaceLineEndings(" ").Trim()).TrimEnd('.')}.";
         }
 
         // The error may be in an include: name that file, not only the source that was compiled.

@@ -50,6 +50,17 @@ public sealed class ShaderDependencyIndex
         return result;
     }
 
+    /// <summary>
+    /// The files that <paramref name="rootRelativePath"/> includes, directly or through another include, read from the
+    /// sources as they are now: relative to the source root, a file that does not exist included.
+    /// </summary>
+    public IReadOnlyList<string> GetDependencies(string rootRelativePath)
+    {
+        var dependencies = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        CollectDependencies(rootRelativePath, dependencies, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+        return new List<string>(dependencies);
+    }
+
     public void Rebuild()
     {
         _affectedRootsByDependencyPath.Clear();

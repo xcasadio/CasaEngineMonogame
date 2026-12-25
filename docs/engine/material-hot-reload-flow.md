@@ -1,7 +1,7 @@
 # Material Hot Reload Flow
 
 > **Status:** Implemented
-> **Verified against:** `b254d97dd`; the texture holds of the material preview against `0db646e96` with the change that releases them; the platform and the ownership of the built-in shader reload against `25a917204` with the change that fixes them (not seen in the running editor); the errors in the Logs tab against `a3728cc58` with the change that adds them (tests, not seen in the running editor)
+> **Verified against:** `b254d97dd`; the texture holds of the material preview against `0db646e96` with the change that releases them; the platform and the ownership of the built-in shader reload against `25a917204` with the change that fixes them (not seen in the running editor); the errors in the Logs tab against `d40b934eb` with the change that fixes their review findings (tests, not seen in the running editor)
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** End-to-end path of a saved `.material` from the editor save event to the refreshed runtime views, the isolated preview path, and the separate shader source (`.fx` / `.fxh`) hot reload.
 > **Code:** `CasaEngine.Editor/GameEditor.cs`, `CasaEngine/Framework/Application/CasaEngineGame.cs`, `CasaEngine.Editor/Runtime/EditorShaderSourceHotReloadService.cs`, `CasaEngine.Editor/Controls/MaterialPreviewViewport.cs`
@@ -59,7 +59,7 @@ Shader sources have their own path, separate from the material one:
 
 4. `CasaEngineGame.ReloadBuiltInShader(contentName, byteCode)` builds an `Effect` and hands a clone to the consumer of that content name (mesh renderer, skinned mesh renderer, sprite renderer, render pipeline post-process effects, 3D line renderer), then invalidates all views if at least one consumer accepted it.
 
-**Errors in the Logs tab.** For a built-in shader and for a project effect alike, a failed compilation writes one error in the **Logs** tab with the file, the line and the message, and says that the last valid shader stays displayed (or that none is available). It is written once per save, not once per compilation or per draw. A source that compiles again writes one information line. The full compiler output stays in the editor diagnostics (`ShaderCompileLog`, `CasaEngine.Editor/Runtime/`).
+**Errors in the Logs tab.** For a built-in shader and for a project effect alike, a failed compilation writes one error in the **Logs** tab with the file, the line and the message, and says that the last valid shader stays displayed, or that none is available (a project effect that did not load since the project was opened, even when an earlier session had compiled it). It is written once per save and per message, not once per compilation or per draw. A source that compiles and is loaded again writes one information line; one that compiles but is refused at load does not. The full compiler output stays in the editor diagnostics (`ShaderCompileLog`, `CasaEngine.Editor/Runtime/`).
 
 A project's own effects catalogued as `.fx` source (ADR-0297) follow a third path: `EditorProjectEffectService` (`CasaEngine.Editor/Runtime/`, also created in `PresentLoadedProject` and polled each frame) compiles them into the project's `.cache/effects/`, watches the project's `.fx` and `.fxh` files, and swaps the shared `Effect` through `AssetContentManager.Replace<Effect>` while holding the last good instance. See [project-effect-cache.md](project-effect-cache.md).
 

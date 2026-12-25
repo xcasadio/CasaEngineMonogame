@@ -118,12 +118,13 @@ internal sealed class EditorShaderSourceHotReloadService : IDisposable
             _contentSourceRoot,
             rootShaderRelativePath.Replace('/', Path.DirectorySeparatorChar));
 
-        // Any source may be an include of this one: the newest of them dates the save.
-        long saveStamp = ShaderCompileLog.SaveStamp(
-            Directory.EnumerateFiles(_contentSourceRoot, "*.fx*", SearchOption.AllDirectories));
-
+        long saveStamp = 0;
         try
         {
+            // Any source may be an include of this one: the newest of them dates the save.
+            saveStamp = ShaderCompileLog.SaveStamp(
+                Directory.EnumerateFiles(_contentSourceRoot, "*.fx*", SearchOption.AllDirectories));
+
             ShaderCompiled compiledShader = ShaderCompiler.Compile(
                 fullPath,
                 string.Empty,
@@ -144,9 +145,10 @@ internal sealed class EditorShaderSourceHotReloadService : IDisposable
                 return;
             }
 
-            _compileLog.Succeeded(descriptor.SourceRelativePath);
-
             ShaderHotReloadMetrics hotReloadMetrics = _editorRuntime.ReloadBuiltInShader(descriptor.ContentName, compiledShader.ByteCode);
+
+            // Only now that the runtime has loaded it: a refused shader throws above.
+            _compileLog.Succeeded(descriptor.SourceRelativePath);
             if (hotReloadMetrics.ReloadedConsumerCount > 0)
             {
                 EditorDiagnosticsBuffer.Append(LogVerbosity.Info,
