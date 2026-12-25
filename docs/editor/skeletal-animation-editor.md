@@ -89,7 +89,7 @@ The four settings are the rows of the **Playback** category. They are settings o
 | Row label | Default | Range | History label | Effect |
 |---|---|---|---|---|
 | Loop | ticked | | Set Loop | Ticked: the clip loops (on its loop period). Unticked: the clip plays once and holds its last pose. |
-| Apply Root Motion | unticked | | Set Apply Root Motion | Ticked: the character moves with the root motion of the clip, turned the way it faces. Changing the row restarts the playback at time 0 and puts the character back at its start. |
+| Apply Root Motion | unticked | | Set Apply Root Motion | Ticked: the character moves with the root motion of the clip, along the path and with the posture it has when the row is unticked (ADR-0495). Changing the row restarts the playback at time 0 and puts the character back at its start. |
 | Speed | 1 | slider, 0.1 to 2.5, step 0.05 | Set Speed | Playback speed of the clip (and of the partner in the blend mode). |
 | Blend Weight | 0.5 | slider, 0 to 1, step 0.05 | Set Blend Weight | In the blend mode: 0 shows the partner clip, 1 shows the opened clip. Enabled only in the blend mode with a partner; greyed out otherwise. |
 
@@ -142,7 +142,7 @@ Each setting changed in the Inspector is one entry of the editor history, in the
 - A `.skeletonAnim` that cannot be read, or that lacks `skeleton_asset_id` or `joint_tracks`, does not open from the Content Browser and nothing says why: `GameEditor.TryLoadAnimationClipAsset` catches every exception and returns false without a log, and `OnContentBrowserFileOpened` ignores the result. Only the start-up option logs a warning, and it does not give the cause. **D23.** See [the review](../audits/retrodoc-review-skeletal-animation.md).
 - **D24.** With **Apply Root Motion** ticked, the root motion delta of a step is the difference of two sampled root poses (`AnimationController.UpdateRootMotionDelta`), and no code handles the return to the start of the loop (`AnimationClipNode.Advance` wraps the time with `%=` on the loop period). The effect on screen was not observed: `Soldier_Walk`, the clip of the replay, gives a zero delta. See [the review](../audits/retrodoc-review-skeletal-animation.md).
 - The preview plays the clip alone or mixed with one partner chosen by the tool: you cannot pick the partner or the preview mesh.
-- Not verified: the click on **Pause**, **Play**, **Reset** and **Mode**, a change of each Playback row, the undo and redo entries, the search box and the `F` key. They were read in the code and not driven, because the remote control has no command for them. `manual check missing`: a manual session should confirm them, and the direction of the move with **Apply Root Motion**, which was tested on the translation alone (`AnimationClipPreviewPanelTests`) and not seen in the editor.
+- Not verified: the click on **Pause**, **Play**, **Reset** and **Mode**, a change of each Playback row, the undo and redo entries, the search box and the `F` key. They were read in the code and not driven, because the remote control has no command for them. `manual check missing`: a manual session should confirm them, and the direction of the move with **Apply Root Motion**, which was tested on the translation alone (`AnimationClipPreviewPanelTests`). The posture with the box ticked was seen in the editor on a copy of the sample, with a clip written for the trial (ADR-0495).
 
 ## Screenshots
 
