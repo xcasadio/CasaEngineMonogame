@@ -1,7 +1,7 @@
 # Cameras and views
 
 > **Status:** Implemented
-> **Verified against:** `766750000`; the four view limit of the automatic layout against `e1068fa70` + this change; the requested size of a scaled render target against `5a30348af` + this change; the camera loading messages against `93c5daebf` + this change; the removal of the back buffer presenter against `d71e1d9a5` + this change
+> **Verified against:** `766750000`; the four view limit of the automatic layout against `e1068fa70` + this change; the requested size of a scaled render target against `5a30348af` + this change; the camera loading messages against `93c5daebf` + this change; the removal of the back buffer presenter against `d71e1d9a5` + this change; the refresh of the debug overlay text against `9bea60fa0` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** Entry point of the camera and view system: the camera components, the camera behaviours and tracks, the `RenderView` and its `ViewManager`, split screen, render to a texture, the virtual resolution, the presenters and the debug overlay; it links the detailed pages instead of repeating them.
 > **Code:** `CasaEngine/Framework/Scene/Cameras/`, `CasaEngine/Framework/Scene/Entities/Components/CameraComponent.cs`, `Camera2dComponent.cs`, `PerspectiveCameraComponent.cs`, `OrbitCameraComponent.cs`, `Follow2dCameraComponent.cs`, `CameraTrackComponent.cs`, `CasaEngine/Framework/Rendering/RenderView.cs`, `ViewManager.cs`, `ViewDefinition.cs`, `SplitScreenLayout.cs`, `RenderTargetSurface.cs`, `RenderTargetPool.cs`, `VirtualResolutionLayout.cs`, `VirtualResolutionPresenter.cs`, `DebugOverlay.cs`, `PixelPerfectDiagnostics.cs`, `CasaEngine/Framework/Application/DefaultRuntimeViewBootstrapper.cs`, `VirtualResolutionRuntime.cs`
@@ -118,7 +118,7 @@ A world may also declare `"virtual_resolution": { "mode": "Window" }` to use the
 
 ### Pixel-perfect check and debug overlay
 
-- `RenderView.ShowDebugOverlay = true` draws a `DebugOverlay` over the view: view name, frame rate and update mode, game update and draw times, view size and scale, camera position, draw statistics, entity policy counters, and the number of render targets in the pool. With a `Camera2dComponent` it adds one line, `PixelPerfect: OK` or `PixelPerfect: degraded (reason)`. [render-stats-demo-workflow.md](render-stats-demo-workflow.md) is the checklist that uses the statistics.
+- `RenderView.ShowDebugOverlay = true` draws a `DebugOverlay` over the view: view name, frame rate and update mode, game update and draw times, view size and scale, camera position, draw statistics, entity policy counters, and the number of render targets in the pool. With a `Camera2dComponent` it adds one line, `PixelPerfect: OK` or `PixelPerfect: degraded (reason)`. [render-stats-demo-workflow.md](render-stats-demo-workflow.md) is the checklist that uses the statistics. The text of a view is rebuilt every half second, so the values are up to half a second old and the overlay does not allocate in between.
 - When a view whose camera is a pixel-snapped `Camera2dComponent` runs with a resolution scale other than 1 or a non-integer zoom, the engine logs one warning for that view (`PixelPerfectDiagnostics.WarnOnce`).
 
 ### Post-UI overlays
