@@ -1,7 +1,7 @@
 # UI screen editor
 
 > **Status:** Partial
-> **Verified against:** `6ca39ee7d`; saving a renamed or deleted screen against `e249e3dc2 + this change`
+> **Verified against:** `6ca39ee7d`; saving a renamed or deleted screen, and the warning of a screen that does not open, against `e249e3dc2 + this change`
 > **Verification:** code, build, editor, manual check missing
 > **Summary:** How to open, edit, preview and save a UI screen (`.uiscreen` and its XAML) in the editor: the four panels, the commands that exist, what a save writes, undo and redo, the remote commands, and the known defects of the tool. The Export PNG button, the close questions and the reload from disk were read in the code and not replayed.
 > **Code:** `CasaEngine.Editor/Controls/UIScreenPreviewPanel.cs`, `UIScreenHierarchyPanel.cs`, `UIScreenInspectorPanel.cs`, `UIScreenToolboxPanel.cs`, `CasaEngine.Editor/GameEditor.cs`, `CasaEngine.Editor/Remote/EditorRemoteScreenCommands.cs`, `CasaEngine.EditorServices/ScreenEditor/`
@@ -15,7 +15,7 @@ Edit an MGUI screen of a game without writing its XAML by hand: pick controls fr
 ## Prerequisites
 
 - A project open in the editor, with a `.uiscreen` asset in its catalog whose `source_xaml_file` names an existing XAML file. The editor has no command that creates a screen: write the envelope and the XAML by hand first.
-- `TryLoadUIScreenAsset` returns false without any message when the file has no `source_xaml_file`, or on any exception while reading it: such a file simply does not open (D9 in the review). The legacy `*.screen` extension is routed to the same code and is refused the same way when it has no `source_xaml_file`.
+- A screen file that is missing, cannot be read or has no `source_xaml_file` does not open, and the log gets one warning that names the file and the cause. The legacy `*.screen` extension is routed to the same code and is refused the same way.
 
 ## Access
 
@@ -168,7 +168,7 @@ No remote command adds, deletes or selects a node. The launch option `--set-scre
 - On a selected leaf control, the toolbox adds the new node as the last child of the parent, not right after the selected node (D30 in [the review](../audits/retrodoc-review-ui-screens.md)). Whether "after" in the specification means "just after" is an open question; this guide says what the code does.
 - Export PNG: it draws the whole desktop to a render target without restoring the targets in a `finally`, opens the file with `File.OpenWrite` (it does not truncate an existing longer file) and reports an error only to the debug output (D3). ADR-0277 lists it as not done: "Export PNG does not export the preview frame". The button needs a modal Win32 dialog, so no automation can drive it. Not replayed.
 - The preview resolution: the `screen-editor` spec says the preview does not use `preview_resolution`; the code and ADR-0277 apply it when a screen opens (D4). This guide follows the code.
-- Failures to open a screen, and a failed clipboard copy, are silent (D9).
+- A failed clipboard copy is silent (D9).
 - The screen editor writes no other field of the `.uiscreen` than `world_attachments` (D24).
 - A modified screen whose XAML was deleted, replaced and then restored under a free name keeps the path it loaded (`x.xaml`), while the restored `.uiscreen` names `x_2.xaml`. The save asks its question about `x.xaml`; Yes writes over the new `x.xaml`. Nothing is overwritten without that answer. Read in the code, not reproduced.
 - A screen that cannot be saved (locked or unreadable file) only writes a warning in the log, with no message box. It stays marked modified, and closing it is cancelled.

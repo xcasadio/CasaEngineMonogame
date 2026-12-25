@@ -8057,12 +8057,13 @@ public partial class GameEditor : Game, IObservableUpdate
     private string DecorateDirtyTitle(EditorHistoryContext context, string title)
         => _editorDirtyState.IsDirty(context) ? $"{title} *" : title;
 
-    private static bool TryLoadUIScreenAsset(string fullPath, out UIScreenAsset screenAsset)
+    internal static bool TryLoadUIScreenAsset(string fullPath, out UIScreenAsset screenAsset)
     {
         screenAsset = new UIScreenAsset();
 
         if (!File.Exists(fullPath))
         {
+            Logs.WriteWarning($"'{fullPath}' does not exist.");
             return false;
         }
 
@@ -8071,6 +8072,7 @@ public partial class GameEditor : Game, IObservableUpdate
             var document = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(fullPath));
             if (document["source_xaml_file"] == null)
             {
+                Logs.WriteWarning($"'{fullPath}' is not a UI screen: it has no 'source_xaml_file'.");
                 return false;
             }
 
@@ -8088,8 +8090,9 @@ public partial class GameEditor : Game, IObservableUpdate
 
             return true;
         }
-        catch
+        catch (Exception exception)
         {
+            Logs.WriteWarning($"'{fullPath}' could not be loaded: {exception.Message}");
             return false;
         }
     }
