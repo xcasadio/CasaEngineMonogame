@@ -1,8 +1,12 @@
 using CasaEngine.Core.Logging;
+using CasaEngine.Editor;
+using CasaEngine.EditorServices;
 using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Physics;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scripting;
+using CasaEngine.Tests.Application;
 using CasaEngine.Tests.UI.Backend;
 using CasaEngine.Tests.Video;
 using Microsoft.Xna.Framework;
@@ -11,6 +15,30 @@ using Xunit;
 using World = CasaEngine.Framework.Scene.World.World;
 
 namespace CasaEngine.Tests.Scripting;
+
+/// <summary>A script the rebuilt world makes from its class name, as a project script: that takes a top-level type.</summary>
+public sealed class ReloadedScriptDrawFixture : GameplayProxy
+{
+    public static bool IsBroken;
+    public static int DrawCount;
+
+    public override void Draw()
+    {
+        DrawCount++;
+        if (IsBroken)
+        {
+            throw new InvalidOperationException("broken project script");
+        }
+    }
+
+    public override void InitializeWithWorld(World world) { }
+    public override void Update(float elapsedTime) { }
+    public override void OnHit(Collision collision) { }
+    public override void OnHitEnded(Collision collision) { }
+    public override void OnBeginPlay(World world) { }
+    public override void OnEndPlay(World world) { }
+    public override ReloadedScriptDrawFixture Clone() => new();
+}
 
 /// <summary>
 /// ADR-0516: while a world is edited, a script that throws in its draw is no longer drawn, the rest of the scene is, and the
@@ -149,6 +177,70 @@ public sealed class ScriptDrawIsolationTests : IDisposable
         entity.Draw(0f);
 
         Assert.Equal(1, rebuilt.DrawCount);
+    }
+
+    [Fact]
+    public void TheWorldRebuiltByAScriptReload_DrawsTheScriptAgain_AndTellsOnceMoreWhenItStillFails()
+    {
+        // The rebuilt world makes its script from the class name, as for a project script.
+        ElementFactory.RegisterScriptAssembly(typeof(ReloadedScriptDrawFixture).Assembly);
+        // A world reads its entities only once a catalogue is loaded, here an empty one.
+        string catalog = Path.GetTempFileName();
+        File.WriteAllText(catalog, "{}");
+        AssetCatalog.Load(catalog);
+        var rig = new HeadlessGameRig(GameplayExecutionPolicies.EditorPreview);
+        var world = new World { Name = "edited", FileName = "edited.world" };
+        world.LoadContent(rig.Game);
+        EditorWorldEditingService.AddEntity(world, new Entity { Name = "Lamp", GameplayProxyClassName = typeof(ReloadedScriptDrawFixture).FullName });
+        rig.Manager.RestoreWorld(world);
+        rig.UpdateWorld();
+        ReloadedScriptDrawFixture.IsBroken = true;
+        ReloadedScriptDrawFixture.DrawCount = 0;
+        try
+        {
+            DrawThreeFrames();
+            Assert.Equal(1, ReloadedScriptDrawFixture.DrawCount);
+            Assert.Single(_logger.Errors);
+
+            // Compiled again, still broken: drawn once more, and told once more.
+            Reload();
+            DrawThreeFrames();
+            Assert.Equal(2, ReloadedScriptDrawFixture.DrawCount);
+            Assert.Equal(2, _logger.Errors.Count);
+
+            // Compiled again, repaired: drawn at every frame.
+            ReloadedScriptDrawFixture.IsBroken = false;
+            Reload();
+            DrawThreeFrames();
+            Assert.Equal(5, ReloadedScriptDrawFixture.DrawCount);
+            Assert.Equal(2, _logger.Errors.Count);
+        }
+        finally
+        {
+            ReloadedScriptDrawFixture.IsBroken = false;
+            rig.Manager.CurrentWorld?.Clear();
+            ElementFactory.UnregisterScriptAssembly(typeof(ReloadedScriptDrawFixture).Assembly);
+            AssetCatalog.ClearInternal();
+            File.Delete(catalog);
+        }
+
+        void Reload()
+        {
+            var previous = rig.Manager.CurrentWorld;
+            GameEditor.PrepareWorldsForScriptReload(rig.Manager, () => { });
+            Assert.NotSame(previous, rig.Manager.CurrentWorld);
+            // The manager loads the rebuilt world at its next update.
+            rig.UpdateWorld();
+        }
+
+        void DrawThreeFrames()
+        {
+            var entity = Assert.Single(rig.Manager.CurrentWorld.Entities);
+            for (int frame = 0; frame < 3; frame++)
+            {
+                entity.Draw(0f);
+            }
+        }
     }
 
     [GpuFact]

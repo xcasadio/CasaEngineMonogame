@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using CasaEngine.EditorServices.Rendering;
 using CasaEngine.Framework.Application.Components;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -119,7 +120,7 @@ public class OverlayViewPipeline : IViewRenderPipeline
         catch
         {
             // Meshes left queued would be drawn by the next view, and would pile up from frame to frame.
-            DefaultViewPipeline.ClearMeshSubmissions(renderers);
+            EditorViewSubmissionService.DiscardMeshes(renderers);
             throw;
         }
 
