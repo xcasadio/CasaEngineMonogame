@@ -121,7 +121,7 @@ public static class EditorToolCatalog
     private static string Truncate(string text)
         => text.Length <= MaxTextLength ? text : text[..MaxTextLength] + " … (truncated)";
 
-    /// <summary>A capture answer names a PNG file the editor wrote in its capture folder; its bytes become an image.</summary>
+    /// <summary>A capture answer names a PNG file the editor or a game wrote in its capture folder; its bytes become an image.</summary>
     private static bool TryReadCapture(JsonElement result, out byte[]? png)
     {
         png = null;
@@ -134,9 +134,8 @@ public static class EditorToolCatalog
         }
 
         string path = file.GetString()!;
-        string captureDirectory = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "CasaEngine", "editor-remote"));
         string fullPath = Path.GetFullPath(path);
-        if (!string.Equals(Path.GetDirectoryName(fullPath), captureDirectory, StringComparison.OrdinalIgnoreCase)
+        if (!IsCaptureDirectory(Path.GetDirectoryName(fullPath))
             || !fullPath.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
         {
             return false;
@@ -158,4 +157,11 @@ public static class EditorToolCatalog
             return false;
         }
     }
+
+    // The folder of the editor and the one of a game run alone (ADR-0504).
+    private static bool IsCaptureDirectory(string? directory)
+        => IsFolder(directory, "editor-remote") || IsFolder(directory, "debug-tools");
+
+    private static bool IsFolder(string? directory, string name)
+        => string.Equals(directory, Path.GetFullPath(Path.Combine(Path.GetTempPath(), "CasaEngine", name)), StringComparison.OrdinalIgnoreCase);
 }

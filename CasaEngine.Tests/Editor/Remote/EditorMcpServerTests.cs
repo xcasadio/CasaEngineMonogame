@@ -92,6 +92,20 @@ public sealed class EditorMcpServerTests : IDisposable
         Assert.Equal("image/png", image.MimeType);
     }
 
+    [Fact]
+    public void Success_ACaptureInTheFolderOfAGame_BecomesAnImage()
+    {
+        string captureDirectory = Path.Combine(Path.GetTempPath(), "CasaEngine", "debug-tools");
+        Directory.CreateDirectory(captureDirectory);
+        string capture = Path.Combine(captureDirectory, "game-" + Guid.NewGuid().ToString("N") + ".png");
+        File.WriteAllBytes(capture, new byte[] { 0x89, 0x50, 0x4E, 0x47 });
+        _capturesToDelete.Add(capture);
+
+        CallToolResult result = EditorToolCatalog.Success(RemoteMessageCodec.ToElement(new { file = capture, width = 1, height = 1, kind = "game" }));
+
+        Assert.IsType<ImageContentBlock>(result.Content[1]);
+    }
+
     /// <summary>The MCP server reads only PNG files of the editor's capture folder, whatever path an answer names.</summary>
     [Fact]
     public void Success_AFileOutsideTheCaptureFolder_IsNotRead()

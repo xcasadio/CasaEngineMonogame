@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using CasaEngine.Editor.Log;
+using CasaEngine.Remote;
 
 namespace CasaEngine.Editor.Remote;
 
@@ -77,25 +78,4 @@ internal sealed class EditorRemoteLogReader : IDisposable
     public void Dispose() => _logger.EntriesTrimmed -= OnEntriesTrimmed;
 
     private void OnEntriesTrimmed(object sender, int removed) => _trimmed += removed;
-}
-
-internal sealed class RemoteLogPage
-{
-    public IReadOnlyList<RemoteLogLine> Entries { get; init; }
-
-    /// <summary>Cursor for the next read.</summary>
-    public long NextSequence { get; init; }
-
-    public long Lost { get; init; }
-}
-
-internal sealed class RemoteLogLine
-{
-    public long Sequence { get; init; }
-
-    public string Time { get; init; }
-
-    public string Level { get; init; }
-
-    public string Message { get; init; }
 }

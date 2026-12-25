@@ -8,6 +8,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Configurations>Debug;Release</Configurations>
   </PropertyGroup>
+  <!-- A game without the debug tools has no remote access: nothing here then, rather than code over types that are gone. -->
+  <ItemGroup Condition="'$(CasaEngineDebugTools)' != 'true'">
+    <Compile Remove="**\*.cs" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CasaEngine\CasaEngine.csproj" />
     <ProjectReference Include="..\Tools\CasaEngine.Editor.Remote.Protocol\CasaEngine.Editor.Remote.Protocol.csproj" />

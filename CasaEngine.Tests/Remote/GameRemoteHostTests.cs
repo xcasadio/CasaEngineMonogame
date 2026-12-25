@@ -126,6 +126,20 @@ public sealed class GameRemoteHostTests : IDisposable
     }
 
     [Fact]
+    public void TheLogOfTheGame_IsReadFromWhenTheAccessOpens()
+    {
+        using var host = Open("1")!;
+        CasaEngine.Core.Logging.Logs.WriteWarning("Seen by the remote access.");
+
+        var read = Enqueue(host, "logs.read", new { max_entries = 1 });
+        _rig.Update();
+
+        var line = Assert.Single(Result(read).GetProperty("entries").EnumerateArray());
+        Assert.Equal("Seen by the remote access.", line.GetProperty("message").GetString());
+        Assert.Equal("warning", line.GetProperty("level").GetString());
+    }
+
+    [Fact]
     public void Closing_RemovesTheDiscoveryRecord_AndLeavesTheGameAlone()
     {
         var host = Open("1")!;
@@ -134,5 +148,7 @@ public sealed class GameRemoteHostTests : IDisposable
 
         Assert.Empty(RemoteDiscovery.ReadAll(_directory));
         Assert.Null(_game.PumpRemoteAccess);
+        Assert.Null(_game.RemoteFrameDrawn);
+        Assert.False(CasaEngine.Core.Logging.Logs.RemoveLogger(host.Logs));
     }
 }

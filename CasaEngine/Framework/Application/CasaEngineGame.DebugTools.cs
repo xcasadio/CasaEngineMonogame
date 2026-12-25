@@ -20,6 +20,12 @@ public partial class CasaEngineGame
     /// </summary>
     internal Action PumpRemoteAccess { get; set; }
 
+    /// <summary>
+    /// The second hook of the remote access: called twice per draw while the back buffer holds the frame, before (false) and
+    /// after (true) what the tools draw. Null while the access is off.
+    /// </summary>
+    internal Action<bool> RemoteFrameDrawn { get; set; }
+
     /// <summary>What the debug tools take from the game this frame; the input component and the view interfaces read it.</summary>
     internal DebugInputCapture DebugInputCapture { get; set; }
 
@@ -118,6 +124,9 @@ public partial class CasaEngineGame
 
     [Conditional("CASAENGINE_DEBUG_TOOLS")]
     private void RunRemoteCommands() => PumpRemoteAccess?.Invoke();
+
+    [Conditional("CASAENGINE_DEBUG_TOOLS")]
+    private void ShowFrameToRemote(bool withTools) => RemoteFrameDrawn?.Invoke(withTools);
 
     [Conditional("CASAENGINE_DEBUG_TOOLS")]
     private void BeginRecordedUpdate()

@@ -1329,8 +1329,10 @@ public partial class CasaEngineGame : Game, IObservableUpdate
                 }
 
                 EndMeasuredGameDraw();
+                ShowFrameToRemote(withTools: false);
                 DrawDebugMenu();
                 EndMeasuredToolDraw();
+                ShowFrameToRemote(withTools: true);
             }
 
             FrameProfiler.End();
