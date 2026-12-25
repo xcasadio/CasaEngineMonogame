@@ -1588,17 +1588,25 @@ public class Entity : ObjectBase
         GameplayProxyClassName = element["script_class_name"].GetString();
         _gameplayProxyState = element["script"] as JObject;
 
-        var node = element["root_component"];
-        if (node.Type == JTokenType.Object)
+        // A component knows nothing of its entity while it loads: its error gets the entity name here.
+        try
         {
-            RootComponent = ElementFactory.LoadComponent<SceneComponent>((JObject)node);
-        }
+            var node = element["root_component"];
+            if (node.Type == JTokenType.Object)
+            {
+                RootComponent = ElementFactory.LoadComponent<SceneComponent>((JObject)node);
+            }
 
-        foreach (var componentNode in element["components"])
+            foreach (var componentNode in element["components"])
+            {
+                var entityComponent = ElementFactory.LoadComponent<EntityComponent>((JObject)componentNode);
+                //_components.Add(entityComponent);
+                AddComponent(entityComponent);
+            }
+        }
+        catch (InvalidDataException exception)
         {
-            var entityComponent = ElementFactory.LoadComponent<EntityComponent>((JObject)componentNode);
-            //_components.Add(entityComponent);
-            AddComponent(entityComponent);
+            throw new InvalidDataException($"Entity '{Name}': {exception.Message}", exception);
         }
 
         if (element.TryGetValue("children", out var childrenNode))

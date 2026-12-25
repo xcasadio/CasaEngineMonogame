@@ -2,12 +2,14 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.Core.Logging;
 using CasaEngine.Engine.Geometry;
+using CasaEngine.EditorServices;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Tests.ContentBrowser;
+using Newtonsoft.Json.Linq;
 using Xunit;
 using World = CasaEngine.Framework.Scene.World.World;
 
@@ -58,6 +60,43 @@ public sealed class CollisionComponentMessageTests : IDisposable
         Enter(collision, "Crate");
 
         Assert.Empty(_log.Warnings);
+    }
+
+    [Fact]
+    public void TwoProfilesOnADynamicBodyNameTheEntityAndTheComponent()
+    {
+        var collision = Collision(PhysicsType.Dynamic, "Sensor");
+        collision.Fixtures.Add(new ColliderFixture(new Sphere()) { ProfileName = CollisionProfileNames.Trigger });
+
+        AssertNamed(() => Enter(collision, "Crate"));
+    }
+
+    [Fact]
+    public void AFixtureWithoutShapeNamesTheEntityAndTheComponent()
+    {
+        var collision = Collision(PhysicsType.Static, "Sensor");
+        collision.Fixtures.Add(new ColliderFixture());
+
+        AssertNamed(() => Enter(collision, "Crate"));
+    }
+
+    [Fact]
+    public void AMissingPhysicsDefinitionNamesTheEntityAndTheComponent()
+    {
+        var entity = new Entity { Name = "Crate", RootComponent = Collision(PhysicsType.Static, "Sensor") };
+        var node = new JObject();
+        EditorEntityJsonSerializer.SaveEntity(entity, node);
+        ((JObject)node["root_component"]!).Remove("physics_definition");
+
+        AssertNamed(() => new Entity().Load(node));
+    }
+
+    private static void AssertNamed(Action action)
+    {
+        var message = Assert.ThrowsAny<Exception>(action).Message;
+
+        Assert.Contains("'Crate'", message);
+        Assert.Contains("'Sensor'", message);
     }
 
     private static CollisionComponent Collision(PhysicsType type, string name)

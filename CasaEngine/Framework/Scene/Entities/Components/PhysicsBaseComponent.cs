@@ -382,7 +382,7 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
             int profileCount = _fixtureGroups.Count;
             _fixtureGroups.Clear();
             throw new InvalidOperationException(
-                $"A dynamic collision component must use a single collision profile, this one uses {profileCount} of them.");
+                $"Entity '{Owner?.Name}': the dynamic collision component '{Name}' must use a single collision profile, it uses {profileCount} of them.");
         }
 
         //A shape takes the size of the scale; a negative axis, of the component or of a parent, mirrors the poses of the
@@ -467,7 +467,8 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
             var fixture = fixtures[i];
             if (fixture.Shape == null)
             {
-                throw new InvalidOperationException($"Collider fixture {i} of this collision component has no shape.");
+                throw new InvalidOperationException(
+                    $"Entity '{Owner?.Name}': collider fixture {i} of the collision component '{Name}' has no shape.");
             }
 
             int profileId = string.IsNullOrEmpty(fixture.ProfileName)
@@ -557,7 +558,13 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
     public override void Load(JObject element)
     {
         base.Load(element);
-        PhysicsDefinition.Load((JObject)element["physics_definition"]);
+
+        if (element["physics_definition"] is not JObject definition)
+        {
+            throw new InvalidDataException($"Collision component '{Name}' has no 'physics_definition'.");
+        }
+
+        PhysicsDefinition.Load(definition);
     }
 
     protected void ReCreatePhysicsObject()
