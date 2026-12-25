@@ -8,7 +8,7 @@ Après 1.1, les voies 2 et 3 sont parallélisables : aucun fichier commun, sauf 
 
 ## 1. Décision
 
-- [ ] ⏳ 1.1 ADR de suppression, avec la liste des espaces de noms, la rupture d'API et la commande pour retrouver le code ; statuts d'ADR-0023 et d'ADR-0245 (« superseded in part ») ; index `docs/decisions/README.md`. Validation : `bash Tools/check-docs.sh --strict`. Commit : `docs(decisions): remove the AI code nobody calls`
+- [x] ✅ 1.1 ADR de suppression, avec la liste des espaces de noms, la rupture d'API et la commande pour retrouver le code ; statuts d'ADR-0023 et d'ADR-0245 (« superseded in part ») ; index `docs/decisions/README.md`. Validation : `bash Tools/check-docs.sh --strict`. Commit : `docs(decisions): remove the AI code nobody calls`
 
 ## 2. Voie décision et messages
 
@@ -25,6 +25,8 @@ Après 1.1, les voies 2 et 3 sont parallélisables : aucun fichier commun, sauf 
 - [ ] ⏳ 4.1 Une fois les voies réunies : lignes S25 et S26 de `docs/architecture/overview.md` et de `docs/documentation-coverage.md` ; build des deux solutions ; lancer une démo de navigation (`CutsceneNavigateToDemo`) ; suite complète par groupes sous le chien de garde (`Tools/test-resources/run-test-groups.sh`, un groupe par dossier de `CasaEngine.Tests`, graphiques en série, aucun autre `testhost` en cours) ; `openspec validate --all` ; `bash Tools/check-docs.sh --strict` ; relecture indépendante. Commit : `docs(ai): record the removal of the unused AI code`
 
 ## Points ouverts
+
+Réponses de l'auteur (2026-12-25), qui ferment Q1 à Q3 : tout supprimer, d'un coup, sans `[Obsolete]` ; garder les 14 conduites récentes (`*SteeringBehaviorRuntime`) et les trois petites classes nommées (`NavigationDebugDraw3D`, `ScheduledMessageQueue`, `MessageComparer`). L'ADR est le 0465 (0464 est laissé à `fix-audit-leftovers`).
 
 - Q1 : tout supprimer, ou garder et réparer une partie (arbre de comportement, logique floue, buts, A* sur graphe) ? Conseil : tout supprimer ; git garde le code, et aucune partie n'a d'utilisateur connu.
 - Q2 : supprimer d'un coup, ou marquer `[Obsolete]` d'abord ? Conseil : d'un coup.

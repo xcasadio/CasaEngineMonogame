@@ -1,6 +1,6 @@
 # ADR-0023: Navigation V1 on tilemap grids
 
-- **Status**: Accepted
+- **Status**: Accepted (legacy graph search clauses superseded in part by ADR-0465: `PathPlanner<T>` and `AStarSearch` are deleted)
 - **Date**: 2026-09-06 (backfill)
 - **Source**: `docs/engine/navigation-engine-features.md:120-216`
 
