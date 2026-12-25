@@ -348,8 +348,11 @@ public class FirstScreenTests
 
         public int Updates { get; private set; }
 
+        public TimeSpan LastTotalTime { get; private set; }
+
         public void Update(GameTime gameTime)
         {
+            LastTotalTime = gameTime.TotalGameTime;
             Updates++;
         }
 

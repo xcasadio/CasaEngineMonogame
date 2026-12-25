@@ -5,7 +5,9 @@ using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Scripting.Coroutines;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Application.Components.Physics;
+using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.UI;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Tests.UI;
@@ -195,6 +197,40 @@ public class SimulationPauseLoopTests
 
         Assert.Contains(spawned, scene.Rig.Manager.CurrentWorld!.Entities);
         Assert.Equal(0, counter.Updates);
+    }
+
+    private sealed class NoInput : IWindowInputSource
+    {
+        public WindowInputSnapshot GetSnapshot() => default;
+    }
+
+    [Fact]
+    public void Paused_AViewOfTheEditorKeepsTheRealTime()
+    {
+        var scene = new Scene();
+        scene.Rig.Manager.Host = new HeadlessGameRig.StandInHost(scene.View);
+        var preview = HeadlessGameRig.NewView("Preview");
+        preview.World = HeadlessGameRig.NewWorld("Previewed");
+        var previewUi = new FirstScreenTests.StubUIViewRuntime();
+        preview.UIView = previewUi;
+        scene.Rig.Manager.ViewManager.Add(preview);
+        using var renderHost = new ViewRenderHost(scene.Rig.Game, preview.Surface, new NoInput());
+        var hostTime = TimeSpan.Zero;
+        renderHost.PreviewUpdate += (_, total) => hostTime = total;
+        scene.Frame();
+        var uiStart = previewUi.LastTotalTime;
+        var hostStart = hostTime;
+        var gameStart = scene.UI.LastTotalTime;
+
+        scene.Clock.Pause();
+        for (int i = 0; i < 5; i++)
+        {
+            scene.Frame();
+        }
+
+        Assert.Equal(TimeSpan.FromMilliseconds(100), previewUi.LastTotalTime - uiStart);
+        Assert.Equal(TimeSpan.FromMilliseconds(100), hostTime - hostStart);
+        Assert.Equal(gameStart, scene.UI.LastTotalTime);
     }
 
     [Fact]

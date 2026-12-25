@@ -65,7 +65,8 @@ internal sealed class ViewRenderHost : IRenderHost, IRawInputSource, IDisposable
             return;
         }
 
-        PreviewUpdate?.Invoke(sender, totalTime);
+        // A view of the editor follows the real time: the delays of its interface go on while the game is paused or slowed.
+        PreviewUpdate?.Invoke(sender, _game.IsGameSurface(_surface) ? totalTime : _game.RealTotalTime);
     }
 
     private void OnGameEndUpdate(object sender, EventArgs e)

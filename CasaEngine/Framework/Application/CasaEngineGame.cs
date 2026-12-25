@@ -992,7 +992,10 @@ public partial class CasaEngineGame : Game, IObservableUpdate
                 frameCachedWindowInputSource.CaptureFrameInput();
             }
 
-            // From here the update runs at the simulated time: nothing while paused, one fixed step for a step (ADR-0486).
+            // From here the update runs at the simulated time: nothing while paused, one fixed step for a step (ADR-0486). The
+            // views of the editor keep the real one.
+            var realTime = gameTime;
+            RealTotalTime = realTime.TotalGameTime;
             gameTime = SimulationClock.BeginFrame(gameTime, GameSettings.PhysicsEngineSettings.FixedTimeStep);
             bool isHalted = SimulationClock.IsFrameHalted;
 
@@ -1005,7 +1008,11 @@ public partial class CasaEngineGame : Game, IObservableUpdate
             foreach (var view in GameManager.ViewManager.Views.ToArray())
             {
                 SyncUIViewMetrics(view);
-                if (!isHalted || !GameManager.GameViews.Contains(view))
+                if (!GameManager.GameViews.Contains(view))
+                {
+                    view.UIView?.Update(realTime);
+                }
+                else if (!isHalted)
                 {
                     view.UIView?.Update(gameTime);
                 }
@@ -1032,7 +1039,11 @@ public partial class CasaEngineGame : Game, IObservableUpdate
 
             foreach (var world in worldsWithUI)
             {
-                if (!isHalted || !IsGameWorld(world))
+                if (!IsGameWorld(world))
+                {
+                    world.UpdateWorldUI(realTime);
+                }
+                else if (!isHalted)
                 {
                     world.UpdateWorldUI(gameTime);
                 }

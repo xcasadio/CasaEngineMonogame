@@ -11,6 +11,9 @@ public partial class CasaEngineGame
     /// <summary>Pauses, steps and slows this game, without writing its <c>TimeScale</c>.</summary>
     public SimulationClock SimulationClock => _simulationClock ??= CreateSimulationClock();
 
+    /// <summary>The total time of MonoGame at the last update, whatever the clock made of the time.</summary>
+    internal TimeSpan RealTotalTime { get; private set; }
+
     /// <summary>True for the game of the editor while nothing is played.</summary>
     internal bool IsEditorOutsideSession => ExecutionPolicy.UseExternalViewManagement && _session == null;
 
