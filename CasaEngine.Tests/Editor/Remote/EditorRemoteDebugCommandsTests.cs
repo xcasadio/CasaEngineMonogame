@@ -226,7 +226,7 @@ public sealed class EditorRemoteDebugCommandsTests : IDisposable
 
         Assert.Contains("game.own", Ids(Succeed("debug.list")));
         var commands = _control.Registry.Describe().Commands.Where(command => command.Name.StartsWith("debug.")).ToDictionary(c => c.Name);
-        Assert.Equal(["debug.get", "debug.list", "debug.run", "debug.set"], commands.Keys.Order());
+        Assert.Equal(["debug.get", "debug.list", "debug.report", "debug.run", "debug.set"], commands.Keys.Order());
         Assert.True(commands["debug.list"].ReadOnly && commands["debug.get"].ReadOnly);
         Assert.False(commands["debug.set"].ReadOnly || commands["debug.run"].ReadOnly);
         Assert.DoesNotContain(commands.Values, command => command.Destructive);

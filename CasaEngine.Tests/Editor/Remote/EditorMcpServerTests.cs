@@ -106,6 +106,20 @@ public sealed class EditorMcpServerTests : IDisposable
         Assert.IsType<ImageContentBlock>(result.Content[1]);
     }
 
+    [Fact]
+    public void Success_ThePictureOfAReport_InItsFolder_BecomesAnImage()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "CasaEngine", "debug-tools", "report-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        string capture = Path.Combine(folder, "image.png");
+        File.WriteAllBytes(capture, new byte[] { 0x89, 0x50, 0x4E, 0x47 });
+
+        CallToolResult result = EditorToolCatalog.Success(RemoteMessageCodec.ToElement(new { file = capture, kind = "report" }));
+
+        Directory.Delete(folder, recursive: true);
+        Assert.IsType<ImageContentBlock>(result.Content[1]);
+    }
+
     /// <summary>The MCP server reads only PNG files of the editor's capture folder, whatever path an answer names.</summary>
     [Fact]
     public void Success_AFileOutsideTheCaptureFolder_IsNotRead()

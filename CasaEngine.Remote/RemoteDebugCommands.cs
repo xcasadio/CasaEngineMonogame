@@ -157,7 +157,7 @@ internal static class RemoteDebugCommands
     }
 
     // A tool that throws reads as a text that says so.
-    private static object Value(DebugToolRegistry tools, DebugTool tool)
+    internal static object Value(DebugToolRegistry tools, DebugTool tool)
     {
         var value = tools.Read(tool);
         return value.Kind switch

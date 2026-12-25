@@ -10,7 +10,7 @@ namespace CasaEngine.Remote;
 /// too. Commands run on the game thread at the start of each update. Disposing it stops the pipe and removes the discovery
 /// record.
 /// </summary>
-internal sealed class GameRemoteHost : IDebugRemoteHost, IDisposable
+internal sealed class GameRemoteHost : IRemoteReportSource, IDisposable
 {
     public const string EnvironmentVariable = "CASAENGINE_DEBUG_REMOTE";
 
@@ -29,6 +29,7 @@ internal sealed class GameRemoteHost : IDebugRemoteHost, IDisposable
             discoveryDirectory);
         RemoteDebugCommands.Register(Access.Registry, this);
         RemoteGameCommands.Register(Access.Registry, this);
+        RemoteReportCommands.Register(Access.Registry, this, () => _pictureDirectory);
         RemoteCompareCommands.Register(
             Access.Registry, () => DebugOutputFolder.NewFile(_pictureDirectory, "difference", DateTime.Now, ".png") + ".png");
     }
@@ -37,11 +38,22 @@ internal sealed class GameRemoteHost : IDebugRemoteHost, IDisposable
 
     public DebugToolRegistry DebugTools => _game.DebugTools;
 
+    public CasaEngineGame? Game => _game;
+
+    public Func<string?> RequestPicture(string file)
+    {
+        var picture = GamePicture.To(file);
+        _pictures.Add(picture);
+        return () => picture.IsDone ? picture.Error ?? string.Empty : null;
+    }
+
+    public RemoteLogPage ReadLogs(int maxEntries) => Logs.Read(null, maxEntries);
+
     /// <summary>The log of the game since the access opened.</summary>
     public DebugLogBuffer Logs { get; } = new();
 
     /// <summary>A picture of the back buffer, taken at the end of the next draw, with or without what the tools draw.</summary>
-    public GamePicture RequestPicture(bool withTools)
+    public GamePicture RequestCapture(bool withTools)
     {
         var picture = new GamePicture(withTools, _pictureDirectory);
         _pictures.Add(picture);

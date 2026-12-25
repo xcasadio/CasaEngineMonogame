@@ -9,6 +9,7 @@ using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
 using CasaEngine.EditorServices.PlayMode;
 using CasaEngine.Framework.Application;
+using CasaEngine.Framework.DebugTools;
 using CasaEngine.Remote;
 
 namespace CasaEngine.Editor.Remote;
@@ -16,6 +17,9 @@ namespace CasaEngine.Editor.Remote;
 /// <summary>What the remote commands read from the editor. Implemented by <see cref="GameEditor"/>; faked in tests.</summary>
 internal interface IEditorRemoteHost : IDebugRemoteHost
 {
+    /// <summary>The game the editor hosts; null while there is none.</summary>
+    CasaEngineGame Game => null;
+
     string EditorVersion { get; }
 
     string ProjectFilePath { get; }
@@ -192,6 +196,7 @@ internal sealed class EditorRemoteControl : IDisposable
         EditorRemoteViewCommands.Register(Registry, host, NewCapturePath);
         RemoteDebugCommands.Register(Registry, host);
         RemoteCompareCommands.Register(Registry, NewCapturePath);
+        RemoteReportCommands.Register(Registry, new ReportSource(this), () => CaptureDirectory);
         EditorRemoteAssetCommands.Register(Registry, host);
         EditorRemoteMaterialCommands.Register(Registry, host);
         EditorRemoteParticleCommands.Register(Registry, host);
@@ -203,6 +208,29 @@ internal sealed class EditorRemoteControl : IDisposable
             EditorRemoteHandleCommands.Register(Registry, host, handles);
         }
         EditorRemoteCameraTrackCommands.Register(Registry, host);
+    }
+
+    // The picture of a report is the one of the world viewport, which shows the game during a play session.
+    private sealed class ReportSource(EditorRemoteControl control) : IRemoteReportSource
+    {
+        public DebugToolRegistry DebugTools => control._host.DebugTools;
+
+        public CasaEngineGame Game => control._host.Game;
+
+        public Func<string> RequestPicture(string file)
+        {
+            if (!control._host.RequestCapture(EditorRemoteViewCommands.ViewportCapture, file, out string error))
+            {
+                throw new RemoteRefusedException(RemoteErrorReasons.Failed, error ?? "The capture could not be requested.");
+            }
+
+            return () => control._host.TryTakeCaptureResult(file, out RemoteCaptureResult result)
+                ? result.Succeeded ? string.Empty : result.Error ?? "The capture failed."
+                : null;
+        }
+
+        public RemoteLogPage ReadLogs(int maxEntries)
+            => control._logReader?.Read(null, maxEntries) ?? new RemoteLogPage { Entries = [] };
     }
 
     /// <summary><c>%TEMP%/CasaEngine/editor-remote</c>: captures, under names the client cannot choose (plan P8).</summary>

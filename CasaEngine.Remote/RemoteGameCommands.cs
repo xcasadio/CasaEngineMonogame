@@ -39,7 +39,7 @@ internal static class RemoteGameCommands
 
     private static void Capture(RemoteCall call, GameRemoteHost host)
     {
-        GamePicture picture = host.RequestPicture(call.GetOptionalBool("tools", false));
+        GamePicture picture = host.RequestCapture(call.GetOptionalBool("tools", false));
         call.Defer(
             deferred =>
             {

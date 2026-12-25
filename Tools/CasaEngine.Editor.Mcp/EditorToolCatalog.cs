@@ -158,8 +158,13 @@ public static class EditorToolCatalog
         }
     }
 
-    // The folder of the editor and the one of a game run alone (ADR-0504).
+    // The folder of the editor and the one of a game run alone (ADR-0504), and the folder a report has inside one of them.
     private static bool IsCaptureDirectory(string? directory)
+        => IsOutputFolder(directory)
+           || directory != null && Path.GetFileName(directory).StartsWith("report-", StringComparison.Ordinal)
+                                && IsOutputFolder(Path.GetDirectoryName(directory));
+
+    private static bool IsOutputFolder(string? directory)
         => IsFolder(directory, "editor-remote") || IsFolder(directory, "debug-tools");
 
     private static bool IsFolder(string? directory, string name)

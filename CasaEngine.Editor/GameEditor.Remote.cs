@@ -269,6 +269,8 @@ public partial class GameEditor
 
         public CasaEngine.Framework.DebugTools.DebugToolRegistry DebugTools => _editor._editorRuntime?.DebugTools;
 
+        public CasaEngineGame Game => _editor._editorRuntime;
+
         public string ProjectFilePath => EditorProjectSession.CurrentProjectFilePath;
 
         public string CurrentWorldName => _editor._editorRuntime?.GameManager.CurrentWorld?.Name;

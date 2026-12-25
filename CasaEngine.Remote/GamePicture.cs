@@ -7,13 +7,16 @@ namespace CasaEngine.Remote;
 /// <summary>A picture of the back buffer asked for, written at the end of a draw.</summary>
 internal sealed class GamePicture
 {
-    private readonly string _directory;
+    private readonly string? _directory;
 
     public GamePicture(bool withTools, string directory)
     {
         WithTools = withTools;
         _directory = directory;
     }
+
+    /// <summary>A picture written to a file of its own, which must not exist.</summary>
+    public static GamePicture To(string file) => new(withTools: false, directory: null!) { File = file };
 
     public bool WithTools { get; }
 
@@ -47,7 +50,7 @@ internal sealed class GamePicture
 
             using var texture = new Texture2D(device, width, height);
             texture.SetData(pixels);
-            File = DebugOutputFolder.NewFile(_directory, "game", DateTime.Now, ".png") + ".png";
+            File ??= DebugOutputFolder.NewFile(_directory!, "game", DateTime.Now, ".png") + ".png";
             using var stream = new FileStream(File, FileMode.CreateNew, FileAccess.Write, FileShare.None);
             texture.SaveAsPng(stream, width, height);
             CaptureCard.Write(File, device);

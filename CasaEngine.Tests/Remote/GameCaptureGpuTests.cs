@@ -64,12 +64,12 @@ public sealed class GameCaptureGpuTests
         }
     }
 
-    private static RemoteCall Enqueue(GameRemoteHost host, object? parameters = null)
+    private static RemoteCall Enqueue(GameRemoteHost host, object? parameters = null, string method = "capture.game")
     {
         var call = new RemoteCall(new RemoteRequest
         {
             Id = 1,
-            Method = "capture.game",
+            Method = method,
             Params = parameters == null ? null : RemoteMessageCodec.ToElement(parameters),
         });
         host.Access.Dispatcher.Enqueue(call);
@@ -155,6 +155,15 @@ public sealed class GameCaptureGpuTests
             var backBuffer = new Color[device.PresentationParameters.BackBufferWidth * device.PresentationParameters.BackBufferHeight];
             device.GetBackBufferData(backBuffer);
             host.Access.Pump();
+
+            // The report of a running game: its picture is the frame just drawn, without the menu.
+            var reported = Enqueue(host, method: "debug.report");
+            rig.Draw();
+            host.Access.Pump();
+            var report = Load(reported, out var described);
+            Assert.NotEqual(Color.Magenta, report[0]);
+            Assert.Equal(rig.Game.GameManager.LastFrameTime.FrameIndex, described.GetProperty("frame").GetInt64());
+            Assert.True(File.Exists(described.GetProperty("report_file").GetString()));
 
             var plain = Load(without, out var result);
             var marked = Load(with, out _);
