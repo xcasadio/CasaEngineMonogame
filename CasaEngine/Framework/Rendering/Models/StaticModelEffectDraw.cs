@@ -151,7 +151,8 @@ public sealed class StaticModelEffectDraw
     internal StaticModelEffectDrawValues LogicValues => new(BlendMode, _opacity, _colorMultiplier, _baseTintColor, _baseTintAmount, UvTransform, MorphTime);
 
     /// <summary>False when the element is drawn on a clock and its drawn state hides it (ADR-0378), or while its image is missing (ADR-0413).</summary>
-    internal bool IsDrawn => (RenderState == null || RenderState.IsDrawnVisible) && (!_showsImage || _image?.Texture != null);
+    internal bool IsDrawn => (RenderState == null || RenderState.IsDrawnVisible) && (!_showsImage || _image?.Texture != null)
+        && ViewPlacement is not { IsPlaced: false };
 
     /// <summary>
     /// The effect material that draws <paramref name="source"/> now: created at the first call for a material, then the same

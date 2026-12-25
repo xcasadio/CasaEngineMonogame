@@ -130,6 +130,27 @@ internal sealed class EffectCaptureScene : IDisposable
     public Guid AddPanel(float side = 2f, SamplerState sampler = null)
         => AddModel(Scene.Quad(side, new LitDiffuseMaterial { RasterizerState = RasterizerState.CullNone, SamplerState = sampler ?? SamplerState.PointClamp }));
 
+    /// <summary>
+    /// A model an element can play: the part from <paramref name="left"/> to <paramref name="right"/>, in fractions, of a square that faces
+    /// the eye, whose texture coordinates cover the whole square. Two parts share their vertices where they meet.
+    /// </summary>
+    public Guid AddPart(float side, float left, float right)
+    {
+        var mesh = new StaticModelMesh
+        {
+            Name = "Part",
+            Material = new LitDiffuseMaterial { RasterizerState = RasterizerState.CullNone, SamplerState = SamplerState.PointClamp },
+        };
+        mesh.SetData([Vertex(left, 1f), Vertex(left, 0f), Vertex(right, 0f), Vertex(right, 1f)], [0u, 1u, 2u, 0u, 2u, 3u]);
+        mesh.Initialize(Scene.Device);
+        Scene.Own(mesh.VertexBuffer);
+        Scene.Own(mesh.IndexBuffer);
+        return AddModel(mesh);
+
+        VertexPositionNormalTexture Vertex(float u, float v)
+            => new(new Vector3((u - 0.5f) * side, (0.5f - v) * side, 0f), Vector3.UnitZ, new Vector2(u, v));
+    }
+
     public Guid AddModel(StaticModelMesh mesh)
     {
         var model = new StaticModel { Name = "Panel", RootNode = new StaticModelNode { Name = "Root", MeshIndex = 0 } };
@@ -186,6 +207,37 @@ internal sealed class EffectCaptureScene : IDisposable
         Anchor = new EffectAnchorData { Position = position },
     };
 
+    /// <summary>An image of <paramref name="side"/> metres around <paramref name="target"/>, on no background, by the camera of the view.</summary>
+    public static VisualEffectCapture ViewCapture(string name, string target, float side, int startStep = 0, int pixels = 32)
+    {
+        var capture = new VisualEffectCapture
+        {
+            Name = name,
+            StartSeconds = startStep / (double)Rate,
+            PixelWidth = pixels,
+            PixelHeight = pixels,
+            Transparent = true,
+            Camera =
+            {
+                Type = VisualEffectCaptureCameraType.View,
+                Anchor = new EffectAnchorData { Target = target },
+                Width = side,
+                Height = side,
+            },
+        };
+        capture.Targets.Add(target);
+        return capture;
+    }
+
+    /// <summary>A mesh on the frame of the image <paramref name="capture"/>, that shows it.</summary>
+    public static VisualEffectMeshElement FramePanel(Guid model, string capture, int startStep = 0) => new()
+    {
+        ModelAssetId = model,
+        TextureCapture = capture,
+        StartSeconds = startStep / (double)Rate,
+        Anchor = new EffectAnchorData { Capture = capture },
+    };
+
     public static VisualEffectAsset Effect(int steps, VisualEffectCapture[] captures, params VisualEffectElement[] elements)
     {
         var effect = new VisualEffectAsset { Name = "Effect", DurationSeconds = steps / (double)Rate };
@@ -237,23 +289,41 @@ internal sealed class EffectCaptureScene : IDisposable
 
     public Color[] Render()
     {
+        Draw(View);
+        return Read(View);
+    }
+
+    public Color[] Read(RenderView view) => Scene.Read(view.Surface.RenderTarget);
+
+    /// <summary>Another view of the world, through <paramref name="camera"/>, on a target of its own.</summary>
+    public RenderView AddView(CameraComponent camera)
+    {
+        camera.OnScreenResized(Size, Size);
+        var target = Scene.Own(new RenderTarget2D(Scene.Device, Size, Size, false, SurfaceFormat.Color, DepthFormat.Depth24));
+        return new RenderView(World, camera, new Surface(target)) { EnvironmentOverride = View.EnvironmentOverride, ClearColor = Color.Black };
+    }
+
+    public void Draw(params RenderView[] views) => Draw(0f, views);
+
+    public void Draw(float seconds, params RenderView[] views)
+    {
         Clock.OpenRenderScope();
         try
         {
-            Pipeline.Render([View]);
+            Pipeline.Render(views, seconds);
         }
         finally
         {
             Clock.CloseRenderScope();
         }
-
-        return Scene.Read(_target);
     }
 
     /// <summary>The pixel where the view shows the point <paramref name="world"/>.</summary>
-    public Color At(Color[] pixels, Vector3 world)
+    public Color At(Color[] pixels, Vector3 world) => At(pixels, world, View);
+
+    public static Color At(Color[] pixels, Vector3 world, RenderView view)
     {
-        Vector4 clip = Vector4.Transform(new Vector4(world, 1f), Camera.ViewMatrix * Camera.ProjectionMatrix);
+        Vector4 clip = Vector4.Transform(new Vector4(world, 1f), view.Camera.ViewMatrix * view.Camera.ProjectionMatrix);
         int x = (int)MathF.Floor((clip.X / clip.W + 1f) * 0.5f * Size);
         int y = (int)MathF.Floor((1f - clip.Y / clip.W) * 0.5f * Size);
         return pixels[y * Size + x];

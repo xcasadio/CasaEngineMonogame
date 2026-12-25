@@ -294,17 +294,4 @@ public sealed class VisualEffectCaptureFormatTests
 
         Assert.Contains(asset.Validate().Errors, error => error.Path == "captures.image" && error.Message == "names another capture too.");
     }
-
-    [Fact]
-    public void AMeshOnTheFrameOfAnImage_IsNotPlayedYet_AndStopsTheStart()
-    {
-        VisualEffectAsset asset = Load(Effect($"{Mesh}, \"anchor\": {{ \"capture\": \"cut\" }}", $"\"cut\": {{ {Cut} }}"));
-
-        VisualEffectRuntime? effect = VisualEffectRuntime.Start(
-            new World(), asset, null!, null!, null!, 0, 1, "test", null!, null!, null!, out string failure);
-
-        Assert.Null(effect);
-        Assert.Contains("elements[0].anchor.capture", failure, StringComparison.Ordinal);
-        Assert.Contains("not played yet", failure, StringComparison.Ordinal);
-    }
 }

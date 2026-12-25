@@ -116,9 +116,15 @@ public sealed partial class VisualEffectRuntime
 
             foreach (ElementState user in state.Users)
             {
-                if (string.Equals(((VisualEffectMeshElement)user.Element).TextureCapture, data.Name, StringComparison.Ordinal))
+                var mesh = (VisualEffectMeshElement)user.Element;
+                if (string.Equals(mesh.TextureCapture, data.Name, StringComparison.Ordinal))
                 {
                     user.Draw.ShowImage(state.Image?.Image);
+                }
+
+                if (string.Equals(mesh.Anchor?.Capture, data.Name, StringComparison.Ordinal))
+                {
+                    user.Draw.ViewPlacement.Image = state.Image?.Image;
                 }
             }
         }
