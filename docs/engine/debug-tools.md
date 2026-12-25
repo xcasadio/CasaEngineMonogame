@@ -2,7 +2,7 @@
 
 > **Status:** Partial
 > **Verified against:** `ae728c0bf`
-> **Verification:** code, build, tests, manual check missing
+> **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** The debug tool registry of a game: what a tool is, how a game adds its own, and how a build leaves the tools out. Built-in tools for the physics volumes, time and the free camera, and an in-game menu; no editor panel or remote command yet.
 > **Code:** `CasaEngine/Framework/DebugTools/` (`DebugToolRegistry`, `DebugTool` and its six kinds), `CasaEngine/Framework/Application/CasaEngineGame.DebugTools.cs`, `CasaEngine/Framework/DebugTools/Internal/FreeCamera.cs`, `CasaEngine/Framework/DebugTools/Internal/DebugToolsMenu.cs`, `CasaEngine/Framework/DebugTools/Internal/DebugToolsPanel.cs`, `CasaEngine.Launcher/Program.cs`, `Directory.Build.props`
 
@@ -118,6 +118,10 @@ if (game.DebugTools.TryFind("test.speed", out var tool))
 `FreeCameraTests` (ran): the start from the game viewpoint, the game camera left unchanged, pause and slow motion, the next world, the vertical of a Z-up world, the input the game sees. The gestures were not tried on screen.
 
 `DebugToolsPanelTests` and `DebugToolsMenuTests` (ran, without a window): one row per kind, the search, tools added and removed, refusals, the menu key, what the menu takes from the game and its closing.
+
+`Debug tools demo` of `CasaEngine.Demos` shows the tools on a living scene and adds two tools of its own, `demo.drop_boxes` and `demo.spin_speed`, which leave with it (`DebugToolsDemoTests`, ran). Run on 2026-12-25 with a temporary capture harness, not committed: paused, the boxes, the script and coroutine counters and the picture stayed the same over 180 frames, and the free camera moved the view.
+
+The demo does its own logic outside the world, so `DemosGame` reads `SimulationClock.IsNextFrameHalted` before it updates a demo.
 
 ## Editor integration
 
