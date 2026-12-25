@@ -32,6 +32,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     //a keyframe change only removes the outgoing bodies and re-adds the incoming ones.
     private readonly Dictionary<Animation2dCompositionSampler, List<PhysicsBody>[]> _collisionBodiesBySampler = new();
     private readonly List<int> _fixtureGroupProfileIds = new();
+    private HashSet<(string, string)> _warnedCollisionProfiles;
     private readonly List<List<ColliderFixture>> _fixtureGroups = new();
     private Animation2dCompositionSampler _activeCollisionSampler;
     private List<PhysicsBody> _activeCollisionBodies;
@@ -943,9 +944,13 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
                     $"Collider fixture {i} of a collision keyframe of '{CurrentAnimation?.Animation2dData?.Name}' has no shape.");
             }
 
-            int profileId = string.IsNullOrEmpty(fixture.ProfileName)
-                ? CollisionProfileIds.Trigger
-                : collisionProfiles.GetProfileId(fixture.ProfileName);
+            int profileId = CollisionProfileIds.Trigger;
+            if (!string.IsNullOrEmpty(fixture.ProfileName)
+                && !collisionProfiles.TryGetProfileId(fixture.ProfileName, out profileId))
+            {
+                profileId = CollisionProfileIds.Trigger;
+                WarnUnknownCollisionProfile(fixture.ProfileName);
+            }
 
             int groupIndex = _fixtureGroupProfileIds.IndexOf(profileId);
             if (groupIndex < 0)
@@ -960,6 +965,18 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
             }
 
             _fixtureGroups[groupIndex].Add(fixture);
+        }
+    }
+
+    // Once per animation and profile name: the bodies of every keyframe that names it are built on their own.
+    private void WarnUnknownCollisionProfile(string profileName)
+    {
+        string animationName = CurrentAnimation?.Animation2dData?.Name;
+        _warnedCollisionProfiles ??= new HashSet<(string, string)>();
+        if (_warnedCollisionProfiles.Add((animationName, profileName)))
+        {
+            Logs.WriteWarning(
+                $"AnimatedSpriteComponent : animation '{animationName}' names the unknown collision profile '{profileName}'; its volumes are triggers.");
         }
     }
 

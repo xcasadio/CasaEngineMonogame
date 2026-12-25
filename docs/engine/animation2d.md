@@ -1,7 +1,7 @@
 # Animation 2D
 
 > **Status:** Implemented
-> **Verified against:** `bbb01da66`
+> **Verified against:** `bbb01da66`; the unknown collision profile against `7eaf7931f` with the change that adds the fallback
 > **Verification:** code, manual check missing
 > **Summary:** How to play composed 2D animations in a game: the `.anim2d` asset (parts, tracks, events, collision keyframes), the `AnimatedSpriteComponent` that plays it, `Once` and `Loop` playback, the events and notifications it raises, the collision volumes driven by the animation, the free-quad corner track and the logical clock of animation ends. The file format keys are in the linked format reference.
 > **Code:** `CasaEngine/Framework/Assets/Animations/Animation2d*.cs`, `AnimationType.cs`, `AnimationClipAsset.cs` (`AnimationEventAsset`), `CasaEngine/Framework/Scene/Entities/Components/AnimatedSpriteComponent.cs`, `CasaEngine/Framework/Configuration/Constants.cs` (`Animation2d`)
@@ -164,7 +164,7 @@ The defects below come from the [review](../audits/retrodoc-review-animation2d.m
 
 - **D2.** A `Once` clip whose time lands exactly on its duration is not finished yet: `Animation2dCompositionSampler.Update` tests `CurrentTime > DurationSeconds`, so the end comes on the next update with a positive step. `Seek` tests `>=`.
 - **D3.** `DrawComposedAnimation` writes an error to the log on every frame for each visible part whose sprite is not resolved, including a part with no sprite (`Guid.Empty`).
-- **D5.** A collision keyframe with a fixture without a shape, or naming an unknown collision profile, throws from `Update` the first time the time reaches that keyframe. The keyframe then stays without volume while it remains the active one; when the time comes back to it (a loop, a seek, a reset), the bodies are built again and it throws again.
+- **D5.** A collision keyframe with a fixture without a shape throws from `Update` the first time the time reaches that keyframe. The keyframe then stays without volume while it remains the active one; when the time comes back to it (a loop, a seek, a reset), the bodies are built again and it throws again. An unknown collision profile name no longer throws: the volume is a trigger and one warning names the animation and the profile.
 - **D6.** Track keyframes out of order give a wrong duration (the last keyframe of the list, not the largest) and a wrong sampled value, with no message.
 - **D7.** An animation asset id that cannot be acquired makes `InitializeWithWorld` throw, whereas a missing sprite is logged and skipped.
 - **D8.** `Update` reads `World.ExecutionPolicy` without a null check, which other members of the component have.
@@ -196,7 +196,7 @@ The defects below come from the [review](../audits/retrodoc-review-animation2d.m
 
 - Keyframes not in ascending time order: no message, wrong result (D6).
 - A part with no sprite, or a sprite missing from the catalog: an error line in the log every frame (D3); a missing sprite at load time is logged once (`can't resolve sprite`).
-- A collision fixture without a shape or with an unknown profile name: exception during `Update` (D5).
+- A collision fixture without a shape: exception during `Update` (D5). An unknown profile name: trigger volume and one warning.
 - `AdvanceLogicalTicks` before `SetLogicalTickRate`: `InvalidOperationException`.
 - A negative tick count or tick rate: `ArgumentOutOfRangeException`.
 - An asset file that cannot be parsed: `AssetLoader<T>` logs `Can't load asset <file>` and returns null, and `AssetContentManager` then throws `InvalidOperationException` (`IAssetLoader can't load <file>`), which comes out of `InitializeWithWorld` (D7).

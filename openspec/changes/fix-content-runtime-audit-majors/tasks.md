@@ -13,7 +13,7 @@ Les voies A à G sont parallélisables : aucun fichier commun, sauf `tasks.md`, 
 
 ## 2. Voie B : animation 2D
 
-- [ ] ⏳ 2.1 S16-D5, profil de collision inconnu. Test : `AnimatedSpriteCollisionTimelineTests`, profil absent : corps `Trigger`, un seul avertissement sur plusieurs boucles. Docs : `docs/engine/animation2d.md`, `docs/architecture/animation2d.md`. Commit : `fix(animation2d): fall back to the trigger profile when a clip names an unknown one`
+- [x] ✅ 2.1 S16-D5, profil de collision inconnu. Test : `AnimatedSpriteCollisionTimelineTests`, profil absent : corps `Trigger`, un seul avertissement sur plusieurs boucles. Docs : `docs/engine/animation2d.md`, `docs/architecture/animation2d.md`. Commit : `fix(animation2d): fall back to the trigger profile when a clip names an unknown one`
 - [ ] ⏳ 2.2 S16-D4, animation illisible. Test : `Animation2dInspectorPanelTests`, JSON abîmé : `false` et un avertissement avec le fichier et la cause. Docs : `docs/editor/animation2d_editor_casaengine.md`, `docs/architecture/animation2d.md`. Commit : `fix(editor): say why a 2d animation does not open`
 - [ ] ⏳ 2.3 S16-D3, partie sans image. Test : à côté de `AnimatedSpriteComposedSortTests`, identifiant vide : aucun message ; sprite inconnu dessiné plusieurs fois : une seule erreur. Docs : les deux de 2.1. Commit : `fix(animation2d): report a missing part sprite only once`
 - [ ] ⏳ 2.4 S16-D6, clés en désordre. Test : `Animation2dAuthoringDataTests`, chaque type de piste en désordre : bonne durée, bonne valeur, un avertissement ; fichier trié : aucun. Docs : les deux de 2.1, `docs/engine/animation2d-composed-format-v1.md`. Commit : `fix(animation2d): sort the track keyframes at load`

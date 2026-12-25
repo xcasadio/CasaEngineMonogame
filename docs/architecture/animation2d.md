@@ -1,7 +1,7 @@
 # Animation 2D architecture
 
 > **Status:** Implemented
-> **Verified against:** `3488c77ec`
+> **Verified against:** `3488c77ec`; the unknown collision profile against `7eaf7931f` with the change that adds the fallback
 > **Verification:** code, build, tests
 > **Summary:** How a `.anim2d` asset becomes a drawn, event-raising, collision-driving animation: the data types, the immutable composition snapshot, the sampler, `AnimatedSpriteComponent` and its two clocks, the collision timeline, the serializers and the defects the review found.
 > **Code:** `CasaEngine/Framework/Assets/Animations/Animation2d*.cs`, `AnimationType.cs`, `AnimationData.cs`, `AnimationClipAsset.cs`, `AnimationEventAssetJsonSerializer.cs`, `CasaEngine/Framework/Scene/Entities/Components/AnimatedSpriteComponent.cs`, `CasaEngine/Framework/Assets/AssetLoader.cs`, `AssetLoaderRegistry.cs`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs` (`SaveAnimation2dData`), `EditorEntityJsonSerializer.cs` (`SaveAnimatedSpriteComponent`), `CasaEngine.Editor/Controls/Animation2dAssetInspectorPanel.cs`
@@ -150,7 +150,7 @@ The extension `.anim2d` is `Constants.FileNameExtensions.Animation2d`. Assets re
 - Editor open: `TryLoadAsset` catches every exception and returns false with no log (D4).
 - `InitializeWithWorld`: an animation id the manager cannot resolve throws `InvalidOperationException` (D7); a sprite id that cannot be resolved is logged (`can't resolve sprite`) and skipped.
 - Sampler: a track with an interpolation other than `Step`, or with an unknown property, throws `NotSupportedException` (reachable only through numeric enum values, D13).
-- Collision timeline: a fixture without a shape throws `InvalidOperationException`; an unknown profile name throws from `CollisionProfiles.GetProfileId`. Both come from `Update`, after the active-keyframe index was already stored, so they are not retried (D5; C1 for the duplicate with `PhysicsBaseComponent`).
+- Collision timeline: a fixture without a shape throws `InvalidOperationException` from `Update`, after the active-keyframe index was already stored, so it is not retried (D5; C1 for the duplicate with `PhysicsBaseComponent`). An unknown profile name gives `Trigger` and one warning for each animation and profile (`WarnUnknownCollisionProfile`).
 - Draw: a visible part whose sprite is not in `_spriteById` logs an error on every frame (D3).
 - `AdvanceLogicalTicks`: `InvalidOperationException` (rate 0), `ArgumentOutOfRangeException` (negative ticks). `SetLogicalTickRate` throws for a negative rate.
 - Data errors in keyframe order are not detected (D6). `GetInvalidTrackTargetPartIds` and `GetInvalidEventTargetPartIds` exist for callers who want to check; nothing in the runtime calls them.

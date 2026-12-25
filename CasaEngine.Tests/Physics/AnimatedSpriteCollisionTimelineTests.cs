@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.Engine.Geometry;
@@ -48,6 +49,50 @@ public class AnimatedSpriteCollisionTimelineTests
         Assert.Equal(2, CountCachedBodies(component));
 
         component.Detach();
+    }
+
+    [Fact]
+    public void AnUnknownCollisionProfile_GivesATriggerBody_AndOneWarningOverSeveralLoops()
+    {
+        using var physicsWorldContext = new PhysicsWorld(useExternalViewManagement: true);
+        var animation = new Animation2dData { Name = "clip-with-a-lost-profile" };
+        animation.CollisionKeyframes.Add(BuildKeyframe(0f, new ColliderFixture(new Box()) { ProfileName = "RenamedAway" }));
+        animation.CollisionKeyframes.Add(BuildKeyframe(0.5f, new ColliderFixture(new Box()) { ProfileName = "RenamedAway" }));
+        var warnings = new WarningLogger();
+        Logs.AddLogger(warnings);
+        try
+        {
+            var component = CreateAnimatedSprite(physicsWorldContext, animation, out _);
+            for (int step = 0; step < 8; step++)
+            {
+                component.Update(0.25f);
+            }
+
+            var body = Assert.Single(GetActiveCollisionBodies(component));
+            Assert.Equal(
+                GameSettings.PhysicsEngineSettings.CollisionProfiles.GetResolved(CollisionProfileIds.Trigger).GroupBit,
+                body.CollisionProfile.GroupBit);
+            component.Detach();
+        }
+        finally
+        {
+            Logs.Close();
+        }
+
+        var warning = Assert.Single(warnings.Messages, message => message.Contains("RenamedAway"));
+        Assert.Contains("clip-with-a-lost-profile", warning);
+    }
+
+    private sealed class WarningLogger : ILogger
+    {
+        public List<string> Messages { get; } = new();
+
+        public void Close() { }
+        public void WriteTrace(string msg) { }
+        public void WriteDebug(string msg) { }
+        public void WriteInfo(string msg) { }
+        public void WriteWarning(string msg) => Messages.Add(msg);
+        public void WriteError(string msg) { }
     }
 
     [Fact]
