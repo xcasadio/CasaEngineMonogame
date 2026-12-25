@@ -21,5 +21,6 @@ Reimporting a model needs the file it came from and the assets the import produc
 
 - Renaming or moving a file of the project keeps the link; another computer asks for the source once.
 - An undone import leaves its record, so a redo finds it again.
+- The undo or redo of a replacement is refused when the record it wrote changed since.
 - Importing the same file twice may give two records that hold a reused asset; a reimport must not guess between them.
 - If `import-sources.editor.json` was already added to git, the editor cannot take it out: the author has to remove it from the index.

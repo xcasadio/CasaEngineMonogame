@@ -15,7 +15,7 @@ Rapport : `revue-model-reimport-20261225.md`. Un commit par ligne.
 
 - [x] ✅ 1.3 Contenu anormal de `ImportSources.json` (B1) : l'import réussit avec un avertissement, le fichier n'est jamais réécrit ; une source listée deux fois à l'identique est gardée une fois. Commit : `fix(assets): refuse abnormal import source files instead of failing the import`
 - [x] ✅ 1.4 Chemin d'origine et git : ligne `import-sources.editor.json*`, répétée après une règle `!` ; `.gitignore` non UTF-8 : chemin non enregistré. Commit : `fix(assets): keep the original path out of git in every gitignore`
-- [ ] ⏳ 1.5 Remplacement : liste des copies, annulation refusée si l'enregistrement a changé, copies effacées après un refus, racine avec séparateur final. Commit : `fix(assets): harden the replacement of a set of files`
+- [x] ✅ 1.5 Remplacement : liste des copies, annulation refusée si l'enregistrement a changé, copies effacées après un refus, racine avec séparateur final. Commit : `fix(assets): harden the replacement of a set of files`
 - [ ] ⏳ 1.6 Empreinte des fichiers texte du moteur indépendante des fins de ligne. Commit : `fix(assets): hash engine text files without their line endings`
 - [ ] ⏳ 1.7 Produit créé ou réutilisé dans le suivi. Commit : `feat(assets): record whether an import created each product`
 - [ ] ⏳ 1.8 Copies de `.editor-trash/reimport` ignorées par git. Commit : `fix(assets): keep the reimport copies out of git`

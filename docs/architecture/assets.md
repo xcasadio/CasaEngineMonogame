@@ -187,10 +187,10 @@ Source of a model import ([ADR-0513](../decisions/0513-an-imported-model-remembe
 
 Replacing a set of files (`FileReplacement`, the write half of the model reimport, not called by the editor yet). Unlike `SaveDocument`, it never writes into a final file and raises no `AssetSaved`:
 
-1. The old and new content of every file that changes is copied to `.editor-trash/reimport/<id>/` (nothing is emptied from there). A content that is already in place is not written.
+1. The old and new content of every file that changes is copied to `.editor-trash/reimport/<id>/`, with `files.txt` that says which file each pair of copies is (nothing reads it back: after an editor stopped between two exchanges, the author puts the files back by hand). Nothing is emptied from there, except the copies of a replacement that was refused and left every file as it was. A content that is already in place is not written.
 2. Each new content is written beside its file as `<name>.<guid>.reimport-tmp`, then exchanged with it by a move. `ImportSources.json`, then `AssetInfos.json`, go last.
 3. When a write fails, the files already exchanged are put back in the reverse order and the catalog in memory is not touched; a file that cannot be put back is named with its kept copy. Added catalog entries enter the catalog in memory only after every file is in place.
-4. Undo and redo use the kept copies, never the source, with the same all or nothing write. They are refused, naming the file, when a file differs from what the replacement left. `AssetInfos.json` and `ImportSources.json` changed since by something else are not refused: only the entries and the record of the replacement are taken out or put back.
+4. Undo and redo use the kept copies, never the source, with the same all or nothing write. They are refused, naming the file, when a file differs from what the replacement left. `AssetInfos.json` and `ImportSources.json` changed since by something else are not refused: only the entries and the record of the replacement are taken out or put back. They are refused when that record itself changed since.
 
 An editor killed during step 2 leaves no half written file, but some files may be old and others new; the kept copies stay in `.editor-trash`.
 

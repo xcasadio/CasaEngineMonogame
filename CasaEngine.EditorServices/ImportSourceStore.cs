@@ -202,8 +202,10 @@ public static class ImportSourceStore
     }
 
     // Two records that say the same thing, their products compared one by one.
-    private static bool IsSame(ImportSourceRecord first, ImportSourceRecord second)
-        => (first with { Products = second.Products }).Equals(second) && first.Products.SequenceEqual(second.Products);
+    internal static bool IsSame(ImportSourceRecord? first, ImportSourceRecord? second)
+        => first == null || second == null
+            ? first == null && second == null
+            : (first with { Products = second.Products }).Equals(second) && first.Products.SequenceEqual(second.Products);
 
     private static IEnumerable<JObject> Objects(JObject owner, string name)
     {
