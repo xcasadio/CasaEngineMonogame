@@ -31,7 +31,9 @@ Les faits sont dans `proposal.md`. Trois contraintes de code décident de la for
 
 **Retrouver la source.** Chemin connu et présent : utilisé. Sinon l'éditeur ouvre le choix de fichier et retient la réponse.
 
-**Modèle importé avant ce changement.** Pas de suivi. Un `.model` mène à sa géométrie par `geometry_asset_id` ; un `.staticModel` à la source catalogue du même nom dans son dossier. L'éditeur demande le fichier d'origine. Sans empreinte, toutes les matières et images présentes sont considérées comme retouchées, donc gardées. Le suivi est créé à ce moment. Si plusieurs sources sont possibles, rien n'est deviné : refus avec les noms.
+**Modèle importé avant ce changement.** Pas de suivi. Un `.model` mène à sa géométrie par `geometry_asset_id` ; un `.staticModel` à la source catalogue du même nom dans son dossier. L'éditeur demande le fichier d'origine. Sans empreinte, toutes les matières et images présentes sont considérées comme retouchées, donc gardées. Le suivi est créé à ce moment. Une matière retient ses images : celles que les matières du `.staticModel` échantillonnent sont les images présentes. Ce que la source n'a plus est nommé.
+
+Sans suivi, le modèle est trouvé par son nom : le réimport est refusé si le suivi d'une autre source le tient (le refus la nomme), ou si une autre source du même dossier, de même nom et d'extension `.gltf`, `.glb`, `.fbx`, `.dae` ou `.obj`, peut l'avoir donné (le refus les nomme). Ne comptent pas : la géométrie du modèle et une source qui a son propre suivi sans ce modèle. Un squelette qui n'a pas le nom que l'import donne est pris pour un choix de l'auteur, comme une géométrie.
 
 ### D2. Règle fichier par fichier (ADR-0514)
 
@@ -44,8 +46,8 @@ Les faits sont dans `proposal.md`. Trois contraintes de code décident de la for
 | `.staticModel` : matière de chaque partie | gardée si l'auteur l'a changée, sinon suit la source |
 | `.material` | jamais retouché : suit la source ; retouché ou sans empreinte : gardé entier (Q1, oui de l'auteur le 2026-12-25) |
 | Image | mise à jour ; gardée si l'auteur l'a modifiée dans le projet |
-| `.texture` | gardé |
-| `.skeleton` | mis à jour |
+| `.texture` | gardé ; si l'auteur lui a donné une image qui n'est pas de l'import, les matières continuent de l'utiliser et le message le nomme |
+| `.skeleton` | mis à jour ; si l'auteur a donné un autre squelette au `.model`, ce lien est gardé et ce squelette n'est pas écrit (refus s'il n'a pas les os de la source, le refus le nomme) |
 | `.skeletonAnim` | mouvement mis à jour ; `events` gardés |
 | `.model` | `animation_events`, clip par défaut et clips ajoutés à la main gardés ; nouveaux clips ajoutés à la fin |
 | Matière, image ou clip nouveau dans la source | ajouté, avec un nom libre et un nouvel identifiant |
@@ -54,10 +56,12 @@ Les faits sont dans `proposal.md`. Trois contraintes de code décident de la for
 
 Correspondances, par nom exact :
 
-- **Partie d'un modèle** : par `slot_name`. Une partie connue garde son `material_slot_index`. Une nouvelle prend un numéro jamais utilisé. Sans cela, le repli par numéro (`StaticModelMaterialSlot.cs:127-134`) donnerait à une nouvelle partie la matière choisie dans un monde pour une autre.
+- **Partie d'un modèle** : par `slot_name`. Une partie connue garde son `material_slot_index`. Le nom contient la matière (`Body [Paint]`) : si une partie disparaît et qu'une seule partie ajoutée a le même nom sans ce suffixe (un dernier crochet, avant un éventuel numéro), et qu'une seule partie disparue a ce nom, c'est la même partie. Elle garde son numéro ; la matière choisie par l'auteur est gardée et le message dit que la source en donne une autre, sinon elle suit la source. Sinon rien n'est deviné. Les parties ajoutées et disparues sont toujours nommées, et tout choix de matière perdu. Une matière que le catalogue ne connaît pas n'est pas un choix de l'auteur. Une nouvelle prend un numéro jamais utilisé. Sans cela, le repli par numéro (`StaticModelMaterialSlot.cs:127-134`) donnerait à une nouvelle partie la matière choisie dans un monde pour une autre.
 - **Matière et clip** : par leur nom dans la source, noté dans le suivi. Sans suivi : par la partie qui porte la matière, ou par le nom que l'import aurait donné au clip.
 - **Image intégrée** : par contenu, puis par matière et usage (couleur, relief...). Jamais par son numéro, qui change quand on ajoute une image avant elle.
 - **Doublon de nom** : par ordre, et le message le signale.
+- **Retouché avant partagé** : un fichier retouché est gardé, même s'il est partagé ou non créé par l'import ; un fichier non retouché mais partagé ou non créé donne un nouveau fichier.
+- **Messages** : un `.staticModel` ou un `.model` refait dans un nouveau fichier dit que les mondes montrent toujours l'ancien. Un mouvement de clip corrigé à la main puis remplacé est nommé.
 
 ### D2 bis. `.gltf` animé qui cite d'autres fichiers (ADR-0517)
 
@@ -65,7 +69,7 @@ Lu dans `fix/gltf-missing-buffer` (`4a3001491`), en relecture. L'import copie le
 
 - **Réimport** : le `.glb` est refait depuis la source d'origine (`GltfExternalFiles.PackIntoGlb`) et suivi comme un `.glb` converti. Le `.gltf` peut être identique alors que son `.bin` a changé : « rien à changer » se juge donc sur les contenus calculés, pas sur le seul `.gltf`.
 - **Modèle importé avant ADR-0517** : son `.model` désigne la copie `.gltf`. Le réimport ajoute le `.glb`, sous un nom libre si un autre `.glb` porte déjà ce nom, et change `geometry_asset_id`. Le `.model` garde son identifiant, donc les mondes aussi : seul le `.model` désigne la géométrie. La copie `.gltf` garde le sien et reste la source suivie. L'annulation remet l'ancien lien.
-- **Refus** : seulement si un fichier cité manque à côté de la source, ou si un `.bin` est tronqué. Le message le nomme (`GltfExternalFiles.FindBroken`). C'est le cas si l'on désigne comme source la copie du projet, qui n'a pas ces fichiers.
+- **Refus** : si un fichier cité manque à côté de la source, ou si un `.bin` est tronqué. Au réimport (pas au premier import), une source convertie dont une image ou un `.mtl` manque est refusée de même. Le message le nomme (`GltfExternalFiles.FindBroken`). C'est le cas si l'on désigne comme source la copie du projet, qui n'a pas ces fichiers.
 
 ### D3. Os et clips renommés ou disparus
 
@@ -87,7 +91,9 @@ Lu dans `fix/gltf-missing-buffer` (`4a3001491`), en relecture. L'import copie le
 
 L'écriture ne passe pas par `SaveDocument`, qui écrit directement dans le fichier final (`EditorAssetWriterService.cs:66-78`) et lance un rechargement à chaque fichier.
 
-Limite : si l'éditeur est tué pendant l'étape 5, aucun fichier n'est à moitié écrit, mais une partie peut être ancienne et l'autre nouvelle. Les sauvegardes restent dans `.editor-trash`.
+Si le réimport fait monter `next_slot_index`, `ImportSources.json` est d'abord écrit avec ce seul numéro réservé (l'ancien enregistrement, ou un enregistrement sans produit), avant les fichiers. Un enregistrement sans produit vaut « pas de suivi » mais garde le numéro.
+
+Limite : si l'éditeur est tué pendant l'étape 5, aucun fichier n'est à moitié écrit, mais une partie peut être ancienne et l'autre nouvelle. Les sauvegardes restent dans `.editor-trash`. Le réimport suivant termine le travail : un fichier non catalogué qui contient exactement ce que l'import écrit sous son identifiant est repris avec lui (le `.glb` par l'identifiant que le `.model` nomme ; une image avec le `.texture` resté, sans quoi elle est reprise sans jamais être écrasée), et les numéros réservés ne sont pas redonnés.
 
 ### D5. Annuler et rétablir
 
