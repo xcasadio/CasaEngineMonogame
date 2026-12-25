@@ -1,0 +1,33 @@
+# ADR-0509: Debug views draw with a replacement shader
+
+- **Status**: Accepted
+- **Date**: 2026-12-25
+- **Source**: `openspec/changes/add-debug-render-views/design.md` (D4)
+
+## Context
+
+The debug views of a running game (base colour, normals, depth, overdraw) must show the three ways meshes are drawn: static,
+instanced and skinned. `LitForward.fx` has 28 techniques and `LitPbr.fx` 12, so a debug variant inside every material shader would
+multiply them. `skinEffect.fx` held two debug techniques with no caller, `RiggedModelNormalDraw` (which mixed the normal view with
+lighting) and `SkinedDebugModelDraw`.
+
+## Decision
+
+- A debug view replaces the shader at draw time; the material is never written.
+- `DebugView.fx` holds one technique per view for static vertices and one for instanced vertices. `skinEffect.fx` holds the same
+  views for both skinning modes, over the vertex shaders of its colour techniques.
+- A view cuts the pixels the ordinary shader cuts (alpha test, camera occlusion dither, and for skinned meshes coverage and
+  dissolve) and applies the depth warp and the texture coordinate transform.
+- The views write display values: no colour decoding, so what is read back is what the shader computed.
+- The two techniques with no caller are removed, without `[Obsolete]`.
+
+## Consequences
+
+- A project effect with its own vertex deformation is not reproduced by a replacement shader. The tool that switches views counts
+  what it cannot replace.
+- The vertex colour of a static mesh is not part of the static views; the skinned views multiply it.
+- `DebugView.fx` is not in `BuiltInShaderCatalog.RuntimeShaders`, the list the editor watches, while nothing rebinds it on a source
+  change.
+- The instanced techniques read the instance stream of `InstanceData`. When this was decided, no other shader of the engine read it,
+  and no code of the engine set `ShaderFeature.Instanced`: the instanced draw of the ordinary materials is not exercised by the
+  engine today.

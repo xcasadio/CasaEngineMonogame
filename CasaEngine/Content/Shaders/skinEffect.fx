@@ -3,7 +3,7 @@
 // Skinned (rigged) model shader with skeletal animation.
 //
 // Techniques: RiggedModelDraw, RiggedModelDrawDualQuaternion, RiggedModelDrawPbr, RiggedModelDrawPbrDualQuaternion,
-// RiggedModelNormalDraw, SkinedDebugModelDraw
+// RiggedModelDebug{Unlit,Normals,Depth,Overdraw} with their DualQuaternion forms (debug views, ADR-0509)
 //
 // Uses the same direct-light model as LitForward.fx
 // (directional, point and spot lights via Lighting.fxh),
@@ -166,6 +166,8 @@ BEGIN_CONSTANTS
     float4 WarpViewProjRowY;
     // Camera occlusion dither (ADR-0394), written by CameraOcclusionShaderBinder at every draw: see CameraOcclusionDither.fxh.
     float4 CameraOcclusionDither;
+    // The far end of the Depth debug view (ADR-0509), in world units. Only the debug techniques read it.
+    float DebugDepthRange;
 
     // Material constants of the PBR techniques (RiggedModelDrawPbr*), written by LitPbrMaterial.Bind. The Blinn-Phong
     // techniques never read them. No slot is pinned: the compiler places them. The base colour is a display colour.
@@ -193,7 +195,7 @@ BEGIN_CONSTANTS
     // Per-component dissolve (ADR-0386): a value noise fixed to the body, read at the bind position, is compared with the amount. Under it
     // the pixel is rejected; in the band [amount, amount + edge width) it takes the edge colour (a display colour, above 1 allowed).
     // SkinnedDissolveNoise is (scale, offset xyz): noise position = bind position * scale + offset. An amount of 0 disables the effect.
-    // No slot is pinned. The lit and depth techniques read them; the normal and debug techniques do not.
+    // No slot is pinned. The lit and depth techniques read them; the debug view techniques cut with them.
     float SkinnedDissolveAmount;
     float3 SkinnedDissolveEdgeColor;
     float SkinnedDissolveEdgeWidth;
@@ -211,7 +213,6 @@ MATRIX_CONSTANTS
     // Standalone (global-scope) matrix params are not handled correctly by MGFX.
     float4x4 Bones[128];
     float4 BonesDualQuaternion[256];
-    float boneIdToSee;
 
 END_CONSTANTS
 
@@ -839,59 +840,55 @@ TECHNIQUE(RiggedModelSceneDepthDualQuaternion, VertexShaderRiggedModelSceneDepth
 
 
 //_______________________________________________________________
-// RiggedModelNormalDraw — debug: visualizes normals with lighting
+// RiggedModelDebug* — the debug views of the skinned meshes (ADR-0509), for both skinning modes.
+// The counterpart of DebugView.fx: the same four values, over the vertex shaders of the colour techniques. A view cuts the
+// pixels the colour pass cuts: camera occlusion, coverage and dissolve. The caller writes BaseColor and HasBaseColorTexture.
 //_______________________________________________________________
 
-float4 PixelShaderRiggedModelNormalDraw(VsOutputSkinnedQuad input) : COLOR0
+static const float4 SkinnedOverdrawStep = float4(0.12f, 0.06f, 0.02f, 1.0f);
+
+float4 SampleSkinnedDebugSurface(VsOutputSkinnedQuad input)
 {
-    float3 N = normalize(input.Normal3D);
-    float3 eyeVector = normalize(EyePosition - input.Position3D);
-
-    ColorPair lightResult = ComputeLights(eyeVector, input.Position3D, N, N, (int)ActiveDirectionalLightCount);
-
-    float4 texelColor = DecodeColor4(SAMPLE_TEXTURE(Texture, ApplySkinnedFlipbook(input.TexureCoordinateA)) * input.Color);
-    float4 lightColor = float4(lightResult.Diffuse, 1.0f);
-    float4 result = (lightColor * 0.60f + texelColor * 0.40f);
-    return result;
+    ClipCameraOcclusion(input.OcclusionClip);
+    float4 texel = SAMPLE_TEXTURE(Texture, ApplySkinnedFlipbook(input.TexureCoordinateA));
+    texel = HasBaseColorTexture > 0.5f ? texel : float4(1.0f, 1.0f, 1.0f, 1.0f);
+    ComputeSkinnedCoverage(texel.a, input.Color.a, input.TexureCoordinateA);
+    ClipSkinnedDissolveDepth(input.BindPosition);
+    return BaseColor * texel * input.Color;
 }
 
-TECHNIQUE(RiggedModelNormalDraw, VertexShaderRiggedModelDraw, PixelShaderRiggedModelNormalDraw)
-
-
-//_______________________________________________________________
-// SkinedDebugModelDraw — highlights vertices belonging to a selected bone
-//_______________________________________________________________
-
-VsOutputSkinnedQuad VertexShaderDebugSkinnedDraw(VsInputSkinnedQuad input)
+float4 PixelShaderRiggedModelDebugUnlit(VsOutputSkinnedQuad input) : COLOR0
 {
-    VsOutputSkinnedQuad output;
-
-    float4 pos;
-    float3 norm;
-    ApplyBoneTransforms(input, pos, norm);
-
-    float4 col = float4(0.40f, 0.40f, 0.40f, 1.0f);
-    if (input.BlendIndices.x == boneIdToSee || input.BlendIndices.y == boneIdToSee ||
-        input.BlendIndices.z == boneIdToSee || input.BlendIndices.w == boneIdToSee)
-        col = float4(0.49f, 0.99f, 0.49f, 1.0f);
-
-    output.Color = col;
-    output.TexureCoordinateA = input.TexureCoordinateA;
-    output.BindPosition = input.Position;
-    float4 worldPos = mul(pos, World);
-    output.Position3D = worldPos.xyz;
-    output.Normal3D = normalize(mul(norm, WorldInverseTranspose));
-    output.Position = mul(pos, WorldViewProj);
-    output.OcclusionClip = output.Position;
-    return output;
+    float4 color = SampleSkinnedDebugSurface(input);
+    return float4(color.rgb, 1.0f);
 }
 
-float4 PixelShaderDebugSkinnedDraw(VsOutputSkinnedQuad input) : COLOR0
+float4 PixelShaderRiggedModelDebugNormals(VsOutputSkinnedQuad input) : COLOR0
 {
-    float4 result = DecodeColor4(SAMPLE_TEXTURE(Texture, ApplySkinnedFlipbook(input.TexureCoordinateA)) * input.Color);
-    return result;
+    float4 color = SampleSkinnedDebugSurface(input);
+    return float4(normalize(input.Normal3D) * 0.5f + 0.5f, 1.0f);
 }
 
-TECHNIQUE(SkinedDebugModelDraw, VertexShaderDebugSkinnedDraw, PixelShaderDebugSkinnedDraw)
+float4 PixelShaderRiggedModelDebugDepth(VsOutputSkinnedQuad input) : COLOR0
+{
+    float4 color = SampleSkinnedDebugSurface(input);
+    float depth = saturate(length(input.Position3D - EyePosition) / DebugDepthRange);
+    return float4(depth, depth, depth, 1.0f);
+}
+
+float4 PixelShaderRiggedModelDebugOverdraw(VsOutputSkinnedQuad input) : COLOR0
+{
+    float4 color = SampleSkinnedDebugSurface(input);
+    return SkinnedOverdrawStep;
+}
+
+TECHNIQUE(RiggedModelDebugUnlit, VertexShaderRiggedModelDraw, PixelShaderRiggedModelDebugUnlit)
+TECHNIQUE(RiggedModelDebugUnlitDualQuaternion, VertexShaderRiggedModelDrawDualQuaternion, PixelShaderRiggedModelDebugUnlit)
+TECHNIQUE(RiggedModelDebugNormals, VertexShaderRiggedModelDraw, PixelShaderRiggedModelDebugNormals)
+TECHNIQUE(RiggedModelDebugNormalsDualQuaternion, VertexShaderRiggedModelDrawDualQuaternion, PixelShaderRiggedModelDebugNormals)
+TECHNIQUE(RiggedModelDebugDepth, VertexShaderRiggedModelDraw, PixelShaderRiggedModelDebugDepth)
+TECHNIQUE(RiggedModelDebugDepthDualQuaternion, VertexShaderRiggedModelDrawDualQuaternion, PixelShaderRiggedModelDebugDepth)
+TECHNIQUE(RiggedModelDebugOverdraw, VertexShaderRiggedModelDraw, PixelShaderRiggedModelDebugOverdraw)
+TECHNIQUE(RiggedModelDebugOverdrawDualQuaternion, VertexShaderRiggedModelDrawDualQuaternion, PixelShaderRiggedModelDebugOverdraw)
 
 

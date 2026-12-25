@@ -477,6 +477,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0493](0493-window-without-focus-gets-no-mouse.md) | A window without the focus gets no mouse input | Accepted | 2026-12-25 |
 | [ADR-0506](0506-frame-steps-removed-at-compile-time.md) | The steps of a frame are marked by calls removed at compile time, recorded per game | Accepted | 2026-12-25 |
 | [ADR-0507](0507-gpu-time-is-measured-with-opengl-timestamp-queries.md) | The GPU time of a render pass is measured with OpenGL timestamp queries | Accepted | 2026-12-25 |
+| [ADR-0509](0509-debug-views-draw-with-a-replacement-shader.md) | Debug views draw with a replacement shader | Accepted | 2026-12-25 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

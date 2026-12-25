@@ -153,6 +153,10 @@ sequenceDiagram
 3. `ApplyTechnique` builds a canonical name from the features (`CanonicalTechniqueFeatureMask`) and maps it through the alias table of the shader. Fallback order (`BuildTechniqueFallbackCandidates`): exact name, without `Instanced`, without `VertexColor`, then `Opaque_Textured` (or `Opaque` when the features carry no texture), then `Opaque`. The last steps drop `AlphaTest`, `Transparent` and `Skinned`: an `AlphaTest_Textured` draw on an effect that has no such technique is drawn with `Opaque_Textured`, with no warning (the warning is logged only when no candidate exists). See D20 in [the review](../audits/retrodoc-review-materials-and-shaders.md). Aliases exist only for built-in effects (`BuildLitForwardAliases`, `BuildLitPbrAliases`, `BuildUnlitTextureAliases`, and four builders for the skinned effects).
 4. A material may override the choice: `LitDiffuseMaterial` (`LitForward_PixelLighting[_OneLight][_Texture][_NormalMap][_Reflection][_VertexColor]`, `OneLight` when the context has exactly one directional light and no point or spot light), `LitPbrMaterial` (`LitPbr[_NormalMap][_AlphaTest|_Transparent][_VertexColor]`, checked at load by `ValidateLitPbrTechniques`), `UnlitTextureMaterial`.
 
+### Debug views
+
+`DebugView.fx` (static and instanced vertices) and the `RiggedModelDebug*` techniques of `skinEffect.fx` (both skinning modes) draw the base colour, the world normal, the distance to the eye or an overdraw step in place of the material shader (ADR-0509). No renderer draws with them yet. The draw site writes every constant, the material ones included (`BaseColor`, `HasBaseColorTexture`, `AlphaCutoff`). The instanced techniques read the second vertex stream of `InstanceData`; no other shader of the engine reads it, and no code of the engine sets `ShaderFeature.Instanced`.
+
 ### Reload on save
 
 ```mermaid
@@ -256,5 +260,6 @@ There is no event bus in this system. Notifications are direct calls: `GameEdito
 - [ADR-0157](../decisions/0157-skinned-meshes-multiply-their-vertex-colour-and-draw-without-a-texture.md): skinned vertex colour.
 - [ADR-0297](../decisions/0297-a-project-effect-is-catalogued-as-its-source-and-loaded-from-a-derived-cache.md): project effect and derived cache.
 - [ADR-0299](../decisions/0299-a-static-model-keeps-the-vertex-colours-and-embedded-images-of-its-gltf-source.md): static model keeps vertex colours.
+- [ADR-0509](../decisions/0509-debug-views-draw-with-a-replacement-shader.md): debug views by replacement shader.
 - Guides: [engine](../engine/materials-and-shaders.md), [editor](../editor/materials-and-shaders-editor.md), [tutorial](../tutorials/materials.md).
 - Review of the system, with the defects D1 to D20: [retrodoc-review-materials-and-shaders.md](../audits/retrodoc-review-materials-and-shaders.md). Defects not named above: D6 (a recompiled project effect does not reach wrappers held by `ShaderManager`; question), D9 (the inspector edits definition properties only), D10 (unlit fallback to `LitForward` techniques, vertex colours ignored), D13 (`material.get` is registered read-only but opens a panel), D14 (`DebugSolidColor.fx` does not decode colour).
