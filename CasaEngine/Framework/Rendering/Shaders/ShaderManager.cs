@@ -24,6 +24,9 @@ public sealed class ShaderManager : IDisposable
     private readonly Dictionary<Guid, AssetHandle<Effect>> _handles = new();
     private bool _disposed;
 
+    // Ids whose load failed: not searched again at each draw, until Invalidate or Clear forgets them.
+    private readonly HashSet<Guid> _failed = new();
+
     // -----------------------------------------------------------------------
     //  Constructor
     // -----------------------------------------------------------------------
@@ -55,6 +58,11 @@ public sealed class ShaderManager : IDisposable
             return cached;
         }
 
+        if (_failed.Contains(shaderAssetId))
+        {
+            return null;
+        }
+
         AssetHandle<Effect> handle;
         try
         {
@@ -62,6 +70,7 @@ public sealed class ShaderManager : IDisposable
         }
         catch (Exception ex)
         {
+            _failed.Add(shaderAssetId);
             Logs.WriteException(ex);
             return null;
         }
@@ -102,6 +111,7 @@ public sealed class ShaderManager : IDisposable
     public void Invalidate(Guid shaderAssetId)
     {
         _cache.Remove(shaderAssetId);
+        _failed.Remove(shaderAssetId);
 
         if (_handles.Remove(shaderAssetId, out var handle))
         {
@@ -116,6 +126,7 @@ public sealed class ShaderManager : IDisposable
     public void Clear()
     {
         _cache.Clear();
+        _failed.Clear();
 
         foreach (var handle in _handles.Values)
         {

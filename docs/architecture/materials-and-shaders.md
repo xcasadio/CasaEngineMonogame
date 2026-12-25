@@ -1,7 +1,7 @@
 # Materials and shaders architecture
 
 > **Status:** Implemented
-> **Verified against:** `b254d97dd`
+> **Verified against:** `b254d97dd`; the failed shader loads against `12d8f9b69` with the change that remembers them
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How a `.material` file becomes a drawn surface: definitions and assets, the compiler, the caches, the choice of effect and technique, the per-instance block, the hot reload paths and the project effect cache. Lists who owns what, the order of a draw and the defects of the code as it stands.
 > **Code:** `CasaEngine/Framework/Materials/`, `CasaEngine/Framework/Rendering/Shaders/`, `CasaEngine/Framework/Rendering/Draw/RenderPass.cs`, `CasaEngine/Framework/Assets/Loaders/`, `CasaEngine.Shaders/`, `CasaEngine.Editor/Runtime/`
@@ -87,7 +87,7 @@ flowchart LR
 - **Asset**: loaded by `AssetContentManager` as a counted handle (ADR-0037). The authoring cache keeps `MaterialAsset` objects; a save either replaces or invalidates them.
 - **Compiled material**: compiled on first request for an asset id, kept in `MaterialCache` until `Invalidate(id)` or `Recompile`. A save of the asset or one of its parents invalidates it.
 - **Textures**: a compile acquires one counted handle per texture or cube it names. `CompileBoth` returns them as `TextureHolds`; `MaterialCache` stores them under the asset id and releases them on `Recompile` and `Invalidate`.
-- **Effect**: a built-in is loaded once by `Game.Content.Load<Effect>` in `LoadContent`; a catalogued effect is acquired on the first `ShaderManager.GetShader(id)`. A catalogued effect is kept for the life of the renderer; a built-in effect is replaced by `TryReloadBuiltInShader` when the editor hot reload delivers new bytecode (`StaticMeshRendererComponent`).
+- **Effect**: a built-in is loaded once by `Game.Content.Load<Effect>` in `LoadContent`; a catalogued effect is acquired on the first `ShaderManager.GetShader(id)`; a load that fails is logged once and remembered, so the id is not searched again until `Invalidate` or `Clear`. A catalogued effect is kept for the life of the renderer; a built-in effect is replaced by `TryReloadBuiltInShader` when the editor hot reload delivers new bytecode (`StaticMeshRendererComponent`).
 - **Variant**: cached per `ShaderVariantKey` (including a null result) for the life of the library.
 
 ## Update and render order
