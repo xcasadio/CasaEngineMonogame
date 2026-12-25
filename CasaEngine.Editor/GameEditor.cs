@@ -12791,34 +12791,9 @@ public partial class GameEditor : Game, IObservableUpdate
 
         if (dialog.ShowDialog() != true) return;
 
-        // Render the preview surface to a RenderTarget2D, then save
-        try
-        {
-            var surfaceBounds = panel.PreviewSurfaceBounds;
-            if (surfaceBounds == null) return;
+        if (panel.PreviewFrame is not { } frame) return;
 
-            int w = Math.Max(1, surfaceBounds.Value.Width);
-            int h = Math.Max(1, surfaceBounds.Value.Height);
-
-            using var rt = new RenderTarget2D(GraphicsDevice, w, h,
-                false, SurfaceFormat.Color, DepthFormat.None);
-
-            var prevTargets = GraphicsDevice.GetRenderTargets();
-            GraphicsDevice.SetRenderTarget(rt);
-            GraphicsDevice.Clear(Color.Transparent);
-
-            // Re-run the MGUI desktop draw so the preview paints onto our target
-            _desktop?.Draw();
-
-            GraphicsDevice.SetRenderTargets(prevTargets);
-
-            using var fs = File.OpenWrite(dialog.FileName);
-            rt.SaveAsPng(fs, w, h);
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"[ExportPNG] {ex.Message}");
-        }
+        UIScreenPngExport.Export(GraphicsDevice, () => _desktop?.Draw(), frame.Size, frame.Visible, dialog.FileName);
     }
 
     private static bool IsShortcutJustPressed(KeyboardState current, KeyboardState previous, Keys key)

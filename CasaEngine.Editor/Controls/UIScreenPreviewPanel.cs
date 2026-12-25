@@ -194,6 +194,11 @@ public sealed class UIScreenPreviewPanel
     /// <summary>Current zoom factor (1 = 100%).</summary>
     public float ZoomFactor => _zoomFactor;
 
+    /// <summary>The size of the whole preview frame and the part of it that is visible, in window pixels; null while
+    /// there is no frame.</summary>
+    internal (Point Size, Rectangle Visible)? PreviewFrame
+        => _screenFrame == null ? null : (_screenFrame.LayoutBounds.Size, _screenFrame.ActualLayoutBounds);
+
     /// <summary>Returns the screen-space bounds of the preview surface, or null if not yet created.
     /// Uses <see cref="MGElement.ActualLayoutBounds"/> which accounts for clipping by parent containers
     /// (including the ScrollViewer viewport) and the scroll offset.</summary>

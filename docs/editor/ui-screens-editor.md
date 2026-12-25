@@ -1,7 +1,7 @@
 # UI screen editor
 
 > **Status:** Partial
-> **Verified against:** `6ca39ee7d`; saving a renamed or deleted screen, and the warning of a screen that does not open, against `e249e3dc2 + this change`
+> **Verified against:** `6ca39ee7d`; saving a renamed or deleted screen, the warning of a screen that does not open, and the PNG export, against `e249e3dc2 + this change`
 > **Verification:** code, build, editor, manual check missing
 > **Summary:** How to open, edit, preview and save a UI screen (`.uiscreen` and its XAML) in the editor: the four panels, the commands that exist, what a save writes, undo and redo, the remote commands, and the known defects of the tool. The Export PNG button, the close questions and the reload from disk were read in the code and not replayed.
 > **Code:** `CasaEngine.Editor/Controls/UIScreenPreviewPanel.cs`, `UIScreenHierarchyPanel.cs`, `UIScreenInspectorPanel.cs`, `UIScreenToolboxPanel.cs`, `CasaEngine.Editor/GameEditor.cs`, `CasaEngine.Editor/Remote/EditorRemoteScreenCommands.cs`, `CasaEngine.EditorServices/ScreenEditor/`
@@ -94,7 +94,7 @@ Status texts: `No node selected.`, `No screen loaded.`, `Node not found.`.
 | Cut, Copy, Paste | Edit menu, Ctrl+X, Ctrl+C, Ctrl+V | The node is copied as XAML text; a paste parses that text. A cut also keeps the attachments to the world it removes, and each paste of it gives them to the pasted elements, under their new names; a copy takes none, like a duplicate. The root cannot be cut: a message says so, and neither the document nor the clipboard changes. |
 | Move, resize | Preview | See [Preview](#preview-tab-titled-with-the-asset-name). |
 | Refresh | Hierarchy refresh button | Redraws the tree. |
-| Export PNG | Preview toolbar | Opens a file dialog titled "Export screen as PNG". See [Limitations](#limitations). |
+| Export PNG | Preview toolbar | Opens a file dialog titled "Export screen as PNG", then writes the visible part of the preview frame, replacing an existing file. A frame partly hidden by the zoom or the scroll position gives a warning in the log; a frame entirely hidden writes no file. A failed write is logged. |
 | Reload | Automatic | A watcher on the `.uiscreen` and its XAML reacts when the file bytes change on disk. A screen that is not modified is reloaded, its undo history is cleared and it reads as saved. A modified screen keeps its unsaved edits, and a message naming the changed files warns once for each external version, and again if that version comes back after a save. Under automation the warning only goes to the log. A file that cannot be read or parsed leaves the shown document, and the next change is tried. Before saving a screen whose XAML or `.uiscreen` file changed since it was loaded, the editor asks `'<path>' changed on disk since it was loaded. Save the screen anyway?` (Yes / No), naming the file or both files that changed, one question per screen. No is the default: Enter and Escape answer it. No keeps the edits, writes nothing and cancels a close, a quit or a project switch in progress. Yes covers the content the files had when the question was asked: if they changed since, the question comes back. A file that exists but cannot be read is never written over: the save fails and the log names it. Under automation and for `project.save`, nothing is asked: the screen is not written and the caller gets an error. |
 
 ## Editable properties
@@ -166,8 +166,7 @@ No remote command adds, deletes or selects a node. The launch option `--set-scre
 ## Limitations
 
 - On a selected leaf control, the toolbox adds the new node as the last child of the parent, not right after the selected node (D30 in [the review](../audits/retrodoc-review-ui-screens.md)). Whether "after" in the specification means "just after" is an open question; this guide says what the code does.
-- Export PNG: it draws the whole desktop to a render target without restoring the targets in a `finally`, opens the file with `File.OpenWrite` (it does not truncate an existing longer file) and reports an error only to the debug output (D3). ADR-0277 lists it as not done: "Export PNG does not export the preview frame". The button needs a modal Win32 dialog, so no automation can drive it. Not replayed.
-- The preview resolution: the `screen-editor` spec says the preview does not use `preview_resolution`; the code and ADR-0277 apply it when a screen opens (D4). This guide follows the code.
+- Export PNG writes what the window shows of the frame, not the whole screen at its own resolution: zoom out until the frame fits to export all of it. The button needs a modal Win32 dialog, so no automation can drive it: the export is covered by graphics tests, not replayed in the editor.
 - A failed clipboard copy is silent (D9).
 - The screen editor writes no other field of the `.uiscreen` than `world_attachments` (D24).
 - A modified screen whose XAML was deleted, replaced and then restored under a free name keeps the path it loaded (`x.xaml`), while the restored `.uiscreen` names `x_2.xaml`. The save asks its question about `x.xaml`; Yes writes over the new `x.xaml`. Nothing is overwritten without that answer. Read in the code, not reproduced.
