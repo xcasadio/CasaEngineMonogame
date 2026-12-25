@@ -1,0 +1,56 @@
+# Tasks
+
+Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Statuts : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt). Taille : S petite, M moyenne.
+
+- **Builds** : les deux solutions, sans erreur, à chaque tâche qui touche du code. Aucun MCP `casa-editor` ouvert sur ce worktree : il verrouille des DLL.
+- **Test rouge d'abord** : le test cité est écrit et échoue avant le code.
+- **Tests ciblés** : `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --filter "FullyQualifiedName~<classe>"`. Tests graphiques en série. Suite complète en 5.2 seulement.
+- **Documentation** : dans le commit de la tâche, avec `README.md` et `docs/documentation-coverage.md`.
+- Processus lancés pour un essai : arrêtés par leur numéro, jamais par leur nom.
+
+## Voies et dépendances
+
+| Voie | Tâches | Attend |
+|---|---|---|
+| Serveur | 1.1, 1.2, puis 2.1, 2.2 | question 1, fusion d'`integration/audit-majors` |
+| Erreurs | 3.1 | fusion d'`integration/audit-majors` |
+| Comparaison | 4.1, puis 4.2 | rien pour 4.1 ; 2.2 pour 4.2 |
+| Constat | 4.3 | 2.2, 3.1 |
+| Fin | 5.1, 5.2 | tout |
+
+1.1, 3.1 et 4.1 peuvent avancer en même temps. 4.1 naît dans `CasaEngine.Remote` si 1.1 est faite, sinon dans `T/Internal` et 4.2 la déplace.
+
+## 1. Serveur partagé
+
+- [ ] ⏳ 1.1 Créer `CasaEngine.Remote` et y déplacer le serveur, la file, le registre et `debug.*`, sans rien changer au comportement (M ; D1). Pas de test rouge possible pour un déplacement : les tests de `CasaEngine.Tests/Editor/Remote/` passent, seuls leurs noms de types changent. Validation : essai réel par la CLI et le MCP sur une copie de projet, même liste de commandes qu'avant. Docs : ADR-0504, `overview.md`, `remote-control-and-automation.md`. Commit : `refactor(remote): share the remote server outside the editor`
+- [ ] ⏳ 1.2 Ajouter le genre à la découverte et `--target` à la CLI et au MCP (S ; D2). Test rouge : `RemoteProtocolTests.cs`, `CasaEditorCliTests.cs`, `EditorMcpServerTests.cs` : fiche sans genre lue comme un éditeur, jeu plus récent non choisi, deux jeux refusés avec leur liste. Docs : `editor-remote-control.md`. Commit : `feat(remote): name the target of a remote command`
+
+## 2. Jeu seul
+
+- [ ] ⏳ 2.1 Ouvrir l'accès dans le launcher par `CASAENGINE_DEBUG_REMOTE` (M ; D3). Test rouge : `GameRemoteHostTests.cs` avec `HeadlessGameRig` : rien sans la variable, `debug.*` servies en marche et en pause, trois avances, fiche retirée à la fin. Compléter `Tools/publish-launcher.sh` : ni DLL ni tuyau. Validation : essai réel sur `VideoSample`, jeu arrêté par son numéro. Docs : guide `debug-tools.md` du moteur, `application-and-game-loop.md`, entrées `casa-game` de `.mcp.json` et `.vscode/mcp.json`. Commit : `feat(launcher): reach the debug tools of a running game`
+- [ ] ⏳ 2.2 Ajouter `capture.game` et `logs.read` au jeu (M ; D4). Test rouge : `[GpuFact]`, image égale au back buffer, menu absent puis présent sur demande, état du `GraphicsDevice` rendu ; `DebugLogBufferTests.cs`, tampon plein et lignes perdues annoncées. Validation : image reçue par le MCP. Docs : guide, `remote-control-and-automation.md`. Commit : `feat(remote): read the picture and the log of a running game`
+
+## 3. Erreurs
+
+- [ ] ⏳ 3.1 Ajouter `errors.*`, `RequestPause` et rendre `Logs` sûr entre fils (M ; D5). Test rouge : `ErrorPauseToolsTests.cs` : arrêt avant l'image suivante, erreur d'un autre fil, même message ignoré après reprise, message différent, décoché par défaut, raison d'un script, outils éteints sans effet ; `LogsTests.cs`, ajout et retrait pendant l'écriture. Ajouter le type à `Tools/publish-launcher.sh`. Docs : ADR-0505, guide. Commit : `feat(debug): pause a game on its first error`
+
+## 4. Constat et comparaison
+
+- [ ] ⏳ 4.1 Ajouter `ImageComparison` (S ; D7). Test rouge : `ImageComparisonTests.cs` : identiques, écart sous puis au-dessus de la tolérance, objet déplacé avec son rectangle, tailles différentes, image de différence. Docs : aucune avant 4.2. Commit : `feat(debug): compare two pictures with a tolerance`
+- [ ] ⏳ 4.2 Ajouter `capture.compare` au jeu et à l'éditeur (S ; D7). Test rouge : `CaptureCompareCommandTests.cs` : résultat, chemin réseau refusé, fichier trop grand ou illisible nommé, cartes différentes signalées, écriture dans le seul dossier prévu. Docs : guide, `editor-remote-control.md`, image de différence. Commit : `feat(remote): compare two captures`
+- [ ] ⏳ 4.3 Ajouter `debug.report` au jeu et à l'éditeur (M ; D6). Test rouge : `DebugReportTests.cs` : même numéro d'image partout, outils ajoutés par un jeu compris, outil qui lève signalé sans perdre le reste, journal coupé sous 1 Mo, monde absent. Docs : guide. Commit : `feat(remote): report the state of a game in one command`
+
+## 5. Démo et validation
+
+- [ ] ⏳ 5.1 Ajouter à `DebugToolsDemo` une erreur à la demande, et écrire dans le guide une séance complète d'un agent (S). Test rouge : `DebugToolsDemoTests.cs`, l'action part avec la démo. Validation : la séance du guide rejouée telle quelle. Docs : guide, `demos-and-samples.md`. Commit : `feat(demos): raise an error on demand in the debug tools demo`
+- [ ] ⏳ 5.2 Validation finale : builds ; suite complète par groupes sous le chien de garde, graphiques en série, aucun autre `testhost` ; `Tools/publish-launcher.sh` ; `openspec validate --all` ; `bash Tools/check-docs.sh --strict` ; relecture par un agent indépendant, sécurité de l'accès comprise ; documents par `doc-verifier`. Commit : `docs(openspec): record the validation of the standalone debug remote`
+
+## Essais à l'écran de l'auteur, en une fois
+
+- **E1** Jeu lancé avec la variable : pause, avance et caméra libre depuis la ligne de commande.
+- **E2** `errors.pause` coché, erreur de la démo : le jeu se fige et le message est clair.
+- **E3** Constat lu dans son dossier : l'image et les valeurs correspondent à l'écran.
+
+## Workflow follow-up
+
+- Archiver après la fusion et les essais, avec `openspec-archive-change`.
