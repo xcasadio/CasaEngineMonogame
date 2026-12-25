@@ -82,7 +82,7 @@ La piste `visible_length` n'a pas d'équivalent direct dans ces pages : elle rem
     - *Changement par rapport à la première version du plan*, qui donnait une horloge à chaque bout : les autres éléments à deux ancres n'en ont qu'une, et le cas demande deux entités posées par deux logiques différentes.
 
 12. **Limites et culling.** La boîte du faisceau contient ses deux bouts, élargis de `jitter`, de la demi-largeur maximale et, avec des branches, de `length_max` fois la longueur du faisceau et de l'écart maximal d'une branche, `jitter × length_max`. Tout sommet dessiné y est. Elle ne dépend pas de la forme du moment. Sur une horloge, l'élément tient la boîte de ses deux derniers pas, comme les autres.
-    - Un décalage d'origine déplace les positions gardées par le composant (`OnEntityShifted`).
+    - L'entité du faisceau est posée au premier bout, et le composant garde le vecteur qui va au second : un décalage d'origine déplace donc le faisceau entier avec elle.
 
 13. **Dessin et coût.** `RibbonGeometry.Orient` place les côtés face à la caméra. Un paquet pour le faisceau et ses branches, trié au milieu du faisceau. Quads réservés à la construction : `(segments + 1) + count × (segments de branche + 1)`, au plus 585. Le point de plus sert au défilement. Rien n'est alloué par pas ni par dessin. La tâche 1.3 mesure dix faisceaux de 16 segments à trois branches.
 

@@ -31,7 +31,7 @@ namespace CasaEngine.Framework.Effects;
 /// <b>Allocation.</b> Everything is built when the effect starts (the entities, the particle instances, the tracks); advancing the
 /// effect allocates nothing.
 /// <para/>
-/// <b>Render clock (ADR-0378).</b> On a game-driven clock, a mesh or particles element whose anchor is drawn on a render
+/// <b>Render clock (ADR-0378).</b> On a game-driven clock, a mesh, particles, trail or beam element whose anchor is drawn on a render
 /// interpolation clock is drawn at the render time of that clock: its root is interpolated with the bodies of the clock, its
 /// visibility and its draw values are drawn by step, and its entity lives one more commit after the end of its logic, so that
 /// its last step is drawn. Its logic does not change. The tint of a render group (ADR-0436), which has no anchor, is drawn on
@@ -385,9 +385,8 @@ public sealed class VisualEffectRuntime
                     failure = null;
                     built = true;
                     break;
-                case VisualEffectBeamElement:
-                    failure = "a beam element cannot be played yet.";
-                    built = false;
+                case VisualEffectBeamElement beam:
+                    built = BuildBeam(state, beam, actionAnchor, up, path, out failure);
                     break;
                 default:
                     failure = $"{path}: unknown element type.";
@@ -441,7 +440,7 @@ public sealed class VisualEffectRuntime
             }
 
             if (!TrySampleInitialPlacement(state, state.Anchor, out string readFailure)
-                || !TrySampleInitialPlacement(state, state.Path?.End, out readFailure))
+                || !TrySampleInitialPlacement(state, state.EndAnchor, out readFailure))
             {
                 failure = $"effect '{_label}', element {state.Index} ({DescribeElement(state.Element)}): {readFailure}.";
                 return false;
@@ -545,6 +544,10 @@ public sealed class VisualEffectRuntime
                 case VisualEffectProperty.PathProgress:
                     state.PathProgressTrack = track;
                     state.PathProgressMultiplier = multiplier;
+                    break;
+                case VisualEffectProperty.VisibleLength:
+                    state.VisibleLengthTrack = track;
+                    state.VisibleLengthMultiplier = multiplier;
                     break;
             }
         }
@@ -733,6 +736,40 @@ public sealed class VisualEffectRuntime
         return true;
     }
 
+    // ADR-0416: the entity of the element is at the first end, not turned; the component keeps the way to the second one.
+    private bool BuildBeam(ElementState state, VisualEffectBeamElement beam, EffectAnchorData actionAnchor, Vector3 up, string path, out string failure)
+    {
+        EffectAnchorData anchor = beam.Anchor ?? actionAnchor;
+        if (VisualEffectValidator.GetBeamAnchorError(anchor) is { } anchorError)
+        {
+            failure = $"anchor {anchorError.Key} {anchorError.Problem}";
+            return false;
+        }
+
+        if (!BuildAnchor(state, anchor, up, out failure))
+        {
+            return false;
+        }
+
+        if (!TryCreateAnchor(beam.EndAnchor, up, out AnchorState end, out failure))
+        {
+            failure = $"end_anchor: {failure}";
+            return false;
+        }
+
+        end.Description = $"end_anchor, {end.Description}";
+        var component = new EffectBeamComponent(beam, EffectBeamShape.GetElementSeed(_seed, state.Index), end.Up);
+        state.Beam = new BeamState(component, end);
+        state.Root = component;
+        if (!CreateEntity(state, component, path, out failure))
+        {
+            return false;
+        }
+
+        DrawOnRenderClock(state);
+        return true;
+    }
+
     // ADR-0436: the tint is held from the start of the effect, without effect until the element starts, so that its rank among the
     // tints of the group is the one of the element and that nothing is allocated later.
     private void BuildGroupTint(ElementState state, VisualEffectGroupTintElement groupTint)
@@ -770,7 +807,7 @@ public sealed class VisualEffectRuntime
         }
     }
 
-    // ADR-0378: a mesh, particles or trail element whose anchor resolves a render clock is drawn at the render time of that clock.
+    // ADR-0378: a mesh, particles, trail or beam element whose anchor resolves a render clock is drawn at the render time of that clock.
     private void DrawOnRenderClock(ElementState state)
     {
         RenderInterpolationClock clock = ResolveRenderClock(state);
@@ -779,7 +816,7 @@ public sealed class VisualEffectRuntime
             return;
         }
 
-        var render = new EffectElementRenderState(_world, clock, this, state.Entity, state.Draw, state.Particles, state.TrailComponent)
+        var render = new EffectElementRenderState(_world, clock, this, state.Entity, state.Draw, state.Particles, state.TrailComponent, state.Beam?.Component)
         {
             ParticleHandle = state.ParticleHandle,
             InterpolatesUvOffset = state.UvOffsetTrack != null,
@@ -802,6 +839,11 @@ public sealed class VisualEffectRuntime
             state.TrailComponent.EffectRenderState = render;
         }
 
+        if (state.Beam != null)
+        {
+            state.Beam.Component.EffectRenderState = render;
+        }
+
         // The root first: at a commit the element reads the two states its root is drawn between.
         state.Root.AttachRenderInterpolation(clock);
         clock.Attach(render);
@@ -811,7 +853,7 @@ public sealed class VisualEffectRuntime
     /// <summary>
     /// The render clock an element is drawn on (ADR-0378), resolved once: only on a game-driven clock; for an entity anchor, the
     /// clock of its root or the first one found up its parent entities, else the clock of the director; for a fixed position,
-    /// the clock of the director; for several targets, or for the two anchors of a path (ADR-0411, a fixed position having no clock of
+    /// the clock of the director; for several targets, or for the two anchors of a path or of a beam (ADR-0411, ADR-0416, a fixed position having no clock of
     /// its own), their common clock, else the clock of the director with a warning. Null when none is found. A velocity frame does
     /// not count.
     /// </summary>
@@ -823,7 +865,7 @@ public sealed class VisualEffectRuntime
             return null;
         }
 
-        List<CutsceneActionCoroutineFactory.SoundSource> sources = [.. anchor.Sources ?? [], .. state.Path?.End.Sources ?? []];
+        List<CutsceneActionCoroutineFactory.SoundSource> sources = [.. anchor.Sources ?? [], .. state.EndAnchor?.Sources ?? []];
         if (sources.Count == 0)
         {
             return _directorClock;
@@ -1438,6 +1480,12 @@ public sealed class VisualEffectRuntime
             return;
         }
 
+        if (state.Beam != null)
+        {
+            UpdateBeam(state, starting, time);
+            return;
+        }
+
         bool shown = false;
         if (state.Anchor != null)
         {
@@ -1548,6 +1596,80 @@ public sealed class VisualEffectRuntime
         {
             component.Blend = (RiggedMaterialBlendMode)(int)MathF.Round(Evaluate(state.BlendTrack, 1f).X);
         }
+    }
+
+    // ADR-0416: as an element on a path, the beam waits, hidden, for the first step that reads both ends. Its age does not: it counts
+    // from the declared start, so that the shape at an instant does not depend on the rate of the steps.
+    private void UpdateBeam(ElementState state, bool starting, double time)
+    {
+        bool shown = !state.Beam.Placed;
+        if (!PlaceBeam(state, starting, time))
+        {
+            return;
+        }
+
+        ApplyVisible(state);
+        EffectBeamComponent component = state.Beam.Component;
+        if (state.ColorTrack != null)
+        {
+            Vector4 color = Evaluate(state.ColorTrack, state.ColorMultiplier);
+            component.ColorMultiplier = new Vector3(color.X, color.Y, color.Z);
+        }
+
+        if (state.OpacityTrack != null)
+        {
+            component.Opacity = Evaluate(state.OpacityTrack, state.OpacityMultiplier).X;
+        }
+
+        if (state.BlendTrack != null)
+        {
+            component.Blend = (RiggedMaterialBlendMode)(int)MathF.Round(Evaluate(state.BlendTrack, 1f).X);
+        }
+
+        if (shown)
+        {
+            state.Entity.IsEnabled = true;
+            if (state.Render != null)
+            {
+                // Drawn from its first step, without gliding from where the element waited before it (ADR-0378).
+                state.Entity.IsVisible = true;
+                state.Root.ResetInterpolation();
+                state.Render.ResetBounds();
+            }
+        }
+    }
+
+    // Writes what a render clock draws between two steps: the two ends, the age, the visible length and the texture offset.
+    private bool PlaceBeam(ElementState state, bool starting, double time)
+    {
+        BeamState beam = state.Beam;
+        bool startKnown = ReadPathAnchor(state, state.Anchor, starting);
+        if (!ReadPathAnchor(state, beam.End, starting) || !startKnown)
+        {
+            return false;
+        }
+
+        beam.Placed = true;
+        EffectBeamComponent component = beam.Component;
+        component.LocalPosition = state.Anchor.Last.Position;
+        component.Span = beam.End.Last.Position - state.Anchor.Last.Position;
+        component.Age = Math.Max(0d, time - state.Start);
+        if (state.VisibleLengthTrack != null)
+        {
+            component.VisibleLength = MathHelper.Clamp(Evaluate(state.VisibleLengthTrack, state.VisibleLengthMultiplier).X, 0f, 1f);
+            component.VisibleLengthJumps = _stepsPerSecond > 0 && state.VisibleLengthTrack.JumpsAtStep(_step, _stepsPerSecond);
+        }
+
+        if (state.UvOffsetTrack != null)
+        {
+            Vector4 offset = Evaluate(state.UvOffsetTrack, state.UvOffsetMultiplier);
+            component.UvOffset = new Vector2(offset.X, offset.Y);
+            component.UvOffsetJumps = _stepsPerSecond > 0 && state.UvOffsetTrack.JumpsAtStep(_step, _stepsPerSecond);
+        }
+
+        // The second end moves without the root.
+        component.MarkBoundingBoxDirty();
+        return true;
     }
 
     /// <summary>The samples of the trail element at <paramref name="elementIndex"/>, or null when it is not a trail (ADR-0380).</summary>
@@ -1729,7 +1851,9 @@ public sealed class VisualEffectRuntime
         else if (!anchor.LostWarned)
         {
             anchor.LostWarned = true;
-            string outcome = anchor.HasLast ? "keeps its last placement" : "is not shown or advanced until both ends of its path are read";
+            string outcome = anchor.HasLast ? "keeps its last placement"
+                : state.Beam != null ? "is not shown until both of its ends are read"
+                : "is not shown or advanced until both ends of its path are read";
             Logs.WriteWarning($"Visual effect '{_label}', element {state.Index}: {anchor.ReadFailure}; the element {outcome}.");
         }
 
@@ -1751,13 +1875,17 @@ public sealed class VisualEffectRuntime
         return AtOrAfter(time, start + duration) ? 1f : (float)((time - start) / duration);
     }
 
-    // The end of an element is exclusive, so its path would stop one step before the arrival: the place of the end is written before
+    // The end of an element is exclusive, so its path would stop one step before the arrival, and a beam would freeze: the place of the end is written before
     // the element ends, and a render clock draws it up to there during the last interval. Without such a clock it is gone at once.
     private void FinishPath(ElementState state, double time)
     {
         if (state.Phase == ElementPhase.Active && state.Render != null && state.Path is { Placed: true })
         {
             PlaceOnPath(state, starting: false, time);
+        }
+        else if (state.Phase == ElementPhase.Active && state.Render != null && state.Beam is { Placed: true })
+        {
+            PlaceBeam(state, starting: false, time);
         }
     }
 
@@ -2471,6 +2599,14 @@ public sealed class VisualEffectRuntime
         public bool HasArrived;
     }
 
+    // A beam between its two anchors (ADR-0416).
+    private sealed class BeamState(EffectBeamComponent component, AnchorState end)
+    {
+        public EffectBeamComponent Component { get; } = component;
+        public AnchorState End { get; } = end;
+        public bool Placed;
+    }
+
     private sealed class VelocityFrameState(
         CutsceneActionCoroutineFactory.SoundSource source, bool isChild, bool follow, string readFailure)
     {
@@ -2596,10 +2732,12 @@ public sealed class VisualEffectRuntime
         public EffectTrack PositionTrack;
         public EffectTrack UvOffsetTrack;
         public EffectTrack PathProgressTrack;
+        public EffectTrack VisibleLengthTrack;
         public float RotationMultiplier = 1f;
         public float PositionMultiplier = 1f;
         public float UvOffsetMultiplier = 1f;
         public float PathProgressMultiplier = 1f;
+        public float VisibleLengthMultiplier = 1f;
         public EffectTrack DissolveAmountTrack;
         public EffectTrack DissolveEdgeColorTrack;
         public EffectTrack DissolveEdgeWidthTrack;
@@ -2617,6 +2755,8 @@ public sealed class VisualEffectRuntime
         // Mesh and particles elements.
         public AnchorState Anchor;
         public PathState Path;
+        public BeamState Beam;
+        public AnchorState EndAnchor => Path?.End ?? Beam?.End;
         public VelocityFrameState VelocityFrame;
         public Quaternion ElementOrientation = Quaternion.Identity;
         public Vector3 BaseRotationDegrees;

@@ -220,7 +220,7 @@ public sealed class VisualEffectTrailDrawTests
         FlipbookRows = 1, DepthTest = true, RenderQueue = EffectTrailComponent.TrailRenderQueue, DistanceToCameraSquared = 9f,
     };
 
-    private static Color[] Render(ParticleRendererComponent renderer, GraphicsDevice device, Action submit)
+    internal static Color[] Render(ParticleRendererComponent renderer, GraphicsDevice device, Action submit)
     {
         using var target = new RenderTarget2D(device, 32, 32, false, SurfaceFormat.Color, DepthFormat.Depth24);
         var previousTargets = device.GetRenderTargets();
