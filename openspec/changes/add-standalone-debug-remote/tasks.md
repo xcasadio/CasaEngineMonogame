@@ -36,7 +36,8 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 
 ## 4. Constat et comparaison
 
-- [ ] ⏳ 4.1 Ajouter `ImageComparison` (S ; D7). Test rouge : `ImageComparisonTests.cs` : identiques, écart sous puis au-dessus de la tolérance, objet déplacé avec son rectangle, tailles différentes, image de différence. Docs : aucune avant 4.2. Commit : `feat(debug): compare two pictures with a tolerance`
+- [x] ✅ 4.1 Ajouter `ImageComparison` (S ; D7). Test rouge : `ImageComparisonTests.cs` : identiques, écart sous puis au-dessus de la tolérance, objet déplacé avec son rectangle, tailles différentes, image de différence. Docs : aucune avant 4.2. Commit : `feat(debug): compare two pictures with a tolerance`
+  - Fait le 2026-12-25 : `ImageComparisonTests`, rouge à la compilation (types absents), puis 13 sur 13 ; les deux solutions et `CasaEngine` sans les outils compilent. La fonction est dans `CasaEngine/Framework/DebugTools/Internal/ImageComparison.cs`, faute de `CasaEngine.Remote` : la tâche 4.2 la déplace. Les quatre canaux comptent, l'alpha compris.
 - [ ] ⏳ 4.2 Ajouter `capture.compare` au jeu et à l'éditeur (S ; D7). Test rouge : `CaptureCompareCommandTests.cs` : résultat, chemin réseau refusé, fichier trop grand ou illisible nommé, cartes différentes signalées, écriture dans le seul dossier prévu. Docs : guide, `editor-remote-control.md`, image de différence. Commit : `feat(remote): compare two captures`
 - [ ] ⏳ 4.3 Ajouter `debug.report` au jeu et à l'éditeur (M ; D6). Test rouge : `DebugReportTests.cs` : même numéro d'image partout, outils ajoutés par un jeu compris, outil qui lève signalé sans perdre le reste, journal coupé sous 1 Mo, monde absent. Docs : guide. Commit : `feat(remote): report the state of a game in one command`
 
