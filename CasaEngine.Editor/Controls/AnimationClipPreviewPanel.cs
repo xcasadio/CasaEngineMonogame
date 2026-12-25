@@ -562,7 +562,9 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
             return;
         }
 
+        float previousClipTime = _selectedClipNode?.TimeSeconds ?? 0f;
         _previewWorldDriver.Tick(gameTime);
+        RecordCrossedEvent(previousClipTime);
 
         var rootMotionDelta = _skinnedMeshComponent.ConsumeRootMotionDelta();
         _lastRootMotionMagnitude = rootMotionDelta.Translation.Length();
@@ -582,6 +584,49 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         return Vector3.Transform(translation * scale, orientation);
     }
 
+    internal static string FindLastCrossedEvent(AnimationEventTrack events, float previousTimeSeconds, float currentTimeSeconds)
+    {
+        if (events == null)
+        {
+            return null;
+        }
+
+        // Same interval as the controller: open at the previous time, closed at the current one. A current time lower
+        // than the previous one means the loop started again. The keyframes are sorted by time.
+        bool wrapped = currentTimeSeconds < previousTimeSeconds;
+        string beforeWrap = null;
+        string afterWrap = null;
+        for (int index = 0; index < events.Count; index++)
+        {
+            AnimationEventKeyframe keyframe = events.GetKeyframe(index);
+            if (wrapped && keyframe.TimeSeconds > 0f && keyframe.TimeSeconds <= currentTimeSeconds)
+            {
+                afterWrap = keyframe.EventName;
+            }
+            else if (keyframe.TimeSeconds > previousTimeSeconds && (wrapped || keyframe.TimeSeconds <= currentTimeSeconds))
+            {
+                beforeWrap = keyframe.EventName;
+            }
+        }
+
+        return afterWrap ?? beforeWrap;
+    }
+
+    /// <summary>The last event the step of the clip node crossed. A graph raises no event (ADR-0444), so the preview finds it itself.</summary>
+    private void RecordCrossedEvent(float previousTimeSeconds)
+    {
+        if (_selectedClipNode == null)
+        {
+            return;
+        }
+
+        string eventName = FindLastCrossedEvent(_selectedClip?.EventTrack, previousTimeSeconds, _selectedClipNode.TimeSeconds);
+        if (eventName != null)
+        {
+            _lastEventName = eventName;
+        }
+    }
+
     public void Dispose()
     {
         if (_disposed)
@@ -594,11 +639,6 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         // The viewport goes first: it stops showing the preview world before the world is released.
         _viewportPanel?.Dispose();
         _viewportPanel = null;
-
-        if (_skinnedMeshComponent != null)
-        {
-            _skinnedMeshComponent.AnimationEventTriggered -= OnAnimationEventTriggered;
-        }
 
         ReleaseSkinnedMeshHandle();
         ReleaseClipHandles();
@@ -639,7 +679,6 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
             };
 
             _skinnedMeshComponent = new SkinnedMeshComponent();
-            _skinnedMeshComponent.AnimationEventTriggered += OnAnimationEventTriggered;
             _previewEntity.RootComponent = _skinnedMeshComponent;
             world.AddEntity(_previewEntity);
         });
@@ -1015,12 +1054,6 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
     private void UpdateBlendControlsEnabledState()
     {
         _inspector?.RefreshValues();
-    }
-
-    private void OnAnimationEventTriggered(AnimationEventKeyframe eventKeyframe)
-    {
-        _lastEventName = eventKeyframe.EventName;
-        RefreshMetricsText();
     }
 
     private void SetStatusMessage(string message)

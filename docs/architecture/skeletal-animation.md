@@ -24,7 +24,7 @@ The usage of the system is in [the engine guide](../engine/skeletal-animation.md
 
 - The runtime owns everything that plays an animation, and the readers of the four asset types. It has the writers too: each `...AssetJsonSerializer` has a `Save`, and `AnimationAssetDataConverter` converts both ways (`CreateSkeletonAsset`, `CreateAnimationClipAsset`, `CreateSkeletonDefinition`, `CreateAnimationClip`).
 - The editor side owns the production of assets from a source file: `EditorAssetImportService` reads the file into a `RiggedModel`, compresses each clip with `AnimationClipCompressor` (a runtime type that only the import calls) and writes the assets. The editor does not author clips or skeletons.
-- The clip preview in `CasaEngine.Editor` builds a `SkinnedMeshComponent` and drives it with the runtime API. It adds no animation logic of its own, except the application of root motion to the preview entity (`AnimationClipPreviewPanel.Update`; the displacement is scaled and rotated by the character orientation, `GetRootMotionTranslation`). It plays the clip as a graph, with the consequences listed under Update and render order.
+- The clip preview in `CasaEngine.Editor` builds a `SkinnedMeshComponent` and drives it with the runtime API. It adds no animation logic of its own, except the application of root motion to the preview entity (`AnimationClipPreviewPanel.Update`; the displacement is scaled and rotated by the character orientation, `GetRootMotionTranslation`). It plays the clip as a graph, which raises no clip event, so it finds the events its clip node crossed by itself (`FindLastCrossedEvent`).
 - The runtime does not depend on editor types. The decision to keep sampling, blending and constraints in the runtime is visible in the project references; no document states a reason.
 
 ## Dependencies
@@ -137,7 +137,7 @@ sequenceDiagram
 4. `CaptureOutputPoseHistory`.
 5. `RaisePendingSignals`: looped first (once per turn), then finished, then the finished signal of a promoted target.
 
-In graph mode: advance the root node and the graph clock if `_graphPlaying`, advance every layer state, evaluate the graph, `ApplyLayers`, `UpdateRootMotionDelta`, `CaptureOutputPoseHistory`, and return. Two things the state path does are absent: no clip event is dispatched (D3) and no signal is collected. The clip preview of the editor takes this path for every clip. `Advance` is the same two paths without the pause gate, layers included (`AnimationLayer.AdvanceForced`). `DriveCurrentState` applies the layers without advancing them.
+In graph mode: advance the root node and the graph clock if `_graphPlaying`, advance every layer state, evaluate the graph, `ApplyLayers`, `UpdateRootMotionDelta`, `CaptureOutputPoseHistory`, and return. Two things the state path does are absent: no clip event is dispatched (D3) and no signal is collected. The clip preview of the editor takes this path for every clip, and computes the last event crossed from the time of its clip node. `Advance` is the same two paths without the pause gate, layers included (`AnimationLayer.AdvanceForced`). `DriveCurrentState` applies the layers without advancing them.
 
 `Pause` raises a controller flag that `Resume`, `Play`, `CrossFade`, `PlayGraph` and `Stop` lower. While it is raised, `Update` does not add to the transition clock `_crossFadeElapsedSeconds`, and keeps the last root offset of `PreserveRootTranslationVelocity`, so the pose does not move. The flag does not read `AnimationState.IsPlaying`, which is also false for a finished clip: a finished source clip does not stop a transition. `Advance` bypasses the pause and moves the clock.
 
@@ -197,7 +197,7 @@ No threading found: `rg` finds no `Task`, `Thread`, `lock`, `Interlocked` or `Pa
 
 | Event | Declared on | Raised from | Subscribers found |
 |---|---|---|---|
-| `AnimationEventTriggered` | `AnimationController`, relayed by `SkinnedMeshAnimationRuntime` and `SkinnedMeshComponent` | `DispatchAnimationEvents`, from the state paths only | The runtime; the component; `AnimationClipPreviewPanel`; the demos |
+| `AnimationEventTriggered` | `AnimationController`, relayed by `SkinnedMeshAnimationRuntime` and `SkinnedMeshComponent` | `DispatchAnimationEvents`, from the state paths only | The runtime; the component; the demos |
 | `AnimationFinished`, `AnimationLooped` | same three types | `RaisePendingSignals`, last in `Update` and `Advance` | The runtime and the component; the component raises them only when `RaisesGameplayNotifications` is true |
 | `PosePostProcessing` | `SkinnedMeshAnimationRuntime` (and `RiggedModel`, for its own loop) | `RefreshEvaluatedPose`, between two model pose updates | `SkinnedMeshComponent.OnAnimationRuntimePosePostProcessing`, the only subscriber found |
 

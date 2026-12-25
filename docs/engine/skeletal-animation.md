@@ -267,7 +267,7 @@ The findings below come from [the review of the system](../audits/retrodoc-revie
 
 - **Layers of a driven clip.** `DriveAnimation` (cutscenes) applies the layers to the pose but does not advance their clips.
 - **Pause and cross-fade.** `PauseAnimation` also stops a running transition, which resumes where it was. A new play or cross-fade request ends the pause. `IsAnimationPlaying` stays true while a transition runs, paused or not.
-- **Events in a graph (D3).** Clip events are dispatched from the state paths only. A graph fires none, and the editor clip preview, which plays its clip as a graph, never shows an event.
+- **Events in a graph (D3).** Clip events are dispatched from the state paths only. A graph fires none. The editor clip preview, which plays its clip as a graph, computes the last event it shows by itself.
 - **Events of a layer clip (D26).** `DispatchAnimationEvents` is called with the current state only; `ApplyLayers` samples a layer clip without dispatching its events. An event carried by a layer clip never fires, whatever the mode. `AnimationBlendDemo` plays its only event clip (`UpperBody/Peak`) as a layer, so its "Animation event" message cannot appear. See [the review](../audits/retrodoc-review-skeletal-animation.md) (D26).
 - **Event at time 0 (D20).** An event whose time is 0 never fires, at the first step or after a loop turn (the interval is open at its start).
 - **Silent defaults in assets (D6).** A vector key without `value` becomes (0, 0, 0), a key without `time_seconds` takes time 0, an unknown retarget axis or reference pose name takes its default, and a joint without `parent_index` takes -1, all without a warning. An unknown interpolation name is the exception: it logs a warning with the clip, joint and channel.

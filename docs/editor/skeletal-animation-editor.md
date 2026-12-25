@@ -1,7 +1,7 @@
 # Animation clip preview editor
 
 > **Status:** Implemented
-> **Verified against:** `cc50101d0`; the direction of the root motion against `93f59cb71` with the change that turns it
+> **Verified against:** `cc50101d0`; the direction of the root motion and the last event against `93f59cb71` with the changes that fix them
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** The document of a `.skeletonAnim` asset: the clip plays on a skinned character in the standard viewport, with Pause/Play, Mode (clip or blend with a second clip) and Reset above the view, and the playback settings in the Inspector. The tool previews; it edits nothing in the asset and saves nothing.
 > **Code:** `CasaEngine.Editor/Controls/AnimationClipPreviewPanel.cs`, `CasaEngine.Editor/Inspector/DocumentInspectorHistory.cs`, `CasaEngine.Editor/EditorAutomationOptions.cs` (`AnimationClipBlend`), `CasaEngine.Editor/GameEditor.cs` (`TryOpenAnimationClipAsset`, `TryLoadAnimationClipAsset`, `ActivateAnimationClipDocument`, `TryApplyAutomationAnimationClipBlend`)
@@ -62,7 +62,7 @@ The status line says one of the following:
 | `The 3D preview needs the editor window input, which is not available.` | The tool was built without the window input of the editor. |
 | `Open a .skeletonAnim asset from the Content Browser.` | The panel exists and no clip has been loaded. |
 
-The metrics line reads `Duration: <s>  Time: <s>  Root Motion Δ: <value>  Last Event: <name>`. Duration and time have two decimals, the root motion three, and they are formatted with the culture of the machine (a decimal comma in the capture). **Root Motion Δ** is the length of the root translation of the last frame; it is shown whether or not **Apply Root Motion** is ticked. **Last Event** is `<none>` until an animation event is received (see "Limitations").
+The metrics line reads `Duration: <s>  Time: <s>  Root Motion Δ: <value>  Last Event: <name>`. Duration and time have two decimals, the root motion three, and they are formatted with the culture of the machine (a decimal comma in the capture). **Root Motion Δ** is the length of the root translation of the last frame; it is shown whether or not **Apply Root Motion** is ticked. **Last Event** is `<none>` until the playback passes the time of an event of the clip, a new loop turn included; it then keeps that name until another event is passed or another asset is loaded. The tool finds it from the time of the clip, because a graph raises no event (ADR-0444): a game that plays the clip as a graph receives none. As at run time, an event at time 0 is never passed, and one step longer than a whole loop can miss an event. In **Mode: Blend**, the events are those of the clip of the tab.
 
 The partner of the blend mode is the default clip of the mesh when it differs from the opened clip, otherwise the first other clip in the clip list of the mesh (`AnimationClipPreviewPanel.ResolveBlendReferenceClip`).
 
@@ -135,7 +135,6 @@ Each setting changed in the Inspector is one entry of the editor history, in the
 
 ## Limitations
 
-- **D3.** A graph raises no animation event, so **Last Event** stays `<none>` even for a clip that carries events. The tool plays the clip as a graph (`AnimationController.Update`, `AnimationClipPreviewPanel.ApplyPreviewPlaybackConfiguration`) and listens to `AnimationEventTriggered`, which only the state path of the controller raises. See [the review](../audits/retrodoc-review-skeletal-animation.md).
 - **D5.** `AnimationClipPreviewPanel.TryLoadSkinnedMeshAsset` catches every exception and returns false without a log: a `.model` that is unreadable or malformed is skipped, and the status line then reads "No compatible skinned mesh asset was found" without saying why. Each time a clip is loaded, every `.model` of the catalog is read and parsed again from the disk. See [the review](../audits/retrodoc-review-skeletal-animation.md).
 - **D19.** **Time** wraps on the duration of the clip, while the playback loops on its loop period. For a clip whose period is longer than its duration, the displayed time goes back near 0 between the last keyframe and the real return to the start. See [the review](../audits/retrodoc-review-skeletal-animation.md).
 - **D6.** A `.skeletonAnim` with a missing or invalid field loads with a default value and no warning: a scale key without `value` becomes zero, and a first key without `time_seconds` takes 0, with no message. A key without `time_seconds` that is not the first one makes the track constructor throw "Keyframes must be sorted", and the status line then reads `Preview load failed: <message>`. A hand-edited clip can therefore open and play wrongly with no message. See [the review](../audits/retrodoc-review-skeletal-animation.md).
