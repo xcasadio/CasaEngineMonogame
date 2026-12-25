@@ -26,12 +26,17 @@ Source : `docs/decisions/0277-the-screen-preview-shows-a-screen-at-the-chosen-wi
 
 ### Requirement: Export PNG du cadre de l'aperçu
 
-L'export PNG SHALL contenir le cadre de l'aperçu, remplacer entièrement un fichier existant et journaliser un échec. Source : `GameEditor.ExportPreviewAsPng`.
+L'export PNG SHALL contenir la partie visible du cadre de l'aperçu, avertir quand une partie est cachée, remplacer entièrement un fichier existant et journaliser un échec. Source : `GameEditor.ExportPreviewAsPng`.
 
 #### Scenario: Cadre au milieu de la fenêtre
 
 - **WHEN** l'auteur exporte un écran dont le cadre n'est pas dans le coin de la fenêtre
 - **THEN** l'image montre l'écran et non les panneaux voisins
+
+#### Scenario: Cadre en partie caché
+
+- **WHEN** le zoom ou le défilement cache une partie du cadre
+- **THEN** l'image contient la partie visible et un avertissement le dit
 
 #### Scenario: Fichier existant plus long
 

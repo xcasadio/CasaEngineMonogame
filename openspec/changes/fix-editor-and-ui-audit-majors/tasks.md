@@ -1,4 +1,4 @@
-Plan écrit sur `56f758009`. À exécuter sur une branche dédiée créée depuis `main`, après approbation de l'auteur, et après `fix-audit-leftovers` (voie D) et `remove-unused-ai-code` (voies C et F).
+Plan écrit sur `56f758009`. Approuvé par l'auteur le 2026-12-25. À exécuter sur une branche dédiée créée depuis `main`, après `fix-audit-leftovers` (voie D) et `remove-unused-ai-code` (voies C et F).
 
 Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked
 
@@ -12,7 +12,7 @@ Les voies A à H sont parallélisables : aucun fichier commun, sauf `tasks.md` e
 
 ## 2. Voie B : dialogues
 
-- [ ] ⏳ 2.1 S23-D1 et S23-D3, erreurs Yarn visibles (S, dépend de Q1). Test : `YarnDialogueRunnerTests` et `YarnLineTextParserTests` : un choix écrit une erreur, un balisage faux un avertissement avec le texte de la ligne, une commande sans gestionnaire un avertissement. Docs : `docs/engine/dialogue-and-fonts.md`, `docs/engine/yarn_spinner_integration.md`, `docs/architecture/dialogue-and-fonts.md`. Commit : `fix(dialogue): log the choices, markup and commands the runner cannot handle`
+- [ ] ⏳ 2.1 S23-D1 et S23-D3, erreurs Yarn visibles (S). Test : `YarnDialogueRunnerTests` et `YarnLineTextParserTests` : un choix écrit une erreur, la boîte se ferme, `Continue` rend faux et un autre dialogue peut démarrer ; un balisage faux un avertissement avec le texte de la ligne, une commande sans gestionnaire un avertissement. Docs : `docs/engine/dialogue-and-fonts.md`, `docs/engine/yarn_spinner_integration.md`, `docs/architecture/dialogue-and-fonts.md`. Commit : `fix(dialogue): log the choices, markup and commands the runner cannot handle`
 - [ ] ⏳ 2.2 S23-D2, propriétaire de `DialogueService` (S). Pas de test : documentation seule. Docs : note datée dans ADR-0022, `docs/engine/dialogue-and-fonts.md` : le jeu crée le service et le ferme au changement de monde. Commit : `docs(dialogue): state that the game owns the dialogue service`
 
 ## 3. Voie C : messages du monde
@@ -23,7 +23,7 @@ Les voies A à H sont parallélisables : aucun fichier commun, sauf `tasks.md` e
 
 - [ ] ⏳ 4.1 S24-D9, écran illisible (S). Test : JSON cassé, puis `source_xaml_file` absent : un avertissement qui nomme le fichier. Docs : `docs/editor/ui-screens-editor.md`. Commit : `fix(editor): say why a UI screen does not open`
 - [ ] ⏳ 4.2 S28-D10, projets récents (S). Test : dossiers temporaires, même liste depuis deux dossiers courants ; ancien fichier repris et conservé ; écriture impossible : avertissement. Docs : `docs/editor/editor-shell.md`, `docs/architecture/editor-shell.md`. Commit : `fix(editor): keep the recent projects with the user preferences`
-- [ ] ⏳ 4.3 S24-D3 et S24-D4, export PNG et résolution de l'aperçu (M, dépend de Q2). Test `[GpuFact]`, en série : cadre décalé dans une fenêtre, l'image contient le cadre ; fichier plus long remplacé en entier. S24-D4 : texte de la spec seul, relu contre `UIScreenPreviewPanel`. Docs : `docs/editor/ui-screens-editor.md`. Contrôle visuel par l'auteur. Commit : `fix(editor): export the preview frame of a UI screen`
+- [ ] ⏳ 4.3 S24-D3 et S24-D4, export PNG et résolution de l'aperçu (M). Test `[GpuFact]`, en série : cadre décalé dans une fenêtre, l'image contient le cadre ; cadre en partie caché : partie visible seule et un avertissement ; cadre entièrement caché : aucun fichier et un avertissement ; fichier plus long remplacé en entier. S24-D4 : texte de la spec seul, relu contre `UIScreenPreviewPanel`. Docs : `docs/editor/ui-screens-editor.md`. Contrôle visuel par l'auteur. Commit : `fix(editor): export the preview frame of a UI screen`
 - [ ] ⏳ 4.4 S28-D15, options de lancement (M). Test : `EditorAutomationOptionsTests` et `EditorAutomationOutcomeTests` : option inconnue, valeur absente ou illisible : avertissement ; code 1 seulement en automatisation. Docs : `docs/editor/editor-shell.md`, `docs/architecture/editor-shell.md`, `docs/editor/editor-remote-control.md`. Commit : `fix(editor): report the start options it cannot read`
 - [ ] ⏳ 4.5 S28-D20, copie et collage muets (S). Test : l'écriture dans le presse-papiers passée en délégué qui lève : un avertissement ; contenu collé invalide : un avertissement. Docs : `docs/architecture/editor-shell.md`. Commit : `fix(editor): warn when a copy or a paste fails`
 - [ ] ⏳ 4.6 S28-D19, S28-D24 et S28-D25, allocations de la timeline (S). Test : `AllocationWindow` sur les textes de la règle et sur le survol : zéro après le premier passage ; tests `Timeline*Tests` verts. Docs : `docs/architecture/editor-shell.md`. Commit : `perf(editor): stop allocating while a timeline is drawn or hovered`
@@ -52,7 +52,7 @@ Les voies A à H sont parallélisables : aucun fichier commun, sauf `tasks.md` e
 
 ## Points ouverts
 
-- Q1, S23-D1 : après l'erreur sur un choix Yarn, laisser la boîte ouverte, ou arrêter aussi le dialogue ? Conseil : arrêter ; sinon le dialogue attend une réponse que personne ne peut donner. Sans réponse : signaler seulement.
-- Q2, S24-D3 : quand le zoom ou le défilement cache une partie de l'écran, exporter la partie visible avec un avertissement, ou l'écran entier ? Conseil : la partie visible avec un avertissement ; l'écran entier demande un second dessin, plus long à faire.
-- Écartés S24-D5 et S29-D7 : d'accord pour les laisser ? Conseil : oui, tant qu'aucune mesure ne montre une gêne.
+- Q1, S23-D1 : **arrêter le dialogue après l'erreur** (auteur, 2026-12-25), dans 2.1.
+- Q2, S24-D3 : **exporter la partie visible, avec un avertissement** (auteur, 2026-12-25), dans 4.3.
+- Q3 : S24-D5 et S29-D7 laissés de côté (auteur, 2026-12-25).
 - Numéro de l'ADR de 3.1 : à prendre au moment du commit, d'autres changements en demandent un.

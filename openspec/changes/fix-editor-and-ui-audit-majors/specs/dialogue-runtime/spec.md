@@ -8,12 +8,12 @@ Rendre visibles les erreurs du lecteur de dialogues Yarn.
 
 ### Requirement: Choix Yarn non pris en charge
 
-Le lecteur Yarn SHALL journaliser une erreur quand un dialogue propose des choix, qu'il ne sait pas afficher. Source : `YarnDialogueRunner.OnOptions`.
+Le lecteur Yarn SHALL journaliser une erreur puis arrêter le dialogue quand celui-ci propose des choix, qu'il ne sait pas afficher. Source : `YarnDialogueRunner.OnOptions`.
 
 #### Scenario: Dialogue avec un choix
 
 - **WHEN** un dialogue atteint une ligne `->`
-- **THEN** une erreur est écrite dans le journal et aucune exception n'est levée
+- **THEN** une erreur est écrite dans le journal, le dialogue se termine et aucune exception n'est levée
 
 ### Requirement: Avertissements du lecteur Yarn
 

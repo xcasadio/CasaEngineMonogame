@@ -8,14 +8,14 @@ La relecture du 2026-12-25 sur `56f758009` a confirmé 26 défauts dans les cuts
 |---|---|---|
 | S24-D9 | `GameEditor.cs:8058-8092` rend faux sans message ; le double-clic (`:5362-5365`) ignore ce résultat | Un avertissement nomme le fichier et la raison |
 | S28-D10 | `ProjectLauncherWindow.cs:24, 260-288` : liste des projets récents relative au dossier courant | Liste rangée avec les préférences de l'utilisateur, ancien fichier repris |
-| S24-D3 | `GameEditor.cs:12685-12729` : le bureau entier est dessiné depuis son coin haut gauche dans une cible de la taille du cadre ; `File.OpenWrite` ne raccourcit pas un fichier existant ; échec visible en `Debug` seulement | Le PNG montre le cadre de l'aperçu, remplace le fichier, et un échec est journalisé |
+| S24-D3 | `GameEditor.cs:12685-12729` : le bureau entier est dessiné depuis son coin haut gauche dans une cible de la taille du cadre ; `File.OpenWrite` ne raccourcit pas un fichier existant ; échec visible en `Debug` seulement | Le PNG montre la partie visible du cadre de l'aperçu, avec un avertissement s'il en manque, remplace le fichier, et un échec est journalisé |
 | S24-D4 | `openspec/specs/screen-editor/spec.md:92` contredit ADR-0277 et le code | La spec dit que l'aperçu part de `preview_resolution` |
 | S28-D15 | `EditorAutomationOptions.cs:159` et suite : pas de `default`, valeurs illisibles ignorées | Avertir ; échouer seulement en automatisation (réponse de l'auteur) |
 | S28-D20 | `LogsPanel.cs:378-388`, `UIScreenPreviewPanel.cs:1281-1291`, `GameEditor.cs:2782-2789` : `catch` muets | Un avertissement |
 | S26-D1 | `WorldMessageBus.cs:91` : `DispatchDueMessages` n'a aucun appelant | Le monde livre les messages différés (réponse de l'auteur) |
 | S22-D1 | `CutsceneAssetJsonSerializer.cs:1998-2004` : `blend_mode` inconnu devient `Additive` | Erreur de validation qui nomme la clé |
 | S22-D2 | Même fichier `:674-703, 744, 758-759, 782-784, 798-801` : une valeur du mauvais type lève une exception | Erreur de format par clé, comme les autres actions |
-| S23-D1 | `YarnDialogueRunner.cs:179-181` : gestionnaire des choix vide | Une erreur est journalisée (réponse de l'auteur) |
+| S23-D1 | `YarnDialogueRunner.cs:179-181` : gestionnaire des choix vide | Une erreur est journalisée, puis le dialogue s'arrête (réponse de l'auteur) |
 | S23-D3 | `YarnLineTextParser.cs:61-65`, `YarnDialogueRunner.cs:204-210` : `Debug.WriteLine` | `Logs.WriteWarning` |
 | S23-D2 | `DialogueService.cs:5` n'est pas rattaché au monde, ADR-0022 dit l'inverse | Note dans l'ADR et la documentation ; rattachement plus tard (réponse de l'auteur) |
 | S24-D8 | `CasaUIAssetProvider.cs:138-150` : `catch` muet | Un avertissement par nom |
@@ -29,7 +29,7 @@ La relecture du 2026-12-25 sur `56f758009` a confirmé 26 défauts dans les cuts
 | S29-D6 | `GizmoTool/Gizmo.cs:1112-1125, 1263` : états graphiques non rendus, sans effet visible trouvé | États mémorisés et rendus |
 | S33-D3 | `Projects/SandBoxGame/SandBoxGame.cs:145-167` : réglages et objet créés à chaque image pour des effets nuls | Bloc inutile retiré |
 
-**Écartés, l'auteur décide**
+**Écartés, confirmés par l'auteur le 2026-12-25 avec l'approbation du plan**
 
 | Défaut | Raison |
 |---|---|
