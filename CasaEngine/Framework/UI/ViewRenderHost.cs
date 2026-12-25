@@ -28,6 +28,14 @@ internal sealed class ViewRenderHost : IRenderHost, IRawInputSource, IDisposable
     // What the interface of the game last saw of the mouse: it stays there while a tool takes it.
     private MouseState _lastMouseState;
 
+    // MGUI reads a wheel turn as the difference of two totals: what is turned while the interface could not see the mouse is
+    // taken off the totals it is given afterwards.
+    private bool _isMouseStill;
+    private int _realWheel;
+    private int _realHorizontalWheel;
+    private int _hiddenWheel;
+    private int _hiddenHorizontalWheel;
+
     public ViewRenderHost(CasaEngineGame game, IRenderSurface surface, IWindowInputSource windowInputSource = null)
     {
         _game    = game;
@@ -51,10 +59,13 @@ internal sealed class ViewRenderHost : IRenderHost, IRawInputSource, IDisposable
 
     private void OnGamePreviewUpdate(object sender, TimeSpan totalTime)
     {
-        if (!IsHalted)
+        if (IsHalted)
         {
-            PreviewUpdate?.Invoke(sender, totalTime);
+            _isMouseStill = true;
+            return;
         }
+
+        PreviewUpdate?.Invoke(sender, totalTime);
     }
 
     private void OnGameEndUpdate(object sender, EventArgs e)
@@ -93,8 +104,9 @@ internal sealed class ViewRenderHost : IRenderHost, IRawInputSource, IDisposable
     /// </summary>
     public MouseState GetMouseState()
     {
-        if (IsTaken(DebugInputCapture.Mouse))
+        if (IsHalted || IsTaken(DebugInputCapture.Mouse))
         {
+            _isMouseStill = true;
             return InputComponent.MouseAtRest(_lastMouseState);
         }
 
@@ -112,16 +124,26 @@ internal sealed class ViewRenderHost : IRenderHost, IRawInputSource, IDisposable
             ? presenter.WindowToVirtualPixel(state.Position)
             : new Point(state.X - vp.X, state.Y - vp.Y);
 
+        if (_isMouseStill)
+        {
+            _isMouseStill = false;
+            _hiddenWheel += state.ScrollWheelValue - _realWheel;
+            _hiddenHorizontalWheel += state.HorizontalScrollWheelValue - _realHorizontalWheel;
+        }
+
+        _realWheel = state.ScrollWheelValue;
+        _realHorizontalWheel = state.HorizontalScrollWheelValue;
+
         return _lastMouseState = new MouseState(
             local.X,
             local.Y,
-            state.ScrollWheelValue,
+            state.ScrollWheelValue - _hiddenWheel,
             state.LeftButton,
             state.MiddleButton,
             state.RightButton,
             state.XButton1,
             state.XButton2,
-            state.HorizontalScrollWheelValue);
+            state.HorizontalScrollWheelValue - _hiddenHorizontalWheel);
     }
 
     public KeyboardState GetKeyboardState()

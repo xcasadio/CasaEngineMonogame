@@ -65,10 +65,12 @@ public class ViewRenderHostTests
     {
         public WindowInputSnapshot GetSnapshot() => new(
             new KeyboardState(Keys.A),
-            new MouseState(MouseX, 20, 120, ButtonState.Pressed, ButtonState.Released, ButtonState.Released,
-                ButtonState.Released, ButtonState.Released));
+            new MouseState(MouseX, 20, Wheel, ButtonState.Pressed, ButtonState.Released, ButtonState.Released,
+                ButtonState.Released, ButtonState.Released, HorizontalWheel));
 
         public int MouseX { get; set; } = 10;
+        public int Wheel { get; set; } = 120;
+        public int HorizontalWheel { get; set; }
     }
 
     /// <summary>A play session of the editor: the view of its host shows the game, another view previews something.</summary>
@@ -124,6 +126,45 @@ public class ViewRenderHostTests
         Assert.Equal((before.X, before.Y, before.ScrollWheelValue), (mouse.X, mouse.Y, mouse.ScrollWheelValue));
         Assert.True(preview.GetKeyboardState().IsKeyDown(Keys.A));
         Assert.Equal(ButtonState.Pressed, preview.GetMouseState().LeftButton);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AWheelTurnedWhileTheInterfaceCouldNotSeeIt_DoesNotReachItAfterwards(bool paused)
+    {
+        var (game, gameView, preview, devices) = NewHostedViews();
+        var before = gameView.GetMouseState();
+
+        if (paused)
+        {
+            game.SimulationClock.Pause();
+            game.SimulationClock.BeginFrame(HeadlessGameRig.Time(), 1f / 60f);
+        }
+        else
+        {
+            game.DebugInputCapture = DebugInputCapture.Mouse;
+        }
+
+        Raise(game);
+        gameView.GetMouseState();
+        devices.Wheel = 1320;
+        devices.HorizontalWheel = 600;
+        Raise(game);
+
+        game.SimulationClock.Resume();
+        game.SimulationClock.BeginFrame(HeadlessGameRig.Time(), 1f / 60f);
+        game.DebugInputCapture = DebugInputCapture.None;
+        Raise(game);
+        var after = gameView.GetMouseState();
+
+        Assert.Equal((before.ScrollWheelValue, before.HorizontalScrollWheelValue),
+            (after.ScrollWheelValue, after.HorizontalScrollWheelValue));
+        Assert.Equal(1320, preview.GetMouseState().ScrollWheelValue);
+
+        // What is turned from there reaches it.
+        devices.Wheel += 120;
+        Assert.Equal(before.ScrollWheelValue + 120, gameView.GetMouseState().ScrollWheelValue);
     }
 
     private static void Raise(CasaEngineGame game)
