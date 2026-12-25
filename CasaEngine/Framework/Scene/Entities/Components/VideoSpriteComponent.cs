@@ -214,7 +214,7 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
     /// </summary>
     internal bool TrySubmitBackground(ViewBackgroundRendererComponent renderer)
     {
-        if (Owner is not { IsDrawnVisibleInHierarchy: true })
+        if (Owner is not { IsDrawnVisible: true })
         {
             return false;
         }

@@ -622,6 +622,11 @@ public static class CutsceneAssetJsonSerializer
                     node["entity"] = setVisibleAction.EntityName;
                 }
 
+                if (setVisibleAction.Group != null)
+                {
+                    node["group"] = setVisibleAction.Group;
+                }
+
                 if (setVisibleAction.Visible is { } visible)
                 {
                     node["visible"] = visible;
@@ -1425,6 +1430,7 @@ public static class CutsceneAssetJsonSerializer
     {
         var action = new SetVisibleCutsceneActionData();
         action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.Group = ReadString(node, "group", action.FormatErrors);
         action.Visible = ReadBoolean(node, "visible", action.FormatErrors);
         return action;
     }

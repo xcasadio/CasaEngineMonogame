@@ -295,6 +295,15 @@ public class Entity : ObjectBase
         }
     }
 
+    /// <summary>True when the render group of this entity is hidden at the drawn step (ADR-0463). Its children follow their own group.</summary>
+    internal bool IsGroupDrawnHidden => World?.RuntimeSystems.RenderGroups.IsDrawnHidden(this) ?? false;
+
+    /// <summary>
+    /// True when what this entity draws is drawn: it is visible in the hierarchy (<see cref="IsDrawnVisibleInHierarchy"/>) and its
+    /// render group is not hidden (ADR-0463). Read by the draw paths only.
+    /// </summary>
+    internal bool IsDrawnVisible => IsDrawnVisibleInHierarchy && !IsGroupDrawnHidden;
+
     /// <summary>
     /// True when this entity has finished entering a world, is not leaving it, its world is not asleep and
     /// <see cref="IsEnabledInHierarchy"/> is true (ADR-0255). Held by the engine: the components of an active entity
@@ -1432,7 +1441,8 @@ public class Entity : ObjectBase
     /// Draws the components and the child entities of this entity. An entity that is not active in a world
     /// (<see cref="IsActiveInWorld"/>) or not visible in the hierarchy (<see cref="IsDrawnVisibleInHierarchy"/>: itself or a
     /// parent is hidden, at the drawn step for an entity drawn on a render clock, ADR-0378) is not drawn, nor are its children
-    /// and its gameplay proxy (ADR-0256).
+    /// and its gameplay proxy (ADR-0256). An entity whose render group is hidden is not drawn either, but its children follow
+    /// their own group (ADR-0463).
     /// </summary>
     public void Draw(float elapsedTime)
     {
@@ -1442,7 +1452,7 @@ public class Entity : ObjectBase
     /// <summary>
     /// Draws the entity and its children. An entity that is not active in a world is never drawn. An entity that is not
     /// visible in the hierarchy is skipped, with its whole subtree, unless <paramref name="drawHidden"/> is <c>true</c>: a view
-    /// that edits the world then shows it, and <see cref="IsVisible"/> is read, never written.
+    /// that edits the world then shows it, with the hidden render groups, and <see cref="IsVisible"/> is read, never written.
     /// </summary>
     public void Draw(float elapsedTime, bool drawHidden)
     {
@@ -1451,13 +1461,17 @@ public class Entity : ObjectBase
             return;
         }
 
-        RootComponent?.Draw(elapsedTime);
-
-        for (int i = 0; i < _components.Count; i++)
+        bool isGroupHidden = !drawHidden && IsGroupDrawnHidden;
+        if (!isGroupHidden)
         {
-            if (_components[i] is PrimitiveComponent sceneComponent)
+            RootComponent?.Draw(elapsedTime);
+
+            for (int i = 0; i < _components.Count; i++)
             {
-                sceneComponent.Draw(elapsedTime);
+                if (_components[i] is PrimitiveComponent sceneComponent)
+                {
+                    sceneComponent.Draw(elapsedTime);
+                }
             }
         }
 
@@ -1466,7 +1480,10 @@ public class Entity : ObjectBase
             _children[i].Draw(elapsedTime, drawHidden);
         }
 
-        GameplayProxy?.Draw();
+        if (!isGroupHidden)
+        {
+            GameplayProxy?.Draw();
+        }
     }
 
     /// <summary>
@@ -1480,13 +1497,16 @@ public class Entity : ObjectBase
             return;
         }
 
-        RootComponent?.SubmitShadowCasters();
-
-        for (int i = 0; i < _components.Count; i++)
+        if (drawHidden || !IsGroupDrawnHidden)
         {
-            if (_components[i] is PrimitiveComponent sceneComponent)
+            RootComponent?.SubmitShadowCasters();
+
+            for (int i = 0; i < _components.Count; i++)
             {
-                sceneComponent.SubmitShadowCasters();
+                if (_components[i] is PrimitiveComponent sceneComponent)
+                {
+                    sceneComponent.SubmitShadowCasters();
+                }
             }
         }
 
