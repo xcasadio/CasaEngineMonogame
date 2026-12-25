@@ -105,6 +105,9 @@ internal struct MixerCommand
     /// </summary>
     public bool ExplicitGains;
 
+    /// <summary><see cref="MixerCommandKind.StartResident"/> and <see cref="MixerCommandKind.StartStreaming"/>: the voice starts paused.</summary>
+    public bool Paused;
+
     public float LeftGain;
     public float RightGain;
 

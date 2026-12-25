@@ -103,6 +103,98 @@ public class AudioServiceSuspensionMixTests
     }
 
     [Fact]
+    public void AVoiceStartedDuringTheSuspension_IsSilentEvenWhenABlockIsRenderedRightAfterItsStart()
+    {
+        var output = new OfflineAudioOutput();
+        var backend = new BlockAfterEveryStartBackend(new SoftwareAudioBackend(output, 16), output);
+        using var service = new AudioService(backend);
+        service.SetSuspended(true, AudioBusNames.Editor);
+
+        service.PlayClip(ConstantHalf(), AudioBusNames.Sfx, AudioVoiceParameters.Default);
+        var mono = new short[4000];
+        Array.Fill(mono, (short)16384);
+        service.PlayClipStereo(new PcmAudioClip(mono, 48000, 1), AudioBusNames.Sfx, AudioVoiceParameters.Default, 1f, 1f);
+        var stream = service.PlayStream(48000, 2, AudioBusNames.Music, AudioVoiceParameters.Default);
+        var buffer = new byte[Block * 16];
+        Array.Fill(buffer, (byte)0x40);
+        service.SubmitStreamBuffer(stream, buffer, 0, buffer.Length);
+        service.StartVoice(stream);
+
+        Assert.Equal(3, backend.StartCount);
+        Assert.Equal(0f, backend.LoudestSample);
+
+        service.SetSuspended(false, AudioBusNames.Editor);
+        Assert.True(output.Pump(Block) > 0.4f);
+    }
+
+    /// <summary>
+    /// Stands for the audio thread being quicker than the game thread: one block is rendered as soon as a voice is started,
+    /// before the service can send anything else.
+    /// </summary>
+    private sealed class BlockAfterEveryStartBackend : IAudioBackend, IStereoVoiceBackend, IAudioPausedStartBackend
+    {
+        private readonly SoftwareAudioBackend _inner;
+        private readonly OfflineAudioOutput _output;
+
+        public BlockAfterEveryStartBackend(SoftwareAudioBackend inner, OfflineAudioOutput output)
+        {
+            _inner = inner;
+            _output = output;
+        }
+
+        public int StartCount { get; private set; }
+
+        public float LoudestSample { get; private set; }
+
+        public bool IsAvailable => _inner.IsAvailable;
+        public int VoiceCapacity => _inner.VoiceCapacity;
+        public int ActiveVoiceCount => _inner.ActiveVoiceCount;
+        public bool SupportsStreaming => _inner.SupportsStreaming;
+
+        public AudioVoiceHandle Play(IAudioClip clip, in AudioVoiceParameters parameters)
+            => Rendered(_inner.Play(clip, parameters));
+
+        public AudioVoiceHandle PlayStereo(IAudioClip clip, in AudioVoiceParameters parameters, float leftGain, float rightGain)
+            => Rendered(_inner.PlayStereo(clip, parameters, leftGain, rightGain));
+
+        public void Start(AudioVoiceHandle voice)
+        {
+            _inner.Start(voice);
+            Rendered(voice);
+        }
+
+        public void SetNextVoicePaused() => ((IAudioPausedStartBackend)_inner).SetNextVoicePaused();
+
+        public void StartPaused(AudioVoiceHandle voice)
+        {
+            ((IAudioPausedStartBackend)_inner).StartPaused(voice);
+            Rendered(voice);
+        }
+
+        private AudioVoiceHandle Rendered(AudioVoiceHandle voice)
+        {
+            StartCount++;
+            LoudestSample = Math.Max(LoudestSample, _output.Pump(Block));
+            return voice;
+        }
+
+        public void SetStereoGains(AudioVoiceHandle voice, float leftGain, float rightGain) => _inner.SetStereoGains(voice, leftGain, rightGain);
+        public void SetParameters(AudioVoiceHandle voice, in AudioVoiceParameters parameters) => _inner.SetParameters(voice, parameters);
+        public void SetVolume(AudioVoiceHandle voice, float volume) => _inner.SetVolume(voice, volume);
+        public AudioVoiceState GetState(AudioVoiceHandle voice) => _inner.GetState(voice);
+        public void Pause(AudioVoiceHandle voice) => _inner.Pause(voice);
+        public void Resume(AudioVoiceHandle voice) => _inner.Resume(voice);
+        public void Stop(AudioVoiceHandle voice) => _inner.Stop(voice);
+        public void Release(AudioVoiceHandle voice) => _inner.Release(voice);
+        public void StopAll() => _inner.StopAll();
+        public AudioVoiceHandle CreateStreamingVoice(int sampleRate, int channelCount, in AudioVoiceParameters parameters)
+            => _inner.CreateStreamingVoice(sampleRate, channelCount, parameters);
+        public void SubmitBuffer(AudioVoiceHandle voice, byte[] buffer, int offset, int count) => _inner.SubmitBuffer(voice, buffer, offset, count);
+        public int GetPendingBufferCount(AudioVoiceHandle voice) => _inner.GetPendingBufferCount(voice);
+        public void Dispose() => _inner.Dispose();
+    }
+
+    [Fact]
     public void AVoiceFadeOfTheAudioThread_IsFrozen_ThenContinuesForItsRemainingTime()
     {
         using var rig = new Rig();
