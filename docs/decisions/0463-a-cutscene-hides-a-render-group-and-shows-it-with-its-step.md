@@ -28,7 +28,7 @@ Rejected: attaching the whole root, as a gesture does (an entity the game moves 
 ## Consequences
 
 - Existing files load, play and save as before. An older engine refuses a `SetVisible` with a `group`: its `entity` is missing.
-- An entity the game moves at each image keeps its drawn place, during and after the play. While its visibility is attached, one the game changes is drawn with the next step too, at most one step late.
+- An entity the game moves at each image keeps its drawn place, during and after the play. While its visibility is attached, one the game changes waits for the next step, then is drawn one step later, as for an entity a gesture moves: almost two steps late at most (67 to 117 ms measured at 15 steps per second). The delay ends with the play.
 - A light under the scenery goes off with it, unless an empty marker takes it out of the group.
 - A game that wants a group hidden after a play, or across two plays, holds its own hide.
 - The editor picks entities, draws their icons and lists them from `IsVisible` and `IsVisibleInHierarchy`: it does not show there that a group is hidden.
