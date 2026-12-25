@@ -35,15 +35,15 @@ public sealed partial class EffectAssetDemo
         AssetContentManager assets = _game.AssetContentManager;
         LoadSample(directory, "CaptureCut", CaptureStandIn);
 
-        AddCaptureShow("Tile, blue", "CaptureGround", "ground", AddTile("BlueTile", new Vector3(5.1f, 0.1f, 0f), new Color(70, 110, 190), new Color(150, 180, 230)));
-        AddCaptureShow("Tile, orange", "CaptureGround", "ground", AddTile("OrangeTile", new Vector3(1.8f, 0.1f, 0f), new Color(190, 100, 40), new Color(240, 190, 110)));
+        AddCaptureShow("Tile, blue", "CaptureGround", "ground", AddTile("BlueTile", new Vector3(3f, 0.1f, 2.6f), new Color(70, 110, 190), new Color(150, 180, 230)));
+        AddCaptureShow("Tile, orange", "CaptureGround", "ground", AddTile("OrangeTile", new Vector3(3f, 0.1f, -0.8f), new Color(190, 100, 40), new Color(240, 190, 110)));
 
         _characterEntity.Name = "CutSoldier";
-        _characterEntity.RootComponent.LocalPosition = new Vector3(-1.5f, 0f, 0f);
+        _characterEntity.RootComponent.LocalPosition = new Vector3(0f, 0f, 0f);
         _captureActors.Add((_character, "Soldier_Idle"));
         AddCaptureShow("Entity cut in two", "CaptureCut", "target", _characterEntity);
 
-        var centre = new Entity { Name = "PartyCentre", RootComponent = new TransformComponent { LocalPosition = new Vector3(-4.9f, 0f, 0f) } };
+        var centre = new Entity { Name = "PartyCentre", RootComponent = new TransformComponent { LocalPosition = new Vector3(-2.9f, 0f, 0f) } };
         _world.AddEntity(centre);
         for (int index = 0; index < CapturePartyClips.Length; index++)
         {
@@ -66,9 +66,8 @@ public sealed partial class EffectAssetDemo
 
         void AddCaptureShow(string label, string cutscene, string role, Entity entity)
         {
-            var handle = assets.Acquire<CutsceneAsset>(FindSampleAsset(directory, cutscene + ".cutscene"));
-            _holds.Add(handle);
-            _captureShows.Add(new CaptureShow(label, handle.Asset, new Dictionary<string, Entity> { [role] = entity }, _world.RuntimeSystems.CreateCutsceneDirector(StepsPerSecond)));
+            CutsceneAsset asset = assets.LoadCopy<CutsceneAsset>(FindSampleAsset(directory, cutscene + ".cutscene"));
+            _captureShows.Add(new CaptureShow(label, asset, new Dictionary<string, Entity> { [role] = entity }, _world.RuntimeSystems.CreateCutsceneDirector(StepsPerSecond)));
         }
     }
 
@@ -162,7 +161,8 @@ public sealed partial class EffectAssetDemo
         _trace.Clear();
         foreach (CaptureShow show in _captureShows)
         {
-            string line = $"{show.Label}: {(show.Director.EffectCount > 0 ? "its image, the original hidden" : "the original")}";
+            string shown = show.Director.EffectCount > 0 ? "its image" : show.Roles.Values.All(entity => entity.IsVisible) ? "the original" : "nothing";
+            string line = $"{show.Label}: {shown}";
             _trace.Add(line);
             Logs.WriteInfo($"[SceneCaptures] step {_playStep} | {line}");
         }

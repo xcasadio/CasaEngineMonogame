@@ -289,15 +289,15 @@ The effects below, of `Projects/SkinnedAnimationSample`, are written by one scri
 
 ### Captured images sample
 
-Set `CASAENGINE_VFX_CAPTURE_SAMPLE` to the absolute folder of `Projects/SkinnedAnimationSample` and launch **Visual effect asset demo** from `CasaEngine.Demos` ([ADR-0413](../decisions/0413-an-effect-captures-the-scene-and-the-view-as-named-images.md)). Four cutscenes play at once, at 15 steps per second on a render clock. Each plays an effect at step 12 and hides at that step what the effect shows. From left to right:
+Set `CASAENGINE_VFX_CAPTURE_SAMPLE` to the absolute folder of `Projects/SkinnedAnimationSample` and launch **Visual effect asset demo** from `CasaEngine.Demos` ([ADR-0413](../decisions/0413-an-effect-captures-the-scene-and-the-view-as-named-images.md)). Four cutscenes play at once, at 15 steps per second on a render clock. Each plays an effect at step 13 and hides at that step what the effect shows. From left to right:
 
-- **Blue tile, orange tile**: one effect, `CaptureGround.vfx`, on two grounds. Each rises, waves with its own checks, comes down and becomes the tile again at step 48.
-- **Entity cut in two**, `CaptureCut.vfx`: the soldier stands, then its picture parts along a slanted line in 8 steps, faster at the start, and vanishes at step 24. The soldier is back at step 36.
-- **Group on a surface**, `CaptureGroup.vfx`: two soldiers, one running, one walking, go on moving in a picture that waves. They are back at step 48.
+- **Blue tile, orange tile**: one effect, `CaptureGround.vfx`, on two grounds. Each rises, waves with its own checks, comes down and becomes the tile again at step 49.
+- **Entity cut in two**, `CaptureCut.vfx`: the soldier stands, then its picture parts along a slanted line in 8 steps, faster at the start, and vanishes at step 25. The soldier is back at step 37.
+- **Group on a surface**, `CaptureGroup.vfx`: two soldiers, one running, one walking, go on moving in a picture that waves. They are back at step 49.
 
-Check that at steps 12, 36 and 48 nothing blinks: neither an empty image, nor the original and its picture together. The picture has no shadow, and the ground gets none from the soldiers while it is raised. The screen and `log.txt` give, at each step, who is shown. `CASAENGINE_EFFECT_DEMO_PAUSE_STEP=<n>` holds the first play at that step. Space replays, S pauses or resumes, R advances one step while paused.
+Check that at steps 13, 37 and 49 nothing blinks: neither an empty image, nor the original and its picture together. The picture has no shadow, and the ground gets none from the soldiers while it is raised. The screen and `log.txt` give, at each step, who is shown. `CASAENGINE_EFFECT_DEMO_PAUSE_STEP=<n>` holds the first play at that step, up to 49; the image held is the one the render clock draws at the start of that step, so what changes at step 13 is seen at 14. Space replays, S pauses or resumes, R advances one step while paused.
 
-In the editor, open one of the three effects with **AnchorPoseRig** as **Preview entity**; for `CaptureGround`, choose **Floor** as **Captured stand-in**. Author acceptance is pending.
+In the editor, open one of the three effects with **AnchorPoseRig** as **Preview entity**; for `CaptureGround`, choose **Floor** as **Captured stand-in**. Checked on 2026-12-25 with the first play held at steps 13, 14, 20, 26, 32, 37, 38, 48 and 49, and with the second play running. Author acceptance is pending.
 
 ### Catalogued dissolve
 

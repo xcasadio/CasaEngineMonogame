@@ -388,7 +388,7 @@ public sealed partial class EffectAssetDemo : Demo
     {
         if (_captureShows.Count > 0)
         {
-            camera.SetPositionAndTarget(new Vector3(0.5f, 3.4f, -9.5f), new Vector3(0f, 0.8f, 0f));
+            camera.SetPositionAndTarget(new Vector3(0.5f, 4.8f, -11f), new Vector3(0.1f, 0.6f, 0f));
         }
         else if (_renderClockEffect != null)
         {
@@ -1523,7 +1523,8 @@ public sealed partial class EffectAssetDemo : Demo
             info.FileName = Path.Combine(directory, relative);
             sample.Add(info.Id, info);
             if (info.Name == standInName) standIn = info.Id;
-            if (info.Name == effectName) effect = info.Id;
+            // A cutscene may have the name of the effect it plays.
+            if (info.Name == effectName && relative.EndsWith(".vfx", StringComparison.OrdinalIgnoreCase)) effect = info.Id;
         }
 
         if (standIn == Guid.Empty || effect == Guid.Empty)
