@@ -28,14 +28,14 @@ Tout ce qui suit est lu dans le code de `56f758009`. Rien n'a été buildé, tes
 | S03-D3 | `BackBufferPresenter.cs` : bandes jamais dessinées ; seul un test le construit | supprimé, avec `PresentMode` |
 | S03-D4 | `DebugOverlay.cs:93-118` : douze à quatorze textes par vue et par image | textes refaits deux fois par seconde |
 | S11-D1 | `SkyBackgroundViewPipeline.cs:118-120, 160-165` : états graphiques non remis | états remis |
-| S04-D3 | `PlayerInput.cs:175-183` : avec une manette branchée, une action lit le clavier pris par l'interface | cette touche est ignorée |
+| S04-D3 | `PlayerInput.cs:175-183` : avec une manette branchée, une action lit le clavier pris par l'interface ; elle lit toujours la souris prise par l'interface | cette touche et ce clic sont ignorés |
 | S04-D4 | `InputMappingManager.cs:53-61` : trois recherches par lecture d'action | une seule |
 | S04-D5 | `InputMapping.cs:121-131`, `KeyButton.cs:62-68` : erreur sans le nom de l'action | l'erreur nomme l'action et la clé |
 | S05-D2 | `BepuPhysicsEngine.cs:206-210` : Dynamic sans masse, corps immobile sans message | avertissement ; l'éditeur propose une masse de 1 |
 | S05-D3 | `PhysicsBaseComponent.cs:380-381, 460, 550` : erreurs sans nom d'objet | l'entité et le composant sont nommés |
 | S07-D13 | `EditorProjectAuthoringService.cs:129-202` : erreur avalée en Release | l'erreur s'affiche |
 
-### Écartés, au choix de l'auteur
+### Écartés, confirmés par l'auteur le 2026-12-25
 
 | Défaut | Raison |
 |---|---|
@@ -43,13 +43,13 @@ Tout ce qui suit est lu dans le code de `56f758009`. Rien n'a été buildé, tes
 | S04-D2, manette commune à tous les joueurs (`InputMapping.cs:63-64`) | réponse de l'auteur : plus tard. Sans effet à un seul joueur ; il faut d'abord décider comment une manette est attribuée |
 | S02-D7, enfant ajouté à deux parents (`Entity.cs:972-1008`) | aucun appel fautif trouvé. Une exception pourrait arrêter un jeu qui marche aujourd'hui |
 
-Réponses de l'auteur (2026-12-25) :
+Plan approuvé par l'auteur le 2026-12-25. Ses réponses :
 
 - erreur de dessin : arrêter le Play ; ailleurs, continuer et l'écrire une seule fois ;
 - donnée fausse : avertir une fois, refuser seulement ce qui ne peut pas marcher ;
 - valeur hors limites : corrigée comme aujourd'hui, avec un avertissement ;
 - Dynamic sans masse : avertir, garder immobile, proposer 1 dans l'éditeur ;
-- clavier pris par l'interface : ignoré par le jeu dès maintenant ;
+- clavier pris par l'interface : ignoré par les actions du jeu dès maintenant ; même règle pour un clic pris par l'interface ;
 - `SetWorldToLoad(World)` reste immédiat, la documentation est corrigée ;
 - `BackBufferPresenter` est supprimé, sans `[Obsolete]`.
 
@@ -70,7 +70,7 @@ Vérification faite en lecture seule le 2026-12-25 : aucun projet de jeu connu, 
 - `draw-errors` : erreur pendant le dessin.
 - `data-loading` : clés absentes, valeurs fausses, catalogue abîmé.
 - `camera-views` : textes de mise au point.
-- `input-actions` : actions et clavier pris par l'interface.
+- `input-actions` : actions, clavier et souris pris par l'interface.
 - `physics-bodies` : corps dynamique sans masse, erreurs nommées.
 - `render-robustness` : objets invalides, ombres, cibles, états.
 - `project-creation` : échec de création d'un projet.

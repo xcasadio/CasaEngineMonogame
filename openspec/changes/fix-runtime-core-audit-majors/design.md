@@ -38,7 +38,7 @@ Vingt-six défauts locaux, lus sur `56f758009`. Les faits, les lignes et les tro
 
 ### Entrées et physique
 
-- **S04-D3 et S04-D4** : `InputMapping` retient aussi l'état de ses sources autres que le clavier, image précédente comprise. `PlayerInput.GetButtonState` prend cet état quand le clavier est pris. Fin de la prise avec la touche encore tenue : pas de « vient d'être pressée ». Une seule recherche par lecture ; `ButtonState` reste une classe, car c'est un type public. ADR-0027 a déjà décidé la règle.
+- **S04-D3 et S04-D4** : `InputMapping` retient l'état de ses sources par appareil (clavier, souris, manette), image précédente comprise. `PlayerInput.GetButtonState` laisse de côté le clavier quand `InputRouter.IsKeyboardCapturedByUI` est vrai pour la vue du joueur, et la souris quand `IsMouseHandledByUI` l'est ; la manette reste toujours lue. Les axes et la molette de la souris suivent la règle du clic. Le filtre ne regarde que la prise par l'interface, pas `IsKeyboardAvailable` : un joueur sans vue attribuée garde le comportement actuel. Fin de la prise avec la touche ou le bouton encore tenu : pas de « vient d'être pressée ». Une seule recherche par lecture ; `ButtonState` reste une classe, car c'est un type public. ADR-0027 a déjà décidé la règle.
 - **S05-D2** : un avertissement par composant à la création du corps, avec le nom de l'entité. Dans l'éditeur, passer à Dynamic avec une masse nulle met la masse à 1 ; une seule annulation rend les deux valeurs. Un fichier chargé n'est jamais modifié.
 
 ### Parallélisme
@@ -66,6 +66,9 @@ Une seule attente entre voies : 4.2 et 4.3 après 3.1. `tasks.md`, `docs/documen
 | `fix-content-runtime-audit-majors` | 3.1 avant sa 5.4 ; `GameEditor` jamais en même temps | `JsonHelper`, `GameEditor` |
 | `fix-editor-and-ui-audit-majors` | sa voie C et notre voie C l'une après l'autre ; de même sa voie D et notre voie A | `World`, `GameEditor` |
 | `remove-unused-ai-code` | libre | aucun connu |
+| branche du moteur non fusionnée, actions par joueur et suites de touches (`436f4d624`) | à fusionner avec soin, dans un sens ou l'autre | `PlayerInput`, `InputMapping`, `InputMappingManager` (voie E) |
+
+L'ordre commun aux quatre changements est dans `openspec/changes/fix-editor-file-safety/ordre-execution.md`.
 
 ## Risks / Trade-offs
 
@@ -73,7 +76,8 @@ Une seule attente entre voies : 4.2 et 4.3 après 3.1. `tasks.md`, `docs/documen
 - Une exception de dessin peut laisser un `SpriteBatch` ouvert, et l'image suivante lève alors une autre erreur → mémoire de plusieurs erreurs, pas seulement de la dernière.
 - Des fichiers refusés se chargent maintenant avec une valeur par défaut → un avertissement nomme chaque clé ; identifiants, types et assets restent refusés.
 - Un catalogue déjà abîmé, chargé vide aujourd'hui, est refusé → message avec le fichier.
-- Une action liée au clavier ne part plus pendant la saisie d'un texte, manette branchée → voulu ; un jeu qui lit `InputMappingManager` directement ne change pas.
+- Une action liée au clavier ne part plus quand un élément d'interface a le focus clavier (champ, bouton de menu), manette branchée → voulu ; un jeu qui lit `InputMappingManager` directement ne change pas.
+- Une action liée à la souris ne part plus quand le pointeur est sur l'interface, avec ou sans manette → voulu. `UIRoot.IsPointerOverUI` compte tout élément survolé : non vérifié pour un affichage de jeu qui couvre l'écran sans être cliquable. La tâche le teste ; s'il bloque les clics, elle passe en ⚠️.
 - Un code extérieur inconnu qui utiliserait `BackBufferPresenter` ne compile plus → aucun trouvé, ADR.
 
 ## Migration Plan
