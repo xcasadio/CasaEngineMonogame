@@ -25,6 +25,11 @@ public static class EditorToolCatalog
     public const string NoEditorMessage =
         "No CasaEngine editor serves remote control. Start the editor with --remote, or tick Tools > Remote Control, then call a tool again.";
 
+    public const string NoGameMessage =
+        "No CasaEngine game serves remote control. Start the game with CASAENGINE_DEBUG_REMOTE=1, then call a tool again.";
+
+    public static string NoTargetMessage(string target) => target == RemoteDiscovery.GameKind ? NoGameMessage : NoEditorMessage;
+
     private static readonly JsonElement EmptySchema = JsonDocument.Parse("{\"type\":\"object\",\"properties\":{}}").RootElement.Clone();
 
     /// <summary>MCP tool name of an editor command: <c>editor.status</c> becomes <c>editor_status</c>.</summary>

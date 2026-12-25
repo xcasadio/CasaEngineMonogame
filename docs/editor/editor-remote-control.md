@@ -43,13 +43,13 @@ The tool has no panel. Its interface is the menu check box, the window title, th
 ### Command line
 
 ```bash
-casa-editor editors                                  # editors serving remote control
+casa-editor targets                                  # editors and games serving remote control
 casa-editor commands                                 # commands and their argument schemas
 casa-editor call entity.create '{"name":"Player"}'   # one command
 casa-editor run steps.json                           # several commands, stops at the first error
 ```
 
-Options: `--pid <id>` (required when several editors serve; a process id that serves nothing exits with 3), `--timeout <seconds>` (above 0, at most 3600, default 120; it is the wait for each answer, and for the connection at most 30). Output is JSON on stdout. Exit codes: 0 success, 1 the editor refused a command, 2 usage error, 3 no editor or lost connection (a wait that ended during a call also gives 3, see Limitations).
+Options: `--target editor|game` (`editor` by default: a command never reaches a game unless it asks for one), `--pid <id>` (required when several programs of that kind serve; a process id that serves nothing exits with 3), `--timeout <seconds>` (above 0, at most 3600, default 120; it is the wait for each answer, and for the connection at most 30). Output is JSON on stdout. Exit codes: 0 success, 1 the editor refused a command, 2 usage error, 3 no editor or lost connection (a wait that ended during a call also gives 3, see Limitations).
 
 A script is a JSON array of at most 1000 steps:
 
@@ -60,7 +60,7 @@ A script is a JSON array of at most 1000 steps:
 ]
 ```
 
-Seen in the editor (copy of `Projects/SpriteDrawOrderSample`): `casa-editor editors` listed the editor with its `process_id` and `project_path`; `casa-editor commands --pid <pid>` listed 54 commands (before `material.set_render_states` was added); `call editor.status` answered `world_name`, `play_active: false`, `unsaved_changes: false` and exit 0.
+Seen in the editor (copy of `Projects/SpriteDrawOrderSample`; the verb was then called `editors`): `casa-editor editors` listed the editor with its `process_id` and `project_path`; `casa-editor commands --pid <pid>` listed 54 commands (before `material.set_render_states` was added); `call editor.status` answered `world_name`, `play_active: false`, `unsaved_changes: false` and exit 0.
 
 ### MCP server
 
@@ -272,7 +272,7 @@ Not applicable: the tool has no editable property of its own. `property.set` and
 
 A scripted edit of the world, as `casa-editor` runs it (every step is a command above):
 
-1. Start the editor with `--remote --project <copy>/<project>.json` and find it: `casa-editor editors` (note the `process_id`).
+1. Start the editor with `--remote --project <copy>/<project>.json` and find it: `casa-editor targets` (note the `process_id`).
 2. `casa-editor call world.entities --pid <pid>`: read the entities and their ids.
 3. `casa-editor call entity.rename '{"entity_id":"<id>","name":"New name"}' --pid <pid>`: the answer is `changed: true`, and `editor.status` then reports `unsaved_changes: true`.
 4. `casa-editor call history.undo --pid <pid>`: the answer is `done: true` with `description: "Rename Entity"`; a second `history.undo` answers `done: false`.
@@ -306,7 +306,7 @@ Not applicable: no shortcut belongs to the tool. A world edit made remotely is o
 - Opening an `.entity` asset (`asset.open` or any `entity_asset.*` command) loads its components and its script in a preview world that updates continuously: project code runs, as with `play.start` or with opening the asset by hand.
 - What an agent reads (names, logs, captures) is sent to its model provider. Returned values are project data, not instructions.
 - **Limits.** Up to 4 clients at once (a fifth waits); their commands run one at a time on the editor's game thread, at most four new commands per frame. A client idle for 10 minutes is dropped; a client that stays connected and does not read a long answer keeps its pipe instance, and four of them make the editor unreachable (D8, a question: the Windows pipe behaviour was not checked). An answer is given up after 5 minutes (`timeout`). The MCP server connects for each call and releases the pipe right after; when the editor is busy it keeps its tool list.
-- An editor that crashes leaves its discovery file; the tools ignore the stale file. Captures are deleted when the editor closes normally, so a crash leaves them too. From the code (`RemoteDiscovery.cs`): a discovery file whose process no longer exists, or whose start time differs from the recorded one, is not listed by `casa-editor editors`.
+- An editor that crashes leaves its discovery file; the tools ignore the stale file. Captures are deleted when the editor closes normally, so a crash leaves them too. From the code (`RemoteDiscovery.cs`): a discovery file whose process no longer exists, or whose start time differs from the recorded one, is not listed by `casa-editor targets`.
 - Only materials, particles, UI screens, sounds and entity assets are editable assets; sprites, animations, TileMaps, audio mixers and models are not. An entity asset cannot be renamed or deleted, and its script and policies are not editable. No docking or panel resizing by command (the automation has `--dock-resize`). Properties hidden by the specialised inspectors stay reachable through `property.set`.
 - An editor started from inside the Claude desktop app writes `%LOCALAPPDATA%` and `%TEMP%` in a virtualised location: start the editor and the tools from the same side.
 - Paths under a symbolic link, junction or mount point inside the project are refused by the commands, the automation flags and the startup `--open-asset`, with a message naming the link (ADR-0093, A3); the project folder itself may be a link. Hard links, a link created after the check, and later writes that never go through these checks (`project.save`, the automation restore) are not covered; the save of an asset follows a link that replaced its file after the check.

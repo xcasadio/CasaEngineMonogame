@@ -22,7 +22,7 @@ internal sealed class RemoteAccess : IDisposable
     private bool _stopReported;
     private string _token;
 
-    /// <param name="hostName">The program in the messages: <c>editor</c> or <c>game</c>.</param>
+    /// <param name="hostName"><see cref="RemoteDiscovery.EditorKind"/> or <see cref="RemoteDiscovery.GameKind"/>: also the word of the messages.</param>
     /// <param name="version">Version of the program, given in the handshake.</param>
     /// <param name="projectPath">The open project file, written in the discovery file.</param>
     public RemoteAccess(
@@ -123,7 +123,7 @@ internal sealed class RemoteAccess : IDisposable
             return false;
         }
 
-        string pipeName = RemoteDiscovery.CreatePipeName();
+        string pipeName = RemoteDiscovery.CreatePipeName(_hostName);
         var server = new RemoteServer(Dispatcher, pipeName, IdleTimeout, AnswerTimeout);
         try
         {
@@ -200,6 +200,7 @@ internal sealed class RemoteAccess : IDisposable
         RemoteDiscovery.Write(_discoveryDirectory, new RemoteDiscoveryRecord
         {
             ProcessId = Environment.ProcessId,
+            Kind = _hostName,
             ProcessStartUtcTicks = process.StartTime.ToUniversalTime().Ticks,
             PipeName = pipeName,
             Token = _token,

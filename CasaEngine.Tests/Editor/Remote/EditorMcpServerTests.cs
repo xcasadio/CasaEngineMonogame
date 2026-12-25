@@ -128,6 +128,33 @@ public sealed class EditorMcpServerTests : IDisposable
 
     /// <summary>ADR-0093 P2: a live editor that does not accept the connection in time is busy, not absent.</summary>
     [Fact]
+    public async Task Connection_ToAGame_IgnoresEditors_AndRefusesTwoGames()
+    {
+        using System.Diagnostics.Process process = System.Diagnostics.Process.GetCurrentProcess();
+        System.Diagnostics.Process other = System.Diagnostics.Process.GetProcesses().First(p => p.Id != process.Id && RemoteDiscovery.GetProcessStartUtcTicks(p.Id) != null);
+        foreach (int id in new[] { process.Id, other.Id })
+        {
+            RemoteDiscovery.Write(_directory, new RemoteDiscoveryRecord
+            {
+                ProcessId = id,
+                Kind = RemoteDiscovery.GameKind,
+                ProcessStartUtcTicks = RemoteDiscovery.GetProcessStartUtcTicks(id)!.Value,
+                PipeName = RemoteDiscovery.CreatePipeName(RemoteDiscovery.GameKind),
+                Token = RemoteDiscovery.CreateToken(),
+            });
+        }
+
+        await using var editor = new EditorConnection(null, _directory);
+        Assert.Equal(EditorCallStatus.NoEditor, (await editor.CallAsync("editor.status", null, default)).Status);
+
+        await using var game = new EditorConnection(null, _directory, target: RemoteDiscovery.GameKind);
+        EditorCallResult refused = await game.CallAsync("debug.list", null, default);
+        Assert.Equal(EditorCallStatus.NoEditor, refused.Status);
+        Assert.Contains("Several games", refused.Error);
+        Assert.Contains(process.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), refused.Error);
+    }
+
+    [Fact]
     public async Task Connection_ToALiveEditorThatDoesNotAccept_IsBusy()
     {
         // A discovery record for this very process, whose pipe nobody serves: the process is alive, the pipe never answers.

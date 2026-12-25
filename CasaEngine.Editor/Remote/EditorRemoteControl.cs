@@ -184,7 +184,7 @@ internal sealed class EditorRemoteControl : IDisposable
         ArgumentNullException.ThrowIfNull(host);
         _host = host;
         _access = new RemoteAccess(
-            "editor", () => host.EditorVersion, () => host.ProjectFilePath, discoveryDirectory, clockSeconds, new EditorPointerGestureGuard());
+            RemoteDiscovery.EditorKind, () => host.EditorVersion, () => host.ProjectFilePath, discoveryDirectory, clockSeconds, new EditorPointerGestureGuard());
         _logReader = host.Logger != null ? new EditorRemoteLogReader(host.Logger) : null;
         RegisterStatusCommand();
         EditorRemoteReadCommands.Register(Registry, host, () => _logReader);
