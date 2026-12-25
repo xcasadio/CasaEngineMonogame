@@ -1,4 +1,4 @@
-# ADR-0493: Remove the unused DrawDirectly of the sprite renderer
+# ADR-0498: Remove the unused DrawDirectly of the sprite renderer
 
 - **Status**: Accepted
 - **Date**: 2026-12-25
