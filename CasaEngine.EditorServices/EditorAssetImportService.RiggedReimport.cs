@@ -1,0 +1,555 @@
+using CasaEngine.EditorServices.Import;
+using CasaEngine.Framework.Animations;
+using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Assets.Animations;
+using CasaEngine.Framework.Assets.Loaders;
+using CasaEngine.Framework.Rendering.Models;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using SharpGLTF.Schema2;
+
+namespace CasaEngine.EditorServices;
+
+public static partial class EditorAssetImportService
+{
+    /// <summary>
+    /// Computes the reimport of a rigged model from <paramref name="originalPath"/>, without writing anything (ADR-0514). The
+    /// geometry, the skeleton and the movement of the clips follow the source; the events of the clips and of the <c>.model</c>,
+    /// its default clip and the clips added by hand are kept. Every file keeps its asset id, and none is removed. Null, with the
+    /// reason in <paramref name="error"/>, when nothing can be reimported.
+    /// </summary>
+    /// <param name="sourceCopyId">The asset of the copy of the source in the project.</param>
+    /// <param name="originalPath">The file to read; it may be that copy.</param>
+    public static ModelReimportPlan? PlanRiggedModelReimport(Guid sourceCopyId, string originalPath, out string? error)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(originalPath);
+        LastModelImportRefusal = null;
+        LastModelImportWarning = null;
+        if (!TryOpenReimport(sourceCopyId, originalPath, out var context, out error))
+        {
+            return null;
+        }
+
+        var (projectDirectory, source, copyPath, record, _, fileName) = context!;
+        var modelEntry = record == null
+            ? AssetCatalog.GetByFileName(GetRelativeProjectPath(Path.ChangeExtension(copyPath, Constants.FileNameExtensions.Model)))
+            : record.Products.Where(product => product.Role == ImportedProductRole.Model)
+                .Select(product => AssetCatalog.Get(product.AssetId))
+                .FirstOrDefault(entry => entry != null);
+        if (modelEntry == null || !File.Exists(Path.Combine(projectDirectory, modelEntry.FileName)))
+        {
+            error = $"'{fileName}' is not reimported: the rigged model of '{source.FileName}' cannot be found.";
+            return null;
+        }
+
+        if (RefuseModelImport(originalPath, GltfExternalFiles.FindBroken(originalPath)))
+        {
+            error = LastModelImportRefusal;
+            return null;
+        }
+
+        var readErrors = new List<string>();
+        RiggedModel? riggedModel = null;
+        string? temporaryGlbPath = null;
+        try
+        {
+            riggedModel = ReadModelForImport(originalPath, out temporaryGlbPath, out string readFilePath, readErrors);
+            if (riggedModel == null)
+            {
+                RefuseUnreadModel(originalPath, readFilePath, readErrors);
+                error = LastModelImportRefusal;
+                return null;
+            }
+
+            if (!IsRig(riggedModel) || riggedModel.SkeletonDefinition == null)
+            {
+                RefuseModelImport(originalPath, ["it no longer has a skeleton or an animation, and a rigged model cannot become a static one"]);
+                error = LastModelImportRefusal;
+                return null;
+            }
+
+            // As the import does: the game reads the geometry of a rig as one file (ADR-0517).
+            if (temporaryGlbPath == null && GltfExternalFiles.CitesFiles(originalPath))
+            {
+                temporaryGlbPath = CreateTemporaryGlbPath();
+                GltfExternalFiles.PackIntoGlb(originalPath, temporaryGlbPath);
+            }
+
+            return new RiggedModelReimport(context!, modelEntry, riggedModel, originalPath, temporaryGlbPath)
+                .Plan(LastModelImportWarning, out error);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or FormatException)
+        {
+            error = $"'{fileName}' is not reimported: {exception.Message}";
+            return null;
+        }
+        finally
+        {
+            riggedModel?.Dispose();
+            if (temporaryGlbPath != null)
+            {
+                TryDeleteFile(temporaryGlbPath);
+            }
+        }
+    }
+
+    // One reimport of a rigged model.
+    private sealed class RiggedModelReimport : ModelReimport
+    {
+        private readonly AssetInfo _model;
+        private readonly RiggedModel _riggedModel;
+        private readonly string _originalPath;
+
+        // The converted or packed geometry; null when the game reads the source itself.
+        private readonly string? _glbPath;
+
+        public RiggedModelReimport(ReimportContext context, AssetInfo model, RiggedModel riggedModel, string originalPath,
+            string? glbPath)
+            : base(context)
+        {
+            _model = model;
+            _riggedModel = riggedModel;
+            _originalPath = originalPath;
+            _glbPath = glbPath;
+        }
+
+        public ModelReimportPlan? Plan(string? warning, out string? error)
+        {
+            error = null;
+            var oldModel = JObject.Parse(File.ReadAllText(FullPath(_model)));
+            var oldAsset = new SkinnedMeshAsset();
+            SkinnedMeshAssetJsonSerializer.Load(oldAsset, oldModel);
+            byte[]? newCopy = IsSameFullPath(_originalPath, _copyPath) ? null : File.ReadAllBytes(_originalPath);
+            // Converting the same source again may give other bytes: whether it changed is read from the source and its copy.
+            bool isSameConvertedSource = newCopy != null && AssimpToGltfConverter.RequiresConversion(_originalPath)
+                && SameContent(_copyPath, newCopy);
+
+            var skeletonAsset = AnimationAssetDataConverter.CreateSkeletonAsset(_riggedModel.SkeletonDefinition);
+            var skeleton = AnimationAssetDataConverter.CreateSkeletonDefinition(skeletonAsset);
+            Guid skeletonId = PlanSkeleton(oldAsset.SkeletonAssetId, skeletonAsset);
+
+            var clipIds = PlanClips(oldAsset, skeletonId, skeleton, out string? refusal);
+            if (refusal != null)
+            {
+                RefuseModelImport(_originalPath, [refusal]);
+                error = LastModelImportRefusal;
+                return null;
+            }
+
+            var listed = ListClips(oldAsset, clipIds, skeletonId, skeleton);
+            Guid geometryId = PlanGeometry(oldAsset.GeometryAssetId, isSameConvertedSource && _files.Count == 0);
+            NoteModelEvents(oldAsset, listed, skeleton);
+            PlanModel(oldModel, oldAsset, skeletonId, geometryId, listed, clipIds);
+            KeepAbsentProducts();
+            if (newCopy != null)
+            {
+                // Last: until it is written, the copy tells the next reimport that this one was not finished.
+                Write(_copyPath, newCopy);
+            }
+
+            var record = new ImportSourceRecord(_source.Id,
+                _record?.MaterialTemplate ?? new EditorAssetImportOptions().MaterialTemplate.ToString(),
+                _products.Distinct().ToList(), _record?.NextSlotIndex ?? 0);
+            if (_record != null && record.Products.ToHashSet().SetEquals(_record.Products))
+            {
+                record = _record;
+            }
+
+            return new ModelReimportPlan(_files.Values.ToList(), _added, record, _report, warning);
+        }
+
+        // ---- skeleton ----
+
+        private Guid PlanSkeleton(Guid oldSkeletonId, SkeletonAsset skeletonAsset)
+        {
+            var recorded = _record?.Products.FirstOrDefault(product => product.Role == ImportedProductRole.Skeleton);
+            var entry = AssetCatalog.Get(recorded?.AssetId ?? oldSkeletonId);
+            if (entry != null && File.Exists(FullPath(entry)))
+            {
+                var old = new SkeletonAsset();
+                old.Load(JObject.Parse(File.ReadAllText(FullPath(entry))));
+                var names = skeletonAsset.Joints.Select(joint => joint.Name).ToHashSet(StringComparer.Ordinal);
+                var gone = old.Joints.Select(joint => joint.Name).Where(name => !names.Contains(name)).ToList();
+                if (gone.Count > 0)
+                {
+                    _report.Notes.Add($"Bones that are not in the source any more: {string.Join(", ", gone)}.");
+                }
+            }
+
+            AssetInfo target;
+            byte[] content;
+            if (entry == null || _sharedIds.Contains(entry.Id))
+            {
+                string path = FreePath(Path.Combine(_directory, _baseName + Constants.FileNameExtensions.Skeleton));
+                target = Register(path, Path.GetFileNameWithoutExtension(path));
+                content = Serialize(SerializeAsset(skeletonAsset, target.Id, target.Name));
+                NoteNewFile(target, entry);
+            }
+            else
+            {
+                target = entry;
+                content = Serialize(SerializeAsset(skeletonAsset, target.Id, target.Name));
+            }
+
+            Write(FullPath(target), content);
+            _products.Add(new ImportSourceProduct(target.Id, ImportedProductRole.Skeleton, _baseName, HashOf(content)));
+            return target.Id;
+        }
+
+        // ---- clips ----
+
+        // The clips of the source, in its order: the clip of before when there is one, else a new file.
+        private List<(Guid OldId, Guid Id)> PlanClips(SkinnedMeshAsset oldAsset, Guid skeletonId, SkeletonDefinition skeleton,
+            out string? refusal)
+        {
+            refusal = null;
+            var clips = new List<(Guid OldId, Guid Id)>(_riggedModel.AnimationClips.Count);
+            var namesSeen = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (var clipIndex = 0; clipIndex < _riggedModel.AnimationClips.Count; clipIndex++)
+            {
+                var animationClip = _riggedModel.AnimationClips[clipIndex];
+                string sourceName = animationClip.Name ?? string.Empty;
+                namesSeen.TryGetValue(sourceName, out int order);
+                namesSeen[sourceName] = order + 1;
+                if (order == 1)
+                {
+                    _report.Notes.Add($"The source has several clips named '{sourceName}': they are matched in their order.");
+                }
+
+                string baseName = string.IsNullOrWhiteSpace(sourceName)
+                    ? $"{_baseName}_{clipIndex + 1}"
+                    : $"{_baseName}_{SanitizeFileName(sourceName)}";
+                AssetInfo? entry = MatchClip(oldAsset, sourceName, order, baseName);
+                var asset = AnimationAssetDataConverter.CreateAnimationClipAsset(
+                    AnimationClipCompressor.Compress(animationClip, AnimationClipCompressionSettings.Default), skeletonId);
+                var oldDocument = entry != null && File.Exists(FullPath(entry))
+                    ? JObject.Parse(File.ReadAllText(FullPath(entry)))
+                    : null;
+
+                Guid oldId = entry?.Id ?? Guid.Empty;
+                AssetInfo target;
+                if (entry == null || _sharedIds.Contains(entry.Id))
+                {
+                    string path = FreePath(Path.Combine(_directory, baseName + Constants.FileNameExtensions.SkeletonAnimation));
+                    target = Register(path, Path.GetFileNameWithoutExtension(path));
+                    NoteNewFile(target, entry);
+                }
+                else
+                {
+                    target = entry;
+                }
+
+                var document = SerializeAsset(asset, target.Id, target.Name);
+                if (oldDocument != null)
+                {
+                    KeepWhatTheSourceDoesNotGive(oldDocument, document);
+                }
+
+                refusal = LoadFault(document, skeleton);
+                if (refusal != null)
+                {
+                    return clips;
+                }
+
+                byte[] content = Serialize(document);
+                Write(FullPath(target), content);
+                if (entry != null)
+                {
+                    _claimed.Add(entry.Id);
+                }
+
+                _products.Add(new ImportSourceProduct(target.Id, ImportedProductRole.Clip, sourceName, HashOf(content)));
+                clips.Add((oldId, target.Id));
+            }
+
+            return clips;
+        }
+
+        private AssetInfo? MatchClip(SkinnedMeshAsset oldAsset, string sourceName, int order, string baseName)
+        {
+            if (_record != null)
+            {
+                var recorded = _record.Products
+                    .Where(product => product.Role == ImportedProductRole.Clip && product.SourceName == sourceName)
+                    .Skip(order)
+                    .FirstOrDefault();
+                return recorded == null ? null : AssetCatalog.Get(recorded.AssetId);
+            }
+
+            // Without a record, the clip of the model that has the name the import would have given.
+            var named = oldAsset.AnimationClipAssetIds.Where(id => !_claimed.Contains(id))
+                .Select(AssetCatalog.Get)
+                .Where(entry => entry != null)
+                .Select(entry => (Entry: entry!, Stem: Path.GetFileNameWithoutExtension(entry!.FileName)))
+                .ToList();
+            var exact = named.FirstOrDefault(clip => string.Equals(clip.Stem, baseName, StringComparison.OrdinalIgnoreCase));
+            return exact.Entry ?? named.FirstOrDefault(clip => clip.Stem.StartsWith(baseName + "_", StringComparison.OrdinalIgnoreCase)
+                && int.TryParse(clip.Stem.AsSpan(baseName.Length + 1), out _)).Entry;
+        }
+
+        // The events, and any key the import does not write, are the author's.
+        private static void KeepWhatTheSourceDoesNotGive(JObject oldDocument, JObject document)
+        {
+            if (oldDocument["events"] is { } events)
+            {
+                document["events"] = events.DeepClone();
+            }
+
+            foreach (var property in oldDocument.Properties())
+            {
+                if (document[property.Name] == null && property.Name != "loop_period_seconds")
+                {
+                    document[property.Name] = property.Value.DeepClone();
+                }
+            }
+        }
+
+        // Why the game could not load this clip with that skeleton; null when it can.
+        private static string? LoadFault(JObject document, SkeletonDefinition skeleton)
+        {
+            try
+            {
+                var clip = new AnimationClipAsset();
+                clip.Load(document);
+                AnimationAssetDataConverter.CreateAnimationClip(clip, skeleton);
+                return null;
+            }
+            catch (Exception exception) when (exception is InvalidOperationException or ArgumentException or FormatException)
+            {
+                return exception.Message;
+            }
+        }
+
+        // The clip list of the model: the one of before without what no longer loads, then the new clips.
+        private List<Guid> ListClips(SkinnedMeshAsset oldAsset, List<(Guid OldId, Guid Id)> clipIds, Guid skeletonId,
+            SkeletonDefinition skeleton)
+        {
+            var oldIds = oldAsset.AnimationClipAssetIds.ToList();
+            if (oldAsset.DefaultAnimationClipAssetId != Guid.Empty && !oldIds.Contains(oldAsset.DefaultAnimationClipAssetId))
+            {
+                oldIds.Insert(0, oldAsset.DefaultAnimationClipAssetId);
+            }
+
+            var listed = new List<Guid>();
+            foreach (var oldId in oldIds)
+            {
+                var fromSource = clipIds.FirstOrDefault(clip => clip.OldId == oldId);
+                if (fromSource.Id != Guid.Empty)
+                {
+                    listed.Add(fromSource.Id);
+                    continue;
+                }
+
+                var entry = AssetCatalog.Get(oldId);
+                if (entry == null || !File.Exists(FullPath(entry)))
+                {
+                    _report.Notes.Add($"Clip {oldId} is taken out of the model: its file cannot be found.");
+                    continue;
+                }
+
+                var document = JObject.Parse(File.ReadAllText(FullPath(entry)));
+                string? fault = (string?)document["skeleton_asset_id"] == skeletonId.ToString()
+                    ? LoadFault(document, skeleton)
+                    : "it is on another skeleton";
+                if (fault == null)
+                {
+                    listed.Add(oldId);
+                }
+                else
+                {
+                    _report.Notes.Add($"'{entry.FileName}' is taken out of the model, its file is kept: {fault}");
+                }
+            }
+
+            listed.AddRange(clipIds.Where(clip => clip.OldId == Guid.Empty).Select(clip => clip.Id));
+            return listed.Distinct().ToList();
+        }
+
+        private void NoteModelEvents(SkinnedMeshAsset oldAsset, List<Guid> listed, SkeletonDefinition skeleton)
+        {
+            var names = _riggedModel.AnimationClips.Select(clip => clip.Name).ToHashSet(StringComparer.Ordinal);
+            foreach (var clipEvents in oldAsset.AnimationEvents)
+            {
+                if (!names.Contains(clipEvents.ClipName))
+                {
+                    _report.Notes.Add($"The events the model adds to clip '{clipEvents.ClipName}' are kept, but the source no longer has that clip.");
+                }
+
+                var lostBones = clipEvents.Events
+                    .Select(animationEvent => animationEvent.Sound?.BoneName)
+                    .Where(bone => !string.IsNullOrEmpty(bone) && !skeleton.TryGetJointIndex(bone, out _))
+                    .Distinct()
+                    .ToList();
+                if (lostBones.Count > 0)
+                {
+                    _report.Notes.Add($"The events the model adds to clip '{clipEvents.ClipName}' place a sound on a bone that is gone: {string.Join(", ", lostBones)}.");
+                }
+            }
+        }
+
+        // ---- geometry and model ----
+
+        private Guid PlanGeometry(Guid oldGeometryId, bool keepFile)
+        {
+            var current = AssetCatalog.Get(oldGeometryId);
+            bool isTheCopy = current?.Id == _source.Id;
+            if (isTheCopy && _glbPath == null)
+            {
+                return _source.Id;
+            }
+
+            string glbName = Path.Combine(_directory, _baseName + ".glb");
+            // Only a geometry this import made is written over: the one of the record, or without a record one that has the
+            // name the import gives.
+            var own = _record == null
+                ? current != null && !isTheCopy && IsNumberedCopy(FullPath(current), glbName) ? current : null
+                : _record.Products.Where(product => product.Role == ImportedProductRole.Geometry)
+                    .Select(product => AssetCatalog.Get(product.AssetId))
+                    .FirstOrDefault(entry => entry != null);
+            if (own != null && _sharedIds.Contains(own.Id))
+            {
+                own = null;
+            }
+
+            AssetInfo target;
+            if (own != null)
+            {
+                target = own;
+                if (current != null && !isTheCopy && current.Id != own.Id)
+                {
+                    _report.Notes.Add($"The model used '{current.FileName}', which is left as it is: it uses '{own.FileName}' again.");
+                }
+
+                if (keepFile && File.Exists(FullPath(target)) && SameEmbeddedImages(FullPath(target), _glbPath))
+                {
+                    AddGeometry(target, ImportSourceStore.ComputeHash(FullPath(target)));
+                    return target.Id;
+                }
+            }
+            else
+            {
+                string path = FreePath(glbName);
+                target = Register(path, _baseName);
+                _report.Added.Add(target.FileName);
+                if (current != null && !isTheCopy)
+                {
+                    _report.Notes.Add($"'{target.FileName}' was created: '{current.FileName}' was not made for this model alone, and is left as it is.");
+                }
+            }
+
+            byte[] content = ReadGlb();
+            Write(FullPath(target), content);
+            AddGeometry(target, HashOf(content));
+            return target.Id;
+        }
+
+        private void AddGeometry(AssetInfo target, string hash)
+        {
+            _products.Add(new ImportSourceProduct(target.Id, ImportedProductRole.Geometry, Path.GetFileName(target.FileName), hash));
+        }
+
+        // The geometry as one .glb, for a model whose geometry is not its copy of the source.
+        private byte[] ReadGlb()
+        {
+            if (_glbPath != null)
+            {
+                return File.ReadAllBytes(_glbPath);
+            }
+
+            if (string.Equals(Path.GetExtension(_originalPath), ".glb", StringComparison.OrdinalIgnoreCase))
+            {
+                return File.ReadAllBytes(_originalPath);
+            }
+
+            string packed = CreateTemporaryGlbPath();
+            try
+            {
+                GltfExternalFiles.PackIntoGlb(_originalPath, packed);
+                return File.ReadAllBytes(packed);
+            }
+            finally
+            {
+                TryDeleteFile(packed);
+            }
+        }
+
+        // hero.glb or hero_2.glb, the names the import gives.
+        private static bool IsNumberedCopy(string path, string firstPath)
+        {
+            string stem = Path.GetFileNameWithoutExtension(path);
+            string first = Path.GetFileNameWithoutExtension(firstPath);
+            return string.Equals(Path.GetExtension(path), Path.GetExtension(firstPath), StringComparison.OrdinalIgnoreCase)
+                && IsSameFullPath(Path.GetDirectoryName(path)!, Path.GetDirectoryName(firstPath)!)
+                && (string.Equals(stem, first, StringComparison.OrdinalIgnoreCase)
+                    || stem.StartsWith(first + "_", StringComparison.OrdinalIgnoreCase) && int.TryParse(stem.AsSpan(first.Length + 1), out _));
+        }
+
+        // A converted source holds its images inside the .glb: an image file the source cites may have changed on its own.
+        private static bool SameEmbeddedImages(string glbPath, string? newGlbPath)
+        {
+            if (newGlbPath == null)
+            {
+                return false;
+            }
+
+            var before = ModelRoot.Load(glbPath).LogicalImages;
+            var after = ModelRoot.Load(newGlbPath).LogicalImages;
+            return before.Count == after.Count
+                && before.Zip(after).All(pair => pair.First.Content.Content.Span.SequenceEqual(pair.Second.Content.Content.Span));
+        }
+
+        private void PlanModel(JObject oldModel, SkinnedMeshAsset oldAsset, Guid skeletonId, Guid geometryId, List<Guid> listed,
+            List<(Guid OldId, Guid Id)> clipIds)
+        {
+            Guid defaultClip = oldAsset.DefaultAnimationClipAssetId;
+            var replaced = clipIds.FirstOrDefault(clip => clip.OldId == defaultClip && defaultClip != Guid.Empty);
+            if (replaced.Id != Guid.Empty)
+            {
+                defaultClip = replaced.Id;
+            }
+
+            if (defaultClip != Guid.Empty && !listed.Contains(defaultClip))
+            {
+                defaultClip = listed.FirstOrDefault();
+            }
+
+            byte[] content;
+            if (skeletonId == oldAsset.SkeletonAssetId && geometryId == oldAsset.GeometryAssetId
+                && defaultClip == oldAsset.DefaultAnimationClipAssetId && listed.SequenceEqual(oldAsset.AnimationClipAssetIds))
+            {
+                content = File.ReadAllBytes(FullPath(_model));
+            }
+            else
+            {
+                var document = (JObject)oldModel.DeepClone();
+                document["skeleton_asset_id"] = skeletonId.ToString();
+                document["geometry_asset_id"] = geometryId.ToString();
+                if (defaultClip == Guid.Empty)
+                {
+                    document.Remove("default_animation_clip_asset_id");
+                }
+                else
+                {
+                    document["default_animation_clip_asset_id"] = defaultClip.ToString();
+                }
+
+                document["animation_clip_asset_ids"] = new JArray(listed.Select(id => (object)id.ToString()).ToArray());
+                content = Serialize(document);
+                Write(FullPath(_model), content);
+            }
+
+            _products.Add(new ImportSourceProduct(_model.Id, ImportedProductRole.Model, _model.Name, HashOf(content)));
+        }
+
+        private void NoteNewFile(AssetInfo created, AssetInfo? shared)
+        {
+            _report.Added.Add(created.FileName);
+            if (shared != null)
+            {
+                // The shared one leaves this record: the new one takes its place.
+                _claimed.Add(shared.Id);
+                _report.Notes.Add($"'{created.FileName}' was created: '{shared.FileName}' is also used by another imported model, and is left as it is.");
+            }
+        }
+    }
+}

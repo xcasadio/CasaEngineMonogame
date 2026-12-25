@@ -28,30 +28,12 @@ public static partial class EditorAssetImportService
         LastModelImportWarning = null;
         error = null;
 
-        string projectDirectory = EngineEnvironment.ProjectPath
-            ?? throw new InvalidOperationException("Project path is not configured.");
-        var source = AssetCatalog.Get(sourceCopyId);
-        if (source == null)
+        if (!TryOpenReimport(sourceCopyId, originalPath, out var context, out error))
         {
-            error = "The source of the model has no catalog entry.";
             return null;
         }
 
-        string copyPath = Path.Combine(projectDirectory, source.FileName);
-        string fileName = Path.GetFileName(originalPath);
-        if (!File.Exists(originalPath))
-        {
-            error = $"'{fileName}' is not reimported: the file does not exist.";
-            return null;
-        }
-
-        if (!ImportSourceStore.TryLoadRecords(projectDirectory, out var records, out string? recordError))
-        {
-            error = $"'{fileName}' is not reimported. {recordError}";
-            return null;
-        }
-
-        var record = records.FirstOrDefault(candidate => candidate.SourceId == sourceCopyId);
+        var (projectDirectory, source, copyPath, record, records, fileName) = context!;
         var modelEntry = record == null
             ? AssetCatalog.GetByFileName(GetRelativeProjectPath(Path.ChangeExtension(copyPath, Constants.FileNameExtensions.StaticModel)))
             : record.Products.Where(product => product.Role == ImportedProductRole.StaticModel)
@@ -94,7 +76,7 @@ public static partial class EditorAssetImportService
                 return null;
             }
 
-            return new StaticModelReimport(projectDirectory, source, copyPath, modelEntry, record, records, result)
+            return new StaticModelReimport(context!, modelEntry, result)
                 .Plan(originalPath, LastModelImportWarning);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
@@ -112,53 +94,189 @@ public static partial class EditorAssetImportService
         }
     }
 
+    private sealed record ReimportContext(string ProjectDirectory, AssetInfo Source, string CopyPath, ImportSourceRecord? Record,
+        IReadOnlyList<ImportSourceRecord> Records, string FileName);
+
+    // What both kinds of reimport need before they read the source.
+    private static bool TryOpenReimport(Guid sourceCopyId, string originalPath, out ReimportContext? context, out string? error)
+    {
+        context = null;
+        error = null;
+        string projectDirectory = EngineEnvironment.ProjectPath
+            ?? throw new InvalidOperationException("Project path is not configured.");
+        var source = AssetCatalog.Get(sourceCopyId);
+        if (source == null)
+        {
+            error = "The source of the model has no catalog entry.";
+            return false;
+        }
+
+        string copyPath = Path.Combine(projectDirectory, source.FileName);
+        string fileName = Path.GetFileName(originalPath);
+        if (!File.Exists(originalPath))
+        {
+            error = $"'{fileName}' is not reimported: the file does not exist.";
+            return false;
+        }
+
+        // The copy takes the bytes of the source and keeps its name.
+        if (!string.Equals(Path.GetExtension(originalPath), Path.GetExtension(copyPath), StringComparison.OrdinalIgnoreCase))
+        {
+            error = $"'{fileName}' is not reimported: its extension differs from the one of '{source.FileName}' in the project.";
+            return false;
+        }
+
+        if (!ImportSourceStore.TryLoadRecords(projectDirectory, out var records, out string? recordError))
+        {
+            error = $"'{fileName}' is not reimported. {recordError}";
+            return false;
+        }
+
+        context = new ReimportContext(projectDirectory, source, copyPath,
+            records.FirstOrDefault(candidate => candidate.SourceId == sourceCopyId), records, fileName);
+        return true;
+    }
+
     // A texture a material of the source uses.
     private sealed record SourceTexture(int MaterialIndex, string Property, string Path, bool IsCube);
 
     private sealed record Slot(int Index, Guid MaterialId);
 
-    // One reimport of a static model. Nothing here writes.
-    private sealed class StaticModelReimport
+    // What a reimport plans, whatever the kind of model. Nothing here writes.
+    private abstract class ModelReimport
     {
-        private readonly string _projectDirectory;
-        private readonly AssetInfo _source;
-        private readonly string _copyPath;
-        private readonly AssetInfo _model;
-        private readonly ImportSourceRecord? _record;
-        private readonly StaticModelImportResult _result;
-        private readonly ImportedMaterialTemplate _template;
-        private readonly string _directory;
-        private readonly string _baseName;
+        protected readonly string _projectDirectory;
+        protected readonly AssetInfo _source;
+        protected readonly string _copyPath;
+        protected readonly ImportSourceRecord? _record;
+        protected readonly string _directory;
+        protected readonly string _baseName;
 
         // The assets another source also produced: never written over, a reimport must not guess whose they are.
-        private readonly HashSet<Guid> _sharedIds;
+        protected readonly HashSet<Guid> _sharedIds;
 
-        private readonly Dictionary<string, FileContent> _files = new(StringComparer.OrdinalIgnoreCase);
-        private readonly List<AssetInfo> _added = new();
-        private readonly HashSet<string> _reserved = new(StringComparer.OrdinalIgnoreCase);
-        private readonly List<ImportSourceProduct> _products = new();
-        private readonly ModelReimportReport _report = new();
-        private readonly HashSet<Guid> _claimed = new();
+        protected readonly Dictionary<string, FileContent> _files = new(StringComparer.OrdinalIgnoreCase);
+        protected readonly List<AssetInfo> _added = new();
+        protected readonly HashSet<string> _reserved = new(StringComparer.OrdinalIgnoreCase);
+        protected readonly List<ImportSourceProduct> _products = new();
+        protected readonly ModelReimportReport _report = new();
+        protected readonly HashSet<Guid> _claimed = new();
 
-        public StaticModelReimport(string projectDirectory, AssetInfo source, string copyPath, AssetInfo model,
-            ImportSourceRecord? record, IReadOnlyList<ImportSourceRecord> records, StaticModelImportResult result)
+        protected ModelReimport(ReimportContext context)
         {
-            _projectDirectory = projectDirectory;
-            _source = source;
-            _copyPath = copyPath;
-            _model = model;
-            _record = record;
-            _result = result;
-            _template = Enum.TryParse(record?.MaterialTemplate, out ImportedMaterialTemplate template)
-                ? template
-                : new EditorAssetImportOptions().MaterialTemplate;
-            _directory = Path.GetDirectoryName(copyPath)!;
-            _baseName = Path.GetFileNameWithoutExtension(copyPath);
-            _sharedIds = records.Where(other => other.SourceId != source.Id)
+            _projectDirectory = context.ProjectDirectory;
+            _source = context.Source;
+            _copyPath = context.CopyPath;
+            _record = context.Record;
+            _directory = Path.GetDirectoryName(_copyPath)!;
+            _baseName = Path.GetFileNameWithoutExtension(_copyPath);
+            _sharedIds = context.Records.Where(other => other.SourceId != _source.Id)
                 .SelectMany(other => other.Products)
                 .Where(product => product.Role != ImportedProductRole.Part)
                 .Select(product => product.AssetId)
                 .ToHashSet();
+        }
+
+        // What the source no longer has stays, and so does what is remembered of it.
+        protected void KeepAbsentProducts()
+        {
+            var present = _products.Select(product => product.AssetId).ToHashSet();
+            foreach (var product in _record?.Products ?? [])
+            {
+                if (product.Role == ImportedProductRole.Part || present.Contains(product.AssetId) || _claimed.Contains(product.AssetId)
+                    || AssetCatalog.Get(product.AssetId) is not { } entry)
+                {
+                    continue;
+                }
+
+                _products.Add(product);
+                _report.Unused.Add(entry.FileName);
+            }
+        }
+
+        // ---- files ----
+
+        protected string FullPath(AssetInfo entry) => Path.Combine(_projectDirectory, entry.FileName);
+
+        // A content the file does not hold yet.
+        protected void Write(string path, byte[] content)
+        {
+            if (SameContent(path, content))
+            {
+                return;
+            }
+
+            bool exists = File.Exists(path);
+            _files[Path.GetFullPath(path)] = new FileContent(Path.GetFullPath(path), content);
+            if (exists)
+            {
+                _report.Updated.Add(Path.GetRelativePath(_projectDirectory, path));
+            }
+        }
+
+        protected AssetInfo Register(string path, string name)
+        {
+            string relativePath = Path.GetRelativePath(_projectDirectory, path);
+            var entry = new AssetInfo(Guid.NewGuid())
+            {
+                Name = name,
+                FileName = relativePath,
+                AssetType = AssetInfo.InferAssetType(relativePath),
+            };
+            _added.Add(entry);
+            return entry;
+        }
+
+        // No file, no directory, no catalog entry and not already planned: the new file writes over nothing.
+        protected string FreePath(string path)
+        {
+            string stem = Path.Combine(Path.GetDirectoryName(path)!, Path.GetFileNameWithoutExtension(path));
+            string extension = Path.GetExtension(path);
+            string candidate = path;
+            int suffix = 2;
+            while (File.Exists(candidate) || Directory.Exists(candidate)
+                   || AssetCatalog.GetByFileName(Path.GetRelativePath(_projectDirectory, candidate)) != null
+                   || !_reserved.Add(candidate))
+            {
+                candidate = $"{stem}_{suffix++}{extension}";
+            }
+
+            return candidate;
+        }
+
+        protected static bool SameContent(string path, byte[] content)
+            => File.Exists(path) && File.ReadAllBytes(path).AsSpan().SequenceEqual(content);
+
+        protected static string HashOf(byte[] content) => Convert.ToHexStringLower(SHA256.HashData(content));
+
+        // The bytes SaveDocument would write.
+        protected static byte[] Serialize(JObject document)
+        {
+            var text = new StringWriter();
+            using (var writer = new JsonTextWriter(text) { Formatting = Formatting.Indented })
+            {
+                document.WriteTo(writer);
+            }
+
+            return new UTF8Encoding(false).GetBytes(text.ToString());
+        }
+    }
+
+    // One reimport of a static model.
+    private sealed class StaticModelReimport : ModelReimport
+    {
+        private readonly AssetInfo _model;
+        private readonly StaticModelImportResult _result;
+        private readonly ImportedMaterialTemplate _template;
+
+        public StaticModelReimport(ReimportContext context, AssetInfo model, StaticModelImportResult result)
+            : base(context)
+        {
+            _model = model;
+            _result = result;
+            _template = Enum.TryParse(context.Record?.MaterialTemplate, out ImportedMaterialTemplate template)
+                ? template
+                : new EditorAssetImportOptions().MaterialTemplate;
         }
 
         public ModelReimportPlan Plan(string originalPath, string? warning)
@@ -613,90 +731,6 @@ public static partial class EditorAssetImportService
             byte[] content = Serialize(SerializeAsset(model, _model.Id, _model.Name));
             Write(FullPath(_model), content);
             _products.Add(new ImportSourceProduct(_model.Id, ImportedProductRole.StaticModel, _model.Name, HashOf(content)));
-        }
-
-        // What the source no longer has stays, and so does what is remembered of it.
-        private void KeepAbsentProducts()
-        {
-            var present = _products.Select(product => product.AssetId).ToHashSet();
-            foreach (var product in _record?.Products ?? [])
-            {
-                if (product.Role == ImportedProductRole.Part || present.Contains(product.AssetId) || _claimed.Contains(product.AssetId)
-                    || AssetCatalog.Get(product.AssetId) is not { } entry)
-                {
-                    continue;
-                }
-
-                _products.Add(product);
-                _report.Unused.Add(entry.FileName);
-            }
-        }
-
-        // ---- files ----
-
-        private string FullPath(AssetInfo entry) => Path.Combine(_projectDirectory, entry.FileName);
-
-        // A content the file does not hold yet.
-        private void Write(string path, byte[] content)
-        {
-            if (SameContent(path, content))
-            {
-                return;
-            }
-
-            bool exists = File.Exists(path);
-            _files[Path.GetFullPath(path)] = new FileContent(Path.GetFullPath(path), content);
-            if (exists)
-            {
-                _report.Updated.Add(Path.GetRelativePath(_projectDirectory, path));
-            }
-        }
-
-        private AssetInfo Register(string path, string name)
-        {
-            string relativePath = Path.GetRelativePath(_projectDirectory, path);
-            var entry = new AssetInfo(Guid.NewGuid())
-            {
-                Name = name,
-                FileName = relativePath,
-                AssetType = AssetInfo.InferAssetType(relativePath),
-            };
-            _added.Add(entry);
-            return entry;
-        }
-
-        // No file, no directory, no catalog entry and not already planned: the new file writes over nothing.
-        private string FreePath(string path)
-        {
-            string stem = Path.Combine(Path.GetDirectoryName(path)!, Path.GetFileNameWithoutExtension(path));
-            string extension = Path.GetExtension(path);
-            string candidate = path;
-            int suffix = 2;
-            while (File.Exists(candidate) || Directory.Exists(candidate)
-                   || AssetCatalog.GetByFileName(Path.GetRelativePath(_projectDirectory, candidate)) != null
-                   || !_reserved.Add(candidate))
-            {
-                candidate = $"{stem}_{suffix++}{extension}";
-            }
-
-            return candidate;
-        }
-
-        private static bool SameContent(string path, byte[] content)
-            => File.Exists(path) && File.ReadAllBytes(path).AsSpan().SequenceEqual(content);
-
-        private static string HashOf(byte[] content) => Convert.ToHexStringLower(SHA256.HashData(content));
-
-        // The bytes SaveDocument would write.
-        private static byte[] Serialize(JObject document)
-        {
-            var text = new StringWriter();
-            using (var writer = new JsonTextWriter(text) { Formatting = Formatting.Indented })
-            {
-                document.WriteTo(writer);
-            }
-
-            return new UTF8Encoding(false).GetBytes(text.ToString());
         }
     }
 }

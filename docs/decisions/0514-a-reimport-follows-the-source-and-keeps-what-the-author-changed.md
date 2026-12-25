@@ -15,7 +15,10 @@ A reimport writes over files of the project that the author may have changed: ma
 - A part is known by its slot name. It keeps its slot number and the material the author chose; a new part takes a number that was never used.
 - A material is matched by its name in the source (in order for a name given twice), or without a record by the part that carries it. An image is matched by content, then by name for a file, then by the material and use that sample it, never by its number.
 - A material or an image that another record also holds is never written over: the new version goes to a new file with a free name, and the report says which file and why.
-- The static model itself (geometry, nodes, morph targets) always follows the source. A source that became rigged is refused.
+- The static model itself (geometry, nodes, morph targets) always follows the source. A source that became rigged is refused, and so is a rigged one that became static.
+- A rigged model: geometry, skeleton and clip movement follow the source; clip events, the model's `animation_events`, its default clip and the clips added by hand are kept. A clip gone from the source keeps its file and stays in the model while it loads. An event kept on a clip of the source whose sound uses a gone bone refuses the reimport.
+- Only a geometry the import made is written over. When the model was given another file, that file is left and the model uses the imported `.glb` again, and the report says so.
+- A source whose extension differs from the one of its copy is refused: the copy takes its bytes under its own name.
 - A file that already holds what the reimport computed is up to date, and its recorded hash is renewed: a reimport interrupted before its record was written does not make its files look changed by the author.
 - Converting a `.fbx`, `.dae` or `.obj` source again may give other bytes. When the source equals its copy in the project, and no other file of the model is to be written, the converted model is left as it is.
 - The copy of the source is written last: until then it tells the next reimport that this one was not finished.
@@ -25,4 +28,4 @@ A reimport writes over files of the project that the author may have changed: ma
 - A material the author changed no longer follows the 3D software, and is named in the report.
 - A renamed material or part is seen as one gone and one new.
 - A product the author deleted is made again under its id.
-- The plan of a reimport is computed without writing (`EditorAssetImportService.PlanStaticModelReimport`) and written by `FileReplacement`, all or nothing and undoable.
+- The plan of a reimport is computed without writing (`EditorAssetImportService.PlanStaticModelReimport`, `PlanRiggedModelReimport`) and written by `FileReplacement`, all or nothing and undoable.
