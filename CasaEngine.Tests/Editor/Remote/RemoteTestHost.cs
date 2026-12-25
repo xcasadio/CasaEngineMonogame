@@ -1,3 +1,4 @@
+using CasaEngine.Framework.DebugTools;
 using CasaEngine.Framework.Application;
 using CasaEngine.EditorServices.PlayMode;
 using CasaEngine.Editor.Log;
@@ -12,6 +13,8 @@ namespace CasaEngine.Tests.Editor.Remote;
 internal sealed class RemoteTestHost : IEditorRemoteHost
 {
     public string EditorVersion { get; set; } = "9.9.9";
+
+    public DebugToolRegistry DebugTools { get; set; } = new();
 
     public string ProjectFilePath { get; set; }
 

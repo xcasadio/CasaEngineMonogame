@@ -3,7 +3,7 @@
 > **Status:** Partial
 > **Verified against:** `ae728c0bf`
 > **Verification:** code, build, tests, manual check missing
-> **Summary:** The debug tool registry of a game: what a tool is, how a game adds its own, and how a build leaves the tools out. Built-in tools for the physics volumes, time and the free camera, and an in-game menu; the same content in a panel of the editor; no remote command yet.
+> **Summary:** The debug tool registry of a game: what a tool is, how a game adds its own, and how a build leaves the tools out. Built-in tools for the physics volumes, time and the free camera, and an in-game menu; the same content in a panel of the editor, and remote commands of the editor.
 > **Code:** `CasaEngine/Framework/DebugTools/` (`DebugToolRegistry`, `DebugTool` and its six kinds), `CasaEngine/Framework/Application/CasaEngineGame.DebugTools.cs`, `CasaEngine/Framework/DebugTools/Internal/FreeCamera.cs`, `CasaEngine/Framework/DebugTools/Internal/DebugToolsMenu.cs`, `CasaEngine/Framework/DebugTools/Internal/DebugToolsPanel.cs`, `CasaEngine.Launcher/Program.cs`, `Directory.Build.props`
 
 ## Objective
@@ -130,7 +130,7 @@ The editor play mode opens and closes the session scope, through `CasaEngineGame
 
 ## Limitations
 
-- No remote command yet (change `add-debug-tools-foundation`).
+- A running editor serves the tools to agents and scripts through `debug.list`, `debug.get`, `debug.set` and `debug.run` ([../editor/editor-remote-control.md](../editor/editor-remote-control.md#debug-tools)); a game run alone serves none.
 - The in-game menu was not looked at on screen: its look, its drop-down list and the typing in its fields are checked by tests without a window only.
 
 ## Performance
