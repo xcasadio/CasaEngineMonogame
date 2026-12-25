@@ -58,6 +58,7 @@ internal sealed class GameSession
         Try("shut the game instance down", _game.ShutdownGameInstance);
         Try("end the debug tools of the session", _game.DebugTools.EndSession);
         Try("forget the free camera", _game.ResetFreeCamera);
+        Try("forget the render tools", _game.ResetRenderDebug);
         Try("forget the current world", () => manager.DetachCurrentWorld());
         ClearWorldsLeft(manager);
         Try("remove the views of the game", manager.RemoveCreatedGameViews);

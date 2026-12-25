@@ -37,6 +37,9 @@ public partial class CasaEngineGame
     internal global::CasaEngine.Framework.DebugTools.Internal.ErrorPause ErrorPause { get; set; }
 
     /// <summary>Made with the registry, which holds its tools.</summary>
+    internal global::CasaEngine.Framework.DebugTools.Internal.RenderDebugTools RenderDebug { get; set; }
+
+    /// <summary>Made with the registry, which holds its tools.</summary>
     internal global::CasaEngine.Framework.DebugTools.Internal.UIInspector UIInspector { get; set; }
 
     /// <summary>Made with the registry, which holds its tools.</summary>
@@ -111,6 +114,9 @@ public partial class CasaEngineGame
                 ? InputComponent.CurrentViewInputContext.ScreenPosition
                 : mouse.Position;
         }
+
+        // Before the draw: the views of a world loaded in this update take the state with them.
+        RenderDebug?.Update();
 
         if (FreeCamera is { IsOn: true })
         {
@@ -221,6 +227,13 @@ public partial class CasaEngineGame
         {
             measurement.EndToolDraw(global::CasaEngine.Framework.DebugTools.Internal.DrawTotals.Of(GraphicsDevice.Metrics));
         }
+#endif
+    }
+
+    internal void ResetRenderDebug()
+    {
+#if CASAENGINE_DEBUG_TOOLS
+        RenderDebug?.Reset();
 #endif
     }
 

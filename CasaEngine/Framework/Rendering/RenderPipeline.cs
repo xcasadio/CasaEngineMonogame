@@ -37,6 +37,9 @@ public sealed class RenderPipeline : IDisposable
     private readonly GraphicsDevice                       _graphicsDevice;
     private readonly IReadOnlyList<IViewFlushableRenderer> _renderers;
     private readonly SpriteBatch                          _spriteBatch;
+
+    // The settings a view is drawn with while the debug tools cut its shadows.
+    private static readonly Shadows.ShadowSettings NoShadows = new() { Enabled = false };
     private readonly Texture2D                            _pixel;
     private readonly DefaultViewPipeline                  _defaultPipeline = DefaultViewPipeline.Instance;
     // Scene render target used when shadows are active on a back-buffer view.
@@ -423,7 +426,12 @@ public sealed class RenderPipeline : IDisposable
             // PreserveContents RenderTarget2D and blitting once at the end avoids this.
             // WPF editor views already use a non-null initialRenderTarget (the D3D11Host
             // texture), so that path is unaffected.
-            var shadowSettings = (view.EnvironmentOverride ?? view.World.EnvironmentSettings).Shadows;
+            // The debug tools cut effects for this draw only (ADR-0508): the shadows and the colour pipeline here, because they
+            // decide how the targets are bound, the other effects on the resolved environment below.
+            var debug = view.DebugState;
+            var shadowSettings = debug is { HideShadows: true }
+                ? NoShadows
+                : (view.EnvironmentOverride ?? view.World.EnvironmentSettings).Shadows;
             var retention = Retention;
             var screenFeedback = ScreenFeedback;
             var viewRectangle = view.Surface.ViewportRect;
@@ -462,7 +470,7 @@ public sealed class RenderPipeline : IDisposable
 
             // The colour pipeline is read ahead, like the shadow settings, because it decides how the view's target is
             // bound. Legacy (the default) never takes the HDR path: every line below behaves as before it existed.
-            var colorMode = ResolveColorPipelineMode(view);
+            var colorMode = debug is { HideTonemap: true } ? ColorPipelineMode.Legacy : ResolveColorPipelineMode(view);
             var colorPlan = ColorPipelinePlanner.Plan(new ColorPipelineInputs(
                 colorMode,
                 view.ClearColorBuffer,
@@ -520,6 +528,11 @@ public sealed class RenderPipeline : IDisposable
                 // HDR target in this frame only when the planner said so: that is what lets the binders decode display colours
                 // (ADR-0106). Everything built from this copy (lights, frame, binders) sees the same decision.
                 resolvedEnvironment = resolvedEnvironment with { LinearColorActive = true };
+            }
+
+            if (debug != null)
+            {
+                resolvedEnvironment = debug.Apply(in resolvedEnvironment);
             }
 
             WorldLightCollector.Collect(view.World, view.Lighting, in resolvedEnvironment, view.RenderEye);

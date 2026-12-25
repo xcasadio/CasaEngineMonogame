@@ -3,8 +3,8 @@
 > **Status:** Partial
 > **Verified against:** `6a99fc656`; a game driven from outside against `ff657028c` + this change
 > **Verification:** code, build, tests, demo
-> **Summary:** The debug tool registry of a game: what a tool is, how a game adds its own, and how a build leaves the tools out. Built-in tools for the physics volumes, time, measures and the free camera, and an in-game menu; the same content in a panel of the editor, and remote commands of the editor and of a game run alone.
-> **Code:** `CasaEngine/Framework/DebugTools/` (`DebugToolRegistry`, `DebugTool` and its six kinds), `CasaEngine/Framework/Application/CasaEngineGame.DebugTools.cs`, `CasaEngine/Framework/DebugTools/Internal/FreeCamera.cs`, `CasaEngine/Framework/DebugTools/Internal/DebugToolsMenu.cs`, `CasaEngine/Framework/DebugTools/Internal/DebugToolsPanel.cs`, `CasaEngine.Launcher/Program.cs`, `CasaEngine.Remote/GameRemoteHost.cs`, `CasaEngine.Remote/GamePicture.cs`, `CasaEngine.Remote/RemoteCompareCommands.cs`, `CasaEngine.Remote/RemoteReportCommands.cs`, `CasaEngine.Remote/DebugLogBuffer.cs`, `Directory.Build.props`, `Tools/publish-launcher.sh`
+> **Summary:** The debug tool registry of a game: what a tool is, how a game adds its own, and how a build leaves the tools out. Built-in tools for the physics volumes, time, measures, the free camera and the effects of the picture, and an in-game menu; the same content in a panel of the editor, and remote commands of the editor and of a game run alone.
+> **Code:** `CasaEngine/Framework/DebugTools/` (`DebugToolRegistry`, `DebugTool` and its six kinds), `CasaEngine/Framework/Application/CasaEngineGame.DebugTools.cs`, `CasaEngine/Framework/DebugTools/Internal/FreeCamera.cs`, `CasaEngine/Framework/DebugTools/Internal/RenderDebugTools.cs`, `CasaEngine/Framework/Rendering/RenderDebugState.cs`, `CasaEngine/Framework/DebugTools/Internal/DebugToolsMenu.cs`, `CasaEngine/Framework/DebugTools/Internal/DebugToolsPanel.cs`, `CasaEngine.Launcher/Program.cs`, `CasaEngine.Remote/GameRemoteHost.cs`, `CasaEngine.Remote/GamePicture.cs`, `CasaEngine.Remote/RemoteCompareCommands.cs`, `CasaEngine.Remote/RemoteReportCommands.cs`, `CasaEngine.Remote/DebugLogBuffer.cs`, `Directory.Build.props`, `Tools/publish-launcher.sh`
 
 ## Objective
 
@@ -51,6 +51,25 @@ In a game run alone, `F10` opens and closes a window listing every tool of the r
 - A game that hides the system cursor gets it shown while the menu is open, and hidden again when it closes. A game that itself shows the cursor while the menu is open has it hidden at the close all the same: the value it writes is the one already there, and nothing tells them apart. Set `IsMouseVisible` after the menu closed (`IsDebugMenuOpen`).
 - The menu works while the game is paused or slowed. To fly the free camera by the keyboard, turn it on, then close the menu.
 
+## Effects of the picture
+
+Cuts effects of the picture to find which one spoils it. Only the picture changes: the world, its environment, the materials and the files are left as they are, and once everything is back the picture is the same to the pixel ([ADR-0508](../decisions/0508-the-debug-render-state-applies-after-the-environment-resolution.md)).
+
+| Tool | Kind | What it does |
+|---|---|---|
+| `render.shadows` | toggle | Off: the shadow pass is not drawn. |
+| `render.bloom` | toggle | Off: no bloom. |
+| `render.ssao` | toggle | Off: no ambient occlusion. |
+| `render.fog` | toggle | Off: no fog. |
+| `render.antialiasing` | toggle | Off: no FXAA. |
+| `render.tonemap` | toggle | Off: the legacy colour pipeline, so without bloom, ambient occlusion and FXAA too. |
+| `render.exposure` | number, -8 to 8 stops | Added to the exposure of the world, which the game may keep animating. |
+| `render.reset` | action | Draws the world as it asks again. |
+
+- A toggle is on while the effect is drawn as the world asks; it can only cut an effect, never add one. It is unavailable, and says why, when the world does not use the effect.
+- The cuts are the same for every view of the game. A new world gets them too; the end of a session takes them back.
+- Under the editor, outside a play session, they apply to the views of the edited world, not to the asset previews.
+
 ## Free camera
 
 Draws the game from a camera of its own, to look at a scene from anywhere while it runs, is paused or is slowed. Only the picture moves: the camera the game reads, its screen to world conversions and the camera occluders stay those of the game ([ADR-0490](../decisions/0490-a-debug-camera-changes-the-viewpoint-of-the-picture-only.md)). Under the editor the camera tools are unavailable while nothing is played.
@@ -84,7 +103,7 @@ Not applicable: the registry exists on every `CasaEngineGame`.
 ## Configuration
 
 - `DebugTools.IsEnabled`: false by default. While false, no key is answered and no menu is created.
-- Turning it off while the game runs ends the effects of the tools of the engine: `errors.pause` is off and its remembered errors are forgotten, `ui.inspect`, `camera.free`, `perf.measure` (and so the curve and a running period) are off, the steps asked for are dropped, and a pause, a speed or physics volumes set through the tools are given back. A pause, a speed or volumes the game set itself stay. Turning the tools on again starts none of them; their settings (`camera.speed`, `perf.hitch_ms`) are kept. Tools a game added are not touched.
+- Turning it off while the game runs ends the effects of the tools of the engine: `errors.pause` is off and its remembered errors are forgotten, `ui.inspect`, `camera.free`, the cuts of the picture, `perf.measure` (and so the curve and a running period) are off, the steps asked for are dropped, and a pause, a speed or physics volumes set through the tools are given back. A pause, a speed or volumes the game set itself stay. Turning the tools on again starts none of them; their settings (`camera.speed`, `perf.hitch_ms`) are kept. Tools a game added are not touched.
 - `DebugTools.MenuKey`: `F10` by default.
 - `CASAENGINE_DEBUG_TOOLS=1`: `CasaEngine.Launcher` turns the tools on. Read by the launcher only.
 - `CASAENGINE_DEBUG_REMOTE=1`: `CasaEngine.Launcher` turns the tools on and serves them on a local pipe ([below](#drive-a-game-from-outside)). Read by the launcher only.

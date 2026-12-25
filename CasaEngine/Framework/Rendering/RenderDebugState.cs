@@ -1,0 +1,50 @@
+using CasaEngine.Framework.Rendering.Environment;
+
+namespace CasaEngine.Framework.Rendering;
+
+/// <summary>
+/// What the debug tools change in the drawing of a view (ADR-0508). One object per game, shared by its views; a view holds
+/// none while nothing is changed, and a game without the debug tools holds none at all. Nothing of the world is written.
+/// </summary>
+internal sealed class RenderDebugState
+{
+    public bool HideShadows;
+    public bool HideBloom;
+    public bool HideSsao;
+    public bool HideFog;
+    public bool HideAntiAliasing;
+    public bool HideTonemap;
+
+    /// <summary>Added to the exposure of the world, in stops.</summary>
+    public float ExposureOffset;
+
+    /// <summary>True while the views are drawn as their world asks.</summary>
+    public bool IsNeutral
+        => !HideShadows && !HideBloom && !HideSsao && !HideFog && !HideAntiAliasing && !HideTonemap && ExposureOffset == 0f;
+
+    /// <summary>
+    /// The environment of a frame with the cuts applied. A copy: the resolved value cached per view stays the one of the
+    /// world. The shadows and the colour pipeline are decided before the resolution, by the render pipeline.
+    /// </summary>
+    public ResolvedEnvironmentSettings Apply(in ResolvedEnvironmentSettings environment)
+        => environment with
+        {
+            ColorPipelineMode = HideTonemap ? ColorPipelineMode.Legacy : environment.ColorPipelineMode,
+            BloomEnabled = environment.BloomEnabled && !HideBloom,
+            SsaoEnabled = environment.SsaoEnabled && !HideSsao,
+            FogMode = HideFog ? FogMode.Off : environment.FogMode,
+            AntiAliasing = HideAntiAliasing ? AntiAliasingMode.None : environment.AntiAliasing,
+            Exposure = ExposureOffset == 0f ? environment.Exposure : environment.Exposure * MathF.Pow(2f, ExposureOffset),
+        };
+
+    public void Clear()
+    {
+        HideShadows = false;
+        HideBloom = false;
+        HideSsao = false;
+        HideFog = false;
+        HideAntiAliasing = false;
+        HideTonemap = false;
+        ExposureOffset = 0f;
+    }
+}

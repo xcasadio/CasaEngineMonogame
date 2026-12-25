@@ -34,6 +34,9 @@ internal static class BuiltInDebugTools
         RegisterInterface(game, registry);
         RegisterErrors(game, registry);
 
+        game.RenderDebug = new RenderDebugTools(game);
+        game.RenderDebug.Register(registry);
+
         game.Measurement = new MeasurementTools(game);
         game.Measurement.Register(registry);
 
@@ -48,6 +51,7 @@ internal static class BuiltInDebugTools
 
             game.SimulationClock.UndoTools();
             game.FreeCamera?.SetOn(false);
+            game.RenderDebug?.Reset();
             if (game.UIInspector is { } inspector)
             {
                 inspector.IsOn = false;

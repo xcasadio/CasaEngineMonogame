@@ -21,7 +21,7 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 
 ## 1. Effets et familles
 
-- [ ] ⏳ 1.1 Ajouter `RenderDebugState` et les interrupteurs d'effets (M ; D1, D2, D6). Test rouge : `RenderDebugStateTests.cs` : monde et cache inchangés, effet absent indisponible, exposition animée par le jeu gardée, nouveau monde, fin de session, zéro octet au repos ; `[GpuFact]` par effet. Ajouter `RenderDebugTools` à `Tools/publish-launcher.sh`. Docs : ADR-0508, guide `debug-tools.md` du moteur. Commit : `feat(debug): switch the effects of a view off`
+- [x] ✅ 1.1 Ajouter `RenderDebugState` et les interrupteurs d'effets (M ; D1, D2, D6). Test rouge : `RenderDebugStateTests.cs` : monde et cache inchangés, effet absent indisponible, exposition animée par le jeu gardée, nouveau monde, fin de session, zéro octet au repos ; `[GpuFact]` par effet. Ajouter `RenderDebugTools` à `Tools/publish-launcher.sh`. Docs : ADR-0508, guide `debug-tools.md` du moteur. Commit : `feat(debug): switch the effects of a view off`
 - [ ] ⏳ 1.2 Ajouter les interrupteurs par famille (M ; D3). Test rouge : `[GpuFact]` par famille, statique et skinné ; ombre gardée ; files vides après cent images cachées ; menu visible sans l'interface du jeu. Docs : guide. Commit : `feat(debug): hide a family of draws`
 
 ## 2. Fil de fer

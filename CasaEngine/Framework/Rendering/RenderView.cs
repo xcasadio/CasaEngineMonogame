@@ -41,6 +41,13 @@ public sealed class RenderView
     /// </summary>
     internal ViewpointOverride? ViewpointOverride { get; set; }
 
+#if CASAENGINE_DEBUG_TOOLS
+    /// <summary>What the debug tools change in the drawing of this view (ADR-0508). Null while they change nothing.</summary>
+    internal RenderDebugState DebugState { get; set; }
+#else
+    internal RenderDebugState DebugState => null;
+#endif
+
     /// <summary>The eye of the drawn picture: the one of <see cref="ViewpointOverride"/>, else of <see cref="Camera"/>.</summary>
     internal Vector3 RenderEye => ViewpointOverride?.Eye ?? Camera.EyePosition;
 

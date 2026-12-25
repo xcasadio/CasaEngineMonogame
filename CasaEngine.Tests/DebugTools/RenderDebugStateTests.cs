@@ -1,0 +1,162 @@
+using CasaEngine.Framework.Application;
+using CasaEngine.Framework.DebugTools;
+using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Rendering.Environment;
+using CasaEngine.Tests.Application;
+using Xunit;
+
+namespace CasaEngine.Tests.DebugTools;
+
+/// <summary>The effect switches of the debug tools: what they change on the views, and what they leave alone.</summary>
+[Collection(ProjectEnvironmentCollection.Name)]
+public sealed class RenderDebugStateTests
+{
+    private readonly HeadlessGameRig _rig = new(GameplayExecutionPolicies.Runtime);
+    private readonly DebugToolRegistry _tools;
+
+    public RenderDebugStateTests()
+    {
+        _rig.Manager.SetWorldToLoad(HeadlessGameRig.NewWorld("First", "Camera"));
+        _rig.UpdateWorld();
+        _rig.Update();
+        _tools = _rig.Game.DebugTools;
+        _tools.IsEnabled = true;
+        World.EnvironmentSettings.Shadows.Enabled = true;
+        World.EnvironmentSettings.Fog.Mode = FogMode.Linear;
+        World.EnvironmentSettings.MarkDirty();
+    }
+
+    private RenderView View => _rig.Manager.GameViews[0];
+
+    private Framework.Scene.World.World World => _rig.Manager.CurrentWorld;
+
+    [Fact]
+    public void ASwitch_ChangesNeitherTheWorldNorTheCachedEnvironment()
+    {
+        Set("render.fog", DebugToolValue.Toggle(false));
+        Set("render.shadows", DebugToolValue.Toggle(false));
+
+        Assert.False(Read("render.fog").AsBool());
+        Assert.True(World.EnvironmentSettings.Shadows.Enabled);
+        Assert.Equal(FogMode.Linear, World.EnvironmentSettings.Fog.Mode);
+        var resolved = EnvironmentResolver.Resolve(View);
+        Assert.Equal(FogMode.Linear, resolved.FogMode);
+        Assert.Equal(FogMode.Off, View.DebugState.Apply(in resolved).FogMode);
+        Assert.True(View.DebugState.HideShadows);
+    }
+
+    [Theory]
+    [InlineData("render.bloom")]
+    [InlineData("render.ssao")]
+    [InlineData("render.antialiasing")]
+    [InlineData("render.tonemap")]
+    public void AnEffectTheWorldDoesNotUse_IsUnavailable_AndSaysWhy(string id)
+    {
+        var result = _tools.TrySet(Find(id), DebugToolValue.Toggle(false));
+
+        Assert.False(result.Succeeded);
+        Assert.NotEmpty(result.Error);
+        Assert.Null(View.DebugState);
+    }
+
+    [Fact]
+    public void TheExposureOffset_FollowsTheExposureTheGameAnimates()
+    {
+        World.EnvironmentSettings.ColorPipeline.Mode = ColorPipelineMode.LinearHdr;
+        World.EnvironmentSettings.MarkDirty();
+        Set("render.exposure", DebugToolValue.Number(1f));
+
+        foreach (float exposure in new[] { 0.5f, 2f })
+        {
+            World.EnvironmentSettings.ColorPipeline.Exposure = exposure;
+            World.EnvironmentSettings.MarkDirty();
+            var resolved = EnvironmentResolver.Resolve(View);
+
+            Assert.Equal(exposure * 2f, View.DebugState.Apply(in resolved).Exposure, 5);
+        }
+    }
+
+    [Fact]
+    public void ANewWorld_GetsTheStateAtTheNextFrame()
+    {
+        Set("render.fog", DebugToolValue.Toggle(false));
+        var first = View;
+
+        _rig.Manager.SetWorldToLoad(HeadlessGameRig.NewWorld("Second", "Camera"));
+        _rig.UpdateWorld();
+        // What the input component of the game calls each frame, after the world of the frame is loaded.
+        _rig.Game.UpdateDebugTools(default, default);
+
+        Assert.NotSame(first, View);
+        Assert.NotNull(View.DebugState);
+        Assert.True(View.DebugState.HideFog);
+    }
+
+    [Fact]
+    public void EverythingPutBack_LeavesTheViewsWithoutAState()
+    {
+        Set("render.fog", DebugToolValue.Toggle(false));
+        Set("render.fog", DebugToolValue.Toggle(true));
+        Assert.Null(View.DebugState);
+
+        Set("render.shadows", DebugToolValue.Toggle(false));
+        Assert.True(_tools.TryRun(Find("render.reset")).Succeeded);
+        Assert.Null(View.DebugState);
+        Assert.True(Read("render.shadows").AsBool());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheEndOfTheSessionOrOfTheTools_GivesTheViewsBack(bool endOfSession)
+    {
+        Set("render.fog", DebugToolValue.Toggle(false));
+
+        if (endOfSession)
+        {
+            _rig.Game.ResetRenderDebug();
+        }
+        else
+        {
+            _tools.IsEnabled = false;
+        }
+
+        Assert.Null(View.DebugState);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AFrame_AllocatesNothing_AtRestAsWithACut(bool cut)
+    {
+        if (cut)
+        {
+            Set("render.fog", DebugToolValue.Toggle(false));
+        }
+
+        var renderDebug = _rig.Game.RenderDebug;
+        renderDebug.Update();
+
+        long before = AllocationWindow.Start();
+        for (int i = 0; i < 100; i++)
+        {
+            renderDebug.Update();
+        }
+
+        Assert.Equal(before, GC.GetAllocatedBytesForCurrentThread());
+    }
+
+    private DebugTool Find(string id)
+    {
+        Assert.True(_tools.TryFind(id, out var tool), id);
+        return tool;
+    }
+
+    private void Set(string id, DebugToolValue value)
+    {
+        var result = _tools.TrySet(Find(id), value);
+        Assert.True(result.Succeeded, result.Error);
+    }
+
+    private DebugToolValue Read(string id) => _tools.Read(Find(id));
+}
