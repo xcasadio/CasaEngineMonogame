@@ -1043,7 +1043,7 @@ public sealed class FileOperationService : IDisposable
                 EditorAssetCatalogService.RestoreEntry(CloneAssetInfo(previousAssetEntries[i]));
             }
 
-            ReportError("Cannot save AssetInfos.json, nothing is changed.", ex);
+            ReportError("Cannot save AssetInfos.json, the asset catalog is unchanged.", ex);
             return false;
         }
     }

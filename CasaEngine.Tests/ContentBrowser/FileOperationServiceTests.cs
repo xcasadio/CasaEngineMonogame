@@ -1277,6 +1277,36 @@ public sealed class FileOperationServiceTests : IDisposable
     }
 
     [Fact]
+    public void ARenameWithTheCatalogHeld_DoesNotClaimThatNothingChangedWhenTheFileCannotGoBack()
+    {
+        WithHeroInTheCatalog((path, _) =>
+        {
+            string renamed = Path.Combine(Path.GetDirectoryName(path)!, "other.png");
+            var errors = new List<string>();
+            FileStream? lockedFile = null;
+            _service.ErrorOccurred += message =>
+            {
+                errors.Add(message);
+                lockedFile ??= new FileStream(renamed, FileMode.Open, FileAccess.Read, FileShare.None);
+            };
+            try
+            {
+                using (HoldTheCatalog())
+                {
+                    Assert.False(_service.TryRenameOperation(path, "other.png", out ReversibleFileOperation _));
+                }
+            }
+            finally
+            {
+                lockedFile?.Dispose();
+            }
+
+            Assert.True(File.Exists(renamed));
+            Assert.DoesNotContain(errors, error => error.Contains("nothing is changed"));
+        });
+    }
+
+    [Fact]
     public void AnAssetAddedWhileTheCatalogIsHeldOpen_LeavesNoEntry()
     {
         WithHeroInTheCatalog((_, assetId) =>
