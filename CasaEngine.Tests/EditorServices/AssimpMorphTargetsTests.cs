@@ -10,8 +10,8 @@ using Xunit;
 namespace CasaEngine.Tests.EditorServices;
 
 /// <summary>
-/// A converted source loses its morph targets before the Assimp export, which would otherwise end the process. A regression of the
-/// import test therefore ends the test process.
+/// A converted source loses its morph targets before the Assimp export, which would otherwise end the process. The converter does
+/// not call that export with a target left, so a regression fails the import test instead of ending the test process.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class AssimpMorphTargetsTests : IDisposable

@@ -100,7 +100,7 @@ public static class AssimpToGltfConverter
 
             sourceMaterials = ReadMaterialProperties(scene, sourceFilePath);
             removedMorphTargets = RemoveMorphTargets(scene);
-            intermediateGlb = context.ExportToBlob(scene, GlbExportFormatId);
+            intermediateGlb = ExportToGlb(context, scene);
             if (intermediateGlb == null || !intermediateGlb.HasData)
             {
                 exportError = Assimp.Unmanaged.AssimpLibrary.Instance.GetErrorString();
@@ -138,6 +138,18 @@ public static class AssimpToGltfConverter
         }
 
         return destinationGlbPath;
+    }
+
+    // The only call of the native export: it is not made with a morph target left, so that a mistake here fails the import
+    // instead of ending the process.
+    private static ExportDataBlob? ExportToGlb(AssimpContext context, Assimp.Scene scene)
+    {
+        if (scene.Meshes.Any(mesh => mesh.HasMeshAnimationAttachments))
+        {
+            throw new InvalidOperationException("The scene still has morph targets, which the Assimp export cannot write.");
+        }
+
+        return context.ExportToBlob(scene, GlbExportFormatId);
     }
 
     // AssimpNetter 6.0 writes the morph targets of a scene as an array of structures where Assimp reads an array of pointers: the
