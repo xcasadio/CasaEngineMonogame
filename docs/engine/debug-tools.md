@@ -84,6 +84,7 @@ Not applicable: the registry exists on every `CasaEngineGame`.
 ## Configuration
 
 - `DebugTools.IsEnabled`: false by default. While false, no key is answered and no menu is created.
+- Turning it off while the game runs ends the effects of the tools of the engine: `errors.pause` is off and its remembered errors are forgotten, `ui.inspect`, `camera.free`, `perf.measure` (and so the curve and a running period) are off, the steps asked for are dropped, and a pause, a speed or physics volumes set through the tools are given back. A pause, a speed or volumes the game set itself stay. Turning the tools on again starts none of them; their settings (`camera.speed`, `perf.hitch_ms`) are kept. Tools a game added are not touched.
 - `DebugTools.MenuKey`: `F10` by default.
 - `CASAENGINE_DEBUG_TOOLS=1`: `CasaEngine.Launcher` turns the tools on. Read by the launcher only.
 - MSBuild property `CasaEngineDebugTools`, `true` by default. With `-p:CasaEngineDebugTools=false`, `IsAvailable` is false, `Register` and `IsEnabled = true` do nothing, and the first such request writes one warning. The public types stay, so a game assembly built with the tools still loads. The property must be global (on the command line): it has to reach `CasaEngine.csproj`, which other projects build by reference.

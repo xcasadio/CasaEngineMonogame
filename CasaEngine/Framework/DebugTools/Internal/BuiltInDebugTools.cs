@@ -11,6 +11,8 @@ internal static class BuiltInDebugTools
 
     public static void Register(CasaEngineGame game, DebugToolRegistry registry)
     {
+        // What the volumes were before the tool changed them; null when it did not.
+        bool? volumesBefore = null;
         registry.Register(new DebugToggle(
             "physics.debug_draw", "Physics volumes", "Physics", "Draws the bodies, contacts and collision fields of the physics.",
             () => game.PhysicsDebugViewRendererComponent?.DisplayPhysics ?? false,
@@ -18,7 +20,9 @@ internal static class BuiltInDebugTools
             {
                 if (game.PhysicsDebugViewRendererComponent is { } view)
                 {
+                    bool before = volumesBefore ?? view.DisplayPhysics;
                     view.DisplayPhysics = value;
+                    volumesBefore = value == before ? null : before;
                 }
             })
         {
@@ -32,6 +36,30 @@ internal static class BuiltInDebugTools
 
         game.Measurement = new MeasurementTools(game);
         game.Measurement.Register(registry);
+
+        registry.TurnedOff = () =>
+        {
+            // The errors first: no message may pause the game once its pause is lifted.
+            if (game.ErrorPause is { } errors)
+            {
+                errors.IsOn = false;
+                errors.Clear();
+            }
+
+            game.SimulationClock.UndoTools();
+            game.FreeCamera?.SetOn(false);
+            if (game.UIInspector is { } inspector)
+            {
+                inspector.IsOn = false;
+            }
+
+            game.Measurement?.SetOn(false);
+            if (volumesBefore is { } volumes && game.PhysicsDebugViewRendererComponent is { } view)
+            {
+                view.DisplayPhysics = volumes;
+                volumesBefore = null;
+            }
+        };
     }
 
     private static void RegisterErrors(CasaEngineGame game, DebugToolRegistry registry)
@@ -139,7 +167,7 @@ internal static class BuiltInDebugTools
             {
                 if (value)
                 {
-                    game.SimulationClock.Pause();
+                    game.SimulationClock.PauseFromTools();
                 }
                 else
                 {
@@ -152,7 +180,7 @@ internal static class BuiltInDebugTools
 
         registry.Register(new DebugAction(
             "time.step", "Step", "Time", "Pauses, then runs frames of one physics step each.",
-            count => game.SimulationClock.RequestSteps(count), MaximumSteps,
+            count => game.SimulationClock.RequestStepsFromTools(count), MaximumSteps,
             () => game.SimulationClock.PendingSteps > 0)
         {
             Interruptions = () => game.SimulationClock.StepInterruptions,
@@ -163,7 +191,7 @@ internal static class BuiltInDebugTools
             "time.speed", "Speed", "Time", "Slows the game down. Multiplies the time scale of the game.",
             SimulationClock.MinimumSpeed, 1f, "x",
             () => game.SimulationClock.Speed,
-            value => game.SimulationClock.Speed = value)
+            value => game.SimulationClock.SetSpeedFromTools(value))
         {
             Unavailable = unavailable,
         });

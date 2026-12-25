@@ -38,7 +38,10 @@ public sealed class DebugToolRegistry
     /// <summary>False in a build without the tools: nothing can be registered nor enabled.</summary>
     public bool IsAvailable => IsBuiltWithTools;
 
-    /// <summary>False by default: the tools answer no key and show nothing.</summary>
+    /// <summary>
+    /// False by default: the tools answer no key and show nothing. Turning them off ends every effect of the tools of the
+    /// engine; turning them on again starts none of them.
+    /// </summary>
     public bool IsEnabled
     {
         get => _isEnabled;
@@ -50,7 +53,12 @@ public sealed class DebugToolRegistry
                 return;
             }
 
+            bool isTurnedOff = _isEnabled && !value;
             _isEnabled = value;
+            if (isTurnedOff)
+            {
+                TurnedOff?.Invoke();
+            }
         }
     }
 
@@ -59,6 +67,9 @@ public sealed class DebugToolRegistry
 
     /// <summary>Changes when a tool enters or leaves.</summary>
     public int Version { get; private set; }
+
+    /// <summary>Ends the effects of the tools of the engine; set with them.</summary>
+    internal Action TurnedOff { get; set; }
 
     /// <summary>What a request to pause does; set with the tools of the engine.</summary>
     internal Action<string> PauseRequested { get; set; }

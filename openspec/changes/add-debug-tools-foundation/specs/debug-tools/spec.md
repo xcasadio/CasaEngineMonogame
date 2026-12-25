@@ -52,6 +52,20 @@ Dans un jeu lancé seul, les outils SHALL être éteints tant que le jeu ou l'en
 - **WHEN** le launcher démarre avec `CASAENGINE_DEBUG_TOOLS=1`
 - **THEN** les outils sont actifs et les arguments du jeu sont transmis inchangés
 
+### Requirement: Outils éteints en cours de jeu
+
+Éteindre les outils pendant qu'un jeu tourne SHALL mettre fin à tout effet des outils du moteur : pause sur erreur, cadre d'inspection, mesure et courbe, caméra libre, et la pause, la vitesse et les volumes physiques que les outils ont posés. Une pause, une vitesse ou des volumes que le jeu a réglés lui-même MUST rester. Rallumer les outils MUST NOT relancer un effet.
+
+#### Scenario: Éteints pendant une pause sur erreur
+
+- **WHEN** le jeu est figé par `errors.pause` et les outils sont éteints
+- **THEN** le jeu repart et une erreur suivante ne le met pas en pause, même après rallumage
+
+#### Scenario: Pause du jeu
+
+- **WHEN** le jeu s'est mis en pause lui-même et les outils sont éteints
+- **THEN** le jeu reste en pause
+
 ### Requirement: Menu avec recherche
 
 Une touche réglable SHALL ouvrir et fermer un menu qui liste les outils par catégorie. Un champ de recherche SHALL filtrer sur l'identifiant et le titre. Le menu SHALL rester utilisable pendant la pause et par-dessus l'interface du jeu.

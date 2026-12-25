@@ -25,6 +25,10 @@ public sealed class SimulationClock
     // True from the start of a step to the end of its update; an exception of the game leaves it true.
     private bool _isStepRunning;
 
+    // What the debug tools did, so that turning them off undoes it and nothing the game did itself.
+    private bool _isPausedByTools;
+    private float? _speedBeforeTools;
+
     public bool IsPaused { get; private set; }
 
     /// <summary>From <see cref="MinimumSpeed"/> to 1. A step ignores it.</summary>
@@ -41,6 +45,7 @@ public sealed class SimulationClock
 
 #if CASAENGINE_DEBUG_TOOLS
             _speed = value;
+            _speedBeforeTools = null;
 #endif
         }
     }
@@ -78,11 +83,51 @@ public sealed class SimulationClock
     public void Pause()
     {
 #if CASAENGINE_DEBUG_TOOLS
+        // A pause the game asks for is the game's, even over one of the tools.
+        _isPausedByTools = false;
         SetPaused(true);
 #endif
     }
 
-    /// <summary>Runs again, and drops the pending steps.</summary>
+    /// <summary><see cref="Pause"/> for a debug tool: turning the tools off lifts it.</summary>
+    internal void PauseFromTools()
+    {
+        _isPausedByTools |= !IsPaused;
+#if CASAENGINE_DEBUG_TOOLS
+        SetPaused(true);
+#endif
+    }
+
+    /// <summary><see cref="RequestSteps"/> for a debug tool.</summary>
+    internal void RequestStepsFromTools(int count)
+    {
+        bool isPausing = !IsPaused;
+        RequestSteps(count);
+        _isPausedByTools |= isPausing;
+    }
+
+    /// <summary><see cref="Speed"/> for a debug tool: turning the tools off gives back the speed of before.</summary>
+    internal void SetSpeedFromTools(float speed)
+    {
+        float before = _speedBeforeTools ?? _speed;
+        Speed = speed;
+        _speedBeforeTools = speed == before ? null : before;
+    }
+
+    /// <summary>Lifts the pause and the speed the debug tools set, and gives up their steps.</summary>
+    internal void UndoTools()
+    {
+        if (_isPausedByTools)
+        {
+            Resume();
+        }
+
+        if (_speedBeforeTools is { } speed)
+        {
+            Speed = speed;
+        }
+    }
+
     /// <summary>Pauses and gives up the steps asked for and not run, as a pause the game did not ask for does (ADR-0505).</summary>
     internal void PauseAndDropSteps()
     {
@@ -92,9 +137,10 @@ public sealed class SimulationClock
         }
 
         PendingSteps = 0;
-        Pause();
+        PauseFromTools();
     }
 
+    /// <summary>Runs again, and drops the pending steps.</summary>
     public void Resume()
     {
         if (PendingSteps > 0)
@@ -103,6 +149,7 @@ public sealed class SimulationClock
         }
 
         PendingSteps = 0;
+        _isPausedByTools = false;
         SetPaused(false);
     }
 
@@ -111,6 +158,7 @@ public sealed class SimulationClock
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
 #if CASAENGINE_DEBUG_TOOLS
+        _isPausedByTools = false;
         SetPaused(true);
         PendingSteps += count;
 #endif
@@ -200,6 +248,8 @@ public sealed class SimulationClock
         _isStepRunning = false;
         PendingSteps = 0;
         _speed = 1f;
+        _speedBeforeTools = null;
+        _isPausedByTools = false;
         _hasDiverged = false;
         _drawElapsedSeconds = 0f;
         IsFrameHalted = false;
