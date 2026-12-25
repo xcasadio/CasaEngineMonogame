@@ -29,6 +29,7 @@ public class AssetContentManager
 
     // ADR-0515: instances taken out of the cache by a model reload, each with the lease of its own holders.
     private readonly List<RetiredAsset> _retired = new();
+    private readonly List<IDisposable> _releasedAtNextCollection = new();
 
     public GraphicsDevice GraphicsDevice { get; private set; }
 
@@ -270,6 +271,12 @@ public class AssetContentManager
     /// <returns>The number of assets freed.</returns>
     public int CollectUnreferenced()
     {
+        foreach (IDisposable holds in _releasedAtNextCollection)
+        {
+            holds.Dispose();
+        }
+
+        _releasedAtNextCollection.Clear();
         var freed = 0;
         bool freedThisPass;
         do
@@ -349,6 +356,12 @@ public class AssetContentManager
         _assets[retired.Id] = retired.Asset;
         _leases[retired.Id] = retired.Lease;
     }
+
+    /// <summary>
+    /// Keeps <paramref name="holds"/> until the next <see cref="CollectUnreferenced"/> (ADR-0515): what was compiled with
+    /// them may still be drawn by a holder a model reload did not reach.
+    /// </summary>
+    internal void ReleaseAtNextCollection(IDisposable holds) => _releasedAtNextCollection.Add(holds);
 
     /// <summary>Frees the retired instances nobody holds, and those that this releases.</summary>
     internal void FreeRetired()
@@ -503,6 +516,9 @@ public class AssetContentManager
         return newAsset;
     }
 
+    /// <summary>The catalog entry of <paramref name="id"/>, or null.</summary>
+    internal AssetInfo FindAssetInfo(Guid id) => ResolveAssetInfo(id);
+
     private AssetInfo ResolveAssetInfo(Guid id)
     {
         if (RuntimeContext?.ResolveAssetInfo != null)
@@ -571,10 +587,10 @@ public class AssetContentManager
     }
 }
 
-/// <summary>Who holds one cached asset. The handles keep it, so that a hold on a withdrawn asset never counts for its successor.</summary>
 /// <summary>An instance a model reload took out of the cache, with the lease its holders count in (ADR-0515).</summary>
 internal sealed record RetiredAsset(Guid Id, object Asset, AssetLease Lease);
 
+/// <summary>Who holds one cached asset. The handles keep it, so that a hold on a withdrawn asset never counts for its successor.</summary>
 internal sealed class AssetLease
 {
     public int HandleCount;

@@ -1539,7 +1539,8 @@ public partial class CasaEngineGame : Game, IObservableUpdate
     /// components of the current world and of the worlds of the views. Call it between two frames. A running animation starts
     /// over. Old instances are freed once nobody holds them.
     /// </summary>
-    /// <exception cref="Exception">A new file cannot be loaded; the old instances stay in use.</exception>
+    /// <exception cref="Exception">A new file cannot be loaded; the old instances stay in use. A component that cannot take
+    /// its new model is left without one and logged, without an exception.</exception>
     public void ReloadModelAssets(IReadOnlyCollection<Guid> assetIds)
     {
         ArgumentNullException.ThrowIfNull(assetIds);
@@ -1558,16 +1559,18 @@ public partial class CasaEngineGame : Game, IObservableUpdate
             }
         }
 
+        // A changed material also changes those that inherit from it.
+        var changedIds = new HashSet<Guid>(assetIds);
         foreach (Guid id in assetIds)
         {
-            var info = RuntimeContext?.ResolveAssetInfo(id) ?? AssetCatalog.Get(id);
-            if (info != null && string.Equals(info.AssetType ?? AssetInfo.InferAssetType(info.FileName), "material", StringComparison.OrdinalIgnoreCase))
+            if (ModelAssetReloader.IsMaterial(AssetContentManager, id))
             {
-                ReloadMaterialAsset(id);
+                _materialDependencyIndex.RefreshMaterialDependency(id);
+                changedIds.UnionWith(_materialDependencyIndex.GetAffectedMaterialAssetIds(id));
             }
         }
 
-        ModelAssetReloader.Reload(AssetContentManager, assetIds, worlds, MaterialCache.Clear);
+        ModelAssetReloader.Reload(AssetContentManager, changedIds, worlds);
         InvalidateAllViews();
     }
 

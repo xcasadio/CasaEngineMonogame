@@ -269,6 +269,10 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
         }
     }
 
+    /// <summary>Resolves the materials of the edited copy again, after their textures were reloaded (ADR-0515).</summary>
+    public void RefreshMaterials()
+        => _document?.Model?.RefreshResolvedMaterials(_editorRuntime.AssetContentManager);
+
     public bool ReloadFromDisk()
     {
         if (string.IsNullOrWhiteSpace(_loadedRelativePath))

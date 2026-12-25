@@ -4781,7 +4781,12 @@ public partial class GameEditor : Game, IObservableUpdate
 
         foreach (var staticModelPanel in _staticModelDocumentPanels.Values)
         {
-            if (!staticModelPanel.IsDirty)
+            if (staticModelPanel.IsDirty)
+            {
+                // Its own copy stays, but its materials may hold a reloaded texture.
+                staticModelPanel.RefreshMaterials();
+            }
+            else
             {
                 staticModelPanel.ReloadFromDisk();
             }

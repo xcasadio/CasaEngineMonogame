@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using System.ComponentModel;
 using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Animations;
@@ -625,6 +626,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         bool loop = _animationRuntime?.AnimationController.CurrentState?.Loop ?? true;
         bool playing = IsAnimationPlaying;
 
+        DisableConstraintsOfMissingJoints(Owner.World.Game.AssetContentManager);
         InitializeWithWorld(Owner.World);
 
         if (clipName != null && PlayAnimation(clipName, loop) && !playing)
@@ -632,6 +634,66 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
             PauseAnimation();
         }
     }
+
+    /// <summary>Forgets the skinned mesh and its animation, when it could not take a reloaded one (ADR-0515).</summary>
+    internal void DropSkinnedMesh()
+    {
+        ClearDrawnJointXZ();
+        ReleaseAnimationRuntime();
+        ReleaseSkinnedMeshHandle();
+        SkinnedMesh = null;
+    }
+
+    // A reloaded skeleton may be shorter: a constraint on a joint it lacks would throw at every pose.
+    private void DisableConstraintsOfMissingJoints(Assets.AssetContentManager assetContentManager)
+    {
+        if (SkinnedMeshAssetId == Guid.Empty)
+        {
+            return;
+        }
+
+        using var mesh = assetContentManager.Acquire<SkinnedMesh>(SkinnedMeshAssetId);
+        mesh.Asset.Initialize(assetContentManager);
+        if (mesh.Asset.SkeletonDefinition is not { } skeleton)
+        {
+            return;
+        }
+
+        int count = skeleton.Count;
+        for (var index = 0; index < _twoBoneIkConstraints.Count; index++)
+        {
+            var constraint = _twoBoneIkConstraints[index];
+            if (constraint.Enabled
+                && (constraint.RootJointIndex >= count || constraint.MidJointIndex >= count || constraint.EndJointIndex >= count))
+            {
+                _twoBoneIkConstraints[index] = constraint with { Enabled = false };
+                LogDisabledConstraint("two bone IK", index, count);
+            }
+        }
+
+        for (var index = 0; index < _lookAtConstraints.Count; index++)
+        {
+            var constraint = _lookAtConstraints[index];
+            if (constraint.Enabled && constraint.JointIndex >= count)
+            {
+                _lookAtConstraints[index] = constraint with { Enabled = false };
+                LogDisabledConstraint("look at", index, count);
+            }
+        }
+
+        for (var index = 0; index < _boneRotationConstraints.Count; index++)
+        {
+            var constraint = _boneRotationConstraints[index];
+            if (constraint.Enabled && constraint.JointIndex >= count)
+            {
+                _boneRotationConstraints[index] = constraint with { Enabled = false };
+                LogDisabledConstraint("bone rotation", index, count);
+            }
+        }
+    }
+
+    private void LogDisabledConstraint(string kind, int index, int jointCount)
+        => Logs.WriteError($"[SkinnedMeshComponent] '{Name}': {kind} constraint {index} is disabled, the reloaded skeleton has {jointCount} joints.");
 
     public override void InitializeWithWorld(CasaEngine.Framework.Scene.World.World world)
     {

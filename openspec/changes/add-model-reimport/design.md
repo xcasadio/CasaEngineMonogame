@@ -111,7 +111,7 @@ CodeGraph n'a pas d'index dans ce worktree ; il n'a pas été initialisé.
 | `SkinnedMesh` (`.model`) | poignées géométrie, squelette, clips et sons d'événements | instance nouvelle |
 | `StaticModelMesh` (`.staticModel`) | poignée `Texture` ; tampons GPU, que `StaticModel.Dispose` ne libère pas | libérés avec l'ancienne instance |
 | `Texture` (`.texture`) | poignée `Texture2D`, copie avec mipmaps | instance nouvelle |
-| `MaterialCache`, matières résolues des modèles | poignées de textures | cache vidé si une texture change ; `ReloadMaterialAsset` pour une matière |
+| `MaterialCache`, matières résolues des modèles | poignées de textures | cache mis de côté si une texture ou une matière change, puis les modèles gardés résolvent leurs matières ; anciennes poignées rendues au `CollectUnreferenced` suivant |
 | `AssetPreviewPanel` (aperçu `.glb`), `ModelPreviewViewport` | `RiggedModel` lu du fichier, à lui | relu |
 | `StaticModelAssetDocumentPanel` | sa propre copie du `.staticModel` | `ReloadFromDisk`, sauf si non enregistré |
 | `AnimationClipPreviewPanel` | poignées `SkinnedMesh` et clips, assignées sans identifiant d'asset | reprises |
