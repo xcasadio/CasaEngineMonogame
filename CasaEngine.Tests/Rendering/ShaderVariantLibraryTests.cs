@@ -1,4 +1,5 @@
 
+using System.Runtime.CompilerServices;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Rendering;
@@ -50,6 +51,58 @@ public class ShaderVariantLibraryTests
             Logs.Close();
             AssetCatalog.ClearInternal();
         }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AShaderThatFailedToLoad_IsFoundAgain_OnceReplacedOrCatalogued(bool cataloguedWhenItFailed)
+    {
+        var shaderId = Guid.Parse("c3000000-0000-4000-8000-000000000002");
+        AssetCatalog.ClearInternal();
+        var info = new AssetInfo(shaderId) { Name = "late", FileName = "late.fx" };
+        if (cataloguedWhenItFailed)
+        {
+            AssetCatalog.AddInternal(info);
+        }
+
+        var assetContentManager = new AssetContentManager();
+        var loader = new RepairableEffectLoader();
+        assetContentManager.RegisterAssetLoader(typeof(Effect), loader);
+        using var manager = new ShaderManager(assetContentManager);
+        try
+        {
+            Assert.Null(manager.GetShader(shaderId));
+
+            var repaired = (Effect)RuntimeHelpers.GetUninitializedObject(typeof(Effect));
+            GC.SuppressFinalize(repaired);
+            if (cataloguedWhenItFailed)
+            {
+                // What ProjectEffectSet.Apply does after the author repaired the source.
+                assetContentManager.Replace(shaderId, repaired);
+            }
+            else
+            {
+                loader.Result = repaired;
+                AssetCatalog.AddInternal(info);
+            }
+
+            Assert.Same(repaired, manager.GetShader(shaderId)?.Effect);
+        }
+        finally
+        {
+            AssetCatalog.ClearInternal();
+        }
+    }
+
+    private sealed class RepairableEffectLoader : IAssetLoader
+    {
+        public Effect? Result { get; set; }
+
+        public object LoadAsset(string fileName, AssetContentManager assetContentManager)
+            => Result ?? throw new InvalidOperationException("broken effect");
+
+        public bool IsFileSupported(string fileName) => true;
     }
 
     private sealed class BrokenEffectLoader : IAssetLoader

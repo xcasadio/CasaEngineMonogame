@@ -307,6 +307,12 @@ public class AssetContentManager
         return freed;
     }
 
+    /// <summary>True when an instance of <typeparamref name="T"/> is present under <paramref name="id"/>, held or pending.</summary>
+    internal bool IsCached<T>(Guid id) where T : class => _assets.TryGetValue(id, out var asset) && asset is T;
+
+    /// <summary>True when the catalog this manager resolves ids with has an entry for <paramref name="id"/>.</summary>
+    internal bool IsCatalogued(Guid id) => ResolveAssetInfo(id) != null;
+
     private static void ValidateTypedDataId(Guid id, object asset)
     {
         if (asset is TypedDataAsset document && document.Id != id)

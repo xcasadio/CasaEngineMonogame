@@ -8,7 +8,7 @@ Fixer le traitement d'un shader, d'une texture ou d'un parent absent, et le rech
 
 ### Requirement: Shader absent signalé une fois
 
-Le moteur SHALL retenir l'échec de chargement d'un shader, dessiner avec le shader de secours et n'écrire l'erreur qu'une fois, jusqu'à l'invalidation de ce shader. Source : `ShaderManager`, `RenderShaderSelector`.
+Le moteur SHALL retenir l'échec de chargement d'un shader, dessiner avec le shader de secours et n'écrire l'erreur qu'une fois, jusqu'à l'invalidation de ce shader, son remplacement (recompilation d'un effet de projet) ou son ajout au catalogue. Source : `ShaderManager`, `RenderShaderSelector`.
 
 #### Scenario: Shader supprimé
 
@@ -19,6 +19,11 @@ Le moteur SHALL retenir l'échec de chargement d'un shader, dessiner avec le sha
 
 - **WHEN** le shader est invalidé après sa réparation
 - **THEN** il est recherché de nouveau
+
+#### Scenario: Effet de projet réparé
+
+- **WHEN** un effet de projet qui ne compilait pas est corrigé et recompilé
+- **THEN** il est dessiné sans redémarrage, avec la technique de sa variante
 
 ### Requirement: Référence de matériau absente
 

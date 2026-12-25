@@ -1,4 +1,5 @@
 using CasaEngine.Core.Logging;
+using Microsoft.Xna.Framework.Graphics;
 
 namespace CasaEngine.Framework.Rendering.Shaders;
 
@@ -61,8 +62,11 @@ public sealed class ShaderVariantLibrary
     // Per-shader alias maps: shaderBaseId -> (canonicalName -> actualTechniqueName)
     private readonly Dictionary<Guid, Dictionary<string, string>> _aliasMap = new();
 
-    // The technique selected for each key, so a later draw builds no name.
-    private readonly Dictionary<ShaderVariantKey, string> _techniqueNames = new();
+    // The technique selected for each key and the effect it was selected on, so a later draw builds no name.
+    private readonly Dictionary<ShaderVariantKey, (Effect Effect, string Name)> _techniqueNames = new();
+
+    // Keys without any shader, warned once.
+    private readonly HashSet<ShaderVariantKey> _missingShaders = new();
 
     // Cached once: Get runs at each draw.
     private readonly Func<ShaderVariantKey, ShaderWrapper> _resolveShader;
@@ -140,7 +144,16 @@ public sealed class ShaderVariantLibrary
     /// Returns null when the base shader itself is unavailable.
     /// </summary>
     public ShaderWrapper Get(ShaderVariantKey key)
-        => GetOrResolve(key, _resolved, _resolveShader, _applyTechnique);
+    {
+        var shader = GetOrResolve(key, _resolved, _resolveShader, _applyTechnique);
+        if (shader is null)
+        {
+            // Not kept: the shader can be repaired or catalogued later. ShaderManager keeps the failed load cheap.
+            _resolved.Remove(key);
+        }
+
+        return shader;
+    }
 
     internal static TShader GetOrResolve<TShader>(
         ShaderVariantKey key,
@@ -185,7 +198,7 @@ public sealed class ShaderVariantLibrary
             result = _shaderManager.GetShader(key.ShaderBaseId);
         }
 
-        if (result is null)
+        if (result is null && _missingShaders.Add(key))
         {
             Logs.WriteWarning(
                 $"ShaderVariantLibrary: no shader found for variant {key}.");
@@ -254,10 +267,10 @@ public sealed class ShaderVariantLibrary
 
     private void ApplyTechnique(ShaderWrapper shader, ShaderVariantKey key)
     {
-        // A reload can replace the effect of the wrapper: the remembered name is used only while the effect still has it.
-        if (_techniqueNames.TryGetValue(key, out var remembered) && shader.HasTechnique(remembered))
+        // A reload replaces the effect of the wrapper, and may add the technique a fallback stood in for: choose again then.
+        if (_techniqueNames.TryGetValue(key, out var remembered) && ReferenceEquals(remembered.Effect, shader.Effect))
         {
-            shader.SelectTechnique(remembered);
+            shader.SelectTechnique(remembered.Name);
             return;
         }
 
@@ -284,7 +297,7 @@ public sealed class ShaderVariantLibrary
             if (shader.HasTechnique(techniqueName))
             {
                 shader.SelectTechnique(techniqueName);
-                _techniqueNames[key] = techniqueName;
+                _techniqueNames[key] = (shader.Effect, techniqueName);
                 return;
             }
         }

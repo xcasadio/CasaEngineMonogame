@@ -24,8 +24,9 @@ public sealed class ShaderManager : IDisposable
     private readonly Dictionary<Guid, AssetHandle<Effect>> _handles = new();
     private bool _disposed;
 
-    // Ids whose load failed: not searched again at each draw, until Invalidate or Clear forgets them.
-    private readonly HashSet<Guid> _failed = new();
+    // Ids whose load failed, with whether the catalog had them then: not searched again at each draw, until an effect is
+    // stored under the id (a recompiled project effect is Replaced), the id gets catalogued, or Invalidate or Clear.
+    private readonly Dictionary<Guid, bool> _failed = new();
 
     // -----------------------------------------------------------------------
     //  Constructor
@@ -58,9 +59,15 @@ public sealed class ShaderManager : IDisposable
             return cached;
         }
 
-        if (_failed.Contains(shaderAssetId))
+        if (_failed.TryGetValue(shaderAssetId, out var wasCatalogued))
         {
-            return null;
+            if (!_assetContentManager.IsCached<Effect>(shaderAssetId)
+                && (wasCatalogued || !_assetContentManager.IsCatalogued(shaderAssetId)))
+            {
+                return null;
+            }
+
+            _failed.Remove(shaderAssetId);
         }
 
         AssetHandle<Effect> handle;
@@ -70,7 +77,7 @@ public sealed class ShaderManager : IDisposable
         }
         catch (Exception ex)
         {
-            _failed.Add(shaderAssetId);
+            _failed[shaderAssetId] = _assetContentManager.IsCatalogued(shaderAssetId);
             Logs.WriteException(ex);
             return null;
         }
