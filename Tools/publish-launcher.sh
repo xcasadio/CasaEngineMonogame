@@ -7,7 +7,7 @@
 # The output folder must not exist or be empty. Everything else goes to <folder>.work, removed on exit: a build without the
 # tools must not leave its CasaEngine.dll in the bin folders of the repository.
 # The launched game opens a window for about 30 seconds. PROJECT=<folder of Projects/> changes the sample (VideoSample).
-set -u
+set -uo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 PROJECT="${PROJECT:-VideoSample}"
 WARNING="This build of CasaEngine has no debug tools"
