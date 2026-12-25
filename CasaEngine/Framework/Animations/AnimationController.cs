@@ -262,9 +262,10 @@ public sealed class AnimationController
     }
 
     /// <summary>
-    /// Pauses the states, the graph, the layers and the running cross-fade. <see cref="Resume"/>, or a new
-    /// <see cref="Play"/>, <see cref="CrossFade(AnimationClip, float, bool, float)"/>, <see cref="PlayGraph"/> or
-    /// <see cref="Stop"/>, ends the pause.
+    /// Pauses the states, the graph, the layers and the running cross-fade, until <see cref="Resume"/>. A new
+    /// <see cref="Play"/>, <see cref="CrossFade(AnimationClip, float, bool, float)"/> or <see cref="PlayGraph"/> lets its own
+    /// clip or graph and the transition clock run, but leaves the layers paused, and the source clip of a cross-fade too.
+    /// <see cref="Stop"/> clears everything.
     /// </summary>
     public void Pause()
     {
