@@ -18,6 +18,7 @@ public sealed class MonoGameWindowInputSource : IWindowInputSource, IRawInputSou
     private readonly Func<GameWindow> _getWindow;
     private readonly bool _suppressKeyboardWhenInactive;
     private readonly Dictionary<KeyboardStateCacheKey, Keys[]> _cachedKeyArrays = new();
+    private readonly InactiveWindowMouseFilter _inactiveMouseFilter = new();
     private readonly Keys[] _pressedKeysBuffer = new Keys[LastTrackedKey - FirstTrackedKey + 1];
     private readonly List<TextInputEventArgs> _textInputEvents = new();
     private readonly List<string> _fileDropPaths = new();
@@ -40,6 +41,9 @@ public sealed class MonoGameWindowInputSource : IWindowInputSource, IRawInputSou
         _getWindow = getWindow;
         _suppressKeyboardWhenInactive = suppressKeyboardWhenInactive;
     }
+
+    /// <summary>Replaces the device read of the mouse (tests).</summary>
+    internal Func<MouseState> ReadMouse { get; init; }
 
     public WindowInputSnapshot GetSnapshot()
     {
@@ -67,7 +71,8 @@ public sealed class MonoGameWindowInputSource : IWindowInputSource, IRawInputSou
     public MouseState GetMouseState()
     {
         var window = _getWindow?.Invoke();
-        return window == null ? Mouse.GetState() : Mouse.GetState(window);
+        var mouseState = ReadMouse?.Invoke() ?? (window == null ? Mouse.GetState() : Mouse.GetState(window));
+        return _isWindowActive == null ? mouseState : _inactiveMouseFilter.Apply(mouseState, _isWindowActive());
     }
 
     public void DrainTextInput(IKeyboardTextInputSink sink)
@@ -196,19 +201,27 @@ public sealed class MonoGameWindowInputSource : IWindowInputSource, IRawInputSou
 
     private void OnFileDrop(object sender, FileDropEventArgs e)
     {
-        if (e.Files == null || e.Files.Length == 0)
+        QueueDroppedFiles(e.Files);
+    }
+
+    internal void QueueDroppedFiles(string[] files)
+    {
+        if (files == null || files.Length == 0)
         {
             return;
         }
 
         lock (_fileDropPaths)
         {
-            for (int index = 0; index < e.Files.Length; index++)
+            for (int index = 0; index < files.Length; index++)
             {
-                string filePath = e.Files[index];
+                string filePath = files[index];
                 if (!string.IsNullOrWhiteSpace(filePath))
                 {
                     _fileDropPaths.Add(filePath);
+
+                    // The frame that reads these files finds their target under the pointer, focus or not.
+                    _inactiveMouseFilter.RevealPointerOnNextRead();
                 }
             }
         }
