@@ -14,7 +14,7 @@ Unity toggles a root object with an activation track, Unreal hides a layer or a 
 
 ## Decision
 
-- **D1. Drawn with its step.** `SetVisible` attaches the root of its entity to the render clock of the director before it writes `IsVisible`, as a gesture does. Without a clock nothing changes. An entity already on another clock keeps it.
+- **D1. Drawn with its step.** `SetVisible` attaches the root of its entity to the render clock of the director before it writes `IsVisible`, as a gesture does. Without a clock nothing changes. An entity already on another clock keeps it. `ShowSprite`, `HideSprite` and `FadeEntity` do the same, so every action that shows, hides or fades an entity follows one rule. A faded mesh gets its render pose before the first value is written, so its first step is drawn with the others. A sprite `ShowSprite` places is not drawn sliding to its place.
 - **D2. A source holds a hide.** `RenderGroupSystem.Hide(group, clock)` returns a handle; `Show(handle)` ends that hide and no other. A group is hidden while one source hides it. Nothing is written on the members.
 - **D3. Rule.** An entity is drawn when it is visible in its hierarchy and its group is not hidden. The group is the one of the tint, read when the entity is drawn: a member that arrives is hidden, and a member the game hides, before or meanwhile, stays hidden when the group comes back.
 - **D4. Children follow their own group.** A parent hidden by its group does not stop the walk: a child with an empty marker is still drawn. `IsVisible` still hides the whole subtree.
@@ -30,4 +30,6 @@ Rejected: writing `IsVisible` on each member and restoring it (a late member is 
 - An entity the game moves at each image is drawn between the steps of the director from its `SetVisible` to the first step after the play, as when a gesture targets it. An entity on a clock of its own is not.
 - A light under the scenery goes off with it, unless an empty marker takes it out of the group.
 - A game that wants a group hidden after a play, or across two plays, holds its own hide.
-- `ShowSprite`, `HideSprite` and `FadeEntity` still attach nothing: on an entity without a clock they show on the image of their step.
+- The image, the colour, the blend mode and the place `ShowSprite` gives to a sprite that is already visible still change on the image of the step: a sprite does not keep them by step. Hidden before, it appears with all of them.
+- `PlayVideoSprite` and `StartVideoSprite` attach nothing: a film runs on its own time with its sound, so it shows at once.
+- A fade is drawn as a staircase at the rate of the clock, as every material value of a body on a clock (ADR-0378).

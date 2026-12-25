@@ -17,6 +17,7 @@ Une cutscene cache souvent tout un décor d'un coup, puis le rend. Unity le fait
 ## What Changes
 
 - **Même image** : `SetVisible` sur une entité l'attache à l'horloge de rendu du directeur, comme un geste.
+- **Même règle partout** : `ShowSprite`, `HideSprite` et `FadeEntity` attachent aussi leur entité à cette horloge.
 - **Groupe** : `SetVisible` accepte `group` à la place de `entity`. Le groupe entier est caché, membres présents ou à venir, sans écrire `IsVisible`.
 - **Code de jeu** : `RenderGroupSystem.Hide` et `Show`, avec une poignée.
 - **Éditeur** : champ `group`, résumé, ligne « Render groups » de la timeline, document en lecture seule.
@@ -27,7 +28,8 @@ Un fichier existant se lit, se joue et s'enregistre à l'identique. Un moteur pl
 
 - Cacher un groupe depuis un élément de `.vfx`.
 - Un fondu de tout un groupe.
-- `ShowSprite`, `HideSprite` et `FadeEntity`, qui n'attachent rien non plus à l'horloge.
+- `PlayVideoSprite` et `StartVideoSprite` : un film suit son propre temps, avec son son.
+- L'image, la couleur et le mélange d'un sprite déjà visible, qu'un sprite ne garde pas par pas.
 
 ## Capabilities
 
@@ -37,7 +39,7 @@ Un fichier existant se lit, se joue et s'enregistre à l'identique. Un moteur pl
 
 ### Modified Capabilities
 
-- `cutscene-actions` : `SetVisible` sur une entité ou un groupe.
+- `cutscene-actions` : `SetVisible` sur une entité ou un groupe ; `ShowSprite`, `HideSprite` et `FadeEntity` dessinés avec leur pas.
 
 ## Impact
 

@@ -675,6 +675,27 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         clock.Attach(_renderPose);
     }
 
+    /// <summary>
+    /// Gives this mesh its render pose now when its root is on a clock and it has none yet, with the pose and the material values
+    /// it has at this instant as the state before the step: what a writer changes next, in the same step, is drawn with that
+    /// step (ADR-0463). A deferred pose would else take the changed values as its first state. A pose already there is left alone.
+    /// </summary>
+    internal void StartRenderPose()
+    {
+        if (Owner?.RootComponent?.RenderInterpolationClock is not { CaptureSkinnedPosesSynchronously: false })
+        {
+            return;
+        }
+
+        EnsureAnimationRuntime();
+        SkinnedMeshRenderPose before = _renderPose;
+        SyncRenderPose();
+        if (!ReferenceEquals(before, _renderPose))
+        {
+            _renderPose?.ApplyPendingCapture();
+        }
+    }
+
     private void RegisterSynchronousRenderPose()
     {
         var root = Owner?.RootComponent;

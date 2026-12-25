@@ -5,6 +5,7 @@ Statuts : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done, ⚠️ Block
 - [x] ✅ 1. Attacher à l'horloge du directeur l'entité visée par `SetVisible`. Validation : directeur à 15 pas, 60 images par seconde, sol sans horloge, chaque image contrôlée ; entité déjà sur une autre horloge ; détachement après la lecture. Commit : `fix(cutscenes): draw SetVisible with the step it changes at`
 - [x] ✅ 2. Cacher un groupe de rendu : `RenderGroupSystem.Hide` et `Show`, dessin, ombres, lumières. Validation : les scénarios de `render-group-visibility`, zéro allocation. Commit : `feat(rendering): hide and show a render group`
 - [x] ✅ 3. `SetVisible` sur un groupe : données, fichier, validation, exécution, fin, éditeur, documentation. Validation : les scénarios de `cutscene-actions`, éditeur, les deux builds. Commit : `feat(cutscenes): show and hide a render group with SetVisible`
+- [x] ✅ 4. La même règle pour `ShowSprite`, `HideSprite` et `FadeEntity`, sur la branche `feat/effect-captures` à la demande du coordinateur (2026-12-25). Validation : sprite montré, caché et replacé, chaque image contrôlée ; fondu instantané et de deux pas sur un corps sans horloge, captures immédiate et différée. Commit : `fix(cutscenes): draw sprites and fades with the step they change at`
 
 ## Suite
 

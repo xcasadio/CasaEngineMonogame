@@ -164,6 +164,65 @@ public sealed class CutsceneVisibilityRenderClockTests
         Assert.False(_world.RuntimeSystems.RenderGroups.HasHides);
     }
 
+    [Fact]
+    public void ASprite_ShowsAndHidesOnTheSameImageAsWhatSetVisibleChanges()
+    {
+        DrawnComponent floor = Add("Floor");
+        DrawnSprite sprite = AddSprite();
+        sprite.Owner.IsVisible = false;
+        Play(Parallel(
+            At(2, new ShowSpriteCutsceneActionData { EntityName = "Sprite", X = 5f, Y = 7f }, Visible("Floor", false)),
+            At(5, new HideSpriteCutsceneActionData { EntityName = "Sprite" }, Visible("Floor", true)),
+            At(8)));
+
+        for (int step = 0; step < 10; step++)
+        {
+            for (int image = 0; image < ImagesPerStep; image++)
+            {
+                NextImage(steps: image == 0);
+                bool shown = step - 1 is >= 2 and < 5;
+                Assert.True(DrawsSprite(sprite) == shown, $"sprite, step {step}, image {image}");
+                Assert.True(Draws(floor) == !shown, $"floor, step {step}, image {image}");
+                if (shown)
+                {
+                    Assert.Equal(new Vector3(5f, 7f, 0f), sprite.DrawnAt);
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void AVisibleSpriteShownElsewhere_IsPlacedWithoutASlide_AndNeverMissing()
+    {
+        DrawnSprite sprite = AddSprite();
+        Play(Parallel(
+            At(2, new HideSpriteCutsceneActionData { EntityName = "Sprite" }, new ShowSpriteCutsceneActionData { EntityName = "Sprite", X = 8f, Y = 0f }),
+            At(5)));
+
+        for (int step = 0; step < 7; step++)
+        {
+            for (int image = 0; image < ImagesPerStep; image++)
+            {
+                NextImage(steps: image == 0);
+                Assert.True(DrawsSprite(sprite), $"step {step}, image {image}");
+                Assert.Equal(step < 2 ? 0f : 8f, sprite.DrawnAt.X);
+            }
+        }
+    }
+
+    [Fact]
+    public void WithoutARenderClock_ASpriteChangesAtOnce()
+    {
+        _director.RenderInterpolationClock = null;
+        DrawnSprite sprite = AddSprite();
+        Play(new HideSpriteCutsceneActionData { EntityName = "Sprite" });
+
+        NextImage(steps: true);
+
+        Assert.Null(sprite.RenderInterpolationClock);
+        Assert.False(DrawsSprite(sprite));
+    }
+
     private static CutsceneActionData VisibleGroup(bool visible) => new SetVisibleCutsceneActionData { Group = "scenery", Visible = visible };
 
     private static CutsceneActionData Visible(string entity, bool visible) => new SetVisibleCutsceneActionData { EntityName = entity, Visible = visible };
@@ -191,6 +250,20 @@ public sealed class CutsceneVisibilityRenderClockTests
         var component = new DrawnComponent();
         _world.AddRuntimeEntityImmediate(new Entity { Name = name, RootComponent = component });
         return component;
+    }
+
+    private DrawnSprite AddSprite()
+    {
+        var sprite = new DrawnSprite();
+        _world.AddRuntimeEntityImmediate(new Entity { Name = "Sprite", RootComponent = sprite });
+        return sprite;
+    }
+
+    private bool DrawsSprite(DrawnSprite sprite)
+    {
+        int before = sprite.DrawCount;
+        InScope(() => sprite.Owner.Draw(0f));
+        return sprite.DrawCount > before;
     }
 
     private void NextImage(bool steps)
@@ -227,6 +300,24 @@ public sealed class CutsceneVisibilityRenderClockTests
         finally
         {
             _clock.CloseRenderScope();
+        }
+    }
+
+    private sealed class DrawnSprite : StaticSpriteComponent
+    {
+        public int DrawCount { get; private set; }
+
+        public Vector3 DrawnAt { get; private set; }
+
+        // The renderer and the sheet of the sprite need a game: this one only says when and where it is drawn.
+        public override void InitializeWithWorld(World world)
+        {
+        }
+
+        public override void Draw(float elapsedTime)
+        {
+            DrawCount++;
+            DrawnAt = WorldMatrixWithScale.Translation;
         }
     }
 

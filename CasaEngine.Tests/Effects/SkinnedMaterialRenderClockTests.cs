@@ -80,6 +80,41 @@ public sealed class SkinnedMaterialRenderClockTests
         Assert.Equal(0.3f, scene.DrawBodyValues().Opacity);
     }
 
+    [Theory]
+    [InlineData(false, 0f)]
+    [InlineData(true, 0f)]
+    [InlineData(false, 2f)]
+    [InlineData(true, 2f)]
+    public void AFadeOfACutscene_OnABodyWithoutAClock_IsDrawnWithItsSteps(bool synchronous, float steps)
+    {
+        // ADR-0463: the fade attaches the body, and the values before it are those of the step before.
+        var scene = new ClockedBody(synchronous);
+        scene.Scene.Body.DetachRenderInterpolation();
+        scene.DrawBodyValues(renderPose: false);
+        scene.Director.RenderInterpolationClock = scene.Clock;
+        var fade = new ParallelCutsceneActionData();
+        fade.Actions.Add(new FadeEntityCutsceneActionData { EntityName = "Body", Opacity = 0.5f, Seconds = steps / Rate, Blend = RiggedMaterialBlendMode.Additive });
+        fade.Actions.Add(new WaitCutsceneActionData { Seconds = 6f / Rate });
+        scene.Director.Play(new CutsceneAsset { Name = "fade", RootAction = fade });
+
+        float logic = 1f;
+        for (int step = 0; step < 5; step++)
+        {
+            float before = logic;
+            scene.Step(step + 1);
+            logic = scene.Scene.Body.Opacity;
+            Assert.Equal(step >= steps ? 0.5f : 1f - (0.25f * step), logic);
+
+            SkinnedMaterialValues drawn = scene.DrawBodyValues();
+            Assert.Equal(before, drawn.Opacity);
+            Assert.Equal(step == 0 ? null : RiggedMaterialBlendMode.Additive, drawn.BlendModeOverride);
+            scene.HalfStep();
+            Assert.Equal(before, scene.DrawBodyValues().Opacity);
+            scene.HalfStep();
+            Assert.Equal(logic, scene.DrawBodyValues().Opacity);
+        }
+    }
+
     [Fact]
     public void ADissolvePosedAtAStep_IsDrawnWithThePoseOfThatStep_FromTheNextCommit()
     {
