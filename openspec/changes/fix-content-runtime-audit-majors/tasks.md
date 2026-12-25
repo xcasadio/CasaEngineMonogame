@@ -43,7 +43,7 @@ Les voies A à G sont parallélisables : aucun fichier commun, sauf `tasks.md`, 
 - [ ] ⏳ 5.4 S15-D6, champ manquant nommé. Test : `SpriteDataLoadTests` (nouveau), chaque champ requis absent : son nom est dans le message. Docs : les deux de 5.3. Commit : `fix(sprites): name the missing field of a sprite`
 - [x] ✅ 5.5 S15-D2, planches gardées par l'aperçu. Test : `EditorSpritePreviewComponentTests` (nouveau), remplacer puis détacher : compteur de la planche revenu à zéro. Docs : `docs/editor/sprites-editor.md`, `docs/architecture/sprites.md`. Commit : `fix(editor): give back the sheets of the sprite preview`
 - [x] ✅ 5.6 S15-D4, suppression de `DrawDirectly`. Refaire d'abord la recherche dans les projets de jeu, en lecture seule. Test : retirer celui de `SpriteRendererComponentPsxSemiTransparencyTests` ; les autres chemins restent verts ; pas de test rouge possible pour une suppression. Docs : `docs/architecture/sprites.md`, ADR et index `docs/decisions/README.md`. Commit : `refactor(rendering): remove the unused DrawDirectly`
-- [ ] ⏳ 5.7 S15-D3, états GPU remis. Test `[GpuFact]`, en série, à côté de `Renderer2DScreenLayerTests` : mêmes états avant et après `FlushQueues`. Docs : `docs/architecture/sprites.md`. Commit : `fix(rendering): restore the device states after the 2d queues`
+- [x] ✅ 5.7 S15-D3, états GPU remis. Test `[GpuFact]`, en série, à côté de `Renderer2DScreenLayerTests` : mêmes états avant et après `FlushQueues`. Docs : `docs/architecture/sprites.md`. Commit : `fix(rendering): restore the device states after the 2d queues`
 
 ## 6. Voie F : particules
 
