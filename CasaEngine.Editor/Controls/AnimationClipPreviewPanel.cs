@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.History;
@@ -556,11 +557,13 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
     }
 
     /// <summary>
-    /// Takes the current instances of the previewed mesh and clips again (ADR-0515); the edited clip asset and its history stay.
+    /// Takes the current instances of the previewed mesh and clips again when one of <paramref name="assetIds"/> is part of
+    /// them (ADR-0515); the edited clip asset and its history stay.
     /// </summary>
-    public void ReloadModel()
+    public void ReloadModel(IReadOnlyCollection<Guid> assetIds)
     {
-        if (_animationClipAsset == null || _resolvedPreviewMeshAssetInfo == null || _previewWorldDriver.World == null)
+        if (_animationClipAsset == null || _resolvedPreviewMeshAssetInfo == null || _previewWorldDriver.World == null
+            || !IsPreviewMadeOf(assetIds))
         {
             return;
         }
@@ -588,6 +591,19 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         }
 
         ApplyPreviewPlaybackConfiguration(resetTime: true);
+    }
+
+    private bool IsPreviewMadeOf(IReadOnlyCollection<Guid> assetIds)
+    {
+        if (assetIds.Contains(_resolvedPreviewMeshAssetInfo.Id)
+            || assetIds.Contains(_animationClipAsset.AssetId != Guid.Empty ? _animationClipAsset.AssetId : _animationClipAsset.Id))
+        {
+            return true;
+        }
+
+        return _skinnedMeshComponent?.SkinnedMesh is { } mesh
+            && (assetIds.Contains(mesh.RiggedModelAssetId) || assetIds.Contains(mesh.SkeletonAssetId)
+                || assetIds.Contains(mesh.DefaultAnimationClipAssetId) || mesh.AnimationClipAssetIds.Any(assetIds.Contains));
     }
 
     public void Update(GameTime gameTime)

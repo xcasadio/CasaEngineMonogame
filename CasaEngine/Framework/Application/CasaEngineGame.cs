@@ -1538,6 +1538,8 @@ public partial class CasaEngineGame : Game, IObservableUpdate
     /// models whose id is in <paramref name="assetIds"/>, and the cached assets made of them, are read again and given to the
     /// components of the current world and of the worlds of the views. Call it between two frames. A running animation starts
     /// over. Old instances are freed once nobody holds them.
+    /// Do not call it during Play: the edit world sleeps outside the current world and the views, so it is not reloaded and
+    /// keeps materials whose old textures are freed at the next collection.
     /// </summary>
     /// <exception cref="Exception">A new file cannot be loaded; the old instances stay in use. A component that cannot take
     /// its new model is left without one and logged, without an exception.</exception>

@@ -4772,8 +4772,8 @@ public partial class GameEditor : Game, IObservableUpdate
     }
 
     /// <summary>
-    /// Shows the changed model files in the worlds and in the open documents (ADR-0515). A static model document with unsaved
-    /// changes keeps its own copy.
+    /// Shows the changed model files in the worlds and in the open documents (ADR-0515). Only the documents that depend on
+    /// one of them are read again, and a static model document with unsaved changes keeps its own copy. Not during Play.
     /// </summary>
     internal void ReloadModelAssets(IReadOnlyCollection<Guid> assetIds)
     {
@@ -4781,25 +4781,17 @@ public partial class GameEditor : Game, IObservableUpdate
 
         foreach (var staticModelPanel in _staticModelDocumentPanels.Values)
         {
-            if (staticModelPanel.IsDirty)
-            {
-                // Its own copy stays, but its materials may hold a reloaded texture.
-                staticModelPanel.RefreshMaterials();
-            }
-            else
-            {
-                staticModelPanel.ReloadFromDisk();
-            }
+            staticModelPanel.ApplyModelReload(assetIds, _editorRuntime.AssetContentManager);
         }
 
         foreach (var animationClipPreviewPanel in _animationClipPreviewPanels.Values)
         {
-            animationClipPreviewPanel.ReloadModel();
+            animationClipPreviewPanel.ReloadModel(assetIds);
         }
 
         foreach (var assetPreviewPanel in _assetPreviewPanels.Values)
         {
-            assetPreviewPanel.ReloadModel();
+            assetPreviewPanel.ReloadModel(assetIds);
         }
     }
 

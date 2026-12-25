@@ -17,7 +17,8 @@ A reimport writes new files for a model that the open worlds and documents alrea
 - A component that cannot take its new model is left without one and the error is logged; the others are reloaded. A bone constraint on a joint the new skeleton lacks is disabled.
 - After a texture or a material changed, the models that were not replaced resolve their materials again. The holds of the old compiled materials are given back at the next `CollectUnreferenced`, so that a holder the reload did not reach draws an old texture rather than a freed one until then.
 - An evicted instance is freed once nobody holds it. A replaced static model then releases its vertex and index buffers.
-- The open editor documents that hold their own copy read it again, except a static model document with unsaved changes.
+- The open editor documents that depend on a reloaded file read it again. A static model document with unsaved changes (history included) keeps its copy and only resolves its materials again, as do the documents that do not depend on the files.
+- The reload is not called during Play: the sleeping edit world is not reloaded and would keep materials whose old textures are freed.
 
 ## Consequences
 

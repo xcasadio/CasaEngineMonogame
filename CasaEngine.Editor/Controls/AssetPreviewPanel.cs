@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Inspector;
 using CasaEngine.Editor.Runtime;
@@ -847,10 +848,14 @@ internal sealed class AssetPreviewPanel : IDisposable
         return content;
     }
 
-    /// <summary>Reads the previewed model file again (ADR-0515). The old model stays shown when the file cannot be read.</summary>
-    public void ReloadModel()
+    /// <summary>
+    /// Reads the previewed model file again when it is one of <paramref name="assetIds"/> (ADR-0515). The old model stays
+    /// shown when the file cannot be read.
+    /// </summary>
+    public void ReloadModel(IReadOnlyCollection<Guid> assetIds)
     {
-        if (_model == null || _modelViewport == null)
+        if (_model == null || _modelViewport == null
+            || !assetIds.Contains(OpenAssetFile.CatalogIdOf(Path.GetRelativePath(EngineEnvironment.ProjectPath, _info.FullPath))))
         {
             return;
         }
