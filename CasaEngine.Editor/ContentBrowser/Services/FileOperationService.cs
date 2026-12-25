@@ -203,7 +203,8 @@ public sealed class FileOperationService : IDisposable
         }
 
         var createdPaths = BuildCopyDestinationPaths(normalizedPaths, targetDirectoryPath);
-        if (!TryApplyCopies(normalizedPaths, createdPaths))
+        using var created = EditorCreatedPaths.Record();
+        if (!TryApplyCopies(normalizedPaths, createdPaths, created))
         {
             return false;
         }
@@ -215,8 +216,15 @@ public sealed class FileOperationService : IDisposable
         }
         catch (Exception ex)
         {
-            var stuck = DiscardCreated(createdPaths, addedAssetEntries);
-            ReportError(DescribeRollback("Cannot copy: the asset catalog, AssetInfos.json, cannot be updated.", stuck), ex);
+            var stuck = new List<string>();
+            var modified = new List<string>();
+            RemoveAddedEntries(addedAssetEntries);
+            using (SuspendWatcherNotifications())
+            {
+                RemoveCreated(created, stuck, modified);
+            }
+
+            ReportError(DescribeRollback("Cannot copy: the asset catalog, AssetInfos.json, cannot be updated.", stuck, modified), ex);
             RefreshRootModel();
             return false;
         }
@@ -509,13 +517,7 @@ public sealed class FileOperationService : IDisposable
                 DiscardImported(created, snapshotBefore, targetDirectory.FullPath, stuck, modified);
             }
 
-            string message = DescribeRollback($"Cannot import into '{targetDirectory.Name}'.", stuck);
-            if (modified.Count > 0)
-            {
-                message += $"\nThese files were changed during the import, they are kept:\n{string.Join("\n", modified)}";
-            }
-
-            ReportError(message, ex);
+            ReportError(DescribeRollback($"Cannot import into '{targetDirectory.Name}'.", stuck, modified), ex);
             RefreshRootModel();
             return false;
         }
@@ -1298,6 +1300,14 @@ public sealed class FileOperationService : IDisposable
     private static string DescribeRollback(string message, List<string> stuck)
         => stuck.Count == 0 ? message : $"{message}\nThese items could not be put back:\n{string.Join("\n", stuck)}";
 
+    private static string DescribeRollback(string message, List<string> stuck, List<string> modified)
+    {
+        string described = DescribeRollback(message, stuck);
+        return modified.Count == 0
+            ? described
+            : $"{described}\nThese files were changed after they were written, they are kept:\n{string.Join("\n", modified)}";
+    }
+
     private static List<string> GetTopLevelExistingPaths(IReadOnlyList<string> sourcePaths)
     {
         var normalizedPaths = new List<string>();
@@ -1456,27 +1466,23 @@ public sealed class FileOperationService : IDisposable
         return stuck;
     }
 
-    private bool TryApplyCopies(IReadOnlyList<string> sourcePaths, IReadOnlyList<string> destinationPaths)
+    private bool TryApplyCopies(IReadOnlyList<string> sourcePaths, IReadOnlyList<string> destinationPaths,
+        EditorCreatedPaths created)
     {
-        var created = new List<string>(sourcePaths.Count);
         using (SuspendWatcherNotifications())
         {
             for (int i = 0; i < sourcePaths.Count; i++)
             {
                 try
                 {
-                    // Only what this operation creates may be removed, the interrupted copy included.
-                    if (!PathExists(destinationPaths[i]))
-                    {
-                        created.Add(destinationPaths[i]);
-                    }
-
                     CopyPathExact(sourcePaths[i], destinationPaths[i], Directory.Exists(sourcePaths[i]));
                 }
                 catch (Exception ex)
                 {
-                    var stuck = RemoveCopies(created);
-                    ReportError(DescribeRollback($"Cannot copy '{sourcePaths[i]}'.", stuck), ex);
+                    var stuck = new List<string>();
+                    var modified = new List<string>();
+                    RemoveCreated(created, stuck, modified);
+                    ReportError(DescribeRollback($"Cannot copy '{sourcePaths[i]}'.", stuck, modified), ex);
                     if (stuck.Count > 0)
                     {
                         RefreshRootModel();
@@ -1488,47 +1494,6 @@ public sealed class FileOperationService : IDisposable
         }
 
         return true;
-    }
-
-    private static List<string> RemoveCopies(List<string> created)
-    {
-        var stuck = new List<string>();
-        for (int i = created.Count - 1; i >= 0; i--)
-        {
-            try
-            {
-                // A copy keeps the read-only attribute of its source and could not be deleted: it is lifted on the copy only.
-                if (Directory.Exists(created[i]))
-                {
-                    foreach (string file in Directory.GetFiles(created[i], "*", SearchOption.AllDirectories))
-                    {
-                        ClearReadOnly(file);
-                    }
-
-                    Directory.Delete(created[i], recursive: true);
-                }
-                else if (File.Exists(created[i]))
-                {
-                    ClearReadOnly(created[i]);
-                    File.Delete(created[i]);
-                }
-            }
-            catch (Exception ex)
-            {
-                stuck.Add($"The copy '{created[i]}' stays: {ex.Message}");
-            }
-        }
-
-        return stuck;
-    }
-
-    private static void ClearReadOnly(string filePath)
-    {
-        var attributes = File.GetAttributes(filePath);
-        if ((attributes & FileAttributes.ReadOnly) != 0)
-        {
-            File.SetAttributes(filePath, attributes & ~FileAttributes.ReadOnly);
-        }
     }
 
     private static void MovePathExact(string sourcePath, string destinationPath, bool isDirectory)
@@ -1562,7 +1527,7 @@ public sealed class FileOperationService : IDisposable
             return;
         }
 
-        File.Copy(sourcePath, destinationPath);
+        EditorCreatedPaths.Write(destinationPath, () => File.Copy(sourcePath, destinationPath));
     }
 
     private void DiscardImported(EditorCreatedPaths created, DirectorySnapshot snapshotBefore, string directoryPath,
@@ -1656,16 +1621,6 @@ public sealed class FileOperationService : IDisposable
         for (int i = 0; i < addedAssetEntries.Count; i++)
         {
             EditorAssetCatalogService.TryRemoveEntry(addedAssetEntries[i].Id, out _);
-        }
-    }
-
-    // Takes back the files and the catalog entries an operation created before it failed.
-    private List<string> DiscardCreated(IReadOnlyList<string> createdPaths, IReadOnlyList<AssetInfo> addedAssetEntries)
-    {
-        RemoveAddedEntries(addedAssetEntries);
-        using (SuspendWatcherNotifications())
-        {
-            return RemoveCopies(new List<string>(createdPaths));
         }
     }
 

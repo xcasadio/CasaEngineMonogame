@@ -1364,6 +1364,43 @@ public sealed class FileOperationServiceTests : IDisposable
         });
     }
 
+    [Fact]
+    public void ARolledBackCopy_KeepsWhatTheAuthorPutInTheCopiedFolderMeanwhile()
+    {
+        WithHeroInTheCatalog((_, _) =>
+        {
+            string pack = CreateItem("pack", isDirectory: true, "one");
+            string folder = Path.Combine(_rootPath, "Target");
+            Directory.CreateDirectory(folder);
+            string outside = CreateItem("moved.txt", isDirectory: false, "mine");
+            string moved = Path.Combine(folder, "pack", "moved.txt");
+            _service.SetRoot(FileSystemScanner.ScanDirectory(_rootPath));
+            void OnAssetAdded(object? sender, AssetInfo info)
+            {
+                if (File.Exists(outside))
+                {
+                    File.Move(outside, moved);
+                }
+            }
+
+            EditorAssetCatalogService.AssetAdded += OnAssetAdded;
+            try
+            {
+                using (HoldTheCatalog())
+                {
+                    Assert.False(_service.TryCopyOperation(new[] { pack }, folder, out _));
+                }
+            }
+            finally
+            {
+                EditorAssetCatalogService.AssetAdded -= OnAssetAdded;
+            }
+
+            Assert.Equal("mine", File.ReadAllText(moved));
+            Assert.Equal(new[] { moved }, Directory.GetFiles(folder, "*", SearchOption.AllDirectories));
+        });
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
