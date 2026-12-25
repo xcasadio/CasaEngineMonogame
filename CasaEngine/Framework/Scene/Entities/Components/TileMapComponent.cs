@@ -1254,7 +1254,8 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
         _tileSetTexture = _tileSetTextures[0];
     }
 
-    private bool TryGetTileData(TileMapLayerData layerData, int tileIndex, out TileData tileData)
+    // The tile data of a cell, read from the tileset the cell names. Shared with TileCollisionManager.
+    internal bool TryGetTileData(TileMapLayerData layerData, int tileIndex, out TileData tileData)
     {
         var tileId = layerData.tiles[tileIndex];
         if (tileId == TileMapData.EmptyTileId)

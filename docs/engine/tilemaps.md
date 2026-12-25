@@ -1,7 +1,7 @@
 # Tile maps
 
 > **Status:** Implemented
-> **Verified against:** `3488c77ec`; the collision bodies of breakable tiles against `6f76fd28f`
+> **Verified against:** `3488c77ec`; the collision bodies of breakable tiles against `6f76fd28f`; the tileset of a breakable tile against `78332cc40` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** Entry point of the tile map system for game makers: the `.tileMap` and `.tileset` assets, layers, static, animated and auto tiles, flip flags, collisions of tiles and the `TileCollisionManager`, the `TileMapComponent` (changing tiles at run time, sorted overlay), the offscreen `TileMapSurfaceComponent`, the data produced by the Tiled import, and the limits found by the review.
 > **Code:** `CasaEngine/Framework/Assets/TileMap/`, `CasaEngine/Framework/Scene/Entities/Components/TileMapComponent.cs`, `CasaEngine/Framework/Rendering/TileMapSurfaceComponent.cs`, `CasaEngine/Framework/Rendering/Depth/RenderPassDepthOffset.cs`, `CasaEngine.EditorServices/Tiled/TiledMapImporter.cs`, `CasaEngine.EditorServices/EditorAssetImportService.cs`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs`
@@ -158,7 +158,7 @@ if (tileData?.IsBreakable == true)
 }
 ```
 
-`GetTileData()` answers `null` when the manager is detached (its body was removed) or the cell is empty.
+`GetTileData()` answers the data of the tile in the tileset of its cell, and `null` when the manager is detached (its body was removed), the cell is empty or that tileset does not know the id.
 
 Change tiles by code: `component.SetTile(layer, x, y, tileId)`, `SetTileReference(layer, x, y, new TileMapTileReference(tileSetIndex, tileId))`, `SetTileFlags(layer, x, y, flags)`, `RemoveTile(layer, x, y)`, and the readers `GetTileId`, `GetTileReference`, `GetTileFlags`. These signatures are from `TileMapComponent.cs`; no example of them was compiled for this page (they are exercised by `CasaEngine.Tests/TileMap/`). Any change, of tile or of flags, bumps `TileRevision` and marks the affected chunks; a change of tile also refreshes the neighbouring auto tiles and rebuilds the collision of the chunk, and a call that changes nothing returns without doing anything. The map must be initialised first, otherwise `InvalidOperationException`.
 
@@ -211,7 +211,6 @@ Defects of [the review](../audits/retrodoc-review-tilemaps.md) that touch the be
 
 - **Breakable cells cost one body each.** A cell with `is_breakable` and a collision has its own body, and its `TileCollisionManager` reads and removes that cell; a hit that touches several cells can remove several of them, one per physics step: removing a cell rebuilds the collision chunk and ends the other contacts, so a hit that lasts a single step removes one. A map with many breakable cells therefore has as many static bodies (RPGDemo has 58 in `map_1_1.tileMap`).
 - **D1, merged walls**: a rectangle made of several merged cells (none of them breakable) has one `TileCollisionManager`, created for its top-left cell. `GetTileData` reads that cell and `RemoveTile` removes it, whichever cell was touched.
-- **D2** (blocking): `TileCollisionManager.GetTileData` looks the tile id up in the first tileset only (`TileMapComponent.TileSetData`). On a cell whose tile source is 1 or more it answers the data of another tile, or `null`.
 - **D3** (blocking): an auto tile in a layer that uses dynamic sort (`depth.sortMode` or `depth.ySort`) makes `DrawDynamicSortedLayerTiles` call `AutoTile.GetCurrentSourceRectangle`, which throws `NotSupportedException`, at every draw. The sorted overlay refuses auto tiles when the tile is added; dynamic sort layers do not.
 - **D4**: the Tiled importer writes `z_offset = layer index * 0.1`, so the eleventh layer has 1.0, the step between two render passes (`RenderPassDepthOffset`). [ADR-0241](../decisions/0241-backfill-tilemap-depth-settings.md) (status Proposed) expects content `zOffset` below 1.
 - **D5**: the children of a `TileMapComponent` are updated but not drawn. Question left open by the review: no spec says whether a map should draw them.

@@ -1,7 +1,7 @@
 # Tile maps architecture
 
 > **Status:** Implemented
-> **Verified against:** `3488c77ec`; the collision bodies of breakable tiles against `6f76fd28f`
+> **Verified against:** `3488c77ec`; the collision bodies of breakable tiles against `6f76fd28f`; the tileset of a breakable tile against `78332cc40` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How a `.tileMap` asset becomes pixels and bodies: the data classes, the runtime tile objects, the chunked draw paths, the order of the layers, the collision chunks and their merged rectangles, the offscreen surface, the Tiled import and the asset JSON, with the defects the review found.
 > **Code:** `CasaEngine/Framework/Assets/TileMap/`, `CasaEngine/Framework/Scene/Entities/Components/TileMapComponent.cs`, `CasaEngine/Framework/Rendering/TileMapSurfaceComponent.cs`, `CasaEngine/Framework/Rendering/Depth/RenderPassDepthOffset.cs`, `CasaEngine/Framework/Assets/AssetLoaderRegistry.cs`, `CasaEngine.EditorServices/Tiled/TiledMapImporter.cs`, `CasaEngine.EditorServices/EditorAssetImportService.cs`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`, `CasaEngine.Editor/Controls/TileMapEditorPanel.cs`, `TileMapHierarchyPanel.cs`, `TileMapInspectorPanel.cs`
@@ -139,7 +139,7 @@ flowchart TD
 5. Collision: `RebuildCollisionChunkForType` runs for `Blocked` then `NoContactResponse`. A cell of that type whose `CollisionShape.Shape` is a `ShapeRectangle` gets its own body (`CreateCollisionObject(layer, x, y, Collision2d, type)`, placed at the tile origin plus the volume's `LocalPosition`; a rectangle of zero size gives no body). A breakable cell without a rectangle volume also gets its own body, of one cell, so that its manager knows the cell. Every other cell of that type, including a cell with a non-rectangle shape (D7) or none, sets a flag in the chunk's solid grid. `TileMapCollisionChunk.BuildMergedTileRectangles` then merges the flags greedily (widest run along the row, then extended downward while whole rows are solid) into rectangles, one body each (`CreateCollisionObject(layer, Rectangle, type)`). A body is a `Box`, static, friction 0; a `NoContactResponse` body uses `PhysicsType.Static` and `CollisionProfileNames.Trigger`; both are registered with the physics world with a `TileCollisionManager` as collider.
 6. Collision profile: D8, the profile name of a tile's `Collision2d` is not read by `TileMapComponent`. Its rotation turns the body of a rectangle volume around its centre, reversed by a single flip ([ADR-0443](../decisions/0443-a-rectangle-collision-volume-turns-around-its-centre.md)).
 7. The `TileCollisionManager` of a merged rectangle is created with the rectangle's top-left cell (`tileBounds.X`, `tileBounds.Y`); its `RemoveTile` and `GetTileData` index that cell only. This is why breakable cells are not merged.
-8. D2: `GetTileData` calls `_tileMapComponent.TileSetData.TryGetTileData`, where `TileSetData` is set only for tileset index 0 (`LoadTileSets`), and ignores `tileSources`. The component's own resolver, `TryGetTileData(layerData, tileIndex, out)`, uses the cell's source.
+8. `GetTileData` uses the component's resolver, `TryGetTileData(layerData, tileIndex, out)`, so the tile is read in the tileset of its cell (`tileSources`).
 9. Import: see Asset pipeline.
 
 ## Memory and ownership
