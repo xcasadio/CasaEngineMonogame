@@ -1,0 +1,138 @@
+using System.Text.Json;
+using CasaEngine.Editor.Remote.Protocol;
+using CasaEngine.Framework.Application;
+using CasaEngine.Remote;
+using CasaEngine.Tests.Application;
+using Xunit;
+
+namespace CasaEngine.Tests.Remote;
+
+/// <summary>The remote access of a game run alone, opened by the environment (ADR-0504).</summary>
+[Collection(ProjectEnvironmentCollection.Name)]
+public sealed class GameRemoteHostTests : IDisposable
+{
+    private readonly string _directory = Path.Combine(Path.GetTempPath(), "casa-remote-game-" + Guid.NewGuid().ToString("N"));
+    private readonly HeadlessGameRig _rig = new(GameplayExecutionPolicies.Runtime);
+    private readonly CasaEngineGame _game;
+
+    public GameRemoteHostTests()
+    {
+        _game = _rig.Game;
+        _rig.Manager.SetWorldToLoad(HeadlessGameRig.NewWorld("First", "Camera"));
+        _rig.UpdateWorld();
+        _rig.Update();
+    }
+
+    public void Dispose()
+    {
+        _game.DebugTools.IsEnabled = false;
+        if (Directory.Exists(_directory))
+        {
+            Directory.Delete(_directory, recursive: true);
+        }
+    }
+
+    private GameRemoteHost? Open(string? variable)
+        => GameRemoteHost.OpenIfAsked(
+            _game,
+            @"C:\game\Game.json",
+            name => name == GameRemoteHost.EnvironmentVariable ? variable : null,
+            _directory,
+            refuseWhenElevated: false);
+
+    private static RemoteCall Enqueue(GameRemoteHost host, string method, object? parameters = null)
+    {
+        var call = new RemoteCall(new RemoteRequest
+        {
+            Id = 1,
+            Method = method,
+            Params = parameters == null ? null : RemoteMessageCodec.ToElement(parameters),
+        });
+        host.Access.Dispatcher.Enqueue(call);
+        return call;
+    }
+
+    private static JsonElement Result(RemoteCall call)
+    {
+        Assert.True(call.IsCompleted);
+        var response = call.Completion.Result;
+        Assert.Null(response.Error);
+        return response.Result!.Value;
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("0")]
+    public void WithoutTheVariable_NothingIsOpened(string? variable)
+    {
+        Assert.Null(Open(variable));
+
+        Assert.False(_game.DebugTools.IsEnabled);
+        Assert.Null(_game.PumpRemoteAccess);
+        Assert.Empty(RemoteDiscovery.ReadAll(_directory));
+    }
+
+    [Fact]
+    public void WithTheVariable_TheToolsAreOn_AndTheGameIsDiscoveredAsAGame()
+    {
+        using var host = Open("1")!;
+
+        Assert.True(_game.DebugTools.IsEnabled);
+        var record = Assert.Single(RemoteDiscovery.ReadAll(_directory));
+        Assert.Equal(RemoteDiscovery.GameKind, record.Kind);
+        Assert.StartsWith(RemoteDiscovery.GamePipeNamePrefix, record.PipeName);
+        Assert.Equal(@"C:\game\Game.json", record.ProjectPath);
+    }
+
+    [Fact]
+    public void DebugCommands_AreServedByTheUpdate_RunningAndPaused()
+    {
+        using var host = Open("1")!;
+
+        var list = Enqueue(host, "debug.list");
+        Assert.False(list.IsCompleted);
+        _rig.Update();
+        Assert.NotEmpty(Result(list).GetProperty("tools").EnumerateArray());
+
+        var pause = Enqueue(host, "debug.set", new { tool = "time.pause", value = true });
+        _rig.Update();
+        Assert.True(Result(pause).GetProperty("value").GetBoolean());
+        Assert.True(_game.SimulationClock.IsPaused);
+
+        var get = Enqueue(host, "debug.get", new { tool = "time.pause" });
+        _rig.Update();
+        Assert.True(Result(get).GetProperty("value").GetBoolean());
+    }
+
+    [Fact]
+    public void ThreeSteps_AreAnsweredAfterTheThird_WithItsFrame()
+    {
+        using var host = Open("1")!;
+        var pause = Enqueue(host, "debug.set", new { tool = "time.pause", value = true });
+        _rig.Update();
+        Result(pause);
+        long before = _game.GameManager.LastFrameTime.FrameIndex;
+
+        var step = Enqueue(host, "debug.run", new { tool = "time.step", count = 3 });
+        for (int i = 0; i < 3; i++)
+        {
+            _rig.Update();
+            Assert.False(step.IsCompleted);
+        }
+
+        _rig.Update();
+
+        Assert.Equal(before + 3, Result(step).GetProperty("frame").GetInt64());
+    }
+
+    [Fact]
+    public void Closing_RemovesTheDiscoveryRecord_AndLeavesTheGameAlone()
+    {
+        var host = Open("1")!;
+
+        host.Dispose();
+
+        Assert.Empty(RemoteDiscovery.ReadAll(_directory));
+        Assert.Null(_game.PumpRemoteAccess);
+    }
+}

@@ -14,6 +14,12 @@ public partial class CasaEngineGame
     /// <summary>The debug tools of this game. Those a game adds during a session leave with it.</summary>
     public DebugToolRegistry DebugTools => _debugTools ??= CreateDebugTools();
 
+    /// <summary>
+    /// The remote access of a game run alone (ADR-0504), pumped at the start of each update, paused or not, so that a
+    /// command still runs while nothing is simulated. Null while the access is off.
+    /// </summary>
+    internal Action PumpRemoteAccess { get; set; }
+
     /// <summary>What the debug tools take from the game this frame; the input component and the view interfaces read it.</summary>
     internal DebugInputCapture DebugInputCapture { get; set; }
 
@@ -109,6 +115,9 @@ public partial class CasaEngineGame
         }
 #endif
     }
+
+    [Conditional("CASAENGINE_DEBUG_TOOLS")]
+    private void RunRemoteCommands() => PumpRemoteAccess?.Invoke();
 
     [Conditional("CASAENGINE_DEBUG_TOOLS")]
     private void BeginRecordedUpdate()

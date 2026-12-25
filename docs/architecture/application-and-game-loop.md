@@ -1,10 +1,10 @@
 # Application and game loop architecture
 
 > **Status:** Implemented
-> **Verified against:** `1e22b3597`; a world given after a name against `7ce579df5` + this change; draw errors, an unknown world name and the lists of the loops against `e249e3dc2` + this change
+> **Verified against:** `1e22b3597`; a world given after a name against `7ce579df5` + this change; draw errors, an unknown world name and the lists of the loops against `e249e3dc2` + this change; the remote access of the launcher against `ff657028c` + this change
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How `CasaEngineGame` and `GameManager` build and run a game: the projects that hold them, who owns what, the start sequence, the order of update and draw, the deferred world change, the execution policy, the load-time discard, the loading of the gameplay assembly, the journal, and the defects the review found.
-> **Code:** `CasaEngine/Framework/Application/` (root: `CasaEngineGame.cs`, `GameManager.cs`, `ComponentOrder.cs`, `GameplayExecutionPolicy.cs`, `EngineRuntimeContext.cs`, `GameSettings.cs`, `LoadTimeDiscard.cs`, `DefaultRuntimeViewBootstrapper.cs`, `IRuntimeViewBootstrapper.cs`, `ActiveCameraSearch.cs`, `VirtualResolutionRuntime.cs`, `WorldVirtualResolutionState.cs`, `DisplaySettings.cs`, `DisplaySettingsPersistence.cs`, `GraphicsSettings.cs`, `ScreenGameServices.cs`, `GameExtension.cs`, `*HotReloadMetrics.cs`), `CasaEngine/Framework/Application/Components/Physics/`, `CasaEngine/Framework/Application/Components/AudioSystemComponent.cs`, `CasaEngine/Framework/Configuration/`, `CasaEngine/Engine/Environment/EngineEnvironment.cs`, `CasaEngine/Engine/Plugins/`, `CasaEngine/Core/Logging/`, `CasaEngine.Launcher/Program.cs`, `CasaEngine.Editor/Runtime/HostedEditorGameAdapter.cs`
+> **Code:** `CasaEngine/Framework/Application/` (root: `CasaEngineGame.cs`, `GameManager.cs`, `ComponentOrder.cs`, `GameplayExecutionPolicy.cs`, `EngineRuntimeContext.cs`, `GameSettings.cs`, `LoadTimeDiscard.cs`, `DefaultRuntimeViewBootstrapper.cs`, `IRuntimeViewBootstrapper.cs`, `ActiveCameraSearch.cs`, `VirtualResolutionRuntime.cs`, `WorldVirtualResolutionState.cs`, `DisplaySettings.cs`, `DisplaySettingsPersistence.cs`, `GraphicsSettings.cs`, `ScreenGameServices.cs`, `GameExtension.cs`, `*HotReloadMetrics.cs`), `CasaEngine/Framework/Application/Components/Physics/`, `CasaEngine/Framework/Application/Components/AudioSystemComponent.cs`, `CasaEngine/Framework/Configuration/`, `CasaEngine/Engine/Environment/EngineEnvironment.cs`, `CasaEngine/Engine/Plugins/`, `CasaEngine/Core/Logging/`, `CasaEngine.Launcher/Program.cs`, `CasaEngine.Remote/GameRemoteHost.cs`, `CasaEngine.Editor/Runtime/HostedEditorGameAdapter.cs`
 
 This document describes system S01 of the retrodocumentation audit as the code stands. The usage side is in the engine guide [application-and-game-loop.md](../engine/application-and-game-loop.md). The defects quoted (D, X and C numbers) come from the review [retrodoc-review-application-and-game-loop.md](../audits/retrodoc-review-application-and-game-loop.md); each was read again in the code for this document, and nothing is corrected by it. What concerns the game instance and the host was written against `53b16b1e5`; the rest was not read again then. No OpenSpec spec covers this system.
 
@@ -15,7 +15,7 @@ Out of scope, only named where they meet the loop: the draw components of `Appli
 | Project | Role for this system | In which solution |
 |---|---|---|
 | `CasaEngine/CasaEngine.csproj` | Everything in the Code line except the launcher and the editor adapter. A library (`net9.0-windows`, see `Directory.Build.props`) that references MonoGame DesktopGL, BepuPhysics, Newtonsoft.Json and the MGUI projects. | both `CasaEngine.MonoGame.sln` and `CasaEngine.Editor.MonoGame.sln` |
-| `CasaEngine.Launcher/CasaEngine.Launcher.csproj` | `Program.Main`: adds the loggers, sets the project folder, creates the game, runs it. | `CasaEngine.MonoGame.sln` |
+| `CasaEngine.Launcher/CasaEngine.Launcher.csproj` | `Program.Main`: adds the loggers, sets the project folder, creates the game, opens the remote access when `CASAENGINE_DEBUG_REMOTE` is 1 (only in a build with the debug tools, which is when it references `CasaEngine.Remote`), runs it. | `CasaEngine.MonoGame.sln` |
 | `CasaEngine.Demos/` | `DemosGame` derives from `CasaEngineGame`. | `CasaEngine.MonoGame.sln` |
 | `Projects/SandBoxGame/SandBoxGame.csproj` | A game class derived from `CasaEngineGame`. | `CasaEngine.MonoGame.sln` |
 | `CasaEngine.Editor/` | `HostedEditorGameAdapter` derives from `CasaEngineGame` and exposes `InitializeHost`, `LoadContentHost`, `UpdateHost` and `DrawHost`. | `CasaEngine.Editor.MonoGame.sln` |
@@ -190,7 +190,8 @@ Which component takes which value (set in each constructor):
 
 ```mermaid
 flowchart TD
-    A["LoadTimeDiscard.UpdateStarting"] --> B["Window input capture"]
+    R["Remote commands, when the launcher opened the access"] --> A["LoadTimeDiscard.UpdateStarting"]
+    A --> B["Window input capture"]
     B --> K["SimulationClock.BeginFrame"]
     K --> C["PreviewUpdate"]
     C --> D["UI runtime of every view"]

@@ -64,7 +64,7 @@ Seen in the editor (copy of `Projects/SpriteDrawOrderSample`; the verb was then 
 
 ### MCP server
 
-`.mcp.json` (Claude Code) and `.vscode/mcp.json` (Copilot) declare `casa-editor` on the built executable `Tools/CasaEngine.Editor.Mcp/bin/Debug/net9.0/casa-editor-mcp.exe`: build `CasaEngine.Editor.MonoGame.sln` first. Each editor command except `editor.hello` and `commands.list` is one MCP tool (64 tools; `entity.create` becomes `entity_create`), with `readOnlyHint` and `destructiveHint`, so a client can allow the read tools and keep asking for the others. Captures come back as images.
+`.mcp.json` (Claude Code) and `.vscode/mcp.json` (Copilot) declare `casa-editor` on the built executable `Tools/CasaEngine.Editor.Mcp/bin/Debug/net9.0/casa-editor-mcp.exe`: build `CasaEngine.Editor.MonoGame.sln` first. They also declare `casa-game`, the same executable with `--target game`, for a game run alone that serves its debug tools ([../engine/debug-tools.md](../engine/debug-tools.md#drive-a-game-from-outside)). Each editor command except `editor.hello` and `commands.list` is one MCP tool (64 tools; `entity.create` becomes `entity_create`), with `readOnlyHint` and `destructiveHint`, so a client can allow the read tools and keep asking for the others. Captures come back as images.
 
 Without a serving editor the server lists a single tool, `editor_connection`, that says how to start one; the tool list is refreshed every 5 seconds and the client is told when it changes. `casa-editor-mcp --pid <id>` targets one editor; otherwise the only one, or the most recently started, chosen again at every call (D10: a second editor started during the session receives the following calls). Any other argument ends with exit code 2.
 

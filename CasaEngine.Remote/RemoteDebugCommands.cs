@@ -59,7 +59,7 @@ internal static class RemoteDebugCommands
 
         registry.Register(new RemoteCommand(
             "debug.set",
-            "Sets a debug tool: true or false for a toggle, a number, the name of an option for a choice, [x, y, z] for a vector. What it changes is given back when play mode stops.",
+            "Sets a debug tool: true or false for a toggle, a number, the name of an option for a choice, [x, y, z] for a vector. What it changes is given back when play mode or the game stops.",
             SetSchema,
             readOnly: false,
             destructive: false,

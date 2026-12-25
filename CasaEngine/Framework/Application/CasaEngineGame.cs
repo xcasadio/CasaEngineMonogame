@@ -976,6 +976,8 @@ public partial class CasaEngineGame : Game, IObservableUpdate
     {
         long updateStartTimestamp = Stopwatch.GetTimestamp();
 
+        // Before the frame is recorded and before the clock decides what it simulates: a step asked now runs in it.
+        RunRemoteCommands();
         BeginRecordedUpdate();
 
         try

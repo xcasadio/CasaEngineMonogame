@@ -226,7 +226,7 @@ internal sealed class RemoteAccess : IDisposable
 
         Registry.Register(new RemoteCommand(
             RemoteProtocol.ListCommandsMethod,
-            "Lists the editor commands with their argument schemas.",
+            "Lists the commands with their argument schemas.",
             null,
             readOnly: true,
             destructive: false,

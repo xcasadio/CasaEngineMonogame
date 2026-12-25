@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Publishes CasaEngine.Launcher without the debug tools (CasaEngineDebugTools=false), then proves it (ADR-0485):
 #   1. FreeCamera, DebugToolsMenu, BuiltInDebugTools, UIInspector and ErrorPause are types of an ordinary CasaEngine.dll and not of the published one;
-#   2. the published launcher, started on a sample project with CASAENGINE_DEBUG_TOOLS=1, logs that it has no tools.
+#   2. the publication holds no DLL of the remote access (ADR-0504);
+#   3. the published launcher, started on a sample project with CASAENGINE_DEBUG_TOOLS=1 and CASAENGINE_DEBUG_REMOTE=1, logs
+#      that it has no tools and opens no pipe.
 # Usage: Tools/publish-launcher.sh <output-folder> [dotnet publish arguments...]
-#        Tools/publish-launcher.sh --check <published-folder>      (only proof 1, on an existing publication)
+#        Tools/publish-launcher.sh --check <published-folder>      (only proofs 1 and 2, on an existing publication)
 # The output folder must not exist or be empty. Everything else goes to <folder>.work, removed on exit: a build without the
 # tools must not leave its CasaEngine.dll in the bin folders of the repository.
 # The launched game opens a window for about 30 seconds. PROJECT=<folder of Projects/> changes the sample (VideoSample).
@@ -11,6 +13,7 @@ set -uo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 PROJECT="${PROJECT:-VideoSample}"
 WARNING="This build of CasaEngine has no debug tools"
+REMOTE_DLLS="CasaEngine.Remote.dll CasaEngine.Editor.Remote.Protocol.dll"
 TOOL_TYPES="FreeCamera DebugToolsMenu BuiltInDebugTools UIInspector ErrorPause MeasurementTools FrameRecorder MeasurementPeriod DebugOutputFolder GpuFrameTimer GlGpuQueries"
 
 fail() {
@@ -77,16 +80,21 @@ ordinary="$(tool_types_of "$WORK/ordinary/CasaEngine.dll")" || fail "cannot read
 published="$(tool_types_of "$OUT/CasaEngine.dll")" || fail "cannot read the published CasaEngine.dll"
 [ -z "$published" ] || fail "the published CasaEngine.dll still holds: $published"
 echo "publish-launcher: the tool types are in the ordinary build and not in the published one"
+for dll in $REMOTE_DLLS; do
+  [ ! -e "$OUT/$dll" ] || fail "the publication holds $dll"
+done
+echo "publish-launcher: the publication holds no remote access DLL"
 [ "$check_only" = 0 ] || exit 0
 
 # The game runs on a copy of the sample, from a folder of its own, where it writes log.txt.
 cp -r "$REPO/Projects/$PROJECT" "$WORK/sample" || fail "cannot copy Projects/$PROJECT"
 mkdir -p "$WORK/run"
-(cd "$WORK/run" && CASAENGINE_DEBUG_TOOLS=1 timeout 30 "$OUT/CasaEngine.Launcher.exe" "$(win "$WORK/sample/$PROJECT.json")")
+(cd "$WORK/run" && CASAENGINE_DEBUG_TOOLS=1 CASAENGINE_DEBUG_REMOTE=1 timeout 30 "$OUT/CasaEngine.Launcher.exe" "$(win "$WORK/sample/$PROJECT.json")")
 code=$?
 # 124: the game was still running when the time was up. 0: it left by itself.
 [ "$code" = 124 ] || [ "$code" = 0 ] || fail "the published game exited with code $code"
 grep -q "$WARNING" "$WORK/run/log.txt" || fail "no warning about the missing tools in the log of the published game"
+! grep -q "Remote control started" "$WORK/run/log.txt" || fail "the published game opened a remote pipe"
 if grep -q "\[Error\]" "$WORK/run/log.txt"; then
   grep "\[Error\]" "$WORK/run/log.txt" | head -20 >&2
   fail "the log of the published game holds errors"

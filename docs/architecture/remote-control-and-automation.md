@@ -4,7 +4,7 @@
 > **Verified against:** `04df783fe`; the exit code against `93f59cb71` with the change that remembers each failed step
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** How the editor serves typed commands on a local named pipe, how a command reaches the game thread, how the `casa-editor` command line and the `casa-editor-mcp` MCP server find and call an editor, and how the start-up automation options run inside the editor and set its exit code.
-> **Code:** `CasaEngine.Remote/` (`RemoteAccess`, `RemoteServer`, `RemoteDispatcher`, `RemoteCommandRegistry`, `RemoteCall`, `RemoteDebugCommands`), `CasaEngine.Editor/Remote/` (`EditorRemoteControl`, `EditorRemoteValidation`, `EditorRemoteLogReader`), `CasaEngine.Editor/GameEditor.Remote.cs` (`GameEditorRemoteHost`), `CasaEngine.Editor/EditorAutomationOptions.cs`, `CasaEngine.Editor/EditorAutomationOutcome.cs`, `CasaEngine.Editor/GameEditor.cs` (`RunAutomation`), `Tools/CasaEngine.Editor.Remote.Protocol/`, `Tools/CasaEngine.Editor.Cli/`, `Tools/CasaEngine.Editor.Mcp/`, `Tools/automation-smokes.sh`
+> **Code:** `CasaEngine.Remote/` (`RemoteAccess`, `RemoteServer`, `RemoteDispatcher`, `RemoteCommandRegistry`, `RemoteCall`, `RemoteDebugCommands`, `GameRemoteHost`), `CasaEngine.Editor/Remote/` (`EditorRemoteControl`, `EditorRemoteValidation`, `EditorRemoteLogReader`), `CasaEngine.Editor/GameEditor.Remote.cs` (`GameEditorRemoteHost`), `CasaEngine.Editor/EditorAutomationOptions.cs`, `CasaEngine.Editor/EditorAutomationOutcome.cs`, `CasaEngine.Editor/GameEditor.cs` (`RunAutomation`), `Tools/CasaEngine.Editor.Remote.Protocol/`, `Tools/CasaEngine.Editor.Cli/`, `Tools/CasaEngine.Editor.Mcp/`, `Tools/automation-smokes.sh`
 
 How to use the tools is in [the guide](../editor/editor-remote-control.md): this document describes how they are built. The defects named D1 to D14 below come from [the review](../audits/retrodoc-review-remote-control-and-automation.md); the doubles X1 to X4 and C1, C2 come from the same review.
 
@@ -15,16 +15,16 @@ All five projects are in `CasaEngine.Editor.MonoGame.sln`; `CasaEngine.Remote` i
 | Project | Output | Content |
 |---|---|---|
 | `Tools/CasaEngine.Editor.Remote.Protocol` | library | `RemoteProtocol` (version, limits), `RemoteMessageCodec`, `RemoteLineReader`, `RemoteDiscovery`, `RemoteEditorClient`, the message types of `RemoteMessages.cs`. No reference to the engine. |
-| `CasaEngine.Remote` | library | `RemoteAccess` (registry, dispatcher, pipe server, discovery file), `RemoteCall`, the `debug.*` commands, `IDebugRemoteHost` and `IRemoteCommandGuard`. References `CasaEngine` and the protocol project ([ADR-0504](../decisions/0504-one-remote-server-shared-by-the-editor-and-a-game.md)). |
+| `CasaEngine.Remote` | library | `RemoteAccess` (registry, dispatcher, pipe server, discovery file), `RemoteCall`, the `debug.*` commands, `GameRemoteHost`, `IDebugRemoteHost` and `IRemoteCommandGuard`. References `CasaEngine` and the protocol project ([ADR-0504](../decisions/0504-one-remote-server-shared-by-the-editor-and-a-game.md)). |
 | `Tools/CasaEngine.Editor.Cli` | `casa-editor` (exe) | `CliApp`, `CliArguments`, `CliScript`. References the protocol project only. |
 | `Tools/CasaEngine.Editor.Mcp` | `casa-editor-mcp` (exe) | `EditorConnection`, `EditorToolCatalog`, `EditorToolCatalogState`, `Program`. References the protocol project and the `ModelContextProtocol` package. |
 | `CasaEngine.Editor` | editor | The editor commands (`Remote/`), the host (`GameEditor.Remote.cs`), the automation (`EditorAutomationOptions`, `EditorAutomationOutcome`, the `Automation` methods of `GameEditor`). References `CasaEngine.Remote` and the protocol project. |
 
-`CasaEngine.Tests` references the three `Tools/` projects. `.mcp.json` and `.vscode/mcp.json` declare the MCP server on `Tools/CasaEngine.Editor.Mcp/bin/Debug/net9.0/casa-editor-mcp.exe` with no argument.
+`CasaEngine.Tests` references the three `Tools/` projects. `.mcp.json` and `.vscode/mcp.json` declare the MCP server on `Tools/CasaEngine.Editor.Mcp/bin/Debug/net9.0/casa-editor-mcp.exe` twice: `casa-editor` with no argument, `casa-game` with `--target game`.
 
 ## Runtime and editor boundary
 
-The runtime (`CasaEngine`) references neither the protocol project nor `CasaEngine.Remote`, and no game references them yet: `CasaEngine` only shows its internals to `CasaEngine.Remote`. The commands call `CasaEngine.EditorServices` services and `GameEditor` panels through the `IEditorRemoteHost` interface (`EditorRemoteControl.cs`), implemented by the nested class `GameEditor.GameEditorRemoteHost`. The interface is also what the tests fake.
+The runtime (`CasaEngine`) references neither the protocol project nor `CasaEngine.Remote`, and `CasaEngine` only shows its internals to `CasaEngine.Remote`. `CasaEngine.Launcher` references `CasaEngine.Remote` in a build with the debug tools only: `GameRemoteHost` opens a `RemoteAccess` of kind `game` when `CASAENGINE_DEBUG_REMOTE` is 1, registers the `debug.*` commands, and sets `CasaEngineGame.PumpRemoteAccess`, which the game calls at the start of each update, paused or not. The commands call `CasaEngine.EditorServices` services and `GameEditor` panels through the `IEditorRemoteHost` interface (`EditorRemoteControl.cs`), implemented by the nested class `GameEditor.GameEditorRemoteHost`. The interface is also what the tests fake.
 
 The three `Tools/` projects are separate executables and a library: an agent can run them without the editor assemblies.
 

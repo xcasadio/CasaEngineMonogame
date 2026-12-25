@@ -1,10 +1,10 @@
 # Debug tools
 
 > **Status:** Partial
-> **Verified against:** `6a99fc656`
+> **Verified against:** `6a99fc656`; a game driven from outside against `ff657028c` + this change
 > **Verification:** code, build, tests, demo
-> **Summary:** The debug tool registry of a game: what a tool is, how a game adds its own, and how a build leaves the tools out. Built-in tools for the physics volumes, time, measures and the free camera, and an in-game menu; the same content in a panel of the editor, and remote commands of the editor.
-> **Code:** `CasaEngine/Framework/DebugTools/` (`DebugToolRegistry`, `DebugTool` and its six kinds), `CasaEngine/Framework/Application/CasaEngineGame.DebugTools.cs`, `CasaEngine/Framework/DebugTools/Internal/FreeCamera.cs`, `CasaEngine/Framework/DebugTools/Internal/DebugToolsMenu.cs`, `CasaEngine/Framework/DebugTools/Internal/DebugToolsPanel.cs`, `CasaEngine.Launcher/Program.cs`, `Directory.Build.props`, `Tools/publish-launcher.sh`
+> **Summary:** The debug tool registry of a game: what a tool is, how a game adds its own, and how a build leaves the tools out. Built-in tools for the physics volumes, time, measures and the free camera, and an in-game menu; the same content in a panel of the editor, and remote commands of the editor and of a game run alone.
+> **Code:** `CasaEngine/Framework/DebugTools/` (`DebugToolRegistry`, `DebugTool` and its six kinds), `CasaEngine/Framework/Application/CasaEngineGame.DebugTools.cs`, `CasaEngine/Framework/DebugTools/Internal/FreeCamera.cs`, `CasaEngine/Framework/DebugTools/Internal/DebugToolsMenu.cs`, `CasaEngine/Framework/DebugTools/Internal/DebugToolsPanel.cs`, `CasaEngine.Launcher/Program.cs`, `CasaEngine.Remote/GameRemoteHost.cs`, `Directory.Build.props`, `Tools/publish-launcher.sh`
 
 ## Objective
 
@@ -87,6 +87,7 @@ Not applicable: the registry exists on every `CasaEngineGame`.
 - Turning it off while the game runs ends the effects of the tools of the engine: `errors.pause` is off and its remembered errors are forgotten, `ui.inspect`, `camera.free`, `perf.measure` (and so the curve and a running period) are off, the steps asked for are dropped, and a pause, a speed or physics volumes set through the tools are given back. A pause, a speed or volumes the game set itself stay. Turning the tools on again starts none of them; their settings (`camera.speed`, `perf.hitch_ms`) are kept. Tools a game added are not touched.
 - `DebugTools.MenuKey`: `F10` by default.
 - `CASAENGINE_DEBUG_TOOLS=1`: `CasaEngine.Launcher` turns the tools on. Read by the launcher only.
+- `CASAENGINE_DEBUG_REMOTE=1`: `CasaEngine.Launcher` turns the tools on and serves them on a local pipe ([below](#drive-a-game-from-outside)). Read by the launcher only.
 - MSBuild property `CasaEngineDebugTools`, `true` by default. With `-p:CasaEngineDebugTools=false`, `IsAvailable` is false, `Register` and `IsEnabled = true` do nothing, and the first such request writes one warning. The public types stay, so a game assembly built with the tools still loads. The property must be global (on the command line): it has to reach `CasaEngine.csproj`, which other projects build by reference.
 
 ## Publish a game
@@ -95,9 +96,9 @@ Not applicable: the registry exists on every `CasaEngineGame`.
 Tools/publish-launcher.sh <output-folder>
 ```
 
-The script publishes `CasaEngine.Launcher` in Release without the debug tools into the folder, which must not exist or be empty, then proves it: `FreeCamera`, `DebugToolsMenu`, `BuiltInDebugTools`, `UIInspector`, `ErrorPause`, `MeasurementTools` and `FrameRecorder` are types of an ordinary `CasaEngine.dll` and not of the published one, and the published launcher, started on a copy of `Projects/VideoSample` with `CASAENGINE_DEBUG_TOOLS=1`, logs the warning about the missing tools. The game opens a window for about 30 seconds. It needs `bash` and `pwsh`.
+The script publishes `CasaEngine.Launcher` in Release without the debug tools into the folder, which must not exist or be empty, then proves it: the publication holds neither `CasaEngine.Remote.dll` nor `CasaEngine.Editor.Remote.Protocol.dll`, `FreeCamera`, `DebugToolsMenu`, `BuiltInDebugTools`, `UIInspector`, `ErrorPause`, `MeasurementTools` and `FrameRecorder` are types of an ordinary `CasaEngine.dll` and not of the published one, and the published launcher, started on a copy of `Projects/VideoSample` with `CASAENGINE_DEBUG_TOOLS=1` and `CASAENGINE_DEBUG_REMOTE=1`, logs the warning about the missing tools and opens no pipe. The game opens a window for about 30 seconds. It needs `bash` and `pwsh`.
 
-- `Tools/publish-launcher.sh --check <published-folder>` runs the proof on the types alone, on a publication made another way.
+- `Tools/publish-launcher.sh --check <published-folder>` runs the proofs on the files of a publication made another way.
 - Arguments after the folder go to `dotnet publish`.
 - `dotnet publish` of the launcher without `-p:CasaEngineDebugTools=false` warns that the publication keeps the tools. A game with its own executable passes the property itself and gets no such warning.
 - `CasaEngine.Editor` refuses to build with the property set to `false`: its pause goes through the tools.
@@ -209,6 +210,25 @@ Run `perf.measure_a`, change one setting, run `perf.measure_b`, read `perf.compa
 
 `Line3dRendererComponent` draws the debug lines of a view. `AddLine` is hidden by what stands in front of it; `AddOverlayLine` is drawn without depth test and shows through. A flush draws up to `Line3dRendererComponent.MaximumLinesPerView` (50 000) lines of both kinds, in batches of 5 000; the lines beyond are dropped and counted in `FrameDroppedLineCount` until the next update.
 
+## Drive a game from outside
+
+Start the launcher with `CASAENGINE_DEBUG_REMOTE=1`, from a build that has the tools:
+
+```bash
+CASAENGINE_DEBUG_REMOTE=1 CasaEngine.Launcher.exe MyGame.json
+casa-editor targets
+casa-editor call debug.set '{"tool":"time.pause","value":true}' --target game
+casa-editor call debug.run '{"tool":"time.step","count":3}' --target game
+```
+
+The game then answers `debug.list`, `debug.get`, `debug.set` and `debug.run` as the editor does, paused or not: the commands run on the game thread at the start of each update. `debug.run` answers once the action is done, with the number of the last simulated frame.
+
+The access has the protections of the one of the editor ([../editor/editor-remote-control.md](../editor/editor-remote-control.md)): a local pipe for the current user, a token in the discovery file, no network port, and it is refused while the game runs as administrator. A game reads no argument of its own for it. Without the variable there is no pipe and no discovery file; the discovery file is removed when the game ends normally.
+
+`casa-editor --target game` and `casa-editor-mcp --target game` (the `casa-game` entry of `.mcp.json` and `.vscode/mcp.json`) reach it; without `--target` both reach an editor. With several games, pass `--pid`.
+
+A game with its own executable does not get the access: `GameRemoteHost` is internal to the engine and only the launcher opens it.
+
 ## Editor integration
 
 The editor play mode opens and closes the session scope, through `CasaEngineGame.BeginGameSession` and the end of the session. It turns the tools on for the session, starts with `physics.debug_draw` off and the clock running, and gives everything back at Stop ([../editor/play-in-editor.md](../editor/play-in-editor.md#pause)). Its Pause toggle and `time.pause` are one state. The editor shows the tools in its `Debug Tools` panel (`Windows > Debug Tools`), with the content of the in-game menu, which itself does not open under the editor.
@@ -220,7 +240,7 @@ The editor play mode opens and closes the session scope, through `CasaEngineGame
 
 ## Limitations
 
-- A running editor serves the tools to agents and scripts through `debug.list`, `debug.get`, `debug.set` and `debug.run` ([../editor/editor-remote-control.md](../editor/editor-remote-control.md#debug-tools)); a game run alone serves none.
+- A running editor serves the tools to agents and scripts through `debug.list`, `debug.get`, `debug.set` and `debug.run` ([../editor/editor-remote-control.md](../editor/editor-remote-control.md#debug-tools)); a game run alone serves them when its launcher is asked to ([above](#drive-a-game-from-outside)).
 - The author tried on screen on 2026-12-25 the hidden physics volumes, the in-game menu with its search and its settings by mouse, the free camera, the pause of the editor play mode and its sound, the editor panel and step button, and the demo (frame by frame, slow motion): all good.
 - A mesh moved by physics is drawn one physics step behind its body, which shows when the volumes are displayed or the game is stepped. A fix is in progress apart from these tools.
 
