@@ -1,7 +1,7 @@
 # Assets architecture
 
 > **Status:** Implemented
-> **Verified against:** `14837dac0`
+> **Verified against:** `14837dac0`; the name index after a removal or a rename against `e0d34a935` + this change
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How the asset system is built: the static catalog, the content manager with its counted holds, the loader registry, the JSON readers of the runtime, the editor-side writers and importer, the events between them, and where the runtime and the editor meet.
 > **Code:** `CasaEngine/Framework/Assets/` (`AssetCatalog`, `AssetInfo`, `AssetContentManager`, `AssetHandle<T>`, `AssetLoaderRegistry`, `AssetLoader<T>`, `IAssetLoader`, `IAssetable`, `ElementFactory`, `Loaders/`, `Textures/Texture.cs`), `CasaEngine/Core/Serialization/`, `CasaEngine/Framework/Application/EngineRuntimeContext.cs`, `CasaEngine/Framework/Configuration/Project/ProjectSettingsHelper.cs`, `CasaEngine.EditorServices/` (`EditorAssetImportService`, `EditorAssetCatalogService`, `EditorAssetWriterService`, `EditorAssetJsonSerializer`, `EditorEntityJsonSerializer`, `EditorSerializedPropertyWriter`, `EditorJsonSaveHelper`, `Textures/TextureAssetDocument.cs`), `CasaEngine.Editor/Controls/TextureAssetDocumentPanel.cs`
@@ -65,7 +65,7 @@ flowchart LR
 
 Defects of [the review](../audits/retrodoc-review-assets.md) in this table:
 
-- **D2.** `AssetCatalog` keeps the name index with `_assetInfosByName[name] = info`, so a duplicate name overwrites, and removal or renaming deletes the key whichever asset it points to. Sample catalogs have duplicates (`Projects/SampleProject/AssetInfos.json`: six). `EditorAssetCatalogService.Add` does not check that a name is free. The file name index is written the same way, and removing an entry removes the key of another entry of the same file name (**D20**; `GetByFileName` serves the world load, the font pages and the editor import).
+- **D2.** `AssetCatalog` keeps the name index with `_assetInfosByName[name] = info`, so a duplicate name overwrites; removal and renaming release the key only when it points to that asset, and the homonym with the lowest id then takes it (`ReleaseName`). Sample catalogs have duplicates (`Projects/SampleProject/AssetInfos.json`: six). `EditorAssetCatalogService.Add` does not check that a name is free. The file name index is written the same way, and removing an entry removes the key of another entry of the same file name (**D20**; `GetByFileName` serves the world load, the font pages and the editor import).
 - **D4.** `ElementFactory.BuildTypeCache` groups all the types of all loaded non-collectible assemblies by short name and keeps the first of each group; it does not catch `ReflectionTypeLoadException`, while `BuildDerivedTypes` does (`GetLoadableTypes`).
 - **D12.** `CursorLoader` is internal, not registered, and always returns `null`.
 

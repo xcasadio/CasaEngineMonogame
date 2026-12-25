@@ -27,7 +27,7 @@ Les voies A à I sont parallélisables : aucun fichier commun, sauf `tasks.md` e
 
 ## 5. Voie E : catalogue d'assets
 
-- [ ] ⏳ 5.1 S09-D2, homonymes. Test : `AssetCatalogTests`, supprimer puis renommer un des deux homonymes : l'autre reste trouvé par son nom. Docs : `docs/engine/assets.md`. Commit : `fix(assets): keep the name of a homonym when an asset is removed or renamed`
+- [x] ✅ 5.1 S09-D2, homonymes. Test : `AssetCatalogTests`, supprimer puis renommer un des deux homonymes : l'autre reste trouvé par son nom. Docs : `docs/engine/assets.md`. Commit : `fix(assets): keep the name of a homonym when an asset is removed or renamed`
 
 ## 6. Voie F : environnement
 

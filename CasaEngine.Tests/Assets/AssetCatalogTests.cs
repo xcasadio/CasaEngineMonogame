@@ -7,6 +7,62 @@ namespace CasaEngine.Tests.Assets;
 [Collection(ProjectEnvironmentCollection.Name)]
 public class AssetCatalogTests
 {
+    private static readonly Guid FirstHomonym = Guid.Parse("10000000-0000-0000-0000-000000000000");
+    private static readonly Guid SecondHomonym = Guid.Parse("20000000-0000-0000-0000-000000000000");
+
+    private static void AddHomonyms()
+    {
+        AssetCatalog.ClearInternal();
+        AssetCatalog.AddInternal(FirstHomonym, "Rock", "A\\rock.texture");
+        AssetCatalog.AddInternal(SecondHomonym, "Rock", "B\\rock.texture");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RemoveInternal_OfAHomonym_KeepsTheOtherFoundByItsName(bool removeTheSecond)
+    {
+        try
+        {
+            AddHomonyms();
+
+            Assert.True(AssetCatalog.RemoveInternal(removeTheSecond ? SecondHomonym : FirstHomonym, out _));
+
+            Assert.Same(AssetCatalog.Get(removeTheSecond ? FirstHomonym : SecondHomonym), AssetCatalog.Get("Rock"));
+        }
+        finally
+        {
+            AssetCatalog.ClearInternal();
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RenameInternal_OfAHomonym_KeepsTheOtherFoundByTheOldName(bool renameTheSecond)
+    {
+        Guid renamed = renameTheSecond ? SecondHomonym : FirstHomonym;
+        Guid kept = renameTheSecond ? FirstHomonym : SecondHomonym;
+        try
+        {
+            AddHomonyms();
+            Assert.True(AssetCatalog.RenameInternal(renamed, "Stone", out _, out _));
+
+            Assert.Same(AssetCatalog.Get(kept), AssetCatalog.Get("Rock"));
+            Assert.Same(AssetCatalog.Get(renamed), AssetCatalog.Get("Stone"));
+
+            AddHomonyms();
+            AssetCatalog.RenameInternal(AssetCatalog.Get(renamed), "Stone");
+
+            Assert.Same(AssetCatalog.Get(kept), AssetCatalog.Get("Rock"));
+            Assert.Same(AssetCatalog.Get(renamed), AssetCatalog.Get("Stone"));
+        }
+        finally
+        {
+            AssetCatalog.ClearInternal();
+        }
+    }
+
     [Fact]
     public void Load_WithFullEntries_PopulatesCatalogAndIndexes()
     {
