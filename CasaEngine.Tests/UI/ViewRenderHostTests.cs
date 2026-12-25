@@ -58,6 +58,29 @@ public class ViewRenderHostTests
         Assert.Equal(1, ends);
     }
 
+    [Fact]
+    public void LookingForTheViewOfASurface_AllocatesNothing()
+    {
+        var surface = new BackBufferSurface(new Rectangle(0, 0, 64, 64));
+        var world = new CasaEngine.Framework.Scene.World.World();
+        var views = new List<RenderView>
+        {
+            new(world, null!, new BackBufferSurface(new Rectangle(0, 0, 64, 64))),
+            new(world, null!, surface)
+        };
+        Assert.Same(views[1], ViewRenderHost.FindView(views, surface));
+
+        long before = AllocationWindow.Start();
+        for (int i = 0; i < 100; i++)
+        {
+            ViewRenderHost.FindView(views, surface);
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal(0, allocated);
+    }
+
     private static void Raise(CasaEngineGame game)
     {
         (EventField(game, "PreviewUpdate") as EventHandler<TimeSpan>)?.Invoke(game, TimeSpan.Zero);
