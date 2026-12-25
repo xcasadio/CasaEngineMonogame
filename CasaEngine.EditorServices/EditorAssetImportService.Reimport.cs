@@ -209,21 +209,37 @@ public static partial class EditorAssetImportService
         var missing = missingTextures.Distinct().Select(texture => $"the texture '{texture}' cannot be found").ToList();
         if (string.Equals(Path.GetExtension(originalPath), ".obj", StringComparison.OrdinalIgnoreCase))
         {
-            string directory = Path.GetDirectoryName(Path.GetFullPath(originalPath))!;
-            foreach (var line in File.ReadLines(originalPath).Where(line => line.StartsWith("mtllib ", StringComparison.Ordinal)))
-            {
-                // One name that may hold spaces, or several names.
-                string names = line["mtllib ".Length..].Trim();
-                if (!File.Exists(Path.Combine(directory, names)))
-                {
-                    missing.AddRange(names.Split(' ', StringSplitOptions.RemoveEmptyEntries)
-                        .Where(name => !File.Exists(Path.Combine(directory, name)))
-                        .Select(name => $"the material file '{name}' cannot be found"));
-                }
-            }
+            missing.AddRange(MissingMaterialLibraries(originalPath).Select(name => $"the material file '{name}' cannot be found"));
         }
 
         return missing;
+    }
+
+    // As Assimp reads an .obj: "mtllib" in lower case at the start of the line, then the rest of the line as one file name,
+    // and the .mtl with the name of the .obj when that file cannot be opened.
+    private static IEnumerable<string> MissingMaterialLibraries(string objPath)
+    {
+        string directory = Path.GetDirectoryName(Path.GetFullPath(objPath))!;
+        if (File.Exists(Path.ChangeExtension(objPath, ".mtl")))
+        {
+            yield break;
+        }
+
+        foreach (var line in File.ReadLines(objPath))
+        {
+            if (line.Length < 8 || !line.StartsWith("mtllib", StringComparison.Ordinal) || line[6] is not (' ' or '\t'))
+            {
+                continue;
+            }
+
+            string name = line[7..].TrimStart(' ', '\t');
+            // Several libraries on one line are not read by Assimp: nothing is lost while each of them is there.
+            if (name.Length > 0 && !File.Exists(Path.Combine(directory, name))
+                && !name.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries).All(word => File.Exists(Path.Combine(directory, word))))
+            {
+                yield return name.TrimEnd();
+            }
+        }
     }
 
     // A texture a material of the source uses.
