@@ -1,11 +1,15 @@
 using System;
 using System.IO;
+using System.Security.AccessControl;
+using System.Security.Principal;
+using CasaEngine.Core.Logging;
 using CasaEngine.Editor.ContentBrowser.Models;
 using CasaEngine.Editor.ContentBrowser.Services;
 using Xunit;
 
 namespace CasaEngine.Tests.ContentBrowser;
 
+[Collection(ProjectEnvironmentCollection.Name)]
 public sealed class FileSystemScannerTests : IDisposable
 {
     private readonly string _rootPath;
@@ -50,6 +54,32 @@ public sealed class FileSystemScannerTests : IDisposable
         var file = Assert.Single(root.Files);
         Assert.Equal("new-file.cs", file.Name);
         Assert.Equal(ContentItemType.Script, file.Type);
+    }
+
+    [Fact]
+    public void ScanDirectory_RefusedFolder_IsReportedOnce()
+    {
+        var refused = new DirectoryInfo(Path.Combine(_rootPath, "Refused"));
+        refused.Create();
+        var rule = new FileSystemAccessRule(WindowsIdentity.GetCurrent().User!, FileSystemRights.ListDirectory, AccessControlType.Deny);
+        DirectorySecurity security = refused.GetAccessControl();
+        security.AddAccessRule(rule);
+        refused.SetAccessControl(security);
+        var logger = new WarningRecorder();
+        Logs.AddLogger(logger);
+        try
+        {
+            FileSystemScanner.ScanDirectory(_rootPath);
+            FileSystemScanner.ScanDirectory(_rootPath);
+
+            Assert.Contains(refused.FullName, Assert.Single(logger.Warnings));
+        }
+        finally
+        {
+            Logs.Close();
+            security.RemoveAccessRule(rule);
+            refused.SetAccessControl(security);
+        }
     }
 
     public void Dispose()

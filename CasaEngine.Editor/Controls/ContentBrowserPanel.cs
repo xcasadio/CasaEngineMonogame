@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using CasaEngine.Core.Logging;
 using CasaEngine.Core.Design;
 using CasaEngine.Editor.Diagnostics;
 using CasaEngine.Editor.History;
@@ -1078,7 +1079,7 @@ public class ContentBrowserPanel
 
         if (!TryGetRenameAnchorBounds(item, out var anchorBounds, out var focusAfterRename))
         {
-            Debug.WriteLine($"[ContentBrowser] Cannot start rename without a valid anchor: {item.FullPath}");
+            Logs.WriteWarning($"[ContentBrowser] Cannot start rename without a valid anchor: {item.FullPath}");
             return;
         }
 
@@ -1318,7 +1319,7 @@ public class ContentBrowserPanel
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[ContentBrowser] Show in explorer failed: {ex.Message}");
+            Logs.WriteWarning($"[ContentBrowser] Cannot show '{item.FullPath}' in Explorer: {ex.Message}");
         }
     }
 

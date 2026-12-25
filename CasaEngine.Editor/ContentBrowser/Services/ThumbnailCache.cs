@@ -260,15 +260,16 @@ public sealed class ThumbnailCache : IDisposable
             || string.Equals(extension, ".bmp", StringComparison.OrdinalIgnoreCase);
     }
 
-    private async Task LoadThumbnailAsync(string path, long requestId)
+    internal async Task LoadThumbnailAsync(string path, long requestId)
     {
         PendingThumbnailLoad completedLoad;
         try
         {
             completedLoad = await Task.Run(() => LoadThumbnail(path, requestId)).ConfigureAwait(false);
         }
-        catch
+        catch (Exception exception)
         {
+            ContentBrowserWarnings.WarnOnce(path, "Cannot read the image", exception);
             completedLoad = new PendingThumbnailLoad(requestId, path, null, null, false);
         }
 
