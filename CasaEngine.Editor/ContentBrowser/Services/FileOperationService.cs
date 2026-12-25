@@ -478,6 +478,7 @@ public sealed class FileOperationService : IDisposable
             bool assetCatalogChanged = false;
             var reused = new List<string>();
             var sources = new List<(ImportSourceRecord Record, string OriginalPath)>();
+            var warnings = new List<string>();
             using (SuspendWatcherNotifications())
             {
                 foreach (string externalPath in externalPaths)
@@ -524,6 +525,11 @@ public sealed class FileOperationService : IDisposable
                             sources.Add((record, externalPath));
                         }
 
+                        if (EditorAssetImportService.LastModelImportWarning is { } warning)
+                        {
+                            warnings.Add(warning);
+                        }
+
                         ReportTiledMapImportWarnings(EditorAssetImportService.LastTiledMapImportResult);
                     }
                 }
@@ -550,6 +556,11 @@ public sealed class FileOperationService : IDisposable
             if (reused.Count > 0)
             {
                 WarningOccurred?.Invoke($"Identical image already imported, reused:\n{string.Join("\n", reused)}");
+            }
+
+            if (warnings.Count > 0)
+            {
+                WarningOccurred?.Invoke(string.Join("\n", warnings));
             }
 
             if (refused.Count > 0)
