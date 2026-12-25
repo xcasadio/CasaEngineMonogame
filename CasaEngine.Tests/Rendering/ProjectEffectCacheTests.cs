@@ -1,3 +1,4 @@
+using CasaEngine.Framework.Assets.Loaders;
 using CasaEngine.Shaders;
 using CasaEngine.Tests.Scene;
 using Xunit;
@@ -30,6 +31,59 @@ public class ProjectEffectCacheTests
     public void GetCachePath_RefusesAPathThatDoesNotNameAFileUnderTheRoot(string relativePath)
     {
         Assert.ThrowsAny<ArgumentException>(() => ProjectEffectCache.GetCachePath(Path.GetTempPath(), relativePath));
+    }
+
+    // A derived file written before the compiler changed holds older code with unchanged sources: its version must refuse it.
+    [Fact]
+    public void ADerivedFileOfFormatVersion1_IsStaleForTheEditor_AndRefusedByTheRuntime()
+    {
+        string root = SourceEffectSampleCopy.Create();
+        try
+        {
+            ProjectEffectCompileResult result = ProjectEffectCache.Compile(root, "Effects/Ripple.fx", TargetPlatform.DesktopGL);
+            Assert.True(result.Succeeded, result.Logs);
+            byte[] bytes = File.ReadAllBytes(result.CachePath);
+            bytes[4] = 1; // the version follows the four magic bytes, little-endian
+            bytes[5] = 0;
+            File.WriteAllBytes(result.CachePath, bytes);
+
+            Assert.False(ProjectEffectCache.IsUpToDate(root, "Effects/Ripple.fx"));
+            var error = Assert.Throws<InvalidOperationException>(() => CompiledEffectCacheFile.ReadByteCode(
+                root, Path.Combine(root, "Effects", "Ripple.fx"), CompiledEffectCacheFile.DesktopGLProfile));
+            Assert.Contains("written for another version of the engine (format version 1, expected 2)", error.Message);
+            Assert.Contains("open the project in the editor", error.Message);
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    // mgfxc writes into the compiled code the source path as it is given to it.
+    [Fact]
+    public void TheDerivedFile_HoldsNoPathOfTheMachine_AndDoesNotDependOnTheProjectFolder()
+    {
+        string first = SourceEffectSampleCopy.Create();
+        string second = SourceEffectSampleCopy.Create();
+        try
+        {
+            ProjectEffectCompileResult one = ProjectEffectCache.Compile(first, "Effects/Ripple.fx", TargetPlatform.DesktopGL);
+            ProjectEffectCompileResult two = ProjectEffectCache.Compile(second, "Effects/Ripple.fx", TargetPlatform.DesktopGL);
+            Assert.True(one.Succeeded, one.Logs);
+            Assert.True(two.Succeeded, two.Logs);
+
+            byte[] bytes = File.ReadAllBytes(one.CachePath);
+            string text = System.Text.Encoding.Latin1.GetString(bytes);
+            Assert.DoesNotContain(Path.GetFileName(first), text);
+            Assert.DoesNotContain(Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetTempPath())) + "/", text.Replace('\\', '/'));
+            Assert.Equal(bytes, File.ReadAllBytes(two.CachePath));
+            Assert.Equal(new[] { "Effects/Ripple.fx", "Effects/Ripple.fxh" }, one.Sources);
+        }
+        finally
+        {
+            Directory.Delete(first, true);
+            Directory.Delete(second, true);
+        }
     }
 
     [Fact]

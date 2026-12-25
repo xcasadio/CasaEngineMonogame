@@ -9,7 +9,7 @@ namespace CasaEngine.Framework.Assets.Loaders;
 /// that says to open the project in the editor, or to run again the tool that wrote it.
 /// <para/>
 /// The layout is the one <c>CasaEngine.Shaders.ProjectEffectCache</c> writes (little-endian): magic <c>CFX1</c>, version
-/// <c>uint16</c> = 1, profile <c>uint16</c>, source count <c>uint16</c>, then per source a path relative to the project root
+/// <c>uint16</c> = 2, profile <c>uint16</c>, source count <c>uint16</c>, then per source a path relative to the project root
 /// (<c>uint16</c> length, UTF-8, <c>/</c> separators) and its SHA-256 (32 bytes), then the code length (<c>int32</c>) and the
 /// compiled code. A round-trip test keeps the writer and this reader in step.
 /// </summary>
@@ -18,7 +18,7 @@ internal static class CompiledEffectCacheFile
     public const string CacheDirectoryName = ".cache";
     public const string EffectsDirectoryName = "effects";
     public const string CacheFileExtension = ".cfx";
-    public const ushort FormatVersion = 1;
+    public const ushort FormatVersion = 2;
 
     /// <summary>
     /// The profile of the desktop runtime: the value of <c>TargetPlatform.DesktopGL</c> in <c>CasaEngine.Shaders</c>, which
@@ -77,7 +77,7 @@ internal static class CompiledEffectCacheFile
             ushort version = reader.ReadUInt16();
             if (version != FormatVersion)
             {
-                throw Refuse(source, cachePath, $"the format version is {version}, expected {FormatVersion}");
+                throw Refuse(source, cachePath, $"it was written for another version of the engine (format version {version}, expected {FormatVersion})");
             }
 
             ushort profile = reader.ReadUInt16();
