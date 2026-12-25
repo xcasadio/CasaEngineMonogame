@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -12,12 +13,16 @@ public sealed class SteeringPhysicsBridgeComponent : EntityComponent, IWorldSyst
     private PhysicsBaseComponent _physicsComponent;
     private SceneComponent _sceneComponent;
 
+    [SerializedProperty("auto_orient")]
     public bool AutoOrient { get; set; } = true;
 
+    [SerializedProperty("minimum_facing_speed")]
     public float MinimumFacingSpeed { get; set; } = 0.05f;
 
+    [SerializedProperty("idle_braking_factor")]
     public float IdleBrakingFactor { get; set; } = 1.0f;
 
+    [SerializedProperty("minimum_linear_speed")]
     public float MinimumLinearSpeed { get; set; } = 0.01f;
 
     public override void Attach(Entity actor)

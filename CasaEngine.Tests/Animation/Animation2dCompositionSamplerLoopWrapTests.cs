@@ -68,6 +68,18 @@ public class Animation2dCompositionSamplerLoopWrapTests
         return new Animation2dCompositionSampler(Animation2dCompositionAdapter.Create(animation));
     }
 
+    [Fact]
+    public void AOnceClip_IsFinishedOnTheStepThatReachesItsDuration()
+    {
+        var half = CreateLoopWithHiddenEnd(0.5f);
+        half.AnimationType = AnimationType.Once;
+        var sampler = CreateSampler(half);
+
+        Assert.False(sampler.Update(0.25f));
+        Assert.True(sampler.Update(0.25f));
+        Assert.Equal(0.5f, sampler.CurrentTime);
+    }
+
     private static Guid ExpectedSprite(int positionInCycle)
     {
         // Position 1..16 inside a 16 update cycle: B from the 4th, C from the 9th, D from the 13th, A again at the wrap.

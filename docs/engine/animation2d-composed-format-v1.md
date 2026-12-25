@@ -1,7 +1,7 @@
 # Animation2D composed format V1
 
 > **Status:** Implemented
-> **Verified against:** `3488c77ec`
+> **Verified against:** `3488c77ec`; the sort of the track keyframes at load against `d91ee5848` with the change that adds it
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** The `.anim2d` JSON format of composed (multi-part) 2D sprite animations, its load rules, the runtime sampler, the logical tick clock of `AnimatedSpriteComponent`, and the limits of the format.
 > **Code:** `CasaEngine/Framework/Assets/Animations/Animation2d*.cs`, `AnimatedSpriteComponent`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs`
@@ -284,7 +284,7 @@ Rules of the logical clock:
 - No sorting is applied to `Parts`, `Tracks`, or any track's keyframe list at load time; only
   `Events` (by lane then time then name) and `CollisionKeyframes` (by time) are sorted.
 - `Seek` does not dispatch events; only `Update` does.
-- Track keyframes out of order give a wrong duration and a wrong sampled value, without any message (review defect D6); a numeric `property` or `interpolation` value loads, then throws when the sampler is built (D13); an event at 0 s never fires (D14); `AnimationType.PingPong` is accepted and played as `Once` (D10). See [the review](../audits/retrodoc-review-animation2d.md).
+- Track keyframes out of order are sorted at load (equal times keep their order), with one warning for the file; a numeric `property` or `interpolation` value loads, then throws when the sampler is built (D13); an event at 0 s never fires (D14); `AnimationType.PingPong` is accepted and played as `Once` (D10). See [the review](../audits/retrodoc-review-animation2d.md).
 - Usage and notifications: [animation2d.md](animation2d.md). Internals: [the architecture document](../architecture/animation2d.md).
 
 ## Example

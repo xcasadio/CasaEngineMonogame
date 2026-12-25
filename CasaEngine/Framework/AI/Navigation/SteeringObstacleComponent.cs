@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
 
@@ -15,6 +16,7 @@ public sealed class SteeringObstacleComponent : EntityComponent, ISteeringObstac
         Radius = other.Radius;
     }
 
+    [SerializedProperty("radius")]
     public float Radius { get; set; }
 
     // The index registers this provider only while it is active (ADR-0257).

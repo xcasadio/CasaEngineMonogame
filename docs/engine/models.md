@@ -1,7 +1,7 @@
 # Static and skinned 3D models
 
 > **Status:** Implemented
-> **Verified against:** `b254d97dd`
+> **Verified against:** `e249e3dc2`; the per-model skeleton and clips against `f66aefe72` and the mesh range check against `7b6521bca` with the changes that add them; the reuse of the static mesh queue entries against `882fea7c9` with the change that adds it
 > **Verification:** code, build, tests, demo, editor, manual check missing
 > **Summary:** Entry point of the 3D model system: the `.staticModel` asset and its `StaticModelComponent` (a generated hierarchy of sub-mesh components, material slots and slot overrides), the `.model` asset and its `SkinnedMeshComponent` (a glTF rigged model, a skeleton and clips), how glTF files are read, the skinning modes, and how the two mesh renderers draw them.
 > **Code:** `CasaEngine/Framework/Rendering/Models/`, `CasaEngine/Framework/Scene/Entities/Components/` (`StaticModelComponent.cs`, `StaticModelSubMeshComponent.cs`, `SkinnedMeshComponent.cs`, `ArrowComponent.cs`), `CasaEngine/Framework/Assets/Animations/` (`GltfRiggedModelReader.cs`, `GltfRiggedMaterialReader.cs`, `SkinnedMeshAsset.cs`), `CasaEngine/Framework/Assets/Loaders/ModelLoader.cs`, `CasaEngine/Framework/Materials/Runtime/MaterialSlotOverride.cs`, `CasaEngine/Framework/Rendering/` (`SkinningMode.cs`, `SkinningModeSelection.cs`, `SkinningModeSelectionResolver.cs`), `CasaEngine/Framework/Application/Components/` (`StaticMeshRendererComponent.cs`, `SkinnedMeshRendererComponent.cs`), `CasaEngine/Content/Shaders/skinEffect.fx`
@@ -93,11 +93,11 @@ The skeleton and clip ids are applied only when the skeleton id and at least one
 | Component | Keys written | Keys read and not written |
 | --- | --- | --- |
 | `StaticModelComponent` | `static_model_asset_id`, `cast_shadows`, `receive_shadows`, `material_slot_overrides` (only when not empty) | none |
-| `SkinnedMeshComponent` | `skinned_mesh_id`, `cast_shadows`, `receive_shadows` | `skinning_mode_selection` (an integer or the name of the value) |
+| `SkinnedMeshComponent` | `skinned_mesh_id`, `cast_shadows`, `receive_shadows`, `skinning_mode_selection` (the name of the value, only when it is not `RiggedModelDefault`; an integer is read too) | none |
 
 The sub-mesh children of a `StaticModelComponent` are not saved (`IsGeneratedFromModel`); they are rebuilt from the model at load. An override entry in `material_slot_overrides` is `{ "slot_name": "Mesh", "slot_index": 0, "material_asset_id": "<guid>" }` in `Projects/WalkMeshSample/WalkMeshWorld.world`, with an optional `material_instance` block for property overrides (the older key `property_overrides` is also read, `MaterialSlotOverrideJsonSerializer`).
 
-`SkinnedMeshComponent.Load` reads `skinning_mode_selection`, but the editor serializer (`SaveSkinnedMeshComponent`) never writes it, and no world or entity file of the repository contains it: a skinning mode chosen in the editor is not saved. See [the review](../audits/retrodoc-review-models.md) (D16).
+`SkinnedMeshComponent.Load` reads `skinning_mode_selection`, and the editor serializer (`SaveSkinnedMeshComponent`) writes it only when the choice differs from `RiggedModelDefault`, so a component that keeps the default is saved as before.
 
 ## Required components
 
@@ -179,9 +179,9 @@ A glTF file read directly, as the tests do (`CasaEngine.Tests/Animation/GltfRigg
 ## Constraints
 
 - A model keeps its own units: the engine does not scale it. `LoadingAModelDemo` scales its character by 0.1 on the component.
-- The palette has 128 matrices (`RiggedModel.MaxGlobalBones`, `Bones[128]` in `skinEffect.fx`); the dual quaternion palette has 256 `Vector4`. Index 0 is a dummy bone, so a glTF with 128 or more joints does not fit.
+- The palette has 128 matrices (`RiggedModel.MaxGlobalBones`, `Bones[128]` in `skinEffect.fx`); the dual quaternion palette has 256 `Vector4`. Index 0 is a dummy bone, so a glTF with more than 127 joints does not load (see Limitations).
 - Triangle winding of a glTF mesh is reversed on read (the indices of each triangle become A, C, B) to match the culling of the engine. The skinned renderers draw triangle lists only.
-- Each `.model` should name a geometry of its own: loading a `.model` replaces the skeleton and clips of the shared `RiggedModel` that it names (D2).
+- Several `.model` files may name the same geometry: each keeps its own skeleton, clips and added events (`SkinnedMesh.AnimationClips`, [ADR-0492](../decisions/0492-each-model-has-its-own-skeleton-and-clips.md)).
 - The `RiggedModel` of a `.model` is shared by every component that uses it. Do not edit its meshes, bones or clips from game code.
 - A required glTF extension the reader does not know makes the load fail with an error; a used extension it does not know is logged as a warning. Supported: `KHR_materials_specular`, `KHR_materials_clearcoat` (parameters only; clear-coat textures are not supported) and `KHR_mesh_quantization`.
 - A `blend_mode` extra on a glTF material is accepted only with the alpha mode `BLEND`, and only the values `alpha`, `additive` and `subtractive`; anything else is an error.
@@ -192,11 +192,11 @@ A glTF file read directly, as the tests do (`CasaEngine.Tests/Animation/GltfRigg
 Defects found by [the review of the models system](../audits/retrodoc-review-models.md) that touch the behaviour above:
 
 - **D1 (blocking).** Duplicating an entity that has a `SkinnedMeshComponent` loses the asset id: the copy constructor does not copy `SkinnedMeshAssetId`, so the copy shares the mesh instance of the original but is saved with an empty `skinned_mesh_id`, and has no mesh after the world is reloaded. A clone made by `World.SpawnEntity` from a stored entity has no mesh at all. See [the review](../audits/retrodoc-review-models.md).
-- **D2.** `SkinnedMesh.Initialize` rewrites the skeleton and the clips of the shared `RiggedModel`: two `.model` files that name the same geometry with different clips overwrite each other, the last one initialised wins. See [the review](../audits/retrodoc-review-models.md).
-- **D3.** There is no check of the number of bones. A glTF with 128 joints or more fails in the reader with an `IndexOutOfRangeException` that names neither the file nor the limit, and `ModelLoader` returns null. See [the review](../audits/retrodoc-review-models.md).
-- **D4.** Each frame, `AddMesh` allocates a queue entry per mesh in both renderers, and `StaticModelSubMeshComponent.GetBoundingBox` enumerates and transforms every vertex of the mesh. See [the review](../audits/retrodoc-review-models.md).
+- **Joint limit.** A glTF with more than 127 joints does not load: one error gives the file, the number of joints and the limit, and `ModelLoader` returns null.
+- **D4.** `StaticModelSubMeshComponent.GetBoundingBox` transforms every vertex of the mesh at each request. The queue entries of both renderers are reused, so submitting allocates nothing. See [the review](../audits/retrodoc-review-models.md).
 - **D5.** The vertex and index buffers of a `StaticModel` are not released when the asset is freed (`StaticModel.Dispose` only gives back the texture handles); an `ArrowComponent` builds a new model per instance and never releases it. See [the review](../audits/retrodoc-review-models.md).
-- **D7.** The index ranges of a `.staticModel` are not validated at load. A transparent sub-mesh that is malformed makes the static renderer throw during `Flush` at each frame, and the queue of that renderer grows. A malformed `material_asset_id` raises a `FormatException` that does not name the mesh or the key. See [the review](../audits/retrodoc-review-models.md).
+- **Bad index ranges.** A mesh whose indices or sub-mesh ranges leave its buffers logs one error at load, with its name, and is never drawn; it keeps its place and material slots, and the other meshes of the model are drawn.
+- **D7.** A malformed `material_asset_id` raises a `FormatException` that does not name the mesh or the key. See [the review](../audits/retrodoc-review-models.md).
 - **D8.** The bounds of a glTF mesh always include the origin: a mesh entirely on the positive side of an axis has a `Min` of 0 on that axis. See [the review](../audits/retrodoc-review-models.md).
 - **D9.** A glTF node that an animation targets and whose transform is a matrix without a translation-rotation-scale form makes the whole load fail. See [the review](../audits/retrodoc-review-models.md).
 - **D10 (open question).** The skinned renderer uses only the alpha mode, the double-sided flag, the cut-off and the sampler filter of a glTF material. A model with a red base colour factor and no texture is drawn white; the address modes of the sampler are drawn as clamp; the normal, occlusion, emissive and PBR maps are not drawn unless the component carries its own material. The preview in the editor has the same limits. Whether it is a limit or a defect is left to the author. See [the review](../audits/retrodoc-review-models.md).
@@ -211,7 +211,7 @@ Defects found by [the review of the models system](../audits/retrodoc-review-mod
 ## Performance
 
 - `StaticMeshRendererComponent` sorts its items by `RenderItemOrder`. Its hardware instancing path (`InstanceBatcher`) is never taken in production, see [the render pipeline review](../audits/retrodoc-review-render-pipeline.md) (D8). Skinned meshes are drawn one by one: each has its own palette.
-- Allocations per frame are listed in D4 above. The renderers keep their queues between frames and clear them in `Flush`; an exception in `Flush` leaves the static queue uncleared (D7).
+- The cost per frame is listed in D4 above. The renderers keep their queues between frames and clear them in `Flush`; an exception in `Flush` leaves the static queue uncleared.
 - A skinned mesh is drawn in the colour pass, in the scene depth pass (its non-blend meshes) and in the shadow pass; `CastShadows` and `ReceiveShadows` are saved on the component.
 - The dual quaternion palette is 256 `Vector4`; linear blend skinning uses 128 matrices. Both go through the same vertex declaration (`VertexPositionTextureNormalTangentWeights`).
 - No measure was taken for this page.

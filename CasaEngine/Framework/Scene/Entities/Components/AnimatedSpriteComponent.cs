@@ -32,6 +32,9 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     //a keyframe change only removes the outgoing bodies and re-adds the incoming ones.
     private readonly Dictionary<Animation2dCompositionSampler, List<PhysicsBody>[]> _collisionBodiesBySampler = new();
     private readonly List<int> _fixtureGroupProfileIds = new();
+    private HashSet<(string, string)> _warnedCollisionProfiles;
+    // Sprites of the current animation already reported missing: the parts are queued at each frame.
+    private readonly HashSet<Guid> _reportedMissingSprites = new();
     private readonly List<List<ColliderFixture>> _fixtureGroups = new();
     private Animation2dCompositionSampler _activeCollisionSampler;
     private List<PhysicsBody> _activeCollisionBodies;
@@ -141,6 +144,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         }
 
         CurrentAnimation = anim;
+        _reportedMissingSprites.Clear();
         CurrentAnimation.Reset();
         _compositionSamplerByAnimation.TryGetValue(CurrentAnimation, out _currentCompositionSampler);
         _currentCompositionSampler?.Reset();
@@ -193,6 +197,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         //CurrentAnimation is one of the animations just dropped: keeping it would make the
         //SetCurrentAnimation below take its same-name shortcut and leave the sampler unbound.
         CurrentAnimation = null;
+        _reportedMissingSprites.Clear();
         _currentSpriteId = Guid.Empty;
         ReleaseSpriteHandles();
         ReleaseAnimationDataHandles();
@@ -572,7 +577,12 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
 
             if (!_spriteById.TryGetValue(part.SpriteId, out var sprite))
             {
-                Logs.WriteError($"AnimatedSpriteComponent : the sprite of the composed part '{part.PartId}' doesn't exist '{part.SpriteId}'");
+                // A part without a sprite is normal; a named sprite that cannot be found is said once.
+                if (part.SpriteId != Guid.Empty && _reportedMissingSprites.Add(part.SpriteId))
+                {
+                    Logs.WriteError($"AnimatedSpriteComponent : the sprite of the composed part '{part.PartId}' doesn't exist '{part.SpriteId}'");
+                }
+
                 continue;
             }
 
@@ -943,9 +953,13 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
                     $"Collider fixture {i} of a collision keyframe of '{CurrentAnimation?.Animation2dData?.Name}' has no shape.");
             }
 
-            int profileId = string.IsNullOrEmpty(fixture.ProfileName)
-                ? CollisionProfileIds.Trigger
-                : collisionProfiles.GetProfileId(fixture.ProfileName);
+            int profileId = CollisionProfileIds.Trigger;
+            if (!string.IsNullOrEmpty(fixture.ProfileName)
+                && !collisionProfiles.TryGetProfileId(fixture.ProfileName, out profileId))
+            {
+                profileId = CollisionProfileIds.Trigger;
+                WarnUnknownCollisionProfile(fixture.ProfileName);
+            }
 
             int groupIndex = _fixtureGroupProfileIds.IndexOf(profileId);
             if (groupIndex < 0)
@@ -960,6 +974,18 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
             }
 
             _fixtureGroups[groupIndex].Add(fixture);
+        }
+    }
+
+    // Once per animation and profile name: the bodies of every keyframe that names it are built on their own.
+    private void WarnUnknownCollisionProfile(string profileName)
+    {
+        string animationName = CurrentAnimation?.Animation2dData?.Name;
+        _warnedCollisionProfiles ??= new HashSet<(string, string)>();
+        if (_warnedCollisionProfiles.Add((animationName, profileName)))
+        {
+            Logs.WriteWarning(
+                $"AnimatedSpriteComponent : animation '{animationName}' names the unknown collision profile '{profileName}'; its volumes are triggers.");
         }
     }
 

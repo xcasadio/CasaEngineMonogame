@@ -36,7 +36,7 @@ Les voies A à H sont parallélisables : aucun fichier commun, sauf `tasks.md` e
 
 ## 6. Voie F : voisinage des agents
 
-- [ ] ⏳ 6.1 S25-D11 et S25-D12, allocations du voisinage (S). Test : dans `CasaEngine.Tests/AI/Navigation`, `AllocationWindow` : zéro à la deuxième mise à jour avec des agents ; voisins trouvés inchangés, cellule vidée comprise. Docs : `docs/engine/ai-navigation.md`, `docs/architecture/ai-navigation.md`. Commit : `perf(ai): reuse the neighbour lists of the steering agents`
+- [x] ✅ 6.1 S25-D11 et S25-D12, allocations du voisinage (S). Test : dans `CasaEngine.Tests/AI/Navigation`, `AllocationWindow` : zéro à la deuxième mise à jour avec des agents ; voisins trouvés inchangés, cellule vidée comprise. Docs : `docs/engine/ai-navigation.md`, `docs/architecture/ai-navigation.md`. Commit : `perf(ai): reuse the neighbour lists of the steering agents`
 
 ## 7. Voie G : gizmo
 

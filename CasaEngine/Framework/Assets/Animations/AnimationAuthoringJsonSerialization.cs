@@ -38,20 +38,21 @@ internal static class AnimationAuthoringJsonSerialization
         };
     }
 
-    public static BoneTransform LoadBoneTransform(JToken token)
+    public static BoneTransform LoadBoneTransform(JToken token, AnimationAssetWarnings warnings)
     {
         if (token is not JObject node)
         {
+            warnings.Add("missing 'local_bind_transform' (default used)");
             return BoneTransform.Identity;
         }
 
-        var translation = node["translation"] is { } translationToken
+        var translation = warnings.Read(node, "translation", "local_bind_transform.translation") is { } translationToken
             ? translationToken.GetVector3()
             : Vector3.Zero;
-        var rotation = node["rotation"] is { } rotationToken
+        var rotation = warnings.Read(node, "rotation", "local_bind_transform.rotation") is { } rotationToken
             ? rotationToken.GetQuaternion()
             : Quaternion.Identity;
-        var scale = node["scale"] is { } scaleToken
+        var scale = warnings.Read(node, "scale", "local_bind_transform.scale") is { } scaleToken
             ? scaleToken.GetVector3()
             : Vector3.One;
 
@@ -81,11 +82,17 @@ internal static class AnimationAuthoringJsonSerialization
         };
     }
 
-    public static Matrix LoadMatrix(JToken token)
+    public static Matrix LoadMatrix(JToken token, AnimationAssetWarnings warnings)
     {
         if (token is not JObject node)
         {
+            warnings.Add("missing 'inverse_bind_matrix' (default used)");
             return Matrix.Identity;
+        }
+
+        if (node.Count < 16)
+        {
+            warnings.Add("missing elements of 'inverse_bind_matrix' (default used)");
         }
 
         var matrix = Matrix.Identity;

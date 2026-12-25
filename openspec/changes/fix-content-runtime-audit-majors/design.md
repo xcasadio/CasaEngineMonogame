@@ -39,7 +39,7 @@ Trente-deux défauts de contenu et d'exécution, presque tous à correction loca
 ### Matériaux et shaders
 
 - **S12-D4** : `MaterialCompiler` avertit avec le nom du matériau, le rôle (texture ou parent), l'identifiant et la cause. L'instance retient les couples déjà signalés, car l'aperçu recompile à chaque réglage. `TryLoadMaterialAsset` et `MaterialDependencyIndex` disent le fichier et la cause.
-- **S12-D2** : l'identifiant en échec est retenu dans `ShaderManager`, et oublié par `Invalidate` et `Clear`. L'objet garde le shader de secours.
+- **S12-D2** : l'identifiant en échec est retenu dans `ShaderManager`, et oublié par `Invalidate`, `Clear`, le remplacement de l'effet dans `AssetContentManager` et son ajout au catalogue (relecture : un effet de projet réparé restait absent). L'objet garde le shader de secours.
 - **S12-D3** : l'aperçu passe par une `MaterialCache` à lui. `RecompileRuntimeMaterial` rend déjà les prises précédentes et `Clear` rend le reste à la fermeture. Aucune API nouvelle. `MaterialDemo` n'est pas modifiée : elle compile une fois par matériau.
 - **S12-D5, S13-D6** : `EditorShaderSourceHotReloadService` compile toujours en `DesktopGL`, comme `ProjectEffectSet`, et ne lit plus `/platform` dans `Content.mgcb`. `ShaderWrapper` ne libère que l'effet reçu par un `ReplaceEffect` précédent, jamais celui du constructeur. Le ciel clone son effet au chargement, comme `Line3dRendererComponent.cs:69`.
 - **S15-D30** : `SpriteRendererComponent` clone aussi son effet au chargement. Cette tâche passe avant la précédente, qui rend le rechargement réellement actif.
