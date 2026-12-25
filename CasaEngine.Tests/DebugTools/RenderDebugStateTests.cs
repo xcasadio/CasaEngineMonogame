@@ -133,6 +133,24 @@ public sealed class RenderDebugStateTests
         Assert.Null(View.DebugState);
     }
 
+    [Fact]
+    public void TheFreeze_NeedsTheFreeCamera_AndIsLiftedWithIt()
+    {
+        var refused = _tools.TrySet(Find("render.freeze_visible"), DebugToolValue.Toggle(true));
+        Assert.False(refused.Succeeded);
+        Assert.NotEmpty(refused.Error);
+
+        Set("camera.free", DebugToolValue.Toggle(true));
+        Set("render.freeze_visible", DebugToolValue.Toggle(true));
+        Assert.True(View.DebugState.FreezeVisible);
+
+        Set("camera.free", DebugToolValue.Toggle(false));
+        _rig.Game.UpdateDebugTools(default, default);
+
+        Assert.False(Read("render.freeze_visible").AsBool());
+        Assert.Null(View.DebugState);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

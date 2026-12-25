@@ -67,6 +67,9 @@ public readonly struct RenderFrame
     /// <summary>What the debug tools change in the view being drawn (ADR-0508); null while they change nothing.</summary>
     internal RenderDebugState DebugState { get; init; }
 
+    /// <summary>The volume the world is culled with instead of the one of this frame, while the debug tools freeze it.</summary>
+    internal Matrix? CullingViewProjection { get; init; }
+
     internal bool ViewSkyDrawn { get; init; }
     internal bool BackgroundMeshesComposited { get; init; }
     internal bool PreserveSceneDepth { get; init; }

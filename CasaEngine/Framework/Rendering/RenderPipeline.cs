@@ -630,7 +630,7 @@ public sealed class RenderPipeline : IDisposable
 
             if (debug != null)
             {
-                frame = frame with { DebugState = debug };
+                frame = debug.Freeze(view, frame with { DebugState = debug });
                 // The views of one render add up to one count.
                 if (debug.SkippedRenderIndex != _renderIndex)
                 {

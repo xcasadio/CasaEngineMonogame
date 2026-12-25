@@ -6,6 +6,7 @@ using CasaEngine.Framework.DebugTools;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Cutscenes;
@@ -63,6 +64,7 @@ public sealed class World : ObjectBase
     private readonly List<Entity> _shadowCandidates = new();
     private readonly HashSet<Entity> _drawnEntities = [];
     private BoundingFrustum _viewFrustum;
+    private Vector3[] _frozenCorners;
     private BoundingFrustum _shadowFrustum;
     // How many times a draw searched the index for shadow casters: none while the shadows of the view are inactive.
     internal int ShadowCasterQueryCount { get; private set; }
@@ -1888,7 +1890,7 @@ public sealed class World : ObjectBase
             SubmitViewBackground();
 
             _viewFrustum ??= new BoundingFrustum(frame.ViewProjection);
-            _viewFrustum.Matrix = frame.ViewProjection;
+            _viewFrustum.Matrix = frame.CullingViewProjection ?? frame.ViewProjection;
 
             // The depth warp (ADR-0322) draws a point lower or higher than it is stored: with it active, the frustum would
             // cull an entity that the warp brings into view, so the volume tested is the horizontal extent of the frustum.
@@ -1917,6 +1919,11 @@ public sealed class World : ObjectBase
 
             SubmitOffScreenShadowCasters(in frame, drawHiddenEntities);
 
+            if (frame.CullingViewProjection.HasValue)
+            {
+                DrawFrozenVolume(Game?.Line3dRendererComponent);
+            }
+
             if (DisplaySpacePartitioning)
             {
                 SpatialServices.WorldIndex.DebugDraw(Game.Line3dRendererComponent);
@@ -1934,6 +1941,25 @@ public sealed class World : ObjectBase
             _shadowCandidates.Clear();
             _drawnEntities.Clear();
             CurrentRenderFrame = null;
+        }
+    }
+
+    // The limits of the volume the debug tools froze: its near and far rectangles and the edges between them.
+    private void DrawFrozenVolume(Line3dRendererComponent lines)
+    {
+        if (lines is null)
+        {
+            return;
+        }
+
+        _frozenCorners ??= new Vector3[BoundingFrustum.CornerCount];
+        _viewFrustum.GetCorners(_frozenCorners);
+        for (int i = 0; i < 4; i++)
+        {
+            int next = (i + 1) % 4;
+            lines.AddLine(_frozenCorners[i], _frozenCorners[next], Color.Yellow);
+            lines.AddLine(_frozenCorners[4 + i], _frozenCorners[4 + next], Color.Yellow);
+            lines.AddLine(_frozenCorners[i], _frozenCorners[4 + i], Color.Yellow);
         }
     }
 

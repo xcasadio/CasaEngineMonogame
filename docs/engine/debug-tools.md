@@ -109,6 +109,13 @@ A whole family can be hidden too, to find which one draws what is wrong. These t
 
 - In `Wireframe` a face that is hidden stays hidden, and the depth bias of the materials is kept. The sky, the sprites, the particles, the shadows and the interface are drawn as usual.
 
+## Freezing what is visible
+
+`render.freeze_visible` keeps the entities the free camera sees at the moment it is turned on: fly away, and only those are drawn, inside the yellow lines of the frozen volume. It shows what the culling keeps.
+
+- It needs `camera.free`, and is lifted when the free camera is turned off. It applies to the view the free camera draws; the other views go on as usual.
+- Only the choice of the entities drawn is frozen. They keep moving, and the shadows follow their own rule: an entity out of the volume can still cast into the picture.
+
 ## Free camera
 
 Draws the game from a camera of its own, to look at a scene from anywhere while it runs, is paused or is slowed. Only the picture moves: the camera the game reads, its screen to world conversions and the camera occluders stay those of the game ([ADR-0490](../decisions/0490-a-debug-camera-changes-the-viewpoint-of-the-picture-only.md)). Under the editor the camera tools are unavailable while nothing is played.

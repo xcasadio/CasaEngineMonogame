@@ -99,8 +99,23 @@ internal sealed class RenderDebugTools
             "render.view_skipped", "Not replaced", Category, "The draws the view kept as they are.",
             () => _state.SkippedItems.ToString(CultureInfo.InvariantCulture)));
 
+        registry.Register(new DebugToggle(
+            "render.freeze_visible", "Freeze visible", Category,
+            "Keeps what the free camera sees now, to look at it from elsewhere.",
+            () => _state.FreezeVisible, Freeze)
+        {
+            Unavailable = () => _game.FreeCamera is { IsOn: true } ? null : "The free camera is off.",
+        });
+
         registry.Register(new DebugAction(
             "render.reset", "Reset", Category, "Draws the world as it asks again.", _ => Reset(), 1));
+    }
+
+    private void Freeze(bool frozen)
+    {
+        _state.FreezeVisible = frozen;
+        _state.FrozenViewProjection = null;
+        Apply();
     }
 
     public bool HidesInterface => _state.HideInterface;
@@ -108,6 +123,13 @@ internal sealed class RenderDebugTools
     /// <summary>Once per frame: nothing to do, and nothing allocated, while nothing is changed.</summary>
     public void Update()
     {
+        // The freeze goes with the free camera it looks around with.
+        if (_state.FreezeVisible && _game.FreeCamera is not { IsOn: true })
+        {
+            _state.FreezeVisible = false;
+            _state.FrozenViewProjection = null;
+        }
+
         if (_attached.Count == 0 && _state.IsNeutral)
         {
             return;

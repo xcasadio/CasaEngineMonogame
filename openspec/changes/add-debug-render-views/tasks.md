@@ -40,7 +40,7 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 
 ## 4. Tri figé
 
-- [ ] ⏳ 4.1 Ajouter `render.freeze_visible` (S ; D5). Test rouge : `FrozenVisibilityTests.cs` : objet hors champ jamais dessiné après rotation, indisponible sans caméra libre, levé avec elle, ombres suivant leur règle, deux vues. Docs : guide. Commit : `feat(debug): freeze the visible set and look around it`
+- [x] ✅ 4.1 Ajouter `render.freeze_visible` (S ; D5). Test rouge : `FrozenVisibilityTests.cs` : objet hors champ jamais dessiné après rotation, indisponible sans caméra libre, levé avec elle, ombres suivant leur règle, deux vues. Docs : guide. Commit : `feat(debug): freeze the visible set and look around it`
 
 ## 5. Démo et validation
 

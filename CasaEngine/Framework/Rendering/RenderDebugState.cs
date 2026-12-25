@@ -1,5 +1,6 @@
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.Shaders;
+using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace CasaEngine.Framework.Rendering;
@@ -59,6 +60,27 @@ internal sealed class RenderDebugState
     /// <summary>The distance the depth view shows as white, in world units.</summary>
     public float DepthRange = DefaultDepthRange;
 
+    /// <summary>The entities the view under the free camera keeps are those of the moment this was turned on.</summary>
+    public bool FreezeVisible;
+
+    /// <summary>The volume kept while <see cref="FreezeVisible"/> is on; null until a view under the free camera is drawn.</summary>
+    public Matrix? FrozenViewProjection;
+
+    /// <summary>
+    /// <paramref name="frame"/>, culled with the frozen volume when <paramref name="view"/> is the one the free camera draws.
+    /// The other views, and the shadows, keep their own culling.
+    /// </summary>
+    public RenderFrame Freeze(RenderView view, in RenderFrame frame)
+    {
+        if (!FreezeVisible || view.ViewpointOverride is null)
+        {
+            return frame;
+        }
+
+        FrozenViewProjection ??= frame.ViewProjection;
+        return frame with { CullingViewProjection = FrozenViewProjection };
+    }
+
     /// <summary>The draws the view could not replace in the last frame rendered.</summary>
     public int SkippedItems;
 
@@ -103,7 +125,7 @@ internal sealed class RenderDebugState
     public bool IsNeutral
         => !HideShadows && !HideBloom && !HideSsao && !HideFog && !HideAntiAliasing && !HideTonemap && ExposureOffset == 0f
             && !HideSky && !HideOpaque && !HideTransparent && !HideParticles && !HideInterface
-            && Mode == DebugRenderMode.Normal;
+            && Mode == DebugRenderMode.Normal && !FreezeVisible;
 
     /// <summary>
     /// The environment of a frame with the cuts applied. A copy: the resolved value cached per view stays the one of the
@@ -137,6 +159,8 @@ internal sealed class RenderDebugState
         Mode = DebugRenderMode.Normal;
         DepthRange = DefaultDepthRange;
         SkippedItems = 0;
+        FreezeVisible = false;
+        FrozenViewProjection = null;
         WhiteCopies.Release();
     }
 }
