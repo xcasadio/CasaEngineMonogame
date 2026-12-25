@@ -533,8 +533,8 @@ public abstract class VisualEffectElement
     }
 }
 
-/// <summary>An element that goes from one anchor to another (ADR-0411): the mesh and the particles elements.</summary>
-public interface IVisualEffectPathElement
+/// <summary>An element with two anchors: one on a path (ADR-0411) or a beam between them (ADR-0416).</summary>
+public interface IVisualEffectTwoAnchorElement
 {
     /// <summary>Where the element is placed, or null to take the anchor of the action. The start of its path when it has an end.</summary>
     EffectAnchorData? Anchor { get; set; }
@@ -545,7 +545,11 @@ public interface IVisualEffectPathElement
     /// camera.
     /// </summary>
     EffectAnchorData? EndAnchor { get; set; }
+}
 
+/// <summary>An element that goes from one anchor to another (ADR-0411): the mesh and the particles elements.</summary>
+public interface IVisualEffectPathElement : IVisualEffectTwoAnchorElement
+{
     /// <summary>
     /// How the element goes from one anchor to the other, or null for a straight line over its life. Needs <see cref="EndAnchor"/>.
     /// </summary>

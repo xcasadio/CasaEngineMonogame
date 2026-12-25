@@ -53,7 +53,7 @@ public sealed class VisualEffectBeamBranches
 /// A ribbon that faces the camera, drawn between two anchors at the same instant (ADR-0416): a ray, an electric arc, a bolt. Its
 /// shape is a pure function of the seed of the play, of the rank of the element and of the time since its declared start.
 /// </summary>
-public sealed class VisualEffectBeamElement : VisualEffectElement
+public sealed class VisualEffectBeamElement : VisualEffectElement, IVisualEffectTwoAnchorElement
 {
     /// <summary>The most segments a beam or a branch can have.</summary>
     public const int MaxSegments = 64;

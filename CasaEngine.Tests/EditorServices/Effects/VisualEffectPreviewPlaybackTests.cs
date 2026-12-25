@@ -108,6 +108,50 @@ public sealed class VisualEffectPreviewPlaybackTests
         Assert.DoesNotContain(replacement, fixture.World.Entities);
     }
 
+    [Fact]
+    public void ABeam_GoesToTheEndTarget_AndGivesItsBoxToTheFraming()
+    {
+        using var fixture = new Fixture();
+        var end = new Entity { Name = "End", RootComponent = new StaticModelComponent { LocalPosition = new Vector3(0f, 0f, -5f) } };
+        fixture.World.AddEntity(end);
+        fixture.World.Update(0f);
+        var effect = new VisualEffectAsset { DurationSeconds = 1.0 };
+        VisualEffectAssetEditing.AddElement(effect, VisualEffectElementType.Beam);
+        using var playback = new VisualEffectPreviewPlayback(fixture.World) { StepsPerSecond = Rate, EndTarget = end };
+        Assert.True(playback.Start(effect), playback.Failure);
+
+        Entity beam = Assert.Single(fixture.World.Entities, entity => entity.RootComponent is EffectBeamComponent);
+        Assert.True(VisualEffectPreviewPlayback.TryGetBeamBounds(beam, out BoundingBox bounds));
+        Assert.True(bounds.Min.Z <= -5f && bounds.Max.Z >= 0f, bounds.ToString());
+        Assert.False(VisualEffectPreviewPlayback.TryGetBeamBounds(end, out _));
+        Assert.False(VisualEffectPreviewPlayback.TryGetTrailBounds(beam, out _));
+    }
+
+    // The preview opens on the first step with something to see: a bolt drawn end to end has nothing at its first one.
+    [Theory]
+    [InlineData(VisualEffectProperty.VisibleLength)]
+    [InlineData(VisualEffectProperty.Opacity)]
+    public void ABeamThatDrawsNothingYet_HasNoBoxToFrame(VisualEffectProperty property)
+    {
+        using var fixture = new Fixture();
+        var end = new Entity { Name = "End", RootComponent = new StaticModelComponent { LocalPosition = new Vector3(0f, 0f, -5f) } };
+        fixture.World.AddEntity(end);
+        fixture.World.Update(0f);
+        var effect = new VisualEffectAsset { DurationSeconds = 1.0 };
+        VisualEffectAssetEditing.AddElement(effect, VisualEffectElementType.Beam);
+        var track = new EffectTrack(EffectTrackKind.Number, EffectTrackInterpolation.Linear);
+        track.AddKey(0.0, Vector4.Zero);
+        track.AddKey(0.5, Vector4.One);
+        effect.Elements[0].Tracks.Add(new VisualEffectPropertyTrack(property, track));
+        using var playback = new VisualEffectPreviewPlayback(fixture.World) { StepsPerSecond = Rate, EndTarget = end };
+        Assert.True(playback.Start(effect), playback.Failure);
+
+        Entity beam = Assert.Single(fixture.World.Entities, entity => entity.RootComponent is EffectBeamComponent);
+        Assert.False(VisualEffectPreviewPlayback.TryGetBeamBounds(beam, out _));
+        playback.StepOnce();
+        Assert.True(VisualEffectPreviewPlayback.TryGetBeamBounds(beam, out _));
+    }
+
     // A seed above the largest one a play parameter gives back exactly.
     [Theory]
     [InlineData(0)]

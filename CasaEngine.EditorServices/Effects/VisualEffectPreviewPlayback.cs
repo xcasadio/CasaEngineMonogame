@@ -437,6 +437,22 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
     }
 
     /// <summary>
+    /// The box of every shape the beam element whose entity is <paramref name="entity"/> can have between its two ends, in world coordinates
+    /// (ADR-0416); false for another entity or a beam that draws nothing at this step. The viewport frames an effect with it.
+    /// </summary>
+    public static bool TryGetBeamBounds(Entity entity, out BoundingBox bounds)
+    {
+        if (entity?.RootComponent is EffectBeamComponent { VisibleLength: > 0f, Opacity: > 0f } beam)
+        {
+            bounds = beam.GetBoundingBox();
+            return true;
+        }
+
+        bounds = default;
+        return false;
+    }
+
+    /// <summary>
     /// Says why <paramref name="clipName"/> cannot be played on <paramref name="target"/>, the way PlayClip finds it, or null when
     /// it can. Null for no clip. The viewport asks it before the effect starts, to report a missing clip (ADR-0377).
     /// </summary>

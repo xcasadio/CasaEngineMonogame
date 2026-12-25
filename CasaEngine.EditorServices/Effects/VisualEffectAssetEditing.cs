@@ -41,6 +41,14 @@ public static class VisualEffectAssetEditing
             },
             VisualEffectElementType.GroupTint => CreateGroupTint(),
             VisualEffectElementType.ScreenVeil => CreateScreenVeil(),
+
+            // ADR-0416: from the anchor of the action to its first target, a little off the straight line.
+            VisualEffectElementType.Beam => new VisualEffectBeamElement
+            {
+                EndAnchor = new EffectAnchorData { Target = DefaultEndAnchorTarget },
+                Width = 0.05f,
+                Jitter = 0.1f,
+            },
             _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown element type."),
         };
         asset.Elements.Add(element);
@@ -119,6 +127,33 @@ public static class VisualEffectAssetEditing
         CopyTrail(trial, trail);
         error = string.Empty;
         return true;
+    }
+
+    /// <summary>The length of a texture the editor gives a beam whose texture mode becomes <c>tile</c> (ADR-0416): the format requires one.</summary>
+    public const float DefaultBeamTileLength = 1f;
+
+    /// <summary>The branches the editor gives a beam (ADR-0416): the format requires a count.</summary>
+    public const int DefaultBeamBranchCount = 3;
+
+    /// <summary>
+    /// Edits the beam element at <paramref name="index"/> (ADR-0416), as <see cref="TryEditTrail"/> edits a trail: <paramref name="change"/>
+    /// is made on a copy, kept only when it adds no problem to the element; a refused edit leaves the effect as it was and gives the first
+    /// problem in <paramref name="error"/>. A curve or a gradient is replaced, not changed in place.
+    /// </summary>
+    public static bool TryEditBeam(VisualEffectAsset asset, int index, Action<VisualEffectBeamElement> change, out string error)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        ArgumentNullException.ThrowIfNull(change);
+
+        if (index < 0 || index >= asset.Elements.Count || asset.Elements[index] is not VisualEffectBeamElement beam)
+        {
+            error = "There is no beam element at this place.";
+            return false;
+        }
+
+        VisualEffectBeamElement trial = CopyBeam(beam);
+        change(trial);
+        return TryReplace(asset, index, () => asset.Elements[index] = trial, () => asset.Elements[index] = beam, out error);
     }
 
     /// <summary>The frames per second of a flipbook the editor gives a mesh element (ADR-0384): the format requires a value.</summary>
@@ -323,22 +358,22 @@ public static class VisualEffectAssetEditing
     /// <summary>
     /// Gives the element at <paramref name="index"/> the end anchor <paramref name="anchor"/>, or with null takes away its end anchor and
     /// what the format refuses without one: its path and its <c>path_progress</c> track (ADR-0411). A change the format refuses leaves
-    /// the element as it was and gives the reason in <paramref name="error"/>.
+    /// the element as it was and gives the reason in <paramref name="error"/>. The end anchor of a beam can be replaced, not taken away.
     /// </summary>
     public static bool TrySetEndAnchor(VisualEffectAsset asset, int index, EffectAnchorData? anchor, out string error)
     {
         ArgumentNullException.ThrowIfNull(asset);
 
-        if (index < 0 || index >= asset.Elements.Count || asset.Elements[index] is not IVisualEffectPathElement element)
+        if (index < 0 || index >= asset.Elements.Count || asset.Elements[index] is not IVisualEffectTwoAnchorElement element)
         {
-            error = "There is no mesh or particles element at this place.";
+            error = "There is no mesh, particles or beam element at this place.";
             return false;
         }
 
-        if (anchor == null)
+        if (anchor == null && element is IVisualEffectPathElement path)
         {
-            element.EndAnchor = null;
-            element.Path = null;
+            path.EndAnchor = null;
+            path.Path = null;
             TryRemoveTrack(asset.Elements[index], VisualEffectProperty.PathProgress);
             error = string.Empty;
             return true;
@@ -761,7 +796,7 @@ public static class VisualEffectAssetEditing
     /// <summary>
     /// Gives <paramref name="element"/> a track for <paramref name="property"/> with one key at time 0 that holds the value the
     /// property has without a track (a scale of 1, a white colour, an opacity of 1, no tint, alpha blending, all layers, visible,
-    /// no rotation added to <c>rotation_degrees</c>, no dissolve, the pivot on the anchor, no texture offset, the start of the path), or, for the edge of the dissolve, a suggested orange edge
+    /// no rotation added to <c>rotation_degrees</c>, no dissolve, the pivot on the anchor, no texture offset, the start of the path, the whole beam), or, for the edge of the dissolve, a suggested orange edge
     /// 0.09 wide (ADR-0386).
     /// False when the element cannot animate the property or already has a track for it.
     /// </summary>
@@ -899,6 +934,7 @@ public static class VisualEffectAssetEditing
             VisualEffectProperty.Position => Vector4.Zero,
             VisualEffectProperty.UvOffset => Vector4.Zero,
             VisualEffectProperty.PathProgress => Vector4.Zero,
+            VisualEffectProperty.VisibleLength => new Vector4(1f, 0f, 0f, 0f),
             _ => throw new ArgumentOutOfRangeException(nameof(property), property, "Unknown effect property."),
         };
     }
@@ -913,7 +949,7 @@ public static class VisualEffectAssetEditing
         List<string> roles = CollectOwnRoles(asset);
         foreach (VisualEffectElement element in asset.Elements)
         {
-            if (element is IVisualEffectPathElement { EndAnchor: { } end })
+            if (element is IVisualEffectTwoAnchorElement { EndAnchor: { } end })
             {
                 AddAnchorRoles(roles, end);
             }
@@ -923,8 +959,8 @@ public static class VisualEffectAssetEditing
     }
 
     /// <summary>
-    /// The names of the roles only an end anchor references (ADR-0411), without the prefix, each once, in order of first use: the
-    /// preview binds them to an entity of their own, so that a path has a length there.
+    /// The names of the roles only an end anchor references (ADR-0411, ADR-0416), without the prefix, each once, in order of first use: the
+    /// preview binds them to an entity of their own, so that a path or a beam has a length there.
     /// </summary>
     public static List<string> CollectEndRoles(VisualEffectAsset asset)
     {
@@ -959,6 +995,9 @@ public static class VisualEffectAssetEditing
                     break;
                 case VisualEffectTrailElement { Anchor: { } trailAnchor }:
                     AddAnchorRoles(roles, trailAnchor);
+                    break;
+                case VisualEffectBeamElement { Anchor: { } beamAnchor }:
+                    AddAnchorRoles(roles, beamAnchor);
                     break;
             }
         }
@@ -1035,6 +1074,41 @@ public static class VisualEffectAssetEditing
         target.Blend = source.Blend;
         target.AgeColorStart = source.AgeColorStart;
         target.AgeColorEnd = source.AgeColorEnd;
+    }
+
+    private static VisualEffectBeamElement CopyBeam(VisualEffectBeamElement source)
+    {
+        var copy = new VisualEffectBeamElement
+        {
+            Name = source.Name,
+            StartSeconds = source.StartSeconds,
+            EndSeconds = source.EndSeconds,
+            Anchor = CopyAnchor(source.Anchor),
+            EndAnchor = CopyAnchor(source.EndAnchor),
+            Segments = source.Segments,
+            Width = source.Width,
+            WidthOverLength = source.WidthOverLength,
+            ColorOverLength = source.ColorOverLength,
+            Jitter = source.Jitter,
+            JitterIntervalSeconds = source.JitterIntervalSeconds,
+            JitterSmooth = source.JitterSmooth,
+            JitterScrollSpeed = source.JitterScrollSpeed,
+            Branches = source.Branches is not { } branches ? null : new VisualEffectBeamBranches
+            {
+                Count = branches.Count,
+                LengthMin = branches.LengthMin,
+                LengthMax = branches.LengthMax,
+                AngleDegrees = branches.AngleDegrees,
+                Segments = branches.Segments,
+                WidthScale = branches.WidthScale,
+            },
+            TextureAssetId = source.TextureAssetId,
+            TextureMode = source.TextureMode,
+            TextureTileLength = source.TextureTileLength,
+            Blend = source.Blend,
+        };
+        copy.Tracks.AddRange(source.Tracks);
+        return copy;
     }
 
     private static EffectAnchorData? CopyAnchor(EffectAnchorData? source)

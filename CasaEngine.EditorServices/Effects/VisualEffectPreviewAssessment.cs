@@ -49,7 +49,7 @@ public sealed record VisualEffectPreviewAssessment(
 
         bool hasStepStart = !hasDrivenClip
             && asset.Elements.Exists(static element => GetAnchor(element)?.BonePoseSample == EffectBonePoseSample.StepStart
-                || element is IVisualEffectPathElement { EndAnchor.BonePoseSample: EffectBonePoseSample.StepStart });
+                || element is IVisualEffectTwoAnchorElement { EndAnchor.BonePoseSample: EffectBonePoseSample.StepStart });
         if (hasStepStart)
         {
             messages.Add("Preview uses the current logical pose for Step start anchors: the stand-in has no driven clip. "
@@ -128,8 +128,8 @@ public sealed record VisualEffectPreviewAssessment(
                     messages.Add($"{label}: {failure}");
                     usable = false;
 
-                    // A ribbon has no neutral place: a trail whose anchor fails is only reported (ADR-0380).
-                    if (copyElement is not VisualEffectParticlesElement { VelocityFrame: not null } and not VisualEffectTrailElement
+                    // A ribbon has no neutral place: a trail or a beam whose anchor fails is only reported (ADR-0380, ADR-0416).
+                    if (copyElement is not VisualEffectParticlesElement { VelocityFrame: not null } and not VisualEffectTrailElement and not VisualEffectBeamElement
                         && GetAnchor(copyElement) is { HasExtendedPlacement: false, BonePoseSample: EffectBonePoseSample.CurrentLogicalPose } anchor
                         && (anchor.Target != null || anchor.Targets.Count > 0))
                     {
@@ -196,6 +196,7 @@ public sealed record VisualEffectPreviewAssessment(
         VisualEffectMeshElement mesh => mesh.Anchor,
         VisualEffectParticlesElement particles => particles.Anchor,
         VisualEffectTrailElement trail => trail.Anchor,
+        VisualEffectBeamElement beam => beam.Anchor,
         _ => null,
     };
 
