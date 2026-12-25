@@ -37,7 +37,7 @@ Les voies A à G sont parallélisables : aucun fichier commun, sauf `tasks.md`, 
 
 ## 5. Voie E : sprites
 
-- [ ] ⏳ 5.1 S15-D30, shader des sprites. Test `[GpuFact]`, en série : après deux rechargements, l'effet du `ContentManager` n'est pas libéré. Docs : `docs/architecture/sprites.md`. Commit : `fix(rendering): keep the shared sprite effect alive on reload`
+- [x] ✅ 5.1 S15-D30, shader des sprites. Test `[GpuFact]`, en série : après deux rechargements, l'effet du `ContentManager` n'est pas libéré. Docs : `docs/architecture/sprites.md`. Commit : `fix(rendering): keep the shared sprite effect alive on reload`
 - [ ] ⏳ 5.2 S15-D7, sprite illisible. Test : `SpriteAssetInspectorPanelTests`, JSON abîmé et clé absente : fichier et cause. Docs : `docs/editor/sprites-editor.md`, `docs/architecture/sprites.md`. Commit : `fix(editor): say why a sprite does not open`
 - [ ] ⏳ 5.3 S15-D5, champs de tri faux. Test : `DepthSortable2DComponentTests`, nom inconnu, nombre faux et entier trop grand : défaut et avertissement avec la clé et la valeur ; clé absente : aucun message. Docs : `docs/engine/sprites.md`, `docs/architecture/sprites.md`. Commit : `fix(sprites): warn about an unreadable sort field`
 - [ ] ⏳ 5.4 S15-D6, champ manquant nommé. Test : `SpriteDataLoadTests` (nouveau), chaque champ requis absent : son nom est dans le message. Docs : les deux de 5.3. Commit : `fix(sprites): name the missing field of a sprite`

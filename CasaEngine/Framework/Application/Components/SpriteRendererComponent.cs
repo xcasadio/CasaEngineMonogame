@@ -246,9 +246,15 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         _vertexBuffer = new VertexBuffer(GraphicsDevice, typeof(VertexPositionTexture), NbSprites * 4, BufferUsage.None);
         _indexBuffer = new IndexBuffer(GraphicsDevice, typeof(short), 6, BufferUsage.None);
         _indexBuffer.SetData(new short[] { 0, 1, 2, 0, 2, 3 });
-        _effect = _game.Content.Load<Effect>(BuiltInShaderCatalog.SpriteBatchContentName);
+        LoadEffect(_game.Content);
 
         _line3dRendererComponent = _game.GetGameComponent<Line3dRendererComponent>();
+    }
+
+    // A copy of its own: a hot reload disposes the effect it replaces, and the content manager hands the loaded one to others.
+    internal void LoadEffect(Microsoft.Xna.Framework.Content.ContentManager content)
+    {
+        _effect = content.Load<Effect>(BuiltInShaderCatalog.SpriteBatchContentName).Clone();
     }
 
     public bool TryReloadBuiltInShader(string contentName, Effect effect)

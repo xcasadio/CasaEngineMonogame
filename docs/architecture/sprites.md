@@ -1,7 +1,7 @@
 # Sprites architecture
 
 > **Status:** Implemented
-> **Verified against:** `be615027a`; the unknown profile of a sprite volume against `f70755045` + this change; the circle of the collision overlay against `e0d2a88a6` + this change
+> **Verified against:** `be615027a`; the unknown profile of a sprite volume against `f70755045` + this change; the circle of the collision overlay against `e0d2a88a6` + this change; the own copy of the sprite effect against `081ae8daa` with the change that adds it
 > **Verification:** code, build, manual check missing
 > **Summary:** How a `.sprite` asset becomes pixels: the asset types, the sprite renderer queue and its sort and draw order, the three sprite shaders, the GPU states it sets, who owns what, how the file is read and written, the editor tooling around it, and the defects the review found.
 > **Code:** `CasaEngine/Framework/Assets/Sprites/`, `CasaEngine/Framework/Application/Components/SpriteRendererComponent.cs`, `CasaEngine/Framework/Application/Components/Renderer2DComponent.cs`, `CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs`, `CasaEngine/Framework/Scene/Entities/Components/SpriteCollisionHelper.cs`, `CasaEngine/Framework/Scene/Entities/Components/DepthSortable2DComponent.cs`, `CasaEngine/Framework/Rendering/Depth/`, `CasaEngine/Framework/Rendering/Draw2D/`, `CasaEngine/Framework/Rendering/ScreenTexelGrid.cs`, `CasaEngine/Content/Shaders/SpriteBatch.fx`, `PsxQuad.fx`, `ScreenTexelSprite.fx`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs` (`SaveSpriteData`), `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`, `CasaEngine.Editor/Controls/SpriteAssetInspectorPanel.cs`, `SpritePreviewViewport.cs`, `CasaEngine.Editor/Runtime/EditorSpritePreviewComponent.cs`, `CasaEngine.Editor/Runtime/Overlays/EditorSpriteOverlayRenderer.cs`, `CasaEngine.Editor/ContentBrowser/Services/SpriteSceneThumbnailRenderer.cs`
@@ -122,10 +122,10 @@ Editor:
 `SpriteRendererComponent`:
 
 1. The constructor adds the component to `Game.Components`, sets its update and draw orders to `ComponentUpdateOrder.Line3dComponent` and `ComponentDrawOrder.Line3dComponent`, and builds two depth-stencil state objects and one blend state object (the rasterizer states are the MonoGame stock ones). It does not override `Draw(GameTime)`: it draws only inside `Flush`.
-2. `LoadContent` creates a `VertexBuffer` of `NbSprites * 4` (40 000) vertices and an `IndexBuffer` of six indices `{0, 1, 2, 0, 2, 3}`, loads `SpriteBatch.fx` through `Game.Content`, and gets the `Line3dRendererComponent`.
+2. `LoadContent` creates a `VertexBuffer` of `NbSprites * 4` (40 000) vertices and an `IndexBuffer` of six indices `{0, 1, 2, 0, 2, 3}`, loads `SpriteBatch.fx` through `Game.Content` and keeps a clone of it (`LoadEffect`), and gets the `Line3dRendererComponent`.
 3. Per view and per frame: the callers add entries during `World.Draw` (`ScreenEffectComponent` adds its `BelowUI` overlay during its `Update`); `Flush` sorts, uploads and draws them, then `Clear` empties the queue. `Flush` is called by the view pipeline, and also directly by `TileMapSurfaceComponent` and `ScreenEffectComponent` (see [Update and render order](#update-and-render-order)). `DrawStaticBatch` queues nothing.
 4. The `PsxQuad` and `ScreenTexelSprite` effects are loaded on the first entry that needs them (`GetPsxQuadEffect`, `GetScreenTexelEffect`), inside the draw loop.
-5. `TryReloadBuiltInShader` swaps the `SpriteBatch` effect (shader hot reload).
+5. `TryReloadBuiltInShader` swaps the `SpriteBatch` effect (shader hot reload) and disposes the one it replaces, its own clone or the effect of the previous reload; the effect the content manager holds stays alive.
 6. `Dispose` removes the component from the game (see [Memory and ownership](#memory-and-ownership)).
 
 `StaticSpriteComponent`:
