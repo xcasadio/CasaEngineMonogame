@@ -101,9 +101,10 @@ public sealed class SimulationClock
     /// <summary><see cref="RequestSteps"/> for a debug tool.</summary>
     internal void RequestStepsFromTools(int count)
     {
-        bool isPausing = !IsPaused;
+        // RequestSteps makes the pause the game's: kept by the tools when it was theirs, or theirs to lift.
+        bool byTools = _isPausedByTools || !IsPaused;
         RequestSteps(count);
-        _isPausedByTools |= isPausing;
+        _isPausedByTools = byTools;
     }
 
     /// <summary><see cref="Speed"/> for a debug tool: turning the tools off gives back the speed of before.</summary>

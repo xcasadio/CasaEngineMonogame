@@ -63,6 +63,30 @@ public sealed class DebugToolsTurnedOffTests
     }
 
     [Fact]
+    public void APauseOfTheToolsThenAStep_IsLifted()
+    {
+        Set("time.pause", DebugToolValue.Toggle(true));
+        Assert.True(_tools.TryRun(Find("time.step"), 1).Succeeded);
+        _rig.Update();
+
+        _tools.IsEnabled = false;
+
+        Assert.False(_game.SimulationClock.IsPaused);
+    }
+
+    [Fact]
+    public void APauseOfTheGameThenAStepOfTheTools_Stays()
+    {
+        _game.SimulationClock.Pause();
+        Assert.True(_tools.TryRun(Find("time.step"), 1).Succeeded);
+        _rig.Update();
+
+        _tools.IsEnabled = false;
+
+        Assert.True(_game.SimulationClock.IsPaused);
+    }
+
+    [Fact]
     public void ThePauseOfAnError_IsLifted_AndALaterErrorPausesNothing()
     {
         Set("errors.pause", DebugToolValue.Toggle(true));
