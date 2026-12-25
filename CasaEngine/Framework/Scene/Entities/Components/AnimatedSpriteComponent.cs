@@ -102,6 +102,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     /// Opt-in of the animation driven physics volumes: when false this component activates no collision
     /// fixture set of the timeline of its animations.
     /// </summary>
+    [SerializedProperty("create_physics_for_each_frame")]
     public bool CreatePhysicsForEachFrame { get; set; } = true;
 
     public AnimatedSpriteComponent()
@@ -121,6 +122,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     {
         Color = other.Color;
         SpriteEffect = other.SpriteEffect;
+        CreatePhysicsForEachFrame = other.CreatePhysicsForEachFrame;
         CurrentAnimation = other.CurrentAnimation;
         Animations.AddRange(other.Animations);
         _animationAssetIds.AddRange(other._animationAssetIds);

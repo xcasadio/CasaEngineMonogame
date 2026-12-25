@@ -1,7 +1,7 @@
 # Animation 2D
 
 > **Status:** Implemented
-> **Verified against:** `bbb01da66`; the unknown collision profile against `7eaf7931f` with the change that adds the fallback; the report of a missing part sprite against `3103c90a1` with the change that limits it; the sort of the track keyframes at load against `d91ee5848` with the change that adds it; the end of a `Once` clip on its exact duration against `89e086104` with the change that fixes it
+> **Verified against:** `bbb01da66`; the unknown collision profile against `7eaf7931f` with the change that adds the fallback; the report of a missing part sprite against `3103c90a1` with the change that limits it; the sort of the track keyframes at load against `d91ee5848` with the change that adds it; the end of a `Once` clip on its exact duration against `89e086104` with the change that fixes it; the saved component settings against `221e27347` + this change
 > **Verification:** code, manual check missing
 > **Summary:** How to play composed 2D animations in a game: the `.anim2d` asset (parts, tracks, events, collision keyframes), the `AnimatedSpriteComponent` that plays it, `Once` and `Loop` playback, the events and notifications it raises, the collision volumes driven by the animation, the free-quad corner track and the logical clock of animation ends. The file format keys are in the linked format reference.
 > **Code:** `CasaEngine/Framework/Assets/Animations/Animation2d*.cs`, `AnimationType.cs`, `AnimationClipAsset.cs` (`AnimationEventAsset`), `CasaEngine/Framework/Scene/Entities/Components/AnimatedSpriteComponent.cs`, `CasaEngine/Framework/Configuration/Constants.cs` (`Animation2d`)
@@ -84,7 +84,7 @@ By default the end of an animation is raised by the real-time update. A game tha
 
 ## Configuration
 
-`AnimatedSpriteComponent` is serialized with three keys of its own, next to the scene component keys (`Load`): `color`, `sprite_effect` and `animations`, a list of animation asset ids. `CreatePhysicsForEachFrame`, the logical tick rate and the pause flag are not serialized.
+`AnimatedSpriteComponent` is serialized with three keys of its own, next to the scene component keys (`Load`): `color`, `sprite_effect` and `animations`, a list of animation asset ids, plus `create_physics_for_each_frame` (a missing key keeps `true`). The logical tick rate and the pause flag are not serialized.
 
 Excerpt of the root component of `Projects/RPGDemo/Entities/animation2d_composed_sample.entity`:
 
@@ -175,7 +175,6 @@ The defects below come from the [review](../audits/retrodoc-review-animation2d.m
 - **D16.** `AnimatedSpriteComponent.Draw` does not call `base.Draw`: a child component of an animated sprite is not drawn.
 - **D17.** Events of one step fire in list order (part, then time), not global time order.
 - **D19.** `Animation2d.Initialize` and `Animation2d.Reset` have empty bodies, and the class `AnimationData` has no user.
-- **D21.** `CreatePhysicsForEachFrame` is public but not saved or loaded; the value is not persisted (neither saved nor loaded).
 - **D22.** `AnimatedSpriteComponent.Update` returns before `base.Update` when the world execution policy sets `UpdateAnimatedSprites` to false: the child components of the animated sprite are not updated and its world matrix cache is not refreshed. The pause (`IsPlaybackPaused`) does not have this effect. See [the review](../audits/retrodoc-review-animation2d.md), D22.
 - A sprite with a PSX semi-transparency mode is drawn opaque by a part when the entity has no `DepthSortable2DComponent` (see [Corner track and PSX quads](#corner-track-and-psx-quads)); whether this is intended is a question for the author.
 - The `Corners` track has no editor in the timeline: it exists only in imported files.

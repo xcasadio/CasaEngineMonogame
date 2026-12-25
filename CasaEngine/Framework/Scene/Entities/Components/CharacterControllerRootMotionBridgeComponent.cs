@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using System.ComponentModel;
 using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Scene.Entities;
@@ -11,12 +12,14 @@ public sealed class CharacterControllerRootMotionBridgeComponent : EntityCompone
     private CharacterControllerComponent _controller;
     private IRootMotionDeltaSource _rootMotionSource;
 
+    [SerializedProperty("force_apply_root_motion_mode")]
     public bool ForceApplyRootMotionMode { get; set; } = true;
 
     /// <summary>
     /// Whether the root motion turns the entity. When false, the default, the entity keeps the orientation the game gives it and the
     /// path of the clip is turned by that orientation: a turn of the clip does not turn the entity.
     /// </summary>
+    [SerializedProperty("apply_rotation")]
     public bool ApplyRotation { get; set; }
 
     public CharacterControllerComponent Controller => _controller;
