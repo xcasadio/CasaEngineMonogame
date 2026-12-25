@@ -1,0 +1,193 @@
+## ADDED Requirements
+
+### Requirement: Image d'entités désignées
+
+Un `.vfx` SHALL accepter des images nommées dans `captures`. La source `entities` SHALL rendre une seule fois, par la caméra orthographique déclarée ou par celle de la vue, les entités de `targets`, descendants compris, et rien d'autre. Une entité désignée MUST être dessinée même cachée ; un descendant MUST suivre sa propre visibilité. L'image MUST être opaque, sauf si la capture demande un fond transparent.
+
+Source : ADR-0413 ; `CasaEngine/Framework/Rendering/RenderPipeline.cs`
+
+#### Scenario: Vue de dessus d'un sol
+
+- **WHEN** une caméra orthographique de 40 m vise le sol de haut, avec un personnage dessus
+- **THEN** l'image montre le sol seul, son centre au point de l'ancre
+
+#### Scenario: Sol caché au même pas
+
+- **WHEN** la cutscene joue l'effet et cache le sol au même pas
+- **THEN** l'image montre le sol, et le vrai sol n'est pas dessiné
+
+#### Scenario: Enfant caché
+
+- **WHEN** le sol désigné a un enfant caché
+- **THEN** l'image montre le sol sans cet enfant
+
+#### Scenario: Ombre portée par une entité enfant
+
+- **WHEN** l'entité désignée porte son ombre dans une entité enfant, et que la cutscene cache les deux au pas où l'effet démarre
+- **THEN** l'image montre l'entité sans son ombre
+
+#### Scenario: Texture d'alpha partiel sur un matériau opaque
+
+- **WHEN** le sol a un matériau opaque dont la texture a un alpha de 0,5, et un décalque transparent posé dessus
+- **THEN** l'image a la couleur du sol et du décalque, et un alpha de 1 partout
+
+#### Scenario: Rôle absent
+
+- **WHEN** `targets` nomme un rôle que la lecture ne lie pas
+- **THEN** l'effet ne démarre pas et l'erreur nomme la capture et le rôle
+
+#### Scenario: Soumission du jeu
+
+- **WHEN** le jeu a soumis un maillage pendant sa mise à jour
+- **THEN** ce maillage n'est pas dans l'image et reste dessiné dans la vue
+
+### Requirement: Caméra de la vue et panneaux
+
+Une capture dont `camera.type` vaut `view` SHALL être prise depuis l'œil et avec l'orientation de la vue active si elle montre le monde de l'effet, sinon de la première vue dessinée, dans un cadre de `width` × `height` mètres centré sur son ancre. Un `mesh` ancré à cette capture SHALL être posé dans ce cadre, figé dans le monde à l'instant de la prise. Sans la clé, la caméra MUST être la caméra déclarée.
+
+Source : ADR-0413 ; `CasaEngine/Framework/Rendering/Captures/SceneCaptureCamera.cs`
+
+#### Scenario: Relais exact
+
+- **WHEN** un effet montre l'image d'une entité sans ombre ni lueur, contenue dans le cadre, sur deux panneaux immobiles qui couvrent le cadre, et que l'entité est cachée au même pas
+- **THEN** la vue ne change pas, au filtrage près, en perspective comme en orthographique, avec ou sans déformation de profondeur
+
+#### Scenario: Panneaux qui glissent
+
+- **WHEN** les pistes `position` écartent les deux panneaux pendant une demi-seconde
+- **THEN** chacun glisse dans le plan du cadre et garde l'image prise, même si l'entité ou la caméra bouge
+
+#### Scenario: Deux vues
+
+- **WHEN** deux vues montrent le monde et que la seconde est active
+- **THEN** l'image est prise par la caméra de la seconde, et les panneaux sont au même endroit du monde dans les deux
+
+#### Scenario: Horloge interpolée
+
+- **WHEN** l'effet démarre sur une horloge interpolée pendant un mouvement de caméra
+- **THEN** l'image est prise au rendu où les panneaux paraissent, avec la caméra de ce rendu
+
+#### Scenario: Ancre derrière la caméra
+
+- **WHEN** le centre du cadre est derrière l'œil
+- **THEN** aucune image n'est prise, les panneaux ne sont pas dessinés et un seul avertissement est écrit
+
+#### Scenario: Secousse de caméra
+
+- **WHEN** l'image est prise pendant une secousse qui déplace l'image dessinée de la vue
+- **THEN** les panneaux couvrent l'entité telle que cette image la montre
+
+#### Scenario: Vue ralentie
+
+- **WHEN** la vue source n'est pas redessinée à ce rendu
+- **THEN** l'image attend le prochain rendu de cette vue, dont la cadence ne change pas
+
+### Requirement: Fond transparent
+
+Une capture avec `transparent: true` SHALL avoir une couverture de 1 là où une surface opaque est visible, de 0 là où aucune entité n'est vue, et la part du fond cachée là où un mélange est visible. Cette couverture MUST ne pas dépendre de l'alpha écrit par les shaders. Sans la clé, l'image MUST rester celle d'une capture opaque.
+
+Source : ADR-0413 ; `CasaEngine/Framework/Rendering/Captures/SceneCapturePass.cs`
+
+#### Scenario: Matériau opaque à texture d'alpha partiel
+
+- **WHEN** l'entité a un matériau opaque dont la texture a un alpha de 0,5
+- **THEN** sa couverture est de 1 et sa couleur est celle du même matériau avec un alpha de 1
+
+#### Scenario: Partie transparente
+
+- **WHEN** une partie de l'entité est mélangée à 50 % sur le vide
+- **THEN** sa couverture est de 0,5, et le panneau posé sur un décor donne la couleur de l'entité dessinée sur ce décor
+
+#### Scenario: Bords
+
+- **WHEN** une entité claire est montrée sur un décor clair, par un panneau réduit de moitié
+- **THEN** aucun pixel du bord n'est plus sombre que le plus sombre des deux
+
+#### Scenario: Lueur hors de la silhouette
+
+- **WHEN** l'entité a une partie additive hors de sa silhouette, et que l'image et la vue sont en lumière linéaire
+- **THEN** le panneau ajoute la même lumière au décor
+
+### Requirement: Maillage qui montre une image
+
+Un élément `mesh` avec `texture_capture` SHALL montrer l'image nommée à la place de la texture de son modèle, pendant toute sa vie. Il MUST être dessiné dès sa première image quand la source est `entities`. Un nom inconnu MUST être une erreur de validation avec son chemin.
+
+Source : ADR-0413 ; `CasaEngine/Framework/Rendering/Models/StaticModelEffectDraw.cs`
+
+#### Scenario: Couleur conservée
+
+- **WHEN** un plan opaque avec l'image d'un sol mat, sans ombre ni brouillard, est posé à la place de ce sol
+- **THEN** ses pixels ont la couleur du sol à l'arrondi près, en `Legacy` et en `LinearHdr`
+
+#### Scenario: Vues de modes différents
+
+- **WHEN** une image prise en lumière linéaire est montrée dans une vue `Legacy` et dans une vue `LinearHdr`
+- **THEN** chaque vue montre la couleur que son pipeline donne à cette lumière, sans double décodage
+
+#### Scenario: Le décor change ensuite
+
+- **WHEN** le sol est déplacé après la prise
+- **THEN** le maillage garde l'image prise
+
+### Requirement: Surface opaque d'un maillage d'effet
+
+Un `mesh` avec `surface: opaque` SHALL lire et écrire la profondeur dans la file opaque, rejeter les pixels d'alpha inférieur à 0,5 et suivre la déformation de profondeur de la vue comme le décor. `blend`, les pistes `blend` et `opacity`, `render_layer: background`, et une image prise par la caméra de la vue ou à fond transparent, MUST y être refusés. Sans la clé, l'image MUST rester identique au bit près.
+
+Source : ADR-0413 ; `CasaEngine/Framework/Materials/Runtime/StaticEffectMaterial.cs`
+
+#### Scenario: Flamme au-dessus du sol
+
+- **WHEN** une particule est au-dessus d'un sol opaque dont le centre est plus proche de la caméra qu'elle
+- **THEN** la particule reste visible
+
+#### Scenario: Vue à profondeur déformée
+
+- **WHEN** la vue applique une déformation de profondeur
+- **THEN** le maillage opaque reste à la place du sol qu'il remplace, et sa profondeur est la même dans la passe de profondeur et dans la passe de couleur
+
+#### Scenario: Bosse devant un creux
+
+- **WHEN** une partie du maillage en cache une autre
+- **THEN** seule la partie la plus proche est visible, quel que soit l'ordre des triangles
+
+### Requirement: Temps, durée de vie et coût
+
+L'image SHALL être prise à `start_seconds`, sur le temps du monde ou l'horloge avancée par le jeu, et gardée pendant une pause. Sa cible MUST retourner à la réserve après le dernier dessin de l'effet, puis être libérée si elle reste inutilisée. Une image dessinée après la prise MUST n'allouer aucune mémoire de plus qu'une image sans capture.
+
+Source : ADR-0413 ; ADR-0378 ; `CasaEngine/Framework/Rendering/RenderTargetPool.cs`
+
+#### Scenario: Fin interpolée
+
+- **WHEN** l'effet finit sur une horloge dessinée avec interpolation
+- **THEN** la cible n'est rendue qu'après le dernier pas dessiné
+
+#### Scenario: Cent lectures
+
+- **WHEN** l'effet est joué puis arrêté cent fois
+- **THEN** le nombre de cibles de la réserve ne croît pas après la première lecture
+
+#### Scenario: Cible inutilisée
+
+- **WHEN** plus aucune capture n'utilise une taille pendant plus de quatre rendus
+- **THEN** sa cible libre est libérée
+
+#### Scenario: Contenu perdu
+
+- **WHEN** le périphérique perd le contenu de l'image, puis le perd de nouveau
+- **THEN** l'image est reprise la première fois, n'est plus montrée la seconde, et un seul avertissement est écrit
+
+#### Scenario: Prise en échec
+
+- **WHEN** le dessin d'une entité désignée lève une exception pendant la prise
+- **THEN** une seule erreur nomme l'image, le maillage n'est pas dessiné, et les autres images et toutes les vues le sont
+
+### Requirement: Format et édition des captures
+
+Un `.vfx` qui utilise `captures`, `texture_capture` ou `surface` SHALL prendre la version 14 ; dans une version plus ancienne, ces clés SHALL être refusées avec leur chemin. Un fichier qui ne les utilise pas MUST garder ses octets. L'éditeur SHALL ajouter, régler, renommer, supprimer, annuler, enregistrer et montrer une capture.
+
+Source : ADR-0413 ; `CasaEngine/Framework/Effects/Serialization/VisualEffectAssetJsonSerializer.cs`
+
+#### Scenario: Renommage
+
+- **WHEN** l'utilisateur renomme une capture citée par deux éléments, puis annule
+- **THEN** les deux éléments suivent le nouveau nom, puis retrouvent l'ancien en une seule annulation

@@ -739,6 +739,7 @@ public class CasaEngineGame : Game, IObservableUpdate
         _renderPipeline.SetFxaaEffect(Content.Load<Effect>(BuiltInShaderCatalog.FxaaContentName));
         _renderPipeline.SetSsaoEffect(Content.Load<Effect>(BuiltInShaderCatalog.SsaoContentName));
         _renderPipeline.SetIblConvolutionEffect(Content.Load<Effect>(BuiltInShaderCatalog.IblConvolutionContentName));
+        _renderPipeline.SetCaptureCoverageEffect(Content.Load<Effect>(BuiltInShaderCatalog.CaptureCoverageContentName));
         if (!ExecutionPolicy.UseExternalViewManagement)
         {
             Window.Title = RuntimeContext.ProjectSettings.WindowTitle;
@@ -1536,6 +1537,7 @@ public class CasaEngineGame : Game, IObservableUpdate
             case BuiltInShaderCatalog.FxaaContentName:
             case BuiltInShaderCatalog.SsaoContentName:
             case BuiltInShaderCatalog.IblConvolutionContentName:
+            case BuiltInShaderCatalog.CaptureCoverageContentName:
                 if (_renderPipeline is not null
                     && TryReloadBuiltInShaderClone(baseEffect, effect => _renderPipeline.TryReloadBuiltInShader(normalizedContentName, effect)))
                 {

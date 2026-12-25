@@ -1,13 +1,14 @@
 ﻿using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Rendering.Captures;
 using CasaEngine.Framework.Rendering.Shaders;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace CasaEngine.Framework.Application.Components;
 
-public class Line3dRendererComponent : DrawableGameComponent, IViewFlushableRenderer
+public class Line3dRendererComponent : DrawableGameComponent, IViewFlushableRenderer, IIsolatedSubmissions
 {
     private class Line3d
     {
@@ -33,13 +34,17 @@ public class Line3dRendererComponent : DrawableGameComponent, IViewFlushableRend
     }
 
     private const int NbLines = 5000;
-    private readonly List<Line3d> _lines = new(NbLines);
+    private List<Line3d> _lines = new(NbLines);
     private readonly Stack<Line3d> _freeLines = new(NbLines);
     private readonly VertexPositionColor[] _vertices = new VertexPositionColor[NbLines * 2];
 
     private VertexBuffer _vertexBuffer;
     private Effect _effect;
     private readonly CasaEngineGame _game;
+
+    // The pending lines while an off-screen capture runs, an empty list otherwise.
+    private List<Line3d> _asideLines = new();
+    private bool _submissionsIsolated;
 
     public int PendingLineCount => _lines.Count;
 
@@ -122,6 +127,29 @@ public class Line3dRendererComponent : DrawableGameComponent, IViewFlushableRend
         FrameFlushDurationMs += (Stopwatch.GetTimestamp() - startTimestamp) * 1000.0 / Stopwatch.Frequency;
 
         Clear();
+    }
+
+    /// <summary>The lines are a debugging aid of the views: a captured image does not hold them.</summary>
+    bool IIsolatedSubmissions.DrawsIsolatedSubmissions => false;
+
+    /// <inheritdoc/>
+    void IIsolatedSubmissions.BeginIsolatedSubmissions()
+    {
+        if (_submissionsIsolated)
+        {
+            throw new InvalidOperationException("The submissions of this renderer are already isolated.");
+        }
+
+        _submissionsIsolated = true;
+        (_lines, _asideLines) = (_asideLines, _lines);
+    }
+
+    /// <inheritdoc/>
+    void IIsolatedSubmissions.EndIsolatedSubmissions()
+    {
+        Clear();
+        (_lines, _asideLines) = (_asideLines, _lines);
+        _submissionsIsolated = false;
     }
 
     private void Draw(Matrix world, Matrix view, Matrix projection, RenderStats stats, int lineCount, bool linearColor)

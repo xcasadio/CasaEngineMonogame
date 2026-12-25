@@ -112,6 +112,13 @@
 /processorParam:Defines=
 /build:Shaders/Bloom.fx
 
+#begin Shaders/CaptureCoverage.fx
+/importer:EffectImporter
+/processor:EffectProcessor
+/processorParam:DebugMode=Auto
+/processorParam:Defines=
+/build:Shaders/CaptureCoverage.fx
+
 #begin Shaders/Fxaa.fx
 /importer:EffectImporter
 /processor:EffectProcessor

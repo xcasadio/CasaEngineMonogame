@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Application.Components;
+using CasaEngine.Framework.Rendering.Captures;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.FrozenFrames;
 using CasaEngine.Framework.Rendering.PostProcess;
@@ -151,6 +152,14 @@ public sealed class RenderPipeline : IDisposable
     /// </summary>
     internal ScreenFeedbackPass ScreenFeedback { get; set; }
 
+    private readonly SceneCapturePass _sceneCapturePass;
+
+    // The views drawn by the render in progress, in their order.
+    private readonly List<RenderView> _redrawnViews = new();
+
+    /// <summary>The images of chosen entities (ADR-0413), taken at the start of <see cref="Render"/>, before any view.</summary>
+    internal SceneCaptureService SceneCaptures { get; }
+
     /// <summary>
     /// Optional debug overlay drawn on views that have <see cref="RenderView.ShowDebugOverlay"/> = true.
     /// Assign from the game's Initialize method (requires a FontSystem).
@@ -199,6 +208,9 @@ public sealed class RenderPipeline : IDisposable
         // 1×1 white pixel used to fill viewport areas with the clear color.
         _pixel = new Texture2D(graphicsDevice, 1, 1);
         _pixel.SetData([Color.White]);
+
+        _sceneCapturePass = new SceneCapturePass(graphicsDevice, renderers, spriteBatch, _pixel);
+        SceneCaptures = new SceneCaptureService(_sceneCapturePass);
     }
 
     /// <summary>
@@ -286,21 +298,32 @@ public sealed class RenderPipeline : IDisposable
         _iblCubeGenerator = new IblCubeGenerator(_graphicsDevice, effect);
     }
 
+    /// <summary>
+    /// Gives the pipeline the compiled <c>CaptureCoverage</c> effect (<see cref="BuiltInShaderCatalog.CaptureCoverageContentName"/>)
+    /// used by the scene captures with a transparent background (ADR-0413). Called once by the game after its content root is set.
+    /// </summary>
+    public void SetCaptureCoverageEffect(Effect effect)
+    {
+        ArgumentNullException.ThrowIfNull(effect);
+        _sceneCapturePass.SetCoverageEffect(effect);
+    }
+
     /// <summary>The generator of the IBL cubes, or null until <see cref="SetIblConvolutionEffect"/> has been called.</summary>
     public IblCubeGenerator IblCubeGenerator => _iblCubeGenerator;
 
     /// <summary>The cache of the IBL textures; the binders request through it and <see cref="Render"/> executes the requests (ADR-0110).</summary>
     public IblCache IblCache => _iblCache;
 
-    /// <summary>Releases the IBL textures, the BRDF table and the generator.</summary>
+    /// <summary>Releases the captured images, the IBL textures, the BRDF table and the generator.</summary>
     public void Dispose()
     {
+        SceneCaptures.Dispose();
         _iblCache.Dispose();
         _iblCubeGenerator?.Dispose();
     }
 
     /// <summary>
-    /// Hot reload of the tonemapping, bloom, FXAA and IBL convolution shaders: takes <paramref name="effect"/> when <paramref name="contentName"/>
+    /// Hot reload of the tonemapping, bloom, FXAA, SSAO, IBL convolution and capture coverage shaders: takes <paramref name="effect"/> when <paramref name="contentName"/>
     /// names one of them.
     /// </summary>
     public bool TryReloadBuiltInShader(string contentName, Effect effect)
@@ -338,6 +361,12 @@ public sealed class RenderPipeline : IDisposable
             return true;
         }
 
+        if (string.Equals(normalizedName, BuiltInShaderCatalog.CaptureCoverageContentName, StringComparison.OrdinalIgnoreCase))
+        {
+            SetCaptureCoverageEffect(effect);
+            return true;
+        }
+
         return false;
     }
 
@@ -372,6 +401,10 @@ public sealed class RenderPipeline : IDisposable
             world.DrawTileMapSurfacesToTextures();
         }
 
+        // After the textures above, which the captured entities may show, and before the views, which may show the images.
+        CollectRedrawnViews(views, deltaSeconds);
+        SceneCaptures.Serve(views, _redrawnViews, _tonemapShader != null, _iblCache);
+
         // Capture the render target that is active when Render() is entered.
         // Standalone : null  (real backbuffer)
         // WPF editor : _cachedRenderTarget  (off-screen WPF texture)
@@ -380,19 +413,9 @@ public sealed class RenderPipeline : IDisposable
             ? initialTargets[0].RenderTarget as RenderTarget2D
             : null;
 
-        // RenderTarget views first, then BackBuffer views.
-        var orderedViews = views
-            .Where(v => v.Enabled && IsViewPresented(v) && !v.Surface.IsBackBuffer)
-            .Concat(views.Where(v => v.Enabled && IsViewPresented(v) && v.Surface.IsBackBuffer));
-
         _iblCache.ViewLoopActive = true;
-        foreach (var view in orderedViews)
+        foreach (var view in _redrawnViews)
         {
-            if (!ShouldRenderThisFrame(view, deltaSeconds))
-            {
-                continue;
-            }
-
             ApplyResolutionScale(view);
             PixelPerfectDiagnostics.WarnOnce(view);
 
@@ -1409,6 +1432,29 @@ public sealed class RenderPipeline : IDisposable
 
     // ---- Throttle / update mode ----
 
+    /// <summary>
+    /// Decides once per render which views are drawn: <see cref="ShouldRenderThisFrame"/> moves the clock of a throttled view, and the
+    /// scene captures need the answer before the views (ADR-0413). Render target views come first, then back buffer views.
+    /// </summary>
+    private void CollectRedrawnViews(IReadOnlyList<RenderView> views, float deltaSeconds)
+    {
+        _redrawnViews.Clear();
+        AddRedrawnViews(views, deltaSeconds, backBuffer: false);
+        AddRedrawnViews(views, deltaSeconds, backBuffer: true);
+    }
+
+    private void AddRedrawnViews(IReadOnlyList<RenderView> views, float deltaSeconds, bool backBuffer)
+    {
+        for (int i = 0; i < views.Count; i++)
+        {
+            RenderView view = views[i];
+            if (view.Enabled && IsViewPresented(view) && view.Surface.IsBackBuffer == backBuffer && ShouldRenderThisFrame(view, deltaSeconds))
+            {
+                _redrawnViews.Add(view);
+            }
+        }
+    }
+
     private static bool ShouldRenderThisFrame(RenderView view, float deltaSeconds)
     {
         switch (view.UpdateMode)
@@ -1471,7 +1517,7 @@ public sealed class RenderPipeline : IDisposable
         renderTargetSurface.EnsureSize(scaledWidth, scaledHeight);
     }
 
-    private static bool IsViewPresented(RenderView view)
+    internal static bool IsViewPresented(RenderView view)
     {
         return view.Host?.IsVisible ?? view.IsVisible;
     }
