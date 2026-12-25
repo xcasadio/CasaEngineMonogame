@@ -5,6 +5,7 @@ using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Captures;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.Shaders;
+using CasaEngine.Framework.Scene.CameraShakes;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
@@ -296,6 +297,30 @@ public sealed class SceneCaptureServiceGpuTests
             rig.Render(first, active);
             Assert.Equal(2, rig.Service.TakenCount);
             Assert.Equal(shot, capture.Shot);
+        });
+    }
+
+    [GpuFact]
+    public void AnImageOfAShakenView_IsSeenFromTheShakenEye_WithTheLightsOfTheStillOne()
+    {
+        Run(rig =>
+        {
+            RenderView view = rig.AddView();
+            CameraComponent camera = view.Camera;
+            camera.SetPositionAndTarget(new Vector3(0f, 9f, 4f), Vector3.Zero);
+            Matrix still = camera.ViewMatrix;
+            camera.AddOffset(new CameraOffsetLayer { Offset = new CameraShakeOffset(new Vector3(0.5f, 0f, 0f), new Vector3(0f, 0f, 20f)) });
+            Matrix shaken = camera.ViewMatrix;
+            Assert.NotEqual(still, shaken);
+            SceneCapture capture = rig.RequestOfView(Vector3.Zero);
+
+            rig.Render(view);
+
+            Assert.Equal(Color.Lime, rig.Center(capture));
+            SceneCaptureShot shot = capture.Shot!.Value;
+            Assert.Equal(shaken, shot.View);
+            Assert.True(Vector3.Distance(Matrix.Invert(shaken).Translation, shot.Eye) < 1e-4f, $"eye {shot.Eye}");
+            Assert.Equal(new Vector3(0f, 9f, 4f), shot.LightEye);
         });
     }
 

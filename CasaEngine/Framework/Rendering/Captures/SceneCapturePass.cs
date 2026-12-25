@@ -152,7 +152,7 @@ internal sealed class SceneCapturePass
             environment = environment with { FogMode = FogMode.Off, DepthWarpEnabled = false };
         }
 
-        WorldLightCollector.Collect(description.World, _lighting, in environment, shot.Eye);
+        WorldLightCollector.Collect(description.World, _lighting, in environment, shot.LightEye);
 
         var viewport = new Rectangle(0, 0, description.PixelWidth, description.PixelHeight);
         return new RenderFrame(

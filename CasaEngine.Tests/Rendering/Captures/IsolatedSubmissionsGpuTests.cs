@@ -108,6 +108,34 @@ public sealed class IsolatedSubmissionsGpuTests
     [GpuTheory]
     [InlineData(Family.Static)]
     [InlineData(Family.Skinned)]
+    public void TheShadowCastersPendingForAView_StayOutOfAnIsolatedPass(Family family)
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scene = new CaptureTestScene();
+            var submitter = new Submitter(scene, family);
+            var frame = CaptureTestScene.Frame();
+            submitter.SubmitShadowCaster();
+            Assert.Equal(1, submitter.PendingShadowCasters);
+
+            submitter.Isolation.BeginIsolatedSubmissions();
+            Assert.Equal(0, submitter.PendingShadowCasters);
+            submitter.SubmitIsolated();
+            scene.BindTarget(Color.Black);
+            submitter.Renderer.Flush(in frame);
+            submitter.SubmitShadowCaster();
+            submitter.SubmitShadowCaster();
+            submitter.Isolation.EndIsolatedSubmissions();
+
+            Assert.Equal(1, submitter.PendingShadowCasters);
+            submitter.Renderer.Flush(in frame);
+            Assert.Equal(0, submitter.PendingShadowCasters);
+        });
+    }
+
+    [GpuTheory]
+    [InlineData(Family.Static)]
+    [InlineData(Family.Skinned)]
     [InlineData(Family.Sprite)]
     [InlineData(Family.Particle)]
     [InlineData(Family.Line)]
@@ -186,6 +214,23 @@ public sealed class IsolatedSubmissionsGpuTests
             if (_family is Family.Static or Family.Skinned)
             {
                 Submit(IsolatedX - 3f, -4f, first: false, MeshRenderLayer.Background);
+            }
+        }
+
+        public int PendingShadowCasters
+            => _family == Family.Static ? _scene.Static.PendingShadowCasterCount : _scene.Skinned.PendingShadowCasterCount;
+
+        /// <summary>A mesh the camera of the view does not see, for its shadow map only (ADR-0429).</summary>
+        public void SubmitShadowCaster()
+        {
+            if (_family == Family.Static)
+            {
+                _scene.Static.AddShadowCaster(_red, Matrix.Identity, null, null, 0.0, null);
+            }
+            else
+            {
+                _scene.Skinned.AddShadowCaster(_rig, Matrix.Identity, _pose, SkinningModeSelection.LinearBlend, null, null, null, 1f,
+                    SkinnedDissolve.None);
             }
         }
 
