@@ -82,6 +82,25 @@ public sealed class OpenScreenPathFollowTests : IDisposable
         Assert.NotNull(_panel.CurrentDocument);
     }
 
+    [Fact]
+    public void AScreenThatDidNotOpen_MovedWithItsXaml_IsReadAtItsNewPlace()
+    {
+        string xaml = File.ReadAllText(PathOf("Hud.xaml"));
+        File.WriteAllText(PathOf("Hud.xaml"), "<Window");
+        Reopen();
+        Assert.Null(_panel.CurrentDocument);
+        Directory.CreateDirectory(PathOf("Sub"));
+        File.Move(PathOf("Hud.uiscreen"), PathOf("Sub/Hud.uiscreen"));
+        File.Move(PathOf("Hud.xaml"), PathOf("Sub/Hud.xaml"));
+        Catalog("Sub/Hud.uiscreen");
+        File.WriteAllText(PathOf("Sub/Hud.xaml"), xaml.Replace("120", "121"));
+
+        _panel.ReloadFromDisk("repaired");
+
+        Assert.NotNull(_panel.CurrentDocument);
+        Assert.Equal(Path.GetFullPath(PathOf("Sub/Hud.xaml")), _panel.LoadedSourceXamlPath);
+    }
+
     private string PathOf(string relativePath) => Path.Combine(_projectDirectory, relativePath);
 
     private void Catalog(string relativePath)
@@ -109,6 +128,11 @@ public sealed class OpenScreenPathFollowTests : IDisposable
 }
 """);
         Catalog("Hud.uiscreen");
+        Reopen();
+    }
+
+    private void Reopen()
+    {
         var asset = new UIScreenAsset();
         asset.Load(JObject.Parse(File.ReadAllText(PathOf("Hud.uiscreen"))));
         asset.FileName = "Hud.uiscreen";

@@ -1251,9 +1251,10 @@ public sealed class UIScreenPreviewPanel
         {
             try
             {
-                sourceXamlPath = ResolveSourceXamlPath(_currentAsset, assetFilePath);
+                // A screen that did not open has no asset: it is read where it is now.
+                sourceXamlPath = ResolveSourceXamlPath(_currentAsset ?? ReadAssetFromFile(assetFilePath), assetFilePath);
             }
-            catch (Exception exception) when (exception is IOException or InvalidOperationException)
+            catch (Exception exception)
             {
                 errorMessage = $"Cannot use {relativePath}: its XAML file is not where it was. {exception.Message}";
                 return false;

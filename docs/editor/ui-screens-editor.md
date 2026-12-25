@@ -1,7 +1,7 @@
 # UI screen editor
 
 > **Status:** Partial
-> **Verified against:** `6ca39ee7d`; saving a renamed or deleted screen, the warning of a screen that does not open, and the PNG export, against `e249e3dc2 + this change`
+> **Verified against:** `6ca39ee7d`; saving a renamed or deleted screen, the warning of a screen that does not open, and the PNG export, against `e249e3dc2 + this change`; following a screen that did not open against `851a3914c + this change`
 > **Verification:** code, build, editor, manual check missing
 > **Summary:** How to open, edit, preview and save a UI screen (`.uiscreen` and its XAML) in the editor: the four panels, the commands that exist, what a save writes, undo and redo, the remote commands, and the known defects of the tool. The Export PNG button, the close questions and the reload from disk were read in the code and not replayed.
 > **Code:** `CasaEngine.Editor/Controls/UIScreenPreviewPanel.cs`, `UIScreenHierarchyPanel.cs`, `UIScreenInspectorPanel.cs`, `UIScreenToolboxPanel.cs`, `CasaEngine.Editor/GameEditor.cs`, `CasaEngine.Editor/Remote/EditorRemoteScreenCommands.cs`, `CasaEngine.EditorServices/ScreenEditor/`
@@ -136,7 +136,7 @@ File > Save and Ctrl+S both call `RequestSaveProject`, which asks about the scre
 
 The `.uiscreen` file is written in one case: when the attachments to the world changed since the last load or save ([ADR-0435](../decisions/0435-screen-elements-are-attached-to-the-world.md)). `UIScreenWorldAttachmentFileWriter` reads the file again and replaces its `world_attachments` key only; the other keys, known to the engine or not, stay as they are on disk. Changing the preview resolution or any other envelope field is not saved (D24 in the review). The content of both files is made before the first write: an envelope that cannot be read, or that has a malformed field, fails the save with both files intact. The `.uiscreen` goes first; if the XAML then cannot be written, the message names it, the screen stays modified, and the next save writes the XAML only.
 
-A screen renamed or moved in the Content Browser while it is open is followed by its catalog id: the save writes the files the asset has now, and the old `.uiscreen` is not written back. The XAML file stays the one the screen was loaded from while it exists, else it is the one the moved `.uiscreen` names. When the screen was deleted, the tab stays open and the save is refused with a message (`UIScreenPreviewPanel.TryFollowFiles`). A XAML file renamed alone is not followed.
+A screen renamed or moved in the Content Browser while it is open is followed by its catalog id: the save writes the files the asset has now, and the old `.uiscreen` is not written back. The XAML file stays the one the screen was loaded from while it exists, else it is the one the moved `.uiscreen` names (a screen that did not open, for a broken XAML, is read again at its new place). When the screen was deleted, the tab stays open and the save is refused with a message (`UIScreenPreviewPanel.TryFollowFiles`). A XAML file renamed alone is not followed.
 
 After a successful save the tab loses its ` *`.
 
