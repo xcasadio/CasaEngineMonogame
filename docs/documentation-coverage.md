@@ -54,6 +54,7 @@ The final report of the retrodocumentation, [audits/retrodoc-final-report.md](au
 | S34 | Repository tooling | `repo-tooling` | in use | n/a | n/a | n/a | n/a |  | — | none | [review](audits/retrodoc-review-repo-tooling.md) | — | — |
 | S35 | Splines | `splines` | in use | incomplete | n/a | incomplete | n/a | code, build, tests, demo, manual check missing | `splines`, `spline-assets` (in the change `add-spline-asset`, not archived yet) | none | — | — | Added on 2026-12-23, after the retrodocumentation: no review audit and no independent verification yet. No editor document for a curve: it is edited by viewport handles and in the Inspector (S29); keys and gamepad of the demo not tried by hand. |
 | S36 | Project plugins | `project-plugins` | in use | incomplete | incomplete | n/a | incomplete | code, build, tests, demo, editor, manual check missing | `project-plugins`, `editor-extensions` (in the change `add-project-plugins`, not archived yet) | none | — | — | Added on 2026-12-23, after the retrodocumentation: no review audit and no independent verification yet. The old code can stay in memory after a reload in the editor in the cases listed in `editor/editor-plugins.md`. |
+| S37 | Debug tools | `debug-tools` | partial | incomplete | n/a | incomplete | n/a | code, build, tests, manual check missing | `debug-tools`, `simulation-pause`, `debug-camera` (in the change `add-debug-tools-foundation`, not archived yet) | none | — | — | Added on 2026-12-25: no review audit and no independent verification yet. The registry only: no menu, editor panel or remote command. |
 
 S27 and S34 are reviewed for PSX imitations and duplicates only; they receive no guide.
 
@@ -376,6 +377,11 @@ The documents of each system, with their `Status` header: the 114 documents that
 
 - [engine/splines.md](engine/splines.md) — Implemented, guide.
 - [architecture/splines.md](architecture/splines.md) — Implemented, architecture.
+
+### S37 — Debug tools
+
+- [engine/debug-tools.md](engine/debug-tools.md) — Partial, guide (written with the feature).
+- [architecture/debug-tools.md](architecture/debug-tools.md) — Partial, architecture (written with the feature).
 
 ### S36 — Project plugins
 

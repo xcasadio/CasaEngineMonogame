@@ -102,6 +102,10 @@ One line per document, grouped by theme. Each document starts with a header bloc
 - [ground-regions.md](ground-regions.md) — Implemented. `World.GroundRegions`: polygons of the ground added at run time (border inside, first-containing query), enter, inside and exit events for characters whatever the collision field, debug draw, and the `TryFindInteractionTarget` overload that takes its facing and up axis from the caller (ADR-0285 to ADR-0287).
 - [physics-and-collision.md](physics-and-collision.md) — Implemented. How a game gives an entity a physics body, shapes it with collider fixtures, filters it with channels and profiles, reads contacts and sweeps, picks the simulation space of a world and shows the physics debug view.
 
+## Debug tools
+
+- [debug-tools.md](debug-tools.md) — Partial. The debug tool registry of a game (`CasaEngineGame.DebugTools`): the six kinds of tool, how a game adds its own, the session scope and the build without the tools. No menu, panel or remote command yet.
+
 ## Gameplay and scripting
 
 <!-- docs-restructure: T4.6 -->

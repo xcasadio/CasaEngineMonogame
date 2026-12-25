@@ -26,7 +26,7 @@ using Texture = CasaEngine.Framework.Assets.Textures.Texture;
 
 namespace CasaEngine.Framework.Application;
 
-public class CasaEngineGame : Game, IObservableUpdate
+public partial class CasaEngineGame : Game, IObservableUpdate
 {
     private readonly string _projectFileName;
     private readonly GraphicsDeviceManager _graphicsDeviceManager;
@@ -849,6 +849,7 @@ public class CasaEngineGame : Game, IObservableUpdate
         }
 
         _session = new GameSession(this);
+        DebugTools.BeginSession();
         _hostedDisplaySettings = null;
         GameManager.Host = host;
         GameManager.ResetTime();

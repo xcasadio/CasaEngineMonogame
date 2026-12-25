@@ -1,0 +1,95 @@
+# Debug tools
+
+> **Status:** Partial
+> **Verified against:** `17963dfca`
+> **Verification:** code, build, tests, manual check missing
+> **Summary:** The debug tool registry of a game: what a tool is, how a game adds its own, and how a build leaves the tools out. No menu, panel, remote command or built-in tool exists yet.
+> **Code:** `CasaEngine/Framework/DebugTools/` (`DebugToolRegistry`, `DebugTool` and its six kinds), `CasaEngine/Framework/Application/CasaEngineGame.DebugTools.cs`, `Directory.Build.props`
+
+## Objective
+
+Give a game one place to declare what it lets a developer change or read while it runs. A tool is written once; the interfaces that show the tools read the registry. How it works inside: [../architecture/debug-tools.md](../architecture/debug-tools.md).
+
+## Concepts
+
+- **Registry** (`DebugToolRegistry`, `CasaEngineGame.DebugTools`): the tools of one game. Two games in one process have two registries.
+- **Tool** (`DebugTool`): an identifier, a title, a category, a help text and a kind. An identifier is lower case words (letters, digits, underscores) separated by dots, and unique in its registry.
+- **Kinds**: `DebugToggle` (a switch), `DebugNumber` (between a minimum and a maximum, with a unit), `DebugChoice` (one of a list, by index), `DebugVector` (three numbers), `DebugReadout` (a text, only read) and `DebugAction` (run from 1 to its maximum count).
+- **Value** (`DebugToolValue`): a kind and its field.
+- **Session**: what a game adds while a host session runs (the editor play mode) leaves the registry when the session ends.
+
+## Features
+
+- `Register`, `Unregister`, `TryFind`, `Tools` (in registration order) and `Version`, which changes when a tool enters or leaves.
+- `TrySet` and `TryRun` are the only path that writes. They check the kind, the bounds, that numbers are finite, the choice index and availability. A refused value changes nothing, and the error says what is allowed and the current value of a number, a choice or a vector.
+- An exception of a tool is caught by the registry, logged once for that tool, and returned as an error. `Read` then gives a value of kind `Readout` with the error text.
+- `Unavailable`: a function that returns why the tool cannot be used now, or null.
+- At the end of a session the tools added during it are removed, and the other tools get back the values they had when the session began.
+
+## Prerequisites
+
+Not applicable: the registry exists on every `CasaEngineGame`.
+
+## Configuration
+
+- `DebugTools.IsEnabled`: false by default. Nothing reads it yet: no menu opens.
+- `DebugTools.MenuKey`: `F10` by default. Nothing reads it yet.
+- MSBuild property `CasaEngineDebugTools`, `true` by default. With `-p:CasaEngineDebugTools=false`, `IsAvailable` is false, `Register` and `IsEnabled = true` do nothing, and the first such request writes one warning. The public types stay, so a game assembly built with the tools still loads. The property must be global (on the command line): it has to reach `CasaEngine.csproj`, which other projects build by reference.
+
+## Required components
+
+Not applicable: no component.
+
+## Visible lifecycle
+
+Not applicable: nothing is shown yet.
+
+## C# usage
+
+From `CasaEngine.Tests/DebugTools/DebugToolRegistryTests.cs`:
+
+```csharp
+using CasaEngine.Framework.DebugTools;
+
+game.DebugTools.Register(new DebugNumber(
+    "test.speed", "Speed", "Test", "A speed.", 0.05f, 1f, "x",
+    () => model.Speed, value => model.Speed = value));
+
+if (game.DebugTools.TryFind("test.speed", out var tool))
+{
+    DebugToolResult result = game.DebugTools.TrySet(tool, DebugToolValue.Number(0.25f));
+}
+```
+
+`Register` throws `ArgumentException` for an identifier already taken or an invalid description.
+
+## Verified examples
+
+`DebugToolRegistryTests` (ran): every kind, every refusal, the session scope, two independent registries, and that the end of a session keeps no reference to the game.
+
+## Editor integration
+
+The editor play mode opens and closes the session scope, through `CasaEngineGame.BeginGameSession` and the end of the session. The editor shows no tool yet.
+
+## Constraints
+
+- A delegate of a tool runs on the thread that calls the registry; nothing marshals it to the game thread.
+- A tool of the game that must not outlive a session has to be registered after the session began, which is the case for scripts and the game instance.
+
+## Limitations
+
+- No built-in tool, in-game menu, editor panel or remote command yet (change `add-debug-tools-foundation`).
+
+## Performance
+
+The registry does nothing per frame. `Read` calls the delegate of the tool; a `DebugReadout` may allocate and is meant to be read on demand only.
+
+## Common errors
+
+- A second tool with the same identifier: `ArgumentException` naming the identifier.
+- An identifier with a capital or a space: `ArgumentException`.
+
+## Links
+
+- [../architecture/debug-tools.md](../architecture/debug-tools.md)
+- [ADR-0485](../decisions/0485-debug-tool-registry-per-game.md)
