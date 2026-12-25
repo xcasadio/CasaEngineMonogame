@@ -23,6 +23,13 @@ public static class EditorAssetImportService
 {
     public static TiledMapImportResult? LastTiledMapImportResult { get; private set; }
 
+    /// <summary>
+    /// Why the last <see cref="ImportFile(string, string, ILegacyMaterialImportProfile?, EditorAssetImportOptions)"/> imported nothing
+    /// from a <c>.gltf</c> that cites a buffer or an image that cannot be imported (missing, unreadable, truncated, not a PNG or JPEG,
+    /// absolute path), or whose texture only has a format the reader does not take; null otherwise. The caller that copied the file into the project takes that copy back.
+    /// </summary>
+    public static string? LastModelImportRefusal { get; private set; }
+
     public static bool ImportFile(
         string sourceFilePath,
         string destinationFilePath,
@@ -45,6 +52,7 @@ public static class EditorAssetImportService
 
         bool catalogChanged = EnsureFileAssetRegistered(destinationFilePath);
         LastTiledMapImportResult = null;
+        LastModelImportRefusal = null;
 
         if (TiledMapImporter.IsMapFileSupported(sourceFilePath))
         {
@@ -57,6 +65,12 @@ public static class EditorAssetImportService
             return catalogChanged;
         }
 
+        // Before the read: the reader accepts some files whose images are cut short.
+        if (RefuseModelImport(sourceFilePath, GltfExternalFiles.FindBroken(sourceFilePath)))
+        {
+            return catalogChanged;
+        }
+
         // One read, by the reader of the runtime (ADR-0298): a rig becomes skeleton, clip and skinned mesh assets, anything
         // else a static model. A file that reader refuses is not imported: neither the game nor the editor could show it.
         RiggedModel? riggedModel = ReadModelForImport(sourceFilePath, out string? temporaryGlbPath, out string readFilePath);
@@ -64,11 +78,19 @@ public static class EditorAssetImportService
         {
             if (riggedModel == null)
             {
+                RefuseModelImport(sourceFilePath, GltfExternalFiles.FindUnsupported(sourceFilePath));
                 return catalogChanged;
             }
 
             if (IsRig(riggedModel))
             {
+                // Only the .gltf is copied into the project, and the game reads the geometry of a rig from there.
+                if (temporaryGlbPath == null && GltfExternalFiles.CitesFiles(sourceFilePath))
+                {
+                    temporaryGlbPath = CreateTemporaryGlbPath();
+                    GltfExternalFiles.PackIntoGlb(sourceFilePath, temporaryGlbPath);
+                }
+
                 ImportSeparatedAnimationAssets(destinationFilePath, riggedModel, temporaryGlbPath);
                 return true;
             }
@@ -86,6 +108,19 @@ public static class EditorAssetImportService
                 TryDeleteFile(temporaryGlbPath);
             }
         }
+    }
+
+    // Records why nothing is imported from this source, for the caller to take its copy back; false with nothing to say.
+    private static bool RefuseModelImport(string sourceFilePath, List<string> faults)
+    {
+        if (faults.Count == 0)
+        {
+            return false;
+        }
+
+        LastModelImportRefusal = $"'{Path.GetFileName(sourceFilePath)}' is not imported: {string.Join(", ", faults)}.";
+        Logs.WriteError(LastModelImportRefusal);
+        return true;
     }
 
     private static bool WriteStaticModel(StaticModelImportResult result, string destinationFilePath, EditorAssetImportOptions options)
@@ -532,7 +567,8 @@ public static class EditorAssetImportService
     /// <summary>
     /// Writes the skeleton, animation clip and skinned mesh assets of <paramref name="riggedModel"/> next to
     /// <paramref name="destinationFilePath"/>. The runtime reads the geometry as glTF only: when the source was
-    /// converted, <paramref name="convertedGlbPath"/> is kept next to the source as <c>&lt;name&gt;.glb</c>, registered
+    /// converted, or is a <c>.gltf</c> that cites other files (ADR-0517), <paramref name="convertedGlbPath"/> is kept next to the
+    /// source as <c>&lt;name&gt;.glb</c>, registered
     /// in the catalog, and becomes the geometry of the skinned mesh; otherwise the source itself is the geometry.
     /// </summary>
     private static void ImportSeparatedAnimationAssets(string destinationFilePath, RiggedModel riggedModel, string? convertedGlbPath)

@@ -30,7 +30,7 @@ public sealed class EditorCreatedPaths : IDisposable
     public IReadOnlyList<string> Directories => _directories.OrderByDescending(path => path.Length).ToList();
 
     /// <summary>Whether the file still holds what the operation wrote in it last.</summary>
-    public bool IsUnchanged(string filePath) => _files.TryGetValue(filePath, out var stamp) && stamp == Stamp(filePath);
+    public bool IsUnchanged(string filePath) => _files.TryGetValue(Path.GetFullPath(filePath), out var stamp) && stamp == Stamp(filePath);
 
     public static void CreateDirectory(string directoryPath)
     {
