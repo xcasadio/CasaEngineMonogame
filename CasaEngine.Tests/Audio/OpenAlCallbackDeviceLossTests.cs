@@ -220,31 +220,38 @@ public class OpenAlCallbackDeviceLossTests
     {
         var logger = new DroppedCommandLogger();
         Logs.AddLogger(logger);
-        var output = new DrainOnAvailabilityReadOutput();
-        using var backend = new SoftwareAudioBackend(output, 16);
-        Assert.True(backend.IsAvailable);
-        Assert.Equal(0, backend.LeadMilliseconds);
-        var voice = PlayLongVoice(backend);
-
-        output.Disconnect();
-
-        var retried = 0;
-        var parameters = AudioVoiceParameters.Default;
-        for (var i = 0; i < 3 * RingCapacity; i++)
+        try
         {
-            var reads = output.AvailabilityReads;
-            backend.SetParameters(voice, in parameters);
-            reads = output.AvailabilityReads - reads;
+            var output = new DrainOnAvailabilityReadOutput();
+            using var backend = new SoftwareAudioBackend(output, 16);
+            Assert.True(backend.IsAvailable);
+            Assert.Equal(0, backend.LeadMilliseconds);
+            var voice = PlayLongVoice(backend);
 
-            // One read is one drain pass and one new attempt: a second one means the first did not make room.
-            Assert.True(reads <= 1, $"Command {i} needed {reads} new attempts.");
-            retried += reads;
+            output.Disconnect();
+
+            var retried = 0;
+            var parameters = AudioVoiceParameters.Default;
+            for (var i = 0; i < 3 * RingCapacity; i++)
+            {
+                var reads = output.AvailabilityReads;
+                backend.SetParameters(voice, in parameters);
+                reads = output.AvailabilityReads - reads;
+
+                // One read is one drain pass and one new attempt: a second one means the first did not make room.
+                Assert.True(reads <= 1, $"Command {i} needed {reads} new attempts.");
+                retried += reads;
+            }
+
+            Assert.True(retried >= 2, $"The ring was full {retried} times.");
+            Assert.True(output.DrainedFrames > 0);
+            Assert.False(logger.Dropped);
+            Assert.True(backend.IsAvailable);
         }
-
-        Assert.True(retried >= 2, $"The ring was full {retried} times.");
-        Assert.True(output.DrainedFrames > 0);
-        Assert.False(logger.Dropped);
-        Assert.True(backend.IsAvailable);
+        finally
+        {
+            Logs.RemoveLogger(logger);
+        }
     }
 
     [Fact]
@@ -252,23 +259,30 @@ public class OpenAlCallbackDeviceLossTests
     {
         var logger = new DroppedCommandLogger();
         Logs.AddLogger(logger);
-        var output = new CallbackModeAudioOutput();
-        using var backend = new SoftwareAudioBackend(output, 16);
-        Assert.True(backend.IsAvailable);
-        var voice = PlayLongVoice(backend);
-        WaitUntil(() => output.CallbackCount >= 3);
-
-        output.Disconnect();
-        WaitUntil(() => output.DrainedFrames > 0);
-
-        var parameters = AudioVoiceParameters.Default;
-        for (var i = 0; i < 3 * RingCapacity; i++)
+        try
         {
-            backend.SetParameters(voice, in parameters);
-        }
+            var output = new CallbackModeAudioOutput();
+            using var backend = new SoftwareAudioBackend(output, 16);
+            Assert.True(backend.IsAvailable);
+            var voice = PlayLongVoice(backend);
+            WaitUntil(() => output.CallbackCount >= 3);
 
-        Assert.False(logger.Dropped);
-        Assert.True(backend.IsAvailable);
-        Assert.True(output.IsAvailable);
+            output.Disconnect();
+            WaitUntil(() => output.DrainedFrames > 0);
+
+            var parameters = AudioVoiceParameters.Default;
+            for (var i = 0; i < 3 * RingCapacity; i++)
+            {
+                backend.SetParameters(voice, in parameters);
+            }
+
+            Assert.False(logger.Dropped);
+            Assert.True(backend.IsAvailable);
+            Assert.True(output.IsAvailable);
+        }
+        finally
+        {
+            Logs.RemoveLogger(logger);
+        }
     }
 }

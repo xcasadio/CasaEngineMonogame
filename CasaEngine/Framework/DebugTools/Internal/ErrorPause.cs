@@ -70,7 +70,13 @@ internal sealed class ErrorPause : ILogger, IDisposable
         {
             lock (_gate)
             {
-                return _last == null ? "No error." : $"Frame {_lastFrame}: {_last}";
+                if (_last == null)
+                {
+                    return "No error.";
+                }
+
+                // The frame of a message is known once it paused the game: not the one of the pause before.
+                return _isPauseDue ? $"Pausing before the next frame: {_last}" : $"Frame {_lastFrame}: {_last}";
             }
         }
     }

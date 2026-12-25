@@ -30,6 +30,11 @@ internal sealed class UIInspector : IDisposable
     private CachedText _focus;
     private SpriteBatch _spriteBatch;
     private Texture2D _pixel;
+    private bool _isFrameKept;
+    private bool _hasKeptFrame;
+    private Rectangle _keptFrame;
+    private Point _keptPointer;
+    private double _keptAt;
 
     public UIInspector(CasaEngineGame game)
     {
@@ -77,10 +82,29 @@ internal sealed class UIInspector : IDisposable
         return true;
     }
 
+    /// <summary>
+    /// <see cref="TryGetFrame"/>, looked for again only when the mouse moved or a quarter of a second went by: the search
+    /// walks the tree of the interface and allocates.
+    /// </summary>
+    internal bool TryGetKeptFrame(out Rectangle frame)
+    {
+        double now = Seconds();
+        if (!_isFrameKept || Pointer != _keptPointer || now - _keptAt >= RefreshSeconds || now < _keptAt)
+        {
+            _isFrameKept = true;
+            _keptPointer = Pointer;
+            _keptAt = now;
+            _hasKeptFrame = TryGetFrame(out _keptFrame);
+        }
+
+        frame = _keptFrame;
+        return _hasKeptFrame;
+    }
+
     /// <summary>Frames the element under the mouse, over the whole window, while the tool is on.</summary>
     public void Draw()
     {
-        if (!IsOn || !TryGetFrame(out var frame))
+        if (!IsOn || !TryGetKeptFrame(out var frame))
         {
             return;
         }
@@ -114,9 +138,15 @@ internal sealed class UIInspector : IDisposable
     private string DescribeElement()
     {
         var element = FindElement();
-        return element == null
-            ? "No element under the pointer."
-            : Describe(element) + "\n" + UIToolingService.RenderElementDebugView(UIToolingService.CaptureElementDebugView(element));
+        if (element == null)
+        {
+            return "No element under the pointer.";
+        }
+
+        // A window with a modal window hands the mouse to it alone.
+        var blocked = element.SelfOrParentWindow?.HasModalWindow == true ? "Behind a modal window: it gets no mouse.\n" : string.Empty;
+        return Describe(element) + "\n" + blocked
+            + UIToolingService.RenderElementDebugView(UIToolingService.CaptureElementDebugView(element));
     }
 
     private string DescribeFocus()
@@ -177,7 +207,9 @@ internal sealed class UIInspector : IDisposable
         return null;
     }
 
-    // In the order the desktop hands the mouse out: the context menu, the topmost windows, then the others, last first.
+    // What is drawn at the point, searched from the front: the context menu, the topmost windows, then the others, last first;
+    // in a window its modal window, its nested windows, then its content. A window behind a modal one is found, though it gets
+    // no mouse: the description says so.
     private static MGElement Find(MGDesktop desktop, Point point)
     {
         if (desktop.ActiveContextMenu is { } menu && Find(menu, point) is { } menuElement)

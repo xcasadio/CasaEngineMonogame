@@ -129,6 +129,44 @@ public class UIInspectionToolsTests
     }
 
     [Fact]
+    public void AnElementBehindAModalWindow_IsSaidToGetNoMouse()
+    {
+        var scene = new Scene();
+        var desktop = scene.AddDesktop(new Rectangle(0, 0, 400, 300));
+        var window = Window(desktop, "Window", width: 300, height: 200);
+        Button(window, "Behind");
+        var modal = new MGWindow(desktop, 20, 20, 100, 80) { Name = "Modal" };
+        Button(modal, "Confirm");
+        window.PushModalWindow(modal);
+        scene.Layout();
+
+        Assert.Contains("Behind a modal window: it gets no mouse.", scene.PointAt(250, 150), StringComparison.Ordinal);
+        Assert.DoesNotContain("Behind a modal", scene.PointAt(60, 60), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AStillPointer_FramesTheElementWithoutAllocating()
+    {
+        var scene = new Scene();
+        var desktop = scene.AddDesktop(new Rectangle(0, 0, 400, 300));
+        Button(Window(desktop, "Window"), "Play");
+        scene.Layout();
+        scene.Inspector.Pointer = new Point(100, 100);
+        Assert.True(scene.Inspector.TryGetKeptFrame(out var kept));
+
+        var before = AllocationWindow.Start();
+        for (var i = 0; i < 100; i++)
+        {
+            scene.Inspector.TryGetKeptFrame(out _);
+        }
+
+        Assert.Equal(0L, GC.GetAllocatedBytesForCurrentThread() - before);
+        scene.Inspector.Pointer = new Point(390, 290);
+        Assert.False(scene.Inspector.TryGetKeptFrame(out _));
+        Assert.NotEqual(Rectangle.Empty, kept);
+    }
+
+    [Fact]
     public void AModalWindow_IsInspected()
     {
         var scene = new Scene();

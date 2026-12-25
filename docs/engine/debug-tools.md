@@ -94,7 +94,7 @@ Not applicable: the registry exists on every `CasaEngineGame`.
 Tools/publish-launcher.sh <output-folder>
 ```
 
-The script publishes `CasaEngine.Launcher` in Release without the debug tools into the folder, which must not exist or be empty, then proves it: `FreeCamera`, `DebugToolsMenu` and `BuiltInDebugTools` are types of an ordinary `CasaEngine.dll` and not of the published one, and the published launcher, started on a copy of `Projects/VideoSample` with `CASAENGINE_DEBUG_TOOLS=1`, logs the warning about the missing tools. The game opens a window for about 30 seconds. It needs `bash` and `pwsh`.
+The script publishes `CasaEngine.Launcher` in Release without the debug tools into the folder, which must not exist or be empty, then proves it: `FreeCamera`, `DebugToolsMenu`, `BuiltInDebugTools`, `UIInspector`, `ErrorPause`, `MeasurementTools` and `FrameRecorder` are types of an ordinary `CasaEngine.dll` and not of the published one, and the published launcher, started on a copy of `Projects/VideoSample` with `CASAENGINE_DEBUG_TOOLS=1`, logs the warning about the missing tools. The game opens a window for about 30 seconds. It needs `bash` and `pwsh`.
 
 - `Tools/publish-launcher.sh --check <published-folder>` runs the proof on the types alone, on a publication made another way.
 - Arguments after the folder go to `dotnet publish`.
@@ -149,8 +149,8 @@ Three tools of the `Interface` category read the interface of the running game: 
 
 | Tool | Kind | What it does |
 |---|---|---|
-| `ui.inspect` | toggle | Frames the element under the mouse. Unavailable under the editor. |
-| `ui.element` | readout | The type, name and area of that element, its visual state and where its values come from. |
+| `ui.inspect` | toggle | Frames the element under the mouse, looked for again when the mouse moves and otherwise four times a second. Unavailable under the editor. |
+| `ui.element` | readout | The type, name and area of that element, its visual state and where its values come from; it says so when a modal window keeps the mouse from it. |
 | `ui.focus` | readout | The element that has the keyboard focus. |
 
 The readouts are made at most four times a second, and only when read; in pause they stay current. The tools take neither the keyboard nor the mouse from the game. A part of a control with no name of its own (the border of a button) is reported as the control.

@@ -87,6 +87,21 @@ public class ErrorPauseToolsTests
     }
 
     [Fact]
+    public void BeforeThePause_TheLastErrorSaysItWaitsForTheNextFrame()
+    {
+        using var scene = new Scene();
+        Logs.WriteError("first");
+        scene.Update();
+        scene.Resume();
+
+        Logs.WriteError("second");
+
+        Assert.Equal("Pausing before the next frame: second", scene.Read("errors.last"));
+        scene.Update();
+        Assert.Matches(@"^Frame \d+: second$", scene.Read("errors.last"));
+    }
+
+    [Fact]
     public void AnError_PausesBeforeTheNextFrame_AndKeepsItsMessage()
     {
         using var scene = new Scene();

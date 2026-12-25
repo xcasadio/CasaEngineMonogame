@@ -42,6 +42,20 @@ public class ImageComparisonTests
         => ImageComparison.Compare(first, Width, Height, second, Width, Height, tolerance, maximumRatio);
 
     [Fact]
+    public void ADifferenceOfAlphaAlone_IsADifference()
+    {
+        var first = Picture(new Color(10, 20, 30, 255));
+        var second = Picture(new Color(10, 20, 30, 255));
+        Fill(second, new Rectangle(2, 3, 4, 1), new Color(10, 20, 30, 100));
+
+        var result = Compare(first, second);
+
+        Assert.Equal(4, result.DifferentPixels);
+        Assert.Equal(155, result.MaximumDifference);
+        Assert.Equal(new Rectangle(2, 3, 4, 1), result.DifferentArea);
+    }
+
+    [Fact]
     public void APictureComparedWithItself_HasNoDifferentPixel()
     {
         var picture = Picture(Color.CornflowerBlue);
