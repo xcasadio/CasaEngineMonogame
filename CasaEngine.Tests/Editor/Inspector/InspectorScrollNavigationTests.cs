@@ -42,10 +42,17 @@ public sealed class InspectorScrollNavigationTests : IDisposable
     }
 
     [Theory]
-    [InlineData(typeof(CollisionComponent), "Physics/SimulatePhysics")]
-    [InlineData(typeof(NavigationAgentComponent), "Properties/StoppingDistance")]
-    public void TheArrows_WalkAScrollingInspector_DownThenUp_WithoutSkippingARow(Type componentType, string from)
+    [InlineData(typeof(CollisionComponent), 260)]
+    [InlineData(typeof(CollisionComponent), 190)]
+    [InlineData(typeof(NavigationAgentComponent), 260)]
+    [InlineData(typeof(LightComponent), 248)]
+    [InlineData(typeof(DepthSortable2DComponent), 260)]
+    [InlineData(typeof(CollisionComponent), 196)]
+    [InlineData(typeof(DepthSortable2DComponent), 186)]
+    [InlineData(typeof(LightComponent), 205)]
+    public void TheArrows_WalkAScrollingInspector_DownThenUp_WithoutSkippingARow(Type componentType, int height)
     {
+        _window.WindowHeight = height;
         var component = (EntityComponent)Activator.CreateInstance(componentType)!;
         var inspector = new MGInspector(_window)
         {
@@ -58,7 +65,7 @@ public sealed class InspectorScrollNavigationTests : IDisposable
         Frame();
 
         // The rows that hold something to focus, top to bottom.
-        List<MGElement> targets = _desktop.NavigationService.GetFocusableElements().ToList();
+        List<MGElement> targets = _desktop.NavigationService.GetDirectionalNavigationTargets().ToList();
         List<InspectorNode> nodes = new();
         Collect(inspector.Tree.Roots, nodes);
         List<(string Id, InspectorRow Row)> rows = new();
@@ -68,17 +75,17 @@ public sealed class InspectorScrollNavigationTests : IDisposable
                 rows.Add((node.Id, row));
         }
 
-        List<string> expected = rows.Select(x => x.Id).SkipWhile(id => id != from).ToList();
-        Assert.True(expected.Count > 6, string.Join(", ", expected));
+        List<string> expected = rows.Select(x => x.Id).ToList();
+        Assert.True(expected.Count > 3, string.Join(", ", expected));
         Assert.True(inspector.ScrollViewer.MaxVerticalOffset > 0);
 
-        _desktop.QueueFocusedKeyboardHandler(targets.First(rows.First(x => x.Id == from).Row.Root.IsSelfOrAncestorOf), KeyboardFocusSource.Keyboard);
+        _desktop.QueueFocusedKeyboardHandler(targets.First(rows[0].Row.Root.IsSelfOrAncestorOf), KeyboardFocusSource.Keyboard);
         Frame();
         Frame();
 
-        Assert.Equal(expected, Walk(NavigationDirection.Down, rows).Take(expected.Count));
-        List<string> up = rows.Select(x => x.Id).Reverse().SkipWhile(id => id != CurrentRow(rows)).ToList();
-        Assert.Equal(up, Walk(NavigationDirection.Up, rows).Take(up.Count));
+        Assert.Equal(expected, Walk(NavigationDirection.Down, rows));
+        expected.Reverse();
+        Assert.Equal(expected, Walk(NavigationDirection.Up, rows));
     }
 
     private static void Collect(IReadOnlyList<InspectorNode> nodes, List<InspectorNode> result)
