@@ -1,5 +1,4 @@
 using CasaEngine.Framework.Rendering;
-using CasaEngine.Framework.Rendering.Draw;
 using CasaEngine.Framework.Rendering.Shaders;
 using CasaEngine.Tests.UI.Backend;
 using Microsoft.Xna.Framework;
@@ -10,7 +9,7 @@ namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
 /// The shaders of the debug views (ADR-0509) on a real device: each view paints exactly the pixels the ordinary shader paints,
-/// holes of a cut-out texture included, for a static mesh, for instances and for a skinned mesh in both skinning modes.
+/// holes of a cut-out texture included, for a static mesh and for a skinned mesh in both skinning modes.
 /// </summary>
 [Collection(GpuDeviceCollection.Name)]
 public class DebugViewShaderGpuTests
@@ -35,30 +34,6 @@ public class DebugViewShaderGpuTests
             foreach (string view in Views)
             {
                 Assert.Equal(expected, Kept(rig.DrawStatic(rig.DebugView, $"Debug{view}", world)));
-            }
-        });
-    }
-
-    [GpuFact]
-    public void Instances_ArePaintedWhereTheSameStaticDrawsPaintThem()
-    {
-        GpuDeviceHost.Instance.Invoke(() =>
-        {
-            using var rig = new Rig();
-            Matrix[] worlds =
-            {
-                Matrix.CreateScale(0.5f) * Matrix.CreateTranslation(-2.0f, 1.0f, -Distance),
-                Matrix.CreateScale(0.75f) * Matrix.CreateRotationZ(0.5f) * Matrix.CreateTranslation(2.0f, -1.0f, -Distance),
-            };
-
-            foreach (string view in Views)
-            {
-                bool[] first = Kept(rig.DrawStatic(rig.DebugView, $"Debug{view}", worlds[0]));
-                bool[] second = Kept(rig.DrawStatic(rig.DebugView, $"Debug{view}", worlds[1]));
-                bool[] both = first.Zip(second, static (a, b) => a || b).ToArray();
-                Assert.Contains(true, both);
-
-                Assert.Equal(both, Kept(rig.DrawInstanced($"Debug{view}_Instanced", worlds)));
             }
         });
     }
@@ -153,7 +128,6 @@ public class DebugViewShaderGpuTests
         private readonly Texture2D _texture;
         private readonly VertexBuffer _vertices;
         private readonly IndexBuffer _indices;
-        private readonly DynamicVertexBuffer _instances;
         private readonly Effect _skin;
         private readonly CasaEngine.Framework.Rendering.Models.RiggedModel.RiggedModelMesh _skinned;
         private readonly SkinnedGpuScene.Pose _pose = new();
@@ -194,7 +168,6 @@ public class DebugViewShaderGpuTests
             _vertices.SetData(corners);
             _indices = new IndexBuffer(_device, IndexElementSize.SixteenBits, 6, BufferUsage.None);
             _indices.SetData(new ushort[] { 0, 1, 2, 0, 2, 3 });
-            _instances = new DynamicVertexBuffer(_device, InstanceData.VertexDeclaration, 8, BufferUsage.WriteOnly);
             _skinned = SkinnedGpuScene.Quad(_device, Half);
         }
 
@@ -204,18 +177,6 @@ public class DebugViewShaderGpuTests
             _device.SetVertexBuffer(_vertices);
             _device.Indices = _indices;
             _device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, 2);
-            return Read();
-        }
-
-        public Color[] DrawInstanced(string technique, Matrix[] worlds)
-        {
-            var data = Array.ConvertAll(worlds, static world => InstanceData.FromMatrix(world));
-            _instances.SetData(data, 0, data.Length, SetDataOptions.Discard);
-            Begin(DebugView, technique, Matrix.Identity);
-            _device.SetVertexBuffers(new VertexBufferBinding(_vertices), new VertexBufferBinding(_instances, 0, 1));
-            _device.Indices = _indices;
-            _device.DrawInstancedPrimitives(PrimitiveType.TriangleList, 0, 0, 2, data.Length);
-            _device.SetVertexBuffer(null);
             return Read();
         }
 
@@ -237,7 +198,6 @@ public class DebugViewShaderGpuTests
 
         public void Dispose()
         {
-            _instances.Dispose();
             _indices.Dispose();
             _vertices.Dispose();
             _texture.Dispose();

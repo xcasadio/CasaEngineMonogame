@@ -26,14 +26,14 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 
 ## 2. Fil de fer
 
-- [ ] ⏳ 2.1 Ajouter `render.view` avec `Normal` et `Wireframe` sur les trois chemins (M ; D4). Test rouge : `[GpuFact]`, un quadrilatère statique, instancié et skinné : bords peints, centre vide, biais de profondeur et faces cachées gardés, aucun état créé par image. Docs : guide. Commit : `feat(debug): show the triangles of a scene`
+- [ ] ⏳ 2.1 Ajouter `render.view` avec `Normal` et `Wireframe` sur les deux chemins (M ; D4). Test rouge : `[GpuFact]`, un quadrilatère statique et skinné : bords peints, centre vide, biais de profondeur et faces cachées gardés, aucun état créé par image. Docs : guide. Commit : `feat(debug): show the triangles of a scene`
 
 ## 3. Vues de contrôle
 
 - [x] ✅ 3.1 Ajouter `DebugView.fx`, ses techniques skinnées, et supprimer les deux techniques sans appelant (M ; D4). Test rouge : test de couverture des shaders, chaque technique existe et compile ; silhouette égale à celle du shader ordinaire, trous et deux modes de déformation compris. Docs : ADR-0509, `materials-and-shaders.md`. Commit : `feat(shaders): add the debug view shader`
   - Fait : shader, techniques, ADR-0509 et docs ; tests de couverture rouges (6/6) puis verts ; les deux solutions construisent ; `DebugViewShaderGpuTests` (4) verts, et le test statique tombe quand la découpe alpha est retirée du shader.
-  - Constat pour 2.1 et 3.2 : aucun autre shader du moteur ne lit le flux d'instances et aucun code du moteur ne pose `ShaderFeature.Instanced` ; « instancié » ne peut se comparer qu'entre shaders de débogage.
-- [ ] ⏳ 3.2 Ajouter `Unlit`, `Normals` et `Depth`, avec `render.depth_range` et `render.view_skipped` (M ; D4). Test rouge : `[GpuFact]`, couleur attendue d'une normale connue et d'une distance connue, statique, instancié et skinné ; shader de projet compté ; aucun effet après la scène. Docs : guide. Commit : `feat(debug): show albedo, normals and depth`
+  - Variante instanciée retirée le 2026-12-25 avec le rendu instancié du moteur (ADR-0519, décision de l’auteur) : `DebugView.fx` n’a que les techniques statiques.
+- [ ] ⏳ 3.2 Ajouter `Unlit`, `Normals` et `Depth`, avec `render.depth_range` et `render.view_skipped` (M ; D4). Test rouge : `[GpuFact]`, couleur attendue d'une normale connue et d'une distance connue, statique et skinné ; shader de projet compté ; aucun effet après la scène. Docs : guide. Commit : `feat(debug): show albedo, normals and depth`
 - [ ] ⏳ 3.3 Ajouter `Lighting only`, `No texture` et `Overdraw` (M ; D4). Test rouge : `[GpuFact]`, texture sans effet sur l'image, éclairage gardé, matériau non modifié, une à trois couches de plus en plus claires. Docs : guide, planche des vues. Commit : `feat(debug): show lighting alone and overdraw`
 
 ## 4. Tri figé
@@ -42,7 +42,7 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 
 ## 5. Démo et validation
 
-- [ ] ⏳ 5.1 Compléter `DebugToolsDemo` : feuillage découpé, instances, surfaces transparentes, bloom, occlusion et brouillard (S). Validation : démo lancée, une capture par vue, toutes regardées. Docs : `demos-and-samples.md`. Commit : `feat(demos): cover every debug view in the debug tools demo`
+- [ ] ⏳ 5.1 Compléter `DebugToolsDemo` : feuillage découpé, surfaces transparentes, bloom, occlusion et brouillard (S). Validation : démo lancée, une capture par vue, toutes regardées. Docs : `demos-and-samples.md`. Commit : `feat(demos): cover every debug view in the debug tools demo`
 - [ ] ⏳ 5.2 Validation finale : builds ; suite complète par groupes sous le chien de garde, graphiques en série, aucun autre `testhost` ; `Tools/publish-launcher.sh` ; `openspec validate --all` ; `bash Tools/check-docs.sh --strict` ; relecture par un agent indépendant, documents par `doc-verifier`. Commit : `docs(openspec): record the validation of the debug render views`
 
 ## Essais à l'écran de l'auteur, en une fois, dans la démo

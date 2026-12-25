@@ -57,8 +57,8 @@ Le test est au moment de dessiner, pas de soumettre : la file se vide comme d'ha
 | `Lighting only` | matériau d'origine, texture blanche et couleur blanche |
 | `No texture` | matériau d'origine, texture blanche |
 
-- `DebugView.fx` a une technique par vue, pour les sommets statiques et instanciés ; `skinEffect.fx` gagne les mêmes pour les os, dans ses deux modes de déformation. Les deux techniques sans appelant y sont supprimées.
-- La substitution se fait à un seul endroit par chemin : résolution du shader pour les statiques et les instances, choix de la technique pour les skinnés. Le matériau n'est jamais écrit.
+- `DebugView.fx` a une technique par vue, pour les sommets statiques ; `skinEffect.fx` gagne les mêmes pour les os, dans ses deux modes de déformation. Les deux techniques sans appelant y sont supprimées.
+- La substitution se fait à un seul endroit par chemin : résolution du shader pour les statiques, choix de la technique pour les skinnés. Le matériau n'est jamais écrit.
 - `DebugView` reçoit la texture de base et le seuil de découpe : les feuillages gardent leurs trous. Il applique la déformation de profondeur du monde comme les autres shaders.
 - `Depth` écrit la distance à la caméra, de 0 à `render.depth_range`. Il ne dépend pas de la prépasse, absente la plupart du temps.
 - `Overdraw` ajoute une valeur fixe par pixel peint, sans écrire la profondeur mais en la testant.
@@ -94,7 +94,7 @@ La table commune des fichiers partagés est dans le `design.md` d'`add-debug-mea
 
 ## Risks / Trade-offs
 
-- [Un des trois chemins oublié] → chaque test d'image couvre un maillage statique, une instance et un personnage.
+- [Un des deux chemins oublié] → chaque test d'image couvre un maillage statique et un personnage.
 - [Le fil de fer dépend du pilote] → les tests comptent des pixels vides et peints, sans empreinte exacte.
 - [`DebugView` et les shaders de matériau divergent] → un test compare la silhouette des deux, au pixel près.
 

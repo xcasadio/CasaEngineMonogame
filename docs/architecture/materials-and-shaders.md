@@ -155,7 +155,7 @@ sequenceDiagram
 
 ### Debug views
 
-`DebugView.fx` (static and instanced vertices) and the `RiggedModelDebug*` techniques of `skinEffect.fx` (both skinning modes) draw the base colour, the world normal, the distance to the eye or an overdraw step in place of the material shader (ADR-0509). No renderer draws with them yet. The draw site writes every constant, the material ones included (`BaseColor`, `HasBaseColorTexture`, `AlphaCutoff`). The instanced techniques read the second vertex stream of `InstanceData`; no other shader of the engine reads it, and no code of the engine sets `ShaderFeature.Instanced`.
+`DebugView.fx` (static vertices) and the `RiggedModelDebug*` techniques of `skinEffect.fx` (both skinning modes) draw the base colour, the world normal, the distance to the eye or an overdraw step in place of the material shader (ADR-0509). No renderer draws with them yet. The draw site writes every constant, the material ones included (`BaseColor`, `HasBaseColorTexture`, `AlphaCutoff`).
 
 ### Reload on save
 

@@ -18,7 +18,7 @@ Source : lot 4 de l'étude [debug-tools-study.md](../../../docs/audits/debug-too
 
 - **L'environnement d'une vue est lu à plusieurs endroits** : ombres (`CasaEngine/Framework/Rendering/RenderPipeline.cs:406`), mode de couleur (`:791`), résolution (`Environment/EnvironmentResolver.cs:28`) et son cache.
 - **Le résultat de cette résolution est une structure**, avec les réglages de bloom, d'occlusion, de brouillard, d'exposition et de lissage (`Environment/ResolvedEnvironmentSettings.cs`).
-- **Trois chemins dessinent les maillages** : statiques (`Draw/RenderPass.cs`), instances (`Draw/InstanceBatcher.cs`) et skinnés (`SkinnedMeshRendererComponent`).
+- **Deux chemins dessinent les maillages** (le rendu instancié est retiré, ADR-0519) : statiques (`Draw/RenderPass.cs`) et skinnés (`SkinnedMeshRendererComponent`).
 - **Une technique « normales » trompeuse existe**, sans appelant : `RiggedModelNormalDraw` (`CasaEngine/Content/Shaders/skinEffect.fx:858`). `SkinedDebugModelDraw` (`:895`) n'a pas d'appelant non plus.
 - **La prépasse de profondeur ne tourne qu'avec l'occlusion ambiante**, en couleurs linéaires et en perspective (`RenderPipeline.RenderHdrView`).
 - **Le tri des objets visibles vient de la caméra dessinée** (`CasaEngine/Framework/Scene/World/World.cs`, `Draw`).
@@ -44,7 +44,7 @@ Aucune.
 
 ## Impact
 
-- **Runtime** : `RenderView`, `RenderPipeline`, `EnvironmentResolver`, `DefaultViewPipeline`, `ForwardRenderPipeline`, `RenderPass`, `InstanceBatcher`, `StaticMeshRendererComponent`, `SkinnedMeshRendererComponent`, `World.Draw`, `Framework/DebugTools/`.
+- **Runtime** : `RenderView`, `RenderPipeline`, `EnvironmentResolver`, `DefaultViewPipeline`, `ForwardRenderPipeline`, `RenderPass`, `StaticMeshRendererComponent`, `SkinnedMeshRendererComponent`, `World.Draw`, `Framework/DebugTools/`.
 - **Contenu** : `DebugView.fx`, `skinEffect.fx`.
 - Aucun changement de format, aucune API publique, aucune dépendance.
 

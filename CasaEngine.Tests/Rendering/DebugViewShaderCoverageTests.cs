@@ -6,7 +6,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// The shaders of the debug views (ADR-0509): <c>DebugView.fx</c> for the static and instanced meshes, and the debug techniques of
+/// The shaders of the debug views (ADR-0509): <c>DebugView.fx</c> for the static meshes, and the debug techniques of
 /// <c>skinEffect.fx</c> for the skinned ones. The checks read the text of the shaders, the content file and the catalog: the compiler
 /// is exercised by the content build, the images by <see cref="DebugViewShaderGpuTests"/>.
 /// </summary>
@@ -15,25 +15,13 @@ public class DebugViewShaderCoverageTests
     private static readonly string[] Views = { "Unlit", "Normals", "Depth", "Overdraw" };
 
     [Fact]
-    public void DebugViewShader_HasOneTechniquePerView_ForStaticAndInstancedVertices()
+    public void DebugViewShader_HasOneTechniquePerView_ForStaticVertices()
     {
         string source = ReadSource("Content", "Shaders", "DebugView.fx");
 
         foreach (string view in Views)
         {
             Assert.Contains($"TECHNIQUE(Debug{view}, VS_Static, PS_{view})", source, StringComparison.Ordinal);
-            Assert.Contains($"TECHNIQUE(Debug{view}_Instanced, VS_Instanced, PS_{view})", source, StringComparison.Ordinal);
-        }
-    }
-
-    [Fact]
-    public void DebugViewShader_ReadsTheInstanceStreamDeclaredByInstanceData()
-    {
-        string source = ReadSource("Content", "Shaders", "DebugView.fx");
-
-        for (int row = 0; row < 4; row++)
-        {
-            Assert.Matches($@"float4 \w+ : BLENDWEIGHT{row};", source);
         }
     }
 

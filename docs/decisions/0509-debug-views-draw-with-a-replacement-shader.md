@@ -14,7 +14,8 @@ lighting) and `SkinedDebugModelDraw`.
 ## Decision
 
 - A debug view replaces the shader at draw time; the material is never written.
-- `DebugView.fx` holds one technique per view for static vertices and one for instanced vertices. `skinEffect.fx` holds the same
+- `DebugView.fx` holds one technique per view for static vertices (its instanced techniques were removed on 2026-12-25 with the
+  instanced rendering of the engine, ADR-0519). `skinEffect.fx` holds the same
   views for both skinning modes, over the vertex shaders of its colour techniques.
 - A view cuts the pixels the ordinary shader cuts (alpha test, camera occlusion dither, and for skinned meshes coverage and
   dissolve) and applies the depth warp and the texture coordinate transform. The colour pass of a PBR skinned material also

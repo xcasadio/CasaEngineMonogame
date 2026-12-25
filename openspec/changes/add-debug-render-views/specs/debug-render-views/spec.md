@@ -54,7 +54,7 @@ L'utilisateur SHALL pouvoir cacher le ciel, les opaques, les transparents, les p
 
 ### Requirement: Fil de fer
 
-La vue en fil de fer SHALL montrer les triangles des maillages statiques, instanciés et skinnés, et laisser l'interface pleine.
+La vue en fil de fer SHALL montrer les triangles des maillages statiques et skinnés, et laisser l'interface pleine.
 
 #### Scenario: Personnage animé
 
