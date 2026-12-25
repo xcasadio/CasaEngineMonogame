@@ -303,8 +303,7 @@ public class ContentBrowserPanel
             Config.ThumbnailSize,
             500,
             assetThumbnailRenderers);
-        _thumbnailCache.ThumbnailReady += OnThumbnailReady;
-        _thumbnailCache.ThumbnailEvicted += OnThumbnailEvicted;
+        ConfigureThumbnailCacheInteractions(_thumbnailCache);
         _contextMenu = new ContentContextMenu(window);
         _inlineRenameOverlay = new InlineRenameOverlay(window);
         _fileOperationService.ErrorOccurred += OnFileOperationError;
@@ -728,6 +727,12 @@ public class ContentBrowserPanel
                 NavigateTo(item);
             }
         };
+    }
+
+    private void ConfigureThumbnailCacheInteractions(ThumbnailCache cache)
+    {
+        cache.ThumbnailReady += OnThumbnailReady;
+        cache.ThumbnailEvicted += OnThumbnailEvicted;
     }
 
     private void ConfigureContentViewInteractions(MGElement element)
