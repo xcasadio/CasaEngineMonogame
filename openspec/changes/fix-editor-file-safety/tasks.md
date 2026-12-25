@@ -1,4 +1,4 @@
-Plan écrit sur `93f59cb71` (code identique à `56f758009`). À exécuter sur une branche dédiée créée depuis `main`, après approbation de l'auteur, et avant les trois autres changements de la même relecture. La tâche 3.2 attend `remove-unused-ai-code`.
+Plan écrit sur `93f59cb71` (code identique à `56f758009`). Approuvé par l'auteur le 2026-12-25. À exécuter sur une branche dédiée créée depuis `main`, avant les trois autres changements de la même relecture (répartition en lots : `ordre-execution.md`). La tâche 3.2 attend `remove-unused-ai-code`.
 
 Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked
 
@@ -24,6 +24,7 @@ Les voies A, B et C sont parallélisables : aucun fichier commun, sauf `tasks.md
 
 - [ ] ⏳ 3.1 S13-D16, mode de déformation d'un modèle animé (S). Test : aller-retour dans `CasaEngine.Tests/Serialization`, `DualQuaternion` est gardé ; valeur par défaut : aucune clé écrite. Docs : `docs/engine/models.md`, `docs/architecture/models.md`. Commit : `fix(editor): save the skinning mode of a skinned mesh`
 - [ ] ⏳ 3.2 S25-D15, obstacles, murs et agents (M). Test : aller-retour des sept composants avec des valeurs non par défaut, puis `Clone` ; fichier sans ces clés : valeurs par défaut. Docs : `docs/engine/ai-navigation.md`, `docs/engine/component-persistence.md`, `docs/architecture/ai-navigation.md`, ADR et index `docs/decisions/README.md`. Commit : `fix(ai): save the settings of the steering and navigation components`
+- [ ] ⏳ 3.3 S25-D15, champs manquants de l'inspecteur (M, après 3.2). Test : dans `CasaEngine.Tests/Editor`, l'inspecteur montre les deux extrémités d'un mur, les sept réglages d'un agent de déplacement et la requête d'un agent de navigation ; pour chacun, une annulation rend l'ancienne valeur, puis enregistrer et recharger garde la nouvelle ; commande à distance : un `Vector2` se lit et s'écrit, une valeur de mauvaise forme est refusée. L'obstacle montre déjà son rayon : un test le garde. Docs : `docs/editor/editor-inspector.md`, `docs/editor/editor-remote-control.md`, `docs/engine/ai-navigation.md`. Contrôle visuel par l'auteur. Commit : `feat(editor): edit the ends of a wall and the settings of an agent`
 
 ## 4. Validation finale unique
 
@@ -31,5 +32,5 @@ Les voies A, B et C sont parallélisables : aucun fichier commun, sauf `tasks.md
 
 ## Points ouverts
 
-- Q1, S25-D15 : l'inspecteur ne montre ni les extrémités d'un mur (`Vector2`, absent de `EditorPropertyRules.cs:37-49`) ni les réglages d'un agent (objet). Ils seront enregistrés, mais resteront modifiables par le code seulement. Ajouter ces champs ? Conseil : oui, dans une tâche à part, car un mur posé dans l'éditeur a sinon une longueur nulle.
+- Q1, champs manquants de l'inspecteur : **oui** (auteur, 2026-12-25), c'est la tâche 3.3. L'obstacle n'a pas ce manque.
 - Numéro de l'ADR de 3.2 : à prendre au moment du commit, d'autres changements en demandent un.

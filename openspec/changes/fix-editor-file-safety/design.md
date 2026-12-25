@@ -43,6 +43,13 @@ Dix défauts locaux, lus sur `56f758009`. Les faits et les lignes sont dans `pro
 
   Les deux blocs ne passent pas par l'attribut, qui n'accepte ni objet ni entier non signé (`SerializedProperties.IsSupportedType`) : `Load` dans le composant, écriture dans `EditorEntityJsonSerializer`. `SteeringAgentComponent.Clone` (`:711-725`) oublie `NeighborhoodParticipationMask` : à copier dans la même tâche, sinon une entité clonée perd la valeur relue.
 
+### Inspecteur (3.3)
+
+- **Mur** : `Vector2` entre dans `EditorPropertyRules.IsSupportedType`. La commande à distance utilise la même règle : `EditorRemoteValidation` (`:349`) et `EditorRemoteWorldModel` (`:162`, `:173`) reçoivent donc le cas `Vector2`, sous la forme `[x, y]`. Tout `Vector2` modifiable d'un autre composant générique apparaît aussi : en faire la liste dans la tâche, et vérifier que chacun est enregistré.
+- **Agents** : `SteeringAgentComponent.Settings` et `NavigationAgentComponent.Query` sont des objets. Un éditeur dédié pour chacun, inscrit dans `ComponentEditorRegistry` avant l'entrée générique, sur le modèle des éditeurs voisins. Autre choix écarté : accepter tout objet dans la règle commune, qui ouvrirait des champs non voulus partout.
+- **Obstacle** : rien à ajouter, `Radius` est déjà affiché ; 3.2 l'enregistre.
+- Chaque champ passe par l'historique de l'éditeur : une modification, une annulation.
+
 ### Parallélisme
 
 Trois voies sans fichier de code, de test ni de document commun.
@@ -51,7 +58,7 @@ Trois voies sans fichier de code, de test ni de document commun.
 |---|---|---|
 | A | 1.1, 1.2 | `EditorAssetImportService` |
 | B | 2.1 à 2.6 | `ContentBrowserPanel`, `DetailView`, `FileOperationService`, `ThumbnailCache`, `UIScreenPreviewPanel` |
-| C | 3.1, 3.2 | `EditorEntityJsonSerializer`, composants de `AI/Navigation` |
+| C | 3.1 à 3.3 | `EditorEntityJsonSerializer`, composants de `AI/Navigation`, `EditorPropertyRules`, `ComponentEditorRegistry` |
 
 `tasks.md` et `docs/documentation-coverage.md` sont écrits par toutes les voies, sur des lignes distinctes.
 
@@ -62,6 +69,7 @@ Trois voies sans fichier de code, de test ni de document commun.
 | tout | avant `fix-runtime-core-audit-majors`, `fix-content-runtime-audit-majors` et `fix-editor-and-ui-audit-majors` | pertes de données d'abord |
 | voie A | après `fix-audit-leftovers` 5.1 | mêmes lignes de `docs/documentation-coverage.md` (S09) ; aucun code commun |
 | 2.6 | avant `fix-editor-and-ui-audit-majors` 4.3 | `UIScreenPreviewPanel`, `ui-screens-editor.md` |
+| 3.3 | jamais en même temps que `fix-editor-and-ui-audit-majors` 4.4 | `editor-remote-control.md` |
 | 3.2 | après `remove-unused-ai-code`, avant `fix-editor-and-ui-audit-majors` 6.1 | `ai-navigation.md` des deux dossiers, `SteeringAgentComponent` |
 
 ## Risks / Trade-offs
@@ -70,6 +78,10 @@ Trois voies sans fichier de code, de test ni de document commun.
 - Une comparaison trop large réutiliserait un fichier différent → ignorer seulement l'identifiant et le nom ; test avec une seule valeur changée.
 - Remettre en place peut échouer aussi → message qui nomme les éléments restés déplacés, jamais de suppression d'un original.
 - Les clés de déplacement sont écrites à chaque enregistrement → une différence de texte à la première sauvegarde d'un monde qui a ces composants.
+
+- Accepter `Vector2` montre des champs dans d'autres composants → liste relevée dans 3.3 ; un champ montré mais non enregistré serait une nouvelle perte.
+
+L'ordre commun aux quatre changements est dans `ordre-execution.md`.
 
 ## Migration Plan
 

@@ -18,11 +18,12 @@ Tout ce qui suit est lu dans le code de `56f758009`. Rien n'a été buildé, tes
 | S31-D24 | `ContentBrowserPanel.cs:740, 971-990`, `DetailView.cs:68` : en vue Details, le clic droit agit sur la ligne déjà choisie | il agit sur la ligne pointée |
 | S13-D16 | `EditorEntityJsonSerializer.cs:1028-1037` n'écrit pas `skinning_mode_selection`, que `SkinnedMeshComponent.cs:916-933` lit | le réglage est enregistré |
 | S25-D15 | `EditorEntityJsonSerializer.cs:476-480` n'écrit que `id`, `name` et `type` des composants d'obstacle, de mur et d'agent | leurs réglages sont enregistrés |
+| Ajout à S25-D15 | `EditorPropertyRules.cs:37-49` n'accepte ni `Vector2` ni objet : l'inspecteur cache les extrémités d'un mur et les réglages d'un agent. Le rayon d'un obstacle, un `float`, y est déjà | ces champs s'affichent, s'annulent et s'enregistrent |
 
-Réponses de l'auteur (2026-12-25) :
+Plan approuvé par l'auteur le 2026-12-25. Ses réponses :
 
 - nom pris à l'import : numéroter, ou réutiliser le fichier si son contenu est identique ;
-- obstacles, murs et agents : enregistrer leurs réglages ;
+- obstacles, murs et agents : enregistrer leurs réglages, et ajouter à l'inspecteur les champs qui y manquent ;
 - supprimer un fichier ouvert ne ferme pas son onglet ;
 - donnée fausse : avertir une fois.
 
@@ -42,6 +43,7 @@ Réponses de l'auteur (2026-12-25) :
 - `content-browser` : déplacement, copie, vignettes, clavier et clic droit.
 - `editor-documents` : fichier d'un écran ouvert.
 - `entity-serialization` : réglages de composants enregistrés.
+- `component-inspector` : champs d'un mur et d'un agent dans l'inspecteur.
 
 Les trois premières sont aussi ajoutées par `fix-editor-data-loss` ou `fix-audit-leftovers`, non archivés. Les exigences d'ici portent des noms différents.
 
@@ -51,18 +53,19 @@ Aucune.
 
 ## Impact
 
-- Éditeur : `EditorAssetImportService`, `EditorEntityJsonSerializer`, `FileOperationService`, `ThumbnailCache`, `SpriteSceneThumbnailRenderer`, `FileSystemScanner`, `ContentBrowserPanel`, `DetailView`, `UIScreenPreviewPanel`.
+- Éditeur : `EditorAssetImportService`, `EditorEntityJsonSerializer`, `FileOperationService`, `ThumbnailCache`, `SpriteSceneThumbnailRenderer`, `FileSystemScanner`, `ContentBrowserPanel`, `DetailView`, `UIScreenPreviewPanel`, `EditorPropertyRules`, `ComponentEditorRegistry`, `EditorRemoteValidation`, `EditorRemoteWorldModel`.
 - Runtime : les sept composants de `CasaEngine/Framework/AI/Navigation/`, pour la lecture seulement.
+- Commande à distance : elle partage la règle de l'inspecteur, donc elle lit et écrit aussi les `Vector2`.
 - Format : clés ajoutées, toutes facultatives. Un fichier existant se charge comme avant. Aucun membre public retiré.
 - Comportement changé pour un outil qui appelle l'import par code : s'il réimporte sans vider son dossier et que le contenu a changé, il obtient un fichier numéroté au lieu d'un remplacement.
 
 ## Documentation Impact
 
 - Engine : `ai-navigation.md`, `models.md`, `component-persistence.md` (dans `docs/engine/`).
-- Editor : `assets-editor.md`, `content-browser.md`, `ui-screens-editor.md`, `tilemaps-editor.md` (dans `docs/editor/`).
+- Editor : `assets-editor.md`, `content-browser.md`, `ui-screens-editor.md`, `tilemaps-editor.md`, `editor-inspector.md`, `editor-remote-control.md` (dans `docs/editor/`).
 - Architecture : `assets.md`, `ai-navigation.md`, `models.md` (dans `docs/architecture/`).
 - Tutorials : aucun prévu ; relire `tile-map.md` après 1.1.
 - ADR : un, pour les clés des composants de déplacement (prolonge ADR-0118).
-- Screenshots : aucune, aucun écran ne change d'aspect.
+- Screenshots : aucune prévue ; à revoir après 3.3, qui ajoute des champs à l'inspecteur.
 - Examples : aucun.
 - Documentation validation : `openspec validate --all`, `bash Tools/check-docs.sh --strict`, lignes S09, S13, S25 et S31 de `docs/documentation-coverage.md`.
