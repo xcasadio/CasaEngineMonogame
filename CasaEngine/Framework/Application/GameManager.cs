@@ -114,12 +114,8 @@ public class GameManager
             }
 
             _timeScale = value;
-            TimeScaleWrites++;
         }
     }
-
-    /// <summary>Counts the writes of <see cref="TimeScale"/>: a pause of the editor tells its own from one of the game.</summary>
-    internal int TimeScaleWrites { get; private set; }
 
     private void SetCurrentWorld(Scene.World.World world)
     {
@@ -297,6 +293,27 @@ public class GameManager
 
     public void UpdateWorld(GameTime gameTime)
     {
+        bool isWorldAskedFor = HasPendingWorldLoad;
+        bool isReplacedByTheGame = ChangeWorld(gameTime);
+
+        // Paused: the world asked for is loaded and shown, and its time does not move (ADR-0486).
+        if (_game?.SimulationClock.IsFrameHalted == true)
+        {
+            // What the load made appear enters the world now: its first instant is shown complete.
+            if (isWorldAskedFor)
+            {
+                CurrentWorld?.EnterPendingEntities();
+            }
+
+            return;
+        }
+
+        AdvanceTime(gameTime, isReplacedByTheGame);
+    }
+
+    /// <summary>Loads or resumes the world asked for. True when the game asked for another one as that one came.</summary>
+    private bool ChangeWorld(GameTime gameTime)
+    {
         if (HasPendingWorldLoad)
         {
             // ADR-0036: a world change starts. Free what nobody holds any more, before the old world is
@@ -399,6 +416,11 @@ public class GameManager
 #endif
         }
 
+        return isReplacedByTheGame;
+    }
+
+    private void AdvanceTime(GameTime gameTime, bool isReplacedByTheGame)
+    {
         float unscaledElapsedTime = GameTimeHelper.ConvertElapsedTimeToSeconds(gameTime);
         _scaledTotalTime += unscaledElapsedTime * TimeScale;
         _frameIndex++;

@@ -6,7 +6,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 
 - [overview.md](overview.md) — Implemented. First page for a game maker: what the repository holds, prerequisites, build and test commands, how to start the demos, a sample project and the editor, and a map from each system to its engine guide, editor guide and tutorial.
 - [core-concepts.md](core-concepts.md) — Implemented. Entry point to the engine guides: project, world, entity, component, asset and the update and draw loop, each with its type, birth, death, registration and the guide that details it.
-- [demos-and-samples.md](demos-and-samples.md) — Implemented. Catalogue of the 60 demos of CasaEngine.Demos and the 23 projects of Projects/, how to start each, and the guide that explains what it shows.
+- [demos-and-samples.md](demos-and-samples.md) — Implemented. Catalogue of the 72 demos of CasaEngine.Demos and the 23 projects of Projects/, how to start each, and the guide that explains what it shows.
 
 ## Animation
 
@@ -101,6 +101,10 @@ One line per document, grouped by theme. Each document starts with a header bloc
 - [collision-2d-3d-architecture-design-notes.md](collision-2d-3d-architecture-design-notes.md) — Design only. Proposals of the collision architecture that the code does not contain: world presets, an `ISimulationSpacePolicy` interface with a matrix render transform, disc and hull lowering of 2D shapes, a Convex2D optimisation …
 - [ground-regions.md](ground-regions.md) — Implemented. `World.GroundRegions`: polygons of the ground added at run time (border inside, first-containing query), enter, inside and exit events for characters whatever the collision field, debug draw, and the `TryFindInteractionTarget` overload that takes its facing and up axis from the caller (ADR-0285 to ADR-0287).
 - [physics-and-collision.md](physics-and-collision.md) — Implemented. How a game gives an entity a physics body, shapes it with collider fixtures, filters it with channels and profiles, reads contacts and sweeps, picks the simulation space of a world and shows the physics debug view.
+
+## Debug tools
+
+- [debug-tools.md](debug-tools.md) — Partial. The debug tool registry of a game (`CasaEngineGame.DebugTools`): the six kinds of tool, how a game adds its own, the session scope, the tools of time and of the free camera, the in-game menu (`F10`), and the build without the tools. The editor shows them in a panel and serves them to its remote commands.
 
 ## Gameplay and scripting
 

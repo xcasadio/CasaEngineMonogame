@@ -3,7 +3,7 @@
 > **Status:** Implemented
 > **Verified against:** `6d3557a9`; the exit code and the sound restore against `93f59cb71` with the changes that fix them
 > **Verification:** manual check missing
-> **Summary:** How a running editor is driven from outside by the `casa-editor` command line or the `casa-editor-mcp` MCP server (the 62 commands, their rules and refusals), and the start-up automation options of the editor with their exit code.
+> **Summary:** How a running editor is driven from outside by the `casa-editor` command line or the `casa-editor-mcp` MCP server (the 66 commands, their rules and refusals), and the start-up automation options of the editor with their exit code.
 > **Code:** `CasaEngine.Editor/Remote/` (`EditorRemoteControl`, `EditorRemoteDispatcher`, `EditorRemote*Commands`), `CasaEngine.Editor/GameEditor.Remote.cs`, `CasaEngine.Editor/EditorAutomationOptions.cs`, `CasaEngine.Editor/EditorAutomationOutcome.cs`, `Tools/CasaEngine.Editor.Cli/`, `Tools/CasaEngine.Editor.Mcp/`, `Tools/CasaEngine.Editor.Remote.Protocol/`, `Tools/automation-smokes.sh`
 
 A running editor can be driven from outside: by the `casa-editor` command line, or by an AI agent through the `casa-editor-mcp` MCP server. Both call the same typed commands, served by the editor on a local pipe. The editor can also run a scripted session from its own command line (the automation options). How it is built: [architecture](../architecture/remote-control-and-automation.md). Decisions: [ADR-0092](../decisions/0092-editor-remote-control-for-tools-and-ai-agents.md) (world, entities, captures, play), [ADR-0093](../decisions/0093-editor-remote-control-covers-assets-panels-and-automation.md) (assets, panels, reparenting, automation flags) and [ADR-0145](../decisions/0145-editor-remote-control-edits-entity-assets.md) (entity assets) and [ADR-0331](../decisions/0331-remote-command-for-material-render-states.md) (render states of materials). Defects named D1 to D14 are those of [the review](../audits/retrodoc-review-remote-control-and-automation.md).
@@ -64,7 +64,7 @@ Seen in the editor (copy of `Projects/SpriteDrawOrderSample`): `casa-editor edit
 
 ### MCP server
 
-`.mcp.json` (Claude Code) and `.vscode/mcp.json` (Copilot) declare `casa-editor` on the built executable `Tools/CasaEngine.Editor.Mcp/bin/Debug/net9.0/casa-editor-mcp.exe`: build `CasaEngine.Editor.MonoGame.sln` first. Each editor command except `editor.hello` and `commands.list` is one MCP tool (60 tools; `entity.create` becomes `entity_create`), with `readOnlyHint` and `destructiveHint`, so a client can allow the read tools and keep asking for the others. Captures come back as images.
+`.mcp.json` (Claude Code) and `.vscode/mcp.json` (Copilot) declare `casa-editor` on the built executable `Tools/CasaEngine.Editor.Mcp/bin/Debug/net9.0/casa-editor-mcp.exe`: build `CasaEngine.Editor.MonoGame.sln` first. Each editor command except `editor.hello` and `commands.list` is one MCP tool (64 tools; `entity.create` becomes `entity_create`), with `readOnlyHint` and `destructiveHint`, so a client can allow the read tools and keep asking for the others. Captures come back as images.
 
 Without a serving editor the server lists a single tool, `editor_connection`, that says how to start one; the tool list is refreshed every 5 seconds and the client is told when it changes. `casa-editor-mcp --pid <id>` targets one editor; otherwise the only one, or the most recently started, chosen again at every call (D10: a second editor started during the session receives the following calls). Any other argument ends with exit code 2.
 
@@ -84,7 +84,7 @@ Not applicable: the tool has no panel of its own. It opens, brings to the front 
 
 ### Commands
 
-The editor serves 62 commands: the handshake `editor.hello` and `commands.list` (used by the tools themselves, not listed below) and the 60 below. Arguments in brackets are optional. An asset (`asset`) is named by its catalog id or its project-relative file. Every command is refused during Play when it is in the list of the Rules below.
+The editor serves 66 commands: the handshake `editor.hello` and `commands.list` (used by the tools themselves, not listed below) and the 64 below. Arguments in brackets are optional. An asset (`asset`) is named by its catalog id or its project-relative file. Every command is refused during Play when it is in the list of the Rules below.
 
 | Command | Arguments | Does | Undoable |
 | --- | --- | --- | --- |
@@ -93,6 +93,10 @@ The editor serves 62 commands: the handshake `editor.hello` and `commands.list` 
 | `entity.get` | `entity_id` | One entity and the editable properties of its components. | — |
 | `component.types` | none | Component types `component.add` accepts. | — |
 | `selection.get` | none | The selected entity and component. | — |
+| `debug.list` | [`search`], [`category`] | The debug tools of the game, described with their value (see Debug tools). | — |
+| `debug.get` | `tool` | One debug tool. | — |
+| `debug.set` | `tool`, `value` | Sets a debug tool and returns it with its new value. | No |
+| `debug.run` | `tool`, [`count`] | Runs a debug action and answers once it is done, with the last simulated `frame`. Steps given up before they all ran (the game was resumed, or play mode ended, a game that threw included) are refused with `abandoned` in the message. | No |
 | `selection.set` | [`entity_id`], [`component_id`] | Selects an entity and optionally a component; no `entity_id` clears the selection. | No |
 | `logs.read` | [`from_sequence`], [`max_entries`], [`source`] | Editor log from a cursor (`next_sequence`, `lost`); `source: diagnostics` reads the automation buffer, without a cursor (D6). | — |
 | `world.create` | `name` | Creates `<name>.world` at the project root and opens it. | No |
@@ -149,6 +153,21 @@ The editor serves 62 commands: the handshake `editor.hello` and `commands.list` 
 | `camera_track.upgrade` | [`asset`] | Rewrites version 1 camera tracks (`.cameratrack`) as version 2, in seconds ([ADR-0393](../decisions/0393-camera-track-keys-are-seconds.md)): the track given by `asset`, or every catalogued track. Returns `written`, `unchanged` (already version 2, never rewritten) and `failed` (file and the loader's error; with `asset` the call fails instead). A written file reads back bit for bit equal to the upgrade the loader makes in memory, and keeps the keys the reader does not know (`CameraTrackAssetJsonWriter`). | **No** |
 
 "Undoable" means one entry in a history: the world history for the world edits, the panel history of the asset for the asset edits. `—` is a command that changes nothing to undo or writes a file. The detail of each asset family is in the guide of its editor: [materials](materials-and-shaders-editor.md), [particles](particles-editor.md), [UI screens](ui-screens-editor.md), [sounds](audio-editor.md), [entity assets](world-and-entities-editor.md); the world edits are in [world editing](world-editing.md). There is no cutscene command; the cutscene editor is reached by automation options ([cutscene editor](cutscene-editor.md)).
+
+### Debug tools
+
+The `debug.*` commands reach the debug tools of the game the editor hosts ([debug-tools.md](../engine/debug-tools.md)): the engine tools and those a game adds during a play session, with no restart of the MCP server, since they are data of four fixed commands. They are served during Play and change nothing of the edited world, the project or the history; what they change in a session is given back at Stop.
+
+```json
+{"id":"time.speed","title":"Speed","category":"Time","kind":"number","help":"Slows the game down. Multiplies the time scale of the game.","minimum":0.05,"maximum":1,"unit":"x","value":0.25,"available":true}
+```
+
+`kind` is `toggle`, `number` (with `minimum`, `maximum`, `unit`), `choice` (with `options`), `vector`, `readout` or `action` (with `maximum_count`, and no `value`). `value` is a boolean, a number, the name of an option, `[x, y, z]` or a text. A tool that cannot be used now has `available: false` and a `reason`. A refused value answers `invalid_argument` with what is allowed; an unknown identifier answers `not_found` with the close ones.
+
+```bash
+casa-editor call debug.set '{"tool":"time.speed","value":0.25}' --pid <pid>
+casa-editor call debug.run '{"tool":"time.step","count":3}' --pid <pid>
+```
 
 ### Rules
 

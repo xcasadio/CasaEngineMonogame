@@ -1,0 +1,16 @@
+<Window xmlns="clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core"
+        Left="12" Top="90" Width="330" Height="140"
+        IsTitleBarVisible="False"
+        IsUserResizable="False"
+        Padding="8">
+
+  <!-- The interface of the debug tools demo: two counters that stop with the game, and a button the paused game ignores. -->
+  <StackPanel Orientation="Vertical" Spacing="6">
+    <TextBlock Name="lblScript" Text="script: 0 frames, 0.0 s" />
+    <TextBlock Name="lblCoroutine" Text="coroutine: 0 ticks of 0.1 s" />
+    <Button Name="btnClick">
+      <TextBlock Text="Count a click" />
+    </Button>
+    <TextBlock Name="lblClicks" Text="clicks: 0" />
+  </StackPanel>
+</Window>

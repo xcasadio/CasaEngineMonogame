@@ -3,7 +3,7 @@
 > **Status:** Implemented
 > **Verified against:** `f041715a5`
 > **Verification:** code, build, tests, demo, manual check missing
-> **Summary:** Catalogue of what `CasaEngine.Demos` (60 demos, in 11 themes) and the 27 folders of `Projects/` show, how to start each, and which guide explains the system it shows.
+> **Summary:** Catalogue of what `CasaEngine.Demos` (72 demos, in 11 themes) and the 27 folders of `Projects/` show, how to start each, and which guide explains the system it shows.
 > **Code:** `CasaEngine.Demos/Program.cs`, `CasaEngine.Demos/DemosGame.cs` (`LoadContentPrivate`, `AddDemo`, `ResolveStartupDemoIndex`), `CasaEngine.Demos/Demo.cs`, `CasaEngine.Demos/DemoCycleAutomation.cs`, `CasaEngine.Demos/DemoFrameStats.cs`, `CasaEngine.Demos/Demos/DemoUI/MainMenuScreen.cs`, `CasaEngine.Launcher/Program.cs`, `Projects/`
 
 ## Objective
@@ -74,6 +74,7 @@ The table of each theme lists the demos in the order of the main screen. "Guide"
 | Player input and possession demo | `PlayerInputDemo` | One player, three pawns: the controller possesses one at a time; the player's input can be cut. | [gameplay-possession.md](gameplay-possession.md), [player-input.md](player-input.md) |
 | Coroutine demo | `CoroutineDemo` | A cube patrols four corners from one coroutine method; its colour shows the running line. | [coroutines_specifications.md](coroutines_specifications.md) |
 | Save game demo | `SaveGameDemo` | Move a cube, save, move, load: the cube returns to the saved place, kept in a file on disk. | [save-games.md](save-games.md) |
+| Debug tools demo | `DebugToolsDemo` | Falling boxes, an animated character, particles, a counting script and coroutine, an interface, music and a veil, to pause, step, slow down and look around from (`F10`); adds two tools of its own. | [debug-tools.md](debug-tools.md) |
 
 ### Scene and views
 
@@ -302,6 +303,7 @@ Run on 2026-12-23 at `f041715a5` (no code change since `8ae432136`), on a copy o
 - `CASAENGINE_DEMO_CYCLE=20`: exit code 0, `[DemoCycle] result=PASS steps=185 failedChecks=0 errors=0 defaultCameraWarnings=0`, with 92 demo visits (46 demos, twice).
 - `VideoSample` started by `CasaEngine.Launcher.exe` from a copy in a temporary folder: the process ran for 12 seconds, was ended by its process id, and `log.txt` holds no error. The picture was not looked at.
 - Tests: `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --no-build --filter` on `DemoMainMenuTests`, `DemoInputConfigurationTests`, `DemoHelpOverlayTests` and `MainMenuScreenTests`: 37 passed, 0 failed.
+- `Debug tools demo`, run on 2026-12-25 with a temporary capture harness, not committed: running, paused (two captures 180 frames apart are identical) and paused from the free camera. The in-game menu was not opened and nothing was listened to.
 
 ## Editor integration
 
@@ -334,7 +336,7 @@ The defects below come from [the review of this system](../audits/retrodoc-revie
 - **D12.** If the map `Maps\map_1_1.tileMap` is missing from the catalogue, the Tile map, Tile map 3d and Tile map surface screen demos throw a `NullReferenceException` with no message that names the file (the host's `DemoInput.Load` names its file).
 - X2. The Cutscene gestures demo and the Cutscene manual clock demo each build their own attack asset, with two differences: the turn lasts 0.3 s in the first and 0.2 s in the second, and the first plays its sound on the head bone of the target while the second plays it on the target without a bone.
 - Not verified: the README claims of the samples were not checked by running them, except `VideoSample` (started, picture not looked at); `RPGDemo` and `SandBoxGame` were not started; the buttons of the gamepad were not checked.
-- The tables above lack 13 demos registered after they were written: `FogDemo`, `DepthWarpDemo`, `UvScrollDemo`, `DepthOffsetDemo`, `StackedFloorsDemo`, `EntityShiftDemo`, `RenderInterpolationDemo`, `CutsceneEntityPresenceDemo`, `CutsceneCameraFollowDemo`, `CutsceneDrivenCameraDemo`, `CutsceneCameraShotDemo`, `EffectAssetDemo` and `BackgroundLayerDemo`. The dated measurements with 46 demos were not taken again.
+- The tables above lack 17 demos registered after they were written: `FogDemo`, `DepthWarpDemo`, `UvScrollDemo`, `DepthOffsetDemo`, `StackedFloorsDemo`, `EntityShiftDemo`, `RenderInterpolationDemo`, `CutsceneEntityPresenceDemo`, `CutsceneCameraFollowDemo`, `CutsceneDrivenCameraDemo`, `CutsceneCameraShotDemo`, `EffectAssetDemo`, `BackgroundLayerDemo`, `ScreenEffectCoverageDemo`, `CameraOccluderDemo`, `TextureFlipbookBoneAttachmentDemo` and `WorldDialogueDemo`. The dated measurements with 46 demos were not taken again.
 
 ## Performance
 

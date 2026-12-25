@@ -42,6 +42,7 @@ A world is one `.world` asset. The game has exactly one current world at a time 
 - Raise `WorldLoaded`, `WorldChanged` and `WorldResumed`.
 - Open the project's first screen once, after the first world is loaded.
 - Scale the world time (`GameManager.TimeScale`).
+- Pause, step or slow the simulation apart from `TimeScale` (`CasaEngineGame.SimulationClock`): `Pause`, `Resume`, `RequestSteps`, `Speed` (0.05 to 1), `IsNextFrameHalted`, `IsFrameHalted`, `PausedChanged`.
 - Keep the time a world takes to load off the game clock (`LoadTimeDiscard`).
 - Choose what runs through five named execution policies.
 - Create the game instance of the project, which lives across worlds ([game-instance.md](game-instance.md)).
@@ -155,7 +156,7 @@ Not applicable: the system has no entity component. The game components it creat
 `CasaEngineGame.Update`, in this order:
 
 1. `LoadTimeDiscard.UpdateStarting()`.
-2. The window input is captured for the frame, when the input source captures automatically.
+2. The window input is captured for the frame, when the input source captures automatically. `SimulationClock.BeginFrame` then gives the time of the frame: the one of MonoGame while the clock never paused nor slowed.
 3. `PreviewUpdate` is raised (the UI hosts refresh their input).
 4. Every view's UI runtime is updated, then the window-level UI, then `UpdateWorldUI` runs on each world shown by a view and on the current world.
 5. `GameManager.UpdateWorld`: a pending world change is applied (see below), then the world time advances (`TimeScale`), then `World.Update` runs the entities and their scripts (when the policy allows it), then views whose camera went inactive are given another camera.
@@ -163,10 +164,12 @@ Not applicable: the system has no entity component. The game components it creat
 7. `EndUpdate` is raised, then `FrameComputed`.
 8. `GameInstance.OnUpdate` is called, when there is a game instance.
 
+While the clock holds the frame (paused, no step), the interfaces of the game views, of the window and of their worlds, the world update and `GameInstance.OnUpdate` are skipped, a world already asked for is still loaded, and the components receive a zero elapsed time. A step runs one update of the fixed physics step, with exactly one physics step when `TimeScale` is 1. A subclass that does work in its own `Update` reads `IsNextFrameHalted` before `base.Update`.
+
 `CasaEngineGame.Draw`:
 
 1. Components whose draw order is below `ComponentDrawOrder.MeshComponent` draw (the debug and GUI-begin components).
-2. The virtual-resolution bands are cleared to black first, when they apply. The render pipeline then draws every view (with no view, the screen is cleared to black). Before each view, the physics debug lines and the lens-flare state are prepared.
+2. The virtual-resolution bands are cleared to black first, when they apply. The render pipeline then draws every view (with no view, the screen is cleared to black). Before each view, the physics debug lines (when turned on) and the lens-flare state are prepared.
 3. `AfterRenderPipeline` runs (a virtual hook for a subclass), then the components whose draw order is `MeshComponent` or above draw.
 4. The window-level UI draws last.
 
@@ -332,7 +335,7 @@ The editor hosts a game of its own: `HostedEditorGameAdapter` (a `CasaEngineGame
 - The game subscribes to `AppDomain.UnhandledException` in its constructor and never unsubscribes; the handler assumes the exception object is an `Exception`. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D13.
 - The default view bootstrapper takes the first camera it finds on the entities of the world without testing that it is active, and does not search child entities. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D22.
 - `LoadTimeDiscard` is not applied when a world is resumed with `ResumeWorld`; the time of the resume is played by the loop. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D21.
-- The physics debug display is on by default (`PhysicsDebugViewRendererComponent.DisplayPhysics` is true) and is prepared before every view. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D19.
+- The physics debug display is off by default (`PhysicsDebugViewRendererComponent.DisplayPhysics` is false). Turned on, it is prepared before every view.
 - `Logs` and `FileLogger` take no lock. A thread other than the game thread that writes to the journal can interleave lines or fail while the list of loggers is changed. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D20.
 - A project file name given without a folder: the project folder may come out empty. The review did not check what `Path.GetDirectoryName` returns for such a name, and this document did not either. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D18.
 - The hot reload of a material looks at the current world only and at the first `StaticModelComponent` of each entity, where the sprite and particle hot reload cover every world shown by a view. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D7.

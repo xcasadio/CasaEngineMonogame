@@ -26,7 +26,7 @@ using Texture = CasaEngine.Framework.Assets.Textures.Texture;
 
 namespace CasaEngine.Framework.Application;
 
-public class CasaEngineGame : Game, IObservableUpdate
+public partial class CasaEngineGame : Game, IObservableUpdate
 {
     private readonly string _projectFileName;
     private readonly GraphicsDeviceManager _graphicsDeviceManager;
@@ -245,7 +245,7 @@ public class CasaEngineGame : Game, IObservableUpdate
         RuntimeContext.MaterialCache = MaterialCache;
         RuntimeContext.MaterialAuthoringCache ??= new MaterialAuthoringAssetCache();
         _displayRate = new DisplayRateController(new GameLoop(this), new FrameRateLimiter());
-        LoadTimeDiscard = new LoadTimeDiscard(ResetElapsedTime);
+        LoadTimeDiscard = new LoadTimeDiscard(DropElapsedTime);
         GameManager = new GameManager(this);
         UIViewRuntimeFactory = RuntimeContext.UIViewRuntimeFactory;
         DefaultUICompositionService = RuntimeContext.UICompositionService;
@@ -849,6 +849,7 @@ public class CasaEngineGame : Game, IObservableUpdate
         }
 
         _session = new GameSession(this);
+        DebugTools.BeginSession();
         _hostedDisplaySettings = null;
         GameManager.Host = host;
         GameManager.ResetTime();
@@ -991,8 +992,17 @@ public class CasaEngineGame : Game, IObservableUpdate
                 frameCachedWindowInputSource.CaptureFrameInput();
             }
 
+            // From here the update runs at the simulated time: nothing while paused, one fixed step for a step (ADR-0486). The
+            // views of the editor keep the real one.
+            var realTime = gameTime;
+            RealTotalTime = realTime.TotalGameTime;
+            gameTime = SimulationClock.BeginFrame(gameTime, GameSettings.PhysicsEngineSettings.FixedTimeStep);
+            bool isHalted = SimulationClock.IsFrameHalted;
+            UpdateDebugInputCapture();
+
             // Fire MGUI PreviewUpdate so all ViewRenderHost instances refresh their input state.
             PreviewUpdate?.Invoke(this, gameTime.TotalGameTime);
+            UpdateDebugMenu(realTime);
 
             // Update all per-view UI runtimes BEFORE gameplay so the UI has first-chance input.
             // Snapshot Views so that a demo change (ViewManager.Clear inside a button callback)
@@ -1000,13 +1010,23 @@ public class CasaEngineGame : Game, IObservableUpdate
             foreach (var view in GameManager.ViewManager.Views.ToArray())
             {
                 SyncUIViewMetrics(view);
-                view.UIView?.Update(gameTime);
+                if (!GameManager.GameViews.Contains(view))
+                {
+                    view.UIView?.Update(realTime);
+                }
+                else if (!isHalted)
+                {
+                    view.UIView?.Update(gameTime);
+                }
             }
 
             if (_windowUI != null)
             {
                 SyncWindowUIMetrics();
-                _windowUI.Update(gameTime);
+                if (!isHalted)
+                {
+                    _windowUI.Update(gameTime);
+                }
             }
 
             var worldsWithUI = GameManager.ViewManager.Views
@@ -1021,7 +1041,14 @@ public class CasaEngineGame : Game, IObservableUpdate
 
             foreach (var world in worldsWithUI)
             {
-                world.UpdateWorldUI(gameTime);
+                if (!IsGameWorld(world))
+                {
+                    world.UpdateWorldUI(realTime);
+                }
+                else if (!isHalted)
+                {
+                    world.UpdateWorldUI(gameTime);
+                }
             }
 
             GameManager.UpdateWorld(gameTime);
@@ -1050,7 +1077,12 @@ public class CasaEngineGame : Game, IObservableUpdate
             FrameComputed?.Invoke(this, EventArgs.Empty);
 
             // Last: the views are no longer walked, so the game can add or remove one.
-            GameInstance?.OnUpdate(GameManager.LastFrameTime);
+            if (!isHalted)
+            {
+                GameInstance?.OnUpdate(GameManager.LastFrameTime);
+            }
+
+            SimulationClock.EndFrame();
         }
         catch when (GameInstance != null && Host == null)
         {
@@ -1094,7 +1126,7 @@ public class CasaEngineGame : Game, IObservableUpdate
         }
     }
 
-    // ADR-0394: the camera occluders of each drawn world advance once per draw of the game, by its unscaled frame time,
+    // ADR-0394: the camera occluders of each drawn world advance once per draw of the game, by its simulated frame time,
     // before any view is drawn.
     private void BeginCameraOcclusionFrame(float elapsedSeconds)
     {
@@ -1137,7 +1169,7 @@ public class CasaEngineGame : Game, IObservableUpdate
             // attached to the render interpolation clocks of the drawn worlds. The scopes are open before the render frames
             // are built, so the cameras follow too.
             OpenRenderScopes();
-            BeginCameraOcclusionFrame((float)gameTime.ElapsedGameTime.TotalSeconds);
+            BeginCameraOcclusionFrame(SimulationClock.TakeDrawElapsedSeconds((float)gameTime.ElapsedGameTime.TotalSeconds));
             if (_renderPipeline != null)
             {
                 // ---- Multi-view pipeline path ----
@@ -1204,6 +1236,8 @@ public class CasaEngineGame : Game, IObservableUpdate
                     _windowUISurface.Apply(GraphicsDevice);
                     _windowUI.Draw();
                 }
+
+                DrawDebugMenu();
             }
         }
         catch (Exception e)
@@ -1323,6 +1357,7 @@ public class CasaEngineGame : Game, IObservableUpdate
     protected override void UnloadContent()
     {
         EndGame();
+        DisposeDebugMenu();
         StopPlugins();
         base.UnloadContent();
     }
