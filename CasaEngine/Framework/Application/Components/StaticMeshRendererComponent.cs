@@ -494,7 +494,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
 
     private void GiveDebugViewShader(in RenderFrame frame)
     {
-        if (frame.DebugState is { ReplacesShaders: true } debug)
+        if (frame.DebugState is { } debug && (debug.ReplacesShaders || debug.UsesWhiteTextures))
         {
             _debugViewShaderWrapper ??= new ShaderWrapper(Game.Content.Load<Effect>(BuiltInShaderCatalog.DebugViewContentName));
             debug.ViewShader = _debugViewShaderWrapper;

@@ -15,6 +15,7 @@ internal static class DebugViewDraw
         "RiggedModelDebugUnlit", "RiggedModelDebugUnlitDualQuaternion",
         "RiggedModelDebugNormals", "RiggedModelDebugNormalsDualQuaternion",
         "RiggedModelDebugDepth", "RiggedModelDebugDepthDualQuaternion",
+        "RiggedModelDebugOverdraw", "RiggedModelDebugOverdrawDualQuaternion",
     ];
 
     /// <summary>True for the materials of the engine: a shader of the project may move its vertices, so it is kept.</summary>
@@ -36,7 +37,15 @@ internal static class DebugViewDraw
         device.SetVertexBuffer(item.Mesh.VertexBuffer);
         device.Indices = item.Mesh.IndexBuffer;
         stateCache.DebugState = view;
-        stateCache.ApplyDebugView(device, in item, depth, rasterizer, stats);
+        // Overdraw adds every layer up: depth is tested but not written.
+        bool overdraw = view.Mode == DebugRenderMode.Overdraw;
+        if (overdraw && depth is not null)
+        {
+            depth = DepthStencilState.DepthRead;
+        }
+
+        stateCache.ApplyDebugView(device, in item, overdraw ? BlendState.Additive : BlendState.Opaque,
+            overdraw ? DepthStencilState.DepthRead : depth, rasterizer, stats);
 
         var baseColor = Vector4.One;
         Texture2D texture = null;
@@ -70,6 +79,7 @@ internal static class DebugViewDraw
         {
             DebugRenderMode.Unlit => "DebugUnlit",
             DebugRenderMode.Depth => "DebugDepth",
+            DebugRenderMode.Overdraw => "DebugOverdraw",
             _ => mapped ? "DebugNormalsMapped" : "DebugNormals",
         });
 
@@ -117,6 +127,105 @@ internal static class DebugViewDraw
             stats.DrawCalls++;
         }
     }
+
+    /// <summary>
+    /// Over the parameters the material of a static mesh has bound: white textures, and white colours for the lighting view.
+    /// False, with nothing changed, for a shader of the project or while a copy is not there.
+    /// </summary>
+    public static bool Whiten(
+        ShaderWrapper shader,
+        in RenderItem item,
+        RenderDebugState view,
+        GraphicsDevice device,
+        RenderStats stats)
+    {
+        var material = item.Material;
+        if (!CanReplace(material))
+        {
+            return false;
+        }
+
+        var texture = material switch
+        {
+            UnlitTextureMaterial unlit => unlit.BasColor,
+            LitDiffuseMaterial lit => lit.BasColor,
+            LitPbrMaterial pbr => pbr.BaseColorTexture,
+            _ => null,
+        };
+        if (texture != null)
+        {
+            var white = WhiteFor(view, device, texture,
+                NeedsTextureAlpha(material, item.CompiledMaterial?.BlendState ?? material.BlendState));
+            if (white == null)
+            {
+                return false;
+            }
+
+            shader.SetTextureParameter(ShaderParameterNames.BasColorTexture, white, stats);
+        }
+
+        shader.SetParameter(ShaderParameterNames.HasDetailTexture, 0f);
+        if (view.Mode == DebugRenderMode.LightingOnly)
+        {
+            switch (material)
+            {
+                case UnlitTextureMaterial unlit:
+                    shader.SetParameter(ShaderParameterNames.TintColor, new Vector4(1f, 1f, 1f, unlit.Tint.A / 255f));
+                    break;
+                case LitDiffuseMaterial lit:
+                    shader.SetParameter(ShaderParameterNames.DiffuseColor, new Vector4(1f, 1f, 1f, lit.DiffuseColor.A / 255f));
+                    break;
+                case LitPbrMaterial pbr:
+                    shader.SetParameter(ShaderParameterNames.BaseColor, new Vector4(1f, 1f, 1f, pbr.BaseColor.A / 255f));
+                    break;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>As <see cref="Whiten"/>, for a skinned mesh whose skinning effect samples <paramref name="texture"/>.</summary>
+    public static bool WhitenSkinned(
+        ShaderWrapper shader,
+        RenderDebugState view,
+        MaterialBase material,
+        Texture2D texture,
+        bool needsAlpha,
+        in RenderContext context)
+    {
+        var white = WhiteFor(view, context.Device, texture, needsAlpha);
+        if (white == null)
+        {
+            return false;
+        }
+
+        shader.SetTextureParameter(ShaderParameterNames.BasColorTexture, white, context.Stats);
+        shader.SetParameter(ShaderParameterNames.HasDetailTexture, 0f);
+        if (view.Mode == DebugRenderMode.LightingOnly)
+        {
+            if (material is LitPbrMaterial pbr)
+            {
+                shader.SetParameter(ShaderParameterNames.BaseColor, new Vector4(1f, 1f, 1f, pbr.BaseColor.A / 255f));
+            }
+            else if (material is LitDiffuseMaterial lit)
+            {
+                shader.SetParameter(ShaderParameterNames.DiffuseColor, new Vector4(1f, 1f, 1f, lit.DiffuseColor.A / 255f));
+            }
+
+            shader.SetParameter(ShaderParameterNames.SkinnedTintAmount, 0f);
+            shader.SetParameter(ShaderParameterNames.SkinnedBaseTintAmount, 0f);
+        }
+
+        return true;
+    }
+
+    /// <summary>True when the alpha of the texture decides which pixels are cut out or how they blend.</summary>
+    public static bool NeedsTextureAlpha(MaterialBase material, BlendState blend)
+        => material.Queue != RenderQueue.Opaque || material.IsTransparent
+            || (blend != null && !ReferenceEquals(blend, BlendState.Opaque));
+
+    private static Texture2D WhiteFor(RenderDebugState view, GraphicsDevice device, Texture2D texture, bool needsAlpha)
+        => needsAlpha ? view.WhiteCopies.TryGet(texture) : view.WhiteCopies.White(device);
 
     /// <summary>
     /// Puts the technique of the view on the skinning effect, over the parameters the colour draw of the mesh has bound.

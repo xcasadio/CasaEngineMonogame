@@ -399,6 +399,15 @@ public sealed class RenderPipeline : IDisposable
             world.DrawTileMapSurfacesToTextures();
         }
 
+        // The white textures the debug views asked for are made here, before any view is drawn (ADR-0509).
+        for (int i = 0; i < views.Count; i++)
+        {
+            if (views[i].DebugState is { UsesWhiteTextures: true, ViewShader: { } viewShader } debugState)
+            {
+                debugState.WhiteCopies.Make(_graphicsDevice, viewShader, _renderIndex);
+            }
+        }
+
         // Capture the render target that is active when Render() is entered.
         // Standalone : null  (real backbuffer)
         // WPF editor : _cachedRenderTarget  (off-screen WPF texture)

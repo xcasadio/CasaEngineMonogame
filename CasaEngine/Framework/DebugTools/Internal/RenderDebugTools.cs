@@ -16,7 +16,7 @@ internal sealed class RenderDebugTools
     private const float ExposureRange = 8f;
 
     // In the order of DebugRenderMode.
-    private static readonly string[] ViewNames = ["Normal", "Wireframe", "Unlit", "Normals", "Depth"];
+    private static readonly string[] ViewNames = ["Normal", "Wireframe", "Unlit", "Normals", "Depth", "Overdraw", "Lighting only", "No texture"];
 
     private readonly CasaEngineGame _game;
     private readonly RenderDebugState _state = new();
@@ -187,6 +187,11 @@ internal sealed class RenderDebugTools
     // A change is seen at once, also by a view drawn on demand.
     private void Apply()
     {
+        if (!_state.UsesWhiteTextures)
+        {
+            _state.WhiteCopies.Release();
+        }
+
         for (int i = 0; i < _attached.Count; i++)
         {
             _attached[i].Invalidate();

@@ -1,0 +1,310 @@
+using CasaEngine.Framework.Application.Components;
+using CasaEngine.Framework.Assets.Loaders;
+using CasaEngine.Framework.Materials.Runtime;
+using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Rendering.Shaders;
+using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.World;
+using CasaEngine.Tests.UI.Backend;
+using CasaEngine.Tests.Video;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Xunit;
+
+namespace CasaEngine.Tests.Rendering;
+
+/// <summary>
+/// The overdraw, lighting and no-texture views (ADR-0509) through the whole pipeline, on a static square on the left and a
+/// skinned one on the right. A white texture changes what a surface looks like, never which pixels of it are cut out, and
+/// nothing stays on the graphics card once the view is off. Skipped where no device can be created.
+/// </summary>
+[Collection(GpuDeviceCollection.Name)]
+public class RenderDebugTexturesGpuTests
+{
+    private const int Size = 128;
+    private static readonly Color Painted = new(200, 80, 40);
+
+    [GpuFact]
+    public void NoTexture_DrawsAsWithAWhiteTexture_AndWritesNoMaterial()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scene = new Scene();
+            using var white = new Scene(texel: Color.White);
+            Color[] expected = white.Draw();
+
+            scene.View.DebugState = new RenderDebugState { Mode = DebugRenderMode.NoTexture };
+            Color[] without = scene.Draw();
+
+            Assert.Equal(expected, without);
+            Assert.Same(scene.Texture, scene.StaticMaterial.BasColor);
+            Assert.Same(scene.Texture, scene.SkinnedMaterial.BasColor);
+            Assert.Equal(Painted, scene.StaticMaterial.DiffuseColor);
+            scene.View.DebugState.Clear();
+            scene.View.DebugState = null;
+            Assert.NotEqual(expected, scene.Draw());
+        });
+    }
+
+    [GpuFact]
+    public void LightingOnly_DrawsAsWithAWhiteTextureAndAWhiteColour()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scene = new Scene();
+            using var white = new Scene(texel: Color.White, colour: Color.White);
+            Color[] expected = white.Draw();
+            Color[] ordinary = scene.Draw();
+
+            scene.View.DebugState = new RenderDebugState { Mode = DebugRenderMode.LightingOnly };
+
+            Assert.Equal(expected, scene.Draw());
+            Assert.NotEqual(expected, ordinary);
+            scene.View.DebugState.Clear();
+        });
+    }
+
+    // Near, level 0 is read; far, a level of the mipmap chain.
+    [GpuTheory]
+    [InlineData(3f)]
+    [InlineData(24f)]
+    public void ACutOutTexture_IsCutAtTheSamePixels_WithItsWhiteCopy(float distance)
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scene = new Scene(cutOut: true, distance: distance);
+            Color[] ordinary = scene.Draw();
+            var state = new RenderDebugState { Mode = DebugRenderMode.NoTexture };
+            scene.View.DebugState = state;
+
+            // The first render asks for the copies: the meshes keep their materials and are counted.
+            Assert.Equal(ordinary, scene.Draw());
+            Assert.Equal(2, state.SkippedItems);
+            Color[] copied = scene.Draw();
+
+            Assert.Equal(0, state.SkippedItems);
+            Assert.NotEqual(ordinary, copied);
+            bool[] expected = ordinary.Select(pixel => pixel != ordinary[0]).ToArray();
+            Assert.Contains(true, expected);
+            Assert.Contains(false, expected.Skip(Size / 2 * Size).Take(Size));
+            Assert.Equal(expected, copied.Select(pixel => pixel != ordinary[0]).ToArray());
+            state.Clear();
+        });
+    }
+
+    [GpuFact]
+    public void TheCopies_AreReleasedWithTheViewAndWithTheirTexture()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scene = new Scene(cutOut: true);
+            var state = new RenderDebugState { Mode = DebugRenderMode.NoTexture };
+            scene.View.DebugState = state;
+            scene.Draw();
+            scene.Draw();
+            Assert.Equal(1, state.WhiteCopies.TextureCount);
+            scene.Draw();
+            Assert.Equal(1, state.WhiteCopies.TextureCount);
+
+            state.Clear();
+            Assert.Equal(0, state.WhiteCopies.TextureCount);
+
+            state.Mode = DebugRenderMode.NoTexture;
+            scene.Draw();
+            scene.Draw();
+            Assert.Equal(1, state.WhiteCopies.TextureCount);
+            scene.Texture.Dispose();
+            scene.DrawNothing();
+            Assert.Equal(0, state.WhiteCopies.TextureCount);
+        });
+    }
+
+    // A material whose texture was swapped leaves the old one alive: its copy goes once no draw has asked for it for a while.
+    // A render target changes by itself, so it is not copied.
+    [GpuFact]
+    public void ACopyNoLongerAskedFor_IsReleased_AndARenderTargetIsNotCopied()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scene = new Scene(cutOut: true);
+            var state = new RenderDebugState { Mode = DebugRenderMode.NoTexture };
+            scene.View.DebugState = state;
+            scene.Draw();
+            scene.Draw();
+            Assert.Equal(1, state.WhiteCopies.TextureCount);
+            for (int i = 0; i <= DebugWhiteCopies.UnusedRendersBeforeRelease; i++)
+            {
+                scene.DrawNothing();
+            }
+
+            Assert.Equal(0, state.WhiteCopies.TextureCount);
+
+            using var target = new RenderTarget2D(GpuDeviceHost.Instance.Game.GraphicsDevice, 8, 8);
+            scene.StaticMaterial.BasColor = target;
+            scene.SkinnedMaterial.BasColor = target;
+            scene.Draw();
+            scene.Draw();
+
+            Assert.Equal(0, state.WhiteCopies.TextureCount);
+            Assert.Equal(2, state.SkippedItems);
+            state.Clear();
+        });
+    }
+
+    [GpuFact]
+    public void Overdraw_IsBrighterWithEachLayer()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scene = new Scene();
+            scene.View.DebugState = new RenderDebugState { Mode = DebugRenderMode.Overdraw };
+
+            int previous = 0;
+            for (int layers = 1; layers <= 3; layers++)
+            {
+                Color[] pixels = scene.Draw(layers);
+                int left = pixels[Size / 2 * Size + 38].R;
+                int right = pixels[Size / 2 * Size + 89].R;
+
+                Assert.True(left > previous + 20, $"{layers} static layers: {left} after {previous}");
+                Assert.Equal(left, right);
+                previous = left;
+            }
+        });
+    }
+
+    private sealed class Scene : IDisposable
+    {
+        private readonly Game _game = GpuDeviceHost.Instance.Game;
+        private readonly RenderTargetPool _previousPool = RenderTargetPool.Shared;
+        private readonly RenderTargetPool _pool;
+        private readonly SpriteBatch _spriteBatch;
+        private readonly RenderPipeline _pipeline;
+        private readonly StaticMeshRendererComponent _static;
+        private readonly SkinnedMeshRendererComponent _skinned;
+        private readonly StaticModelMesh _quad;
+        private readonly RiggedModel.RiggedModelMesh _skinnedQuad;
+        private readonly RiggedModel _rig;
+        private readonly SkinnedGpuScene.Pose _pose = new(0f);
+        private readonly RenderTargetSurface _surface;
+
+        public Scene(Color? texel = null, Color? colour = null, bool cutOut = false, float distance = 5f)
+        {
+            GraphicsDevice device = _game.GraphicsDevice;
+            _pool = new RenderTargetPool(device);
+            RenderTargetPool.Shared = _pool;
+            _static = new StaticMeshRendererComponent(_game);
+            _static.Initialize();
+            _skinned = new SkinnedMeshRendererComponent(_game);
+            _skinned.Initialize();
+
+            // A cut-out texture has discs of holes of uneven sizes, and a mipmap chain like a loaded one.
+            int side = cutOut ? 64 : 4;
+            var texels = new Color[side * side];
+            for (int y = 0; y < side; y++)
+            {
+                for (int x = 0; x < side; x++)
+                {
+                    Color value = texel ?? new Color(90, 160, 220);
+                    bool hole = cutOut && ((x - 16) * (x - 16) + (y - 20) * (y - 20) < 150 || (x - 44) * (x - 44) + (y - 40) * (y - 40) < 260);
+                    texels[y * side + x] = hole ? new Color(value.R, value.G, value.B, (byte)0) : value;
+                }
+            }
+
+            Texture = new Texture2D(device, side, side, true, SurfaceFormat.Color);
+            MipmapChain.UploadChain(Texture, texels);
+
+            StaticMaterial = Material(colour ?? Painted, cutOut);
+            SkinnedMaterial = Material(colour ?? Painted, cutOut);
+            _quad = new StaticModelMesh { Name = "Quad", Material = StaticMaterial };
+            _quad.SetData(
+                new VertexPositionNormalTexture[]
+                {
+                    new(new Vector3(-0.8f, -0.8f, 0), Vector3.UnitZ, Vector2.UnitY),
+                    new(new Vector3(-0.8f, 0.8f, 0), Vector3.UnitZ, Vector2.Zero),
+                    new(new Vector3(0.8f, 0.8f, 0), Vector3.UnitZ, Vector2.UnitX),
+                    new(new Vector3(0.8f, -0.8f, 0), Vector3.UnitZ, Vector2.One),
+                },
+                [0u, 1u, 2u, 0u, 2u, 3u]);
+            _quad.Initialize(device);
+            _skinnedQuad = SkinnedGpuScene.Quad(device, 0.8f);
+            _rig = new RiggedModel { Meshes = [_skinnedQuad] };
+
+            _spriteBatch = new SpriteBatch(device);
+            _pipeline = new RenderPipeline(device, new IViewFlushableRenderer[] { _static, _skinned }, _spriteBatch);
+
+            var camera = new PerspectiveCameraComponent();
+            camera.SetPositionAndTarget(new Vector3(0f, 0f, distance), Vector3.Zero);
+            camera.OnScreenResized(Size, Size);
+            camera.FarPlane = 100f;
+            camera.NearPlane = 0.5f;
+
+            _surface = new RenderTargetSurface(device, Size, Size, SurfaceFormat.Color, DepthFormat.Depth24Stencil8, _pool);
+            var world = new World();
+            world.EnvironmentSettings.AmbientColor = Vector3.One;
+            world.EnvironmentSettings.MarkDirty();
+            View = new RenderView(world, camera, _surface);
+        }
+
+        public RenderView View { get; }
+
+        public Texture2D Texture { get; }
+
+        public LitDiffuseMaterial StaticMaterial { get; }
+
+        public LitDiffuseMaterial SkinnedMaterial { get; }
+
+        public Color[] Draw(int layers = 1)
+        {
+            for (int i = 0; i < layers; i++)
+            {
+                _static.AddMesh(_quad, Matrix.CreateTranslation(-1.1f, 0f, 0f), Matrix.Identity);
+                _skinned.AddMesh(_rig, Matrix.CreateTranslation(1.1f, 0f, 0f), _pose, SkinningModeSelection.LinearBlend, false, false,
+                    SkinnedMaterial);
+            }
+
+            return DrawNothing();
+        }
+
+        public Color[] DrawNothing()
+        {
+            _pipeline.Render(new[] { View });
+            _game.GraphicsDevice.SetRenderTarget(null);
+            var pixels = new Color[Size * Size];
+            _surface.RenderTarget.GetData(pixels);
+            return pixels;
+        }
+
+        public void Dispose()
+        {
+            _game.GraphicsDevice.SetRenderTarget(null);
+            View.DebugState?.Clear();
+            _pipeline.Dispose();
+            _surface.Dispose();
+            _spriteBatch.Dispose();
+            _quad.VertexBuffer.Dispose();
+            _quad.IndexBuffer.Dispose();
+            _skinnedQuad.VertexBuffer.Dispose();
+            _skinnedQuad.IndexBuffer.Dispose();
+            Texture.Dispose();
+            _game.Components.Remove(_static);
+            _game.Components.Remove(_skinned);
+            _static.Dispose();
+            _skinned.Dispose();
+            RenderTargetPool.Shared = _previousPool;
+            _pool.Dispose();
+        }
+
+        private LitDiffuseMaterial Material(Color colour, bool cutOut)
+            => new()
+            {
+                DiffuseColor = colour,
+                AmbientColor = Vector3.One,
+                BasColor = Texture,
+                Queue = cutOut ? RenderQueue.AlphaTest : RenderQueue.Opaque,
+                AlphaCutoff = 0.5f,
+                RasterizerState = RasterizerState.CullNone,
+            };
+    }
+}

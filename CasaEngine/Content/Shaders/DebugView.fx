@@ -180,6 +180,28 @@ float4 PS_Overdraw(VS_OUTPUT input) : SV_TARGET
     return OverdrawStep;
 }
 
+// The white copy of a texture for the lighting and no-texture views: white colours, the alpha of the source, drawn over a
+// whole target of the size of the source.
+struct VS_COPY
+{
+    float4 Position : SV_POSITION;
+    float2 TexCoord : TEXCOORD0;
+};
+
+VS_COPY VS_WhiteCopy(float3 position : POSITION, float2 texCoord : TEXCOORD0)
+{
+    VS_COPY output;
+    output.Position = float4(position, 1.0f);
+    output.TexCoord = texCoord;
+    return output;
+}
+
+float4 PS_WhiteCopy(VS_COPY input) : SV_TARGET
+{
+    return float4(1.0f, 1.0f, 1.0f, SAMPLE_TEXTURE(Texture, input.TexCoord).a);
+}
+
+TECHNIQUE(DebugWhiteCopy, VS_WhiteCopy, PS_WhiteCopy)
 TECHNIQUE(DebugUnlit, VS_Static, PS_Unlit)
 TECHNIQUE(DebugNormals, VS_Static, PS_Normals)
 TECHNIQUE(DebugNormalsMapped, VS_StaticMapped, PS_NormalsMapped)

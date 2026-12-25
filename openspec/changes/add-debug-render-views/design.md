@@ -57,6 +57,15 @@ Le test est au moment de dessiner, pas de soumettre : la file se vide comme d'ha
 | `Lighting only` | matériau d'origine, texture blanche et couleur blanche |
 | `No texture` | matériau d'origine, texture blanche |
 
+Texture blanche (décidé le 2026-12-25) : les shaders des jeux ne changent pas, ils ne paient rien pour un outil.
+
+- Un matériau dont la découpe ou le mélange ne lit pas l'alpha de sa texture reçoit la texture blanche unique d'un pixel.
+- Un matériau découpé ou transparent reçoit une copie de sa texture : RVB blanc, alpha d'origine, faite sur la carte graphique par la technique `DebugWhiteCopy` de `DebugView.fx`, dans une cible de rendu de même taille, avec mipmaps si l'original en a. Aucune relecture vers le CPU.
+- Une copie est faite une fois par texture, au début du rendu et avant toute vue ; les cibles et les états du GPU sont remis. Le dessin qui la demande garde son matériau pendant cette image et compte dans `render.view_skipped`.
+- Une texture impossible à copier (cible de rendu, format, mémoire) laisse le matériau d'origine, compté.
+- Les copies sont libérées quand la vue change ou que les outils sont éteints, au rendu qui suit la libération de l'original, et après 300 rendus sans demande (texture remplacée ou sortie de la scène).
+- Les mipmaps de la copie sont calculés par le pilote, ceux du moteur sont une moyenne 2 × 2 : le test compare la découpe au pixel près, de près et de loin, sur une machine.
+
 - `DebugView.fx` a une technique par vue, pour les sommets statiques ; `skinEffect.fx` gagne les mêmes pour les os, dans ses deux modes de déformation. Les deux techniques sans appelant y sont supprimées.
 - La substitution se fait à un seul endroit par chemin : résolution du shader pour les statiques, choix de la technique pour les skinnés. Le matériau n'est jamais écrit.
 - `DebugView` reçoit la texture de base et le seuil de découpe : les feuillages gardent leurs trous. Il applique la déformation de profondeur du monde comme les autres shaders.

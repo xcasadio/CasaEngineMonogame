@@ -12,6 +12,9 @@ internal enum DebugRenderMode
     Unlit,
     Normals,
     Depth,
+    Overdraw,
+    LightingOnly,
+    NoTexture,
 }
 
 /// <summary>
@@ -42,7 +45,14 @@ internal sealed class RenderDebugState
 
     /// <summary>True when the view replaces the shader of the meshes (ADR-0509): it then draws with the legacy colours and
     /// without post effects, so the values read on screen are the ones written.</summary>
-    public bool ReplacesShaders => Mode is DebugRenderMode.Unlit or DebugRenderMode.Normals or DebugRenderMode.Depth;
+    public bool ReplacesShaders => Mode is DebugRenderMode.Unlit or DebugRenderMode.Normals
+        or DebugRenderMode.Depth or DebugRenderMode.Overdraw;
+
+    /// <summary>True when the meshes keep their materials and read white textures instead of theirs.</summary>
+    public bool UsesWhiteTextures => Mode is DebugRenderMode.LightingOnly or DebugRenderMode.NoTexture;
+
+    /// <summary>What <see cref="UsesWhiteTextures"/> holds on the graphics card.</summary>
+    public readonly DebugWhiteCopies WhiteCopies = new();
 
     internal const float DefaultDepthRange = 100f;
 
@@ -127,5 +137,6 @@ internal sealed class RenderDebugState
         Mode = DebugRenderMode.Normal;
         DepthRange = DefaultDepthRange;
         SkippedItems = 0;
+        WhiteCopies.Release();
     }
 }

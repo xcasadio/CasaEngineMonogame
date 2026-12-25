@@ -148,6 +148,12 @@ public abstract class RenderPass
             shader.SetTextureParameter(ShaderParameterNames.ShadowMapTexture, null, context.Stats);
         }
 
+        if (context.Frame.DebugState is { UsesWhiteTextures: true } white
+            && !DebugViewDraw.Whiten(shader, in item, white, device, context.Stats))
+        {
+            white.SkippedItems++;
+        }
+
         bool dithered = CameraOcclusionShaderBinder.Begin(shader, item.CameraOcclusion, device);
         bool tinted = GroupTintShaderBinder.Begin(shader, in item.GroupTint, item.Material);
 
