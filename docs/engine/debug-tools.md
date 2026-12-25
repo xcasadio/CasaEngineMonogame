@@ -1,8 +1,8 @@
 # Debug tools
 
 > **Status:** Partial
-> **Verified against:** `455c5dff2`
-> **Verification:** code, build, tests, demo, manual check missing
+> **Verified against:** `6a99fc656`
+> **Verification:** code, build, tests, demo
 > **Summary:** The debug tool registry of a game: what a tool is, how a game adds its own, and how a build leaves the tools out. Built-in tools for the physics volumes, time and the free camera, and an in-game menu; the same content in a panel of the editor, and remote commands of the editor.
 > **Code:** `CasaEngine/Framework/DebugTools/` (`DebugToolRegistry`, `DebugTool` and its six kinds), `CasaEngine/Framework/Application/CasaEngineGame.DebugTools.cs`, `CasaEngine/Framework/DebugTools/Internal/FreeCamera.cs`, `CasaEngine/Framework/DebugTools/Internal/DebugToolsMenu.cs`, `CasaEngine/Framework/DebugTools/Internal/DebugToolsPanel.cs`, `CasaEngine.Launcher/Program.cs`, `Directory.Build.props`, `Tools/publish-launcher.sh`
 
@@ -133,7 +133,7 @@ if (game.DebugTools.TryFind("test.speed", out var tool))
 
 `DebugToolRegistryTests` (ran): every kind, every refusal, the session scope, two independent registries, and that the end of a session keeps no reference to the game.
 
-`FreeCameraTests` (ran): the start from the game viewpoint, the game camera left unchanged, pause and slow motion, the next world, the vertical of a Z-up world, the input the game sees. The gestures were not tried on screen.
+`FreeCameraTests` (ran): the start from the game viewpoint, the game camera left unchanged, pause and slow motion, the next world, the vertical of a Z-up world, the input the game sees. The author tried the gestures on screen on 2026-12-25 and found them good.
 
 `DebugToolsPanelTests` and `DebugToolsMenuTests` (ran, without a window): one row per kind, the search, tools added and removed, refusals, the menu key, what the menu takes from the game and its closing.
 
@@ -155,7 +155,8 @@ The editor play mode opens and closes the session scope, through `CasaEngineGame
 ## Limitations
 
 - A running editor serves the tools to agents and scripts through `debug.list`, `debug.get`, `debug.set` and `debug.run` ([../editor/editor-remote-control.md](../editor/editor-remote-control.md#debug-tools)); a game run alone serves none.
-- The in-game menu was looked at on screen only as it opens (the capture above). Its drop-down list, the typing in its fields and the mouse gestures on it are checked by tests without a window only.
+- The author tried on screen on 2026-12-25 the hidden physics volumes, the in-game menu with its search and its settings by mouse, the free camera, the pause of the editor play mode and its sound, the editor panel and step button, and the demo (frame by frame, slow motion): all good.
+- A mesh moved by physics is drawn one physics step behind its body, which shows when the volumes are displayed or the game is stepped. A fix is in progress apart from these tools.
 
 ## Performance
 
