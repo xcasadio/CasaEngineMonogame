@@ -498,6 +498,7 @@ public partial class GameEditor : Game, IObservableUpdate
         Logs.AddLogger(_loggerEditor);
         Logs.AddLogger(new DebugLogger());
         Logs.Verbosity = LogVerbosity.Trace;
+        ReportStartOptionErrors();
 
         ApplyEditorTheme();
 
@@ -9613,6 +9614,20 @@ public partial class GameEditor : Game, IObservableUpdate
     }
 
     private void ReportAutomationFailure(string message) => ReportAutomationStep(false, message);
+
+    // An automation run that was asked something the editor cannot read has not done it, hence the exit code 1.
+    private void ReportStartOptionErrors()
+    {
+        bool fails = EditorAutomationOutcome.StartFailed(_automationOptions);
+        foreach (var error in _automationOptions.Errors)
+        {
+            Logs.WriteWarning(error);
+            if (fails)
+            {
+                ReportAutomationFailure($"[Automation] {error}");
+            }
+        }
+    }
 
     /// <summary>
     /// The steps the options of the run ask for. A step is done once it was applied, or refused and then already reported.

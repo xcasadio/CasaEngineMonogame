@@ -1,7 +1,7 @@
 # Editor shell architecture
 
 > **Status:** Implemented
-> **Verified against:** `76fcbb6ca`; the recent projects list against `e249e3dc2 + this change`
+> **Verified against:** `76fcbb6ca`; the recent projects list and the start-up options against `e249e3dc2 + this change`
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How the editor application starts and runs: the projects, `GameEditor` and what it owns, the panel registry and the dock layout, the open documents and the active one, the shared history and the modified state, the questions asked before changes are lost, the project save, the log, the preferences, the order of update and draw, the input of the shell, the generic timeline control, and the defects the review found.
 > **Code:** `CasaEngine.Editor/Program.cs`, `CasaEngine.Editor/GameEditor.cs` (and the two companions `GameEditor.Remote.cs`, `GameEditor.DocumentUndoSmoke.cs`), `CasaEngine.Editor/EditorAutomationOptions.cs`, `CasaEngine.Editor/EditorAutomationOutcome.cs`, `CasaEngine.Editor/EditorContextService.cs`, `CasaEngine.Editor/EditorDocumentKind.cs`, `CasaEngine.Editor/Workspaces/`, `CasaEngine.Editor/Docking/`, `CasaEngine.Editor/History/`, `CasaEngine.EditorServices/History/`, `CasaEngine.Editor/Log/`, `CasaEngine.Editor/ProjectLauncher/`, `CasaEngine.Editor/Runtime/EditorPreferences*.cs`, `CasaEngine.Editor/Controls/LogsPanel.cs`, `CasaEngine.Editor/Controls/Timeline/`
@@ -94,7 +94,7 @@ Services are singletons reached through `Current` (`EditorHistoryService.Current
 
 Defects at these entry points:
 
-- The command line parser has no `default` branch: an unknown option, a misspelt one or a value that does not parse is ignored with no message, and an option that takes a value swallows the next option ([D15](../audits/retrodoc-review-editor-shell.md)).
+- `EditorAutomationOptions.Parse` collects in `Errors` the unknown options and the missing or unreadable values; a value never starts with `--`. `GameEditor.Initialize` logs them as warnings once the logger is in place, and when `EditorAutomationOutcome.StartFailed` is true (an automation option was read) records them as failed steps, which gives exit code 1. A run whose only automation option is unreadable is not an automation run.
 - `Program.Main` writes `editor-automation-error.txt` (or the `--diagnostics-out` path) for any crash, in the launch folder when no path is given. The write is unprotected, so a failure to write replaces the original exception ([D16](../audits/retrodoc-review-editor-shell.md)).
 - "New Project" and "Open Project" both open the launcher on the recent list, not on the creation form; Duplicate, Cut, Copy and Paste have no enabled state; "About CasaEngine" does nothing ([D12](../audits/retrodoc-review-editor-shell.md)).
 - The launcher can be closed by its cross. The menu bar is created only once a project is open (`EnsureShellChromeInitialized`, called by `PresentLoadedProject`), so an editor started without `--project` and whose launcher was closed has no menu and no way to open a project ([D9](../audits/retrodoc-review-editor-shell.md)).

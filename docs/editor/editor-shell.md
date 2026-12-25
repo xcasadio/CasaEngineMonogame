@@ -1,7 +1,7 @@
 # Editor shell
 
 > **Status:** Implemented
-> **Verified against:** `354bcf49c`; the history of a closed Animation2D document against `93f59cb71` with the change that drops it; the recent projects list against `e249e3dc2 + this change`
+> **Verified against:** `354bcf49c`; the history of a closed Animation2D document against `93f59cb71` with the change that drops it; the recent projects list and the start-up options against `e249e3dc2 + this change`
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** The main window of the editor: the project launcher, the default panel layout, the File, Edit, Windows, Tools and Help menus, the global shortcuts, undo and redo, saving, saved layouts, the Logs panel, the Editor Preferences panel and the start-up options a user needs.
 > **Code:** `CasaEngine.Editor/GameEditor.cs` (`GameEditor`), `CasaEngine.Editor/Program.cs`, `CasaEngine.Editor/EditorAutomationOptions.cs`, `CasaEngine.Editor/ProjectLauncher/ProjectLauncherWindow.cs`, `CasaEngine.Editor/Docking/EditorShellLayoutBuilder.cs`, `CasaEngine.Editor/Workspaces/`, `CasaEngine.Editor/History/EditorHistoryService.cs`, `CasaEngine.EditorServices/History/EditorHistoryStack.cs`, `CasaEngine.Editor/Controls/LogsPanel.cs`, `CasaEngine.Editor/Log/LoggerEditor.cs`, `CasaEngine.Editor/Controls/EditorPreferencesPanel.cs`, `CasaEngine.Editor/Runtime/EditorPreferencesStore.cs`
@@ -29,7 +29,7 @@ Open a project, work in a docked window with a menu bar, undo and redo what was 
 | `--open-asset <path>` | After the project is loaded, opens the asset in its panel. A relative path is resolved against the project folder; a path outside the project is refused. A path that cannot be resolved, or an asset that cannot be opened, writes a warning in the Logs panel ("Unable to open startup asset ..."). Used alone, it is not an automated run. |
 | `--remote` | Starts the remote-control server when the editor runtime is initialised (the same switch as Tools > Remote Control). That initialisation runs when a project opens (`GameEditor.EnsureEditorRuntimeInitialized`) or under automation, so without `--project` the server starts only once a project is opened from the launcher. The window title then ends with " [Remote Control]". See [editor-remote-control.md](editor-remote-control.md). |
 
-The editor has many other options (`--screenshot-out`, `--save-project`, the `--cutscene-...` family...). They are the automation options of the remote-control document, not a user feature. An unknown option or a value that cannot be read is ignored without any message (D15 of [the review](../audits/retrodoc-review-editor-shell.md)): a misspelt `--projet` starts the editor on the launcher, and an option that takes a value takes the next argument whatever it is (`--project --remote` reads `--remote` as the project path).
+The editor has many other options (`--screenshot-out`, `--save-project`, the `--cutscene-...` family...). They are the automation options of the remote-control document, not a user feature. An unknown option, a missing value or a value that cannot be read writes a warning in the log at start-up, and the editor starts without it: a misspelt `--projet` starts the editor on the launcher. An argument that starts with `--` is never taken as a value (`--project --remote` reports that `--project` has no value and starts the remote control). In an automation run each of these also makes the exit code 1.
 
 Observed in the editor: started with `--remote --project <copy of a sample>`, the editor opened the project directly, without the launcher and without writing `mostRecentProjects.json`.
 
@@ -258,7 +258,6 @@ Defects of [the review](../audits/retrodoc-review-editor-shell.md) that touch th
 - **D23** Edit > Cut and Ctrl+X outside a screen or cutscene document call the copy first (`GameEditor.ExecuteCut` calls `ExecuteCopy` before the check of the active screen), so they replace the node clipboard with the selected node of the last screen opened and cut nothing. D12 states that Duplicate, Cut and Paste do nothing outside a screen; for Cut, D23 shows the clipboard is overwritten.
 - **D13** Undo reports success during a text transaction without undoing; Ctrl+Z during Play does nothing and says nothing; Clear on a history undoes an open transaction.
 - **D14** The global shortcuts read the raw keyboard, also when the window is inactive (a question of the review, not a confirmed defect).
-- **D15** An unknown or malformed command-line option is ignored without a message.
 - **D18** A preferences file that cannot be read, or that has the keys of a newer version, is overwritten by the first change, without a copy.
 - **D20** Clipboard failures of the Logs panel and an invalid clipboard on screen paste are ignored without a message.
 - **D21** The Logs filter shows one exact level, the list scrolls to the bottom on every line, and the view is rebuilt on every cut of the log.
