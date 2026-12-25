@@ -398,6 +398,33 @@ public class DebugToolRegistryTests
     }
 
     [Fact]
+    public void ToolsOff_TheHooksOfTheFrame_CostNoAllocation()
+    {
+        var game = new HeadlessGameRig().Game;
+        _ = game.DebugTools;
+        var time = HeadlessGameRig.Time();
+        Frame();
+
+        long before = AllocationWindow.Start();
+        for (int frame = 0; frame < 1000; frame++)
+        {
+            Frame();
+        }
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Same(time, game.SimulationClock.BeginFrame(time, 0f));
+
+        void Frame()
+        {
+            game.SimulationClock.BeginFrame(time, 0f);
+            game.UpdateDebugInputCapture();
+            game.UpdateDebugTools(default, default);
+            game.UpdateDebugMenu(time);
+            game.DrawDebugMenu();
+        }
+    }
+
+    [Fact]
     public void ToolsOff_CostNoAllocationPerFrame()
     {
         var game = new HeadlessGameRig().Game;
