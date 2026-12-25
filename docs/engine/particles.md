@@ -43,7 +43,7 @@ This guide is for people who make a game. The internals (runtime pools, packet e
 
 All time values are in seconds of elapsed time, never in frames, except for the step playback below.
 
-The code also has features that this guide does not cover: mesh particles and [their rotation](particle-system-features.md#mesh-rotation), [stretched billboards](particle-system-features.md#stretched-billboards), [ribbons](particle-system-features.md#ribbons), forces ([attraction, vortex, orbit, radial](particle-system-features.md#forces)), ground collision and sub-emitters, a seed per asset, extra shape, start velocity, damping, flip, pivot, camera offset and flipbook row settings, and playback driven by an owner or by whole steps. They are described in [particle-system-features.md](particle-system-features.md), and the effects that compose particle assets in [visual-effects.md](visual-effects.md).
+The code also has features that this guide does not cover: mesh particles and [their rotation](particle-system-features.md#mesh-rotation), [stretched billboards](particle-system-features.md#stretched-billboards), [ribbons](particle-system-features.md#ribbons), forces ([attraction, vortex, orbit, radial, directional](particle-system-features.md#forces)), ground collision and sub-emitters, a seed per asset, extra shape, start velocity, damping, flip, pivot, camera offset and flipbook row settings, and playback driven by an owner or by whole steps. They are described in [particle-system-features.md](particle-system-features.md), and the effects that compose particle assets in [visual-effects.md](visual-effects.md).
 
 ## Prerequisites
 
@@ -74,7 +74,7 @@ Defaults and validation of every module are listed in [particle-system-features.
 ### Simulation space
 
 - `World`: the position and direction of a new particle are transformed by the entity's world matrix at birth, then the particle moves in world coordinates. It does not follow the entity afterwards.
-- `Local` (default): the particle is simulated relative to the emitter, and its position is transformed by the entity's current world matrix each time it is drawn, so living particles follow the entity. Gravity and damping apply in the axes of the emitter.
+- `Local` (default): the particle is simulated relative to the emitter, and its position is transformed by the entity's current world matrix each time it is drawn, so living particles follow the entity. Gravity and damping apply in the axes of the emitter; a [directional force](particle-system-features.md#directional-force) can push in those of the world.
 
 The editor presets and the demo use `World`.
 
