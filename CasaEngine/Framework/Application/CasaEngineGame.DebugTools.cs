@@ -1,4 +1,6 @@
 using CasaEngine.Framework.DebugTools;
+using Microsoft.Xna.Framework.Graphics;
+using CasaEngine.Framework.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using System.Diagnostics;
@@ -280,11 +282,31 @@ public partial class CasaEngineGame
     internal void DrawDebugMenu()
     {
 #if CASAENGINE_DEBUG_TOOLS
+        DrawFrameCurve();
+
         // The menu is drawn over the frame of the inspected element.
         UIInspector?.Draw();
         _debugMenu?.Draw();
 #endif
     }
+
+#if CASAENGINE_DEBUG_TOOLS
+    // Over the whole window, whatever the views of the world, and without their own debug overlay setting.
+    private void DrawFrameCurve()
+    {
+        if (Measurement is not { IsCurveShown: true } measurement || _renderPipeline?.DebugOverlay is not { } overlay)
+        {
+            return;
+        }
+
+        var device = GraphicsDevice;
+        using var guard = new GraphicsStateGuard(device);
+        var viewport = new Rectangle(0, 0, device.PresentationParameters.BackBufferWidth, device.PresentationParameters.BackBufferHeight);
+        device.Viewport = new Viewport(viewport);
+        overlay.DrawCurve(measurement.CurveSamples(), global::CasaEngine.Framework.DebugTools.Internal.MeasurementTools.CurveCapacity, measurement.HitchMilliseconds,
+            measurement.CurveText(), viewport);
+    }
+#endif
 
     internal void DisposeDebugMenu()
     {

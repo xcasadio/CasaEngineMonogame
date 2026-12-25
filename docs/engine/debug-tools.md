@@ -180,6 +180,7 @@ It does nothing while the tools are off or left out of the build.
 | Tool | Kind | What it does |
 |---|---|---|
 | `perf.measure` | toggle, off | Records each frame while on. Turning it on starts over. |
+| `perf.overlay` | toggle, off | Draws the work of the last 150 frames as a curve in the lower left corner of the window, the newest on the right, with the hitch limit as a yellow line and the frames per second, the work of the last frame and the draws of the game above. Turns the measure on; turning the measure off turns the curve off. It does not use `RenderView.ShowDebugOverlay`. Unavailable under the editor. |
 | `perf.frame` | readout | Frames per second; median, 95th percentile and worst work of the kept frames (at most 600). |
 | `perf.steps` | readout | The steps of a frame as a tree: average total time, own time and calls per frame. |
 | `perf.draws` | readout | Draws, primitives, sprites and target changes of the last frame, the game and the tools apart. |

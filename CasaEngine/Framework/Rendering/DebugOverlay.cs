@@ -30,10 +30,13 @@ public sealed class DebugOverlay
 {
     private const int Padding     = 6;
     private const int LineSpacing = 18;
+    private const int BarWidth = 2;
+    private const int CurveHeight = 80;
 
     private readonly SpriteBatch   _spriteBatch;
     private readonly DynamicSpriteFont _font;
     private readonly Texture2D     _background;
+    private readonly Texture2D     _white;
     private readonly FrameTimingHistory _updateHistory = new();
     private readonly FrameTimingHistory _drawHistory = new();
     private readonly ConditionalWeakTable<RenderView, ViewText> _texts = new();
@@ -59,6 +62,8 @@ public sealed class DebugOverlay
         // 1×1 semi-transparent background
         _background = new Texture2D(spriteBatch.GraphicsDevice, 1, 1);
         _background.SetData([new Color(0, 0, 0, 160)]);
+        _white = new Texture2D(spriteBatch.GraphicsDevice, 1, 1);
+        _white.SetData([Color.White]);
     }
 
     internal void RecordUpdate(double milliseconds)
@@ -117,6 +122,36 @@ public sealed class DebugOverlay
             _font.DrawText(_spriteBatch, lines[i], pos, Color.White);
         }
 
+        _spriteBatch.End();
+    }
+
+    /// <summary>
+    /// The curve of the last frame times in the lower left corner, the newest on the right, with a line at
+    /// <paramref name="limitMilliseconds"/> and <paramref name="text"/> above. Allocates nothing for a text it already drew.
+    /// </summary>
+    internal void DrawCurve(ReadOnlySpan<float> milliseconds, int capacity, float limitMilliseconds, string text,
+        Rectangle viewportRect)
+    {
+        // The limit stands at two thirds of the height; a longer frame stops at the top.
+        float scale = CurveHeight / (limitMilliseconds * 1.5f);
+        int width = capacity * BarWidth;
+        var area = new Rectangle(Padding, viewportRect.Height - CurveHeight - Padding, width, CurveHeight);
+
+        _spriteBatch.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend,
+            null, DepthStencilState.None, RasterizerState.CullNone);
+        _spriteBatch.Draw(_background, new Rectangle(area.X, area.Y - LineSpacing, width, CurveHeight + LineSpacing), Color.White);
+
+        int first = capacity - milliseconds.Length;
+        for (int i = 0; i < milliseconds.Length; i++)
+        {
+            int height = Math.Clamp((int)(milliseconds[i] * scale), 1, CurveHeight);
+            var bar = new Rectangle(area.X + (first + i) * BarWidth, area.Bottom - height, BarWidth, height);
+            _spriteBatch.Draw(_white, bar, milliseconds[i] > limitMilliseconds ? Color.OrangeRed : Color.LimeGreen);
+        }
+
+        int limit = area.Bottom - (int)(limitMilliseconds * scale);
+        _spriteBatch.Draw(_white, new Rectangle(area.X, limit, width, 1), Color.Yellow);
+        _font.DrawText(_spriteBatch, text, new Vector2(area.X + Padding, area.Y - LineSpacing), Color.White);
         _spriteBatch.End();
     }
 
@@ -190,6 +225,7 @@ public sealed class DebugOverlay
     public void Dispose()
     {
         _background.Dispose();
+        _white.Dispose();
     }
 
     private sealed class ViewText

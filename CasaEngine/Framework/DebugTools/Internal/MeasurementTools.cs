@@ -23,6 +23,7 @@ internal readonly record struct DrawTotals(long Draws, long Primitives, long Tar
 internal sealed class MeasurementTools
 {
     public const int HitchCapacity = 16;
+    public const int CurveCapacity = 150;
     public const float DefaultHitchMilliseconds = 33f;
 
     private const string Off = "Measurement is off: turn perf.measure on.";
@@ -47,6 +48,9 @@ internal sealed class MeasurementTools
     private int _gen0;
     private int _gen1;
     private int _gen2;
+
+    private readonly float[] _curve = new float[CurveCapacity];
+    private readonly CachedText _curveText;
 
     private DrawTotals _atGameStart;
     private DrawTotals _atGameEnd;
@@ -76,12 +80,15 @@ internal sealed class MeasurementTools
         _drawsText = new CachedText(this, BuildDrawsText);
         _memoryText = new CachedText(this, BuildMemoryText);
         _hitchesText = new CachedText(this, BuildHitchesText);
+        _curveText = new CachedText(this, BuildCurveText);
     }
 
     /// <summary>The recorder of the measure, kept after the measure stops; null before it first starts.</summary>
     public FrameRecorder Recorder { get; private set; }
 
     public bool IsOn { get; private set; }
+
+    public bool IsCurveShown { get; private set; }
 
     public float HitchMilliseconds { get; set; } = DefaultHitchMilliseconds;
 
@@ -94,6 +101,12 @@ internal sealed class MeasurementTools
         registry.Register(new DebugToggle(
             "perf.measure", "Measure", "Performance", "Records the time, the draws and the memory of each frame.",
             () => IsOn, SetOn));
+        registry.Register(new DebugToggle(
+            "perf.overlay", "Curve", "Performance", "Draws the time of the last frames over the game; turns the measure on.",
+            () => IsCurveShown, SetCurve)
+        {
+            Unavailable = () => _game.ExecutionPolicy.UseExternalViewManagement ? "Only a game run alone draws the curve." : null,
+        });
         registry.Register(new DebugReadout(
             "perf.frame", "Frame", "Performance", "Frames per second and time of a frame.", () => _frameText.Read()));
         registry.Register(new DebugReadout(
@@ -109,6 +122,30 @@ internal sealed class MeasurementTools
             "perf.hitches", "Hitches", "Performance", "The last hitches: time, duration and slowest step.", () => _hitchesText.Read()));
     }
 
+    public void SetCurve(bool value)
+    {
+        if (value)
+        {
+            SetOn(true);
+        }
+
+        IsCurveShown = value;
+    }
+
+    /// <summary>The work of the last kept frames in milliseconds, the oldest first.</summary>
+    public ReadOnlySpan<float> CurveSamples()
+    {
+        int count = Math.Min(Recorder?.FrameCount ?? 0, CurveCapacity);
+        for (int i = 0; i < count; i++)
+        {
+            _curve[i] = (float)(Recorder.GetFrameTicks(count - 1 - i) * 1000.0 / Recorder.TicksPerSecond);
+        }
+
+        return _curve.AsSpan(0, count);
+    }
+
+    public string CurveText() => _curveText.Read();
+
     public void SetOn(bool value)
     {
         if (value == IsOn)
@@ -120,6 +157,10 @@ internal sealed class MeasurementTools
         if (value)
         {
             Reset();
+        }
+        else
+        {
+            IsCurveShown = false;
         }
 
         _game.FrameRecorder = value ? Recorder : null;
@@ -197,6 +238,20 @@ internal sealed class MeasurementTools
         _drawsText.Forget();
         _memoryText.Forget();
         _hitchesText.Forget();
+        _curveText.Forget();
+    }
+
+    private string BuildCurveText()
+    {
+        long total = 0;
+        for (int i = 0; i < _sampleCount; i++)
+        {
+            total += _intervals[i];
+        }
+
+        double framesPerSecond = total > 0 ? _sampleCount * (double)_ticksPerSecond / total : 0.0;
+        return string.Create(CultureInfo.InvariantCulture,
+            $"{framesPerSecond:F0} fps  work {Recorder.GetFrameTicks(0) * 1000.0 / Recorder.TicksPerSecond:F1} ms  draws {_gameDraws.Draws}");
     }
 
     private string BuildFrameText()
