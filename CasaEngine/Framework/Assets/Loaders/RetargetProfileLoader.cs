@@ -15,7 +15,7 @@ public sealed class RetargetProfileLoader : IAssetLoader
         try
         {
             var jsonDocument = JObject.Parse(File.ReadAllText(fileName));
-            var retargetProfileAsset = new RetargetProfileAsset();
+            var retargetProfileAsset = new RetargetProfileAsset { FileName = fileName };
             retargetProfileAsset.Load(jsonDocument);
 
             if (retargetProfileAsset.SourceSkeletonAssetId == Guid.Empty)

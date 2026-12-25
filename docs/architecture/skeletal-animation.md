@@ -1,7 +1,7 @@
 # Skeletal animation architecture
 
 > **Status:** Implemented
-> **Verified against:** `de39d5746`; the declared attach points against `ee5e82177`; the layer times and the paused cross-fade against `93f59cb71` with the changes that fix them; the per-model skeleton and clips against `f66aefe72` with the change that adds them
+> **Verified against:** `de39d5746`; the declared attach points against `ee5e82177`; the layer times and the paused cross-fade against `93f59cb71` with the changes that fix them; the per-model skeleton and clips against `f66aefe72` with the change that adds them; the warnings for missing asset values against `dadaad7cc` with the change that adds them
 > **Verification:** code, build, tests, demo
 > **Summary:** How the skeletal animation runtime is built: the clip and pose types, the `AnimationController` and its three modes (state, graph, idle), the sampler, transitions and inertialization, layers, root motion, the conversion from assets to runtime objects, the `SkinnedMeshAnimationRuntime` that turns a pose into a skinning palette, and the order of one frame.
 > **Code:** `CasaEngine/Framework/Animations/` (`AnimationController`, `AnimationState`, `AnimationClip`, `AnimationClipSampler`, `AnimationPoseBlender`, `SkeletonPoseLocal`, `SkeletonPoseModel`, `SkinnedMeshAnimationRuntime`, `InertializationMath`, `IkSolverTwoBone`, `IkSolverLookAt`, `FootLockController`, `RetargetProcessor`), `CasaEngine/Framework/Assets/Animations/` (`AnimationAssetDataConverter`, `AnimationClipAsset`, `SkeletonAsset`, `SkinnedMeshAsset`), `CasaEngine/Framework/Assets/Loaders/` (`AnimationClipLoader`, `SkeletonDefinitionLoader`, `RetargetProfileLoader`), `CasaEngine/Framework/Rendering/Models/SkinnedMesh.cs`, `CasaEngine/Framework/Scene/Entities/Components/SkinnedMeshComponent.cs`
@@ -214,7 +214,7 @@ JSON, with Newtonsoft `JObject`, snake_case keys, read by the `...AssetJsonSeria
 - Vectors, quaternions, bone transforms and matrices are read by `AnimationAuthoringJsonSerialization` (`LoadBoneTransform`, `LoadMatrix`; vectors by `GetVector3`): in the sample files a vector is an object with `x`, `y`, `z`, a bone transform has `translation`, `rotation` and `scale`, and a matrix has `m11` to `m44`. That helper was not read in full.
 - No version field is read in any of the four asset types, and `.model` accepts `rigged_model_asset_id` as an older name of `geometry_asset_id`. No migration step exists in the code read.
 - The events of a clip share `AnimationEventAssetJsonSerializer` with the 2D animation data (S16): it also reads `sprite_asset_id` and `target_part_id`, which the 3D conversion drops.
-- Defaults for missing fields are silent in several readers (D6).
+- A missing field takes its default and a keyframe without `value` is ignored; each reader logs one warning per file (`AnimationAssetWarnings`).
 
 ## Asset pipeline
 
@@ -227,7 +227,7 @@ JSON, with Newtonsoft `JObject`, snake_case keys, read by the `...AssetJsonSeria
 
 - Constructors and calls validate and throw for programming errors: a clip of another skeleton, a different skeleton between graph inputs, unsorted keys, a loop period shorter than the duration, an invalid settings value. `ValidateClip` does not test for null (D16).
 - Loaders catch every exception, log it with the file name (`Logs.WriteException`) and return null. The converter throws on an unknown joint name, which fails the whole clip.
-- Missing or invalid fields default silently in the serializers, except an unknown interpolation name, which logs a warning (D6).
+- Missing or unknown values take their default, with one warning per file naming the file and the fields; a keyframe without `value` is ignored. An unknown interpolation name has its own warning.
 - `UpdateSkinningPalette` throws if a skin palette index is outside the palette; it runs every frame.
 - `Update` itself does not log. Retargeting a clip with two mappings to one target joint throws late, in the `AnimationClip` constructor (D14).
 
