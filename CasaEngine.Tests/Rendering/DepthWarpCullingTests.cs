@@ -76,6 +76,29 @@ public sealed class DepthWarpCullingTests
     // ---- World.Draw ----
 
     [Fact]
+    public void ChoosingTheVisibleEntities_AllocatesNothingAfterTheFirstPass_AndKeepsTheChoice()
+    {
+        var world = new WorldVideoHarness(null).World;
+        var ahead = Add(world, new Vector3(0f, 0f, -50f));
+        var above = Add(world, new Vector3(0f, 90f, -50f));
+        RenderFrame frame = CreateFrame(default);
+        world.Draw(in frame);
+        world.Draw(in frame);
+
+        long before = AllocationWindow.Start();
+        for (int index = 0; index < 20; index++)
+        {
+            world.Draw(in frame);
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal(0, allocated);
+        Assert.Equal(22, ahead.DrawCount);
+        Assert.Equal(0, above.DrawCount);
+    }
+
+    [Fact]
     public void AnEntityAboveTheFrustum_IsNotDrawnWithoutTheWarp()
     {
         var world = new WorldVideoHarness(null).World;

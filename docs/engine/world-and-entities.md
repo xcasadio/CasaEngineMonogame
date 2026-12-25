@@ -290,7 +290,7 @@ Remove: `entity.Destroy()` (or `world.RemoveEntity(entity)`, which calls it). Th
 
 ## Performance
 
-- `World.Update` allocates every frame: a `List<Entity>` for the removals, and an enumerator when it checks the bounding box of an entity with a `DynamicIndex` policy (D4); `World.Draw` allocates a `BoundingFrustum` per view and frame (D4). See [the review](../audits/retrodoc-review-world-and-entities.md). `AGENTS.md` section 9.3 forbids these in hot paths.
+- `World.Update` allocates every frame: a `List<Entity>` for the removals, and an enumerator when it checks the bounding box of an entity with a `DynamicIndex` policy (D4). See [the review](../audits/retrodoc-review-world-and-entities.md). `AGENTS.md` section 9.3 forbids these in hot paths.
 - `SceneComponent.WorldMatrixWithScale` is not cached: each read multiplies the local matrices up the parent chain, and `SceneComponent.Update` reads it once per frame, and a second time when the matrix changed. Keep component trees shallow when many entities move.
 - Policies are the lever that the user controls: `TickPolicy.Never` and `StaticIndex` remove an entity from the per-frame work (it is not updated and not moved in the index). A moving entity needs `DynamicIndex`.
 - `World.DisplaySpacePartitioning` draws the boxes of the spatial index; it is a debug option.

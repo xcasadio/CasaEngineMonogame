@@ -1,7 +1,7 @@
 # World, entities and components architecture
 
 > **Status:** Implemented
-> **Verified against:** `81ab6c5be`; the shadow caster query of the draw against `6f76fd28f`; the named reads of world files against `19c4742bc` + this change
+> **Verified against:** `81ab6c5be`; the shadow caster query of the draw against `6f76fd28f`; the named reads of world files against `19c4742bc` + this change; the view frustum against `ace2470cd` + this change
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How a `World` holds, enters, updates, draws and releases its entities: the types and their duties, the entry and exit paths, the update and draw order, the spatial index and octree, the transform computation, the state machine of an entity and its components, ownership, the serialization of `.world` and `.entity`, and the defects and duplicates the review found.
 > **Code:** `CasaEngine/Framework/Scene/World/` (`World.cs`, `WorldSpatialServices.cs`, `IWorldSpatialIndex3D.cs`, `OctreeWorldSpatialIndex.cs`, `WorldRuntimeSystems.cs`, `IWorldSystem.cs`, `DemoWorldFlag.cs`, `WorldVirtualResolutionReader.cs`), `CasaEngine/Framework/Scene/Spatial/Octree/`, `CasaEngine/Framework/Scene/Entities/` (`Entity.cs`, `EntityPolicies.cs`, `EntityPolicyResolver.cs`, `EntityPolicyState.cs`, `EntityReference.cs`), `CasaEngine/Framework/Scene/Entities/Components/` (`EntityComponent.cs`, `SceneComponent.cs`, `TransformComponent.cs`, `UnresolvedComponent.cs`, `PlayerStartComponent.cs`, `ChildActorComponent.cs`, `IComponentDrawable.cs`, `IEntityExtentSource.cs`), `CasaEngine/Framework/Scene/Transform/ITransformableObject.cs`, `CasaEngine/Core/Math/LocalTransform.cs`, `CasaEngine/Framework/Gameplay/`, `CasaEngine/Framework/Assets/ElementFactory.cs`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`
@@ -157,7 +157,7 @@ An entity with `TickPolicy.Never` is not updated; one with `Conditional` is upda
 Draw. `RenderPipeline.Render` first runs `World.DrawWorldUIToTextures` and `World.DrawTileMapSurfacesToTextures` for each distinct world of the views; these draw to textures before the view loop and are outside the order below. For each view, `DefaultViewPipeline.RenderSceneCore` calls `World.Draw`:
 
 1. `SubmitViewBackground`: the first registered view background (`VideoSpriteComponent`) that is visible and has a picture.
-2. `BoundingFrustum` from `frame.ViewProjection`, then `WorldIndex.Query(frustum, _entitiesVisible)`.
+2. The world's view `BoundingFrustum` (one object, reused) takes `frame.ViewProjection`, then `WorldIndex.Query(frustum, _entitiesVisible)`.
 3. For each returned entity that has a root component: `Entity.Draw(0f, drawHiddenEntities)`. The elapsed time passed to components is always 0 (D10).
 4. `Entity.Draw`: skipped when not active, or not visible in the hierarchy unless `drawHiddenEntities`; root tree (`SceneComponent.Draw`, which only goes down into the children when a derived class calls `base.Draw`), components of the list that are `PrimitiveComponent`, child entities, then the entity script `Draw()`.
    Then `SubmitOffScreenShadowCasters`: if the view has a shadow light, a second index query with the volume of its shadow map (widened with `DepthWarp.GetCullingBounds` while the depth warp is active), and `Entity.SubmitShadowCasters` on the entities that the first query did not return ([ADR-0429](../decisions/0429-shadow-casters-are-queried-with-the-light-volume-and-kept-out-of-the-colour-passes.md), [render-pipeline.md](render-pipeline.md)).
@@ -272,7 +272,7 @@ Rules of `AGENTS.md` section 9.3 and where this system follows or breaks them:
 
 - `World.Update` creates `var toRemove = new List<Entity>()` each frame (D4).
 - `World.IsBoundingBoxDirty` iterates `Entity.Components`, declared as `IEnumerable<EntityComponent>` over a list, with `foreach`. Through that interface type the enumerator is a boxed value, which is how .NET behaves and was not measured here. This runs each frame for every entity that resolves to dynamic spatial maintenance, which is the default (D4).
-- `World.Draw` creates a `BoundingFrustum` per call (D4). `World.Update` also allocates a list copy in `InternalAddEntities` when the queue is not empty (an entry frame only).
+- `World.Update` also allocates a list copy in `InternalAddEntities` when the queue is not empty (an entry frame only).
 - `EntityPolicyDiagnosticsBuilder` is a struct and does not allocate; `RefreshState`, `SetActiveTree` and the activation loops use index loops and allocate nothing, as the comment of `RefreshState` states.
 - The spatial index does a linear search of the whole tree for each `Move` and `Remove` (`TryGetContainedOctreeItem`); `ApplyPendingMoves` walks the whole tree each frame while nothing marks a pending move (D9). The cost grows with the number of entities.
 - `SceneComponent.WorldMatrixWithScale` and its two siblings are recomputed on each read, up the parent chain, with no cache.

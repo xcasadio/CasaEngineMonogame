@@ -54,6 +54,7 @@ public sealed class World : ObjectBase
     // The entities found in the volume of the shadow map, and those already drawn; kept and cleared, so no draw allocates.
     private readonly List<Entity> _shadowCandidates = new();
     private readonly HashSet<Entity> _drawnEntities = [];
+    private BoundingFrustum _viewFrustum;
     private BoundingFrustum _shadowFrustum;
     // How many times a draw searched the index for shadow casters: none while the shadows of the view are inactive.
     internal int ShadowCasterQueryCount { get; private set; }
@@ -1694,18 +1695,19 @@ public sealed class World : ObjectBase
             RuntimeSystems.CameraOccluders.BeginView(in frame, drawHiddenEntities);
             SubmitViewBackground();
 
-            var boundingFrustum = new BoundingFrustum(frame.ViewProjection);
+            _viewFrustum ??= new BoundingFrustum(frame.ViewProjection);
+            _viewFrustum.Matrix = frame.ViewProjection;
 
             // The depth warp (ADR-0322) draws a point lower or higher than it is stored: with it active, the frustum would
             // cull an entity that the warp brings into view, so the volume tested is the horizontal extent of the frustum.
             if (DepthWarpView.Create(in frame).IsActive)
             {
                 _warpCullingCorners ??= new Vector3[BoundingFrustum.CornerCount];
-                SpatialServices.WorldIndex.Query(DepthWarp.GetCullingBounds(boundingFrustum, _warpCullingCorners), _entitiesVisible);
+                SpatialServices.WorldIndex.Query(DepthWarp.GetCullingBounds(_viewFrustum, _warpCullingCorners), _entitiesVisible);
             }
             else
             {
-                SpatialServices.WorldIndex.Query(boundingFrustum, _entitiesVisible);
+                SpatialServices.WorldIndex.Query(_viewFrustum, _entitiesVisible);
             }
 
             foreach (var entityBase in _entitiesVisible)
