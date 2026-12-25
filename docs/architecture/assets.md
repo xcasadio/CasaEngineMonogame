@@ -1,7 +1,7 @@
 # Assets architecture
 
 > **Status:** Implemented
-> **Verified against:** `14837dac0`; the name index after a removal or a rename against `e0d34a935` + this change
+> **Verified against:** `14837dac0`; the name index after a removal or a rename against `e0d34a935` + this change; named reads against `1b2584c88` + this change
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How the asset system is built: the static catalog, the content manager with its counted holds, the loader registry, the JSON readers of the runtime, the editor-side writers and importer, the events between them, and where the runtime and the editor meet.
 > **Code:** `CasaEngine/Framework/Assets/` (`AssetCatalog`, `AssetInfo`, `AssetContentManager`, `AssetHandle<T>`, `AssetLoaderRegistry`, `AssetLoader<T>`, `IAssetLoader`, `IAssetable`, `ElementFactory`, `Loaders/`, `Textures/Texture.cs`), `CasaEngine/Core/Serialization/`, `CasaEngine/Framework/Application/EngineRuntimeContext.cs`, `CasaEngine/Framework/Configuration/Project/ProjectSettingsHelper.cs`, `CasaEngine.EditorServices/` (`EditorAssetImportService`, `EditorAssetCatalogService`, `EditorAssetWriterService`, `EditorAssetJsonSerializer`, `EditorEntityJsonSerializer`, `EditorSerializedPropertyWriter`, `EditorJsonSaveHelper`, `Textures/TextureAssetDocument.cs`), `CasaEngine.Editor/Controls/TextureAssetDocumentPanel.cs`
@@ -54,7 +54,7 @@ flowchart LR
 | `AssetLoaderRegistry` | One static method that registers the loaders by C# type. |
 | `IAssetable` | An asset that must be disposed and rebuilt after a device reset (`Dispose`, `OnDeviceReset`). |
 | `ElementFactory` | Creates an `ISerializable` (a component) by short type name, with a type cache; reads `[SerializedProperty]` after the type's own `Load`; keeps unknown components as `UnresolvedComponent`. Its script-object half belongs to the scripts system. |
-| `JsonHelper` | Extension methods that read one `JToken` as a scalar, vector, rectangle, colour, viewport, sampler state or transform. |
+| `JsonHelper` | Extension methods that read one `JToken` as a scalar, vector, rectangle, colour, viewport, sampler state or transform; internal reads by object and key (`ReadRequired`, `ReadOptional`, ADR-0481). |
 | `SerializedProperties` | Reads and copies the properties marked `[SerializedProperty]`; a `ConditionalWeakTable` caches the members of a type. |
 | `EditorAssetCatalogService` (static) | Adds, removes, renames, clears and saves the catalog, and raises the catalog events. |
 | `EditorAssetWriterService` (static) | Serializes an asset (`TrySerializeAsset`), writes a document (`SaveDocument`, `SaveAsset`), raises `AssetSaved`. |
@@ -186,7 +186,7 @@ Names of imported files: `ImportTexture` names the image entry `<model>_<file na
 Defects of [the review](../audits/retrodoc-review-assets.md) in this flow:
 
 - **D16.** `ImportFile` registers the destination file before it reads the source (`catalogChanged = EnsureFileAssetRegistered(...)`). A model that the reader refuses stays copied and catalogued; only its derived assets are not written. An exception halfway leaves the entries already added in memory, unsaved.
-- **D1 and D3** (catalog and reader messages) are in Errors.
+- **D3** (catalog messages) is in Errors.
 - **D22.** A folder imported through the Content Browser is copied by `CopyDirectory` with no call to `ImportFile` and no `EnsureFileAssetRegistered` for its files: they get no catalog entry and no id, so they cannot be acquired, and no Tiled map or model of the folder is converted. The import dialog picks files only; a folder arrives by an operating-system drop (`FileOperationService.Import`).
 
 ## Errors
@@ -201,7 +201,9 @@ Defects of [the review](../audits/retrodoc-review-assets.md) in this flow:
 | Loader returns `null` | `InvalidOperationException` with the full path | `LoadNew` |
 | `AssetLoader<T>` fails to read | The exception is logged as `Can't load asset <path>` with the cause and `null` is returned | `AssetLoader<T>.LoadAsset` |
 | Loader throws (`CollisionTriangleMeshLoader`, `CameraTrackAssetLoader`, `TextureCubeLoader`, `BitmapFontLoader`) | The exception reaches the caller of `Acquire`; some name the file, the DDS header ones do not (**D11**) | the loaders |
-| Missing JSON key read by `JsonHelper` | `NullReferenceException` or `ArgumentNullException`, no key and no file in the message (**D1**); the same cause in the sprites, world, camera and input reviews | `JsonHelper` |
+| Missing or wrong value read by `ReadRequired` | `InvalidDataException` that names the key, the value and the object | `JsonHelper` |
+| Missing or wrong value read by `ReadOptional` | Default value and a warning that names the key and the object | `JsonHelper` |
+| Missing JSON key read by another `JsonHelper` reader | `NullReferenceException` or `ArgumentNullException`, no key in the message (**D1**, not yet converted); the same cause in the sprites, camera and input reviews | `JsonHelper` |
 | Unreadable marked property | Logged with type, key and object; the value is kept | `SerializedProperties.Load` |
 | Invalid marked property declaration | `InvalidOperationException` at the first use of the type | `SerializedProperties.BuildMembers` |
 | Unknown component type | Logged with name and id; the node is kept as `UnresolvedComponent` ([ADR-0119](../decisions/0119-unresolved-components-are-kept.md)) | `ElementFactory.LoadComponent` |
