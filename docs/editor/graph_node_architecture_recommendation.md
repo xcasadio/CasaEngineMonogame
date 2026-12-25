@@ -1,7 +1,7 @@
 # Architecture recommendation for node graphs in CasaEngine
 
 > **Status:** Partial
-> **Verified against:** `76fcbb6ca`
+> **Verified against:** `39c3a70c7`
 > **Verification:** code
 > **Summary:** The generic node-graph control and document model exist in MGUI; CasaEngine has no graph editor, graph asset or graph compiler yet. This document states the existing MGUI contract and the layering rules; the plan is in the design notes.
 > **Code:** `MGUI/MGUI.Core/UI/MGGraphControls.cs`, `MGUI/MGUI.Core/UI/Graph/`, `CasaEngine/Framework/Animations/IAnimationGraphNode.cs`
@@ -30,7 +30,7 @@ On the CasaEngine side, the repository has no equivalent layer for:
 
 No type of `CasaEngine`, `CasaEngine.Editor`, `CasaEngine.EditorServices` or the demos references `MGGraphView`, `GraphDocument` or `GraphSerializer` (checked by text search).
 
-Two other graph types exist and are not node-graph documents: `Graph<T, TK>` and `GraphBuilder` of the pathfinding code (`CasaEngine/Framework/AI/Graphs/`), and a private `Graph` class inside `AudioMixerAssetValidator`.
+One other graph type exists and is not a node-graph document: a private `Graph` class inside `AudioMixerAssetValidator`.
 
 Exception: CasaEngine has a runtime animation graph base with `IAnimationGraphNode` and `AnimationController.PlayGraph` in `CasaEngine/Framework/Animations/`.
 

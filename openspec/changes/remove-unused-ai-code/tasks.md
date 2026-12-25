@@ -17,7 +17,7 @@ Après 1.1, les voies 2 et 3 sont parallélisables : aucun fichier commun, sauf 
 
 ## 3. Voie navigation
 
-- [ ] ⏳ 3.1 Supprimer `Graphs/`, `Pathfinding/` et `NavigationEdge` (24 fichiers ; S25 D3 à D9). Test : `CasaEngine.Tests/AI/RemovedAiNavigationTypesTests.cs`, rouge avant ; tests de la grille de navigation verts. Docs : `docs/engine/ai-navigation.md`, `docs/engine/navigation-engine-features.md`, `docs/architecture/ai-navigation.md`, `docs/editor/graph_node_architecture_recommendation.md`. Commit : `refactor(ai): remove the unused graph search`
+- [x] ✅ 3.1 Supprimer `Graphs/`, `Pathfinding/` et `NavigationEdge` (24 fichiers ; S25 D3 à D9). Test : `CasaEngine.Tests/AI/RemovedAiNavigationTypesTests.cs`, rouge avant ; tests de la grille de navigation verts. Docs : `docs/engine/ai-navigation.md`, `docs/engine/navigation-engine-features.md`, `docs/architecture/ai-navigation.md`, `docs/editor/graph_node_architecture_recommendation.md`. Commit : `refactor(ai): remove the unused graph search`
 - [ ] ⏳ 3.2 Supprimer `Navigation/SteeringsBehaviors/` et `MovingObject` (13 fichiers ; S25 D1, D2). Test : même fichier que 3.1, rouge avant ; tests des composants de conduite verts. Docs : `docs/engine/ai-navigation.md`, `docs/architecture/ai-navigation.md`. Commit : `refactor(ai): remove the older steering behaviours`
 
 ## 4. Clôture et validation finale unique

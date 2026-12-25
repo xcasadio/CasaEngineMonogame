@@ -136,7 +136,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 - [scripting-and-coroutines.md](scripting-and-coroutines.md): writing gameplay scripts (GameplayProxy) and coroutines, their lifecycle, the update order and the limits.
 - [dialogue-and-fonts.md](dialogue-and-fonts.md) — Partial. Entry point of dialogue and bitmap fonts: the `.dialogue` asset, `DialogueService` and the dialogue box, the Yarn runner (options not connected), and `.fnt` bitmap fonts for UI text.
 - [cutscenes.md](cutscenes.md) — Implemented. How a game plays a cutscene: the `.cutscene` asset, the 32 actions by family, roles and play parameters, play, stop and end states, time counting, errors and limits.
-- [ai-navigation.md](ai-navigation.md) — Partial. How to send a character along a path found on a navigation grid (grid, grid pathfinder, navigation agent and driver, cutscene `NavigateTo`); no engine, demo or sample code creates the steering components, the older graph code has no caller, and neither is taught.
+- [ai-navigation.md](ai-navigation.md) — Partial. How to send a character along a path found on a navigation grid (grid, grid pathfinder, navigation agent and driver, cutscene `NavigateTo`); no engine, demo or sample code creates the steering components, which are not taught.
 - [ai-decision.md](ai-decision.md) — Partial. The world message bus (immediate delivery only), the finite state machine used by RPGDemo, the message types, and the message code that only tests call.
 
 ## Audio
