@@ -183,8 +183,12 @@ public static partial class EditorAssetImportService
         var geometry = Guid.TryParse((string?)JObject.Parse(File.ReadAllText(modelPath))["geometry_asset_id"], out var geometryId)
             ? AssetCatalog.Get(geometryId)
             : null;
-        // A .glb geometry may have been converted from the source; any other geometry is a source the game reads itself.
+        // The .glb geometry is left out only when it is proven to be the conversion of this source: it may be a source of the
+        // author. A .glb packed from a .gltf carries no mark, only the Assimp conversion of the other formats does.
         string? converted = geometry != null && string.Equals(Path.GetExtension(geometry.FileName), ".glb", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(Path.GetExtension(context.CopyPath), ".gltf", StringComparison.OrdinalIgnoreCase)
+            && context.Records.All(other => other.SourceId != geometry.Id)
+            && IsAssimpConversion(Path.Combine(context.ProjectDirectory, geometry.FileName))
             ? Path.Combine(context.ProjectDirectory, geometry.FileName)
             : null;
         var others = Directory.EnumerateFiles(Path.GetDirectoryName(context.CopyPath)!)
@@ -192,15 +196,47 @@ public static partial class EditorAssetImportService
                 && string.Equals(Path.GetFileNameWithoutExtension(path), Path.GetFileNameWithoutExtension(context.CopyPath), StringComparison.OrdinalIgnoreCase)
                 && IsModelSource(path)
                 && (converted == null || !IsSameFullPath(path, converted)))
-            // A source with a record of its own says what it made, and this model is not part of it.
+            // A source with a record of its own says what it made, and this model is not part of it. The .glb the model reads
+            // is named all the same: a reimport would write over it.
             .Where(path => AssetCatalog.GetByFileName(Path.GetRelativePath(context.ProjectDirectory, path)) is not { } entry
+                || IsGlbGeometry(entry)
                 || context.Records.All(other => other.SourceId != entry.Id))
             .Select(path => $"'{Path.GetFileName(path)}'")
             .Order(StringComparer.OrdinalIgnoreCase)
             .ToList();
         return others.Count == 0
             ? null
-            : $"'{context.FileName}' is not reimported: nothing says which source made '{model.FileName}', and {string.Join(", ", others)} may have too.";
+            : $"'{context.FileName}' is not reimported: nothing says which source made '{model.FileName}', and {string.Join(", ", others)} may have too. Import '{context.FileName}' again to make a new model.";
+
+        bool IsGlbGeometry(AssetInfo entry)
+            => entry.Id == geometry?.Id && string.Equals(Path.GetExtension(entry.FileName), ".glb", StringComparison.OrdinalIgnoreCase);
+    }
+
+    // Whether the JSON chunk of the .glb names Assimp as its generator. False for a file that cannot be read as a .glb.
+    private static bool IsAssimpConversion(string glbPath)
+    {
+        try
+        {
+            using var reader = new BinaryReader(File.OpenRead(glbPath));
+            if (reader.ReadUInt32() != 0x46546C67) // "glTF"
+            {
+                return false;
+            }
+
+            reader.ReadUInt64(); // version and total length
+            int length = reader.ReadInt32();
+            if (reader.ReadUInt32() != 0x4E4F534A || length < 0 || length > reader.BaseStream.Length - reader.BaseStream.Position) // "JSON"
+            {
+                return false;
+            }
+
+            return JObject.Parse(Encoding.UTF8.GetString(reader.ReadBytes(length)))["asset"] is JObject asset
+                && ((string?)asset["generator"])?.StartsWith("Open Asset Import Library", StringComparison.Ordinal) == true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return false;
+        }
     }
 
     // A first import makes do with a placeholder or a plain material; a reimport would put it in place of what is there.
