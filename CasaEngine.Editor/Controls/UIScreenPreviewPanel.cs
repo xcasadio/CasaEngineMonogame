@@ -1224,8 +1224,8 @@ public sealed class UIScreenPreviewPanel
         }
     }
 
-    // Moves the loaded paths to where the catalog has the screen now. The XAML stays when its file is still there, else it is
-    // the one the moved .uiscreen names. False, with a message, when the screen cannot be told: nothing may then be written.
+    // Moves the loaded paths to where the catalog has the screen now, with the XAML the moved .uiscreen names; the XAML it was
+    // loaded from is kept only when that name reaches no file. False, with a message, when the screen cannot be told: nothing may then be written.
     private bool TryFollowFiles(out string errorMessage)
     {
         errorMessage = null;
@@ -1246,19 +1246,22 @@ public sealed class UIScreenPreviewPanel
         }
 
         string assetFilePath = Path.GetFullPath(Path.Combine(EngineEnvironment.ProjectPath, relativePath));
-        string sourceXamlPath = _loadedSourceXamlPath;
-        if (!File.Exists(sourceXamlPath))
+        string sourceXamlPath;
+        try
         {
-            try
-            {
-                // A screen that did not open has no asset: it is read where it is now.
-                sourceXamlPath = ResolveSourceXamlPath(_currentAsset ?? ReadAssetFromFile(assetFilePath), assetFilePath);
-            }
-            catch (Exception exception)
-            {
-                errorMessage = $"Cannot use {relativePath}: its XAML file is not where it was. {exception.Message}";
-                return false;
-            }
+            // The XAML is the one the asset names where it is now: a file left or put back at the old place is not its own.
+            // A screen that did not open has no asset yet: it is read there.
+            sourceXamlPath = ResolveSourceXamlPath(_currentAsset ?? ReadAssetFromFile(assetFilePath), assetFilePath);
+        }
+        catch (FileNotFoundException) when (File.Exists(_loadedSourceXamlPath))
+        {
+            // Only the .uiscreen was moved and it no longer reaches its XAML: the one it was loaded from is still the only one.
+            sourceXamlPath = _loadedSourceXamlPath;
+        }
+        catch (Exception exception)
+        {
+            errorMessage = $"Cannot use {relativePath}: its XAML file is not where it was. {exception.Message}";
+            return false;
         }
 
         ConfigureWatchers(assetFilePath, sourceXamlPath);

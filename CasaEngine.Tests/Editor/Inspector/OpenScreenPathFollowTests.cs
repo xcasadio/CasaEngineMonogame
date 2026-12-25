@@ -67,6 +67,21 @@ public sealed class OpenScreenPathFollowTests : IDisposable
     }
 
     [Fact]
+    public void AScreenMovedWithItsXaml_IsNotSavedInItsOldFolder_WhenACopyIsPutBackThere()
+    {
+        Directory.CreateDirectory(PathOf("Sub"));
+        File.Move(PathOf("Hud.uiscreen"), PathOf("Sub/Hud.uiscreen"));
+        File.Move(PathOf("Hud.xaml"), PathOf("Sub/Hud.xaml"));
+        File.Copy(PathOf("Sub/Hud.xaml"), PathOf("Hud.xaml"));
+        Catalog("Sub/Hud.uiscreen");
+        MoveTheAttachment();
+
+        Assert.True(_panel.TrySaveDocument(out string error), error);
+
+        Assert.Equal(Path.GetFullPath(PathOf("Sub/Hud.xaml")), _panel.LoadedSourceXamlPath);
+    }
+
+    [Fact]
     public void ADeletedScreen_IsNotWrittenBack_AndStaysOpen()
     {
         File.Delete(PathOf("Hud.uiscreen"));
