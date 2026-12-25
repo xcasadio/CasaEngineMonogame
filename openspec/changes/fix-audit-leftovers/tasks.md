@@ -48,7 +48,7 @@ Les voies A à I sont parallélisables : aucun fichier commun, sauf `tasks.md` e
 ## 9. Voie I : éditeur et automatisation
 
 - [x] ✅ 9.1 S28-D3, historique d'un document `Animation2d` fermé. Test : unitaire avec `UninitializedGameEditor`, ou `--document-undo-smoke` étendu à ce document. Docs : `docs/editor/editor-shell.md`. Commit : `fix(editor): drop the history of a closed 2d animation document`
-- [ ] ⏳ 9.2 S32-D1 et S28-D5, code de sortie (dépend de Q4). Test : `EditorAutomationOutcomeTests`, chaque famille d'étape échouée donne 1, un échec suivi de plus de 256 lignes donne 1, un parcours normal donne 0. Docs : `docs/editor/editor-remote-control.md`, `docs/architecture/remote-control-and-automation.md`, `docs/architecture/editor-shell.md`, ADR et index `docs/decisions/README.md`. Commit : `fix(editor): report every failed automation step in the exit code`
+- [ ] 🧪 9.2 S32-D1 et S28-D5, code de sortie (dépend de Q4). Test : `EditorAutomationOutcomeTests`, chaque famille d'étape échouée donne 1, un échec suivi de plus de 256 lignes donne 1, un parcours normal donne 0. Docs : `docs/editor/editor-remote-control.md`, `docs/architecture/remote-control-and-automation.md`, `docs/architecture/editor-shell.md`, ADR et index `docs/decisions/README.md`. Commit : `fix(editor): report every failed automation step in the exit code` — ADR et son index : à écrire avec l'ADR commune (autre worker), pas dans ce commit
 - [ ] ⏳ 9.3 S32-D2, fichier d'un son rendu. Test : empreinte du fichier avant et après `--document-undo-smoke`, sur une copie de projet sous `E:/temp-ai`. Docs : `docs/editor/editor-remote-control.md`. Commit : `fix(editor): restore the sound file after the document undo smoke run`
 
 ## 10. Validation finale unique

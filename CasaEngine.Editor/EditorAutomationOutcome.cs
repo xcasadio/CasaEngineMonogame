@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using CasaEngine.Editor.Log;
 
 namespace CasaEngine.Editor;
 
@@ -14,32 +13,17 @@ internal static class EditorAutomationOutcome
     public const int Failure = 1;
     public const int TimedOut = 2;
 
-    // Diagnostics the automation writes when a requested step does not happen.
-    private static readonly string[] FailurePrefixes =
-    [
-        "[Automation] Unable to open asset",
-        "[Automation] Failed to ",
-        "[Automation] Refused to ",
-        "[Automation] Timed out",
-    ];
-
-    public static int ComputeExitCode(IReadOnlyList<DiagnosticEntry> entries, IReadOnlyList<string> playSmokeResults, bool timedOut)
+    /// <param name="stepFailed">A requested step was not done (<c>GameEditor.ReportAutomationStep</c>).</param>
+    public static int ComputeExitCode(bool stepFailed, IReadOnlyList<string> playSmokeResults, bool timedOut)
     {
         if (timedOut)
         {
             return TimedOut;
         }
 
-        for (int i = 0; i < entries.Count; i++)
+        if (stepFailed)
         {
-            var message = entries[i].Message;
-            for (int j = 0; j < FailurePrefixes.Length; j++)
-            {
-                if (message != null && message.StartsWith(FailurePrefixes[j], StringComparison.Ordinal))
-                {
-                    return Failure;
-                }
-            }
+            return Failure;
         }
 
         for (int i = 0; i < playSmokeResults.Count; i++)
