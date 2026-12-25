@@ -44,7 +44,7 @@ Les voies A à G sont parallélisables : aucun fichier commun, sauf `tasks.md`, 
 
 ## 6. Voie F : physique
 
-- [ ] ⏳ 6.1 S05-D2, Dynamic sans masse (S). Test : dans `Physics`, corps immobile comme avant et un avertissement avec l'entité ; dans `Editor`, passage à Dynamic : masse 1, une annulation rend les deux valeurs, une masse déjà donnée ne change pas. Docs : `docs/engine/physics-and-collision.md`, `docs/architecture/physics-and-collision.md`. Commit : `fix(physics): warn about a dynamic body without mass`
+- [x] ✅ 6.1 S05-D2, Dynamic sans masse (S). Test : dans `Physics`, corps immobile comme avant et un avertissement avec l'entité ; dans `Editor`, passage à Dynamic : masse 1, une annulation rend les deux valeurs, une masse déjà donnée ne change pas. Docs : `docs/engine/physics-and-collision.md`, `docs/architecture/physics-and-collision.md`. Commit : `fix(physics): warn about a dynamic body without mass`
 - [ ] ⏳ 6.2 S05-D3, erreurs nommées (S). Test : deux profils, forme absente, bloc `physics_definition` absent : message avec l'entité et le composant. Docs : les mêmes. Commit : `fix(physics): name the entity of a wrong collision component`
 
 ## 7. Voie G : création de projet

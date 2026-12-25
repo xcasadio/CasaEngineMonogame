@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Application.Components.Physics;
@@ -13,6 +14,9 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
     private BoundingBox _boundingBox;
     private bool _lock;
     private bool _disabledWhileRebuilding;
+
+    // A dynamic body without mass is reported once, whatever the number of times its bodies are built.
+    private bool _reportedNoMass;
 
     // True while bodies are wanted but the component has no size on an axis: Update builds them once it has one.
     private bool _awaitsSize;
@@ -402,6 +406,12 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
             }
 
             _bodies.Add(CreateBody(group, bodyScale, ref worldMatrix));
+        }
+
+        if (PhysicsType == PhysicsType.Dynamic && PhysicsDefinition.Mass == 0f && !_reportedNoMass)
+        {
+            _reportedNoMass = true;
+            Logs.WriteWarning($"Entity '{Owner?.Name}': the dynamic collision component '{Name}' has no mass, so it does not move.");
         }
 
         if (_pendingDynamicVelocity != Vector3.Zero && DynamicBody is { } dynamicBody)

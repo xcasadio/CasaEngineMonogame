@@ -1,7 +1,7 @@
 # Physics and collision architecture
 
 > **Status:** Implemented
-> **Verified against:** `cd06e20b1`; the negative up axis of the height grid against `bf3293920` + this change; the unknown profile of a sprite volume against `f70755045` + this change
+> **Verified against:** `cd06e20b1`; the negative up axis of the height grid against `bf3293920` + this change; the unknown profile of a sprite volume against `f70755045` + this change; the zero mass warning against `e249e3dc2 + this change`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How the physics system is built: `IPhysicsWorld` and the bepuphysics2 backend behind it, the fixed step and the contact bookkeeping, who drives the transforms, how a component owns and releases its bodies, the collision profiles and fields, and the defects the review found.
 > **Code:** `CasaEngine/Engine/Physics/`, `CasaEngine/Framework/Physics/`, `CasaEngine/Framework/Physics/Bepu/` (`BepuPhysicsEngine`, `BepuBodyBackend`, `BepuNarrowPhaseCallbacks`, `BepuPoseIntegratorCallbacks`, `BepuShapeCache`, `BepuPhysicsDebugRenderer`), `CasaEngine/Framework/Application/Components/Physics/` (`IPhysicsWorld`, `PhysicsWorld`, `PhysicsSystemComponent`, `PhysicsDebugViewRendererComponent`, `PhysicsDebugDrawComponent`), `CasaEngine/Framework/Scene/Entities/Components/` (`PhysicsBaseComponent`, `CollisionComponent`, `SpriteCollisionHelper`)
@@ -205,7 +205,7 @@ The backend does not catch exceptions. What the code throws:
 - `BepuShapeCache.ComputeDimensions`: `ArgumentOutOfRangeException` for a shape that is not box, sphere, capsule or cylinder; `ArgumentException` for a scale that is not strictly positive. `BepuPhysicsEngine.BuildFixtureShape`: `ArgumentException` for an empty fixture list.
 - `SimulationSpacePolicy.CreateByName`: `ArgumentException` for an unknown name; `Lower`: `NotSupportedException` for a 2D shape that is not a rectangle or a circle.
 - `BepuPhysicsEngine.GetBackend`: `InvalidOperationException` for a body of another backend.
-- Silent cases: a dynamic component with zero mass becomes a static body (D2); `LinearVelocity` and `ApplyImpulse` do nothing on a body that is not a dynamic one in the simulation; `PhysicsDebugViewRendererComponent` returns without drawing when the view's world has no physics world.
+- Silent cases: a dynamic component with zero mass becomes a static body (D2; `PhysicsBaseComponent` warns once per component when it builds its bodies); `LinearVelocity` and `ApplyImpulse` do nothing on a body that is not a dynamic one in the simulation; `PhysicsDebugViewRendererComponent` returns without drawing when the view's world has no physics world.
 - `NotImplementedException`: `PhysicsDebugDrawComponent.Draw3dText`, `ReportErrorWarning` (D13). The two ray casts of `IPhysicsWorld`, which threw it too, are removed ([ADR-0465](../decisions/0465-remove-the-ai-code-nobody-calls.md)).
 - Nothing in the runtime path logs per frame; the backend logs nothing.
 
