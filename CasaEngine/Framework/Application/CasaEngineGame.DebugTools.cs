@@ -99,8 +99,11 @@ public partial class CasaEngineGame
     }
 #endif
 
-    /// <summary>True while the in-game menu of the debug tools is shown.</summary>
-    internal bool IsDebugMenuOpen
+    /// <summary>
+    /// True while the in-game menu of the debug tools is shown. It then holds the keyboard: a game that reads the devices itself,
+    /// outside <c>InputComponent</c>, leaves the keys alone.
+    /// </summary>
+    public bool IsDebugMenuOpen
 #if CASAENGINE_DEBUG_TOOLS
         => _debugMenu?.IsOpen == true;
 #else

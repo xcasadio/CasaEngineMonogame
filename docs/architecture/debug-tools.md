@@ -8,7 +8,7 @@
 
 ## Solutions and projects
 
-Project `CasaEngine`, in both solutions. No editor or tooling code yet.
+Project `CasaEngine`, in both solutions, for the registry, the built-in tools, the free camera and the in-game menu. The editor side is in `CasaEngine.EditorServices/DebugTools/` (the panel content and what the editor asks of a tool), `CasaEngine.Editor/Controls/DebugToolsDockPanel.cs` (the dock panel) and `CasaEngine.Editor/Remote/EditorRemoteDebugCommands.cs` (the `debug.*` commands).
 
 ## Runtime and editor boundary
 

@@ -559,7 +559,8 @@ public class DemosGame : CasaEngineGame
         var keyboard = IsActive ? Keyboard.GetState() : new KeyboardState();
         var gamePad = IsActive ? GamePad.GetState(PlayerIndex.One) : new GamePadState();
 
-        bool backPressed = WasAppActionPressed(DemoInput.Back, keyboard, gamePad);
+        // The open debug menu holds the keyboard: Esc there is not "leave the demo". The gamepad stays with the game.
+        bool backPressed = WasAppActionPressed(DemoInput.Back, IsDebugMenuOpen ? default : keyboard, gamePad);
         if (backPressed && _currentDemo != null)
         {
             _returnToMenuRequested = true;

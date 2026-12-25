@@ -46,12 +46,12 @@ Play is on the toolbar of the **World Viewport** panel, in the row that also hol
 | Action | How | What the code does |
 | --- | --- | --- |
 | Start | Check the Play toggle, press `F5` (both follow the mode and the arguments of the toolbar), or the remote command `play.start` (its own `mode` and `arguments`) | `GameEditor.StartPlayMode`: gives up a gesture in progress, rebuilds the gameplay scripts, or all the plugins, if a source is newer ([Scripts and Play](#scripts-and-play)), then `EditorPlayModeService.TryStartPlay`. |
-| Pause or resume | Press the Pause toggle (no shortcut, no remote command) | `TogglePlayModePause`: `Playing` to `Paused` and back. Refused outside a session. |
+| Pause or resume | Press the Pause toggle (no shortcut), or the remote command `debug.set` on `time.pause` | `TogglePlayModePause`: `Playing` to `Paused` and back. Refused outside a session. |
 | Run one frame | Press the Step button | `StepPlayMode`: `EditorPlayModeService.TryStep`, from `Playing` or `Paused`; the session is then `Paused`. |
 | Stop | Uncheck the Play toggle, press `Shift+F5`, the remote command `play.stop`, or the game calls `RequestExit` | `StopPlayMode`: `EditorPlayModeService.TryStopPlay`, from `Playing` or `Paused`. An exit the game asks for is done after its update. |
 | Read the state | Remote command `play.status` | Returns `editing`, `starting`, `playing`, `paused` or `stopping`, and during a session the mode and the name of the current world. |
 
-`play.start` returns the state `playing`; when the session did not start it fails with `Play mode did not start: see logs.read for the reason.` `play.stop` and `play.status` never fail on the state. There is no remote pause command (`EditorRemoteViewCommands` registers only `play.status`, `play.start` and `play.stop`).
+`play.start` returns the state `playing`; when the session did not start it fails with `Play mode did not start: see logs.read for the reason.` `play.stop` and `play.status` never fail on the state. There is no `play.*` command to pause: a script pauses with `debug.set` on `time.pause` and runs frames with `debug.run` on `time.step` ([editor-remote-control.md](editor-remote-control.md#debug-tools)).
 
 ### Log messages
 
@@ -190,7 +190,7 @@ The remote refusals of `project.save`, `history.undo`, `entity.create` and `worl
 The review is [retrodoc-review-play-in-editor-guide.md](../audits/retrodoc-review-play-in-editor-guide.md). The four `question` items are written as what the code does; the author has not decided them.
 
 - **No eject button.** The free camera is a debug tool only (`camera.free`, in the Debug Tools panel).
-- **No remote pause.** The pause toggle has no command and no shortcut.
+- **No shortcut for Pause.** A script pauses through `debug.set` on `time.pause`.
 - **No first screen in the open world.** `FirstScreenName` opens in the full game only: the open world starts in the middle of the game (ADR-0400).
 - **No simulated size.** The picture keeps the size of the viewport whatever size the game asks for.
 - **One session.** One game and one edit world at a time.
