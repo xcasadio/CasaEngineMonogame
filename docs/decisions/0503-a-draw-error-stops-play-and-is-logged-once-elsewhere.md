@@ -1,4 +1,4 @@
-# ADR-0481: A draw error stops a play session and is logged once elsewhere
+# ADR-0503: A draw error stops a play session and is logged once elsewhere
 
 - **Status**: Accepted
 - **Date**: 2026-12-25
