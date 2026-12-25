@@ -366,8 +366,14 @@ public sealed class RenderPipeline : IDisposable
         _iblCache.ViewLoopActive = false;
         _iblCache.Flush(_iblCubeGenerator);
 
-        foreach (var world in views.Select(static view => view.World).Distinct())
+        for (int i = 0; i < views.Count; i++)
         {
+            if (!IsFirstViewOfItsWorld(views, i))
+            {
+                continue;
+            }
+
+            var world = views[i].World;
             world.DrawWorldUIToTextures();
             world.DrawTileMapSurfacesToTextures();
         }
@@ -380,13 +386,9 @@ public sealed class RenderPipeline : IDisposable
             ? initialTargets[0].RenderTarget as RenderTarget2D
             : null;
 
-        // RenderTarget views first, then BackBuffer views.
-        var orderedViews = views
-            .Where(v => v.Enabled && IsViewPresented(v) && !v.Surface.IsBackBuffer)
-            .Concat(views.Where(v => v.Enabled && IsViewPresented(v) && v.Surface.IsBackBuffer));
-
         _iblCache.ViewLoopActive = true;
-        foreach (var view in orderedViews)
+        int viewCursor = 0;
+        while (NextViewToRender(views, ref viewCursor) is { } view)
         {
             if (!ShouldRenderThisFrame(view, deltaSeconds))
             {
@@ -1468,6 +1470,42 @@ public sealed class RenderPipeline : IDisposable
         var scaledWidth = Math.Max(1, (int)Math.Round(baseWidth * view.ResolutionScale));
         var scaledHeight = Math.Max(1, (int)Math.Round(baseHeight * view.ResolutionScale));
         renderTargetSurface.ResizeTargetForScale(scaledWidth, scaledHeight);
+    }
+
+    /// <summary>
+    /// The enabled, presented views one after the other: those drawn into a render target first, then those drawn into the back
+    /// buffer. <paramref name="cursor"/> starts at 0. Nothing is allocated.
+    /// </summary>
+    internal static RenderView NextViewToRender(IReadOnlyList<RenderView> views, ref int cursor)
+    {
+        // Two walks of the list: the first half of the cursor keeps the target views, the second the back buffer ones.
+        while (cursor < views.Count * 2)
+        {
+            bool backBuffer = cursor >= views.Count;
+            var view = views[cursor % views.Count];
+            cursor++;
+            if (view.Enabled && IsViewPresented(view) && view.Surface.IsBackBuffer == backBuffer)
+            {
+                return view;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>True when no earlier view of the list looks at the world of the view at <paramref name="index"/>.</summary>
+    internal static bool IsFirstViewOfItsWorld(IReadOnlyList<RenderView> views, int index)
+    {
+        var world = views[index].World;
+        for (int i = 0; i < index; i++)
+        {
+            if (ReferenceEquals(views[i].World, world))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static bool IsViewPresented(RenderView view)

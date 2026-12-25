@@ -1,7 +1,7 @@
 # Render pipeline architecture
 
 > **Status:** Implemented
-> **Verified against:** `19ac21338`; the off-screen shadow casters against `6f76fd28f`; a transparent mesh with a non-finite depth against `92650ce04` + this change; the warning of a refused shadow map against `cc174c6e2` + this change
+> **Verified against:** `19ac21338`; the off-screen shadow casters against `6f76fd28f`; a transparent mesh with a non-finite depth against `92650ce04` + this change; the warning of a refused shadow map against `cc174c6e2` + this change; the choice of the views without allocation against `9e10bd851` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How the 3D render pipeline works inside: the multi-view loop of `RenderPipeline`, the ordered passes of `ForwardRenderPipeline`, how render items are collected, sorted and drawn, the render targets, the GPU states set and restored, the order of one frame, and the boundary with the camera and view system.
 > **Code:** `CasaEngine/Framework/Rendering/` (`RenderPipeline.cs`, `ForwardRenderPipeline.cs`, `IRenderPipeline3D.cs`, `ColorPipelinePlanner.cs`, `HdrTargetEviction.cs`, `LightingContext.cs`, `WorldLightCollector.cs`, `RenderContext.cs`, `RenderFrame.cs`, `RenderFrameFactory.cs`, `RenderStats.cs`, `GraphicsStateGuard.cs`, `GraphicsStateSnapshot.cs`, `IPostTonemapRenderer.cs`, `ISceneDepthQueryRenderer.cs`, `Draw/`, `PostProcess/`, `Shadows/`), `CasaEngine/Framework/Rendering/Environment/` (`ColorPipelineSettings.cs`, `ColorPipelineMode.cs`, `TonemapOperator.cs`, `AntiAliasingMode.cs`), `CasaEngine/Framework/Application/Components/` (`StaticMeshRendererComponent.cs`, `SkinnedMeshRendererComponent.cs`), `CasaEngine/Framework/Application/CasaEngineGame.cs`, `CasaEngine/Framework/Scene/Entities/Components/LightComponent.cs`, `CasaEngine/Content/Shaders/`
@@ -250,7 +250,7 @@ Followed (AGENTS.md section 9.3, 9.4):
 
 Broken or unchecked ([the review](../audits/retrodoc-review-render-pipeline.md)):
 
-- `RenderPipeline.Render` builds the distinct worlds with `Select`/`Distinct` and the view order with `Where`/`Concat` and lambdas at every call (D1).
+- `RenderPipeline.Render` chooses the worlds and the views with indexed loops (`IsFirstViewOfItsWorld`, `NextViewToRender`), without allocating; it still allocates the array of `GetRenderTargets`.
 - `EnsureSceneRt` recreates a target per frame when two views of different sizes use it (D2).
 - `GraphicsStateGuard` reads the render targets at each capture; `RenderPipeline.Render` takes one per view and `ShadowPass.Execute` one per execution (see the S03 review, D14).
 - The transparent sort key saturates at 409.5 units and measures from the origin of the mesh (D12), see "Patterns in use" for the second sort.
