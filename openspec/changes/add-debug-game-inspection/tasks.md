@@ -1,0 +1,61 @@
+# Tasks
+
+Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Statuts : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt). Taille : S petite, M moyenne.
+
+- **Builds** : les deux solutions, sans erreur, et `CasaEngine.csproj` avec `-p:CasaEngineDebugTools=false` dans un dossier à part.
+- **Test rouge d'abord** : le test cité est écrit et échoue avant le code.
+- **Tests ciblés** : `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --filter "FullyQualifiedName~<classe>"`. Tests graphiques en série. Suite complète en 6.2 seulement.
+- **Documentation** : dans le commit de la tâche, avec `README.md` et `docs/documentation-coverage.md`.
+
+## Voies et dépendances
+
+| Voie | Tâches | Attend |
+|---|---|---|
+| Lignes et dessins | 2.1, 1.1, puis 2.2 | rien pour 2.1 ; les deux branches fusionnées pour 1.1 ; 2.1 pour 2.2 |
+| Entités | 3.1, 3.2, puis 3.3 et 3.4 | fusion d'`integration/audit-majors` ; lot 2 pour 3.3 ; question 1 pour 3.4 |
+| État et scripts | 4.1, 4.2 | 2.2 et 3.1 pour 4.1 ; `fix/dynamic-body-drawn-pose` pour 4.2 |
+| Interface | 5.1 | rien |
+| Fin | 6.1, 6.2 | tout |
+
+2.1 et 5.1 peuvent partir tout de suite. Les voies « Lignes », « Entités » et « Interface » avancent ensuite en même temps.
+
+## 1. Dessins du moteur
+
+- [ ] ⏳ 1.1 Ajouter `physics.debug_mode` et les outils `draw.*` des dessins existants (M ; D1). Test rouge : `EngineDrawToolsTests.cs` : valeur du jeu lue et rendue, nouveau monde, fin de session, agent avec et sans chemin, modèle invisible ignoré, zéro octet éteint. Docs : guide `debug-tools.md` du moteur, renvois des trois guides. Commit : `feat(debug): gather the debug drawings of the engine`
+
+## 2. Dessin par script
+
+- [ ] ⏳ 2.1 Dessiner plus de 5 000 lignes, compter le surplus, et ajouter les lignes sans profondeur (S ; D2). Test rouge : `Line3dRendererTests.cs` et un `[GpuFact]` : 6 000 lignes toutes dessinées, surplus compté au-delà de 50 000, ligne derrière un mur visible sur demande, état rendu, zéro octet. Docs : guide. Commit : `fix(debug): draw every debug line and count the lost ones`
+- [ ] ⏳ 2.2 Ajouter `DebugDraw` (M ; D3). Test rouge : `DebugDrawTests.cs` : durée égale à deux cadences, pause, image unique, deux vues, catégories, nom de catégorie refusé, surplus compté, outils éteints sans effet ni octet. Ajouter `DebugDrawStore` à `Tools/publish-launcher.sh`, et lancer le jeu publié avec un script qui dessine. Docs : ADR-0510, guide, capture. Commit : `feat(debug): let a script draw shapes and text`
+
+## 3. Entités
+
+- [ ] ⏳ 3.1 Déplacer la règle des propriétés dans le moteur et ajouter l'inspecteur d'entités au menu et au panneau (M ; D4). Test rouge : `EntityInspectorPanelTests.cs` sur un bureau sans fenêtre : arbre, recherche, entité détruite, monde changé et relâché (référence faible), propriété qui lève, panneau fermé sans parcours ; tests de l'éditeur inchangés pour la règle. Docs : ADR-0511, guide, capture. Commit : `feat(debug): inspect the entities of a running game`
+- [ ] ⏳ 3.2 Choisir une entité par clic (S ; D4). Test rouge : `EntityPickingTests.cs` : la plus proche, deux vues, caméra libre, clic non reçu par le jeu, clic dans le vide. Docs : guide. Commit : `feat(debug): pick an entity in the picture`
+- [ ] ⏳ 3.3 Servir `world.entities` et `entity.get` dans un jeu seul (S ; D4). Test rouge : `GameRemoteEntityCommandsTests.cs` : même forme que l'éditeur, monde absent, entité inconnue. Validation : essai réel par le MCP. Docs : `editor-remote-control.md`, `remote-control-and-automation.md`. Commit : `feat(remote): read the entities of a running game`
+- [ ] ⏳ 3.4 Si la question 1 est approuvée, changer une valeur en jeu (M ; D5). Test rouge : `LiveEntityEditTests.cs` : valeur appliquée, monde édité, fichiers et historique identiques après Stop, propriété interdite refusée, refus hors du Play dans l'éditeur, commande marquée comme une modification. Docs : guide, `play-in-editor.md`. Commit : `feat(debug): change a value of a running game`
+
+## 4. État, scripts et cutscenes
+
+- [ ] ⏳ 4.1 Ajouter `inspect.overlay` (S ; D6). Test rouge : `EntityOverlayTests.cs` : saut puis sol, entité sans contrôleur, entité détruite, zéro octet éteint. Docs : guide. Commit : `feat(debug): show the state of an entity above it`
+- [ ] ⏳ 4.2 Ajouter `inspect.coroutines` et `inspect.cutscene` (S ; D6). Test rouge : `ScriptReadoutTests.cs` : attente décrite, liste vide, cutscene en cours et finie, aucun calcul sans lecture. Docs : guide. Commit : `feat(debug): list the running coroutines and cutscene`
+
+## 5. Interface
+
+- [ ] ⏳ 5.1 Ajouter `ui.inspect`, `ui.element` et `ui.focus` (M ; D6). Test rouge : `UIInspectionToolsTests.cs` : élément le plus haut sous la souris, vue et fenêtre, écran modal, élément retiré, focus, menu des outils ignoré, clavier et souris du jeu intacts. Ajouter le type à `Tools/publish-launcher.sh`. Docs : guide, capture. Commit : `feat(debug): inspect the interface of a running game`
+
+## 6. Démo et validation
+
+- [ ] ⏳ 6.1 Compléter `DebugToolsDemo` : un agent qui suit un chemin, un script qui dessine, un personnage contrôlé (S). Test rouge : `DebugToolsDemoTests.cs`, catégories parties avec la démo. Validation : démo lancée, captures regardées. Docs : `demos-and-samples.md`. Commit : `feat(demos): show the inspection tools in the debug tools demo`
+- [ ] ⏳ 6.2 Validation finale : builds ; suite complète par groupes sous le chien de garde, graphiques en série, aucun autre `testhost` ; `Tools/publish-launcher.sh` ; `openspec validate --all` ; `bash Tools/check-docs.sh --strict` ; relecture par un agent indépendant, documents par `doc-verifier`. Commit : `docs(openspec): record the validation of the game inspection`
+
+## Essais à l'écran de l'auteur, en une fois, dans la démo
+
+- **E1** Allumer chaque dessin ; formes et textes du script lisibles, à travers un mur aussi.
+- **E2** Cliquer sur le personnage, lire ses valeurs et l'état au-dessus de lui.
+- **E3** Changer une valeur en Play dans l'éditeur, puis Stop : rien n'est resté (si 3.4 est retenue).
+- **E4** Pointer un bouton de l'interface : cadre et explication clairs.
+
+## Workflow follow-up
+
+- Archiver après la fusion et les essais, avec `openspec-archive-change`.
