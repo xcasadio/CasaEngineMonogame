@@ -411,6 +411,42 @@ public sealed class VisualEffectCaptureGpuTests
         });
     }
 
+    // ---- Seen smaller than it was taken -------------------------------------------------------------------------
+
+    [GpuTheory]
+    [InlineData(false, ColorPipelineMode.Legacy)]
+    [InlineData(true, ColorPipelineMode.Legacy)]
+    [InlineData(false, ColorPipelineMode.LinearHdr)]
+    [InlineData(true, ColorPipelineMode.LinearHdr)]
+    public void AnImageSeenSmall_ShowsTheAverageOfItsPixels_EvenDrawnAgain(bool transparent, ColorPipelineMode mode)
+    {
+        Run(scene =>
+        {
+            // One pixel of the image on two is lime.
+            var pixels = new Color[128 * 128];
+            for (int index = 0; index < pixels.Length; index++)
+            {
+                pixels[index] = (index + index / 128) % 2 == 0 ? Color.Lime : Color.Black;
+            }
+
+            Texture2D checks = scene.Scene.Texture(Color.White, 128);
+            checks.SetData(pixels);
+            scene.AddQuad("Ground", new UnlitTextureMaterial { BasColor = checks, RasterizerState = RasterizerState.CullNone, SamplerState = SamplerState.PointClamp }, GroundPlace);
+            VisualEffectCapture capture = Capture("ground", "Ground", pixels: 128);
+            capture.Update = VisualEffectCaptureUpdate.EveryFrame;
+            capture.Transparent = transparent;
+            scene.Play(Effect(20, [capture], Panel(scene.AddPanel(sampler: SamplerState.LinearClamp), "ground", PanelPlace)));
+
+            // Eight pixels of the image for one of the view. The average of linear light is brighter on the screen.
+            (int low, int high) = mode == ColorPipelineMode.Legacy ? (126, 129) : (180, 215);
+            Assert.All(Region(scene, scene.Render(), PanelPlace, 1.5f), color => Assert.InRange(color.G, low, high));
+
+            Array.Fill(pixels, Color.Red);
+            checks.SetData(pixels);
+            Assert.All(Region(scene, scene.Render(), PanelPlace, 1.5f), color => Assert.True(color.R > 200 && color.G == 0, $"{color}"));
+        }, mode, interpolated: false);
+    }
+
     // ---- What does not start, or does not show ------------------------------------------------------------------
 
     [GpuFact]

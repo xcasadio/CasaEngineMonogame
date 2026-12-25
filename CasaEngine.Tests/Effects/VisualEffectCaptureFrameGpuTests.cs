@@ -135,12 +135,18 @@ public sealed class VisualEffectCaptureFrameGpuTests
             Color[] before = scene.Render();
             Assert.True(Different(steady, before) > 200, "the shake should move the picture");
 
-            // The rectangle has the size of the picture, that nothing cuts: its pixels are close to those of the view, not the same.
+            // The rectangle is brought on the pixels of the shaken picture.
+            Vector3 center = Vector3.Transform(Vector3.Zero, shaken);
+            float side = Side * -center.Z / 10f;
+            float pixel = side / Pixels;
+            center = new Vector3(MathF.Round(center.X / pixel) * pixel, MathF.Round(center.Y / pixel) * pixel, center.Z);
+            VisualEffectCapture capture = ViewCapture("cut", "Body", side);
+            capture.Camera.Anchor.Offset = Vector3.Transform(center, Matrix.Invert(shaken));
             VisualEffectRuntime effect = scene.Play(Effect(
-                20, [ViewCapture("cut", "Body", 5f, pixels: 512)], FramePanel(scene.AddPart(5f, 0f, 0.5f), "cut"), FramePanel(scene.AddPart(5f, 0.5f, 1f), "cut")));
+                20, [capture], FramePanel(scene.AddPart(side, 0f, 0.5f), "cut"), FramePanel(scene.AddPart(side, 0.5f, 1f), "cut")));
             body.IsVisible = false;
             Color[] after = scene.Render();
-            Assert.True(Different(before, after) <= 24, $"{Different(before, after)} pixels differ");
+            AssertSame(before, after);
             Assert.Equal(shaken, effect.FindCapture("cut").Shot!.Value.View);
 
             // The shake ends: the panels stay in the world, where the picture was taken.

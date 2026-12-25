@@ -15,8 +15,10 @@ internal sealed class SceneCaptureService : IDisposable
     private readonly SceneCapturePass _pass;
     private readonly List<SceneCapture> _captures = new();
 
-    // Render index of the last use of each target key given back to the pool.
-    private readonly Dictionary<(int, int, SurfaceFormat, DepthFormat), long> _lastUsedRender = new();
+    // Render index of the last use of each target key given back to the pool: those of the images, that have mipmaps, and the
+    // working ones of the transparent images.
+    private readonly Dictionary<(int, int, SurfaceFormat, DepthFormat), long> _lastUsedImages = new();
+    private readonly Dictionary<(int, int, SurfaceFormat, DepthFormat), long> _lastUsedWorkingTargets = new();
     private readonly List<(int, int, SurfaceFormat, DepthFormat)> _staleKeys = new();
     private readonly List<((int, int, SurfaceFormat, DepthFormat) Key, int Disposed)> _releasedTargets = new();
 
@@ -336,8 +338,8 @@ internal sealed class SceneCaptureService : IDisposable
         RenderTarget2D onWhite = null;
         try
         {
-            onBlack = AcquireTarget(description, DepthFormat.Depth24, ref linear);
-            onWhite = AcquireTarget(description, DepthFormat.Depth24, ref linear);
+            onBlack = AcquireTarget(description, DepthFormat.Depth24, isImage: false, ref linear);
+            onWhite = AcquireTarget(description, DepthFormat.Depth24, isImage: false, ref linear);
             KeepOrAcquireTarget(capture, DepthFormat.None, ref linear);
             _pass.RenderTransparent(description, capture.Shot.Value, environment, onBlack, onWhite, capture.Target, linear, ibl);
         }
@@ -359,10 +361,11 @@ internal sealed class SceneCaptureService : IDisposable
         }
 
         ReleaseTarget(capture);
-        capture.Target = AcquireTarget(capture.Description, depth, ref linear);
+        capture.Target = AcquireTarget(capture.Description, depth, isImage: true, ref linear);
     }
 
-    private RenderTarget2D AcquireTarget(SceneCaptureDescription description, DepthFormat depth, ref bool linear)
+    // An image has mipmaps: seen from afar or aslant while the camera moves, it would flicker more than what it shows.
+    private RenderTarget2D AcquireTarget(SceneCaptureDescription description, DepthFormat depth, bool isImage, ref bool linear)
     {
         int width = description.PixelWidth;
         int height = description.PixelHeight;
@@ -370,7 +373,7 @@ internal sealed class SceneCaptureService : IDisposable
         {
             try
             {
-                return RenderTargetPool.Shared.Acquire(width, height, _linearFormat, depth);
+                return RenderTargetPool.Shared.Acquire(width, height, _linearFormat, depth, mipMap: isImage);
             }
             catch (Exception exception)
             {
@@ -381,7 +384,7 @@ internal sealed class SceneCaptureService : IDisposable
         }
 
         linear = false;
-        return RenderTargetPool.Shared.Acquire(width, height, SurfaceFormat.Color, depth);
+        return RenderTargetPool.Shared.Acquire(width, height, SurfaceFormat.Color, depth, mipMap: isImage);
     }
 
     private bool IsContentLost(RenderTarget2D target)
@@ -420,19 +423,21 @@ internal sealed class SceneCaptureService : IDisposable
         if (target is { IsDisposed: false })
         {
             RenderTargetPool.Shared.Release(target);
-            _lastUsedRender[(target.Width, target.Height, target.Format, target.DepthStencilFormat)] = _renderIndex;
+            var lastUsed = target.LevelCount > 1 ? _lastUsedImages : _lastUsedWorkingTargets;
+            lastUsed[(target.Width, target.Height, target.Format, target.DepthStencilFormat)] = _renderIndex;
         }
     }
 
     private void FreeUnusedTargets()
     {
-        if (_lastUsedRender.Count == 0)
+        if (_lastUsedImages.Count == 0 && _lastUsedWorkingTargets.Count == 0)
         {
             return;
         }
 
         _releasedTargets.Clear();
-        HdrTargetEviction.Sweep(_lastUsedRender, _renderIndex, _staleKeys, _releasedTargets, RenderTargetPool.Shared);
+        HdrTargetEviction.Sweep(_lastUsedImages, _renderIndex, _staleKeys, _releasedTargets, RenderTargetPool.Shared, mipMap: true);
+        HdrTargetEviction.Sweep(_lastUsedWorkingTargets, _renderIndex, _staleKeys, _releasedTargets, RenderTargetPool.Shared);
         for (int i = 0; i < _releasedTargets.Count; i++)
         {
             TargetDisposalCount += _releasedTargets[i].Disposed;

@@ -239,6 +239,11 @@ Source : ADR-0413 ; ADR-0378 ; `CasaEngine/Framework/Rendering/RenderTargetPool.
 - **WHEN** le monde est vidé pendant qu'un effet montre une image mise à jour
 - **THEN** la cible retourne à la réserve et rien n'est redessiné
 
+#### Scenario: Image vue de loin
+
+- **WHEN** un maillage montre une image à une taille plus petite que la sienne, avec un filtre linéaire
+- **THEN** chaque pixel de la vue montre la moyenne des pixels de l'image, aussi après une mise à jour
+
 #### Scenario: Cent lectures
 
 - **WHEN** l'effet est joué puis arrêté cent fois

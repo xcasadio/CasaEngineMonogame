@@ -119,6 +119,7 @@ La cible vient de `RenderTargetPool` à la prise et y retourne quand l'effet est
 - **Échec.** Une prise qui lève une exception est abandonnée : sa cible retourne à la réserve, une seule erreur la nomme, elle n'est pas réessayée. Les autres images et toutes les vues sont dessinées.
 
 - **Mémoire.** Une cible rendue et restée libre est libérée par la règle d'`HdrTargetEviction` : plus de quatre rendus sans usage. Le service des captures suit ses propres clés, avec ses propres compteurs, car `RenderPipeline` compte toute clé `Depth24` comme une profondeur de scène.
+- **Niveaux de détail.** Une image a toujours sa chaîne complète, remplie par la carte à chaque prise, comme l'option d'Unity (`autoGenerateMips`) et d'Unreal (`bAutoGenerateMips`). Aucune clé : l'auteur choisit le filtre du modèle. Les cibles de travail d'une image transparente n'en ont pas. `RenderTargetPool.Acquire` reçoit pour cela un paramètre facultatif. Mesures dans « Risques ».
 - **Contenu perdu.** Si le périphérique perd le contenu, une image `entities` est reprise une fois, à l'état du moment. À la seconde perte elle n'est plus dessinée. Un seul avertissement par image.
 - **Redimensionnement.** La taille est écrite dans l'effet : la fenêtre ne la change pas.
 
@@ -284,8 +285,16 @@ Le sol est pris de dessus, pas découpé dans l'image du joueur : chaque point a
 
 ## Risks / Trade-offs
 
-- **Scintillement** : une cible de la réserve n'a pas de niveaux de détail. Un sol vu en biais ou de loin peut scintiller quand la caméra bouge. À mesurer contre le sol d'origine (tâche 2.4a) avant de décider d'en produire.
-- **Dix effets à la fois** : chaque lecture a sa propre cible. Dix images de 1024 × 1024 prennent 80 Mo en 8 bits et 120 Mo en virgule flottante, profondeur comprise. À mesurer, figées puis mises à jour (tâche 2.4a).
+- **Scintillement** : mesuré (tâche 2.4a), et réglé par les niveaux de détail de D8. Un sol de 20 m au grain fin, texture d'origine de 1280 pixels, vu en 480 × 270 pendant 24 images d'un mouvement lent. Le chiffre est l'écart d'une image à la suivante de l'erreur, en niveaux de vert sur 255, contre un rendu 64 fois plus dense :
+
+  | Vue | Sol d'origine, avec niveaux | Sol d'origine, sans | Image de 1024, sans | Image de 1024, avec |
+  |---|---|---|---|---|
+  | en biais, à 9 m | 5,6 | 10,8 | 10,9 | 10,3 |
+  | en biais, à 29 m | 4,1 | 9,5 | 7,5 | 4,4 |
+  | de dessus, à 42 m | 4,7 | 22,7 | 17,7 | 5,3 |
+
+  De près, le reste vient de la taille de l'image, pas du filtre : 51 pixels par mètre contre 64. Avec 512 pixels il monte à 22,9. L'auteur choisit une image au moins aussi dense que le sol.
+- **Dix effets à la fois** : chaque lecture a sa propre cible. Dix images de 1024 × 1024 prennent 93 Mo en 8 bits et 147 Mo en virgule flottante, profondeur et niveaux de détail compris ; transparentes, 53 et 107 Mo, plus deux cibles de travail communes. Temps mesurés sur une carte de bureau récente (Radeon RX 9060 XT), en Debug, pour un sol d'un seul maillage. Figées : la prise des dix prend 5 à 16 ms, une seule fois, au rendu où elles paraissent ; ensuite 0,1 ms par rendu au plus. Un premier passage a donné 27 à 310 ms à la prise de dix images, non revu dans les deux passages suivants, ni en créant les cibles seules : cause inconnue. Mises à jour à chaque rendu : 1,0 à 2,7 ms opaques, 1,4 à 3,1 ms transparentes. Le coût des entités dessinées s'y ajoute.
 
 - **Coût d'une image mise à jour** : les entités désignées sont redessinées à chaque rendu, deux fois sur fond transparent. La page conseille `once` par défaut.
 
@@ -296,7 +305,7 @@ Le sol est pris de dessus, pas découpé dans l'image du joueur : chaque point a
 - **Bords sans multi-échantillonnage** : si la vue en a, le contour de l'entité est un peu moins lisse après le relais.
 - **Ombres des personnages** : elles n'apparaissent pas sur le sol de remplacement. Acceptable pour un effet court ; documenté.
 - **Reflets** : le spéculaire est celui de la caméra de capture. Négligeable sur un sol mat.
-- **Mémoire** : 1024 × 1024 coûte 4 Mo en 8 bits et 8 Mo en virgule flottante, plus 4 Mo de profondeur, gardés avec l'image.
+- **Mémoire** : 1024 × 1024 coûte 5,3 Mo en 8 bits et 10,7 Mo en virgule flottante, niveaux de détail compris, plus 4 Mo de profondeur pour une image opaque, gardés avec elle.
 - **Finesse** : 40 m sur 1024 pixels donnent 4 cm par pixel. L'auteur choisit la taille.
 - **Éclairage par l'image (IBL)** : un cube d'environnement jamais utilisé avant la prise n'est prêt qu'à l'image suivante. Le sol visible avant l'effet l'a déjà demandé.
 - **Une image de plus à dessiner** au départ de l'effet, sur quelques entités seulement.
