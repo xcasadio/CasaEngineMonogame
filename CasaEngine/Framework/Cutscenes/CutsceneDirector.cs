@@ -124,8 +124,8 @@ public sealed class CutsceneDirector
 
     /// <summary>
     /// The clock on which the entities this director poses are drawn interpolated (ADR-0350), or null (the default) to draw
-    /// them at their steps. The root of an entity is attached to it before the director first writes its transform or poses
-    /// its clip, unless it is already attached to a clock or cannot be drawn interpolated (a warning is logged once per
+    /// them at their steps. The root of an entity is attached to it before the director first writes its transform or its
+    /// visibility (ADR-0463), or poses its clip, unless it is already attached to a clock or cannot be drawn interpolated (a warning is logged once per
     /// play then). The roots the director attached are detached at the first <see cref="Step"/> after the end of a play
     /// that no other play follows, so that the last step of the play is still drawn between its steps; at once when the
     /// clock is changed and when the world releases the director. A play that starts before that step keeps them attached
