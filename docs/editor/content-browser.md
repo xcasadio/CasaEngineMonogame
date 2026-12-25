@@ -1,7 +1,7 @@
 # Content Browser
 
 > **Status:** Implemented
-> **Verified against:** `463c8f54e`; right-click in Details view and a failed move or copy and Delete on the root and thumbnail eviction, read warnings and open screens against `e249e3dc2 + this change`; a catalog that cannot be saved against `01c35f232 + this change`
+> **Verified against:** `463c8f54e`; right-click in Details view and a failed move or copy and Delete on the root and thumbnail eviction, read warnings and open screens against `e249e3dc2 + this change`; a catalog that cannot be saved against `01c35f232 + this change`; the sound, mixer and particle creations against `c41fcd8ff` + this change
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** The Content Browser panel: a folder tree and a grid or details list of the project files, search, the file and folder menus, file operations that the editor can undo, thumbnails, drag and drop out of the panel, and what opening a file does.
 > **Code:** `CasaEngine.Editor/Controls/ContentBrowserPanel.cs`, `CasaEngine.Editor/ContentBrowser/` (`ContentBrowserConfig`, `ContentBrowserItemQuery`, `ContentItemDisplay`, `Controls/ContentContextMenu`, `Controls/InlineRenameOverlay`, `Models/ContentItem`, `Services/FileOperationService`, `Services/ContentBrowserTrashService`, `Services/RestoredScreenReferences`, `Services/ThumbnailCache`, `Services/SpriteSceneThumbnailRenderer`, `Services/ParticleSceneThumbnailRenderer`, `Views/GridView`, `Views/DetailView`), `CasaEngine.Editor/Controls/AssetPreviewPanel.cs`, `CasaEngine.Editor/GameEditor.cs` (`GetOrCreateContentBrowserContent`, `OnContentBrowserFileOpened`, `TryOpenEditorAsset`, `TryOpenAssetPreview`)
@@ -103,7 +103,7 @@ The right-click menu depends on where it opens.
 | **Properties** | Opens the Properties dialog. |
 | **Delete** | Asks for confirmation, then moves the item to the editor trash. |
 
-On a **folder**, the menu ends with six more entries, after a separator (`GameEditor.GetOrCreateContentBrowserContent` registers them): **Create Particle Effect**, **Create Sound**, **Create Audio Mixer**, **Create Particle Preset - Fire Loop**, **Create Particle Preset - Smoke Puff** and **Create Particle Preset - Spark Burst**. They create the asset in that folder and open it; see [particles-editor.md](particles-editor.md) and [audio-editor.md](audio-editor.md).
+On a **folder**, the menu ends with six more entries, after a separator (`GameEditor.GetOrCreateContentBrowserContent` registers them): **Create Particle Effect**, **Create Sound**, **Create Audio Mixer**, **Create Particle Preset - Fire Loop**, **Create Particle Preset - Smoke Puff** and **Create Particle Preset - Spark Burst**. They create the asset in that folder and open it; see [particles-editor.md](particles-editor.md) and [audio-editor.md](audio-editor.md). The sound, mixer and particle creations reserve their file before they write it, so they never write over a file that is already there; a creation that fails takes back its entry and its file.
 
 ![The right-click menu of ring.sprite in Details view](../images/editor/content-browser-file-menu.png)
 

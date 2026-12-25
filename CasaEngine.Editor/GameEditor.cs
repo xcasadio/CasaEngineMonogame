@@ -1,5 +1,6 @@
 ﻿using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Remote;
+using CasaEngine.Framework.Common;
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.Controls.ContextualPanels;
 using CasaEngine.Editor.ContentBrowser.Models;
@@ -5378,13 +5379,16 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
+        // The panel rebuilt itself on the entry that the failed creation took back without an event.
+        _contentBrowserPanel?.Refresh();
+
         if (!string.IsNullOrWhiteSpace(errorMessage))
         {
             Logs.WriteWarning(errorMessage);
         }
     }
 
-    private static bool TryCreateSoundAssetInFolder(
+    internal static bool TryCreateSoundAssetInFolder(
         string folderPath,
         out string fullPath,
         out string relativePath,
@@ -5412,30 +5416,7 @@ public partial class GameEditor : Game, IObservableUpdate
                 FileName = relativePath,
             };
 
-            bool addedToCatalog = false;
-            if (AssetCatalog.GetByFileName(relativePath) == null
-                && AssetCatalog.GetByFileName(relativePath.Replace(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)) == null)
-            {
-                EditorAssetCatalogService.AddAndSave(soundAsset);
-                addedToCatalog = true;
-            }
-
-            try
-            {
-                EditorAssetWriterService.SaveAsset(relativePath, soundAsset, EditorAssetSaveSource.SoundEditorPanel);
-            }
-            catch
-            {
-                // Leaving a catalogue entry pointing at a file that was never written would
-                // break every later load of the project.
-                if (addedToCatalog)
-                {
-                    EditorAssetCatalogService.Remove(soundAsset.Id);
-                    EditorAssetCatalogService.Save();
-                }
-
-                throw;
-            }
+            SaveNewAssetFile(fullPath, relativePath, soundAsset, EditorAssetSaveSource.SoundEditorPanel);
 
             return true;
         }
@@ -5444,6 +5425,46 @@ public partial class GameEditor : Game, IObservableUpdate
             Logs.WriteException(exception);
             errorMessage = exception.Message;
             return false;
+        }
+    }
+
+    /// <summary>
+    /// Writes the file of an asset that the Content Browser creates. The file is reserved first, so that the writer
+    /// (which overwrites) only fills a file this creation owns. When the write fails, the entry and the file are taken
+    /// back; the entry goes first, so that a file that cannot be deleted leaves nothing in AssetInfos.json.
+    /// </summary>
+    private static void SaveNewAssetFile(string fullPath, string relativePath, ObjectBase asset, EditorAssetSaveSource saveSource)
+    {
+        EditorRemoteAssetCreation.Reserve(fullPath);
+        bool addedToCatalog = false;
+        try
+        {
+            if (AssetCatalog.GetByFileName(relativePath) == null
+                && AssetCatalog.GetByFileName(relativePath.Replace(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)) == null)
+            {
+                EditorAssetCatalogService.AddAndSave(asset);
+                addedToCatalog = true;
+            }
+
+            EditorAssetWriterService.SaveAsset(relativePath, asset, saveSource);
+        }
+        catch
+        {
+            if (addedToCatalog && EditorAssetCatalogService.TryRemoveEntry(asset.Id, out _))
+            {
+                EditorAssetCatalogService.Save();
+            }
+
+            try
+            {
+                File.Delete(fullPath);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                Logs.WriteWarning($"'{relativePath}' could not be removed after the failed creation: {exception.Message}");
+            }
+
+            throw;
         }
     }
 
@@ -5483,13 +5504,16 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
+        // The panel rebuilt itself on the entry that the failed creation took back without an event.
+        _contentBrowserPanel?.Refresh();
+
         if (!string.IsNullOrWhiteSpace(errorMessage))
         {
             Logs.WriteWarning(errorMessage);
         }
     }
 
-    private static bool TryCreateAudioMixerAssetInFolder(
+    internal static bool TryCreateAudioMixerAssetInFolder(
         string folderPath,
         out string fullPath,
         out string relativePath,
@@ -5514,30 +5538,7 @@ public partial class GameEditor : Game, IObservableUpdate
             var mixerAsset = AudioMixerAsset.CreateDefault(assetName);
             mixerAsset.FileName = relativePath;
 
-            bool addedToCatalog = false;
-            if (AssetCatalog.GetByFileName(relativePath) == null
-                && AssetCatalog.GetByFileName(relativePath.Replace(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)) == null)
-            {
-                EditorAssetCatalogService.AddAndSave(mixerAsset);
-                addedToCatalog = true;
-            }
-
-            try
-            {
-                EditorAssetWriterService.SaveAsset(relativePath, mixerAsset, EditorAssetSaveSource.AudioMixerEditorPanel);
-            }
-            catch
-            {
-                // Leaving a catalogue entry pointing at a file that was never written would
-                // break every later load of the project.
-                if (addedToCatalog)
-                {
-                    EditorAssetCatalogService.Remove(mixerAsset.Id);
-                    EditorAssetCatalogService.Save();
-                }
-
-                throw;
-            }
+            SaveNewAssetFile(fullPath, relativePath, mixerAsset, EditorAssetSaveSource.AudioMixerEditorPanel);
 
             return true;
         }
@@ -5588,16 +5589,19 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
+        // The panel rebuilt itself on the entry that the failed creation took back without an event.
+        _contentBrowserPanel?.Refresh();
+
         if (!string.IsNullOrWhiteSpace(errorMessage))
         {
             Logs.WriteWarning(errorMessage);
         }
     }
 
-    private static bool TryCreateParticleAssetInFolder(string folderPath, out string fullPath, out string relativePath, out string errorMessage)
+    internal static bool TryCreateParticleAssetInFolder(string folderPath, out string fullPath, out string relativePath, out string errorMessage)
         => TryCreateParticleAssetInFolder(folderPath, ParticleEffectPresetKind.Default, out fullPath, out relativePath, out errorMessage);
 
-    private static bool TryCreateParticleAssetInFolder(
+    internal static bool TryCreateParticleAssetInFolder(
         string folderPath,
         ParticleEffectPresetKind presetKind,
         out string fullPath,
@@ -5621,28 +5625,7 @@ public partial class GameEditor : Game, IObservableUpdate
             string assetName = Path.GetFileNameWithoutExtension(fullPath);
             var particleAsset = CreateParticleEffectAsset(assetName, relativePath, presetKind);
 
-            bool addedToCatalog = false;
-            if (AssetCatalog.GetByFileName(relativePath) == null
-                && AssetCatalog.GetByFileName(relativePath.Replace(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)) == null)
-            {
-                EditorAssetCatalogService.AddAndSave(particleAsset);
-                addedToCatalog = true;
-            }
-
-            try
-            {
-                EditorAssetWriterService.SaveAsset(relativePath, particleAsset, EditorAssetSaveSource.ParticleEffectEditorPanel);
-            }
-            catch
-            {
-                if (addedToCatalog)
-                {
-                    EditorAssetCatalogService.Remove(particleAsset.Id);
-                    EditorAssetCatalogService.Save();
-                }
-
-                throw;
-            }
+            SaveNewAssetFile(fullPath, relativePath, particleAsset, EditorAssetSaveSource.ParticleEffectEditorPanel);
 
             return true;
         }
