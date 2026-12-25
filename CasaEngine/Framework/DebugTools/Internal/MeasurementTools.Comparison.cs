@@ -71,23 +71,44 @@ internal sealed partial class MeasurementTools
 
     private void StartPeriod(string side)
     {
-        SetOn(true);
         GiveUpPeriod("another period was started");
+        // Turning the measure on starts over, and may give A and B up.
+        SetOn(true);
         double seconds = PeriodSeconds;
         _running = new MeasurementPeriod((int)Math.Min(MaximumPeriodFrames, Math.Ceiling(seconds * 240)));
         _runningSide = side;
         _isPeriodStarted = false;
-        _givenUp = null;
         if (side == SideA)
         {
             _periodA = null;
             _periodB = null;
+            _givenUp = null;
         }
         else
         {
             _periodB = null;
+            // Without A, the message says why there is none.
+            if (_periodA != null)
+            {
+                _givenUp = null;
+            }
         }
 
+        _comparisonText.Forget();
+    }
+
+    // A period keeps its steps by their number in the recorder that measured it: another recorder numbers them as it meets
+    // them, so what an earlier one measured cannot be compared nor exported with it.
+    private void GiveUpMeasuredPeriods()
+    {
+        if (_periodA == null && _periodB == null)
+        {
+            return;
+        }
+
+        _periodA = null;
+        _periodB = null;
+        _givenUp = "A and B were given up: the measure was restarted.";
         _comparisonText.Forget();
     }
 

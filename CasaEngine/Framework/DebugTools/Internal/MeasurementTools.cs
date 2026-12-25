@@ -237,6 +237,7 @@ internal sealed partial class MeasurementTools
     private void Reset()
     {
         Recorder = new FrameRecorder(_timestamp, _ticksPerSecond);
+        GiveUpMeasuredPeriods();
         _nextHitch = _hitchCount = 0;
         _nextSample = _sampleCount = 0;
         _hasLastFrame = false;

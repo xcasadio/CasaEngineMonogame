@@ -80,6 +80,20 @@ public sealed class MeasurementComparisonTests : IDisposable
     }
 
     [Fact]
+    public void ARestartOfTheMeasure_GivesAAndBUp_SinceTheirStepsMayNotMatch()
+    {
+        Measure("perf.measure_a", 10);
+        Set("perf.measure", DebugToolValue.Toggle(false));
+        Set("perf.measure", DebugToolValue.Toggle(true));
+
+        Measure("perf.measure_b", 10);
+
+        string comparison = Read("perf.comparison");
+        Assert.Contains("A and B were given up: the measure was restarted.", comparison);
+        Assert.DoesNotContain("Frame:", comparison);
+    }
+
+    [Fact]
     public void AWorldChange_GivesThePeriodUp_AndItsReasonIsSaid()
     {
         Assert.True(Run("perf.measure_a").Succeeded);
