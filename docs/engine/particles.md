@@ -1,7 +1,7 @@
 # Particles
 
 > **Status:** Partial
-> **Verified against:** `bbb01da66`; format version 7 and the HDR colour keys against `ee5e82177`; the presets and the start gradients against `6f76fd28f`
+> **Verified against:** `bbb01da66`; format version 7 and the HDR colour keys against `ee5e82177`; the presets and the start gradients against `6f76fd28f`; the loading of an invalid effect against `76fc251fb` + this change
 > **Verification:** code, manual check missing
 > **Summary:** How to make a game play CPU billboard particle effects: the `.particle` asset (emitters, modules, curves, gradients, bursts, flipbook), the simulation space, `ParticleSystemComponent`, and the `.particle` file format with its versions. Several authored fields are stored but have no effect at runtime; they are listed under Limitations.
 > **Code:** `CasaEngine/Framework/Particles/` (`Authoring/`, `Runtime/`, `Rendering/`, `Serialization/`), `CasaEngine/Framework/Scene/Entities/Components/ParticleSystemComponent.cs`, `CasaEngine/Framework/Application/Components/ParticleRendererComponent.cs`, `CasaEngine/Framework/Assets/Loaders/ParticleEffectAssetLoader.cs`
@@ -200,7 +200,7 @@ Set `Looping` on the component before `SetParticleEffectAsset`: the component wr
 
 ## Limitations
 
-- **A `.particle` is loaded without validation (D2).** `ParticleEffectAsset.Load` does not call `Validate`; most missing keys take their default silently (some settings of the newer modules are checked and refused with their path), an asset with no emitter loads empty, `max_particles: 0` throws only when the entity enters the world, and an unknown enum name or a non-finite number throws without naming the key. See [the review](../audits/retrodoc-review-particles.md).
+- **A `.particle` with problems still loads.** The loader calls `Validate` and logs one warning with the file and the problems; most missing keys take their default silently (some settings of the newer modules are checked and refused with their path), and an unknown enum name or a non-finite number fails the loading without naming the key. An effect that cannot be built (for example `max_particles: 0`) is not shown: one error names the asset and the entity, and the world goes on loading.
 - **A texture that fails to load is not retried and not logged (D3).** `ParticleRendererComponent` draws the magenta and white fallback and remembers the failure for the life of the component. See [the review](../audits/retrodoc-review-particles.md).
 - **Version 1 files are read silently (D12).** See [Versions](#versions).
 - Component `Looping` overrides the emitter's `Looping` (D7).
@@ -221,7 +221,7 @@ Set `Looping` on the component before `SetParticleEffectAsset`: the component wr
 ## Common errors
 
 - Nothing is drawn: no emitter in the file, `PlayOnStart` false and no `Play` call, or the entity is disabled.
-- `ArgumentOutOfRangeException` "Emitter max particles must be greater than zero." when the entity enters the world: `max_particles` is 0 or negative (D2).
+- A `max_particles` of 0 or less in a `.particle` gives no effect and one error in the log. An effect given by code with `SetParticleEffectAsset` still throws `ArgumentOutOfRangeException` "Emitter max particles must be greater than zero.".
 - `InvalidOperationException` "IAssetLoader can't load <path>" when the entity enters the world: the loader returned `null` for the `.particle` file. The cause (malformed JSON, a version above 8 such as "Particle effect asset version N is newer than supported version 8.", an unknown enum name) is only in the log, with the file name. An unknown asset id gives "Asset not found with id" instead (D15).
 - Magenta and white quads: the texture id is empty or the texture failed to load (D3).
 - A non-looping burst emitter keeps looping: the component `Looping` (default true) overrode it (D7).

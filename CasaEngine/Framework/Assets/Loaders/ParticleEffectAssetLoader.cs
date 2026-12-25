@@ -16,6 +16,13 @@ public sealed class ParticleEffectAssetLoader : IAssetLoader
             var jsonDocument = JObject.Parse(File.ReadAllText(fileName));
             var asset = new ParticleEffectAsset();
             asset.Load(jsonDocument);
+
+            var problems = asset.Validate();
+            if (problems.Count > 0)
+            {
+                Logs.WriteWarning($"[ParticleEffectAssetLoader] The particle effect '{fileName}' has problems: {string.Join(" ", problems)}");
+            }
+
             return asset;
         }
         catch (Exception exception)

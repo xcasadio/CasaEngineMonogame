@@ -1,7 +1,7 @@
 # Particles architecture
 
 > **Status:** Implemented
-> **Verified against:** `bbb01da66`; format version 7 and the HDR colour keys against `ee5e82177`; the presets and the start gradients against `6f76fd28f`
+> **Verified against:** `bbb01da66`; format version 7 and the HDR colour keys against `ee5e82177`; the presets and the start gradients against `6f76fd28f`; the loading of an invalid effect against `76fc251fb` + this change
 > **Verification:** code, manual check missing
 > **Summary:** How a `.particle` asset becomes quads on screen: the authoring types, the per-emitter runtime pools, the packet extraction and sort, `ParticleRendererComponent`, the serialization and its version handling, who owns what, and the defects of the review that sit in these paths.
 > **Code:** `CasaEngine/Framework/Particles/` (`Authoring/`, `Runtime/`, `Rendering/`, `Serialization/`), `CasaEngine/Framework/Scene/Entities/Components/ParticleSystemComponent.cs`, `CasaEngine/Framework/Application/Components/ParticleRendererComponent.cs`, `CasaEngine/Framework/Assets/Loaders/ParticleEffectAssetLoader.cs`, `CasaEngine/Framework/Rendering/DefaultViewPipeline.cs`
@@ -151,8 +151,8 @@ The component keys are written by `EditorEntityJsonSerializer.SaveParticleSystem
 ## Errors
 
 - Loader: logs with the file name and returns null (the only particle read path that logs, X1). For the component the failure is not a null asset: `AssetContentManager.LoadNew` throws, and nothing in `LoadParticleEffectAsset` or `InitializeWithWorld` catches it (D15). The refused-version message is only in the log.
-- `ParticleEffectAsset.Validate()` returns a list of messages but `Load` does not call it. Outside tests the only caller found by the review is the thumbnail renderer, which drops the list (D2, D5).
-- Runtime: `ParticleEmitterRuntime` throws `ArgumentOutOfRangeException` for `MaxParticles <= 0` with no asset name, from `RebuildRuntime` when the entity is initialized (D2). An invalid collision or sub-emitter route throws `ArgumentException`, and `PrepareRendering` rethrows what preparing a mesh model throws. `SimulationSpeed` and `EmissionScale` throw on non-finite or negative values at the component, the instance and the emitter (X4).
+- `ParticleEffectAssetLoader` calls `ParticleEffectAsset.Validate()` and logs the problems once with the file; `Load` itself does not. The thumbnail renderer also calls it and drops the list (D5).
+- Runtime: `ParticleEmitterRuntime` throws `ArgumentOutOfRangeException` for `MaxParticles <= 0`; for an asset loaded by id, `ParticleSystemComponent.LoadParticleEffectAsset` catches a failure of `RebuildRuntime`, logs one error with the asset id and the entity, drops the runtime and gives back its hold. An invalid collision or sub-emitter route throws `ArgumentException`, and `PrepareRendering` rethrows what preparing a mesh model throws. `SimulationSpeed` and `EmissionScale` throw on non-finite or negative values at the component, the instance and the emitter (X4).
 - A null runtime (no asset) is tolerated: update, draw and play are no-ops.
 - Rendering: texture failures are swallowed (D3).
 - Extraction throws `InvalidOperationException` for a mesh emitter with living particles whose model was not prepared. Otherwise, nothing was seen thrown or logged per frame in the paths read.

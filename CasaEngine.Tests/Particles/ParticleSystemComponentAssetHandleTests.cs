@@ -4,6 +4,7 @@ using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Tests.Serialization;
 using Xunit;
 using Component = CasaEngine.Framework.Scene.Entities.Components.ParticleSystemComponent;
 using World = CasaEngine.Framework.Scene.World.World;
@@ -22,11 +23,12 @@ public class ParticleSystemComponentAssetHandleTests
     private sealed class ParticleEffectAssetLoader : IAssetLoader
     {
         public int Loads;
+        public Func<ParticleEffectAsset> Make = () => new ParticleEffectAsset();
 
         public object LoadAsset(string fileName, AssetContentManager assetContentManager)
         {
             Loads++;
-            return new ParticleEffectAsset();
+            return Make();
         }
 
         public bool IsFileSupported(string fileName) => true;
@@ -87,6 +89,36 @@ public class ParticleSystemComponentAssetHandleTests
         component.Detach();
 
         Assert.Equal(1, manager.CollectUnreferenced());
+    }
+
+    private static ParticleEffectAsset WithoutRoomForAParticle()
+    {
+        var asset = new ParticleEffectAsset();
+        asset.Emitters.Add(new ParticleEmitterDefinition { MaxParticles = 0 });
+        return asset;
+    }
+
+    [Fact]
+    public void AnEffectThatCannotBeBuilt_DoesNotStopTheWorld_AndItsHoldIsGivenBack()
+    {
+        var manager = NewManager(out var loader);
+        loader.Make = WithoutRoomForAParticle;
+        var warnings = WarningCapture.Start();
+
+        var component = CreateAttachedComponent(manager, ParticleEffectId, out _);
+
+        Assert.Null(component.RuntimeInstance);
+        Assert.Null(component.ParticleEffectAsset);
+        Assert.Single(warnings.ErrorsContaining(ParticleEffectId.ToString()));
+        Assert.Equal(1, manager.CollectUnreferenced());
+    }
+
+    [Fact]
+    public void AnEffectGivenByCodeThatCannotBeBuilt_StillThrows()
+    {
+        var component = new Component();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => component.SetParticleEffectAsset(WithoutRoomForAParticle()));
     }
 
     [Fact]
