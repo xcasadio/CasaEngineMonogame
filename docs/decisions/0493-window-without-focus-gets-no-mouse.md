@@ -17,12 +17,15 @@ The engine runs on MonoGame DesktopGL 3.8.5.1. There `Mouse.GetState(window)` ca
 - the first read with the focus back only places the pointer; the buttons are reported from the next read on, so the click that gives the focus still acts, with no pointer movement on the frame of the press;
 - what was turned on the wheels meanwhile is never delivered.
 
+One exception: files dropped from another program arrive while the window has no focus, and the Content Browser takes the element under the pointer as their folder. When a drop is queued, the next read gives the real pointer position, buttons still up and wheels still, so the hovered element is computed there in the frame that reads the files. The pointer then stays at the drop position.
+
 A drag that leaves the window keeps the focus and is not concerned. Injected snapshots (editor automation) and the remote control do not go through this read.
 
 ## Consequences
 
 - The editor and games behave the same; a game that wants the mouse in the background would need a source of its own.
 - Hovering or turning the wheel over the visible part of an unfocused editor does nothing until it is clicked.
+- While files are dragged over an unfocused editor nothing is highlighted; the folder is the one under the pointer at the drop.
 - A button held when the focus is lost is seen as released at the same place, so a press on a UI button completes as a click and a gizmo drag is kept.
 - A source built without a focus test, `Win32WindowInputSource` (no instance in the repository) and MGUI's `MonoGameRawInputSource` (used when no source is given) are unchanged.
 - The source expects one read per frame, which `FrameCachedWindowInputSource` gives.

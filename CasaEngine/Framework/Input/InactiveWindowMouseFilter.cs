@@ -11,6 +11,8 @@ namespace CasaEngine.Framework.Input;
 /// While the window is inactive the pointer stays where it was, every button is up and the wheels do not turn: a gesture in
 /// progress ends there. The first read with the focus back only places the pointer, buttons still up, so the click that gave
 /// the focus is seen on the next read, with no movement on the frame of the press. Expects one read per frame.
+/// Files dropped from another program arrive without the focus, and their target is what lies under the pointer:
+/// <see cref="RevealPointerOnNextRead"/> moves the pointer there, buttons up and wheels still.
 /// </remarks>
 internal sealed class InactiveWindowMouseFilter
 {
@@ -19,13 +21,22 @@ internal sealed class InactiveWindowMouseFilter
     private bool _wasActive;
     private int _ignoredWheel;
     private int _ignoredHorizontalWheel;
+    private bool _revealPointer;
+
+    /// <summary>The next read of an inactive window places the pointer where it is, once.</summary>
+    public void RevealPointerOnNextRead() => _revealPointer = true;
 
     public MouseState Apply(in MouseState state, bool isWindowActive)
     {
+        bool revealPointer = _revealPointer;
+        _revealPointer = false;
+
         if (!isWindowActive)
         {
             _wasActive = false;
-            _reported = ReleaseButtons(_reported.X, _reported.Y);
+            _reported = revealPointer
+                ? ReleaseButtons(state.X, state.Y)
+                : ReleaseButtons(_reported.X, _reported.Y);
             return _reported;
         }
 

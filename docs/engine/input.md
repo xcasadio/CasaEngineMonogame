@@ -202,7 +202,7 @@ No editor guide was written for the input system; nothing was opened in the edit
 
 ## Constraints
 
-- The mouse belongs to the focused window (ADR-0493). While the game or the editor has no focus, the pointer stays where it was, no button is down and the wheel does not turn, even over the visible part of the window; a button held when the focus goes reads as released. The click that gives the focus back still acts, one frame later, and `MouseManager` reports the jump of the pointer on the frame before it.
+- The mouse belongs to the focused window (ADR-0493). While the game or the editor has no focus, the pointer stays where it was, no button is down and the wheel does not turn, even over the visible part of the window; a button held when the focus goes reads as released. Files dropped from another program are the one exception: the pointer is given where the drop happened, with no button. The click that gives the focus back still acts, one frame later, and `MouseManager` reports the jump of the pointer on the frame before it.
 - Read gameplay input through `PlayerInput`. Reading `InputComponent.KeyboardManager` and the other managers directly skips the three gates of the facade (input enabled, routed view, UI capture).
 - Action names are matched exactly (ordinal) and the first mapping with the name wins. Keep names unique: `AddInputMapping` does not check.
 - Keyboard bindings of a mapping are key positions on a US QWERTY keyboard (ADR-0096). `PlayerInput.IsKeyPressed`, `IsKeyJustPressed` and `IsKeyReleased` read the key by letter and do not translate it, as the ADR states. The layout is read once, the first time a key is looked up; a layout changed while the game runs is not followed.
