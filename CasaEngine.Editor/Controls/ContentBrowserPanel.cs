@@ -1201,10 +1201,21 @@ public class ContentBrowserPanel
             return;
         }
 
+        ImportFiles(dialog.FileNames, _currentFolder.FullPath);
+    }
+
+    // « Import File... » and the drop: a model that is already there is asked about first.
+    private void ImportFiles(string[] paths, string folderPath)
+        => ModelImportConflicts.Import(paths, folderPath, ReimportHost, _messageBoxes,
+            files => ImportNow(files, folderPath),
+            (target, path) => Reimport(target, path, confirmed: false));
+
+    private void ImportNow(string[] paths, string folderPath)
+    {
         var undoViewState = CaptureViewState();
-        if (_fileOperationService.TryImportOperation(dialog.FileNames, _currentFolder.FullPath, out var operation))
+        if (_fileOperationService.TryImportOperation(paths, folderPath, out var operation))
         {
-            var executeViewState = CreateViewState(_currentFolder.FullPath, operation.SelectionAfterExecute);
+            var executeViewState = CreateViewState(folderPath, operation.SelectionAfterExecute);
             ExecuteHistoryOperation("Import", operation, executeViewState, undoViewState);
         }
     }
@@ -1410,12 +1421,7 @@ public class ContentBrowserPanel
             paths[index] = externalPaths[index];
         }
 
-        var undoViewState = CaptureViewState();
-        if (_fileOperationService.TryImportOperation(paths, targetFolder.FullPath, out var operation))
-        {
-            var executeViewState = CreateViewState(targetFolder.FullPath, operation.SelectionAfterExecute);
-            ExecuteHistoryOperation("Import", operation, executeViewState, undoViewState);
-        }
+        ImportFiles(paths, targetFolder.FullPath);
     }
 
     private void RegisterExternalDropTarget(ContentItem item, MGElement element)
