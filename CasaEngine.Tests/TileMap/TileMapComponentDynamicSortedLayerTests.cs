@@ -301,12 +301,6 @@ public class TileMapComponentDynamicSortedLayerTests
         return textureCoordinate.X;
     }
 
-    /// <summary>
-    /// A 2x2 tile map with a single layer, loaded from real JSON custom properties through
-    /// <see cref="TileMapData.Load"/> and <see cref="TileMapData.CreateWorldWorkingCopy"/>, exactly like
-    /// the production loader hands the component. A real <see cref="SpriteRendererComponent"/> is wired
-    /// so the keyed submissions the new draw path makes can be inspected.
-    /// </summary>
     [Fact]
     public void DynamicSortLayer_WithAnAutoTile_DrawsTheOtherTiles_AndWarnsOnce()
     {
@@ -336,6 +330,12 @@ public class TileMapComponentDynamicSortedLayerTests
         Assert.Single(logger.Warnings, w => w.Contains("auto tile", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// A 2x2 tile map with a single layer, loaded from real JSON custom properties through
+    /// <see cref="TileMapData.Load"/> and <see cref="TileMapData.CreateWorldWorkingCopy"/>, exactly like
+    /// the production loader hands the component. A real <see cref="SpriteRendererComponent"/> is wired
+    /// so the keyed submissions the new draw path makes can be inspected.
+    /// </summary>
     private static (TileMapComponent Component, World World, List<RecordingTile> Tiles, SpriteRendererComponent SpriteRendererComponent) CreateComponent(
         float translationZ,
         JObject customProperties,

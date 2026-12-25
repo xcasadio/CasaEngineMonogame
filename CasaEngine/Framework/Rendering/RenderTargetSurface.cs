@@ -106,14 +106,15 @@ public sealed class RenderTargetSurface : IRenderSurface, IDisposable
     }
 
     /// <summary>
-    /// Ensures the RenderTarget matches the requested size.
-    /// If a pending resize is queued (via <see cref="RequestResize"/>) it is applied now.
-    /// Recreates the texture only if dimensions actually changed.
+    /// Gives the target the size passed, which becomes the requested size, even when it was already the requested size and a
+    /// view with a resolution scale had left the target smaller or larger. Recreates the texture only if dimensions
+    /// actually change.
     /// </summary>
     public void EnsureSize(int width, int height)
     {
         // Merge an explicit call with any pending debounced resize
         RequestResize(width, height);
+        SetPendingSize(_requestedWidth, _requestedHeight);
         ApplyPendingResize();
     }
 

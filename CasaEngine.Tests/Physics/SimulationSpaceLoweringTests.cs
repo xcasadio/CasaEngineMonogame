@@ -18,6 +18,7 @@ namespace CasaEngine.Tests.Physics;
 /// Covers the lowering of the 2d authoring shapes by the simulation space policy and the pose that
 /// moved from the shapes to their <see cref="Collision2d"/> attachment.
 /// </summary>
+[Collection(ProjectEnvironmentCollection.Name)]
 public class SimulationSpaceLoweringTests
 {
     [Fact]
@@ -234,17 +235,25 @@ public class SimulationSpaceLoweringTests
         var collision2d = new Collision2d { ProfileName = "NoSuchProfile_S15D27", Shape = new ShapeRectangle(1f, 1f) };
         var logger = new WarningLogger("NoSuchProfile_S15D27");
         Logs.AddLogger(logger);
+        PhysicsBody created;
+        try
+        {
+            created = SpriteCollisionHelper.CreateCollisionBody(
+                collision2d, Vector3.One, Matrix.Identity, physicsWorldContext, component);
+        }
+        finally
+        {
+            Logs.Close();
+        }
 
-        using var body = SpriteCollisionHelper.CreateCollisionBody(
-            collision2d, Vector3.One, Matrix.Identity, physicsWorldContext, component);
-
+        using var body = created;
         Assert.Equal(
             GameSettings.PhysicsEngineSettings.CollisionProfiles.GetResolved(CollisionProfileIds.Trigger).GroupBit,
             body.CollisionProfile.GroupBit);
         Assert.Single(logger.Warnings);
     }
 
-    /// <summary>Keeps the warnings that name one thing: the logger stays registered for the whole test run.</summary>
+    /// <summary>Keeps the warnings that name one thing: the logger sees every warning written while it listens.</summary>
     private sealed class WarningLogger : ILogger
     {
         private readonly string _about;

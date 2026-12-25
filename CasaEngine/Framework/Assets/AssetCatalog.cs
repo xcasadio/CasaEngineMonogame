@@ -241,7 +241,8 @@ public static class AssetCatalog
 
     /// <summary>
     /// Takes <paramref name="assetInfo"/> off <paramref name="name"/>, which it no longer has or no longer is in the catalog
-    /// to have. Several assets may carry a name: when the name pointed to this one, the homonym with the lowest id takes it.
+    /// to have. Several assets may carry a name: when the name pointed to this one, the homonym listed last takes it, the one a
+    /// reload of the saved catalog would give it to (a save writes <see cref="AssetInfos"/> in order, a load keeps the last).
     /// </summary>
     private static void ReleaseName(AssetInfo assetInfo, string name)
     {
@@ -255,9 +256,7 @@ public static class AssetCatalog
         AssetInfo heir = null;
         foreach (var other in _assetInfos.Values)
         {
-            if (!ReferenceEquals(other, assetInfo)
-                && string.Equals(other.Name, name, StringComparison.Ordinal)
-                && (heir == null || other.Id.CompareTo(heir.Id) < 0))
+            if (!ReferenceEquals(other, assetInfo) && string.Equals(other.Name, name, StringComparison.Ordinal))
             {
                 heir = other;
             }

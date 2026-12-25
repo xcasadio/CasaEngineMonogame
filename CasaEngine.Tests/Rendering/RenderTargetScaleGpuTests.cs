@@ -82,6 +82,20 @@ public class RenderTargetScaleGpuTests
     }
 
     [GpuFact]
+    public void EnsureSize_WithTheRequestedSize_GivesItBackAfterAScaledViewLeft()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var surface = new RenderTargetSurface(GpuDeviceHost.Instance.GraphicsDevice, 800, 600);
+            RenderPipeline.ApplyResolutionScale(View(surface, 0.5f));
+
+            surface.EnsureSize(800, 600);
+
+            Assert.Equal(new Point(800, 600), Size(surface));
+        });
+    }
+
+    [GpuFact]
     public void ANewRequestedSize_IsTheNewBaseOfTheScale_AndAScaleBackToOne_RestoresIt()
     {
         GpuDeviceHost.Instance.Invoke(() =>

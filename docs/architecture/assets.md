@@ -65,7 +65,7 @@ flowchart LR
 
 Defects of [the review](../audits/retrodoc-review-assets.md) in this table:
 
-- **D2.** `AssetCatalog` keeps the name index with `_assetInfosByName[name] = info`, so a duplicate name overwrites; removal and renaming release the key only when it points to that asset, and the homonym with the lowest id then takes it (`ReleaseName`). Sample catalogs have duplicates (`Projects/SampleProject/AssetInfos.json`: six). `EditorAssetCatalogService.Add` does not check that a name is free. The file name index is written the same way, and removing an entry removes the key of another entry of the same file name (**D20**; `GetByFileName` serves the world load, the font pages and the editor import).
+- **D2.** `AssetCatalog` keeps the name index with `_assetInfosByName[name] = info`, so a duplicate name overwrites; removal and renaming release the key only when it points to that asset, and the homonym listed last then takes it, as a reload of the saved catalog would (`ReleaseName`). Sample catalogs have duplicates (`Projects/SampleProject/AssetInfos.json`: six). `EditorAssetCatalogService.Add` does not check that a name is free. The file name index is written the same way, and removing an entry removes the key of another entry of the same file name (**D20**; `GetByFileName` serves the world load, the font pages and the editor import).
 - **D4.** `ElementFactory.BuildTypeCache` groups all the types of all loaded non-collectible assemblies by short name and keeps the first of each group; it does not catch `ReflectionTypeLoadException`, while `BuildDerivedTypes` does (`GetLoadableTypes`).
 - **D12.** `CursorLoader` is internal, not registered, and always returns `null`.
 

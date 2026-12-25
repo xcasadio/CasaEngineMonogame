@@ -37,6 +37,44 @@ public class AssetCatalogTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RemoveInternal_OfAHomonym_GivesTheNameToTheAssetAReloadWouldGiveItTo(bool reversedIds)
+    {
+        try
+        {
+            AssetCatalog.ClearInternal();
+            Guid[] ids = [FirstHomonym, SecondHomonym, Guid.Parse("30000000-0000-0000-0000-000000000000")];
+            if (reversedIds)
+            {
+                Array.Reverse(ids);
+            }
+
+            for (int i = 0; i < ids.Length; i++)
+            {
+                AssetCatalog.AddInternal(ids[i], "Rock", $"{i}\\rock.texture");
+            }
+
+            AssetCatalog.RemoveInternal(ids[2], out _);
+            Guid holder = AssetCatalog.Get("Rock").Id;
+
+            // A save writes the entries in the order the catalog lists them, and a load gives a name to the last one read.
+            var saved = AssetCatalog.AssetInfos.Select(info => (info.Id, info.Name, info.FileName)).ToArray();
+            AssetCatalog.ClearInternal();
+            foreach (var (id, name, fileName) in saved)
+            {
+                AssetCatalog.AddInternal(id, name, fileName);
+            }
+
+            Assert.Equal(AssetCatalog.Get("Rock").Id, holder);
+        }
+        finally
+        {
+            AssetCatalog.ClearInternal();
+        }
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void RenameInternal_OfAHomonym_KeepsTheOtherFoundByTheOldName(bool renameTheSecond)
