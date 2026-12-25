@@ -256,6 +256,7 @@ internal void SetSuspended(bool suspended, string preservedBusName);
 - Les fondus de voix et de bus n'avancent pas. Un fondu confié au mélangeur est figé par `FreezeVoiceVolume`, déjà utilisé par `CancelFade` (`AudioService.cs:1587-1600`), puis redemandé à la reprise pour sa durée restante.
 - Le bus `Editor` garde le temps réel. Dans un jeu seul, aucun bus n'est préservé.
 - Une avance laisse le son suspendu : un pas de 1/60 s donnerait un claquement.
+- Ajouté à la tâche 2.3 : le SPU n'est pas une voix, il est figé entier par une commande interne du mélangeur ; `IsPlaying`, les groupes d'exclusion et `PauseAllExceptBus` tiennent pour jouée une voix que la seule suspension rend muette, pour que le jeu ne voie pas l'outil.
 
 ### D7. Menu en jeu et panneau : un seul contenu
 
