@@ -1,3 +1,4 @@
+using CasaEngine.Framework.DebugTools;
 using System.Diagnostics;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Application.Components;
@@ -539,6 +540,10 @@ public sealed class RenderPipeline : IDisposable
             //
             // For RenderTarget surfaces a full Clear(Target) is safe (they are
             // independent textures, not shared with other views).
+            // Reset per-view counters before the clear and the renderer flushes add to them.
+            view.RenderStats.Reset();
+
+            FrameProfiler.Begin("clear");
             long clearStartTimestamp = Stopwatch.GetTimestamp();
 
             if (useHdr)
@@ -585,6 +590,7 @@ public sealed class RenderPipeline : IDisposable
             }
 
             view.RenderStats.ClearCpuMilliseconds = GetElapsedMilliseconds(clearStartTimestamp);
+            FrameProfiler.End();
 
             // 4. Build the camera frame for this view
             var frame = RenderFrameFactory.From(view.Camera, view.Surface.ViewportRect, in resolvedEnvironment, view.Lighting, shadowSettings) with
@@ -597,9 +603,6 @@ public sealed class RenderPipeline : IDisposable
             {
                 frame = viewpoint.ApplyTo(in frame);
             }
-
-            // Reset per-view counters before renderer flushes aggregate into them.
-            view.RenderStats.Reset();
 
             long viewStartTimestamp = Stopwatch.GetTimestamp();
 
@@ -705,6 +708,12 @@ public sealed class RenderPipeline : IDisposable
 
             // 8. Optional presenter (blit RT → backbuffer, expose texture to UI, etc.)
             long presenterStartTimestamp = Stopwatch.GetTimestamp();
+            bool isPresented = feedbackOnWindow || view.Presenter != null;
+            if (isPresented)
+            {
+                FrameProfiler.Begin("present");
+            }
+
             if (feedbackOnWindow)
             {
                 PresentWithWindowFeedback(view, screenFeedback, (VirtualResolutionPresenter)view.Presenter, initialRenderTarget);
@@ -712,6 +721,11 @@ public sealed class RenderPipeline : IDisposable
             else
             {
                 view.Presenter?.Present(_graphicsDevice, view);
+            }
+
+            if (isPresented)
+            {
+                FrameProfiler.End();
             }
 
             view.RenderStats.PresenterCpuMilliseconds += GetElapsedMilliseconds(presenterStartTimestamp);
@@ -1216,12 +1230,16 @@ public sealed class RenderPipeline : IDisposable
             // the HDR target yet and is never darkened.
             if (sceneDepthActive)
             {
+                FrameProfiler.Begin("ssao");
                 ApplySsao(hdrTarget, in frame, viewRectangle, view.RenderStats);
+                FrameProfiler.End();
             }
 
             if (frame.Environment.BloomEnabled)
             {
+                FrameProfiler.Begin("bloom");
                 ApplyBloom(hdrTarget, in frame);
+                FrameProfiler.End();
             }
 
             // FXAA (ADR-0114) filters the scene only when the interface is composed afterwards, so the interface is never
@@ -1234,11 +1252,15 @@ public sealed class RenderPipeline : IDisposable
                 {
                     _graphicsDevice.SetRenderTarget(displayTarget);
                     _graphicsDevice.Viewport = new Viewport(0, 0, viewRectangle.Width, viewRectangle.Height);
+                    FrameProfiler.Begin("tonemap");
                     DrawTonemap(hdrTarget, viewRectangle.Width, viewRectangle.Height, frame.Environment.Tonemapper, frame.Environment.Exposure,
                         frame.Environment.Brightness, frame.Environment.Contrast, frame.Environment.ColorOffset);
+                    FrameProfiler.End();
 
                     BindHdrDestination(view, colorPlan.Destination, in capturePlan, initialRenderTarget, viewRectangle);
+                    FrameProfiler.Begin("fxaa");
                     _fxaaRenderer.Draw(_fxaaShader, displayTarget, viewRectangle.Width, viewRectangle.Height);
+                    FrameProfiler.End();
                     view.RenderStats.FxaaPasses++;
                 }
                 finally
@@ -1249,8 +1271,10 @@ public sealed class RenderPipeline : IDisposable
             else
             {
                 BindHdrDestination(view, colorPlan.Destination, in capturePlan, initialRenderTarget, viewRectangle);
+                FrameProfiler.Begin("tonemap");
                 DrawTonemap(hdrTarget, viewRectangle.Width, viewRectangle.Height, frame.Environment.Tonemapper, frame.Environment.Exposure,
                     frame.Environment.Brightness, frame.Environment.Contrast, frame.Environment.ColorOffset);
+                FrameProfiler.End();
             }
 
             if (composeInterfaceAfter)
@@ -1261,8 +1285,10 @@ public sealed class RenderPipeline : IDisposable
 
                 // Display colours, no scene depth: the screen-space layers know it from the frame (ADR-0391).
                 var composeFrame = frame with { ComposedAfterTonemap = true };
+                FrameProfiler.Begin("ui");
                 (view.UICompositionService ?? DefaultUICompositionService.Instance)
                     .Compose(_graphicsDevice, view, in composeFrame);
+                FrameProfiler.End();
 
                 view.RenderStats.UiComposeCpuMilliseconds += GetElapsedMilliseconds(uiComposeStartTimestamp);
             }

@@ -183,8 +183,9 @@ public class SsaoShaderCoverageTests
         Assert.True(activation >= 0);
         Assert.True(activation < condition);
         Assert.True(condition >= 0);
+        // Nothing but the measured step stands between the test and the call.
         Assert.True(call > condition);
-        Assert.True(call < condition + 80, "the call is the body of the test of the active pre-pass");
+        Assert.Matches(@"^if \(sceneDepthActive\)\s*\{\s*(FrameProfiler\.Begin\(""ssao""\);\s*)?ApplySsao\(", body[condition..]);
         Assert.Contains("composeInterfaceAfter", body[activation..(activation + 120)], StringComparison.Ordinal);
     }
 

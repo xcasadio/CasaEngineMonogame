@@ -1,3 +1,4 @@
+using CasaEngine.Framework.DebugTools;
 using CasaEngine.Framework.Rendering.Draw;
 using CasaEngine.Framework.Rendering.Shaders;
 using Microsoft.Xna.Framework.Graphics;
@@ -125,13 +126,20 @@ public sealed class ForwardRenderPipeline : IRenderPipeline3D
                 continue;
             }
 
+            bool isShadowPass = pass.Type == RenderPassType.ShadowPass;
+            if (isShadowPass)
+            {
+                FrameProfiler.Begin("shadows");
+            }
+
             pass.Execute(context, items, stateCache, shaderCache, shaderSelector);
 
             // After the shadow pass, let other renderers (e.g. skinned meshes) inject
             // their shadow casters into the atlas before the opaque pass samples it.
-            if (pass.Type == RenderPassType.ShadowPass)
+            if (isShadowPass)
             {
                 PostShadowPassCallback?.Invoke(context);
+                FrameProfiler.End();
             }
         }
     }

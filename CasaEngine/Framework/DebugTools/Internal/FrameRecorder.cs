@@ -83,6 +83,18 @@ internal sealed class FrameRecorder
     /// <param name="step">Index of the step, below <see cref="StepCount"/>.</param>
     public FrameStepSample GetStep(int age, int step) => _history[Slot(age) * MaxSteps + CheckStep(step)];
 
+    public bool IsInFrame => _isInFrame;
+
+    /// <summary>A step was opened and not closed.</summary>
+    public bool HasOpenStep => _depth > 0 || _skipped > 0;
+
+    /// <summary>Drops the frame being recorded, if any, without counting it.</summary>
+    public void Abandon()
+    {
+        _isInFrame = false;
+        FrameProfiler.Detach(this);
+    }
+
     public void BeginFrame()
     {
         Array.Clear(_current);

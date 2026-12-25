@@ -1,3 +1,4 @@
+using CasaEngine.Framework.DebugTools;
 using System.Diagnostics;
 using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Rendering.Draw;
@@ -37,8 +38,10 @@ public sealed class DefaultViewPipeline : IViewRenderPipeline, IScenePhaseViewPi
         //    render target and viewport are still active.
         long uiComposeStartTimestamp = Stopwatch.GetTimestamp();
 
+        FrameProfiler.Begin("ui");
         (view.UICompositionService ?? DefaultUICompositionService.Instance)
             .Compose(graphicsDevice, view, in frame);
+        FrameProfiler.End();
 
         view.RenderStats.UiComposeCpuMilliseconds += GetElapsedMilliseconds(uiComposeStartTimestamp);
     }
@@ -68,6 +71,7 @@ public sealed class DefaultViewPipeline : IViewRenderPipeline, IScenePhaseViewPi
         long worldDrawStartTimestamp = Stopwatch.GetTimestamp();
 
         // 1. Enqueue world geometry into renderer queues.
+        FrameProfiler.Begin("world");
         try
         {
             view.World.Draw(in frame);
@@ -81,11 +85,14 @@ public sealed class DefaultViewPipeline : IViewRenderPipeline, IScenePhaseViewPi
         view.World.RuntimeSystems.CameraOccluders.AddLastViewStats(view.RenderStats);
 
         view.RenderStats.WorldDrawCpuMilliseconds += GetElapsedMilliseconds(worldDrawStartTimestamp);
+        FrameProfiler.End();
 
         // 2. Flush each renderer for this view's camera frame.
         long rendererFlushStartTimestamp = Stopwatch.GetTimestamp();
 
+        FrameProfiler.Begin("scene");
         FlushRenderers(graphicsDevice, view, in frame, renderers, skipPostTonemapRenderers);
+        FrameProfiler.End();
 
         view.RenderStats.RendererFlushCpuMilliseconds += GetElapsedMilliseconds(rendererFlushStartTimestamp);
     }

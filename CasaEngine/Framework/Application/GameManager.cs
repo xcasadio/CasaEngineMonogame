@@ -4,6 +4,7 @@ using CasaEngine.Core.Time;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Configuration.Project;
+using CasaEngine.Framework.DebugTools;
 using CasaEngine.Framework.Gameplay;
 using CasaEngine.Framework.UI;
 using CasaEngine.Framework.Input;
@@ -435,7 +436,9 @@ public class GameManager
             return;
         }
 
+        FrameProfiler.Begin("world");
         CurrentWorld?.Update(frameTime);
+        FrameProfiler.End();
 
         // ADR-0260: after the whole update, so that a cascade of disables (a parent entity, a script that switches several
         // cameras) is over and the views only see the final state, and before the draw of the same frame.

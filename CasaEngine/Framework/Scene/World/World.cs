@@ -2,6 +2,7 @@
 using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.AI.Messaging;
+using CasaEngine.Framework.DebugTools;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Application;
@@ -1423,7 +1424,12 @@ public sealed class World : ObjectBase
         MessageBus.DispatchDueMessages(ScaledTime);
         SpatialServices.SteeringIndex.PrepareForWorldUpdate();
         SpatialServices.NeighborhoodService.PrepareForWorldUpdate();
+        FrameProfiler.Begin("systems");
         RuntimeSystems.Update(frameTime);
+        FrameProfiler.End();
+
+        // One step for all the entities, their scripts and animations included: never one step per object.
+        FrameProfiler.Begin("entities");
 
         // An entity can enter during this loop (a script that plays a visual effect enters the entities of its elements at once,
         // AddRuntimeEntityImmediate): the loop walks the entities that were there when it began, the new ones are updated
@@ -1480,6 +1486,7 @@ public sealed class World : ObjectBase
 
         SpatialServices.WorldIndex.ApplyPendingMoves();
         PolicyDiagnostics = diagnosticsBuilder.Build();
+        FrameProfiler.End();
 
         // ADR-0355 P7: the camera shots are posed after every entity of this update.
         RuntimeSystems.PoseCameraShots(frameTime);
@@ -1491,7 +1498,12 @@ public sealed class World : ObjectBase
 
         if (ExecutionPolicy?.UpdateGameplayScripts ?? false)
         {
-            GameplayProxy?.Update(elapsedTime);
+            if (GameplayProxy != null)
+            {
+                FrameProfiler.Begin("world_script");
+                GameplayProxy.Update(elapsedTime);
+                FrameProfiler.End();
+            }
         }
     }
 

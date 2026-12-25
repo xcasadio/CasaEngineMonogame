@@ -1,4 +1,5 @@
 using CasaEngine.Engine.Physics;
+using CasaEngine.Framework.DebugTools;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Application.Components.Physics;
@@ -75,6 +76,7 @@ public class PhysicsSystemComponent : GameComponent
         // scale other than 1 keeps the accumulator (ADR-0486).
         bool isSingleStep = timeScale == 1f && _casaEngineGame?.SimulationClock.IsStepFrame == true;
 
+        FrameProfiler.Begin("physics");
         _worldsToUpdate.Clear();
 
         if (_casaEngineGame != null)
@@ -113,6 +115,8 @@ public class PhysicsSystemComponent : GameComponent
                 context.Update(elapsedTime);
             }
         }
+
+        FrameProfiler.End();
     }
 
     private void AddWorldToUpdate(Scene.World.World world)

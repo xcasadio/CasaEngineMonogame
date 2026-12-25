@@ -205,7 +205,7 @@ Two views of one world. The overlay of the left view reads `Draws: 9`, `O: 6`, `
 - If the shadow map cannot be created (no format works), a warning gives the size, the image is drawn without shadows, and that size is not tried again; an oversized `Resolution` leads there.
 - Shadow casters outside the camera frustum: when the shadows of the view are active and a directional light casts them, `World.Draw` queries the spatial index a second time with the volume of the shadow map and draws what the camera missed into the shadow map only (static and skinned meshes; ADR-0429). The limits: an entity is found by the box of its root, so a child entity far from its parent can be missed by both queries, as for the camera; and a component that submits a mesh from its own `Draw` casts no shadow from outside the frustum, only the mesh components do.
 - The `Resolution`, bias and colour values of `shadows` and `color_pipeline` are corrected silently when out of range (a negative bias becomes 0, a negative exposure becomes 0); a mode or projection name that does not exist makes the loading throw, with no key name in the message. See D6.
-- The CPU clear time of a view is always 0 in its `RenderStats` (`ClearCpuMilliseconds`, `TotalCpuMilliseconds` of the frame are overwritten). See D7. `DrawCalls` counts one per drawn item, not one per shader pass.
+- `TotalCpuMilliseconds` of a view is added to and then overwritten in its `RenderStats`. See D7. `DrawCalls` counts one per drawn item, not one per shader pass.
 - Instanced drawing exists in the code but nothing produces an instanced item: no mesh takes this path. See D8.
 - `ForwardRenderPipeline.Initialize` is empty and never called; the interface `IRenderPipeline3D` has one implementation and is not used as a type; the pass types `DepthPrePass` and `OverlayPass` have no pass. The documentation comment of `OpaquePass` says front to back, and the draw order is by state. See D11.
 - The transparent sort key of `SortKeyGenerator` saturates beyond 409.5 units and measures from the origin of the mesh. It is used only by `TransparentPass.Execute`, which the default view pipeline does not run (it defers transparents to the view queue, which sorts by view depth). See D12.
@@ -231,7 +231,6 @@ Two views of one world. The overlay of the left view reads `Draws: 9`, `O: 6`, `
 - The `LinearHdr` mode has no effect on one view: its `ClearColorBuffer` is false, its rectangle is empty, or the tonemap effect is not loaded (one warning).
 - A transparent mesh with a transform that is not finite is not drawn; the rest of the view is, and one warning per mesh names the mesh and its material.
 - A world file with an unknown `mode` (shadows or colour pipeline) or `projection` name loads with the default value and a warning ([ADR-0500](../decisions/0500-a-bad-value-in-a-data-file-is-named-refused-only-when-it-has-no-meaning.md)).
-- The statistics of a view read 0 for `ClearCpuMilliseconds` whatever its clear costs.
 
 ## Links
 

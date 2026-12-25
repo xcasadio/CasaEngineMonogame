@@ -1,6 +1,7 @@
 using CasaEngine.Framework.DebugTools;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
+using System.Diagnostics;
 
 namespace CasaEngine.Framework.Application;
 
@@ -25,6 +26,24 @@ public partial class CasaEngineGame
     internal global::CasaEngine.Framework.DebugTools.Internal.UIInspector UIInspector { get; set; }
 
     private global::CasaEngine.Framework.DebugTools.Internal.DebugToolsMenu _debugMenu;
+    private global::CasaEngine.Framework.DebugTools.Internal.FrameRecorder _frameRecorder;
+
+    /// <summary>
+    /// Records the steps of the frames of this game while set (ADR-0506). A frame goes from its first update to the end of
+    /// the next draw.
+    /// </summary>
+    internal global::CasaEngine.Framework.DebugTools.Internal.FrameRecorder FrameRecorder
+    {
+        get => _frameRecorder;
+        set
+        {
+            if (!ReferenceEquals(_frameRecorder, value))
+            {
+                _frameRecorder?.Abandon();
+                _frameRecorder = value;
+            }
+        }
+    }
 
     /// <summary>What the in-game menu lives in; a test gives one without a window.</summary>
     internal Func<global::CasaEngine.Framework.DebugTools.Internal.IDebugMenuHost> CreateDebugMenuHost { get; set; }
@@ -83,6 +102,64 @@ public partial class CasaEngineGame
             var cameraKeyboard = (_menuCapture & DebugInputCapture.Keyboard) == 0 ? keyboard : default;
             FreeCamera.Update(cameraKeyboard, mouse, hasInput, SimulationClock.RealElapsedSeconds);
         }
+#endif
+    }
+
+    [Conditional("CASAENGINE_DEBUG_TOOLS")]
+    private void BeginRecordedUpdate()
+    {
+#if CASAENGINE_DEBUG_TOOLS
+        if (_frameRecorder == null)
+        {
+            return;
+        }
+
+        // A step left open: an exception left the loop in the middle of that frame.
+        if (_frameRecorder.HasOpenStep)
+        {
+            _frameRecorder.EndFrame();
+        }
+
+        if (_frameRecorder.IsInFrame)
+        {
+            FrameProfiler.Attach(_frameRecorder);
+        }
+        else
+        {
+            _frameRecorder.BeginFrame();
+        }
+#endif
+    }
+
+    // Between the update and the draw, what runs on this thread is not part of the game: the editor updates its previews there.
+    [Conditional("CASAENGINE_DEBUG_TOOLS")]
+    private void EndRecordedUpdate()
+    {
+#if CASAENGINE_DEBUG_TOOLS
+        if (_frameRecorder != null)
+        {
+            FrameProfiler.Detach(_frameRecorder);
+        }
+#endif
+    }
+
+    [Conditional("CASAENGINE_DEBUG_TOOLS")]
+    private void BeginRecordedDraw()
+    {
+#if CASAENGINE_DEBUG_TOOLS
+        if (_frameRecorder is { IsInFrame: true })
+        {
+            FrameProfiler.Attach(_frameRecorder);
+        }
+#endif
+    }
+
+    // Not at the presentation: a hosted game, as under the editor, is drawn and never presents.
+    [Conditional("CASAENGINE_DEBUG_TOOLS")]
+    private void EndRecordedFrame()
+    {
+#if CASAENGINE_DEBUG_TOOLS
+        _frameRecorder?.EndFrame();
 #endif
     }
 

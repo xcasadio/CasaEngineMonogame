@@ -96,7 +96,7 @@ One frame, in `CasaEngineGame.Draw`: the components with a `DrawOrder` below `Me
 2. For each distinct world of the views: `DrawWorldUIToTextures`, `DrawTileMapSurfacesToTextures`.
 3. The initial render target is captured.
 4. The views are ordered: enabled and presented render-target views first, then back-buffer views.
-5. For each view that is due (`ShouldRenderThisFrame`): `ApplyResolutionScale`; the `FrameCapturePlanner` plan (does the view go through the shared scene target, is it retained, is it a screen feedback target); the `ColorPipelinePlanner` plan; a `GraphicsStateGuard`; the target bound (the pooled HDR target, else the scene or retained target, else the surface of the view); `EnvironmentResolver.Resolve(view)` (with `LinearColorActive` set when the HDR target is used); `WorldLightCollector.Collect`; the clear; the `RenderFrame`; `RenderStats.Reset`; `BeforeViewRender`; then the view pipeline.
+5. For each view that is due (`ShouldRenderThisFrame`): `ApplyResolutionScale`; the `FrameCapturePlanner` plan (does the view go through the shared scene target, is it retained, is it a screen feedback target); the `ColorPipelinePlanner` plan; a `GraphicsStateGuard`; the target bound (the pooled HDR target, else the scene or retained target, else the surface of the view); `EnvironmentResolver.Resolve(view)` (with `LinearColorActive` set when the HDR target is used); `WorldLightCollector.Collect`; `RenderStats.Reset`; the clear; the `RenderFrame`; `BeforeViewRender`; then the view pipeline.
 6. After the view pipeline: the screen feedback pass, the copy of the scene target to the initial target, the frozen frame bookkeeping, the restoration of the initial target for a render-target view, the debug overlay, the presenter, the `OnDemand` flag, and the guard restores the state.
 7. After all views: `ReleaseUnusedHdrTargets`, then the initial target and the full back-buffer viewport are restored.
 
@@ -129,6 +129,8 @@ What fixes the order:
 - The renderer order is the list given to the `RenderPipeline` constructor. `DefaultViewPipeline.FlushRenderers` flushes in that order; the transparent queue is drawn right after the last static or skinned mesh renderer (`lastMeshRenderer`).
 - In the HDR path (`LinearColorActive`), the renderers that implement `IPostTonemapRenderer` (`LensFlareRendererComponent`, `Renderer2DComponent`) are skipped in the scene phase and flushed by `RenderPipeline.FlushPostTonemapRenderers` after the tonemap, before the UI. A renderer that implements `ISceneDepthQueryRenderer` (the lens flare) is called at its slot in the scene phase, while the scene depth is still bound.
 - Within one pass, the draw order is the sorted `RenderItem` order (see "Data flows").
+
+The pipeline marks steps for the frame recorder of the debug tools ([debug-tools.md](debug-tools.md), "Frame steps"): `clear`, `world`, `scene` (with `shadows` inside), `ssao`, `bloom`, `tonemap`, `fxaa`, `ui` and `present`.
 
 Paths that draw or flush outside the order above:
 
@@ -222,7 +224,7 @@ Both settings types normalise on assignment (a negative or non-finite value is r
 - Settings: see "Serialization".
 - Programming errors: `SetTonemapEffect` and the other `Set...Effect` methods throw `ArgumentNullException` on a null effect. `BindHdrDestination` throws `InvalidOperationException` for a destination with no case.
 - Exceptions of the frame are caught and logged by `CasaEngineGame.Draw` (see [cameras-and-views.md](cameras-and-views.md)).
-- Statistics: `RenderStats.ClearCpuMilliseconds` is set and then zeroed by `RenderStats.Reset` a few lines later, and `TotalCpuMilliseconds` is added to and then overwritten, so the clear time is always 0 in the statistics of a view. See [the review](../audits/retrodoc-review-render-pipeline.md), D7.
+- Statistics: `RenderStats.Reset` runs before the clear, so `ClearCpuMilliseconds` keeps the time of the clear. `TotalCpuMilliseconds` is added to and then overwritten. See [the review](../audits/retrodoc-review-render-pipeline.md), D7.
 - Skinned shadow casters are written into the atlas at two places per view when a static renderer exists: the callback after the static shadow pass (`SkinnedMeshRendererComponent.LoadContent` registers it) and the start of the skinned `Flush` (`DrawShadowCasters`). The atlas is not cleared between the two, so the casters are drawn twice. The second draw happens only when the view also has a visible skinned mesh (`FlushForeground` returns first otherwise); the off-screen casters are then drawn twice too. See [the models review](../audits/retrodoc-review-models.md), D13.
 
 ## Extension points

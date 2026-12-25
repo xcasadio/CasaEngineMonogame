@@ -3,6 +3,7 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Sprites;
 using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Framework.Application.Components;
+using CasaEngine.Framework.DebugTools;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.Shaders;
@@ -975,8 +976,11 @@ public partial class CasaEngineGame : Game, IObservableUpdate
     {
         long updateStartTimestamp = Stopwatch.GetTimestamp();
 
+        BeginRecordedUpdate();
+
         try
         {
+            FrameProfiler.Begin("update");
 #if CASAENGINE_FIRST_WORLD_UPDATE_PROBE
             var probe = StartupUpdateProbe;
             if (probe?.IsAwaitingFirstPresentation(ExecutionPolicy) == true)
@@ -1010,6 +1014,7 @@ public partial class CasaEngineGame : Game, IObservableUpdate
             // Fire MGUI PreviewUpdate so all ViewRenderHost instances refresh their input state.
             PreviewUpdate?.Invoke(this, gameTime.TotalGameTime);
             UpdateDebugMenu(realTime);
+            FrameProfiler.Begin("interface");
 
             // Update all per-view UI runtimes BEFORE gameplay so the UI has first-chance input.
             // Snapshot Views so that a demo change (ViewManager.Clear inside a button callback)
@@ -1076,6 +1081,7 @@ public partial class CasaEngineGame : Game, IObservableUpdate
             }
 
             _updatedWorlds.Clear();
+            FrameProfiler.End();
 
             GameManager.UpdateWorld(gameTime);
 
@@ -1104,6 +1110,8 @@ public partial class CasaEngineGame : Game, IObservableUpdate
             }
 
             SimulationClock.EndFrame();
+            FrameProfiler.End();
+            EndRecordedUpdate();
         }
         catch when (GameInstance != null && Host == null)
         {
@@ -1240,9 +1248,11 @@ public partial class CasaEngineGame : Game, IObservableUpdate
     protected override void Draw(GameTime gameTime)
     {
         long drawStartTimestamp = Stopwatch.GetTimestamp();
+        BeginRecordedDraw();
 
         try
         {
+            FrameProfiler.Begin("draw");
             // ADR-0350: the whole drawing, from the first component to the window UI, sees the drawn state of the entities
             // attached to the render interpolation clocks of the drawn worlds. The scopes are open before the render frames
             // are built, so the cameras follow too.
@@ -1309,11 +1319,15 @@ public partial class CasaEngineGame : Game, IObservableUpdate
                 {
                     using var guard = new GraphicsStateGuard(GraphicsDevice);
                     _windowUISurface.Apply(GraphicsDevice);
+                    FrameProfiler.Begin("ui");
                     _windowUI.Draw();
+                    FrameProfiler.End();
                 }
 
                 DrawDebugMenu();
             }
+
+            FrameProfiler.End();
         }
         //  A play session of the editor lets the error out, once the finally below ran, and stops on it
         catch (Exception e) when (!ExecutionPolicy.PropagatesDrawExceptions)
@@ -1323,6 +1337,7 @@ public partial class CasaEngineGame : Game, IObservableUpdate
         finally
         {
             CloseRenderScopes();
+            EndRecordedFrame();
             var debugOverlay = _renderPipeline?.DebugOverlay;
             if (debugOverlay != null)
             {
