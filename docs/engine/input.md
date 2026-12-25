@@ -1,10 +1,10 @@
 # Input
 
 > **Status:** Implemented
-> **Verified against:** `fef8d7e74`; the wheel delta at a change of target against `25fc167ba` + this change
+> **Verified against:** `fef8d7e74`; the wheel delta at a change of target against `25fc167ba`; the mouse of an inactive window against `85f5dc890`, checked by hand by the author on 2026-12-25 (the rest of the page was not)
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How a game reads the keyboard, the mouse and the gamepads: the per-frame window snapshot, the device managers of `InputComponent`, named actions (`InputMapping`, the `.buttonsMapping` asset), key positions on every keyboard layout, the per-view `InputRouter`, and the `PlayerInput` facade that gameplay code reads through.
-> **Code:** `CasaEngine/Engine/Input/` (`KeyboardManager`, `MouseManager`, `GamePadManager`, `GamePad`, `KeyButton`, `InputDevices`, `ButtonBehaviors`, `AnalogAxis`, `MouseButtons`, `ButtonState`, `Providers/`), `CasaEngine/Framework/Input/` (`InputComponent`, `InputMappingManager`, `InputMapping`, `ButtonsMapping`, `InputRouter`, `ViewInputContext`, `InputRoutingState`, `PlayerInput`, `KeyboardLayout`, `IWindowInputSource`, `FrameCachedWindowInputSource`, `MonoGameWindowInputSource`, `ProjectedMouseInputSource`), `CasaEngine/Framework/Application/CasaEngineGame.cs`, `CasaEngine/Framework/Gameplay/PlayerController.cs`
+> **Code:** `CasaEngine/Engine/Input/` (`KeyboardManager`, `MouseManager`, `GamePadManager`, `GamePad`, `KeyButton`, `InputDevices`, `ButtonBehaviors`, `AnalogAxis`, `MouseButtons`, `ButtonState`, `Providers/`), `CasaEngine/Framework/Input/` (`InputComponent`, `InputMappingManager`, `InputMapping`, `ButtonsMapping`, `InputRouter`, `ViewInputContext`, `InputRoutingState`, `PlayerInput`, `KeyboardLayout`, `IWindowInputSource`, `FrameCachedWindowInputSource`, `MonoGameWindowInputSource`, `InactiveWindowMouseFilter`, `ProjectedMouseInputSource`), `CasaEngine/Framework/Application/CasaEngineGame.cs`, `CasaEngine/Framework/Gameplay/PlayerController.cs`
 
 The defects quoted below (D numbers) come from the review [retrodoc-review-input.md](../audits/retrodoc-review-input.md). Each one was read again in the code for this document, and nothing is corrected by it. No OpenSpec spec covers this system. How the pieces fit inside is in the architecture document [input.md](../architecture/input.md). The `PlayerInput` facade has its own page, [player-input.md](player-input.md), which this page does not repeat.
 
@@ -202,6 +202,7 @@ No editor guide was written for the input system; nothing was opened in the edit
 
 ## Constraints
 
+- The mouse belongs to the focused window (ADR-0493). While the game or the editor has no focus, the pointer stays where it was, no button is down and the wheel does not turn, even over the visible part of the window; a button held when the focus goes reads as released. Files dropped from another program are the one exception: the pointer is given where the drop happened, with no button. The click that gives the focus back still acts, one frame later, and `MouseManager` reports the jump of the pointer on the frame before it.
 - Read gameplay input through `PlayerInput`. Reading `InputComponent.KeyboardManager` and the other managers directly skips the three gates of the facade (input enabled, routed view, UI capture).
 - Action names are matched exactly (ordinal) and the first mapping with the name wins. Keep names unique: `AddInputMapping` does not check.
 - Keyboard bindings of a mapping are key positions on a US QWERTY keyboard (ADR-0096). `PlayerInput.IsKeyPressed`, `IsKeyJustPressed` and `IsKeyReleased` read the key by letter and do not translate it, as the ADR states. The layout is read once, the first time a key is looked up; a layout changed while the game runs is not followed.
