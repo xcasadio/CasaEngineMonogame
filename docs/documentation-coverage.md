@@ -253,7 +253,7 @@ The documents of each system, with their `Status` header: the 114 documents that
 ### S19 — Particles
 
 - [engine/particle-system-features-design-notes.md](engine/particle-system-features-design-notes.md) — Design only, design notes.
-- [engine/visual-effects.md](engine/visual-effects.md) — Implemented, guide; the additions of version 12 (ADR-0410, ADR-0411, ADR-0412, ADR-0414, ADR-0415) each have a sample captured on 2026-12-24, listed in [engine/demos-check-notes.md](engine/demos-check-notes.md#effect-element-samples).
+- [engine/visual-effects.md](engine/visual-effects.md) — Implemented, guide; the additions of version 12 (ADR-0410, ADR-0411, ADR-0412, ADR-0414, ADR-0415) each have a sample captured on 2026-12-24, listed in [engine/demos-check-notes.md](engine/demos-check-notes.md#effect-element-samples); the beam and `random_seed` of version 13 (ADR-0416) have two samples there, captured on 2026-12-25.
 - [engine/particle-system-features.md](engine/particle-system-features.md) — Partial, linked page.
 - [engine/particle-system-v1-v2-migration-design-notes.md](engine/particle-system-v1-v2-migration-design-notes.md) — Design only, design notes.
 - [engine/particle-system-v1-v2-migration.md](engine/particle-system-v1-v2-migration.md) — Partial, architecture reference.
