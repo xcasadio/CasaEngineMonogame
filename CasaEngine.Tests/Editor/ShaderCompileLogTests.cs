@@ -141,7 +141,9 @@ public sealed class ShaderCompileLogTests
     [InlineData("(7,29)")]
     public void TheMessage_KeepsTheFileAndTheLine_WhateverThePositionForm(string position)
     {
-        CapturingLogger logger = Logger;
+        // Its own logger: many tests call Logs.Close, which detaches every logger.
+        var logger = new CapturingLogger();
+        Logs.AddLogger(logger);
         string source = $"Span{Guid.NewGuid():N}.fx";
 
         new ShaderCompileLog().Failed(source, 1, $"E:/Project/fx/Part.fxh{position}: error X3000: broken", false);
