@@ -28,6 +28,11 @@ public sealed class RenderTargetSurface : IRenderSurface, IDisposable
     private RenderTarget2D         _renderTarget;
     private bool                    _disposed;
 
+    // The size asked for by the owner of the surface. The target may be smaller or larger: the render pipeline holds it
+    // at this size times the resolution scale of its view.
+    private int  _requestedWidth;
+    private int  _requestedHeight;
+
     // Debounce state
     private int  _pendingWidth;
     private int  _pendingHeight;
@@ -40,6 +45,12 @@ public sealed class RenderTargetSurface : IRenderSurface, IDisposable
         : Rectangle.Empty;
 
     public RenderTarget2D RenderTarget => _renderTarget;
+
+    /// <summary>The size last asked for, without the resolution scale of the view that draws into the surface.</summary>
+    internal int RequestedWidth => _requestedWidth;
+
+    /// <inheritdoc cref="RequestedWidth"/>
+    internal int RequestedHeight => _requestedHeight;
 
     /// <summary>Direct access to the produced texture (alias of <see cref="RenderTarget"/>).</summary>
     public Texture2D Texture => _renderTarget;
@@ -56,6 +67,8 @@ public sealed class RenderTargetSurface : IRenderSurface, IDisposable
         _surfaceFormat  = surfaceFormat;
         _depthFormat    = depthFormat;
         _renderTargetPool = renderTargetPool;
+        _requestedWidth = Math.Max(1, width);
+        _requestedHeight = Math.Max(1, height);
         CreateTarget(width, height);
     }
 
@@ -65,18 +78,31 @@ public sealed class RenderTargetSurface : IRenderSurface, IDisposable
     /// Schedules a resize to be applied on the next call to <see cref="EnsureSize"/>.
     /// Safe to call many times per frame (e.g. from a WPF SizeChanged handler) —
     /// the RT is only recreated once when <see cref="EnsureSize"/> is invoked.
+    /// Asking again for the size already asked for does nothing, so a target the render pipeline holds at a resolution
+    /// scale is left as it is.
     /// </summary>
     public void RequestResize(int width, int height)
     {
         int w = Math.Max(1, width);
         int h = Math.Max(1, height);
 
-        if (_renderTarget == null || _renderTarget.Width != w || _renderTarget.Height != h)
+        if (w == _requestedWidth && h == _requestedHeight && _renderTarget != null)
         {
-            _pendingWidth  = w;
-            _pendingHeight = h;
-            _resizeDirty   = true;
+            return;
         }
+
+        _requestedWidth  = w;
+        _requestedHeight = h;
+        SetPendingSize(w, h);
+    }
+
+    /// <summary>
+    /// Gives the target the size of the requested size times the resolution scale of a view; the requested size stays.
+    /// </summary>
+    internal void ResizeTargetForScale(int width, int height)
+    {
+        SetPendingSize(Math.Max(1, width), Math.Max(1, height));
+        ApplyPendingResize();
     }
 
     /// <summary>
@@ -129,6 +155,13 @@ public sealed class RenderTargetSurface : IRenderSurface, IDisposable
     }
 
     // ---- Private helpers ----
+
+    private void SetPendingSize(int width, int height)
+    {
+        _pendingWidth  = width;
+        _pendingHeight = height;
+        _resizeDirty   = _renderTarget == null || _renderTarget.Width != width || _renderTarget.Height != height;
+    }
 
     private void CreateTarget(int width, int height)
     {

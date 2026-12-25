@@ -13,7 +13,7 @@ Les voies A à I sont parallélisables : aucun fichier commun, sauf `tasks.md` e
 ## 2. Voie B : vues
 
 - [x] ✅ 2.1 S03-D1, plus de quatre vues en écran partagé (dépend de Q1). Test : `ViewLayoutAreaTests`, cinq vues : exception claire, aucune vue modifiée. Docs : `docs/engine/cameras-and-views.md`. Commit : `fix(rendering): refuse more than four split screen views with a clear error`
-- [ ] ⏳ 2.2 S03-D2, échelle de rendu stable. Test `[GpuFact]`, en série : plusieurs dessins à 0,5 gardent la même taille ; échelle 1 inchangée. Docs : `docs/engine/cameras-and-views.md`, `docs/architecture/cameras-and-views.md`. Commit : `fix(rendering): keep the requested size of a scaled render target`
+- [x] ✅ 2.2 S03-D2, échelle de rendu stable. Test `[GpuFact]`, en série : plusieurs dessins à 0,5 gardent la même taille ; échelle 1 inchangée. Docs : `docs/engine/cameras-and-views.md`, `docs/architecture/cameras-and-views.md`. Commit : `fix(rendering): keep the requested size of a scaled render target`
 
 ## 3. Voie C : entrée
 
