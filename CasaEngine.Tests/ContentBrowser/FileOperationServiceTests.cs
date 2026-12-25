@@ -1292,6 +1292,37 @@ public sealed class FileOperationServiceTests : IDisposable
         });
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ARolledBackCopyOfAReadOnlyFile_IsRemoved_AndTheSourceStaysReadOnly(bool isDirectory)
+    {
+        string first = CreateItem("first", isDirectory, "one");
+        string firstFile = isDirectory ? Path.Combine(first, "content.txt") : first;
+        string second = CreateItem("second.txt", isDirectory: false, "two");
+        string folder = Path.Combine(_rootPath, "Sub");
+        Directory.CreateDirectory(folder);
+        _service.SetRoot(FileSystemScanner.ScanDirectory(_rootPath));
+        File.SetAttributes(firstFile, FileAttributes.ReadOnly);
+        try
+        {
+            using (new FileStream(second, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                Assert.False(_service.TryCopyOperation(new[] { first, second }, folder, out _));
+            }
+
+            Assert.Empty(Directory.GetFileSystemEntries(folder));
+            Assert.True(File.GetAttributes(firstFile).HasFlag(FileAttributes.ReadOnly));
+        }
+        finally
+        {
+            foreach (string file in Directory.GetFiles(_rootPath, "*", SearchOption.AllDirectories))
+            {
+                File.SetAttributes(file, FileAttributes.Normal);
+            }
+        }
+    }
+
     private void WithHeroInTheCatalog(Action<string, Guid> test)
     {
         string previousProjectPath = EngineEnvironment.ProjectPath;

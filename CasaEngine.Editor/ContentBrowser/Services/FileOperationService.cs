@@ -1484,12 +1484,19 @@ public sealed class FileOperationService : IDisposable
         {
             try
             {
+                // A copy keeps the read-only attribute of its source and could not be deleted: it is lifted on the copy only.
                 if (Directory.Exists(created[i]))
                 {
+                    foreach (string file in Directory.GetFiles(created[i], "*", SearchOption.AllDirectories))
+                    {
+                        ClearReadOnly(file);
+                    }
+
                     Directory.Delete(created[i], recursive: true);
                 }
-                else
+                else if (File.Exists(created[i]))
                 {
+                    ClearReadOnly(created[i]);
                     File.Delete(created[i]);
                 }
             }
@@ -1500,6 +1507,15 @@ public sealed class FileOperationService : IDisposable
         }
 
         return stuck;
+    }
+
+    private static void ClearReadOnly(string filePath)
+    {
+        var attributes = File.GetAttributes(filePath);
+        if ((attributes & FileAttributes.ReadOnly) != 0)
+        {
+            File.SetAttributes(filePath, attributes & ~FileAttributes.ReadOnly);
+        }
     }
 
     private static void MovePathExact(string sourcePath, string destinationPath, bool isDirectory)
