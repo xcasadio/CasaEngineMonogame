@@ -1,7 +1,7 @@
 # Colour pipeline
 
 > **Status:** Implemented
-> **Verified against:** `19ac21338`
+> **Verified against:** `19ac21338`; the linear flags of the environment cubemaps against `df701394f` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** The per-world colour pipeline (`Legacy` or `LinearHdr`): settings and `color_pipeline` keys, frame order with tonemapping, bloom, FXAA and SSAO, what is decoded to linear light and where, limits and cost.
 > **Code:** `CasaEngine/Framework/Rendering/Environment/ColorPipelineSettings.cs`, `CasaEngine/Framework/Rendering/RenderPipeline.cs` (`RenderHdrView`), `CasaEngine/Content/Shaders/ColorPipeline.fxh`, `Tonemap.fx`, `Bloom.fx`, `Fxaa.fx`, `Ssao.fx`
@@ -76,7 +76,7 @@ The colours the engine knows are display colours. In `LinearHdr` they are decode
 | Value | Decoded by | Where |
 |---|---|---|
 | Base colour (texture times detail, after the modulation), vertex colours, `DiffuseColor`, `EmissiveColor`, `SpecularColor`, `MaterialAmbientColor` | `DecodeColor` of `ColorPipeline.fxh` | Shader (lit, unlit, skinned) |
-| Environment cube, material reflection cube, local probes, sky cubes and their tint | `DecodeColor` | Shader (the shader skips it when `EnvironmentCubeIsLinear` is 1, which no resolved environment sets: see below) |
+| Environment cube, material reflection cube, local probes, sky cubes and their tint | `DecodeColor` | Shader (skipped when `EnvironmentCubeIsLinear` is 1, for a cube built from a `.hdr` panorama: see below) |
 | Particles, 3D sprites, 3D lines: texture times vertex or constant colour | `DecodeColor4` | Shader (`TexturedPrimitive.fx`, `SpriteBatch.fx`, `PsxQuad.fx`, `DebugPrimitiveColor.fx`) |
 | Light colours | `ColorSpace.Decode`, before the multiply by intensity | CPU (`ForwardLightBinder`) |
 | Ambient colour | `Decode(AmbientColor) * AmbientIntensity` | CPU (`ResolvedEnvironmentSettings.EffectiveAmbientColor`) |
@@ -84,7 +84,7 @@ The colours the engine knows are display colours. In `LinearHdr` they are decode
 | Clear colour of the HDR target | `ColorSpace.Decode` in floating point (`Vector4` overload of `Clear`) | CPU |
 | Sky background gradient and sun colour (`SkyBackgroundViewPipeline`) | The gradient is drawn from a second `HalfVector4` texture built from the decoded colours; the sun colour is decoded before its 0.65 factor | CPU |
 
-`EnvironmentResolver.Resolve` computes `BackgroundCubemapIsLinear` and `SpecularEnvironmentCubemapIsLinear` as true for a cube built from a `.hdr` panorama (decided by the file extension), but it never assigns them to the `ResolvedEnvironmentSettings` it returns, so both stay false and no cube is treated as linear (see [the review](../audits/retrodoc-review-environment-and-sky.md), D14). Every cube is therefore decoded, the `.hdr` one included, as are the procedural sky, the physical atmosphere, DDS and authored cubes, probes and the material reflection cube.
+`EnvironmentResolver.Resolve` sets `BackgroundCubemapIsLinear` and `SpecularEnvironmentCubemapIsLinear` for a cube built from a `.hdr` panorama (decided by the file extension), which is not decoded a second time. Every other cube is decoded: a panorama from an 8-bit image, the procedural sky, the physical atmosphere, DDS and authored cubes, probes and the material reflection cube.
 
 ### Which views decode: `LinearColorActive`
 

@@ -1,14 +1,12 @@
 # AI: decision and learning
 
 > **Status:** Partial
-> **Verified against:** `eddd3b224`
+> **Verified against:** `5cabd000f`
 > **Verification:** code, build, tests
-> **Summary:** What the engine offers for AI decisions: the world message bus (immediate delivery only in practice), the finite state machine used by the RPGDemo sample, the message types, and the list of AI code that has no caller and no test.
+> **Summary:** What the engine offers for AI decisions: the world message bus (immediate delivery only in practice), the finite state machine used by the RPGDemo sample, the message types, and the message code that only tests call.
 > **Code:** `CasaEngine/Framework/AI/Messaging/` (`WorldMessageBus`, `IWorldMessageBus`, `IMessageable`, `Message`, `MessageType`), `CasaEngine/Framework/AI/StateMachines/` (`FiniteStateMachine<T>`, `IFiniteStateMachine<T>`, `IState<T>`), `CasaEngine/Framework/Scene/World/World.cs` (`World.MessageBus`), `CasaEngine/Framework/AI/AIException.cs` (`AiException`)
 
 **Deferred messages are never delivered.** `WorldMessageBus.SendMessage` with a delay above zero queues the message and returns `true`, but no code in the repository calls `WorldMessageBus.DispatchDueMessages`, so the queue is only emptied by `Reset`. `CurrentSimulationTime` also stays at 0 for the whole life of a world. See [the review](../audits/retrodoc-review-ai-decision.md) (D1).
-
-None of `CasaEngine/Framework/AI/Algorithms/` has a caller or a test, and the review found defects that make several parts fail. Read [Code without a caller](#code-without-a-caller) before using any of it.
 
 ## Objective
 
@@ -17,7 +15,7 @@ Give gameplay code two things: a way to send a `Message` to an entity of a world
 ## Concepts
 
 - **`Message`** (`Messaging/Message.cs`): sender `Guid`, receiver `Guid`, an `int` type, a dispatch time, and an `object` extra info. Its constructor throws `AiException` for an empty sender or receiver `Guid` and for a negative dispatch time.
-- **`MessageType`** (`Messaging/MessageType.cs`): `DefaultMessage`, `PathReady`, `PathNotAvailable`, `AnimationChanged`, `Hit`, `HitSomeone`. The type travels as an `int`, so a game can send any other number. The engine uses `PathReady` and `PathNotAvailable` (`Pathfinding/PathPlanner.cs`, see [navigation-engine-features.md](navigation-engine-features.md)). `AnimationChanged` and `Hit` are used by the RPGDemo sample. `DefaultMessage` and `HitSomeone` have no use in any `*.cs` file.
+- **`MessageType`** (`Messaging/MessageType.cs`): `DefaultMessage`, `PathReady`, `PathNotAvailable`, `AnimationChanged`, `Hit`, `HitSomeone`. The type travels as an `int`, so a game can send any other number. `AnimationChanged` and `Hit` are used by the RPGDemo sample. The engine sends no message of its own: `DefaultMessage`, `PathReady`, `PathNotAvailable` and `HitSomeone` have no use, and their values are kept for games.
 - **`IMessageable`** (`Messaging/IMessageable.cs`): one method, `bool HandleMessage(Message message)`. An endpoint of the bus is an `IMessageable`.
 - **Endpoint**: the `IMessageable` that the bus registered for an entity `Id`.
 - **`IState<T>`** (`StateMachines/IState.cs`): `Name`, `Enter`, `Exit`, `Update(T, float)` and `HandleMessage(T, Message)`. `T` is the owner passed to the machine.
@@ -67,7 +65,7 @@ From `CasaEngine.Tests/Application/EntityLeavesWorldDetachTests.cs` (`RemoveChil
 Assert.True(tree.World.MessageBus.SendMessage(Guid.NewGuid(), tree.Child.Id, 0.0, 1, null));
 ```
 
-The arguments are the sender `Guid`, the receiver `Guid`, the delay, the `int` type and the extra info. `PathPlanner.NotifyOwner` sends the same way, from the owner to itself: `ownerEntity.World.MessageBus.SendMessage(ownerEntity.Id, ownerEntity.Id, 0.0, messageType, null)`.
+The arguments are the sender `Guid`, the receiver `Guid`, the delay, the `int` type and the extra info.
 
 ### Owning a state machine
 
@@ -111,7 +109,7 @@ The sample sends messages to the machine directly, without the bus: `Character.c
 
 ## Editor integration
 
-Not applicable: no editor panel, inspector or asset type exposes the bus, the state machine or the algorithms (`rg` on the main type names in `CasaEngine.Editor` and `CasaEngine.EditorServices`: no match).
+Not applicable: no editor panel, inspector or asset type exposes the bus or the state machine (`rg` on the main type names in `CasaEngine.Editor` and `CasaEngine.EditorServices`: no match).
 
 ## Constraints
 
@@ -128,32 +126,18 @@ Not applicable: no editor panel, inspector or asset type exposes the bus, the st
 - `SendMessage` allocates a `Message` each call, and a queued one a second object; removing the head of the queue is O(n) (D6).
 - `FiniteStateMachine<T>`: the three-argument constructor and the `CurrentState` and `GlobalState` setters change state without calling `Exit` or `Enter`, so a global state set that way never gets `Enter`. `Transition` builds a log string on each call, and `Transition(null)` throws `NullReferenceException` (D8).
 - `Message.NoSenderId` is `-1` while ids are `Guid`: there is no way to send a message without a sender (D7).
-- `MessageType` mixes engine values (`PathReady`, `PathNotAvailable`) with values used only by the sample (`AnimationChanged`, `Hit`) and values with no use (`DefaultMessage`, `HitSomeone`).
+- `MessageType` mixes values used only by the sample (`AnimationChanged`, `Hit`) with values with no use (`DefaultMessage`, `PathReady`, `PathNotAvailable`, `HitSomeone`).
 - `Reset` runs from `World.ClearEntities`, which `World.Clear` (through its private `ClearCore`) and `World.Load(JObject)` call; no other caller exists in `CasaEngine`, `CasaEngine.Editor` or `CasaEngine.EditorServices`. It does not run when an entity is only removed.
 
 ### Code without a caller
 
-Nothing below has a caller in the repository outside this list and its tests (`rg` over all `*.cs` files): `MessageManagerHandler`, which has no caller, calls `ScheduledMessageQueue`; `ScheduledMessageQueue` uses `MessageComparer`; `CollectionBehaviorTests` calls both. Several rows carry blocking defects in the review: those rows are not usable as they stand. This guide gives no usage for them.
+`ScheduledMessageQueue` and `MessageComparer` have no caller outside the tests (`CollectionBehaviorTests`): the queue is `internal` and `WorldMessageBus` does not use it. This guide gives no usage for them.
 
-| Code | Evidence | Review defects |
-|---|---|---|
-| `MessageManagerHandler`, `IMessageManager`, `MessageHandlerDelegate` | no caller, no test; a global singleton on the machine clock | D2 (major), D3 (blocking: first registration throws `KeyNotFoundException`) |
-| `ScheduledMessageQueue`, `MessageComparer` | tests only (`CollectionBehaviorTests`); the queue is used only by `MessageManagerHandler` | none of their own; see the duplicates X1, X2 and C1 |
-| `Algorithms/BehaviourTree/` | no caller, no test | D9, D10 (both blocking), D11 |
-| `Algorithms/EvolutionaryComputing/` | no caller, no test | D12, D13 (both blocking), D14 |
-| `Algorithms/FuzzyLogic/` | no caller, no test | D20 |
-| `Algorithms/Goals/` | no caller, no test | none of their own |
-| `Algorithms/NeuralNets/` | no caller, no test | D15, D16 (both blocking), D17 |
-| `Algorithms/Probability/Bayesian` | no caller, no test | D19 |
-| `Algorithms/ReinforcementLearning/QLearning/` | no caller, no test | D18 (blocking) |
-
-All defects are in [the review](../audits/retrodoc-review-ai-decision.md). A sentence from it that matters here: all eight blocking defects (D3, D9, D10, D12, D13, D15, D16, D18) are in code that nothing calls.
-
-Provenance: the fuzzy logic files carry C++ comments (for example `//FuzzyRule& operator=(const FuzzyRule&);` in `FuzzyLogic/FuzzyRule.cs`), which shows a port from C++. No file names its source.
+The global message router (`MessageManagerHandler`) and the decision and learning algorithms (`Algorithms/`) are deleted ([ADR-0465](../decisions/0465-remove-the-ai-code-nobody-calls.md)). [The review](../audits/retrodoc-review-ai-decision.md) still describes their defects.
 
 ## Performance
 
-- The bus is not a hot-path object: `PathPlanner` sends once per finished search, not once per frame.
+- The bus is not a hot-path object: the engine sends nothing on it.
 - Immediate sends allocate a `Message` per call (D6). Do not send per frame per entity without measuring.
 - `FiniteStateMachine<T>.Update` allocates nothing by itself; `Transition` formats a string (D8).
 
@@ -167,7 +151,6 @@ Provenance: the fuzzy logic files carry C++ comments (for example `//FuzzyRule& 
 ## Links
 
 - [World message bus migration notes](world-message-bus-migration-notes.md): endpoint resolution rules and open questions about ADR-0245.
-- [Navigation engine features](navigation-engine-features.md): `PathPlanner`, the engine's own sender of bus messages.
 - [World and entities](world-and-entities.md)
 - [ADR-0245](../decisions/0245-backfill-world-message-bus-migration.md)
 - [Review of S26](../audits/retrodoc-review-ai-decision.md)

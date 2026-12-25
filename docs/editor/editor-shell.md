@@ -1,7 +1,7 @@
 # Editor shell
 
 > **Status:** Implemented
-> **Verified against:** `354bcf49c`
+> **Verified against:** `354bcf49c`; the history of a closed Animation2D document against `93f59cb71` with the change that drops it
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** The main window of the editor: the project launcher, the default panel layout, the File, Edit, Windows, Tools and Help menus, the global shortcuts, undo and redo, saving, saved layouts, the Logs panel, the Editor Preferences panel and the start-up options a user needs.
 > **Code:** `CasaEngine.Editor/GameEditor.cs` (`GameEditor`), `CasaEngine.Editor/Program.cs`, `CasaEngine.Editor/EditorAutomationOptions.cs`, `CasaEngine.Editor/ProjectLauncher/ProjectLauncherWindow.cs`, `CasaEngine.Editor/Docking/EditorShellLayoutBuilder.cs`, `CasaEngine.Editor/Workspaces/`, `CasaEngine.Editor/History/EditorHistoryService.cs`, `CasaEngine.EditorServices/History/EditorHistoryStack.cs`, `CasaEngine.Editor/Controls/LogsPanel.cs`, `CasaEngine.Editor/Log/LoggerEditor.cs`, `CasaEngine.Editor/Controls/EditorPreferencesPanel.cs`, `CasaEngine.Editor/Runtime/EditorPreferencesStore.cs`
@@ -210,7 +210,7 @@ What the user must know about failures:
 
 A document with unsaved changes shows " *" at the end of its tab title. Closing it, quitting, opening another project and opening another world ask "Save / Don't Save / Cancel". The questions, their texts and the documents that ask are in [editor-message-boxes.md](editor-message-boxes.md).
 
-- Closing an Animation2D document keeps its history. The document reopened takes the old entries: Undo then acts on the closed panel, and the document can show as modified without a change (D3).
+- Closing a document drops its undo history, Animation2D included: a document opened again starts with an empty one.
 - A document shown in a floating window or an auto-hide drawer does not get its " *" updated, and reopening it docks a second tab (D6).
 
 ## Undo and redo
@@ -248,7 +248,6 @@ The per-user preferences are written by the shell, not by the project: `%APPDATA
 Defects of [the review](../audits/retrodoc-review-editor-shell.md) that touch the gestures above:
 
 - **D1** (fixed) "Project saved" was written even when a document failed. A write error during Save or Save Layout shows a message naming the file and leaves the editor open (the world stays modified after Save). Not tried here.
-- **D3** An Animation2D document keeps its history after it is closed.
 - **D6** The shell finds its panels only in the docked tree: the titles of floating and hidden documents are not updated and a second tab can be docked.
 - **D7** A reloaded layout shows "Panel unavailable" for seven kinds of documents.
 - **D8** Reset Layout replaces the docked tree only and removes the tabs of the open documents without closing them.

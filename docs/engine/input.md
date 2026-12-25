@@ -1,7 +1,7 @@
 # Input
 
 > **Status:** Implemented
-> **Verified against:** `fef8d7e74`
+> **Verified against:** `fef8d7e74`; the wheel delta at a change of target against `25fc167ba` + this change
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How a game reads the keyboard, the mouse and the gamepads: the per-frame window snapshot, the device managers of `InputComponent`, named actions (`InputMapping`, the `.buttonsMapping` asset), key positions on every keyboard layout, the per-view `InputRouter`, and the `PlayerInput` facade that gameplay code reads through.
 > **Code:** `CasaEngine/Engine/Input/` (`KeyboardManager`, `MouseManager`, `GamePadManager`, `GamePad`, `KeyButton`, `InputDevices`, `ButtonBehaviors`, `AnalogAxis`, `MouseButtons`, `ButtonState`, `Providers/`), `CasaEngine/Framework/Input/` (`InputComponent`, `InputMappingManager`, `InputMapping`, `ButtonsMapping`, `InputRouter`, `ViewInputContext`, `InputRoutingState`, `PlayerInput`, `KeyboardLayout`, `IWindowInputSource`, `FrameCachedWindowInputSource`, `MonoGameWindowInputSource`, `ProjectedMouseInputSource`), `CasaEngine/Framework/Application/CasaEngineGame.cs`, `CasaEngine/Framework/Gameplay/PlayerController.cs`
@@ -24,7 +24,7 @@ A game reads its input in three layers.
 - **`InputMapping`.** A named action: `KeyButton` and `AlternativeKeyButton` (digital: pressed when either is), or an analog axis (`AnalogAxis`: mouse X, Y, wheel, the four stick axes, triggers) with `Invert` and `DeadZone` (0.75 by default). It exposes `Pressed`, `PressedPreviousFrame` and `Value`.
 - **`ButtonsMapping`.** The asset: a list of `InputMapping` in `Buttons`, plus the two repeat delays of the UI navigation (`RepeatInitialDelayMs`, `RepeatIntervalMs`, [ADR-0080](../decisions/0080-data-driven-navigation-through-a-ui-input-mapping.md)). It has the file extension `.buttonsMapping` and the catalog type `buttonsmapping`.
 - **Key positions.** A keyboard key written in a mapping names a position on a US QWERTY keyboard. `KeyButton.KeyOnLayout()` gives the key the active layout puts there: W reads as Z on AZERTY ([ADR-0096](../decisions/0096-keyboard-bindings-are-key-positions.md)).
-- **`InputRouter`.** It decides which view the frame's input belongs to (modal UI, engine capture, UI pointer capture, view under the pointer, keyboard focus, then a fallback source) and builds a `ViewInputContext` for it. It also answers whether the UI of a view holds the keyboard or the pointer.
+- **`InputRouter`.** It decides which view the frame's input belongs to (modal UI, engine capture, UI pointer capture, view under the pointer, keyboard focus, then a fallback source) and builds a `ViewInputContext` for it. It also answers whether the UI of a view holds the keyboard or the pointer. The wheel delta of that context counts only what was turned while the view, or the fallback source, stayed the target: a target that comes back receives zero on its first frame.
 - **`PlayerInput`.** The per-player facade, see [player-input.md](player-input.md).
 
 ## Features
@@ -185,7 +185,7 @@ The demo reads the two flags once per frame, then reads the mappings of its own 
 - The four snippets above are read from code that is built in `CasaEngine.MonoGame.sln` (`CasaEngine.Demos`, `Projects/CasaEngine.RPGDemo`). They were not run for this document: no demo was launched.
 - Tests that ran (`dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --no-build --filter "FullyQualifiedName~CasaEngine.Tests.Input"`, 100 passed, 0 failed):
   - `PlayerInputTests`: the gates of `PlayerInput` (7 tests);
-  - `InputRouterTests`: routing priority, local pointer, UI arbitration (9 tests);
+  - `InputRouterTests`: routing priority, local pointer, UI arbitration, wheel at a change of target (11 tests);
   - `ButtonsMappingAssetLoaderTests`: the real RPG demo file, the catalog path, the repeat fields;
   - `KeyPositionBindingTests` and `KeyboardLayoutTests`: key positions on a simulated AZERTY layout;
   - `AnyKeyInputTests`, `MouseManagerTests`, `BufferedPointerTests`, `InputMappingManagerContainsTests`.
@@ -213,7 +213,6 @@ No editor guide was written for the input system; nothing was opened in the edit
 
 ## Limitations
 
-- **A view's wheel delta can count scrolling done elsewhere (D1).** `InputRouter.CreateInputContext` subtracts the wheel value the view saw the last time it was the target. `ViewInputContext.VerticalWheelDelta` and `HorizontalWheelDelta` can then hold the whole scroll of the window since then. The editor's viewport camera controllers read it. See [the review](../audits/retrodoc-review-input.md).
 - **`PlayerInput.GetButtonState` is not per player (D2).** It goes to the shared `InputMappingManager`, which has no player index. Two players that read the same name get the same answer, and the pad it reads is the mapping's `GamePadNumber`. See [the review](../audits/retrodoc-review-input.md). The pairing of devices to players is left open by ADR-0027.
 - **`GetButtonState` reads the keyboard while the UI holds it, as soon as a pad is connected (D3).** See [player-input.md](player-input.md) and [the review](../audits/retrodoc-review-input.md).
 - **`GetButtonState` allocates (D4).** It returns a new `ButtonState` object on every call and looks the name up three times. See [the review](../audits/retrodoc-review-input.md).
@@ -231,7 +230,7 @@ No editor guide was written for the input system; nothing was opened in the edit
 
   See [the review](../audits/retrodoc-review-input.md).
 - **Per-view routing is only wired by the editor.** In this repository `InputRouter.RegisterViewInput` is called by `WorldViewportPanel` only (found with a text search; a call by reflection or by a loaded script was not looked for). A running game has the fallback source alone, so its input context has an empty view id and every player passes the routing gate. The player-to-view assignment is still made.
-- **Not run.** No demo or editor was launched for this document. D1, D10 and the one-frame delay of the Visible lifecycle were read from the code, not reproduced.
+- **Not run.** No demo or editor was launched for this document. D10 and the one-frame delay of the Visible lifecycle were read from the code, not reproduced.
 
 ## Performance
 

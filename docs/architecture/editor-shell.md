@@ -118,7 +118,7 @@ Before a project switch, `CloseAllDocumentsOfCurrentProject` closes the document
 
 ### Document
 
-A document is opened by a `TryOpen<Kind>Asset` route. If a panel with the id already exists in the dock model it is activated; otherwise a panel is docked as a tab in the document area. Closing a panel goes through `ReleaseDocumentPanel`, which removes the document from its table, from the dirty state and from the history, and re-synchronises the active document. The branch for Animation2D removes the dirty state but not the history stack: the same asset reopened gets the same panel id, so it gets the old stack, whose commands point at the disposed panel ([D3](../audits/retrodoc-review-editor-shell.md)).
+A document is opened by a `TryOpen<Kind>Asset` route. If a panel with the id already exists in the dock model it is activated; otherwise a panel is docked as a tab in the document area. Closing a panel goes through `ReleaseDocumentPanel`, which removes the document from its table, from the dirty state and from the history, and re-synchronises the active document. The same asset reopened gets the same panel id, hence the stack is removed with the document for every kind, Animation2D included.
 
 ### World
 
@@ -174,7 +174,7 @@ flowchart LR
 | Panel registry, dock host, desktop | `GameEditor` | the process; the registry and the dock host are created at the first project presented. |
 | Preferences store | the editor runtime (`HostedEditorGameAdapter.Preferences`, created by `GameEditor`) | created with the runtime: in `Initialize` under automation, otherwise at the first project presented. |
 | `EditorHistoryService.Current`, `EditorDirtyStateService.Current`, `EditorContextService.Current` | static singletons | the process; reset at each project load (`ClearAll` for the history and the modified state, an empty active document and no selection for the context); at a world open only the world context of the history and the modified state is cleared. |
-| One `EditorHistoryStack` and one dirty entry per context | the two services | from the first edit until `Remove` at the close of the document (see D3 for Animation2D). |
+| One `EditorHistoryStack` and one dirty entry per context | the two services | from the first edit until `Remove` at the close of the document. |
 | Document tables (one per document kind) | `GameEditor` | from the open to `ReleaseDocumentPanel`. After a Reset Layout the documents stay in the tables without a tab ([D8](../audits/retrodoc-review-editor-shell.md)). |
 | `LoggerEditor` entries | the logger | at most 10 000; trimmed by a tenth at a time. |
 | `EditorDiagnosticsBuffer` | static | at most 256 entries. |
@@ -222,7 +222,7 @@ The save sequence of `SaveCurrentProject` (refused during Play and with no proje
 - Programming errors throw: `EditorPanelRegistry.GetDescriptor` throws `KeyNotFoundException` for an unknown id; `EditorHistoryStack` throws `InvalidOperationException` for a nested transaction. The registry stores descriptors in a `Dictionary` with an assignment, so a second descriptor with the same id replaces the first without a message ([D22](../audits/retrodoc-review-editor-shell.md)); the current registry has none.
 - Data errors are logged with context: a project that fails to open shows an "Error" message box (`Failed to open project:`) and reopens the launcher; a preferences file error logs a warning with the path.
 - Swallowed errors: the Logs panel's "Copy all" and "Copy line" and the screen paste ignore a clipboard failure without a trace ([D20](../audits/retrodoc-review-editor-shell.md)).
-- Exit code of an automated run: `EditorAutomationOutcome.ComputeExitCode` returns 0, 1 (a diagnostic entry starts with "[Automation] Unable to open asset", "Failed to ", "Refused to ", "Timed out", or a play-smoke result starting with "FAIL") or 2 (timeout). It reads only the last 256 entries of the diagnostics buffer, so a failure line followed by more than 255 entries gives exit code 0 ([D5](../audits/retrodoc-review-editor-shell.md)).
+- Exit code of an automated run: `EditorAutomationOutcome.ComputeExitCode` returns 0, 1 (a requested step was not done, `GameEditor._automationStepFailed`, or a play-smoke result starting with "FAIL") or 2 (timeout with no step known to be missing; ADR-0480). It does not read the diagnostics buffer.
 - Restoring the files that the automation edited does not happen if `SavePersistedViewportViewState` throws first, if `_remoteControl.Dispose()` throws, or if the process is killed; binary snapshots are restored without the "unchanged since the write" test that text snapshots pass ([D17](../audits/retrodoc-review-editor-shell.md)).
 - Menu and shortcut commands (Duplicate, Cut, Copy, Paste) act on the last opened screen preview panel, which is not reset when another document becomes active: Ctrl+C with the world active can replace the screen clipboard ([D12](../audits/retrodoc-review-editor-shell.md)). There are four separate clipboards ([C1](../audits/retrodoc-review-editor-shell.md)) and five duplicate paths ([C2](../audits/retrodoc-review-editor-shell.md)).
 
