@@ -17,7 +17,7 @@ Les voies A à G sont parallélisables : aucun fichier commun, sauf `tasks.md`, 
 - [x] ✅ 2.2 S16-D4, animation illisible. Test : `Animation2dInspectorPanelTests`, JSON abîmé : `false` et un avertissement avec le fichier et la cause. Docs : `docs/editor/animation2d_editor_casaengine.md`, `docs/architecture/animation2d.md`. Commit : `fix(editor): say why a 2d animation does not open`
 - [x] ✅ 2.3 S16-D3, partie sans image. Test : à côté de `AnimatedSpriteComposedSortTests`, identifiant vide : aucun message ; sprite inconnu dessiné plusieurs fois : une seule erreur. Docs : les deux de 2.1. Commit : `fix(animation2d): report a missing part sprite only once`
 - [x] ✅ 2.4 S16-D6, clés en désordre. Test : `Animation2dAuthoringDataTests`, chaque type de piste en désordre : bonne durée, bonne valeur, un avertissement ; fichier trié : aucun. Docs : les deux de 2.1, `docs/engine/animation2d-composed-format-v1.md`. Commit : `fix(animation2d): sort the track keyframes at load`
-- [ ] ⏳ 2.5 S16-D2, fin exacte. Test : `Animation2dCompositionSamplerLoopWrapTests`, durée 0,5 s et pas de 0,25 s : fini au deuxième pas ; `Loop` inchangé. Docs : les deux de 2.1. Commit : `fix(animation2d): finish a clip when its time reaches its duration`
+- [x] ✅ 2.5 S16-D2, fin exacte. Test : `Animation2dCompositionSamplerLoopWrapTests`, durée 0,5 s et pas de 0,25 s : fini au deuxième pas ; `Loop` inchangé. Docs : les deux de 2.1. Commit : `fix(animation2d): finish a clip when its time reaches its duration`
 
 ## 3. Voie C : modèles et animation squelettique
 

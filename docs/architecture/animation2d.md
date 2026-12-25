@@ -1,7 +1,7 @@
 # Animation 2D architecture
 
 > **Status:** Implemented
-> **Verified against:** `3488c77ec`; the unknown collision profile against `7eaf7931f` with the change that adds the fallback; the warning for an unreadable animation against `c83ab91bc` with the change that adds it; the report of a missing part sprite against `3103c90a1` with the change that limits it; the sort of the track keyframes at load against `d91ee5848` with the change that adds it
+> **Verified against:** `3488c77ec`; the unknown collision profile against `7eaf7931f` with the change that adds the fallback; the warning for an unreadable animation against `c83ab91bc` with the change that adds it; the report of a missing part sprite against `3103c90a1` with the change that limits it; the sort of the track keyframes at load against `d91ee5848` with the change that adds it; the end of a `Once` clip on its exact duration against `89e086104` with the change that fixes it
 > **Verification:** code, build, tests
 > **Summary:** How a `.anim2d` asset becomes a drawn, event-raising, collision-driving animation: the data types, the immutable composition snapshot, the sampler, `AnimatedSpriteComponent` and its two clocks, the collision timeline, the serializers and the defects the review found.
 > **Code:** `CasaEngine/Framework/Assets/Animations/Animation2d*.cs`, `AnimationType.cs`, `AnimationData.cs`, `AnimationClipAsset.cs`, `AnimationEventAssetJsonSerializer.cs`, `CasaEngine/Framework/Scene/Entities/Components/AnimatedSpriteComponent.cs`, `CasaEngine/Framework/Assets/AssetLoader.cs`, `AssetLoaderRegistry.cs`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs` (`SaveAnimation2dData`), `EditorEntityJsonSerializer.cs` (`SaveAnimatedSpriteComponent`), `CasaEngine.Editor/Controls/Animation2dAssetInspectorPanel.cs`
@@ -178,7 +178,7 @@ Rules of AGENTS.md section 9.3 (hot paths) against the code:
 - Counted handles for shared assets.
 - Step (hold) sampling for tracks and for collision keyframes.
 - Duplicates stated by the review: the editor preview repeats the `Once`/`Loop` advance with another end rule (X1); two serializers of the same data diverge (X2); two editor hosts have the same body (X3); collision keyframes are sorted twice (X4); six copies of step evaluation and of last-time reading (X5); the fixture grouping by profile is shared in form with `PhysicsBaseComponent` (C1). Details in [the review](../audits/retrodoc-review-animation2d.md).
-- Sampler rule D2: a `Once` clip finishes when the time is strictly greater than the duration in `Update`, and when it is greater or equal in `Seek`, so three end tests exist for one clip (with X1).
+- A `Once` clip finishes when the time is greater or equal to the duration, in `Update` and in `Seek`; the editor preview keeps its own advance rule (X1).
 
 ## Related ADRs
 

@@ -1,7 +1,7 @@
 # Animation 2D
 
 > **Status:** Implemented
-> **Verified against:** `bbb01da66`; the unknown collision profile against `7eaf7931f` with the change that adds the fallback; the report of a missing part sprite against `3103c90a1` with the change that limits it; the sort of the track keyframes at load against `d91ee5848` with the change that adds it
+> **Verified against:** `bbb01da66`; the unknown collision profile against `7eaf7931f` with the change that adds the fallback; the report of a missing part sprite against `3103c90a1` with the change that limits it; the sort of the track keyframes at load against `d91ee5848` with the change that adds it; the end of a `Once` clip on its exact duration against `89e086104` with the change that fixes it
 > **Verification:** code, manual check missing
 > **Summary:** How to play composed 2D animations in a game: the `.anim2d` asset (parts, tracks, events, collision keyframes), the `AnimatedSpriteComponent` that plays it, `Once` and `Loop` playback, the events and notifications it raises, the collision volumes driven by the animation, the free-quad corner track and the logical clock of animation ends. The file format keys are in the linked format reference.
 > **Code:** `CasaEngine/Framework/Assets/Animations/Animation2d*.cs`, `AnimationType.cs`, `AnimationClipAsset.cs` (`AnimationEventAsset`), `CasaEngine/Framework/Scene/Entities/Components/AnimatedSpriteComponent.cs`, `CasaEngine/Framework/Configuration/Constants.cs` (`Animation2d`)
@@ -32,7 +32,7 @@ Each sample starts from the default values of every part, then applies every tra
 
 ### Playback: `Once` and `Loop`
 
-`Once` is the default. A `Once` clip stops at its duration and is declared finished; a clip of duration 0 or less is finished at once. A `Loop` clip wraps its time modulo the duration and is never finished. `AnimationType` also declares `PingPong`, which the runtime plays like `Once` (see [Limitations](#limitations)).
+`Once` is the default. A `Once` clip stops at its duration and is declared finished on the update that reaches it; a clip of duration 0 or less is finished at once. A `Loop` clip wraps its time modulo the duration and is never finished. `AnimationType` also declares `PingPong`, which the runtime plays like `Once` (see [Limitations](#limitations)).
 
 An old file without `animation_type` that holds an event named `restart` loads as `Loop`, and the event is dropped (details in the format reference).
 
@@ -162,7 +162,6 @@ The demo run and the test run below were made at `3488c77ec`, before the merge o
 
 The defects below come from the [review](../audits/retrodoc-review-animation2d.md); this page corrects none of them.
 
-- **D2.** A `Once` clip whose time lands exactly on its duration is not finished yet: `Animation2dCompositionSampler.Update` tests `CurrentTime > DurationSeconds`, so the end comes on the next update with a positive step. `Seek` tests `>=`.
 - **D5.** A collision keyframe with a fixture without a shape throws from `Update` the first time the time reaches that keyframe. The keyframe then stays without volume while it remains the active one; when the time comes back to it (a loop, a seek, a reset), the bodies are built again and it throws again. An unknown collision profile name no longer throws: the volume is a trigger and one warning names the animation and the profile.
 - **D7.** An animation asset id that cannot be acquired makes `InitializeWithWorld` throw, whereas a missing sprite is logged and skipped.
 - **D8.** `Update` reads `World.ExecutionPolicy` without a null check, which other members of the component have.
