@@ -248,13 +248,6 @@ public partial class CasaEngineGame
     private bool IsInterfaceHidden => false;
 #endif
 
-    internal void ResetRenderDebug()
-    {
-#if CASAENGINE_DEBUG_TOOLS
-        RenderDebug?.Reset();
-#endif
-    }
-
     internal void ResetEngineDraw()
     {
 #if CASAENGINE_DEBUG_TOOLS

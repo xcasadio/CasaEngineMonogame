@@ -22,6 +22,9 @@ internal sealed class RenderDebugTools
     private readonly RenderDebugState _state = new();
     private readonly List<RenderView> _attached = new(2);
 
+    // The world the freeze was asked in: its volume means nothing in another one.
+    private readonly WeakReference<CasaEngine.Framework.Scene.World.World> _frozenWorld = new(null);
+
     public RenderDebugTools(CasaEngineGame game)
     {
         _game = game;
@@ -115,6 +118,7 @@ internal sealed class RenderDebugTools
     {
         _state.FreezeVisible = frozen;
         _state.FrozenViewProjection = null;
+        _frozenWorld.SetTarget(frozen ? _game.GameManager?.CurrentWorld : null);
         Apply();
     }
 
@@ -123,8 +127,8 @@ internal sealed class RenderDebugTools
     /// <summary>Once per frame: nothing to do, and nothing allocated, while nothing is changed.</summary>
     public void Update()
     {
-        // The freeze goes with the free camera it looks around with.
-        if (_state.FreezeVisible && _game.FreeCamera is not { IsOn: true })
+        // The freeze goes with the free camera it looks around with, and with the world it was asked in.
+        if (_state.FreezeVisible && (_game.FreeCamera is not { IsOn: true } || !IsFrozenWorld()))
         {
             _state.FreezeVisible = false;
             _state.FrozenViewProjection = null;
@@ -163,6 +167,9 @@ internal sealed class RenderDebugTools
             }
         }
     }
+
+    private bool IsFrozenWorld()
+        => _frozenWorld.TryGetTarget(out var world) && ReferenceEquals(world, _game.GameManager?.CurrentWorld);
 
     public void Reset()
     {

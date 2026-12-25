@@ -151,16 +151,61 @@ public sealed class RenderDebugStateTests
         Assert.Null(View.DebugState);
     }
 
+    [Fact]
+    public void TheFreeze_IsLiftedWhenTheWorldChanges()
+    {
+        Set("camera.free", DebugToolValue.Toggle(true));
+        _rig.Game.UpdateDebugTools(default, default);
+        Set("render.freeze_visible", DebugToolValue.Toggle(true));
+        View.DebugState.FrozenViewProjection = Microsoft.Xna.Framework.Matrix.Identity;
+
+        _rig.Manager.SetWorldToLoad(HeadlessGameRig.NewWorld("Second", "Camera"));
+        _rig.UpdateWorld();
+        _rig.Game.UpdateDebugTools(default, default);
+
+        Assert.False(Read("render.freeze_visible").AsBool());
+        Assert.Null(View.DebugState);
+    }
+
+    [Fact]
+    public void TheEndOfASession_GivesBackWhatWasSetBeforeIt()
+    {
+        Set("render.fog", DebugToolValue.Toggle(false));
+        _tools.BeginSession();
+        var session = new GameSession(_rig.Game);
+        Set("render.shadows", DebugToolValue.Toggle(false));
+
+        session.End();
+
+        Assert.False(Read("render.fog").AsBool());
+        Assert.True(Read("render.shadows").AsBool());
+    }
+
+    [Theory]
+    [InlineData("draw.skeletons")]
+    [InlineData("draw.navigation")]
+    public void TheEndOfASession_GivesBackTheDrawingsSetBeforeIt(string id)
+    {
+        Set(id, DebugToolValue.Toggle(true));
+        _tools.BeginSession();
+        var session = new GameSession(_rig.Game);
+
+        session.End();
+
+        Assert.True(Read(id).AsBool());
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void TheEndOfTheSessionOrOfTheTools_GivesTheViewsBack(bool endOfSession)
     {
+        _tools.BeginSession();
         Set("render.fog", DebugToolValue.Toggle(false));
 
         if (endOfSession)
         {
-            _rig.Game.ResetRenderDebug();
+            _tools.EndSession();
         }
         else
         {
