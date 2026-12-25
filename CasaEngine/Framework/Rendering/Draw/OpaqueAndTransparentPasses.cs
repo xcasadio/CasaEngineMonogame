@@ -33,7 +33,7 @@ public sealed class OpaquePass : RenderPass
                 break;
             }
 
-            if ((item.Features & ShaderFeature.Instanced) != 0 || item.IsCameraOccluded)
+            if (item.IsCameraOccluded)
             {
                 continue;
             }
@@ -89,7 +89,7 @@ public sealed class TransparentPass : RenderPass
         ShaderBindCache shaderCache,
         RenderShaderSelector shaderSelector)
     {
-        if ((item.Features & ShaderFeature.Instanced) != 0 || item.IsCameraOccluded)
+        if (item.IsCameraOccluded)
         {
             return;
         }

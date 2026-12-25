@@ -288,7 +288,7 @@ public sealed class DefaultViewPipeline : IViewRenderPipeline, IScenePhaseViewPi
         pass.Draw(device, in frame, view.RenderStats);
     }
 
-    private static void ClearMeshSubmissions(IReadOnlyList<IViewFlushableRenderer> renderers)
+    internal static void ClearMeshSubmissions(IReadOnlyList<IViewFlushableRenderer> renderers)
     {
         for (int i = 0; i < renderers.Count; i++)
         {

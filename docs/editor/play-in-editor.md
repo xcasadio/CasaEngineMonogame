@@ -1,7 +1,7 @@
 # Play in the editor
 
 > **Status:** Implemented
-> **Verified against:** `ec1996176`; draw errors against `e249e3dc2` + this change
+> **Verified against:** `ec1996176`; draw errors against `e249e3dc2` + this change; scripts that fail outside Play against `4ad79fe46` + this change (tests, not seen in the running editor)
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** How to run the open world or the full game inside the world viewport: the two modes and the launch arguments, start, pause and stop, what a game may do to the display, what the editor refuses during a session, what is restored at the end, the remote commands and the `--play-smoke` automation, with the defects the review found.
 > **Code:** `CasaEngine.Editor/PlayMode/` (`EditorPlaySessionController`, `EditorGameHost`), `CasaEngine.EditorServices/PlayMode/` (`EditorPlayModeService`, `EditorPlayOptions`, `EditorPlayOptionsStore`, `EditorWorldPlaySnapshot`, `EditorWorldSleepService`), `CasaEngine.Editor/GameEditor.cs` (`StartPlayMode`, `StopPlayMode`, `TogglePlayModePause`), `CasaEngine.Editor/Controls/WorldViewportPanel.cs`, `CasaEngine.Editor/Remote/EditorRemoteViewCommands.cs`, `CasaEngine.Editor/History/EditorHistoryService.cs`
@@ -75,6 +75,8 @@ Play is on the toolbar of the **World Viewport** panel, in the row that also hol
 | `Play mode pause reported an error: <exception>` | An exception during pause or resume (error). |
 | `Play mode stopped by an unhandled gameplay exception: <exception>` | A script threw during the update (error). |
 | `Play mode stopped by an unhandled gameplay draw exception: <exception>` | A script threw during the draw (error). |
+
+Outside Play, a script that fails to draw does not empty the viewport: one error in **Logs** names the entity and the script, gives the stack, and the script is not drawn again until the scripts are compiled again (ADR-0516). Play still runs it and stops on the error.
 
 The start and stop messages of the two modes, the exit asked by the game, the change of project, the missing world and the missing first world were seen in the running editor. The others come from the code.
 

@@ -16,8 +16,7 @@ public enum ShaderFeature : uint
     AlphaTest     = 1 << 2,
     /// <summary>Mesh is skinned / has blend weights.</summary>
     Skinned       = 1 << 3,
-    /// <summary>Draw call uses hardware instancing.</summary>
-    Instanced     = 1 << 4,
+    // 1 << 4 is free and stays free: the values are part of the shader variant keys (ADR-0519).
     /// <summary>Material has a normal-map texture.</summary>
     NormalMap     = 1 << 5,
     /// <summary>Material has an emissive texture or non-zero emissive colour.</summary>

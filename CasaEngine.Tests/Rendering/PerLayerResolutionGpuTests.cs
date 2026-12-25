@@ -46,6 +46,36 @@ public sealed class PerLayerResolutionGpuTests
         _output = output;
     }
 
+    [GpuFact]
+    public void AViewWhoseWorldDrawFails_LeavesNoMeshInTheQueues()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            GraphicsDevice device = GpuDeviceHost.Instance.GraphicsDevice;
+            using var native = new RenderTargetSurface(device, NativeWidth, NativeHeight);
+            using var presenter = new VirtualResolutionPresenter(
+                native, VirtualResolutionMode.LayeredIntegerFit, VirtualWidth, VirtualHeight, NativeWidth, NativeHeight,
+                new LayeredViewTargets(device, VirtualWidth, VirtualHeight));
+            var pipeline = new LayeredViewPipeline
+            {
+                CompositeEffect = GpuDeviceHost.Instance.Game.Content.Load<Effect>(LayeredViewPipeline.CompositeContentName),
+            };
+            RenderTargetBinding[] previousTargets = device.GetRenderTargets();
+            try
+            {
+                ShadowCasterSubmissionTests.AssertAFailedViewLeavesNoMesh((view, frame, renderers) =>
+                {
+                    view.Presenter = presenter;
+                    pipeline.RenderView(device, view, in frame, renderers);
+                });
+            }
+            finally
+            {
+                device.SetRenderTargets(previousTargets);
+            }
+        });
+    }
+
     // (a) A layer placed a fraction of a virtual pixel off the grid, at 1.3 virtual pixels per texel, still gives uniform blocks
     // of k x k native pixels aligned on the presented rectangle: it is rasterized at the virtual size.
     [GpuFact]
