@@ -2,7 +2,7 @@
 
 Branche `feat/effect-captures`, qui intègre `chantier/effect-captures` sur `main` (2026-12-25). Un commit par tâche, ce fichier compris. Builds : `CasaEngine.MonoGame.sln` pour le runtime, `CasaEngine.Editor.MonoGame.sln` pour l'éditeur. Tests ciblés : `CasaEngine.Tests.Effects.` et `CasaEngine.Tests.Rendering.Captures.` ; tests GPU en série. « Aucune allocation » se vérifie par différence, avec et sans capture : `RenderPipeline.Render` alloue déjà à chaque image.
 
-Feu vert du coordinateur (2026-12-24) pour les tâches 1.1 à 1.6, sauf ce qui demande l'ADR-0412 ou les fichiers `.vfx`. La partie 1 ne touche ni les fichiers `.vfx` ni ceux des chantiers voisins, sauf quelques lignes des moteurs de rendu. Les parties 2 et 3 attendent la fusion des chantiers cités dans `proposal.md`, « Coordination », et son message.
+Feu vert du coordinateur (2026-12-24) pour les tâches 1.1 à 1.6, sauf ce qui demande l'ADR-0412 ou les fichiers `.vfx`. La partie 1 ne touche ni les fichiers `.vfx` ni ceux des chantiers voisins, sauf quelques lignes des moteurs de rendu. Les chantiers attendus par les parties 2 et 3 sont fusionnés. Les tâches 1.8, 1.9, 2.x et 3.x attendent l'accord d'un relecteur sur D14 à D17 (demande de l'auteur du 2026-12-25).
 
 ## 1. Passe de capture
 
@@ -14,22 +14,24 @@ Feu vert du coordinateur (2026-12-24) pour les tâches 1.1 à 1.6, sauf ce qui d
 - [x] ✅ 1.5 Mesurer la couverture d'un fond transparent, avec `CaptureCoverage.fx`. Validation GPU : matériau opaque d'alpha 0,5 (couverture 1), mélange à 50 %, décalque posé sur un opaque, découpe, valeurs linéaires au-dessus de 1, additif et soustractif hors silhouette (table de D12), profondeur vidée entre les deux rendus, cibles de travail rendues, même après une exception ; image opaque identique au bit près. Build runtime et shaders.
 - [x] ✅ 1.6 Servir une demande au rendu demandé par son auteur, et une image de vue par une vue redessinée à ce rendu, avec une seule décision de cadence par vue. Validation : cadence d'une vue ralentie identique avec et sans capture, demande pas encore dessinée, vue ralentie, vue à la demande, deux vues dont une active, reprise après perte avec la même caméra ; aucune allocation après la prise. Build runtime.
 - [x] ✅ 1.7 Accorder la passe au rendu de `main` : ombres hors champ (ADR-0429) et quads explicites (ADR-0409) mis de côté pendant une prise, œil secoué (ADR-0417) pour l'image, œil sans secousse pour le classement des lumières, comme dans la vue. Validation : isolation des ombres hors champ des deux moteurs de maillages, image prise pendant une secousse. Build runtime.
+- [ ] ⏳ 1.8 Redessiner une image à chaque rendu (D14) dans le service. Validation GPU : entité déplacée entre deux rendus, une seule cible, caméra déclarée qui suit et caméra de la vue avec son cadre, centre hors des plans puis revenu, aucune vue du monde redessinée, changement de mode de couleur, contenu perdu, échec ; image `once` identique au bit près ; aucune allocation par image. Build runtime.
+- [ ] ⏳ 1.9 Désigner un groupe de rendu (D15) dans la passe. Validation GPU : marqueur sur un parent, descendant d'un autre groupe, membre caché, membre désactivé, membre ajouté entre deux prises, groupe vide avec un seul avertissement ; aucune allocation par image. Build runtime.
 
-## 2. Effets (après les fusions)
+## 2. Effets
 
-- [ ] ⏳ 2.1 Ajouter `captures` (avec `camera.type` et `transparent`), `texture_capture`, `surface` et l'ancre `capture` au modèle, au validateur et au format, version 14. Validation : aller-retour, défauts non écrits, chaque erreur avec son chemin, version trop ancienne refusée, octets inchangés pour chaque `.vfx` de `Projects/`. Build runtime.
-- [ ] ⏳ 2.2 Brancher les captures sur la lecture d'un effet. Validation : horloge du jeu et temps du monde, prise au rendu où le pas de `start_seconds` est dessiné, `start_seconds`, pause, monde endormi, arrêt avant la prise, fin interpolée, entité et ombre enfant cachées au pas où l'image paraît (aucun rendu ne montre les deux, ni aucune), deux prises successives de la même entité, rôle absent, cent lectures.
+- [ ] ⏳ 2.1 Ajouter `captures` (avec `camera.type`, `transparent`, `update` et `group`), `texture_capture`, `surface` et l'ancre `capture` au modèle, au validateur et au format, version 14. Validation : aller-retour, défauts non écrits, chaque erreur avec son chemin, version trop ancienne refusée, octets inchangés pour chaque `.vfx` de `Projects/`. Build runtime.
+- [ ] ⏳ 2.2 Brancher les captures sur la lecture d'un effet. Validation : horloge du jeu et temps du monde, prise au rendu où le pas de `start_seconds` est dessiné, `start_seconds`, pause, monde endormi, arrêt avant la prise, fin interpolée, entité et ombre enfant cachées au pas où l'image paraît (aucun rendu ne montre les deux, ni aucune), deux prises successives de la même entité, rôle absent, `targets` et `group` ensemble ou absents, image mise à jour sur une horloge interpolée, `PlayEffect` arrêté au milieu, cent lectures.
 - [ ] ⏳ 2.3 Montrer l'image sur un `mesh`, avec `TextureOverrideIsLinear` et `TextureOverrideIsPremultiplied`. Validation GPU : les quatre cas de D6, avec une valeur au-dessus de 1 et une teinte, sur une image opaque puis transparente ; bords et lueur de la spec, division dans les seuls cas croisés ; texture ordinaire identique au bit près. Build des shaders.
 - [ ] ⏳ 2.4 Ajouter la surface opaque. Validation GPU : les deux scénarios de la spec, passe de profondeur avec un maillage déformé, découpe de la profondeur égale à celle de la couleur avec `flipbook` et `uv_offset`, déformation de profondeur active (même profondeur dans les deux passes, même place que le décor), refus de D7, chemin transparent identique au bit près.
 - [x] ✅ 2.5 Exclure la teinte de groupe d'une image à caméra déclarée, la garder avec la caméra de la vue. Validation GPU : même image avec et sans teinte pour la première, couleur de la vue pour la seconde, teinte intacte dans les vues, même après une exception. Build runtime.
-- [ ] ⏳ 2.6 Ajouter l'ancre `capture` d'un `mesh` : cadre figé au rendu, dessin hors de l'index. Validation GPU : les scénarios « Caméra de la vue et panneaux » de la spec, glissement sur une horloge interpolée, coupe sans trou ni recouvrement, refus de D13 ; aucune allocation par image.
+- [ ] ⏳ 2.6 Ajouter l'ancre `capture` d'un `mesh` : cadre de la dernière prise, dessin hors de l'index. Validation GPU : les scénarios « Caméra de la vue et panneaux » de la spec, glissement sur une horloge interpolée, coupe sans trou ni recouvrement, refus de D13 ; aucune allocation par image.
 - [ ] ⏳ 2.7 Prendre l'image pendant une secousse de caméra. La prise elle-même est faite (1.7). Validation GPU : le panneau couvre l'entité, œil et orientation secoués.
 
-## 3. Éditeur, démo et documentation (après les fusions)
+## 3. Éditeur, démo et documentation
 
 - [ ] ⏳ 3.1 Ajouter la section « Captures » et les clés du `mesh` (`texture_capture`, `surface`, ancre `capture`) à l'inspecteur. Validation : tests d'ajout, réglage, renommage, suppression, annulation et enregistrement. Build éditeur.
 - [ ] ⏳ 3.2 Ajouter le sol témoin et la vignette à l'aperçu. Validation : tests de l'aperçu, capture de fenêtre par handle.
-- [ ] ⏳ 3.3 Ajouter à `EffectAssetDemo` un sol soulevé, le même effet sur deux sols, et une entité coupée en deux panneaux. Validation : démo lancée et capturée. Reste 🧪 jusqu'à la recette de l'auteur.
+- [ ] ⏳ 3.3 Ajouter à `EffectAssetDemo` un sol soulevé, le même effet sur deux sols, une entité coupée en deux panneaux, et un groupe de deux entités animées repris sur une surface qui ondule. Validation : démo lancée et capturée. Reste 🧪 jusqu'à la recette de l'auteur.
 - [ ] ⏳ 3.4 Mettre à jour les documents de « Documentation Impact ». Validation : contrôles de `Tools/check-docs.sh`, `openspec validate add-visual-effect-scene-captures --strict`.
 
 ## Workflow follow-up

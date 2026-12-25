@@ -10,7 +10,7 @@ La passe plein écran du moteur (ADR-0288, ADR-0289, ADR-0294) lit l'image final
 
 **Règle moderne.** Toute décision suit cette règle : le moteur implémente les features comme un moteur de jeu moderne (Unity, Unreal, Godot). On ne reproduit pas le fonctionnement interne d'une plateforme d'origine ; on n'ajoute pas d'exception de feature qui ne soit pas « moderne » ; un jeu ne doit pas avoir à contourner les features du moteur dans son code de gameplay.
 
-### Faits vérifiés (`b59012862`)
+### Faits vérifiés (`8741947ee`)
 
 - `ScreenFeedbackPass` tourne après la composition de la vue, sur la vue active, au rythme de `Step()` (`ScreenFeedbackPass.cs:80`).
 - `DefaultUICompositionService.ComposeScreen` dessine les couches d'écran dans leur ordre, l'interface parmi elles (`DefaultUICompositionService.cs:25`, ADR-0391). Les pipelines par défaut, à deux résolutions et de l'éditeur y passent.
@@ -18,13 +18,14 @@ La passe plein écran du moteur (ADR-0288, ADR-0289, ADR-0294) lit l'image final
 - Une vue dessinée droit dans le tampon d'affichage ne se relit pas. `FrameCapturePlanner.Plan` sait déjà forcer une cible intermédiaire pour l'ADR-0288.
 - Les cibles de scène, retenue, de surface et de la réserve sont en `PreserveContents`.
 - `EffectLoader` charge un effet de projet, `.fx` compris (`EffectLoader.cs:15`, ADR-0297).
-- Le chemin du voile est choisi à la mise à jour, pas au rendu (`ScreenEffectComponent.cs:141-149`).
+- Le chemin du voile est choisi à la mise à jour, pas au rendu (`ScreenEffectComponent.cs:151-161`).
 - `PlayEffect` joue un `.vfx` depuis une cutscene, sur les deux horloges (ADR-0351).
 
 ## What Changes
 
 - **Source `view` d'une capture** : l'image de la scène, sans l'interface, prise une fois et montrée par un `mesh` comme toute autre capture.
 - **Élément `post_process` du `.vfx`** : un effet du projet redessine l'image de la vue sous l'interface, avec des paramètres animés par des pistes.
+- **Déformation fournie** : `preset: distortion`, avec force, échelle et défilement en pistes, sans shader à écrire.
 - **Déclenchement par une cutscene** : `PlayEffect`, sans nouvelle action.
 - **Éditeur** : édition, annulation, enregistrement et aperçu.
 - **Démo, documentation et ADR-0413** (`Proposed`, commun avec `add-visual-effect-scene-captures`).
@@ -58,7 +59,7 @@ Aucune.
 
 ## Impact
 
-- **Runtime** : `CasaEngine/Framework/Rendering/Captures/`, nouveau `Rendering/PostProcess/EffectPostProcessLayer.cs`, `RenderPipeline.cs`, `FrozenFrames/FrameCapturePlanner.cs`, `DefaultUICompositionService.cs`, `ScreenLayerOrder.cs`, les fichiers `.vfx`.
+- **Runtime** : `CasaEngine/Framework/Rendering/Captures/`, nouveau `Rendering/PostProcess/EffectPostProcessLayer.cs`, nouveau shader `ScreenDistortion.fx`, `RenderPipeline.cs`, `FrozenFrames/FrameCapturePlanner.cs`, `DefaultUICompositionService.cs`, `ScreenLayerOrder.cs`, les fichiers `.vfx`.
 - **Éditeur** : `VisualEffectAssetInspectorPanel.cs`, `VisualEffectPreviewViewport.cs`, `CasaEngine.EditorServices/Effects/`.
 - **Tests** : `CasaEngine.Tests/Effects/`, `CasaEngine.Tests/Rendering/`, `CasaEngine.Tests/EditorServices/Effects/`.
 - Aucune nouvelle dépendance.
@@ -71,5 +72,5 @@ Aucune.
 - **Tutorials** : aucun ; la page moteur porte l'exemple.
 - **ADR** : [ADR-0413](../../../docs/decisions/0413-an-effect-captures-the-scene-and-the-view-as-named-images.md), `Proposed`, et l'index.
 - **Screenshots** : la vue déformée sous une interface intacte, la vue figée sur des maillages.
-- **Examples** : `EffectAssetDemo` et un `.fx` de projet.
+- **Examples** : `EffectAssetDemo`, avec `preset: distortion` et un `.fx` de projet.
 - **Documentation validation** : contrôles de `Tools/check-docs.sh` ; lignes S10 et S18 de `docs/documentation-coverage.md` et celle des effets visuels.

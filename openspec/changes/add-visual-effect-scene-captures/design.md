@@ -6,7 +6,7 @@ Les faits lus sont dans `proposal.md`. La décision est l'ADR-0413, commune aux 
 
 ## Goals / Non-Goals
 
-**Goals :** un effet unique qui déforme le sol de n'importe quel décor ; l'image d'une entité vue par le joueur, coupée en panneaux qui se séparent ; une image prête à la première image où le maillage paraît ; aucune allocation par image due aux captures.
+**Goals :** un effet unique qui déforme le sol de n'importe quel décor ; un groupe repris sur une surface en mouvement ; l'image d'une entité vue par le joueur, coupée en panneaux qui se séparent ; une image prête à la première image où le maillage paraît ; aucune allocation par image due aux captures.
 
 **Non-Goals :** voir « Hors périmètre » de `proposal.md`.
 
@@ -49,11 +49,11 @@ La capture parcourt elle-même les entités, avec ces règles :
 - `GameplayProxy.Draw()` n'est pas appelé : c'est du code de jeu, prévu pour une vue du joueur.
 - Une entité désignée deux fois, ou descendante d'une autre, n'est dessinée qu'une fois.
 
-*Rejeté :* un groupe de rendu (`RenderGroupComponent`, ADR-0404). Aucun besoin ne le demande, et un modèle n'en a qu'un : un sol sorti du groupe du décor n'en suivrait plus la teinte.
+Un groupe de rendu peut remplacer cette liste : voir D15.
 
 ### 3. La caméra (D3)
 
-Orthographique, `width` et `height` en mètres. `anchor` est une ancre d'élément, lue une fois ; `follow` y est refusé. Sans rotation la caméra regarde vers −Z, le haut vers +Y ; à −90° en X elle regarde le sol, et le haut de l'image est vers −Z.
+Orthographique, `width` et `height` en mètres. `anchor` est une ancre d'élément, lue une fois ; `follow` y est refusé, sauf pour une image mise à jour (D14). Sans rotation la caméra regarde vers −Z, le haut vers +Y ; à −90° en X elle regarde le sol, et le haut de l'image est vers −Z.
 
 Pour cette vue de dessus, un sommet au point `(x, z)` autour de l'ancre a les UV `u = 0,5 + x / width`, `v = 0,5 + z / height`. L'auteur du modèle les écrit sur la pose de repos ; la déformation ne les change pas.
 
@@ -71,7 +71,7 @@ La passe pose `World.CurrentRenderFrame`, que les composants lisent, et le remet
 
 ### 5. Ce que l'image contient (D5)
 
-Les matériaux et les lumières du monde, tels quels. Avec une caméra déclarée, sont exclus : ombres dynamiques, brouillard, déformation de profondeur, ciel, occlusion ambiante, bloom, retrait devant la caméra (ADR-0394) et teinte de groupe (ADR-0404). Ces effets dépendent de la vue du joueur ou de l'instant ; figés dans l'image, ils seraient faux ensuite. Un maillage qui remplace un sol teinté porte ses propres pistes `tint_color` et `tint_amount`.
+Les matériaux et les lumières du monde, tels quels. Avec une caméra déclarée, sont exclus : ombres dynamiques, brouillard, déformation de profondeur, ciel, occlusion ambiante, bloom, retrait devant la caméra (ADR-0394) et teinte de groupe (ADR-0436). Ces effets dépendent de la vue du joueur ou de l'instant ; figés dans l'image, ils seraient faux ensuite. Un maillage qui remplace un sol teinté porte ses propres pistes `tint_color` et `tint_amount`.
 
 **L'image est opaque par défaut.** Les shaders éclairés écrivent l'alpha de la texture même pour un matériau opaque : ce n'est pas une couverture. La passe écrit donc un alpha de 1 partout, à la fin. Aucun lecteur n'a de cas particulier, et la vignette de l'éditeur est juste. Un fond transparent se demande (D12), et ne lit pas non plus l'alpha des shaders. La cible n'a pas de multi-échantillonnage : aucun bord n'a de couverture partielle.
 
@@ -114,7 +114,7 @@ La cible vient de `RenderTargetPool` à la prise et y retourne quand l'effet est
 
 ### 9. Format (D9)
 
-`captures`, `texture_capture` ou `surface: opaque` demandent la version 14 ; dans une version plus ancienne, ils sont refusés avec leur chemin. Un défaut n'est pas écrit. Les clés de D11 à D13 en font partie. Aucune migration n'est nécessaire : les fichiers existants n'ont pas ces clés. Une source inconnue est une erreur de validation, ce qui laisse la place à d'autres sources.
+`captures`, `texture_capture` ou `surface: opaque` demandent la version 14 ; dans une version plus ancienne, ils sont refusés avec leur chemin. Un défaut n'est pas écrit. Les clés de D11 à D15 en font partie. Aucune migration n'est nécessaire : les fichiers existants n'ont pas ces clés. Une source inconnue est une erreur de validation, ce qui laisse la place à d'autres sources.
 
 ### 10. Éditeur et aperçu (D10)
 
@@ -195,7 +195,7 @@ Une nouvelle source d'ancre d'un `mesh` : `"anchor": { "capture": "cut" }`. Le r
 - **UV.** `u = 0,5 + x / width`, `v = 0,5 − y / height`, sur la pose de repos. Les deux moitiés sont deux modèles qui partagent les mêmes sommets sur la coupe : ni trou ni recouvrement avant la séparation.
 - **Glissement.** Les pistes `position` (mètres), `rotation` et `scale`, et `offset`, sont dans les axes du cadre. Avec `facing: camera_plane`, l'orientation serait juste, mais une piste `position` suit les axes du monde (ADR-0396) : le panneau sortirait de son plan.
 - **Ensuite.** Si la caméra bouge, les panneaux restent à leur place dans le monde.
-- **Secousse.** Le cadre vient de l'œil du `RenderFrame` (D11). Le test de prise pendant une secousse attend la fusion de l'ADR-0417, dont le code n'est pas dans cette branche.
+- **Secousse.** Le cadre vient de l'œil du `RenderFrame` (D11), secousse comprise (ADR-0417). Les lumières sont classées depuis l'œil sans secousse, comme celles de la vue.
 - **Refusés :** `facing`, `follow`, `end_anchor`, les autres clés d'ancre, une capture autre qu'une source `entities` à caméra `view`, et cette source sur un autre type d'élément.
 
 La pose est connue au rendu, pas au pas. Le mécanisme est celui de l'ancre `camera` de l'ADR-0412 : la pose de l'élément reste dans le repère, une matrice s'applique au dessin, et `World` dessine l'élément hors de l'index spatial. La matrice est celle du cadre au lieu de celle de la vue.
@@ -204,7 +204,59 @@ La pose est connue au rendu, pas au pas. Le mécanisme est celui de l'ancre `cam
 
 **Contenu perdu.** La reprise de D8 garde l'œil et le cadre de la première prise ; la pose est celle du moment.
 
+### 14. Une image mise à jour (D14)
+
+Besoin : un groupe de personnages en mouvement est repris sur une surface elle-même animée.
+
+`"update": "every_frame"` redessine l'image à chaque rendu, de `start_seconds` à la fin de l'effet. `once` (défaut, non écrit) garde la prise unique. C'est le choix d'Unreal (`bCaptureEveryFrame`) et de Godot (`SubViewport.render_target_update_mode`, `Once` ou `Always`).
+
+- **Quand.** Avant les vues, comme D4, si une vue du monde est redessinée à ce rendu ; avec la caméra de la vue, si la vue source l'est. L'image et les vues montrent donc le même instant. Un monde qu'aucune vue ne redessine ne coûte rien.
+- **Cible.** Une seule cible, la même d'un rendu à l'autre. Elle n'est rendue à la réserve et reprise que si la vue source change de mode de couleur.
+- **Caméra.** `camera.anchor.follow` est permis avec `every_frame`, et refusé avec `once` : l'ancre est alors relue à chaque pas. Avec la caméra de la vue, le cadre de D13 est celui de la dernière prise, et un `mesh` ancré à la capture le suit. Un centre qui sort des plans de la vue suspend l'image et ses maillages jusqu'à son retour, avec un seul avertissement par lecture.
+- **Pause.** L'image montre ce que les vues montrent : une entité arrêtée y est arrêtée.
+- **Perte et échec.** Un contenu perdu est refait au rendu suivant, sans avertissement. Un échec abandonne l'image, comme en D8.
+- **Pas de boucle.** Les maillages d'un effet ne sont jamais des entités désignées : une image ne se contient pas elle-même.
+- **Source `view`.** `update` y est refusé : le maillage qui montre l'image est dans la vue, l'image suivante le contiendrait. Déformer la vue courante est le rôle de `post_process`.
+
+*Rejetés :* une cadence réglable et une date de fin des mises à jour : aucun besoin ne les demande.
+
+### 15. Un groupe d'entités (D15)
+
+`targets` liste déjà plusieurs entités ou rôles, et suffit quand leur nombre est connu. Il ne suffit pas pour un groupe de taille variable : un rôle absent fait échouer le départ.
+
+`"group": "party"` désigne à la place les membres d'un groupe de rendu (`RenderGroupComponent`, ADR-0436), sans nouveau composant. Exactement une des deux clés, `targets` ou `group`, est obligatoire. L'équivalent est la liste par étiquette d'Unreal ou la couche de rendu d'Unity et de Godot.
+
+- Les membres sont lus à chaque prise, avec la règle du groupe : le marqueur actif le plus proche, sur l'entité puis ses parents (`RenderGroupSystem.GetGroup`). Un descendant qui appartient à un autre groupe n'est pas dessiné.
+- Un membre est dessiné même caché, comme une entité désignée (D2) : la cutscene cache le groupe au pas où l'effet démarre. Un membre absent est donc désactivé, ou sans marqueur, pas seulement caché. La page le dit.
+- Un groupe sans membre à la prise donne le fond seul, avec un avertissement par lecture.
+
+Le rejet de D2 tenait à l'absence de besoin. Sa seconde raison reste : un modèle n'a qu'un groupe. Un sol qui suit la teinte du décor se désigne par `targets`.
+
+### 16. Qui demande l'image, qui la libère (D16)
+
+L'effet seul déclare des images. Une cutscene les demande par `PlayEffect`, qui donne les rôles, l'horloge et l'ancre ; l'arrêt de l'effet, de la cutscene ou du monde rend les cibles (D8). Le jeu n'a ni texture à poser, ni cible à libérer.
+
+*Rejetée :* une action de cutscene « capturer ». Elle devrait nommer l'image, sa durée et ses maillages : ce serait un second format de `.vfx`.
+
+### 17. Ce qui existe et suffit (D17)
+
+| Besoin | Réponse | Ajouté ici |
+|---|---|---|
+| Un sol pris dans l'image, puis déformé par un maillage à sommets animés | capture `entities` du sol vu de dessus, montrée par un `mesh` à `morph` (ADR-0410), `surface: opaque` | D1 à D10 |
+| Un groupe repris sur une surface en mouvement | capture `entities` d'un `group`, fond transparent, `every_frame` si le groupe bouge, montrée par un `mesh` à pistes ou à `morph` | D12, D14, D15 |
+| Une entité coupée en deux morceaux qui se séparent | capture par la caméra de la vue, deux `mesh` ancrés au cadre | D11 à D13 |
+| L'image de la vue qui ondule moins d'une seconde | élément `post_process` | `add-view-captures-and-post-process` |
+
+- **Texture d'exécution (ADR-0414)** : elle suffit pour montrer une image sur un modèle. `texture_capture` la pose, sans autre chemin de dessin. Il ne manque que les deux indicateurs de couleur (D6, D12).
+- **`morph`, pistes, ancres, `facing` et ancre `camera` (ADR-0396, 0410 à 0412, 0414)** : ils suffisent pour animer la surface. Rien n'est ajouté à la géométrie.
+- **Passe plein écran avec historique (ADR-0288)** : elle ne donne pas d'image d'entités, et lit la vue interface comprise. Elle ne sert à aucun de ces besoins ; l'autre change dit pourquoi.
+- **Image figée (ADR-0086) et transitions (ADR-0456)** : la vue entière, interface comprise, pilotée par le jeu. Elles ne couvrent pas ces besoins non plus.
+
+Le sol est pris de dessus, pas découpé dans l'image du joueur : chaque point a sa couleur même caché ou hors de l'écran, et les UV du modèle ne dépendent pas de la caméra.
+
 ## Risks / Trade-offs
+
+- **Coût d'une image mise à jour** : les entités désignées sont redessinées à chaque rendu, deux fois sur fond transparent. La page conseille `once` par défaut.
 
 - **Relais entité → panneaux** : une entité à l'ombre s'éclaire au relais, car l'image n'a pas d'ombre dynamique. Le grain peut changer si `pixel_width` est loin de la taille à l'écran.
 - **Profondeur des panneaux** : ils sont au plan du cadre, pas à celle de chaque point de l'entité. Un mur contre l'entité peut couper le haut d'un panneau quand la caméra plonge ; `offset` sur z le rapproche, au prix d'un léger grossissement.
@@ -224,4 +276,6 @@ Additif. Retour en arrière : retirer les clés.
 
 ## Open Questions
 
-Aucune. Réponses du coordinateur (2026-12-24) : version 14 pour les deux changements ; `TextureOverride` au chantier des éléments d'effet, `captures`, `texture_capture` et `surface` à celui-ci ; sol désigné par `targets` ; ni `group`, ni perspective déclarée. La caméra de la vue et le fond transparent (D11 à D13) sont ajoutés à sa demande, sous réserve de vérification.
+Aucune. `main` écrit la version 12 et le plan du rayon prend la 13 : la version 14 reste celle de ces deux changements.
+
+Réponses du coordinateur (2026-12-24) : version 14 pour les deux changements ; `TextureOverride` au chantier des éléments d'effet, `captures`, `texture_capture` et `surface` à celui-ci ; sol désigné par `targets` ; ni `group`, ni perspective déclarée (`group` est revenu avec la demande du 2026-12-25, D15). La caméra de la vue et le fond transparent (D11 à D13) sont ajoutés à sa demande, sous réserve de vérification.

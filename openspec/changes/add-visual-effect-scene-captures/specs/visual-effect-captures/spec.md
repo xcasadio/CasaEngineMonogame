@@ -2,7 +2,7 @@
 
 ### Requirement: Image d'entités désignées
 
-Un `.vfx` SHALL accepter des images nommées dans `captures`. La source `entities` SHALL rendre une seule fois, par la caméra orthographique déclarée ou par celle de la vue, les entités de `targets`, descendants compris, et rien d'autre. Une entité désignée MUST être dessinée même cachée ; un descendant MUST suivre sa propre visibilité. L'image MUST être opaque, sauf si la capture demande un fond transparent.
+Un `.vfx` SHALL accepter des images nommées dans `captures`. La source `entities` SHALL rendre les entités désignées, descendants compris, et rien d'autre, une seule fois par défaut, par une caméra déclarée ou par celle de la vue. Une entité désignée MUST être dessinée même cachée ; un descendant MUST suivre sa propre visibilité. L'image MUST être opaque par défaut.
 
 Source : ADR-0413 ; `CasaEngine/Framework/Rendering/RenderPipeline.cs`
 
@@ -43,7 +43,7 @@ Source : ADR-0413 ; `CasaEngine/Framework/Rendering/RenderPipeline.cs`
 
 ### Requirement: Caméra de la vue et panneaux
 
-Une capture dont `camera.type` vaut `view` SHALL être prise depuis l'œil et avec l'orientation de la vue active si elle montre le monde de l'effet, sinon de la première vue dessinée, dans un cadre de `width` × `height` mètres centré sur son ancre. Un `mesh` ancré à cette capture SHALL être posé dans ce cadre, figé dans le monde à l'instant de la prise. Sans la clé, la caméra MUST être la caméra déclarée.
+Une capture dont `camera.type` vaut `view` SHALL être prise depuis l'œil et avec l'orientation de la vue active si elle montre le monde de l'effet, sinon de la première vue dessinée, dans un cadre de `width` × `height` mètres centré sur son ancre. Un `mesh` ancré à cette capture SHALL être posé dans ce cadre, figé dans le monde à l'instant de la dernière prise. Sans la clé, la caméra MUST être la caméra déclarée.
 
 Source : ADR-0413 ; `CasaEngine/Framework/Rendering/Captures/SceneCaptureCamera.cs`
 
@@ -149,6 +149,54 @@ Source : ADR-0413 ; `CasaEngine/Framework/Materials/Runtime/StaticEffectMaterial
 
 - **WHEN** une partie du maillage en cache une autre
 - **THEN** seule la partie la plus proche est visible, quel que soit l'ordre des triangles
+
+### Requirement: Image mise à jour
+
+Une capture `entities` avec `update: every_frame` SHALL être redessinée avant les vues à chaque rendu qui dessine son monde, de `start_seconds` à la fin de l'effet, dans une seule cible. Avec `once`, ou sans la clé, l'image MUST rester celle de la première prise. `update` MUST être refusé avec la source `view`, et `camera.anchor.follow` avec `once`.
+
+Source : ADR-0413 ; `CasaEngine/Framework/Rendering/Captures/SceneCaptureService.cs`
+
+#### Scenario: Groupe en mouvement sur une surface animée
+
+- **WHEN** un `mesh` à `morph` montre l'image mise à jour d'un groupe dont les membres s'animent
+- **THEN** à chaque image affichée, la surface porte la pose de ses membres à cet instant
+
+#### Scenario: Aucune vue
+
+- **WHEN** aucune vue du monde n'est redessinée à un rendu
+- **THEN** l'image n'est pas redessinée à ce rendu
+
+#### Scenario: Centre hors de la vue, puis revenu
+
+- **WHEN** le cadre d'une image de la caméra de la vue passe derrière l'œil, puis revient
+- **THEN** ses maillages ne sont pas dessinés entre-temps, reparaissent ensuite, et un seul avertissement est écrit
+
+### Requirement: Groupe d'entités
+
+Une capture `entities` SHALL désigner ses entités par `targets` ou par `group`, le nom d'un groupe de rendu, et par une seule de ces clés. Les membres SHALL être lus à chaque prise, avec la règle d'appartenance du groupe. Un groupe sans membre MUST donner le fond seul et un avertissement par lecture.
+
+Source : ADR-0413 ; ADR-0436 ; `CasaEngine/Framework/Scene/RenderGroups/RenderGroupSystem.cs`
+
+#### Scenario: Taille variable
+
+- **WHEN** le même effet est joué avec un groupe de deux membres, puis de trois
+- **THEN** chaque image montre tous les membres, sans changer l'effet
+
+#### Scenario: Enfant d'un autre groupe
+
+- **WHEN** un membre a une entité enfant dont le marqueur nomme un autre groupe
+- **THEN** l'image montre le membre sans cet enfant
+
+### Requirement: Demande par une cutscene
+
+`PlayEffect` SHALL suffire pour qu'une cutscene demande une image et la montre. À la fin ou à l'arrêt de la lecture, la cible MUST retourner à la réserve sans code de jeu.
+
+Source : ADR-0413 ; ADR-0351
+
+#### Scenario: Cutscene arrêtée avant la fin
+
+- **WHEN** la cutscene est arrêtée pendant qu'un maillage montre une image mise à jour
+- **THEN** l'image n'est plus redessinée et sa cible retourne à la réserve
 
 ### Requirement: Temps, durée de vie et coût
 

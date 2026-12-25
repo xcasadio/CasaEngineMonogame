@@ -49,12 +49,38 @@ La demande est servie par la vue active si elle montre le monde de l'effet, sino
 }
 ```
 
-- `effect` : l'effet du projet, obligatoire.
+- `effect` : l'effet du projet, ou `preset` ci-dessous.
 - `parameters` : une piste par paramètre du shader. Une constante est une piste d'une clé. Types : nombre, vecteur à deux nombres (`Vector2`, apporté par l'ADR-0414), vecteur à trois nombres, couleur. Un `float4` du shader n'est pas réglable, et l'erreur le dit.
 - `tracks` : `opacity` mélange le résultat avec l'image d'origine, 1 par défaut ; `visible`.
 - L'élément n'a pas d'ancre.
 
 Le moteur fournit, si l'effet les déclare, les entrées de l'ADR-0288 qui ont un sens ici : `SceneTexture`, `ViewSize`, `TexelSize`, et `ElapsedSeconds`, l'âge de l'élément. Un paramètre absent du shader, ou d'un autre type, fait échouer le départ avec son nom.
+
+**Une déformation fournie par le moteur.** À la place de `effect`, `"preset": "distortion"` choisit le shader `ScreenDistortion.fx` du moteur. Exactement une des deux clés est obligatoire.
+
+```json
+{
+  "type": "post_process", "preset": "distortion",
+  "start_seconds": 0.0, "end_seconds": 0.8,
+  "parameters": {
+    "Strength": { "keys": [ { "t": 0, "v": { "x": 0, "y": 0 } }, { "t": 0.2, "v": { "x": 0.02, "y": 0 } }, { "t": 0.8, "v": { "x": 0, "y": 0 } } ] },
+    "Scale": { "keys": [ { "t": 0, "v": 6 } ] },
+    "Scroll": { "keys": [ { "t": 0, "v": { "x": 0, "y": 0 } }, { "t": 0.8, "v": { "x": 0, "y": 2 } } ] }
+  }
+}
+```
+
+| Paramètre | Type | Sens | Défaut |
+|---|---|---|---|
+| `Strength` | deux nombres | décalage le plus grand, horizontal et vertical, en part de la hauteur de la vue | 0 : la vue inchangée |
+| `Scale` | nombre | ondes dans la hauteur de la vue | 4 |
+| `Scroll` | deux nombres | décalage des ondes, en périodes : une piste linéaire donne une vitesse constante | 0 |
+
+Le point lu est décalé en largeur de `Strength.x × sin(2π (Scale × y + Scroll.y))` et en hauteur de `Strength.y × sin(2π (Scale × x + Scroll.x))`, `x` et `y` en hauteurs de vue : l'onde est la même quel que soit le format de la fenêtre. Une lecture hors de la vue prend le pixel du bord. La durée est celle de l'élément, en secondes.
+
+Raison : la demande nomme ces réglages, et sans ce choix chaque jeu porterait son propre shader compilé. L'ADR-0456 a déjà refusé ce coût pour les transitions. Un besoin plus riche (carte de normales, choc circulaire) garde `effect`, comme le Post Process Material d'Unreal, le Full Screen Pass d'Unity ou un shader lisant `screen_texture` dans Godot.
+
+*Rejeté :* un type d'élément `distortion` à part. Il aurait le même dessin, la même couche et les mêmes pistes que `post_process`.
 
 *Rejetée :* une clé `textures`, qui donnerait une image nommée au shader. En `LinearHdr` l'image d'une vue est en lumière linéaire et `SceneTexture` en couleurs d'affichage : un mélange serait faux. Aucun besoin ne la demande.
 
@@ -66,7 +92,7 @@ Le moteur fournit, si l'effet les déclare, les entrées de l'ADR-0288 qui ont u
 
 **Une seule couche par vue**, `ScreenLayerOrder.PostProcess` = 50, dessine tous les éléments actifs du monde de la vue : l'ADR-0391 avertit quand deux couches ont le même ordre. Elle passe après la scène, avant le voile (100), la couche 2D (200) et l'interface (1000). Les éléments se suivent dans l'ordre des lectures, puis des éléments, chacun lisant la sortie du précédent.
 
-**Enregistrement.** Sous une caméra 2D, une couche d'ordre inférieur ou égal à 100 fait passer le voile `BelowUI` en espace écran (ADR-0391). `ScreenEffectComponent.Update` choisit ce chemin à la mise à jour (`ScreenEffectComponent.cs:141-149`). La couche est donc enregistrée et retirée avant cette mise à jour, pas au rendu : sinon le voile resterait dans la scène, déformé, pendant une image. Le voile en espace écran couvre aussi les particules, comme son ordre le demande.
+**Enregistrement.** Sous une caméra 2D, une couche d'ordre inférieur ou égal à 100 fait passer le voile `BelowUI` en espace écran (ADR-0391). `ScreenEffectComponent.Update` choisit ce chemin à la mise à jour (`ScreenEffectComponent.cs:151-161`). La couche est donc enregistrée et retirée avant cette mise à jour, pas au rendu : sinon le voile resterait dans la scène, déformé, pendant une image. Le voile en espace écran couvre aussi les particules, comme son ordre le demande.
 
 **Cible.** `IScreenLayer.Draw` ne reçoit pas la cible de la vue, qui varie : tampon intermédiaire, image retenue, surface, ou cible HDR de l'éditeur. La couche lit la cible liée par `GraphicsDevice.GetRenderTargets(RenderTargetBinding[])`, dans un tableau gardé, sans allouer, comme `BackgroundMeshPass`.
 
@@ -85,6 +111,14 @@ Sur une horloge avancée par le jeu et dessinée avec interpolation, paramètres
 ### 6. Éditeur et aperçu (D16)
 
 L'inspecteur choisit l'effet dans le catalogue, propose les paramètres que son shader déclare et ajoute leurs pistes à la timeline. Un shader recompilé est repris au prochain départ de l'aperçu. L'aperçu applique l'élément dans sa vue. La grille et les poignées y sont dessinées avant la composition : elles se déforment avec la scène, limite documentée.
+
+### 7. Ce qui existe et ne suffit pas (D17)
+
+- **Passe plein écran avec historique (ADR-0288, 0289, 0294)** : elle lit la vue après l'interface, qui ondulerait aussi ; elle est unique et avance à l'appel du jeu (`ScreenFeedbackService.Step`), donc ni un `.vfx` ni une cutscene ne la pilote. Elle reste la bonne réponse à une traînée ou à un écho. Son choix du tampon relisible (`FrameCapturePlanner`) est réutilisé tel quel (D14).
+- **Transitions d'écran (ADR-0456)** : elles dessinent l'image gardée, interface comprise, au temps du jeu, pas la vue vivante.
+- **Couches d'écran (ADR-0391)** : elles suffisent pour l'ordre. Une seule couche de plus, aucun mécanisme neuf.
+- **Texture d'exécution (ADR-0414)** : elle suffit pour montrer l'image d'une vue sur un `mesh` ; `texture_capture` la pose.
+- **`PlayEffect`** : il suffit pour la cutscene ; aucune action neuve.
 
 ## Risks / Trade-offs
 

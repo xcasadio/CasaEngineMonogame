@@ -42,6 +42,22 @@ Source : ADR-0413 ; ADR-0378
 - **WHEN** l'horloge du jeu s'arrête
 - **THEN** les paramètres gardent leur valeur
 
+### Requirement: Déformation fournie par le moteur
+
+`preset: distortion` SHALL déformer l'image de la vue sans shader de projet, avec trois paramètres animables : `Strength`, `Scale` et `Scroll`. Un élément SHALL avoir `effect` ou `preset`, et une seule de ces clés. Avec une force nulle, l'image MUST rester celle de la vue, à l'arrondi près.
+
+Source : ADR-0413 ; `CasaEngine/Content/Shaders/ScreenDistortion.fx`
+
+#### Scenario: Onde de moins d'une seconde
+
+- **WHEN** une cutscene joue l'effet, dont la force monte puis revient à 0 en 0,8 seconde
+- **THEN** la vue ondule sous une interface immobile, puis redevient exactement celle d'avant
+
+#### Scenario: Format de la fenêtre
+
+- **WHEN** le même effet est joué dans une fenêtre 4:3 puis 16:9 de même hauteur
+- **THEN** les ondes ont la même longueur et la même force en pixels
+
 ### Requirement: Déclenchement et fin
 
 `PlayEffect` SHALL jouer un `post_process` depuis une cutscene. À la fin, à un arrêt ou à un remplacement de la lecture, la vue MUST redevenir normale et les cibles retourner à la réserve.
