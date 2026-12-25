@@ -44,7 +44,7 @@ Les voies A à H sont parallélisables : aucun fichier commun, sauf `tasks.md` e
 
 ## 8. Voie H : projet d'exemple
 
-- [ ] ⏳ 8.1 S33-D3, bloc inutile de `SandBoxGame.Draw` (S). Pas de test : aucun projet de test ne couvre ce programme ; le lancer une fois. Docs : `docs/engine/demos-and-samples.md`. Commit : `chore(samples): remove the unused effect drawing of SandBoxGame`
+- [x] ✅ 8.1 S33-D3, bloc inutile de `SandBoxGame.Draw` (S). Pas de test : aucun projet de test ne couvre ce programme ; le lancer une fois. Docs : `docs/engine/demos-and-samples.md`. Commit : `chore(samples): remove the unused effect drawing of SandBoxGame`
 
 ## 9. Validation finale unique
 
