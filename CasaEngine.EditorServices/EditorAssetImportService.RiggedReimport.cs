@@ -72,7 +72,14 @@ public static partial class EditorAssetImportService
         string? temporaryGlbPath = null;
         try
         {
-            riggedModel = ReadModelForImport(originalPath, out temporaryGlbPath, out string readFilePath, readErrors);
+            var missingTextures = new List<string>();
+            riggedModel = ReadModelForImport(originalPath, out temporaryGlbPath, out string readFilePath, readErrors, missingTextures);
+            if (riggedModel != null && RefuseModelImport(originalPath, MissingFilesBeside(originalPath, missingTextures)))
+            {
+                error = LastModelImportRefusal;
+                return null;
+            }
+
             if (riggedModel == null)
             {
                 RefuseUnreadModel(originalPath, readFilePath, readErrors);

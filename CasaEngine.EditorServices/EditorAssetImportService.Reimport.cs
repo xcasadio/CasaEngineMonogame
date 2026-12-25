@@ -79,9 +79,17 @@ public static partial class EditorAssetImportService
         }
 
         var readErrors = new List<string>();
-        var riggedModel = ReadModelForImport(originalPath, out string? temporaryGlbPath, out string readFilePath, readErrors);
+        var missingTextures = new List<string>();
+        var riggedModel = ReadModelForImport(originalPath, out string? temporaryGlbPath, out string readFilePath, readErrors,
+            missingTextures);
         try
         {
+            if (riggedModel != null && RefuseModelImport(originalPath, MissingFilesBeside(originalPath, missingTextures)))
+            {
+                error = LastModelImportRefusal;
+                return null;
+            }
+
             if (riggedModel == null)
             {
                 RefuseUnreadModel(originalPath, readFilePath, readErrors);
@@ -192,6 +200,29 @@ public static partial class EditorAssetImportService
     }
 
     private static readonly string[] ModelSourceExtensions = [".gltf", ".glb", ".fbx", ".dae", ".obj"];
+
+    // A first import makes do with a placeholder or a plain material; a reimport would put it in place of what is there.
+    private static List<string> MissingFilesBeside(string originalPath, IEnumerable<string> missingTextures)
+    {
+        var missing = missingTextures.Distinct().Select(texture => $"the texture '{texture}' cannot be found").ToList();
+        if (string.Equals(Path.GetExtension(originalPath), ".obj", StringComparison.OrdinalIgnoreCase))
+        {
+            string directory = Path.GetDirectoryName(Path.GetFullPath(originalPath))!;
+            foreach (var line in File.ReadLines(originalPath).Where(line => line.StartsWith("mtllib ", StringComparison.Ordinal)))
+            {
+                // One name that may hold spaces, or several names.
+                string names = line["mtllib ".Length..].Trim();
+                if (!File.Exists(Path.Combine(directory, names)))
+                {
+                    missing.AddRange(names.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                        .Where(name => !File.Exists(Path.Combine(directory, name)))
+                        .Select(name => $"the material file '{name}' cannot be found"));
+                }
+            }
+        }
+
+        return missing;
+    }
 
     // A texture a material of the source uses.
     private sealed record SourceTexture(int MaterialIndex, string Property, string Path, bool IsCube);

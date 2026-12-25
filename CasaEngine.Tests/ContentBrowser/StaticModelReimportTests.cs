@@ -383,6 +383,23 @@ public sealed class StaticModelReimportTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData("skin.png")]
+    [InlineData("crate.mtl")]
+    public void Reimport_OfAConvertedSourceMissingAFileItCites_IsRefusedAndNamesIt(string missing)
+    {
+        string original = Path.Combine(_source, "crate.obj");
+        File.WriteAllText(original, "mtllib crate.mtl\nv 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 0 1\nusemtl skin\nf 1/1 2/2 3/3\n");
+        File.WriteAllText(Path.Combine(_source, "crate.mtl"), "newmtl skin\nmap_Kd skin.png\n");
+        File.WriteAllBytes(Path.Combine(_source, "skin.png"), Convert.FromBase64String(PngA));
+        Assert.True(_service.TryImportOperation(new[] { original }, _project, out _), string.Join("|", _errors));
+        File.Delete(Path.Combine(_source, missing));
+
+        Assert.Null(EditorAssetImportService.PlanStaticModelReimport(AssetCatalog.GetByFileName("crate.obj")!.Id, original, out string? error));
+
+        Assert.Contains(missing, error);
+    }
+
     [Fact]
     public void Reimport_OfASourceThatBecameRigged_IsRefused()
     {

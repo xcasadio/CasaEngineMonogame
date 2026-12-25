@@ -519,6 +519,21 @@ public sealed class RiggedModelReimportTests : IDisposable
         Assert.DoesNotContain(plan.Report.Notes, note => note.Contains("taken out"));
     }
 
+    [Fact]
+    public void Reimport_OfAConvertedSourceWhoseImageIsGone_IsRefusedAndNamesIt()
+    {
+        string original = Path.Combine(_source, "hero.dae");
+        string image = Path.Combine(_source, "skin.png");
+        File.WriteAllBytes(image, Convert.FromBase64String(PngA));
+        WriteCollada(original, 1f, "skin.png");
+        Assert.True(_service.TryImportOperation(new[] { original }, _project, out _), string.Join("|", _errors));
+        File.Delete(image);
+
+        Assert.Null(EditorAssetImportService.PlanRiggedModelReimport(SourceId("hero.dae"), original, out string? error));
+
+        Assert.Contains("skin.png", error);
+    }
+
     // One node that holds a triangle and moves along x.
     private static void WriteCollada(string path, float distance, string? image = null)
     {

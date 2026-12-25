@@ -581,7 +581,7 @@ public static partial class EditorAssetImportService
     /// materials no primitive uses, which the static model keeps. Returns null, after logging why, when the reader refuses the file.
     /// </summary>
     private static RiggedModel? ReadModelForImport(string sourceFilePath, out string? temporaryGlbPath, out string readFilePath,
-        List<string>? readErrors = null)
+        List<string>? readErrors = null, ICollection<string>? missingTextures = null)
     {
         var reader = new GltfRiggedModelReader(null, null)
         {
@@ -595,7 +595,7 @@ public static partial class EditorAssetImportService
         if (!reader.IsFileSupported(sourceFilePath))
         {
             temporaryGlbPath = CreateTemporaryGlbPath();
-            AssimpToGltfConverter.Convert(sourceFilePath, temporaryGlbPath, out string? warning);
+            AssimpToGltfConverter.Convert(sourceFilePath, temporaryGlbPath, out string? warning, missingTextures);
             LastModelImportWarning = warning;
             readFilePath = temporaryGlbPath;
         }
