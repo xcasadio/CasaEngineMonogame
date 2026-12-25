@@ -560,15 +560,26 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
         _lock = true;
         _disabledWhileRebuilding = false;
 
-        DestroyPhysicsObject();
-
-        // A script told that a contact ended may have disabled the physics.
-        if (!_disabledWhileRebuilding)
+        try
         {
-            CreatePhysicsObject();
+            try
+            {
+                DestroyPhysicsObject();
+            }
+            finally
+            {
+                // A script told that a contact ended may have disabled the physics. One that throws leaves the bodies
+                // destroyed: they are built before its exception goes up.
+                if (!_disabledWhileRebuilding)
+                {
+                    CreatePhysicsObject();
+                }
+            }
         }
-
-        _lock = false;
+        finally
+        {
+            _lock = false;
+        }
     }
 
     private void UnsubscribeTransformHandlers()

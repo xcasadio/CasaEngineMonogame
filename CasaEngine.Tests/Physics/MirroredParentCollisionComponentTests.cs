@@ -86,6 +86,9 @@ public sealed class MirroredParentCollisionComponentTests
         => AssertOnTheDrawnMatrix(component, Offset);
 
     private static void AssertOnTheDrawnMatrix(CollisionComponent component, Vector3 offset)
+        => AssertOnTheDrawnMatrix(component, offset, FixtureTurn);
+
+    private static void AssertOnTheDrawnMatrix(CollisionComponent component, Vector3 offset, Quaternion fixtureTurn)
     {
         var body = component.Bodies[0];
         var fixture = body.GetFixtureLocalTransform(0) * body.WorldTransform;
@@ -93,7 +96,7 @@ public sealed class MirroredParentCollisionComponentTests
 
         var centre = Vector3.Transform(offset, drawn);
         Assert.True(Vector3.Distance(centre, fixture.Translation) < 1e-3f, $"Centre {fixture.Translation}, drawn {centre}.");
-        var authored = Matrix.CreateFromQuaternion(FixtureTurn);
+        var authored = Matrix.CreateFromQuaternion(fixtureTurn);
         AssertParallel(Vector3.TransformNormal(authored.Right, drawn), fixture.Right);
         AssertParallel(Vector3.TransformNormal(authored.Up, drawn), fixture.Up);
         AssertParallel(Vector3.TransformNormal(authored.Backward, drawn), fixture.Backward);
@@ -424,6 +427,26 @@ public sealed class MirroredParentCollisionComponentTests
 
         Assert.Equal(1, script.HitsEnded);
         Assert.Empty(placed.Component.Bodies);
+    }
+
+    [Fact]
+    public void ARebuildWhoseContactEndThrows_RethrowsIt_AndLaterMirrorsAreStillFollowed()
+    {
+        using var rig = new Rig();
+        var (placed, script) = EnterTouching(rig, new Vector3(1f, 0f, 0f));
+        script.Ended = () =>
+        {
+            script.Ended = () => { };
+            throw new InvalidOperationException("script");
+        };
+        placed.Parent.RootComponent!.LocalScale = new Vector3(-1f, 1f, 1f);
+
+        Assert.Equal("script", Assert.Throws<InvalidOperationException>(() => placed.Component.Update(Step)).Message);
+
+        Assert.Single(placed.Component.Bodies);
+        AssertOnTheDrawnMatrix(placed.Component, new Vector3(1f, 0f, 0f), Quaternion.Identity);
+        Flip(rig, placed, 1f);
+        AssertOnTheDrawnMatrix(placed.Component, new Vector3(1f, 0f, 0f), Quaternion.Identity);
     }
 
     [Fact]
