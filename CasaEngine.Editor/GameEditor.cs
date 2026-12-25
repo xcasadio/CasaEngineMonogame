@@ -9113,7 +9113,7 @@ public partial class GameEditor : Game, IObservableUpdate
                 }
 
                 RecordPlaySmokeCheck("paused state reached", _playModeService?.State == EditorPlayModeState.Paused);
-                RecordPlaySmokeCheck("timescale is 0 while paused", gameManager.TimeScale == 0f);
+                RecordPlaySmokeCheck("simulation clock paused", _editorRuntime.SimulationClock.IsPaused);
                 _pendingPlaySmokeAction = TogglePlayModePause;
                 AdvancePlaySmokePhase(3, totalGameTime);
                 return;
@@ -9127,7 +9127,7 @@ public partial class GameEditor : Game, IObservableUpdate
                 }
 
                 RecordPlaySmokeCheck("resumed state reached", _playModeService?.State == EditorPlayModeState.Playing);
-                RecordPlaySmokeCheck("timescale restored on resume", gameManager.TimeScale == 1f);
+                RecordPlaySmokeCheck("simulation clock running on resume", !_editorRuntime.SimulationClock.IsPaused);
                 _pendingPlaySmokeAction = StopPlayMode;
                 AdvancePlaySmokePhase(4, totalGameTime);
                 return;

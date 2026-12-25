@@ -22,4 +22,14 @@ public interface IEditorPlaySessionController
     void StopSession();
 
     void SetPaused(bool paused);
+
+    /// <summary>
+    /// The session was paused or resumed, by <see cref="SetPaused"/> or by anything else, a tool for example. True when it is
+    /// paused now. A controller whose sessions only pause through <see cref="SetPaused"/> keeps this implementation.
+    /// </summary>
+    event Action<bool> PausedChanged
+    {
+        add { }
+        remove { }
+    }
 }

@@ -53,7 +53,7 @@ flowchart LR
 | --- | --- |
 | `EditorPlayModeState` | `Editing`, `Starting`, `Playing`, `Paused`, `Stopping`. |
 | `EditorPlayModeService` | Decides which transition is allowed. A refused transition returns `false` and throws nothing. Raises `StateChanged`. |
-| `IEditorPlaySessionController` | `StartSession`, `StopSession`, `SetPaused`. |
+| `IEditorPlaySessionController` | `StartSession`, `StopSession`, `SetPaused`, `PausedChanged`. |
 | `EditorPlayOptions`, `EditorPlayOptionsStore` | The mode and the launch arguments; their file `.casaeditor/play.editor.json`, one per project; the names `open_world` and `full_game`. |
 | `EditorPlaySessionController` | The work: copy, sleep, policy, host, game instance, first world, stop, wake, restore, pause. Holds the edit world and the host; the played world is the current world of the game. |
 | `EditorGameHost` | The `IGameHost` of a session: window, rectangle and view of the game, the camera of each world, the look of the view and its return, and the exit the game asks for. |
@@ -109,7 +109,9 @@ A game that calls `RequestExit` only sets `EditorGameHost.IsExitRequested`; `Gam
 
 ### Pause
 
-`SetPaused(true)` notes `TimeScale`, sets it to 0 and calls `PauseAllExceptBus(Editor)`; `SetPaused(false)` gives the noted value back, unless the game wrote the time scale meanwhile (`GameManager.TimeScaleWrites`), and calls `ResumeAllExceptBus(Editor)`. `UpdateWorld` still increments the frame index and calls `CurrentWorld.Update` with a zero scaled step, so what advances during Pause is decided by what reads scaled or unscaled time: physics stops, coroutines that yield `null` advance by frame index, and the view UI, the world UI, the screen effects and the audio service are fed the unscaled game time (D6, question).
+`SetPaused` calls `Pause` or `Resume` of `CasaEngineGame.SimulationClock`; the clock stops the loop and suspends the sounds and the pads ([ADR-0486](../decisions/0486-simulation-clock-apart-from-time-scale.md)). The controller listens to `SimulationClock.PausedChanged` for the length of the session and raises its own `PausedChanged`, which `EditorPlayModeService` turns into `Playing` or `Paused`: the toggle, the tool `time.pause` and the game cannot disagree. A pause raised while the session starts is applied once it plays.
+
+Before the session scope opens, `StartSession` enables the debug tools of the game, hides the physics volumes and resets the clock, so that the values the end of the session restores are those. After the end of the session, `StopSession` resets the clock, shows the volumes and enables the tools as they were before Play, each step in its own `try`; the free camera is forgotten by the session itself.
 
 ### Close of the editor
 

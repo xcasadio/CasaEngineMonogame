@@ -121,7 +121,7 @@ if (game.DebugTools.TryFind("test.speed", out var tool))
 
 ## Editor integration
 
-The editor play mode opens and closes the session scope, through `CasaEngineGame.BeginGameSession` and the end of the session. The editor shows no tool yet, and the in-game menu does not open under it.
+The editor play mode opens and closes the session scope, through `CasaEngineGame.BeginGameSession` and the end of the session. It turns the tools on for the session, starts with `physics.debug_draw` off and the clock running, and gives everything back at Stop ([../editor/play-in-editor.md](../editor/play-in-editor.md#pause)). Its Pause toggle and `time.pause` are one state. The editor shows no tool yet, and the in-game menu does not open under it.
 
 ## Constraints
 
@@ -132,7 +132,6 @@ The editor play mode opens and closes the session scope, through `CasaEngineGame
 
 - No editor panel or remote command yet (change `add-debug-tools-foundation`).
 - The in-game menu was not looked at on screen: its look, its drop-down list and the typing in its fields are checked by tests without a window only.
-- A play session of the editor does not turn `physics.debug_draw` off when it starts: the volumes stay visible in play mode until a tool or the game turns them off.
 
 ## Performance
 

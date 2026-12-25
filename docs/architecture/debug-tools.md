@@ -12,7 +12,7 @@ Project `CasaEngine`, in both solutions. No editor or tooling code yet.
 
 ## Runtime and editor boundary
 
-The registry is runtime code. Its constructor, `BeginSession` and `EndSession` are internal. The editor reaches the session scope through `EditorGameSessionService.Begin` and `End`, which call `CasaEngineGame.BeginGameSession` and `EndGameSession`.
+The registry is runtime code. Its constructor, `BeginSession` and `EndSession` are internal. The editor reaches the session scope through `EditorGameSessionService.Begin` and `End`, which call `CasaEngineGame.BeginGameSession` and `EndGameSession`. `EditorPlaySessionController` sets what the session starts with (tools on, physics volumes hidden, clock reset) before the scope opens, and gives the previous state back after it closed ([play-in-editor-guide.md](play-in-editor-guide.md)).
 
 ## Dependencies
 

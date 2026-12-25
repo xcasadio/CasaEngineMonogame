@@ -102,14 +102,14 @@ At the start, the editor stops a camera look-through in progress, saves the stat
 
 ### Pause
 
-Pause sets the time scale to 0 and pauses every audio voice except those of the `Editor` bus; Resume gives back the time scale the game had, unless the game wrote another one during the pause, and resumes the voices that Pause paused. What the code does while paused:
+Pause stops the simulation clock of the game (`CasaEngineGame.SimulationClock`, [application-and-game-loop.md](../engine/application-and-game-loop.md)); it does not write the time scale, so the value the game set, before or during the pause, is the one it reads and runs with after. While paused:
 
-- The `Update` of entities and scripts is still called, with a zero time step.
-- Physics stops: the physics system returns when the scaled elapsed time is not positive.
-- A coroutine that waits one frame still advances, and `WaitForSecondsRealtime` counts real time.
-- The UI of the views and of the world, screen fades and audio fades are updated with the unscaled game time.
+- The world, its scripts and coroutines, the cutscenes, the physics, the animations, the particles, the interface of the game and its screen effects are still; the picture stays on screen. The game gets no new input ([input.md](../engine/input.md)).
+- Every sound of the game is silent, one started during the pause too, and the fades are frozen ([audio.md](../engine/audio.md)). The `Editor` bus keeps playing.
 
-See D6 in [Limitations](#limitations): the review could not tell what the author expects pause to freeze. There is no frame step.
+The toggle, the debug tool `time.pause` and the clock the game itself drives are one state: a pause asked by any of them checks the toggle and `play.status` answers `paused`. A game that pauses its own clock in `OnStart` starts paused.
+
+The debug tools of the game answer during a session ([debug-tools.md](../engine/debug-tools.md)): `time.step` runs one frame, `time.speed` slows the game, `camera.*` flies a free camera. Play starts with the physics volumes hidden. Stop lifts the pause and the slow motion, turns the free camera off, gives the physics volumes and the tools what they were before Play.
 
 ### Display settings and mouse of a game
 
@@ -186,7 +186,7 @@ The remote refusals of `project.save`, `history.undo`, `entity.create` and `worl
 
 The review is [retrodoc-review-play-in-editor-guide.md](../audits/retrodoc-review-play-in-editor-guide.md). The four `question` items are written as what the code does; the author has not decided them.
 
-- **No frame step, no free camera.** Nothing in the service or the controller steps one frame, and the viewport has no eject camera.
+- **No step button nor eject button.** A frame step and the free camera are debug tools only; the toolbar offers neither, and nothing remote reaches them yet.
 - **No remote pause.** The pause toggle has no command and no shortcut.
 - **No first screen in the open world.** `FirstScreenName` opens in the full game only: the open world starts in the middle of the game (ADR-0400).
 - **No simulated size.** The picture keeps the size of the viewport whatever size the game asks for.
@@ -198,7 +198,7 @@ The review is [retrodoc-review-play-in-editor-guide.md](../audits/retrodoc-revie
 - **Shared assets.** The edited world and the played one use the same asset instances: a game that modifies an asset must modify a copy, or the edited world shows the change after Stop.
 - **D3** fixed. A start that fails after the copy, in the game or in a handler of the start event, ends the session: the edit world is current and awake again.
 - **D5** fixed. The selection is cleared each time the viewport shows another world, so at the start and at Stop: no entity of the game stays selected, and the entity selected before Play must be selected again. Seen in the running editor in both modes on 2026-12-24, by an agent with remote commands.
-- **D6** (question). Pause is the time scale at 0 plus paused voices, so coroutines that wait a frame, the UI, the screen fades and the audio fades continue; see [Pause](#pause).
+- **D6** fixed (2026-12-25). Pause stops the simulation clock: see [Pause](#pause).
 - **D7** (question). During Play, the four document types listed under Undo and redo are modified without an entry, while the history comment says commands are refused while suspended. See also [editor-inspector.md](editor-inspector.md).
 - **D8.** Capturing the world for Play writes the initial local transform of the world references of the edit world (`EditorEntityJsonSerializer.SaveWorld`), so the edit world is not "untouched", and it sleeps during the session. A script rebuild captures the world the same way.
 - **D9.** In `--play-smoke`, `play session started`, `world swapped to play copy` and `play world materialized` are always `PASS`; a failure shows only as `FAIL - play never reached running state` after 15 seconds. Only the smoke of the full game checks that the edit world is awake after Stop.

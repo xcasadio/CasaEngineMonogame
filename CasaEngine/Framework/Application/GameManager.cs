@@ -114,12 +114,8 @@ public class GameManager
             }
 
             _timeScale = value;
-            TimeScaleWrites++;
         }
     }
-
-    /// <summary>Counts the writes of <see cref="TimeScale"/>: a pause of the editor tells its own from one of the game.</summary>
-    internal int TimeScaleWrites { get; private set; }
 
     private void SetCurrentWorld(Scene.World.World world)
     {
