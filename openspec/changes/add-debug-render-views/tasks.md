@@ -34,7 +34,9 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
   - Fait : shader, techniques, ADR-0509 et docs ; tests de couverture rouges (6/6) puis verts ; les deux solutions construisent ; `DebugViewShaderGpuTests` (4) verts, et le test statique tombe quand la découpe alpha est retirée du shader.
   - Variante instanciée retirée le 2026-12-25 avec le rendu instancié du moteur (ADR-0519, décision de l’auteur) : `DebugView.fx` n’a que les techniques statiques.
 - [x] ✅ 3.2 Ajouter `Unlit`, `Normals` et `Depth`, avec `render.depth_range` et `render.view_skipped` (M ; D4). Test rouge : `[GpuFact]`, couleur attendue d'une normale connue et d'une distance connue, statique et skinné ; shader de projet compté ; aucun effet après la scène. Docs : guide. Commit : `feat(debug): show albedo, normals and depth`
-- [ ] ⏳ 3.3 Ajouter `Lighting only`, `No texture` et `Overdraw` (M ; D4). Test rouge : `[GpuFact]`, texture sans effet sur l'image, éclairage gardé, matériau non modifié, une à trois couches de plus en plus claires. Docs : guide, planche des vues. Commit : `feat(debug): show lighting alone and overdraw`
+- [ ] ⚠️ 3.3 Ajouter `Lighting only`, `No texture` et `Overdraw` (M ; D4). Test rouge : `[GpuFact]`, texture sans effet sur l'image, éclairage gardé, matériau non modifié, une à trois couches de plus en plus claires. Docs : guide, planche des vues. Commit : `feat(debug): show lighting alone and overdraw`
+
+  - Bloquée (2026-12-25), point ouvert : D4 demande pour `Lighting only` et `No texture` le matériau d'origine avec une texture blanche, mais le spec exige que les trous d'une texture découpée restent des trous ; une texture blanche (alpha 1) les bouche, car la découpe lit l'alpha de cette texture. Choix attendu : (a) un paramètre uniforme dans les shaders de matériau qui blanchit le RVB du texel et garde son alpha, sans nouvelle technique ; (b) une copie blanche de chaque texture découpée, gardant son alpha, faite par l'outil ; (c) les matériaux découpés gardent leur texture et comptent dans `render.view_skipped`.
 
 ## 4. Tri figé
 
