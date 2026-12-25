@@ -1,0 +1,43 @@
+{
+  "id": "12866153-bd3d-5103-b6f6-997aa9bc9ef9",
+  "name": "CaptureGroup",
+  "type": "CutsceneAsset",
+  "version": 2,
+  "schema_version": 2,
+  "roles": [
+    "centre"
+  ],
+  "root_action": {
+    "type": "Sequence",
+    "actions": [
+      {
+        "type": "Wait",
+        "seconds": 0.8
+      },
+      {
+        "type": "Parallel",
+        "actions": [
+          {
+            "type": "PlayEffect",
+            "effect": "2207163f-de37-5018-bddd-b2789e737c26",
+            "wait": false
+          },
+          {
+            "type": "SetVisible",
+            "visible": false,
+            "group": "party"
+          }
+        ]
+      },
+      {
+        "type": "Wait",
+        "seconds": 2.4
+      },
+      {
+        "type": "SetVisible",
+        "visible": true,
+        "group": "party"
+      }
+    ]
+  }
+}

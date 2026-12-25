@@ -1,0 +1,43 @@
+{
+  "id": "ac1bacfb-a63b-586d-83c4-ee96faf12be5",
+  "name": "CaptureCut",
+  "type": "CutsceneAsset",
+  "version": 2,
+  "schema_version": 2,
+  "roles": [
+    "target"
+  ],
+  "root_action": {
+    "type": "Sequence",
+    "actions": [
+      {
+        "type": "Wait",
+        "seconds": 0.8
+      },
+      {
+        "type": "Parallel",
+        "actions": [
+          {
+            "type": "PlayEffect",
+            "effect": "a22e5977-f969-5835-8e39-da2dc643ea92",
+            "wait": false
+          },
+          {
+            "type": "SetVisible",
+            "visible": false,
+            "entity": "$target"
+          }
+        ]
+      },
+      {
+        "type": "Wait",
+        "seconds": 1.6
+      },
+      {
+        "type": "SetVisible",
+        "visible": true,
+        "entity": "$target"
+      }
+    ]
+  }
+}

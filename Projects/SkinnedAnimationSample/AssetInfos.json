@@ -660,6 +660,54 @@
       "name": "AnchorPath",
       "file_name": "Effects\\AnchorPath.vfx",
       "asset_type": "vfx"
+    },
+    {
+      "id": "3b6339d6-feeb-52f8-ac57-c7d72030b518",
+      "name": "effect-elements-cut-left",
+      "file_name": "Models\\EffectElements\\cut-left.staticModel",
+      "asset_type": "staticmodel"
+    },
+    {
+      "id": "46f11a85-bcbf-5a3b-a8a3-e23b215469c6",
+      "name": "effect-elements-cut-right",
+      "file_name": "Models\\EffectElements\\cut-right.staticModel",
+      "asset_type": "staticmodel"
+    },
+    {
+      "id": "a487ae1c-62ae-5881-9a4e-576ca9925a0b",
+      "name": "CaptureGround",
+      "file_name": "Effects\\CaptureGround.vfx",
+      "asset_type": "vfx"
+    },
+    {
+      "id": "a22e5977-f969-5835-8e39-da2dc643ea92",
+      "name": "CaptureCut",
+      "file_name": "Effects\\CaptureCut.vfx",
+      "asset_type": "vfx"
+    },
+    {
+      "id": "2207163f-de37-5018-bddd-b2789e737c26",
+      "name": "CaptureGroup",
+      "file_name": "Effects\\CaptureGroup.vfx",
+      "asset_type": "vfx"
+    },
+    {
+      "id": "acefcba7-d179-5b84-896a-6e4b22e8adfb",
+      "name": "CaptureGround",
+      "file_name": "Cutscenes\\CaptureGround.cutscene",
+      "asset_type": "cutscene"
+    },
+    {
+      "id": "ac1bacfb-a63b-586d-83c4-ee96faf12be5",
+      "name": "CaptureCut",
+      "file_name": "Cutscenes\\CaptureCut.cutscene",
+      "asset_type": "cutscene"
+    },
+    {
+      "id": "12866153-bd3d-5103-b6f6-997aa9bc9ef9",
+      "name": "CaptureGroup",
+      "file_name": "Cutscenes\\CaptureGroup.cutscene",
+      "asset_type": "cutscene"
     }
   ]
 }

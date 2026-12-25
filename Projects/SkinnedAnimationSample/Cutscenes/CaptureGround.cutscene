@@ -1,0 +1,43 @@
+{
+  "id": "acefcba7-d179-5b84-896a-6e4b22e8adfb",
+  "name": "CaptureGround",
+  "type": "CutsceneAsset",
+  "version": 2,
+  "schema_version": 2,
+  "roles": [
+    "ground"
+  ],
+  "root_action": {
+    "type": "Sequence",
+    "actions": [
+      {
+        "type": "Wait",
+        "seconds": 0.8
+      },
+      {
+        "type": "Parallel",
+        "actions": [
+          {
+            "type": "PlayEffect",
+            "effect": "a487ae1c-62ae-5881-9a4e-576ca9925a0b",
+            "wait": false
+          },
+          {
+            "type": "SetVisible",
+            "visible": false,
+            "entity": "$ground"
+          }
+        ]
+      },
+      {
+        "type": "Wait",
+        "seconds": 2.4
+      },
+      {
+        "type": "SetVisible",
+        "visible": true,
+        "entity": "$ground"
+      }
+    ]
+  }
+}

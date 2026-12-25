@@ -408,6 +408,9 @@ public sealed class VisualEffectTrailFormatTests(ITestOutputHelper output)
         ["MorphShapes.vfx"] = VisualEffectAsset.ElementViewVersion,
         ["CameraFrame.vfx"] = VisualEffectAsset.ElementViewVersion,
         ["AnchorPath.vfx"] = VisualEffectAsset.ElementViewVersion,
+        ["CaptureGround.vfx"] = VisualEffectAsset.CaptureVersion,
+        ["CaptureCut.vfx"] = VisualEffectAsset.CaptureVersion,
+        ["CaptureGroup.vfx"] = VisualEffectAsset.CaptureVersion,
         ["SkinWalkSparks.vfx"] = VisualEffectAsset.AnchorDrawVersion,
     };
 

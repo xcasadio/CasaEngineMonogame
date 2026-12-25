@@ -287,6 +287,18 @@ The effects below, of `Projects/SkinnedAnimationSample`, are written by one scri
 - **CameraFrame** ([ADR-0412](../decisions/0412-effect-elements-face-the-camera-or-sit-in-its-frame.md)), with one view, then with `CASAENGINE_EFFECT_DEMO_SPLIT=1`, which adds a second view whose camera is turned by 110 degrees: in each view the halos of the two hands are round, the one of the left hand turning in the plane of the image, and the green disc above the soldier stays upright. The bright edge of the veil touches the four sides of each view from step 9 to step 21. The emblem at the bottom turns without being skewed, and the blue sparks stay in front of the camera.
 - **AnchorPath** ([ADR-0411](../decisions/0411-effect-elements-travel-between-two-anchors.md)), camera `6.5,3,-2,0,1,-1.7`; the demo adds three posts, `$first`, `$second` and `$third`. A dart flies from the left hand to the first post in 18 steps: it points up at the start, level at the top of its arc, down at the arrival. A blue orb sways from the right hand to the second post at 3 m/s, without any sway at both ends, and stays there until step 39. An orange charge grows midway between the two hands, which run. From step 24 a green comet goes in a curve to the centre of the three posts and leaves its particles behind it. In the editor, the three posts are one entity: choose a **Preview end entity**.
 
+### Captured images sample
+
+Set `CASAENGINE_VFX_CAPTURE_SAMPLE` to the absolute folder of `Projects/SkinnedAnimationSample` and launch **Visual effect asset demo** from `CasaEngine.Demos` ([ADR-0413](../decisions/0413-an-effect-captures-the-scene-and-the-view-as-named-images.md)). Four cutscenes play at once, at 15 steps per second on a render clock. Each plays an effect at step 12 and hides at that step what the effect shows. From left to right:
+
+- **Blue tile, orange tile**: one effect, `CaptureGround.vfx`, on two grounds. Each rises, waves with its own checks, comes down and becomes the tile again at step 48.
+- **Entity cut in two**, `CaptureCut.vfx`: the soldier stands, then its picture parts along a slanted line in 8 steps, faster at the start, and vanishes at step 24. The soldier is back at step 36.
+- **Group on a surface**, `CaptureGroup.vfx`: two soldiers, one running, one walking, go on moving in a picture that waves. They are back at step 48.
+
+Check that at steps 12, 36 and 48 nothing blinks: neither an empty image, nor the original and its picture together. The picture has no shadow, and the ground gets none from the soldiers while it is raised. The screen and `log.txt` give, at each step, who is shown. `CASAENGINE_EFFECT_DEMO_PAUSE_STEP=<n>` holds the first play at that step. Space replays, S pauses or resumes, R advances one step while paused.
+
+In the editor, open one of the three effects with **AnchorPoseRig** as **Preview entity**; for `CaptureGround`, choose **Floor** as **Captured stand-in**. Author acceptance is pending.
+
 ### Catalogued dissolve
 
 Set `CASAENGINE_VFX_DISSOLVE_SAMPLE` to the absolute folder of `Projects/SkinnedAnimationSample` (or a copy) and launch **Visual effect asset demo** from `CasaEngine.Demos` ([ADR-0386](../decisions/0386-skinned-meshes-dissolve-with-a-glowing-edge.md)). It plays `Effects/SoldierDissolve.vfx` on three copies of `Entities/SoldierHierarchy.entity` in their bind pose, at 15 steps per second: on the left an opaque soldier, in the centre one in `alpha` at opacity 0.6, on the right one in `additive` with `nearest_layer`.

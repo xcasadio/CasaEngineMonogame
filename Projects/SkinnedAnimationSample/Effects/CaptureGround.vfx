@@ -1,0 +1,133 @@
+{
+  "id": "a487ae1c-62ae-5881-9a4e-576ca9925a0b",
+  "name": "CaptureGround",
+  "type": "VisualEffectAsset",
+  "version": 14,
+  "schema_version": 14,
+  "duration_seconds": 2.4,
+  "captures": {
+    "ground": {
+      "source": "entities",
+      "targets": [
+        "$ground"
+      ],
+      "camera": {
+        "anchor": {
+          "target": "$ground",
+          "offset": {
+            "x": 0.0,
+            "y": 3.0,
+            "z": 0.0
+          }
+        },
+        "rotation_degrees": {
+          "x": -90.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "width": 3.0,
+        "height": 3.0,
+        "near": 0.1,
+        "far": 5.0
+      },
+      "pixel_width": 512,
+      "pixel_height": 512
+    }
+  },
+  "elements": [
+    {
+      "type": "mesh",
+      "name": "Raised ground",
+      "model": "c9eabaa9-714d-5986-b69e-23097e73dcf3",
+      "double_sided": true,
+      "anchor": {
+        "target": "$ground",
+        "offset": {
+          "x": 0.0,
+          "y": 0.1,
+          "z": 0.0
+        }
+      },
+      "morph": {
+        "clip": "wave",
+        "loop": true
+      },
+      "texture_capture": "ground",
+      "surface": "opaque",
+      "tracks": {
+        "position": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              }
+            },
+            {
+              "t": 0.6,
+              "v": {
+                "x": 0.0,
+                "y": 0.6,
+                "z": 0.0
+              }
+            },
+            {
+              "t": 1.8,
+              "v": {
+                "x": 0.0,
+                "y": 0.6,
+                "z": 0.0
+              }
+            },
+            {
+              "t": 2.4,
+              "v": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              }
+            }
+          ]
+        },
+        "scale": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": {
+                "x": 3.0,
+                "y": 0.01,
+                "z": 3.0
+              }
+            },
+            {
+              "t": 0.6,
+              "v": {
+                "x": 3.0,
+                "y": 2.0,
+                "z": 3.0
+              }
+            },
+            {
+              "t": 1.8,
+              "v": {
+                "x": 3.0,
+                "y": 2.0,
+                "z": 3.0
+              }
+            },
+            {
+              "t": 2.4,
+              "v": {
+                "x": 3.0,
+                "y": 0.01,
+                "z": 3.0
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
