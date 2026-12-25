@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-25
-- **Source**: this chantier, decided by the author; finding D8 of `docs/audits/retrodoc-review-render-pipeline.md`; supersedes ADR-0214 E14 and ADR-0436 D4.
+- **Source**: this chantier, decided by the author; finding D8 of `docs/audits/retrodoc-review-render-pipeline.md`; supersedes ADR-0214 E14 and ADR-0436 D4, and amends ADR-0324 D7 and ADR-0394 D11.
 
 ## Context
 
