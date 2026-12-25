@@ -1,7 +1,7 @@
 # Models architecture
 
 > **Status:** Implemented
-> **Verified against:** `e249e3dc2`; the off-screen shadow casters against `6f76fd28f`; the per-model skeleton and clips against `f66aefe72` with the change that adds them
+> **Verified against:** `e249e3dc2`; the off-screen shadow casters against `6f76fd28f`; the per-model skeleton and clips against `f66aefe72` and the mesh range check against `7b6521bca` with the changes that add them
 > **Verification:** code, build, tests, demo, editor, manual check missing
 > **Summary:** How static and skinned 3D models work inside: the types that own the model data, the glTF reader and the import that feed them, the components that submit meshes, the two mesh renderers, the ownership of GPU and asset handles, the formats, and the places where the code duplicates itself or leaves state behind.
 > **Code:** `CasaEngine/Framework/Rendering/Models/`, `CasaEngine/Framework/Assets/Animations/` (`GltfRiggedModelReader.cs`, `GltfRiggedMaterialReader.cs`, `SkinnedMeshAsset.cs`), `CasaEngine/Framework/Assets/Loaders/ModelLoader.cs`, `CasaEngine/Framework/Assets/AssetLoaderRegistry.cs`, `CasaEngine/Framework/Scene/Entities/Components/` (`StaticModelComponent.cs`, `StaticModelSubMeshComponent.cs`, `SkinnedMeshComponent.cs`, `ArrowComponent.cs`, `PrimitiveComponent.cs`), `CasaEngine/Framework/Materials/Runtime/MaterialSlotOverride.cs`, `CasaEngine/Framework/Application/Components/` (`StaticMeshRendererComponent.cs`, `SkinnedMeshRendererComponent.cs`), `CasaEngine/Framework/Rendering/` (`SkinningMode.cs`, `SkinningModeSelection.cs`, `SkinningModeSelectionResolver.cs`, `Shaders/SkinningModeShaderResolver.cs`), `CasaEngine/Content/Shaders/skinEffect.fx`, `CasaEngine.EditorServices/` (`EditorAssetImportService.cs`, `Import/AssimpToGltfConverter.cs`, `Import/RiggedModelToStaticModelConverter.cs`, `StaticModels/StaticModelAssetDocument.cs`), `CasaEngine.Editor/Controls/` (`StaticModelAssetDocumentPanel.cs`, `ModelPreviewViewport.cs`, `GltfModelPreview.cs`)
@@ -64,7 +64,7 @@ The area has a lot of code that is not used. `RiggedModel` keeps a legacy immedi
 
 **`StaticModel`**:
 
-1. `StaticModel.Load` reads the nodes and meshes. `StaticModelMesh.Load` reads the vertices, optional tangents and colours, indices, sub-meshes and ids, and does not check the index ranges.
+1. `StaticModel.Load` reads the nodes and meshes. `StaticModelMesh.Load` reads the vertices, optional tangents and colours, indices, sub-meshes and ids, then checks the indices and sub-mesh ranges against the buffers.
 2. `Initialize(AssetContentManager)` runs once (`_isInitialized`): `StaticModelMaterialSlots.EnsureMetadata`, `mesh.Initialize(GraphicsDevice)` (creates a `VertexBuffer` and an `IndexBuffer`, the vertex type depends on the presence of colours and tangents), then `StaticModelMaterialResolver.ResolveMeshMaterial` and `ResolveSubMeshMaterial`.
 3. `RefreshResolvedMaterials` resolves the materials again (after a material change); it also sets `_isInitialized` to true, even when `Initialize` never ran (D12).
 4. `Dispose` gives back the texture handles of the meshes. It does not release the buffers (D5).
@@ -155,7 +155,7 @@ No threading found in the model types, the readers, the components or the two re
 
 - `ModelLoader.LoadAsset` catches every exception of the reader, logs it and returns null; the caller sees a missing model, not the exception.
 - A glTF with an unsupported required extension returns null with an error; an unsupported used extension is a warning. Out-of-range material values are bounded with a warning.
-- `StaticModelMesh.Load` logs an error and loads the mesh without tangents or colours when their count does not match the vertex count. It does not check indices, sub-mesh ranges or the format of ids (D7): the error comes out in `GetDrawCenter` as an `InvalidOperationException` at each `Flush` for a transparent item, and the queue of the renderer is not cleared that frame.
+- `StaticModelMesh.Load` logs an error and loads the mesh without tangents or colours when their count does not match the vertex count. Indices or sub-mesh ranges outside the buffers are reported once with the mesh name, and `StaticMeshRendererComponent` never takes that mesh (`AddMesh`, `AddShadowCaster`). The format of ids is not checked (D7).
 - A skinned model with 128 joints or more fails with an `IndexOutOfRangeException` without context (D3). The animation runtime has a clear message for the same case, never reached.
 - An unresolvable material becomes the magenta "[Missing Material]" with an error in the log; this is a visible default, not an exception.
 - `AssimpToGltfConverter.Convert` throws `NotSupportedException` when the export format `glb2` is missing in AssimpNetter (deliberate, per the review).

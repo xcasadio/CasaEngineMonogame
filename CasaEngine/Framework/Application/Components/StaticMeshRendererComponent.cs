@@ -177,6 +177,11 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         CasaEngine.Framework.Scene.Entities.Components.CameraOccluderComponent cameraOccluder = null,
         RenderGroupTint groupTint = default)
     {
+        if (!staticModelMesh.HasValidRanges)
+        {
+            return;
+        }
+
         var submissions = renderLayer == MeshRenderLayer.Background ? _backgroundMeshes : _meshInfos;
         submissions.Add(new MeshInfo
         {
@@ -211,10 +216,19 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         StaticModelEffectDraw effectDraw,
         double uvTime,
         MaterialUvOffsetOverrides uvOffsetOverrides)
-        => _shadowCasters.Add(new ShadowCasterInfo(
+    {
+        if (!staticModelMesh.HasValidRanges)
+        {
+            return;
+        }
+
+        _shadowCasters.Add(new ShadowCasterInfo(
             staticModelMesh, world, staticModelMesh.Material, materialOverridesBySlotIndex, effectDraw, uvTime, uvOffsetOverrides));
+    }
 
     internal int PendingShadowCasterCount => _shadowCasters.Count;
+
+    internal int PendingMeshCount => _meshInfos.Count + _backgroundMeshes.Count;
 
     protected override void LoadContent()
     {
