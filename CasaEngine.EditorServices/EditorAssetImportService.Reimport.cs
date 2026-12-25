@@ -183,11 +183,15 @@ public static partial class EditorAssetImportService
         var geometry = Guid.TryParse((string?)JObject.Parse(File.ReadAllText(modelPath))["geometry_asset_id"], out var geometryId)
             ? AssetCatalog.Get(geometryId)
             : null;
+        // A .glb geometry may have been converted from the source; any other geometry is a source the game reads itself.
+        string? converted = geometry != null && string.Equals(Path.GetExtension(geometry.FileName), ".glb", StringComparison.OrdinalIgnoreCase)
+            ? Path.Combine(context.ProjectDirectory, geometry.FileName)
+            : null;
         var others = Directory.EnumerateFiles(Path.GetDirectoryName(context.CopyPath)!)
             .Where(path => !IsSameFullPath(path, context.CopyPath)
-                && ModelSourceExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase)
                 && string.Equals(Path.GetFileNameWithoutExtension(path), Path.GetFileNameWithoutExtension(context.CopyPath), StringComparison.OrdinalIgnoreCase)
-                && (geometry == null || !IsSameFullPath(path, Path.Combine(context.ProjectDirectory, geometry.FileName))))
+                && IsModelSource(path)
+                && (converted == null || !IsSameFullPath(path, converted)))
             // A source with a record of its own says what it made, and this model is not part of it.
             .Where(path => AssetCatalog.GetByFileName(Path.GetRelativePath(context.ProjectDirectory, path)) is not { } entry
                 || context.Records.All(other => other.SourceId != entry.Id))
@@ -198,8 +202,6 @@ public static partial class EditorAssetImportService
             ? null
             : $"'{context.FileName}' is not reimported: nothing says which source made '{model.FileName}', and {string.Join(", ", others)} may have too.";
     }
-
-    private static readonly string[] ModelSourceExtensions = [".gltf", ".glb", ".fbx", ".dae", ".obj"];
 
     // A first import makes do with a placeholder or a plain material; a reimport would put it in place of what is there.
     private static List<string> MissingFilesBeside(string originalPath, IEnumerable<string> missingTextures)
