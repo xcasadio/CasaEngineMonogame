@@ -35,7 +35,7 @@ Les voies A à G sont parallélisables : aucun fichier commun, sauf `tasks.md`, 
 - [x] ✅ 4.3 S10-D6 et S11-D2, ombres, couleurs et environnement (M, après 3.1). Test : `ShadowSettingsTests` et un test du bloc `environment` : mode inconnu, exposition négative, `"shadows": true` : le monde se charge, un avertissement avec le bloc et la clé. Docs : `docs/engine/shadow-settings.md`, `docs/engine/color-pipeline.md`, les deux de 4.1. Commit : `fix(rendering): warn about a wrong environment setting`
 - [x] ✅ 4.4 S03-D3, suppression de `BackBufferPresenter` et de `PresentMode` (S). Refaire d'abord la recherche dans les projets de jeu, en lecture seule. Test : `ScreenFeedbackWindowGpuTests` vert avec un présentateur du test ; pas de test rouge possible pour une suppression. Docs : les deux de 4.2, `cref` de `IViewPresenter`, ADR et index. Commit : `refactor(rendering): remove the unused back buffer presenter`
 - [x] ✅ 4.5 S03-D4, affichage de mise au point (S). Test : `AllocationWindow` entre deux rafraîchissements : zéro ; textes refaits après 0,5 s. Docs : les deux de 4.2. Lancer `SplitScreenDemo`. Commit : `perf(rendering): refresh the debug overlay text twice a second`
-- [ ] ⏳ 4.6 S11-D1, états du ciel (S). Test : `SkyBackgroundViewPipelineGpuTests`, `[GpuFact]`, en série : mêmes états avant et après. Docs : les deux de 4.1. Lancer `MaterialDemo`. Commit : `fix(rendering): restore the device states after the sky gradient`
+- [x] ✅ 4.6 S11-D1, états du ciel (S). Test : `SkyBackgroundViewPipelineGpuTests`, `[GpuFact]`, en série : mêmes états avant et après. Docs : les deux de 4.1. Lancer `MaterialDemo`. Commit : `fix(rendering): restore the device states after the sky gradient`
 
 ## 5. Voie E : entrées
 
