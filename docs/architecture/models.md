@@ -156,7 +156,7 @@ No threading found in the model types, the readers, the components or the two re
 - `ModelLoader.LoadAsset` catches every exception of the reader, logs it and returns null; the caller sees a missing model, not the exception.
 - A glTF with an unsupported required extension returns null with an error; an unsupported used extension is a warning. Out-of-range material values are bounded with a warning.
 - `StaticModelMesh.Load` logs an error and loads the mesh without tangents or colours when their count does not match the vertex count. Indices or sub-mesh ranges outside the buffers are reported once with the mesh name, and `StaticMeshRendererComponent` never takes that mesh (`AddMesh`, `AddShadowCaster`). The format of ids is not checked (D7).
-- A skinned model with 128 joints or more fails with an `IndexOutOfRangeException` without context (D3). The animation runtime has a clear message for the same case, never reached.
+- A skinned model with more than 127 joints is refused by the reader before anything is written into the palette arrays, with the file, the count and the limit in one logged error.
 - An unresolvable material becomes the magenta "[Missing Material]" with an error in the log; this is a visible default, not an exception.
 - `AssimpToGltfConverter.Convert` throws `NotSupportedException` when the export format `glb2` is missing in AssimpNetter (deliberate, per the review).
 - The editor panel reports a failed save or a failed material change in its status line and does not throw.

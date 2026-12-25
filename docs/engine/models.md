@@ -179,7 +179,7 @@ A glTF file read directly, as the tests do (`CasaEngine.Tests/Animation/GltfRigg
 ## Constraints
 
 - A model keeps its own units: the engine does not scale it. `LoadingAModelDemo` scales its character by 0.1 on the component.
-- The palette has 128 matrices (`RiggedModel.MaxGlobalBones`, `Bones[128]` in `skinEffect.fx`); the dual quaternion palette has 256 `Vector4`. Index 0 is a dummy bone, so a glTF with 128 or more joints does not fit.
+- The palette has 128 matrices (`RiggedModel.MaxGlobalBones`, `Bones[128]` in `skinEffect.fx`); the dual quaternion palette has 256 `Vector4`. Index 0 is a dummy bone, so a glTF with more than 127 joints does not load (see Limitations).
 - Triangle winding of a glTF mesh is reversed on read (the indices of each triangle become A, C, B) to match the culling of the engine. The skinned renderers draw triangle lists only.
 - Several `.model` files may name the same geometry: each keeps its own skeleton, clips and added events (`SkinnedMesh.AnimationClips`, [ADR-0492](../decisions/0492-each-model-has-its-own-skeleton-and-clips.md)).
 - The `RiggedModel` of a `.model` is shared by every component that uses it. Do not edit its meshes, bones or clips from game code.
@@ -192,7 +192,7 @@ A glTF file read directly, as the tests do (`CasaEngine.Tests/Animation/GltfRigg
 Defects found by [the review of the models system](../audits/retrodoc-review-models.md) that touch the behaviour above:
 
 - **D1 (blocking).** Duplicating an entity that has a `SkinnedMeshComponent` loses the asset id: the copy constructor does not copy `SkinnedMeshAssetId`, so the copy shares the mesh instance of the original but is saved with an empty `skinned_mesh_id`, and has no mesh after the world is reloaded. A clone made by `World.SpawnEntity` from a stored entity has no mesh at all. See [the review](../audits/retrodoc-review-models.md).
-- **D3.** There is no check of the number of bones. A glTF with 128 joints or more fails in the reader with an `IndexOutOfRangeException` that names neither the file nor the limit, and `ModelLoader` returns null. See [the review](../audits/retrodoc-review-models.md).
+- **Joint limit.** A glTF with more than 127 joints does not load: one error gives the file, the number of joints and the limit, and `ModelLoader` returns null.
 - **D4.** Each frame, `AddMesh` allocates a queue entry per mesh in both renderers, and `StaticModelSubMeshComponent.GetBoundingBox` enumerates and transforms every vertex of the mesh. See [the review](../audits/retrodoc-review-models.md).
 - **D5.** The vertex and index buffers of a `StaticModel` are not released when the asset is freed (`StaticModel.Dispose` only gives back the texture handles); an `ArrowComponent` builds a new model per instance and never releases it. See [the review](../audits/retrodoc-review-models.md).
 - **Bad index ranges.** A mesh whose indices or sub-mesh ranges leave its buffers logs one error at load, with its name, and is never drawn; it keeps its place and material slots, and the other meshes of the model are drawn.
