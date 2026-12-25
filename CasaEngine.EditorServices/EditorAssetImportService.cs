@@ -104,13 +104,17 @@ public static class EditorAssetImportService
         string staticModelRelativePath = GetRelativeProjectPath(staticModelFullPath);
         string staticModelName = Path.GetFileNameWithoutExtension(staticModelFullPath);
 
-        var modelAssetInfo = EnsureAssetInfo(staticModelRelativePath, staticModelName);
-        model.Name = modelAssetInfo.Name;
+        model.Name = staticModelName;
         model.FileName = staticModelRelativePath;
 
-        var modelDocument = SerializeAsset(model, modelAssetInfo.Id, modelAssetInfo.Name);
-        Directory.CreateDirectory(Path.GetDirectoryName(staticModelFullPath)!);
-        EditorAssetWriterService.SaveDocument(staticModelRelativePath, modelDocument);
+        string staticModelDirectory = Path.GetDirectoryName(staticModelFullPath)!;
+        Directory.CreateDirectory(staticModelDirectory);
+        SaveImportedDocument(
+            staticModelDirectory,
+            Path.GetFileName(staticModelFullPath),
+            staticModelName,
+            SerializeAsset(model, Guid.Empty, staticModelName),
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase));
         return true;
     }
 
@@ -665,7 +669,8 @@ public static class EditorAssetImportService
                     importedTexturesBySourcePath,
                     usedTextureFileNames,
                     true,
-                    _ => embeddedImage.Content);
+                    _ => embeddedImage.Content,
+                    isEmbeddedImage: true);
             }
 
             return ImportTexture(
@@ -776,22 +781,20 @@ public static class EditorAssetImportService
 
         foreach (var importedMaterial in materials)
         {
-            string materialFileName = CreateUniqueImportedFileName(
-                SanitizeFileName(importedMaterial.DisplayName) + Constants.FileNameExtensions.Material,
-                materialsDirectory,
-                usedMaterialFileNames);
-            string materialFullPath = Path.Combine(materialsDirectory, materialFileName);
-            string materialRelativePath = GetRelativeProjectPath(materialFullPath);
+            string materialFileName = SanitizeFileName(importedMaterial.DisplayName) + Constants.FileNameExtensions.Material;
             string materialAssetName = $"{modelBaseName}_{Path.GetFileNameWithoutExtension(materialFileName)}";
-            var materialAssetInfo = EnsureAssetInfo(materialRelativePath, materialAssetName);
 
             MaterialAsset material = materialTemplate == ImportedMaterialTemplate.LitPbr
-                ? CreateLitPbrMaterial(importedMaterial, importedTextureAssets, materialAssetInfo.Name)
-                : CreateLitDiffuseMaterial(importedMaterial, importedTextureAssets, materialAssetInfo.Name);
+                ? CreateLitPbrMaterial(importedMaterial, importedTextureAssets, materialAssetName)
+                : CreateLitDiffuseMaterial(importedMaterial, importedTextureAssets, materialAssetName);
 
-            var materialDocument = SerializeAsset(material, materialAssetInfo.Id, materialAssetInfo.Name);
-            EditorAssetWriterService.SaveDocument(materialRelativePath, materialDocument);
-            materialAssetIdsByMaterialIndex[importedMaterial.MaterialIndex] = materialAssetInfo.Id;
+            var materialAsset = SaveImportedDocument(
+                materialsDirectory,
+                materialFileName,
+                materialAssetName,
+                SerializeAsset(material, Guid.Empty, materialAssetName),
+                usedMaterialFileNames);
+            materialAssetIdsByMaterialIndex[importedMaterial.MaterialIndex] = materialAsset.Id;
         }
 
         foreach (var mesh in model.Meshes)
@@ -937,7 +940,8 @@ public static class EditorAssetImportService
         Dictionary<string, Guid> importedTexturesBySourcePath,
         HashSet<string> usedTextureFileNames,
         bool avoidExistingDestinationFileCollisions = false,
-        Func<string, byte[]?>? readImage = null)
+        Func<string, byte[]?>? readImage = null,
+        bool isEmbeddedImage = false)
     {
         if (importedTexturesBySourcePath.TryGetValue(sourceTexturePath, out var existingTextureAssetId))
         {
@@ -970,7 +974,8 @@ public static class EditorAssetImportService
         // An image already at its destination stays there, even when the wrapper name of its base name is taken: only
         // its wrapper needs another name. Renaming the image would copy it again on each import.
         string inPlacePath = Path.Combine(texturesDirectory, Path.GetFileName(sourceTexturePath));
-        bool isInPlace = IsSameFullPath(sourceTexturePath, inPlacePath);
+        // An embedded image has no file of its own: its path only names it, so it is never already in place.
+        bool isInPlace = !isEmbeddedImage && IsSameFullPath(sourceTexturePath, inPlacePath);
         bool keepInPlaceWithOtherWrapper = isInPlace
             && IsTextureWrapperOfAnotherImage(inPlacePath)
             && usedTextureFileNames.Add(Path.GetFileName(inPlacePath));
@@ -988,7 +993,8 @@ public static class EditorAssetImportService
         else
         {
             copiedTextureFileName = avoidExistingDestinationFileCollisions
-                ? CreateUniqueImportedFileName(Path.GetFileName(sourceTexturePath), texturesDirectory, sourceTexturePath, usedTextureFileNames, IsTextureWrapperOfAnotherImage)
+                ? CreateUniqueImportedFileName(Path.GetFileName(sourceTexturePath), texturesDirectory,
+                    isEmbeddedImage ? null : sourceTexturePath, usedTextureFileNames, IsTextureWrapperOfAnotherImage)
                 : CreateUniqueImportedFileName(Path.GetFileName(sourceTexturePath), usedTextureFileNames);
         }
 
@@ -1248,7 +1254,7 @@ public static class EditorAssetImportService
         return candidate;
     }
 
-    private static string CreateUniqueImportedFileName(string fileName, string targetDirectory, string sourceFilePath, HashSet<string> usedFileNames,
+    private static string CreateUniqueImportedFileName(string fileName, string targetDirectory, string? sourceFilePath, HashSet<string> usedFileNames,
         Func<string, bool>? isRefused = null)
     {
         string baseName = Path.GetFileNameWithoutExtension(fileName);
@@ -1387,10 +1393,11 @@ public static class EditorAssetImportService
         return candidate;
     }
 
-    private static bool IsExistingDifferentPath(string candidatePath, string sourceFilePath)
+    // A null source: every existing path is another one.
+    private static bool IsExistingDifferentPath(string candidatePath, string? sourceFilePath)
     {
         return (File.Exists(candidatePath) || Directory.Exists(candidatePath))
-            && !IsSameFullPath(candidatePath, sourceFilePath);
+            && (sourceFilePath == null || !IsSameFullPath(candidatePath, sourceFilePath));
     }
 
     private static bool IsSameFullPath(string firstPath, string secondPath)

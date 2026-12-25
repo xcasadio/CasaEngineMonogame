@@ -9,7 +9,7 @@ Les voies A, B et C sont parallélisables : aucun fichier commun, sauf `tasks.md
 ## 1. Voie A : import
 
 - [x] ✅ 1.1 S09-D26, import Tiled sans écrasement (M). Test : `EditorAssetImportServiceTests`, deux cartes du même dossier avec un jeu `terrain` différent, puis `level.tmj` à côté de `level.tmx` : premiers fichiers inchangés à l'octet près, copies numérotées ; même contenu : aucun fichier ajouté ; entrée de catalogue sans fichier : identifiant repris. Docs : `docs/editor/assets-editor.md`, `docs/editor/tilemaps-editor.md`, `docs/architecture/assets.md`. Commit : `fix(assets): number a tiled import that would overwrite another map`
-- [ ] ⏳ 1.2 S09-D27, image intégrée et `.staticModel` (S). Test : `StaticModelImportEmbeddedImageTests`, `hero.glb` après `hero.gltf` : image et modèle présents inchangés, copies numérotées ; même contenu : réutilisé ; `TiledMapContentImportTests` vert. Docs : `docs/editor/assets-editor.md`, `docs/architecture/assets.md`. Commit : `fix(assets): number a model import that would overwrite another file`
+- [x] ✅ 1.2 S09-D27, image intégrée et `.staticModel` (S). Test : `StaticModelImportEmbeddedImageTests`, `hero.glb` après `hero.gltf` : image et modèle présents inchangés, copies numérotées ; même contenu : réutilisé ; `TiledMapContentImportTests` vert. Docs : `docs/editor/assets-editor.md`, `docs/architecture/assets.md`. Commit : `fix(assets): number a model import that would overwrite another file`
 
 ## 2. Voie B : Content Browser
 
