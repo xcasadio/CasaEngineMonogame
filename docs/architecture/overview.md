@@ -1,7 +1,7 @@
 # Architecture overview
 
 > **Status:** Implemented
-> **Verified against:** `ccaa3ad81`; the compiler projects against `a06f65a39 + this change`
+> **Verified against:** `ccaa3ad81`; the compiler and shader projects against `a06f65a39 + this change`
 > **Verification:** code, build
 > **Summary:** The entry page of the architecture documents: what the two solutions and the git submodules contain, how the projects reference each other, where the runtime and the editor meet, and the 35 systems with the documents that describe each.
 > **Code:** `CasaEngine.MonoGame.sln`, `CasaEngine.Editor.MonoGame.sln`, `Directory.Build.props`, `Directory.Packages.props`, `.gitmodules`, every `.csproj` named below, `CasaEngine/InternalsVisibleTo.*.cs`, `CasaEngine.Editor/InternalsVisibleTo.*.cs`, `CasaEngine.EditorServices/InternalsVisibleTo.Tests.cs`, `CasaEngine.Shaders/InternalsVisibleTo.Tests.cs`, the `AssemblyInfo.cs` files of `MGUI.Core`, `MGUI.Shared`, `MGUI.MonoGame.Integration` and `NvgSharp`, `CasaEngine.Editor/Program.cs`, `CasaEngine.Launcher/Program.cs`, `CasaEngine.Demos/Program.cs`, `Projects/SandBoxGame/Program.cs`, `Tools/CasaEngine.Editor.Cli/Program.cs`, `Tools/CasaEngine.Editor.Mcp/Program.cs`
@@ -24,7 +24,7 @@ The build and test commands are in [AGENTS.md](../../AGENTS.md) section 6.
 | `CasaEngine/CasaEngine.csproj` | Library | `net9.0-windows` | The runtime: `Core/`, `Engine/`, `Framework/` and `Content/` (shaders and fonts). Assembly name `CasaEngine`. | both |
 | `CasaEngine.EditorServices/CasaEngine.EditorServices.csproj` | Library | `net9.0-windows` | The editor logic without UI: static services such as `EditorAssetWriterService`, `EditorAssetImportService`, `EditorAssetCatalogService`, `EditorWorldWriter`, `EditorWorldEditingService` and `EditorProjectSession`. | editor |
 | `CasaEngine.Editor/CasaEngine.Editor.csproj` | WinExe | `net9.0-windows` | The editor application. `Program.Main` creates `GameEditor`. | editor |
-| `CasaEngine.Shaders/CasaEngine.Shaders.csproj` | not declared | `net9.0` | Shader compilation (`ShaderCompiler`, `ProjectEffectCache`) and a `Content/Content.mgcb`. | editor |
+| `CasaEngine.Shaders/CasaEngine.Shaders.csproj` | not declared | `net9.0` | Shader compilation (`ShaderCompiler`, `ProjectEffectCache`). | editor |
 | `CasaEngine.Compiler/CasaEngine.Compiler.csproj` | not declared | `net9.0` | The Yarn dialogue compiler (`YarnDialogueCompiler`). | editor |
 | `GizmoTool/GizmoTools.csproj` | Library | `net9.0-windows` | The transform gizmo (`Gizmo`, `GizmoMode`, `ITransformable`). | editor |
 | `Tools/CasaEngine.Editor.Remote.Protocol/CasaEngine.Editor.Remote.Protocol.csproj` | Library | `net9.0` | The wire protocol of the remote control (`RemoteEditorClient`, `RemoteProtocol` and the other message types of `RemoteMessages.cs`, `RemoteMessageCodec`, `RemoteDiscovery`). | editor |
