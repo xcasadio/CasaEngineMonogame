@@ -6,14 +6,19 @@ Décrire comment un sprite statique ou animé s'oriente dans un monde 3D : dans 
 
 ### Requirement: Mode d'orientation
 
-`AnimatedSpriteComponent` SHALL porter un mode d'orientation parmi `Planar`, `World`, `FaceCamera` et `FaceCameraUpright`, `Planar` par défaut. `StaticSpriteComponent` SHALL porter le même réglage, `World` par défaut, sans accepter `Planar`.
+`AnimatedSpriteComponent` SHALL porter un mode d'orientation parmi `Planar`, `World`, `FaceCamera` et `FaceCameraUpright`, `World` par défaut. `StaticSpriteComponent` SHALL porter le même réglage, `World` par défaut, sans accepter `Planar`.
 
-Source : comportements actuels dans `CasaEngine/Framework/Scene/Entities/Components/AnimatedSpriteComponent.cs:519` et ADR-0151.
+Source : comportements actuels dans `CasaEngine/Framework/Scene/Entities/Components/AnimatedSpriteComponent.cs:519`, ADR-0151 et ADR-0484.
 
-#### Scenario: Fichier existant
+#### Scenario: Fichier sans la clé
 
-- **WHEN** on charge un composant sans clé `orientation_mode`
-- **THEN** il se dessine exactement comme avant ce changement
+- **WHEN** on charge un sprite statique ou animé sans clé `orientation_mode`
+- **THEN** son mode est `World` : l'image suit la position, l'orientation et l'échelle de son entité
+
+#### Scenario: Mode Planar demandé
+
+- **WHEN** un sprite animé porte `"orientation_mode": "Planar"` et que son entité tourne
+- **THEN** l'image reste dans le plan xy du monde, sans tourner
 
 #### Scenario: Changement en cours de jeu
 
@@ -31,7 +36,7 @@ Le mode SHALL être lu et écrit sous la clé `orientation_mode`, par son nom ex
 
 #### Scenario: Valeur par défaut
 
-- **WHEN** on enregistre un composant dont le mode est celui par défaut
+- **WHEN** on enregistre un sprite statique ou animé dont le mode est `World`
 - **THEN** le fichier ne contient pas la clé `orientation_mode`
 
 #### Scenario: Valeur inconnue
@@ -47,6 +52,11 @@ En mode `World`, un sprite animé SHALL être dessiné avec la position, l'orien
 
 - **WHEN** l'entité tourne de 45° autour de l'axe vertical
 - **THEN** toutes les parties de l'animation sont dessinées dans le plan tourné de 45°
+
+#### Scenario: Sprite retourné
+
+- **WHEN** l'image est retournée par `SpriteEffect` et que l'entité tourne
+- **THEN** chaque partie reste retournée et tourne avec l'entité
 
 ### Requirement: Mode FaceCamera
 

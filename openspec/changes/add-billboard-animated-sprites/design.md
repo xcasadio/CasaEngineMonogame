@@ -28,7 +28,7 @@ Les constats ont été lus à `5ad7c518a`.
 
 ### 1. Un seul réglage, quatre modes
 
-Une énumération publique `SpriteOrientationMode`, partagée par les deux composants. `Planar` garde le chemin de dessin actuel du sprite animé, intact.
+Une énumération publique `SpriteOrientationMode`, partagée par les deux composants. `Planar` garde le chemin de dessin actuel du sprite animé, intact. Le défaut est `World` pour les deux composants (décision de l'auteur du 2026-12-25, ADR-0484).
 
 Alternatives écartées :
 
@@ -103,7 +103,7 @@ Un ADR, numéro libre au moment de l'écriture, statut `Proposed`, pour les déc
 
 - **Scintillement entre parties** → pas de profondeur mesuré par un test à plusieurs distances.
 - **Sprites transparents mal triés sous une caméra tournée** → limite déjà connue des sprites orientés ; elle reste documentée.
-- **Régression du rendu 2D** → le mode `Planar` garde son code ; les tests existants doivent passer sans modification.
+- **Régression du rendu 2D** → le mode `Planar` garde son code ; les tests existants doivent passer sans modification. Depuis le 2026-12-25, ce mode se demande : les fichiers et le code du dépôt qui en dépendaient le nomment.
 - **Le mode debout paraît aplati vu de haut** → effet normal ; la documentation conseille `FaceCamera` pour ce cas.
 
 ## Migration Plan

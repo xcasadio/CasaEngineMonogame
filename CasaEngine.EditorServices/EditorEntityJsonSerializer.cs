@@ -593,7 +593,7 @@ internal static class EditorEntityJsonSerializer
         node.Add("sprite_effect", component.SpriteEffect.ConvertToString());
 
         // Written only when they differ from the defaults.
-        if (component.OrientationMode != SpriteOrientationMode.Planar)
+        if (component.OrientationMode != SpriteOrientationMode.World)
         {
             node.Add("orientation_mode", component.OrientationMode.ToString());
         }

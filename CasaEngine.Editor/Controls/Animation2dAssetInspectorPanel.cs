@@ -1374,6 +1374,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             var spriteComponent = new AnimatedSpriteComponent
             {
                 CreatePhysicsForEachFrame = false,
+                OrientationMode = SpriteOrientationMode.Planar,
                 Position = previewPosition,
             };
 

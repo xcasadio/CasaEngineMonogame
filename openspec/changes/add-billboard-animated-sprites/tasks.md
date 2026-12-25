@@ -50,6 +50,11 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
   - Relecture indépendante (`general-purpose`, opus) : **REFUTED** sur un point, corrigé. Le pas de profondeur devenait invalide (NaN) quand l'origine d'un sprite `World` était dans le plan de la caméra ; `SpriteDepthStepTests` échoue sur l'ancien code (4 cas sur 6) et passe sur le nouveau. Second point, documenté : avec un plan proche très petit, le pas atteint plusieurs unités au loin. Trous de test signalés et non comblés : dessin `Planar` et bascule de `ViewProj` testés seulement sur carte graphique, aucun test propre aux collisions ni à la vue du monde de l'éditeur.
   - Fait le 2026-12-23. Builds des deux solutions : 0 erreur. `openspec validate --all` : 13 sur 13. Suite complète : lancée une fois par la session `ce-directional` sur `85c1b6c5c`, qui contient tout ce changement (`cf270fed5`) ; 36 groupes, 15 303 tests verts, 0 échec, 0 ignoré, tests graphiques compris. Le commit de fusion `d635c6473` a exactement le même code : la suite n'a pas été relancée.
 
+## 6. Mode par défaut du sprite animé
+
+- [x] ✅ 6.1 Passer le défaut de `AnimatedSpriteComponent` de `Planar` à `World` (décision de l'auteur du 2026-12-25) : code, lecture, écriture, fichiers du dépôt sans la clé, tests, ADR-0484, spec et documentation. Validation : builds des deux solutions, tests ciblés, dont un sprite tourné, retourné et composé de plusieurs parties, avec `Planar` pour contrôle négatif.
+  - Fait. Huit sprites du dépôt n'avaient pas la clé : six entités de `Projects/RPGDemo`, `LiveWorld.world` et `FacingWorld.world` ; ils portent maintenant `Planar`. Écart trouvé par un test : sans `DepthSortable2DComponent`, les parties qui se recouvrent sont dans l'ordre inverse en `Planar`, donc un sprite non tourné peut aussi changer d'aspect ; c'est écrit dans l'ADR-0484 et `oriented-sprites.md`. Builds des deux solutions : 0 erreur. Tests ciblés : 8 570 sans carte graphique et 74 de rendu, tous verts. Pas de suite complète ni d'essai dans l'éditeur ou en jeu.
+
 ## Workflow follow-up
 
 - Recette de l'auteur sur le sample et l'éditeur.

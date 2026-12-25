@@ -446,7 +446,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0464](0464-each-player-has-rebindable-copies-of-the-input-mapping.md) | Each player has a copy of the input mapping, and exchanges its buttons | Accepted | 2026-12-23 |
 | [ADR-0465](0465-fog-colour-intensity-and-materials-without-fog.md) | Fog has a colour intensity and a material can ignore it (completes ADR-0321) | Accepted | 2026-12-23 |
 | [ADR-0466](0466-a-looped-resident-sound-goes-back-to-its-loop-start-sample.md) | A looped resident sound goes back to its loop-start sample (supersedes ADR-0074 in part) | Superseded by ADR-0419 | 2026-12-23 |
-| [ADR-0467](0467-sprites-choose-how-they-face-the-camera.md) | Sprites choose how they face the camera, computed for each view when they are drawn | Proposed | 2026-12-23 |
+| [ADR-0467](0467-sprites-choose-how-they-face-the-camera.md) | Sprites choose how they face the camera, computed for each view when they are drawn | Proposed, amended by ADR-0484 | 2026-12-23 |
 | [ADR-0468](0468-directional-animations-are-an-asset-led-by-their-first-direction.md) | Directional animations are an asset led by their first direction | Accepted | 2026-12-23 |
 | [ADR-0469](0469-a-target-group-camera-frames-entities-by-their-size-on-screen.md) | A target group camera frames entities by their size on screen | Proposed | 2026-12-23 |
 | [ADR-0470](0470-a-sprite-comes-nearer-to-the-camera-by-a-distance-of-the-world.md) | A sprite comes nearer to the camera, for the depth test, by a distance of the world | Proposed | 2026-12-23 |
@@ -463,6 +463,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0481](0481-the-gameplay-plugin-declares-its-data-schemas.md) | The gameplay plugin declares its typed data schemas in the runtime context | Superseded by ADR-0406 | 2026-12-23 |
 | [ADR-0482](0482-a-world-that-uses-the-window-may-scale-its-screens.md) | A world that uses the whole window may scale its screens | Proposed | 2026-12-24 |
 | [ADR-0483](0483-what-is-held-when-the-inputs-return-is-not-a-new-press.md) | What is held when a view gets its inputs back is not a new press | Proposed | 2026-12-24 |
+| [ADR-0484](0484-an-animated-sprite-follows-the-transform-of-its-entity-by-default.md) | An animated sprite follows the transform of its entity by default | Proposed | 2026-12-25 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

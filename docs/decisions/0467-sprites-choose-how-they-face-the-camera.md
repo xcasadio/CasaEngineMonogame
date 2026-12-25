@@ -1,6 +1,6 @@
 # ADR-0467: Sprites choose how they face the camera, computed for each view when they are drawn
 
-- **Status**: Proposed
+- **Status**: Proposed. Amended by [ADR-0484](0484-an-animated-sprite-follows-the-transform-of-its-entity-by-default.md) (the default of the animated sprite is `World`)
 - **Date**: 2026-12-23
 - **Source**: this chantier: `openspec/changes/add-billboard-animated-sprites/design.md` (decisions 1, 2, 3, 4, 5 and 6)
 

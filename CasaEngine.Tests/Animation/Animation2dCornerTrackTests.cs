@@ -366,7 +366,7 @@ public class Animation2dCornerTrackTests
         var entity = new Entity { RootComponent = entityRoot };
         SetProperty(entity, nameof(Entity.World), world);
 
-        var component = new AnimatedSpriteComponent();
+        var component = new AnimatedSpriteComponent { OrientationMode = SpriteOrientationMode.Planar };
         component.LocalPosition = new Vector3(10f, 20f, 3f);
         component.LocalScale = new Vector3(2f, 3f, 1f);
         component.Color = Color.Orange;

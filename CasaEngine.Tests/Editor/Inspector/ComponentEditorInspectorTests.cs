@@ -213,7 +213,7 @@ public sealed class ComponentEditorInspectorTests : IDisposable
         Assert.Equal(SpriteOrientationMode.FaceCameraUpright, sprite.OrientationMode);
 
         Stack.Undo();
-        Assert.Equal(SpriteOrientationMode.Planar, sprite.OrientationMode);
+        Assert.Equal(SpriteOrientationMode.World, sprite.OrientationMode);
         Stack.Redo();
         Assert.Equal(SpriteOrientationMode.FaceCameraUpright, sprite.OrientationMode);
     }

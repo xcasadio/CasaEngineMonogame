@@ -24,12 +24,12 @@ L'origine du besoin est le dépôt dbz-legends-decomp, changement prévu `add-fi
 
   | Mode | Effet |
   |---|---|
-  | `Planar` | Comportement actuel du sprite animé : l'orientation est ignorée |
+  | `Planar` | Dessin du sprite animé avant ce changement : l'orientation est ignorée |
   | `World` | Le sprite suit toute la transformation de son entité |
   | `FaceCamera` | Le sprite reste parallèle à l'écran |
   | `FaceCameraUpright` | Le sprite tourne vers la caméra autour de l'axe vertical seulement, et reste debout |
 
-- **Valeurs par défaut sans effet sur l'existant** : `Planar` pour `AnimatedSpriteComponent`, `World` pour `StaticSpriteComponent`.
+- **Valeur par défaut** : `World` pour les deux composants. Décision de l'auteur du 2026-12-25 (ADR-0484) ; le sprite animé avait d'abord `Planar`. Les fichiers du dépôt enregistrés sans la clé portent maintenant `Planar`, pour garder leur aspect.
 - **Calcul par vue** : deux caméras qui regardent le même sprite le voient chacune de face.
 - **Animations composées complètes** : positions, rotations, retournements et coins des parties restent justes dans le plan tourné.
 - **Éditeur** : le mode se règle dans l'inspecteur et se voit dans la vue du monde.
@@ -51,7 +51,7 @@ L'origine du besoin est le dépôt dbz-legends-decomp, changement prévu `add-fi
 
 ### Modified Capabilities
 
-Aucune. Les exigences de `sprite-rendering` et de `animation2d` restent vraies avec les valeurs par défaut.
+Aucune.
 
 ## Impact
 

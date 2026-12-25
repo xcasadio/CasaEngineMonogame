@@ -99,6 +99,7 @@
       "a": 255
     },
     "sprite_effect": "None",
+    "orientation_mode": "Planar",
     "animations": [
       "a3c81b9a-fe52-4a93-80da-e2d206303628",
       "5f770544-fe6b-4cfb-a7ac-43f46c0c153c",

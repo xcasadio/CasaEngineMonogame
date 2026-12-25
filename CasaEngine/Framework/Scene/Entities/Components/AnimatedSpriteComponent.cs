@@ -82,9 +82,10 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     public SpriteEffects SpriteEffect { get; set; }
 
     /// <summary>
-    /// How the sprite is turned when it is drawn (ADR-0467). <see cref="SpriteOrientationMode.Planar"/> by default: the
-    /// orientation of the component is ignored. The modes that face the camera are computed for each view, when it is drawn, and
-    /// change neither the transform of the component nor the collisions of the animation.
+    /// How the sprite is turned when it is drawn (ADR-0467). <see cref="SpriteOrientationMode.World"/> by default: the sprite
+    /// follows the whole world transform of its component, as a static sprite does (ADR-0484). The modes that face the camera are
+    /// computed for each view, when it is drawn, and change neither the transform of the component nor the collisions of the
+    /// animation.
     /// </summary>
     public SpriteOrientationMode OrientationMode
     {
@@ -104,7 +105,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         }
     }
 
-    private SpriteOrientationMode _orientationMode = SpriteOrientationMode.Planar;
+    private SpriteOrientationMode _orientationMode = SpriteOrientationMode.World;
 
     /// <summary>
     /// How much nearer to the camera the sprite is for the depth test, in units of the world; 0 by default (ADR-0470). Its picture
@@ -1710,7 +1711,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         SpriteEffect = element["sprite_effect"].GetEnum<SpriteEffects>();
         OrientationMode = element.ContainsKey("orientation_mode")
             ? SpriteOrientation.ReadMode(element["orientation_mode"], nameof(AnimatedSpriteComponent), Enum.GetValues<SpriteOrientationMode>())
-            : SpriteOrientationMode.Planar;
+            : SpriteOrientationMode.World;
         DepthOffset = SpriteOrientation.ReadDepthOffset(element, nameof(AnimatedSpriteComponent));
         BlendMode = SpriteBlending.ReadBlendMode(element, nameof(AnimatedSpriteComponent));
         Translucent = SpriteBlending.ReadTranslucent(element, nameof(AnimatedSpriteComponent));

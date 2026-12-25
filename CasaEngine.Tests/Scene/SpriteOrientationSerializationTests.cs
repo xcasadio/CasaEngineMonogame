@@ -11,7 +11,7 @@ namespace CasaEngine.Tests.Scene;
 public sealed class SpriteOrientationSerializationTests
 {
     [Theory]
-    [InlineData(SpriteOrientationMode.World)]
+    [InlineData(SpriteOrientationMode.Planar)]
     [InlineData(SpriteOrientationMode.FaceCamera)]
     [InlineData(SpriteOrientationMode.FaceCameraUpright)]
     public void The_Mode_Of_An_Animated_Sprite_Survives_A_Round_Trip(SpriteOrientationMode mode)
@@ -41,7 +41,7 @@ public sealed class SpriteOrientationSerializationTests
 
         Assert.Null(animated["root_component"]!["orientation_mode"]);
         Assert.Null(fixedSprite["root_component"]!["orientation_mode"]);
-        Assert.Equal(SpriteOrientationMode.Planar, Load<AnimatedSpriteComponent>(animated).OrientationMode);
+        Assert.Equal(SpriteOrientationMode.World, Load<AnimatedSpriteComponent>(animated).OrientationMode);
         Assert.Equal(SpriteOrientationMode.World, Load<StaticSpriteComponent>(fixedSprite).OrientationMode);
     }
 
@@ -145,6 +145,32 @@ public sealed class SpriteOrientationSerializationTests
     {
         AssertRefused<AnimatedSpriteComponent>(Save(new AnimatedSpriteComponent()), json, key);
         AssertRefused<StaticSpriteComponent>(Save(new StaticSpriteComponent()), json, key);
+    }
+
+    //  Saved while Planar was the default, which was not written (ADR-0484): the key keeps the picture they had.
+    [Theory]
+    [InlineData("RPGDemo/Entities/animation2d_composed_sample.entity")]
+    [InlineData("RPGDemo/Entities/character_link.entity")]
+    [InlineData("RPGDemo/Entities/character_octopus.entity")]
+    [InlineData("RPGDemo/Entities/smoke_ring_effect.entity")]
+    [InlineData("RPGDemo/Entities/weapon_rock.entity")]
+    [InlineData("RPGDemo/Entities/weapon_sword.entity")]
+    [InlineData("SpriteCutsceneSample/LiveWorld.world")]
+    [InlineData("OrientedSpriteSample/FacingWorld.world")]
+    public void A_File_Saved_Before_The_Default_Changed_Names_The_Planar_Mode(string relativePath)
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
+        {
+            directory = directory.Parent;
+        }
+
+        Assert.NotNull(directory);
+        var root = JObject.Parse(File.ReadAllText(Path.Combine(directory.FullName, "Projects", relativePath)));
+        var sprites = root.Descendants().OfType<JObject>().Where(node => (string)node["type"] == nameof(AnimatedSpriteComponent)).ToList();
+
+        Assert.Single(sprites, node => (string)node["orientation_mode"] == nameof(SpriteOrientationMode.Planar));
+        Assert.All(sprites, node => Assert.True(node.ContainsKey("orientation_mode"), relativePath));
     }
 
     private static void AssertRefused<T>(JObject node, string json, string key = "orientation_mode")

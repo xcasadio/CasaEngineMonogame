@@ -6,7 +6,7 @@
 > **Summary:** A sprite component is drawn with its world transform (position, orientation, scale, parents included) or facing the camera of each view, according to its orientation mode; the document covers the modes, the depth offset, attaching a sprite to a camera, visibility and limits.
 > **Code:** `CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs`, `AnimatedSpriteComponent.cs`, `SpriteOrientationMode.cs`, `SpriteOrientation.cs`, `CasaEngine/Framework/Rendering/SpriteDepthStep.cs`, `SpriteDepthOffset.cs`, `SceneComponent.ExpandByDrawableDescendants`, `Projects/OrientedSpriteSample`
 
-By default a `StaticSpriteComponent` is drawn with the world transform of its component: position, orientation and scale, parents included ([ADR-0151](../decisions/0151-a-sprite-is-drawn-with-the-world-transform-of-its-component.md)). A turned sprite is seen turned, and a sprite follows what it is attached to. An orientation mode makes a static or an animated sprite face the camera instead ([ADR-0467](../decisions/0467-sprites-choose-how-they-face-the-camera.md)).
+By default a `StaticSpriteComponent` or an `AnimatedSpriteComponent` is drawn with the world transform of its component: position, orientation and scale, parents included ([ADR-0151](../decisions/0151-a-sprite-is-drawn-with-the-world-transform-of-its-component.md), [ADR-0484](../decisions/0484-an-animated-sprite-follows-the-transform-of-its-entity-by-default.md)). A turned sprite is seen turned, and a sprite follows what it is attached to. An orientation mode makes a static or an animated sprite face the camera instead ([ADR-0467](../decisions/0467-sprites-choose-how-they-face-the-camera.md)).
 
 ## Orientation modes
 
@@ -14,8 +14,8 @@ By default a `StaticSpriteComponent` is drawn with the world transform of its co
 
 | Mode | The sprite is drawn | Use it for |
 |---|---|---|
-| `Planar` | In the xy plane of the world; the orientation of the component is ignored. Default of `AnimatedSpriteComponent`; `StaticSpriteComponent` refuses it. | A 2D game. |
-| `World` | With the whole world transform of its component. Default of `StaticSpriteComponent`. | A panel, a sign, a picture attached to a camera. |
+| `Planar` | In the xy plane of the world; the orientation of the component is ignored. `StaticSpriteComponent` refuses it. | A 2D game whose pictures never turn. |
+| `World` | With the whole world transform of its component. The default. | A panel, a sign, a picture attached to a camera. |
 | `FaceCamera` | Parallel to the screen, its top along the top of the camera. | Effects, pickups, clouds, and characters seen from above. |
 | `FaceCameraUpright` | Standing on the vertical axis of the world, turned about it toward the camera. | Characters and trees seen from about their own height. |
 
@@ -29,7 +29,7 @@ In the data, the key `orientation_mode` of the component node holds the exact na
 "orientation_mode": "FaceCameraUpright"
 ```
 
-The key is absent when the mode is the default of the component. Another value, a value that is not a string, or `Planar` on a static sprite, fails the load with an `InvalidDataException` that names the component, the key and the value. In the editor, the Inspector shows the mode as `OrientationMode`, with undo.
+The key is absent when the mode is `World`, the default. An animated sprite saved without the key while `Planar` was its default now loads as `World`: add `"orientation_mode": "Planar"` to keep its drawing, which also differs by the [order of overlapping parts](#limits). Another value, a value that is not a string, or `Planar` on a static sprite, fails the load with an `InvalidDataException` that names the component, the key and the value. In the editor, the Inspector shows the mode as `OrientationMode`, with undo.
 
 Rules of the two modes that face the camera:
 
@@ -131,6 +131,7 @@ The bounds of a sprite that faces the camera are a box around a sphere centred o
 - **A sprite that goes through the ground is cut** by the depth test, like any other geometry. With `FaceCamera`, a sprite placed by its feet leans back when the camera looks down, and what is drawn below its origin goes under the ground. A [depth offset](#depth-offset) shows it whole.
 - **A depth offset cannot tell the ground from another object**: the sprite also covers what stands less than the offset in front of it.
 - **In `Planar`, the parts of an animated sprite share one depth.** Under a perspective camera that sees them at an angle, one part can flicker through another. Use another mode in a 3D world.
+- **In `Planar`, without a `DepthSortable2DComponent`, overlapping parts are in the reverse order**: each part goes a little further along -z as its draw order grows, so the lowest draw order is in front under a camera that looks along -z. In the other modes, and in `Planar` with a sort key, the highest draw order is in front.
 - **A sprite carried by a dynamic body follows the rotation of that body**, since the body writes the orientation of its parent: `PhysicsBaseComponent.Update` gives its `Parent` the orientation that turns the dynamic component like the body, only when the world executes physics components. In a planar simulation space the body only turns about z (the planar policy sets `angular_factor` to (0, 0, 1) when it is left at (1, 1, 1)), and the sprite turns in its own plane; elsewhere a body that tips over turns its sprite in 3d, which can end up seen from behind. A zero in `angular_factor` locks the matching axis of the body (`BepuPhysicsEngine.LockInverseInertiaAxes`). See [ADR-0431](../decisions/0431-dynamic-body-driven-in-world-coordinates.md).
 - **Blended sprites are sorted by the z of the world.** Under a turned camera, two blended sprites can be sorted the wrong way round, whether they are static or animated. It does not show between two additive sprites, whose sum has no order. Opaque sprites and cut-outs do not depend on the sort.
 - `VideoSpriteComponent` has no orientation mode: it ignores the orientation of its component.
@@ -141,5 +142,5 @@ The bounds of a sprite that faces the camera are a box around a sphere centred o
 
 - `Projects/OrientedSpriteSample`: a tilted camera far from the origin, two pictures attached to it, a box between them, a turned sprite of the world; the arrow keys change the picture offset. Its world `FacingWorld.world`, started by `FacingWorldSample.json`, shows one animated sprite per mode and a static sprite that faces the camera, around a cube, under a camera that turns. Its world `GroundWorld.world`, started by `GroundWorldSample.json`, shows sprites whose feet are below the ground, with and without a depth offset. Its world `BlendWorld.world`, started by `BlendWorldSample.json`, shows an opaque, an alpha blended and an additive animated sprite around a cube. Its world `DirectionalWorld.world` shows a walker with one view per angle ([directional-animations.md](directional-animations.md)).
 - `StaticSpriteWorldTransformTests` (corners queued on the renderer), `EntityBoundsWithChildrenTests` (visibility), `OrientedSpriteGpuTests` (pixels read back from a real device), `OrientedSpriteSampleDataTests`.
-- Orientation modes: `SpriteOrientationTests` (the plane), `AnimatedSpriteOrientationTests` and `StaticSpriteOrientationTests` (what the renderer receives, bounds), `SpriteOrientationSerializationTests` (the key), `SpriteOrientationGpuTests` (pixels).
+- Orientation modes: `SpriteOrientationTests` (the plane), `AnimatedSpriteOrientationTests` and `StaticSpriteOrientationTests` (what the renderer receives, bounds), `SpriteOrientationSerializationTests` (the key), `SpriteOrientationGpuTests` (pixels, and the default mode on a turned, mirrored sprite of several parts).
 - Depth offset: `SpriteDepthOffsetCalculationTests` (the calculation and the near plane), `SpriteDepthOffsetTests` (what the renderer receives), `SpriteDepthOffsetGpuTests` (pixels, and the two formulas above).

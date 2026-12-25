@@ -84,13 +84,14 @@ By default the end of an animation is raised by the real-time update. A game tha
 
 ## Configuration
 
-`AnimatedSpriteComponent` is serialized with eight keys of its own, next to the scene component keys (`Load`): `color`, `sprite_effect`, `animations`, a list of animation asset ids, the optional `directional_animations`, a list of sets with one animation per angle around the entity (see [directional-animations.md](directional-animations.md)), the optional `orientation_mode`, which places the sprite in a 3D world or makes it face the camera (absent for `Planar`; see [oriented-sprites.md](oriented-sprites.md#orientation-modes)), and the optional `depth_offset`, which brings it nearer to the camera for the depth test in every mode but `Planar` (absent for 0; see [oriented-sprites.md](oriented-sprites.md#depth-offset)). The optional `blend_mode` and `translucent` choose [how the sprite blends](#blending). `CreatePhysicsForEachFrame`, the logical tick rate and the pause flag are not serialized.
+`AnimatedSpriteComponent` is serialized with eight keys of its own, next to the scene component keys (`Load`): `color`, `sprite_effect`, `animations`, a list of animation asset ids, the optional `directional_animations`, a list of sets with one animation per angle around the entity (see [directional-animations.md](directional-animations.md)), the optional `orientation_mode`, which keeps the sprite in the xy plane or makes it face the camera (absent for `World`, the default, where it follows its entity; see [oriented-sprites.md](oriented-sprites.md#orientation-modes)), and the optional `depth_offset`, which brings it nearer to the camera for the depth test in every mode but `Planar` (absent for 0; see [oriented-sprites.md](oriented-sprites.md#depth-offset)). The optional `blend_mode` and `translucent` choose [how the sprite blends](#blending). `CreatePhysicsForEachFrame`, the logical tick rate and the pause flag are not serialized.
 
 Excerpt of the root component of `Projects/RPGDemo/Entities/animation2d_composed_sample.entity`:
 
 ```json
 "color": { "r": 255, "g": 255, "b": 255, "a": 255 },
 "sprite_effect": "None",
+"orientation_mode": "Planar",
 "animations": [ "8f85a801-6fe3-4773-b64a-b2ff1b729c8b" ]
 ```
 
@@ -100,7 +101,7 @@ The `.anim2d` format has its own reference: [animation2d-composed-format-v1.md](
 
 `AnimatedSpriteComponent` is a `SceneComponent`, normally the root component of its entity. It implements `ICollideableComponent`, `IComponentDrawable`, `IBoundingBoxable` and `IConditionalEntityUpdateSource`; under a conditional entity update policy it updates only when it has a current animation and the world policy allows animated sprites (`ShouldUpdateWhenConditional`).
 
-The example entity above adds a `DepthSortable2DComponent` (`render_pass` `YSortedWorld`, `sort_mode` `TopDownYUp`). With it, parts are drawn with a sort key built from the component position, and `DrawOrder` and the part index arbitrate inside the entity. Without it, each part is drawn at `Position.Z - DrawOrder * 0.0001 - index * 0.000001` and the sprite renderer orders by z. In that case the parts are drawn opaque: the PSX semi-transparency mode of their sprites is not passed on.
+The example entity above adds a `DepthSortable2DComponent` (`render_pass` `YSortedWorld`, `sort_mode` `TopDownYUp`). With it, parts are drawn with a sort key built from the component position, and `DrawOrder` and the part index arbitrate inside the entity. Without it, in the `World` mode and the two that face the camera, the parts share the Z of the component and follow `DrawOrder`, the highest in front; in the `Planar` mode, each part is drawn at `Position.Z - DrawOrder * 0.0001 - index * 0.000001` and the sprite renderer orders by z. Without the component, the parts are drawn opaque in every mode: the PSX semi-transparency mode of their sprites is not passed on.
 
 `AnimatedSpriteComponent.Draw` does not draw the children of the component: see [Limitations](#limitations).
 

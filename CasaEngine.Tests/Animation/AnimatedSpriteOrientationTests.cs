@@ -78,9 +78,10 @@ public class AnimatedSpriteOrientationTests
     }
 
     [Fact]
-    public void TheDefaultMode_IsPlanar_AndACloneKeepsTheMode()
+    public void TheDefaultMode_IsWorld_AndACloneKeepsTheMode()
     {
-        Assert.Equal(SpriteOrientationMode.Planar, new AnimatedSpriteComponent().OrientationMode);
+        Assert.Equal(SpriteOrientationMode.World, new AnimatedSpriteComponent().OrientationMode);
+        Assert.Equal(SpriteOrientationMode.Planar, new AnimatedSpriteComponent { OrientationMode = SpriteOrientationMode.Planar }.Clone().OrientationMode);
         Assert.Equal(SpriteOrientationMode.FaceCamera, new AnimatedSpriteComponent { OrientationMode = SpriteOrientationMode.FaceCamera }.Clone().OrientationMode);
         Assert.Throws<ArgumentOutOfRangeException>(() => new AnimatedSpriteComponent { OrientationMode = (SpriteOrientationMode)17 });
     }
@@ -280,6 +281,7 @@ public class AnimatedSpriteOrientationTests
     {
         _rig.AddPart(SpriteRendererQueueProbe.CreateSprite(Source, Origin), 1, new Vector2(7f, -4f));
         _rig.Play();
+        _rig.Sprite.OrientationMode = SpriteOrientationMode.Planar;
         BoundingBox planar = _rig.Sprite.GetBoundingBox();
         var local = new BoundingBox(new Vector3(2f, -11f, 0f), new Vector3(22f, -1f, 0.1f));
 

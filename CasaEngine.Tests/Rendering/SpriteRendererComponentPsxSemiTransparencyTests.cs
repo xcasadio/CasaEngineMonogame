@@ -294,7 +294,7 @@ public class SpriteRendererComponentPsxSemiTransparencyTests
         var entity = new Entity { RootComponent = entityRoot };
         SetProperty(entity, nameof(Entity.World), world);
 
-        var component = new AnimatedSpriteComponent();
+        var component = new AnimatedSpriteComponent { OrientationMode = SpriteOrientationMode.Planar };
         entityRoot.AddChildComponent(component);
         SetField(component, "_spriteRenderer", renderer);
         if (withDepthSortable)

@@ -98,7 +98,7 @@ public class TileMapDemo : Demo
         //============ player ===============
         entity = new Entity { Name = "Link" };
         //===
-        var animatedSprite = new AnimatedSpriteComponent();
+        var animatedSprite = new AnimatedSpriteComponent { OrientationMode = SpriteOrientationMode.Planar };
         entity.RootComponent = animatedSprite;
         entity.RootComponent.Position = new Vector3(100, 550, 0.3f);
         //ressources
