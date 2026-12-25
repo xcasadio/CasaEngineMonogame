@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using MGUI.Shared.Rendering;
 using MGUI.Shared.Rendering.Clipping;
 using Microsoft.Xna.Framework;
@@ -8,6 +10,7 @@ namespace CasaEngine.Framework.UI.Backend.MonoGame.Clipping;
 internal sealed class CasaMaskClipExecutor
 {
     private readonly CasaDrawTransaction _owner;
+    private readonly Stack<MaskScope> _freeScopes = new();
 
     public CasaMaskClipExecutor(CasaDrawTransaction owner)
     {
@@ -19,7 +22,7 @@ internal sealed class CasaMaskClipExecutor
     public int TemporaryRenderTargetReuseCount { get; private set; }
 
     /// <summary>Puts the executor in the state its constructor gives it. The render target that a mask clip left open rented is not returned
-    /// to the pool, as when the transaction that pushed that clip is dropped: only its closure holds it.</summary>
+    /// to the pool, as when the transaction that pushed that clip is dropped: only its <c>MaskScope</c> holds it.</summary>
     public void Rearm()
     {
         TemporaryRenderTargetRentCount = 0;
@@ -44,19 +47,15 @@ internal sealed class CasaMaskClipExecutor
             TemporaryRenderTargetReuseCount++;
         }
 
-        DrawStateHandle depthStencilDisableScope = _owner.SetDrawSettingsTemporary(_owner.CurrentSettings with
-        {
-            DepthStencilType = DepthStencilType.None,
-        });
-        DrawStateHandle renderTargetScope = _owner.SetRenderTargetTemporary(maskTarget, Color.Transparent);
-        ClipHandle clipDisableScope = _owner.PushRectangleClip(null, false);
-        DrawStateHandle transformScope = _owner.SetTransformTemporary(_owner.CurrentSettings.Transform * Matrix.CreateTranslation(-bounds.Left, -bounds.Top, 0));
+        MaskScope scope = _freeScopes.Count > 0 ? _freeScopes.Pop() : new MaskScope(this);
+        scope.Target = maskTarget;
+        scope.Bounds = bounds;
+        scope.DepthStencilDisable = _owner.SetDrawSettingsTemporary(_owner.DeriveSettings(_owner.CurrentSettings.BlendType, DepthStencilType.None));
+        scope.RenderTarget = _owner.SetRenderTargetTemporary(maskTarget, Color.Transparent);
+        scope.ClipDisable = _owner.PushRectangleClip(null, false);
+        scope.Transform = _owner.SetTransformTemporary(_owner.CurrentSettings.Transform * Matrix.CreateTranslation(-bounds.Left, -bounds.Top, 0));
 
-        using (_owner.SetDrawSettingsTemporary(_owner.CurrentSettings with
-        {
-            BlendType = BlendType.Opaque,
-            DepthStencilType = DepthStencilType.None,
-        }))
+        using (_owner.SetDrawSettingsTemporary(_owner.DeriveSettings(BlendType.Opaque, DepthStencilType.None)))
         {
             for (int i = 0; i + 2 < geometry.Indices.Count; i += 3)
             {
@@ -67,22 +66,44 @@ internal sealed class CasaMaskClipExecutor
             }
         }
 
-        DrawStateHandle maskedContentScope = _owner.SetDrawSettingsTemporary(_owner.CurrentSettings with
-        {
-            BlendType = BlendType.DestinationAlphaMask,
-            DepthStencilType = DepthStencilType.None,
-        });
+        scope.MaskedContent = _owner.SetDrawSettingsTemporary(_owner.DeriveSettings(BlendType.DestinationAlphaMask, DepthStencilType.None));
 
-        return _owner.ClipSlots.Push(ClipSlotState.WithCallback(ClipStrategy.Mask, resolution, () =>
-        {
-            maskedContentScope.Dispose();
-            transformScope.Dispose();
-            renderTargetScope.Dispose();
-            clipDisableScope.Dispose();
-            depthStencilDisableScope.Dispose();
+        return _owner.ClipSlots.Push(ClipSlotState.WithCallback(ClipStrategy.Mask, resolution, scope.Restore));
+    }
 
-            _owner.DrawTextureTo(maskTarget, null, bounds);
-            _owner.Renderer.RenderTargetPool.Return(maskTarget);
-        }));
+    /// <summary>What a mask clip in force restores, reused from one clip to the next: its delegate is created once, so a push creates no closure.</summary>
+    private sealed class MaskScope
+    {
+        private readonly CasaMaskClipExecutor _executor;
+
+        public MaskScope(CasaMaskClipExecutor executor)
+        {
+            _executor = executor;
+            Restore = End;
+        }
+
+        public Action Restore { get; }
+        public RenderTarget2D Target;
+        public Rectangle Bounds;
+        public DrawStateHandle DepthStencilDisable;
+        public DrawStateHandle RenderTarget;
+        public ClipHandle ClipDisable;
+        public DrawStateHandle Transform;
+        public DrawStateHandle MaskedContent;
+
+        private void End()
+        {
+            MaskedContent.Dispose();
+            Transform.Dispose();
+            RenderTarget.Dispose();
+            ClipDisable.Dispose();
+            DepthStencilDisable.Dispose();
+
+            CasaDrawTransaction owner = _executor._owner;
+            owner.DrawTextureTo(Target, null, Bounds);
+            owner.Renderer.RenderTargetPool.Return(Target);
+            Target = null;
+            _executor._freeScopes.Push(this);
+        }
     }
 }

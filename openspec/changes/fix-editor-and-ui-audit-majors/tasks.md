@@ -32,7 +32,7 @@ Les voies A à H sont parallélisables : aucun fichier commun, sauf `tasks.md` e
 
 - [x] ✅ 5.1 S24-D8, image introuvable (S). Test : `CasaUIAssetProviderTests`, deux demandes du même nom : un seul avertissement. Docs : `docs/engine/casaengine-mgui-backend.md`. Commit : `fix(ui): warn once for a UI image that does not load`
 - [x] ✅ 5.2 S24-D6, recherche de vue (S). Test : `ViewRenderHostTests`, `AllocationWindow` : zéro. Docs : aucune, vérifier le diff. Commit : `perf(ui): look for the view without a closure`
-- [ ] ⏳ 5.3 S24-D7, allocations au dessin (M). Test `[GpuFact]`, en série : `DesktopFrameGpuAllocationTests` étendu au dégradé, au cercle en primitives, à l'ellipse et au masque ; pixels de référence inchangés. Docs : `docs/engine/casaengine-mgui-backend.md`. Commit : `perf(ui): reuse the draw settings and the point buffers`
+- [x] ✅ 5.3 S24-D7, allocations au dessin (M). Test `[GpuFact]`, en série : `DesktopFrameGpuAllocationTests` étendu au dégradé, au cercle en primitives, à l'ellipse et au masque ; pixels de référence inchangés. Docs : `docs/engine/casaengine-mgui-backend.md`. Commit : `perf(ui): reuse the draw settings and the point buffers`
 
 ## 6. Voie F : voisinage des agents
 
