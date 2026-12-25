@@ -31,6 +31,12 @@ public sealed class RenderGroupSystem
     public bool HasTints => _tints.Count > 0;
 
     /// <summary>
+    /// True while an image that must not hold the tints of the moment is drawn: a capture by a camera of its own (ADR-0413). Whoever
+    /// sets it gives back the value it had.
+    /// </summary>
+    internal bool AreTintsLeftOut { get; set; }
+
+    /// <summary>
     /// Tints the models of <paramref name="group"/> until the handle is given to <see cref="RemoveTint"/> or the world is cleared.
     /// The new tint applies after those the group already has. The group needs no member yet.
     /// </summary>
@@ -153,9 +159,9 @@ public sealed class RenderGroupSystem
 
     /// <summary>
     /// The tint to draw the models of <paramref name="entity"/> with: inside the render scope of a clock, a tint on this clock is
-    /// the one of the drawn step (ADR-0436 D5).
+    /// the one of the drawn step (ADR-0436 D5). None while <see cref="AreTintsLeftOut"/> is true.
     /// </summary>
-    internal RenderGroupTint GetDrawnTint(Entity entity) => HasTints ? ComposeTint(GetGroup(entity), drawn: true) : RenderGroupTint.None;
+    internal RenderGroupTint GetDrawnTint(Entity entity) => HasTints && !AreTintsLeftOut ? ComposeTint(GetGroup(entity), drawn: true) : RenderGroupTint.None;
 
     internal void Register(RenderGroupComponent marker)
     {

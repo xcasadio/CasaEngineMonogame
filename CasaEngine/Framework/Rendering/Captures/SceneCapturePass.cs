@@ -2,6 +2,7 @@ using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.Shaders;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.RenderGroups;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -10,8 +11,8 @@ namespace CasaEngine.Framework.Rendering.Captures;
 /// <summary>
 /// Draws chosen entities of a world into a render target (ADR-0413), before the views. It uses the
 /// renderers of the views on queues of their own (<see cref="IIsolatedSubmissions"/>), with the materials and the lights of the
-/// world, and leaves out dynamic shadows, sky, ambient occlusion, bloom and camera occluders. A declared camera leaves out the fog
-/// and the depth warp too; the camera of the view keeps them, since its image stands for what that view shows. The image
+/// world, and leaves out dynamic shadows, sky, ambient occlusion, bloom and camera occluders. A declared camera leaves out the fog,
+/// the depth warp and the tints of the render groups (ADR-0436) too; the camera of the view keeps them, since its image stands for what that view shows. The image
 /// is opaque, with an alpha of 1 everywhere, or has a transparent background (<see cref="RenderTransparent"/>).
 /// </summary>
 internal sealed class SceneCapturePass
@@ -179,6 +180,9 @@ internal sealed class SceneCapturePass
         _graphicsDevice.Clear(ClearOptions.Target | ClearOptions.DepthBuffer | ClearOptions.Stencil, clear, 1.0f, 0);
 
         RenderFrame? previousFrame = description.World.SetCurrentRenderFrame(frame);
+        RenderGroupSystem renderGroups = description.World.RuntimeSystems.RenderGroups;
+        bool tintsWereLeftOut = renderGroups.AreTintsLeftOut;
+        renderGroups.AreTintsLeftOut = !description.Camera.UsesView;
         int isolated = 0;
         try
         {
@@ -203,6 +207,7 @@ internal sealed class SceneCapturePass
                 _isolations[--isolated].EndIsolatedSubmissions();
             }
 
+            renderGroups.AreTintsLeftOut = tintsWereLeftOut;
             description.World.SetCurrentRenderFrame(previousFrame);
             _drawnEntities.Clear();
             _passView.World = null;

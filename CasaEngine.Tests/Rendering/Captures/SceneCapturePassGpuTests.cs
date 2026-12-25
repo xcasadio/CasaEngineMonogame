@@ -6,6 +6,7 @@ using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.RenderGroups;
 using CasaEngine.Framework.Scene.World;
 using CasaEngine.Framework.Scripting;
 using CasaEngine.Tests.UI.Backend;
@@ -384,6 +385,56 @@ public sealed class SceneCapturePassGpuTests
 
             throws = false;
             Assert.Equal(Color.Lime, At(rig.CaptureColor(description), 0f, 0f));
+        });
+    }
+
+    [GpuFact]
+    public void ATintedGroup_KeepsItsColoursForADeclaredCamera_AndItsTintForTheCameraOfTheView()
+    {
+        Run(rig =>
+        {
+            Entity ground = rig.Create("Ground", Color.Lime, Vector3.Zero, side: 16f);
+            ground.AddComponent(new RenderGroupComponent { Group = "scenery" });
+            rig.Scene.Harness.AddToWorld(ground);
+            SceneCaptureDescription declared = rig.TopDown(ground);
+            Color[] untinted = rig.CaptureColor(declared);
+            Assert.Equal(Color.Lime, At(untinted, 0f, 0f));
+
+            RenderGroupSystem groups = rig.World.RuntimeSystems.RenderGroups;
+            groups.AddTint("scenery", Vector3.Zero, 0.5f);
+            Assert.Equal(untinted, rig.CaptureColor(declared));
+            Assert.Equal(0.5f, groups.GetDrawnTint(ground).Amount);
+
+            // The view looks down as the declared camera does, and shows the tint.
+            var eye = new Vector3(0f, 10f, 0f);
+            var source = new RenderFrame(Matrix.CreateLookAt(eye, Vector3.Zero, Vector3.Forward),
+                Matrix.CreateOrthographic(Size, Size, 0.1f, 50f), eye, new Rectangle(0, 0, Size, Size));
+            SceneCaptureCamera camera = SceneCaptureCamera.OfView(Vector3.Zero, Size, Size);
+            Assert.True(camera.TryCreateShot(in source, out SceneCaptureShot shot));
+            var ofView = new SceneCaptureDescription("Capture", rig.World, [ground], in camera, Size, Size, Color.Black);
+            using RenderTarget2D target = rig.NewTarget(ofView, SurfaceFormat.Color);
+            rig.Pass.Render(ofView, in shot, EnvironmentResolver.Resolve(rig.View), target, false, null);
+            Color tinted = At(rig.Scene.Read(target), 0f, 0f);
+            Assert.InRange(tinted.G, 100, 200);
+            Assert.Equal(0.5f, groups.GetDrawnTint(ground).Amount);
+        });
+    }
+
+    [GpuFact]
+    public void ACaptureThatThrows_GivesTheTintsBack()
+    {
+        Run(rig =>
+        {
+            Entity ground = rig.Create("Ground", Color.Lime, Vector3.Zero);
+            ground.AddComponent(new RenderGroupComponent { Group = "scenery" });
+            ground.AddComponent(new SubmittingComponent { OnDraw = () => throw new InvalidOperationException("Broken component") });
+            rig.Scene.Harness.AddToWorld(ground);
+            RenderGroupSystem groups = rig.World.RuntimeSystems.RenderGroups;
+            groups.AddTint("scenery", Vector3.Zero, 0.5f);
+
+            Assert.Throws<InvalidOperationException>(() => rig.CaptureColor(rig.TopDown(ground)));
+
+            Assert.Equal(0.5f, groups.GetDrawnTint(ground).Amount);
         });
     }
 
