@@ -1,7 +1,7 @@
 # Tile maps architecture
 
 > **Status:** Implemented
-> **Verified against:** `3488c77ec`; the collision bodies of breakable tiles against `6f76fd28f`; the tileset of a breakable tile against `78332cc40` + this change; an auto tile in a dynamically sorted layer against `ccb9be537` + this change
+> **Verified against:** `3488c77ec`; the collision bodies of breakable tiles against `6f76fd28f`; the tileset of a breakable tile against `78332cc40` + this change; an auto tile in a dynamically sorted layer against `ccb9be537` + this change; the imported layer offsets against `e249e3dc2` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How a `.tileMap` asset becomes pixels and bodies: the data classes, the runtime tile objects, the chunked draw paths, the order of the layers, the collision chunks and their merged rectangles, the offscreen surface, the Tiled import and the asset JSON, with the defects the review found.
 > **Code:** `CasaEngine/Framework/Assets/TileMap/`, `CasaEngine/Framework/Scene/Entities/Components/TileMapComponent.cs`, `CasaEngine/Framework/Rendering/TileMapSurfaceComponent.cs`, `CasaEngine/Framework/Rendering/Depth/RenderPassDepthOffset.cs`, `CasaEngine/Framework/Assets/AssetLoaderRegistry.cs`, `CasaEngine.EditorServices/Tiled/TiledMapImporter.cs`, `CasaEngine.EditorServices/EditorAssetImportService.cs`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`, `CasaEngine.Editor/Controls/TileMapEditorPanel.cs`, `TileMapHierarchyPanel.cs`, `TileMapInspectorPanel.cs`
@@ -183,7 +183,7 @@ Import of a Tiled map, in order (`TiledMapImporter`, `EditorAssetImportService`)
 1. `TiledMapImporter.Import` selects `ImportTmx` (XML) or `ImportTmj` (JSON) from the extension; `ImportJson` also serves the content entry (the tileset text comes from a resolver, [ADR-0085](../decisions/0085-the-tiled-json-map-import-has-a-content-entry.md)).
 2. Checks: orthogonal, not infinite, layer size equal to map size, tile size equal across tilesets, image-based tilesets, no compression, CSV or XML encoding (JSON data as an array of gids).
 3. Each gid goes through `ConvertGid`: the flag bits (top four) become `TileCellFlags`, the rest selects the first tileset whose `FirstGid` range contains it and the local id; an unknown gid throws `InvalidDataException`; gid 0 is the empty cell.
-4. The import model (`TiledMapImportDocument`: tilesets, `TiledTileLayer`, `TiledObjectLayer`, warnings) is built. Layers keep file order; `ZOffset` = index * 0.1 (D4: from index 10 the value reaches 1, the step of `RenderPassDepthOffset`).
+4. The import model (`TiledMapImportDocument`: tilesets, `TiledTileLayer`, `TiledObjectLayer`, warnings) is built. Layers keep file order; `ZOffset` = index * 0.1 up to ten layers, index * 1 / count beyond (`GetLayerDepthStep`), so it stays below 1, the step of `RenderPassDepthOffset`.
 5. `ImportTiledMapDocument` imports each sheet image as a texture asset, builds a `TileSetData` per tileset (`CreateTileSetData`) and one `TileMapData` (`CreateTileMapData`), saves them, registers them in the catalog and returns the created file names and the warnings.
 
 The importer is deterministic: lists keep the file order, tilesets keep declaration order, numbers are read with `CultureInfo.InvariantCulture` (review D14, Faits).

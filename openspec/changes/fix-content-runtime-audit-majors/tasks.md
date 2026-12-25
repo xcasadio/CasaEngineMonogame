@@ -53,7 +53,7 @@ Les voies A à G sont parallélisables : aucun fichier commun, sauf `tasks.md`, 
 
 ## 7. Voie G : import Tiled
 
-- [ ] ⏳ 7.1 S17-D4, plus de dix couches. Test : `EditorAssetImportServiceTests`, douze couches : décalages croissants et tous sous 1 ; quatre couches : 0, 0,1, 0,2, 0,3 comme avant. Docs : `docs/engine/tilemaps.md`, `docs/architecture/tilemaps.md`, `docs/editor/tilemaps-editor.md`. Commit : `fix(tilemap): keep the imported layer offsets below one pass step`
+- [x] ✅ 7.1 S17-D4, plus de dix couches. Test : `EditorAssetImportServiceTests`, douze couches : décalages croissants et tous sous 1 ; quatre couches : 0, 0,1, 0,2, 0,3 comme avant. Docs : `docs/engine/tilemaps.md`, `docs/architecture/tilemaps.md`, `docs/editor/tilemaps-editor.md`. Commit : `fix(tilemap): keep the imported layer offsets below one pass step`
 
 ## 8. Voie H : après C et D
 
