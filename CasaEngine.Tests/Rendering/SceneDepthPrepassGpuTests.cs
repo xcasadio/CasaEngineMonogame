@@ -164,9 +164,7 @@ public partial class SceneDepthPrepassGpuTests
             var transparentItem = rig.StaticItem(quad, transparent, 14.0f);
             var withoutBuffers = rig.StaticItem(quad, Opaque(), 15.0f);
             withoutBuffers.Mesh = bufferless;
-            var instanced = rig.StaticItem(quad, Opaque(), 16.0f);
-            instanced.Features = ShaderFeature.Instanced;
-            items.AddRange(new[] { plain, componentNoShadow, materialNoShadow, cutOut, transparentItem, withoutBuffers, instanced });
+            items.AddRange(new[] { plain, componentNoShadow, materialNoShadow, cutOut, transparentItem, withoutBuffers });
             for (int i = 0; i < items.Count; i++)
             {
                 var item = items[i];

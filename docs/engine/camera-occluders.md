@@ -1,7 +1,7 @@
 # Camera occluders
 
 > **Status:** Implemented
-> **Verified against:** `d14abb76b`
+> **Verified against:** `d14abb76b`; the removal of instanced rendering against `f98e3e462` + this change
 > **Verification:** code, build, tests, demo, editor, manual check missing
 > **Summary:** Scenery marked as able to occlude the camera gives way, per view, when it crosses the segment from the eye to the aimed point or touches the camera volume: hidden with its shadow kept, or faded by a screen-door dither over a time in seconds.
 > **Code:** `CasaEngine/Framework/Scene/Entities/Components/CameraOccluderComponent.cs`, `CameraOcclusionTargetComponent.cs`, `CasaEngine/Framework/Scene/CameraOcclusion/CameraOccluderSystem.cs`, `CameraOcclusionGeometry.cs`, `CasaEngine/Framework/Rendering/CameraOcclusionShaderBinder.cs`, `CasaEngine/Content/Shaders/CameraOcclusionDither.fxh`, `CasaEngine.Demos/Demos/CameraOccluderDemo.cs`
@@ -68,7 +68,7 @@ Camera Occlusion Target: `target_entity_name`, optional `bone`, `offset`.
 
 ## Cost
 
-The triangle test is not bounded: when the box of a mesh is touched and no triangle is, every triangle is read at each view, once more for the three inside rays when the eye is inside the box of a closed mesh (Debug build: about 5 to 7 ms per view for 50,000 triangles of an open mesh whose box holds the eye, about 13 to 15 ms per view for a closed mesh of 50,000 triangles with the eye inside; Release not measured). Whether a mesh is closed is established once, at its first inside test (6 to 45 ms for 50,000 triangles in Debug), then kept. For dense scenery prefer `test: Bounds`, or put the marker on a light piece (a low-polygon entity that stands for the part in the way) rather than on the dense mesh. Nothing new is allocated per frame in steady state, a fade included; the record the static renderer already allocates for each submitted mesh grows by 16 bytes (the occlusion and its marker), marked or not; triangles are tested only after a box hit. A fading static mesh leaves the instanced batches for the time of the fade. The shaders grow by one varying and one constant; the compiled OpenGL lit effects grow by about 1 to 2 %.
+The triangle test is not bounded: when the box of a mesh is touched and no triangle is, every triangle is read at each view, once more for the three inside rays when the eye is inside the box of a closed mesh (Debug build: about 5 to 7 ms per view for 50,000 triangles of an open mesh whose box holds the eye, about 13 to 15 ms per view for a closed mesh of 50,000 triangles with the eye inside; Release not measured). Whether a mesh is closed is established once, at its first inside test (6 to 45 ms for 50,000 triangles in Debug), then kept. For dense scenery prefer `test: Bounds`, or put the marker on a light piece (a low-polygon entity that stands for the part in the way) rather than on the dense mesh. Nothing new is allocated per frame in steady state, a fade included; the record the static renderer already allocates for each submitted mesh grows by 16 bytes (the occlusion and its marker), marked or not; triangles are tested only after a box hit. The shaders grow by one varying and one constant; the compiled OpenGL lit effects grow by about 1 to 2 %.
 
 ## Limits
 

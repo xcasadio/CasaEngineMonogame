@@ -43,6 +43,8 @@ Un shader de projet qui ne déclare pas `GroupTint` se dessine sans teinte, avec
 
 La teinte rejoint la clé des groupes instanciés, et `DrawInstancedGroup` écrit la constante. Un décor teinté d'une seule valeur garde donc ses lots. La valeur a une égalité typée, sans boxing.
 
+Depuis le 2026-12-25, le rendu instancié est supprimé (ADR-0519) : il n'y a plus de groupes instanciés ni de lots, et cette section ne vaut plus.
+
 ### 5. Le temps de rendu (ADR-0436 D5)
 
 Une contribution d'un directeur qui a une `RenderInterpolationClock` garde deux états, avant et après le dernier commit, et se dessine par pas, comme les valeurs de matériau d'ADR-0378. Son retrait à la fin normale attend que son dernier pas soit dessiné. À un arrêt, un échec, un remplacement ou `World.Clear`, il est immédiat. Sans horloge de rendu, la valeur logique est dessinée. En pause, rien n'avance.

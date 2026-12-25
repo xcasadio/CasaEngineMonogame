@@ -57,7 +57,7 @@ This document describes the material workflow of CasaEngineMonogame, from the au
    - `RenderFeatureResolver` combines the structure of the material with the capabilities of the mesh,
    - `EffectiveShaderResolver` chooses the effective shader,
    - `ShaderVariantLibrary` routes to the canonical permutation,
-   - the canonical policy explicitly covers the stable draw-path dimensions (`BasColorTexture`, `AlphaTest`, `Transparent`, `Skinned`, `VertexColor`, `Instanced`),
+   - the canonical policy explicitly covers the stable draw-path dimensions (`BasColorTexture`, `AlphaTest`, `Transparent`, `Skinned`, `VertexColor`),
    - the material-specific variants (`NormalMap`, `Reflection`, the `OneLight` specialisation) stay under the explicit control of the material when they are not shared by every shader family,
    - the renderer applies the render states,
    - `MaterialBase.Bind(...)` pushes the parameters,

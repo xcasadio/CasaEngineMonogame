@@ -172,10 +172,6 @@ public class ShaderVariantLibraryTests
             techniqueSelectedBySelector: true,
             in defaultContext,
             ShaderFeature.BasColorTexture | ShaderFeature.VertexColor));
-        Assert.False(material.RequiresMaterialTechniqueSelection(
-            techniqueSelectedBySelector: true,
-            in defaultContext,
-            ShaderFeature.BasColorTexture | ShaderFeature.Instanced));
         Assert.True(material.RequiresMaterialTechniqueSelection(
             techniqueSelectedBySelector: true,
             in defaultContext,
