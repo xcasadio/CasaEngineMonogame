@@ -16,7 +16,12 @@ namespace CasaEngine.Tests.Editor;
 /// A shader that fails to compile is told in the Logs tab (<see cref="Logs"/>), once per save, and told again when it is
 /// repaired. Compiles with mgfxc; no graphics device.
 /// </summary>
-public sealed class ShaderCompileLogTests
+/// <remarks>
+/// <see cref="Logs"/> is global and many tests call <see cref="Logs.Close"/>, which detaches every logger: each test attaches its
+/// own, and the class runs without any other test beside it.
+/// </remarks>
+[Collection(ProjectEnvironmentCollection.Name)]
+public sealed class ShaderCompileLogTests : IDisposable
 {
     private const string ValidEffect = """
         float4 MainPS(float4 position : SV_Position) : COLOR0 { return float4(1, 0, 0, 1); }
@@ -56,19 +61,15 @@ public sealed class ShaderCompileLogTests
         }
     }
 
-    internal static readonly CapturingLogger Logger = CreateLogger();
+    private readonly CapturingLogger _logger = new();
 
-    private static CapturingLogger CreateLogger()
-    {
-        var logger = new CapturingLogger();
-        Logs.AddLogger(logger);
-        return logger;
-    }
+    public ShaderCompileLogTests() => Logs.AddLogger(_logger);
+
+    public void Dispose() => Logs.Close();
 
     [Fact]
     public void AProjectEffect_IsToldOncePerSave_AndWhenItIsRepaired()
     {
-        CapturingLogger logger = Logger;
         string root = Directory.CreateTempSubdirectory("casa-shader-log").FullName;
         try
         {
@@ -82,20 +83,20 @@ public sealed class ShaderCompileLogTests
             set.Apply(entry, set.Compile(entry));
             set.Apply(entry, set.Compile(entry));
 
-            var (verbosity, message) = Assert.Single(logger.About(name));
+            var (verbosity, message) = Assert.Single(_logger.About(name));
             Assert.Equal(LogVerbosity.Error, verbosity);
             Assert.Contains($"{name} line 1:", message);
 
             Save(path, BrokenEffect, 2);
             set.Apply(entry, set.Compile(entry));
-            Assert.Equal(2, logger.About(name).Length);
+            Assert.Equal(2, _logger.About(name).Length);
 
             // The manager has no graphics device: the good compilation cannot be loaded, so nothing is repaired, and it is told once.
             Save(path, ValidEffect, 3);
             set.Apply(entry, set.Compile(entry));
             set.Apply(entry, set.Compile(entry));
-            Assert.Equal(3, logger.About(name).Length);
-            Assert.DoesNotContain(logger.About(name), e => e.Message.Contains("compiles again"));
+            Assert.Equal(3, _logger.About(name).Length);
+            Assert.DoesNotContain(_logger.About(name), e => e.Message.Contains("compiles again"));
         }
         finally
         {
@@ -106,7 +107,6 @@ public sealed class ShaderCompileLogTests
     [Fact]
     public void ABuiltInShader_IsToldOncePerSave_AndThatTheLastValidOneStays()
     {
-        CapturingLogger logger = Logger;
         string root = Directory.CreateTempSubdirectory("casa-shader-log").FullName;
         try
         {
@@ -124,7 +124,7 @@ public sealed class ShaderCompileLogTests
             reload.Invoke(service, new object[] { relative });
             reload.Invoke(service, new object[] { relative });
 
-            var (verbosity, message) = Assert.Single(logger.About(Path.GetFileName(path)));
+            var (verbosity, message) = Assert.Single(_logger.About(Path.GetFileName(path)));
             Assert.Equal(LogVerbosity.Error, verbosity);
             Assert.Contains("line 1:", message);
             Assert.Contains("last valid shader stays displayed", message);
@@ -153,7 +153,7 @@ public sealed class ShaderCompileLogTests
             using var reopened = new ProjectEffectSet(new AssetContentManager(), root, new[] { info }, null);
             reopened.CompileStaleAndAcquire();
 
-            var (_, message) = Assert.Single(Logger.About(name));
+            var (_, message) = Assert.Single(_logger.About(name));
             Assert.Contains("No valid version of this shader is available.", message);
         }
         finally
@@ -172,7 +172,7 @@ public sealed class ShaderCompileLogTests
         log.Failed(name, 1, $"{name}(3,5): error X3000: syntax error", false);
         log.Failed(name, 1, $"{name}(3,5): error X3000: syntax error", false);
 
-        Assert.Equal(2, Logger.About(name).Length);
+        Assert.Equal(2, _logger.About(name).Length);
     }
 
     [Fact]
@@ -184,7 +184,7 @@ public sealed class ShaderCompileLogTests
 
         log.Failed(name, 1, $"Compile shader {fullPath}: the effect has no technique.", false);
 
-        var (_, message) = Assert.Single(Logger.About(name));
+        var (_, message) = Assert.Single(_logger.About(name));
         Assert.Equal($"Shader {name}: the effect has no technique. No valid version of this shader is available.", message);
     }
 
@@ -208,7 +208,7 @@ public sealed class ShaderCompileLogTests
             Save(path, ValidEffect, 2);
             Reload(service, relative);
 
-            Assert.DoesNotContain(Logger.About(Path.GetFileName(path)), e => e.Message.Contains("compiles again"));
+            Assert.DoesNotContain(_logger.About(Path.GetFileName(path)), e => e.Message.Contains("compiles again"));
         }
         finally
         {
@@ -236,7 +236,7 @@ public sealed class ShaderCompileLogTests
             Reload(service, relative);
             Reload(service, relative);
 
-            Assert.Single(Logger.About(Path.GetFileName(path)), e => e.Message.Contains("compiles again"));
+            Assert.Single(_logger.About(Path.GetFileName(path)), e => e.Message.Contains("compiles again"));
         }
         finally
         {
@@ -255,7 +255,7 @@ public sealed class ShaderCompileLogTests
 
         log.Failed(name, 1, output, false);
 
-        var (_, message) = Assert.Single(Logger.About(name));
+        var (_, message) = Assert.Single(_logger.About(name));
         Assert.Equal($"Shader {name}: {ending} No valid version of this shader is available.", message);
     }
 
@@ -292,10 +292,10 @@ public sealed class ShaderCompileLogTests
 
             Assert.Equal(new[] { entry }, affected);
             // The include dates the save: saved again, the same error is told again.
-            int told = Logger.About(name).Length;
+            int told = _logger.About(name).Length;
             Save(includePath, "float4 Broken(", 2);
             set.Apply(entry, set.Compile(entry));
-            Assert.Equal(told + 1, Logger.About(name).Length);
+            Assert.Equal(told + 1, _logger.About(name).Length);
         }
         finally
         {
