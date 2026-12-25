@@ -11,8 +11,9 @@ public class Socket
 
     public void Load(JObject JObject)
     {
-        Name = JObject["name"].GetString();
-        Position = JObject["position"].GetPoint();
+        const string owner = "socket";
+        Name = JObject.ReadRequired("name", owner, JsonHelper.GetString);
+        Position = JObject.ReadRequired("position", owner, JsonHelper.GetPoint);
     }
 
 }
