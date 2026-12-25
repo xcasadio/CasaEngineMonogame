@@ -1526,6 +1526,9 @@ public sealed class World : ObjectBase
             : default;
     }
 
+    /// <summary>Enters the entities added since the last drain, without moving the time of the world.</summary>
+    internal void EnterPendingEntities() => InternalAddEntities();
+
     private void InternalAddEntities()
     {
         if (_baseObjectsToAdd.Count == 0)

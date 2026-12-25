@@ -2,6 +2,7 @@
 using CasaEngine.Engine.Input;
 using CasaEngine.Engine.Input.Providers;
 using CasaEngine.Framework.Application;
+using CasaEngine.Framework.DebugTools;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 
@@ -14,6 +15,9 @@ public class InputComponent : GameComponent
     private IMouseStateProvider _mouseStateProvider;
 
     private readonly AxisManager _axisManager = new();
+
+    // True while the game did not see the mouse move: paused, or taken by a tool.
+    private bool _isMouseStill;
     public InputMappingManager InputMappingManager { get; } = new();
 
     public MouseManager MouseManager { get; } = new();
@@ -96,15 +100,59 @@ public class InputComponent : GameComponent
             mouseState = _mouseStateProvider.GetState();
         }
 
-        GamePadManager.Update(_gamePadStateProvider, elapsedTime);
-        KeyboardManager.Update(keyboardState);
-        MouseManager.Update(mouseState);
+        (Game as CasaEngineGame)?.UpdateDebugTools(keyboardState, mouseState);
+        UpdateManagers(keyboardState, mouseState, elapsedTime);
 
         _axisManager.Update(KeyboardManager, MouseManager, GamePadManager, elapsedTime);
         InputMappingManager.Update(KeyboardManager, MouseManager, GamePadManager);
 
         base.Update(gameTime);
     }
+
+    /// <summary>
+    /// What the game receives. Paused, the managers get their own last state again: nothing is pressed and what is held stays
+    /// held, so a step compares the devices with the last simulated frame. A tool that takes the keyboard or the mouse leaves
+    /// them at rest for the game; the gamepad stays with the game (ADR-0486).
+    /// </summary>
+    private void UpdateManagers(KeyboardState keyboardState, MouseState mouseState, float elapsedTime)
+    {
+        var game = Game as CasaEngineGame;
+        if (game?.SimulationClock.IsFrameHalted == true)
+        {
+            GamePadManager.Replay();
+            KeyboardManager.Update(KeyboardManager.State);
+            MouseManager.Update(MouseManager.State);
+            _isMouseStill = true;
+            return;
+        }
+
+        var capture = game?.DebugInputCapture ?? DebugInputCapture.None;
+        if ((capture & DebugInputCapture.Keyboard) != 0)
+        {
+            keyboardState = default;
+        }
+
+        bool isMouseTaken = (capture & DebugInputCapture.Mouse) != 0;
+        if (isMouseTaken)
+        {
+            mouseState = MouseAtRest(MouseManager.State);
+        }
+        else if (_isMouseStill)
+        {
+            // The mouse moved while the game could not see it: it starts from where it is now.
+            MouseManager.Rebase(mouseState);
+        }
+
+        _isMouseStill = isMouseTaken;
+        GamePadManager.Update(_gamePadStateProvider, elapsedTime);
+        KeyboardManager.Update(keyboardState);
+        MouseManager.Update(mouseState);
+    }
+
+    /// <summary><paramref name="last"/> with its position and wheels, and every button released.</summary>
+    internal static MouseState MouseAtRest(MouseState last)
+        => new(last.X, last.Y, last.ScrollWheelValue, ButtonState.Released, ButtonState.Released, ButtonState.Released,
+            ButtonState.Released, ButtonState.Released, last.HorizontalScrollWheelValue);
 
     public KeyboardState Keyboard => KeyboardManager.State;
     public MouseState MouseState => MouseManager.State;

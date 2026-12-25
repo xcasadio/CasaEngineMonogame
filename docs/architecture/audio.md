@@ -100,6 +100,8 @@ Game thread, once per frame, in the update order `ComponentUpdateOrder.Audio` of
 4. the SPU port is dropped if disposed;
 5. `Music.Update`, then `StereoVoiceMixer.Update`.
 
+**Suspension** (`AudioService.SetSuspended`, for the debug tools; called when `SimulationClock.IsPaused` changes, from `CasaEngineGame.Simulation.cs`). `VoiceEntry.IsSuspended` is a fourth reason of silence next to the system, caller and owner pauses, and every path that resumes a voice tests it. A voice started meanwhile starts already paused in the start command itself on the software backend (`IAudioPausedStartBackend`), so no block can be rendered in between. A backend without it (MonoGame) starts the voice, then pauses it. A fade ramped by the mixer is frozen (`FreezeVoiceVolume`, or a `SetBusGain` of the gain reached for a bus) and its ramp is asked again for the remaining time at the resume, since the mixer keeps ramping a paused voice. The SPU is not a voice: the command `SuspendPsxSpu` makes `RenderBlock` skip its `MixInto`; its register writes wait in their ring. `IsPlaying`, the exclusion groups and `PauseAllExceptBus` treat a voice silenced by the suspension alone as playing. While the clock is paused or slowed, `AudioSystemComponent` gives `Service.Update` the real time of the frame, so the preserved bus and a slowed game keep their fades at normal speed.
+
 Audio thread, once per device request: `SoftwareMixer.Render` drains all queued commands (`ApplyCommand`), then mixes in blocks of at most `maxBlockFrames`. In `RenderBlock`:
 
 1. rebuild the bus order if dirty (`RebuildBusOrder`), clear every bus buffer;

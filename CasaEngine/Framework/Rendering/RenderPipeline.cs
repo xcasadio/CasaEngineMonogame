@@ -521,7 +521,7 @@ public sealed class RenderPipeline : IDisposable
                 resolvedEnvironment = resolvedEnvironment with { LinearColorActive = true };
             }
 
-            WorldLightCollector.Collect(view.World, view.Lighting, in resolvedEnvironment, view.Camera.EyePosition);
+            WorldLightCollector.Collect(view.World, view.Lighting, in resolvedEnvironment, view.RenderEye);
             var resolvedClearColor = resolvedEnvironment.BackgroundMode == EnvironmentBackgroundMode.SolidColor
                 ? resolvedEnvironment.BackgroundColor
                 : view.ClearColor;
@@ -593,6 +593,10 @@ public sealed class RenderPipeline : IDisposable
                 SceneDepth = _sceneDepth,
                 PreserveSceneDepth = !view.ClearDepthBuffer,
             };
+            if (view.ViewpointOverride is { } viewpoint)
+            {
+                frame = viewpoint.ApplyTo(in frame);
+            }
 
             // Reset per-view counters before renderer flushes aggregate into them.
             view.RenderStats.Reset();

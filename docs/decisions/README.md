@@ -471,6 +471,9 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0463](0463-a-cutscene-hides-a-render-group-and-shows-it-with-its-step.md) | A cutscene hides a render group, and what it shows or hides is drawn with its step | Proposed | 2026-12-25 |
 | [ADR-0465](0465-remove-the-ai-code-nobody-calls.md) | Remove the AI code nobody calls | Accepted | 2026-12-25 |
 | [ADR-0480](0480-an-automation-run-exits-with-one-as-soon-as-a-requested-step-is-not-done.md) | An automation run exits with 1 as soon as a requested step is not done | Accepted | 2026-12-25 |
+| [ADR-0485](0485-debug-tool-registry-per-game.md) | One debug tool registry per game, general commands, removal at compile time | Accepted | 2026-12-25 |
+| [ADR-0486](0486-simulation-clock-apart-from-time-scale.md) | A simulation clock apart from TimeScale pauses, steps and slows a game | Accepted | 2026-12-25 |
+| [ADR-0490](0490-a-debug-camera-changes-the-viewpoint-of-the-picture-only.md) | A debug camera changes the viewpoint of the drawn picture only | Accepted | 2026-12-25 |
 | [ADR-0491](0491-navigation-and-steering-components-save-their-settings.md) | Navigation and steering components save their settings | Accepted | 2026-12-25 |
 | [ADR-0492](0492-each-model-has-its-own-skeleton-and-clips.md) | Each model has its own skeleton and clips | Accepted | 2026-12-25 |
 | [ADR-0493](0493-window-without-focus-gets-no-mouse.md) | A window without the focus gets no mouse input | Accepted | 2026-12-25 |

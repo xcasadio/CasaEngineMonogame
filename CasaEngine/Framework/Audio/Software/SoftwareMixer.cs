@@ -99,6 +99,7 @@ internal sealed class SoftwareMixer
 
     // Render thread only: the pulled PlayStation SPU source, null while none is attached, and its bus.
     private PsxSpuSource _spu;
+    private bool _spuSuspended;
     private int _spuBus;
 
     // Bus graph. A parent always has a lower index than its child (it must exist to be given as a
@@ -291,7 +292,7 @@ internal sealed class SoftwareMixer
         return _commands.TryEnqueue(in command);
     }
 
-    public bool TryStartResidentVoice(int slot, int generation, PcmAudioClip clip, AudioVoiceParameters parameters, int bus = MasterBus)
+    public bool TryStartResidentVoice(int slot, int generation, PcmAudioClip clip, AudioVoiceParameters parameters, int bus = MasterBus, bool paused = false)
     {
         var command = new MixerCommand
         {
@@ -301,6 +302,7 @@ internal sealed class SoftwareMixer
             Clip = clip,
             Parameters = ValidateLoopRegion(parameters, clip),
             Bus = bus,
+            Paused = paused,
         };
 
         return _commands.TryEnqueue(in command);
@@ -332,7 +334,7 @@ internal sealed class SoftwareMixer
     /// Starts a resident mono voice whose channel gains are explicit: left = volume * leftGain, right =
     /// volume * rightGain, no pan law. A clip that is not mono starts as an ordinary voice.
     /// </summary>
-    public bool TryStartResidentStereoVoice(int slot, int generation, PcmAudioClip clip, AudioVoiceParameters parameters, float leftGain, float rightGain, int bus = MasterBus)
+    public bool TryStartResidentStereoVoice(int slot, int generation, PcmAudioClip clip, AudioVoiceParameters parameters, float leftGain, float rightGain, int bus = MasterBus, bool paused = false)
     {
         var command = new MixerCommand
         {
@@ -345,6 +347,7 @@ internal sealed class SoftwareMixer
             LeftGain = leftGain,
             RightGain = rightGain,
             Bus = bus,
+            Paused = paused,
         };
 
         return _commands.TryEnqueue(in command);
@@ -1163,7 +1166,10 @@ internal sealed class SoftwareMixer
         }
 
         // Like a voice, on its own bus.
-        _spu?.MixInto(BusBuffer(_spuBus, sampleCount), frameCount, OutputSampleRate);
+        if (!_spuSuspended)
+        {
+            _spu?.MixInto(BusBuffer(_spuBus, sampleCount), frameCount, OutputSampleRate);
+        }
 
         MixBuses(output, frameCount);
 
@@ -1786,6 +1792,17 @@ internal sealed class SoftwareMixer
         {
             _spu = command.Spu;
             _spuBus = MasterBus;
+            _spuSuspended = false;
+            return;
+        }
+
+        if (command.Kind == MixerCommandKind.SuspendPsxSpu)
+        {
+            if (ReferenceEquals(_spu, command.Spu))
+            {
+                _spuSuspended = command.Frames != 0;
+            }
+
             return;
         }
 
@@ -1951,6 +1968,7 @@ internal sealed class SoftwareMixer
                 }
 
                 voice.Started = true;
+                voice.Paused = command.Paused;
                 break;
             case MixerCommandKind.SetParameters:
                 voice.Looped = !voice.IsStreaming && command.Parameters.IsLooped;
@@ -2039,7 +2057,7 @@ internal sealed class SoftwareMixer
         voice.Generation = command.Generation;
         voice.IsStreaming = false;
         voice.Started = true;
-        voice.Paused = false;
+        voice.Paused = command.Paused;
         voice.EndPending = false;
         voice.Samples = clip.SampleArray;
         voice.SourceChannels = clip.ChannelCount;

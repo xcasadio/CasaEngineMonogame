@@ -1,0 +1,122 @@
+using System.Globalization;
+using CasaEngine.Framework.Application;
+
+namespace CasaEngine.Framework.DebugTools.Internal;
+
+/// <summary>The tools of the engine, registered when the registry of a game is made; left out of a build without the tools.</summary>
+internal static class BuiltInDebugTools
+{
+    // Ten seconds of steps at 60 Hz.
+    private const int MaximumSteps = 600;
+
+    public static void Register(CasaEngineGame game, DebugToolRegistry registry)
+    {
+        registry.Register(new DebugToggle(
+            "physics.debug_draw", "Physics volumes", "Physics", "Draws the bodies, contacts and collision fields of the physics.",
+            () => game.PhysicsDebugViewRendererComponent?.DisplayPhysics ?? false,
+            value =>
+            {
+                if (game.PhysicsDebugViewRendererComponent is { } view)
+                {
+                    view.DisplayPhysics = value;
+                }
+            })
+        {
+            Unavailable = () => game.PhysicsDebugViewRendererComponent == null ? "The game is not initialized." : null,
+        });
+
+        RegisterTime(game, registry);
+        RegisterCamera(game, registry);
+    }
+
+    private static void RegisterCamera(CasaEngineGame game, DebugToolRegistry registry)
+    {
+        var camera = new FreeCamera(game);
+        game.FreeCamera = camera;
+
+        // Under the editor, the hosted game also updates the edited world: the camera only belongs to a play session.
+        Func<string> unavailable = () => game.IsEditorOutsideSession ? "No play session is running." : null;
+        Func<string> poseUnavailable = () => unavailable() ?? (camera.IsOn ? null : "The free camera is off.");
+
+        registry.Register(new DebugToggle(
+            "camera.free", "Free camera", "Camera", "Draws the game from a camera of its own, flown with the keyboard and the mouse.",
+            () => camera.IsOn, camera.SetOn)
+        {
+            Unavailable = unavailable,
+        });
+
+        registry.Register(new DebugVector(
+            "camera.position", "Position", "Camera", "Where the free camera is, in world units.",
+            () => camera.Position, camera.SetPosition)
+        {
+            Unavailable = poseUnavailable,
+        });
+
+        registry.Register(new DebugNumber(
+            "camera.yaw", "Yaw", "Camera", "The heading of the free camera, growing to the right.",
+            -180f, 180f, "deg", () => camera.Yaw, camera.SetYaw)
+        {
+            Unavailable = poseUnavailable,
+        });
+
+        registry.Register(new DebugNumber(
+            "camera.pitch", "Pitch", "Camera", "The elevation of the view of the free camera, growing upwards.",
+            -90f, 90f, "deg", () => camera.Pitch, camera.SetPitch)
+        {
+            Unavailable = poseUnavailable,
+        });
+
+        registry.Register(new DebugNumber(
+            "camera.speed", "Speed", "Camera", "How fast the free camera flies, pans and advances.",
+            camera.MinSpeed, camera.MaxSpeed, "u/s", () => camera.Speed, value => camera.Speed = value)
+        {
+            Unavailable = unavailable,
+        });
+    }
+
+    private static void RegisterTime(CasaEngineGame game, DebugToolRegistry registry)
+    {
+        // Under the editor, time only belongs to a play session: the edited world is not paused nor slowed.
+        Func<string> unavailable = () => game.IsEditorOutsideSession ? "No play session is running." : null;
+
+        registry.Register(new DebugToggle(
+            "time.pause", "Pause", "Time", "Freezes the game and its sound.",
+            () => game.SimulationClock.IsPaused,
+            value =>
+            {
+                if (value)
+                {
+                    game.SimulationClock.Pause();
+                }
+                else
+                {
+                    game.SimulationClock.Resume();
+                }
+            })
+        {
+            Unavailable = unavailable,
+        });
+
+        registry.Register(new DebugAction(
+            "time.step", "Step", "Time", "Pauses, then runs frames of one physics step each.",
+            count => game.SimulationClock.RequestSteps(count), MaximumSteps,
+            () => game.SimulationClock.PendingSteps > 0)
+        {
+            Interruptions = () => game.SimulationClock.StepInterruptions,
+            Unavailable = unavailable,
+        });
+
+        registry.Register(new DebugNumber(
+            "time.speed", "Speed", "Time", "Slows the game down. Multiplies the time scale of the game.",
+            SimulationClock.MinimumSpeed, 1f, "x",
+            () => game.SimulationClock.Speed,
+            value => game.SimulationClock.Speed = value)
+        {
+            Unavailable = unavailable,
+        });
+
+        registry.Register(new DebugReadout(
+            "time.frame", "Frame", "Time", "The number of the last simulated frame.",
+            () => (game.GameManager?.LastFrameTime.FrameIndex ?? 0).ToString(CultureInfo.InvariantCulture)));
+    }
+}

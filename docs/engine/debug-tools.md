@@ -1,0 +1,176 @@
+# Debug tools
+
+> **Status:** Partial
+> **Verified against:** `6a99fc656`
+> **Verification:** code, build, tests, demo
+> **Summary:** The debug tool registry of a game: what a tool is, how a game adds its own, and how a build leaves the tools out. Built-in tools for the physics volumes, time and the free camera, and an in-game menu; the same content in a panel of the editor, and remote commands of the editor.
+> **Code:** `CasaEngine/Framework/DebugTools/` (`DebugToolRegistry`, `DebugTool` and its six kinds), `CasaEngine/Framework/Application/CasaEngineGame.DebugTools.cs`, `CasaEngine/Framework/DebugTools/Internal/FreeCamera.cs`, `CasaEngine/Framework/DebugTools/Internal/DebugToolsMenu.cs`, `CasaEngine/Framework/DebugTools/Internal/DebugToolsPanel.cs`, `CasaEngine.Launcher/Program.cs`, `Directory.Build.props`, `Tools/publish-launcher.sh`
+
+## Objective
+
+Give a game one place to declare what it lets a developer change or read while it runs. A tool is written once; the interfaces that show the tools read the registry. How it works inside: [../architecture/debug-tools.md](../architecture/debug-tools.md).
+
+## Concepts
+
+- **Registry** (`DebugToolRegistry`, `CasaEngineGame.DebugTools`): the tools of one game. Two games in one process have two registries.
+- **Tool** (`DebugTool`): an identifier, a title, a category, a help text and a kind. An identifier is lower case words (letters, digits, underscores) separated by dots, and unique in its registry.
+- **Kinds**: `DebugToggle` (a switch), `DebugNumber` (between a minimum and a maximum, with a unit), `DebugChoice` (one of a list, by index), `DebugVector` (three numbers), `DebugReadout` (a text, only read) and `DebugAction` (run from 1 to its maximum count).
+- **Value** (`DebugToolValue`): a kind and its field.
+- **Session**: what a game adds while a host session runs (the editor play mode) leaves the registry when the session ends.
+
+## Features
+
+- `Register`, `Unregister`, `TryFind`, `Tools` (in registration order) and `Version`, which changes when a tool enters or leaves.
+- `TrySet` and `TryRun` are the only path that writes. They check the kind, the bounds, that numbers are finite, the choice index and availability. A refused value changes nothing, and the error says what is allowed and the current value of a number, a choice or a vector.
+- An exception of a tool is caught by the registry, logged once for that tool, and returned as an error. `Read` then gives a value of kind `Readout` with the error text.
+- `Unavailable`: a function that returns why the tool cannot be used now, or null.
+- At the end of a session the tools added during it are removed, a tool from before it that the game removed comes back, and those tools get back the values they had when the session began.
+- Time tools, which drive `CasaEngineGame.SimulationClock` ([application-and-game-loop.md](application-and-game-loop.md)). Under the editor `time.pause`, `time.step` and `time.speed` are unavailable while nothing is played.
+
+  | Tool | Kind | What it does |
+  |---|---|---|
+  | `time.pause` | toggle | Pauses or resumes. |
+  | `time.step` | action, 1 to 600 | Pauses, then runs that many frames of one physics step each. Pending until they are run. |
+  | `time.speed` | number, 0.05 to 1 | Slows the game; multiplies its `TimeScale`, without writing it. |
+  | `time.frame` | readout | The number of the last simulated frame. |
+
+  While paused the game gets no new input, its interface is still ([input.md](input.md)) and its sound is silent, after a step too ([audio.md](audio.md)); the previews of the editor still play. A slowed game keeps the sound at its normal speed.
+- `physics.debug_draw`: the physics debug view (`PhysicsDebugViewRendererComponent.DisplayPhysics`), off by default in a game; the editor turns it on. Unavailable before the game is initialized.
+
+## In-game menu
+
+In a game run alone, `F10` opens and closes a window listing every tool of the registry, those a game adds too. The editor never opens it.
+
+![The in-game menu over the game screen of SampleProject](../images/engine/debug-tools-menu.png)
+
+- Turn the tools on first: `game.DebugTools.IsEnabled = true`, or start `CasaEngine.Launcher` with the environment variable `CASAENGINE_DEBUG_TOOLS` set to `1`. Another key: `DebugTools.MenuKey`.
+- The tools are listed under their category, one row per tool: a box for a toggle, a field for a number or a vector, a list for a choice, a text for a readout, a `Run` button for an action (it runs it once). The field above keeps the tools whose identifier or title contains the text.
+- A row is disabled and says why while its tool is unavailable; a refused value is shown in its row. In a field of a number with decimals or of a vector axis, `0,25` is read as `0.25`; the value is shown with a point.
+- While it is open, the keyboard is the menu's. The mouse is the menu's over it, or for a gesture that started on it; elsewhere it stays with the game, or with the free camera when that one is on. The gamepad stays with the game. The game still sees the key press that opens the menu.
+- The menu and the free camera of a game run alone read the window itself: they answer while a modal screen of the game takes the keyboard and the mouse from the game.
+- A game that hides the system cursor gets it shown while the menu is open, and hidden again when it closes. A game that itself shows the cursor while the menu is open has it hidden at the close all the same: the value it writes is the one already there, and nothing tells them apart. Set `IsMouseVisible` after the menu closed (`IsDebugMenuOpen`).
+- The menu works while the game is paused or slowed. To fly the free camera by the keyboard, turn it on, then close the menu.
+
+## Free camera
+
+Draws the game from a camera of its own, to look at a scene from anywhere while it runs, is paused or is slowed. Only the picture moves: the camera the game reads, its screen to world conversions and the camera occluders stay those of the game ([ADR-0490](../decisions/0490-a-debug-camera-changes-the-viewpoint-of-the-picture-only.md)). Under the editor the camera tools are unavailable while nothing is played.
+
+| Tool | Kind | What it does |
+|---|---|---|
+| `camera.free` | toggle | Turns the free camera on or off. |
+| `camera.position` | vector | World units. |
+| `camera.yaw` | number, -180 to 180 degrees | Heading, growing to the right. |
+| `camera.pitch` | number, -90 to 90 degrees | Growing upwards. |
+| `camera.speed` | number, 0.1 to 1000 units per second, 10 by default | Speed of flight; panning and the wheel grow with it. |
+
+- The first time it is turned on in a session, it starts from the viewpoint of the game (without the shakes and without any roll). Turned off and on again, it is where it was left. It stays there across worlds, and applies to the active view among the views of the game. The end of a session turns it off and forgets the place.
+- `camera.position`, `camera.yaw` and `camera.pitch` can only be set while it is on; off, they read where it would be.
+- Controls, those of the editor viewport ([../editor/viewport-camera-controls.md](../editor/viewport-camera-controls.md)): right button to look, with the movement keys to fly (keys by their place on a QWERTY keyboard, arrows too; E and Q, or Page Up and Page Down, along the vertical of the world, +Y or +Z), wheel during the right button for the speed, wheel alone to advance, middle button to pan. It moves in real time, so pause and slow motion do not slow it.
+- While it is on, the keyboard and the mouse are its own: the game and its interfaces see them at rest (a held key is seen released once). The gamepad stays with the game. Under the editor, it only takes what is given to a view of the game.
+- The projection stays the one of the game: a 2D scene pans but does not zoom. In a scene whose unit is a pixel, raise `camera.speed`.
+- A view drawn on demand is drawn again when the camera moves.
+
+There is no key to turn it on: tick `Free camera` in the in-game menu, or use the registry.
+
+```csharp
+game.DebugTools.TryFind("camera.free", out var free);
+game.DebugTools.TrySet(free, DebugToolValue.Toggle(true));
+```
+
+## Prerequisites
+
+Not applicable: the registry exists on every `CasaEngineGame`.
+
+## Configuration
+
+- `DebugTools.IsEnabled`: false by default. While false, no key is answered and no menu is created.
+- `DebugTools.MenuKey`: `F10` by default.
+- `CASAENGINE_DEBUG_TOOLS=1`: `CasaEngine.Launcher` turns the tools on. Read by the launcher only.
+- MSBuild property `CasaEngineDebugTools`, `true` by default. With `-p:CasaEngineDebugTools=false`, `IsAvailable` is false, `Register` and `IsEnabled = true` do nothing, and the first such request writes one warning. The public types stay, so a game assembly built with the tools still loads. The property must be global (on the command line): it has to reach `CasaEngine.csproj`, which other projects build by reference.
+
+## Publish a game
+
+```bash
+Tools/publish-launcher.sh <output-folder>
+```
+
+The script publishes `CasaEngine.Launcher` in Release without the debug tools into the folder, which must not exist or be empty, then proves it: `FreeCamera`, `DebugToolsMenu` and `BuiltInDebugTools` are types of an ordinary `CasaEngine.dll` and not of the published one, and the published launcher, started on a copy of `Projects/VideoSample` with `CASAENGINE_DEBUG_TOOLS=1`, logs the warning about the missing tools. The game opens a window for about 30 seconds. It needs `bash` and `pwsh`.
+
+- `Tools/publish-launcher.sh --check <published-folder>` runs the proof on the types alone, on a publication made another way.
+- Arguments after the folder go to `dotnet publish`.
+- `dotnet publish` of the launcher without `-p:CasaEngineDebugTools=false` warns that the publication keeps the tools. A game with its own executable passes the property itself and gets no such warning.
+- `CasaEngine.Editor` refuses to build with the property set to `false`: its pause goes through the tools.
+- A build without the tools leaves a `CasaEngine.dll` without them in its output folder. Give it its own `--artifacts-path`, as the script does. Building `CasaEngine.MonoGame.sln` that way still copies the game assemblies of the samples into `Projects/`; an ordinary build puts them back.
+
+## Required components
+
+Not applicable: no component.
+
+## Visible lifecycle
+
+The menu is created at its first opening and kept until the game closes.
+
+## C# usage
+
+From `CasaEngine.Tests/DebugTools/DebugToolRegistryTests.cs`:
+
+```csharp
+using CasaEngine.Framework.DebugTools;
+
+game.DebugTools.Register(new DebugNumber(
+    "test.speed", "Speed", "Test", "A speed.", 0.05f, 1f, "x",
+    () => model.Speed, value => model.Speed = value));
+
+if (game.DebugTools.TryFind("test.speed", out var tool))
+{
+    DebugToolResult result = game.DebugTools.TrySet(tool, DebugToolValue.Number(0.25f));
+}
+```
+
+`Register` throws `ArgumentException` for an identifier already taken or an invalid description.
+
+## Verified examples
+
+`DebugToolRegistryTests` (ran): every kind, every refusal, the session scope, two independent registries, and that the end of a session keeps no reference to the game.
+
+`FreeCameraTests` (ran): the start from the game viewpoint, the game camera left unchanged, pause and slow motion, the next world, the vertical of a Z-up world, the input the game sees. The author tried the gestures on screen on 2026-12-25 and found them good.
+
+`DebugToolsPanelTests` and `DebugToolsMenuTests` (ran, without a window): one row per kind, the search, tools added and removed, refusals, the menu key, what the menu takes from the game and its closing.
+
+`Debug tools demo` of `CasaEngine.Demos` shows the tools on a living scene and adds two tools of its own, `demo.drop_boxes` and `demo.spin_speed`, which leave with it (`DebugToolsDemoTests`, ran). Leaving the demo also gives back the pause, the speed, the free camera and the physics volumes as they were when it was entered, because the menu is off in the other demos. Run on 2026-12-25 with a temporary capture harness, not committed: paused, the boxes, the script and coroutine counters and the picture stayed the same over 180 frames, and the free camera moved the view.
+
+`Tools/publish-launcher.sh`, run on 2026-12-25: the three types were absent from the published `CasaEngine.dll`, and the published game ran on `VideoSample` with the warning and no error in its log; `F10` was not pressed in it. The same check failed on a publication made without the property. `CasaEngine.MonoGame.sln` built without the tools with no error.
+
+The demo does its own logic outside the world, so `DemosGame` reads `SimulationClock.IsNextFrameHalted` before it updates a demo.
+
+## Editor integration
+
+The editor play mode opens and closes the session scope, through `CasaEngineGame.BeginGameSession` and the end of the session. It turns the tools on for the session, starts with `physics.debug_draw` off and the clock running, and gives everything back at Stop ([../editor/play-in-editor.md](../editor/play-in-editor.md#pause)). Its Pause toggle and `time.pause` are one state. The editor shows the tools in its `Debug Tools` panel (`Windows > Debug Tools`), with the content of the in-game menu, which itself does not open under the editor.
+
+## Constraints
+
+- A delegate of a tool runs on the thread that calls the registry; nothing marshals it to the game thread.
+- A tool of the game that must not outlive a session has to be registered after the session began, which is the case for scripts and the game instance.
+
+## Limitations
+
+- A running editor serves the tools to agents and scripts through `debug.list`, `debug.get`, `debug.set` and `debug.run` ([../editor/editor-remote-control.md](../editor/editor-remote-control.md#debug-tools)); a game run alone serves none.
+- The author tried on screen on 2026-12-25 the hidden physics volumes, the in-game menu with its search and its settings by mouse, the free camera, the pause of the editor play mode and its sound, the editor panel and step button, and the demo (frame by frame, slow motion): all good.
+- A mesh moved by physics is drawn one physics step behind its body, which shows when the volumes are displayed or the game is stepped. A fix is in progress apart from these tools.
+
+## Performance
+
+The registry does nothing per frame; a frame of the free camera allocates nothing (`FreeCameraTests`). `Read` calls the delegate of the tool; a `DebugReadout` may allocate and is meant to be read on demand only.
+
+## Common errors
+
+- A delegate of a tool that throws does not stop the game or the editor: the error is logged once per tool; a throwing `Unavailable` makes the tool unavailable, with the error as the reason. Code that shows tools asks `DebugTools.UnavailableReason(tool)`, not `tool.Unavailable`.
+- A second tool with the same identifier: `ArgumentException` naming the identifier.
+- An identifier with a capital or a space: `ArgumentException`.
+
+## Links
+
+- [../architecture/debug-tools.md](../architecture/debug-tools.md)
+- [ADR-0485](../decisions/0485-debug-tool-registry-per-game.md)
+- [ADR-0486](../decisions/0486-simulation-clock-apart-from-time-scale.md)
+- [ADR-0490](../decisions/0490-a-debug-camera-changes-the-viewpoint-of-the-picture-only.md)

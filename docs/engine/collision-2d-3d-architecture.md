@@ -36,7 +36,7 @@ implemented by `PhysicsWorld`. Consequences, checked in the code:
 - Contacts carry the child index of both sides of a pair, compounds included (`ConfigureContactManifold(..., childIndexA, childIndexB, ...)`, `BepuBodyBackend.ResolveFixtureTag`). Sweeps do not: `ISweepHitHandler.AllowTest(collidable, childIndex)` receives an index but `OnHit` does not report it, so `HitResult.Tag` stays `null` for a compound hit by a sweep (test `ShapeSweep_ReportsNoTag_WhenItHitsACompoundBody`).
 - `PhysicsDefinition.LinearFactor` is applied by cancelling the velocity in `BepuPoseIntegratorCallbacks.IntegrateVelocity`, and the engine clamps the locked axes again after each step (`BepuPhysicsEngine.EnforceLinearLocks`).
 - `PhysicsDefinition` has a single `SleepThreshold` (default `0.64`, negative = never sleeps) and the constant `SleepDelaySeconds` (2 s). `PhysicsDefinition.Load` tolerates a node without `physics_type` (the current type is kept).
-- Debug draw: `BepuPhysicsDebugRenderer` (Bepu has no native debug draw), shown by `PhysicsDebugViewRendererComponent` (`DisplayPhysics`, `true` by default).
+- Debug draw: `BepuPhysicsDebugRenderer` (Bepu has no native debug draw), shown by `PhysicsDebugViewRendererComponent` (`DisplayPhysics`, `false` by default).
 
 ### Shape vocabulary
 

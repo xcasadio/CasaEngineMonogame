@@ -69,6 +69,10 @@ public class PhysicsSystemComponent : GameComponent
             return;
         }
 
+        // A step is one step of the simulation: its duration, in ticks, would fall just short of one for the accumulator. A time
+        // scale other than 1 keeps the accumulator (ADR-0486).
+        bool isSingleStep = timeScale == 1f && _casaEngineGame?.SimulationClock.IsStepFrame == true;
+
         _worldsToUpdate.Clear();
 
         if (_casaEngineGame != null)
@@ -97,7 +101,15 @@ public class PhysicsSystemComponent : GameComponent
                 continue;
             }
 
-            GetOrCreateContext(world).Update(elapsedTime);
+            var context = GetOrCreateContext(world);
+            if (isSingleStep)
+            {
+                context.Step(elapsedTime);
+            }
+            else
+            {
+                context.Update(elapsedTime);
+            }
         }
     }
 

@@ -45,6 +45,22 @@ public sealed class PhysicsWorld : IPhysicsWorld, IDisposable
         }
     }
 
+    /// <summary>Like <see cref="Update"/> with exactly one step of the simulation, whatever the accumulator holds.</summary>
+    internal void Step(float elapsedTime)
+    {
+        IsStepping = true;
+        try
+        {
+            _physicsEngine.Step(elapsedTime);
+            _physicsEngine.UpdateContacts();
+            _physicsEngine.SendEvents();
+        }
+        finally
+        {
+            IsStepping = false;
+        }
+    }
+
     public PhysicsBody AddGhostObject(Shape3d shape, Vector3 localScale, ref Matrix worldMatrix, ICollideableComponent collideableComponent, int collisionProfileId, string fixtureTag = null, Color? color = null)
     {
         return _physicsEngine.AddGhostObject(shape, localScale, ref worldMatrix, collideableComponent, collisionProfileId, fixtureTag, color);

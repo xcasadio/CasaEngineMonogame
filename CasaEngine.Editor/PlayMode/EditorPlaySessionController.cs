@@ -24,8 +24,10 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
     private readonly Func<GameStartMode, EditorGameHost> _hostFactory;
     private EditorGameHost _host;
     private World _editWorld;
-    private float _timeScaleBeforePause = 1f;
-    private int _timeScaleWritesAtPause;
+    // What the debug tools of the game were before the session.
+    private SimulationClock _clock;
+    private bool _wereToolsEnabled;
+    private bool? _werePhysicsVolumesShown;
 
     /// <summary>The world the game shows now, or null: no session runs, or its first world is not loaded by name yet.</summary>
     public World PlayWorld => _host != null ? _gameProvider()?.GameManager.CurrentWorld : null;
@@ -47,6 +49,7 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
 
     public event Action SessionStarted;
     public event Action SessionStopped;
+    public event Action<bool> PausedChanged;
 
     /// <param name="gameProvider">Gives the game the editor hosts, or null.</param>
     /// <param name="hostFactory">Makes the host of a session, before anything changes in the view that shows the game.</param>
@@ -87,9 +90,10 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
 
         _editWorld = editWorld;
         _host = host;
-        _timeScaleBeforePause = 1f;
         try
         {
+            BeginDebugTools(game);
+
             // The edit world sleeps from the moment it is set aside, before any world of the game takes its place: only one world
             // has an active listener. The game starts without a world, as with the launcher.
             if (editWorld != null)
@@ -169,7 +173,14 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
         var game = _gameProvider();
         var editWorld = _editWorld;
 
+        // The session is ending: its pause is no longer news.
+        if (_clock != null)
+        {
+            _clock.PausedChanged -= OnClockPausedChanged;
+        }
+
         OutsideEditorMutes(() => EndGame(game, editWorld));
+        EndDebugTools(game);
 
         game.ExecutionPolicy = GameplayExecutionPolicies.EditorPreview;
 
@@ -190,6 +201,57 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
             : "Play mode stopped, no world is open.");
         SessionStopped?.Invoke();
     }
+
+    /// <summary>
+    /// The tools answer during the session, which starts running and without the physics volumes the editor shows. Before the
+    /// scope of the session opens: its end gives the tools these values again.
+    /// </summary>
+    private void BeginDebugTools(CasaEngineGame game)
+    {
+        _wereToolsEnabled = game.DebugTools.IsEnabled;
+        game.DebugTools.IsEnabled = true;
+
+        _werePhysicsVolumesShown = game.PhysicsDebugViewRendererComponent?.DisplayPhysics;
+        if (game.PhysicsDebugViewRendererComponent is { } volumes)
+        {
+            volumes.DisplayPhysics = false;
+        }
+
+        EditorGameSessionService.ResetSimulationClock(game);
+        _clock = game.SimulationClock;
+        _clock.PausedChanged += OnClockPausedChanged;
+    }
+
+    /// <summary>The time, the physics volumes and the tools as before the session; the end of the session did the camera.</summary>
+    private void EndDebugTools(CasaEngineGame game)
+    {
+        Try("resume the time", () => EditorGameSessionService.ResetSimulationClock(game));
+        Try("show the physics volumes as before", () =>
+        {
+            if (_werePhysicsVolumesShown is { } shown && game.PhysicsDebugViewRendererComponent is { } volumes)
+            {
+                volumes.DisplayPhysics = shown;
+            }
+        });
+        Try("turn the debug tools off again", () => game.DebugTools.IsEnabled = _wereToolsEnabled);
+        _clock = null;
+    }
+
+    /// <summary>
+    /// For the editor closing during a session, which ends no session: stops listening to the clock and gives the tools back.
+    /// </summary>
+    internal void ReleaseDebugTools()
+    {
+        if (_host == null || _clock == null)
+        {
+            return;
+        }
+
+        _clock.PausedChanged -= OnClockPausedChanged;
+        EndDebugTools(_gameProvider());
+    }
+
+    private void OnClockPausedChanged() => PausedChanged?.Invoke(_clock.IsPaused);
 
     /// <summary>The sounds, the worlds, the instance and the services of the game; never the edit world.</summary>
     private static void EndGame(CasaEngineGame game, World editWorld)
@@ -264,36 +326,19 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
         EditorWorldSleepService.CloseWorlds(editWorld, null);
     }
 
+    public void Step() => _gameProvider()?.SimulationClock.RequestSteps(1);
+
+    // The clock freezes the simulation, its interface and its sounds; the time scale stays the one of the game (ADR-0486).
     public void SetPaused(bool paused)
     {
-        var game = _gameProvider();
-        if (game == null)
-        {
-            return;
-        }
-
-        // A slow motion of the game goes on after the pause; a time scale the game wrote during the pause is kept.
+        var clock = _gameProvider()?.SimulationClock;
         if (paused)
         {
-            _timeScaleBeforePause = game.GameManager.TimeScale;
-            game.GameManager.TimeScale = 0f;
-            _timeScaleWritesAtPause = EditorGameSessionService.CountTimeScaleWrites(game);
-        }
-        else if (EditorGameSessionService.CountTimeScaleWrites(game) == _timeScaleWritesAtPause)
-        {
-            game.GameManager.TimeScale = _timeScaleBeforePause;
-        }
-
-        // A time scale of zero freezes the simulation but not the audio hardware: the voices
-        // have to be paused explicitly. The Editor bus keeps playing.
-        var audioService = game.AudioSystemComponent?.Service;
-        if (paused)
-        {
-            audioService?.PauseAllExceptBus(AudioBusNames.Editor);
+            clock?.Pause();
         }
         else
         {
-            audioService?.ResumeAllExceptBus(AudioBusNames.Editor);
+            clock?.Resume();
         }
     }
 }
