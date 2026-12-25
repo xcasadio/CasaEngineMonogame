@@ -300,12 +300,10 @@ internal sealed partial class CutsceneOutlinerPanel
         }
     }
 
-    // MGTreeView.ScrollIntoView (called by SelectItem) and MGScrollViewer.EnsureElementVisible both fail on this tree: the
-    // first compares the layout bounds with a viewport that adds the offset, the second adds the bounds of every parent
-    // again, so the nested rows end up scrolled to the bottom. The layout bounds of a header do not move when the tree
-    // scrolls (the drag code measures them the same way), so the row is shown where its bounds minus the offset the scroll is
-    // heading to put it, and that is compared with the visible area. The offset moves only when the row is not fully
-    // visible. Returns false while the row has no layout yet.
+    // MGTreeView.ScrollIntoView (called by SelectItem) fails on this tree: it compares the layout bounds with a viewport that
+    // adds the offset. The layout bounds of a header do not move when the tree scrolls (the drag code measures them the same
+    // way), so the row is shown where its bounds minus the offset the scroll is heading to put it, and that is compared with
+    // the visible area. The offset moves only when the row is not fully visible. Returns false while the row has no layout yet.
     private bool EnsureItemVisible(MGTreeViewItem item)
     {
         var scrollViewer = _treeView?.ScrollViewer;
