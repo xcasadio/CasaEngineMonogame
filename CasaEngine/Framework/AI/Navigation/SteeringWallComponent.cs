@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
 
@@ -17,10 +18,13 @@ public sealed class SteeringWallComponent : EntityComponent, ISteeringWallProvid
         Thickness = other.Thickness;
     }
 
+    [SerializedProperty("local_start")]
     public Vector2 LocalStart { get; set; }
 
+    [SerializedProperty("local_end")]
     public Vector2 LocalEnd { get; set; }
 
+    [SerializedProperty("thickness")]
     public float Thickness { get; set; } = 8.0f;
 
     Vector2 ISteeringWallProvider.SteeringWallStart => Transform(LocalStart);

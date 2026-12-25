@@ -2,6 +2,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using CasaEngine.Engine.Physics;
+using CasaEngine.Framework.AI.Navigation;
 using CasaEngine.Framework.Assets.Sprites;
 using CasaEngine.Framework.Audio.Mixing;
 using CasaEngine.Framework.Rendering;
@@ -449,10 +450,52 @@ internal static class EditorEntityJsonSerializer
                 SaveSceneComponent(sceneComponent, node);
                 return;
 
+            case SteeringAgentComponent steeringAgentComponent:
+                SaveSteeringAgentComponent(steeringAgentComponent, node);
+                return;
+            case NavigationAgentComponent navigationAgentComponent:
+                SaveNavigationAgentComponent(navigationAgentComponent, node);
+                return;
             default:
                 SaveEntityComponent(component, node);
                 return;
         }
+    }
+
+    private static void SaveSteeringAgentComponent(SteeringAgentComponent component, JObject node)
+    {
+        SaveEntityComponent(component, node);
+        var settings = component.Settings;
+        node.Add("settings", new JObject
+        {
+            ["mass"] = settings.Mass,
+            ["max_speed"] = settings.MaxSpeed,
+            ["max_force"] = settings.MaxForce,
+            ["max_turn_rate"] = settings.MaxTurnRate,
+            ["output_mode"] = settings.OutputMode.ToString(),
+            ["use_prioritized_accumulation"] = settings.UsePrioritizedAccumulation,
+            ["neighborhood_participation_mask"] = settings.NeighborhoodParticipationMask,
+        });
+    }
+
+    private static void SaveNavigationAgentComponent(NavigationAgentComponent component, JObject node)
+    {
+        SaveEntityComponent(component, node);
+        var query = component.Query;
+        var agent = query.AgentSettings;
+        node.Add("query", new JObject
+        {
+            ["layer_mask"] = query.LayerMask.ToString(),
+            ["allow_diagonal_movement"] = query.AllowDiagonalMovement,
+            ["prevent_diagonal_corner_cutting"] = query.PreventDiagonalCornerCutting,
+            ["agent_settings"] = new JObject
+            {
+                ["radius"] = agent.Radius,
+                ["height"] = agent.Height,
+                ["max_speed"] = agent.MaxSpeed,
+                ["layer_mask"] = agent.LayerMask.ToString(),
+            },
+        });
     }
 
     /// <summary>Writes back the node the component was loaded from (ADR-0119), with the component's current id (a clone

@@ -1,7 +1,7 @@
 # AI navigation and steering architecture
 
 > **Status:** Partial
-> **Verified against:** `5cabd000f`
+> **Verified against:** `c954f81bd`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How the two parts of `CasaEngine/Framework/AI/Navigation/` are built and how little links them: the grid route that the engine uses and the steering route that only tests exercise. Who moves an agent, in what order it is updated, what is rebuilt every frame, and what the components save.
 > **Code:** `CasaEngine/Framework/AI/Navigation/` (grid: `NavigationGrid2D`, `GridPathfinder2D`, `NavigationAgentComponent`, `CharacterControllerNavigationDriverComponent`; steering: `SteeringAgentComponent`, `SteeringBehaviorRuntime`, `SteeringPhysicsBridgeComponent`, `CharacterControllerSteeringBridgeComponent`, `UniformGridSteeringSpatialIndex`, `UniformGridSteeringNeighborhoodService`), `CasaEngine/Framework/Scene/CharacterMotion/CharacterMotionSystem.cs`, `CasaEngine/Framework/Scene/World/WorldSpatialServices.cs`, `CasaEngine/Framework/Scene/World/WorldRuntimeSystems.cs`, `CasaEngine/Framework/Cutscenes/CutsceneActionCoroutineFactory.cs`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`
@@ -30,7 +30,7 @@ The older steering behaviours, the graph search stack and the decision and learn
 Everything is runtime. No file of `CasaEngine.Editor` or `CasaEngine.EditorServices` names a navigation or steering type (`rg` on the type names of the two routes). The editor reaches these components only through generic code:
 
 - The add-component list (`EntityDetailsPanel.BuildAddableComponentTypes`) offers every `EntityComponent` with a parameterless constructor and without `[Browsable(false)]`. None of the components of the system is marked (`rg Browsable` in `AI/` finds nothing), so the seven concrete ones are offered.
-- The save goes through the default branch of `EditorEntityJsonSerializer.SaveComponentCore` (`SaveEntityComponent`), which writes `id`, `name` and `type` only (see [Serialization](#serialization)).
+- The save writes the marked properties of each component and, for the two agents, a `settings` or `query` block (see [Serialization](#serialization)).
 
 ## Dependencies
 
@@ -159,7 +159,7 @@ None declared in the folder (`rg "\bevent\b"` finds nothing). Registration is by
 
 ## Serialization
 
-The agent, driver, steering and bridge components have no serialization of their own: no `Load` override and no `[SerializedProperty]` in the folder. The editor serializer writes `id`, `name` and `type` (`SaveEntityComponent`), and `ObjectBase.Load` reads back `id` and `name`. What is lost on a save and reload (D15): `Settings` and the behaviours of a steering agent, `Radius` of an obstacle, `LocalStart`, `LocalEnd` and `Thickness` of a wall, `NavigationMap`, `Query` and `StoppingDistance` of a navigation agent, the options of the bridges and the driver. A `NavigationGrid2D` has no serialized form either, so a `NavigateTo` action needs an agent that code has configured. The grid is built from the tile map layer keys `navigation.*` (listed in [the engine guide](../engine/ai-navigation.md#configuration)); it is always created with its origin at (0, 0, 0), whatever the position of the map (D30: `NavigationGrid2D.TryCreateFromTileMap` takes no origin and `Origin` has no setter; see [the review](../audits/retrodoc-review-ai-navigation.md)). Whether the editor inspector lets an author edit these properties was not checked.
+The seven agent, driver, steering and bridge components save their settings ([ADR-0491](../decisions/0491-navigation-and-steering-components-save-their-settings.md)): the simple values through `[SerializedProperty]`, the settings of a `SteeringAgentComponent` and the query of a `NavigationAgentComponent` through a block that the component reads in `Load`. Not saved: `NavigationMap`, the steering behaviours and the destination of an agent. A `NavigationGrid2D` has no serialized form either, so a `NavigateTo` action needs an agent that code has configured. The grid is built from the tile map layer keys `navigation.*` (listed in [the engine guide](../engine/ai-navigation.md#configuration)); it is always created with its origin at (0, 0, 0), whatever the position of the map (D30: `NavigationGrid2D.TryCreateFromTileMap` takes no origin and `Origin` has no setter; see [the review](../audits/retrodoc-review-ai-navigation.md)). The editor inspector shows the simple values of these components; the settings of a steering agent, the query of a navigation agent and the ends of a wall are not shown yet.
 
 ## Asset pipeline
 
