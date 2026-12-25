@@ -143,6 +143,10 @@ if (game.DebugTools.TryFind("test.speed", out var tool))
 
 The demo does its own logic outside the world, so `DemosGame` reads `SimulationClock.IsNextFrameHalted` before it updates a demo.
 
+## Debug lines
+
+`Line3dRendererComponent` draws the debug lines of a view. `AddLine` is hidden by what stands in front of it; `AddOverlayLine` is drawn without depth test and shows through. A flush draws up to `Line3dRendererComponent.MaximumLinesPerView` (50 000) lines of both kinds, in batches of 5 000; the lines beyond are dropped and counted in `FrameDroppedLineCount` until the next update.
+
 ## Editor integration
 
 The editor play mode opens and closes the session scope, through `CasaEngineGame.BeginGameSession` and the end of the session. It turns the tools on for the session, starts with `physics.debug_draw` off and the clock running, and gives everything back at Stop ([../editor/play-in-editor.md](../editor/play-in-editor.md#pause)). Its Pause toggle and `time.pause` are one state. The editor shows the tools in its `Debug Tools` panel (`Windows > Debug Tools`), with the content of the in-game menu, which itself does not open under the editor.
