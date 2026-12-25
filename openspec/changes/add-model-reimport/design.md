@@ -46,7 +46,7 @@ Sans suivi, le modèle est trouvé par son nom : le réimport est refusé si le 
 | `.staticModel` : matière de chaque partie | gardée si l'auteur l'a changée, sinon suit la source |
 | `.material` | jamais retouché : suit la source ; retouché ou sans empreinte : gardé entier (Q1, oui de l'auteur le 2026-12-25) |
 | Image | mise à jour ; gardée si l'auteur l'a modifiée dans le projet |
-| `.texture` | gardé ; si l'auteur lui a donné une image qui n'est pas de l'import, les matières continuent de l'utiliser et le message le nomme |
+| `.texture` | gardé ; on part de celui que la matière utilise : si l'auteur lui a donné une autre image que celle de l'import, la matière continue de l'utiliser et le message le nomme |
 | `.skeleton` | mis à jour ; si l'auteur a donné un autre squelette au `.model`, ce lien est gardé et ce squelette n'est pas écrit (refus s'il n'a pas les os de la source, le refus le nomme) |
 | `.skeletonAnim` | mouvement mis à jour ; `events` gardés |
 | `.model` | `animation_events`, clip par défaut et clips ajoutés à la main gardés ; nouveaux clips ajoutés à la fin |
@@ -56,7 +56,7 @@ Sans suivi, le modèle est trouvé par son nom : le réimport est refusé si le 
 
 Correspondances, par nom exact :
 
-- **Partie d'un modèle** : par `slot_name`. Une partie connue garde son `material_slot_index`. Le nom contient la matière (`Body [Paint]`) : si une partie disparaît et qu'une seule partie ajoutée a le même nom sans ce suffixe (un dernier crochet, avant un éventuel numéro), et qu'une seule partie disparue a ce nom, c'est la même partie. Elle garde son numéro ; la matière choisie par l'auteur est gardée et le message dit que la source en donne une autre, sinon elle suit la source. Sinon rien n'est deviné. Les parties ajoutées et disparues sont toujours nommées, et tout choix de matière perdu. Une matière que le catalogue ne connaît pas n'est pas un choix de l'auteur. Une nouvelle prend un numéro jamais utilisé. Sans cela, le repli par numéro (`StaticModelMaterialSlot.cs:127-134`) donnerait à une nouvelle partie la matière choisie dans un monde pour une autre.
+- **Partie d'un modèle** : par `slot_name`. Une partie connue garde son `material_slot_index`. Le nom contient la matière (`Body [Paint]`) : si une partie disparaît et qu'une seule partie ajoutée a le même nom sans ce suffixe (un dernier crochet, avant un éventuel numéro), et qu'une seule partie disparue a ce nom, c'est la même partie. Elle garde son numéro ; la matière choisie par l'auteur est gardée et le message dit que la source en donne une autre, sinon elle suit la source. Sinon rien n'est deviné. Les parties ajoutées et disparues sont toujours nommées, et tout choix de matière perdu. Une matière que le catalogue ne connaît pas n'est pas un choix de l'auteur, et de même un identifiant de texture inconnu dans une matière : ce lien est réparé, le reste de la matière est gardé. Une nouvelle prend un numéro jamais utilisé. Sans cela, le repli par numéro (`StaticModelMaterialSlot.cs:127-134`) donnerait à une nouvelle partie la matière choisie dans un monde pour une autre.
 - **Matière et clip** : par leur nom dans la source, noté dans le suivi. Sans suivi : par la partie qui porte la matière, ou par le nom que l'import aurait donné au clip.
 - **Image intégrée** : par contenu, puis par matière et usage (couleur, relief...). Jamais par son numéro, qui change quand on ajoute une image avant elle.
 - **Doublon de nom** : par ordre, et le message le signale.

@@ -183,11 +183,15 @@ public static partial class EditorAssetImportService
         var geometry = Guid.TryParse((string?)JObject.Parse(File.ReadAllText(modelPath))["geometry_asset_id"], out var geometryId)
             ? AssetCatalog.Get(geometryId)
             : null;
+        // A .glb geometry may have been converted from the source; any other geometry is a source the game reads itself.
+        string? converted = geometry != null && string.Equals(Path.GetExtension(geometry.FileName), ".glb", StringComparison.OrdinalIgnoreCase)
+            ? Path.Combine(context.ProjectDirectory, geometry.FileName)
+            : null;
         var others = Directory.EnumerateFiles(Path.GetDirectoryName(context.CopyPath)!)
             .Where(path => !IsSameFullPath(path, context.CopyPath)
-                && ModelSourceExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase)
                 && string.Equals(Path.GetFileNameWithoutExtension(path), Path.GetFileNameWithoutExtension(context.CopyPath), StringComparison.OrdinalIgnoreCase)
-                && (geometry == null || !IsSameFullPath(path, Path.Combine(context.ProjectDirectory, geometry.FileName))))
+                && IsModelSource(path)
+                && (converted == null || !IsSameFullPath(path, converted)))
             // A source with a record of its own says what it made, and this model is not part of it.
             .Where(path => AssetCatalog.GetByFileName(Path.GetRelativePath(context.ProjectDirectory, path)) is not { } entry
                 || context.Records.All(other => other.SourceId != entry.Id))
@@ -199,29 +203,43 @@ public static partial class EditorAssetImportService
             : $"'{context.FileName}' is not reimported: nothing says which source made '{model.FileName}', and {string.Join(", ", others)} may have too.";
     }
 
-    private static readonly string[] ModelSourceExtensions = [".gltf", ".glb", ".fbx", ".dae", ".obj"];
-
     // A first import makes do with a placeholder or a plain material; a reimport would put it in place of what is there.
     private static List<string> MissingFilesBeside(string originalPath, IEnumerable<string> missingTextures)
     {
         var missing = missingTextures.Distinct().Select(texture => $"the texture '{texture}' cannot be found").ToList();
         if (string.Equals(Path.GetExtension(originalPath), ".obj", StringComparison.OrdinalIgnoreCase))
         {
-            string directory = Path.GetDirectoryName(Path.GetFullPath(originalPath))!;
-            foreach (var line in File.ReadLines(originalPath).Where(line => line.StartsWith("mtllib ", StringComparison.Ordinal)))
-            {
-                // One name that may hold spaces, or several names.
-                string names = line["mtllib ".Length..].Trim();
-                if (!File.Exists(Path.Combine(directory, names)))
-                {
-                    missing.AddRange(names.Split(' ', StringSplitOptions.RemoveEmptyEntries)
-                        .Where(name => !File.Exists(Path.Combine(directory, name)))
-                        .Select(name => $"the material file '{name}' cannot be found"));
-                }
-            }
+            missing.AddRange(MissingMaterialLibraries(originalPath).Select(name => $"the material file '{name}' cannot be found"));
         }
 
         return missing;
+    }
+
+    // As Assimp reads an .obj: "mtllib" in lower case at the start of the line, then the rest of the line as one file name,
+    // and the .mtl with the name of the .obj when that file cannot be opened.
+    private static IEnumerable<string> MissingMaterialLibraries(string objPath)
+    {
+        string directory = Path.GetDirectoryName(Path.GetFullPath(objPath))!;
+        if (File.Exists(Path.ChangeExtension(objPath, ".mtl")))
+        {
+            yield break;
+        }
+
+        foreach (var line in File.ReadLines(objPath))
+        {
+            if (line.Length < 8 || !line.StartsWith("mtllib", StringComparison.Ordinal) || line[6] is not (' ' or '\t'))
+            {
+                continue;
+            }
+
+            string name = line[7..].TrimStart(' ', '\t');
+            // Several libraries on one line are not read by Assimp: nothing is lost while each of them is there.
+            if (name.Length > 0 && !File.Exists(Path.Combine(directory, name))
+                && !name.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries).All(word => File.Exists(Path.Combine(directory, word))))
+            {
+                yield return name.TrimEnd();
+            }
+        }
     }
 
     // A texture a material of the source uses.
@@ -561,13 +579,28 @@ public static partial class EditorAssetImportService
             return textures;
         }
 
-        // The wrapper (or the cube image) each texture path of the source takes; textureIds by material and property.
+        // A texture path of the source, with what uses it and the image of the import it is matched to.
+        private sealed class SourceImage(string path, string sourceName, byte[] content, bool embedded, List<SourceTexture> uses)
+        {
+            public string Path { get; } = path;
+            public string SourceName { get; } = sourceName;
+            public byte[] Content { get; } = content;
+            public bool Embedded { get; } = embedded;
+            public List<SourceTexture> Uses { get; } = uses;
+            public bool IsCube => Uses.Any(use => use.IsCube);
+            public ImportSourceProduct? Match { get; set; }
+        }
+
+        // A material of the model before the reimport, and whether the author changed it since the import.
+        private sealed record OldMaterial(JObject Document, bool Retouched);
+
+        // The wrapper (or the cube image) each texture of the source takes; textureIds by material and property.
         private List<SourceTexture> PlanTextures(JObject oldModel, out Dictionary<(int, string), Guid> textureIds)
         {
             var textures = ListTextures();
             textureIds = new Dictionary<(int, string), Guid>();
-            var idByPath = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
             var oldMaterials = OldMaterialDocuments(oldModel);
+            var images = new List<SourceImage>();
 
             foreach (var path in textures.Select(texture => texture.Path).Distinct(StringComparer.OrdinalIgnoreCase))
             {
@@ -582,15 +615,31 @@ public static partial class EditorAssetImportService
                 string sourceName = embedded
                     ? $"{_baseName}-image-{embeddedImage!.ImageIndex}{embeddedImage.Extension}"
                     : Path.GetFileName(path);
-                if (PlanImage(sourceName, content, embedded, uses, oldMaterials) is { } id)
+                images.Add(new SourceImage(path, sourceName, content, embedded, uses));
+            }
+
+            MatchImages(images, oldMaterials);
+
+            var idByPath = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
+            var wrapperByImage = new Dictionary<Guid, Guid>();
+            foreach (var image in images)
+            {
+                var asset = PlanImage(image);
+                if (image.IsCube)
                 {
-                    idByPath[path] = id;
+                    idByPath[image.Path] = asset.Id;
+                    continue;
+                }
+
+                foreach (var use in image.Uses)
+                {
+                    textureIds[(use.MaterialIndex, use.Property)] = WrapperFor(use, asset, image.SourceName, oldMaterials, wrapperByImage);
                 }
             }
 
             foreach (var texture in textures)
             {
-                if (idByPath.TryGetValue(texture.Path, out var id))
+                if (texture.IsCube && idByPath.TryGetValue(texture.Path, out var id))
                 {
                     textureIds[(texture.MaterialIndex, texture.Property)] = id;
                 }
@@ -599,28 +648,52 @@ public static partial class EditorAssetImportService
             return textures;
         }
 
-        private Guid? PlanImage(string sourceName, byte[] content, bool embedded, List<SourceTexture> uses,
-            Dictionary<int, JObject> oldMaterials)
+        // By content first, for every image, then by the name of a file, then by the material and use that sample it.
+        private void MatchImages(List<SourceImage> images, Dictionary<int, OldMaterial> oldMaterials)
         {
-            bool isCube = uses.Any(use => use.IsCube);
             var candidates = (_record?.Products ?? _formerImages)
-                .Where(product => product.Role == ImportedProductRole.Image && !_claimed.Contains(product.AssetId)
-                    && AssetCatalog.Get(product.AssetId) != null)
+                .Where(product => product.Role == ImportedProductRole.Image && AssetCatalog.Get(product.AssetId) != null)
                 .ToList();
 
-            string contentHash = ImportSourceStore.ComputeHash(sourceName, content);
-            var match = candidates.FirstOrDefault(product => product.Hash == contentHash
-                                                          || SameContent(FullPath(AssetCatalog.Get(product.AssetId)!), content));
-            // The name of an embedded image holds its number in the file, which changes when an image is added before it.
-            match ??= embedded ? null : candidates.FirstOrDefault(product => string.Equals(product.SourceName, sourceName, StringComparison.OrdinalIgnoreCase));
-            match ??= MatchByUse(candidates, uses, oldMaterials);
-
-            if (match == null)
+            void Match(Func<SourceImage, IEnumerable<ImportSourceProduct>, ImportSourceProduct?> find)
             {
-                return AddImage(sourceName, content, isCube, null);
+                foreach (var image in images.Where(image => image.Match == null))
+                {
+                    image.Match = find(image, candidates.Where(product => !_claimed.Contains(product.AssetId)));
+                    if (image.Match != null)
+                    {
+                        _claimed.Add(image.Match.AssetId);
+                    }
+                }
             }
 
-            _claimed.Add(match.AssetId);
+            Match((image, free) =>
+            {
+                string hash = ImportSourceStore.ComputeHash(image.SourceName, image.Content);
+                return free.FirstOrDefault(product => product.Hash == hash
+                    || SameContent(FullPath(AssetCatalog.Get(product.AssetId)!), image.Content));
+            });
+            // The name of an embedded image holds its number in the file, which changes when an image is added before it.
+            Match((image, free) => image.Embedded
+                ? null
+                : free.FirstOrDefault(product => string.Equals(product.SourceName, image.SourceName, StringComparison.OrdinalIgnoreCase)));
+            // What a material the author changed samples says less than what the others sample: every other first.
+            foreach (bool retouched in new[] { false, true })
+            {
+                Match((image, free) => MatchByUse(free.ToList(),
+                    image.Uses.Where(use => oldMaterials.TryGetValue(use.MaterialIndex, out var old) && old.Retouched == retouched),
+                    oldMaterials));
+            }
+        }
+
+        // The image asset of the match, up to date or left alone, else a new one.
+        private AssetInfo PlanImage(SourceImage source)
+        {
+            if (source.Match is not { } match)
+            {
+                return AddImage(source, null);
+            }
+
             var image = AssetCatalog.Get(match.AssetId)!;
             string path = FullPath(image);
             byte[]? current = File.Exists(path) ? File.ReadAllBytes(path) : null;
@@ -628,15 +701,15 @@ public static partial class EditorAssetImportService
 
             bool created = Made(image.Id);
             bool untouched = current != null && ImportSourceStore.ComputeHash(path, current) == match.Hash;
-            if (current == null || SameContent(path, content))
+            if (current == null || SameContent(path, source.Content))
             {
                 if (current == null)
                 {
-                    Write(path, content);
+                    Write(path, source.Content);
                     created = true;
                 }
 
-                recordedHash = contentHash;
+                recordedHash = ImportSourceStore.ComputeHash(source.SourceName, source.Content);
             }
             else if (!untouched)
             {
@@ -644,66 +717,118 @@ public static partial class EditorAssetImportService
             }
             else if (_sharedIds.Contains(image.Id) || !created)
             {
-                _claimed.Add(image.Id);
-                return AddImage(sourceName, content, isCube, image);
+                return AddImage(source, image);
             }
             else
             {
-                Write(path, content);
-                recordedHash = contentHash;
+                Write(path, source.Content);
+                recordedHash = ImportSourceStore.ComputeHash(source.SourceName, source.Content);
             }
 
-            _products.Add(new ImportSourceProduct(image.Id, ImportedProductRole.Image, sourceName, recordedHash, created));
-            if (isCube)
-            {
-                return image.Id;
-            }
-
-            return AuthorWrapper(sourceName) ?? WrapperOf(image, sourceName);
+            _products.Add(new ImportSourceProduct(image.Id, ImportedProductRole.Image, source.SourceName, recordedHash, created));
+            return image;
         }
 
-        // A .texture the author changed to sample an image that is not one of the import: the materials keep using it.
-        private Guid? AuthorWrapper(string sourceName)
+        // Starts from the .texture the material already uses: the link the author gave it is theirs, whatever the images of
+        // the source are now named or numbered.
+        private Guid WrapperFor(SourceTexture use, AssetInfo image, string sourceName, Dictionary<int, OldMaterial> oldMaterials,
+            Dictionary<Guid, Guid> wrapperByImage)
         {
-            var images = (_record?.Products ?? []).Where(product => product.Role == ImportedProductRole.Image)
-                .Select(product => product.AssetId).ToHashSet();
-            foreach (var product in _record?.Products ?? [])
+            if (oldMaterials.TryGetValue(use.MaterialIndex, out var material)
+                && TryReadTexture(material.Document, use.Property, out var usedId)
+                && ImageOfWrapper(usedId) is var sampled && sampled != Guid.Empty && AssetCatalog.Get(sampled) != null)
             {
-                if (product.Role != ImportedProductRole.Texture || product.SourceName != sourceName || _claimed.Contains(product.AssetId)
-                    || AssetCatalog.Get(product.AssetId) is not { } wrapper || !File.Exists(FullPath(wrapper))
-                    || ImportSourceStore.ComputeHash(FullPath(wrapper)) == product.Hash)
+                var used = AssetCatalog.Get(usedId)!;
+                var product = RecordedTexture(usedId);
+                bool retargeted = product != null && IsRetargeted(product);
+                if (sampled == image.Id && !retargeted)
                 {
-                    continue;
+                    KeepWrapper(used, sourceName, product?.Hash ?? ImportSourceStore.ComputeHash(FullPath(used)));
+                    return usedId;
                 }
 
-                Guid imageId = ImageOfWrapper(wrapper.Id);
-                if (imageId == Guid.Empty || images.Contains(imageId))
+                // Without a record the materials are kept as they are: so is what they use.
+                if (retargeted || _record == null)
                 {
-                    continue;
-                }
+                    KeepWrapper(used, sourceName, product?.Hash ?? string.Empty);
+                    if (_report.Kept.Contains(used.FileName) == false)
+                    {
+                        _report.Kept.Add(used.FileName);
+                        _report.Notes.Add($"'{used.FileName}' samples another image than the one of the source: it is kept.");
+                    }
 
-                _claimed.Add(wrapper.Id);
-                _products.Add(product);
-                _report.Kept.Add(wrapper.FileName);
-                _report.Notes.Add($"'{wrapper.FileName}' samples another image, chosen by the author: it is kept.");
-                return wrapper.Id;
+                    return usedId;
+                }
             }
 
-            return null;
+            if (!wrapperByImage.TryGetValue(image.Id, out var wrapperId))
+            {
+                wrapperId = wrapperByImage[image.Id] = WrapperOf(image, sourceName);
+            }
+
+            return wrapperId;
         }
 
-        private ImportSourceProduct? MatchByUse(List<ImportSourceProduct> candidates, List<SourceTexture> uses,
-            Dictionary<int, JObject> oldMaterials)
+        private void KeepWrapper(AssetInfo wrapper, string sourceName, string hash)
+        {
+            _claimed.Add(wrapper.Id);
+            _products.Add(new ImportSourceProduct(wrapper.Id, ImportedProductRole.Texture, sourceName, hash, Made(wrapper.Id)));
+        }
+
+        private ImportSourceProduct? RecordedTexture(Guid wrapperId)
+            => _record?.Products.FirstOrDefault(product => product.Role == ImportedProductRole.Texture && product.AssetId == wrapperId);
+
+        // Whether the author made a .texture of the import sample another image than the one the import gave it.
+        private bool IsRetargeted(ImportSourceProduct wrapper)
+        {
+            Guid sampled = ImageOfWrapper(wrapper.AssetId);
+            return sampled != Guid.Empty && AssetCatalog.Get(sampled) != null && ImageGivenTo(wrapper) != sampled;
+        }
+
+        // The image the import gave a recorded .texture: the one it samples while unchanged; else the one that gives back the
+        // recorded content, or one of those that have the name the record holds.
+        private Guid ImageGivenTo(ImportSourceProduct wrapper)
+        {
+            var entry = AssetCatalog.Get(wrapper.AssetId)!;
+            string path = FullPath(entry);
+            Guid sampled = ImageOfWrapper(wrapper.AssetId);
+            byte[] content = File.ReadAllBytes(path);
+            if (ImportSourceStore.ComputeHash(path, content) == wrapper.Hash)
+            {
+                return sampled;
+            }
+
+            var images = _record!.Products.Where(product => product.Role == ImportedProductRole.Image).ToList();
+            string text = Encoding.UTF8.GetString(content);
+            var given = images.FirstOrDefault(image => ImportSourceStore.ComputeHash(path,
+                Encoding.UTF8.GetBytes(text.Replace(sampled.ToString(), image.AssetId.ToString(), StringComparison.OrdinalIgnoreCase))) == wrapper.Hash);
+            if (given != null)
+            {
+                return given.AssetId;
+            }
+
+            var named = images.Where(image => image.SourceName == wrapper.SourceName).ToList();
+            return named.Any(image => image.AssetId == sampled) ? sampled : named.FirstOrDefault()?.AssetId ?? Guid.Empty;
+        }
+
+        private ImportSourceProduct? MatchByUse(List<ImportSourceProduct> candidates, IEnumerable<SourceTexture> uses,
+            Dictionary<int, OldMaterial> oldMaterials)
         {
             foreach (var use in uses)
             {
                 if (!oldMaterials.TryGetValue(use.MaterialIndex, out var material)
-                    || !TryReadTexture(material, use.Property, out var textureId))
+                    || !TryReadTexture(material.Document, use.Property, out var textureId))
                 {
                     continue;
                 }
 
-                Guid imageId = use.IsCube ? textureId : ImageOfWrapper(textureId);
+                Guid imageId = textureId;
+                if (!use.IsCube)
+                {
+                    var product = RecordedTexture(textureId);
+                    imageId = product != null && ImageOfWrapper(textureId) != Guid.Empty ? ImageGivenTo(product) : ImageOfWrapper(textureId);
+                }
+
                 if (candidates.FirstOrDefault(product => product.AssetId == imageId) is { } found)
                 {
                     return found;
@@ -786,8 +911,13 @@ public static partial class EditorAssetImportService
         {
             var recorded = (_record?.Products ?? [])
                 .Where(product => product.Role == ImportedProductRole.Texture && !_claimed.Contains(product.AssetId))
-                .FirstOrDefault(product => ImageOfWrapper(product.AssetId) == image.Id);
+                .FirstOrDefault(product => ImageOfWrapper(product.AssetId) == image.Id && !IsRetargeted(product));
             var wrapper = recorded != null ? AssetCatalog.Get(recorded.AssetId) : FindTextureWrapperOf(FullPath(image));
+            if (recorded == null && wrapper != null && RecordedTexture(wrapper.Id) is { } other && IsRetargeted(other))
+            {
+                wrapper = null;
+            }
+
             if (wrapper == null)
             {
                 return AddWrapper(image.Id, FullPath(image), sourceName);
@@ -799,14 +929,14 @@ public static partial class EditorAssetImportService
             return wrapper.Id;
         }
 
-        private Guid AddImage(string sourceName, byte[] content, bool isCube, AssetInfo? shared)
+        private AssetInfo AddImage(SourceImage source, AssetInfo? shared)
         {
-            var (path, image, created) = AdoptImage(Path.Combine(_directory, sourceName), content);
+            var (path, image, created) = AdoptImage(Path.Combine(_directory, source.SourceName), source.Content);
             if (image == null)
             {
-                path = FreePath(Path.Combine(_directory, sourceName));
+                path = FreePath(Path.Combine(_directory, source.SourceName));
                 image = Register(path, $"{_baseName}_{Path.GetFileName(path)}");
-                Write(path, content);
+                Write(path, source.Content);
                 created = true;
             }
 
@@ -816,8 +946,9 @@ public static partial class EditorAssetImportService
                 NoteLeftAlone(image, shared);
             }
 
-            _products.Add(new ImportSourceProduct(image.Id, ImportedProductRole.Image, sourceName, ImportSourceStore.ComputeHash(path, content), created));
-            return isCube ? image.Id : AuthorWrapper(sourceName) ?? AddWrapper(image.Id, path, sourceName);
+            _products.Add(new ImportSourceProduct(image.Id, ImportedProductRole.Image, source.SourceName,
+                ImportSourceStore.ComputeHash(path, source.Content), created));
+            return image;
         }
 
         // An image a stopped reimport left. Its .texture, not cataloged either, says which id it had and that the import made
@@ -860,14 +991,17 @@ public static partial class EditorAssetImportService
         // ---- materials ----
 
         // The material each material of the old model came from, by the number of the source material, for the images.
-        private Dictionary<int, JObject> OldMaterialDocuments(JObject oldModel)
+        private Dictionary<int, OldMaterial> OldMaterialDocuments(JObject oldModel)
         {
-            var documents = new Dictionary<int, JObject>();
+            var documents = new Dictionary<int, OldMaterial>();
             var oldSlots = ReadSlots(oldModel);
             var meshes = _result.Model.Meshes;
+            var namesSeen = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (var material in _result.Materials)
             {
-                var record = RecordedMaterial(material.DisplayName, 0);
+                namesSeen.TryGetValue(material.DisplayName, out int order);
+                namesSeen[material.DisplayName] = order + 1;
+                var record = RecordedMaterial(material.DisplayName, order);
                 var id = record?.AssetId
                     ?? meshes.Where(mesh => mesh.MaterialIndex == material.MaterialIndex)
                         .Select(mesh => oldSlots.TryGetValue(mesh.SlotName, out var slot) ? slot.MaterialId : Guid.Empty)
@@ -875,7 +1009,9 @@ public static partial class EditorAssetImportService
                 var entry = AssetCatalog.Get(id);
                 if (entry != null && File.Exists(FullPath(entry)))
                 {
-                    documents[material.MaterialIndex] = JObject.Parse(File.ReadAllText(FullPath(entry)));
+                    byte[] content = File.ReadAllBytes(FullPath(entry));
+                    documents[material.MaterialIndex] = new OldMaterial(JObject.Parse(File.ReadAllText(FullPath(entry))),
+                        record == null || ImportSourceStore.ComputeHash(FullPath(entry), content) != record.Hash);
                 }
             }
 
@@ -967,7 +1103,23 @@ public static partial class EditorAssetImportService
             }
             else if (!untouched)
             {
-                _report.Kept.Add(entry.FileName);
+                if (RepairDeadLinks(current, content) is not { } repaired)
+                {
+                    _report.Kept.Add(entry.FileName);
+                }
+                else
+                {
+                    Write(path, repaired);
+                    _report.Notes.Add($"'{entry.FileName}' used a texture the catalog does not know: that link is repaired.");
+                    if (ImportSourceStore.ComputeHash(path, repaired) == ImportSourceStore.ComputeHash(path, content))
+                    {
+                        recordedHash = ImportSourceStore.ComputeHash(path, content);
+                    }
+                    else
+                    {
+                        _report.Kept.Add(entry.FileName);
+                    }
+                }
             }
             else if (_sharedIds.Contains(entry.Id) || !created)
             {
@@ -982,6 +1134,40 @@ public static partial class EditorAssetImportService
             _claimed.Add(entry.Id);
             _products.Add(new ImportSourceProduct(entry.Id, ImportedProductRole.Material, material.DisplayName, recordedHash, created));
             return entry.Id;
+        }
+
+        // An id the catalog does not know is what a stopped reimport wrote, not a choice of the author: it takes what the
+        // source gives now, the rest of the material stays. Null when there is no such id.
+        private byte[]? RepairDeadLinks(byte[] current, byte[] computed)
+        {
+            var document = JObject.Parse(Encoding.UTF8.GetString(current).TrimStart('\uFEFF'));
+            if (document["properties"] is not JObject properties)
+            {
+                return null;
+            }
+
+            var dead = properties.Properties()
+                .Where(property => property.Value.Type == JTokenType.String && Guid.TryParse((string?)property.Value, out var id) && IsUnknownId(id))
+                .ToList();
+            if (dead.Count == 0)
+            {
+                return null;
+            }
+
+            var wanted = JObject.Parse(Encoding.UTF8.GetString(computed))["properties"] as JObject;
+            foreach (var property in dead)
+            {
+                if (wanted?[property.Name] is { } value)
+                {
+                    property.Value = value.DeepClone();
+                }
+                else
+                {
+                    property.Remove();
+                }
+            }
+
+            return Serialize(document);
         }
 
         private Guid AddMaterial(StaticModelImportedMaterial material, ImportedTextureAssets textures, AssetInfo? shared)

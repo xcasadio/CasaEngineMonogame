@@ -281,6 +281,64 @@ public sealed class RiggedModelReimportTests : IDisposable
         Assert.Contains(plan.Report.Notes, note => note.Contains("worlds") && note.Contains("hero.model"));
     }
 
+    [Theory]
+    [InlineData("hero.ply")]
+    [InlineData("hero.obj")]
+    public void Reimport_WithoutARecord_OfARiggedModelAnotherSourceMayHaveMade_IsRefusedAndNamesIt(string other)
+    {
+        string original = Import();
+        File.Delete(ImportSourceStore.GetPath(_project));
+        File.WriteAllText(Full(other), "another source");
+
+        Assert.Null(EditorAssetImportService.PlanRiggedModelReimport(SourceId("hero.gltf"), original, out string? error));
+
+        Assert.Contains(other, error);
+    }
+
+    // The game reads that .gltf itself: it made the model, not the other source.
+    [Fact]
+    public void Reimport_WithoutARecord_OfAModelWhoseGeometryIsAnotherSource_IsRefusedAndNamesIt()
+    {
+        Import();
+        File.Delete(ImportSourceStore.GetPath(_project));
+        File.WriteAllText(Full("hero.dae"), "another source");
+        EditorAssetCatalogService.Add(new AssetInfo(Guid.NewGuid()) { Name = "hero.dae", FileName = "hero.dae", AssetType = "dae" });
+        string original = Path.Combine(_source, "hero.dae");
+        WriteCollada(original, 1f);
+
+        Assert.Null(EditorAssetImportService.PlanRiggedModelReimport(SourceId("hero.dae"), original, out string? error));
+
+        Assert.Contains("'hero.gltf'", error);
+    }
+
+    [Fact]
+    public void Reimport_RunAgainAfterAStopThatLeftTheNewGlb_TakesItBack()
+    {
+        string original = Import();
+        Write(original, externalBuffer: true, clips: [("walk", 3f)]);
+        var stopped = Plan(original);
+        FileReplacement.BeforeExchange = path =>
+        {
+            if (Path.GetFileName(path) == "AssetInfos.json")
+            {
+                throw new OperationCanceledException("stopped");
+            }
+        };
+        try
+        {
+            Assert.Throws<OperationCanceledException>(() => FileReplacement.TryApply(_project, stopped.Files, stopped.AddedEntries, stopped.Record, out _, out _));
+        }
+        finally
+        {
+            FileReplacement.BeforeExchange = null;
+        }
+
+        Apply(Plan(original));
+
+        Assert.Empty(Directory.GetFiles(_project, "*_2.*"));
+        Assert.Equal(IdOf("hero.glb"), (string)Json("hero.model")["geometry_asset_id"]!);
+    }
+
     // ---- helpers ----
 
     private string Import(bool externalBuffer = false)

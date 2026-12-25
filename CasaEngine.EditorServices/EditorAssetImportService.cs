@@ -561,7 +561,7 @@ public static partial class EditorAssetImportService
         return $"{mapBaseName}_{sanitizedTilesetName}";
     }
 
-    private static bool IsModelSource(string sourceFilePath)
+    internal static bool IsModelSource(string sourceFilePath)
     {
         return new GltfRiggedModelReader(null, null).IsFileSupported(sourceFilePath) || AssimpToGltfConverter.RequiresConversion(sourceFilePath);
     }

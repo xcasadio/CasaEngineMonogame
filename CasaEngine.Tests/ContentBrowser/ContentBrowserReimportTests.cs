@@ -82,6 +82,17 @@ public sealed class ContentBrowserReimportTests : IDisposable
         Assert.Contains("crate.obj", target.Refusal);
     }
 
+    [Fact]
+    public void ASourceOfAnyFormatTheImportReads_CountsForTheMenuToo()
+    {
+        File.Delete(ImportSourceStore.GetPath(_project));
+        File.WriteAllText(Full("crate.ply"), "other");
+        EditorAssetCatalogService.Add(new AssetInfo(Guid.NewGuid()) { Name = "crate.ply", FileName = "crate.ply", AssetType = "ply" });
+
+        Assert.Contains("crate.ply", ModelReimportTarget.Find(Full("crate.staticModel"))!.Refusal);
+        Assert.NotNull(ModelReimportTarget.Find(Full("crate.ply")));
+    }
+
     [Theory]
     [InlineData("crate.staticModel", true)]
     [InlineData("crate.obj", true)]
