@@ -1,4 +1,6 @@
 using System.Collections;
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using CasaEngine.Engine.Geometry;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Particles.Authoring;
@@ -9,6 +11,7 @@ using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.UI;
 using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.CameraOcclusion;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Tests.UI;
 using Microsoft.Xna.Framework;
@@ -231,6 +234,83 @@ public class SimulationPauseLoopTests
         Assert.Equal(TimeSpan.FromMilliseconds(100), previewUi.LastTotalTime - uiStart);
         Assert.Equal(TimeSpan.FromMilliseconds(100), hostTime - hostStart);
         Assert.Equal(gameStart, scene.UI.LastTotalTime);
+    }
+
+    [Fact]
+    public void Paused_TheWindowInterfaceOfTheGameGetsNoUpdate()
+    {
+        var scene = new Scene();
+        var window = new FirstScreenTests.StubUIViewRuntime();
+        scene.Rig.Game.SetWindowUI(window, new BackBufferSurface(new Rectangle(0, 0, 640, 360)));
+        scene.Frame();
+        Assert.Equal(1, window.Updates);
+
+        scene.Clock.Pause();
+        scene.Frame();
+        scene.Frame();
+
+        Assert.Equal(1, window.Updates);
+    }
+
+    [Fact]
+    public void Paused_TheInterfaceAWorldHoldsGetsNoUpdate()
+    {
+        var scene = new Scene();
+        // A world interface owns a render target; its update only needs the runtime it hosts.
+        var worldUi = (WorldUIComponent)RuntimeHelpers.GetUninitializedObject(typeof(WorldUIComponent));
+        var runtime = new FirstScreenTests.StubUIViewRuntime();
+        worldUi.UIView = runtime;
+        scene.World.RegisterWorldUI(worldUi);
+        scene.Frame();
+        Assert.Equal(1, runtime.Updates);
+
+        scene.Clock.Pause();
+        scene.Frame();
+        scene.Frame();
+
+        Assert.Equal(1, runtime.Updates);
+        scene.World.UnregisterWorldUI(worldUi);
+    }
+
+    [Fact]
+    public void Paused_TheCameraOccludersAdvanceByNoTime()
+    {
+        var scene = new Scene();
+        scene.Rig.Set(typeof(CasaEngineGame), "_renderScopeWorlds", new List<World>());
+        var occluders = scene.World.RuntimeSystems.CameraOccluders;
+        var frameSeconds = typeof(CameraOccluderSystem).GetField("_frameSeconds", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var draw = typeof(CasaEngineGame).GetMethod("Draw", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        void DrawOneFrame() => draw.Invoke(scene.Rig.Game, [new GameTime(TimeSpan.Zero, TimeSpan.FromMilliseconds(20))]);
+        // What the frames before the pause simulated.
+        DrawOneFrame();
+
+        scene.Clock.Pause();
+        scene.Frame();
+        DrawOneFrame();
+        Assert.Equal(0f, (float)frameSeconds.GetValue(occluders)!);
+
+        scene.Clock.RequestSteps(1);
+        scene.Frame();
+        DrawOneFrame();
+        Assert.Equal(0.0166667f, (float)frameSeconds.GetValue(occluders)!, 0.000001f);
+    }
+
+    [Fact]
+    public void ALoadThatDropsItsTime_DropsTheTimeTheClockGaveToo()
+    {
+        var scene = new Scene();
+        scene.Clock.Pause();
+        scene.Clock.RequestSteps(1);
+        var time = scene.Clock.BeginFrame(new GameTime(TimeSpan.FromSeconds(1), TimeSpan.FromMilliseconds(20)), 1f / 60f);
+        Assert.NotEqual(TimeSpan.Zero, time.ElapsedGameTime);
+
+        // What LoadTimeDiscard calls; the reset of MonoGame needs its timer.
+        scene.Rig.Set(typeof(Game), "_gameTimer", new System.Diagnostics.Stopwatch());
+        scene.Rig.Set(typeof(Game), "_gameTime", new GameTime());
+        typeof(CasaEngineGame).GetMethod("DropElapsedTime", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(scene.Rig.Game, null);
+
+        Assert.Equal(TimeSpan.Zero, time.ElapsedGameTime);
     }
 
     [Fact]
