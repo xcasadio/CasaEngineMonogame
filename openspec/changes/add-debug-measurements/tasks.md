@@ -47,7 +47,8 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 
 - [x] ✅ 5.1 Essai jetable des horodatages OpenGL, hors du dépôt, selon les critères de D6 (S). Aucun test rouge : rien n'entre dans le moteur. Validation : chiffres de l'essai écrits sous cette tâche. En cas d'échec, passer 5.2 en « abandonnée ». Docs : ADR-0507. Commit : `docs(adr): record the GPU timer trial`
   - **Réussi** le 2026-12-25 sur la AMD Radeon RX 9060 XT (OpenGL 4.6.0, pilote 2026.11.23), programme jetable supprimé ensuite. Fonctions chargées par `SDL_GL_GetProcAddress` ; 476 résultats, tous 3 images plus tard, lus seulement une fois disponibles ; 0 erreur OpenGL. Passe légère puis lourde (100 puis 400 rectangles plein écran) : 1,260 ms puis 7,110 ms, pour des images de 1,573 et 7,537 ms (l'autre passe : 0,198 et 0,197 ms). 5.2 reste à faire.
-- [ ] ⏳ 5.2 Seulement si 5.1 réussit : ajouter `perf.gpu` (M ; D6). Test rouge : `[GpuFact]`, une passe plus lourde coûte plus, aucune lecture bloquante, état OpenGL rendu ; carte sans la fonction : outil indisponible avec sa raison. Ajouter le type à `Tools/publish-launcher.sh`. Docs : guide. Commit : `feat(debug): time the render passes on the GPU`
+- [x] ✅ 5.2 Seulement si 5.1 réussit : ajouter `perf.gpu` (M ; D6). Test rouge : `[GpuFact]`, une passe plus lourde coûte plus, aucune lecture bloquante, état OpenGL rendu ; carte sans la fonction : outil indisponible avec sa raison. Ajouter le type à `Tools/publish-launcher.sh`. Docs : guide. Commit : `feat(debug): time the render passes on the GPU`
+  - Test `[GpuFact]` vert le 2026-12-25 (AMD Radeon RX 9060 XT) ; lecture de `perf.gpu` par la CLI dans l'éditeur sur une copie de `SpriteDrawOrderSample` (étapes `draw`, `clear`, `shadows` ; les vues de l'éditeur sont dessinées hors de l'image enregistrée), `%APPDATA%/CasaEngine` inchangé. Lecture dans un jeu lancé seul : avec la démo, tâche 6.1.
 
 ## 6. Démo et validation
 

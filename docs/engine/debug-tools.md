@@ -183,6 +183,7 @@ It does nothing while the tools are off or left out of the build.
 | `perf.overlay` | toggle, off | Draws the work of the last 150 frames as a curve in the lower left corner of the window, the newest on the right, with the hitch limit as a yellow line and the frames per second, the work of the last frame and the draws of the game above. Turns the measure on; turning the measure off turns the curve off. It does not use `RenderView.ShowDebugOverlay`. Unavailable under the editor. |
 | `perf.frame` | readout | Frames per second; median, 95th percentile and worst work of the kept frames (at most 600). |
 | `perf.steps` | readout | The steps of a frame as a tree: average total time, own time and calls per frame. |
+| `perf.gpu` | readout | Average time of the graphics card in each drawn step, over the last 60 frames read. |
 | `perf.draws` | readout | Draws, primitives, sprites and target changes of the last frame, the game and the tools apart. |
 | `perf.memory` | readout | Managed memory, bytes allocated per frame by the game thread, collections since the measure began. |
 | `perf.hitch_ms` | number, 5 to 1000, 33 | A frame whose work lasts longer is kept. |
@@ -194,6 +195,8 @@ It does nothing while the tools are off or left out of the build.
 | `perf.last_export` | readout | The paths of the files the last export wrote. |
 
 The work of a frame goes from its first `Update` to the end of its `Draw`: the presentation, and the wait for the vertical blank, are not in it; frames per second counts from one frame to the next. The steps are wide (the entities are one step, scripts and animations included) and listed in [../architecture/debug-tools.md](../architecture/debug-tools.md#frame-steps). A frame cut by an exception is left out and counted. Off, the measure costs nothing and allocates nothing; on, a frame costs a few hundred nanoseconds more (about 60 ns for one step) and no allocation, except when a readout is read, which happens at most four times a second. The engine allocates on its own in some frames: `perf.memory` shows the total of the game thread, engine included.
+
+`perf.gpu` reads OpenGL timestamps ([ADR-0507](../decisions/0507-gpu-time-is-measured-with-opengl-timestamp-queries.md)) for `draw` and the steps inside it, only while the measure is on. A frame is read once the card has finished it, a few frames later, so nothing waits; the readout says how many. When the card is more than 8 frames behind, frames are left out and counted. The times of the card do not add to the times of `perf.steps`: the card works while the game thread does something else. Without an OpenGL context, or without `GL_ARB_timer_query`, the tool is unavailable and says why. The export and the comparison of A and B use the times of the game thread only.
 
 ### Comparing two settings
 

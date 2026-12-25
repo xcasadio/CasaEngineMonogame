@@ -22,4 +22,4 @@ The trial succeeds: the GPU time of the render passes is measured with `glQueryC
 
 - The value shown is about three frames old.
 - A card or driver without these functions has to make the tool unavailable with its reason.
-- Verified on one card and one driver, in a small program and not yet in the render pipeline of the engine.
+- Verified on one card and one driver: by the trial, then by `GpuFrameTimerGpuTests` and a run of the editor once task 5.2 was done.

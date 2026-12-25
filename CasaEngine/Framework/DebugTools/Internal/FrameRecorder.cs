@@ -28,6 +28,8 @@ internal sealed class FrameRecorder
     private readonly string[] _names = new string[MaxSteps];
     private readonly int[] _parents = new int[MaxSteps];
 
+    private readonly bool[] _isDrawn = new bool[MaxSteps];
+
     // The frame being recorded.
     private readonly FrameStepSample[] _current = new FrameStepSample[MaxSteps];
     private readonly int[] _openSteps = new int[MaxDepth];
@@ -60,6 +62,12 @@ internal sealed class FrameRecorder
     }
 
     public long TicksPerSecond { get; }
+
+    /// <summary>Times the drawn steps on the graphics card; null without it.</summary>
+    public GpuFrameTimer Gpu { get; set; }
+
+    /// <summary>The step is <c>draw</c> or one nested in it: the graphics card has work there.</summary>
+    public bool IsDrawnStep(int step) => _isDrawn[CheckStep(step)];
 
     /// <summary>Frames that can be read, at most <see cref="FrameCapacity"/>.</summary>
     public int FrameCount { get; private set; }
@@ -102,6 +110,7 @@ internal sealed class FrameRecorder
         _skipped = 0;
         _isBroken = false;
         _isInFrame = true;
+        Gpu?.BeginFrame();
         FrameProfiler.Attach(this);
         _frameStart = _timestamp();
     }
@@ -118,7 +127,9 @@ internal sealed class FrameRecorder
         _isInFrame = false;
         FrameProfiler.Detach(this);
 
-        if (_isBroken || _depth != 0 || _skipped != 0)
+        var keep = !_isBroken && _depth == 0 && _skipped == 0;
+        Gpu?.EndFrame(keep);
+        if (!keep)
         {
             DiscardedFrames++;
             return false;
@@ -146,6 +157,10 @@ internal sealed class FrameRecorder
         _openChildren[_depth] = 0;
         _openStarts[_depth] = _timestamp();
         _depth++;
+        if (_isDrawn[step])
+        {
+            Gpu?.Open(step);
+        }
     }
 
     public void End()
@@ -166,6 +181,11 @@ internal sealed class FrameRecorder
         _depth--;
         var elapsed = end - _openStarts[_depth];
         var step = _openSteps[_depth];
+        if (_isDrawn[step])
+        {
+            Gpu?.Close();
+        }
+
         var sample = _current[step];
         _current[step] = new FrameStepSample(sample.Total + elapsed, sample.Self + elapsed - _openChildren[_depth], sample.Calls + 1);
         if (_depth > 0)
@@ -191,6 +211,7 @@ internal sealed class FrameRecorder
 
         _names[StepCount] = name;
         _parents[StepCount] = parent;
+        _isDrawn[StepCount] = parent < 0 ? name == "draw" : _isDrawn[parent];
         return StepCount++;
     }
 

@@ -122,6 +122,7 @@ internal sealed partial class MeasurementTools
         registry.Register(new DebugReadout(
             "perf.hitches", "Hitches", "Performance", "The last hitches: time, duration and slowest step.", () => _hitchesText.Read()));
         RegisterComparison(registry);
+        RegisterGpu(registry);
     }
 
     public void SetCurve(bool value)
@@ -158,11 +159,14 @@ internal sealed partial class MeasurementTools
         IsOn = value;
         if (value)
         {
+            DetachGpuTimer();
             Reset();
+            AttachGpuTimer();
         }
         else
         {
             IsCurveShown = false;
+            DetachGpuTimer();
             GiveUpPeriod("the measure was turned off");
         }
 
@@ -186,6 +190,10 @@ internal sealed partial class MeasurementTools
         _hasLastFrame = true;
         _lastAllocated = allocated;
         AddToPeriod(now);
+        if (_gpuTimer == null)
+        {
+            AttachGpuTimer();
+        }
 
         long ticks = Recorder.GetFrameTicks(0);
         double milliseconds = ticks * 1000.0 / Recorder.TicksPerSecond;
