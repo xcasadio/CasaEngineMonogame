@@ -78,6 +78,15 @@ internal static class ModelImportConflicts
         }
     }
 
+    // The files of the project ignore case, as Windows does, and the catalog does not.
+    private static AssetInfo FindSource(string projectDirectory, string fullPath)
+    {
+        string relative = Path.GetRelativePath(projectDirectory, fullPath);
+        return AssetCatalog.GetByFileName(relative)
+            ?? AssetCatalog.AssetInfos.FirstOrDefault(entry => string.Equals(
+                entry.FileName.Replace('/', '\\'), relative.Replace('/', '\\'), StringComparison.OrdinalIgnoreCase));
+    }
+
     /// <summary>The model made of the source of that name in the folder; null when there is none.</summary>
     private static ModelReimportTarget FindModel(string path, string folderPath)
     {
@@ -86,9 +95,14 @@ internal static class ModelImportConflicts
             return null;
         }
 
-        string existing = Path.Combine(folderPath, Path.GetFileName(path));
-        if (EngineEnvironment.ProjectPath is not { } projectDirectory || !File.Exists(existing)
-            || AssetCatalog.GetByFileName(Path.GetRelativePath(projectDirectory, existing)) is not { } source
+        if (EngineEnvironment.ProjectPath is not { } projectDirectory
+            || FindSource(projectDirectory, Path.Combine(folderPath, Path.GetFileName(path))) is not { } source)
+        {
+            return null;
+        }
+
+        string existing = Path.Combine(projectDirectory, source.FileName);
+        if (!File.Exists(existing)
             || ModelReimportTarget.Find(existing) is not { } target
             || target.SourceId != source.Id
             || AssetCatalog.Get(target.ModelId) is not { } model

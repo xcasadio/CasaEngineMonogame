@@ -73,6 +73,25 @@ public sealed class ContentBrowserImportConflictTests : IDisposable
         Assert.Equal(dropped, ImportSourceStore.FindOriginalPath(_project, AssetCatalog.GetByFileName("crate.obj")!.Id));
     }
 
+    // Windows takes CRATE.OBJ for crate.obj: the import would not write beside it, the question has to come.
+    [Fact]
+    public void AnotherCaseOfTheName_AsksToo_AndReplaceReimports()
+    {
+        string lower = WriteSource("crate", 3);
+        string dropped = Path.Combine(Path.GetDirectoryName(lower)!, "CRATE.OBJ");
+        File.Move(lower, lower + ".tmp");
+        File.Move(lower + ".tmp", dropped);
+        byte[] before = File.ReadAllBytes(Full("crate.staticModel"));
+
+        Import(dropped);
+        Press("Replace");
+
+        Assert.Empty(_imports);
+        Assert.Equal(dropped, Assert.Single(_reimports));
+        Assert.NotEqual(before, File.ReadAllBytes(Full("crate.staticModel")));
+        Assert.Equal(new[] { "crate.obj" }, Directory.EnumerateFiles(_project, "crate*.obj").Select(Path.GetFileName));
+    }
+
     [Fact]
     public void Enter_AnswersKeepBoth_WhichImportsASecondModel()
     {
