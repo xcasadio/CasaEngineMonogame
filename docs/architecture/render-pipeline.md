@@ -1,7 +1,7 @@
 # Render pipeline architecture
 
 > **Status:** Implemented
-> **Verified against:** `19ac21338`; the off-screen shadow casters against `6f76fd28f`; a transparent mesh with a non-finite depth against `92650ce04` + this change
+> **Verified against:** `19ac21338`; the off-screen shadow casters against `6f76fd28f`; a transparent mesh with a non-finite depth against `92650ce04` + this change; the warning of a refused shadow map against `cc174c6e2` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How the 3D render pipeline works inside: the multi-view loop of `RenderPipeline`, the ordered passes of `ForwardRenderPipeline`, how render items are collected, sorted and drawn, the render targets, the GPU states set and restored, the order of one frame, and the boundary with the camera and view system.
 > **Code:** `CasaEngine/Framework/Rendering/` (`RenderPipeline.cs`, `ForwardRenderPipeline.cs`, `IRenderPipeline3D.cs`, `ColorPipelinePlanner.cs`, `HdrTargetEviction.cs`, `LightingContext.cs`, `WorldLightCollector.cs`, `RenderContext.cs`, `RenderFrame.cs`, `RenderFrameFactory.cs`, `RenderStats.cs`, `GraphicsStateGuard.cs`, `GraphicsStateSnapshot.cs`, `IPostTonemapRenderer.cs`, `ISceneDepthQueryRenderer.cs`, `Draw/`, `PostProcess/`, `Shadows/`), `CasaEngine/Framework/Rendering/Environment/` (`ColorPipelineSettings.cs`, `ColorPipelineMode.cs`, `TonemapOperator.cs`, `AntiAliasingMode.cs`), `CasaEngine/Framework/Application/Components/` (`StaticMeshRendererComponent.cs`, `SkinnedMeshRendererComponent.cs`), `CasaEngine/Framework/Application/CasaEngineGame.cs`, `CasaEngine/Framework/Scene/Entities/Components/LightComponent.cs`, `CasaEngine/Content/Shaders/`
@@ -218,7 +218,7 @@ Both settings types normalise on assignment (a negative or non-finite value is r
 
 - Missing effect: a view in `LinearHdr` without the tonemap effect is drawn by the legacy path (one warning, `[ColorPipeline]`). A missing bloom effect skips the bloom with one warning, a missing FXAA effect skips the filter (one warning), a missing SSAO effect skips the occlusion (one warning). `SceneDepthPass` and `ShadowPass` do nothing without their shader.
 - Format refused by the device: the HDR target falls back (`HalfVector4`, `HdrBlendable`, `Color`), the scene depth target falls back (`Single`, `HalfSingle`, `HalfVector4`) and the SSAO targets (`Single`, `HalfSingle`); each fallback is logged as a warning, and when no format works the pre-pass or SSAO is switched off for good with one warning.
-- Shadow atlas: `TryAcquireShadowMapAtlas` catches `ArgumentException`, `InvalidOperationException` and `NotSupportedException` and returns null; the shadow then disappears with no message and the creation is retried at every frame. `ShadowSettings.Resolution` is bounded below by 1 only. See [the review](../audits/retrodoc-review-render-pipeline.md), D4.
+- Shadow atlas: `TryAcquireShadowMapAtlas` catches `ArgumentException`, `InvalidOperationException` and `NotSupportedException` and returns null. When neither format works, a warning gives the size, the image is drawn without shadows, and that size is not tried again (`ShadowPass._refusedResolutions`). `ShadowSettings.Resolution` is bounded below by 1 only. Which of these types MonoGame throws for an oversized map was not verified.
 - Transparent depth: `ViewTransparentQueue.AddStatic` and `AddSkinned` leave out a mesh whose view depth is not finite, and warn once per mesh (mesh and material names, not the entity).
 - Settings: see "Serialization".
 - Programming errors: `SetTonemapEffect` and the other `Set...Effect` methods throw `ArgumentNullException` on a null effect. `BindHdrDestination` throws `InvalidOperationException` for a destination with no case.
@@ -253,7 +253,6 @@ Broken or unchecked ([the review](../audits/retrodoc-review-render-pipeline.md))
 - `RenderPipeline.Render` builds the distinct worlds with `Select`/`Distinct` and the view order with `Where`/`Concat` and lambdas at every call (D1).
 - `EnsureSceneRt` recreates a target per frame when two views of different sizes use it (D2).
 - `GraphicsStateGuard` reads the render targets at each capture; `RenderPipeline.Render` takes one per view and `ShadowPass.Execute` one per execution (see the S03 review, D14).
-- The shadow atlas creation is retried each frame after a failure (D4).
 - The transparent sort key saturates at 409.5 units and measures from the origin of the mesh (D12), see "Patterns in use" for the second sort.
 - The primitive count assumes a triangle list in four places (D14).
 
