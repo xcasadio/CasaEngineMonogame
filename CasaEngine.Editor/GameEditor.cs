@@ -9037,6 +9037,11 @@ public partial class GameEditor : Game, IObservableUpdate
                     return;
                 }
 
+                if (!TryApplyAutomationStepsBeforePlaySmoke(totalGameTime))
+                {
+                    return;
+                }
+
                 if (_automationOptions.UnknownPlaySmokeMode != null)
                 {
                     RecordPlaySmokeCheck($"--play-smoke-mode takes open-world or full-game, not '{_automationOptions.UnknownPlaySmokeMode}'", false);
@@ -9604,6 +9609,108 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private void ReportAutomationFailure(string message) => ReportAutomationStep(false, message);
 
+    /// <summary>
+    /// The steps the options of the run ask for. A step is done once it was applied, or refused and then already reported.
+    /// </summary>
+    private IEnumerable<(string Option, bool Done)> EnumerateAutomationSteps()
+    {
+        var options = _automationOptions;
+        if (!string.IsNullOrWhiteSpace(options.EntityName)) yield return ("--entity", _automationSelectionApplied);
+        if (options.HasEntityIndex) yield return ("--entity-index", _automationSelectionApplied);
+        if (!string.IsNullOrWhiteSpace(options.ComponentName)) yield return ("--component", _automationSelectionApplied);
+        if (!string.IsNullOrWhiteSpace(options.OpenAssetPath)) yield return ("--open-asset", _automationAssetOpened);
+        if (!string.IsNullOrWhiteSpace(options.ActivatePanelId)) yield return ("--activate-panel", _automationPanelActivationApplied);
+        if (!string.IsNullOrWhiteSpace(options.LogsFilter)) yield return ("--logs-filter", _automationLogsFilterApplied);
+        if (!string.IsNullOrWhiteSpace(options.ContentBrowserFolderPath)) yield return ("--content-folder", _automationContentFolderSelectionAttempted);
+        if (!string.IsNullOrWhiteSpace(options.ContentBrowserScrollTarget)) yield return ("--content-scroll", _automationContentScrollAttempted);
+        if (!string.IsNullOrWhiteSpace(options.DockResizeTarget)) yield return ("--dock-resize", _automationDockResizeCompleted);
+        if (!string.IsNullOrWhiteSpace(options.DockInputDragTarget)) yield return ("--dock-input-drag", _automationDockInputDragCompleted);
+        if (!string.IsNullOrWhiteSpace(options.CreateParticleAssetFolder)) yield return ("--create-particle-asset", _automationParticleCreateAttempted);
+        if (!string.IsNullOrWhiteSpace(options.DropParticleAssetPath)) yield return ("--drop-particle-asset", _automationParticleDropAttempted);
+        if (!string.IsNullOrWhiteSpace(options.SetParticlePropertyKey)) yield return ("--set-particle-property", _automationParticleEditAttempted);
+        if (options.ParticleUndoRedoSmoke) yield return ("--particle-undo-redo-smoke", _automationParticleUndoRedoAttempted);
+        if (options.DocumentUndoSmoke) yield return ("--document-undo-smoke", _automationDocumentUndoAttempted);
+        if (!string.IsNullOrWhiteSpace(options.SetMaterialPropertyKey)) yield return ("--set-material-property", _automationMaterialEditAttempted);
+        if (!string.IsNullOrWhiteSpace(options.SetTextureSamplerKey)) yield return ("--set-texture-sampler", _automationTextureEditAttempted);
+        if (!string.IsNullOrWhiteSpace(options.SetStaticModelMaterialMeshIndex)) yield return ("--set-static-model-material", _automationStaticModelEditAttempted);
+        if (!string.IsNullOrWhiteSpace(options.SetScreenPropertyNodeName)) yield return ("--set-screen-property", _automationScreenEditAttempted);
+        if (options.SaveProject) yield return ("--save-project", _automationSaveProjectLogged);
+        if (options.CutscenePreviewSound) yield return ("--cutscene-preview-sound", _automationCutsceneSoundDone);
+        if (options.AnimationClipBlend) yield return ("--animation-clip-blend", _automationAnimationClipBlendDone);
+        if (options.CutscenePreviewPlay) yield return ("--cutscene-preview-play", _automationCutscenePlayStarted);
+        if (IsAutomationCutsceneEditRequested()) yield return ("cutscene edit options", IsAutomationCutsceneEditCompleted() && IsAutomationCutsceneEditSettled());
+        if (IsAutomationCutscenePreviewTransportRequested()) yield return ("cutscene preview transport options", IsAutomationCutscenePreviewTransportCompleted());
+        if (options.PlaySmoke) yield return ("--play-smoke", _automationPlaySmokeCompleted);
+    }
+
+    /// <summary>
+    /// Names each step still not done when the run times out. Before the world is loaded no step was tried, so none is known
+    /// to be missing.
+    /// </summary>
+    private void ReportAutomationStepsNotDone()
+    {
+        if (!_automationWorldLoaded)
+        {
+            return;
+        }
+
+        foreach (var (option, done) in EnumerateAutomationSteps())
+        {
+            if (!done)
+            {
+                ReportAutomationFailure($"[Automation] Not done: {option} (timed out).");
+            }
+        }
+    }
+
+    /// <summary>
+    /// The play smoke runs alone: the selection, the panel and the logs filter are applied before Play, every other step is
+    /// refused by name. False when a step needs another frame.
+    /// </summary>
+    private bool TryApplyAutomationStepsBeforePlaySmoke(TimeSpan totalGameTime)
+    {
+        bool selectionRequested = !string.IsNullOrWhiteSpace(_automationOptions.EntityName)
+            || _automationOptions.HasEntityIndex
+            || !string.IsNullOrWhiteSpace(_automationOptions.ComponentName);
+        if (selectionRequested && !_automationSelectionApplied)
+        {
+            if (TryApplyAutomationSelection())
+            {
+                _automationSelectionApplied = true;
+            }
+            else
+            {
+                ReportAutomationFailure($"[Automation] Not done: the selection asked before the play smoke (entity='{_automationOptions.EntityName ?? "<first>"}' index={_automationOptions.EntityIndex}).");
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(_automationOptions.ActivatePanelId) && !_automationPanelActivationApplied)
+        {
+            if (!TryApplyAutomationDockPanelActivation(totalGameTime))
+            {
+                return false;
+            }
+
+            _automationPanelActivationApplied = true;
+        }
+
+        if (!string.IsNullOrWhiteSpace(_automationOptions.LogsFilter) && !_automationLogsFilterApplied)
+        {
+            ApplyAutomationLogsFilter(totalGameTime);
+            _automationLogsFilterApplied = true;
+        }
+
+        foreach (var (option, _) in EnumerateAutomationSteps())
+        {
+            if (option is not ("--entity" or "--entity-index" or "--component" or "--activate-panel" or "--logs-filter" or "--play-smoke"))
+            {
+                ReportAutomationFailure($"[Automation] '{option}' cannot be used with --play-smoke: the step is not done.");
+            }
+        }
+
+        return true;
+    }
+
     /// <summary>Ends an automation run with the exit code of its outcome (<see cref="EditorAutomationOutcome"/>).</summary>
     private void ExitAutomation()
     {
@@ -9616,6 +9723,7 @@ public partial class GameEditor : Game, IObservableUpdate
         _automationTimedOut = true;
         EditorDiagnosticsBuffer.Append(LogVerbosity.Error,
             $"[Automation] Timed out after {_automationOptions.AutomationTimeoutSeconds:0.#} s (world loaded: {_automationWorldLoaded}, asset opened: {_automationAssetOpened}).");
+        ReportAutomationStepsNotDone();
         CaptureAutomationDiagnostics();
         RestoreAutomationEditedFilesIfNeeded();
         DeleteAutomationCreatedParticleAssetIfNeeded();
@@ -9787,7 +9895,8 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private bool CanStartAutomationDockInputDrag()
     {
-        if (!_automationWorldLoaded || _dockHost?.Content == null || !_automationSelectionApplied)
+        if (_automationOptions.PlaySmoke
+            || !_automationWorldLoaded || _dockHost?.Content == null || !_automationSelectionApplied)
         {
             return false;
         }

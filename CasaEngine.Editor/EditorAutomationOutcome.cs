@@ -5,7 +5,8 @@ namespace CasaEngine.Editor;
 
 /// <summary>
 /// The process exit code of an editor automation run, so that a script can check its outcome without parsing the
-/// diagnostics: 0 when every requested step succeeded, 1 when one failed, 2 when the run timed out.
+/// diagnostics: 0 when every requested step succeeded, 1 when one failed or was not done, 2 when the run timed out without
+/// a known missing step.
 /// </summary>
 internal static class EditorAutomationOutcome
 {
@@ -16,11 +17,6 @@ internal static class EditorAutomationOutcome
     /// <param name="stepFailed">A requested step was not done (<c>GameEditor.ReportAutomationStep</c>).</param>
     public static int ComputeExitCode(bool stepFailed, IReadOnlyList<string> playSmokeResults, bool timedOut)
     {
-        if (timedOut)
-        {
-            return TimedOut;
-        }
-
         if (stepFailed)
         {
             return Failure;
@@ -34,6 +30,6 @@ internal static class EditorAutomationOutcome
             }
         }
 
-        return Success;
+        return timedOut ? TimedOut : Success;
     }
 }

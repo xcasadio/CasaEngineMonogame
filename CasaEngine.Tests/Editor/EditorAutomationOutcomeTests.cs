@@ -24,8 +24,14 @@ public class EditorAutomationOutcomeTests
     }
 
     [Fact]
-    public void ComputeExitCode_IsTwo_WhenTheRunTimedOut()
+    public void ComputeExitCode_IsTwo_WhenTheRunTimedOutWithoutAFailedStep()
     {
-        Assert.Equal(EditorAutomationOutcome.TimedOut, EditorAutomationOutcome.ComputeExitCode(stepFailed: true, Array.Empty<string>(), timedOut: true));
+        Assert.Equal(EditorAutomationOutcome.TimedOut, EditorAutomationOutcome.ComputeExitCode(stepFailed: false, Array.Empty<string>(), timedOut: true));
+    }
+
+    [Fact]
+    public void ComputeExitCode_IsOne_WhenTheRunTimedOutWithAStepNotDone()
+    {
+        Assert.Equal(EditorAutomationOutcome.Failure, EditorAutomationOutcome.ComputeExitCode(stepFailed: true, Array.Empty<string>(), timedOut: true));
     }
 }

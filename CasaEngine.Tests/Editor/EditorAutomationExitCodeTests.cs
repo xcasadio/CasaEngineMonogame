@@ -111,5 +111,60 @@ public sealed class EditorAutomationExitCodeTests : IDisposable
         Assert.Equal(EditorAutomationOutcome.Failure, ExitCode());
     }
 
+    [Theory]
+    [InlineData("--entity", "nope")]
+    [InlineData("--set-material-property", "alpha_cutoff=0.5")]
+    public void A_Timeout_With_A_Step_Not_Done_Exits_With_One_And_Names_It(string option, string value)
+    {
+        TimeOut(option, value);
+
+        Assert.Equal(EditorAutomationOutcome.Failure, ExitCode());
+        Assert.Contains(EditorDiagnosticsBuffer.GetEntriesSnapshot(), entry => entry.ToString()!.Contains($"Not done: {option}"));
+    }
+
+    [Fact]
+    public void A_Timeout_Without_A_Known_Missing_Step_Exits_With_Two()
+    {
+        TimeOut();
+
+        Assert.Equal(EditorAutomationOutcome.TimedOut, ExitCode());
+    }
+
+    [Theory]
+    [InlineData("--save-project", null)]
+    [InlineData("--open-asset", "a.material")]
+    [InlineData("--set-material-property", "alpha_cutoff=0.5")]
+    public void A_Step_The_Play_Smoke_Cannot_Run_Exits_With_One(string option, string? value)
+    {
+        string[] arguments = value == null ? ["--play-smoke", option] : ["--play-smoke", option, value];
+        _editor.Set("_automationOptions", EditorAutomationOptions.Parse(arguments));
+
+        _editor.Call("TryApplyAutomationStepsBeforePlaySmoke", TimeSpan.Zero);
+
+        Assert.Equal(EditorAutomationOutcome.Failure, ExitCode());
+        Assert.Contains(EditorDiagnosticsBuffer.GetEntriesSnapshot(), entry => entry.ToString()!.Contains($"'{option}' cannot be used with --play-smoke"));
+    }
+
+    [Fact]
+    public void A_Play_Smoke_Alone_Has_No_Failed_Step()
+    {
+        _editor.Set("_automationOptions", EditorAutomationOptions.Parse(["--play-smoke", "--screenshot-out", "shot.png"]));
+
+        _editor.Call("TryApplyAutomationStepsBeforePlaySmoke", TimeSpan.Zero);
+
+        Assert.Equal(EditorAutomationOutcome.Success, ExitCode());
+    }
+
+    private void TimeOut(params string[] options)
+    {
+        string[] arguments = [.. options, "--keep-open", "--diagnostics-out", Path.Combine(_folder.FullName, "diagnostics.txt")];
+        _editor.Set("_automationOptions", EditorAutomationOptions.Parse(arguments));
+        _editor.Set("_automationTimedOut", true);
+        _editor.Set("_automationWorldLoaded", true);
+
+        // What a timeout does before it writes the diagnostics, which need a window.
+        _editor.Call("ReportAutomationStepsNotDone");
+    }
+
     private int ExitCode() => (int)_editor.Call("ComputeAutomationExitCode")!;
 }
