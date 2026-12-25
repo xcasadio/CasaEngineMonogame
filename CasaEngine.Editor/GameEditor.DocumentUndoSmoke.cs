@@ -209,6 +209,14 @@ public partial class GameEditor
 
     private void RunDocumentUndoSmoke(DocumentUndoTarget target)
     {
+        // The smoke saves this document: the end-of-run restore gives the file back byte for byte.
+        if (target.Save != null)
+        {
+            string fullPath = ResolveAutomationAssetPath(_automationOptions.OpenAssetPath);
+            _automationEditedFileByteSnapshots.TryAdd(fullPath, File.ReadAllBytes(fullPath));
+            _automationEditedFilesRestored = false;
+        }
+
         _editorHistory.SetActiveContext(target.Context);
         string original = target.State();
 
