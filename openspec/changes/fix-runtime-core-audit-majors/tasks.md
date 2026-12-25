@@ -39,7 +39,7 @@ Les voies A à G sont parallélisables : aucun fichier commun, sauf `tasks.md`, 
 
 ## 5. Voie E : entrées
 
-- [ ] ⚠️ 5.1 S04-D3 et S04-D4, clavier et souris pris par l'interface (M). Test : `PlayerInputTests`, manette branchée et clavier pris : la touche ne déclenche rien, le bouton de la manette oui ; clic sur l'interface, avec puis sans manette : l'action liée à la souris ne part pas ; clic hors de l'interface : elle part ; affichage plein écran non cliquable : elle part ; prise terminée, touche ou bouton tenu : pas de nouvel appui ; joueur sans vue attribuée : inchangé ; une recherche par lecture. Docs : `docs/engine/player-input.md`, `docs/engine/input.md`, `docs/architecture/input.md`. Commit : `fix(input): ignore the captured keyboard and mouse in the actions of a player`
+- [x] ✅ 5.1 S04-D3 et S04-D4, clavier et souris pris par l'interface (M). Test : `PlayerInputTests`, manette branchée et clavier pris : la touche ne déclenche rien, le bouton de la manette oui ; clic sur l'interface, avec puis sans manette : l'action liée à la souris ne part pas ; clic hors de l'interface : elle part ; affichage plein écran non cliquable : elle part ; prise terminée, touche ou bouton tenu : pas de nouvel appui ; joueur sans vue attribuée : inchangé ; une recherche par lecture. Docs : `docs/engine/player-input.md`, `docs/engine/input.md`, `docs/architecture/input.md`. Commit : `fix(input): ignore the captured keyboard and mouse in the actions of a player`
 - [x] ✅ 5.2 S04-D5, fichier d'actions (S). Test : dans `Input`, touche inconnue et clé absente : le message nomme l'action, la clé et la valeur. Docs : `docs/engine/input.md`. Commit : `fix(input): name the action of a wrong binding`
 
 ## 6. Voie F : physique
@@ -57,8 +57,8 @@ Les voies A à G sont parallélisables : aucun fichier commun, sauf `tasks.md`, 
 
 ## Points ouverts
 
-- **5.1 bloquée (2026-12-25, à trancher par l'auteur)** : un affichage qui couvre l'écran sans bouton, par exemple un fond de texte en plein écran, est compté comme « pointeur sur l'interface » (`UIRoot.IsPointerOverUI` : `HoveredElement != null`), donc la souris liée aux actions ne partirait plus nulle part. Vérifié par une sonde sur un `MGDesktop` sans rendu : élément survolé `MGTextBlock` ; avec `IsHitTestVisible="False"` sur la fenêtre, aucun. Choix : (A) garder la règle prévue et documenter qu'un affichage non cliquable porte `IsHitTestVisible="False"` ; (B) ne compter que les éléments qui réagissent au clic (nouvelle règle dans le moteur, à concevoir) ; (C) n'appliquer le filtre qu'au clavier. `PlayerInput.IsMouseAvailable` suit déjà la règle A aujourd'hui.
+- 5.1, affichage plein écran non cliquable : **réponse A** (auteur, 2026-12-25) : tout élément sous la souris prend le clic ; un affichage décoratif porte `IsHitTestVisible="False"`, documenté dans `player-input.md` et `ui-screens.md`. Aucun jeu d'actions des démos et des samples ne lie la souris : aucun affichage à marquer.
 - Q1, clic pris par l'interface : **ignoré par les actions du jeu, comme le clavier** (auteur, 2026-12-25), dans 5.1.
 - Écartés S01-D6, S04-D2 et S02-D7 : confirmés par l'auteur le 2026-12-25.
-- Voie E : une branche du moteur non fusionnée change les mêmes fichiers (`design.md`, « Ordre avec les autres changements »). Regarder si elle est fusionnée avant de commencer 5.1.
+- Voie E : la branche `436f4d624`, non fusionnée au 2026-12-25, réécrit `PlayerInput.GetButtonState` (`ReadAction`) et change `InputMapping` : à la fusion, appliquer le filtre de 5.1 (`InputMapping.Read`) dans sa lecture, y compris pour les actions par joueur et les séquences.
 - Numéros des ADR de 1.1, 3.1 et 4.4 : à prendre au moment du commit, d'autres changements et une branche non fusionnée en réservent aussi.

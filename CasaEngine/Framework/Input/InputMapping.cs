@@ -33,6 +33,10 @@ public class InputMapping : ObjectBase
 
     public float Value { get; private set; }
 
+    // The devices that held the entry on the last update and on the one before: a player ignores the ones the UI has taken.
+    private InputSources _heldSources;
+    private InputSources _previousHeldSources;
+
     private readonly List<InputBinding> _additionalBindings = new();
 
     // Whether each additional binding was held on the last update, for the release threshold of a half axis (ADR-0338).
@@ -60,11 +64,23 @@ public class InputMapping : ObjectBase
     internal void Update(KeyboardManager keyboardManager, MouseManager mouseManager, GamePadManager gamePadManager)
     {
         PressedPreviousFrame = Pressed;
+        _previousHeldSources = _heldSources;
+        _heldSources = InputSources.None;
 
         if (ButtonBehavior == ButtonBehaviors.DigitalInput)
         {
-            Pressed = KeyButton.IsPressed(keyboardManager, mouseManager, gamePadManager.GetGamePad(GamePadNumber))
-                      || AlternativeKeyButton.IsPressed(keyboardManager, mouseManager, gamePadManager.GetGamePad(GamePadNumber));
+            var gamePad = gamePadManager.GetGamePad(GamePadNumber);
+            if (KeyButton.IsPressed(keyboardManager, mouseManager, gamePad))
+            {
+                _heldSources |= SourceOf(KeyButton);
+            }
+
+            if (AlternativeKeyButton.IsPressed(keyboardManager, mouseManager, gamePad))
+            {
+                _heldSources |= SourceOf(AlternativeKeyButton);
+            }
+
+            Pressed = _heldSources != InputSources.None;
         }
         else if (ButtonBehavior == ButtonBehaviors.AnalogInput)
         {
@@ -91,6 +107,10 @@ public class InputMapping : ObjectBase
 
             Value = valueRaw;
             Pressed = valueRaw >= DeadZone;
+            if (Pressed)
+            {
+                _heldSources |= AxisSource;
+            }
         }
 
         // Every binding is read, even once the entry is pressed: a half axis needs its own state for its release threshold.
@@ -109,10 +129,36 @@ public class InputMapping : ObjectBase
             bool isHeld = _additionalBindings[i].IsPressed(keyboardManager, mouseManager, gamePad, _isAdditionalBindingHeld[i]);
             _isAdditionalBindingHeld[i] = isHeld;
             isAnyHeld |= isHeld;
+            if (isHeld)
+            {
+                _heldSources |= _additionalBindings[i].IsHalfAxis ? InputSources.GamePad : SourceOf(_additionalBindings[i].KeyButton);
+            }
         }
 
         return isAnyHeld;
     }
+
+    /// <summary>The entry as read with only the <paramref name="allowed"/> devices.</summary>
+    internal void Read(InputSources allowed, out bool isPressed, out bool isJustPressed, out float value)
+    {
+        isPressed = (_heldSources & allowed) != InputSources.None;
+        // A device still held when it is allowed again was already held before: it is not a new press.
+        isJustPressed = isPressed && (_previousHeldSources & allowed) == InputSources.None;
+        value = ButtonBehavior == ButtonBehaviors.AnalogInput && (AxisSource & allowed) == InputSources.None ? 0f : Value;
+    }
+
+    private InputSources AxisSource => AnalogAxis is AnalogAxis.MouseX or AnalogAxis.MouseY or AnalogAxis.MouseWheel
+        ? InputSources.Mouse
+        : InputSources.GamePad;
+
+    private static InputSources SourceOf(KeyButton keyButton)
+        => keyButton.InputDevice switch
+        {
+            InputDevices.Keyboard or InputDevices.AnyKey => InputSources.Keyboard,
+            InputDevices.Mouse => InputSources.Mouse,
+            InputDevices.GamePad => InputSources.GamePad,
+            _ => InputSources.None,
+        };
 
     public override void Load(JObject element)
     {
