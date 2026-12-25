@@ -9,6 +9,7 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Scene.Entities;
 using Xunit;
 using Xunit.Abstractions;
+using CasaEngine.Remote;
 
 namespace CasaEngine.Tests.Editor.Remote;
 
@@ -74,7 +75,7 @@ public sealed class EditorRemoteEntityAssetCreateTests : IDisposable
 
     private RemoteResponse Call(string method, object parameters)
     {
-        var call = new EditorRemoteCall(new RemoteRequest
+        var call = new RemoteCall(new RemoteRequest
         {
             Id = 1,
             Method = method,
@@ -459,7 +460,7 @@ public sealed class EditorRemoteEntityAssetCreateTests : IDisposable
         Assert.Equal("entity_asset.create", names[0]);
         Assert.Equal(names.IndexOf("entity_asset.get") - 1, names.IndexOf("entity_asset.create"));
 
-        EditorRemoteCommand command = _control.Registry.Commands.Single(c => c.Name == "entity_asset.create");
+        RemoteCommand command = _control.Registry.Commands.Single(c => c.Name == "entity_asset.create");
         Assert.False(command.ReadOnly);
         Assert.False(command.Destructive);
         Assert.False(command.InputSchema.GetProperty("additionalProperties").GetBoolean());
@@ -593,7 +594,7 @@ public sealed class EditorRemoteEntityAssetCreateTests : IDisposable
         int writes = 0;
         int catalogSaves = 0;
 
-        var refusal = Assert.Throws<EditorRemoteRefusedException>(() => EditorRemoteEntityAssets.Create(
+        var refusal = Assert.Throws<RemoteRefusedException>(() => EditorRemoteEntityAssets.Create(
             file,
             (relative, entity) => writes++,
             () => catalogSaves++,

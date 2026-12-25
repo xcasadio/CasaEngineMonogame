@@ -7,6 +7,7 @@ using CasaEngine.EditorServices.ViewportHandles;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
+using CasaEngine.Remote;
 
 namespace CasaEngine.Editor.Remote;
 
@@ -33,9 +34,9 @@ internal static class EditorRemoteHandleCommands
 
     private const int MaxNameLength = 64;
 
-    public static void Register(EditorRemoteCommandRegistry registry, IEditorRemoteHost host, IEditorRemoteHandleHost handles)
+    public static void Register(RemoteCommandRegistry registry, IEditorRemoteHost host, IEditorRemoteHandleHost handles)
     {
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             ListMethod,
             "Lists the viewport handles of a component, such as the points of a curve, and its actions with their availability.",
             Schema(ComponentProperties, "\"entity_id\",\"component_id\""),
@@ -43,7 +44,7 @@ internal static class EditorRemoteHandleCommands
             destructive: false,
             call => List(call, host, handles)));
 
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             SelectMethod,
             "Selects a component and one of its handles. Without kind and index, no handle stays selected.",
             Schema(ComponentProperties + "," + HandleProperties, "\"entity_id\",\"component_id\""),
@@ -51,7 +52,7 @@ internal static class EditorRemoteHandleCommands
             destructive: false,
             call => Select(call, host, handles)));
 
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             BeginMethod,
             "Starts dragging a handle. Follow with viewport.handle_drag_move and viewport.handle_drag_end; the drag is cancelled after 30 seconds without a drag command, or by a press of the left button in the view.",
             Schema(ComponentProperties + "," + HandleProperties, "\"entity_id\",\"component_id\",\"kind\",\"index\""),
@@ -59,7 +60,7 @@ internal static class EditorRemoteHandleCommands
             destructive: false,
             call => Begin(call, host, handles)));
 
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             MoveMethod,
             "Moves the dragged handle to a world position, or by a total world delta counted from the start of the drag. Give one of the two.",
             Schema(
@@ -70,7 +71,7 @@ internal static class EditorRemoteHandleCommands
             destructive: false,
             call => Move(call, host, handles)));
 
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             EndMethod,
             "Ends the drag: commit true keeps it as one undoable entry, commit false puts the start back.",
             Schema("\"commit\":{\"type\":\"boolean\"}", "\"commit\""),
@@ -78,7 +79,7 @@ internal static class EditorRemoteHandleCommands
             destructive: false,
             call => End(call, host, handles)));
 
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             ActionMethod,
             "Runs an action listed by viewport.handles, such as 'insert_after' or 'delete', on a handle or on the selected one. Undoable.",
             Schema(ComponentProperties + ",\"action\":{\"type\":\"string\"}," + HandleProperties, "\"entity_id\",\"component_id\",\"action\""),
@@ -87,7 +88,7 @@ internal static class EditorRemoteHandleCommands
             call => RunAction(call, host, handles)));
     }
 
-    private static void List(EditorRemoteCall call, IEditorRemoteHost host, IEditorRemoteHandleHost handles)
+    private static void List(RemoteCall call, IEditorRemoteHost host, IEditorRemoteHandleHost handles)
     {
         RequireOnly(call, "entity_id", "component_id");
         EntityComponent component = RequireComponent(call, host);
@@ -114,7 +115,7 @@ internal static class EditorRemoteHandleCommands
         });
     }
 
-    private static void Select(EditorRemoteCall call, IEditorRemoteHost host, IEditorRemoteHandleHost handles)
+    private static void Select(RemoteCall call, IEditorRemoteHost host, IEditorRemoteHandleHost handles)
     {
         RequireEditable(host);
         RequireOnly(call, "entity_id", "component_id", "kind", "index");
@@ -128,7 +129,7 @@ internal static class EditorRemoteHandleCommands
         call.Succeed(new { selected = ToJson(handle) });
     }
 
-    private static void Begin(EditorRemoteCall call, IEditorRemoteHost host, IEditorRemoteHandleHost handles)
+    private static void Begin(RemoteCall call, IEditorRemoteHost host, IEditorRemoteHandleHost handles)
     {
         RequireEditable(host);
         RequireOnly(call, "entity_id", "component_id", "kind", "index");
@@ -142,13 +143,13 @@ internal static class EditorRemoteHandleCommands
         call.Succeed(new { start_position = ToJson(start) });
     }
 
-    private static void Move(EditorRemoteCall call, IEditorRemoteHost host, IEditorRemoteHandleHost handles)
+    private static void Move(RemoteCall call, IEditorRemoteHost host, IEditorRemoteHandleHost handles)
     {
         RequireEditable(host);
         RequireOnly(call, "position", "delta");
         if (call.HasArgument("position") == call.HasArgument("delta"))
         {
-            throw new EditorRemoteArgumentException("Give either 'position' or 'delta'.");
+            throw new RemoteArgumentException("Give either 'position' or 'delta'.");
         }
 
         bool isDelta = call.HasArgument("delta");
@@ -157,7 +158,7 @@ internal static class EditorRemoteHandleCommands
         Vector3 delta = isDelta ? value : value - handles.HandleDragStart;
         if (!IsFinite(delta))
         {
-            throw new EditorRemoteArgumentException("The position is too far from the start of the drag.");
+            throw new RemoteArgumentException("The position is too far from the start of the drag.");
         }
 
         if (!handles.TryMoveHandleDrag(delta, out Vector3 reached, out string error))
@@ -168,7 +169,7 @@ internal static class EditorRemoteHandleCommands
         call.Succeed(new { world_position = ToJson(reached) });
     }
 
-    private static void End(EditorRemoteCall call, IEditorRemoteHost host, IEditorRemoteHandleHost handles)
+    private static void End(RemoteCall call, IEditorRemoteHost host, IEditorRemoteHandleHost handles)
     {
         RequireEditable(host);
         RequireOnly(call, "commit");
@@ -184,7 +185,7 @@ internal static class EditorRemoteHandleCommands
         call.Succeed(new { changed, description = EditorRemoteWorldModel.Truncate(description) });
     }
 
-    private static void RunAction(EditorRemoteCall call, IEditorRemoteHost host, IEditorRemoteHandleHost handles)
+    private static void RunAction(RemoteCall call, IEditorRemoteHost host, IEditorRemoteHandleHost handles)
     {
         RequireEditable(host);
         RequireOnly(call, "entity_id", "component_id", "action", "kind", "index");
@@ -227,7 +228,7 @@ internal static class EditorRemoteHandleCommands
     }
 
     // A misspelt argument would otherwise be ignored, and 'delta' or 'kind' would silently take another meaning.
-    private static void RequireOnly(EditorRemoteCall call, params string[] names)
+    private static void RequireOnly(RemoteCall call, params string[] names)
     {
         if (call.Request.Params is not { ValueKind: JsonValueKind.Object } parameters)
         {
@@ -238,12 +239,12 @@ internal static class EditorRemoteHandleCommands
         {
             if (Array.IndexOf(names, property.Name) < 0)
             {
-                throw new EditorRemoteArgumentException($"Unknown argument '{EditorRemoteWorldModel.Truncate(property.Name)}'.");
+                throw new RemoteArgumentException($"Unknown argument '{EditorRemoteWorldModel.Truncate(property.Name)}'.");
             }
         }
     }
 
-    private static EntityComponent RequireComponent(EditorRemoteCall call, IEditorRemoteHost host)
+    private static EntityComponent RequireComponent(RemoteCall call, IEditorRemoteHost host)
     {
         Guid entityId = call.GetGuid("entity_id");
         Guid componentId = call.GetGuid("component_id");
@@ -252,18 +253,18 @@ internal static class EditorRemoteHandleCommands
             ?? throw Refused(RemoteErrorReasons.NotFound, $"No component {componentId} on entity {entityId}.");
     }
 
-    private static ViewportHandleId? ReadOptionalHandle(EditorRemoteCall call)
+    private static ViewportHandleId? ReadOptionalHandle(RemoteCall call)
         => call.HasArgument("kind") || call.HasArgument("index") ? ReadHandle(call) : null;
 
-    private static ViewportHandleId ReadHandle(EditorRemoteCall call)
+    private static ViewportHandleId ReadHandle(RemoteCall call)
         => new(call.GetString("kind", MaxNameLength), (int)call.GetLong("index", 0, int.MaxValue));
 
-    private static Vector3 ReadVector(EditorRemoteCall call, string name)
+    private static Vector3 ReadVector(RemoteCall call, string name)
     {
         JsonElement value = call.GetArgument(name);
         if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() != 3)
         {
-            throw new EditorRemoteArgumentException($"Argument '{name}' must be [x, y, z].");
+            throw new RemoteArgumentException($"Argument '{name}' must be [x, y, z].");
         }
 
         return new Vector3(ReadFloat(value[0], name), ReadFloat(value[1], name), ReadFloat(value[2], name));
@@ -274,7 +275,7 @@ internal static class EditorRemoteHandleCommands
         // A number too large for a float is read as infinity.
         if (value.ValueKind != JsonValueKind.Number || !value.TryGetSingle(out float number) || !float.IsFinite(number))
         {
-            throw new EditorRemoteArgumentException($"Argument '{name}' must hold three finite numbers.");
+            throw new RemoteArgumentException($"Argument '{name}' must hold three finite numbers.");
         }
 
         return number;
@@ -286,5 +287,5 @@ internal static class EditorRemoteHandleCommands
 
     private static object? ToJson(ViewportHandleId? handle) => handle is { } id ? new { kind = id.Kind, index = id.Index } : null;
 
-    private static EditorRemoteRefusedException Refused(string reason, string message) => new(reason, message);
+    private static RemoteRefusedException Refused(string reason, string message) => new(reason, message);
 }

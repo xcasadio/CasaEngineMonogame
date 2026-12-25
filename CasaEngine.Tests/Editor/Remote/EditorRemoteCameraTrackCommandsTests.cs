@@ -5,6 +5,7 @@ using CasaEngine.EditorServices.Cameras;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Scene.Cameras;
 using Xunit;
+using CasaEngine.Remote;
 
 namespace CasaEngine.Tests.Editor.Remote;
 
@@ -66,7 +67,7 @@ public sealed class EditorRemoteCameraTrackCommandsTests : IDisposable
 
     private RemoteResponse Call(object parameters = null)
     {
-        var call = new EditorRemoteCall(new RemoteRequest
+        var call = new RemoteCall(new RemoteRequest
         {
             Id = 1,
             Method = "camera_track.upgrade",

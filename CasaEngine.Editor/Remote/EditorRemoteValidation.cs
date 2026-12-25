@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using CasaEngine.Framework.Configuration;
 using Microsoft.Xna.Framework;
+using CasaEngine.Remote;
 
 namespace CasaEngine.Editor.Remote;
 
@@ -96,12 +97,12 @@ internal static partial class EditorRemoteValidation
     /// (ADR-0093, A3), naming it: a name ending with a dot or a white space when its last character says so, a link
     /// otherwise.
     /// </summary>
-    public static EditorRemoteArgumentException LinkRefusal(string path, string linkPath)
+    public static RemoteArgumentException LinkRefusal(string path, string linkPath)
     {
         string ending = DescribeNameEnding(linkPath);
         return ending != null
-            ? new EditorRemoteArgumentException($"'{path}' goes through '{linkPath}', a name that ends with {ending}: Windows would read another entry than the one the path reaches, so such a name is refused (ADR-0093, A3).")
-            : new EditorRemoteArgumentException($"'{path}' crosses '{linkPath}', a link (or an entry that cannot be read) inside the project: paths under a link are refused (ADR-0093, A3).");
+            ? new RemoteArgumentException($"'{path}' goes through '{linkPath}', a name that ends with {ending}: Windows would read another entry than the one the path reaches, so such a name is refused (ADR-0093, A3).")
+            : new RemoteArgumentException($"'{path}' crosses '{linkPath}', a link (or an entry that cannot be read) inside the project: paths under a link are refused (ADR-0093, A3).");
     }
 
     /// <summary>
@@ -293,7 +294,7 @@ internal static partial class EditorRemoteValidation
     {
         if (string.IsNullOrWhiteSpace(name) || name.Length > MaxEntityNameLength)
         {
-            throw new EditorRemoteArgumentException($"An entity name must be 1 to {MaxEntityNameLength} characters.");
+            throw new RemoteArgumentException($"An entity name must be 1 to {MaxEntityNameLength} characters.");
         }
 
         return name;
@@ -427,6 +428,6 @@ internal static partial class EditorRemoteValidation
             : throw Invalid(propertyName, "integers from 0 to 255");
     }
 
-    private static EditorRemoteArgumentException Invalid(string propertyName, string expected)
+    private static RemoteArgumentException Invalid(string propertyName, string expected)
         => new($"Property '{propertyName}' expects {expected}.");
 }

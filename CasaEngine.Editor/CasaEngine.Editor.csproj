@@ -29,6 +29,7 @@
     <ProjectReference Include="..\NvgSharp\src\XNA\NvgSharp.MonoGame.csproj" />
     <ProjectReference Include="..\NvgSharp\src\NvgSharp.Text\NvgSharp.Text.MonoGame.csproj" />
     <ProjectReference Include="..\Tools\CasaEngine.Editor.Remote.Protocol\CasaEngine.Editor.Remote.Protocol.csproj" />
+    <ProjectReference Include="..\CasaEngine.Remote\CasaEngine.Remote.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Update="Content\UI\**\*.xaml">

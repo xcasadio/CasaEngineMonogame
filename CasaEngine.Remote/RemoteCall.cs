@@ -4,18 +4,18 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using CasaEngine.Editor.Remote.Protocol;
 
-namespace CasaEngine.Editor.Remote;
+namespace CasaEngine.Remote;
 
 /// <summary>
-/// One request of a remote client, executed on the game thread by <see cref="EditorRemoteDispatcher"/> (ADR-0092).
+/// One request of a remote client, executed on the game thread by <see cref="RemoteDispatcher"/> (ADR-0092).
 /// The handler answers with <see cref="Succeed{T}"/> or <see cref="Fail"/>, or defers the answer with
 /// <see cref="Defer"/>; the pipe thread waits on <see cref="Completion"/>.
 /// </summary>
-internal sealed class EditorRemoteCall
+internal sealed class RemoteCall
 {
     private readonly TaskCompletionSource<RemoteResponse> _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public EditorRemoteCall(RemoteRequest request)
+    public RemoteCall(RemoteRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
         Request = request;
@@ -31,7 +31,7 @@ internal sealed class EditorRemoteCall
 
     public bool IsCompleted => _completion.Task.IsCompleted;
 
-    internal Func<EditorRemoteCall, bool> DeferredPoll { get; private set; }
+    internal Func<RemoteCall, bool> DeferredPoll { get; private set; }
 
     internal double DeferredTimeoutSeconds { get; private set; }
 
@@ -55,7 +55,7 @@ internal sealed class EditorRemoteCall
     /// has completed the call. After <paramref name="timeoutSeconds"/> the call fails with
     /// <see cref="RemoteErrorReasons.Timeout"/>.
     /// </summary>
-    public void Defer(Func<EditorRemoteCall, bool> poll, double timeoutSeconds)
+    public void Defer(Func<RemoteCall, bool> poll, double timeoutSeconds)
     {
         ArgumentNullException.ThrowIfNull(poll);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(timeoutSeconds);
@@ -75,7 +75,7 @@ internal sealed class EditorRemoteCall
             return value;
         }
 
-        throw new EditorRemoteArgumentException($"Argument '{name}' is missing.");
+        throw new RemoteArgumentException($"Argument '{name}' is missing.");
     }
 
     public string GetString(string name, int maxLength = 1024)
@@ -83,13 +83,13 @@ internal sealed class EditorRemoteCall
         JsonElement value = GetArgument(name);
         if (value.ValueKind != JsonValueKind.String)
         {
-            throw new EditorRemoteArgumentException($"Argument '{name}' must be a string.");
+            throw new RemoteArgumentException($"Argument '{name}' must be a string.");
         }
 
         string text = value.GetString();
         if (text.Length > maxLength)
         {
-            throw new EditorRemoteArgumentException(string.Create(CultureInfo.InvariantCulture, $"Argument '{name}' is longer than {maxLength} characters."));
+            throw new RemoteArgumentException(string.Create(CultureInfo.InvariantCulture, $"Argument '{name}' is longer than {maxLength} characters."));
         }
 
         return text;
@@ -102,7 +102,7 @@ internal sealed class EditorRemoteCall
         string text = GetString(name, 64);
         if (!Guid.TryParse(text, out Guid id))
         {
-            throw new EditorRemoteArgumentException($"Argument '{name}' is not a GUID: '{text}'.");
+            throw new RemoteArgumentException($"Argument '{name}' is not a GUID: '{text}'.");
         }
 
         return id;
@@ -122,7 +122,7 @@ internal sealed class EditorRemoteCall
         {
             JsonValueKind.True => true,
             JsonValueKind.False => false,
-            _ => throw new EditorRemoteArgumentException($"Argument '{name}' must be true or false."),
+            _ => throw new RemoteArgumentException($"Argument '{name}' must be true or false."),
         };
     }
 
@@ -131,7 +131,7 @@ internal sealed class EditorRemoteCall
         JsonElement value = GetArgument(name);
         if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt64(out long number) || number < min || number > max)
         {
-            throw new EditorRemoteArgumentException(string.Create(CultureInfo.InvariantCulture, $"Argument '{name}' must be an integer from {min} to {max}."));
+            throw new RemoteArgumentException(string.Create(CultureInfo.InvariantCulture, $"Argument '{name}' must be an integer from {min} to {max}."));
         }
 
         return number;
@@ -147,7 +147,7 @@ internal sealed class EditorRemoteCall
         JsonElement value = GetArgument(name);
         if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out int number) || number < min || number > max)
         {
-            throw new EditorRemoteArgumentException(string.Create(CultureInfo.InvariantCulture, $"Argument '{name}' must be an integer from {min} to {max}."));
+            throw new RemoteArgumentException(string.Create(CultureInfo.InvariantCulture, $"Argument '{name}' must be an integer from {min} to {max}."));
         }
 
         return number;
@@ -155,18 +155,18 @@ internal sealed class EditorRemoteCall
 }
 
 /// <summary>A missing or malformed argument; answered as <see cref="RemoteErrorCodes.InvalidParams"/>.</summary>
-internal sealed class EditorRemoteArgumentException : Exception
+internal sealed class RemoteArgumentException : Exception
 {
-    public EditorRemoteArgumentException(string message)
+    public RemoteArgumentException(string message)
         : base(message)
     {
     }
 }
 
 /// <summary>A command the editor refuses in its current state; answered with a <see cref="RemoteErrorReasons"/> reason.</summary>
-internal sealed class EditorRemoteRefusedException : Exception
+internal sealed class RemoteRefusedException : Exception
 {
-    public EditorRemoteRefusedException(string reason, string message)
+    public RemoteRefusedException(string reason, string message)
         : base(message)
     {
         Reason = reason;

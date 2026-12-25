@@ -11,12 +11,12 @@ using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Remote.Protocol;
 using Microsoft.Win32.SafeHandles;
 
-namespace CasaEngine.Editor.Remote;
+namespace CasaEngine.Remote;
 
 /// <summary>
 /// The editor end of the pipe (ADR-0092 P1 and P10, ADR-0093 P1). Up to <see cref="MaxClients"/> pipe instances each
 /// serve one client at a time: an instance reads bounded lines, hands each request to the
-/// <see cref="EditorRemoteDispatcher"/> and writes the answer itself, so the game thread never waits on the pipe, and a
+/// <see cref="RemoteDispatcher"/> and writes the answer itself, so the game thread never waits on the pipe, and a
 /// slow or stuck client never hides the editor from the others.
 /// <para/>
 /// Every instance is created by <see cref="CreatePipe"/> with the same ACL (current user, network logons denied) and
@@ -24,19 +24,19 @@ namespace CasaEngine.Editor.Remote;
 /// name fails) and the others while it exists; instances are reused through <c>Disconnect</c>, never recreated, so the
 /// name is never free while the server runs (security review S2-7).
 /// </summary>
-internal sealed class EditorRemoteServer : IDisposable
+internal sealed class RemoteServer : IDisposable
 {
     /// <summary>Clients served at the same time.</summary>
     public const int MaxClients = 4;
 
-    private readonly EditorRemoteDispatcher _dispatcher;
+    private readonly RemoteDispatcher _dispatcher;
     private readonly TimeSpan _idleTimeout;
     private readonly TimeSpan _answerTimeout;
     private readonly CancellationTokenSource _stop = new();
     private readonly List<NamedPipeServerStream> _instances = new();
     private readonly List<Task> _loops = new();
 
-    public EditorRemoteServer(EditorRemoteDispatcher dispatcher, string pipeName, TimeSpan idleTimeout, TimeSpan answerTimeout)
+    public RemoteServer(RemoteDispatcher dispatcher, string pipeName, TimeSpan idleTimeout, TimeSpan answerTimeout)
     {
         ArgumentNullException.ThrowIfNull(dispatcher);
         if (!RemoteDiscovery.IsValidPipeName(pipeName))
@@ -294,7 +294,7 @@ internal sealed class EditorRemoteServer : IDisposable
 
     private async Task<RemoteResponse> RunAsync(RemoteRequest request, CancellationToken stop)
     {
-        var call = new EditorRemoteCall(request);
+        var call = new RemoteCall(request);
         _dispatcher.Enqueue(call);
 
         Task finished = await Task.WhenAny(call.Completion, Task.Delay(_answerTimeout, stop)).ConfigureAwait(false);

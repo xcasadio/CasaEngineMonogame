@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using CasaEngine.Editor.Remote.Protocol;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Remote;
 
 namespace CasaEngine.Editor.Remote;
 
@@ -40,7 +41,7 @@ internal static class EditorRemoteAssets
     {
         if (string.IsNullOrWhiteSpace(projectDirectory))
         {
-            throw new EditorRemoteRefusedException(RemoteErrorReasons.NotFound, "No project is open.");
+            throw new RemoteRefusedException(RemoteErrorReasons.NotFound, "No project is open.");
         }
 
         AssetInfo info;
@@ -55,7 +56,7 @@ internal static class EditorRemoteAssets
             {
                 throw referenceLinkPath != null
                     ? EditorRemoteValidation.LinkRefusal(reference, referenceLinkPath)
-                    : new EditorRemoteArgumentException($"'{reference}' is not a file inside the project.");
+                    : new RemoteArgumentException($"'{reference}' is not a file inside the project.");
             }
 
             info = AssetCatalog.GetByFileName(relative) ?? AssetCatalog.GetByFileName(relative.Replace('/', '\\'));
@@ -63,7 +64,7 @@ internal static class EditorRemoteAssets
 
         if (info == null)
         {
-            throw new EditorRemoteRefusedException(RemoteErrorReasons.NotFound, $"'{reference}' is not in the asset catalog.");
+            throw new RemoteRefusedException(RemoteErrorReasons.NotFound, $"'{reference}' is not in the asset catalog.");
         }
 
         // The catalog is project data: its file name is checked like an argument (S2-6).
@@ -73,25 +74,25 @@ internal static class EditorRemoteAssets
         {
             throw catalogLinkPath != null
                 ? EditorRemoteValidation.LinkRefusal(info.FileName, catalogLinkPath)
-                : new EditorRemoteArgumentException($"The catalog entry of '{reference}' points outside the project.");
+                : new RemoteArgumentException($"The catalog entry of '{reference}' points outside the project.");
         }
 
         string type = AssetInfo.InferAssetType(info.FileName);
         if (!string.Equals(type, info.AssetType, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(info.AssetType))
         {
-            throw new EditorRemoteArgumentException($"The catalog entry of '{reference}' has type '{info.AssetType}' but file '{info.FileName}'.");
+            throw new RemoteArgumentException($"The catalog entry of '{reference}' has type '{info.AssetType}' but file '{info.FileName}'.");
         }
 
         if (expectedType != null ? type != expectedType : !EditorRemoteAssetTypes.IsOpenable(type))
         {
-            throw new EditorRemoteArgumentException(expectedType != null
+            throw new RemoteArgumentException(expectedType != null
                 ? $"'{reference}' is a '{type}' asset, not a '{expectedType}'."
                 : $"'{reference}' is a '{type}' asset: only material, particle, uiscreen, sound and entity assets open here (worlds use world.open).");
         }
 
         if (!File.Exists(fullPath))
         {
-            throw new EditorRemoteRefusedException(RemoteErrorReasons.NotFound, $"The file of '{reference}' is missing: '{info.FileName}'.");
+            throw new RemoteRefusedException(RemoteErrorReasons.NotFound, $"The file of '{reference}' is missing: '{info.FileName}'.");
         }
 
         return new RemoteAssetReference(info, fullPath, type);

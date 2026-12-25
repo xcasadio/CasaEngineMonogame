@@ -7,6 +7,7 @@ using CasaEngine.EditorServices.History;
 using CasaEngine.Framework.Scene.World;
 using CasaEngine.Tests.Editor.Remote;
 using Xunit;
+using CasaEngine.Remote;
 
 namespace CasaEngine.Tests.Editor.ViewportHandles;
 
@@ -199,7 +200,7 @@ public sealed class InteractiveEditTests
             stack.Undo();
             history.BeginInteractiveEdit(new Edit(_log));
 
-            var call = new EditorRemoteCall(new RemoteRequest { Id = 1, Method = method });
+            var call = new RemoteCall(new RemoteRequest { Id = 1, Method = method });
             control.Dispatcher.Enqueue(call);
             control.Pump();
 

@@ -3,32 +3,35 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using CasaEngine.Core.Logging;
-using CasaEngine.Editor.History;
 using CasaEngine.Editor.Remote.Protocol;
 
-namespace CasaEngine.Editor.Remote;
+namespace CasaEngine.Remote;
 
 /// <summary>
 /// Runs remote calls on the game thread (ADR-0092, plan P10). The pipe thread enqueues; <see cref="Pump"/>, called
 /// once per editor frame, executes at most <see cref="MaxCallsPerPump"/> new calls and polls the deferred ones. No
 /// exception of a command leaves <see cref="Pump"/>, and an idle pump allocates nothing.
 /// </summary>
-internal sealed class EditorRemoteDispatcher
+internal sealed class RemoteDispatcher
 {
     public const int MaxCallsPerPump = 4;
 
-    private readonly EditorRemoteCommandRegistry _registry;
-    private readonly ConcurrentQueue<EditorRemoteCall> _incoming = new();
-    private readonly List<EditorRemoteCall> _deferred = new();
+    private readonly RemoteCommandRegistry _registry;
+    private readonly ConcurrentQueue<RemoteCall> _incoming = new();
+    private readonly List<RemoteCall> _deferred = new();
     private readonly Func<double> _clockSeconds;
     private readonly Action<string> _warn;
 
-    public EditorRemoteDispatcher(EditorRemoteCommandRegistry registry, Func<double> clockSeconds = null, Action<string> warn = null)
+    private readonly IRemoteCommandGuard _guard;
+
+    public RemoteDispatcher(
+        RemoteCommandRegistry registry, Func<double> clockSeconds = null, Action<string> warn = null, IRemoteCommandGuard guard = null)
     {
         ArgumentNullException.ThrowIfNull(registry);
         _registry = registry;
         _clockSeconds = clockSeconds ?? StopwatchSeconds;
         _warn = warn ?? Logs.WriteWarning;
+        _guard = guard;
     }
 
     private readonly ConcurrentQueue<(LogVerbosity Verbosity, string Message)> _pendingLogs = new();
@@ -45,7 +48,7 @@ internal sealed class EditorRemoteDispatcher
     }
 
     /// <summary>Thread-safe: called by the pipe thread.</summary>
-    public void Enqueue(EditorRemoteCall call)
+    public void Enqueue(RemoteCall call)
     {
         ArgumentNullException.ThrowIfNull(call);
         _incoming.Enqueue(call);
@@ -71,7 +74,7 @@ internal sealed class EditorRemoteDispatcher
             }
         }
 
-        for (int i = 0; i < MaxCallsPerPump && _incoming.TryDequeue(out EditorRemoteCall call); i++)
+        for (int i = 0; i < MaxCallsPerPump && _incoming.TryDequeue(out RemoteCall call); i++)
         {
             Execute(call);
         }
@@ -84,7 +87,7 @@ internal sealed class EditorRemoteDispatcher
         double now = _clockSeconds();
         for (int i = _deferred.Count - 1; i >= 0; i--)
         {
-            EditorRemoteCall call = _deferred[i];
+            RemoteCall call = _deferred[i];
             if (!call.IsCompleted)
             {
                 Poll(call, now);
@@ -101,7 +104,7 @@ internal sealed class EditorRemoteDispatcher
     /// Game thread: runs one call at once, for the in-process executor of the automation options (ADR-0093 P9). A
     /// deferred call joins the deferred list like any other.
     /// </summary>
-    public void ExecuteNow(EditorRemoteCall call)
+    public void ExecuteNow(RemoteCall call)
     {
         ArgumentNullException.ThrowIfNull(call);
         Execute(call);
@@ -110,7 +113,7 @@ internal sealed class EditorRemoteDispatcher
     /// <summary>Fails every call still waiting, for instance when the server stops.</summary>
     public void CancelAll(string message)
     {
-        while (_incoming.TryDequeue(out EditorRemoteCall call))
+        while (_incoming.TryDequeue(out RemoteCall call))
         {
             call.Fail(RemoteError.Refused(RemoteErrorReasons.Failed, message));
         }
@@ -123,7 +126,7 @@ internal sealed class EditorRemoteDispatcher
         _deferred.Clear();
     }
 
-    private void Execute(EditorRemoteCall call)
+    private void Execute(RemoteCall call)
     {
         if (call.IsCompleted)
         {
@@ -131,17 +134,14 @@ internal sealed class EditorRemoteDispatcher
             return;
         }
 
-        if (!_registry.TryGet(call.Method, out EditorRemoteCommand command))
+        if (!_registry.TryGet(call.Method, out RemoteCommand command))
         {
             call.Fail(new RemoteError { Code = RemoteErrorCodes.MethodNotFound, Message = $"Unknown command '{call.Method}'. Call '{RemoteProtocol.ListCommandsMethod}' for the list." });
             return;
         }
 
-        // Before the command reads anything: it must not see the provisional pose of a drag (ADR-0441). Undo and redo apply
-        // the rule of the history themselves: they cancel the edit and do nothing else.
-        IEditorPointerGesture gesture = !command.ReadOnly && command.Name is not ("history.undo" or "history.redo")
-            ? EditorHistoryService.Current.SuspendPointerGesture()
-            : null;
+        // Before the command reads anything (ADR-0441).
+        object state = _guard?.Before(command);
 
         try
         {
@@ -152,8 +152,7 @@ internal sealed class EditorRemoteDispatcher
             FailWith(call, ex);
         }
 
-        // A refused command changed nothing: the drag goes on.
-        EditorHistoryService.Current.SettlePointerGesture(gesture, resume: call.IsCompleted && call.Completion.Result.Error != null);
+        _guard?.After(state, call.IsCompleted && call.Completion.Result.Error != null);
 
         if (call.IsCompleted)
         {
@@ -170,7 +169,7 @@ internal sealed class EditorRemoteDispatcher
         call.Fail(new RemoteError { Code = RemoteErrorCodes.InternalError, Message = $"'{call.Method}' returned without an answer." });
     }
 
-    private void Poll(EditorRemoteCall call, double now)
+    private void Poll(RemoteCall call, double now)
     {
         try
         {
@@ -185,14 +184,14 @@ internal sealed class EditorRemoteDispatcher
         }
     }
 
-    private void FailWith(EditorRemoteCall call, Exception exception)
+    private void FailWith(RemoteCall call, Exception exception)
     {
         switch (exception)
         {
-            case EditorRemoteArgumentException argument:
+            case RemoteArgumentException argument:
                 call.Fail(new RemoteError { Code = RemoteErrorCodes.InvalidParams, Message = argument.Message, Data = new RemoteErrorData { Reason = RemoteErrorReasons.InvalidArgument } });
                 break;
-            case EditorRemoteRefusedException refused:
+            case RemoteRefusedException refused:
                 call.Fail(RemoteError.Refused(refused.Reason, refused.Message));
                 break;
             default:

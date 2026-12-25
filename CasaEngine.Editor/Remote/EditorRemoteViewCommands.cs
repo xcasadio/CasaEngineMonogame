@@ -5,6 +5,7 @@ using System.Text.Json;
 using CasaEngine.Editor.Remote.Protocol;
 using CasaEngine.EditorServices.PlayMode;
 using CasaEngine.Framework.Application;
+using CasaEngine.Remote;
 
 namespace CasaEngine.Editor.Remote;
 
@@ -27,9 +28,9 @@ internal static class EditorRemoteViewCommands
     public const string ViewportCapture = "viewport";
     public const double CaptureTimeoutSeconds = 30;
 
-    public static void Register(EditorRemoteCommandRegistry registry, IEditorRemoteHost host, Func<string> newCapturePath)
+    public static void Register(RemoteCommandRegistry registry, IEditorRemoteHost host, Func<string> newCapturePath)
     {
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             "capture.window",
             "Captures the whole editor window to a PNG file after the next frame. Returns its path and size. The image leaves the machine with the model's requests.",
             null,
@@ -37,7 +38,7 @@ internal static class EditorRemoteViewCommands
             destructive: false,
             call => Capture(call, host, WindowCapture, newCapturePath())));
 
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             "capture.viewport",
             "Captures the world viewport (the 3D or 2D view, without the panels) to a PNG file after the next frame. Returns its path and size.",
             null,
@@ -45,7 +46,7 @@ internal static class EditorRemoteViewCommands
             destructive: false,
             call => Capture(call, host, ViewportCapture, newCapturePath())));
 
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             "play.status",
             "Play mode state: editing, starting, playing, paused or stopping. During a session, also its mode (open_world or full_game) and the name of the world the game shows.",
             null,
@@ -53,7 +54,7 @@ internal static class EditorRemoteViewCommands
             destructive: false,
             call => call.Succeed(DescribePlay(host))));
 
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             "play.start",
             "Builds the gameplay scripts if needed and starts play mode: runs the project's code. mode: open_world (default, the edited world) or full_game (from the first world of the game); arguments: the launch arguments of the game. The choice of the author in the toolbar is not used. During a session, changes nothing. Fails, with the reason in logs.read, when it does not start.",
             PlayStartSchema,
@@ -67,14 +68,14 @@ internal static class EditorRemoteViewCommands
                     host.StartPlay(options);
                     if (!host.IsPlaySessionActive)
                     {
-                        throw new EditorRemoteRefusedException(RemoteErrorReasons.Failed, "Play mode did not start: see logs.read for the reason.");
+                        throw new RemoteRefusedException(RemoteErrorReasons.Failed, "Play mode did not start: see logs.read for the reason.");
                     }
                 }
 
                 call.Succeed(DescribePlay(host));
             }));
 
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             "play.stop",
             "Stops play mode and returns to the edited world.",
             null,
@@ -102,12 +103,12 @@ internal static class EditorRemoteViewCommands
             ? new { state = host.PlayState, mode = EditorPlayOptionsStore.GetModeName(mode), world = host.CurrentWorldName }
             : new { state = host.PlayState };
 
-    private static EditorPlayOptions ReadPlayOptions(EditorRemoteCall call)
+    private static EditorPlayOptions ReadPlayOptions(RemoteCall call)
     {
         GameStartMode mode = GameStartMode.OpenWorld;
         if (call.GetOptionalString("mode", 32) is { } name && !EditorPlayOptionsStore.TryParseMode(name, out mode))
         {
-            throw new EditorRemoteArgumentException($"Argument 'mode' must be 'open_world' or 'full_game', not '{name}'.");
+            throw new RemoteArgumentException($"Argument 'mode' must be 'open_world' or 'full_game', not '{name}'.");
         }
 
         var arguments = new List<string>();
@@ -116,14 +117,14 @@ internal static class EditorRemoteViewCommands
             JsonElement values = call.GetArgument("arguments");
             if (values.ValueKind != JsonValueKind.Array || values.GetArrayLength() > MaxPlayArguments)
             {
-                throw new EditorRemoteArgumentException($"Argument 'arguments' must be an array of at most {MaxPlayArguments} strings.");
+                throw new RemoteArgumentException($"Argument 'arguments' must be an array of at most {MaxPlayArguments} strings.");
             }
 
             foreach (JsonElement value in values.EnumerateArray())
             {
                 if (value.ValueKind != JsonValueKind.String)
                 {
-                    throw new EditorRemoteArgumentException("Argument 'arguments' must hold strings only.");
+                    throw new RemoteArgumentException("Argument 'arguments' must hold strings only.");
                 }
 
                 arguments.Add(value.GetString());
@@ -133,12 +134,12 @@ internal static class EditorRemoteViewCommands
         return new EditorPlayOptions { Mode = mode, LaunchArguments = arguments };
     }
 
-    private static void Capture(EditorRemoteCall call, IEditorRemoteHost host, string kind, string path)
+    private static void Capture(RemoteCall call, IEditorRemoteHost host, string kind, string path)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         if (!host.RequestCapture(kind, path, out string error))
         {
-            throw new EditorRemoteRefusedException(RemoteErrorReasons.Failed, error ?? "The capture could not be requested.");
+            throw new RemoteRefusedException(RemoteErrorReasons.Failed, error ?? "The capture could not be requested.");
         }
 
         call.Defer(

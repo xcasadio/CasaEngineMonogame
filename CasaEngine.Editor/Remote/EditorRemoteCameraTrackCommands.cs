@@ -4,6 +4,7 @@ using System.IO;
 using CasaEngine.Editor.Remote.Protocol;
 using CasaEngine.EditorServices.Cameras;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Remote;
 
 namespace CasaEngine.Editor.Remote;
 
@@ -16,9 +17,9 @@ internal static class EditorRemoteCameraTrackCommands
     /// <summary>The asset type of a <c>.cameratrack</c> file, as <see cref="AssetInfo.InferAssetType"/> gives it.</summary>
     public const string CameraTrackType = "cameratrack";
 
-    public static void Register(EditorRemoteCommandRegistry registry, IEditorRemoteHost host)
+    public static void Register(RemoteCommandRegistry registry, IEditorRemoteHost host)
     {
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             "camera_track.upgrade",
             "Rewrites version 1 camera tracks (.cameratrack) as version 2, in seconds: the track given by 'asset', or every catalogued track of the project. " +
             "A version 2 track is left as it is. A track the loader refuses is not written: with 'asset' the call fails, otherwise it is listed in 'failed'. " +
@@ -30,7 +31,7 @@ internal static class EditorRemoteCameraTrackCommands
             {
                 if (host.IsPlaySessionActive)
                 {
-                    throw new EditorRemoteRefusedException(RemoteErrorReasons.PlayModeActive, "The editor is in play mode: call play.stop first.");
+                    throw new RemoteRefusedException(RemoteErrorReasons.PlayModeActive, "The editor is in play mode: call play.stop first.");
                 }
 
                 var written = new List<string>();
@@ -42,7 +43,7 @@ internal static class EditorRemoteCameraTrackCommands
                     RemoteAssetReference asset = EditorRemoteAssets.Resolve(host.ProjectDirectory, reference, CameraTrackType);
                     if (!TryUpgrade(asset, written, unchanged, out string error))
                     {
-                        throw new EditorRemoteRefusedException(RemoteErrorReasons.Failed, error);
+                        throw new RemoteRefusedException(RemoteErrorReasons.Failed, error);
                     }
                 }
                 else
@@ -57,7 +58,7 @@ internal static class EditorRemoteCameraTrackCommands
                                 failed.Add(new { file = EditorRemoteWorldModel.Truncate(info.FileName), error = EditorRemoteWorldModel.Truncate(error) });
                             }
                         }
-                        catch (Exception exception) when (exception is EditorRemoteRefusedException or EditorRemoteArgumentException)
+                        catch (Exception exception) when (exception is RemoteRefusedException or RemoteArgumentException)
                         {
                             failed.Add(new { file = EditorRemoteWorldModel.Truncate(info.FileName), error = EditorRemoteWorldModel.Truncate(exception.Message) });
                         }

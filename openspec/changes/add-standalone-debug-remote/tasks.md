@@ -22,7 +22,8 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 
 ## 1. Serveur partagé
 
-- [ ] ⏳ 1.1 Créer `CasaEngine.Remote` et y déplacer le serveur, la file, le registre et `debug.*`, sans rien changer au comportement (M ; D1). Pas de test rouge possible pour un déplacement : les tests de `CasaEngine.Tests/Editor/Remote/` passent, seuls leurs noms de types changent. Validation : essai réel par la CLI et le MCP sur une copie de projet, même liste de commandes qu'avant. Docs : ADR-0504, `overview.md`, `remote-control-and-automation.md`. Commit : `refactor(remote): share the remote server outside the editor`
+- [x] ✅ 1.1 Créer `CasaEngine.Remote` et y déplacer le serveur, la file, le registre et `debug.*`, sans rien changer au comportement (M ; D1). Pas de test rouge possible pour un déplacement : les tests de `CasaEngine.Tests/Editor/Remote/` passent, seuls leurs noms de types changent. Validation : essai réel par la CLI et le MCP sur une copie de projet, même liste de commandes qu'avant. Docs : ADR-0504, `overview.md`, `remote-control-and-automation.md`. Commit : `refactor(remote): share the remote server outside the editor`
+  - Fait le 2026-12-25 : 654 tests de l'accès distant et des gestes verts, noms de types et construction du répartiteur changés (le gardien des gestes devient `EditorPointerGestureGuard`). L'interface partagée `IDebugRemoteHost` ne porte pour l'instant que `DebugTools` ; les autres membres de D1 arrivent avec les tâches qui les lisent. `EditorDebugToolState` est supprimé.
 - [ ] ⏳ 1.2 Ajouter le genre à la découverte et `--target` à la CLI et au MCP (S ; D2). Test rouge : `RemoteProtocolTests.cs`, `CasaEditorCliTests.cs`, `EditorMcpServerTests.cs` : fiche sans genre lue comme un éditeur, jeu plus récent non choisi, deux jeux refusés avec leur liste. Docs : `editor-remote-control.md`. Commit : `feat(remote): name the target of a remote command`
 
 ## 2. Jeu seul

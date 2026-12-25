@@ -29,6 +29,7 @@ The build and test commands are in [AGENTS.md](../../AGENTS.md) section 6.
 | `CasaEngine.DotNetCompiler/CasaEngine.DotNetCompiler.csproj` | not declared | `net9.0` | A C# script controller on Roslyn (`CSharpDynamicScriptController`, `DotNetDynamicScriptController`). | editor |
 | `GizmoTool/GizmoTools.csproj` | Library | `net9.0-windows` | The transform gizmo (`Gizmo`, `GizmoMode`, `ITransformable`). | editor |
 | `Tools/CasaEngine.Editor.Remote.Protocol/CasaEngine.Editor.Remote.Protocol.csproj` | Library | `net9.0` | The wire protocol of the remote control (`RemoteEditorClient`, `RemoteProtocol` and the other message types of `RemoteMessages.cs`, `RemoteMessageCodec`, `RemoteDiscovery`). | editor |
+| `CasaEngine.Remote/CasaEngine.Remote.csproj` | Library | `net9.0-windows` | The remote server and the commands shared by the editor and a running game (`RemoteAccess`, `RemoteDebugCommands`; [ADR-0504](../decisions/0504-one-remote-server-shared-by-the-editor-and-a-game.md)). | both |
 | `Tools/CasaEngine.Editor.Cli/CasaEngine.Editor.Cli.csproj` | Exe | `net9.0` | The `casa-editor` command line (`CliApp.RunAsync`). | editor |
 | `Tools/CasaEngine.Editor.Mcp/CasaEngine.Editor.Mcp.csproj` | Exe | `net9.0` | The `casa-editor-mcp` MCP server on stdio. | editor |
 | `CasaEngine.Launcher/CasaEngine.Launcher.csproj` | WinExe | `net9.0-windows` | Runs a project: `Main` reads the project file from `args[0]` and runs a `CasaEngineGame`. | engine |
@@ -71,7 +72,8 @@ What the project files and the sources show:
 
 | Assembly | Lets see its internals | File |
 |---|---|---|
-| `CasaEngine` | `CasaEngine.EditorServices`, `CasaEngine.Tests`, `CasaEngine.AposShapes` | `CasaEngine/InternalsVisibleTo.EditorServices.cs`, `InternalsVisibleTo.Tests.cs`, `InternalsVisibleTo.AposShapes.cs` |
+| `CasaEngine` | `CasaEngine.EditorServices`, `CasaEngine.Remote`, `CasaEngine.Tests`, `CasaEngine.AposShapes` | `CasaEngine/InternalsVisibleTo.EditorServices.cs`, `InternalsVisibleTo.Remote.cs`, `InternalsVisibleTo.Tests.cs`, `InternalsVisibleTo.AposShapes.cs` |
+| `CasaEngine.Remote` | `CasaEngine.Editor`, `CasaEngine.Tests` | `CasaEngine.Remote/InternalsVisibleTo.cs` |
 | `CasaEngine.EditorServices` | `CasaEngine.Tests` | `CasaEngine.EditorServices/InternalsVisibleTo.Tests.cs` |
 | `CasaEngine.Editor` | `CasaEngine.Tests`, `CasaEngine.SimpleEditor` | `CasaEngine.Editor/InternalsVisibleTo.Tests.cs`, `InternalsVisibleTo.SimpleEditor.cs` |
 | `CasaEngine.Shaders` | `CasaEngine.Tests` | `CasaEngine.Shaders/InternalsVisibleTo.Tests.cs` |
@@ -114,6 +116,7 @@ flowchart LR
     Shaders[CasaEngine.Shaders]
     Gizmo[GizmoTools]
     Proto[Editor.Remote.Protocol]
+    Remote[CasaEngine.Remote]
     Dotnet[CasaEngine.DotNetCompiler]
     Comp[CasaEngine.Compiler]
   end
@@ -135,6 +138,9 @@ flowchart LR
   Editor --> Shaders
   Editor --> Gizmo
   Editor --> Proto
+  Editor --> Remote
+  Remote --> Proto
+  Remote --> Engine
   Editor --> MCore
   Editor --> MFont
   Editor --> MShared
@@ -174,11 +180,12 @@ flowchart LR
 |---|---|
 | `CasaEngine` | `MGUI.FontStashSharp`, `MGUI.Core`, `MGUI.Shared` |
 | `CasaEngine.EditorServices` | `CasaEngine`, `MGUI.Core`, `MGUI.Shared` |
-| `CasaEngine.Editor` | `CasaEngine`, `CasaEngine.EditorServices`, `CasaEngine.Shaders`, `GizmoTools`, `MGUI.Core`, `MGUI.FontStashSharp`, `MGUI.Shared`, `NvgSharp.MonoGame`, `NvgSharp.Text.MonoGame`, `CasaEngine.Editor.Remote.Protocol` |
+| `CasaEngine.Editor` | `CasaEngine`, `CasaEngine.EditorServices`, `CasaEngine.Shaders`, `GizmoTools`, `MGUI.Core`, `MGUI.FontStashSharp`, `MGUI.Shared`, `NvgSharp.MonoGame`, `NvgSharp.Text.MonoGame`, `CasaEngine.Editor.Remote.Protocol`, `CasaEngine.Remote` |
+| `CasaEngine.Remote` | `CasaEngine`, `CasaEngine.Editor.Remote.Protocol` |
 | `CasaEngine.Launcher`, `CasaEngine.Demos`, `SandBoxGame`, `CasaEngine.RPGDemo`, `CasaEngine.PerspectiveCameraSample`, `CasaEngine.WalkMeshSample`, `CasaEngine.AposShapes` | `CasaEngine` |
 | `CasaEngine.DotNetCompiler` | `CasaEngine.Compiler` |
 | `CasaEngine.Editor.Cli`, `CasaEngine.Editor.Mcp` | `CasaEngine.Editor.Remote.Protocol` |
-| `CasaEngine.Tests` | `CasaEngine.Compiler`, `CasaEngine`, `CasaEngine.Editor`, `CasaEngine.EditorServices`, `CasaEngine.Shaders`, `CasaEngine.Editor.Remote.Protocol`, `CasaEngine.Editor.Cli`, `CasaEngine.Editor.Mcp`, `CasaEngine.RPGDemo`; plus linked sources (`Compile Include`) of `CasaEngine.Demos` and `MGUI.Tests`, not project references |
+| `CasaEngine.Tests` | `CasaEngine.Compiler`, `CasaEngine`, `CasaEngine.Editor`, `CasaEngine.EditorServices`, `CasaEngine.Shaders`, `CasaEngine.Editor.Remote.Protocol`, `CasaEngine.Remote`, `CasaEngine.Editor.Cli`, `CasaEngine.Editor.Mcp`, `CasaEngine.RPGDemo`; plus linked sources (`Compile Include`) of `CasaEngine.Demos` and `MGUI.Tests`, not project references |
 | `CasaEngine.Compiler`, `CasaEngine.Shaders`, `GizmoTools`, `CasaEngine.Editor.Remote.Protocol` | none |
 | `MGUI.Core` | `MGUI.MonoGame.Integration`, `MGUI.Rendering.Abstractions`, `MGUI.Shared` |
 | `MGUI.Shared` | `MGUI.Rendering.Abstractions` |
@@ -231,7 +238,7 @@ The code column gives the main folders. A path that starts with a project name (
 | S29 | World editing | `CasaEngine.Editor/Controls/`, `CasaEngine.Editor/Runtime/`, `GizmoTool/` | [world-editing](world-editing.md) | n/a | [world-editing](../editor/world-editing.md) | [review](../audits/retrodoc-review-world-editing.md) |
 | S30 | Play in editor | `CasaEngine.Editor/PlayMode/` | [play-in-editor-guide](play-in-editor-guide.md) | n/a | [play-in-editor](../editor/play-in-editor.md) | [review](../audits/retrodoc-review-play-in-editor-guide.md) |
 | S31 | Content Browser | `CasaEngine.Editor/ContentBrowser/`, `CasaEngine.Editor/Controls/ContentBrowserPanel.cs` | n/a | n/a | [content-browser](../editor/content-browser.md) | [review](../audits/retrodoc-review-content-browser.md) |
-| S32 | Remote control and automation | `CasaEngine.Editor/Remote/`, `Tools/CasaEngine.Editor.*`, `Tools/automation-smokes.sh` | [remote-control-and-automation](remote-control-and-automation.md) | n/a | [editor-remote-control](../editor/editor-remote-control.md) | [review](../audits/retrodoc-review-remote-control-and-automation.md) |
+| S32 | Remote control and automation | `CasaEngine.Remote/`, `CasaEngine.Editor/Remote/`, `Tools/CasaEngine.Editor.*`, `Tools/automation-smokes.sh` | [remote-control-and-automation](remote-control-and-automation.md) | n/a | [editor-remote-control](../editor/editor-remote-control.md) | [review](../audits/retrodoc-review-remote-control-and-automation.md) |
 | S33 | Demos and sample projects | `CasaEngine.Demos/`, `Projects/`, `CasaEngine.Launcher/` | n/a | [demos-and-samples](../engine/demos-and-samples.md) | n/a | [review](../audits/retrodoc-review-demos-and-samples.md) |
 | S34 | Repository tooling | `Tools/check-docs.sh`, `Tools/migrate-sprite-collisions-to-keyframes.py` | n/a | n/a | n/a | [review](../audits/retrodoc-review-repo-tooling.md) |
 | S35 | Splines | `Framework/Splines/` | [splines](splines.md) | [splines](../engine/splines.md) | n/a | n/a |

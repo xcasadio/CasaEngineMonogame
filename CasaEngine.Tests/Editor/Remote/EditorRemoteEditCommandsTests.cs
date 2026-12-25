@@ -10,6 +10,7 @@ using CasaEngine.Framework.Scene.World;
 using Microsoft.Xna.Framework;
 using Xunit;
 using Xunit.Abstractions;
+using CasaEngine.Remote;
 
 namespace CasaEngine.Tests.Editor.Remote;
 
@@ -51,9 +52,9 @@ public sealed class EditorRemoteEditCommandsTests : IDisposable
         PathSegmentJunctions.DeleteTreeWithoutLinks(_directory);
     }
 
-    private EditorRemoteCall Start(string method, object parameters = null)
+    private RemoteCall Start(string method, object parameters = null)
     {
-        var call = new EditorRemoteCall(new RemoteRequest
+        var call = new RemoteCall(new RemoteRequest
         {
             Id = 1,
             Method = method,
@@ -66,7 +67,7 @@ public sealed class EditorRemoteEditCommandsTests : IDisposable
 
     private RemoteResponse Call(string method, object parameters = null)
     {
-        EditorRemoteCall call = Start(method, parameters);
+        RemoteCall call = Start(method, parameters);
         Assert.True(call.IsCompleted, $"'{method}' did not answer.");
         return call.Completion.Result;
     }
@@ -312,7 +313,7 @@ public sealed class EditorRemoteEditCommandsTests : IDisposable
     [Fact]
     public void WorldCreate_CreatesOpensAndAnswersOnceLoaded()
     {
-        EditorRemoteCall call = Start("world.create", new { name = "Level 2" });
+        RemoteCall call = Start("world.create", new { name = "Level 2" });
 
         Assert.Equal(("Level 2", "Level 2.world"), Assert.Single(_host.CreatedWorlds));
         Assert.Equal(Path.Combine(_host.ProjectDirectory!, "Level 2.world"), Assert.Single(_host.OpenedWorlds));
@@ -395,7 +396,7 @@ public sealed class EditorRemoteEditCommandsTests : IDisposable
         Assert.True(File.Exists(Path.Combine(project, "Real ", onlyOutsideFile)));
         string[] target = PathSegmentJunctions.Snapshot(outside);
 
-        EditorRemoteCall call = Start("world.open", new { file = "Real " + separator + onlyOutsideFile });
+        RemoteCall call = Start("world.open", new { file = "Real " + separator + onlyOutsideFile });
         _log.WriteLine($"world.open: completed {call.IsCompleted}, error: {(call.IsCompleted ? call.Completion.Result.Error?.Message : null)}; host opens: [{string.Join(", ", _host.OpenedWorlds)}]");
 
         Assert.Empty(_host.OpenedWorlds);

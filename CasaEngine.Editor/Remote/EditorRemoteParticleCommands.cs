@@ -8,6 +8,7 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Remote;
 
 namespace CasaEngine.Editor.Remote;
 
@@ -89,9 +90,9 @@ internal static class EditorRemoteParticleCommands
         ["colorgradientpreset"] = (ValueKind.PanelChecked, 0, 0),
     };
 
-    public static void Register(EditorRemoteCommandRegistry registry, IEditorRemoteHost host)
+    public static void Register(RemoteCommandRegistry registry, IEditorRemoteHost host)
     {
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             "particle.create",
             "Creates <folder>/<name>.particle from a preset (default, fire, smoke, spark…) and adds it to the asset catalog. Never overwrites a file or reuses a catalogued name.",
             "{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"},\"folder\":{\"type\":\"string\",\"description\":\"Existing project folder, '' for the root.\"},\"preset\":{\"type\":\"string\"}},\"required\":[\"name\",\"folder\"],\"additionalProperties\":false}",
@@ -103,13 +104,13 @@ internal static class EditorRemoteParticleCommands
                 RemoteNewAssetFile file = EditorRemoteAssetCreation.Prepare(host.ProjectDirectory, call.GetString("folder", 260), call.GetString("name", 64), EditorRemoteAssetTypes.Particle);
                 if (!host.CreateParticleAsset(file, call.GetOptionalString("preset", 64), out Guid assetId, out string error))
                 {
-                    throw new EditorRemoteArgumentException(error ?? "The particle asset was not created.");
+                    throw new RemoteArgumentException(error ?? "The particle asset was not created.");
                 }
 
                 call.Succeed(new { asset_id = assetId, file = file.RelativeFile.Replace('\\', '/') });
             }));
 
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             "particle.get",
             "Opens a particle asset in its panel and reads its emitters (main values).",
             "{\"type\":\"object\",\"properties\":{\"asset\":" + AssetArgument + "},\"required\":[\"asset\"],\"additionalProperties\":false}",
@@ -119,7 +120,7 @@ internal static class EditorRemoteParticleCommands
             {
                 RemoteAssetReference asset = OpenParticle(call, host);
                 ParticleEffectAsset effect = host.GetParticleAsset(asset.Info.Id)
-                    ?? throw new EditorRemoteRefusedException(RemoteErrorReasons.Failed, "The particle asset is not loaded.");
+                    ?? throw new RemoteRefusedException(RemoteErrorReasons.Failed, "The particle asset is not loaded.");
                 call.Succeed(new
                 {
                     asset_id = asset.Info.Id,
@@ -141,7 +142,7 @@ internal static class EditorRemoteParticleCommands
                 });
             }));
 
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             "particle.set_property",
             "Sets a particle property through the particle panel's undo history (history.undo with context = the particle id). Keys: 'key' (emitter 0), 'emitterN.key' or 'asset.name'; see particle.get for the keys. Values are bounded like the inspector fields.",
             "{\"type\":\"object\",\"properties\":{\"asset\":" + AssetArgument + ",\"property\":{\"type\":\"string\"},\"value\":{}},\"required\":[\"asset\",\"property\",\"value\"],\"additionalProperties\":false}",
@@ -155,13 +156,13 @@ internal static class EditorRemoteParticleCommands
                 string raw = EditorRemoteMaterialCommands.ToRawValue(call.GetArgument("value"));
                 if (!host.TrySetParticleProperty(asset.Info.Id, property, raw, Validate, out string error))
                 {
-                    throw new EditorRemoteArgumentException(error);
+                    throw new RemoteArgumentException(error);
                 }
 
                 call.Succeed(new { asset_id = asset.Info.Id, property });
             }));
 
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             "particle.save",
             "Saves one particle asset from its open panel.",
             "{\"type\":\"object\",\"properties\":{\"asset\":" + AssetArgument + "},\"required\":[\"asset\"],\"additionalProperties\":false}",
@@ -173,13 +174,13 @@ internal static class EditorRemoteParticleCommands
                 RemoteAssetReference asset = OpenParticle(call, host);
                 if (!host.TrySaveAsset(asset.Info.Id, out string error))
                 {
-                    throw new EditorRemoteRefusedException(RemoteErrorReasons.Failed, error ?? "The particle asset was not saved.");
+                    throw new RemoteRefusedException(RemoteErrorReasons.Failed, error ?? "The particle asset was not saved.");
                 }
 
                 call.Succeed(new { saved = true });
             }));
 
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             "particle.drop",
             "Puts a particle asset on an entity: its particle system component takes the asset, or one is added. Undoable in the world history.",
             "{\"type\":\"object\",\"properties\":{\"entity_id\":{\"type\":\"string\"},\"asset\":" + AssetArgument + "},\"required\":[\"entity_id\",\"asset\"],\"additionalProperties\":false}",
@@ -262,12 +263,12 @@ internal static class EditorRemoteParticleCommands
         return $"'{key}' expects one of {string.Join(", ", Enum.GetNames<TEnum>())}.";
     }
 
-    private static RemoteAssetReference OpenParticle(EditorRemoteCall call, IEditorRemoteHost host)
+    private static RemoteAssetReference OpenParticle(RemoteCall call, IEditorRemoteHost host)
     {
         RemoteAssetReference asset = EditorRemoteAssets.Resolve(host.ProjectDirectory, call.GetString("asset", 260), EditorRemoteAssetTypes.Particle);
         if (host.OpenAsset(asset.FullPath, asset.Type) == null)
         {
-            throw new EditorRemoteRefusedException(RemoteErrorReasons.Failed, $"'{asset.Info.FileName}' could not be opened: see logs.read.");
+            throw new RemoteRefusedException(RemoteErrorReasons.Failed, $"'{asset.Info.FileName}' could not be opened: see logs.read.");
         }
 
         return asset;
@@ -277,7 +278,7 @@ internal static class EditorRemoteParticleCommands
     {
         if (host.IsPlaySessionActive)
         {
-            throw new EditorRemoteRefusedException(RemoteErrorReasons.PlayModeActive, "The editor is in play mode: call play.stop first.");
+            throw new RemoteRefusedException(RemoteErrorReasons.PlayModeActive, "The editor is in play mode: call play.stop first.");
         }
     }
 }

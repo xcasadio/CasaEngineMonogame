@@ -10,6 +10,7 @@ using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
 using Microsoft.Xna.Framework;
 using Xunit;
+using CasaEngine.Remote;
 
 namespace CasaEngine.Tests.Editor.Remote;
 
@@ -53,7 +54,7 @@ public sealed class EditorRemoteMaterialCommandsTests : IDisposable
 
     private RemoteResponse Call(string method, object parameters = null)
     {
-        var call = new EditorRemoteCall(new RemoteRequest
+        var call = new RemoteCall(new RemoteRequest
         {
             Id = 1,
             Method = method,
@@ -189,9 +190,9 @@ public sealed class EditorRemoteMaterialCommandsTests : IDisposable
         Assert.Equal("true", EditorRemoteMaterialCommands.ToRawValue(JsonDocument.Parse("true").RootElement));
         Assert.Equal("1,2,3", EditorRemoteMaterialCommands.ToRawValue(JsonDocument.Parse("[1,2,3]").RootElement));
         Assert.Equal("cutout", EditorRemoteMaterialCommands.ToRawValue(JsonDocument.Parse("\"cutout\"").RootElement));
-        Assert.Throws<EditorRemoteArgumentException>(() => EditorRemoteMaterialCommands.ToRawValue(JsonDocument.Parse("{}").RootElement));
-        Assert.Throws<EditorRemoteArgumentException>(() => EditorRemoteMaterialCommands.ToRawValue(JsonDocument.Parse("[1,\"a\"]").RootElement));
-        Assert.Throws<EditorRemoteArgumentException>(() => EditorRemoteMaterialCommands.ToRawValue(JsonDocument.Parse("[1,2,3,4,5]").RootElement));
+        Assert.Throws<RemoteArgumentException>(() => EditorRemoteMaterialCommands.ToRawValue(JsonDocument.Parse("{}").RootElement));
+        Assert.Throws<RemoteArgumentException>(() => EditorRemoteMaterialCommands.ToRawValue(JsonDocument.Parse("[1,\"a\"]").RootElement));
+        Assert.Throws<RemoteArgumentException>(() => EditorRemoteMaterialCommands.ToRawValue(JsonDocument.Parse("[1,2,3,4,5]").RootElement));
     }
 
     [Fact]

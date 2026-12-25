@@ -2,6 +2,7 @@ using System.IO.Pipes;
 using CasaEngine.Editor.Remote;
 using CasaEngine.Editor.Remote.Protocol;
 using Xunit;
+using CasaEngine.Remote;
 
 namespace CasaEngine.Tests.Editor.Remote;
 
@@ -95,8 +96,8 @@ public sealed class EditorRemoteServerTests : IDisposable
     {
         string name = RemoteDiscovery.CreatePipeName();
         using var squatter = new NamedPipeServerStream(name, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
-        var dispatcher = new EditorRemoteDispatcher(new EditorRemoteCommandRegistry());
-        using var server = new EditorRemoteServer(dispatcher, name, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
+        var dispatcher = new RemoteDispatcher(new RemoteCommandRegistry());
+        using var server = new RemoteServer(dispatcher, name, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
 
         Exception error = Record.Exception(server.Start);
 
@@ -109,8 +110,8 @@ public sealed class EditorRemoteServerTests : IDisposable
     public async Task IdleClient_IsDisconnected_AndDoesNotBlockThePump()
     {
         string name = RemoteDiscovery.CreatePipeName();
-        var dispatcher = new EditorRemoteDispatcher(new EditorRemoteCommandRegistry());
-        using var server = new EditorRemoteServer(dispatcher, name, idleTimeout: TimeSpan.FromMilliseconds(300), answerTimeout: TimeSpan.FromSeconds(5));
+        var dispatcher = new RemoteDispatcher(new RemoteCommandRegistry());
+        using var server = new RemoteServer(dispatcher, name, idleTimeout: TimeSpan.FromMilliseconds(300), answerTimeout: TimeSpan.FromSeconds(5));
         server.Start();
 
         await using var client = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
@@ -136,15 +137,15 @@ public sealed class EditorRemoteServerTests : IDisposable
     public async Task NetworkRedirectorClient_IsDroppedWithoutAnAnswer(string serverName)
     {
         string name = RemoteDiscovery.CreatePipeName();
-        var registry = new EditorRemoteCommandRegistry();
+        var registry = new RemoteCommandRegistry();
         bool ran = false;
-        registry.Register(new EditorRemoteCommand(RemoteProtocol.HelloMethod, "test", null, true, false, call =>
+        registry.Register(new RemoteCommand(RemoteProtocol.HelloMethod, "test", null, true, false, call =>
         {
             ran = true;
             call.Succeed(new RemoteHelloResult());
         }));
-        var dispatcher = new EditorRemoteDispatcher(registry);
-        using var server = new EditorRemoteServer(dispatcher, name, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
+        var dispatcher = new RemoteDispatcher(registry);
+        using var server = new RemoteServer(dispatcher, name, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
         server.Start();
 
         await using var client = new NamedPipeClientStream(serverName, name, PipeDirection.InOut, PipeOptions.Asynchronous);
@@ -170,8 +171,8 @@ public sealed class EditorRemoteServerTests : IDisposable
     public async Task LocalClient_IsServed()
     {
         string name = RemoteDiscovery.CreatePipeName();
-        var dispatcher = new EditorRemoteDispatcher(new EditorRemoteCommandRegistry());
-        using var server = new EditorRemoteServer(dispatcher, name, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
+        var dispatcher = new RemoteDispatcher(new RemoteCommandRegistry());
+        using var server = new RemoteServer(dispatcher, name, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
         server.Start();
 
         await using var client = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
@@ -196,15 +197,15 @@ public sealed class EditorRemoteServerTests : IDisposable
     public async Task TimedOutCall_IsNotRunLater()
     {
         string name = RemoteDiscovery.CreatePipeName();
-        var registry = new EditorRemoteCommandRegistry();
+        var registry = new RemoteCommandRegistry();
         int runs = 0;
-        registry.Register(new EditorRemoteCommand("slow.count", "test", null, true, false, call =>
+        registry.Register(new RemoteCommand("slow.count", "test", null, true, false, call =>
         {
             runs++;
             call.Succeed(runs);
         }));
-        var dispatcher = new EditorRemoteDispatcher(registry);
-        using var server = new EditorRemoteServer(dispatcher, name, TimeSpan.FromSeconds(30), answerTimeout: TimeSpan.FromMilliseconds(200));
+        var dispatcher = new RemoteDispatcher(registry);
+        using var server = new RemoteServer(dispatcher, name, TimeSpan.FromSeconds(30), answerTimeout: TimeSpan.FromMilliseconds(200));
         server.Start();
 
         await using var client = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
@@ -225,10 +226,10 @@ public sealed class EditorRemoteServerTests : IDisposable
     public async Task OversizedAnswer_IsReplacedByAnError()
     {
         string name = RemoteDiscovery.CreatePipeName();
-        var registry = new EditorRemoteCommandRegistry();
-        registry.Register(new EditorRemoteCommand("huge", "test", null, true, false, call => call.Succeed(new string('x', RemoteProtocol.MaxMessageBytes + 10))));
-        var dispatcher = new EditorRemoteDispatcher(registry);
-        using var server = new EditorRemoteServer(dispatcher, name, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
+        var registry = new RemoteCommandRegistry();
+        registry.Register(new RemoteCommand("huge", "test", null, true, false, call => call.Succeed(new string('x', RemoteProtocol.MaxMessageBytes + 10))));
+        var dispatcher = new RemoteDispatcher(registry);
+        using var server = new RemoteServer(dispatcher, name, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
         server.Start();
 
         await using var client = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
@@ -254,10 +255,10 @@ public sealed class EditorRemoteServerTests : IDisposable
     public async Task IdleClient_DoesNotKeepASecondClientOut()
     {
         string name = RemoteDiscovery.CreatePipeName();
-        var registry = new EditorRemoteCommandRegistry();
-        registry.Register(new EditorRemoteCommand("ping", "test", null, true, false, call => call.Succeed("pong")));
-        var dispatcher = new EditorRemoteDispatcher(registry);
-        using var server = new EditorRemoteServer(dispatcher, name, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
+        var registry = new RemoteCommandRegistry();
+        registry.Register(new RemoteCommand("ping", "test", null, true, false, call => call.Succeed("pong")));
+        var dispatcher = new RemoteDispatcher(registry);
+        using var server = new RemoteServer(dispatcher, name, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
         server.Start();
 
         await using var idle = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
@@ -283,10 +284,10 @@ public sealed class EditorRemoteServerTests : IDisposable
     public void EveryInstance_HasTheCurrentUserOnlyAcl()
     {
         string name = RemoteDiscovery.CreatePipeName();
-        using var server = new EditorRemoteServer(new EditorRemoteDispatcher(new EditorRemoteCommandRegistry()), name, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
+        using var server = new RemoteServer(new RemoteDispatcher(new RemoteCommandRegistry()), name, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
         server.Start();
 
-        Assert.Equal(EditorRemoteServer.MaxClients, server.Instances.Count);
+        Assert.Equal(RemoteServer.MaxClients, server.Instances.Count);
         using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
         var network = new System.Security.Principal.SecurityIdentifier(System.Security.Principal.WellKnownSidType.NetworkSid, null);
         foreach (NamedPipeServerStream instance in server.Instances)
@@ -306,21 +307,21 @@ public sealed class EditorRemoteServerTests : IDisposable
     public async Task RedirectorClients_AreDroppedOnEveryInstance()
     {
         string name = RemoteDiscovery.CreatePipeName();
-        var registry = new EditorRemoteCommandRegistry();
+        var registry = new RemoteCommandRegistry();
         int runs = 0;
-        registry.Register(new EditorRemoteCommand(RemoteProtocol.HelloMethod, "test", null, true, false, call =>
+        registry.Register(new RemoteCommand(RemoteProtocol.HelloMethod, "test", null, true, false, call =>
         {
             runs++;
             call.Succeed(new RemoteHelloResult());
         }));
-        var dispatcher = new EditorRemoteDispatcher(registry);
-        using var server = new EditorRemoteServer(dispatcher, name, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
+        var dispatcher = new RemoteDispatcher(registry);
+        using var server = new RemoteServer(dispatcher, name, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
         server.Start();
 
         var clients = new List<NamedPipeClientStream>();
         try
         {
-            for (int i = 0; i < EditorRemoteServer.MaxClients; i++)
+            for (int i = 0; i < RemoteServer.MaxClients; i++)
             {
                 var client = new NamedPipeClientStream("localhost", name, PipeDirection.InOut, PipeOptions.Asynchronous);
                 try

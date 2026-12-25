@@ -3,12 +3,12 @@ using System.Collections.Generic;
 using System.Text.Json;
 using CasaEngine.Editor.Remote.Protocol;
 
-namespace CasaEngine.Editor.Remote;
+namespace CasaEngine.Remote;
 
 /// <summary>One command the editor serves (ADR-0092). The handler runs on the game thread.</summary>
-internal sealed class EditorRemoteCommand
+internal sealed class RemoteCommand
 {
-    public EditorRemoteCommand(string name, string description, string inputSchemaJson, bool readOnly, bool destructive, Action<EditorRemoteCall> handler)
+    public RemoteCommand(string name, string description, string inputSchemaJson, bool readOnly, bool destructive, Action<RemoteCall> handler)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentException.ThrowIfNullOrWhiteSpace(description);
@@ -42,7 +42,7 @@ internal sealed class EditorRemoteCommand
 
     public bool Destructive { get; }
 
-    public Action<EditorRemoteCall> Handler { get; }
+    public Action<RemoteCall> Handler { get; }
 
     public RemoteCommandDescriptor ToDescriptor() => new()
     {
@@ -55,14 +55,14 @@ internal sealed class EditorRemoteCommand
 }
 
 /// <summary>The commands of the editor, by name. Registration happens on the game thread before the server starts.</summary>
-internal sealed class EditorRemoteCommandRegistry
+internal sealed class RemoteCommandRegistry
 {
-    private readonly Dictionary<string, EditorRemoteCommand> _commands = new(StringComparer.Ordinal);
-    private readonly List<EditorRemoteCommand> _ordered = new();
+    private readonly Dictionary<string, RemoteCommand> _commands = new(StringComparer.Ordinal);
+    private readonly List<RemoteCommand> _ordered = new();
 
-    public IReadOnlyList<EditorRemoteCommand> Commands => _ordered;
+    public IReadOnlyList<RemoteCommand> Commands => _ordered;
 
-    public void Register(EditorRemoteCommand command)
+    public void Register(RemoteCommand command)
     {
         ArgumentNullException.ThrowIfNull(command);
         if (!_commands.TryAdd(command.Name, command))
@@ -73,7 +73,7 @@ internal sealed class EditorRemoteCommandRegistry
         _ordered.Add(command);
     }
 
-    public bool TryGet(string name, out EditorRemoteCommand command) => _commands.TryGetValue(name, out command);
+    public bool TryGet(string name, out RemoteCommand command) => _commands.TryGetValue(name, out command);
 
     public RemoteCommandList Describe()
     {

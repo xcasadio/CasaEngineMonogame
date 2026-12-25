@@ -4,17 +4,16 @@ using System.Globalization;
 using System.Linq;
 using System.Text.Json;
 using CasaEngine.Editor.Remote.Protocol;
-using CasaEngine.EditorServices.DebugTools;
 using CasaEngine.Framework.DebugTools;
 using Microsoft.Xna.Framework;
 
-namespace CasaEngine.Editor.Remote;
+namespace CasaEngine.Remote;
 
 /// <summary>
 /// The debug tools of the hosted game over the remote commands. They change nothing of the edited world, so they are served
 /// during a play session too; the registry checks every value, as for the menu and the panel.
 /// </summary>
-internal static class EditorRemoteDebugCommands
+internal static class RemoteDebugCommands
 {
     private const string FrameToolId = "time.frame";
     private const double RunTimeoutSeconds = 60;
@@ -36,9 +35,9 @@ internal static class EditorRemoteDebugCommands
         {"type":"object","properties":{"tool":{"type":"string"},"count":{"type":"integer","minimum":1}},"required":["tool"],"additionalProperties":false}
         """;
 
-    public static void Register(EditorRemoteCommandRegistry registry, IEditorRemoteHost host)
+    public static void Register(RemoteCommandRegistry registry, IDebugRemoteHost host)
     {
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             "debug.list",
             "Lists the debug tools of the game (physics volumes, pause, step, speed, free camera, and those the game adds during play), each with its kind, bounds or options, value and, when it cannot be used now, the reason. search filters on the id and the title, category on the category.",
             ListSchema,
@@ -46,7 +45,7 @@ internal static class EditorRemoteDebugCommands
             destructive: false,
             call => List(call, Tools(host))));
 
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             "debug.get",
             "One debug tool, described as by debug.list.",
             GetSchema,
@@ -58,7 +57,7 @@ internal static class EditorRemoteDebugCommands
                 call.Succeed(Describe(tools, Find(call, tools)));
             }));
 
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             "debug.set",
             "Sets a debug tool: true or false for a toggle, a number, the name of an option for a choice, [x, y, z] for a vector. What it changes is given back when play mode stops.",
             SetSchema,
@@ -66,7 +65,7 @@ internal static class EditorRemoteDebugCommands
             destructive: false,
             call => Set(call, Tools(host))));
 
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             "debug.run",
             "Runs a debug action, count times (1 by default), and answers once it is done, with the number of the last simulated frame. time.step pauses, then runs that many frames.",
             RunSchema,
@@ -75,11 +74,11 @@ internal static class EditorRemoteDebugCommands
             call => Run(call, Tools(host))));
     }
 
-    private static DebugToolRegistry Tools(IEditorRemoteHost host)
+    private static DebugToolRegistry Tools(IDebugRemoteHost host)
         => host.DebugTools
-           ?? throw new EditorRemoteRefusedException(RemoteErrorReasons.Failed, "The game is not initialized.");
+           ?? throw new RemoteRefusedException(RemoteErrorReasons.Failed, "The game is not initialized.");
 
-    private static DebugTool Find(EditorRemoteCall call, DebugToolRegistry tools)
+    private static DebugTool Find(RemoteCall call, DebugToolRegistry tools)
     {
         string id = call.GetString("tool", 256);
         if (tools.TryFind(id, out var tool))
@@ -95,10 +94,10 @@ internal static class EditorRemoteDebugCommands
             .Select(candidate => candidate.Id)
             .ToArray();
         string hint = close.Length > 0 ? $" Close identifiers: {string.Join(", ", close)}." : " debug.list gives them all.";
-        throw new EditorRemoteRefusedException(RemoteErrorReasons.NotFound, $"No debug tool '{id}'.{hint}");
+        throw new RemoteRefusedException(RemoteErrorReasons.NotFound, $"No debug tool '{id}'.{hint}");
     }
 
-    private static void List(EditorRemoteCall call, DebugToolRegistry tools)
+    private static void List(RemoteCall call, DebugToolRegistry tools)
     {
         string search = call.GetOptionalString("search", 256) ?? string.Empty;
         string category = call.GetOptionalString("category", 256);
@@ -174,13 +173,13 @@ internal static class EditorRemoteDebugCommands
         };
     }
 
-    private static void Set(EditorRemoteCall call, DebugToolRegistry tools)
+    private static void Set(RemoteCall call, DebugToolRegistry tools)
     {
         var tool = Find(call, tools);
         var result = tools.TrySet(tool, ReadValue(call.GetArgument("value"), tools, tool));
         if (!result.Succeeded)
         {
-            throw new EditorRemoteRefusedException(RemoteErrorReasons.InvalidArgument, result.Error);
+            throw new RemoteRefusedException(RemoteErrorReasons.InvalidArgument, result.Error);
         }
 
         call.Succeed(Describe(tools, tool));
@@ -213,7 +212,7 @@ internal static class EditorRemoteDebugCommands
         }
     }
 
-    private static EditorRemoteRefusedException Invalid(DebugToolRegistry tools, DebugTool tool, string allowed)
+    private static RemoteRefusedException Invalid(DebugToolRegistry tools, DebugTool tool, string allowed)
         => new(RemoteErrorReasons.InvalidArgument,
             $"'{tool.Id}' takes {allowed}; its value is {JsonSerializer.Serialize(Value(tools, tool))}.");
 
@@ -238,34 +237,34 @@ internal static class EditorRemoteDebugCommands
         return true;
     }
 
-    private static void Run(EditorRemoteCall call, DebugToolRegistry tools)
+    private static void Run(RemoteCall call, DebugToolRegistry tools)
     {
         var tool = Find(call, tools);
         int count = call.GetOptionalInt("count", 1, 1, int.MaxValue);
-        int interruptions = tool is DebugAction asked ? EditorDebugToolState.Interruptions(tools, asked) : 0;
+        int interruptions = tool is DebugAction asked ? tools.Interruptions(asked) : 0;
         var result = tools.TryRun(tool, count);
         if (!result.Succeeded)
         {
-            throw new EditorRemoteRefusedException(RemoteErrorReasons.InvalidArgument, result.Error);
+            throw new RemoteRefusedException(RemoteErrorReasons.InvalidArgument, result.Error);
         }
 
         var action = (DebugAction)tool;
         call.Defer(
             deferred =>
             {
-                if (EditorDebugToolState.IsPending(tools, action, out string error))
+                if (tools.IsPending(action, out string error))
                 {
                     return false;
                 }
 
                 if (error != null)
                 {
-                    throw new EditorRemoteRefusedException(RemoteErrorReasons.Failed, error);
+                    throw new RemoteRefusedException(RemoteErrorReasons.Failed, error);
                 }
 
-                if (EditorDebugToolState.Interruptions(tools, action) != interruptions)
+                if (tools.Interruptions(action) != interruptions)
                 {
-                    throw new EditorRemoteRefusedException(RemoteErrorReasons.Failed,
+                    throw new RemoteRefusedException(RemoteErrorReasons.Failed,
                         $"'{action.Id}' was abandoned before it was over: the game was resumed, a pause on an error or on request dropped its steps, or play mode ended.");
                 }
 

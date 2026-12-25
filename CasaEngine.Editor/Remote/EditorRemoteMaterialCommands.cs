@@ -17,6 +17,7 @@ using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
+using CasaEngine.Remote;
 
 namespace CasaEngine.Editor.Remote;
 
@@ -28,9 +29,9 @@ internal static class EditorRemoteMaterialCommands
 
     private const string AssetArgument = "{\"type\":\"string\",\"description\":\"Material asset id (GUID) or project-relative .material file.\"}";
 
-    public static void Register(EditorRemoteCommandRegistry registry, IEditorRemoteHost host)
+    public static void Register(RemoteCommandRegistry registry, IEditorRemoteHost host)
     {
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             "material.create",
             "Creates <folder>/<name>.material from a material definition (default 'lit-diffuse') and adds it to the asset catalog. Never overwrites a file or reuses a catalogued name.",
             "{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"},\"folder\":{\"type\":\"string\",\"description\":\"Existing project folder, '' for the root.\"},\"definition\":{\"type\":\"string\"}},\"required\":[\"name\",\"folder\"],\"additionalProperties\":false}",
@@ -43,7 +44,7 @@ internal static class EditorRemoteMaterialCommands
                 string definitionId = call.GetOptionalString("definition", 64) ?? DefaultDefinitionId;
                 if (!MaterialDefinitionRegistry.TryGetById(definitionId, out _))
                 {
-                    throw new EditorRemoteArgumentException($"'{definitionId}' is not a material definition.");
+                    throw new RemoteArgumentException($"'{definitionId}' is not a material definition.");
                 }
 
                 var material = new MaterialAsset(definitionId)
@@ -69,7 +70,7 @@ internal static class EditorRemoteMaterialCommands
                 call.Succeed(new { asset_id = material.Id, file = file.RelativeFile.Replace('\\', '/') });
             }));
 
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             "material.get",
             "Opens a material in its panel and reads its properties (key, type, effective value, whether it is set locally, bounds and enum options) and its render states (render_states: blend, depth-stencil, rasterizer and sampler state names, depth bias terms).",
             "{\"type\":\"object\",\"properties\":{\"asset\":" + AssetArgument + "},\"required\":[\"asset\"],\"additionalProperties\":false}",
@@ -86,7 +87,7 @@ internal static class EditorRemoteMaterialCommands
                 });
             }));
 
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             "material.set_property",
             "Sets a material property through the material panel's undo history (history.undo with context = the material id). Values: numbers, true/false, [r,g,b(,a)] colours, [x,y,z] vectors, texture asset ids, enum option values, text. Bounds come from the material definition.",
             "{\"type\":\"object\",\"properties\":{\"asset\":" + AssetArgument + ",\"property\":{\"type\":\"string\"},\"value\":{}},\"required\":[\"asset\",\"property\",\"value\"],\"additionalProperties\":false}",
@@ -100,13 +101,13 @@ internal static class EditorRemoteMaterialCommands
                 string raw = ToRawValue(call.GetArgument("value"));
                 if (!host.TrySetMaterialProperty(asset.Info.Id, property, raw, Validate, out string error))
                 {
-                    throw new EditorRemoteArgumentException(error);
+                    throw new RemoteArgumentException(error);
                 }
 
                 call.Succeed(new { asset_id = asset.Info.Id, property });
             }));
 
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             "material.set_render_states",
             "Sets render states of a material through the material panel's undo history, as one entry (history.undo with context = the material id): blend_state, depth_stencil_state, rasterizer_state, sampler_state (names of the material asset), depth_bias in [-1, 1] and slope_scale_depth_bias in [-100, 100] (a negative bias brings the surface closer to the camera; one unit depends on the graphics backend). At least one; the others keep their value. Nothing changes when one is refused.",
             "{\"type\":\"object\",\"properties\":{\"asset\":" + AssetArgument + ",\"blend_state\":{\"type\":\"string\"},\"depth_stencil_state\":{\"type\":\"string\"},\"rasterizer_state\":{\"type\":\"string\"},\"sampler_state\":{\"type\":\"string\"},\"depth_bias\":{\"type\":\"number\",\"minimum\":-1,\"maximum\":1},\"slope_scale_depth_bias\":{\"type\":\"number\",\"minimum\":-100,\"maximum\":100}},\"required\":[\"asset\"],\"additionalProperties\":false}",
@@ -118,22 +119,22 @@ internal static class EditorRemoteMaterialCommands
                 MaterialAssetInspectorPanel.RenderStateSnapshot requested = ReadRenderStateArguments(call, out bool any);
                 if (!any)
                 {
-                    throw new EditorRemoteArgumentException("Give at least one render state.");
+                    throw new RemoteArgumentException("Give at least one render state.");
                 }
 
                 RemoteAssetReference asset = OpenMaterial(call, host);
                 MaterialAssetInspectorPanel.RenderStateSnapshot current = host.GetMaterialRenderStates(asset.Info.Id)
-                    ?? throw new EditorRemoteRefusedException(RemoteErrorReasons.Failed, $"'{asset.Info.FileName}' is not open: see logs.read.");
+                    ?? throw new RemoteRefusedException(RemoteErrorReasons.Failed, $"'{asset.Info.FileName}' is not open: see logs.read.");
                 MaterialAssetInspectorPanel.RenderStateSnapshot next = Merge(call, requested, current);
                 if (!host.TrySetMaterialRenderStates(asset.Info.Id, next, out string error))
                 {
-                    throw new EditorRemoteArgumentException(error);
+                    throw new RemoteArgumentException(error);
                 }
 
                 call.Succeed(new { asset_id = asset.Info.Id, render_states = ToResult(host.GetMaterialRenderStates(asset.Info.Id)) });
             }));
 
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             "material.save",
             "Saves one material from its open panel.",
             "{\"type\":\"object\",\"properties\":{\"asset\":" + AssetArgument + "},\"required\":[\"asset\"],\"additionalProperties\":false}",
@@ -145,13 +146,13 @@ internal static class EditorRemoteMaterialCommands
                 RemoteAssetReference asset = OpenMaterial(call, host);
                 if (!host.TrySaveAsset(asset.Info.Id, out string error))
                 {
-                    throw new EditorRemoteRefusedException(RemoteErrorReasons.Failed, error ?? "The material was not saved.");
+                    throw new RemoteRefusedException(RemoteErrorReasons.Failed, error ?? "The material was not saved.");
                 }
 
                 call.Succeed(new { saved = true });
             }));
 
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             "component.material_override",
             "Sets the material of a static model slot (slot = index from 0), or clears it with material = null. Undoable in the world history.",
             "{\"type\":\"object\",\"properties\":{\"entity_id\":{\"type\":\"string\"},\"component_id\":{\"type\":\"string\"},\"slot\":{\"type\":\"integer\",\"minimum\":0},\"material\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"entity_id\",\"component_id\",\"slot\"],\"additionalProperties\":false}",
@@ -164,14 +165,14 @@ internal static class EditorRemoteMaterialCommands
                 Guid componentId = call.GetGuid("component_id");
                 if (EditorRemoteWorldModel.FindComponent(entity, componentId) is not StaticModelComponent component)
                 {
-                    throw new EditorRemoteArgumentException($"Component {componentId} is not a static model of entity {entity.Id}.");
+                    throw new RemoteArgumentException($"Component {componentId} is not a static model of entity {entity.Id}.");
                 }
 
                 IReadOnlyList<StaticModelMaterialSlot> slots = component.GetMaterialSlots();
                 int slotIndex = call.GetOptionalInt("slot", -1, 0, int.MaxValue);
                 if (slotIndex < 0 || slotIndex >= slots.Count)
                 {
-                    throw new EditorRemoteArgumentException($"Slot {slotIndex} does not exist: the model has {slots.Count} material slot(s).");
+                    throw new RemoteArgumentException($"Slot {slotIndex} does not exist: the model has {slots.Count} material slot(s).");
                 }
 
                 Guid materialId = Guid.Empty;
@@ -259,14 +260,14 @@ internal static class EditorRemoteMaterialCommands
                 string text = value.GetString();
                 return text.Length <= EditorRemoteValidation.MaxPropertyTextLength
                     ? text
-                    : throw new EditorRemoteArgumentException($"A value is limited to {EditorRemoteValidation.MaxPropertyTextLength} characters.");
+                    : throw new RemoteArgumentException($"A value is limited to {EditorRemoteValidation.MaxPropertyTextLength} characters.");
             case JsonValueKind.Array when value.GetArrayLength() <= 4:
                 var builder = new StringBuilder();
                 foreach (JsonElement component in value.EnumerateArray())
                 {
                     if (component.ValueKind != JsonValueKind.Number)
                     {
-                        throw new EditorRemoteArgumentException("Array values hold numbers only.");
+                        throw new RemoteArgumentException("Array values hold numbers only.");
                     }
 
                     builder.Append(builder.Length > 0 ? "," : string.Empty).Append(component.GetRawText());
@@ -274,7 +275,7 @@ internal static class EditorRemoteMaterialCommands
 
                 return builder.ToString();
             default:
-                throw new EditorRemoteArgumentException("A value is a number, true/false, a string or an array of up to 4 numbers.");
+                throw new RemoteArgumentException("A value is a number, true/false, a string or an array of up to 4 numbers.");
         }
     }
 
@@ -288,7 +289,7 @@ internal static class EditorRemoteMaterialCommands
     /// The render states given to <c>material.set_render_states</c>, checked (ADR-0331): names among the allowed names of
     /// <see cref="MaterialAsset"/>, bias terms finite and within their bounds. Missing states are left empty (null names, 0).
     /// </summary>
-    internal static MaterialAssetInspectorPanel.RenderStateSnapshot ReadRenderStateArguments(EditorRemoteCall call, out bool any)
+    internal static MaterialAssetInspectorPanel.RenderStateSnapshot ReadRenderStateArguments(RemoteCall call, out bool any)
     {
         string blend = ReadStateName(call, "blend_state", MaterialBase.BlendStateNames);
         string depthStencil = ReadStateName(call, "depth_stencil_state", MaterialBase.DepthStencilStateNames);
@@ -302,7 +303,7 @@ internal static class EditorRemoteMaterialCommands
     }
 
     private static MaterialAssetInspectorPanel.RenderStateSnapshot Merge(
-        EditorRemoteCall call,
+        RemoteCall call,
         MaterialAssetInspectorPanel.RenderStateSnapshot requested,
         MaterialAssetInspectorPanel.RenderStateSnapshot current)
         => new(
@@ -326,7 +327,7 @@ internal static class EditorRemoteMaterialCommands
                 slope_scale_depth_bias = value.SlopeScaleDepthBias,
             };
 
-    private static string ReadStateName(EditorRemoteCall call, string name, IReadOnlyList<string> allowed)
+    private static string ReadStateName(RemoteCall call, string name, IReadOnlyList<string> allowed)
     {
         string value = call.GetOptionalString(name, 64);
         if (value == null)
@@ -342,10 +343,10 @@ internal static class EditorRemoteMaterialCommands
             }
         }
 
-        throw new EditorRemoteArgumentException($"'{value}' is not a value of '{name}'. Allowed values: {string.Join(", ", allowed)}.");
+        throw new RemoteArgumentException($"'{value}' is not a value of '{name}'. Allowed values: {string.Join(", ", allowed)}.");
     }
 
-    private static float ReadBiasTerm(EditorRemoteCall call, string name, float bound)
+    private static float ReadBiasTerm(RemoteCall call, string name, float bound)
     {
         if (!call.HasArgument(name))
         {
@@ -355,12 +356,12 @@ internal static class EditorRemoteMaterialCommands
         JsonElement value = call.GetArgument(name);
         if (value.ValueKind != JsonValueKind.Number || !value.TryGetDouble(out double number) || !double.IsFinite(number))
         {
-            throw new EditorRemoteArgumentException($"Argument '{name}' must be a finite number.");
+            throw new RemoteArgumentException($"Argument '{name}' must be a finite number.");
         }
 
         if (number < -bound || number > bound)
         {
-            throw new EditorRemoteArgumentException(string.Create(CultureInfo.InvariantCulture, $"'{name}' must be within [{-bound}, {bound}]."));
+            throw new RemoteArgumentException(string.Create(CultureInfo.InvariantCulture, $"'{name}' must be within [{-bound}, {bound}]."));
         }
 
         return (float)number;
@@ -381,12 +382,12 @@ internal static class EditorRemoteMaterialCommands
         return null;
     }
 
-    private static RemoteAssetReference OpenMaterial(EditorRemoteCall call, IEditorRemoteHost host)
+    private static RemoteAssetReference OpenMaterial(RemoteCall call, IEditorRemoteHost host)
     {
         RemoteAssetReference asset = EditorRemoteAssets.Resolve(host.ProjectDirectory, call.GetString("asset", 260), EditorRemoteAssetTypes.Material);
         if (host.OpenAsset(asset.FullPath, asset.Type) == null)
         {
-            throw new EditorRemoteRefusedException(RemoteErrorReasons.Failed, $"'{asset.Info.FileName}' could not be opened: see logs.read.");
+            throw new RemoteRefusedException(RemoteErrorReasons.Failed, $"'{asset.Info.FileName}' could not be opened: see logs.read.");
         }
 
         return asset;
@@ -396,7 +397,7 @@ internal static class EditorRemoteMaterialCommands
     {
         if (host.IsPlaySessionActive)
         {
-            throw new EditorRemoteRefusedException(RemoteErrorReasons.PlayModeActive, "The editor is in play mode: call play.stop first.");
+            throw new RemoteRefusedException(RemoteErrorReasons.PlayModeActive, "The editor is in play mode: call play.stop first.");
         }
     }
 }

@@ -5,6 +5,7 @@ using CasaEngine.Framework.DebugTools;
 using CasaEngine.Tests.Application;
 using Microsoft.Xna.Framework;
 using Xunit;
+using CasaEngine.Remote;
 
 namespace CasaEngine.Tests.Editor.Remote;
 
@@ -48,9 +49,9 @@ public sealed class EditorRemoteDebugCommandsTests : IDisposable
         }
     }
 
-    private EditorRemoteCall Start(string method, object? parameters = null)
+    private RemoteCall Start(string method, object? parameters = null)
     {
-        var call = new EditorRemoteCall(new RemoteRequest
+        var call = new RemoteCall(new RemoteRequest
         {
             Id = 1,
             Method = method,

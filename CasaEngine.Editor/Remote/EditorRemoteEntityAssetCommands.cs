@@ -7,6 +7,7 @@ using CasaEngine.Editor.Runtime;
 using CasaEngine.EditorServices;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Remote;
 
 namespace CasaEngine.Editor.Remote;
 
@@ -26,9 +27,9 @@ internal static class EditorRemoteEntityAssetCommands
     /// <summary>An entity asset open in its panel, checked by <see cref="OpenEntityAsset"/>.</summary>
     private readonly record struct OpenedEntityAsset(RemoteAssetReference Asset, Entity Entity, EditorHistoryContext Context);
 
-    public static void Register(EditorRemoteCommandRegistry registry, IEditorRemoteHost host)
+    public static void Register(RemoteCommandRegistry registry, IEditorRemoteHost host)
     {
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             "entity_asset.create",
             "Creates <folder>/<name>.entity, an empty entity asset (an entity with that name and no component: add its root with " +
             "entity_asset.add_component), and adds it to the asset catalog. Never overwrites a file or reuses a catalogued name. " +
@@ -40,19 +41,19 @@ internal static class EditorRemoteEntityAssetCommands
             {
                 if (host.IsPlaySessionActive)
                 {
-                    throw new EditorRemoteRefusedException(RemoteErrorReasons.PlayModeActive, "The editor is in play mode: call play.stop first.");
+                    throw new RemoteRefusedException(RemoteErrorReasons.PlayModeActive, "The editor is in play mode: call play.stop first.");
                 }
 
                 RemoteNewAssetFile file = EditorRemoteAssetCreation.Prepare(host.ProjectDirectory, call.GetString("folder", 260), call.GetString("name", 64), EditorRemoteAssetTypes.Entity);
                 if (!host.CreateEntityAsset(file, out Guid assetId, out string error))
                 {
-                    throw new EditorRemoteRefusedException(RemoteErrorReasons.Failed, error ?? "The entity asset was not created.");
+                    throw new RemoteRefusedException(RemoteErrorReasons.Failed, error ?? "The entity asset was not created.");
                 }
 
                 call.Succeed(new { asset_id = assetId, file = file.RelativeFile.Replace('\\', '/') });
             }));
 
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             "entity_asset.get",
             "Opens an entity asset (.entity) in its panel and reads its entity: id, name and components with their editable properties " +
             "(the shape of entity.get), and whether the panel has unsaved changes. Opening loads the asset's components and script in a " +
@@ -84,7 +85,7 @@ internal static class EditorRemoteEntityAssetCommands
                 });
             }));
 
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             "entity_asset.set_property",
             "Sets an editable component property of an entity asset (see entity_asset.get) through its panel: numbers, true/false, strings, " +
             "[x,y,z] vectors, [r,g,b(,a)] colours, GUID strings, enum names. Undoable with history.undo (context = the asset id). Refused in play mode.",
@@ -97,7 +98,7 @@ internal static class EditorRemoteEntityAssetCommands
                 EntityComponent component = RequireComponent(opened.Entity, call.GetGuid("component_id"));
                 string propertyName = call.GetString("property", 128);
                 PropertyDescriptor property = EditorPropertyRules.FindEditableProperty(component, propertyName)
-                    ?? throw new EditorRemoteArgumentException($"'{propertyName}' is not an editable property of this component (see entity_asset.get).");
+                    ?? throw new RemoteArgumentException($"'{propertyName}' is not an editable property of this component (see entity_asset.get).");
                 object value = EditorRemoteValidation.ConvertPropertyValue(call.GetArgument("value"), property.PropertyType, propertyName);
 
                 bool changed = EditorWorldOperations.SetProperty(
@@ -109,7 +110,7 @@ internal static class EditorRemoteEntityAssetCommands
                 call.Succeed(new { changed });
             }));
 
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             "entity_asset.add_component",
             "Adds a component of a type from component.types to the entity of an entity asset, named as the inspector names it, and selects it " +
             "in the panel. With parent_component_id the new SceneComponent becomes its child; without it a SceneComponent becomes the root, " +
@@ -126,7 +127,7 @@ internal static class EditorRemoteEntityAssetCommands
                 string typeName = call.GetString("type", 128);
                 if (!EditorWorldOperations.TryCreateComponent(typeName, out EntityComponent component))
                 {
-                    throw new EditorRemoteArgumentException($"'{typeName}' is not a component type of component.types.");
+                    throw new RemoteArgumentException($"'{typeName}' is not a component type of component.types.");
                 }
 
                 SceneComponent parent = null;
@@ -134,16 +135,16 @@ internal static class EditorRemoteEntityAssetCommands
                 if (call.GetOptionalGuid("parent_component_id") is { } parentId)
                 {
                     parent = RequireComponent(entity, parentId) as SceneComponent
-                        ?? throw new EditorRemoteArgumentException("The parent component is not a SceneComponent.");
+                        ?? throw new RemoteArgumentException("The parent component is not a SceneComponent.");
                     placement = component is SceneComponent
                         ? ComponentPlacement.Child
-                        : throw new EditorRemoteArgumentException($"'{typeName}' is not a SceneComponent and cannot have a parent component.");
+                        : throw new RemoteArgumentException($"'{typeName}' is not a SceneComponent and cannot have a parent component.");
                 }
                 else if (component is SceneComponent)
                 {
                     placement = entity.RootComponent == null
                         ? ComponentPlacement.Root
-                        : throw new EditorRemoteArgumentException("The entity already has a root SceneComponent: give parent_component_id.");
+                        : throw new RemoteArgumentException("The entity already has a root SceneComponent: give parent_component_id.");
                 }
                 else
                 {
@@ -163,7 +164,7 @@ internal static class EditorRemoteEntityAssetCommands
                 call.Succeed(new { component_id = component.Id, placement = placement.ToString().ToLowerInvariant() });
             }));
 
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             "entity_asset.remove_component",
             "Removes a component from the entity of an entity asset. Refused for a SceneComponent that has children. Undoable with history.undo " +
             "(context = the asset id): undo puts it back at the same place. Refused in play mode.",
@@ -177,13 +178,13 @@ internal static class EditorRemoteEntityAssetCommands
                 EntityComponent component = RequireComponent(opened.Entity, call.GetGuid("component_id"));
                 if (!EditorWorldOperations.TryRemoveComponent(opened.Context, opened.Entity, component, out string error, c => host.SelectEntityAssetComponent(assetId, c)))
                 {
-                    throw new EditorRemoteArgumentException(error);
+                    throw new RemoteArgumentException(error);
                 }
 
                 call.Succeed(new { removed = true });
             }));
 
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             "entity_asset.save",
             "Saves one entity asset from its open panel. written is false when the panel had no unsaved change: no file is touched then. " +
             "Refused in play mode.",
@@ -199,7 +200,7 @@ internal static class EditorRemoteEntityAssetCommands
                 bool written = host.IsEntityAssetModified(assetId);
                 if (!host.TrySaveAsset(assetId, out string error))
                 {
-                    throw new EditorRemoteRefusedException(RemoteErrorReasons.Failed, error ?? "The entity asset was not saved.");
+                    throw new RemoteRefusedException(RemoteErrorReasons.Failed, error ?? "The entity asset was not saved.");
                 }
 
                 call.Succeed(new { saved = true, written });
@@ -211,39 +212,39 @@ internal static class EditorRemoteEntityAssetCommands
     /// panel open, the panel holds the resolved file (plan P13, security review S3-1), its entity and its history context,
     /// which must be an entity context (plan T1.3).
     /// </summary>
-    private static OpenedEntityAsset OpenEntityAsset(EditorRemoteCall call, IEditorRemoteHost host)
+    private static OpenedEntityAsset OpenEntityAsset(RemoteCall call, IEditorRemoteHost host)
     {
         if (host.IsPlaySessionActive)
         {
-            throw new EditorRemoteRefusedException(RemoteErrorReasons.PlayModeActive, "The editor is in play mode: call play.stop first.");
+            throw new RemoteRefusedException(RemoteErrorReasons.PlayModeActive, "The editor is in play mode: call play.stop first.");
         }
 
         RemoteAssetReference asset = EditorRemoteAssets.Resolve(host.ProjectDirectory, call.GetString("asset", 260), EditorRemoteAssetTypes.Entity);
         if (host.OpenAsset(asset.FullPath, asset.Type) == null)
         {
-            throw new EditorRemoteRefusedException(RemoteErrorReasons.Failed, $"'{asset.Info.FileName}' could not be opened: see logs.read.");
+            throw new RemoteRefusedException(RemoteErrorReasons.Failed, $"'{asset.Info.FileName}' could not be opened: see logs.read.");
         }
 
         Guid assetId = asset.Info.Id;
         if (!EditorRemoteEntityAssets.IsLoadedFile(host.ProjectDirectory, host.GetEntityAssetLoadedFile(assetId), asset.FullPath))
         {
-            throw new EditorRemoteRefusedException(
+            throw new RemoteRefusedException(
                 RemoteErrorReasons.Failed,
                 $"The open entity asset panel of '{asset.Info.FileName}' holds another file: close that panel, then try again.");
         }
 
         Entity entity = host.GetEntityAsset(assetId)
-            ?? throw new EditorRemoteRefusedException(RemoteErrorReasons.Failed, $"'{asset.Info.FileName}' has no entity loaded: see logs.read.");
+            ?? throw new RemoteRefusedException(RemoteErrorReasons.Failed, $"'{asset.Info.FileName}' has no entity loaded: see logs.read.");
         if (!host.TryGetAssetHistoryContext(assetId, out EditorHistoryContext context))
         {
-            throw new EditorRemoteRefusedException(RemoteErrorReasons.Failed, $"'{asset.Info.FileName}' has no open panel history: see logs.read.");
+            throw new RemoteRefusedException(RemoteErrorReasons.Failed, $"'{asset.Info.FileName}' has no open panel history: see logs.read.");
         }
 
         // The editor looks up the material, particle, screen and sound panels before the entity panel for the same id:
         // no entity edit may enter the history of another kind of panel.
         if (context.Kind != EditorHistoryContextKind.Entity)
         {
-            throw new EditorRemoteRefusedException(
+            throw new RemoteRefusedException(
                 RemoteErrorReasons.Failed,
                 $"Another kind of panel ({context.Kind}) is open under the id of '{asset.Info.FileName}': close it, then try again.");
         }
@@ -253,5 +254,5 @@ internal static class EditorRemoteEntityAssetCommands
 
     private static EntityComponent RequireComponent(Entity entity, Guid id)
         => EditorRemoteWorldModel.FindComponent(entity, id)
-            ?? throw new EditorRemoteRefusedException(RemoteErrorReasons.NotFound, $"No component {id} on entity {entity.Id}.");
+            ?? throw new RemoteRefusedException(RemoteErrorReasons.NotFound, $"No component {id} on entity {entity.Id}.");
 }

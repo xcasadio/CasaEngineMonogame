@@ -6,6 +6,7 @@ using CasaEngine.EditorServices.History;
 using CasaEngine.Framework.Assets;
 using Xunit;
 using Xunit.Abstractions;
+using CasaEngine.Remote;
 
 namespace CasaEngine.Tests.Editor.Remote;
 
@@ -57,7 +58,7 @@ public sealed class EditorRemoteAssetCommandsTests : IDisposable
 
     private RemoteResponse Call(string method, object parameters = null)
     {
-        var call = new EditorRemoteCall(new RemoteRequest
+        var call = new RemoteCall(new RemoteRequest
         {
             Id = 1,
             Method = method,
@@ -111,7 +112,7 @@ public sealed class EditorRemoteAssetCommandsTests : IDisposable
         Guid id = Catalog("Materials/Stone.material");
 
         Assert.Equal("material", EditorRemoteAssets.Resolve(_host.ProjectDirectory, id.ToString(), "material").Type);
-        Assert.Throws<EditorRemoteArgumentException>(() => EditorRemoteAssets.Resolve(_host.ProjectDirectory, id.ToString(), "sound"));
+        Assert.Throws<RemoteArgumentException>(() => EditorRemoteAssets.Resolve(_host.ProjectDirectory, id.ToString(), "sound"));
     }
 
     /// <summary>
@@ -156,10 +157,10 @@ public sealed class EditorRemoteAssetCommandsTests : IDisposable
         _log.WriteLine($"Resolve by id: {byId?.GetType().Name ?? "resolved"}: {byId?.Message}");
         _log.WriteLine($"asset.open by path: {openByPath.Error?.Message ?? "opened"}; by id: {openById.Error?.Message ?? "opened"}; host opens: {_host.OpenedAssets.Count}");
 
-        Assert.IsType<EditorRemoteArgumentException>(byPath);
+        Assert.IsType<RemoteArgumentException>(byPath);
         Assert.Contains(component, byPath!.Message);
         Assert.Contains("ends with a space", byPath.Message);
-        Assert.IsType<EditorRemoteArgumentException>(byId);
+        Assert.IsType<RemoteArgumentException>(byId);
         Assert.Contains(component, byId!.Message);
         Assert.Contains("ends with a space", byId.Message);
         Assert.Equal(RemoteErrorCodes.InvalidParams, openByPath.Error?.Code);
@@ -273,8 +274,8 @@ public sealed class EditorRemoteAssetCommandsTests : IDisposable
         Guid entity = Catalog("Entities/Box.entity");
 
         Assert.Equal("entity", EditorRemoteAssets.Resolve(_host.ProjectDirectory, entity.ToString(), "entity").Type);
-        Assert.Throws<EditorRemoteArgumentException>(() => EditorRemoteAssets.Resolve(_host.ProjectDirectory, material.ToString(), "entity"));
-        Assert.Throws<EditorRemoteArgumentException>(() => EditorRemoteAssets.Resolve(_host.ProjectDirectory, entity.ToString(), "material"));
+        Assert.Throws<RemoteArgumentException>(() => EditorRemoteAssets.Resolve(_host.ProjectDirectory, material.ToString(), "entity"));
+        Assert.Throws<RemoteArgumentException>(() => EditorRemoteAssets.Resolve(_host.ProjectDirectory, entity.ToString(), "material"));
     }
 
     /// <summary>ADR-0145, plan P3, security review S2-3: an entity panel closes like the four other asset panels, never when modified.</summary>

@@ -9,6 +9,7 @@ using CasaEngine.Framework.Scene.World;
 using CasaEngine.Tests.Editor.ViewportHandles;
 using Microsoft.Xna.Framework;
 using Xunit;
+using CasaEngine.Remote;
 
 namespace CasaEngine.Tests.Editor.Remote;
 
@@ -18,8 +19,8 @@ public sealed class EditorRemoteHandleCommandsTests
 {
     private readonly RemoteTestHost _host;
     private readonly HandleHost _handles = new();
-    private readonly EditorRemoteDispatcher _dispatcher;
-    private readonly EditorRemoteCommandRegistry _registry = new();
+    private readonly RemoteDispatcher _dispatcher;
+    private readonly RemoteCommandRegistry _registry = new();
     private readonly Entity _entity;
     private readonly FakeHandleComponent _component = new();
 
@@ -31,7 +32,7 @@ public sealed class EditorRemoteHandleCommandsTests
         world.Update(0f);
         _host = new RemoteTestHost { CurrentWorld = world };
         EditorRemoteHandleCommands.Register(_registry, _host, _handles);
-        _dispatcher = new EditorRemoteDispatcher(_registry);
+        _dispatcher = new RemoteDispatcher(_registry);
     }
 
     private sealed class HandleHost : IEditorRemoteHandleHost
@@ -101,7 +102,7 @@ public sealed class EditorRemoteHandleCommandsTests
     {
         parameters = parameters.Replace("$ids", $"\"entity_id\":\"{_entity.Id}\",\"component_id\":\"{_component.Id}\"");
         using JsonDocument document = JsonDocument.Parse(parameters);
-        var call = new EditorRemoteCall(new RemoteRequest { Id = 1, Method = method, Params = document.RootElement.Clone() });
+        var call = new RemoteCall(new RemoteRequest { Id = 1, Method = method, Params = document.RootElement.Clone() });
         _dispatcher.ExecuteNow(call);
         Assert.True(call.IsCompleted, $"'{method}' did not answer at once.");
 #pragma warning disable xUnit1031 // The call is completed: the read does not block.
