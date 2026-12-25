@@ -1,7 +1,7 @@
 # Animation clip preview editor
 
 > **Status:** Implemented
-> **Verified against:** `cc50101d0`; the direction of the root motion and the last event against `93f59cb71` with the changes that fix them; the warnings for missing asset values against `dadaad7cc` with the change that adds them
+> **Verified against:** `cc50101d0`; the direction of the root motion and the last event against `93f59cb71` with the changes that fix them; the warnings for missing asset values against `dadaad7cc` with the change that adds them; the warning for an unreadable model against `7ad7b1181` with the change that adds it
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** The document of a `.skeletonAnim` asset: the clip plays on a skinned character in the standard viewport, with Pause/Play, Mode (clip or blend with a second clip) and Reset above the view, and the playback settings in the Inspector. The tool previews; it edits nothing in the asset and saves nothing.
 > **Code:** `CasaEngine.Editor/Controls/AnimationClipPreviewPanel.cs`, `CasaEngine.Editor/Inspector/DocumentInspectorHistory.cs`, `CasaEngine.Editor/EditorAutomationOptions.cs` (`AnimationClipBlend`), `CasaEngine.Editor/GameEditor.cs` (`TryOpenAnimationClipAsset`, `TryLoadAnimationClipAsset`, `ActivateAnimationClipDocument`, `TryApplyAutomationAnimationClipBlend`)
@@ -135,7 +135,7 @@ Each setting changed in the Inspector is one entry of the editor history, in the
 
 ## Limitations
 
-- **D5.** `AnimationClipPreviewPanel.TryLoadSkinnedMeshAsset` catches every exception and returns false without a log: a `.model` that is unreadable or malformed is skipped, and the status line then reads "No compatible skinned mesh asset was found" without saying why. Each time a clip is loaded, every `.model` of the catalog is read and parsed again from the disk. See [the review](../audits/retrodoc-review-skeletal-animation.md).
+- **Unreadable models.** The search for a preview mesh skips a `.model` that is missing or malformed and logs one warning that names it, each time a clip is loaded. The status line still reads "No compatible skinned mesh asset was found" when no other model fits. Each time a clip is loaded, every `.model` of the catalog is read and parsed again from the disk.
 - **D19.** **Time** wraps on the duration of the clip, while the playback loops on its loop period. For a clip whose period is longer than its duration, the displayed time goes back near 0 between the last keyframe and the real return to the start. See [the review](../audits/retrodoc-review-skeletal-animation.md).
 - **Missing values.** A keyframe without `value` is ignored. Any other missing field of a `.skeletonAnim` takes its default. The log gets one warning per file that names the file and the fields. A key without `time_seconds` takes 0; when it is not the first one the track constructor throws "Keyframes must be sorted", and the status line reads `Preview load failed: <message>`.
 - **D10.** The clip is played as a graph, and a graph plays no morph target: the preview shows the skeleton only. See [the review](../audits/retrodoc-review-skeletal-animation.md).
