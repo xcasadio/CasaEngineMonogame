@@ -135,6 +135,21 @@ public sealed class ShaderCompileLogTests
         }
     }
 
+    [Theory]
+    [InlineData("(7,29,7,32)")]
+    [InlineData("(7,29-31)")]
+    [InlineData("(7,29)")]
+    public void TheMessage_KeepsTheFileAndTheLine_WhateverThePositionForm(string position)
+    {
+        CapturingLogger logger = Logger;
+        string source = $"Span{Guid.NewGuid():N}.fx";
+
+        new ShaderCompileLog().Failed(source, 1, $"E:/Project/fx/Part.fxh{position}: error X3000: broken", false);
+
+        var (_, message) = Assert.Single(logger.About(source));
+        Assert.Contains($"{source}, in Part.fxh line 7: error X3000: broken", message);
+    }
+
     [Fact]
     public void AReopenedProject_WithABrokenShader_DoesNotSayThatOneStaysDisplayed()
     {

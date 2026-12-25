@@ -13,7 +13,7 @@ public static class ShaderCompiler
 {
     private const string mgfxcPath = "mgfxc\\mgfxc.dll";
     private static readonly Regex DiagnosticRegex = new(
-        @"^(?<file>.*?)?\((?<location>\d+(?:,\d+(?:-\d+)?)?)\)\s*:\s*(?<message>.+)$",
+        @"^(?<file>.*?)?\((?<location>\d+(?:,\d+(?:-\d+|,\d+,\d+)?)?)\)\s*:\s*(?<message>.+)$",
         RegexOptions.Compiled);
 
     public static ShaderCompiled Compile(string sourceFile, string defines, TargetPlatform platform, EffectProcessorDebugMode debugMode = EffectProcessorDebugMode.Optimize)

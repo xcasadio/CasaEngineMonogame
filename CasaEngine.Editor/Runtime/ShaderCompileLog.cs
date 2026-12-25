@@ -13,7 +13,7 @@ namespace CasaEngine.Editor.Runtime;
 internal sealed class ShaderCompileLog
 {
     private static readonly Regex ErrorLine = new(
-        @"(?<file>(?:[A-Za-z]:)?[^:\r\n]*?)\((?<line>\d+)(?:,\d+(?:-\d+)?)?\)\s*:\s*(?<message>[^\r\n]+)",
+        @"(?<file>(?:[A-Za-z]:)?[^:\r\n]*?)\((?<line>\d+)(?:,\d+(?:-\d+|,\d+,\d+)?)?\)\s*:\s*(?<message>[^\r\n]+)",
         RegexOptions.Compiled);
 
     // The save and the error already told for each failing source: a second compilation of the same files says nothing.
