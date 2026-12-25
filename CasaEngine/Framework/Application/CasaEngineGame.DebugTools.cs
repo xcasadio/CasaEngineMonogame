@@ -25,6 +25,9 @@ public partial class CasaEngineGame
     /// <summary>Made with the registry, which holds its tools.</summary>
     internal global::CasaEngine.Framework.DebugTools.Internal.UIInspector UIInspector { get; set; }
 
+    /// <summary>Made with the registry, which holds its tools.</summary>
+    internal global::CasaEngine.Framework.DebugTools.Internal.MeasurementTools Measurement { get; set; }
+
     private global::CasaEngine.Framework.DebugTools.Internal.DebugToolsMenu _debugMenu;
     private global::CasaEngine.Framework.DebugTools.Internal.FrameRecorder _frameRecorder;
 
@@ -159,7 +162,45 @@ public partial class CasaEngineGame
     private void EndRecordedFrame()
     {
 #if CASAENGINE_DEBUG_TOOLS
-        _frameRecorder?.EndFrame();
+        if (_frameRecorder?.EndFrame() == true && Measurement is { } measurement
+            && ReferenceEquals(measurement.Recorder, _frameRecorder))
+        {
+            measurement.AfterFrame();
+        }
+#endif
+    }
+
+    // The draws of the game and those of the tools are told apart by the difference of the totals of the device.
+    [Conditional("CASAENGINE_DEBUG_TOOLS")]
+    private void BeginMeasuredGameDraw()
+    {
+#if CASAENGINE_DEBUG_TOOLS
+        if (Measurement is { IsOn: true } measurement)
+        {
+            measurement.BeginGameDraw(global::CasaEngine.Framework.DebugTools.Internal.DrawTotals.Of(GraphicsDevice.Metrics));
+        }
+#endif
+    }
+
+    [Conditional("CASAENGINE_DEBUG_TOOLS")]
+    private void EndMeasuredGameDraw()
+    {
+#if CASAENGINE_DEBUG_TOOLS
+        if (Measurement is { IsOn: true } measurement)
+        {
+            measurement.EndGameDraw(global::CasaEngine.Framework.DebugTools.Internal.DrawTotals.Of(GraphicsDevice.Metrics));
+        }
+#endif
+    }
+
+    [Conditional("CASAENGINE_DEBUG_TOOLS")]
+    private void EndMeasuredToolDraw()
+    {
+#if CASAENGINE_DEBUG_TOOLS
+        if (Measurement is { IsOn: true } measurement)
+        {
+            measurement.EndToolDraw(global::CasaEngine.Framework.DebugTools.Internal.DrawTotals.Of(GraphicsDevice.Metrics));
+        }
 #endif
     }
 

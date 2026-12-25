@@ -33,7 +33,8 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 
 ## 3. Outils à l'écran
 
-- [ ] ⏳ 3.1 Ajouter `perf.measure`, `perf.frame`, `perf.steps`, `perf.draws`, `perf.memory`, `perf.hitch_ms` et `perf.hitches` (M ; D2, D3). Test rouge : `MeasurementToolsTests.cs`, à-coup retenu avec son étape, script qui alloue visible, textes refaits quatre fois par seconde au plus ; `[GpuFact]`, menu ouvert ou fermé : même total pour le jeu. Ajouter `MeasurementTools` et `FrameRecorder` à `Tools/publish-launcher.sh`. Docs : guide `debug-tools.md` du moteur. Commit : `feat(debug): show time, draws and memory of a game`
+- [x] ✅ 3.1 Ajouter `perf.measure`, `perf.frame`, `perf.steps`, `perf.draws`, `perf.memory`, `perf.hitch_ms` et `perf.hitches` (M ; D2, D3). Test rouge : `MeasurementToolsTests.cs`, à-coup retenu avec son étape, script qui alloue visible, textes refaits quatre fois par seconde au plus ; `[GpuFact]`, menu ouvert ou fermé : même total pour le jeu. Ajouter `MeasurementTools` et `FrameRecorder` à `Tools/publish-launcher.sh`. Docs : guide `debug-tools.md` du moteur. Commit : `feat(debug): show time, draws and memory of a game`
+  - Fait le 2026-12-25 : `MeasurementToolsTests` (7) rouge à la compilation puis vert, `MeasurementDrawsGpuTests` : même total pour le jeu, menu ouvert ou fermé. `perf.overlay` est la tâche 3.2. Le coût de la mesure est dans le guide. Le temps de travail va du premier `Update` à la fin du `Draw` ; les images par seconde comptent d'une image à la suivante.
 - [ ] ⏳ 3.2 Ajouter la courbe `perf.overlay` (S ; D3). Test rouge : `DebugOverlayTests`, le réglage du jeu n'est pas écrit, la courbe survit à un changement de monde, zéro octet par image une fois chaude. Docs : guide, capture. Essai à l'écran E1. Commit : `feat(debug): draw the frame time curve`
 
 ## 4. Comparaison et export

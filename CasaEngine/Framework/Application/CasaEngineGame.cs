@@ -1260,6 +1260,8 @@ public partial class CasaEngineGame : Game, IObservableUpdate
             BeginCameraOcclusionFrame(SimulationClock.TakeDrawElapsedSeconds((float)gameTime.ElapsedGameTime.TotalSeconds));
             if (_renderPipeline != null)
             {
+                BeginMeasuredGameDraw();
+
                 // ---- Multi-view pipeline path ----
                 //
                 // Draw order issue: some game components (e.g. UINeoForceManager at DrawOrder=GUIBegin=1)
@@ -1324,7 +1326,9 @@ public partial class CasaEngineGame : Game, IObservableUpdate
                     FrameProfiler.End();
                 }
 
+                EndMeasuredGameDraw();
                 DrawDebugMenu();
+                EndMeasuredToolDraw();
             }
 
             FrameProfiler.End();

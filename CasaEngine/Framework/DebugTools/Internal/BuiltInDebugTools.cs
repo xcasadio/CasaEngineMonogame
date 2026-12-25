@@ -29,6 +29,9 @@ internal static class BuiltInDebugTools
         RegisterCamera(game, registry);
         RegisterInterface(game, registry);
         RegisterErrors(game, registry);
+
+        game.Measurement = new MeasurementTools(game);
+        game.Measurement.Register(registry);
     }
 
     private static void RegisterErrors(CasaEngineGame game, DebugToolRegistry registry)

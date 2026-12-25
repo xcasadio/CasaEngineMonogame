@@ -106,11 +106,12 @@ internal sealed class FrameRecorder
         _frameStart = _timestamp();
     }
 
-    public void EndFrame()
+    /// <returns>True when the frame is kept.</returns>
+    public bool EndFrame()
     {
         if (!_isInFrame)
         {
-            return;
+            return false;
         }
 
         var end = _timestamp();
@@ -120,13 +121,14 @@ internal sealed class FrameRecorder
         if (_isBroken || _depth != 0 || _skipped != 0)
         {
             DiscardedFrames++;
-            return;
+            return false;
         }
 
         Array.Copy(_current, 0, _history, _next * MaxSteps, MaxSteps);
         _frameTicks[_next] = end - _frameStart;
         _next = (_next + 1) % FrameCapacity;
         FrameCount = Math.Min(FrameCount + 1, FrameCapacity);
+        return true;
     }
 
     public void Begin(string name)
