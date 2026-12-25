@@ -18,6 +18,9 @@ public partial class CasaEngineGame
     /// <summary>Made with the registry, which holds its tools.</summary>
     internal global::CasaEngine.Framework.DebugTools.Internal.FreeCamera FreeCamera { get; set; }
 
+    /// <summary>Made with the registry, which holds its tools.</summary>
+    internal global::CasaEngine.Framework.DebugTools.Internal.UIInspector UIInspector { get; set; }
+
     private global::CasaEngine.Framework.DebugTools.Internal.DebugToolsMenu _debugMenu;
 
     /// <summary>What the in-game menu lives in; a test gives one without a window.</summary>
@@ -26,6 +29,9 @@ public partial class CasaEngineGame
     // What the menu took at its last reading of the devices: it holds until the next one.
     private DebugInputCapture _menuCapture;
 #endif
+
+    /// <summary>Where the interface of the window is shown, empty without one.</summary>
+    internal Rectangle WindowUIArea => _windowUISurface?.ViewportRect ?? Rectangle.Empty;
 
     /// <summary>Once per update, before anything reads the devices.</summary>
     internal void UpdateDebugInputCapture()
@@ -59,6 +65,14 @@ public partial class CasaEngineGame
         }
 
         ReadDebugMenuInput(keyboard, mouse);
+        if (UIInspector != null)
+        {
+            // Under a host the devices are those of a view; its context knows where the mouse is in the window.
+            UIInspector.Pointer = GameManager.Host != null && !InputComponent.CurrentViewInputContext.ViewId.IsEmpty
+                ? InputComponent.CurrentViewInputContext.ScreenPosition
+                : mouse.Position;
+        }
+
         if (FreeCamera is { IsOn: true })
         {
             // The camera does not receive what the menu takes.
@@ -124,6 +138,10 @@ public partial class CasaEngineGame
 
             _debugMenu = new global::CasaEngine.Framework.DebugTools.Internal.DebugToolsMenu(
                 this, CreateDebugMenuHost ?? (() => new global::CasaEngine.Framework.DebugTools.Internal.UIRootMenuHost(this)));
+            if (UIInspector != null)
+            {
+                UIInspector.IsCoveredByMenu = _debugMenu.CoversPoint;
+            }
         }
 
         _menuCapture = _debugMenu.UpdateInput(keyboard, mouse);
@@ -141,6 +159,8 @@ public partial class CasaEngineGame
     internal void DrawDebugMenu()
     {
 #if CASAENGINE_DEBUG_TOOLS
+        // The menu is drawn over the frame of the inspected element.
+        UIInspector?.Draw();
         _debugMenu?.Draw();
 #endif
     }
@@ -148,6 +168,7 @@ public partial class CasaEngineGame
     internal void DisposeDebugMenu()
     {
 #if CASAENGINE_DEBUG_TOOLS
+        UIInspector?.Dispose();
         _debugMenu?.Dispose();
         _debugMenu = null;
         _menuCapture = DebugInputCapture.None;

@@ -43,7 +43,9 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 
 ## 5. Interface
 
-- [ ] ⏳ 5.1 Ajouter `ui.inspect`, `ui.element` et `ui.focus` (M ; D6). Test rouge : `UIInspectionToolsTests.cs` : élément le plus haut sous la souris, vue et fenêtre, écran modal, élément retiré, focus, menu des outils ignoré, clavier et souris du jeu intacts. Ajouter le type à `Tools/publish-launcher.sh`. Docs : guide, capture. Commit : `feat(debug): inspect the interface of a running game`
+- [ ] 🧪 5.1 Ajouter `ui.inspect`, `ui.element` et `ui.focus` (M ; D6). Test rouge : `UIInspectionToolsTests.cs` : élément le plus haut sous la souris, vue et fenêtre, écran modal, élément retiré, focus, menu des outils ignoré, clavier et souris du jeu intacts. Ajouter le type à `Tools/publish-launcher.sh`. Docs : guide, capture. Commit : `feat(debug): inspect the interface of a running game`
+  - Fait : les trois outils, `UIInspector` ajouté à `Tools/publish-launcher.sh`, guide ; `UIInspectionToolsTests` (9) verts, et les tests du menu et de la modale tombent quand ces deux branches sont retirées. **Manque** : la capture du guide et le contrôle du cadre à l'écran (jeu lancé) ; la publication n'a pas été relancée.
+  - Choix à confirmer : dans l'éditeur, `ui.inspect` est indisponible (le cadre n'a pas de fenêtre où se dessiner) ; `ui.element` et `ui.focus` répondent, non essayés à l'écran.
 
 ## 6. Démo et validation
 

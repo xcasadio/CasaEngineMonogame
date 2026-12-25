@@ -245,7 +245,7 @@ public sealed class InputRouter
         return context;
     }
 
-    private static Rectangle GetScreenBounds(RenderView view)
+    internal static Rectangle GetScreenBounds(RenderView view)
     {
         if (view.Host is IViewScreenBoundsHost screenBoundsHost)
         {

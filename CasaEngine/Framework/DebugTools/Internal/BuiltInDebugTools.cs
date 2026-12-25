@@ -27,6 +27,28 @@ internal static class BuiltInDebugTools
 
         RegisterTime(game, registry);
         RegisterCamera(game, registry);
+        RegisterInterface(game, registry);
+    }
+
+    private static void RegisterInterface(CasaEngineGame game, DebugToolRegistry registry)
+    {
+        var inspector = new UIInspector(game);
+        game.UIInspector = inspector;
+
+        registry.Register(new DebugToggle(
+            "ui.inspect", "Inspect", "Interface", "Frames the interface element of the game under the mouse.",
+            () => inspector.IsOn, value => inspector.IsOn = value)
+        {
+            // Under the editor the frame has no window to be drawn over; the readouts still answer.
+            Unavailable = () => game.ExecutionPolicy.UseExternalViewManagement ? "Only a game run alone draws the frame." : null,
+        });
+
+        registry.Register(new DebugReadout(
+            "ui.element", "Element", "Interface", "The interface element under the mouse: its area, its state and where its values come from.",
+            inspector.ElementText));
+
+        registry.Register(new DebugReadout(
+            "ui.focus", "Focus", "Interface", "The interface element that has the keyboard focus.", inspector.FocusText));
     }
 
     private static void RegisterCamera(CasaEngineGame game, DebugToolRegistry registry)

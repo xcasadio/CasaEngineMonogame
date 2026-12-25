@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Publishes CasaEngine.Launcher without the debug tools (CasaEngineDebugTools=false), then proves it (ADR-0485):
-#   1. FreeCamera, DebugToolsMenu and BuiltInDebugTools are types of an ordinary CasaEngine.dll and not of the published one;
+#   1. FreeCamera, DebugToolsMenu, BuiltInDebugTools and UIInspector are types of an ordinary CasaEngine.dll and not of the published one;
 #   2. the published launcher, started on a sample project with CASAENGINE_DEBUG_TOOLS=1, logs that it has no tools.
 # Usage: Tools/publish-launcher.sh <output-folder> [dotnet publish arguments...]
 #        Tools/publish-launcher.sh --check <published-folder>      (only proof 1, on an existing publication)
@@ -11,7 +11,7 @@ set -uo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 PROJECT="${PROJECT:-VideoSample}"
 WARNING="This build of CasaEngine has no debug tools"
-TOOL_TYPES="FreeCamera DebugToolsMenu BuiltInDebugTools"
+TOOL_TYPES="FreeCamera DebugToolsMenu BuiltInDebugTools UIInspector"
 
 fail() {
   echo "publish-launcher: FAILED: $*" >&2

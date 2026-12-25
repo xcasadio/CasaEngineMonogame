@@ -143,6 +143,18 @@ if (game.DebugTools.TryFind("test.speed", out var tool))
 
 The demo does its own logic outside the world, so `DemosGame` reads `SimulationClock.IsNextFrameHalted` before it updates a demo.
 
+## Inspect the interface
+
+Three tools of the `Interface` category read the interface of the running game: the desktops of its views and of its window, never the one of the in-game menu.
+
+| Tool | Kind | What it does |
+|---|---|---|
+| `ui.inspect` | toggle | Frames the element under the mouse. Unavailable under the editor. |
+| `ui.element` | readout | The type, name and area of that element, its visual state and where its values come from. |
+| `ui.focus` | readout | The element that has the keyboard focus. |
+
+The readouts are made at most four times a second, and only when read; in pause they stay current. The tools take neither the keyboard nor the mouse from the game. A part of a control with no name of its own (the border of a button) is reported as the control.
+
 ## Debug lines
 
 `Line3dRendererComponent` draws the debug lines of a view. `AddLine` is hidden by what stands in front of it; `AddOverlayLine` is drawn without depth test and shows through. A flush draws up to `Line3dRendererComponent.MaximumLinesPerView` (50 000) lines of both kinds, in batches of 5 000; the lines beyond are dropped and counted in `FrameDroppedLineCount` until the next update.

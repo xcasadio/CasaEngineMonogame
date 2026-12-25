@@ -74,6 +74,9 @@ internal sealed class DebugToolsMenu : IDisposable
         return capture;
     }
 
+    /// <summary>True when the open menu covers a point of the window.</summary>
+    public bool CoversPoint(Point position) => IsOpen && Covers(_window, position);
+
     /// <summary>In real time, paused or not.</summary>
     public void Update(GameTime gameTime)
     {
