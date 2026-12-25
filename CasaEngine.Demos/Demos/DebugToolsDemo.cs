@@ -77,6 +77,7 @@ public sealed class DebugToolsDemo : Demo
         "Step (time.step) runs one frame; the speed (time.speed) slows everything but the sound.",
         "The free camera (camera.free) looks around, paused or not, without the game noticing.",
         "The two Demo tools are added by the demo itself and leave with it.",
+        "Leaving the demo gives back the time, the camera and the physics volumes as they were.",
     };
 
     public override string DocumentationPath => "docs/engine/debug-tools.md";

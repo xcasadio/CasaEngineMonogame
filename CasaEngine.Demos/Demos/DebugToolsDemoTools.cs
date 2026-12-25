@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using CasaEngine.Framework.DebugTools;
 
 namespace CasaEngine.Demos.Demos;
@@ -9,7 +10,11 @@ namespace CasaEngine.Demos.Demos;
 /// </summary>
 internal sealed class DebugToolsDemoTools
 {
+    // What a player changes in the menu and that would follow them to the other demos, where the menu is off.
+    private static readonly string[] EngineToolIds = { "time.pause", "time.speed", "camera.free", "physics.debug_draw" };
+
     private readonly DebugTool[] _tools;
+    private readonly List<(DebugTool Tool, DebugToolValue Value)> _valuesBefore = new();
 
     public DebugToolsDemoTools(Action<int> dropBoxes, Func<float> readSpin, Action<float> writeSpin)
     {
@@ -20,16 +25,34 @@ internal sealed class DebugToolsDemoTools
         };
     }
 
+    /// <summary>Notes the values of the tools of the engine, then adds those of the demo.</summary>
     public void Add(DebugToolRegistry registry)
     {
+        _valuesBefore.Clear();
+        foreach (string id in EngineToolIds)
+        {
+            if (registry.TryFind(id, out var tool))
+            {
+                _valuesBefore.Add((tool, registry.Read(tool)));
+            }
+        }
+
         foreach (var tool in _tools)
         {
             registry.Register(tool);
         }
     }
 
+    /// <summary>Gives the tools of the engine the values noted by <see cref="Add"/>, then removes those of the demo.</summary>
     public void Remove(DebugToolRegistry registry)
     {
+        // A tool unavailable here (no physics view in a test) refuses the write, and there is nothing to give back.
+        foreach (var (tool, value) in _valuesBefore)
+        {
+            registry.TrySet(tool, value);
+        }
+
+        _valuesBefore.Clear();
         foreach (var tool in _tools)
         {
             registry.Unregister(tool);

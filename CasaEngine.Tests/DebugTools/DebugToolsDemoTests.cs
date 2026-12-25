@@ -1,4 +1,6 @@
 using CasaEngine.Demos.Demos;
+using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Framework.DebugTools;
 using CasaEngine.Tests.Application;
 using Xunit;
@@ -34,5 +36,49 @@ public class DebugToolsDemoTests
         }
 
         Assert.Equal(6, dropped);
+    }
+
+    [Fact]
+    public void LeavingTheDemo_GivesBackTheTimeTheViewAndTheVolumes()
+    {
+        var rig = new HeadlessGameRig(GameplayExecutionPolicies.Runtime);
+        var game = rig.Game;
+        rig.Manager.SetWorldToLoad(HeadlessGameRig.NewWorld("First", "Camera"));
+        rig.UpdateWorld();
+        rig.Update();
+        // DemosGame draws the physics volumes.
+        var volumes = new PhysicsDebugViewRendererComponent(game) { DisplayPhysics = true };
+        rig.Set(typeof(CasaEngineGame), "<PhysicsDebugViewRendererComponent>k__BackingField", volumes);
+        var registry = game.DebugTools;
+        var tools = new DebugToolsDemoTools(_ => { }, () => 0f, _ => { });
+        tools.Add(registry);
+        Set("physics.debug_draw", DebugToolValue.Toggle(false));
+
+        Set("time.speed", DebugToolValue.Number(0.25f));
+        Set("time.pause", DebugToolValue.Toggle(true));
+        Set("camera.free", DebugToolValue.Toggle(true));
+        game.UpdateDebugTools(default, default);
+        var view = rig.Manager.ViewManager.ActiveView;
+        Assert.NotNull(view.ViewpointOverride);
+
+        tools.Remove(registry);
+
+        Assert.False(game.SimulationClock.IsPaused);
+        Assert.Equal(1f, game.SimulationClock.Speed);
+        Assert.False(registry.Read(Find("camera.free")).AsBool());
+        Assert.Null(view.ViewpointOverride);
+        Assert.True(volumes.DisplayPhysics);
+
+        DebugTool Find(string id)
+        {
+            Assert.True(registry.TryFind(id, out var tool), id);
+            return tool;
+        }
+
+        void Set(string id, DebugToolValue value)
+        {
+            var result = registry.TrySet(Find(id), value);
+            Assert.True(result.Succeeded, result.Error);
+        }
     }
 }
