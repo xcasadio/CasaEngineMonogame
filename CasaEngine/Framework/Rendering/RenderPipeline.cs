@@ -1444,7 +1444,7 @@ public sealed class RenderPipeline : IDisposable
         return ClearOptions.DepthBuffer | ClearOptions.Stencil;
     }
 
-    private static void ApplyResolutionScale(RenderView view)
+    internal static void ApplyResolutionScale(RenderView view)
     {
         if (view.Surface is not RenderTargetSurface renderTargetSurface)
         {
@@ -1461,14 +1461,13 @@ public sealed class RenderPipeline : IDisposable
         }
         else
         {
-            var viewport = renderTargetSurface.ViewportRect;
-            baseWidth = Math.Max(1, viewport.Width);
-            baseHeight = Math.Max(1, viewport.Height);
+            baseWidth = Math.Max(1, renderTargetSurface.RequestedWidth);
+            baseHeight = Math.Max(1, renderTargetSurface.RequestedHeight);
         }
 
         var scaledWidth = Math.Max(1, (int)Math.Round(baseWidth * view.ResolutionScale));
         var scaledHeight = Math.Max(1, (int)Math.Round(baseHeight * view.ResolutionScale));
-        renderTargetSurface.EnsureSize(scaledWidth, scaledHeight);
+        renderTargetSurface.ResizeTargetForScale(scaledWidth, scaledHeight);
     }
 
     private static bool IsViewPresented(RenderView view)

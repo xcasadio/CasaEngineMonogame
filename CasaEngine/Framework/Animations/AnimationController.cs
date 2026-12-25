@@ -17,6 +17,8 @@ public sealed class AnimationController
     private BoneTransform _previousSampledRootTransform = BoneTransform.Identity;
     private bool _hasPreviousSampledRootTransform;
     private float _lastFrameDeltaSeconds;
+    private bool _isPaused;
+    private Vector3 _preservedRootOffset;
 
     private AnimationState _currentState;
     private AnimationState _targetState;
@@ -161,6 +163,7 @@ public sealed class AnimationController
     {
         ValidateClip(clip);
         ClearGraphPlayback();
+        _isPaused = false;
 
         _currentState = new AnimationState(clip, loop, speed);
         _targetState = null;
@@ -182,6 +185,7 @@ public sealed class AnimationController
     {
         ValidateGraph(graphRoot);
 
+        _isPaused = false;
         _graphRoot = graphRoot;
         _graphPlaying = true;
         _graphTimeSeconds = 0f;
@@ -218,6 +222,8 @@ public sealed class AnimationController
             return;
         }
 
+        _isPaused = false;
+        _preservedRootOffset = Vector3.Zero;
         _targetState = new AnimationState(clip, loop, speed);
         _crossFadeDurationSeconds = durationSeconds;
         _crossFadeElapsedSeconds = 0f;
@@ -232,6 +238,7 @@ public sealed class AnimationController
     public void Stop()
     {
         ClearGraphPlayback();
+        _isPaused = false;
         _currentState = null;
         _targetState = null;
         _crossFadeDurationSeconds = 0f;
@@ -254,8 +261,15 @@ public sealed class AnimationController
         return rootMotionDelta;
     }
 
+    /// <summary>
+    /// Pauses the states, the graph, the layers and the running cross-fade, until <see cref="Resume"/>. A new
+    /// <see cref="Play"/>, <see cref="CrossFade(AnimationClip, float, bool, float)"/> or <see cref="PlayGraph"/> lets its own
+    /// clip or graph and the transition clock run, but leaves the layers paused, and the source clip of a cross-fade too.
+    /// <see cref="Stop"/> clears everything.
+    /// </summary>
     public void Pause()
     {
+        _isPaused = true;
         _graphPlaying = false;
         _currentState?.Pause();
         _targetState?.Pause();
@@ -267,6 +281,7 @@ public sealed class AnimationController
 
     public void Resume()
     {
+        _isPaused = false;
         if (_graphRoot != null)
         {
             _graphPlaying = true;
@@ -369,6 +384,7 @@ public sealed class AnimationController
                 _graphTimeSeconds += elapsedSeconds;
             }
 
+            AdvanceLayers(elapsedSeconds, forced: false);
             _graphRoot.Evaluate(OutputPose);
             ApplyLayers();
             UpdateRootMotionDelta();
@@ -385,11 +401,7 @@ public sealed class AnimationController
             return;
         }
 
-        for (var layerIndex = 0; layerIndex < _layers.Count; layerIndex++)
-        {
-            _layers[layerIndex].Update(elapsedSeconds);
-        }
-
+        AdvanceLayers(elapsedSeconds, forced: false);
         EvaluateStateTransition(elapsedSeconds, forced: false);
         CaptureOutputPoseHistory(elapsedSeconds);
         RaisePendingSignals();
@@ -415,6 +427,7 @@ public sealed class AnimationController
                 _graphTimeSeconds += elapsedSeconds;
             }
 
+            AdvanceLayers(elapsedSeconds, forced: true);
             _graphRoot.Evaluate(OutputPose);
             ApplyLayers();
             UpdateRootMotionDelta();
@@ -427,6 +440,7 @@ public sealed class AnimationController
             return;
         }
 
+        AdvanceLayers(elapsedSeconds, forced: true);
         EvaluateStateTransition(elapsedSeconds, forced: true);
         CaptureOutputPoseHistory(elapsedSeconds);
         RaisePendingSignals();
@@ -478,7 +492,11 @@ public sealed class AnimationController
             targetState.Update(elapsedSeconds);
         }
 
-        _crossFadeElapsedSeconds += elapsedSeconds;
+        var fadeFrozen = _isPaused && !forced;
+        if (!fadeFrozen)
+        {
+            _crossFadeElapsedSeconds += elapsedSeconds;
+        }
 
         var linearBlendWeight = _crossFadeDurationSeconds <= 0f
             ? 1f
@@ -495,7 +513,7 @@ public sealed class AnimationController
             _sampler.Sample(_currentState.Clip, _currentState.TimeSeconds, _sourcePose, _currentState.Loop);
             _sampler.Sample(_targetState.Clip, _targetState.TimeSeconds, _targetPose, _targetState.Loop);
 
-            PreserveRootTranslationVelocity(previousCurrentTime, elapsedSeconds, linearBlendWeight);
+            PreserveRootTranslationVelocity(previousCurrentTime, elapsedSeconds, fadeFrozen);
             var blendWeight = AnimationTransitionEasing.Evaluate(_crossFadeSettings.EasingMode, linearBlendWeight);
 
             AnimationPoseBlender.Blend(_sourcePose, _targetPose, blendWeight, OutputPose);
@@ -695,6 +713,21 @@ public sealed class AnimationController
         return _layers[layerIndex];
     }
 
+    private void AdvanceLayers(float elapsedSeconds, bool forced)
+    {
+        for (var layerIndex = 0; layerIndex < _layers.Count; layerIndex++)
+        {
+            if (forced)
+            {
+                _layers[layerIndex].AdvanceForced(elapsedSeconds);
+            }
+            else
+            {
+                _layers[layerIndex].Update(elapsedSeconds);
+            }
+        }
+    }
+
     private void ApplyLayers()
     {
         for (var layerIndex = 0; layerIndex < _layers.Count; layerIndex++)
@@ -710,15 +743,42 @@ public sealed class AnimationController
         }
     }
 
-    private void PreserveRootTranslationVelocity(float previousCurrentTime, float elapsedSeconds, float linearBlendWeight)
+    private void PreserveRootTranslationVelocity(float previousCurrentTime, float elapsedSeconds, bool fadeFrozen)
     {
         if (!_crossFadeSettings.PreserveRootTranslationVelocity
             || _currentState == null
-            || elapsedSeconds <= float.Epsilon
             || RootJointIndex < 0
             || RootJointIndex >= Skeleton.Count)
         {
             return;
+        }
+
+        // Paused, the source does not move: the offset of the last step is kept, or the pose would jump.
+        if (!fadeFrozen)
+        {
+            _preservedRootOffset = ComputePreservedRootOffset(previousCurrentTime, elapsedSeconds);
+        }
+
+        if (_preservedRootOffset == Vector3.Zero)
+        {
+            return;
+        }
+
+        var targetRoot = GetRootTransform(_targetPose);
+        _targetPose.SetTransformDirect(
+            RootJointIndex,
+            new BoneTransform(
+                targetRoot.Translation + _preservedRootOffset,
+                targetRoot.Rotation,
+                targetRoot.Scale));
+        _targetPose.MarkDirtyFrom(RootJointIndex);
+    }
+
+    private Vector3 ComputePreservedRootOffset(float previousCurrentTime, float elapsedSeconds)
+    {
+        if (elapsedSeconds <= float.Epsilon)
+        {
+            return Vector3.Zero;
         }
 
         _sampler.Sample(_currentState.Clip, previousCurrentTime, _transitionPose, _currentState.Loop);
@@ -728,24 +788,16 @@ public sealed class AnimationController
         var remainingTimeSeconds = Math.Max(_crossFadeDurationSeconds - _crossFadeElapsedSeconds, 0f);
         if (remainingTimeSeconds <= 0f)
         {
-            return;
+            return Vector3.Zero;
         }
 
         var sourceVelocity = (currentSourceRoot.Translation - previousSourceRoot.Translation) / elapsedSeconds;
         if (sourceVelocity.LengthSquared() <= float.Epsilon)
         {
-            return;
+            return Vector3.Zero;
         }
 
-        var targetRoot = GetRootTransform(_targetPose);
-        var preservedTranslation = targetRoot.Translation + sourceVelocity * remainingTimeSeconds * _crossFadeSettings.RootTranslationVelocityWeight;
-        _targetPose.SetTransformDirect(
-            RootJointIndex,
-            new BoneTransform(
-                preservedTranslation,
-                targetRoot.Rotation,
-                targetRoot.Scale));
-        _targetPose.MarkDirtyFrom(RootJointIndex);
+        return sourceVelocity * remainingTimeSeconds * _crossFadeSettings.RootTranslationVelocityWeight;
     }
 
     /// <summary>

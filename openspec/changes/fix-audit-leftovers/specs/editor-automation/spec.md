@@ -8,7 +8,7 @@ Fixer le code de sortie de l'éditeur lancé en automatisation et l'état des fi
 
 ### Requirement: Échec dans le code de sortie
 
-L'éditeur lancé en automatisation SHALL sortir avec le code 1 dès qu'une étape demandée n'a pas été faite, et 0 sinon. Source : `EditorAutomationOutcome`, `GameEditor`.
+L'éditeur lancé en automatisation SHALL sortir avec le code 1 dès qu'une étape demandée n'a pas été faite, avec le code 2 quand le délai expire sans étape manquante connue, et 0 sinon. Au délai, une fois le monde chargé, le journal SHALL nommer chaque étape demandée et non faite. Source : `EditorAutomationOutcome`, `GameEditor`.
 
 #### Scenario: Enregistrement refusé
 
@@ -19,6 +19,21 @@ L'éditeur lancé en automatisation SHALL sortir avec le code 1 dès qu'une éta
 
 - **WHEN** une étape vise un panneau qui n'existe pas
 - **THEN** le code de sortie est 1
+
+#### Scenario: Délai avec une étape non faite
+
+- **WHEN** le délai expire alors qu'une étape demandée attend encore (entité introuvable, matériau absent)
+- **THEN** le journal nomme l'étape et le code de sortie est 1
+
+#### Scenario: Délai sans étape manquante connue
+
+- **WHEN** le délai expire et aucune étape demandée n'est connue comme non faite
+- **THEN** le code de sortie est 2
+
+#### Scenario: Option incompatible avec le play smoke
+
+- **WHEN** `--play-smoke` est donné avec une étape qu'il ne peut pas faire
+- **THEN** le journal nomme l'option et le code de sortie est 1
 
 #### Scenario: Parcours normal
 

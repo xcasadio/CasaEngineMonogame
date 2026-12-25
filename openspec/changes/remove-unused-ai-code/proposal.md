@@ -37,7 +37,7 @@ Aucune.
 
 - API publique : **rupture**. Les types publics listés dans `design.md` disparaissent. Aucun utilisateur connu.
 - Données : aucune. `MovingObject` est un composant abstrait, donc jamais proposé par l'éditeur ni sérialisé.
-- `ElementFactory` trouve un type par son nom simple : la suppression retire aussi des homonymes possibles (`Node`, `Goal`, `Edge`).
+- `ElementFactory` trouve un type par son nom simple : la suppression retire aussi un homonyme possible (`Edge` ; `Node` reste porté par un type de l'éditeur).
 - Dépendances : aucune.
 
 ## Documentation Impact

@@ -1,10 +1,10 @@
 # World Message Bus Migration Notes
 
 > **Status:** Partial
-> **Verified against:** `eddd3b224`
+> **Verified against:** `5cabd000f`
 > **Verification:** code, build, tests
 > **Summary:** Describes the world-scoped message bus (`World.MessageBus`, `IWorldMessageBus`): its endpoint registration, its immediate delivery, its deferred queue that nothing empties, and where the code differs from ADR-0245. The usage guide is [ai-decision.md](ai-decision.md).
-> **Code:** `CasaEngine/Framework/AI/Messaging/` (`IWorldMessageBus`, `WorldMessageBus`, `IMessageable`, `MessageManagerHandler`), `CasaEngine/Framework/Scene/World/World.cs` (`World.MessageBus`), `CasaEngine/Framework/AI/Pathfinding/PathPlanner.cs` (`PathPlanner`)
+> **Code:** `CasaEngine/Framework/AI/Messaging/` (`IWorldMessageBus`, `WorldMessageBus`, `IMessageable`), `CasaEngine/Framework/Scene/World/World.cs` (`World.MessageBus`)
 
 The status is `Partial` because the deferred half of the bus is not wired: no code calls `DispatchDueMessages`, so a delayed message is never delivered while the send returns `true`. See [the review](../audits/retrodoc-review-ai-decision.md) (D1).
 
@@ -34,15 +34,11 @@ The bus provides:
 3. Entities are registered in `World.MessageBus` by the world lifecycle (automatic, see above).
 4. Deferred messages are delivered only if the game calls `DispatchDueMessages` with its simulation time. The repository has no such caller (`GameplayModeRunner` on the world does not call it).
 
-`FiniteStateMachine<T>` implements `IMessageable` (through `IFiniteStateMachine<T>`); so does `Goal<T>`. The engine has no entity component that wraps a state machine: such a component is for the game to write. The RPGDemo sample calls `StateMachine.HandleMessage` directly and does not register its machines on the bus.
-
-## PathPlanner
-
-`PathPlanner` notifies its owner with `World.MessageBus.SendMessage(...)` (delay 0) when the entity has a world. Without a world it calls `HandleMessage` directly on the entity if it is `IMessageable`, otherwise on its `IMessageable` component.
+`FiniteStateMachine<T>` implements `IMessageable` (through `IFiniteStateMachine<T>`). The engine has no entity component that wraps a state machine: such a component is for the game to write. The RPGDemo sample calls `StateMachine.HandleMessage` directly and does not register its machines on the bus.
 
 ## Global singleton
 
-The type `MessageManagerRouter` named by ADR-0245 does not exist in the code (`rg MessageManagerRouter` over `*.cs`: no match). A global singleton with the same role does exist: `MessageManagerHandler` (`MessageManagerHandler.Instance`, a static instance, deferred times on `DateTime.Now.Ticks`). It has no caller and no test, and its first `RegisterForMessage` call throws `KeyNotFoundException` (D2, D3 in the review). It is not marked `[Obsolete]`.
+The type `MessageManagerRouter` named by ADR-0245 does not exist in the code (`rg MessageManagerRouter` over `*.cs`: no match). `MessageManagerHandler`, a global singleton with the same role, is deleted ([ADR-0465](../decisions/0465-remove-the-ai-code-nobody-calls.md)).
 
 ## Origin
 
@@ -60,7 +56,7 @@ The earlier text of this note named Buckland as the model of the bus and said hi
 | E9: "bus tickable from a world loop or a deterministic sample loop" | Partly: `DispatchDueMessages` is public on `IWorldMessageBus`, so the bus is tickable, but no loop in the repository calls it. |
 | E10: "reception path to `IMessageable` or `FSMComponent`" | Conforms: `WorldMessageBus` resolves the receiver `Guid` to an `IMessageable`. |
 | E11: "reception is wired on `FSMComponent` or a dedicated inbox component" | Differs. No `FSMComponent` and no inbox component exists. |
-| E12: "`MessageManagerRouter` reduced to a legacy adapter [...] or marked obsolete" | Differs. The router does not exist; `MessageManagerHandler` stays, without `[Obsolete]`. |
+| E12: "`MessageManagerRouter` reduced to a legacy adapter [...] or marked obsolete" | Differs. The router does not exist, and `MessageManagerHandler`, the legacy singleton with the same role, is deleted without an `[Obsolete]` step (ADR-0465). |
 
 Question for the author: only E3 opposes both the code and the earlier text of this note; E6 and E9 agree with them. The earlier text said the caller of `DispatchDueMessages` is "the gameplay runner". Is that `GameplayModeRunner` (it exists, `World.Update` calls its `Update`, and it does not call the bus), or a loop of the game itself? The answer decides who must call `DispatchDueMessages`. The ADR was not modified.
 

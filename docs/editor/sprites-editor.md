@@ -1,7 +1,7 @@
 # Sprites editor
 
 > **Status:** Implemented
-> **Verified against:** `be615027a`
+> **Verified against:** `be615027a`; the circle of the collision overlay against `e0d2a88a6` + this change
 > **Verification:** code, build, editor, manual check missing
 > **Summary:** The document of a `.sprite` asset: a preview of the sprite with its hotspot and collision shapes drawn over it, and an Inspector to edit the texture rectangle, the origin, the sockets and the collision shapes, with undo, redo and save.
 > **Code:** `CasaEngine.Editor/Controls/SpriteAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/SpritePreviewViewport.cs`, `CasaEngine.Editor/Runtime/EditorSpritePreviewComponent.cs`, `CasaEngine.Editor/Runtime/Overlays/EditorSpriteOverlayRenderer.cs`, `CasaEngine.Editor/ContentBrowser/Services/SpriteSceneThumbnailRenderer.cs`, `CasaEngine.Editor/Inspector/DocumentInspectorHistory.cs`, `CasaEngine.Editor/GameEditor.cs` (`TryOpenSpriteAsset`, `SaveDirtySpriteInspectors`, `TrySaveSpriteDocument`)
@@ -47,7 +47,7 @@ The preview is a 2D front view of a small preview world that holds one entity wi
 Over the preview, the editor draws (`EditorSpriteOverlayRenderer`):
 
 - **Hotspot**: a yellow cross at the position of the sprite entity. Its arm length grows with the sprite size, between 4 and 12 sprite units.
-- **Collisions**: the outline of each rectangle and each circle shape, in the colour given by `SpriteCollisionHelper.GetDebugColor`.
+- **Collisions**: the outline of each rectangle and each circle shape, in the colour given by `SpriteCollisionHelper.GetDebugColor`. The position of a circle is the top-left corner of the square that holds it, as for the physics body.
 
 Unticking a box hides that overlay. Both boxes start ticked; the choice lasts as long as the tab (`SpritePreviewViewport`).
 
@@ -153,7 +153,6 @@ Each change made outside a Play session is one entry of the editor history, in t
 
 ## Limitations
 
-- **D1.** The circle of a collision is drawn at a wrong place. The overlay takes the position of the shape as the centre of the circle, while the physics takes it as the top-left corner of the square that holds the circle (`EditorSpriteOverlayRenderer.DrawCircle`, `SpriteCollisionHelper.UpdateBodyTransformation`). The drawn circle is one radius off on X and on Y from the physics body. The rectangle matches. See [the review](../audits/retrodoc-review-sprites.md).
 - **D7.** A `.sprite` that cannot be read does not open and nothing says why: `SpriteAssetInspectorPanel.TryLoadAsset` catches every exception and returns `false`. A double-click in the Content Browser ignores the result; only the startup option `--open-asset` logs a warning. The same method loads the thumbnails, so such a file gets no thumbnail. See [the review](../audits/retrodoc-review-sprites.md).
 - **D21.** The Inspector shows only four categories. The sprite sheet (`sprite_sheet_asset_id`) and the PSX semi-transparency mode cannot be changed in this tool. Both are kept when the sprite is saved. See [the review](../audits/retrodoc-review-sprites.md).
 - **D17.** The thumbnail renderer and the panel both replace the asset instance held by the editor asset manager (`CacheSpriteAsset`, `CacheLoadedSpriteAsset`), the renderer with a copy read from disk. A thumbnail made while a sprite holds unsaved changes may replace the edited instance by the saved version for the entities that resolve the sprite. This is a question in the review, not a confirmed result. See [the review](../audits/retrodoc-review-sprites.md).

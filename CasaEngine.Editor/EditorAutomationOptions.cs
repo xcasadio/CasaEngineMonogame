@@ -115,6 +115,7 @@ public sealed class EditorAutomationOptions
     public bool StartRemoteControl { get; private set; }
 
     private bool EntityIndexSpecified { get; set; }
+    public bool HasEntityIndex => EntityIndexSpecified;
     private bool CaptureDelaySpecified { get; set; }
 
     public bool HasProjectPath => !string.IsNullOrWhiteSpace(ProjectPath);

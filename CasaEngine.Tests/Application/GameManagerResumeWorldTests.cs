@@ -316,6 +316,19 @@ public class GameManagerResumeWorldTests
     }
 
     [Fact]
+    public void SetWorldToLoadOfAWorld_AfterAName_ForgetsTheName()
+    {
+        var scenario = new Scenario();
+        var other = NewWorld("Other");
+        scenario.Manager.SetWorldToLoad(@"Maps\Somewhere\Somewhere.world");
+
+        scenario.Manager.SetWorldToLoad(other);
+
+        Assert.Null(scenario.Manager.PendingWorldToLoad);
+        Assert.Same(other, scenario.Manager.CurrentWorld);
+    }
+
+    [Fact]
     public void ResumeWorldThenRestoreWorld_LeavesNoStaleResume()
     {
         var scenario = new Scenario();
