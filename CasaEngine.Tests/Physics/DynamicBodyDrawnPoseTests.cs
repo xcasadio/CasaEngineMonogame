@@ -70,9 +70,11 @@ public sealed class DynamicBodyDrawnPoseTests
         public float BodyX => Collision.Bodies[0].WorldTransform.Translation.X;
         public float EntityX => Body.RootComponent!.Position.X;
 
+        public long FrameTicks { get; set; } = 166667;
+
         public void Frame()
         {
-            var elapsed = TimeSpan.FromTicks(166667);
+            var elapsed = TimeSpan.FromTicks(FrameTicks);
             _total += elapsed;
             Rig.Update(new GameTime(_total, elapsed));
         }
@@ -281,22 +283,47 @@ public sealed class DynamicBodyDrawnPoseTests
             var entity = new Entity { Name = "follow", RootComponent = camera };
             entity.AddComponent(new Follow2dCameraComponent { Target = body });
             world.AddEntity(entity);
+            var child = NewBody("child", out _);
+            child.RootComponent!.LocalPosition = new Vector3(0f, 5f, 0f);
+            body.AddChild(child);
         });
         for (int i = 0; i < 30; i++)
         {
             scene.Frame();
         }
 
+        var physics = (CasaEngine.Framework.Application.Components.Physics.PhysicsWorld)scene.World.PhysicsWorld;
         long allocated = 0;
         for (int i = 0; i < 20; i++)
         {
             scene.World.Update(1f / 60f);
-            scene.World.PhysicsWorld.Update(1f / 60f);
+            physics.Update(1f / 60f);
             long before = AllocationWindow.Start();
             scene.World.ApplySteppedBodyPoses();
             allocated += GC.GetAllocatedBytesForCurrentThread() - before;
         }
 
+        Assert.True(scene.EntityX > 0.5f);
         Assert.Equal(0L, allocated);
+    }
+
+    [Fact]
+    public void ARestingBodyUnderAMovingDynamicEntity_StaysWhereItsBodyIs()
+    {
+        CollisionComponent resting = null!;
+        Entity child = null!;
+        var scene = new Scene((_, body) =>
+        {
+            child = NewBody("child", out resting);
+            child.RootComponent!.LocalPosition = new Vector3(0f, 5f, 0f);
+            body.AddChild(child);
+        });
+
+        for (int i = 0; i < 4; i++)
+        {
+            scene.Frame();
+            Assert.True(scene.BodyX > 0f);
+            Assert.Equal(resting.Bodies[0].WorldTransform.Translation.X, child.RootComponent!.Position.X, 1e-4f);
+        }
     }
 }

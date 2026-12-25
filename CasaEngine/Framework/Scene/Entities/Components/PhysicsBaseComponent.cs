@@ -25,8 +25,14 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
     // A size under this is zero.
     private const float NullBodyScale = 1e-6f;
 
-    // The pose of the dynamic body last written to the scene: a body that has not moved since has nothing to write (ADR-0499).
+    // The last write of a dynamic body to the scene: the pose of the body, where that left this component, and the mirrors
+    // it was written under. While none of them changes there is nothing to write (ADR-0499).
     private Matrix _writtenBodyPose;
+    private Matrix _writtenScenePose;
+    private Vector3 _writtenMirrorSigns;
+
+    // The number of spatial ancestors, so that a parent is written before what hangs under it.
+    internal int PoseDepth { get; set; }
     // The update of the world this component was last queued in: once per update, however often it is updated.
     private int _queuedPoseWrite;
 
@@ -231,8 +237,8 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
 
         if (dynamicBody != null && Parent != null)
         {
-            // Here for what the scripts of this update read, and again after the step for what is drawn (ADR-0499).
-            WriteBodyPose(dynamicBody.WorldTransform);
+            // Here for what the scripts of this update read, and after the step for what is drawn (ADR-0499).
+            WriteBodyPoseIfChanged(dynamicBody.WorldTransform);
             var world = Owner.World;
             if (_queuedPoseWrite != world.UpdateSequence)
             {
@@ -244,7 +250,7 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
 
     /// <summary>
     /// Writes the pose of the dynamic body to the scene after a step of the physics (ADR-0499). False when there is nothing
-    /// to write: no dynamic body any more, or a body that has not moved since it was last written (asleep, or no step).
+    /// to write: no dynamic body any more, or neither the body nor this component moved since the last write.
     /// </summary>
     internal bool WriteSteppedBodyPose()
     {
@@ -254,19 +260,19 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
             return false;
         }
 
-        var pose = dynamicBody.WorldTransform;
-        if (pose == _writtenBodyPose)
+        return WriteBodyPoseIfChanged(dynamicBody.WorldTransform);
+    }
+
+    // The scene pose is part of the key: an ancestor written since (a dynamic parent), or a script, moved this component
+    // though its body stayed.
+    private bool WriteBodyPoseIfChanged(Matrix pose)
+    {
+        var mirrorSigns = SpriteCollisionHelper.GetParentMirrorSigns(this);
+        if (pose == _writtenBodyPose && mirrorSigns == _writtenMirrorSigns && PhysicsWorldMatrix == _writtenScenePose)
         {
             return false;
         }
 
-        WriteBodyPose(pose);
-        return true;
-    }
-
-    private void WriteBodyPose(Matrix pose)
-    {
-        _writtenBodyPose = pose;
         if (SpriteCollisionHelper.HasMirroringParent(this))
         {
             WriteBodyPoseToMirroredParent(pose);
@@ -275,6 +281,11 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
         {
             WriteBodyPoseToParent(pose);
         }
+
+        _writtenBodyPose = pose;
+        _writtenMirrorSigns = mirrorSigns;
+        _writtenScenePose = PhysicsWorldMatrix;
+        return true;
     }
 
     // A parent mirrored in play: a static or kinetic body is built again with its fixtures on the side of the image. Where

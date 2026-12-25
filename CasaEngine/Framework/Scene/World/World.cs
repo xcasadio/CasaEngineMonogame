@@ -1247,11 +1247,12 @@ public sealed class World : ObjectBase
     /// <summary>
     /// Writes the pose of the dynamic bodies to their entities after the step of the physics, so that the frame that is drawn
     /// shows what the physics holds, then moves those entities in the spatial index and poses the followers again (ADR-0499).
-    /// Does nothing when no body moved. Allocates nothing.
+    /// Does nothing when nothing moved. Allocates nothing.
     /// </summary>
     internal void ApplySteppedBodyPoses()
     {
         bool moved = false;
+        SortPoseWritesByDepth();
         for (int i = 0; i < _dynamicPoseWrites.Count; i++)
         {
             var component = _dynamicPoseWrites[i];
@@ -1286,6 +1287,30 @@ public sealed class World : ObjectBase
         }
 
         _poseFollowers.Clear();
+    }
+
+    // Insertion sort: stable, allocation free, and one pass over a queue already in order, which is the usual case.
+    private void SortPoseWritesByDepth()
+    {
+        for (int i = 0; i < _dynamicPoseWrites.Count; i++)
+        {
+            var component = _dynamicPoseWrites[i];
+            int depth = 0;
+            for (var parent = component.SpatialParent; parent != null; parent = parent.SpatialParent)
+            {
+                depth++;
+            }
+
+            component.PoseDepth = depth;
+            int slot = i;
+            while (slot > 0 && _dynamicPoseWrites[slot - 1].PoseDepth > depth)
+            {
+                _dynamicPoseWrites[slot] = _dynamicPoseWrites[slot - 1];
+                slot--;
+            }
+
+            _dynamicPoseWrites[slot] = component;
+        }
     }
 
     private void UpdateBody(FrameTime frameTime)
