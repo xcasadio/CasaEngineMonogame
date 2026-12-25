@@ -66,7 +66,11 @@ public sealed class UIRoot : IUIViewRuntime
     public bool IsPointerCaptured => Desktop.Windows.Any(w => w.PressedElement != null)
         || Desktop.ActiveContextMenu?.PressedElement != null;
 
-    public bool IsKeyboardCaptured => Desktop.FocusedKeyboardHandler != null;
+    public bool IsKeyboardCaptured => IsKeyboardCapturedBy(Desktop);
+
+    /// <summary>A focus the scrolling took out of view leaves the keyboard to the game (MGUI ADR-0056). Apart so that a test reads this
+    /// very rule without a <see cref="UIRoot"/>.</summary>
+    internal static bool IsKeyboardCapturedBy(MGDesktop desktop) => desktop.IsKeyboardFocusCapturingInput;
 
     public UIViewInputState InputState => new(IsPointerOverUI, IsPointerCaptured, IsKeyboardCaptured, HasModalInput);
 
