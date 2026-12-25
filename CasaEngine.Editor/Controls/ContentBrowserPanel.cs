@@ -970,7 +970,8 @@ public class ContentBrowserPanel
 
     private void OnAssetListRightClick(object sender, BaseMouseReleasedEventArgs e)
     {
-        var selected = GetSelectedItem();
+        //  The grid view selects its card itself; the details view has to select the row under the pointer
+        var selected = _activeContentView == _detailView ? _detailView.SelectRowAt(e.Position) : GetSelectedItem();
 
         var menu = _contextMenu.CreateContentMenu(
             selected,
