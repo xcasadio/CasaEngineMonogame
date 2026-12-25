@@ -22,7 +22,8 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 ## 1. Effets et familles
 
 - [x] ✅ 1.1 Ajouter `RenderDebugState` et les interrupteurs d'effets (M ; D1, D2, D6). Test rouge : `RenderDebugStateTests.cs` : monde et cache inchangés, effet absent indisponible, exposition animée par le jeu gardée, nouveau monde, fin de session, zéro octet au repos ; `[GpuFact]` par effet. Ajouter `RenderDebugTools` à `Tools/publish-launcher.sh`. Docs : ADR-0508, guide `debug-tools.md` du moteur. Commit : `feat(debug): switch the effects of a view off`
-- [ ] 🧪 1.2 Ajouter les interrupteurs par famille (M ; D3). Test rouge : `[GpuFact]` par famille, statique et skinné ; ombre gardée ; files vides après cent images cachées ; menu visible sans l'interface du jeu. Docs : guide. Commit : `feat(debug): hide a family of draws` — reste à voir à l'écran : le menu des outils visible sur un jeu dont l'interface est masquée (avec 5.1)
+- [x] ✅ 1.2 Ajouter les interrupteurs par famille (M ; D3). Test rouge : `[GpuFact]` par famille, statique et skinné ; ombre gardée ; files vides après cent images cachées ; menu visible sans l'interface du jeu. Docs : guide. Commit : `feat(debug): hide a family of draws`
+  - Vu à l'écran le 2026-12-25 dans la démo : interface masquée, le menu des outils reste affiché.
 
 ## 2. Fil de fer
 
@@ -34,9 +35,9 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
   - Fait : shader, techniques, ADR-0509 et docs ; tests de couverture rouges (6/6) puis verts ; les deux solutions construisent ; `DebugViewShaderGpuTests` (4) verts, et le test statique tombe quand la découpe alpha est retirée du shader.
   - Variante instanciée retirée le 2026-12-25 avec le rendu instancié du moteur (ADR-0519, décision de l’auteur) : `DebugView.fx` n’a que les techniques statiques.
 - [x] ✅ 3.2 Ajouter `Unlit`, `Normals` et `Depth`, avec `render.depth_range` et `render.view_skipped` (M ; D4). Test rouge : `[GpuFact]`, couleur attendue d'une normale connue et d'une distance connue, statique et skinné ; shader de projet compté ; aucun effet après la scène. Docs : guide. Commit : `feat(debug): show albedo, normals and depth`
-- [ ] 🧪 3.3 Ajouter `Lighting only`, `No texture` et `Overdraw` (M ; D4). Test rouge : `[GpuFact]`, texture sans effet sur l'image, éclairage gardé, matériau non modifié, une à trois couches de plus en plus claires. Docs : guide, planche des vues. Commit : `feat(debug): show lighting alone and overdraw`
+- [x] ✅ 3.3 Ajouter `Lighting only`, `No texture` et `Overdraw` (M ; D4). Test rouge : `[GpuFact]`, texture sans effet sur l'image, éclairage gardé, matériau non modifié, une à trois couches de plus en plus claires. Docs : guide, planche des vues. Commit : `feat(debug): show lighting alone and overdraw`
 
-  - Choix (b) sur la carte graphique, décidé le 2026-12-25 (D4). Fait : les trois vues, leurs tests graphiques et le guide. Reste : la planche des vues, avec les captures de 5.1.
+  - Choix (b) sur la carte graphique, décidé le 2026-12-25 (D4). Fait : les trois vues, leurs tests graphiques et le guide. Planche des vues faite avec 5.1 (`docs/images/engine/debug-tools-views.png`).
 
 ## 4. Tri figé
 
@@ -44,7 +45,8 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 
 ## 5. Démo et validation
 
-- [ ] ⏳ 5.1 Compléter `DebugToolsDemo` : feuillage découpé, surfaces transparentes, bloom, occlusion et brouillard (S). Validation : démo lancée, une capture par vue, toutes regardées. Docs : `demos-and-samples.md`. Commit : `feat(demos): cover every debug view in the debug tools demo`
+- [x] ✅ 5.1 Compléter `DebugToolsDemo` : feuillage découpé, surfaces transparentes, bloom, occlusion et brouillard (S). Validation : démo lancée, une capture par vue, toutes regardées. Docs : `demos-and-samples.md`. Commit : `feat(demos): cover every debug view in the debug tools demo`
+  - Démo lancée le 2026-12-25 : les huit vues capturées et regardées, plus les effets coupés et l'interface masquée avec le menu. Vues réglées par un pilote temporaire non commité.
 - [ ] ⏳ 5.2 Validation finale : builds ; suite complète par groupes sous le chien de garde, graphiques en série, aucun autre `testhost` ; `Tools/publish-launcher.sh` ; `openspec validate --all` ; `bash Tools/check-docs.sh --strict` ; relecture par un agent indépendant, documents par `doc-verifier`. Commit : `docs(openspec): record the validation of the debug render views`
 
 ## Essais à l'écran de l'auteur, en une fois, dans la démo

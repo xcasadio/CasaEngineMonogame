@@ -89,6 +89,10 @@ A whole family can be hidden too, to find which one draws what is wrong. These t
 
 `render.view` is a choice of what the meshes are drawn as. `render.reset` brings `Normal` back.
 
+![The eight views of Debug tools demo, two rows of four: the normal picture, wireframe, unlit, normals, depth, overdraw, lighting only and no texture](../images/engine/debug-tools-views.png)
+
+In `Debug tools demo`, from left to right: `Normal`, `Wireframe`, `Unlit`, `Normals`; then `Depth` (range 40), `Overdraw`, `Lighting only`, `No texture`.
+
 | Value | What is drawn |
 |---|---|
 | `Normal` | The picture as the world asks. |

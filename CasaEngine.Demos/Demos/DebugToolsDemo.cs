@@ -8,12 +8,16 @@ using CasaEngine.Engine.Physics;
 using CasaEngine.Engine.Primitives.ThreeD;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Assets.Loaders;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Audio.Streaming;
 using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
+using CasaEngine.Framework.Materials.Runtime;
 using CasaEngine.Framework.Physics;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Depth;
+using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -28,7 +32,8 @@ namespace CasaEngine.Demos.Demos;
 /// <summary>
 /// The debug tools of the engine on a scene where everything moves: falling bodies, an animated character, particles, a script
 /// and coroutines that count, an interface, music and a fade. Pause, step, slow motion and the free camera are reached with the
-/// in-game menu (F10); pausing freezes all of it at once. The demo adds tools of its own
+/// in-game menu (F10); pausing freezes all of it at once. It also has what each rendering tool acts on: cut-out leaves,
+/// see-through panes, a glowing block, bloom, ambient occlusion and fog. The demo adds tools of its own
 /// (<see cref="DebugToolsDemoTools"/>) and removes them when it is left.
 /// </summary>
 public sealed class DebugToolsDemo : Demo
@@ -48,6 +53,7 @@ public sealed class DebugToolsDemo : Demo
     private SpinningScript? _script;
     private SkinnedMeshComponent? _character;
     private ParticleSystemComponent? _sparks;
+    private Texture2D? _leaves;
     private DebugToolsDemoHudScreen? _hud;
     private AssetHandle<SoundAsset>? _musicHandle;
     private MusicTrackHandle _musicTrack = MusicTrackHandle.None;
@@ -82,6 +88,8 @@ public sealed class DebugToolsDemo : Demo
         "The free camera (camera.free) looks around, paused or not, without the game noticing.",
         "Measure the frames (perf.measure, perf.overlay), raise demo.load_ms and read the hitches and the steps.",
         "Turn on errors.pause and run demo.error: the game stops on the error, once until errors.clear.",
+        "Cut the effects (render.fog, render.bloom, render.ssao) or hide a family (render.transparent).",
+        "Change render.view: wireframe, unlit, normals, depth, overdraw, lighting only or no texture; the leaves keep their holes.",
         "The Demo tools are added by the demo itself and leave with it.",
         "Leaving the demo gives back the time, the camera and the physics volumes as they were.",
     };
@@ -104,6 +112,10 @@ public sealed class DebugToolsDemo : Demo
         CreateCharacter(game, world);
         CreateScriptedCube(game, world);
         CreateParticles(world);
+        CreateLeaves(game, world);
+        CreatePanes(game, world);
+        CreateGlowingBlock(game, world);
+        SetEnvironment(world);
     }
 
     public override CameraComponent CreateCamera(CasaEngineGame game)
@@ -156,6 +168,8 @@ public sealed class DebugToolsDemo : Demo
         _musicTrack = MusicTrackHandle.None;
         _musicHandle?.Dispose();
         _musicHandle = null;
+        _leaves?.Dispose();
+        _leaves = null;
         _hud = null;
         _script = null;
         _character = null;
@@ -322,6 +336,94 @@ public sealed class DebugToolsDemo : Demo
         // The effects of the particle demo, drawn larger to be seen from this camera.
         AddEffect(world, "fire", new Vector3(-2.6f, 0.1f, 4f), Enlarge(ParticleSystemDemo.CreateFireLoop(), 3f));
         _sparks = AddEffect(world, "sparks", new Vector3(2.3f, 1.5f, 1f), Enlarge(ParticleSystemDemo.CreateSparkBurst(), 3f));
+    }
+
+    // Leaves cut out of a texture made here: what has no leaf is not drawn, in any view.
+    private void CreateLeaves(CasaEngineGame game, World world)
+    {
+        const int Side = 128;
+        var texels = new Color[Side * Side];
+        var random = new Random(7);
+        for (int leaf = 0; leaf < 90; leaf++)
+        {
+            int centerX = random.Next(8, Side - 8);
+            int centerY = random.Next(8, Side - 8);
+            var green = new Color(30 + random.Next(50), 110 + random.Next(100), 25 + random.Next(40));
+            for (int y = -7; y <= 7; y++)
+            {
+                for (int x = -7; x <= 7; x++)
+                {
+                    if (x * x + y * y * 3 <= 49)
+                    {
+                        texels[(centerY + y) * Side + centerX + x] = green;
+                    }
+                }
+            }
+        }
+
+        _leaves = new Texture2D(game.GraphicsDevice, Side, Side, true, SurfaceFormat.Color);
+        MipmapChain.UploadChain(_leaves, texels);
+        StaticModel model = CreateModel(game, new BoxPrimitive(3f, 3f, 0.05f), new LitDiffuseMaterial
+        {
+            BasColor = _leaves,
+            DiffuseColor = Color.White,
+            AmbientColor = new Vector3(0.4f),
+            Queue = RenderQueue.AlphaTest,
+            AlphaCutoff = 0.5f,
+        });
+
+        AddModel(world, "leaves", model, new Vector3(-7.5f, 1.5f, -1f));
+        AddModel(world, "more leaves", model, new Vector3(-6.3f, 1.5f, -3f));
+    }
+
+    // Two panes that overlap, one behind the other: see-through surfaces, and layers for the overdraw view.
+    private static void CreatePanes(CasaEngineGame game, World world)
+    {
+        AddModel(world, "red pane", CreatePane(game, new Color(230, 70, 60)), new Vector3(6f, 1.6f, 2f));
+        AddModel(world, "blue pane", CreatePane(game, new Color(60, 120, 230)), new Vector3(6.8f, 2f, 0.8f));
+    }
+
+    private static StaticModel CreatePane(CasaEngineGame game, Color color)
+    {
+        StaticModel model = StaticModel.CreateFromPrimitive(new BoxPrimitive(2.6f, 3f, 0.05f));
+        model.Meshes[0].Initialize(game.GraphicsDevice);
+        model.Meshes[0].Material = new UnlitTextureMaterial
+        {
+            Tint = color,
+            Alpha = 0.4f,
+            Queue = RenderQueue.Transparent,
+            BlendState = BlendState.NonPremultiplied,
+            DepthStencilState = DepthStencilState.DepthRead,
+        };
+        return model;
+    }
+
+    // Brighter than white, for the bloom to glow around.
+    private static void CreateGlowingBlock(CasaEngineGame game, World world)
+        => AddModel(world, "glowing block",
+            CreateModel(game, new BoxPrimitive(), new LitDiffuseMaterial { EmissiveColor = new Vector3(4f, 3f, 1f) }),
+            new Vector3(3f, 0.5f, -4f));
+
+    private static void AddModel(World world, string name, StaticModel model, Vector3 position)
+    {
+        var mesh = new StaticModelComponent { StaticModel = model };
+        var entity = new Entity { Name = name, RootComponent = mesh };
+        mesh.LocalPosition = position;
+        world.AddEntity(entity);
+    }
+
+    private static void SetEnvironment(World world)
+    {
+        WorldEnvironmentSettings environment = world.EnvironmentSettings;
+        environment.ColorPipeline.Mode = ColorPipelineMode.LinearHdr;
+        environment.ColorPipeline.BloomEnabled = true;
+        environment.ColorPipeline.SsaoEnabled = true;
+        environment.ColorPipeline.AntiAliasing = AntiAliasingMode.Fxaa;
+        environment.Fog.Mode = FogMode.Linear;
+        environment.Fog.Color = new Vector3(0.55f, 0.65f, 0.8f);
+        environment.Fog.Start = 14f;
+        environment.Fog.End = 45f;
+        environment.MarkDirty();
     }
 
     private static ParticleEffectAsset Enlarge(ParticleEffectAsset asset, float factor)
