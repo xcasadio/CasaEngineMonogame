@@ -12,7 +12,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Scene;
 
-/// <summary>A world file at fault: each missing key is named with its object, and refused only when nothing can stand for it (ADR-0481).</summary>
+/// <summary>A world file at fault: each missing key is named with its object, and refused only when nothing can stand for it (ADR-0500).</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public class WorldDataMessagesTests
 {

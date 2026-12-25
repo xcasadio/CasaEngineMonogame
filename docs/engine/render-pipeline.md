@@ -230,7 +230,7 @@ Two views of one world. The overlay of the left view reads `Draws: 9`, `O: 6`, `
 - A material set to an unknown `queue` name keeps the `Opaque` queue: `MaterialBase.Load` ignores a value that `Enum.TryParse` cannot read, with no message.
 - The `LinearHdr` mode has no effect on one view: its `ClearColorBuffer` is false, its rectangle is empty, or the tonemap effect is not loaded (one warning).
 - A transparent mesh with a transform that is not finite is not drawn; the rest of the view is, and one warning per mesh names the mesh and its material.
-- A world file with an unknown `mode` (shadows or colour pipeline) or `projection` name loads with the default value and a warning ([ADR-0481](../decisions/0481-a-bad-value-in-a-data-file-is-named-refused-only-when-it-has-no-meaning.md)).
+- A world file with an unknown `mode` (shadows or colour pipeline) or `projection` name loads with the default value and a warning ([ADR-0500](../decisions/0500-a-bad-value-in-a-data-file-is-named-refused-only-when-it-has-no-meaning.md)).
 - The statistics of a view read 0 for `ClearCpuMilliseconds` whatever its clear costs.
 
 ## Links

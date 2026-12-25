@@ -1,4 +1,4 @@
-# ADR-0483: The unused back buffer presenter is removed
+# ADR-0502: The unused back buffer presenter is removed
 
 - **Status**: Accepted
 - **Date**: 2026-12-25

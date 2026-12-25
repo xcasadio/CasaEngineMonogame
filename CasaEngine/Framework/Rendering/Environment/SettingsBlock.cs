@@ -6,7 +6,7 @@ namespace CasaEngine.Framework.Rendering.Environment;
 
 /// <summary>
 /// Reads an optional block of settings value by value, at load time only. An absent key keeps the current value in
-/// silence; a wrong one keeps it with a warning; one that the setting corrects is warned about (ADR-0481).
+/// silence; a wrong one keeps it with a warning; one that the setting corrects is warned about (ADR-0500).
 /// </summary>
 internal static class SettingsBlock
 {

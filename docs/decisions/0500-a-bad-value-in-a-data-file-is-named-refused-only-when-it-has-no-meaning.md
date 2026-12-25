@@ -1,4 +1,4 @@
-# ADR-0481: A bad value in a data file is named, and refused only when the object has no meaning without it
+# ADR-0500: A bad value in a data file is named, and refused only when the object has no meaning without it
 
 - **Status**: Accepted
 - **Date**: 2026-12-25

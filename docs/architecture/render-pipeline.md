@@ -205,7 +205,7 @@ The pipeline writes nothing. It reads settings that live in the world:
 - The light component keys (`light_type`, `color`, `specular_color`, `intensity`, `range`, `inner_cone_angle_degrees`, `outer_cone_angle_degrees`, `cast_shadows`) read by `LightComponent.Load`, written by `EditorEntityJsonSerializer.SaveLightComponent`.
 - The mesh component flags `cast_shadows` and `receive_shadows` (`PrimitiveComponent.Load`) and the material keys `queue`, `cast_shadows`, `receive_shadows` (`MaterialBase.Load`).
 
-Both settings types normalise on assignment (a negative or non-finite value is replaced); their `Load` keeps the default of a wrong value and warns about a wrong or corrected one with the block and key ([ADR-0481](../decisions/0481-a-bad-value-in-a-data-file-is-named-refused-only-when-it-has-no-meaning.md)).
+Both settings types normalise on assignment (a negative or non-finite value is replaced); their `Load` keeps the default of a wrong value and warns about a wrong or corrected one with the block and key ([ADR-0500](../decisions/0500-a-bad-value-in-a-data-file-is-named-refused-only-when-it-has-no-meaning.md)).
 
 ## Asset pipeline
 

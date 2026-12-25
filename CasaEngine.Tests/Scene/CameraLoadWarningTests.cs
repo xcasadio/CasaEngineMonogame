@@ -6,7 +6,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Scene;
 
-/// <summary>A camera loaded from a file at fault: the value is corrected as before, and a warning names it (ADR-0481).</summary>
+/// <summary>A camera loaded from a file at fault: the value is corrected as before, and a warning names it (ADR-0500).</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public class CameraLoadWarningTests
 {

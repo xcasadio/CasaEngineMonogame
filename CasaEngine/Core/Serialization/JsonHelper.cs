@@ -10,7 +10,7 @@ namespace CasaEngine.Core.Serialization;
 public static class JsonHelper
 {
     //================================ Named reads ===============================
-    // Reads by object and key, so that a file at fault is explained (ADR-0481). A required value is one without which the
+    // Reads by object and key, so that a file at fault is explained (ADR-0500). A required value is one without which the
     // object has no sense: it is refused. Any other takes its default, with a warning, once per load. owner names the object.
 
     internal static T ReadRequired<T>(this JObject node, string key, string owner, Func<JToken, T> read)

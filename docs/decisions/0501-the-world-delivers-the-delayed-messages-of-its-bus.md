@@ -1,4 +1,4 @@
-# ADR-0482: The world delivers the delayed messages of its bus
+# ADR-0501: The world delivers the delayed messages of its bus
 
 - **Status**: Accepted
 - **Date**: 2026-12-25

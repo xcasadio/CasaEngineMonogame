@@ -54,7 +54,7 @@ flowchart LR
 | `AssetLoaderRegistry` | One static method that registers the loaders by C# type. |
 | `IAssetable` | An asset that must be disposed and rebuilt after a device reset (`Dispose`, `OnDeviceReset`). |
 | `ElementFactory` | Creates an `ISerializable` (a component) by short type name, with a type cache; reads `[SerializedProperty]` after the type's own `Load`; keeps unknown components as `UnresolvedComponent`. Its script-object half belongs to the scripts system. |
-| `JsonHelper` | Extension methods that read one `JToken` as a scalar, vector, rectangle, colour, viewport, sampler state or transform; internal reads by object and key (`ReadRequired`, `ReadOptional`, ADR-0481). |
+| `JsonHelper` | Extension methods that read one `JToken` as a scalar, vector, rectangle, colour, viewport, sampler state or transform; internal reads by object and key (`ReadRequired`, `ReadOptional`, ADR-0500). |
 | `SerializedProperties` | Reads and copies the properties marked `[SerializedProperty]`; a `ConditionalWeakTable` caches the members of a type. |
 | `EditorAssetCatalogService` (static) | Adds, removes, renames, clears and saves the catalog, and raises the catalog events. |
 | `EditorAssetWriterService` (static) | Serializes an asset (`TrySerializeAsset`), writes a document (`SaveDocument`, `SaveAsset`), raises `AssetSaved`. |

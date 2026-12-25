@@ -6,7 +6,7 @@
 > **Summary:** Describes the world-scoped message bus (`World.MessageBus`, `IWorldMessageBus`): its endpoint registration, its immediate delivery, its deferred queue that the world empties, and where the code differs from ADR-0245. The usage guide is [ai-decision.md](ai-decision.md).
 > **Code:** `CasaEngine/Framework/AI/Messaging/` (`IWorldMessageBus`, `WorldMessageBus`, `IMessageable`), `CasaEngine/Framework/Scene/World/World.cs` (`World.MessageBus`)
 
-Delayed messages are delivered by the world ([ADR-0482](../decisions/0482-the-world-delivers-the-delayed-messages-of-its-bus.md)).
+Delayed messages are delivered by the world ([ADR-0501](../decisions/0501-the-world-delivers-the-delayed-messages-of-its-bus.md)).
 
 ## Current direction
 
@@ -50,10 +50,10 @@ The earlier text of this note named Buckland as the model of the bus and said hi
 
 | ADR-0245 (sentence as written) | Code |
 |---|---|
-| E3: "empties the queue at each world tick" | Conforms: `World.UpdateBody` calls `DispatchDueMessages(ScaledTime)` (ADR-0482). |
+| E3: "empties the queue at each world tick" | Conforms: `World.UpdateBody` calls `DispatchDueMessages(ScaledTime)` (ADR-0501). |
 | E4: "through the existing `IMessageable` or through a `MessageInboxComponent`/`FSMComponent`" | Conforms: reception is through `IMessageable`, on the entity, a component or the `GameplayProxy`. |
 | E6: "explicit simulation time (`currentSimulationTime` or tick/second counter of the runner)" | Conforms: the bus takes `currentSimulationTime` from its caller and never reads the machine clock. |
-| E9: "bus tickable from a world loop or a deterministic sample loop" | Conforms: the world loop calls `DispatchDueMessages` (ADR-0482). |
+| E9: "bus tickable from a world loop or a deterministic sample loop" | Conforms: the world loop calls `DispatchDueMessages` (ADR-0501). |
 | E10: "reception path to `IMessageable` or `FSMComponent`" | Conforms: `WorldMessageBus` resolves the receiver `Guid` to an `IMessageable`. |
 | E11: "reception is wired on `FSMComponent` or a dedicated inbox component" | Differs. No `FSMComponent` and no inbox component exists. |
 | E12: "`MessageManagerRouter` reduced to a legacy adapter [...] or marked obsolete" | Differs. The router does not exist, and `MessageManagerHandler`, the legacy singleton with the same role, is deleted without an `[Obsolete]` step (ADR-0465). |

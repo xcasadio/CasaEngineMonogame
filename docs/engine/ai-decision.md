@@ -45,7 +45,7 @@ Not applicable: no component is required. An entity receives bus messages throug
 1. The `World` constructor creates a `WorldMessageBus` (`World.cs`).
 2. When an entity enters the world, `RegisterEntity` runs for it and its children. An entity with no `IMessageable` gets no endpoint, and one added later does not get one either (D5 in the review).
 3. `SendMessage` with a delay of 0 or less builds a `Message` and passes it to the endpoint at once. It returns the endpoint's own `HandleMessage` result, or `false` when no endpoint is registered for the receiver `Guid`.
-4. `SendMessage` with a delay above 0 queues the message with `DispatchTime = CurrentSimulationTime + delayTime`, ordered by dispatch time and then by send order, and returns `true`. `World.UpdateBody` delivers the messages whose time has come, on the scaled time of the world, once the entities that wait have entered ([ADR-0482](../decisions/0482-the-world-delivers-the-delayed-messages-of-its-bus.md)).
+4. `SendMessage` with a delay above 0 queues the message with `DispatchTime = CurrentSimulationTime + delayTime`, ordered by dispatch time and then by send order, and returns `true`. `World.UpdateBody` delivers the messages whose time has come, on the scaled time of the world, once the entities that wait have entered ([ADR-0501](../decisions/0501-the-world-delivers-the-delayed-messages-of-its-bus.md)).
 5. When an entity leaves the world, `UnregisterEntity` removes its endpoint and its children's. Messages already queued for it stay in the queue.
 6. When the world is cleared, `Reset` empties the endpoints and the queue and sets the simulation time to the scaled time of the world. It is called from `World.ClearEntitiesCore`.
 

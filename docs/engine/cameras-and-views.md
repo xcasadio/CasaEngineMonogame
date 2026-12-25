@@ -267,7 +267,7 @@ The system has no editor tool of its own. The editor hosts views of its own: the
 
 ## Messages of a camera file
 
-Loading a camera never stops on one value ([ADR-0481](../decisions/0481-a-bad-value-in-a-data-file-is-named-refused-only-when-it-has-no-meaning.md)). Each case logs a warning that names the camera, its entity and the key:
+Loading a camera never stops on one value ([ADR-0500](../decisions/0500-a-bad-value-in-a-data-file-is-named-refused-only-when-it-has-no-meaning.md)). Each case logs a warning that names the camera, its entity and the key:
 
 - a missing or wrong `view_distance`, `viewport`, `zoom`, `pixel_snap`, `fieldOfView`, `target`, `distance`, `yaw` or `pitch` takes the default of the camera;
 - a `zoom` below 0.0001 becomes 0.0001;
