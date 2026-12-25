@@ -1067,14 +1067,14 @@ public sealed class CutsceneDirector
         return false;
     }
 
+    internal CasaEngine.Framework.Scene.Interpolation.RenderInterpolationClock RenderClock => _renderInterpolationClock;
+
     /// <summary>
     /// The phase that poses the camera shots (ADR-0355 P7): at the end of <see cref="Step"/> after the camera tracks, and for a
     /// director the world advances at the end of the update of the world, by <c>WorldRuntimeSystems.PoseCameraShots</c>. A shot
     /// whose play ended, was stopped or replaced, whose camera left the world, or that a camera track took over, is dropped
     /// without a pose. Allocates nothing.
     /// </summary>
-    internal CasaEngine.Framework.Scene.Interpolation.RenderInterpolationClock RenderClock => _renderInterpolationClock;
-
     internal void PoseCameraShots(float delta)
     {
         if (_cameraShots.Count == 0)
