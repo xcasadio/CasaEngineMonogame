@@ -1087,7 +1087,23 @@ public static partial class EditorAssetImportService
             }
             else if (!untouched)
             {
-                _report.Kept.Add(entry.FileName);
+                if (RepairDeadLinks(current, content) is not { } repaired)
+                {
+                    _report.Kept.Add(entry.FileName);
+                }
+                else
+                {
+                    Write(path, repaired);
+                    _report.Notes.Add($"'{entry.FileName}' used a texture the catalog does not know: that link is repaired.");
+                    if (ImportSourceStore.ComputeHash(path, repaired) == ImportSourceStore.ComputeHash(path, content))
+                    {
+                        recordedHash = ImportSourceStore.ComputeHash(path, content);
+                    }
+                    else
+                    {
+                        _report.Kept.Add(entry.FileName);
+                    }
+                }
             }
             else if (_sharedIds.Contains(entry.Id) || !created)
             {
@@ -1102,6 +1118,40 @@ public static partial class EditorAssetImportService
             _claimed.Add(entry.Id);
             _products.Add(new ImportSourceProduct(entry.Id, ImportedProductRole.Material, material.DisplayName, recordedHash, created));
             return entry.Id;
+        }
+
+        // An id the catalog does not know is what a stopped reimport wrote, not a choice of the author: it takes what the
+        // source gives now, the rest of the material stays. Null when there is no such id.
+        private byte[]? RepairDeadLinks(byte[] current, byte[] computed)
+        {
+            var document = JObject.Parse(Encoding.UTF8.GetString(current).TrimStart('\uFEFF'));
+            if (document["properties"] is not JObject properties)
+            {
+                return null;
+            }
+
+            var dead = properties.Properties()
+                .Where(property => property.Value.Type == JTokenType.String && Guid.TryParse((string?)property.Value, out var id) && IsUnknownId(id))
+                .ToList();
+            if (dead.Count == 0)
+            {
+                return null;
+            }
+
+            var wanted = JObject.Parse(Encoding.UTF8.GetString(computed))["properties"] as JObject;
+            foreach (var property in dead)
+            {
+                if (wanted?[property.Name] is { } value)
+                {
+                    property.Value = value.DeepClone();
+                }
+                else
+                {
+                    property.Remove();
+                }
+            }
+
+            return Serialize(document);
         }
 
         private Guid AddMaterial(StaticModelImportedMaterial material, ImportedTextureAssets textures, AssetInfo? shared)
