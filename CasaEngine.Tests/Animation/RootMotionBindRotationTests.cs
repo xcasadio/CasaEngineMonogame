@@ -28,6 +28,10 @@ public sealed class RootMotionBindRotationTests
         CrossFade,
         Inertialize,
         Layer,
+        Reverse,
+        Pause,
+        ZeroSpeed,
+        Graph,
     }
 
     public static TheoryData<Playback, Motion, bool, bool, float> MotionCases()
@@ -73,12 +77,8 @@ public sealed class RootMotionBindRotationTests
 
         for (int step = 0; step < 45; step++)
         {
-            if (step == 10)
-            {
-                StartTransition(model, playback, observed);
-                StartTransition(model, playback, applied);
-            }
-
+            ChangePlayback(model, playback, observed, step);
+            ChangePlayback(model, playback, applied, step);
             observed.Update(StepSeconds);
             applied.Update(StepSeconds);
             RootMotionDelta delta = applied.ConsumeRootMotionDelta();
@@ -98,26 +98,121 @@ public sealed class RootMotionBindRotationTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void TheBridgeWithoutRotation_MovesTheWayTheEntityFaces(bool lyingBind)
+    [MemberData(nameof(MotionCases))]
+    public void WithoutRotation_TheEntityWalksThePathOfTheClipAndDoesNotTurn(Playback playback, Motion motion, bool lyingBind, bool offsetBind, float facingDegrees)
     {
-        AnimationController controller = CreateController(LoadModel(lyingBind ? LyingBind : Quaternion.Identity, Motion.Arc), Playback.Once, RootMotionMode.Apply);
-        Quaternion start = Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.PiOver2);
+        RiggedModel model = LoadModel(lyingBind ? LyingBind : Quaternion.Identity, motion, offsetBind ? new Vector3(0.5f, 0.9f, 0.3f) : Vector3.Zero);
+        AnimationController observed = CreateController(model, playback, RootMotionMode.Observe);
+        AnimationController applied = CreateController(model, playback, RootMotionMode.Apply);
+        Vector3 origin = observed.OutputPose.GetTransform(0).Translation;
+        Quaternion start = Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.ToRadians(facingDegrees));
         Entity entity = CreateBridgedEntity(applyRotation: false, out CharacterControllerRootMotionBridgeComponent bridge);
         entity.RootComponent!.Orientation = start;
 
-        for (int step = 0; step < 30; step++)
+        for (int step = 0; step < 45; step++)
         {
+            ChangePlayback(model, playback, observed, step);
+            ChangePlayback(model, playback, applied, step);
+            observed.Update(StepSeconds);
+            applied.Update(StepSeconds);
+            bridge.ApplyRootMotionDelta(applied.ConsumeRootMotionDelta());
+
+            AssertSamePlace(Vector3.Transform(observed.OutputPose.GetTransform(0).Translation - origin, start), entity.RootComponent.Position);
+            AssertSameRotation(start, entity.RootComponent.Orientation);
+        }
+    }
+
+    public static TheoryData<string, float, float, float, float, float, float> SwayCases() => new()
+    {
+        // name, height of the root, mean yaw, yaw, pitch, roll (degrees), part of the speed that varies with the yaw
+        { "yaw", 0f, 0f, 3f, 0f, 0f, 0f },
+        { "pitch", 0f, 0f, 0f, 3f, 0f, 0f },
+        { "high root, pitch", 0.9f, 0f, 0f, 3f, 0f, 0f },
+        { "high root, roll", 0.9f, 0f, 0f, 0f, 3f, 0f },
+        { "high root, all", 0.9f, 0f, 3f, 3f, 3f, 0f },
+        { "lopsided yaw", 0f, 1f, 3f, 0f, 0f, 0f },
+        { "yaw and speed together", 0f, 0f, 3f, 0f, 0f, 0.3f },
+        { "held aside", 0f, 30f, 0f, 0f, 0f, 0f },
+        { "no sway", 0.9f, 0f, 0f, 0f, 0f, 0f },
+    };
+
+    [Theory]
+    [MemberData(nameof(SwayCases))]
+    public void WithoutRotation_AStraightClipWhoseRootSwaysGoesStraight(string name, float height, float mean, float yaw, float pitch, float roll, float speedPart)
+    {
+        // 60 seconds at 1.5 per second, one sway per second. The two phases: the first image in the middle of the sway, and at its end.
+        foreach (Quaternion bind in new[] { Quaternion.Identity, LyingBind })
+        {
+            foreach (float phase in new[] { 0f, MathHelper.PiOver2 })
+            {
+                AnimationController controller = CreateSwayingController(bind, new Vector3(0f, height, 0f), 60, phase, mean, yaw, pitch, roll, speedPart);
+                Entity entity = CreateBridgedEntity(applyRotation: false, out CharacterControllerRootMotionBridgeComponent bridge);
+                for (int step = 0; step < 1800; step++)
+                {
+                    controller.Update(StepSeconds);
+                    bridge.ApplyRootMotionDelta(controller.ConsumeRootMotionDelta());
+                }
+
+                Vector3 expected = SwayingPlace(controller.CurrentState.TimeSeconds, phase, speedPart) - SwayingPlace(0f, phase, speedPart);
+                Vector3 place = entity.RootComponent!.Position;
+                Assert.True(MathF.Abs(place.X) < 1e-4f && MathF.Abs(place.Y) < 1e-4f, $"{name}: aside {place.X}, up {place.Y}");
+                Assert.Equal(expected.Z, place.Z, 0.002f);
+            }
+        }
+    }
+
+    [Fact]
+    public void WithoutRotation_AnEntityTurnedByTheGameGoesTheWayItFacesNow()
+    {
+        AnimationController controller = CreateController(LoadModel(LyingBind, Motion.Arc), Playback.Once, RootMotionMode.Apply);
+        Entity entity = CreateBridgedEntity(applyRotation: false, out CharacterControllerRootMotionBridgeComponent bridge);
+        Vector3 expected = Vector3.Zero;
+        BoneTransform previous = Observe(0f);
+
+        for (int step = 1; step <= 30; step++)
+        {
+            Quaternion facing = Quaternion.CreateFromAxisAngle(Vector3.Up, step <= 10 ? 0f : step <= 20 ? MathHelper.PiOver2 : -2f);
+            entity.RootComponent!.Orientation = facing;
             controller.Update(StepSeconds);
             bridge.ApplyRootMotionDelta(controller.ConsumeRootMotionDelta());
+
+            BoneTransform current = Observe(controller.CurrentState.TimeSeconds);
+            expected += Vector3.Transform(current.Translation - previous.Translation, facing);
+            previous = current;
+            AssertSamePlace(expected, entity.RootComponent.Position);
         }
 
-        // The arc, 3.14 long, is walked straight ahead: the entity faces -X and does not turn. Each step of an arc leaves the
-        // facing by half the angle of the step, 1.5 degrees.
-        AssertSameRotation(start, entity.RootComponent.Orientation);
-        Assert.Equal(-MathF.PI, entity.RootComponent.Position.X, 0.01f);
-        Assert.InRange(MathF.Abs(entity.RootComponent.Position.Z), 0f, 0.1f);
+        BoneTransform Observe(float time)
+        {
+            var pose = controller.Skeleton.CreateLocalBindPose();
+            new AnimationClipSampler().Sample(controller.CurrentState.Clip, time, pose, false);
+            return pose.GetTransform(0);
+        }
+    }
+
+    [Theory]
+    [InlineData(Playback.Once)]
+    [InlineData(Playback.Inertialize)]
+    public void ChangingTheMode_ChangesNoDelta(Playback playback)
+    {
+        RiggedModel model = LoadModel(LyingBind, Motion.Arc, new Vector3(0.5f, 0.9f, 0.3f));
+        AnimationController kept = CreateController(model, playback, RootMotionMode.Apply);
+        AnimationController changed = CreateController(model, playback, RootMotionMode.Apply);
+
+        for (int step = 0; step < 45; step++)
+        {
+            ChangePlayback(model, playback, kept, step);
+            ChangePlayback(model, playback, changed, step);
+            if (step % 7 == 6)
+            {
+                changed.RootMotionMode = changed.RootMotionMode == RootMotionMode.Apply ? RootMotionMode.Observe : RootMotionMode.Apply;
+            }
+
+            kept.Update(StepSeconds);
+            changed.Update(StepSeconds);
+
+            Assert.Equal(kept.ConsumeRootMotionDelta(), changed.ConsumeRootMotionDelta());
+        }
     }
 
     [Theory]
@@ -193,20 +288,24 @@ public sealed class RootMotionBindRotationTests
         Assert.Equal(-MathF.PI * StepSeconds, translation.Z, 0.001f);
     }
 
-    [Fact]
-    public void ATurningRootWithABindRotation_AllocatesNothing()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ATurningRootWithABindRotation_AllocatesNothing(bool applyRotation)
     {
+        CreateBridgedEntity(applyRotation, out CharacterControllerRootMotionBridgeComponent bridge);
         AnimationController controller = CreateController(LoadModel(LyingBind, Motion.Arc, new Vector3(0.5f, 0.9f, 0.3f)), Playback.Loop, RootMotionMode.Apply);
         for (int step = 0; step < 100; step++)
         {
             controller.Update(StepSeconds);
+            bridge.ApplyRootMotionDelta(controller.ConsumeRootMotionDelta());
         }
 
         long before = AllocationWindow.Start();
         for (int step = 0; step < 100; step++)
         {
             controller.Update(StepSeconds);
-            controller.ConsumeRootMotionDelta();
+            bridge.ApplyRootMotionDelta(controller.ConsumeRootMotionDelta());
         }
 
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
@@ -221,17 +320,63 @@ public sealed class RootMotionBindRotationTests
             controller.Play(new AnimationClip("Still", model.SkeletonDefinition, [], 1f));
             controller.SetLayerAnimation(0, clip, weight: 0.5f, loop: false);
         }
+        else if (playback == Playback.Graph)
+        {
+            controller.PlayGraph(new AnimationClipNode(clip, false));
+        }
         else
         {
-            controller.Play(clip, loop: playback == Playback.Loop);
+            float speed = playback switch
+            {
+                Playback.Reverse => -1f,
+                Playback.ZeroSpeed => 0f,
+                _ => 1f,
+            };
+            controller.Play(clip, loop: playback is Playback.Loop or Playback.Reverse, speed);
         }
 
         return controller;
     }
 
-    private static void StartTransition(RiggedModel model, Playback playback, AnimationController controller)
+    private static AnimationController CreateSwayingController(Quaternion bind, Vector3 place, int seconds, float phase, float mean, float yaw, float pitch, float roll, float speedPart)
     {
-        if (playback is Playback.CrossFade or Playback.Inertialize)
+        const int keysPerSecond = 60;
+        var skeleton = new SkeletonDefinition([new SkeletonJointDefinition("Root", -1, new BoneTransform(place, bind, Vector3.One), Matrix.Identity, 0)]);
+        var translations = new AnimationKeyframe<Vector3>[seconds * keysPerSecond + 1];
+        var rotations = new AnimationKeyframe<Quaternion>[translations.Length];
+        for (int index = 0; index < translations.Length; index++)
+        {
+            float time = index / (float)keysPerSecond;
+            float sway = MathF.Sin(index % keysPerSecond / (float)keysPerSecond * MathHelper.TwoPi + phase);
+            Quaternion turn = Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.ToRadians(mean + yaw * sway))
+                * Quaternion.CreateFromAxisAngle(Vector3.Right, MathHelper.ToRadians(pitch * sway))
+                * Quaternion.CreateFromAxisAngle(Vector3.Backward, MathHelper.ToRadians(roll * sway));
+            translations[index] = new AnimationKeyframe<Vector3>(time, place + SwayingPlace(time, phase, speedPart));
+            rotations[index] = new AnimationKeyframe<Quaternion>(time, turn * bind);
+        }
+
+        var clip = new AnimationClip("Sway", skeleton, [new JointAnimationTrack(0, new Vector3AnimationTrack(translations), new QuaternionAnimationTrack(rotations), null)], seconds);
+        var controller = new AnimationController(skeleton) { RootMotionMode = RootMotionMode.Apply };
+        controller.Play(clip, loop: false);
+        return controller;
+    }
+
+    private static Vector3 SwayingPlace(float time, float phase, float speedPart)
+    {
+        return new Vector3(0f, 0f, -1.5f * (time - speedPart * MathF.Cos(time % 1f * MathHelper.TwoPi + phase) / MathHelper.TwoPi));
+    }
+
+    private static void ChangePlayback(RiggedModel model, Playback playback, AnimationController controller, int step)
+    {
+        if (playback == Playback.Pause && step == 10)
+        {
+            controller.Pause();
+        }
+        else if (playback == Playback.Pause && step == 20)
+        {
+            controller.Resume();
+        }
+        else if (step == 10 && playback is Playback.CrossFade or Playback.Inertialize)
         {
             var settings = new AnimationCrossFadeSettings
             {

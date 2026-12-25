@@ -721,7 +721,7 @@ public sealed class AnimationController
             translation += bind.Translation - Vector3.Transform(bind.Translation, rotation);
         }
 
-        return new RootMotionDelta(translation, rotation);
+        return new RootMotionDelta(translation, rotation) { ModelTranslation = current.Translation - previous.Translation };
     }
 
     private static Quaternion RotationOrIdentity(Quaternion rotation)

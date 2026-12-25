@@ -14,7 +14,8 @@ public sealed class CharacterControllerRootMotionBridgeComponent : EntityCompone
     public bool ForceApplyRootMotionMode { get; set; } = true;
 
     /// <summary>
-    /// Whether the root motion turns the entity. When false the entity keeps its orientation, and the move goes the way it faces.
+    /// Whether the root motion turns the entity. When false, the default, the entity keeps the orientation the game gives it and the
+    /// path of the clip is turned by that orientation: a turn of the clip does not turn the entity.
     /// </summary>
     public bool ApplyRotation { get; set; }
 
@@ -86,11 +87,12 @@ public sealed class CharacterControllerRootMotionBridgeComponent : EntityCompone
             return Vector3.Zero;
         }
 
-        if (rootMotionDelta.Translation.LengthSquared() > 0f)
+        // With the rotation the move is in the frame of the character; without it, in the frame of the model (ADR-0495).
+        Vector3 translation = ApplyRotation ? rootMotionDelta.Translation : rootMotionDelta.ModelTranslation;
+        if (translation.LengthSquared() > 0f)
         {
-            // The delta is in the frame of the character (ADR-0495).
             Quaternion orientation = _controller.Owner?.RootComponent?.Orientation ?? Quaternion.Identity;
-            LastAppliedDisplacement = _controller.Move(Vector3.Transform(rootMotionDelta.Translation, orientation));
+            LastAppliedDisplacement = _controller.Move(Vector3.Transform(translation, orientation));
         }
 
         if (ApplyRotation && rootMotionDelta.Rotation != Quaternion.Identity && _controller.Owner?.RootComponent != null)
