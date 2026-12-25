@@ -200,6 +200,7 @@ public class ContentBrowserPanel
     private readonly ConditionalWeakTable<MGElement, ItemToolTipBinding> _itemToolTipBindings = new();
     private readonly Dictionary<string, List<ItemToolTipBinding>> _tooltipPreviewBindings = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, List<MGTextBlock>> _tooltipDimensionTexts = new(StringComparer.OrdinalIgnoreCase);
+    private int _thumbnailTreeWalks;
     private string _pendingOperationError = string.Empty;
     private string _pendingOperationWarning = string.Empty;
     private readonly ContentContextMenu _contextMenu;
@@ -408,7 +409,7 @@ public class ContentBrowserPanel
             return;
         }
 
-        var item = FindItemByPath(_rootItem, fullPath);
+        var item = FindItemInTree(fullPath);
         if (item == null)
         {
             return;
@@ -737,6 +738,7 @@ public class ContentBrowserPanel
     {
         cache.ThumbnailReady += OnThumbnailReady;
         cache.ThumbnailEvicted += OnThumbnailEvicted;
+        cache.ThumbnailsCleared += OnThumbnailsCleared;
     }
 
     private void ConfigureContentViewInteractions(MGElement element)
@@ -2432,6 +2434,13 @@ public class ContentBrowserPanel
         return false;
     }
 
+    //  Every walk of the whole tree made for thumbnails is counted: one per event, never one per thumbnail of a clear
+    private ContentItem FindItemInTree(string fullPath)
+    {
+        _thumbnailTreeWalks++;
+        return FindItemByPath(_rootItem, fullPath);
+    }
+
     private static ContentItem FindItemByPath(ContentItem root, string fullPath)
     {
         if (string.Equals(root.FullPath, fullPath, StringComparison.OrdinalIgnoreCase))
@@ -2458,7 +2467,7 @@ public class ContentBrowserPanel
             return;
         }
 
-        var item = FindItemByPath(_rootItem, path);
+        var item = FindItemInTree(path);
         if (item == null)
         {
             return;
@@ -2496,7 +2505,7 @@ public class ContentBrowserPanel
             }
         }
 
-        var item = _rootItem == null ? null : FindItemByPath(_rootItem, path);
+        var item = _rootItem == null ? null : FindItemInTree(path);
         if (item == null)
         {
             return;
@@ -2505,6 +2514,40 @@ public class ContentBrowserPanel
         item.Thumbnail = null;
         //  Not a refresh of the card: asking the cache again here would evict another entry, without end
         _gridView?.ShowPreview(item, GetIconForType(item.Type));
+    }
+
+    //  Every texture is about to be released. One walk of the tree, however many thumbnails the cache held.
+    private void OnThumbnailsCleared()
+    {
+        foreach (var bindings in _tooltipPreviewBindings.Values)
+        {
+            foreach (var binding in bindings)
+            {
+                ShowToolTipPreview(binding, null);
+            }
+        }
+
+        //  The cards rather than the items of the tree: a card can show an item the tree no longer holds
+        _gridView?.ShowPreviewOnEveryCard(item =>
+        {
+            item.Thumbnail = null;
+            return GetIconForType(item.Type);
+        });
+
+        if (_rootItem != null)
+        {
+            _thumbnailTreeWalks++;
+            DropThumbnails(_rootItem);
+        }
+    }
+
+    private static void DropThumbnails(ContentItem item)
+    {
+        item.Thumbnail = null;
+        foreach (var child in item.Children)
+        {
+            DropThumbnails(child);
+        }
     }
 
     private void InvalidateThumbnailForItem(ContentItem item)
@@ -2628,6 +2671,12 @@ public class ContentBrowserPanel
     private void ShowToolTipPreview(ItemToolTipBinding binding, Texture2D previewTexture)
     {
         bool hasPreview = previewTexture != null;
+        //  Most registered tooltips show no preview: nothing to measure again for them
+        if (!hasPreview && binding.PreviewPresenter.Visibility == Visibility.Collapsed)
+        {
+            return;
+        }
+
         binding.PreviewPresenter.Visibility = hasPreview ? Visibility.Visible : Visibility.Collapsed;
 
         if (!hasPreview)

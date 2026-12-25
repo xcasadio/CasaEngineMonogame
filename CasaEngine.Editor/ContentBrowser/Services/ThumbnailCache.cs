@@ -63,6 +63,9 @@ public sealed class ThumbnailCache : IDisposable
     /// <summary>Raised with the path of an entry that leaves the cache (lack of room or invalidation), before its texture is released.</summary>
     public event Action<string> ThumbnailEvicted;
 
+    /// <summary>Raised once when every entry leaves the cache together, before their textures are released; <see cref="ThumbnailEvicted"/> is not raised then.</summary>
+    public event Action ThumbnailsCleared;
+
     public int EntryCount
     {
         get
@@ -218,9 +221,10 @@ public sealed class ThumbnailCache : IDisposable
             _completedLoads.Clear();
         }
 
+        ThumbnailsCleared?.Invoke();
         foreach (var entry in removedEntries)
         {
-            Release(entry);
+            entry.Texture?.Dispose();
         }
     }
 

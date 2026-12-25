@@ -316,6 +316,18 @@ public sealed class GridView : IContentView
         }
     }
 
+    /// <summary>Replaces the preview of every card, recycled ones included, without asking for any preview.</summary>
+    public void ShowPreviewOnEveryCard(Func<ContentItem, Texture2D> previewFor)
+    {
+        foreach (var card in _cardsByElement.Values)
+        {
+            if (card.Item != null)
+            {
+                card.SetPreview(previewFor(card.Item), _previewSize);
+            }
+        }
+    }
+
     private MGElement GenerateCardElement(int index)
     {
         var item = _items[index];

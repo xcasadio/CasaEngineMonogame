@@ -140,6 +140,53 @@ public sealed class ContentBrowserToolTipPreviewTests : IDisposable
         AssertNoImage(toolTip);
     }
 
+    [Fact]
+    public void AClearedCache_WalksTheTreeOnce()
+    {
+        ContentItem[] items = { AddItem("a.png"), AddItem("b.png"), AddItem("c.png") };
+        foreach (ContentItem item in items)
+        {
+            item.Thumbnail = NewTexture();
+            _cache.GetOrRequest(item, null);
+        }
+
+        _cache.InvalidateAll();
+
+        Assert.Equal(1, (int)Field("_thumbnailTreeWalks").GetValue(_panel)!);
+        Assert.All(items, item => Assert.Null(item.Thumbnail));
+    }
+
+    [Fact]
+    public void AClearedCache_LeavesNoReleasedTextureOnACard()
+    {
+        ContentItem item = AddItem("hero.png");
+        Texture2D released = NewTexture();
+        item.Thumbnail = released;
+        var grid = new GridView(_harness.Window, 64, shown => shown.Thumbnail);
+        SetField("_gridView", grid);
+        _harness.Window.SetContent(grid.RootElement);
+        grid.SetItems(new[] { item });
+        _harness.AdvanceFrame(0);
+        _harness.AdvanceFrame(16);
+        _cache.GetOrRequest(item, null);
+        MGImage image = CardImages(grid).Single();
+        object before = image.Source;
+
+        _cache.InvalidateAll();
+
+        Assert.NotNull(before);
+        Assert.NotSame(before, image.Source);
+    }
+
+    private static IEnumerable<MGImage> CardImages(GridView grid)
+    {
+        object cards = typeof(GridView).GetField("_cardsByElement", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(grid)!;
+        foreach (object card in ((System.Collections.IDictionary)cards).Values)
+        {
+            yield return (MGImage)card.GetType().GetProperty("PreviewImage")!.GetValue(card)!;
+        }
+    }
+
     private MGToolTip Hover(ContentItem item)
     {
         var host = new MGBorder(_harness.Window);
