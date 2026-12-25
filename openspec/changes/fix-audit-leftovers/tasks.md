@@ -8,7 +8,7 @@ Les voies A à I sont parallélisables : aucun fichier commun, sauf `tasks.md` e
 
 ## 1. Voie A : monde en attente
 
-- [ ] ⏳ 1.1 S01-D1, le dernier monde demandé gagne. Test : `GameManagerResumeWorldTests`, un nom en attente puis un monde donné : `PendingWorldToLoad` vide. Docs : `docs/engine/application-and-game-loop.md`. Commit : `fix(application): forget the pending world name when a world is given`
+- [x] ✅ 1.1 S01-D1, le dernier monde demandé gagne. Test : `GameManagerResumeWorldTests`, un nom en attente puis un monde donné : `PendingWorldToLoad` vide. Docs : `docs/engine/application-and-game-loop.md`. Commit : `fix(application): forget the pending world name when a world is given`
 
 ## 2. Voie B : vues
 
