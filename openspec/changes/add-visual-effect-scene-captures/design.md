@@ -98,7 +98,7 @@ La teinte et la couleur de sommet gardent ainsi une seule loi, en couleurs d'aff
 
 Un sol en file transparente serait trié par son centre : une flamme plus lointaine que ce centre serait dessinée avant lui, puis recouverte. Ses propres bosses ne se cacheraient pas entre elles.
 
-`surface` vaut `transparent` (défaut, comportement actuel) ou `opaque` : file opaque, profondeur lue et écrite, pixels d'alpha inférieur à 0,5 rejetés. Avec une image capturée, aucun pixel n'est rejeté. Le maillage ne projette pas d'ombre et n'en reçoit pas. La clé vaut pour tout `mesh`, avec ou sans capture.
+`surface` vaut `transparent` (défaut, comportement actuel) ou `opaque` : file opaque, profondeur lue et écrite, pixels d'alpha inférieur à 0,5 rejetés. L'alpha testé est celui de la texture seule : celui du matériau et des sommets n'est pas lu, car la passe de profondeur ne connaît que la texture. Avec une image capturée, aucun pixel n'est rejeté. Le maillage ne projette pas d'ombre et n'en reçoit pas. La clé vaut pour tout `mesh`, avec ou sans capture.
 
 - `blend`, les pistes `blend` et `opacity`, et `render_layer: background` (ADR-0415) sont refusés avec `opaque`.
 - Une image prise par la caméra de la vue, une image de la source `view` ou une image à fond transparent est refusée avec `opaque` : les deux premières contiennent déjà la déformation de profondeur (D11), la dernière a besoin du mélange.
@@ -108,7 +108,9 @@ Un sol en file transparente serait trié par son centre : une flamme plus lointa
 
 **Déformation de profondeur (ADR-0322).** `SceneDepth.fx` l'applique à tout ce qu'il dessine ; les techniques d'effet d'`UnlitTexture.fx` ne l'appliquent pas (`VS_Effect`, `VS_EffectVertexColor`). Un maillage opaque aurait donc deux profondeurs, et un sol de remplacement ne suivrait pas le décor déformé. La surface opaque a ses propres techniques, qui appliquent la déformation comme `VS_Main` et rejettent les pixels sous le seuil. `StaticEffectMaterial` y écrit les constantes par `DepthWarpShaderBinder`. Les techniques transparentes ne changent pas.
 
-**Sans capture.** La même surface sert un maillage non éclairé à `morph` et à couleurs de sommet, texturé ou non, dont une partie surplombe l'autre. Relais avec un élément transparent : le premier finit à l'instant où le second commence, et le second reprend le clip de formes où le premier l'a laissé, par `morph.start_seconds` (ADR-0410). Les deux éléments suivent la même horloge et l'intervalle d'un élément exclut sa fin : chaque rendu dessine l'un ou l'autre, jamais les deux, jamais aucun.
+**Brouillard de la vue.** La surface opaque le reçoit, comme le décor qu'elle remplace ; une image à caméra déclarée n'en contient pas, il n'est donc compté qu'une fois. Les éléments transparents n'en reçoivent toujours pas.
+
+**Sans capture.** La même surface sert un maillage non éclairé à `morph` et à couleurs de sommet, texturé ou non, dont une partie surplombe l'autre. Relais avec un élément transparent : le premier finit à l'instant où le second commence, et le second reprend le clip de formes où le premier l'a laissé, par `morph.start_seconds` (ADR-0410). Les deux éléments suivent la même horloge et l'intervalle d'un élément exclut sa fin : chaque rendu dessine l'un ou l'autre, jamais les deux, jamais aucun. Limite : dans une vue à profondeur déformée ou à brouillard, l'élément transparent ne reçoit ni l'une ni l'autre, comme avant ; la forme y change donc de place ou de couleur au relais.
 
 ### 8. Durée de vie (D8)
 

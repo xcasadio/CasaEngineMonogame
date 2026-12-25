@@ -339,7 +339,6 @@ public sealed class VisualEffectRuntime
 
             string key = mesh.TextureCapture != null ? "texture_capture"
                 : mesh.Anchor?.Capture != null ? "anchor.capture"
-                : mesh.Surface != VisualEffectMeshSurface.Transparent ? "surface"
                 : null;
             if (key != null)
             {
@@ -592,6 +591,7 @@ public sealed class VisualEffectRuntime
         {
             BlendMode = mesh.Blend,
             DoubleSided = mesh.DoubleSided,
+            IsOpaque = mesh.Surface == VisualEffectMeshSurface.Opaque,
             ViewPlacement = mesh.Facing == CameraFacingMode.None && state.Anchor.Camera == null
                 ? null
                 : new ViewPlacement { Facing = mesh.Facing, Up = state.Anchor.Up, Camera = state.Anchor.Camera },

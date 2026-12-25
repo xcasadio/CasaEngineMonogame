@@ -296,13 +296,12 @@ public sealed class VisualEffectCaptureFormatTests
     }
 
     [Theory]
-    [InlineData(Mesh, true, "captures.cut")]
-    [InlineData($"{Mesh}, \"texture_capture\": \"cut\"", true, "elements[0].texture_capture")]
-    [InlineData($"{Mesh}, \"anchor\": {{ \"capture\": \"cut\" }}", true, "elements[0].anchor.capture")]
-    [InlineData($"{Mesh}, \"surface\": \"opaque\"", false, "elements[0].surface")]
-    public void AKeyThatIsNotPlayedYet_StopsTheStart(string element, bool withCapture, string key)
+    [InlineData(Mesh, "captures.cut")]
+    [InlineData($"{Mesh}, \"texture_capture\": \"cut\"", "elements[0].texture_capture")]
+    [InlineData($"{Mesh}, \"anchor\": {{ \"capture\": \"cut\" }}", "elements[0].anchor.capture")]
+    public void AKeyThatIsNotPlayedYet_StopsTheStart(string element, string key)
     {
-        VisualEffectAsset asset = Load(Effect(element, withCapture ? $"\"cut\": {{ {Cut} }}" : ""));
+        VisualEffectAsset asset = Load(Effect(element, $"\"cut\": {{ {Cut} }}"));
 
         VisualEffectRuntime? effect = VisualEffectRuntime.Start(
             new World(), asset, null!, null!, null!, 0, 1, "test", null!, null!, null!, out string failure);

@@ -152,8 +152,8 @@ Source : ADR-0413 ; `CasaEngine/Framework/Materials/Runtime/StaticEffectMaterial
 
 #### Scenario: Vue à profondeur déformée
 
-- **WHEN** la vue applique une déformation de profondeur
-- **THEN** le maillage opaque reste à la place du sol qu'il remplace, et sa profondeur est la même dans la passe de profondeur et dans la passe de couleur
+- **WHEN** la vue applique une déformation de profondeur et un brouillard
+- **THEN** le maillage opaque reste à la place du sol qu'il remplace, avec le même brouillard, et sa profondeur est la même dans la passe de profondeur et dans la passe de couleur
 
 #### Scenario: Relais avec un élément additif
 

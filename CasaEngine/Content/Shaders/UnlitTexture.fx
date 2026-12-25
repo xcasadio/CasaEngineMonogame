@@ -12,6 +12,7 @@
 // Techniques:
 //   Unlit_Textured  — with texture sampling
 //   Unlit_Colored   — solid tint color only (no texture)
+//   UnlitEffect_*, UnlitEffectOpaque_* — the meshes of a visual effect, blended or opaque (see below)
 //-----------------------------------------------------------------------------
 
 #include "Macros.fxh"
@@ -207,3 +208,67 @@ TECHNIQUE(UnlitEffect_Textured,               VS_Effect,            PS_EffectTex
 TECHNIQUE(UnlitEffect_Colored,                VS_Effect,            PS_EffectColored)
 TECHNIQUE(UnlitEffect_Textured_VertexColor,   VS_EffectVertexColor, PS_EffectTextured)
 TECHNIQUE(UnlitEffect_Colored_VertexColor,    VS_EffectVertexColor, PS_EffectColored)
+
+// --- Opaque effect techniques (ADR-0413) ---
+//
+// The same colour law, drawn as the scenery is: the depth warp and the fog of the view, an alpha of 1, and the pixels whose texture
+// alpha is under AlphaCutoff dropped. The alpha factors (material, vertex, Alpha) are not read: the scene depth pass cuts on the
+// texture alone. The coordinates take the transform of the item (UvTransform), as that pass does, not EffectUvTransform.
+
+struct VS_OUTPUT_EFFECT_OPAQUE
+{
+    float4 Position : SV_POSITION;
+    float2 TexCoord : TEXCOORD0;
+    float4 OcclusionClip : TEXCOORD1;
+    float3 PositionWS : TEXCOORD2;
+    float4 Color    : COLOR0;
+};
+
+VS_OUTPUT_EFFECT_OPAQUE TransformOpaqueEffect(float3 position, float2 texCoord, float4 color)
+{
+    VS_OUTPUT_EFFECT_OPAQUE output;
+    float3 positionWS = mul(float4(position, 1.0f), World).xyz;
+    float warpDeltaY = ComputeDepthWarpDeltaY(positionWS);
+    output.Position = ApplyDepthWarpToClip(mul(float4(position, 1.0f), WorldViewProj), warpDeltaY);
+    output.TexCoord = ApplyUvTransform(texCoord);
+    output.PositionWS = positionWS + float3(0.0f, warpDeltaY, 0.0f);
+    output.Color = color;
+    output.OcclusionClip = output.Position;
+    return output;
+}
+
+VS_OUTPUT_EFFECT_OPAQUE VS_EffectOpaque(VS_INPUT input)
+{
+    return TransformOpaqueEffect(input.Position, input.TexCoord, float4(1.0f, 1.0f, 1.0f, 1.0f));
+}
+
+VS_OUTPUT_EFFECT_OPAQUE VS_EffectOpaqueVertexColor(VS_INPUT_VC input)
+{
+    return TransformOpaqueEffect(input.Position, input.TexCoord, input.Color);
+}
+
+float4 ShadeOpaqueEffect(VS_OUTPUT_EFFECT_OPAQUE input, float3 texel)
+{
+    float3 modulation = lerp(TintColor.rgb * input.Color.rgb, EffectBaseTintColor, EffectBaseTintAmount);
+    float3 rgb = DecodeColor(texel * modulation) * EffectColorIntensity;
+    return float4(ApplyFog(rgb, input.PositionWS, 1.0f), 1.0f);
+}
+
+float4 PS_EffectOpaqueTextured(VS_OUTPUT_EFFECT_OPAQUE input) : SV_TARGET
+{
+    ClipCameraOcclusion(input.OcclusionClip);
+    float4 texel = SAMPLE_TEXTURE(Texture, ApplyUvWrap(input.TexCoord));
+    ApplyAlphaTest(texel.a);
+    return ShadeOpaqueEffect(input, texel.rgb);
+}
+
+float4 PS_EffectOpaqueColored(VS_OUTPUT_EFFECT_OPAQUE input) : SV_TARGET
+{
+    ClipCameraOcclusion(input.OcclusionClip);
+    return ShadeOpaqueEffect(input, float3(1.0f, 1.0f, 1.0f));
+}
+
+TECHNIQUE(UnlitEffectOpaque_Textured,             VS_EffectOpaque,            PS_EffectOpaqueTextured)
+TECHNIQUE(UnlitEffectOpaque_Colored,              VS_EffectOpaque,            PS_EffectOpaqueColored)
+TECHNIQUE(UnlitEffectOpaque_Textured_VertexColor, VS_EffectOpaqueVertexColor, PS_EffectOpaqueTextured)
+TECHNIQUE(UnlitEffectOpaque_Colored_VertexColor,  VS_EffectOpaqueVertexColor, PS_EffectOpaqueColored)

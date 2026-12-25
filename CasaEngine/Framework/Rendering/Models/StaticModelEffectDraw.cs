@@ -34,6 +34,12 @@ public sealed class StaticModelEffectDraw
     public RiggedMaterialBlendMode BlendMode { get; set; } = RiggedMaterialBlendMode.Alpha;
 
     /// <summary>
+    /// True draws the model as an opaque surface, with the depth, the depth warp and the fog of the scenery (ADR-0413), and without
+    /// reading <see cref="BlendMode"/> nor <see cref="Opacity"/>; false, the default, blends it over the scene.
+    /// </summary>
+    public bool IsOpaque { get; set; }
+
+    /// <summary>
     /// Multiplies the coverage of the model, from 0 to 1 (default 1), so for the additive and subtractive modes it weights the
     /// contribution. Clamped to [0, 1]; a NaN becomes 0.
     /// </summary>
@@ -186,7 +192,18 @@ public sealed class StaticModelEffectDraw
         material.BasColor = texture;
         material.SamplerState = source.SamplerState;
         material.RasterizerState = DoubleSided ? RasterizerState.CullNone : source.RasterizerState;
-        material.BlendMode = values.BlendMode;
+        if (IsOpaque)
+        {
+            material.SetOpaque();
+            // The item carries the transform to the colour and the depth passes.
+            material.UvScale = new Vector2(values.UvTransform.X, values.UvTransform.Y);
+            material.UvOffset = new Vector2(values.UvTransform.Z, values.UvTransform.W);
+        }
+        else
+        {
+            material.SetBlended(values.BlendMode);
+        }
+
         material.Opacity = values.Opacity;
         material.BaseTintColor = values.BaseTintColor;
         material.BaseTintAmount = values.BaseTintAmount;
