@@ -124,7 +124,6 @@ internal sealed class SceneCapturePass
 
         RenderFrame frame = CreateFrame(description, in shot, environment, linear, ibl);
         using var guard = new GraphicsStateGuard(_graphicsDevice);
-        SamplerState previousSampler = _graphicsDevice.SamplerStates[1];
         DrawEntities(description, in frame, onBlack, new Vector4(0f, 0f, 0f, 1f));
         DrawEntities(description, in frame, onWhite, Vector4.One);
 
@@ -139,7 +138,7 @@ internal sealed class SceneCapturePass
         }
         finally
         {
-            _graphicsDevice.SamplerStates[1] = previousSampler;
+            // The guard gives the samplers back, not the textures: the working target must not stay bound.
             _graphicsDevice.Textures[1] = null;
         }
     }
@@ -164,7 +163,6 @@ internal sealed class SceneCapturePass
             ViewSkyDrawn = true,
             BackgroundMeshesComposited = true,
         };
-
     }
 
     private void BindTarget(RenderTarget2D target)
@@ -193,7 +191,8 @@ internal sealed class SceneCapturePass
 
             for (int i = 0; i < description.Targets.Count; i++)
             {
-                DrawEntity(description.Targets[i], description.World);
+                Entity designated = description.Targets[i];
+                DrawEntity(designated, description.World, renderGroups, renderGroups.HasHides ? renderGroups.GetGroup(designated) : null);
             }
 
             _passView.World = description.World;
@@ -216,13 +215,32 @@ internal sealed class SceneCapturePass
 
     // Not Entity.Draw: a designated entity is drawn although it or a parent is hidden, while its descendants keep their own
     // visibility, and the gameplay proxies, whose draw is meant for the player's view, are left out. An entity is drawn once.
-    private void DrawEntity(Entity entity, Scene.World.World world)
+    // A hidden render group (ADR-0463) follows the same rule: the one of the designated entity is drawn, another one is not. Its
+    // children are still visited, since they follow their own group.
+    private void DrawEntity(Entity entity, Scene.World.World world, RenderGroupSystem renderGroups, string designatedGroup)
     {
         if (!entity.IsActiveInWorld || !ReferenceEquals(entity.World, world) || !_drawnEntities.Add(entity))
         {
             return;
         }
 
+        if (!renderGroups.IsDrawnHidden(entity) || string.Equals(renderGroups.GetGroup(entity), designatedGroup, StringComparison.Ordinal))
+        {
+            DrawOwnComponents(entity);
+        }
+
+        var children = entity.ChildList;
+        for (int i = 0; i < children.Count; i++)
+        {
+            if (IsDrawnVisible(children[i]))
+            {
+                DrawEntity(children[i], world, renderGroups, designatedGroup);
+            }
+        }
+    }
+
+    private static void DrawOwnComponents(Entity entity)
+    {
         entity.RootComponent?.Draw(0f);
 
         var components = entity.ComponentList;
@@ -231,15 +249,6 @@ internal sealed class SceneCapturePass
             if (components[i] is PrimitiveComponent component)
             {
                 component.Draw(0f);
-            }
-        }
-
-        var children = entity.ChildList;
-        for (int i = 0; i < children.Count; i++)
-        {
-            if (IsDrawnVisible(children[i]))
-            {
-                DrawEntity(children[i], world);
             }
         }
     }

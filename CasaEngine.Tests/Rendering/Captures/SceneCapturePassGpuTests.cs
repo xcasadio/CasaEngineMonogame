@@ -6,6 +6,7 @@ using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.Interpolation;
 using CasaEngine.Framework.Scene.RenderGroups;
 using CasaEngine.Framework.Scene.World;
 using CasaEngine.Framework.Scripting;
@@ -417,6 +418,113 @@ public sealed class SceneCapturePassGpuTests
             Color tinted = At(rig.Scene.Read(target), 0f, 0f);
             Assert.InRange(tinted.G, 100, 200);
             Assert.Equal(0.5f, groups.GetDrawnTint(ground).Amount);
+        });
+    }
+
+    [GpuFact]
+    public void AHiddenGroup_StaysInTheImageOfItsMember_WithoutTheChildrenOfAnotherHiddenGroup()
+    {
+        Run(rig =>
+        {
+            Entity ground = rig.Create("Ground", Color.Lime, new Vector3(-12f, 0f, 0f));
+            ground.AddComponent(new RenderGroupComponent { Group = "scenery" });
+            Entity same = rig.Create("Same group", Color.Red, new Vector3(6f, 0f, 0f), orientation: Quaternion.Identity);
+            Entity other = rig.Create("Other group", Color.Yellow, new Vector3(12f, 0f, 0f), orientation: Quaternion.Identity);
+            other.AddComponent(new RenderGroupComponent { Group = "actors" });
+            Entity underOther = rig.Create("Under the other group", Color.Blue, new Vector3(6f, 0f, 0f), orientation: Quaternion.Identity);
+            underOther.AddComponent(new RenderGroupComponent());
+            ground.AddChild(same);
+            ground.AddChild(other);
+            other.AddChild(underOther);
+            rig.Scene.Harness.AddToWorld(ground);
+            Color[] everything = rig.CaptureColor(rig.TopDown(ground));
+            Assert.Contains(Color.Yellow, everything);
+
+            RenderGroupSystem groups = rig.World.RuntimeSystems.RenderGroups;
+            groups.Hide("scenery");
+            Assert.Equal(everything, rig.CaptureColor(rig.TopDown(ground)));
+
+            groups.Hide("actors");
+            Color[] withoutActors = rig.CaptureColor(rig.TopDown(ground));
+            Assert.Contains(Color.Lime, withoutActors);
+            Assert.Contains(Color.Red, withoutActors);
+            Assert.DoesNotContain(Color.Yellow, withoutActors);
+            Assert.Contains(Color.Blue, withoutActors);
+            Assert.Contains(Color.Yellow, rig.CaptureColor(rig.TopDown(other)));
+        });
+    }
+
+    [GpuFact]
+    public void ADescendant_FollowsItsVisibilityAtTheDrawnStep()
+    {
+        Run(rig =>
+        {
+            Entity ground = rig.Create("Ground", Color.Lime, new Vector3(-6f, 0f, 0f));
+            Entity child = rig.Create("Child", Color.Red, new Vector3(12f, 0f, 0f), orientation: Quaternion.Identity);
+            ground.AddChild(child);
+            rig.Scene.Harness.AddToWorld(ground);
+            RenderInterpolationClock clock = rig.World.RuntimeSystems.CreateRenderInterpolationClock(1d / 15d);
+            clock.AdvancesWithWorld = false;
+            clock.Commit();
+            child.RootComponent.AttachRenderInterpolation(clock);
+            clock.Advance(1d / 15d);
+            child.IsVisible = false;
+            clock.Commit();
+
+            Assert.Contains(Color.Red, Drawn());
+            clock.Advance(1d / 15d);
+            Assert.DoesNotContain(Color.Red, Drawn());
+
+            Color[] Drawn()
+            {
+                clock.OpenRenderScope();
+                try
+                {
+                    return rig.CaptureColor(rig.TopDown(ground));
+                }
+                finally
+                {
+                    clock.CloseRenderScope();
+                }
+            }
+        });
+    }
+
+    [GpuFact]
+    public void TheLightsAreRankedFromTheEyeGivenForThem()
+    {
+        Run(rig =>
+        {
+            // More lights than an image holds: the green ones are near the eye of the image, the red ones near the other eye.
+            Entity ground = rig.Add("Ground", rig.Lit(Color.White), Vector3.Zero, side: 24f);
+            for (int index = 0; index < LightingContext.MaxPointLights; index++)
+            {
+                AddLight(new Vector3(-6f, 3f, 0f), Color.Lime);
+                AddLight(new Vector3(6f, 3f, 0f), Color.Red);
+            }
+
+            SceneCaptureDescription description = rig.TopDown(ground);
+            Assert.True(description.Camera.TryCreateShot(default, out SceneCaptureShot shot));
+            Color[] green = Capture(shot with { LightEye = new Vector3(-40f, 3f, 0f) });
+            Color[] red = Capture(shot with { LightEye = new Vector3(40f, 3f, 0f) });
+
+            // Each image holds the lights of its side only.
+            Assert.True(At(green, -6f, 0f).G > At(red, -6f, 0f).G + 40, $"left {At(green, -6f, 0f)}, {At(red, -6f, 0f)}");
+            Assert.True(At(red, 6f, 0f).R > At(green, 6f, 0f).R + 40, $"right {At(red, 6f, 0f)}, {At(green, 6f, 0f)}");
+
+            Color[] Capture(SceneCaptureShot from)
+            {
+                using RenderTarget2D target = rig.NewTarget(description, SurfaceFormat.Color);
+                rig.Pass.Render(description, in from, EnvironmentResolver.Resolve(rig.View), target, false, null);
+                return rig.Scene.Read(target);
+            }
+
+            void AddLight(Vector3 position, Color color)
+            {
+                var light = new LightComponent { Type = LightType.Point, LocalPosition = position, Color = color, Range = 12f, Intensity = 0.2f };
+                var entity = new Entity { Name = "Light", RootComponent = light };
+                rig.World.AddEntityReferenceImmediate(new EntityReference { Entity = entity }, entity);
+            }
         });
     }
 
