@@ -18,7 +18,8 @@ mesh queues were not emptied either, so they grew from frame to frame.
 - The script stays aside until the entity gets a new proxy instance, which the reload of the compiled scripts does by building
   the world again.
 - Play and a game are unchanged (ADR-0503). The policy that decides it is internal: no public API changes.
-- The editor viewport pipeline empties the mesh queues when the drawing of its world fails, as the default pipeline does.
+- The editor viewport pipeline and the layered pipeline empty the mesh queues when the drawing of their world fails, as the
+  default pipeline does.
 
 ## Consequences
 

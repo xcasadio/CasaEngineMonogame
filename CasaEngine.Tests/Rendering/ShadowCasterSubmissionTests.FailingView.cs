@@ -49,9 +49,11 @@ public sealed partial class ShadowCasterSubmissionTests
         public override FailingScript Clone() => new(_renderer);
     }
 
-    // The editor viewport draws through this pipeline: a view that fails must not leave its meshes for the next one.
-    [Fact]
-    public void AnOverlayViewWhoseWorldDrawFails_LeavesNoMeshInTheQueues()
+    /// <summary>
+    /// Draws, through <paramref name="render"/>, a world with a box and a script that submits a skinned mesh then fails: the
+    /// exception leaves, and no mesh stays queued for the next view.
+    /// </summary>
+    internal static void AssertAFailedViewLeavesNoMesh(Action<RenderView, RenderFrame, IViewFlushableRenderer[]> render)
     {
         var harness = new Harness();
         var skinned = new SkinnedMeshRendererComponent(harness.Video.Game);
@@ -61,11 +63,16 @@ public sealed partial class ShadowCasterSubmissionTests
         view.World = harness.Video.World;
         var frame = CreateFrame(Shadows(), Sun());
 
-        Assert.Throws<InvalidOperationException>(() => new OverlayViewPipeline()
-            .RenderView(null!, view, in frame, new IViewFlushableRenderer[] { harness.Static, skinned }));
+        Assert.Throws<InvalidOperationException>(() => render(view, frame, [harness.Static, skinned]));
 
         Assert.Equal(0, harness.Static.PendingMeshCount);
         Assert.Empty((IList)typeof(SkinnedMeshRendererComponent)
             .GetField("_meshInfos", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(skinned)!);
     }
+
+    // The editor viewport draws through this pipeline: a view that fails must not leave its meshes for the next one.
+    [Fact]
+    public void AnOverlayViewWhoseWorldDrawFails_LeavesNoMeshInTheQueues()
+        => AssertAFailedViewLeavesNoMesh((view, frame, renderers)
+            => new OverlayViewPipeline().RenderView(null!, view, in frame, renderers));
 }
