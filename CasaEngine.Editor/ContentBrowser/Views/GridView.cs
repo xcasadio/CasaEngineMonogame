@@ -354,7 +354,7 @@ public sealed class GridView : IContentView
             return;
         }
 
-        _cardsByPath.Remove(card.Item.FullPath);
+        UnmapCard(card);
         card.Border.OverlayBrush = null;
     }
 
@@ -362,12 +362,21 @@ public sealed class GridView : IContentView
     {
         if (card.Item != null)
         {
-            _cardsByPath.Remove(card.Item.FullPath);
+            UnmapCard(card);
         }
 
         card.Bind(item, _previewSelector, _itemElementInitializer, _previewSize);
         _cardsByPath[item.FullPath] = card;
         UpdateCardVisualState(item.FullPath);
+    }
+
+    //  A card waiting to be reused keeps its former item, which another card may show by now
+    private void UnmapCard(GridItemCard card)
+    {
+        if (_cardsByPath.TryGetValue(card.Item.FullPath, out var mapped) && ReferenceEquals(mapped, card))
+        {
+            _cardsByPath.Remove(card.Item.FullPath);
+        }
     }
 
     private GridItemCard CreateCard()
