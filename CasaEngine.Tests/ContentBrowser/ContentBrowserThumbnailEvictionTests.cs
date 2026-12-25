@@ -2,7 +2,6 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.Editor.ContentBrowser.Models;
 using CasaEngine.Editor.Controls;
-using MGUI.Core.UI;
 using Microsoft.Xna.Framework.Graphics;
 using Xunit;
 
@@ -21,7 +20,8 @@ public sealed class ContentBrowserThumbnailEvictionTests
         root.Children.Add(item);
         var panel = (ContentBrowserPanel)RuntimeHelpers.GetUninitializedObject(typeof(ContentBrowserPanel));
         SetField(panel, "_rootItem", root);
-        SetField(panel, "_tooltipPreviewImages", new Dictionary<string, List<MGImage>>());
+        SetField(panel, "_tooltipPreviewBindings", Activator.CreateInstance(typeof(ContentBrowserPanel)
+            .GetField("_tooltipPreviewBindings", BindingFlags.Instance | BindingFlags.NonPublic)!.FieldType)!);
 
         typeof(ContentBrowserPanel).GetMethod("OnThumbnailEvicted", BindingFlags.Instance | BindingFlags.NonPublic)!
             .Invoke(panel, new object[] { item.FullPath });

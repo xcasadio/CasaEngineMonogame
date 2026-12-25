@@ -60,8 +60,11 @@ public sealed class ThumbnailCache : IDisposable
 
     public event Action<string, Texture2D, Point> ThumbnailReady;
 
-    /// <summary>Raised with the path of an entry that leaves the cache for lack of room, before its texture is released.</summary>
+    /// <summary>Raised with the path of an entry that leaves the cache (lack of room or invalidation), before its texture is released.</summary>
     public event Action<string> ThumbnailEvicted;
+
+    /// <summary>Raised once when every entry leaves the cache together, before their textures are released; <see cref="ThumbnailEvicted"/> is not raised then.</summary>
+    public event Action ThumbnailsCleared;
 
     public int EntryCount
     {
@@ -202,29 +205,26 @@ public sealed class ThumbnailCache : IDisposable
             }
         }
 
-        removedEntry?.Texture?.Dispose();
+        if (removedEntry != null)
+        {
+            Release(removedEntry);
+        }
     }
 
     public void InvalidateAll()
     {
-        List<Texture2D> texturesToDispose = new();
+        List<CacheEntry> removedEntries;
         lock (_syncRoot)
         {
-            foreach (var entry in _entries.Values)
-            {
-                if (entry.Texture != null)
-                {
-                    texturesToDispose.Add(entry.Texture);
-                }
-            }
-
+            removedEntries = new List<CacheEntry>(_entries.Values);
             _entries.Clear();
             _completedLoads.Clear();
         }
 
-        foreach (var texture in texturesToDispose)
+        ThumbnailsCleared?.Invoke();
+        foreach (var entry in removedEntries)
         {
-            texture.Dispose();
+            entry.Texture?.Dispose();
         }
     }
 
@@ -423,10 +423,15 @@ public sealed class ThumbnailCache : IDisposable
 
         foreach (var entry in evicted)
         {
-            //  The holders let go of the texture before it is released
-            ThumbnailEvicted?.Invoke(entry.Path);
-            entry.Texture?.Dispose();
+            Release(entry);
         }
+    }
+
+    //  The holders let go of the texture before it is released
+    private void Release(CacheEntry entry)
+    {
+        ThumbnailEvicted?.Invoke(entry.Path);
+        entry.Texture?.Dispose();
     }
 
     private static string NormalizePath(string path) => Path.GetFullPath(path);

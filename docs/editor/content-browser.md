@@ -1,7 +1,7 @@
 # Content Browser
 
 > **Status:** Implemented
-> **Verified against:** `463c8f54e`; right-click in Details view and a failed move or copy and Delete on the root and thumbnail eviction, read warnings and open screens against `e249e3dc2 + this change`; a catalog that cannot be saved against `01c35f232 + this change`; the sound, mixer and particle creations against `c41fcd8ff` + this change
+> **Verified against:** `463c8f54e`; right-click in Details view and a failed move or copy and Delete on the root and thumbnail eviction, read warnings and open screens against `e249e3dc2 + this change`; a catalog that cannot be saved against `01c35f232 + this change`; the sound, mixer and particle creations against `c41fcd8ff` + this change; the tooltip preview against `a3728cc58` + this change
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** The Content Browser panel: a folder tree and a grid or details list of the project files, search, the file and folder menus, file operations that the editor can undo, thumbnails, drag and drop out of the panel, and what opening a file does.
 > **Code:** `CasaEngine.Editor/Controls/ContentBrowserPanel.cs`, `CasaEngine.Editor/ContentBrowser/` (`ContentBrowserConfig`, `ContentBrowserItemQuery`, `ContentItemDisplay`, `Controls/ContentContextMenu`, `Controls/InlineRenameOverlay`, `Models/ContentItem`, `Services/FileOperationService`, `Services/ContentBrowserTrashService`, `Services/RestoredScreenReferences`, `Services/ThumbnailCache`, `Services/SpriteSceneThumbnailRenderer`, `Services/ParticleSceneThumbnailRenderer`, `Views/GridView`, `Views/DetailView`), `CasaEngine.Editor/Controls/AssetPreviewPanel.cs`, `CasaEngine.Editor/GameEditor.cs` (`GetOrCreateContentBrowserContent`, `OnContentBrowserFileOpened`, `TryOpenEditorAsset`, `TryOpenAssetPreview`)
@@ -44,7 +44,7 @@ The tree lists the folders of the project, the root expanded. A click selects a 
 
 ### Grid view
 
-Each file or folder is a card with a thumbnail or an icon and its name (names longer than 28 characters are cut with an ellipsis). The cards are laid out by a virtualised wrap panel, so only the visible rows are built. An empty folder shows "This folder is empty". Hovering a card for about 180 ms shows a tooltip with a preview, the name, "Type: …", "Path: …", "Size: …", "Dimensions: …" (textures only, "loading..." until the thumbnail is read; it stays "loading..." for `.tga`, `.dds` and an unreadable image, [D23](../audits/retrodoc-review-content-browser.md)) and "Modified: …".
+Each file or folder is a card with a thumbnail or an icon and its name (names longer than 28 characters are cut with an ellipsis). The cards are laid out by a virtualised wrap panel, so only the visible rows are built. An empty folder shows "This folder is empty". Hovering a card for about 180 ms shows a tooltip with the name, "Type: …", "Path: …", "Size: …", "Dimensions: …" (textures only, "loading..." until the thumbnail is read; it stays "loading..." for `.tga`, `.dds` and an unreadable image, [D23](../audits/retrodoc-review-content-browser.md)) and "Modified: …". Above the text, a large preview is shown only when the item has a real thumbnail: a folder, a type with no thumbnail, and a thumbnail that failed or is not ready yet show the text alone, never the icon of the type. A thumbnail that arrives while the tooltip is open appears in it, and one that leaves the cache disappears from it. The tooltip is as tall as its content, with or without the preview, up to 600 pixels or the height of the screen.
 
 ### Details view
 
@@ -166,7 +166,7 @@ The grid cards, the tooltips and nothing else use thumbnails (the list shows typ
 
 - **Textures** (`.png`, `.jpg`, `.jpeg`, `.bmp`): the image scaled to fit a 96 x 96 square. `.tga` and `.dds` show the icon of their type.
 - **Sprites** and **particles**: a small scene is rendered offscreen with the real renderer, one request at a time (`SpriteSceneThumbnailRenderer.Update` keeps one active request). A sprite is cropped to its non-transparent part; a particle effect is advanced for 0.45 s before it is captured.
-- Everything else, and any thumbnail not ready yet or that failed, shows the icon of its type.
+- Everything else, and any thumbnail not ready yet or that failed, shows the icon of its type on its card and no preview in its tooltip.
 - The cache keeps at most 500 thumbnails. A thumbnail is dropped when its file is renamed, deleted, or saved from its editor (a sprite saved in its document refreshes its card), and all of them are dropped when a change made outside the panel is detected.
 
 ### Drag and drop out of the panel
@@ -263,7 +263,7 @@ These are defects of the code as read, described in the review [retrodoc-review-
 
 ### Thumbnails, preview and cost
 
-- A thumbnail that leaves the 500-entry budget is first removed from its item, its card and its tooltip, which show the icon until they ask for it again; then its texture is released (`ThumbnailCache.ThumbnailEvicted`, not checked on screen). An invalidated thumbnail is released while a tooltip may still hold it ([D4](../audits/retrodoc-review-content-browser.md)). The cache, its two offscreen renderers and the folder watcher are never disposed ([D14](../audits/retrodoc-review-content-browser.md)).
+- A thumbnail that leaves the cache, over the 500-entry budget or invalidated, is first removed from its item, its card and its tooltip, then its texture is released (`ThumbnailCache.ThumbnailEvicted`, or `ThumbnailsCleared` when the whole cache is dropped, which walks the project tree once; not checked on screen): the card shows the icon until it asks for it again, the tooltip keeps its text alone. The cache, its two offscreen renderers and the folder watcher are never disposed ([D14](../audits/retrodoc-review-content-browser.md)).
 - Every operation rescans the whole project, and the write of the catalog under the watched folder makes the next update drop all thumbnails and rescan again. The sprite and particle thumbnails are rendered one request at a time, so they come back slowly ([D6](../audits/retrodoc-review-content-browser.md)).
 - Building a card, hovering it, and building a row of Details view allocate (textures, brushes, strings, tooltips); the Details view builds all its rows ([D12](../audits/retrodoc-review-content-browser.md)).
 - Opening a file that already has a preview tab keeps the old content: the file is read again but the tab does not change until it is closed ([D16](../audits/retrodoc-review-content-browser.md)).

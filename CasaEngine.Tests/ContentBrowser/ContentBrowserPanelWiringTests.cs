@@ -36,7 +36,7 @@ public sealed class ContentBrowserPanelWiringTests : IDisposable
         root.Children.Add(first);
         var panel = NewPanel();
         SetField(panel, "_rootItem", root);
-        SetField(panel, "_tooltipPreviewImages", new Dictionary<string, List<MGImage>>());
+        SetField(panel, "_tooltipPreviewBindings", NewValueOf("_tooltipPreviewBindings"));
         using var cache = new ThumbnailCache(null, 64, maxEntries: 1);
         Invoke(panel, "ConfigureThumbnailCacheInteractions", cache);
 
