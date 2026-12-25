@@ -543,9 +543,7 @@ public static class EditorAssetImportService
         string geometryFullPath = destinationFilePath;
         if (convertedGlbPath != null)
         {
-            geometryFullPath = Path.ChangeExtension(destinationFilePath, ".glb");
-            EditorCreatedPaths.CreateDirectory(Path.GetDirectoryName(geometryFullPath)!);
-            EditorCreatedPaths.Write(geometryFullPath, () => File.Copy(convertedGlbPath, geometryFullPath, overwrite: true));
+            geometryFullPath = SaveConvertedGeometry(convertedGlbPath, Path.ChangeExtension(destinationFilePath, ".glb"));
             EnsureFileAssetRegistered(geometryFullPath);
         }
 
@@ -556,25 +554,20 @@ public static class EditorAssetImportService
         Guid skeletonAssetId = Guid.Empty;
         string animationDirectory = Path.GetDirectoryName(destinationFilePath)!;
         EditorCreatedPaths.CreateDirectory(animationDirectory);
+        string modelFullPath = Path.ChangeExtension(destinationFilePath, Constants.FileNameExtensions.Model);
+        var ownAnimationIds = FindAnimationAssetsOfTheSameModel(modelFullPath, geometryAssetInfo.Id);
         var usedAnimationFileNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         if (riggedModel.SkeletonDefinition != null)
         {
-            string skeletonFileName = CreateUniqueImportedFileName(
-                modelBaseName + Constants.FileNameExtensions.Skeleton,
-                animationDirectory,
-                usedAnimationFileNames);
-            string skeletonFullPath = Path.Combine(animationDirectory, skeletonFileName);
-            string skeletonRelativePath = GetRelativeProjectPath(skeletonFullPath);
-            string skeletonAssetName = Path.GetFileNameWithoutExtension(skeletonFileName);
-            var skeletonAssetInfo = EnsureAssetInfo(skeletonRelativePath, skeletonAssetName);
             var skeletonAsset = AnimationAssetDataConverter.CreateSkeletonAsset(riggedModel.SkeletonDefinition);
-            skeletonAsset.Name = skeletonAssetInfo.Name;
-            skeletonAsset.FileName = skeletonRelativePath;
-
-            var skeletonDocument = SerializeAsset(skeletonAsset, skeletonAssetInfo.Id, skeletonAssetInfo.Name);
-            EditorAssetWriterService.SaveDocument(skeletonRelativePath, skeletonDocument);
-            skeletonAssetId = skeletonAssetInfo.Id;
+            skeletonAssetId = SaveImportedDocument(
+                animationDirectory,
+                modelBaseName + Constants.FileNameExtensions.Skeleton,
+                modelBaseName,
+                SerializeAsset(skeletonAsset, Guid.Empty, modelBaseName),
+                usedAnimationFileNames,
+                ownAnimationIds.Contains).Id;
         }
 
         var clipAssetIds = new List<Guid>(riggedModel.AnimationClips.Count);
@@ -584,32 +577,20 @@ public static class EditorAssetImportService
             string clipBaseName = string.IsNullOrWhiteSpace(animationClip.Name)
                 ? $"{modelBaseName}_{clipIndex + 1}"
                 : $"{modelBaseName}_{SanitizeFileName(animationClip.Name)}";
-            string clipFileName = CreateUniqueImportedFileName(
-                clipBaseName + Constants.FileNameExtensions.SkeletonAnimation,
-                animationDirectory,
-                usedAnimationFileNames);
-            string clipFullPath = Path.Combine(animationDirectory, clipFileName);
-            string clipRelativePath = GetRelativeProjectPath(clipFullPath);
-            string clipAssetName = Path.GetFileNameWithoutExtension(clipFileName);
-            var clipAssetInfo = EnsureAssetInfo(clipRelativePath, clipAssetName);
             var compressedClip = AnimationClipCompressor.Compress(animationClip, AnimationClipCompressionSettings.Default);
             var clipAsset = AnimationAssetDataConverter.CreateAnimationClipAsset(compressedClip, skeletonAssetId);
-            clipAsset.Name = clipAssetInfo.Name;
-            clipAsset.FileName = clipRelativePath;
-
-            var clipDocument = SerializeAsset(clipAsset, clipAssetInfo.Id, clipAssetInfo.Name);
-            EditorAssetWriterService.SaveDocument(clipRelativePath, clipDocument);
-            clipAssetIds.Add(clipAssetInfo.Id);
+            clipAssetIds.Add(SaveImportedDocument(
+                animationDirectory,
+                clipBaseName + Constants.FileNameExtensions.SkeletonAnimation,
+                clipBaseName,
+                SerializeAsset(clipAsset, Guid.Empty, clipBaseName),
+                usedAnimationFileNames,
+                ownAnimationIds.Contains).Id);
         }
 
-        string modelFullPath = Path.ChangeExtension(destinationFilePath, Constants.FileNameExtensions.Model);
-        string modelRelativePath = GetRelativeProjectPath(modelFullPath);
         string modelAssetName = Path.GetFileNameWithoutExtension(modelFullPath);
-        var modelAssetInfo = EnsureAssetInfo(modelRelativePath, modelAssetName);
         var skinnedMeshAsset = new SkinnedMeshAsset
         {
-            Name = modelAssetInfo.Name,
-            FileName = modelRelativePath,
             SkeletonAssetId = skeletonAssetId,
             GeometryAssetId = geometryAssetInfo.Id,
             DefaultAnimationClipAssetId = clipAssetIds.Count > 0 ? clipAssetIds[0] : Guid.Empty,
@@ -620,9 +601,60 @@ public static class EditorAssetImportService
             skinnedMeshAsset.AnimationClipAssetIds.Add(clipAssetIds[clipIndex]);
         }
 
-        EditorCreatedPaths.CreateDirectory(Path.GetDirectoryName(modelFullPath)!);
-        var skinnedMeshDocument = SerializeAsset(skinnedMeshAsset, modelAssetInfo.Id, modelAssetInfo.Name);
-        EditorAssetWriterService.SaveDocument(modelRelativePath, skinnedMeshDocument);
+        // A model with events the author added has another content: it is left as it is (ADR-0445).
+        SaveImportedDocument(
+            animationDirectory,
+            Path.GetFileName(modelFullPath),
+            modelAssetName,
+            SerializeAsset(skinnedMeshAsset, Guid.Empty, modelAssetName),
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+    }
+
+    // The converted geometry goes to the file of that name, or of a numbered copy of it, that holds the same bytes, else
+    // to a free name: a .glb of the same base name is never written over.
+    private static string SaveConvertedGeometry(string convertedGlbPath, string geometryPath)
+    {
+        string directory = Path.GetDirectoryName(geometryPath)!;
+        EditorCreatedPaths.CreateDirectory(directory);
+        byte[] converted = File.ReadAllBytes(convertedGlbPath);
+        string? identical = FindNumberedSuite(directory, Path.GetFileName(geometryPath))
+            .FirstOrDefault(path => converted.AsSpan().SequenceEqual(File.ReadAllBytes(path)));
+        if (identical != null)
+        {
+            return identical;
+        }
+
+        string freePath = Path.Combine(directory, CreateUniqueImportedFileName(
+            Path.GetFileName(geometryPath), directory, new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
+        EditorCreatedPaths.Write(freePath, () => File.Copy(convertedGlbPath, freePath));
+        return freePath;
+    }
+
+    // Skeleton and clips are shared only with the model that already uses them, as materials are: a file of the numbered
+    // suite of the model that has the same geometry.
+    private static HashSet<Guid> FindAnimationAssetsOfTheSameModel(string modelFullPath, Guid geometryAssetId)
+    {
+        var assetIds = new HashSet<Guid>();
+        foreach (var path in FindNumberedSuite(Path.GetDirectoryName(modelFullPath)!, Path.GetFileName(modelFullPath)))
+        {
+            var model = new SkinnedMeshAsset();
+            try
+            {
+                SkinnedMeshAssetJsonSerializer.Load(model, JObject.Parse(File.ReadAllText(path)));
+            }
+            catch (Exception exception) when (exception is Newtonsoft.Json.JsonException or FormatException or ArgumentException or InvalidOperationException)
+            {
+                continue;
+            }
+
+            if (model.GeometryAssetId == geometryAssetId)
+            {
+                assetIds.Add(model.SkeletonAssetId);
+                assetIds.UnionWith(model.AnimationClipAssetIds);
+            }
+        }
+
+        return assetIds;
     }
 
     public static bool EnsureFileAssetRegistered(string filePath)

@@ -28,3 +28,17 @@ L'import d'un modèle SHALL appliquer la même règle à ses images intégrées 
 
 - **WHEN** `hero.glb` est importé à côté des fichiers créés par `hero.gltf`
 - **THEN** l'image et le `.staticModel` présents ne changent pas
+
+### Requirement: Un import de modèle animé ne récrit aucun fichier d'un autre contenu
+
+L'import d'un modèle animé SHALL donner un nom numéroté à la géométrie convertie et au `.model` dont le nom est pris par un contenu différent, et réutiliser le fichier présent quand le contenu est identique.
+
+#### Scenario: Un rig converti à côté d'un .glb du même nom de base
+
+- **WHEN** `Soldier.dae` est importé dans un dossier qui tient un `Soldier.glb` et un `Soldier.model`
+- **THEN** ces deux fichiers ne changent pas et les nouveaux s'appellent `Soldier_2.glb` et `Soldier_2.model`
+
+#### Scenario: Le même rig importé de nouveau
+
+- **WHEN** la même source est importée une seconde fois
+- **THEN** aucun fichier n'est ajouté

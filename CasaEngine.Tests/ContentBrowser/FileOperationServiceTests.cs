@@ -789,6 +789,58 @@ public sealed class FileOperationServiceTests : IDisposable
         }));
     }
 
+    // The import numbers or reuses (lot 3) and takes back only what it wrote (lot 1): a file it reused stays, both ways.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ASecondImportThatReusesFiles_NeverRemovesThem_WhenItFailsOrIsUndone(bool fails)
+    {
+        WithProject(() => WithExternalDirectory(external =>
+        {
+            EditorAssetCatalogService.Save();
+            string image = WriteExternal(external, "wood.png", "1");
+            string other = WriteExternal(external, "stone.png", "2");
+            string map = WriteExternal(external, "level.tmx",
+                "<map version=\"1.10\" orientation=\"orthogonal\" width=\"1\" height=\"1\" tilewidth=\"16\" tileheight=\"16\" infinite=\"0\">"
+                + "<tileset firstgid=\"1\" name=\"wood\" tilewidth=\"16\" tileheight=\"16\" tilecount=\"1\" columns=\"1\">"
+                + $"<image source=\"{Path.GetFileName(image)}\" width=\"16\" height=\"16\"/></tileset>"
+                + "<tileset firstgid=\"2\" name=\"stone\" tilewidth=\"16\" tileheight=\"16\" tilecount=\"1\" columns=\"1\">"
+                + $"<image source=\"{Path.GetFileName(other)}\" width=\"16\" height=\"16\"/></tileset>"
+                + "<layer id=\"1\" name=\"Ground\" width=\"1\" height=\"1\"><data encoding=\"csv\">1</data></layer></map>");
+            _service.SetRoot(FileSystemScanner.ScanDirectory(_rootPath));
+            Assert.True(_service.TryImportOperation(new[] { map }, _rootPath, out _));
+            Dictionary<string, string> before = ReadFiles();
+            int entries = AssetCatalog.AssetInfos.Count();
+            var history = new EditorHistoryStack();
+
+            if (fails)
+            {
+                using (HoldTheCatalog())
+                {
+                    Assert.False(_service.TryImportOperation(new[] { map }, _rootPath, out _));
+                }
+            }
+            else
+            {
+                Assert.True(_service.TryImportOperation(new[] { map }, _rootPath, out var operation));
+                history.Execute(new ContentBrowserPanel.ExecutedContentBrowserCommand("Import", _service, operation, () => { }, () => { }));
+                // The second map is new, its tilesets and images are those of the first.
+                Assert.Equal(before.Keys.Count(name => name.EndsWith(".tileset", StringComparison.OrdinalIgnoreCase)),
+                    Directory.GetFiles(_rootPath, "*.tileset").Length);
+                history.Undo();
+            }
+
+            Dictionary<string, string> after = ReadFiles();
+            after.Remove("AssetInfos.json");
+            before.Remove("AssetInfos.json");
+            Assert.Equal(before, after);
+            Assert.Equal(entries, AssetCatalog.AssetInfos.Count());
+        }));
+    }
+
+    private Dictionary<string, string> ReadFiles()
+        => Directory.GetFiles(_rootPath).ToDictionary(path => Path.GetFileName(path), path => Convert.ToBase64String(File.ReadAllBytes(path)));
+
     private static void WithExternalDirectory(Action<string> test)
     {
         string path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
