@@ -140,9 +140,45 @@ public class GamePad
 
     public bool ButtonPressed(Buttons button) { return _currentState.IsButtonDown(button); }
 
+    // What the game asked last, given back at the end of a suspension.
+    private float _leftMotor;
+    private float _rightMotor;
+    private bool _isVibrationSuspended;
+
+    /// <summary>What drives the motors: MonoGame, or what a test gives.</summary>
+    internal Action<PlayerIndex, float, float> VibrationOutput { get; set; }
+        = static (player, left, right) => Microsoft.Xna.Framework.Input.GamePad.SetVibration(player, left, right);
+
     public void SetVibration(float leftMotor, float rightMotor)
     {
-        Microsoft.Xna.Framework.Input.GamePad.SetVibration(_playerIndex, leftMotor, rightMotor);
+        _leftMotor = leftMotor;
+        _rightMotor = rightMotor;
+        if (!_isVibrationSuspended)
+        {
+            VibrationOutput(_playerIndex, leftMotor, rightMotor);
+        }
+    }
+
+    /// <summary>Stops the motors while the game is paused by a debug tool, then gives back what it asked.</summary>
+    internal void SetVibrationSuspended(bool suspended)
+    {
+        if (_isVibrationSuspended == suspended)
+        {
+            return;
+        }
+
+        _isVibrationSuspended = suspended;
+        if (_leftMotor != 0f || _rightMotor != 0f)
+        {
+            VibrationOutput(_playerIndex, suspended ? 0f : _leftMotor, suspended ? 0f : _rightMotor);
+        }
+    }
+
+    /// <summary>The motors were stopped for good: nothing to give back.</summary>
+    internal void ForgetVibration()
+    {
+        _leftMotor = 0f;
+        _rightMotor = 0f;
     }
 
     /// <summary>An update that reads nothing: nothing is just pressed, what is held stays held.</summary>

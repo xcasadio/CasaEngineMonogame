@@ -72,7 +72,11 @@ internal sealed class GameSession
         Try("reset the effect quads", () => _game.EffectQuadComponent?.Service.Clear());
         Try("reset the screen feedback", () => _game.ScreenFeedbackComponent?.Service.Stop());
         Try("reset the time scale", () => manager.TimeScale = 1f);
-        Try("stop the vibration", () => _game.OutputDevices?.StopVibration());
+        Try("stop the vibration", () =>
+        {
+            _game.InputComponent?.GamePadManager?.ForgetVibration();
+            _game.OutputDevices?.StopVibration();
+        });
         Try("stop the music", () => _game.OutputDevices?.StopMusic());
         Try("restore the bus volumes", RestoreMixer);
         Try("restore the sound volume", () => SoundEffect.MasterVolume = _soundVolume);

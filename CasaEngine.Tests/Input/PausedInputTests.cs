@@ -1,3 +1,4 @@
+using System.Reflection;
 using CasaEngine.Engine.Input.Providers;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.DebugTools;
@@ -66,6 +67,24 @@ public class PausedInputTests
 
     private static MouseState Mouse(int x, int y, int wheel = 0, ButtonState left = ButtonState.Released)
         => new(x, y, wheel, left, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released);
+
+    [Fact]
+    public void ThePauseOfTheClock_StopsTheRumbleOfThePads()
+    {
+        var rig = new Rig();
+        rig.Game.GetType().GetField("<InputComponent>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(rig.Game, rig.Input);
+        var output = new List<float>();
+        var pad = rig.Input.GamePadManager.GetGamePad(PlayerIndex.One);
+        pad.VibrationOutput = (_, left, _) => output.Add(left);
+        pad.SetVibration(0.5f, 0.5f);
+
+        rig.Clock.Pause();
+        rig.StepFrame();
+        rig.Clock.Resume();
+
+        Assert.Equal([0.5f, 0f, 0.5f], output);
+    }
 
     [Fact]
     public void AKeyHeldOverTwoSteps_IsPressedAtTheFirstAndOnlyHeldAtTheSecond()

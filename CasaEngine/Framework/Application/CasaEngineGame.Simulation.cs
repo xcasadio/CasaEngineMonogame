@@ -22,8 +22,13 @@ public partial class CasaEngineGame
         var clock = new SimulationClock();
 
         // At once, not at the next update of the audio: a sound started in between is silent too. A step leaves it silent.
-        clock.PausedChanged += () => AudioSystemComponent?.Service.SetSuspended(
-            clock.IsPaused, ExecutionPolicy.UseExternalViewManagement ? AudioBusNames.Editor : null);
+        clock.PausedChanged += () =>
+        {
+            AudioSystemComponent?.Service.SetSuspended(
+                clock.IsPaused, ExecutionPolicy.UseExternalViewManagement ? AudioBusNames.Editor : null);
+            // The rumble the game started would go on by itself. What a game sends to MonoGame itself is not seen.
+            InputComponent?.GamePadManager?.SetVibrationSuspended(clock.IsPaused);
+        };
         return clock;
     }
 

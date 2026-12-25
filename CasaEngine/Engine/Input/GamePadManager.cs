@@ -70,6 +70,24 @@ public class GamePadManager
         _gamePad4.Replay();
     }
 
+    /// <summary><see cref="GamePad.SetVibrationSuspended"/> for the four pads.</summary>
+    internal void SetVibrationSuspended(bool suspended)
+    {
+        _gamePad1.SetVibrationSuspended(suspended);
+        _gamePad2.SetVibrationSuspended(suspended);
+        _gamePad3.SetVibrationSuspended(suspended);
+        _gamePad4.SetVibrationSuspended(suspended);
+    }
+
+    /// <summary><see cref="GamePad.ForgetVibration"/> for the four pads.</summary>
+    internal void ForgetVibration()
+    {
+        _gamePad1.ForgetVibration();
+        _gamePad2.ForgetVibration();
+        _gamePad3.ForgetVibration();
+        _gamePad4.ForgetVibration();
+    }
+
     public void Update(IGamePadStateProvider gamePadStateProvider, float elapsedTime)
     {
         _gamePad1.Update(gamePadStateProvider);
