@@ -70,6 +70,18 @@ Un réimport qui échoue SHALL laisser les fichiers, le catalogue et l'affichage
 - **WHEN** la source est vide ou abîmée
 - **THEN** rien n'est écrit et le message en donne la raison
 
+### Requirement: Modèle animé en plusieurs fichiers
+
+Le réimport d'un `.gltf` animé qui cite d'autres fichiers SHALL mettre à jour son `.glb` autonome, et le créer si le modèle a été importé sans lui (ADR-0517). Il SHALL être refusé si un fichier cité manque ou est tronqué à côté de la source.
+
+#### Scenario: Modèle importé sans son `.glb`
+- **WHEN** un ancien modèle animé qui désigne la copie `.gltf` est réimporté
+- **THEN** il se charge depuis le `.glb` autonome, avec le même identifiant, et la copie `.gltf` reste
+
+#### Scenario: Fichier cité absent
+- **WHEN** `hero.bin` n'est pas à côté du `hero.gltf` d'origine
+- **THEN** rien n'est écrit et le message nomme `hero.bin`
+
 ### Requirement: Annulation et rétablissement
 
 Un réimport SHALL être une seule entrée d'historique. L'annuler SHALL remettre chaque fichier à l'octet près et l'affichage ; le rétablir SHALL ne pas relire la source.

@@ -53,7 +53,7 @@ Faits lus dans `integration/audit-majors` (`34e10cce8`). Rien n'a été buildé,
 - Correspondance devinée entre un ancien et un nouveau nom d'os, de clip ou de matière.
 - Modèle qui passe de statique à animé, ou l'inverse : refusé avec un message.
 - Choix des options d'import dans l'éditeur, import d'un dossier.
-- Défaut voisin, déduit du code : un `.gltf` animé avec un `.bin` à part est copié sans son `.bin` (`FOS:500-501`), alors que le jeu lit cette copie. Le réimport le refuse ; l'import n'est pas corrigé ici (constat à part dans `tasks.md`).
+- L'import d'un `.gltf` animé qui cite d'autres fichiers : corrigé par `fix/gltf-missing-buffer` (ADR-0517). Le réimport suit la même règle et répare les modèles importés avant.
 
 ## Capabilities
 
@@ -71,7 +71,7 @@ Aucune. `asset-import`, ajoutée par des changements non archivés, garde ses r�
 - Éditeur : `FileOperationService`, `ContentBrowserPanel`, `ContentContextMenu`, `GameEditor`, `GameEditor.Remote`, `EditorRemoteAssetCommands`.
 - Runtime : `CasaEngineGame`, une méthode ajoutée à côté de `ReloadMaterialAsset`.
 - Formats : deux fichiers ajoutés, `ImportSources.json` et `.casaeditor/import-sources.editor.json`. Un ancien éditeur les ignore.
-- Dépend de `integration/audit-majors` : à commencer après sa fusion dans `main`.
+- Dépend de `integration/audit-majors` : à commencer après sa fusion dans `main`. Les tâches 2.1 et 2.2 attendent aussi `fix/gltf-missing-buffer`.
 
 ## Documentation Impact
 

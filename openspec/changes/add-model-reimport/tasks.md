@@ -12,7 +12,7 @@ Règles de chaque tâche : écrire le test et le voir rouge, coder, le voir vert
 ## 2. Calcul du réimport
 
 - [ ] ⏳ 2.1 Modèle statique (L), D2. Séparer « construire » et « écrire » dans `EditorAssetImportService`. Test : `StaticModelReimportTests`, géométrie changée, identifiants gardés ; matière retouchée gardée et l'autre mise à jour ; matière choisie gardée ; partie ajoutée : numéros des autres inchangés ; image insérée avant une autre : pas d'échange ; matière disparue : fichier gardé ; sans suivi : toutes les matières gardées. Tous les tests d'import existants verts sans modification. Docs : `docs/architecture/models.md`, ADR-0514 et index. Commit : `feat(assets): compute the reimport of a static model`
-- [ ] ⏳ 2.2 Modèle animé (L), D2 et D3. Test : `RiggedModelReimportTests`, mouvement changé et événements gardés ; clip ajouté, renommé, disparu lisible, disparu illisible ; os renommé ; son sur un os disparu : refus ; source `.dae` : même `.glb` converti ; statique devenu animé : refus ; `.gltf` animé sans son `.bin` dans le projet : refus sans écriture. Chaque résultat accepté se charge avec `SkinnedMesh.Initialize`. Docs : `docs/architecture/models.md`, `docs/engine/models.md`. Commit : `feat(assets): compute the reimport of a rigged model`
+- [ ] ⏳ 2.2 Modèle animé (L), D2 et D3. Test : `RiggedModelReimportTests`, mouvement changé et événements gardés ; clip ajouté, renommé, disparu lisible, disparu illisible ; os renommé ; son sur un os disparu : refus ; source `.dae` : même `.glb` converti ; statique devenu animé : refus ; `.gltf` animé qui cite un `.bin` ou une image à part : `.glb` autonome mis à jour, même identifiant ; seul le `.bin` a changé : le modèle est mis à jour ; ancien `.model` dont la géométrie est la copie `.gltf` : désigne le `.glb`, qui se charge, et garde son identifiant ; un autre `.glb` du même nom n'est pas écrasé ; fichier cité absent ou tronqué : refus qui le nomme, sans écriture. Chaque résultat accepté se charge avec `SkinnedMesh.Initialize`. Docs : `docs/architecture/models.md`, `docs/engine/models.md`. Commit : `feat(assets): compute the reimport of a rigged model`
 
 ## 3. Dans l'éditeur
 
@@ -46,9 +46,9 @@ Aucun.
 
 | Étape | Tâches | Attend | En parallèle |
 |---|---|---|---|
-| 0 | envoi de `integration/audit-majors` dans `main` | | rien ne commence avant |
+| 0 | envoi de `integration/audit-majors` dans `main`, puis de `fix/gltf-missing-buffer` (ADR-0517) | | rien ne commence avant le premier ; 2.1 et 2.2 attendent aussi le second, qui change le même service d'import |
 | 1 | 1.1, 1.2, 3.1 | étape 0 | oui, les trois : suivi, écriture des fichiers, rechargement |
-| 2 | 2.1 | 1.1 | oui, avec 1.2 et 3.1 si elles ne sont pas finies |
+| 2 | 2.1 | 1.1, `fix/gltf-missing-buffer` | oui, avec 1.2 et 3.1 si elles ne sont pas finies |
 | 3 | 2.2 | 2.1 | non avec 2.1 : même service d'import |
 | 4 | 3.2 | 1.1, 1.2, 2.1, 2.2, 3.1 | non : elle réunit tout |
 | 5 | 3.3, 3.4 | 3.2 | oui, les deux |
@@ -62,12 +62,6 @@ Aucun.
 - Une seule exécution de tests graphiques à la fois sur la machine, donc 3.1 ne partage pas ce moment avec une autre tâche.
 - Pas d'autre chantier en même temps sur `GameEditor.cs` ou `ContentBrowserPanel` pendant 3.1 à 3.4.
 
-## Constat à part : `.gltf` animé sans son `.bin`
+## Constat à part, traité : `.gltf` animé sans son `.bin`
 
-Hors de ce plan, à traiter séparément. Déduit du code, pas essayé.
-
-- L'import copie seulement le fichier choisi (`FileOperationService.cs:500-501`). Un `.gltf` peut garder ses données dans un `.bin` et des images à côté : ils ne sont pas copiés.
-- L'import lit le fichier d'origine (`:502`), avec son `.bin` : il réussit donc sans avertir.
-- Un modèle animé relit ensuite la copie du projet (`geometry_asset_id`). Sans le `.bin`, il ne devrait pas se charger. Un modèle statique n'est pas touché : sa géométrie est dans le `.staticModel`.
-- En attendant, exporter en `.glb`, qui contient tout. Le réimport refuse ce cas sans rien écrire (2.2).
-- À faire dans un autre chantier : un test rouge qui importe un tel `.gltf` et charge le modèle, puis choisir entre copier les fichiers voisins et convertir en `.glb`.
+L'import copiait seulement le `.gltf`, et le modèle animé ne se chargeait pas. L'auteur a décidé le 2026-12-25 qu'il est converti en un `.glb` autonome à l'import : ADR-0517, branche `fix/gltf-missing-buffer` (`4a3001491`), en relecture. Un modèle déjà importé garde sa géométrie cassée jusqu'au réimport, qui la répare (2.2).

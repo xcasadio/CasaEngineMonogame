@@ -36,7 +36,7 @@ Les faits sont dans `proposal.md`. Trois contraintes de code décident de la for
 
 | Fichier | Au réimport |
 |---|---|
-| Copie de la source, `.glb` converti | mis à jour, même identifiant |
+| Copie de la source, `.glb` converti ou autonome (D2 bis) | mis à jour, même identifiant |
 | `.staticModel` : géométrie, nœuds, morphs | mis à jour |
 | `.staticModel` : matière de chaque partie | gardée si l'auteur l'a changée, sinon suit la source |
 | `.material` | jamais retouché : suit la source ; retouché ou sans empreinte : gardé entier (Q1, oui de l'auteur le 2026-12-25) |
@@ -55,6 +55,14 @@ Correspondances, par nom exact :
 - **Matière et clip** : par leur nom dans la source, noté dans le suivi. Sans suivi : par la partie qui porte la matière, ou par le nom que l'import aurait donné au clip.
 - **Image intégrée** : par contenu, puis par matière et usage (couleur, relief...). Jamais par son numéro, qui change quand on ajoute une image avant elle.
 - **Doublon de nom** : par ordre, et le message le signale.
+
+### D2 bis. `.gltf` animé qui cite d'autres fichiers (ADR-0517)
+
+Lu dans `fix/gltf-missing-buffer` (`4a3001491`), en relecture. L'import copie le `.gltf` et écrit à côté un `.glb` autonome, qui devient la géométrie.
+
+- **Réimport** : le `.glb` est refait depuis la source d'origine (`GltfExternalFiles.PackIntoGlb`) et suivi comme un `.glb` converti. Le `.gltf` peut être identique alors que son `.bin` a changé : « rien à changer » se juge donc sur les contenus calculés, pas sur le seul `.gltf`.
+- **Modèle importé avant ADR-0517** : son `.model` désigne la copie `.gltf`. Le réimport ajoute le `.glb`, sous un nom libre si un autre `.glb` porte déjà ce nom, et change `geometry_asset_id`. Le `.model` garde son identifiant, donc les mondes aussi : seul le `.model` désigne la géométrie. La copie `.gltf` garde le sien et reste la source suivie. L'annulation remet l'ancien lien.
+- **Refus** : seulement si un fichier cité manque à côté de la source, ou si un `.bin` est tronqué. Le message le nomme (`GltfExternalFiles.FindBroken`). C'est le cas si l'on désigne comme source la copie du projet, qui n'a pas ces fichiers.
 
 ### D3. Os et clips renommés ou disparus
 
