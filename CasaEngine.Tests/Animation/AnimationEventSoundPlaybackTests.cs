@@ -486,7 +486,7 @@ public sealed class AnimationEventSoundPlaybackTests
         return skinnedMesh;
     }
 
-    private sealed class Fixture
+    internal sealed class Fixture
     {
         private readonly object _listenerSource = new();
         private readonly FakeAudioClipProvider _provider = new();
@@ -534,18 +534,23 @@ public sealed class AnimationEventSoundPlaybackTests
 
         public AnimationEventSound CreateSound(string boneName = "", float volume = 1f, bool follow = false, string group = "", bool spatial = true)
         {
-            var asset = new SoundAsset
+            var asset = CreateSoundAsset("step", spatial);
+            return new AnimationEventSound(asset.Id, volume, boneName, follow, group) { SoundAsset = asset };
+        }
+
+        /// <summary>A <c>.sound</c> whose audio file is a fake clip named <paramref name="clipName"/>.</summary>
+        public SoundAsset CreateSoundAsset(string clipName, bool spatial = true)
+        {
+            return new SoundAsset
             {
-                Name = "step",
-                AudioFileAssetId = _provider.Register(new FakeAudioClip("step")),
+                Name = clipName,
+                AudioFileAssetId = _provider.Register(new FakeAudioClip(clipName)),
                 SpatialMode = spatial ? AudioSpatialMode.Spatial3D : AudioSpatialMode.None,
                 DistanceModel = AudioDistanceModel.InverseDistanceClamped,
                 ReferenceDistance = 1f,
                 MaxDistance = float.MaxValue,
                 RolloffFactor = 1f,
             };
-
-            return new AnimationEventSound(asset.Id, volume, boneName, follow, group) { SoundAsset = asset };
         }
 
         public SkinnedMeshComponent AddActor(params AnimationEventKeyframe[] events)

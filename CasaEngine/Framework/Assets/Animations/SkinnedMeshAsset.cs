@@ -99,7 +99,7 @@ public static class SkinnedMeshAssetJsonSerializer
 
                 try
                 {
-                    clipEvents.Events.Add(AnimationEventAssetJsonSerializer.Load(eventNode));
+                    clipEvents.Events.Add(AnimationEventAssetJsonSerializer.Load(eventNode, $"clip '{property.Name}' of model '{skinnedMeshAsset.Name}'"));
                 }
                 catch (FormatException exception)
                 {

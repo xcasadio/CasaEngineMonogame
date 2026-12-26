@@ -1,6 +1,6 @@
 # ADR-0413: A bone attachment follows the drawn pose of its mesh
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-23
 - **Source**: this chantier: OpenSpec change `openspec/changes/follow-drawn-pose-in-bone-attachment/` (`design.md` decisions 1, 2, 4 and 5; questions Q1 to Q5 answered with the recommendations by the author on 2026-12-23), branch `chantier/attachment-drawn-pose`.
 - Amends [ADR-0426](0426-a-bone-attachment-component-follows-a-bone-of-its-skinned-mesh.md) (which pose the attachment reads) and [ADR-0427](0427-a-child-entity-can-follow-a-bone-attachment-of-its-parent.md) (what places a child entity while it is drawn).

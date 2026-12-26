@@ -1,10 +1,13 @@
+using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Animations;
 using CasaEngine.Framework.Assets.Loaders;
 using CasaEngine.Framework.Audio;
+using CasaEngine.Framework.Audio.Spatial;
 using CasaEngine.Framework.Rendering.Models;
+using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 using Xunit;
 
@@ -20,6 +23,7 @@ public sealed class SkinnedAnimationSampleSoundDataTests
     private static readonly Guid WalkClipId = Guid.Parse("55fed703-904e-4056-9563-76647a95f926");
     private static readonly Guid FootstepSoundId = Guid.Parse("c3f1a7e2-5b14-4d6a-9e21-7f0a4b8c1d03");
     private static readonly Guid GltfClipsModelId = Guid.Parse("c3f1a7e2-5b14-4d6a-9e21-7f0a4b8c1d04");
+    private static readonly Guid WoodFootstepSoundId = Guid.Parse("5e8b3c41-7a2d-4f19-b6e0-3c9d1a7f2b02");
 
     [Fact]
     public void TheWalkClip_PlaysTheFootstepOnEachFoot()
@@ -62,6 +66,74 @@ public sealed class SkinnedAnimationSampleSoundDataTests
         AssertFootstep(keyframes[0], "mixamorig:LeftFoot");
         AssertFootstep(keyframes[1], "mixamorig:RightFoot");
         skinnedMesh.Dispose();
+    }
+
+    [Fact]
+    public void TheFootsteps_PlayTheWoodStepOnWood_InTheClipAndInTheModel()
+    {
+        var manager = CreateManager();
+
+        using (var clipHold = manager.Acquire<AnimationClip>(WalkClipId))
+        {
+            var keyframes = clipHold.Asset.EventTrack!.Keyframes;
+            AssertWoodStep(keyframes[0]);
+            AssertWoodStep(keyframes[1]);
+        }
+
+        var skinnedMesh = manager.LoadCopy<SkinnedMesh>(GltfClipsModelId);
+        skinnedMesh.Initialize(manager);
+        var walk = skinnedMesh.AnimationClips.Single(clip => clip.Name == "Walk");
+        AssertWoodStep(walk.EventTrack!.Keyframes[0]);
+        AssertWoodStep(walk.EventTrack.Keyframes[1]);
+        skinnedMesh.Dispose();
+    }
+
+    [Fact]
+    public void TheWoodFootstepSound_HasItsAudioFile()
+    {
+        var manager = CreateManager();
+
+        using var soundHold = manager.Acquire<SoundAsset>(WoodFootstepSoundId);
+
+        Assert.Equal(AudioSpatialMode.Spatial3D, soundHold.Asset.SpatialMode);
+        Assert.True(File.Exists(Path.Combine(ProjectPath(), "Audio", "footstep_wood.wav")));
+    }
+
+    [Fact]
+    public void TheDemoWorld_PutsOneStepOfEachWalkOfTheHeroOnWood_AndOneOnGrass()
+    {
+        var world = JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), "DemoWorld.world")));
+        var groundComponent = world["entity_references"]!
+            .SelectMany(reference => reference["entity"]!["components"]!)
+            .Single(component => (string)component["type"]! == "CollisionMeshComponent");
+        var catalog = JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), "AssetInfos.json")));
+        var groundInfo = catalog["asset_infos"]!.Single(entry => (string)entry["name"]! == (string)groundComponent["collision_mesh"]!);
+
+        var mesh = CollisionTriangleMeshFormat.Load(Path.Combine(ProjectPath(), ((string)groundInfo["file_name"]!).Replace('\\', Path.DirectorySeparatorChar)));
+        var field = new TriangleMeshCollisionField(mesh);
+
+        // Approach: Hero walks linearly from x = -2 to x = 0.5 (stop at 1.5 from Enemy, at x = 2) in 1.2 s, then back in
+        // 1.2 s, playing Soldier_Walk from 0 each way; its steps at 0.3 s and 0.833 s of the clip fall at x = -2 + 2.5 * t / 1.2
+        // on the way out and x = 0.5 - 2.5 * t / 1.2 on the way back. The root is on the ground, y = 0.
+        AssertGround(field, -1.375f, "wood");
+        AssertGround(field, -0.264f, "grass");
+        AssertGround(field, -0.125f, "grass");
+        AssertGround(field, -1.236f, "wood");
+        AssertGround(field, 2f, "grass");
+    }
+
+    private static void AssertGround(TriangleMeshCollisionField field, float x, string expectedTag)
+    {
+        Assert.True(field.TrySampleGround(new Vector3(x, 0.001f, 0f), 0.5f, out var sample), $"no ground at x = {x}");
+        Assert.Equal(expectedTag, sample.SurfaceTag);
+    }
+
+    private static void AssertWoodStep(AnimationEventKeyframe keyframe)
+    {
+        var surface = Assert.Single(keyframe.Sound!.Surfaces);
+        Assert.Equal("wood", surface.Surface);
+        Assert.Equal(WoodFootstepSoundId, surface.SoundAssetId);
+        Assert.NotNull(surface.SoundAsset);
     }
 
     private static void AssertFootstep(AnimationEventKeyframe keyframe, string bone)
