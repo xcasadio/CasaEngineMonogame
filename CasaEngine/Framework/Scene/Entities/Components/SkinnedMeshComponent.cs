@@ -102,9 +102,10 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
     }
 
     /// <summary>
-    /// The root motion mode chosen for this component, the one the world file keeps. Setting it also puts it in force.
-    /// The mode in force is read through <see cref="IRootMotionDeltaSource"/>: a root motion bridge changes that one only
-    /// (ADR-0524).
+    /// The author's choice of root motion mode: what the inspector shows and the world file keeps. It is not always the mode
+    /// in force, which a root motion bridge can change while the world runs: read that one with
+    /// <c>((IRootMotionDeltaSource)component).RootMotionMode</c> (<see cref="IRootMotionDeltaSource.RootMotionMode"/>).
+    /// Setting this property puts the value in force too (ADR-0524).
     /// </summary>
     public RootMotionMode RootMotionMode
     {

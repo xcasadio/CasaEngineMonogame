@@ -11,6 +11,7 @@ public sealed class CharacterControllerRootMotionBridgeComponent : EntityCompone
 {
     private CharacterControllerComponent _controller;
     private IRootMotionDeltaSource _rootMotionSource;
+    private bool _isForcing;
 
     [SerializedProperty("force_apply_root_motion_mode")]
     public bool ForceApplyRootMotionMode { get; set; } = true;
@@ -70,6 +71,16 @@ public sealed class CharacterControllerRootMotionBridgeComponent : EntityCompone
         if (ForceApplyRootMotionMode)
         {
             _rootMotionSource.RootMotionMode = RootMotionMode.Apply;
+            _isForcing = true;
+        }
+        else if (_isForcing)
+        {
+            // The mode the author chose comes back in force: it is what the inspector shows and the file keeps (ADR-0524).
+            _isForcing = false;
+            if (_rootMotionSource is SkinnedMeshComponent mesh)
+            {
+                mesh.RootMotionMode = mesh.RootMotionMode;
+            }
         }
 
         ApplyRootMotionDelta(_rootMotionSource.ConsumeRootMotionDelta());

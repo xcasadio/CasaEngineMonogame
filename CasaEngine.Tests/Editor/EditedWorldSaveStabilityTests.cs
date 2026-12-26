@@ -85,6 +85,31 @@ public sealed class EditedWorldSaveStabilityTests : IDisposable
     }
 
     [Theory]
+    [InlineData(RootMotionMode.Observe)]
+    [InlineData(RootMotionMode.Apply)]
+    public void ABridgeThatStopsForcing_PutsTheChosenModeBackInForce_Once(RootMotionMode chosen)
+    {
+        var entity = Open(Rig(chosen), referenced: false);
+        var mesh = (SkinnedMeshComponent)entity.RootComponent!;
+        var source = (IRootMotionDeltaSource)mesh;
+        var bridge = entity.Components.OfType<CharacterControllerRootMotionBridgeComponent>().Single();
+        RunOneFrame();
+        Assert.Equal(RootMotionMode.Apply, source.RootMotionMode);
+
+        bridge.ForceApplyRootMotionMode = false;
+        RunOneFrame();
+
+        Assert.Equal(chosen, source.RootMotionMode);
+        Assert.Equal(chosen, mesh.RootMotionMode);
+
+        // Only once: what is put in force afterwards is left alone.
+        var other = chosen == RootMotionMode.Apply ? RootMotionMode.Observe : RootMotionMode.Apply;
+        source.RootMotionMode = other;
+        RunOneFrame();
+        Assert.Equal(other, source.RootMotionMode);
+    }
+
+    [Theory]
     [InlineData("rename")]
     [InlineData("homonym")]
     public void AReferencedSpriteKnownByName_IsSavedAfterARenameOrAHomonym(string change)

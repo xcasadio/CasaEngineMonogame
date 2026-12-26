@@ -21,4 +21,5 @@ The world open in the editor is updated outside Play too: a `CharacterController
 - Files written before this decision load and are saved as before, until an author chooses a sprite or a mode.
 - A chosen sprite is found again after a rename, and among sprites of the same name.
 - A file with `sprite_asset_id` read by an older version of the engine shows the asset found by name.
-- Under a bridge, `RootMotionMode` shows the author's choice, not the `Apply` in force. To put `Observe` back in force after the bridge stopped forcing, the mode has to be set, which a choice already at `Observe` does from code, not from the Inspector (choose `Apply`, then `Observe`).
+- API change: under a bridge, reading `SkinnedMeshComponent.RootMotionMode` gives the author's choice, no longer the `Apply` in force. A script reads the mode in force with `((IRootMotionDeltaSource)mesh).RootMotionMode`.
+- When a bridge stops forcing (`ForceApplyRootMotionMode` unchecked), it puts the chosen mode back in force, once. The screen changes at that moment, in a game too, where `Apply` used to stay in force.
