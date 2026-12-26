@@ -104,7 +104,7 @@ Loading:
 
 - `AssetLoaderRegistry.RegisterLoaders` registers `AssetLoader<SpriteData>` (`CasaEngine/Framework/Assets/AssetLoaderRegistry.cs`).
 - `AssetContentManager.Acquire<SpriteData>(id)` gives a counted hold on the shared instance. `Sprite.Create(spriteData, assetContentManager)` then acquires the sheet `Texture` and loads it.
-- `StaticSpriteComponent.Load(JObject)` reads the component keys; `InitializeWithWorld` resolves the sprite (`LoadSpriteData` by catalog name, or `SpriteAssetId`); `TryLoadSpriteData(name)` is the public way to change it.
+- `StaticSpriteComponent.Load(JObject)` reads the component keys; `InitializeWithWorld` resolves the sprite (by `SpriteAssetId` when the catalog knows it, else by catalog name); the `SpriteAssetId` setter and `TryLoadSpriteData(name)` are the public ways to change it (ADR-0524).
 
 Drawing:
 

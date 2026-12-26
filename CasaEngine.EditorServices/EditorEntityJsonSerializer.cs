@@ -2,6 +2,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using CasaEngine.Engine.Physics;
+using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.AI.Navigation;
 using CasaEngine.Framework.Assets.Sprites;
 using CasaEngine.Framework.Audio.Mixing;
@@ -621,7 +622,14 @@ internal static class EditorEntityJsonSerializer
     private static void SaveStaticSpriteComponent(StaticSpriteComponent component, JObject node)
     {
         var spriteData = StaticSpriteDataField?.GetValue(component) as SpriteData;
-        node.Add("spriteDataName", spriteData?.Name ?? component.PendingSpriteDataName ?? "null");
+        var spriteDataName = spriteData?.Name ?? component.PendingSpriteDataName;
+        node.Add("spriteDataName", spriteDataName ?? "null");
+        // The id is written only when the name does not give the chosen asset back (ADR-0524), so other files do not change.
+        if (component.SpriteAssetId != Guid.Empty
+            && (spriteDataName == null || AssetCatalog.Get(spriteDataName)?.Id != component.SpriteAssetId))
+        {
+            node.Add("sprite_asset_id", component.SpriteAssetId);
+        }
         SaveSceneComponent(component, node);
 
         // Written only when they differ from the defaults, so a sprite saved before these fields existed keeps its file unchanged.

@@ -41,7 +41,6 @@ public sealed class ComponentSettingsRoundTripTests
         ["SkinnedMeshComponent.RootMotionMode"] = "open question D17 of the models review; a bridge changes it in play",
         ["StaticModelSubMeshComponent.CastShadows"] = "audit S7",
         ["StaticModelSubMeshComponent.ReceiveShadows"] = "audit S7",
-        ["StaticSpriteComponent.SpriteAssetId"] = "the file keeps the name of the loaded sprite, not this id",
         ["StaticSpriteComponent.SpriteEffect"] = "neither drawn nor saved (audit D4)",
         ["TileMapComponent.ChunkTileSize"] = "defects D13 and D19 of the tile maps review come first",
     };
