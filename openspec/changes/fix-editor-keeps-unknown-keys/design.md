@@ -5,85 +5,75 @@
 - `World.CreateGameplayProxy` et `Entity.InitializePrivate` créent le script, puis lui donnent l'état chargé. Cet état reste en mémoire (`GameplayProxyState`), et la copie d'une entité le garde.
 - La copie de jeu et le rechargement du code passent par le même sérialiseur que l'enregistrement (`EditorWorldPlaySnapshot.Capture`).
 - L'inspecteur change la classe d'un script, jamais son état. Seul le code du script peut le changer dans l'éditeur.
-- `EditorAssetWriterService.Write` est le point d'écriture des documents d'assets. Le catalogue et le fichier de projet appellent `SafeFileWrite` eux-mêmes.
 
 ## Goals / Non-Goals
 
 **Goals**
 
 - Un script qui lit sans écrire ne perd rien.
-- Une clé inconnue qui disparaît laisse une trace dans le journal, sans fausse alerte.
+- L'état d'une classe ou d'une entité ne passe jamais à une autre par erreur.
 
 **Non-Goals**
 
-- Fusionner un fichier, réassocier des éléments de liste, demander ou refuser.
+- Toute autre clé des fichiers.
+- Réassocier des éléments de liste.
 
 ## Decisions
 
 ### 1. L'état écrit est la sortie de `Save`, complétée par l'état chargé
 
-Chaque clé de l'état chargé absente de la sortie de `Save` est ajoutée à la fin, objets imbriqués compris. La sortie du script l'emporte toujours. Une liste que le script écrit est à lui : elle n'est pas complétée.
+Chaque clé de l'état chargé absente de la sortie de `Save` est ajoutée à la fin, objets imbriqués compris. La sortie du script l'emporte toujours.
 
-**La piste d'une sortie de `Save` prise juste après `Load` n'est pas retenue.** Elle demanderait un point d'appel de l'éditeur après chaque création de script, et un appel de `Save` de plus à l'ouverture. Elle ne changerait le résultat que dans un cas : un script qui écrit une clé seulement sous condition, et dont le code change l'état pendant que le monde est ouvert dans l'éditeur. Sans elle, la clé garde alors la valeur du fichier au lieu de disparaître. C'est le résultat voulu : l'auteur n'a rien modifié. Aucun code de jeu de plus n'est exécuté, ni à l'ouverture ni à l'enregistrement.
+**La piste d'une sortie de `Save` prise juste après `Load` n'est pas retenue.** Elle demanderait un point d'appel de l'éditeur après chaque création de script, et un appel de `Save` de plus à l'ouverture. Elle ne changerait le résultat que pour une clé que le script écrivait à l'ouverture et n'écrit plus. Sans elle, cette clé garde la valeur du fichier au lieu de disparaître. Aucun code de jeu de plus n'est exécuté.
 
-### 2. L'état appartient à une classe
+**Compléter seulement le premier niveau n'est pas retenu.** Ce serait plus simple, mais une clé imbriquée non écrite serait perdue.
+
+Limites, écrites dans le guide et l'ADR :
+
+| Cas | Résultat |
+|---|---|
+| Le script retire une entrée d'un dictionnaire | Elle revient avec la valeur du fichier. Rien ne la distingue d'une clé non écrite. |
+| Une clé d'un élément de liste n'est pas écrite | Elle n'est pas gardée ; le journal la nomme (décision 2). |
+| Une clé change de nom | Les deux noms restent dans le fichier. Le script lit le nouveau d'abord ; l'ancienne clé se retire du fichier à la main. |
+
+Les deux premiers cas demandent que le code du script change son état pendant que le monde est ouvert dans l'éditeur, ou qu'il ne sache pas tout écrire. Aucun projet d'exemple n'a de script avec un état : le retour d'une entrée n'y gêne personne.
+
+### 2. Ce que dit le journal
+
+- Une clé gardée : un avertissement qui nomme la classe du script et la clé.
+- Une clé d'un élément de liste, absente de tous les éléments que le script écrit : un avertissement qui dit qu'elle n'est pas gardée. Une liste que le script vide est son choix : rien n'est dit.
+
+Chaque avertissement sort une seule fois par session pour une même classe et une même clé.
+
+### 3. L'état appartient à une classe
 
 `Entity` et `World` retiennent, avec l'état chargé, le nom de la classe lu dans le même fichier.
 
 - Le script créé reçoit l'état seulement si sa classe est celle-là.
 - L'enregistrement écrit la sortie de `Save` et l'état chargé seulement s'ils viennent de la classe choisie.
-- Annuler le changement de classe rend l'état, qui n'a pas quitté la mémoire.
+- Annuler le changement de classe rend l'état, qui n'a pas quitté la mémoire. Un rechargement du code entre les deux le perd ; l'éditeur vide alors aussi l'historique.
 - Une classe introuvable garde tout son état, comme aujourd'hui.
 
 Une classe renommée dans le code puis choisie de nouveau dans l'inspecteur perd donc son état. Pour le garder, on renomme aussi `script_class_name` dans le fichier.
 
-### 3. Une erreur dans `Save` nomme le script
+### 4. Le script reçoit une copie de l'état
 
-`TryPersistWorld` n'intercepte que trois types d'exception. Une autre exception levée par le `Save` d'un script n'est donc pas traitée comme un refus d'enregistrer. Le sérialiseur la convertit en `InvalidOperationException`, avec le nom du script et l'erreur d'origine.
+Une entité et ses copies partagent l'état chargé. Un script qui modifie le nœud reçu dans `Load` changerait donc la valeur enregistrée, pour lui et pour les copies. Il reçoit une copie, faite à la création du script ; l'état chargé n'est jamais modifié.
 
-### 4. Quelles clés disparues sont dites
+### 5. Une erreur dans `Save` nomme le script
 
-Avant l'écriture, les noms de clés de l'ancien fichier sont comparés à ceux du nouveau contenu. Une clé est nommée quand son chemin, sans les numéros d'éléments, n'est plus dans le nouveau contenu **et** que son nom est inconnu du code.
-
-**Un nom est connu** s'il est un texte littéral de l'assembly du moteur ou des services d'édition, ou le nom d'une `[SerializedProperty]`. Les textes littéraux sont lus une fois, dans les métadonnées des deux DLL. Un ancien nom converti (`coordinates`) ou un défaut explicite (`is_visible: true`) est forcément lu par le code, donc connu, sans liste à tenir.
-
-Deux petites listes complètent la règle :
-
-- les noms retirés exprès, que plus aucun code ne contient : `flow_graph` et `view_distance` (ADR-0529) ;
-- les dictionnaires dont l'auteur choisit les clés, comme `custom_properties` ou les rôles d'une cutscene. Leur contenu n'est pas regardé, ni celui de `script` (décision 1).
-
-Mesures sur les 2 165 fichiers :
-
-| Règle | Fichiers signalés à tort |
-|---|---|
-| Toute clé disparue | 96 |
-| Sauf les valeurs vides (`0`, `false`, `""`, `[]`) | 50 |
-| Sauf les noms connus du code | 45, tous pour `flow_graph` ou `view_distance` |
-| Sauf aussi ces deux noms | **0** |
-
-- Une clé inconnue ajoutée à un objet de chaque fichier est signalée dans 2 160 cas. Dans les cinq autres, elle était dans une partie que la règle ne regarde pas : `flow_graph`, ou une animation d'écran, qui est gardée telle quelle.
-- 2 556 listes vidées, comme si l'auteur effaçait leurs éléments : 3 fausses alertes, toutes pour les rôles et paramètres d'une cutscene. Ces dictionnaires sont dans la liste.
-- Lecture des deux DLL : 54 à 209 ms, une fois par session. Comparaison : 51 ms pour tous les fichiers ensemble, sans leur lecture.
-- Une centaine d'autres fichiers essayés (`.model`, `.skeleton`, `.skeletonAnim`, `.dialogue`, `.cameratrack`) ne contiennent aucun nom inconnu hors de ces dictionnaires. Leur enregistrement n'a pas été rejoué.
-
-**Écarté** : recharger le fichier pour comparer. Il faudrait un chargement par format et exécuter du code de jeu, pour un résultat qui confond toujours défaut explicite et clé inconnue.
-
-### 5. La ligne du journal ne gêne jamais l'enregistrement
-
-Un ancien fichier absent, illisible ou qui n'est pas du JSON est ignoré. Une erreur de cette vérification est écrite au journal, et l'enregistrement continue. La ligne est écrite après une écriture réussie : un avertissement par fichier, avec toutes ses clés. L'ancien fichier est lu avant l'échange.
+`TryPersistWorld` n'intercepte que trois types d'exception. Une autre exception levée par le `Save` d'un script traverse donc l'enregistrement. Le sérialiseur la convertit en `InvalidOperationException`, avec la classe du script, l'entité ou le monde, et l'erreur d'origine.
 
 ## Risks / Trade-offs
 
-- [Une clé inconnue qui porte un nom déjà utilisé ailleurs dans le moteur, comme `speed`, disparaît sans ligne] → limite assumée et documentée ; l'alerte aide, elle ne garantit rien.
-- [Un élément effacé par l'auteur, qui portait une clé inconnue, donne une ligne] → c'est exact, et utile.
 - [Les anciennes clés d'un script restent dans le fichier] → le journal les nomme ; elles se retirent à la main.
-- [Une DLL sans fichier sur le disque, dans une publication en un seul fichier] → pas de textes littéraux, donc pas de vérification ; un message le dit une fois.
-- [Un nouveau dictionnaire libre oublié dans la liste] → une ligne de trop quand l'auteur en retire une clé, rien d'autre.
+- [Un jeu qui change la classe d'une entité chargée comptait sur l'ancien état] → changement de comportement écrit dans le guide et l'ADR ; aucun usage dans le dépôt.
+- [Une copie du JSON à la création de chaque script qui a un état] → au chargement seulement, jamais par image.
 
 ## Migration Plan
 
-Aucune donnée à migrer. Les clés de script déjà perdues ne reviennent pas : elles se remettent à la main ou en régénérant le fichier. Chaque commit s'annule seul.
+Aucune donnée à migrer. Les clés de script déjà perdues ne reviennent pas : elles se remettent à la main ou en régénérant le fichier. Le commit de la tâche 1 s'annule seul.
 
 ## Open Questions
 
-Aucune. Les réserves de la relecture qui touchent ce périmètre sont levées : B4 par les décisions 3 et 5, B6 par la décision 2. B5 l'est déjà dans `main` par l'ADR-0529, qui lit `updates_enabled`, avertit et ne la réécrit pas.
+Aucune.
