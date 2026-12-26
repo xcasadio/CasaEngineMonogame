@@ -517,6 +517,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0534](0534-every-collision-shape-is-saved-or-refused.md) | A collision shape is saved with its data, or the save is refused | Accepted | 2026-12-26 |
 | [ADR-0535](0535-a-text-that-looks-like-a-date-is-read-as-a-text.md) | A text that looks like a date is read as a text | Accepted | 2026-12-26 |
 | [ADR-0536](0536-an-asset-that-left-the-project-is-not-saved.md) | An asset that left the project is not saved, and does not fail the save | Accepted | 2026-12-26 |
+| [ADR-0539](0539-a-material-dropped-in-a-viewport-goes-to-the-aimed-part.md) | A material dropped in a viewport goes to the model part under the pointer | Accepted | 2026-12-26 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

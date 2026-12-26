@@ -1810,6 +1810,7 @@ public partial class GameEditor : Game, IObservableUpdate
             _worldViewportPanel.ShowGizmoToolbar = true;
             _worldViewportPanel.AllowsHiddenEntities = true;
             _worldViewportPanel.ShowsComponentHandles = true;
+            _worldViewportPanel.AcceptsMaterialDrop = true;
             _worldViewportPanel.SelectedEntityChanged += OnViewportSelectedEntityChanged;
             _worldViewportPanel.PlayRequested += StartPlayMode;
             _worldViewportPanel.StopRequested += StopPlayMode;
