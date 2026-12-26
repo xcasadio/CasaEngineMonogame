@@ -182,7 +182,7 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
             WrapText = true,
         };
 
-        _statusText = new MGTextBlock(_window, _statusMessage)
+        _statusText = new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(_statusMessage))
         {
             Margin = new Thickness(8, 0, 8, 4),
             Opacity = 0.7f,
@@ -664,7 +664,7 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
         _statusMessage = status ?? string.Empty;
         if (_statusText != null)
         {
-            _statusText.Text = status;
+            _statusText.Text = FTTokenizer.EscapeMarkdown(status);
         }
     }
 }

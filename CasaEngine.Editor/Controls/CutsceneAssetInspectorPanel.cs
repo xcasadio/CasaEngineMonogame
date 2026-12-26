@@ -26,6 +26,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Text;
 using MGUI.Shared.Input.Keyboard;
 using MonoGame.Extended;
 using Newtonsoft.Json.Linq;
@@ -1586,10 +1587,10 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         combo.DropdownItemTemplate = item =>
         {
             var button = combo.CreateDefaultDropdownButton();
-            button.SetContent(item);
+            button.SetContent(FTTokenizer.EscapeMarkdown(item));
             return button;
         };
-        combo.SelectedItemTemplate = item => new MGTextBlock(_window, item)
+        combo.SelectedItemTemplate = item => new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(item))
         {
             Padding = new Thickness(4, 1, 4, 1),
             VerticalAlignment = VerticalAlignment.Center,
@@ -1654,7 +1655,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         {
             string name = names[index];
             _inputRow.TryAddChild(CreateTransportButton(
-                EscapeMarkup(string.Concat("Press \"", name, "\"")),
+                FTTokenizer.EscapeMarkdown(string.Concat("Press \"", name, "\"")),
                 () => SimulatePreviewInput(name)));
         }
 
@@ -1664,7 +1665,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         {
             string signal = signals[index];
             _inputRow.TryAddChild(CreateTransportButton(
-                EscapeMarkup(string.Concat("Signal \"", signal, "\"")),
+                FTTokenizer.EscapeMarkdown(string.Concat("Signal \"", signal, "\"")),
                 () => SendPreviewSignal(signal)));
         }
 
@@ -2581,7 +2582,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
 
         text.Append(' ').Append(PreviewLimitText);
-        _previewStatusText.Text = EscapeMarkup(text.ToString());
+        _previewStatusText.Text = FTTokenizer.EscapeMarkdown(text.ToString());
     }
 
 
@@ -2699,10 +2700,10 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             return;
         }
 
-        _headerText.Text = $"[b]{EscapeMarkup(_document.AssetName)}[/b]";
+        _headerText.Text = $"[b]{FTTokenizer.EscapeMarkdown(_document.AssetName)}[/b]";
         _sourceText.Text = string.IsNullOrWhiteSpace(_loadedRelativePath)
             ? "No source path."
-            : EscapeMarkup(_loadedRelativePath);
+            : FTTokenizer.EscapeMarkdown(_loadedRelativePath);
         UpdateStatusText();
     }
 
@@ -2723,7 +2724,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             text = $"{text} {upgradeNotice}";
         }
 
-        _statusText.Text = _message.Length == 0 ? text : $"{text}  |  {EscapeMarkup(_message)}";
+        _statusText.Text = _message.Length == 0 ? text : $"{text}  |  {FTTokenizer.EscapeMarkdown(_message)}";
     }
 
     private void SetMessage(string message)
@@ -2753,13 +2754,6 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
 
         return false;
-    }
-
-    private static string EscapeMarkup(string value)
-    {
-        return value
-            .Replace("[", "[[")
-            .Replace("]", "]]");
     }
 }
 

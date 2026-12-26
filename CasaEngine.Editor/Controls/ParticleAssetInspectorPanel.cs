@@ -20,6 +20,7 @@ using CasaEngine.Framework.Scene.World;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Inspector;
+using MGUI.Core.UI.Text;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using MonoGame.Extended;
@@ -1953,7 +1954,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
     private string GetDocumentProblems()
     {
         var problems = _particleAsset.Emitters.Count == 0 ? Array.Empty<string>() : _particleAsset.Validate();
-        return problems.Count == 0 ? "Preview not checked" : EscapeMarkup(string.Join("\n", problems));
+        return problems.Count == 0 ? "Preview not checked" : FTTokenizer.EscapeMarkdown(string.Join("\n", problems));
     }
 
     private void ApplyLoadedAssetMetadata(ParticleEffectAsset particleAsset)
@@ -1997,7 +1998,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
     {
         if (_headerText != null && _particleAsset != null)
         {
-            _headerText.Text = $"[b]{EscapeMarkup(_particleAsset.Name)}[/b]";
+            _headerText.Text = $"[b]{FTTokenizer.EscapeMarkdown(_particleAsset.Name)}[/b]";
         }
     }
 
@@ -2007,7 +2008,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         {
             string id = _particleAsset.AssetId != Guid.Empty ? _particleAsset.AssetId.ToString() : _particleAsset.Id.ToString();
             string source = string.IsNullOrWhiteSpace(_loadedRelativePath) ? "<unsaved>" : _loadedRelativePath;
-            _sourceText.Text = $"Source: {EscapeMarkup(source)}\nId: {id}  Version: {_particleAsset.Version}";
+            _sourceText.Text = $"Source: {FTTokenizer.EscapeMarkdown(source)}\nId: {id}  Version: {_particleAsset.Version}";
         }
     }
 
@@ -2020,14 +2021,14 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
 
         _statusText.Text = string.IsNullOrWhiteSpace(_loadedRelativePath)
             ? string.Empty
-            : IsDirty ? $"Modified {EscapeMarkup(_loadedRelativePath)}" : $"Asset: {EscapeMarkup(_loadedRelativePath)}";
+            : IsDirty ? $"Modified {FTTokenizer.EscapeMarkdown(_loadedRelativePath)}" : $"Asset: {FTTokenizer.EscapeMarkdown(_loadedRelativePath)}";
     }
 
     private void SetStatus(string message)
     {
         if (_statusText != null)
         {
-            _statusText.Text = EscapeMarkup(message);
+            _statusText.Text = FTTokenizer.EscapeMarkdown(message);
         }
     }
 
@@ -2715,9 +2716,6 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
 
         return new string(buffer[..length]);
     }
-
-    private static string EscapeMarkup(string value)
-        => value.Replace("[", "\\[").Replace("]", "\\]");
 
     private static string SerializeParticleAsset(ParticleEffectAsset particleAsset)
     {

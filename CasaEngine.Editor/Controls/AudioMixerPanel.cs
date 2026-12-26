@@ -15,6 +15,7 @@ using MGUI.Core.UI;
 using MGUI.Core.UI.Brushes.FillBrushes;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Containers.Grids;
+using MGUI.Core.UI.Text;
 using Newtonsoft.Json.Linq;
 using Thickness = MonoGame.Extended.Thickness;
 using HorizontalAlignment = MGUI.Core.UI.HorizontalAlignment;
@@ -694,11 +695,11 @@ public sealed class AudioMixerPanel : IDisposable
         var asset = document.Asset;
         string id = (asset.AssetId != Guid.Empty ? asset.AssetId : asset.Id).ToString();
 
-        SetText(_headerText!, $"[b]{EscapeMarkup(asset.Name)}[/b]");
-        SetText(_sourceText!, $"Source: {EscapeMarkup(_loadedRelativePath ?? document.RelativePath)}\nId: {id}  Version: {asset.Version}");
+        SetText(_headerText!, $"[b]{FTTokenizer.EscapeMarkdown(asset.Name)}[/b]");
+        SetText(_sourceText!, $"Source: {FTTokenizer.EscapeMarkdown(_loadedRelativePath ?? document.RelativePath)}\nId: {id}  Version: {asset.Version}");
         SetText(_statusText!, document.IsDirty
-            ? $"Modified {EscapeMarkup(document.RelativePath)}"
-            : $"Asset: {EscapeMarkup(document.RelativePath)}");
+            ? $"Modified {FTTokenizer.EscapeMarkdown(document.RelativePath)}"
+            : $"Asset: {FTTokenizer.EscapeMarkdown(document.RelativePath)}");
 
         SetVisible(_liveBanner!, document.IsLive);
         SetText(_notHeardBanner!, $"This asset is not the project mixer: changes are saved but not heard. Set AudioMixerAsset = {id} in the project file.");
@@ -802,7 +803,7 @@ public sealed class AudioMixerPanel : IDisposable
 
         for (int index = 0; index < problems.Count; index++)
         {
-            _problemsHost.TryAddChild(new MGTextBlock(_window, $"- {EscapeMarkup(problems[index])}")
+            _problemsHost.TryAddChild(new MGTextBlock(_window, $"- {FTTokenizer.EscapeMarkdown(problems[index])}")
             {
                 Opacity = 0.85f,
                 WrapText = true,
@@ -1103,7 +1104,7 @@ public sealed class AudioMixerPanel : IDisposable
         var assetBus = spec.Kind == StripKind.Asset ? FindAssetBus(spec.Name) : null;
         bool isEditable = assetBus != null;
 
-        var nameText = new MGTextBlock(_window, EscapeMarkup(spec.Name))
+        var nameText = new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(spec.Name))
         {
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(spec.Depth * IndentPerDepth, 0, 0, 0),
@@ -1514,10 +1515,10 @@ public sealed class AudioMixerPanel : IDisposable
         combo.DropdownItemTemplate = item =>
         {
             var button = combo.CreateDefaultDropdownButton();
-            button.SetContent(EscapeMarkup(item));
+            button.SetContent(FTTokenizer.EscapeMarkdown(item));
             return button;
         };
-        combo.SelectedItemTemplate = item => new MGTextBlock(_window, EscapeMarkup(item))
+        combo.SelectedItemTemplate = item => new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(item))
         {
             Padding = new Thickness(4, 1, 4, 1),
             VerticalAlignment = VerticalAlignment.Center,
@@ -1646,7 +1647,7 @@ public sealed class AudioMixerPanel : IDisposable
     {
         if (_statusText != null)
         {
-            SetText(_statusText, EscapeMarkup(message));
+            SetText(_statusText, FTTokenizer.EscapeMarkdown(message));
         }
     }
 
@@ -1691,7 +1692,4 @@ public sealed class AudioMixerPanel : IDisposable
         });
         return button;
     }
-
-    internal static string EscapeMarkup(string value)
-        => value.Replace("[", "\\[").Replace("]", "\\]");
 }

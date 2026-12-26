@@ -25,6 +25,7 @@ using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Containers.Grids;
 using MGUI.Core.UI.Inspector;
+using MGUI.Core.UI.Text;
 using MGUI.Shared.Helpers;
 using MonoGame.Extended;
 using HorizontalAlignment = MGUI.Core.UI.HorizontalAlignment;
@@ -545,7 +546,7 @@ public sealed class EntityDetailsPanel
             });
         }
 
-        header.TryAddChild(new MGTextBlock(_window, GetComponentLabel(component))
+        header.TryAddChild(new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(GetComponentLabel(component)))
         {
             VerticalAlignment = VerticalAlignment.Center,
             IsHitTestVisible = false,
@@ -595,7 +596,7 @@ public sealed class EntityDetailsPanel
             if (_selectedWorld != null)
             {
                 ShowTree(
-                    $"[b]{EscapeMarkup(string.IsNullOrWhiteSpace(_selectedWorld.Name) ? "World" : _selectedWorld.Name)}[/b]",
+                    $"[b]{FTTokenizer.EscapeMarkdown(string.IsNullOrWhiteSpace(_selectedWorld.Name) ? "World" : _selectedWorld.Name)}[/b]",
                     WorldInspectorSettingsKey,
                     BuildWorldTree());
             }
@@ -611,7 +612,7 @@ public sealed class EntityDetailsPanel
         {
             _activeComponentEditor = null;
             ShowTree(
-                $"[b]{EscapeMarkup(string.IsNullOrWhiteSpace(_selectedEntity.Name) ? "Entity" : _selectedEntity.Name)}[/b]",
+                $"[b]{FTTokenizer.EscapeMarkdown(string.IsNullOrWhiteSpace(_selectedEntity.Name) ? "Entity" : _selectedEntity.Name)}[/b]",
                 EntityInspectorSettingsKey,
                 BuildEntityTree());
             return;
@@ -632,7 +633,7 @@ public sealed class EntityDetailsPanel
 
     private void ShowComponentTree()
         => ShowTree(
-            $"[b]{EscapeMarkup(GetComponentLabel(_selectedComponent))}[/b]",
+            $"[b]{FTTokenizer.EscapeMarkdown(GetComponentLabel(_selectedComponent))}[/b]",
             GetInspectorSettingsKey(_selectedComponent),
             _activeComponentEditor.BuildTree());
 
@@ -992,7 +993,7 @@ public sealed class EntityDetailsPanel
 
         if (TryGetScriptProblem(getName() ?? string.Empty, out string message))
         {
-            category.CustomRow("message", CreateNote(_window, EscapeMarkup(message)));
+            category.CustomRow("message", CreateNote(_window, FTTokenizer.EscapeMarkdown(message)));
         }
     }
 
@@ -1061,7 +1062,7 @@ public sealed class EntityDetailsPanel
             string modeLabel = string.IsNullOrWhiteSpace(modeName) ? modeId.ToString() : modeName;
             category.CustomRow(
                 "defaultPawnNote",
-                CreateNote(_window, $"The default pawn belongs to the game mode '{EscapeMarkup(modeLabel)}': it applies to every world that uses this game mode, and is saved with the project."));
+                CreateNote(_window, $"The default pawn belongs to the game mode '{FTTokenizer.EscapeMarkdown(modeLabel)}': it applies to every world that uses this game mode, and is saved with the project."));
         }
     }
 
@@ -1087,7 +1088,7 @@ public sealed class EntityDetailsPanel
         catch (Exception exception)
         {
             Logs.WriteWarning($"The gameplay mode {modeId} could not be loaded: {exception.Message}");
-            category.CustomRow("modeClassNote", CreateNote(_window, $"The gameplay mode could not be loaded: {EscapeMarkup(exception.Message)}"));
+            category.CustomRow("modeClassNote", CreateNote(_window, $"The gameplay mode could not be loaded: {FTTokenizer.EscapeMarkdown(exception.Message)}"));
             return;
         }
 
@@ -1118,14 +1119,14 @@ public sealed class EntityDetailsPanel
 
         if (TryGetScriptProblem(typeof(GameplayMode), "mode_class_name", mode.ModeClassName, out string message))
         {
-            category.CustomRow("modeClassMessage", CreateNote(_window, EscapeMarkup(message)));
+            category.CustomRow("modeClassMessage", CreateNote(_window, FTTokenizer.EscapeMarkdown(message)));
         }
 
         string assetName = AssetCatalog.Get(modeId)?.Name;
         string assetLabel = string.IsNullOrWhiteSpace(assetName) ? modeId.ToString() : assetName;
         category.CustomRow(
             "modeClassOwnerNote",
-            CreateNote(_window, $"The class belongs to the gameplay mode '{EscapeMarkup(assetLabel)}': it applies to every world that uses this gameplay mode, and is saved with the project."));
+            CreateNote(_window, $"The class belongs to the gameplay mode '{FTTokenizer.EscapeMarkdown(assetLabel)}': it applies to every world that uses this gameplay mode, and is saved with the project."));
     }
 
     /// <summary>
@@ -1611,7 +1612,7 @@ public sealed class EntityDetailsPanel
         {
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
-            ItemTemplate = item => new MGTextBlock(dialog, item)
+            ItemTemplate = item => new MGTextBlock(dialog, FTTokenizer.EscapeMarkdown(item))
             {
                 VerticalAlignment = VerticalAlignment.Center,
             },
@@ -1752,11 +1753,6 @@ public sealed class EntityDetailsPanel
         }
 
         return $"{displayName} [{instanceName}]";
-    }
-
-    private static string EscapeMarkup(string value)
-    {
-        return value.Replace("[", "[[", StringComparison.Ordinal);
     }
 
     private static string DescribeEntity(Entity entity)

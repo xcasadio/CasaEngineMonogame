@@ -24,6 +24,7 @@ using MGUI.Core.UI.Brushes.BorderBrushes;
 using MGUI.Core.UI.Brushes.FillBrushes;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Inspector;
+using MGUI.Core.UI.Text;
 using MGUI.Shared.Input.Keyboard;
 using MonoGame.Extended;
 using Newtonsoft.Json.Linq;
@@ -707,7 +708,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
     {
         parent.CustomRow(
             name,
-            new MGTextBlock(_window, EscapeMarkup(text))
+            new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(text))
             {
                 Opacity = EditorThemePalette.SecondaryTextOpacity,
                 WrapText = true,
@@ -1083,7 +1084,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
     {
         if (_statusText != null)
         {
-            _statusText.Text = EscapeMarkup(message);
+            _statusText.Text = FTTokenizer.EscapeMarkdown(message);
         }
     }
 
@@ -1554,7 +1555,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
             _selectedEventIndex = -1;
             SetStatus(_selectedLaneIndex >= 0 && _selectedLaneIndex < _timelineDisplayLanes.Count
-                ? $"Lane {EscapeMarkup(_timelineDisplayLanes[_selectedLaneIndex].Label)} selected."
+                ? $"Lane {FTTokenizer.EscapeMarkdown(_timelineDisplayLanes[_selectedLaneIndex].Label)} selected."
                 : "Timeline selection cleared.");
             RefreshTimelineText();
             RefreshTimelinePlaybackState();
@@ -1598,7 +1599,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             _selectedEventIndex = -1;
         }
 
-        SetStatus($"Selected lane {EscapeMarkup(_timelineDisplayLanes[laneIndex].Label)}.");
+        SetStatus($"Selected lane {FTTokenizer.EscapeMarkdown(_timelineDisplayLanes[laneIndex].Label)}.");
         RefreshTimelineText();
         RefreshTimelinePlaybackState();
         RefreshInspector();
@@ -1988,7 +1989,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             SetDirty(true);
             SetStatus(string.IsNullOrWhiteSpace(normalizedName)
                 ? "Reset track name to default."
-                : $"Renamed track to {EscapeMarkup(normalizedName)}.");
+                : $"Renamed track to {FTTokenizer.EscapeMarkdown(normalizedName)}.");
             RebuildPreviewState();
             RefreshInspector();
             return;
@@ -2006,7 +2007,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
             _animationData.EventTrackName = normalizedName;
             SetDirty(true);
-            SetStatus($"Renamed track to {EscapeMarkup(normalizedName)}.");
+            SetStatus($"Renamed track to {FTTokenizer.EscapeMarkdown(normalizedName)}.");
             RefreshInspector();
         }
     }
@@ -2069,7 +2070,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         }
 
         _copiedTimelineItem = CreateClipboardItem(timelineEvent);
-        SetStatus($"Copied {EscapeMarkup(GetSelectedEventTitle(timelineEvent))}.");
+        SetStatus($"Copied {FTTokenizer.EscapeMarkdown(GetSelectedEventTitle(timelineEvent))}.");
     }
 
     private void OnTimelineEventPasted(int sourceEventIndex, int laneIndex, float timeSeconds)
@@ -2251,7 +2252,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
         UpdateDefaultLegacyEventTrackName(previousDefaultEventTrackName);
         SetDirty(true);
-        SetStatus($"Added track {EscapeMarkup(trackName)}.");
+        SetStatus($"Added track {FTTokenizer.EscapeMarkdown(trackName)}.");
         RebuildPreviewState();
         _selectedLaneIndex = FindTimelineDisplayLaneIndexByTargetPartId(targetPartId);
         _selectedEventIndex = -1;
@@ -2317,7 +2318,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
         NormalizeTrackNamesAfterStructureChange(oldTrackCount, previousDefaultEventTrackName);
         SetDirty(true);
-        SetStatus($"Deleted track {EscapeMarkup(lane.Label)}.");
+        SetStatus($"Deleted track {FTTokenizer.EscapeMarkdown(lane.Label)}.");
         RebuildPreviewState();
         _selectedLaneIndex = Math.Clamp(laneIndex - 1, 0, Math.Max(0, _timelineDisplayLanes.Count - 1));
         _selectedEventIndex = -1;
@@ -3173,12 +3174,12 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
         foreach (var invalidPartId in _animationData.GetInvalidTrackTargetPartIds())
         {
-            messages.Add($"Track targets missing part: {EscapeMarkup(invalidPartId)}");
+            messages.Add($"Track targets missing part: {FTTokenizer.EscapeMarkdown(invalidPartId)}");
         }
 
         foreach (var invalidPartId in _animationData.GetInvalidEventTargetPartIds())
         {
-            messages.Add($"Event targets missing part: {EscapeMarkup(invalidPartId)}");
+            messages.Add($"Event targets missing part: {FTTokenizer.EscapeMarkdown(invalidPartId)}");
         }
 
         return messages;
@@ -3947,11 +3948,4 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
     private static string FormatFloat(float value)
         => value.ToString("0.###", CultureInfo.InvariantCulture);
-
-    private static string EscapeMarkup(string value)
-    {
-        return string.IsNullOrEmpty(value)
-            ? string.Empty
-            : value.Replace("[", "[[]", StringComparison.Ordinal).Replace("]", "[]]", StringComparison.Ordinal);
-    }
 }

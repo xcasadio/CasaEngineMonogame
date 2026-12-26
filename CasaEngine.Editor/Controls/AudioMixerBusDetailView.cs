@@ -9,6 +9,7 @@ using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Audio.Mixing;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Text;
 using MGUI.Shared.Helpers;
 using Thickness = MonoGame.Extended.Thickness;
 using HorizontalAlignment = MGUI.Core.UI.HorizontalAlignment;
@@ -432,7 +433,7 @@ internal sealed class AudioMixerBusDetailView : IDisposable
         _root.Visibility = Visibility.Visible;
 
         string name = bus.Name;
-        _root.TryAddChild(new MGTextBlock(_window, $"[b]Effects and sends of {AudioMixerPanel.EscapeMarkup(name)}[/b]")
+        _root.TryAddChild(new MGTextBlock(_window, $"[b]Effects and sends of {FTTokenizer.EscapeMarkdown(name)}[/b]")
         {
             Margin = new Thickness(0, 0, 0, 4),
             WrapText = true,
@@ -645,7 +646,7 @@ internal sealed class AudioMixerBusDetailView : IDisposable
     private MGStackPanel CreateLabeledRow(string label, MGElement control)
     {
         var row = new MGStackPanel(_window, Orientation.Horizontal) { Spacing = 6 };
-        row.TryAddChild(new MGTextBlock(_window, AudioMixerPanel.EscapeMarkup(label))
+        row.TryAddChild(new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(label))
         {
             VerticalAlignment = VerticalAlignment.Center,
             PreferredWidth = LabelWidth,
@@ -688,10 +689,10 @@ internal sealed class AudioMixerBusDetailView : IDisposable
         combo.DropdownItemTemplate = item =>
         {
             var button = combo.CreateDefaultDropdownButton();
-            button.SetContent(AudioMixerPanel.EscapeMarkup(item));
+            button.SetContent(FTTokenizer.EscapeMarkdown(item));
             return button;
         };
-        combo.SelectedItemTemplate = item => new MGTextBlock(_window, AudioMixerPanel.EscapeMarkup(item))
+        combo.SelectedItemTemplate = item => new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(item))
         {
             Padding = new Thickness(4, 1, 4, 1),
             VerticalAlignment = VerticalAlignment.Center,

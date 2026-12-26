@@ -16,6 +16,7 @@ using Microsoft.Xna.Framework;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Inspector;
+using MGUI.Core.UI.Text;
 using MonoGame.Extended;
 using HorizontalAlignment = MGUI.Core.UI.HorizontalAlignment;
 using VerticalAlignment = MGUI.Core.UI.VerticalAlignment;
@@ -1079,7 +1080,7 @@ internal sealed class CutsceneDetailsPanel
 
     private void AddTitle(string text)
     {
-        _header!.TryAddChild(new MGTextBlock(_window, "[b]" + Escape(text) + "[/b]")
+        _header!.TryAddChild(new MGTextBlock(_window, "[b]" + FTTokenizer.EscapeMarkdown(text) + "[/b]")
         {
             FontSize = 16,
             WrapText = true,
@@ -1124,8 +1125,6 @@ internal sealed class CutsceneDetailsPanel
             Opacity = isProblem ? 1f : EditorThemePalette.SecondaryTextOpacity,
         });
     }
-
-    private static string Escape(string value) => value.Replace("[", "[[").Replace("]", "]]");
 
     /// <summary>
     /// The label of a property: its key with spaces and a capital, such as "Duration (s)". A trailing "_seconds" becomes

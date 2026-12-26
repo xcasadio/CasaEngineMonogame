@@ -25,6 +25,7 @@ using MGUI.Core.UI.Brushes.BorderBrushes;
 using MGUI.Core.UI.Brushes.FillBrushes;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Inspector;
+using MGUI.Core.UI.Text;
 using MGUI.Shared.Helpers;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -219,7 +220,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
             WrapText = true,
         };
 
-        _statusText = new MGTextBlock(_window, EscapeMarkup(_statusMessage))
+        _statusText = new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(_statusMessage))
         {
             Margin = new Thickness(4, 0, 4, 0),
             Opacity = EditorThemePalette.SecondaryTextOpacity,
@@ -1006,14 +1007,14 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
             string title = _animationClipAsset?.Name;
             _titleText.Text = string.IsNullOrWhiteSpace(title)
                 ? "[b]Animation Clip Preview[/b]"
-                : $"[b]Animation Clip Preview[/b]  [opacity=0.7]{EscapeMarkup(title)}[/opacity]";
+                : $"[b]Animation Clip Preview[/b]  [opacity=0.7]{FTTokenizer.EscapeMarkdown(title)}[/opacity]";
         }
 
         if (_sourceText != null)
         {
             string meshLabel = _resolvedPreviewMeshAssetInfo?.Name ?? "<no compatible mesh>";
-            string clipSource = string.IsNullOrWhiteSpace(_loadedRelativePath) ? "No asset loaded." : EscapeMarkup(_loadedRelativePath);
-            _sourceText.Text = $"{clipSource}\nPreview mesh: {EscapeMarkup(meshLabel)}";
+            string clipSource = string.IsNullOrWhiteSpace(_loadedRelativePath) ? "No asset loaded." : FTTokenizer.EscapeMarkdown(_loadedRelativePath);
+            _sourceText.Text = $"{clipSource}\nPreview mesh: {FTTokenizer.EscapeMarkdown(meshLabel)}";
         }
     }
 
@@ -1048,7 +1049,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
 
         string lastEvent = string.IsNullOrWhiteSpace(_lastEventName) ? "<none>" : _lastEventName;
         string metricsText =
-            $"Duration: {duration:F2}s  Time: {currentTime:F2}s  Root Motion Δ: {_lastRootMotionMagnitude:F3}  Last Event: {EscapeMarkup(lastEvent)}";
+            $"Duration: {duration:F2}s  Time: {currentTime:F2}s  Root Motion Δ: {_lastRootMotionMagnitude:F3}  Last Event: {FTTokenizer.EscapeMarkdown(lastEvent)}";
         _metricsText.SetText(metricsText, MGTextInvalidationMode.ReflowLocal);
     }
 
@@ -1113,7 +1114,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         _statusMessage = message;
         if (_statusText != null)
         {
-            _statusText.Text = EscapeMarkup(message);
+            _statusText.Text = FTTokenizer.EscapeMarkdown(message);
         }
     }
 
@@ -1138,7 +1139,4 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
             return false;
         }
     }
-
-    private static string EscapeMarkup(string value)
-        => value.Replace("[", "\\[").Replace("]", "\\]");
 }

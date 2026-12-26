@@ -33,6 +33,7 @@ using MGUI.Core.UI.Brushes.FillBrushes;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Responsive;
 using MGUI.Core.UI.DragDrop;
+using MGUI.Core.UI.Text;
 using MGUI.Shared.Helpers;
 using MGUI.Shared.Input.Mouse;
 using Microsoft.Xna.Framework;
@@ -3224,7 +3225,7 @@ public class WorldViewportPanel : IDisposable
         if (!string.Equals(_cameraPreviewName, name, StringComparison.Ordinal))
         {
             _cameraPreviewName = name;
-            _cameraPreviewLabel.Text = name;
+            _cameraPreviewLabel.Text = FTTokenizer.EscapeMarkdown(name);
         }
 
         if (_cameraPreviewBox.Visibility != Visibility.Visible)

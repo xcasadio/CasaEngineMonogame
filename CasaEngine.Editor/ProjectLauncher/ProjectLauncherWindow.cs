@@ -8,6 +8,7 @@ using CasaEngine.Editor.Runtime;
 using CasaEngine.EditorServices;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Text;
 using Newtonsoft.Json;
 using Thickness = MonoGame.Extended.Thickness;
 using Orientation = MGUI.Core.UI.Orientation;
@@ -86,7 +87,7 @@ public class ProjectLauncherWindow
 
         _recentList = new MGListBox<string>(_launcherWindow);
         _recentList.SetItemsSource(_recentProjects);
-        _recentList.ItemTemplate = path => new MGTextBlock(_launcherWindow, Path.GetFileName(path) + "\n[i]" + path + "[/i]")
+        _recentList.ItemTemplate = path => new MGTextBlock(_launcherWindow, FTTokenizer.EscapeMarkdown(Path.GetFileName(path)) + "\n[i]" + FTTokenizer.EscapeMarkdown(path) + "[/i]")
         {
             VerticalAlignment = VerticalAlignment.Center
         };
