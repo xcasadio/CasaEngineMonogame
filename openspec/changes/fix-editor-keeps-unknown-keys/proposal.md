@@ -63,7 +63,7 @@ Aucune.
 - **Editor** : `scripting-and-coroutines-editor.md` (enregistrement, classe changée), `world-and-entities-editor.md` (section Saving).
 - **Architecture** : `scripting-and-coroutines.md` (lignes « State » et « Script state »).
 - **Tutorials** : aucun.
-- **ADR** : ADR-0542, `Proposed`.
+- **ADR** : ADR-0543, `Accepted` by the author.
 - **Screenshots** : aucune.
 - **Examples** : aucun.
 - **Documentation validation** : `python Tools/check_docs.py --strict` à chaque tâche.

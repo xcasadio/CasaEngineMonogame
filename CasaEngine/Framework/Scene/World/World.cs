@@ -187,7 +187,7 @@ public sealed class World : ObjectBase
     internal JObject GameplayProxyState => _gameplayProxyState;
     private JObject _gameplayProxyState;
 
-    /// <summary>The script class that saved <see cref="GameplayProxyState"/>. No other class is given that state (ADR-0542).</summary>
+    /// <summary>The script class that saved <see cref="GameplayProxyState"/>. No other class is given that state (ADR-0543).</summary>
     internal string GameplayProxyStateClassName { get; private set; }
     public Guid PlayerStartupSettingsAssetId { get; set; } = Guid.Empty;
     public PlayerStartupSettings PlayerStartupSettings { get; private set; } = new();
@@ -897,7 +897,7 @@ public sealed class World : ObjectBase
         if (GameplayProxy != null && _gameplayProxyState != null
             && string.Equals(GameplayProxyStateClassName, GameplayProxyClassName, StringComparison.Ordinal))
         {
-            // A copy: the next save uses the loaded state as it is (ADR-0542).
+            // A copy: the next save uses the loaded state as it is (ADR-0543).
             GameplayProxy.Load((JObject)_gameplayProxyState.DeepClone());
         }
     }

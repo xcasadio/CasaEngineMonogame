@@ -1,6 +1,6 @@
-# ADR-0542: A script keeps the saved state it does not write
+# ADR-0543: A script keeps the saved state it does not write
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-26
 - **Source**: this chantier: the OpenSpec change [`fix-editor-keeps-unknown-keys`](../../openspec/changes/fix-editor-keeps-unknown-keys/design.md), decisions 1 to 5; the author's choice of the short version, 2026-12-26.
 

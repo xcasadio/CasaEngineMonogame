@@ -95,7 +95,7 @@ public class LoggedOnceScript : SavedStateScript
 {
 }
 
-/// <summary>What the editor saves of a script whose <c>Save</c> does not write all it was given (ADR-0542).</summary>
+/// <summary>What the editor saves of a script whose <c>Save</c> does not write all it was given (ADR-0543).</summary>
 public class ScriptStateKeptOnSaveTests
 {
     private const string State = "{'id':'33333333-3333-3333-3333-333333333333','name':'s','speed':7,'nested':{'a':1}}";
