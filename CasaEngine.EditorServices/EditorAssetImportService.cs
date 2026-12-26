@@ -1561,7 +1561,7 @@ public static partial class EditorAssetImportService
     {
         try
         {
-            var imageId = JObject.Parse(File.ReadAllText(wrapperPath))["texture_asset_id"]?.Value<string>();
+            var imageId = JObject.Parse(File.ReadAllText(wrapperPath))["texture_asset_id"]?.ToString();
             var image = Guid.TryParse(imageId, out Guid id) ? AssetCatalog.Get(id) : null;
             return image != null && IsSameFullPath(Path.Combine(EngineEnvironment.ProjectPath, image.FileName), imagePath);
         }

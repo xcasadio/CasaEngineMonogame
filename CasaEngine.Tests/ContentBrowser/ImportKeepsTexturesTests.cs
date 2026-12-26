@@ -158,6 +158,17 @@ public sealed class ImportKeepsTexturesTests : IDisposable
     }
 
     [Fact]
+    public void ANeighbourTextureWhoseImageIdIsNotAText_DoesNotStopTheImport()
+    {
+        var other = Add("stone.texture");
+        File.WriteAllText(Full("stone.texture"), $"{{ \"id\": \"{other.Id}\", \"texture_asset_id\": {{ \"by\": \"hand\" }} }}");
+
+        Assert.True(_service.TryImportOperation(new[] { WriteMap(false) }, _project, out _), string.Join("|", _errors));
+
+        Assert.True(File.Exists(Full("wood.texture")));
+    }
+
+    [Fact]
     public void OfTwoTexturesOfAnImage_NeitherIsRewritten()
     {
         var (_, own) = Arrange(Existing.TextureNotCataloged);
