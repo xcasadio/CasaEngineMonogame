@@ -296,30 +296,14 @@ internal static class EditorWorldOperations
     public static bool SetMaterialOverride(EditorHistoryContext context, StaticModelComponent component, StaticModelMaterialSlot slot, Guid materialAssetId)
     {
         ArgumentNullException.ThrowIfNull(component);
-        Guid previous = component.GetMaterialOverrideAssetId(slot);
-        if (previous == materialAssetId)
+        if (!EditorMaterialOverrideChange.Changes(component, slot, materialAssetId))
         {
             return false;
         }
 
-        Execute(
-            context,
-            "Edit Static Model Material",
-            () => ApplyMaterialOverride(component, slot, materialAssetId),
-            () => ApplyMaterialOverride(component, slot, previous));
+        var (apply, restore) = EditorMaterialOverrideChange.Of(component, slot, materialAssetId);
+        Execute(context, "Edit Static Model Material", apply, restore);
         return true;
-    }
-
-    private static void ApplyMaterialOverride(StaticModelComponent component, StaticModelMaterialSlot slot, Guid materialAssetId)
-    {
-        if (materialAssetId == Guid.Empty)
-        {
-            component.ClearMaterialOverride(slot);
-        }
-        else
-        {
-            component.SetMaterialOverride(slot, materialAssetId);
-        }
     }
 
     /// <summary>

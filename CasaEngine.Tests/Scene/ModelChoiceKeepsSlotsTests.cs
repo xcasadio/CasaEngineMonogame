@@ -16,7 +16,7 @@ public class ModelChoiceKeepsSlotsTests
     internal static readonly Guid TwoId = Guid.Parse("a1111111-1111-1111-1111-111111111111");
     internal static readonly Guid ShiftedId = Guid.Parse("a2222222-2222-2222-2222-222222222222");
     private static readonly Guid FewerId = Guid.Parse("a3333333-3333-3333-3333-333333333333");
-    private static readonly Guid MoreId = Guid.Parse("a4444444-4444-4444-4444-444444444444");
+    internal static readonly Guid MoreId = Guid.Parse("a4444444-4444-4444-4444-444444444444");
     private static readonly Guid BrokenId = Guid.Parse("a5555555-5555-5555-5555-555555555555");
     internal static readonly Guid MaterialA = Guid.Parse("b1111111-1111-1111-1111-111111111111");
     internal static readonly Guid MaterialB = Guid.Parse("b2222222-2222-2222-2222-222222222222");
@@ -35,15 +35,7 @@ public class ModelChoiceKeepsSlotsTests
         public object LoadAsset(string fileName, AssetContentManager assetContentManager)
         {
             var id = Guid.Parse(Path.GetFileNameWithoutExtension(fileName));
-            var model = new StaticModel { RootNode = new StaticModelNode { Name = "root" } };
-            var names = Slots[id];
-            for (int index = 0; index < names.Length; index++)
-            {
-                model.Meshes.Add(new StaticModelMesh { Name = names[index], SlotName = names[index], MaterialSlotIndex = index });
-            }
-
-            // Buffers need a GraphicsDevice, and the parts of this model draw nothing.
-            typeof(StaticModel).GetField("_isInitialized", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(model, true);
+            var model = NewModel(Slots[id]);
             if (id == BrokenId)
             {
                 model.RootNode.Children.Add(null);
@@ -53,6 +45,26 @@ public class ModelChoiceKeepsSlotsTests
         }
 
         public bool IsFileSupported(string fileName) => true;
+    }
+
+    private static StaticModel NewModel(params string[] names)
+    {
+        var model = new StaticModel { RootNode = new StaticModelNode { Name = "root" } };
+        for (int index = 0; index < names.Length; index++)
+        {
+            model.Meshes.Add(new StaticModelMesh { Name = names[index], SlotName = names[index], MaterialSlotIndex = index });
+        }
+
+        // Buffers need a GraphicsDevice, and the parts of this model draw nothing.
+        typeof(StaticModel).GetField("_isInitialized", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(model, true);
+        return model;
+    }
+
+    // What a reimport does to a component: the same asset, a model with other slots.
+    private static void Reimport(StaticModelComponent component, params string[] names)
+    {
+        component.StaticModel = NewModel(names);
+        component.InitializeWithWorld(component.Owner.World);
     }
 
     private static StaticModelComponent Enter(Guid modelId, params (string Name, int Index, Guid Material)[] overrides)
@@ -147,6 +159,51 @@ public class ModelChoiceKeepsSlotsTests
         var reopened = Enter(Guid.Parse(other), ("Wall", 0, MaterialA), ("Roof", 1, MaterialB));
 
         Assert.Equal(Shown(reopened), Shown(component));
+    }
+
+    [Fact]
+    public void RestoringTheOverrides_AfterAnEditThatFollowedAChoice_ShowsAndSavesWhatWasThere()
+    {
+        var component = TwoSlots();
+        component.StaticModelAssetId = ShiftedId;
+        var saved = Saved(component);
+        var shown = Shown(component);
+        var previous = component.MaterialOverrides.Select(materialOverride => materialOverride.Clone()).ToArray();
+        component.SetMaterialOverride(component.GetMaterialSlots()[0], MaterialB);
+
+        component.RestoreMaterialOverrides(previous);
+
+        Assert.Equal(saved, Saved(component));
+        Assert.Equal(shown, Shown(component));
+    }
+
+    [Fact]
+    public void AfterAnUndoWithNoModelChosen_TheKeptSlotNamesStillFollowReimports()
+    {
+        var component = TwoSlots();
+        var previous = component.MaterialOverrides.Select(materialOverride => materialOverride.Clone()).ToArray();
+        component.SetMaterialOverride(component.GetMaterialSlots()[0], MaterialB);
+        component.RestoreMaterialOverrides(previous);
+
+        Reimport(component, "Door", "Roof");
+        Reimport(component, "Roof", "Door");
+
+        Assert.Equal([MaterialB, MaterialA], Shown(component));
+        Assert.Equal(
+            [("Door", 1, MaterialA), ("Roof", 0, MaterialB)],
+            component.MaterialOverrides.Select(o => (o.SlotName, o.SlotIndex, o.MaterialAssetId)).ToArray());
+    }
+
+    [Fact]
+    public void RestoringItsOwnList_KeepsIt()
+    {
+        var component = TwoSlots();
+        var saved = Saved(component);
+
+        component.RestoreMaterialOverrides(component.MaterialOverrides);
+
+        Assert.Equal(saved, Saved(component));
+        Assert.Equal([MaterialA, MaterialB], Shown(component));
     }
 
     [Fact]

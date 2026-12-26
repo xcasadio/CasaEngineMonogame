@@ -65,7 +65,7 @@ Aucune.
 ## Impact
 
 - **Éditeur seulement** : `Controls/` (dialogues, `AssetSelector`, `EntityDetailsPanel`, `EntitiesPanel`, `WorldViewportPanel`, `EntityAssetEditorPanel`), `ProjectLauncher/`, `Runtime/`. Q1 ajoute un service dans `CasaEngine.EditorServices`.
-- Runtime : une méthode privée de `StaticModelSubMeshComponent` devient `internal`, sans effet en jeu. MGUI, les formats de fichiers et les commandes distantes ne changent pas. Aucune dépendance.
+- Runtime : aucun changement. MGUI, les formats de fichiers et les commandes distantes ne changent pas. Aucune dépendance.
 
 ## Documentation Impact
 

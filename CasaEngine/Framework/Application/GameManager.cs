@@ -998,6 +998,7 @@ public class GameManager
 #endif
         SetCurrentWorld(world);
         useWorldVirtualResolution(world);
+        _game?.RefreshMaterialsReloadedWhileAsleep(world);
 
         // Before the views: a bootstrapper that looks for an active camera must find the cameras of the world active.
         world.Wake();
@@ -1038,6 +1039,7 @@ public class GameManager
         _isNewWorld = false;
         _worldToResume = null;
         SetCurrentWorld(world);
+        _game?.RefreshMaterialsReloadedWhileAsleep(world);
         OnWorldChange();
     }
 

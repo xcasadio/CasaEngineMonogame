@@ -191,6 +191,23 @@ public class StaticModelComponent : PrimitiveComponent
         return StaticModelMaterialSlots.Create(StaticModel);
     }
 
+    /// <summary>True when <see cref="ClearMaterialOverride"/> would remove something from <paramref name="slot"/>, settings only included.</summary>
+    public bool HasMaterialOverride(StaticModelMaterialSlot slot)
+    {
+        ArgumentNullException.ThrowIfNull(slot);
+
+        var shown = ShownOverrides;
+        for (int i = 0; i < shown.Count; i++)
+        {
+            if (IsMatchingSlot(shown[i], slot))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public Guid GetMaterialOverrideAssetId(StaticModelMaterialSlot slot)
     {
         ArgumentNullException.ThrowIfNull(slot);
@@ -303,6 +320,35 @@ public class StaticModelComponent : PrimitiveComponent
             {
                 MaterialOverrides.RemoveAt(i);
             }
+        }
+
+        RefreshGeneratedMaterialOverrides();
+    }
+
+    /// <summary>
+    /// Puts <see cref="MaterialOverrides"/> back as <paramref name="overrides"/>, settings of each slot included, and draws them.
+    /// The list is copied; what the model shows is matched to it again, so the copy is kept as it is given.
+    /// </summary>
+    public void RestoreMaterialOverrides(IReadOnlyList<MaterialSlotOverride> overrides)
+    {
+        ArgumentNullException.ThrowIfNull(overrides);
+
+        // Copied before the list is emptied: it may be the one given.
+        var restored = new MaterialSlotOverride[overrides.Count];
+        for (int i = 0; i < restored.Length; i++)
+        {
+            restored[i] = overrides[i].Clone();
+        }
+
+        MaterialOverrides.Clear();
+        MaterialOverrides.AddRange(restored);
+
+        _shownOverrides = new List<MaterialSlotOverride>();
+        UpdateOverridesForModel();
+        // Already matched to the model: no copy is kept apart, so that the list follows the next reimports.
+        if (HasSameSlots(MaterialOverrides, _shownOverrides))
+        {
+            _shownOverrides = null;
         }
 
         RefreshGeneratedMaterialOverrides();
@@ -671,6 +717,12 @@ public class StaticModelComponent : PrimitiveComponent
 
         foreach (var child in parent.Children)
         {
+            // A model attached under this one keeps its own choices, and its parts are drawn with them.
+            if (child is StaticModelComponent)
+            {
+                continue;
+            }
+
             if (child is StaticModelSubMeshComponent { IsGeneratedFromModel: true } generatedSubMeshComponent)
             {
                 if (generatedSubMeshComponent.ModelMesh == null)
@@ -815,6 +867,25 @@ public class StaticModelComponent : PrimitiveComponent
 
         _shownOverrides = null;
         NormalizeMaterialOverrides(MaterialOverrides);
+    }
+
+    private static bool HasSameSlots(List<MaterialSlotOverride> first, List<MaterialSlotOverride> second)
+    {
+        if (first.Count != second.Count)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < first.Count; i++)
+        {
+            if (first[i].SlotIndex != second[i].SlotIndex
+                || !string.Equals(first[i].SlotName, second[i].SlotName, StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private void NormalizeMaterialOverrides(List<MaterialSlotOverride> overrides)

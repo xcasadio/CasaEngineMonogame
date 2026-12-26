@@ -4860,6 +4860,14 @@ public partial class GameEditor : Game, IObservableUpdate
     {
         _editorRuntime.ReloadModelAssets(assetIds);
 
+        // The Inspectors first: what they select again is passed on to the selection and to the active entity document.
+        _entityDetailsPanel?.RefreshAfterModelReload();
+        _entityAssetInspectorPanel?.RefreshAfterModelReload();
+        foreach (var entityAssetEditorPanel in _entityAssetEditorPanels.Values)
+        {
+            entityAssetEditorPanel.RestoreSelectionAfterModelReload();
+        }
+
         foreach (var pair in _materialInspectorPanels)
         {
             if (assetIds.Contains(pair.Value.LoadedCatalogId) && !IsMaterialDocumentModified(pair.Key, pair.Value))

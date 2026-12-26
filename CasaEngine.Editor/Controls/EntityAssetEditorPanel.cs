@@ -34,6 +34,7 @@ public sealed class EntityAssetEditorPanel : IDisposable
     private MGElement _viewportContent;
     private Entity _selectedEntity;
     private EntityComponent _selectedComponent;
+    private ComponentSelectionMemo _selectionMemo;
     private Entity _entity;
     private string _loadedRelativePath;
     private Guid _loadedCatalogId;
@@ -189,6 +190,16 @@ public sealed class EntityAssetEditorPanel : IDisposable
         }
 
         SetSelection(component?.Owner ?? SelectedEntity, component);
+    }
+
+    /// <summary>Selects again what was selected when a model read again rebuilt its sub meshes (ADR-0515).</summary>
+    public void RestoreSelectionAfterModelReload()
+    {
+        var resolved = _selectionMemo.Resolve(_selectedComponent);
+        if (!ReferenceEquals(resolved, _selectedComponent))
+        {
+            SetSelectedComponent(resolved);
+        }
     }
 
     public void SetSelectedEntity(Entity entity)
@@ -399,6 +410,7 @@ public sealed class EntityAssetEditorPanel : IDisposable
 
         _selectedEntity = normalizedEntity;
         _selectedComponent = component;
+        _selectionMemo = ComponentSelectionMemo.Capture(component);
         SyncViewportSelection();
 
         if (entityChanged)
