@@ -36,6 +36,17 @@ Le moteur SHALL refuser à la lecture du fichier un `surfaces` qui n'est pas un 
 - **WHEN** un événement porte deux entrées `"surface": "Wood"` et `"surface": "wood"`
 - **THEN** la création du clip échoue avec un message qui nomme le clip, l'événement et `surfaces`
 
+### Requirement: Valeurs facultatives mal typées d'un son d'événement
+
+Le moteur SHALL donner leur valeur par défaut aux clés `volume`, `follow`, `bone` et `group` d'un `sound` quand leur type est faux, avec un avertissement qui nomme l'asset, l'événement et la clé. Une clé absente ou nulle SHALL prendre sa valeur par défaut sans avertissement.
+
+Source : `CasaEngine/Framework/Assets/Animations/AnimationEventAssetJsonSerializer.cs`
+
+#### Scenario: Volume en texte
+
+- **WHEN** un événement porte un `sound` valide dont `volume` vaut `"loud"`
+- **THEN** le clip est chargé, le volume vaut 1 et un avertissement nomme le clip, l'événement et `volume`
+
 ### Requirement: Son d'entrée non chargé
 
 Un `.sound` d'entrée qui ne peut pas être chargé SHALL être journalisé une fois au chargement ; l'entrée ne SHALL alors rien jouer, et le défaut ne SHALL pas être joué à sa place.

@@ -305,7 +305,7 @@ public class Animation2dData : ObjectBase
         {
             if (eventNode is JObject eventObject)
             {
-                AnimationEventAsset animationEvent = AnimationEventAssetJsonSerializer.Load(eventObject);
+                AnimationEventAsset animationEvent = AnimationEventAssetJsonSerializer.Load(eventObject, $"2D animation '{Name}'");
                 if (string.Equals(animationEvent.EventName, Animation2dEventNames.Restart, StringComparison.OrdinalIgnoreCase))
                 {
                     inferredLoopFromLegacyRestartEvent = true;

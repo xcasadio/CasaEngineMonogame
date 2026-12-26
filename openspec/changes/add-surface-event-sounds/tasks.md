@@ -109,6 +109,10 @@ Décidé le 2026-12-24 par le coordinateur (l'auteur absent l'a laissé autonome
 
   Résultat : `AnimationClipPreviewPanel` ajoute sous la ligne de l'événement une propriété enfant par surface (`on <surface>`, puis le nom du `.sound` ou son id), avec les lignes existantes de l'inspecteur ; `DescribeEventSound` ne décrit plus que le son par défaut. Test `Each_Surface_Of_An_Event_Has_Its_Own_Read_Only_Line_Under_The_Event_In_The_Order_Of_The_File` (remplace `The_Sound_Of_An_Event_Lists_Its_Surfaces_After_The_Default_In_The_Order_Of_The_File`), en échec puis vert ; groupe `Editor.Inspector` en Release : 414 sur 414. Limite : la colonne des valeurs montre environ 13 caractères à la largeur par défaut ; un nom plus long, ou un id, y reste coupé, comme la suite du texte de l'événement (os, groupe).
 
+- [x] ✅ 7.2 Lecteur de `sound` : une valeur facultative mal typée prend sa valeur par défaut avec un avertissement (ADR-0500).
+
+  Résultat : `volume`, `follow`, `bone` et `group` passent par `JsonHelper.ReadOptional`, avec un contrôle strict du type ; l'avertissement nomme le clip, le `.model` et son clip, ou l'animation 2D, puis l'événement et la clé. Clé absente ou nulle : valeur par défaut sans avertissement, comme avant (l'écrivain n'écrit pas les valeurs par défaut). Toujours refusés : `sound` qui n'est pas un objet, `sound_asset_id` absent ou invalide, clé inconnue dans une entrée de `surfaces`, entrée sans `surface` ou sans son. `surfaces` qui n'est pas un tableau reste refusé : cas arrêté, question dans « Points ouverts ». Tests dans `AnimationEventSoundDataTests` : 8 cas en échec sur l'ancien lecteur, puis verts. Builds Release des deux solutions et de `CasaEngine.Tests` : 0 erreur. Groupes en Release : `Architecture` 2 sur 2, `Animation` 876 sur 876, `Editor.Inspector` 414 sur 414, `Assets` 193 sur 193.
+
 ## Points ouverts
 
 Les sept points ci-dessous ont reçu leur réponse le 2026-12-24 : tâches 5.1 à 5.6 (point « Sample » → 5.1 ; constat 1 → 5.2 ; constat 2 → 5.3 ; constat 3 → 5.4 ; constats 4 et 5 → 5.5 ; constat 6 → 5.6).
@@ -121,6 +125,6 @@ Les sept points ci-dessous ont reçu leur réponse le 2026-12-24 : tâches 5.1 �
 - Constat 6 : ADR-0536 dit « no other key » pour une entrée ; le lecteur ignore les clés inconnues. Valider dans le lecteur ou préciser l'ADR (un ADR numéroté est en lecture seule) ?
 - Sample : d'après le code, `Hero` ne marche pas sur l'herbe ; les pas sur l'herbe ne sont joués que pendant son arrêt près d'`Enemy`. Changer les données pour qu'il marche sur l'herbe ?
 
-Point sans réponse (2026-12-26) :
+Point du 2026-12-26 sur ADR-0500, répondu le même jour par l'auteur : tâche 7.2. Un cas reste à trancher :
 
-- ADR-0500 remplace par son défaut, avec un avertissement, une valeur facultative mal typée ; le lecteur refuse un `surfaces` qui n'est pas un tableau, comme il refuse déjà un `sound`, un `volume` ou un `follow` mal typé. ADR-0500 ne dit rien d'une clé inconnue, qu'ADR-0536 interdit et que le lecteur refuse. Garder ces refus, ou convertir tout le lecteur de `sound` à ADR-0500 ?
+- `surfaces` qui n'est pas un tableau. L'auteur a demandé la valeur par défaut (liste vide) avec un avertissement, par les fonctions existantes du moteur. Or la fonction existante pour une liste, `JsonHelper.ReadOptionalList`, refuse une autre forme : la lire comme vide perdrait son contenu à l'enregistrement suivant. ADR-0500 ne parle pas des listes. Le refus actuel est gardé en attendant. Liste vide avec avertissement, ou refus comme les autres listes du moteur ?

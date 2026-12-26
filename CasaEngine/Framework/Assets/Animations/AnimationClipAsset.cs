@@ -262,7 +262,7 @@ public static class AnimationClipAssetJsonSerializer
     {
         try
         {
-            return AnimationEventAssetJsonSerializer.Load(node);
+            return AnimationEventAssetJsonSerializer.Load(node, $"animation clip '{clipName}'");
         }
         catch (FormatException exception)
         {

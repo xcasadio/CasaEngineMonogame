@@ -76,6 +76,7 @@ Alternative écartée : un filtre moteur « bit de drapeau → tag » au chargem
 
 - Erreur de format (lecture du fichier) : `surfaces` qui n'est pas un tableau, entrée qui n'est pas un objet, `surface` ou `sound_asset_id` du mauvais type ou illisible.
 - Erreur du clip (création, message qui nomme le clip, l'événement et la clé, comme ADR-0444 D4) : `surface` vide ou blanc, `sound_asset_id` vide, deux entrées de même `surface` comparée sans casse.
+- Valeur facultative du `sound` mal typée (`volume`, `follow`, `bone`, `group`) : valeur par défaut et avertissement qui nomme l'asset, l'événement et la clé (ADR-0500, décision de l'auteur du 2026-12-26).
 - Un `.sound` d'entrée introuvable : journalisé une fois au chargement, comme le défaut (ADR-0444 D5) ; l'entrée joue alors **rien**, elle ne retombe pas sur le défaut (Q6).
 
 ### D4. Lecture de la surface au moment du son, sans rayon
