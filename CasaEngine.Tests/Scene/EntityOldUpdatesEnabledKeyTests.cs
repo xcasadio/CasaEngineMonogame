@@ -21,9 +21,9 @@ public sealed class EntityOldUpdatesEnabledKeyTests
     };
 
     [Theory]
-    [InlineData(true, TickPolicy.EveryFrame)]
-    [InlineData(false, TickPolicy.Never)]
-    public void TheOldKey_IsApplied_AndWarnsOnce(bool value, TickPolicy expected)
+    [InlineData(true, TickPolicy.EveryFrame, "(true)", "Tick Policy to EveryFrame")]
+    [InlineData(false, TickPolicy.Never, "(false)", "Tick Policy to Never")]
+    public void TheOldKey_IsApplied_AndTheWarningSaysHowToKeepIt(bool value, TickPolicy expected, string oldValue, string setting)
     {
         var node = Node();
         node["updates_enabled"] = value;
@@ -34,7 +34,9 @@ public sealed class EntityOldUpdatesEnabledKeyTests
         Assert.Equal(expected, EntityPolicyResolver.ResolveConfiguredPolicySet(entity).TickPolicy);
         string warning = Assert.Single(_warnings.Containing(_name), message => message.Contains("updates_enabled"));
 
-        Assert.Contains("'tick_policy'", warning);
+        Assert.Contains(oldValue, warning);
+        Assert.Contains("Policy Source to Explicit", warning);
+        Assert.Contains(setting, warning);
     }
 
     [Fact]
