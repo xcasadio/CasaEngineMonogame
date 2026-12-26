@@ -98,36 +98,6 @@ public sealed class RuntimeWriteRuleTests
         [
             "save CasaEngine.Framework.Dialogue.Serialization.DialogueAssetJsonSerializer.Save(DialogueAsset, JObject)",
         ],
-        ["4.2"] =
-        [
-            "save CasaEngine.Framework.Materials.Serialization.MaterialAssetJsonSerializer.Save(MaterialAsset, JObject)",
-            "save CasaEngine.Framework.Materials.Serialization.MaterialInstanceDataJsonSerializer.Save(MaterialInstanceData, JObject)",
-            "save CasaEngine.Framework.Materials.Serialization.MaterialSlotOverrideJsonSerializer.Save(MaterialSlotOverride, JObject)",
-            "save CasaEngine.Framework.Materials.Serialization.MaterialValueJsonSerializer.Save(MaterialPropertyType, MaterialValue)",
-            "save CasaEngine.Framework.Materials.Serialization.MaterialValueJsonSerializer.SaveColor(Color)",
-            "save CasaEngine.Framework.Materials.Serialization.MaterialValueJsonSerializer.SaveTyped(MaterialValue)",
-            "save CasaEngine.Framework.Materials.Serialization.MaterialValueJsonSerializer.SaveVector2(Vector2)",
-            "save CasaEngine.Framework.Materials.Serialization.MaterialValueJsonSerializer.SaveVector3(Vector3)",
-            "save CasaEngine.Framework.Materials.Serialization.MaterialValueJsonSerializer.SaveVector4(Vector4)",
-        ],
-        ["4.3"] =
-        [
-            "save CasaEngine.Framework.Assets.Animations.AnimationAuthoringJsonSerialization.SaveBoneTransform(BoneTransform)",
-            "save CasaEngine.Framework.Assets.Animations.AnimationAuthoringJsonSerialization.SaveMatrix(Matrix)",
-            "save CasaEngine.Framework.Assets.Animations.AnimationAuthoringJsonSerialization.SaveQuaternion(Quaternion)",
-            "save CasaEngine.Framework.Assets.Animations.AnimationAuthoringJsonSerialization.SaveVector3(Vector3)",
-            "save CasaEngine.Framework.Assets.Animations.AnimationClipAssetJsonSerializer.Save(AnimationClipAsset, JObject)",
-            "save CasaEngine.Framework.Assets.Animations.AnimationClipAssetJsonSerializer.SaveEvent(AnimationEventAsset)",
-            "save CasaEngine.Framework.Assets.Animations.AnimationClipAssetJsonSerializer.SaveInterpolation(JObject, String, AnimationInterpolationMode)",
-            "save CasaEngine.Framework.Assets.Animations.AnimationClipAssetJsonSerializer.SaveJointTrack(AnimationJointTrackAsset)",
-            "save CasaEngine.Framework.Assets.Animations.AnimationClipAssetJsonSerializer.SaveQuaternionKeyframes(IReadOnlyList<QuaternionAnimationKeyframeAsset>)",
-            "save CasaEngine.Framework.Assets.Animations.AnimationClipAssetJsonSerializer.SaveVector3Keyframes(IReadOnlyList<Vector3AnimationKeyframeAsset>)",
-            "save CasaEngine.Framework.Assets.Animations.AnimationEventAssetJsonSerializer.Save(AnimationEventAsset)",
-            "save CasaEngine.Framework.Assets.Animations.AnimationEventAssetJsonSerializer.SaveSound(AnimationEventSoundAsset)",
-            "save CasaEngine.Framework.Assets.Animations.SkeletonAssetJsonSerializer.Save(SkeletonAsset, JObject)",
-            "save CasaEngine.Framework.Assets.Animations.SkeletonAssetJsonSerializer.SaveJoint(SkeletonJointAsset)",
-            "save CasaEngine.Framework.Assets.Animations.SkinnedMeshAssetJsonSerializer.Save(SkinnedMeshAsset, JObject)",
-        ],
         ["4.4"] =
         [
             "save CasaEngine.Framework.Rendering.Environment.ColorPipelineSettings.Save(JObject)",
@@ -150,15 +120,6 @@ public sealed class RuntimeWriteRuleTests
             "save CasaEngine.Framework.Assets.Animations.RetargetProfileAssetJsonSerializer.SaveMapping(RetargetJointMappingAsset)",
             "save CasaEngine.Framework.Rendering.Environment.EnvironmentAssetJsonSerializer.Save(EnvironmentAsset, JObject)",
             "save CasaEngine.Framework.Rendering.Environment.EnvironmentAssetJsonSerializer.SaveVector3(Vector3)",
-        ],
-        ["4.6"] =
-        [
-            "save CasaEngine.Framework.Rendering.Models.StaticMorphJsonSerializer.SaveClips(StaticModel, JObject)",
-            "save CasaEngine.Framework.Rendering.Models.StaticMorphJsonSerializer.SaveMesh(StaticModelMesh, JObject)",
-            "save CasaEngine.Framework.Rendering.Models.StaticMorphJsonSerializer.SaveNode(StaticModelNode, JObject)",
-            "save CasaEngine.Framework.Rendering.Models.StaticMorphJsonSerializer.SaveWeights(StaticMorphWeights)",
-            "save CasaEngine.Framework.Scene.Entities.Components.SkinnedMeshTextureFlipbookJsonSerializer.Save(SkinnedMeshComponent, JObject)",
-            "save CasaEngine.Framework.Scene.Entities.Components.SkinnedMeshTextureFlipbookJsonSerializer.Write(SkinnedMeshTextureFlipbook)",
         ],
         ["5.1"] =
         [
@@ -185,38 +146,6 @@ public sealed class RuntimeWriteRuleTests
             "save CasaEngine.Framework.Particles.Serialization.ParticleEffectAssetJsonSerializer.SaveVector3(Vector3)",
             "save CasaEngine.Framework.Particles.Serialization.ParticleEffectAssetJsonSerializer.SaveVector3Range(Vector3Range)",
             "save CasaEngine.Framework.Particles.Serialization.ParticleEffectAssetJsonSerializer.WriteVersion(JObject, Int32)",
-        ],
-        ["5.3"] =
-        [
-            "save CasaEngine.Framework.Effects.Serialization.VisualEffectAssetJsonSerializer.Save(VisualEffectAsset, JObject)",
-            "save CasaEngine.Framework.Effects.Serialization.VisualEffectAssetJsonSerializer.SaveAnchor(EffectAnchorData)",
-            "save CasaEngine.Framework.Effects.Serialization.VisualEffectAssetJsonSerializer.SaveBoneWalk(VisualEffectBoneWalk)",
-            "save CasaEngine.Framework.Effects.Serialization.VisualEffectAssetJsonSerializer.SaveCameraAnchor(EffectCameraAnchorData)",
-            "save CasaEngine.Framework.Effects.Serialization.VisualEffectAssetJsonSerializer.SaveColor(Vector4)",
-            "save CasaEngine.Framework.Effects.Serialization.VisualEffectAssetJsonSerializer.SaveElement(VisualEffectElement)",
-            "save CasaEngine.Framework.Effects.Serialization.VisualEffectAssetJsonSerializer.SaveEndAnchorAndPath(JObject, IVisualEffectPathElement)",
-            "save CasaEngine.Framework.Effects.Serialization.VisualEffectAssetJsonSerializer.SaveKeyValue(VisualEffectProperty, EffectTrackKind, Vector4)",
-            "save CasaEngine.Framework.Effects.Serialization.VisualEffectAssetJsonSerializer.SaveMeshFlipbook(VisualEffectMeshFlipbook)",
-            "save CasaEngine.Framework.Effects.Serialization.VisualEffectAssetJsonSerializer.SaveMeshMorph(VisualEffectMeshMorph)",
-            "save CasaEngine.Framework.Effects.Serialization.VisualEffectAssetJsonSerializer.SavePath(EffectPathData)",
-            "save CasaEngine.Framework.Effects.Serialization.VisualEffectAssetJsonSerializer.SaveTrack(VisualEffectProperty, EffectTrack)",
-            "save CasaEngine.Framework.Effects.Serialization.VisualEffectAssetJsonSerializer.SaveTrail(VisualEffectTrailElement, JObject)",
-            "save CasaEngine.Framework.Effects.Serialization.VisualEffectAssetJsonSerializer.SaveUnlessZero(JObject, String, Single)",
-            "save CasaEngine.Framework.Effects.Serialization.VisualEffectAssetJsonSerializer.SaveVector3(Vector3)",
-        ],
-        ["5.4"] =
-        [
-            "save CasaEngine.Framework.Cutscenes.Serialization.CutsceneAssetJsonSerializer.Save(CutsceneAsset, JObject)",
-            "save CasaEngine.Framework.Cutscenes.Serialization.CutsceneAssetJsonSerializer.SaveAction(CutsceneActionData)",
-            "save CasaEngine.Framework.Cutscenes.Serialization.CutsceneAssetJsonSerializer.SaveActions(List<CutsceneActionData>)",
-            "save CasaEngine.Framework.Cutscenes.Serialization.CutsceneAssetJsonSerializer.SaveAnimateTransform(AnimateTransformCutsceneActionData, JObject)",
-            "save CasaEngine.Framework.Cutscenes.Serialization.CutsceneAssetJsonSerializer.SaveCameraShake(CameraShakeCutsceneActionData, JObject)",
-            "save CasaEngine.Framework.Cutscenes.Serialization.CutsceneAssetJsonSerializer.SaveCameraShotOrbit(CameraShotOrbitData)",
-            "save CasaEngine.Framework.Cutscenes.Serialization.CutsceneAssetJsonSerializer.SaveCameraShotPoint(CameraShotPointData)",
-            "save CasaEngine.Framework.Cutscenes.Serialization.CutsceneAssetJsonSerializer.SaveColor(Color)",
-            "save CasaEngine.Framework.Cutscenes.Serialization.CutsceneAssetJsonSerializer.SaveFadeScreen(FadeScreenCutsceneActionData, JObject)",
-            "save CasaEngine.Framework.Cutscenes.Serialization.CutsceneAssetJsonSerializer.SaveFollowPath(FollowPathCutsceneActionData, JObject)",
-            "save CasaEngine.Framework.Cutscenes.Serialization.CutsceneAssetJsonSerializer.SaveVector3(Vector3)",
         ],
     };
 

@@ -25,6 +25,9 @@ Règles communes :
 - [x] ✅ 2.2 Retirer l'écriture des anciens matériaux `LitDiffuseMaterial` et `UnlitTextureMaterial` (S). Leur chargement reste. Test : un ancien fichier se charge toujours ; `SaveAsset` refuse ces types avec un message clair. Commit : `refactor(materials): stop writing the old material documents`
 - [x] ✅ 2.3 Retirer `StaticSpriteComponent.SpriteEffect` (S, après la fusion de `fix/component-settings-leftovers`). Test : l'inspecteur ne montre plus ce réglage ; retirer sa ligne de `NotSaved` dans `ComponentSettingsRoundTripTests`, qui échoue sinon. Docs : `docs/engine/sprites.md`, `docs/architecture/sprites.md`. Commit : `refactor(sprites): remove a setting that did nothing`
 
+- [x] ✅ 2.4 Retirer aussi la lecture des anciens matériaux (S, après 4.2 ; réponse de l'auteur du 2026-12-26). Test : un ancien fichier est refusé par un message qui le nomme, dans le jeu et dans l'éditeur. Commit : `refactor(materials): stop reading the old material documents`
+  - Fait (2026-12-26) : les deux `Load`, `MaterialBase.Load` et son interface `ISerializable`, qui ne servaient qu'à eux, sont retirés ; les classes restent. Les tests de lecture de l'ancien format sont retirés ; la règle du carrelage de détail invalide est testée sur la propriété.
+
 ## 3. Fichier de projet
 
 - [x] ✅ 3.1 Déplacer `ProjectSettingsHelper.Save` dans `EditorServices` (M, après 1.2). 58 appels de tests dans 17 fichiers. Les clés `Debug*` et `VSyncEnabled`, aujourd'hui sous `#if !FINAL`, restent écrites. Test : texte de référence d'un projet qui remplit tous les réglages, et d'un projet par défaut. Docs : `docs/architecture/application-and-game-loop.md`, `docs/engine/application-and-game-loop.md`. Commit : `refactor(project): write the project file from the editor services`
@@ -35,18 +38,24 @@ Règles communes :
 Déplacements, chacun après 1.2.
 
 - [ ] ⏳ 4.1 Dialogues (S). Tests `Dialogue`. Commit : `refactor(dialogue): write dialogues from the editor services`
-- [ ] ⏳ 4.2 Matériaux : asset, valeurs, instance, remplacement par partie (M, après la fusion de `fix/component-settings-leftovers`). Appelants : sérialiseurs de l'éditeur, `MaterialAssetInspectorPanel`, `EditorRemoteMaterialCommands`. Tests `Rendering` et `EditorServices`. Commit : `refactor(materials): write materials from the editor services`
-- [ ] ⏳ 4.3 Animation : clips, squelettes, modèles animés, événements et fonctions communes (M). Le réimport les écrit par `EditorAssetJsonSerializer` : ses tests restent verts sans changement. Tests ciblés en plus : `RiggedModelReimportTests`. Tests `Animation` et `Assets`. Commit : `refactor(animation): write animation assets from the editor services`
+- [x] ✅ 4.2 Matériaux : asset, valeurs, instance, remplacement par partie (M, après la fusion de `fix/component-settings-leftovers`). Appelants : sérialiseurs de l'éditeur, `MaterialAssetInspectorPanel`, `EditorRemoteMaterialCommands`. Tests `Rendering` et `EditorServices`. Commit : `refactor(materials): write materials from the editor services`
+  - Fait (2026-12-26) : texte de référence (`MaterialJsonWriterTests`, trois fichiers de `EditorServices/Fixtures`) vert avant et après. Les quatre écritures sont dans `CasaEngine.EditorServices/Materials/`. Les neuf lignes de la liste des écarts sont retirées.
+- [x] ✅ 4.3 Animation : clips, squelettes, modèles animés, événements et fonctions communes (M). Le réimport les écrit par `EditorAssetJsonSerializer` : ses tests restent verts sans changement. Tests ciblés en plus : `RiggedModelReimportTests`. Tests `Animation` et `Assets`. Commit : `refactor(animation): write animation assets from the editor services`
+  - Fait (2026-12-26) : texte de référence (`AnimationJsonWriterTests`) vert avant et après. Les écritures sont dans `CasaEngine.EditorServices/Animations/` ; les clés partagées restent dans le moteur, en `internal`. Les quinze lignes de la liste des écarts sont retirées.
 - [ ] ⏳ 4.4 Environnement du monde : brouillard, profondeur, couleurs, ombres, ciel, atmosphère (M). Les `Save` d'instance deviennent des fonctions de l'éditeur. Test : texte de référence d'un monde complet. Commit : `refactor(environment): write the world environment from the editor services`
 - [ ] ⏳ 4.5 `EnvironmentAsset` et profils de retarget (S, après 4.4). Tests aller-retour par `SaveAsset`. Commit : `refactor(assets): write environment and retarget assets from the editor services`
-- [ ] ⏳ 4.6 Morphs de modèle et flipbook de texture (S, après 4.2, pour `EditorEntityJsonSerializer`). Tests des modèles statiques et du flipbook. Commit : `refactor(models): write morphs and texture flipbooks from the editor services`
+- [x] ✅ 4.6 Morphs de modèle et flipbook de texture (S, après 4.2, pour `EditorEntityJsonSerializer`). Tests des modèles statiques et du flipbook. Commit : `refactor(models): write morphs and texture flipbooks from the editor services`
+  - Fait (2026-12-26) : texte de référence (`ModelJsonWriterTests`) vert avant et après. Les écritures sont `StaticMorphJsonWriter` (`EditorServices/StaticModels/`) et `SkinnedMeshTextureFlipbookJsonWriter` (`EditorServices/Animations/`). Les six lignes de la liste des écarts sont retirées.
 
 ## 5. Grosses fonctions d'écriture
 
 - [ ] ⏳ 5.1 Particules (L, après 1.2). Garder l'écriture avec les identifiants d'éditeur, utilisée par l'historique. Tests `Particles` et `EditorServices`. Commit : `refactor(particles): write particle effects from the editor services`
-- [ ] ⏳ 5.2 `EffectAssetDemo` lit des fichiers fournis au lieu de les écrire (M). Test : les fichiers se chargent et sont valides ; lancer la démo, comparer une capture avant et après. Commit : `refactor(demos): ship the effects of the effect asset demo`
-- [ ] ⏳ 5.3 Effets visuels (L, après 5.2). La correspondance des pistes reste partagée avec les cutscenes. Tests `Effects`. Commit : `refactor(effects): write visual effects from the editor services`
-- [ ] ⏳ 5.4 Cutscenes (L, après 5.3, car elles écrivent des pistes d'effet). 113 appels de tests dans 52 fichiers. Test : une cutscene avec tous les types d'action du catalogue. Commit : `refactor(cutscenes): write cutscenes from the editor services`
+- [x] ✅ 5.2 `EffectAssetDemo` lit des fichiers fournis au lieu de les écrire (M). Test : les fichiers se chargent et sont valides ; lancer la démo, comparer une capture avant et après. Commit : `refactor(demos): ship the effects of the effect asset demo`
+  - Fait (2026-12-26) : les trois `.vfx`, écrits par la démo avant le changement, sont dans `CasaEngine.Demos/Content/Effects/` (ligne retirée de `.gitignore`) ; test `DemoEffectFilesTests`. Capture à l'étape 7 avant et après : journal identique ; les seuls pixels différents sont dans la zone des deux personnages animés, comme entre deux captures du même code.
+- [x] ✅ 5.3 Effets visuels (L, après 5.2). La correspondance des pistes reste partagée avec les cutscenes. Tests `Effects`. Commit : `refactor(effects): write visual effects from the editor services`
+  - Fait (2026-12-26) : texte de référence `visual-effects.json` (les 104 clés écrites) vert avant et après. `SaveTrack`, `SaveKeyValue` et `SaveVector3` restent dans le moteur jusqu'à 5.4, car l'écriture des cutscenes, encore dans le moteur, les appelle ; leurs trois lignes du garde-fou passent sous 5.4. `LoadEffect` d'`EffectAssetDemo` reste sur `JObject.Parse` : la lecture commune sans conversion de date n'existe pas sur cette branche.
+- [x] ✅ 5.4 Cutscenes (L, après 5.3, car elles écrivent des pistes d'effet). 113 appels de tests dans 52 fichiers. Test : une cutscene avec tous les types d'action du catalogue. Commit : `refactor(cutscenes): write cutscenes from the editor services`
+  - Fait (2026-12-26) : texte de référence `cutscene-actions.json` (tous les types du catalogue, les 109 clés écrites) vert avant et après. `CutsceneJsonWriterTests` échoue si un type d'action manque à la référence ; un type ajouté à la référence sans son écriture y perd ses clés. L'écriture des pistes (`SaveTrack`) est dans `VisualEffectAssetJsonWriter` ; les noms de leurs champs sont des constantes du moteur, lues et écrites par les mêmes.
 
 ## 6. Écriture sûre et chemin unique
 
@@ -116,7 +125,7 @@ Plan approuvé par l'auteur le 2026-12-26, avec les neuf conseils suivis sans ch
 |---|---|---|
 | Q1. Voie d'une piste d'animation 2D (`lane_id`) | L'enregistrer seulement quand elle diffère de la partie animée. | 7.1 |
 | Q2. Ancien réglage `updates_enabled` | Continuer à le lire, et avertir en nommant le réglage actuel. | 7.2 |
-| Q3. Enregistrement des deux anciens matériaux (D3) | Le retirer ; les anciens fichiers se chargent toujours. | 2.2 |
+| Q3. Les deux anciens matériaux (D3) | Ni écrits ni lus (réponse du 2026-12-26, qui remplace « les anciens fichiers se chargent toujours »). | 2.2 |
 | Q4. Réglage `SpriteEffect` du sprite fixe (D4) | Le retirer. Celui du sprite animé reste. | 2.3 |
 | Q5. Distance de vue de la caméra (`view_distance`, D5) | Ne plus l'enregistrer. | 7.3 |
 | Q6. Mode de jeu | Création par clic droit dans un dossier, classe choisie dans l'inspecteur du monde, comme le pion par défaut. Pas de nouveau panneau. | 8.2 |
@@ -138,5 +147,4 @@ Les tâches 9.1 et 9.2 sont faites ; l'auteur a accepté les deux conseils le 20
 
 En attente de l'auteur, posées par la relecture du 2026-12-26 (aucune ne bloque les tâches suivantes) :
 
-- **Anciens matériaux (2.2, Q3).** « Les anciens fichiers se chargent toujours » n'est vrai que des deux fonctions `Load` : aucun chargeur ne les appelle, l'éditeur et le jeu refusent un tel fichier, comme avant ce plan. Recherche du 2026-12-26 sous `D:/development/repo`, en lecture seule : aucun fichier de ces deux types (les 3678 `.material` ont tous un `definition_id`) et aucun appel de leur `Load` hors des tests. `Load` est gardé en attendant la réponse.
 - **`EffectLoader` et `Texture2DLoader` (1.2).** Ils ouvrent leur fichier sans `FileAccess`, donc en lecture et écriture : un fichier en lecture seule n'est pas chargé, et une écriture ajoutée dans ces deux méthodes ne serait pas vue par le garde-fou. Conseil de la relecture : ajouter `FileAccess.Read`. Non changé en attendant la réponse.

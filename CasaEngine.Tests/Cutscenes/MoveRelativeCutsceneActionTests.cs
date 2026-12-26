@@ -41,7 +41,7 @@ public sealed class MoveRelativeCutsceneActionTests
         var asset = new CutsceneAsset { Roles = { "actor", "target" }, RootAction = action };
         var node = new JObject();
 
-        CutsceneAssetJsonSerializer.Save(asset, node);
+        CutsceneAssetJsonWriter.Save(asset, node);
         var loaded = new CutsceneAsset();
         CutsceneAssetJsonSerializer.Load(loaded, node);
 
@@ -64,7 +64,7 @@ public sealed class MoveRelativeCutsceneActionTests
         Assert.True(loaded.Validate().IsValid);
 
         var saveAgain = new JObject();
-        CutsceneAssetJsonSerializer.Save(loaded, saveAgain);
+        CutsceneAssetJsonWriter.Save(loaded, saveAgain);
         Assert.True(JToken.DeepEquals(node["root_action"], saveAgain["root_action"]));
     }
 
@@ -74,7 +74,7 @@ public sealed class MoveRelativeCutsceneActionTests
         var asset = new CutsceneAsset { RootAction = Action("Actor", "Target") };
         var node = new JObject();
 
-        CutsceneAssetJsonSerializer.Save(asset, node);
+        CutsceneAssetJsonWriter.Save(asset, node);
 
         var root = (JObject)node["root_action"]!;
         Assert.False(root.ContainsKey("stop_distance_add"));
@@ -83,7 +83,7 @@ public sealed class MoveRelativeCutsceneActionTests
         CutsceneAssetJsonSerializer.Load(loaded, node);
         Assert.Null(Assert.IsType<MoveRelativeCutsceneActionData>(loaded.RootAction).StopDistanceAddParameter);
         var saveAgain = new JObject();
-        CutsceneAssetJsonSerializer.Save(loaded, saveAgain);
+        CutsceneAssetJsonWriter.Save(loaded, saveAgain);
         Assert.True(JToken.DeepEquals(node["root_action"], saveAgain["root_action"]));
     }
 

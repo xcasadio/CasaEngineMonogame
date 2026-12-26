@@ -32,7 +32,7 @@ public sealed class MoveTintSpriteCutsceneActionsTests
         };
         var node = new JObject();
 
-        CutsceneAssetJsonSerializer.Save(asset, node);
+        CutsceneAssetJsonWriter.Save(asset, node);
         var loaded = new CutsceneAsset();
         CutsceneAssetJsonSerializer.Load(loaded, node);
 

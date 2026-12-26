@@ -32,7 +32,7 @@ public static class CutsceneLoadFidelity
 
         var losses = new List<CutsceneLoadLoss>();
         var saved = new JObject();
-        CutsceneAssetJsonSerializer.Save(asset, saved);
+        CutsceneAssetJsonWriter.Save(asset, saved);
 
         CompareRoles(source, saved, losses);
         if (source["root_action"] is not { } sourceRoot)

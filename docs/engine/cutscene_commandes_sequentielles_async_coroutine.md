@@ -24,7 +24,7 @@ CutsceneAsset (.cutscene)  ->  World.CutsceneDirector  ->  World.CoroutineManage
 
 `CutsceneAsset` derives from `ObjectBase` and has `Version` (default `CutsceneAsset.CurrentVersion` = 2), `RootAction` and `Roles` (an ordered list of names). It is a catalogued asset: extension `.cutscene` (`Constants.FileNameExtensions.Cutscene`), loaded by `CutsceneAssetLoader` registered in `AssetLoaderRegistry`. `asset_type` `cutscene` can be inferred from the extension. `CutsceneAsset.Validate()` calls `CutsceneValidator`.
 
-`CutsceneAssetJsonSerializer` writes `id`, `name`, `type` (`CutsceneAsset`), `version`, `schema_version`, `roles` (only when the asset declares a role, see "Roles") and `root_action`; every action is an object with a `type` discriminator and snake_case fields. An unrecognised `type` loads as `UnknownCutsceneActionData`, which the validator refuses, so an engine without an action type rejects the cutscene instead of playing it wrongly.
+`CutsceneAssetJsonWriter` (`CasaEngine.EditorServices`) writes `id`, `name`, `type` (`CutsceneAsset`), `version`, `schema_version`, `roles` (only when the asset declares a role, see "Roles") and `root_action`; every action is an object with a `type` discriminator and snake_case fields. An unrecognised `type` loads as `UnknownCutsceneActionData`, which the validator refuses, so an engine without an action type rejects the cutscene instead of playing it wrongly.
 
 ```json
 {
@@ -819,7 +819,7 @@ Defects of the [review of the cutscenes system](../audits/retrodoc-review-cutsce
 
 - **A `FadeScreen` with an unknown `blend_mode` loads as `Additive` (D1).** `CutsceneAssetJsonSerializer.ParseBlendMode` falls back to `SpriteBlendMode.Additive` and keeps no format error, unlike the other enumerations read by `ReadEnum`; no message is given.
 - **A malformed value in the first actions fails the load of the whole asset (D2).** `Wait`, `MoveTo`, `NavigateTo`, `StopMusic`, `FadeMusic` and `FadeScreen`, plus `sound_asset_id`, `volume` and `bus_name` of `PlaySound` and `sound_asset_id`, `fade_in_seconds` and `crossfade` of `PlayMusic`, read their fields with `JsonHelper` (`GetSingle`, `GetByte`, `GetGuid`, `GetVector3`), which keep no format error: a bad value throws out of `CutsceneAsset.Load`, `CutsceneAssetLoader` logs it with the file name and returns null, and the validator never sees the asset. The format errors kept by key (and shown by the validator) exist for the fields added since.
-- **An unknown action type is rewritten with its `type` only (D10).** `CutsceneAssetJsonSerializer.SaveAction` writes nothing else for an `UnknownCutsceneActionData`. The editor refuses to save such a tree (`CutsceneSaveGuard`).
+- **An unknown action type is rewritten with its `type` only (D10).** `CutsceneAssetJsonWriter.SaveAction` writes nothing else for an `UnknownCutsceneActionData`. The editor refuses to save such a tree (`CutsceneSaveGuard`).
 - **`NavigateTo` failures are not logged (D6).** The play goes to `Failed` with the reason in the debug snapshot, but the other actions also write `Cutscene action failed: ...` to the log.
 - **`FadeMusic` advances with the scaled delta (D7).** A time scale of 0 stops the fade; the comment of `FadeMusicBusInstruction` says it uses the real delta.
 - **Version messages (D3, fixed).** A `version` above 2 is refused as "newer than supported"; a `version` of 0 or less is refused as invalid ("the first version is 1"). `schema_version` is written, and read only when `version` is absent (ADR-0392).

@@ -1,4 +1,6 @@
-﻿using System.Reflection;
+﻿using CasaEngine.EditorServices.Animations;
+using CasaEngine.EditorServices.Materials;
+using System.Reflection;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using CasaEngine.Engine.Physics;
@@ -1064,7 +1066,7 @@ internal static class EditorEntityJsonSerializer
                 }
 
                 var overrideNode = new JObject();
-                MaterialSlotOverrideJsonSerializer.Save(materialOverride, overrideNode);
+                MaterialSlotOverrideJsonWriter.Save(materialOverride, overrideNode);
                 materialOverridesArray.Add(overrideNode);
             }
 
@@ -1094,7 +1096,7 @@ internal static class EditorEntityJsonSerializer
         }
 
         // Written only when set (ADR-0425), so a component without flipbooks is saved as before.
-        SkinnedMeshTextureFlipbookJsonSerializer.Save(component, node);
+        SkinnedMeshTextureFlipbookJsonWriter.Save(component, node);
     }
 
     private static void SaveMeshRenderLayer(MeshRenderLayer layer, int priority, JObject node)

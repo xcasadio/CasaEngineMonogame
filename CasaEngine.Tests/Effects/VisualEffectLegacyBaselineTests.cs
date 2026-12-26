@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Effects;
 using System.Reflection;
 using System.Text;
 using CasaEngine.EditorServices;
@@ -41,7 +42,7 @@ public sealed class VisualEffectLegacyBaselineTests(ITestOutputHelper output)
         asset.Load(source);
         Assert.True(asset.Validate().IsValid);
         var saved = new JObject();
-        VisualEffectAssetJsonSerializer.Save(asset, saved);
+        VisualEffectAssetJsonWriter.Save(asset, saved);
         byte[] bytes = Encoding.UTF8.GetBytes(saved.ToString(Formatting.Indented));
         Assert.Equal(Encoding.UTF8.GetBytes(source.ToString(Formatting.Indented)), bytes);
         output.WriteLine($"LegacyUTF8-v{version} {Convert.ToBase64String(bytes)}");
@@ -68,7 +69,7 @@ public sealed class VisualEffectLegacyBaselineTests(ITestOutputHelper output)
         Assert.Equal(12345u, asset.Seed);
 
         var saved = new JObject();
-        VisualEffectAssetJsonSerializer.Save(asset, saved);
+        VisualEffectAssetJsonWriter.Save(asset, saved);
         Assert.Equal(1, (int)saved["version"]!);
         Assert.Equal(1, (int)saved["schema_version"]!);
         Assert.True(JToken.DeepEquals(source["elements"], saved["elements"]));

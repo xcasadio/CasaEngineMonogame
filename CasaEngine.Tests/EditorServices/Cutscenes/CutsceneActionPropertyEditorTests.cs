@@ -81,7 +81,7 @@ public sealed class CutsceneActionPropertyEditorTests
             }
 
             var node = new JObject();
-            CutsceneAssetJsonSerializer.Save(new CutsceneAsset { RootAction = action }, node);
+            CutsceneAssetJsonWriter.Save(new CutsceneAsset { RootAction = action }, node);
 
             // The eye, the focus, their blend and their orbit are nested objects: their rows are named by the path of their keys.
             var saved = Flatten((JObject)node["root_action"]!, string.Empty, type == CutsceneActionTypes.CameraShot)
@@ -450,7 +450,7 @@ public sealed class CutsceneActionPropertyEditorTests
         CutsceneActionPropertyEditor.FindProperty(fade, "to")!.SetValue(fade, new Color(0, 0, 0, 255));
 
         var node = new JObject();
-        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { RootAction = fade }, node);
+        CutsceneAssetJsonWriter.Save(new CutsceneAsset { RootAction = fade }, node);
 
         Assert.Null(node["root_action"]!["r"]);
         Assert.True(new CutsceneAsset { RootAction = fade }.Validate().IsValid);
@@ -549,7 +549,7 @@ public sealed class CutsceneActionPropertyEditorTests
 
         Assert.Empty(session.LoadLosses);
         var saved = new JObject();
-        CutsceneAssetJsonSerializer.Save(session.Asset, saved);
+        CutsceneAssetJsonWriter.Save(session.Asset, saved);
         var actions = (JArray)saved["root_action"]!["actions"]!;
         Assert.Equal("fire", (string?)actions[0]["payload"]);
         Assert.Equal(string.Empty, (string?)actions[1]["payload"]);

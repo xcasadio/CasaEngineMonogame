@@ -20,6 +20,15 @@ Le runtime SHALL charger les assets, les mondes, les entités et le fichier de p
 - **WHEN** le runtime charge un document d'une ancienne version prise en charge
 - **THEN** il le convertit en mémoire et le fichier d'origine ne change pas
 
+### Requirement: Les anciens documents de matériaux ne sont ni écrits ni lus
+
+Le moteur et l'éditeur SHALL refuser un fichier de matériau de l'ancien format, avec une clé `type` et sans `definition_id`, par un message qui le nomme, et SHALL NOT en écrire.
+
+#### Scenario: Ouverture d'un ancien fichier
+
+- **WHEN** le jeu ou l'éditeur ouvre un ancien fichier de matériau
+- **THEN** il est refusé avec un message qui le nomme et le fichier ne change pas
+
 ### Requirement: Exceptions nommées
 
 Les seules écritures permises au runtime SHALL être la sauvegarde de partie, le journal, les réglages d'affichage du joueur, les exports de débogage, l'état d'un script donné à l'éditeur et les instantanés du contrôleur de personnage, qui restent en mémoire.

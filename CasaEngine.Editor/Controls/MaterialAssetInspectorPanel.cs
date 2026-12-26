@@ -727,7 +727,7 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
         try
         {
             var document = new JObject();
-            MaterialAssetJsonSerializer.Save(_materialAsset, document);
+            MaterialAssetJsonWriter.Save(_materialAsset, document);
             EditorAssetWriterService.SaveDocument(_loadedRelativePath, document, EditorAssetSaveSource.MaterialInspectorPanel);
             _savedSnapshot = document.ToString(Formatting.None);
             SetDirty(false);
@@ -846,7 +846,7 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
     private static string SerializeMaterialAsset(MaterialAsset materialAsset)
     {
         var document = new JObject();
-        MaterialAssetJsonSerializer.Save(materialAsset, document);
+        MaterialAssetJsonWriter.Save(materialAsset, document);
         return document.ToString(Formatting.None);
     }
 

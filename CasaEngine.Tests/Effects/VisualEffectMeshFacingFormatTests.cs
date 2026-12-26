@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Effects;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Effects.Serialization;
 using CasaEngine.Framework.Rendering;
@@ -50,7 +51,7 @@ public sealed class VisualEffectMeshFacingFormatTests
         Assert.True(asset.Validate().IsValid, string.Join("; ", asset.Validate().Errors));
         Assert.Equal(facing, Assert.IsType<VisualEffectMeshElement>(asset.Elements[0]).Facing);
         var saved = new JObject();
-        VisualEffectAssetJsonSerializer.Save(asset, saved);
+        VisualEffectAssetJsonWriter.Save(asset, saved);
         Assert.Equal(JObject.Parse(json).ToString(Formatting.None), saved.ToString(Formatting.None));
     }
 
@@ -61,7 +62,7 @@ public sealed class VisualEffectMeshFacingFormatTests
 
         Assert.True(asset.Validate().IsValid);
         var saved = new JObject();
-        VisualEffectAssetJsonSerializer.Save(asset, saved);
+        VisualEffectAssetJsonWriter.Save(asset, saved);
         Assert.Null(saved["elements"]![0]!["facing"]);
         Assert.Equal(1, saved["version"]!.Value<int>());
     }

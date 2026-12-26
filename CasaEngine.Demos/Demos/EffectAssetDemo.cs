@@ -12,7 +12,6 @@ using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Effects;
-using CasaEngine.Framework.Effects.Serialization;
 using CasaEngine.Framework.Materials.Runtime;
 using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
@@ -26,7 +25,6 @@ using CasaEngine.Framework.Scene.Interpolation;
 using CasaEngine.Framework.Scene.World;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using TextureAsset = CasaEngine.Framework.Assets.Textures.Texture;
 
@@ -34,7 +32,7 @@ namespace CasaEngine.Demos.Demos;
 
 /// <summary>
 /// Visual effect assets (<c>.vfx</c>, ADR-0351) played by a director on a game-driven clock of 15 steps per second. Three effects
-/// are built in code, written to <c>Effects/</c> in the project folder as <c>.vfx</c> files, read back from those files and played:
+/// are shipped as <c>.vfx</c> files in <c>Content/Effects/</c>, read from the project folder and played:
 /// <list type="number">
 /// <item>a skinned child takes a red tint and fades while a marker follows it; its parent stays opaque (<c>child_path</c>);</item>
 /// <item>an additive mesh with vertex colours grows from 0 to 3 times its size in 14 steps while its opacity falls to 0 (<c>mesh</c>);</item>
@@ -126,7 +124,6 @@ public sealed class EffectAssetDemo : Demo
 
     private static readonly Vector3 CharacterPosition = new(-4.2f, 0f, 0f);
     private static readonly Vector3 ChildPosition = new(1.7f, 0f, 0f);
-    private static readonly Vector3 MarkerOffset = new(0f, 1.65f, 0f);
     private static readonly Vector3 GlowPosition = new(0f, 1.4f, 0f);
     private static readonly Vector3 ImpactPosition = new(4.2f, 1.2f, 0f);
     private static readonly Vector3 CameraEye = new(0f, 2.6f, 12.5f);
@@ -202,7 +199,7 @@ public sealed class EffectAssetDemo : Demo
     public override string Title => "Visual effect asset demo";
 
     public override string Description =>
-        "Three visual effect assets (.vfx) built in code, written to files, read back and played by a director on a clock the demo " +
+        "Three visual effect asset files (.vfx) played by a director on a clock the demo " +
         "advances at 15 steps per second: a child that tints and fades while a marker follows it, an additive mesh that grows and fades, " +
         "and a textured mesh with an impact flipbook and random sparks. The log gives the values of each step.";
 
@@ -787,10 +784,10 @@ public sealed class EffectAssetDemo : Demo
         Hold(assets, ImpactParticlesId, CreateImpactParticles());
         Hold(assets, SparkParticlesId, CreateSparkParticles());
 
-        // The effects are written as files and read back: what plays is what the file says.
-        _fadeEffect = WriteAndReload(CreateFadeEffect(), "character_fade.vfx");
-        _glowEffect = WriteAndReload(CreateGlowEffect(), "expanding_glow.vfx");
-        _impactEffect = WriteAndReload(CreateImpactEffect(), "impact_sparks.vfx");
+        // What plays is what the shipped files say.
+        _fadeEffect = LoadEffect("character_fade.vfx");
+        _glowEffect = LoadEffect("expanding_glow.vfx");
+        _impactEffect = LoadEffect("impact_sparks.vfx");
 
         _initialBaseTint = _child.BaseTintColor;
         _initialBaseTintAmount = _child.BaseTintAmount;
@@ -954,133 +951,17 @@ public sealed class EffectAssetDemo : Demo
         return asset;
     }
 
-    // The marker and the bound tracks address the same child, but only the marker is placed at its world position.
-    private static VisualEffectAsset CreateFadeEffect()
+    private static VisualEffectAsset LoadEffect(string fileName)
     {
-        var asset = new VisualEffectAsset { Name = "CharacterFade", DurationSeconds = 15.0 / StepsPerSecond };
-        string target = "$" + CharacterRole;
-        var element = new VisualEffectBoundMeshesElement { Name = ChildName, Target = target, ChildPath = ChildName, KeepAtEnd = true };
-
-        var tint = new EffectTrack(EffectTrackKind.Color, EffectTrackInterpolation.Step);
-        for (int step = 0; step < 14; step++)
-        {
-            float other = 0.75f * (1f - step / 13f);
-            tint.AddVectorKey(step / (double)StepsPerSecond, new Vector3(1f, other, other));
-        }
-
-        var amount = new EffectTrack(EffectTrackKind.Number, EffectTrackInterpolation.Step);
-        amount.AddNumberKey(0.0, 0.85f);
-
-        var opacity = new EffectTrack(EffectTrackKind.Number, EffectTrackInterpolation.Linear);
-        opacity.AddNumberKey(0.0, 1f);
-        opacity.AddNumberKey(14.0 / StepsPerSecond, 0f);
-
-        var blend = new EffectTrack(EffectTrackKind.Enum, EffectTrackInterpolation.Step);
-        blend.AddEnumKey(0.0, (int)RiggedMaterialBlendMode.Alpha);
-
-        element.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.TintColor, tint));
-        element.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.TintAmount, amount));
-        element.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Blend, blend));
-        element.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Opacity, opacity));
-        asset.Elements.Add(element);
-
-        var marker = new VisualEffectMeshElement
-        {
-            Name = "Child marker",
-            ModelAssetId = GlowModelId,
-            Blend = RiggedMaterialBlendMode.Additive,
-            Anchor = new EffectAnchorData { Target = target, ChildPath = ChildName, Offset = MarkerOffset },
-        };
-        var size = new EffectTrack(EffectTrackKind.Number, EffectTrackInterpolation.Step);
-        size.AddNumberKey(0.0, 0.18f);
-        marker.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Scale, size));
-        asset.Elements.Add(marker);
-        return asset;
-    }
-
-    // Effect 2: a mesh with vertex colours, additive and unlit, from 0 to 3 times its size in 14 steps, its opacity from 1 to 0.
-    // The scale is multiplied by the play parameter "size" (1 unless the play says otherwise).
-    private static VisualEffectAsset CreateGlowEffect()
-    {
-        var asset = new VisualEffectAsset { Name = "ExpandingGlow", DurationSeconds = 14.0 / StepsPerSecond };
-        asset.Parameters.Add(new VisualEffectParameter("size", 1f));
-        var element = new VisualEffectMeshElement { Name = "Glow", ModelAssetId = GlowModelId, Blend = RiggedMaterialBlendMode.Additive };
-
-        double last = 13.0 / StepsPerSecond;
-        var scale = new EffectTrack(EffectTrackKind.Number, EffectTrackInterpolation.Linear) { ScaleByParameter = "size" };
-        scale.AddNumberKey(0.0, 0f);
-        scale.AddNumberKey(last, 3f);
-
-        var opacity = new EffectTrack(EffectTrackKind.Number, EffectTrackInterpolation.Linear);
-        opacity.AddNumberKey(0.0, 1f);
-        opacity.AddNumberKey(last, 0f);
-
-        element.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Scale, scale));
-        element.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Opacity, opacity));
-        asset.Elements.Add(element);
-        return asset;
-    }
-
-    // Effect 3: a textured box that grows and fades for 14 steps, an impact flipbook from step 0 (drawn in front of the box by a
-    // camera offset a play parameter can change), and sparks from step 2, one per step for 14 steps. The effect lasts until the last
-    // spark has died: step 2 + 13 births + 8 steps of life = 24 steps.
-    private static VisualEffectAsset CreateImpactEffect()
-    {
-        var asset = new VisualEffectAsset { Name = "ImpactSparks", DurationSeconds = 24.0 / StepsPerSecond };
-        asset.Parameters.Add(new VisualEffectParameter("impact_offset", 1.5f));
-
-        var block = new VisualEffectMeshElement
-        {
-            Name = "Block",
-            ModelAssetId = BlockModelId,
-            Blend = RiggedMaterialBlendMode.Alpha,
-            EndSeconds = 14.0 / StepsPerSecond,
-        };
-        double last = 13.0 / StepsPerSecond;
-        var scale = new EffectTrack(EffectTrackKind.Number, EffectTrackInterpolation.Linear);
-        scale.AddNumberKey(0.0, 0.5f);
-        scale.AddNumberKey(last, 1.5f);
-        var opacity = new EffectTrack(EffectTrackKind.Number, EffectTrackInterpolation.Ease);
-        opacity.AddNumberKey(0.0, 1f);
-        opacity.AddNumberKey(last, 0.2f);
-        block.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Scale, scale));
-        block.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Opacity, opacity));
-        asset.Elements.Add(block);
-
-        asset.Elements.Add(new VisualEffectParticlesElement
-        {
-            Name = "Impact",
-            ParticleAssetId = ImpactParticlesId,
-            CameraOffsetParameter = "impact_offset",
-        });
-        asset.Elements.Add(new VisualEffectParticlesElement
-        {
-            Name = "Sparks",
-            ParticleAssetId = SparkParticlesId,
-            StartSeconds = 2.0 / StepsPerSecond,
-        });
-        return asset;
-    }
-
-    private VisualEffectAsset WriteAndReload(VisualEffectAsset asset, string fileName)
-    {
-        string directory = Path.Combine(EngineEnvironment.ProjectPath, EffectsFolder);
-        Directory.CreateDirectory(directory);
-        string path = Path.Combine(directory, fileName);
-
-        var node = new JObject();
-        VisualEffectAssetJsonSerializer.Save(asset, node);
-        File.WriteAllText(path, node.ToString(Formatting.Indented));
-
         var loaded = new VisualEffectAsset();
-        loaded.Load(JObject.Parse(File.ReadAllText(path)));
+        loaded.Load(JObject.Parse(File.ReadAllText(Path.Combine(EngineEnvironment.ProjectPath, EffectsFolder, fileName))));
         VisualEffectValidationResult validation = loaded.Validate();
         foreach (VisualEffectValidationMessage error in validation.Errors)
         {
             Logs.WriteWarning($"[EffectAssetDemo] {fileName}: {error.Path}: {error.Message}");
         }
 
-        Logs.WriteInfo($"[EffectAssetDemo] {fileName} written and read back: {loaded.Elements.Count} element(s), {loaded.DurationSeconds.ToString("0.000", CultureInfo.InvariantCulture)} s.");
+        Logs.WriteInfo($"[EffectAssetDemo] {fileName} read: {loaded.Elements.Count} element(s), {loaded.DurationSeconds.ToString("0.000", CultureInfo.InvariantCulture)} s.");
         return loaded;
     }
 

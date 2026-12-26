@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Materials;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -54,7 +55,7 @@ internal static class EditorRemoteMaterialCommands
                 };
                 material.AssetId = material.Id;
                 var document = new JObject();
-                MaterialAssetJsonSerializer.Save(material, document);
+                MaterialAssetJsonWriter.Save(material, document);
                 EditorRemoteAssetCreation.WriteNew(file.FullPath, document.ToString(Newtonsoft.Json.Formatting.Indented));
                 try
                 {

@@ -112,7 +112,7 @@ public sealed class ParticleMeshTests
                 });
             }
             var document = new JObject();
-            VisualEffectAssetJsonSerializer.Save(effect, document);
+            VisualEffectAssetJsonWriter.Save(effect, document);
             var loaded = new VisualEffectAsset();
             loaded.Load(document);
 

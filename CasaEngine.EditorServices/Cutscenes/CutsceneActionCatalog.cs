@@ -152,7 +152,7 @@ public static class CutsceneActionCatalog
 
         var temporary = new CutsceneAsset { RootAction = action };
         var node = new JObject();
-        CutsceneAssetJsonSerializer.Save(temporary, node);
+        CutsceneAssetJsonWriter.Save(temporary, node);
 
         var copy = new CutsceneAsset();
         CutsceneAssetJsonSerializer.Load(copy, node);

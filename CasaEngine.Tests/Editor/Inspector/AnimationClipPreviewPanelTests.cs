@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Animations;
 using Newtonsoft.Json.Linq;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Engine.Environment;
@@ -198,7 +199,7 @@ public sealed class AnimationClipPreviewPanelTests : IDisposable
             File.WriteAllText(Path.Combine(project, "Broken.model"), "{ not json");
             var good = new SkinnedMeshAsset { Name = "Good", SkeletonAssetId = skeletonId };
             var document = new JObject();
-            SkinnedMeshAssetJsonSerializer.Save(good, document);
+            SkinnedMeshAssetJsonWriter.Save(good, document);
             File.WriteAllText(Path.Combine(project, "Good.model"), document.ToString());
             AssetCatalog.AddInternal(new AssetInfo(Guid.NewGuid()) { Name = "Broken", FileName = "Broken.model" });
             AssetCatalog.AddInternal(new AssetInfo(Guid.NewGuid()) { Name = "Good", FileName = "Good.model" });

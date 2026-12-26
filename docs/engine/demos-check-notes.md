@@ -160,7 +160,7 @@ after it has completed.
 ## Visual effect asset demo
 
 Launch it with `CASAENGINE_START_DEMO="Visual effect asset demo"`, from `CasaEngine.Demos/` (ADR-0351, `EffectAssetDemo.cs`). Three
-effects are built in code, written to `Content/Effects/*.vfx` (not tracked by git), read back from those files and played by a
+effects are shipped as `Content/Effects/*.vfx` files, read from those files and played by a
 director on a game-driven clock of 15 steps per second (`CutsceneDirector.PlayEffect`, advanced by the demo with
 `CutsceneDirector.Step()`; the world never advances them). The play starts again by itself 20 steps after it has ended.
 
@@ -187,7 +187,7 @@ director on a game-driven clock of 15 steps per second (`CutsceneDirector.PlayEf
 - Limit: the models, the textures and the two particle systems the effects name are made by the demo and held in the asset manager
   under fixed ids. The `.vfx` files name them but the editor cannot resolve them, so opening these files in the editor lists the
   effect, its elements and its tracks and edits them, but the preview of a mesh or particle element cannot load its asset.
-- Preview check with catalogued assets (not the generated demo files): choose a stand-in with the named child and play the effect.
+- Preview check with catalogued assets (not the three demo files): choose a stand-in with the named child and play the effect.
   Choose one without that child and check that the preview reports the missing segment rather than playing on the parent.
 - Checked on 2026-12-16 with captures at steps 7 and 14 and a complete replay. At step 14 the parent and marker are still visible
   and the child is fully transparent; the second play reports `same sparks as the first play`. Author acceptance is pending.

@@ -1,3 +1,8 @@
+using CasaEngine.EditorServices.Cutscenes;
+using CasaEngine.EditorServices.Effects;
+using CasaEngine.EditorServices.StaticModels;
+using CasaEngine.EditorServices.Animations;
+using CasaEngine.EditorServices.Materials;
 using System.Reflection;
 using CasaEngine.Engine.Input;
 using CasaEngine.EditorServices.Audio;
@@ -113,11 +118,11 @@ internal static class EditorAssetJsonSerializer
                 return true;
 
             case CutsceneAsset cutsceneAsset:
-                CutsceneAssetJsonSerializer.Save(cutsceneAsset, rootObject);
+                CutsceneAssetJsonWriter.Save(cutsceneAsset, rootObject);
                 return true;
 
             case VisualEffectAsset visualEffectAsset:
-                VisualEffectAssetJsonSerializer.Save(visualEffectAsset, rootObject);
+                VisualEffectAssetJsonWriter.Save(visualEffectAsset, rootObject);
                 return true;
 
             case SplineAsset splineAsset:
@@ -288,7 +293,7 @@ internal static class EditorAssetJsonSerializer
                 continue;
             }
 
-            persistedEvents.Add(AnimationEventAssetJsonSerializer.Save(animationEvent));
+            persistedEvents.Add(AnimationEventAssetJsonWriter.Save(animationEvent));
         }
 
         if (persistedEvents.Count > 0)
@@ -930,7 +935,7 @@ internal static class EditorAssetJsonSerializer
 
     private static void SaveMaterialAsset(MaterialAsset materialAsset, JObject node)
     {
-        MaterialAssetJsonSerializer.Save(materialAsset, node);
+        MaterialAssetJsonWriter.Save(materialAsset, node);
     }
 
     private static void SaveParticleEffectAsset(ParticleEffectAsset particleEffectAsset, JObject node)
@@ -1014,7 +1019,7 @@ internal static class EditorAssetJsonSerializer
         }
 
         node.AddArray("meshes", staticModel.Meshes, SaveStaticModelMesh);
-        StaticMorphJsonSerializer.SaveClips(staticModel, node);
+        StaticMorphJsonWriter.SaveClips(staticModel, node);
     }
 
     private static void SaveStaticModelNode(StaticModelNode staticModelNode, JObject node)
@@ -1033,7 +1038,7 @@ internal static class EditorAssetJsonSerializer
         var scaleNode = new JObject();
         staticModelNode.Scale.Save(scaleNode);
         node.Add("scale", scaleNode);
-        StaticMorphJsonSerializer.SaveNode(staticModelNode, node);
+        StaticMorphJsonWriter.SaveNode(staticModelNode, node);
 
         node.AddArray("children", staticModelNode.Children, SaveStaticModelNode);
     }
@@ -1078,7 +1083,7 @@ internal static class EditorAssetJsonSerializer
         }
 
         node.AddArray("indices", staticModelMesh.GetIndices());
-        StaticMorphJsonSerializer.SaveMesh(staticModelMesh, node);
+        StaticMorphJsonWriter.SaveMesh(staticModelMesh, node);
     }
 
     private static void SaveSubMesh(SubMesh subMesh, JObject node)
@@ -1097,17 +1102,17 @@ internal static class EditorAssetJsonSerializer
 
     private static void SaveSkeletonAsset(SkeletonAsset skeletonAsset, JObject node)
     {
-        SkeletonAssetJsonSerializer.Save(skeletonAsset, node);
+        SkeletonAssetJsonWriter.Save(skeletonAsset, node);
     }
 
     private static void SaveAnimationClipAsset(AnimationClipAsset animationClipAsset, JObject node)
     {
-        AnimationClipAssetJsonSerializer.Save(animationClipAsset, node);
+        AnimationClipAssetJsonWriter.Save(animationClipAsset, node);
     }
 
     private static void SaveSkinnedMeshAsset(SkinnedMeshAsset skinnedMeshAsset, JObject node)
     {
-        SkinnedMeshAssetJsonSerializer.Save(skinnedMeshAsset, node);
+        SkinnedMeshAssetJsonWriter.Save(skinnedMeshAsset, node);
     }
 
     private static void SaveTileData(TileData tile, JObject node)

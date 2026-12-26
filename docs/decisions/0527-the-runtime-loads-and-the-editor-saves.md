@@ -41,7 +41,7 @@ This record supersedes ADR-0233 and completes ADR-0044.
 ## Removed public members
 
 - `EditorAssetWriterService.SaveSkeletonAnimationFromRiggedModel` (`CasaEngine.EditorServices`): nothing called it, and nothing loaded the document it wrote.
-- The writing of the old `LitDiffuseMaterial` and `UnlitTextureMaterial` documents: `EditorAssetWriterService.SaveAsset` refuses these two types with a message, and `TrySerializeAsset` returns `false`. The `Load` method of the two classes is unchanged, but no loader calls it: the editor and the game both refuse to open such a file, as before this decision.
+- The writing and the reading of the old `LitDiffuseMaterial` and `UnlitTextureMaterial` documents (the author's answer of 2026-12-26): `EditorAssetWriterService.SaveAsset` refuses these two types with a message, `TrySerializeAsset` returns `false`, and the `Load` methods of the two classes are removed, with `MaterialBase.Load` and the `ISerializable` interface of `MaterialBase`, which only served them. A file of that format (`type`, no `definition_id`) is refused by the editor and the game with a message that names it. The two classes stay: code builds them.
 - `StaticSpriteComponent.SpriteEffect` (`CasaEngine`): it had no effect on screen and no file kept it. A script that sets it no longer compiles; a sprite is mirrored by a negative scale. The setting of the animated sprite component stays.
 
 ## Moved writers
@@ -49,3 +49,15 @@ This record supersedes ADR-0233 and completes ADR-0044.
 | Former name | New name |
 |---|---|
 | `CasaEngine.Framework.Configuration.Project.ProjectSettingsHelper.Save` | `CasaEngine.EditorServices.Configuration.ProjectSettingsJsonWriter.Save` |
+| `CasaEngine.Framework.Materials.Serialization.MaterialAssetJsonSerializer.Save` | `CasaEngine.EditorServices.Materials.MaterialAssetJsonWriter.Save` |
+| `CasaEngine.Framework.Materials.Serialization.MaterialInstanceDataJsonSerializer.Save` | `CasaEngine.EditorServices.Materials.MaterialInstanceDataJsonWriter.Save` |
+| `CasaEngine.Framework.Materials.Serialization.MaterialSlotOverrideJsonSerializer.Save` | `CasaEngine.EditorServices.Materials.MaterialSlotOverrideJsonWriter.Save` |
+| `CasaEngine.Framework.Materials.Serialization.MaterialValueJsonSerializer.Save`, `SaveTyped` | `CasaEngine.EditorServices.Materials.MaterialValueJsonWriter.Save`, `SaveTyped` |
+| `CasaEngine.Framework.Assets.Animations.AnimationClipAssetJsonSerializer.Save` | `CasaEngine.EditorServices.Animations.AnimationClipAssetJsonWriter.Save` |
+| `CasaEngine.Framework.Assets.Animations.AnimationEventAssetJsonSerializer.Save` | `CasaEngine.EditorServices.Animations.AnimationEventAssetJsonWriter.Save` |
+| `CasaEngine.Framework.Assets.Animations.SkeletonAssetJsonSerializer.Save` | `CasaEngine.EditorServices.Animations.SkeletonAssetJsonWriter.Save` |
+| `CasaEngine.Framework.Assets.Animations.SkinnedMeshAssetJsonSerializer.Save` | `CasaEngine.EditorServices.Animations.SkinnedMeshAssetJsonWriter.Save` |
+| `CasaEngine.Framework.Rendering.Models.StaticMorphJsonSerializer.SaveMesh`, `SaveNode`, `SaveClips` | `CasaEngine.EditorServices.StaticModels.StaticMorphJsonWriter.SaveMesh`, `SaveNode`, `SaveClips` |
+| `CasaEngine.Framework.Scene.Entities.Components.SkinnedMeshTextureFlipbookJsonSerializer.Save` | `CasaEngine.EditorServices.Animations.SkinnedMeshTextureFlipbookJsonWriter.Save` |
+| `CasaEngine.Framework.Effects.Serialization.VisualEffectAssetJsonSerializer.Save` | `CasaEngine.EditorServices.Effects.VisualEffectAssetJsonWriter.Save` |
+| `CasaEngine.Framework.Cutscenes.Serialization.CutsceneAssetJsonSerializer.Save` | `CasaEngine.EditorServices.Cutscenes.CutsceneAssetJsonWriter.Save` |
