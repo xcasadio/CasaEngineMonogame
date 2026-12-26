@@ -167,6 +167,26 @@ public sealed class GameplayModeAuthoringTests : IDisposable
     }
 
     [Fact]
+    public void UndoOfTheCreation_WithAnUnsavedClass_LetsTheSaveThrough_AndRedoBringsTheClassBack()
+    {
+        var (fullPath, id) = Create();
+        var service = new FileOperationService();
+        service.SetRoot(FileSystemScanner.ScanDirectory(_directory));
+        var creation = service.CreateAssetOperation(fullPath, id);
+        var edits = new PendingGameModeEdits();
+        ClassRow(OpenPanel(NewWorld(id), edits)).Combo.SelectedItem = ModeClass;
+
+        Assert.True(creation.Undo(service));
+        Assert.True(edits.TrySaveAll(out string error), error);
+        Assert.False(File.Exists(fullPath));
+
+        Assert.True(creation.Redo(service));
+        Assert.True(edits.TrySaveAll(out error), error);
+        Assert.Equal(ModeClass, Read(fullPath).ModeClassName);
+        Assert.Equal(0, edits.Count);
+    }
+
+    [Fact]
     public void AbandoningTheChanges_PutsTheClassBack()
     {
         var (_, id) = Create();

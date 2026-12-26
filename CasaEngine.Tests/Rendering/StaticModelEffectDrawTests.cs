@@ -272,7 +272,7 @@ public sealed class StaticModelEffectDrawTests
     [Fact]
     public void Resolve_AllocatesNothing_OnceTheMaterialsExist()
     {
-        var draw = new StaticModelEffectDraw();
+        var draw = new StaticModelEffectDraw { BlendMode = RiggedMaterialBlendMode.Additive };
         var sources = new MaterialBase[] { new LitDiffuseMaterial(), new LitPbrMaterial(), new UnlitTextureMaterial() };
         foreach (var source in sources)
         {
