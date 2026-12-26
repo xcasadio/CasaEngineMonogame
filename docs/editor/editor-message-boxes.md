@@ -37,7 +37,7 @@ Four windows of the editor ask for a choice or a text: `Select Asset`, `Add Comp
 In code, build the `EditorDialog` with its owner window, size and title, then call `Open(content, initialFocus, accept)`;
 the main button calls `Accept()` and `Cancel` calls `Cancel()`. `EditorDialogGuardTests` refuses a window built another
 way in `CasaEngine.Editor`. It does not read the sources of an editor plugin: a window that a plugin builds itself has
-none of these behaviours, and under the dark theme its cross does nothing.
+none of these behaviours, apart from its cross, which MGUI wires itself (MGUI ADR-0058).
 
 ## Usage (code)
 

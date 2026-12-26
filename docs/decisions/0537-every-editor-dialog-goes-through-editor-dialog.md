@@ -10,7 +10,9 @@ The editor had four dialogs (the asset picker, Add Component, the name editor of
 each building its own modal window. None closed on Escape. In the running editor, the cross of the asset picker did not
 close it: the dark theme of the editor declares `PART_CloseButton` of `Dark.Window` without a command
 (`MGUI/MGUI.Core/UI/Templates/BuiltInControlTemplates.xaml`), while the code template of MGUI wires it, which is why a
-trial with the default theme passed. Every window of the editor was concerned.
+trial with the default theme passed. Every window of the editor was concerned. MGUI ADR-0058
+(`MGUI/Docs/decisions/0058-a-window-and-an-overlay-wire-their-close-button.md`) has since fixed it: a window wires its
+close button itself, whatever its template.
 
 ## Decision
 
@@ -20,12 +22,11 @@ trial with the default theme passed. Every window of the editor was concerned.
 - A click outside a dialog does not close it.
 - `EditorDialogGuardTests` refuses a window built elsewhere in `CasaEngine.Editor`, outside a list that gives a reason
   for each file: `EditorDialog.cs`, `GameEditor.cs` (the main window) and `InlineRenameOverlay.cs`.
-- The cross is wired in `EditorDialog`. MGUI is not changed.
+- The cross is wired by MGUI (ADR-0058); `EditorDialog` adds nothing of its own to it.
 
 ## Consequences
 
 - A new dialog gets the four behaviours without writing them; `EditorModalDialogHelper` is removed.
 - The guard test reads the sources of the editor only: an editor plugin can still build its own window, without these
   behaviours.
-- The defect of the dark window template stays in MGUI: a window built without `EditorDialog` under this theme has a
-  cross that does nothing.
+- A window built without `EditorDialog` still closes by its cross (MGUI ADR-0058), but has none of the other behaviours.

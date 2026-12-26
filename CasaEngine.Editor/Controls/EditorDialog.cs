@@ -30,13 +30,6 @@ internal sealed class EditorDialog
             IsCloseButtonVisible = true,
         };
 
-        // The dark theme of the editor declares a cross without a command (BuiltInControlTemplates.xaml, Dark.Window).
-        // Closing twice does nothing the second time, should MGUI wire it.
-        if (Window.CloseButtonElement != null)
-        {
-            Window.CloseButtonElement.OnLeftClicked += (_, _) => Window.TryCloseWindow();
-        }
-
         _isOnTop = () => Window.ModalWindow == null && owner.ModalWindow == Window;
         owner.PushModalWindow(Window);
     }
