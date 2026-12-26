@@ -14,6 +14,8 @@ internal sealed class DebugToolsMenu : IDisposable
     private const int Margin = 20;
     private const int Width = 420;
     private const int MaximumHeight = 560;
+    // Room for every key of a keyboard: the state given to the game is rebuilt from these, with no allocation.
+    private const int KeyRoom = 256;
 
     private readonly CasaEngineGame _game;
     private readonly Func<IDebugMenuHost> _createHost;
@@ -26,6 +28,10 @@ internal sealed class DebugToolsMenu : IDisposable
     private bool _wasMousePressed;
     private bool _isGestureOnMenu;
     private bool _isHeld;
+    private readonly Keys[] _heldKeys = new Keys[KeyRoom];
+    private readonly Keys[] _downKeys = new Keys[KeyRoom];
+    private readonly Keys[] _keptKeys = new Keys[KeyRoom];
+    private int _heldKeyCount;
     private bool _wasPickDown;
     private bool _hasShownMouse;
 
@@ -77,6 +83,7 @@ internal sealed class DebugToolsMenu : IDisposable
         }
 
         _wasKeyDown = isKeyDown;
+        FollowHeldKeys(keyboard, (capture & DebugInputCapture.Keyboard) != 0, tools.MenuKey);
         if (!IsOpen)
         {
             _panel?.Entities.Follow();
@@ -85,6 +92,69 @@ internal sealed class DebugToolsMenu : IDisposable
         // The game does not get a gesture the menu held before its buttons are all released, the menu closed or not.
         _isHeld = IsPressed(mouse) && (_isHeld || (capture & DebugInputCapture.Mouse) != 0);
         return _isHeld ? capture | DebugInputCapture.Mouse : capture;
+    }
+
+    /// <summary>
+    /// The keyboard the game receives once the menu lets it go: a key the menu held when it closed stays away until it is
+    /// released. The menu key, and a key pressed since, are the game's.
+    /// </summary>
+    public KeyboardState WithoutHeldKeys(in KeyboardState keyboard)
+    {
+        if (_heldKeyCount == 0)
+        {
+            return keyboard;
+        }
+
+        int count = keyboard.GetPressedKeyCount();
+        keyboard.GetPressedKeys(_downKeys);
+        int kept = 0;
+        for (int i = 0; i < count; i++)
+        {
+            if (Array.IndexOf(_heldKeys, _downKeys[i], 0, _heldKeyCount) < 0)
+            {
+                _keptKeys[kept++] = _downKeys[i];
+            }
+        }
+
+        if (kept == 0)
+        {
+            return default;
+        }
+
+        // The constructor reads the whole array: the same key again changes nothing.
+        Array.Fill(_keptKeys, _keptKeys[0], kept, KeyRoom - kept);
+        return new KeyboardState(_keptKeys, keyboard.CapsLock, keyboard.NumLock);
+    }
+
+    // While the menu takes the keyboard, what is down is its own; afterwards each of these keys leaves at its release.
+    private void FollowHeldKeys(in KeyboardState keyboard, bool isTaken, Keys menuKey)
+    {
+        if (isTaken)
+        {
+            int count = keyboard.GetPressedKeyCount();
+            keyboard.GetPressedKeys(_downKeys);
+            _heldKeyCount = 0;
+            for (int i = 0; i < count; i++)
+            {
+                if (_downKeys[i] != menuKey)
+                {
+                    _heldKeys[_heldKeyCount++] = _downKeys[i];
+                }
+            }
+
+            return;
+        }
+
+        int still = 0;
+        for (int i = 0; i < _heldKeyCount; i++)
+        {
+            if (keyboard.IsKeyDown(_heldKeys[i]))
+            {
+                _heldKeys[still++] = _heldKeys[i];
+            }
+        }
+
+        _heldKeyCount = still;
     }
 
     /// <summary>True when the open menu covers a point of the window.</summary>

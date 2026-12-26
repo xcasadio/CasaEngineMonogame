@@ -134,7 +134,7 @@ public partial class CasaEngineGame
         {
             // The camera does not receive what the menu takes.
             bool hasInput = (_menuCapture & DebugInputCapture.Mouse) == 0 && IsGivenToTheGame();
-            var cameraKeyboard = (_menuCapture & DebugInputCapture.Keyboard) == 0 ? keyboard : default;
+            var cameraKeyboard = (_menuCapture & DebugInputCapture.Keyboard) == 0 ? WithoutHeldDebugKeys(keyboard) : default;
             FreeCamera.Update(cameraKeyboard, mouse, hasInput, SimulationClock.RealElapsedSeconds);
         }
 #endif
@@ -325,6 +325,14 @@ public partial class CasaEngineGame
         => _debugMenu?.IsOpen == true;
 #else
         => false;
+#endif
+
+    /// <summary>The keyboard without the keys the closed menu still holds.</summary>
+    internal KeyboardState WithoutHeldDebugKeys(in KeyboardState keyboard)
+#if CASAENGINE_DEBUG_TOOLS
+        => _debugMenu?.WithoutHeldKeys(keyboard) ?? keyboard;
+#else
+        => keyboard;
 #endif
 
     /// <summary>The real keyboard and mouse of the frame, for the menu key; sets <see cref="DebugInputCapture"/>.</summary>

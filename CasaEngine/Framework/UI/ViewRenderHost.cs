@@ -162,7 +162,15 @@ internal sealed class ViewRenderHost : IRenderHost, IRawInputSource, IDisposable
     }
 
     public KeyboardState GetKeyboardState()
-        => IsTaken(DebugInputCapture.Keyboard) ? default : _windowInputSource.GetSnapshot().KeyboardState;
+    {
+        if (IsTaken(DebugInputCapture.Keyboard))
+        {
+            return default;
+        }
+
+        var keyboard = _windowInputSource.GetSnapshot().KeyboardState;
+        return _game.IsGameSurface(_surface) ? _game.WithoutHeldDebugKeys(keyboard) : keyboard;
+    }
 
     public object GetService(Type serviceType) => _game.Services.GetService(serviceType);
 

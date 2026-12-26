@@ -140,6 +140,54 @@ public class DebugToolsModalInputTests
         Assert.True(Vector3.Distance(start, scene.Game.DebugTools.Read(Tool(scene, "camera.position")).AsVector()) > 0f);
     }
 
+    [Theory]
+    [InlineData("key")]
+    [InlineData("tools")]
+    [InlineData("window")]
+    public void AKeyHeldWhenTheMenuCloses_StaysTakenUntilReleased(string closedBy)
+    {
+        var scene = new Scene(modal: false);
+        var surface = new BackBufferSurface(new Rectangle(0, 0, 640, 360));
+        scene.Game.SetWindowUI(new FirstScreenTests.StubUIViewRuntime(), surface);
+        var gameInterface = new ViewRenderHost(scene.Game, surface, scene.Window);
+        scene.Press(Keys.F10);
+        scene.Window.Down = [Keys.Space];
+        scene.Frame();
+
+        if (closedBy == "key")
+        {
+            scene.Window.Down = [Keys.Space, Keys.F10];
+        }
+        else if (closedBy == "tools")
+        {
+            scene.Game.DebugTools.IsEnabled = false;
+        }
+        else
+        {
+            scene.Host!.Desktop.Windows[0].TryCloseWindow();
+        }
+
+        scene.Frame();
+        scene.Frame();
+        Assert.False(scene.Game.IsDebugMenuOpen);
+        Assert.False(scene.Input.Keyboard.IsKeyDown(Keys.Space));
+        Assert.False(gameInterface.GetKeyboardState().IsKeyDown(Keys.Space));
+
+        // A key pressed after the closing is the game's, the menu key among them.
+        Keys other = closedBy == "key" ? Keys.F10 : Keys.A;
+        scene.Window.Down = [Keys.Space, other];
+        scene.Frame();
+        Assert.True(scene.Input.Keyboard.IsKeyDown(other));
+        Assert.True(gameInterface.GetKeyboardState().IsKeyDown(other));
+        Assert.False(scene.Input.Keyboard.IsKeyDown(Keys.Space));
+
+        scene.Window.Down = [];
+        scene.Frame();
+        scene.Window.Down = [Keys.Space];
+        scene.Frame();
+        Assert.True(scene.Input.Keyboard.IsKeyDown(Keys.Space));
+    }
+
     /// <summary>A game run alone, no modal screen: its player reads its actions from the input component.</summary>
     [Theory]
     [InlineData(false)]

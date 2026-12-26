@@ -131,6 +131,10 @@ public class InputComponent : GameComponent
         {
             keyboardState = default;
         }
+        else if (game != null)
+        {
+            keyboardState = game.WithoutHeldDebugKeys(keyboardState);
+        }
 
         bool isMouseTaken = (capture & DebugInputCapture.Mouse) != 0;
         if (isMouseTaken)
