@@ -198,8 +198,8 @@ There is no event bus in this system. Notifications are direct calls: `GameEdito
 `.material` JSON is described in the [guide](../engine/materials-and-shaders.md#the-material-file). Technical points:
 
 - `MaterialAssetJsonSerializer.Load` requires `definition_id` and throws on an unknown key or state name; a property key may be written under a legacy alias that `MaterialPropertyDefinition` lists.
-- `MaterialValueJsonSerializer` encodes by property type; the typed form `{ "type", "value" }` is used for instance overrides (`MaterialInstanceDataJsonSerializer`).
-- `StaticModelComponent` stores `material_slot_overrides` (`MaterialSlotOverrideJsonSerializer`); the older layout with `property_overrides` directly on the node is still read.
+- `MaterialValueJsonWriter` (`CasaEngine.EditorServices`) encodes by property type and `MaterialValueJsonSerializer` reads; the typed form `{ "type", "value" }` is used for instance overrides (`MaterialInstanceDataJsonWriter`, read by `MaterialInstanceDataJsonSerializer`).
+- A `StaticModelComponent` has `material_slot_overrides`, read by `MaterialSlotOverrideJsonSerializer` and written by `MaterialSlotOverrideJsonWriter` (`CasaEngine.EditorServices`); the older layout with `property_overrides` directly on the node is still read.
 - The compiled effect cache `.cache/effects/<path>.cfx` is not an asset format: magic `CFX1`, version 1, profile as `uint16`, then the SHA-256 of the sources.
 - A previous `type`-based material format is still handled by `EditorAssetJsonSerializer` and the runtime `.Load` methods but not by the current loader (D7).
 

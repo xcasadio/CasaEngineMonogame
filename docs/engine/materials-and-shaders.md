@@ -66,7 +66,7 @@ Written by the editor (`MaterialAssetJsonWriter.Save`, `CasaEngine.EditorService
 
 State names are checked when the asset is read: an unknown name throws (`MaterialAsset.NormalizeStateName`, an `ArgumentException` that lists the allowed values).
 
-Property values are encoded by type (`MaterialValueJsonSerializer`): a float or integer is a number, a boolean is `true` or `false`, a colour is `{ "r", "g", "b", "a" }` with bytes from 0 to 255, a vector is `{ "x", "y" }`, `{ "x", "y", "z" }` or `{ "x", "y", "z", "w" }`, a texture is a GUID string (or `null`), an enum or a string is a string. A key is read by its name or by one of its legacy aliases. A key that the definition does not have throws.
+Property values are encoded by type (written by `MaterialValueJsonWriter` of `CasaEngine.EditorServices`, read by `MaterialValueJsonSerializer`): a float or integer is a number, a boolean is `true` or `false`, a colour is `{ "r", "g", "b", "a" }` with bytes from 0 to 255, a vector is `{ "x", "y" }`, `{ "x", "y", "z" }` or `{ "x", "y", "z", "w" }`, a texture is a GUID string (or `null`), an enum or a string is a string. A key is read by its name or by one of its legacy aliases. A key that the definition does not have throws.
 
 ### `lit-diffuse` keys
 

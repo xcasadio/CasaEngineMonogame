@@ -59,7 +59,7 @@ What a game or a world file sets, and where it is described:
 | Colour pipeline, tonemapper, exposure, bloom, FXAA, SSAO | `color_pipeline` object of the world | [color-pipeline.md](color-pipeline.md) |
 | Which light casts | `cast_shadows` of a `LightComponent` (default `false`) | [light-component.md](light-component.md) |
 | Which mesh casts or receives | `cast_shadows` and `receive_shadows` of a mesh component and of a material (default `true`); the effective flag is the "and" of both | [light-component.md](light-component.md) |
-| When a material is drawn | `queue` of a material: `Opaque`, `AlphaTest`, `Transparent`, `Overlay` | `MaterialBase.Load` |
+| When a material is drawn | `queue` of a material: `Opaque`, `AlphaTest`, `Transparent`, `Overlay` | `MaterialAssetJsonSerializer.Load` |
 | Per view | `Enabled`, `UpdateMode`, `ResolutionScale`, `ClearColorBuffer`, `ClearDepthBuffer`, `ShowDebugOverlay`, `EnvironmentOverride` of the `RenderView` | [cameras-and-views.md](cameras-and-views.md) |
 
 A shadow appears only when the world has `Shadows.Enabled`, a directional light has `CastShadows`, the caster mesh and its material allow casting, and the receiver mesh and its material allow receiving (`StaticShadowValidationDemo`, class comment).
@@ -226,7 +226,7 @@ Two views of one world. The overlay of the left view reads `Draws: 9`, `O: 6`, `
 ## Common errors
 
 - A shadow does not appear: check, in order, `Shadows.Enabled` of the world, `CastShadows` on a directional light (default `false`), `CastShadows` of the caster and its material, `ReceiveShadows` of the receiver and its material, and that the caster is not in the `Transparent` or `Overlay` queue.
-- A material set to an unknown `queue` name keeps the `Opaque` queue: `MaterialBase.Load` ignores a value that `Enum.TryParse` cannot read, with no message.
+- A material set to an unknown `queue` name keeps the `Opaque` queue: `MaterialAssetJsonSerializer.Load` ignores a value that `Enum.TryParse` cannot read, with no message.
 - The `LinearHdr` mode has no effect on one view: its `ClearColorBuffer` is false, its rectangle is empty, or the tonemap effect is not loaded (one warning).
 - A transparent mesh with a transform that is not finite is not drawn; the rest of the view is, and one warning per mesh names the mesh and its material.
 - A world file with an unknown `mode` (shadows or colour pipeline) or `projection` name loads with the default value and a warning ([ADR-0500](../decisions/0500-a-bad-value-in-a-data-file-is-named-refused-only-when-it-has-no-meaning.md)).
