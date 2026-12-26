@@ -403,6 +403,14 @@ each step committed with `RenderInterpolationClock.Commit(lateSeconds)`, the cub
   60.0, fixed 120 with vertical sync: 99.9 (drawn at the screen rate, the steps catch up), variable with vertical sync:
   100.4, without: 2198.7, capped at 75: 75.0 frames per second; 45 logic steps every 3 s in each mode, no error. The
   smoothness in each mode is to be seen by eye.
+- Bone attachment (ADR-0413): a skinned character stands inside the path of the cube, on the same clock. Its clip "Poses"
+  is paused and advanced by one step at each logic step (`SkinnedMeshComponent.AdvanceAnimation`), and it turns on itself
+  at each step. A white bar hangs from its right hand through a `BoneAttachmentComponent` on `HandR`; the on-screen text
+  gives the status of the attachment.
+- Check: interpolation on, the bar stays at the end of the drawn hand at every `Alpha` while the arm moves and the
+  character turns; off, the hand and the bar jump together. Two engine captures taken on 2026-12-23 with deferred capture
+  (step 45 at `Alpha` 0.116, step 71 at `Alpha` 0.045, status `FollowingBone`) show the bar at the end of the drawn hand;
+  they are kept outside the repository. The motion over time is to be seen by eye.
 
 ## Environment showcase
 
