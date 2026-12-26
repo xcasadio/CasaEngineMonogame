@@ -1758,7 +1758,6 @@ public sealed class AudioService : IDisposable
                 ResumeSuspendedVoice(entry);
             }
         }
-
     }
 
     // A voice started during the suspension starts paused where the backend can: SuspendNewVoice pauses it in a second order.

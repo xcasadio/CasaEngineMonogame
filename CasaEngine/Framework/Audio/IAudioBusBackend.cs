@@ -1,4 +1,3 @@
-
 namespace CasaEngine.Framework.Audio;
 
 /// <summary>

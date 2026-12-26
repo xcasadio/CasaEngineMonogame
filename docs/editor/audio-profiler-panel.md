@@ -17,7 +17,7 @@ without it.
 
 ## What it shows
 
-- The backend in use (and whether its output device is running), active and refused voices. On the replay the five lines read "Backend: SoftwareAudioBackend (output running)", "Voices: 0 active of 64, 0 refused", "Output: 48000 Hz, lead 0 ms, 0 underruns", "Dropped: 0 stream chunks, 0 events", "Meters: output overs 0, missed blocks 0"; without an audio service the panel reads "Audio service: not available".
+- The backend in use (and whether its output device is running), active and refused voices. On the replay the five lines read "Backend: SoftwareAudioBackend (output running)", "Voices: 0 active of 64, 0 refused", "Output: 48000 Hz, lead 0 ms, 1 underruns", "Dropped: 0 stream chunks, 0 events", "Meters: output overs 0, missed blocks 0"; without an audio service the panel reads "Audio service: not available". The underrun count is an estimate ([ADR-0133](../decisions/0133-the-openal-output-pulls-the-mix-with-a-small-device-buffer.md)): a call of the audio callback that came later than its threshold, counted after the first 500 ms.
 - Under the software backend: voice capacity, output rate, lead, underruns, dropped streaming chunks and events.
 - One meter per bus of the mixer, indented by depth, then the output:
   - peak bar (green, yellow above −12 dBFS, red above −3 dBFS, on a −60..0 dBFS scale), RMS bar and a peak-hold marker;

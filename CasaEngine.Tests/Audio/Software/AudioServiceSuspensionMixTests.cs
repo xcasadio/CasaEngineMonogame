@@ -238,5 +238,4 @@ public class AudioServiceSuspensionMixTests
         rig.Tick(55);
         Assert.Equal(0f, rig.RenderedLevel(), 0.001f);
     }
-
 }
