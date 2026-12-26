@@ -1,7 +1,7 @@
 # Dialogue and bitmap fonts architecture
 
 > **Status:** Partial
-> **Verified against:** `724ba94b7`; the choices, markup and commands the runner cannot handle against `1ab4146fb + this change`; the projects that reference the compiler against `a06f65a39 + this change`
+> **Verified against:** `724ba94b7`; the choices, markup and commands the runner cannot handle against `1ab4146fb + this change`; the projects that reference the compiler against `a06f65a39 + this change`; the names of the moved writers against `b265840c3` (code)
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How the dialogue pipeline (`DialogueService`, `IDialoguePresenter`, `DialogueScreen`, `YarnDialogueRunner`, the `.dialogue` asset, the Yarn compiler) and the bitmap font path (`BitmapFontLoader`, `BitmapFont`, `UIFontRegistry`) are built, who owns what, and where the code leaves a gap.
 > **Code:** `CasaEngine/Framework/Dialogue/`, `CasaEngine/Framework/Assets/Loaders/DialogueAssetLoader.cs`, `CasaEngine/Framework/Assets/Loaders/BitmapFontLoader.cs`, `CasaEngine/Framework/Assets/Fonts/`, `CasaEngine/Framework/UI/UIFontRegistry.cs`, `CasaEngine.Compiler/Dialogue/`
@@ -95,7 +95,7 @@ The dialogue code has no `Update` and no frame-based step. `DialogueScreen` over
 
 ## Data flows
 
-1. Source to asset: `.yarn` text to `YarnDialogueCompiler.CompileString` (`CompilationJob.CreateFromString`, `Compiler.Compile`), then `program.ToByteArray()` and the `StringTable` text, then `DialogueAsset.FromCompiledProgram`, then `DialogueAssetJsonSerializer.Save` to a `.dialogue` file. Every step is called by tests; no production code chains them.
+1. Source to asset: `.yarn` text to `YarnDialogueCompiler.CompileString` (`CompilationJob.CreateFromString`, `Compiler.Compile`), then `program.ToByteArray()` and the `StringTable` text, then `DialogueAsset.FromCompiledProgram`, then `DialogueAssetJsonWriter.Save` (`CasaEngine.EditorServices`) to a `.dialogue` file. Every step is called by tests; no production code chains them.
 2. Asset to screen: file, `DialogueAssetLoader`, `DialogueAssetJsonSerializer.Load`, `YarnDialogueRunner.Start`, `OnLine`, `YarnLineTextParser.Parse`, `DialogueService.ShowLine`, `PresentationChanged`, `DialogueScreen.RefreshLine` (`MGTextBlock.SetText`).
 3. Choice: `DialogueScreen` button click, `IDialoguePresenter.SelectChoice(index)`, state `Open`, `ChoiceSelected`. No production code subscribes to `ChoiceSelected`, and the Yarn runner never shows choices: it logs an error and stops on an option set (review D1).
 4. Font: `.fnt` file, `BitmapFontDescriptor.Parse`, `ResolveAssetInfoNextTo` per page, `Acquire<Texture2D>`, `StaticSpriteFont.FromBMFont`, `BitmapFont`, `UIFontRegistry.Register`, `FontStashSharpTextEngine.AddStaticFont`, then `ResolveFont` returns it for the family at any size ([the mechanism reference](../engine/dialogue-choices-and-bitmap-fonts.md)).
