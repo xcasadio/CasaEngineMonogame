@@ -94,6 +94,30 @@ public sealed class AssetSelectorTests : IDisposable
     }
 
     [Fact]
+    public void ThePicker_GivesTheAssetTypedInItsFilter()
+    {
+        var harness = ContentBrowserViewTestHarness.Create(800, 600, surfaceHeight: 600, surfaceWidth: 800);
+        var selector = new AssetSelector(harness.Window);
+        var id = Guid.Parse("d1000000-0000-0000-0000-00000000000c");
+        AssetCatalog.AddInternal(new AssetInfo(id) { Name = "wall_b", FileName = "Sounds/wall_b.wav" });
+        harness.Window.SetContent(selector);
+        var changes = new List<Guid>();
+        selector.AssetChanged += (_, assetId) => changes.Add(assetId);
+
+        selector.OpenPickerWindow();
+        harness.AdvanceFrame(16);
+        var picker = harness.Window.ModalWindow;
+        picker.TraverseVisualTree().OfType<MGTextBox>().Single().SetText("wall");
+        harness.AdvanceFrame(32);
+        harness.AdvanceFrame(48, pressedKeys: [Microsoft.Xna.Framework.Input.Keys.Enter]);
+        harness.AdvanceFrame(64);
+
+        Assert.Equal([id], changes);
+        Assert.Equal(id, selector.AssetId);
+        Assert.Empty(harness.Window.ModalWindows);
+    }
+
+    [Fact]
     public void TheSoundInspector_OpensASoundWhoseAudioFileIsNotCatalogued()
     {
         EngineEnvironment.ProjectPath = Path.Combine(Path.GetTempPath(), "casa-asset-selector");

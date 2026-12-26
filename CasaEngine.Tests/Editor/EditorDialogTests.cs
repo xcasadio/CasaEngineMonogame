@@ -168,11 +168,12 @@ public sealed class EditorDialogTests : IDisposable
     }
 
     [Fact]
-    public void Enter_ClosesTheAssetAndTheProjectDialogsWithNothingSelected()
+    public void Enter_WithNothingToChoose_KeepsTheAssetAndTheProjectDialogsOpen()
     {
-        Open("asset");
+        var picker = Open("asset");
         Press(Keys.Enter);
-        Assert.Empty(_harness.Window.ModalWindows);
+        Assert.Same(picker, _harness.Window.ModalWindow);
+        Press(Keys.Escape);
 
         // Nothing selected in the recent projects: the main button refuses, and the window stays.
         var launcher = Open("project");

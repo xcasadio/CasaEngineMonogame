@@ -43,6 +43,9 @@ internal sealed class EditorDialog
 
     public MGWindow Window { get; }
 
+    /// <summary>Reads a key other than Escape and Enter while the dialog is on top; true when it used the key.</summary>
+    public Func<Keys, bool> OtherKey { get; set; }
+
     /// <summary>Shows <paramref name="content"/>. <paramref name="accept"/> is the main action: false keeps the window open.</summary>
     public void Open(MGElement content, MGElement initialFocus, Func<bool> accept)
     {
@@ -101,6 +104,10 @@ internal sealed class EditorDialog
         {
             e.SetHandledBy(Window, false);
             Accept();
+        }
+        else if (!e.IsHandled && OtherKey?.Invoke(e.Key) == true)
+        {
+            e.SetHandledBy(Window, false);
         }
     }
 }
