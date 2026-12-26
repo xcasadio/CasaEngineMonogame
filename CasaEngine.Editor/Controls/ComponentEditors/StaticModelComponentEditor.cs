@@ -43,14 +43,7 @@ public sealed class StaticModelComponentEditor : TransformComponentEditor
             CreateProperty(
                     "Model Asset",
                     () => StaticModelComponent.StaticModelAssetId,
-                    nextValue =>
-                    {
-                        StaticModelComponent.StaticModelAssetId = nextValue;
-                        if (StaticModelComponent.Owner?.World is { } world)
-                        {
-                            StaticModelComponent.InitializeWithWorld(world);
-                        }
-                    },
+                    nextValue => StaticModelComponent.StaticModelAssetId = nextValue,
                     RefreshRequested)
                 .WithEditorKey(EditorInspectorOptions.AssetEditorKey),
             "Model Asset");

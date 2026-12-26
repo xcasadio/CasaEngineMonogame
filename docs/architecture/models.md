@@ -69,7 +69,7 @@ The area has a lot of code that is not used. `RiggedModel` keeps a legacy immedi
 3. `RefreshResolvedMaterials` resolves the materials again (after a material change); it also sets `_isInitialized` to true, even when `Initialize` never ran (D12).
 4. `Dispose` gives back the texture handles of the meshes. It does not release the buffers (D5).
 
-**`StaticModelComponent`**: `InitializeWithWorld` takes an `AssetHandle<StaticModel>` when `StaticModelAssetId` is not empty and `StaticModel` is null, initialises the model, normalises the overrides (`NormalizeMaterialOverrides`), deletes the children generated before and rebuilds them (`BuildHierarchy`). `Detach` gives the handle back.
+**`StaticModelComponent`**: `InitializeWithWorld` takes an `AssetHandle<StaticModel>` when `StaticModelAssetId` is not empty and `StaticModel` is null, initialises the model, normalises the overrides (`NormalizeMaterialOverrides`), deletes the children generated before and rebuilds them (`BuildHierarchy`). Setting `StaticModelAssetId` on a component in a world does the same at once, and `SkinnedMeshComponent.SkinnedMeshAssetId` loads its mesh at once ([ADR-0533](../decisions/0533-a-model-chosen-in-a-world-is-loaded-at-once.md)). `Detach` gives the handle back.
 
 **`SkinnedMesh`**: `Load` reads the ids; `Initialize` acquires the `RiggedModel` by id and, when a skeleton and clips are named, acquires them and keeps them as its own `SkeletonDefinition` and `AnimationClips` after `RiggedModel.CheckRuntimeAnimationAssets`; the shared model is not changed ([ADR-0492](../decisions/0492-each-model-has-its-own-skeleton-and-clips.md)). The clips that get the `animation_events` of the model are copies held the same way. `Dispose` gives all the handles back.
 

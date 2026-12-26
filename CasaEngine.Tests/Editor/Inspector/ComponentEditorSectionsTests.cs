@@ -12,6 +12,7 @@ using CasaEngine.Tests.UI;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Inspector;
 using Microsoft.Xna.Framework;
+using CasaEngine.Tests.Scene;
 using Xunit;
 
 namespace CasaEngine.Tests.Editor.Inspector;
@@ -83,6 +84,22 @@ public sealed class ComponentEditorSectionsTests : IDisposable
         panel.SyncSelection(entity, component);
         Assert.True(panel.IsShowingComponentInspector);
         return (panel, content, panel.ComponentInspector);
+    }
+
+    // ADR-0533: the generic section writes the mesh id through the property, so a component in a world shows it at once.
+    [Fact]
+    public void SkinnedMeshAsset_ChosenInTheInspector_IsLoadedAtOnce_AndUndoTakesItAway()
+    {
+        var component = AssetChosenInWorldTests.Enter(AssetChosenInWorldTests.NewManager(), new SkinnedMeshComponent());
+        var (panel, _) = OpenPanel();
+        panel.SyncSelection(component.Owner, component);
+
+        Assert.True(InspectorAdoptionAssert.Property<Guid>(panel.ComponentInspector, "Properties/SkinnedMeshAssetId")
+            .TrySetValue(AssetChosenInWorldTests.FirstId));
+
+        Assert.NotNull(component.SkinnedMesh);
+        Undo();
+        Assert.Null(component.SkinnedMesh);
     }
 
     private static void Undo()

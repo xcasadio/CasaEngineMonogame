@@ -98,7 +98,7 @@ On the entity, `SkinnedMeshComponent` reads `skinned_mesh_id` (the `.model` id),
 
 ## Required components
 
-- `SkinnedMeshComponent` (a `PrimitiveComponent`, so a scene component: the root of an entity, or a child of another scene component). It owns the animation runtime and is the object a game calls. Set `SkinnedMesh` by code, or give `SkinnedMeshAssetId` and let `InitializeWithWorld` acquire it.
+- `SkinnedMeshComponent` (a `PrimitiveComponent`, so a scene component: the root of an entity, or a child of another scene component). It owns the animation runtime and is the object a game calls. Set `SkinnedMesh` by code, or give `SkinnedMeshAssetId`: `InitializeWithWorld` acquires it, or the setter does at once when the component is already in a world ([ADR-0533](../decisions/0533-a-model-chosen-in-a-world-is-loaded-at-once.md)).
 - `SkinnedMeshRendererComponent`, a game component, to draw (see Prerequisites).
 - Optionally the character controller bridges for root motion and animation selection: [character-motion.md](character-motion.md).
 

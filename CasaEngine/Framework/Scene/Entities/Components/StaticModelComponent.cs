@@ -1,5 +1,6 @@
 using System.ComponentModel;
 
+using CasaEngine.Core.Logging;
 using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Rendering.Models;
@@ -22,20 +23,17 @@ public class StaticModelComponent : PrimitiveComponent
 {
     private Guid _staticModelAssetId = Guid.Empty;
 
-    /// <summary>Asset ID of the <see cref="StaticModel"/> to render.</summary>
+    // Between InitializeWithWorld and Detach, when a chosen asset can be loaded.
+    private bool _isInWorld;
+
+    /// <summary>
+    /// Asset ID of the <see cref="StaticModel"/> to render. Set on a component that is in a world, the model is loaded and its
+    /// parts are built at once (ADR-0533); outside a world this happens during <see cref="InitializeWithWorld"/>.
+    /// </summary>
     public Guid StaticModelAssetId
     {
         get => _staticModelAssetId;
-        set
-        {
-            if (_staticModelAssetId == value)
-            {
-                return;
-            }
-
-            _staticModelAssetId = value;
-            StaticModel = null;
-        }
+        set => SelectStaticModelAsset(value);
     }
 
     /// <summary>Runtime reference to the loaded model.</summary>
@@ -144,6 +142,7 @@ public class StaticModelComponent : PrimitiveComponent
     /// </summary>
     public override void Detach()
     {
+        _isInWorld = false;
         if (_staticModelHandle is { IsDisposed: false } && ReferenceEquals(StaticModel, _staticModelHandle.Asset))
         {
             StaticModel = null;
@@ -331,6 +330,7 @@ public class StaticModelComponent : PrimitiveComponent
     public override void InitializeWithWorld(CasaEngine.Framework.Scene.World.World world)
     {
         base.InitializeWithWorld(world);
+        _isInWorld = true;
 
         if (StaticModelAssetId != Guid.Empty)
         {
@@ -347,6 +347,58 @@ public class StaticModelComponent : PrimitiveComponent
         }
 
         StaticModel?.Initialize(world.Game.AssetContentManager);
+        BuildModelParts(world);
+    }
+
+    private void SelectStaticModelAsset(Guid staticModelAssetId)
+    {
+        if (staticModelAssetId == _staticModelAssetId)
+        {
+            return;
+        }
+
+        if (!_isInWorld)
+        {
+            _staticModelAssetId = staticModelAssetId;
+            StaticModel = null;
+            return;
+        }
+
+        if (staticModelAssetId == Guid.Empty)
+        {
+            _staticModelAssetId = staticModelAssetId;
+            DropStaticModel();
+            IsBoundingBoxDirty = true;
+            return;
+        }
+
+        var world = Owner.World;
+        var assetContentManager = world.Game.AssetContentManager;
+        AssetHandle<StaticModel> handle = null;
+        try
+        {
+            handle = assetContentManager.Acquire<StaticModel>(staticModelAssetId);
+            handle.Asset.Initialize(assetContentManager);
+        }
+        catch (Exception exception)
+        {
+            handle?.Dispose();
+            Logs.WriteError($"[StaticModelComponent] '{Name}': the model {staticModelAssetId} cannot be loaded, the current one is kept: {exception.Message}");
+            return;
+        }
+
+        _staticModelAssetId = staticModelAssetId;
+        var previous = _staticModelHandle;
+        _staticModelHandle = handle;
+        StaticModel = handle.Asset;
+        BuildModelParts(world);
+        previous?.Dispose();
+        IsBoundingBoxDirty = true;
+    }
+
+    // Replaces the generated parts by those of the model held now.
+    private void BuildModelParts(CasaEngine.Framework.Scene.World.World world)
+    {
         NormalizeMaterialOverrides();
         ReleaseMorphInstances();
         Dictionary<StaticModelNode, StaticMorphChannel> morphChannels = FindMorphChannels();

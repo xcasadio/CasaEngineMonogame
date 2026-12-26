@@ -74,7 +74,19 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
     private Random _textureFlipbookRandom = new(Random.Shared.Next());
     private RiggedModel _textureFlipbookBoundModel;
 
-    public Guid SkinnedMeshAssetId { get; set; } = Guid.Empty;
+    private Guid _skinnedMeshAssetId = Guid.Empty;
+    // Between InitializeWithWorld and Detach, when a chosen asset can be loaded.
+    private bool _isInWorld;
+
+    /// <summary>
+    /// The skinned mesh asset shown. Set on a component that is in a world, it loads at once (ADR-0533); outside a world it
+    /// is loaded during <see cref="InitializeWithWorld"/>. <see cref="Guid.Empty"/> shows nothing.
+    /// </summary>
+    public Guid SkinnedMeshAssetId
+    {
+        get => _skinnedMeshAssetId;
+        set => SelectSkinnedMeshAsset(value);
+    }
 
     /// <summary>Rendering layer for this component.</summary>
     [Category("Rendering"), DisplayName("Render Layer"), DefaultValue(MeshRenderLayer.Default)]
@@ -589,7 +601,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
 
     public SkinnedMeshComponent(SkinnedMeshComponent other) : base(other)
     {
-        SkinnedMeshAssetId = other.SkinnedMeshAssetId;
+        _skinnedMeshAssetId = other.SkinnedMeshAssetId;
         RenderLayer = other.RenderLayer;
         BackgroundPriority = other.BackgroundPriority;
         _rootMotionMode = other._rootMotionMode;
@@ -675,7 +687,12 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
 
         using var mesh = assetContentManager.Acquire<SkinnedMesh>(SkinnedMeshAssetId);
         mesh.Asset.Initialize(assetContentManager);
-        if (mesh.Asset.SkeletonDefinition is not { } skeleton)
+        DisableConstraintsOfMissingJoints(mesh.Asset);
+    }
+
+    private void DisableConstraintsOfMissingJoints(SkinnedMesh mesh)
+    {
+        if (mesh.SkeletonDefinition is not { } skeleton)
         {
             return;
         }
@@ -714,7 +731,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
     }
 
     private void LogDisabledConstraint(string kind, int index, int jointCount)
-        => Logs.WriteError($"[SkinnedMeshComponent] '{Name}': {kind} constraint {index} is disabled, the reloaded skeleton has {jointCount} joints.");
+        => Logs.WriteError($"[SkinnedMeshComponent] '{Name}': {kind} constraint {index} is disabled, the new skeleton has {jointCount} joints.");
 
     public override void InitializeWithWorld(CasaEngine.Framework.Scene.World.World world)
     {
@@ -723,6 +740,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         _skinnedMeshRendererComponent = Owner.World.Game.GetGameComponent<SkinnedMeshRendererComponent>();
 
         ReleaseSkinnedMeshHandle();
+        _isInWorld = true;
 
         if (SkinnedMeshAssetId != Guid.Empty)
         {
@@ -731,10 +749,64 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
             SkinnedMesh?.Initialize(Owner.World.Game.AssetContentManager);
         }
 
+        PrepareSkinnedMesh(world);
+    }
+
+    // What the mesh just taken needs before it is updated and drawn.
+    private void PrepareSkinnedMesh(CasaEngine.Framework.Scene.World.World world)
+    {
         EnsureAnimationRuntime();
         _eventSoundPlayer?.Preload(world?.Game?.AudioSystemComponent?.Service);
         RegisterSynchronousRenderPose();
         BindTextureFlipbooks();
+    }
+
+    private void SelectSkinnedMeshAsset(Guid skinnedMeshAssetId)
+    {
+        if (skinnedMeshAssetId == _skinnedMeshAssetId)
+        {
+            return;
+        }
+
+        if (!_isInWorld)
+        {
+            _skinnedMeshAssetId = skinnedMeshAssetId;
+            return;
+        }
+
+        if (skinnedMeshAssetId == Guid.Empty)
+        {
+            _skinnedMeshAssetId = skinnedMeshAssetId;
+            DropSkinnedMesh();
+            IsBoundingBoxDirty = true;
+            return;
+        }
+
+        var world = Owner.World;
+        var assetContentManager = world.Game.AssetContentManager;
+        AssetHandle<SkinnedMesh> handle = null;
+        try
+        {
+            handle = assetContentManager.Acquire<SkinnedMesh>(skinnedMeshAssetId);
+            handle.Asset.Initialize(assetContentManager);
+        }
+        catch (Exception exception)
+        {
+            handle?.Dispose();
+            Logs.WriteError($"[SkinnedMeshComponent] '{Name}': the skinned mesh {skinnedMeshAssetId} cannot be loaded, the current one is kept: {exception.Message}");
+            return;
+        }
+
+        _skinnedMeshAssetId = skinnedMeshAssetId;
+        DisableConstraintsOfMissingJoints(handle.Asset);
+        ClearDrawnJointXZ();
+        ReleaseAnimationRuntime();
+        var previous = _skinnedMeshHandle;
+        _skinnedMeshHandle = handle;
+        SkinnedMesh = handle.Asset;
+        previous?.Dispose();
+        PrepareSkinnedMesh(world);
+        IsBoundingBoxDirty = true;
     }
 
     /// <summary>The voices of event sounds that follow a bone stop following it, and keep playing where they are (ADR-0444).</summary>
@@ -750,6 +822,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
     /// </summary>
     public override void Detach()
     {
+        _isInWorld = false;
         ClearDrawnJointXZ();
         ReleaseSkinnedMeshHandle();
         ReleaseAnimationRuntime();
