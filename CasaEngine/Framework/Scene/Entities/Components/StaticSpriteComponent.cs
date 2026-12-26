@@ -124,8 +124,6 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         }
     }
 
-    public SpriteEffects SpriteEffect { get; set; }
-
     /// <summary>
     /// How the sprite turns toward the camera when drawn (ADR-0452). <see cref="SpriteBillboardMode.None"/> (the default)
     /// draws it with its world transform; <see cref="SpriteBillboardMode.FaceCamera"/> draws it, in each view, with the

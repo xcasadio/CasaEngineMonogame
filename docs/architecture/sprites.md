@@ -362,7 +362,6 @@ Behaviours of the readers that differ between the two components:
 - `DepthSortable2DComponent.Load` replaces a value of the wrong type, out of range or an undefined enum name with the default and logs a warning with the key and the value.
 - `SpriteData.Load`, `Collision2d.Load` and `Socket.Load` read their required keys with `JsonHelper.ReadRequired` (ADR-0500): a missing or wrong key throws an `InvalidDataException` that names it, and `SpriteData.Load` adds the name of the sprite to the errors of its volumes and sockets. The keys that the shapes read themselves (`ShapeLoader`) are not checked this way, `SpriteData.Load` also checks `name` before `ObjectBase.Load`, which already names a missing `id`. See [the review](../audits/retrodoc-review-sprites.md) (D6).
 - `psx_semi_transparency` is parsed with `Enum.TryParse`, which in .NET also accepts a number written as a string. See [the review](../audits/retrodoc-review-sprites.md) (D16).
-- `StaticSpriteComponent.SpriteEffect` is a public property that `Load` does not read, the copy constructor does not copy and the saver does not write; the draw path does not use it either. See [the review](../audits/retrodoc-review-sprites.md) (D10).
 - The sprite inspector shows four categories (Texture Rectangle, Origin, Sockets, Collisions): `PsxSemiTransparency` and the sheet id cannot be edited there, and the save keeps them. See [the review](../audits/retrodoc-review-sprites.md) (D21).
 
 Spec: [sprite-rendering](../../openspec/specs/sprite-rendering/spec.md).

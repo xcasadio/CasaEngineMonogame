@@ -39,6 +39,7 @@ This record supersedes ADR-0233 and completes ADR-0044.
 
 - `EditorAssetWriterService.SaveSkeletonAnimationFromRiggedModel` (`CasaEngine.EditorServices`): nothing called it, and nothing loaded the document it wrote.
 - The writing of the old `LitDiffuseMaterial` and `UnlitTextureMaterial` documents: `EditorAssetWriterService.SaveAsset` refuses these two types with a message, and `TrySerializeAsset` returns `false`. Loading them is unchanged.
+- `StaticSpriteComponent.SpriteEffect` (`CasaEngine`): it had no effect on screen and no file kept it. A script that sets it no longer compiles; a sprite is mirrored by a negative scale. The setting of the animated sprite component stays.
 
 ## Moved writers
 
