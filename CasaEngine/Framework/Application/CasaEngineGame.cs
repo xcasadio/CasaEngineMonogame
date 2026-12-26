@@ -1816,14 +1816,8 @@ public partial class CasaEngineGame : Game, IObservableUpdate
         int authoringMaterialCacheHitCount = 0;
         int authoringMaterialCacheMissCount = 0;
 
-        foreach (var entity in EnumerateEntities(world.Entities))
+        foreach (var staticModelComponent in EnumerateStaticModels(world))
         {
-            var staticModelComponent = entity.GetComponent<StaticModelComponent>();
-            if (staticModelComponent == null)
-            {
-                continue;
-            }
-
             var refreshMetrics = staticModelComponent.RefreshResolvedMaterialsDetailed(AssetContentManager, affectedMaterialAssetIds);
             if (!refreshMetrics.RefreshedAny)
             {
@@ -1841,6 +1835,50 @@ public partial class CasaEngineGame : Game, IObservableUpdate
             recalculatedOverrideSlotCount,
             authoringMaterialCacheHitCount,
             authoringMaterialCacheMissCount);
+    }
+
+    // Every static model of the world, each once: an entity holds several, under one another or beside its root.
+    private static IEnumerable<StaticModelComponent> EnumerateStaticModels(CasaEngine.Framework.Scene.World.World world)
+    {
+        foreach (var entity in EnumerateEntities(world.Entities))
+        {
+            if (entity.RootComponent != null)
+            {
+                foreach (var model in EnumerateStaticModels(entity.RootComponent))
+                {
+                    yield return model;
+                }
+            }
+
+            for (int componentIndex = 0; componentIndex < entity.ComponentList.Count; componentIndex++)
+            {
+                if (entity.ComponentList[componentIndex] is not SceneComponent component)
+                {
+                    continue;
+                }
+
+                foreach (var model in EnumerateStaticModels(component))
+                {
+                    yield return model;
+                }
+            }
+        }
+    }
+
+    private static IEnumerable<StaticModelComponent> EnumerateStaticModels(SceneComponent sceneComponent)
+    {
+        if (sceneComponent is StaticModelComponent staticModelComponent)
+        {
+            yield return staticModelComponent;
+        }
+
+        for (int childIndex = 0; childIndex < sceneComponent.Children.Count; childIndex++)
+        {
+            foreach (var model in EnumerateStaticModels(sceneComponent.Children[childIndex]))
+            {
+                yield return model;
+            }
+        }
     }
 
     private ParticleEffectAsset ResolveParticleAssetForHotReload(Guid particleAssetId, ParticleEffectAsset authoringParticleAsset)

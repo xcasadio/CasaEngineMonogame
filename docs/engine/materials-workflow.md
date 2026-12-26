@@ -1,7 +1,7 @@
 # Material Workflow
 
 > **Status:** Implemented
-> **Verified against:** `5dce7cc7`
+> **Verified against:** `5dce7cc7`; the static models refreshed on a material reload against `5d1ae2f63` + this change (tests, not tried in the editor)
 > **Verification:** manual check missing
 > **Summary:** How a `.material` asset becomes a drawn material: authoring types, compilation, render-state and shader resolution, per-object overrides, hot reload, and the `MaterialDemo` check.
 > **Code:** `CasaEngine/Framework/Materials/`, `CasaEngine/Framework/Rendering/Shaders/`, `CasaEngine/Framework/Rendering/Draw/`, `CasaEngine.Demos/Demos/MaterialDemo.cs`
@@ -102,7 +102,7 @@ The editor's 3D grid draws over background meshes, but nearer `Default` opaque m
   - updates `MaterialDependencyIndex`, then computes the set of affected material assets (the modified asset and the children that inherit from it),
   - invalidates `MaterialCache` for every affected material,
   - updates or invalidates `MaterialAuthoringAssetCache` to keep a consistent authoring source during the refresh,
-  - calls `RefreshResolvedMaterialsDetailed(...)` on the `StaticModelComponent` instances of the current world (`GameManager.CurrentWorld`; nothing is refreshed when there is no current world), then invalidates every `RenderView` to force a redraw.
+  - calls `RefreshResolvedMaterialsDetailed(...)` on every `StaticModelComponent` of the current world (`GameManager.CurrentWorld`; nothing is refreshed when there is no current world), each once: those of the child entities, those attached under one another and those beside the root of an entity included, each with its own overrides, then invalidates every `RenderView` to force a redraw.
 - Practical consequence:
   - the editor preview is isolated and immediate,
   - the runtime views go through the cache, the refresh of the loaded models and the set of affected materials rather than a fragile ad hoc path.
