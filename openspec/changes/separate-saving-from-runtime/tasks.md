@@ -70,8 +70,9 @@ Déplacements, chacun après 1.2.
 
 ## 9. Tests manquants
 
-- [ ] ⏳ 9.1 Aller-retour des cartes et jeux de tuiles, tous champs remplis (S, après 1.2), T1. Commit : `test(tilemap): save and reload every field of maps and tile sets`
-- [x] ✅ 9.2 Aller-retour des lumières, systèmes de particules, départs de joueur et ponts du contrôleur, T2. Rien à faire : `ComponentSettingsRoundTripTests` (`cee2308f7`, dans `main`) enregistre et relit chaque réglage modifiable de chaque composant, et tous les champs écrits de ces composants sont modifiables.
+- [x] ✅ 9.1 Aller-retour des cartes et jeux de tuiles, tous champs remplis (S, après 1.2), T1. Commit : `test(tilemap): save and reload every field of maps and tile sets`
+  - Écrit (2026-12-26) : `CasaEngine.Tests/TileMap/TileAssetsRoundTripTests.cs`, par `EditorAssetWriterService.SaveAsset` et `AssetContentManager`, vert pour tous les champs des cartes et des jeux de tuiles avec des formes de collision rectangle et cercle. Deux écarts trouvés, non corrigés, en attente de l'auteur : voir Q11 et Q12 dans « Points ouverts ». Impact documentaire : aucun (tests seuls).
+- [x] ✅ 9.2 Aller-retour des lumières, systèmes de particules, départs de joueur et ponts du contrôleur, T2. Rien à faire : `ComponentSettingsRoundTripTests` (`cee2308f7`, dans `main`) enregistre et relit chaque réglage modifiable de chaque composant, et tous les champs écrits de ces composants sont modifiables. Vérifié à nouveau (2026-12-26) : lumière, système de particules, départ de joueur et les cinq ponts ; test vert.
 
 Un écart trouvé par ces tests devient une question, pas une correction silencieuse.
 
@@ -125,4 +126,11 @@ Plan approuvé par l'auteur le 2026-12-26, avec les neuf conseils suivis sans ch
 
 ## Points ouverts
 
-Aucun.
+Les tâches 9.1 et 9.2 sont faites ; l'auteur a accepté les deux conseils le 2026-12-26 ; la correction se fait à part, hors de ce plan (branche `fix/shapes-and-date-texts`).
+
+- **Q11. Formes de collision d'une tuile autres que rectangle et cercle** (9.1). En cause : `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs:274` (`SaveShape2d`), qui n'écrit que `shape_type` pour une ligne, un polygone ou une forme composée ; appelée pour les tuiles (`EditorAssetJsonSerializer.cs:1128`) et les sprites (`EditorAssetJsonSerializer.cs:535`). Au rechargement (`CasaEngine/Engine/Geometry/ShapeLoader.cs:8`), la ligne (`ShapeLine.cs:60`) et le polygone (`ShapePolygone.cs:88`) échouent ; la forme composée revient vide (`Shape2dCompound.cs:6`, sans `Load`). Rien dans l'éditeur ne crée ces formes (l'import Tiled ne fait que des rectangles) : seul un fichier écrit à la main ou du code les produit. Conseil : dans une tâche à part, écrire la ligne et le polygone avec les clés que le moteur lit déjà, et refuser d'enregistrer une forme composée avec un message clair.
+- **Q12. Texte en forme de date** (9.1). Une valeur comme `2026-12-26T10:00:00` dans `custom_properties` revient `26/12/2026 10:00:00` (le format dépend du code qui lit la valeur, et ici de la machine). En cause : `CasaEngine/Framework/Assets/AssetLoader.cs:13`, `JObject.Parse`, qui transforme ce texte en date. Chemins de lecture, lus dans le code (seul le cas d'une carte a été exécuté) :
+  - touchés : tout asset lu par `AssetLoader`, mondes et entités compris (`AssetLoaderRegistry.cs:57` et `:66`) ; les chargeurs de `CasaEngine/Framework/Assets/Loaders/` (par exemple `MaterialAssetLoader.cs:16`, `CutsceneAssetLoader.cs:16`, `DialogueAssetLoader.cs:16`) ; le fichier de projet (`CasaEngine/Framework/Configuration/Project/ProjectSettingsHelper.cs:24`) ; des lectures de l'éditeur par `JObject.Parse` (dont le réimport) ;
+  - non touchés : le catalogue (`AssetCatalog.cs`, `Utf8JsonReader`), la sauvegarde de partie (`JsonSaveGameArchive.cs:144`, `DateParseHandling.None`), les données typées (`TypedDataSchemaRegistry.cs:128`) et les splines (`SplineAsset.cs:35`).
+  - Fichiers existants (recherche du 2026-12-26 sous `D:/development/repo`, en lecture seule, hors `.git`, `node_modules`, `bin`, `obj`) : aucun texte de cette forme dans un dossier de projet (contenant un `AssetInfos.json`), ni dans un fichier à extension d'asset CasaEngine. Des `.json` hors projet en contiennent (surtout `RacingGame` et `AlundraToolkit`) ; leur lecture n'a pas été vérifiée.
+  - Conseil : dans une correction à part, lire sans conversion de date (`DateParseHandling.None`) par une fonction commune aux chargeurs et au fichier de projet, avec son test.
