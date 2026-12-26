@@ -2,7 +2,7 @@
 
 ## Why
 
-Un composant d'attache d'os (ADR-0399) et l'entité enfant qui le nomme (ADR-0400) doivent être dessinés là où l'os est **dessiné**, comme un objet tenu par un socket. Avec une horloge d'interpolation du rendu (ADR-0350), ce n'est pas le cas : dans la portée de rendu, le modèle est dessiné avec ses articulations interpolées entre ses deux derniers pas, mais l'attache lit la pose logique, celle du dernier pas. L'objet tenu est alors dessiné avec la racine interpolée du modèle et l'os du dernier pas : il se décale de la main dessinée d'un pas au plus, et ce décalage varie d'une image à l'autre tant que le pas n'est pas fini. Le code de jeu n'a aucun moyen propre de le corriger.
+Un composant d'attache d'os (ADR-0426) et l'entité enfant qui le nomme (ADR-0427) doivent être dessinés là où l'os est **dessiné**, comme un objet tenu par un socket. Avec une horloge d'interpolation du rendu (ADR-0350), ce n'est pas le cas : dans la portée de rendu, le modèle est dessiné avec ses articulations interpolées entre ses deux derniers pas, mais l'attache lit la pose logique, celle du dernier pas. L'objet tenu est alors dessiné avec la racine interpolée du modèle et l'os du dernier pas : il se décale de la main dessinée d'un pas au plus, et ce décalage varie d'une image à l'autre tant que le pas n'est pas fini. Le code de jeu n'a aucun moyen propre de le corriger.
 
 Faits vérifiés à `main` = `2bbc62e3d` :
 
@@ -66,7 +66,7 @@ Aucune.
 - **Editor** : aucun, sauf si la tâche 1.1 montre un effet sur le gizmo (alors une limite dans le guide de l'éditeur concerné).
 - **Architecture** : aucun.
 - **Tutorials** : aucun.
-- **ADR** : ADR-0413 dans `docs/decisions/`, ligne de l'index ; mention « amended by ADR-0413 » sur les lignes d'ADR-0399 et d'ADR-0400 de l'index.
+- **ADR** : ADR-0413 dans `docs/decisions/`, ligne de l'index ; mention « amended by ADR-0413 » sur les lignes d'ADR-0426 et d'ADR-0427 de l'index.
 - **Screenshots** : aucune dans le dépôt ; la recette visuelle de la démo se fait sur captures hors dépôt.
 - **Examples** : aucun extrait de code nouveau ; les extraits JSON des documents restent valides (aucune clé ajoutée).
 - **Documentation validation** : `bash Tools/check-docs.sh --strict --only <fichiers touchés>` ; ligne du système dans `docs/documentation-coverage.md` mise à jour si elle existe.

@@ -3,11 +3,11 @@
 - **Status**: Proposed
 - **Date**: 2026-12-23
 - **Source**: this chantier: OpenSpec change `openspec/changes/follow-drawn-pose-in-bone-attachment/` (`design.md` decisions 1, 2, 4 and 5; questions Q1 to Q5 answered with the recommendations by the author on 2026-12-23), branch `chantier/attachment-drawn-pose`.
-- Amends [ADR-0399](0399-a-bone-attachment-component-follows-a-bone-of-its-skinned-mesh.md) (which pose the attachment reads) and [ADR-0400](0400-a-child-entity-can-follow-a-bone-attachment-of-its-parent.md) (what places a child entity while it is drawn).
+- Amends [ADR-0426](0426-a-bone-attachment-component-follows-a-bone-of-its-skinned-mesh.md) (which pose the attachment reads) and [ADR-0427](0427-a-child-entity-can-follow-a-bone-attachment-of-its-parent.md) (what places a child entity while it is drawn).
 
 ## Context
 
-- `BoneAttachmentComponent.GetBoneMatrix` reads its bone in `SkinnedMeshComponent.CurrentModelPose`, which is always the logic pose. Every world matrix of the attachment, its `Position`, its `Orientation`, the world-space rule (ADR-0402), the components under it and a child entity that names it (ADR-0400) go through that read.
+- `BoneAttachmentComponent.GetBoneMatrix` reads its bone in `SkinnedMeshComponent.CurrentModelPose`, which is always the logic pose. Every world matrix of the attachment, its `Position`, its `Orientation`, the world-space rule (ADR-0402), the components under it and a child entity that names it (ADR-0427) go through that read.
 - With a render interpolation clock (ADR-0350), the root of the mesh's entity is drawn interpolated inside the render scope, and the mesh is skinned from a pose blended between its two last steps. The bone of the attachment is not: what it holds is drawn with the interpolated root and the bone of the last step, up to one step away from the drawn hand, by an amount that changes from frame to frame.
 - `SkinnedMeshComponent.TryGetDrawnJoint` (ADR-0369) already returns, by value, the model-space joint of the drawn hierarchy inside the scope of the mesh's clock, and the logic joint outside it; it returns false when no drawn pose can be read (synchronous capture before the first render pose, an animation runtime that is not the one of the current model).
 
@@ -33,4 +33,4 @@ How modern engines do it: Unreal sockets are "dedicated attach points within the
 - In a hosted game with a clock, the editor gizmo reads the box of a component under an attachment at the drawn bone, like the image.
 - Culling and the spatial index stay on the boxes computed in updates (ADR-0350).
 
-See also: ADR-0350, ADR-0369, ADR-0370, ADR-0378, ADR-0399, ADR-0400, ADR-0402.
+See also: ADR-0350, ADR-0369, ADR-0370, ADR-0378, ADR-0402, ADR-0426, ADR-0427.

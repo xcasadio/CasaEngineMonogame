@@ -23,7 +23,7 @@ Voir `proposal.md`, « Why », pour le besoin, les faits vérifiés et les moteu
 
 - Interpoler une attache sans horloge, ou extrapoler : rien n'est prédit (ADR-0350).
 - Changer `CurrentModelPose`, la capture des poses, `TryGetDrawnJoint`, ou l'ordre de mise à jour.
-- Changer les lecteurs d'os qui ne passent pas par l'attache (sons d'événements d'animation, sons et caméras de cinématique, effets) : ils ont leur propre règle (ADR-0369, ADR-0408).
+- Changer les lecteurs d'os qui ne passent pas par l'attache (sons d'événements d'animation, sons et caméras de cinématique, effets) : ils ont leur propre règle (ADR-0369, ADR-0444).
 - Corriger la limite connue de l'espace de l'entité parente appliqué deux fois à un composant imbriqué sous la racine d'une entité enfant (`docs/engine/skinned-mesh-animation.md`, « Bone attachments »).
 
 ## Decisions
@@ -52,7 +52,7 @@ L'attache garde la convention d'ADR-0350 : les mêmes accesseurs rendent l'état
 Dans la portée de rendu (changent, vers l'os dessiné) :
 
 - **Composants sous l'attache** : sprites (`StaticSpriteComponent.Submit` lit `WorldMatrixWithScale`, `StaticSpriteComponent.cs:426-428`), modèles statiques ou à squelette sous l'attache, et tout composant dessiné à partir de sa matrice du monde.
-- **Entité enfant attachée** (ADR-0400) : sa racine se place par `ParentSpaceComponent.WorldMatrixWithScale`, donc par l'os dessiné.
+- **Entité enfant attachée** (ADR-0427) : sa racine se place par `ParentSpaceComponent.WorldMatrixWithScale`, donc par l'os dessiné.
 - **Règle « monde »** (ADR-0402) : la position (translation de la chaîne) vient de l'os dessiné ; une rotation ou une échelle prise dans le repère du monde ne dépend pas de l'os et ne change pas ; un canal qui n'est pas du monde vient de la chaîne dessinée.
 - **Effets dessinés sur une horloge** (ADR-0378) : un élément `mesh` ou `particles` dont l'ancre est une entité attachée à une attache est dessiné à l'os dessiné. Les particules restent émises à la position logique.
 - **Caméra de cinématique qui suit une entité au rendu** (`TryGetDrawnWorldPosition`, `CutsceneActionCoroutineFactory.cs:2120-2142`, sans modèle : `root.WorldMatrixWithScale`) : pour une entité attachée à une attache, la cible devient l'os dessiné, cohérent avec l'image. Le cas avec modèle lit déjà `TryGetDrawnJoint`.
@@ -107,7 +107,7 @@ Aucune migration : ni clé ni format. Retrait : revenir à la lecture de `Curren
 | Q2 | Repli dans la portée quand l'articulation dessinée n'est pas lisible : (a) pose logique, comme aujourd'hui ; (b) le modèle seul (identité), comme un os inconnu ; (c) ne pas dessiner ce qui est sous l'attache. | **(a)** : jamais de saut à l'origine du modèle, aucun nouveau cas de visibilité ; le cas ne dure qu'une image en capture synchrone, image où le modèle n'est pas soumis. |
 | Q3 | Faut-il un accesseur explicite de l'état logique de l'attache pour du code qui tourne dans la portée (par exemple `TryGetLogicWorldMatrix`), comme `global_transform` face à `get_global_transform_interpolated()` dans Godot ? | **Non** : garder la règle d'ADR-0350 (même accesseur, état exact hors de `Draw`), qui vaut déjà pour toute racine ; aucun lecteur du moteur n'en a besoin (décision 3). À proposer à part si un besoin apparaît. |
 | Q4 | Démo : (a) étendre `TextureFlipbookBoneAttachmentDemo` avec une horloge d'interpolation à pas lent et un bouton qui ouvre ou non la lecture dessinée pour comparer ; (b) ajouter une attache à `RenderInterpolationDemo`. | **(b)** sans bouton : la démo d'interpolation a déjà l'horloge et le pas lent ; l'objet tenu doit rester collé à la main à tout `Alpha`. Une comparaison avant/après se fait sur captures. |
-| Q5 | ADR-0413 amende-t-elle ADR-0399 et ADR-0400 (mention « amended by ADR-0413 » dans leur statut et dans l'index), ou reste-t-elle seule ? | **Amender ADR-0399** (lecture de l'os) et **ADR-0400** (placement de l'entité enfant) : un lecteur de ces ADR doit savoir que la pose lue dépend de la portée. |
+| Q5 | ADR-0413 amende-t-elle ADR-0426 et ADR-0427 (mention « amended by ADR-0413 » dans leur statut et dans l'index), ou reste-t-elle seule ? | **Amender ADR-0426** (lecture de l'os) et **ADR-0427** (placement de l'entité enfant) : un lecteur de ces ADR doit savoir que la pose lue dépend de la portée. |
 
 ## Réponses de l'auteur
 
@@ -117,5 +117,5 @@ Le 2026-12-23, l'auteur a approuvé et lancé le changement avec les recommandat
 - Q2 : (a), repli sur la pose logique, sans erreur ni avertissement, `Status` = `FollowingBone`.
 - Q3 : non, pas d'accesseur logique explicite ; la règle d'ADR-0350 s'applique.
 - Q4 : (b), la démo est une attache ajoutée à `RenderInterpolationDemo`.
-- Q5 : ADR-0413 amende ADR-0399 et ADR-0400.
+- Q5 : ADR-0413 amende ADR-0426 et ADR-0427.
 - Ajout du 2026-12-23 : la pose du modèle existe avant l'entrée de ses composants enfants (décision 6), tâche 2.3.
