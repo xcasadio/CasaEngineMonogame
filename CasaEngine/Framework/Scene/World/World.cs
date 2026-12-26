@@ -186,6 +186,9 @@ public sealed class World : ObjectBase
     //a world saved before its content is loaded does not lose it
     internal JObject GameplayProxyState => _gameplayProxyState;
     private JObject _gameplayProxyState;
+
+    /// <summary>The script class that saved <see cref="GameplayProxyState"/>. No other class is given that state (ADR-0543).</summary>
+    internal string GameplayProxyStateClassName { get; private set; }
     public Guid PlayerStartupSettingsAssetId { get; set; } = Guid.Empty;
     public PlayerStartupSettings PlayerStartupSettings { get; private set; } = new();
     private AssetHandle<PlayerStartupSettings> _playerStartupSettingsHandle;
@@ -891,9 +894,11 @@ public sealed class World : ObjectBase
         using var tolerance = OpenScriptTypeResolutionTolerance();
         GameplayProxy = ElementFactory.CreateScriptObject<GameplayProxy>(GameplayProxyClassName, "script_class_name", this);
 
-        if (GameplayProxy != null && _gameplayProxyState != null)
+        if (GameplayProxy != null && _gameplayProxyState != null
+            && string.Equals(GameplayProxyStateClassName, GameplayProxyClassName, StringComparison.Ordinal))
         {
-            GameplayProxy.Load(_gameplayProxyState);
+            // A copy: the next save uses the loaded state as it is (ADR-0543).
+            GameplayProxy.Load((JObject)_gameplayProxyState.DeepClone());
         }
     }
 
@@ -2111,6 +2116,7 @@ public sealed class World : ObjectBase
 
         GameplayProxyClassName = element.ReadOptionalText("script_class_name", owner, string.Empty);
         _gameplayProxyState = element["script"] as JObject;
+        GameplayProxyStateClassName = GameplayProxyClassName;
 
         SpacePolicyName = element["space_policy"]?.Value<string>() ?? string.Empty;
 

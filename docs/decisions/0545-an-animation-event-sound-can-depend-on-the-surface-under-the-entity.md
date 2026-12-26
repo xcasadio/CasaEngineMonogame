@@ -1,4 +1,4 @@
-# ADR-0542: An animation event sound can depend on the surface under the entity
+# ADR-0545: An animation event sound can depend on the surface under the entity
 
 - **Status**: Accepted
 - **Date**: 2026-12-23
@@ -7,7 +7,7 @@
 ## Context
 
 - Since ADR-0444 the `sound` of an animation event plays one `.sound`, whatever the ground under the entity: a footstep cannot sound different on wood and on grass without game code.
-- The ground already carries a free surface tag per triangle of a `.collisionMesh` and per cell of a height grid, and the character controller knows the tag of its ground (ADR-0543).
+- The ground already carries a free surface tag per triangle of a `.collisionMesh` and per cell of a height grid, and the character controller knows the tag of its ground (ADR-0546).
 - Unreal gives the geometry a Physical Material whose Surface Type a trace returns; Unity's `PhysicsMaterial` and Godot's `RayCast3D` carry no surface identity, so a game maps the hit collider to a sound itself (pages cited in the `design.md` of the change).
 
 ## Decision
@@ -18,7 +18,7 @@
 - **Optional values of the wrong type (answer of the author of 2026-12-26, amends the validation of ADR-0444).** A `volume`, `follow`, `bone` or `group` of the `sound` that has the wrong type takes its default with a warning that names the asset, the event and the key, as ADR-0500 says; an absent or null one takes it without a warning, since the writer leaves the defaults out. A missing or invalid `sound_asset_id`, a key an entry of `surfaces` does not have, and an entry without its `surface` or its sound are still refused.
 - **Ownership (D6).** The `.skeletonAnim`, or the `SkinnedMesh` for `animation_events`, acquires the `.sound` of each entry with the default sound, once per distinct id, and gives it back with itself (ADR-0444 D5).
 - **Missing sound (Q6).** An entry whose `.sound` cannot be loaded is logged once at load and plays nothing; the default is not played in its place.
-- **Choice (D4, D5, Q8).** When the sound of an event that has `surfaces` starts, the surface tag under the entity is read (ADR-0543) and the entry whose `surface` equals it without case is played; with no tag, or no entry for it, the default is played. The queue, the one-sound-per-update rule, the position, the follow and the group per component of ADR-0444 do not change.
+- **Choice (D4, D5, Q8).** When the sound of an event that has `surfaces` starts, the surface tag under the entity is read (ADR-0546) and the entry whose `surface` equals it without case is played; with no tag, or no entry for it, the default is played. The queue, the one-sound-per-update rule, the position, the follow and the group per component of ADR-0444 do not change.
 - **Editor (D8).** A world whose policy is `IsEditorPreview` plays nothing and reads no ground, as before. The `.skeletonAnim` document lists the entries after the default sound, read only.
 
 ## Consequences
@@ -29,4 +29,4 @@
 - An entry cannot change the volume, the bone or the group: the variety of an entry comes from its `.sound` (variations, ranges).
 - Deferred: a shared surface-to-sound table, per-entry settings, playing the sounds of `.anim2d` events, editing 3D events in the editor.
 
-See also: ADR-0444, ADR-0445, ADR-0543.
+See also: ADR-0444, ADR-0445, ADR-0546.

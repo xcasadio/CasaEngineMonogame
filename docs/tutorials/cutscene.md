@@ -45,20 +45,20 @@ cp -r Projects/SpriteCutsceneSample <copy>/SpriteCutsceneSample
 3. **Change a duration.** Click `Wait 1 s` in the tree, type `2` in the `Seconds` field of the Inspector and press Enter. The tree row reads `Wait 2 s`, the bar on the `Flow` row is twice as long, the tab title gets ` *` and the status line of the document reads `Modified.`. You can also drag the right edge of the bar in the timeline.
    Replayed with the command of step 1 plus `--cutscene-edit-ops "select:root_action.actions[5];resize:2"`. The operation `resize` writes the duration as a drag of the bar would (history entry `Resize Wait to 2 s`); typing in the Inspector writes the same value as `Set Wait.seconds`. The typing was not replayed.
 
-4. **Add an action.** With `Wait 2 s` selected, choose `Screen / FadeScreen` in the drop-down list of the Hierarchy (the list starts on `Flow / Sequence`) and press `Add`. A `FadeScreen` is inserted right after the selected action, in the same parent, and selected. Its Inspector shows `Color` (`#000000FF`), `Duration (s)` (`0`) and `Blend mode` (`Opaque`), and `No validation message for this action.`. The status line reads `Validation OK. Modified.  |  Add FadeScreen`. In the timeline a diamond appears on a new `Screen` row: a duration of 0 is an instant.
+4. **Add an action.** With `Wait 2 s` selected, choose `Screen / FadeScreen` in the drop-down list of the Hierarchy (the list starts on `Flow / Sequence`) and press `Add`. A `FadeScreen` is inserted right after the selected action, in the same parent, and selected. Its Inspector shows `Color` (`#000000FF`), `Duration (s)` (`0`) and `Blend mode` (`Opaque`), and `No validation message for this action.`. The status line reads `Validation OK. Modified. 1 wait delays an action: use Wrap in > At on that action instead.  |  Add FadeScreen`: the `Wait` of step 3 now comes before an action, and the editor says so ([Delays](../editor/cutscene-editor.md#delays-at-and-wait-for-an-end)). The tutorial keeps it that way; to follow the advice, wrap the `FadeScreen` in an `At`, give the `At` the 2 seconds of the `Wait`, then remove the `Wait` (not replayed). In the timeline a diamond appears on a new `Screen` row: a duration of 0 is an instant.
    Replayed with the command of step 1 plus `--cutscene-edit-ops "select:root_action.actions[5];resize:2;add:FadeScreen"`. Choosing in the drop-down list and pressing the button were not replayed.
 
    ![After the wait is set to 2 s and a FadeScreen added](../images/tutorials/cutscenes-edited.png)
 
 5. **Undo, then redo.** Press Ctrl+Z, or `Edit > Undo`. The last change is the `FadeScreen` of step 4: it leaves the tree, which now ends with `Wait 2 s`, and the status line reads `Undid the last change.`. Then press Ctrl+Y (or Ctrl+Shift+Z), or `Edit > Redo`: the same `FadeScreen` is back after `Wait 2 s`, which the next steps need (redoing an insert puts the same action back: `InsertCutsceneActionCommand`).
-   Remote replay: the suite `resize:2;undo` was replayed (command of step 1 plus `--cutscene-edit-ops "select:root_action.actions[5];resize:2;undo"`, no `add`): the undo reversed the resize, the tree read `Wait 1 s` again and the status line `Validation OK. Not modified.  |  Undid the last change.`. The undo and the redo of the added `FadeScreen`, the tree after each of them and the keys were not replayed: they are written from the code. The remote command `history.undo` does not reach a cutscene document.
+   Remote replay: the suite `resize:2;undo` was replayed (command of step 1 plus `--cutscene-edit-ops "select:root_action.actions[5];resize:2;undo"`, no `add`): the undo reversed the resize, the tree read `Wait 1 s` again and the status line `Validation OK. Not modified.  |  Undid the last change.`. After the undo of the `FadeScreen` the sentence about the wait leaves the status line, and the redo brings it back (written from the code). The undo and the redo of the added `FadeScreen`, the tree after each of them and the keys were not replayed: they are written from the code. The remote command `history.undo` does not reach a cutscene document.
 
 6. **Play the preview.** In the document, press `Play`. The four sprites move in one after the other. Click in the ruler of the Cutscene Timeline to go to a time: the preview stays paused there, and the text under the buttons reads, for example, `Paused   2.50 s  ·  150 frames`. `Stop` goes back to the start.
    Replayed with the command of step 1 plus `--cutscene-edit-ops "select:root_action.actions[5];resize:2;add:FadeScreen" --cutscene-preview-play --cutscene-preview-seek 2.5`. The seek stands for the click in the ruler. The sprites at 2.5 s are in place (two orbs on the upper row, two rings on the lower row), the playhead is at 2.5 s, and the tab is still marked modified. The `FadeScreen` is at 3.2 s, after the capture.
 
    ![The preview paused at 2.5 s](../images/tutorials/cutscenes-preview.png)
 
-7. **Save.** Press Ctrl+S or `File > Save`. The tab loses its ` *`, and the status line reads `Not modified.  |  Saved Cutscenes\stagger.cutscene`.
+7. **Save.** Press Ctrl+S or `File > Save`. The tab loses its ` *`, and the status line reads `Not modified. 1 wait delays an action: use Wrap in > At on that action instead.  |  Saved Cutscenes\stagger.cutscene`.
    Replayed with the command of step 1 plus `--cutscene-edit-ops "select:root_action.actions[5];resize:2;add:FadeScreen"`, then `casa-editor --pid <pid of the editor> call project.save` (the answer is `"saved": true`). `<pid>` is the process id of the editor that `casa-editor targets` lists for the copy. `project.save` runs the same save as `File > Save`.
    Observed on the replay:
    - The file `<copy>/SpriteCutsceneSample/Cutscenes/stagger.cutscene` now has `"seconds": 2.0` on the `Wait` and a `FadeScreen` entry (`"r": 0, "g": 0, "b": 0, "duration_seconds": 0.0, "blend_mode": "Opaque"`).
@@ -84,7 +84,7 @@ After steps 3 to 7, `Cutscenes/stagger.cutscene` of the copy holds a `Wait` of 2
 
 ## Verification method
 
-- In the editor: the Hierarchy reads `Wait 2 s` then `FadeScreen → #000000 over 0 s`, the status line of the document reads `Not modified.`, and the Cutscene Timeline has a `Screen` row with a diamond at 3.2 s.
+- In the editor: the Hierarchy reads `Wait 2 s` then `FadeScreen → #000000 over 0 s`, the status line of the document reads `Not modified.` followed by the sentence about the wait, and the Cutscene Timeline has a `Screen` row with a diamond at 3.2 s.
 - In the file: `grep -n '"seconds": 2.0' <copy>/SpriteCutsceneSample/Cutscenes/stagger.cutscene` and `grep -n FadeScreen <copy>/SpriteCutsceneSample/Cutscenes/stagger.cutscene`.
 - Against the sample: `diff Projects/SpriteCutsceneSample/Cutscenes/stagger.cutscene <copy>/SpriteCutsceneSample/Cutscenes/stagger.cutscene` shows the changes of step 7; `Projects/` is not changed.
 - The preview was not played to its end on the replay: the final black screen was not seen. The `FadeScreen` of the capture sits after the paused time.
@@ -96,9 +96,9 @@ All were taken with the commands of the steps on a copy of `Projects/SpriteCutsc
 | Image | Shows |
 |---|---|
 | [cutscenes-open.png](../images/tutorials/cutscenes-open.png) | The cutscene open, `At 0.4 s` selected: its `Seconds` field `0.4` in the Inspector, the rows of the timeline |
-| [cutscenes-edited.png](../images/tutorials/cutscenes-edited.png) | `Wait 2 s` and a `FadeScreen` added: the tab `SpriteStagger *`, the status `Validation OK. Modified.  |  Add FadeScreen`, the `Screen` row of the timeline |
-| [cutscenes-preview.png](../images/tutorials/cutscenes-preview.png) | The preview paused at 2.50 s (`150 frames`): two orbs and two rings in place, the playhead in the timeline |
-| [cutscenes-saved.png](../images/tutorials/cutscenes-saved.png) | After the save: no ` *`, the status `Not modified.  |  Saved Cutscenes\stagger.cutscene` |
+| [cutscenes-edited.png](../images/tutorials/cutscenes-edited.png) | `Wait 2 s` and a `FadeScreen` added: the tab `SpriteStagger *`, the status `Validation OK. Modified. 1 wait delays an action: use Wrap in > At on that action instead.  |  Add FadeScreen`, the `Screen` row of the timeline |
+| [cutscenes-preview.png](../images/tutorials/cutscenes-preview.png) | The preview paused at 2.50 s (`150 frames`): two orbs and two rings in place, the playhead in the timeline (taken before the editor reported delaying waits: its status line has no sentence about them) |
+| [cutscenes-saved.png](../images/tutorials/cutscenes-saved.png) | After the save: no ` *`, the status `Not modified.  |  Saved Cutscenes\stagger.cutscene` (taken before the editor reported delaying waits: its status line has no sentence about them) |
 
 The `[b]X[/b]` labels of the Inspector on a `MoveSprite` (see the limitations of the editor guide) are not in these captures.
 

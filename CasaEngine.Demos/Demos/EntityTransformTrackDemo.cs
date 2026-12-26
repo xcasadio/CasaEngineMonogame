@@ -208,11 +208,23 @@ public sealed class EntityTransformTrackDemo : Demo
         var sequence = new SequenceCutsceneActionData();
         sequence.Actions.AddRange(
         [
-            new WaitCutsceneActionData { Seconds = 0.5f },
-            somersault,
-            squash,
-            new WaitCutsceneActionData { Seconds = 0.4f },
-            lunge,
+            new AtCutsceneActionData
+            {
+                Seconds = 0.5f,
+                Actions =
+                {
+                    somersault,
+                    squash,
+                },
+            },
+            new AtCutsceneActionData
+            {
+                Seconds = 0.4f,
+                Actions =
+                {
+                    lunge,
+                },
+            },
             new WaitCutsceneActionData { Seconds = 0.8f },
         ]);
         var asset = new CutsceneAsset { Name = "EntityTransformTrack", RootAction = sequence };

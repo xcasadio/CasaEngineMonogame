@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices.Animations;
 using CasaEngine.EditorServices.Materials;
 using CasaEngine.EditorServices.Rendering;
@@ -26,6 +27,9 @@ namespace CasaEngine.EditorServices;
 internal static class EditorEntityJsonSerializer
 {
     private static readonly ConditionalWeakTable<EntityReference, JObject> LoadedReferenceSnapshots = new();
+
+    // The script keys already named in the log of this session.
+    private static readonly HashSet<(string ClassName, string Path)> ReportedScriptKeys = new();
 
     internal static void CaptureLoadedReferences(World world)
     {
@@ -110,7 +114,8 @@ internal static class EditorEntityJsonSerializer
 
         node.Add("entity_references", entityReferencesArray);
         node.Add("script_class_name", world.GameplayProxyClassName);
-        AddGameplayProxyState(world.GameplayProxy, world.GameplayProxyState, node);
+        AddGameplayProxyState(world.GameplayProxy, world.GameplayProxyClassName, world.GameplayProxyState,
+            world.GameplayProxyStateClassName, $"world '{world.Name}'", node);
         node.Add("space_policy", world.SpacePolicyName);
 
         // Written only when the world sets a fixed step for its character motion, so a world without one keeps its file unchanged.
@@ -203,7 +208,8 @@ internal static class EditorEntityJsonSerializer
 
         node.Add("components", componentsArray);
         node.Add("script_class_name", entity.GameplayProxyClassName);
-        AddGameplayProxyState(entity.GameplayProxy, entity.GameplayProxyState, node);
+        AddGameplayProxyState(entity.GameplayProxy, entity.GameplayProxyClassName, entity.GameplayProxyState,
+            entity.GameplayProxyStateClassName, $"entity '{entity.Name}'", node);
 
         var children = new JArray();
         foreach (var child in entity.Children)
@@ -244,19 +250,117 @@ internal static class EditorEntityJsonSerializer
         return name;
     }
 
-    private static void AddGameplayProxyState(IGameplayProxy? proxy, JObject? pendingState, JObject node)
+    // ADR-0543: the state belongs to the class that saved it. It is what Save writes, completed by the loaded keys it did not write.
+    private static void AddGameplayProxyState(
+        IGameplayProxy? proxy, string? className, JObject? loadedState, string? stateClassName, string owner, JObject node)
     {
-        if (proxy != null)
+        JObject? loaded = string.Equals(stateClassName, className, StringComparison.Ordinal) ? loadedState : null;
+
+        // No script of the chosen class: it was not created yet, its class was not found, or the class was just changed.
+        if (proxy == null || !string.Equals(proxy.GetType().FullName, className, StringComparison.Ordinal))
         {
-            var scriptNode = new JObject();
-            proxy.Save(scriptNode);
-            node.Add("script", scriptNode);
+            if (loaded != null)
+            {
+                node.Add("script", loaded.DeepClone());
+            }
+
+            return;
         }
-        else if (pendingState != null)
+
+        var written = new JObject();
+        try
         {
-            //loaded but never initialized: the proxy does not exist yet, keep its stored state
-            node.Add("script", pendingState.DeepClone());
+            proxy.Save(written);
         }
+        catch (Exception exception)
+        {
+            throw new InvalidOperationException($"Script '{className}' of {owner} failed in Save: {exception.Message}", exception);
+        }
+
+        if (loaded != null)
+        {
+            // The script may still hold a node it wrote: complete a copy.
+            written = (JObject)written.DeepClone();
+            CompleteScriptState(written, loaded, string.Empty, className!, owner);
+        }
+
+        node.Add("script", written);
+    }
+
+    private static void CompleteScriptState(JObject written, JObject loaded, string parentPath, string className, string owner)
+    {
+        foreach (var property in loaded.Properties())
+        {
+            string path = parentPath + property.Name;
+            if (!written.TryGetValue(property.Name, out var writtenValue))
+            {
+                written.Add(property.Name, property.Value.DeepClone());
+                WarnOnceAboutScriptKey(className, path,
+                    $"Script '{className}' of {owner} does not write '{path}' in Save: the file keeps the loaded value.");
+            }
+            else if (writtenValue is JObject writtenObject && property.Value is JObject loadedObject)
+            {
+                CompleteScriptState(writtenObject, loadedObject, path + ".", className, owner);
+            }
+            else if (writtenValue is JArray writtenList && property.Value is JArray loadedList)
+            {
+                WarnAboutListKeys(writtenList, loadedList, path, className, owner);
+            }
+        }
+    }
+
+    // A list belongs to the script, so it is not completed. A key that none of the written elements has is named, unless
+    // the script writes no element at all.
+    private static void WarnAboutListKeys(JArray written, JArray loaded, string path, string className, string owner)
+    {
+        var writtenKeys = new HashSet<(string ObjectPath, string Key)>();
+        var writtenObjects = new HashSet<string>();
+        CollectKeys(written, path, writtenKeys, writtenObjects);
+        var loadedKeys = new HashSet<(string ObjectPath, string Key)>();
+        CollectKeys(loaded, path, loadedKeys, new HashSet<string>());
+
+        foreach (var key in loadedKeys)
+        {
+            if (writtenObjects.Contains(key.ObjectPath) && !writtenKeys.Contains(key))
+            {
+                string keyPath = $"{key.ObjectPath}.{key.Key}";
+                WarnOnceAboutScriptKey(className, keyPath,
+                    $"Script '{className}' of {owner} does not write '{keyPath}' in Save: a list belongs to the script, so this key is not kept.");
+            }
+        }
+    }
+
+    private static void CollectKeys(JToken token, string path, HashSet<(string ObjectPath, string Key)> keys, HashSet<string> objects)
+    {
+        if (token is JArray list)
+        {
+            foreach (var item in list)
+            {
+                CollectKeys(item, path + "[]", keys, objects);
+            }
+        }
+        else if (token is JObject value)
+        {
+            objects.Add(path);
+            foreach (var property in value.Properties())
+            {
+                keys.Add((path, property.Name));
+                CollectKeys(property.Value, $"{path}.{property.Name}", keys, objects);
+            }
+        }
+    }
+
+    private static void WarnOnceAboutScriptKey(string className, string path, string message)
+    {
+        lock (ReportedScriptKeys)
+        {
+            if (!ReportedScriptKeys.Add((className, path)))
+            {
+                return;
+            }
+        }
+
+        Logs.WriteWarning(message);
     }
 
     internal static void SaveCollision2d(Collision2d collision2d, JObject node, string owner)

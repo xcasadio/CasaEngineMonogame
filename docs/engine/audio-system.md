@@ -705,7 +705,7 @@ bone or at the root of the entity, with follow and a group per component: see
 of the asset, then the draw applies; the voice belongs to the world. The service is the one of the
 effect host of the world's cutscene director when a host is set (as for the sound actions of a
 play), otherwise the one of the world's game. An event sound can name another `.sound` per surface
-tag of the ground under the entity (ADR-0542, ADR-0543): see
+tag of the ground under the entity (ADR-0545, ADR-0546): see
 [skinned-mesh-animation.md](skinned-mesh-animation.md#sounds-per-surface).
 
 **Preloading.** `AudioService.PreloadSound(asset)` loads at once, through the clip provider, the

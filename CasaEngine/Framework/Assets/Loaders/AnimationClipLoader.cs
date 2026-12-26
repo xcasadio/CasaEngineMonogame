@@ -63,7 +63,7 @@ public sealed class AnimationClipLoader : IAssetLoader
 
     /// <summary>
     /// Acquires each distinct <c>.sound</c> the events of the clip cite, the default sound and the sounds of the
-    /// <c>surfaces</c> (ADR-0542). A sound that cannot be loaded is logged once here and left out: its events stay
+    /// <c>surfaces</c> (ADR-0545). A sound that cannot be loaded is logged once here and left out: its events stay
     /// signalled and play nothing (ADR-0444).
     /// </summary>
     private static Dictionary<Guid, AssetHandle<SoundAsset>> AcquireEventSounds(

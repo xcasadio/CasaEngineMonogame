@@ -1,7 +1,7 @@
 # Scripts and coroutines
 
 > **Status:** Implemented
-> **Verified against:** `82f80707d`
+> **Verified against:** `82f80707d`; the saved state of a script against `79c51372d` + this change (tests)
 > **Verification:** code, build, tests, demo, editor, manual check missing
 > **Summary:** How to write gameplay code for a CasaEngine game: a script is a `GameplayProxy` class in the project's gameplay assembly, named by its full name in a world or entity file; its callbacks, its serialized state, and the coroutines (`IEnumerator` sequences with wait instructions) that run it across frames. The detail of the coroutine system is in the linked page.
 > **Code:** `CasaEngine/Framework/Scripting/` (`GameplayProxy.cs`, `IGameplayProxy.cs`, `Coroutines/`), `CasaEngine/Engine/Plugins/` (`IPlugin.cs`, `AssemblyManager.cs`), `CasaEngine/Framework/Assets/ElementFactory.cs`, `CasaEngine/Framework/Assets/ScriptTypeResolutionException.cs`, `CasaEngine/Framework/Scene/Entities/Entity.cs`, `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine/Framework/Scene/World/WorldRuntimeSystems.cs`, `CasaEngine/Framework/Configuration/Project/ProjectSettings.cs`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`
@@ -62,7 +62,7 @@ Readers: `World.Load` and `Entity.Load`; writer: `EditorEntityJsonSerializer` (`
 | Key | Type | Meaning |
 |---|---|---|
 | `script_class_name` | string or null | Full name of the script class. A null or blank value means no script. |
-| `script` | object | State of the script, written by `GameplayProxy.Save` and given to `GameplayProxy.Load` right after the object is created. The writer adds it only when the script exists, or, for an entity not yet initialized, keeps the node it read. |
+| `script` | object | State of the script. `GameplayProxy.Load` receives a copy of it right after the object is created, when `script_class_name` is the class the file was loaded with. The editor writes what `GameplayProxy.Save` gives, completed by the loaded keys it did not write (see [What the editor saves](#what-the-editor-saves-of-the-state)). |
 
 The base `Save` writes `id` and `name`; the base `Load` reads them. A script that has state adds its own keys after calling the base method. The shape written by a script with three members, from `StatefulEntityScriptStub.Save` in `CasaEngine.Tests/Scripting/GameplayProxyStateSerializationTests.cs`:
 
@@ -149,7 +149,28 @@ public override void Save(JObject element)
 public override IGameplayProxy Clone() => new StatefulEntityScriptStub(this);
 ```
 
-`Clone` is used when an entity is copied (`Entity(Entity)` calls `GameplayProxy.Clone()`); the state is not copied for you.
+`Clone` is used when an entity is copied (`Entity(Entity)` calls `GameplayProxy.Clone()`); the members of the script are not copied for you.
+
+### What the editor saves of the state
+
+The editor writes the output of `Save`, then adds each key of the loaded state that `Save` did not write, nested objects included ([ADR-0543](../decisions/0543-a-script-keeps-the-saved-state-it-does-not-write.md)). A script that only reads its data therefore needs no `Save`. The copy of an entity, the Play copy and a code reload follow the same rule. Tests: `ScriptStateKeptOnSaveTests`.
+
+| Case | Result |
+|---|---|
+| `Save` writes a key | The value of the script is saved. |
+| `Save` does not write a key it was given | The loaded value stays in the file, even when the script leaves the key out on purpose. Always write an optional key, with its default value when there is nothing to save. A warning names the class and the key, once per session. |
+| The script removes an entry from a dictionary saved as an object | The entry comes back with the loaded value: nothing tells it from a key that is not written. Save a list when entries can be removed. |
+| `Save` writes a list whose elements lack a key they had | The key is not kept: a list belongs to the script. A warning names it, for example `slots[].note`, only when none of the written elements has it: a key lost in some of the elements is not reported. |
+| The key has a new name in the code | Both names stay in the file. Read the new name first, then remove the old key from the file. |
+| Another class is chosen | The new script gets no state, and the old state is not saved. |
+| The class is not found | The whole state is kept. |
+| `Save` throws | The save is refused with a message that names the script and its owner. |
+
+A renamed key, read by its new name first:
+
+```csharp
+Gold = (int?)(element["gold"] ?? element["coins"]) ?? 0;
+```
 
 ### A coroutine
 
@@ -195,6 +216,7 @@ The Script row of the Inspector assigns a script to the selected entity or world
 
 - The script class must be public, top-level, concrete, non-generic, with a public parameterless constructor, and derive from `GameplayProxy`; any other class is not listed by the editor and is refused by the engine with a message that names the reason.
 - The name is exact: full name, namespace included, same case. A short name does not resolve.
+- A state belongs to the class that saved it. When a script class is renamed in the code, change `script_class_name` in the files too: choosing the new name in the Inspector starts without the state.
 - Overrides of `Load` and `Save` call the base method. A `script` node that lacks `id` or `name` does not set the id and the name of the script (see the limitations).
 - Coroutines run on the thread of the world update, between the world systems and the entities. Code in a coroutine must not block: a loop without `yield` blocks the whole frame.
 - A coroutine that waits must hold its instruction for one wait only (see the limitations).

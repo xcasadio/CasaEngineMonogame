@@ -177,11 +177,17 @@ public sealed class CutsceneRolesDemo : Demo
                         TimeoutSeconds = 15f,
                     },
                     new EventCutsceneActionData { Name = "arrived", Payload = "gold" },
-                    new WaitCutsceneActionData { Seconds = 0.6f },
-                    new EventCutsceneActionData { Name = "ask" },
-                    // Held until the game calls Signal("answered"); no timeout, so the play waits for the player.
-                    new WaitSignalCutsceneActionData { Name = AnswerSignal },
-                    new EventCutsceneActionData { Name = "done" },
+                    new AtCutsceneActionData
+                    {
+                        Seconds = 0.6f,
+                        Actions =
+                        {
+                            new EventCutsceneActionData { Name = "ask" },
+                            // Held until the game calls Signal("answered"); no timeout, so the play waits for the player.
+                            new WaitSignalCutsceneActionData { Name = AnswerSignal },
+                            new EventCutsceneActionData { Name = "done" },
+                        },
+                    },
                 },
             },
         };

@@ -101,7 +101,7 @@ Choisir au `Flush` et non à `Enqueue` garde l'ordre d'ADR-0444 D6 (son après l
 
 ### D6. Détention
 
-Les `.sound` des entrées sont acquis par le `.skeletonAnim` (ou par le `SkinnedMesh` pour `animation_events`) qui les cite, et rendus avec lui, comme le défaut (ADR-0444 D5, ADR-0445). Un même `.sound` cité deux fois est acquis une fois par identifiant distinct, comme aujourd'hui pour le défaut : c'est la règle existante d'`AnimationClipLoader`, constatée à la tâche 1.3 et gardée (ADR-0542).
+Les `.sound` des entrées sont acquis par le `.skeletonAnim` (ou par le `SkinnedMesh` pour `animation_events`) qui les cite, et rendus avec lui, comme le défaut (ADR-0444 D5, ADR-0445). Un même `.sound` cité deux fois est acquis une fois par identifiant distinct, comme aujourd'hui pour le défaut : c'est la règle existante d'`AnimationClipLoader`, constatée à la tâche 1.3 et gardée (ADR-0545).
 
 ### D7. Allocations
 
@@ -117,7 +117,7 @@ Les `.sound` des entrées sont acquis par le `.skeletonAnim` (ou par le `Skinned
 ### D9. Compatibilité
 
 - Un `sound` sans `surfaces` : lecture, jeu et réécriture identiques (test d'aller-retour à l'octet près sur un fichier d'ADR-0444 et un `.model` d'ADR-0445).
-- Aucune exigence d'ADR-0444 ni d'ADR-0445 ne change ; ADR-0542 complète ADR-0444, ADR-0543 complète la description du tag de sol.
+- Aucune exigence d'ADR-0444 ni d'ADR-0445 ne change ; ADR-0545 complète ADR-0444, ADR-0546 complète la description du tag de sol.
 
 ## Risks / Trade-offs
 
@@ -138,7 +138,7 @@ Chaque question porte une recommandation. **Réponse de l'auteur du 2026-12-23**
 1. **Q1. Bits de drapeaux.** Le moteur doit-il savoir convertir un bit des `Flags` d'un triangle en tag (filtre au chargement), ou le convertisseur du projet écrit-il le tag ? *Recommandation :* le convertisseur écrit le `SurfaceTag` ; le moteur ne donne pas de sens aux `Flags` (D1).
 2. **Q2. Défaut requis.** Le `sound_asset_id` du `sound` reste-t-il requis quand `surfaces` est présent, ou peut-on déclarer « silence hors des surfaces listées » ? *Recommandation :* requis, comme ADR-0444 ; un silence voulu se fait par un `.sound` muet ou en ne mettant pas de `sound`.
 3. **Q3. Table partagée.** Les entrées vivent-elles dans chaque événement (ce changement) ou dans un asset partagé surface → son cité par les événements (équivalent d'une table de données de pas) ? *Recommandation :* dans l'événement pour ce changement ; un asset partagé est un changement suivant si la répétition gêne.
-4. **Q4. Colliders physiques.** Faut-il, dans ce changement, un tag de surface sur `PhysicsDefinition` et dans le balayage du contrôleur, comme le Physical Material d'Unreal ? *Recommandation :* non ; hors périmètre, documenté dans ADR-0543 comme suite.
+4. **Q4. Colliders physiques.** Faut-il, dans ce changement, un tag de surface sur `PhysicsDefinition` et dans le balayage du contrôleur, comme le Physical Material d'Unreal ? *Recommandation :* non ; hors périmètre, documenté dans ADR-0546 comme suite.
 5. **Q5. Réglages par surface.** Une entrée peut-elle surcharger `volume` (ou d'autres clés) ? *Recommandation :* non ; la variété passe par le `.sound` de l'entrée (variantes, plages), comme ADR-0444 D1.
 6. **Q6. Son d'entrée non chargé.** Une entrée dont le `.sound` n'a pas pu être chargé joue-t-elle le défaut ou rien ? *Recommandation :* rien, journalisé une fois au chargement, comme un défaut non chargé (ADR-0444 D11) : pas de son trompeur.
 7. **Q7. Échantillon du champ.** Marge au-dessus de la racine et distance de chute de l'échantillon pour une entité sans contrôleur : constantes du moteur (par exemple la marge d'acquisition du mode marche, `AcquireProbeMargin = 1e-3`, `CharacterControllerComponent.WalkMesh.cs:46`, et une chute fixe), ou réglage par composant ? *Recommandation :* constantes internes documentées (marge 1e-3, chute 0,5 unité du monde), sans nouvelle API ; un réglage viendra si un cas le demande.

@@ -84,7 +84,7 @@ public static class AnimationEventAssetJsonSerializer
                 throw new FormatException($"Animation event '{eventName}': key '{entryKey}' must be an object.");
             }
 
-            // An entry has these two keys and no other (ADR-0542): an unknown key would be lost at the next save.
+            // An entry has these two keys and no other (ADR-0545): an unknown key would be lost at the next save.
             foreach (var property in entry.Properties())
             {
                 if (property.Name != SurfaceKey && property.Name != SoundAssetIdKey)

@@ -6,7 +6,7 @@
 > **Summary:** How `SkinnedMeshComponent` draws rigid-part characters (vertex colour, meshes without texture), which joints are declared attach points, how its animation is played (step interpolation, playback control and the sounds of its events), how a texture region plays a flipbook, how a component or an entity follows a bone, and how its bounds follow the pose.
 > **Code:** `SkinnedMeshComponent`, `SkinnedMeshRendererComponent`, `SkinnedMeshBounds`, `GltfRiggedModelReader`, `skinEffect.fx`, `AnimationClipAsset`, `AnimationInterpolationMode`, `SkeletonJointDefinition`, `AnimationEventSound`, `AnimationEventSoundPlayer`, `EntityGroundSurface`, `SkinnedMeshTextureFlipbook`, `SkinnedMeshTextureFlipbookJsonSerializer`, `SkinnedTextureFlipbookShaderBinder`, `BoneAttachmentComponent`, `Entity.ParentAttachmentName`
 
-How a `SkinnedMeshComponent` draws a character made of rigid parts (every vertex follows one bone, most meshes without a texture, the colour coming from the vertices) and how its animation is played. Decisions: ADR-0157 (colour and texture), ADR-0158 (step tracks and `.skeletonAnim`), ADR-0159 (playback control and signals), ADR-0450, ADR-0451, ADR-0425 and ADR-0462 (texture flipbooks), ADR-0426, ADR-0427 and ADR-0402 (bone attachments), ADR-0444 (animation event sounds), ADR-0445 (events added by a `.model`), ADR-0542 and ADR-0543 (sounds per surface).
+How a `SkinnedMeshComponent` draws a character made of rigid parts (every vertex follows one bone, most meshes without a texture, the colour coming from the vertices) and how its animation is played. Decisions: ADR-0157 (colour and texture), ADR-0158 (step tracks and `.skeletonAnim`), ADR-0159 (playback control and signals), ADR-0450, ADR-0451, ADR-0425 and ADR-0462 (texture flipbooks), ADR-0426, ADR-0427 and ADR-0402 (bone attachments), ADR-0444 (animation event sounds), ADR-0445 (events added by a `.model`), ADR-0545 and ADR-0546 (sounds per surface).
 
 ## Vertex colour and meshes without texture
 
@@ -86,7 +86,7 @@ An event of a `.skeletonAnim` can carry a `sound` the engine plays itself, with 
 
 ### Sounds per surface
 
-An event sound can play another `.sound` on another ground, as the footsteps of a modern engine do with a surface type (ADR-0542, ADR-0543):
+An event sound can play another `.sound` on another ground, as the footsteps of a modern engine do with a surface type (ADR-0545, ADR-0546):
 
 ```json
 "sound": { "sound_asset_id": "<default .sound>", "bone": "LeftFoot", "group": "feet",

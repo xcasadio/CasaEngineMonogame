@@ -39,7 +39,7 @@ Hors périmètre (documenté, non implémenté) : un tag de surface sur les coll
 - Éditeur (`CasaEngine.Editor`) : `Controls/AnimationClipPreviewPanel.cs` (description en lecture seule). L'éditeur 2D recopie déjà `Sound` entier (`Animation2dAssetInspectorPanel.cs:2101`, `:2185`).
 - Tests : `CasaEngine.Tests/Animation/` (données, chargement, lecture), `CasaEngine.Tests/Physics/` (lecture du tag sous une entité).
 - Sample : `Projects/SkinnedAnimationSample` (sol à deux tags, deux soldats qui marchent sur place, pas différents ; Q11).
-- Documentation : `docs/engine/skinned-mesh-animation.md`, `docs/engine/walk-mesh.md`, `docs/engine/audio-system.md`, `docs/documentation-coverage.md`, ADR-0542 et ADR-0543.
+- Documentation : `docs/engine/skinned-mesh-animation.md`, `docs/engine/walk-mesh.md`, `docs/engine/audio-system.md`, `docs/documentation-coverage.md`, ADR-0545 et ADR-0546.
 - Aucune dépendance nouvelle.
 
 ## Documentation Impact
@@ -48,7 +48,7 @@ Hors périmètre (documenté, non implémenté) : un tag de surface sur les coll
 - **Editor** : aucun guide nouveau ; la ligne de description du son dans le document `.skeletonAnim` est citée dans `docs/engine/skinned-mesh-animation.md` si elle y est déjà décrite, sinon aucune page.
 - **Architecture** : aucune ; l'ordre « contrôleur avant entités » est déjà celui de `World.Update`.
 - **Tutorials** : aucun.
-- **ADR** : ADR-0542 (sons d'un événement par surface : format, choix, repli), ADR-0543 (identité de surface du sol : le `SurfaceTag`, lu sous l'entité par le contrôleur puis par le champ).
+- **ADR** : ADR-0545 (sons d'un événement par surface : format, choix, repli), ADR-0546 (identité de surface du sol : le `SurfaceTag`, lu sous l'entité par le contrôleur puis par le champ).
 - **Screenshots** : aucune.
 - **Examples** : `Projects/SkinnedAnimationSample` et son `README.md`.
 - **Documentation validation** : `bash Tools/check-docs.sh --strict` ; index de `docs/decisions/README.md` ; ligne des systèmes animation et walk mesh dans `docs/documentation-coverage.md`.

@@ -14,7 +14,7 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// In one flush an event plays at most once and, within a group, only the last queued sound starts; starting a sound of a
 /// group stops the voice the previous sound of that group started on this player. Followed voices are moved at each flush.
 /// A sound with surfaces plays the entry of the surface tag under the entity, read once per flush, or its default sound
-/// (ADR-0542, ADR-0543).
+/// (ADR-0545, ADR-0546).
 /// The buffers are sized from the clips of the runtime when the player is made, and only grow if a clip outside them plays.
 /// </summary>
 internal sealed class AnimationEventSoundPlayer
@@ -150,7 +150,7 @@ internal sealed class AnimationEventSoundPlayer
             return;
         }
 
-        // ADR-0543: the ground is read once per flush, and only when a queued sound depends on it.
+        // ADR-0546: the ground is read once per flush, and only when a queued sound depends on it.
         var surfaceRead = false;
         string surfaceTag = null;
         for (var index = 0; index < _pendingCount; index++)
@@ -275,7 +275,7 @@ internal sealed class AnimationEventSoundPlayer
     }
 
     /// <summary>
-    /// The <c>.sound</c> to play (ADR-0542): the one of the entry whose surface equals <paramref name="surfaceTag"/> without
+    /// The <c>.sound</c> to play (ADR-0545): the one of the entry whose surface equals <paramref name="surfaceTag"/> without
     /// case, which may be null when it was not loaded, otherwise the default sound.
     /// </summary>
     private static SoundAsset SelectSoundAsset(AnimationEventSound sound, string surfaceTag)

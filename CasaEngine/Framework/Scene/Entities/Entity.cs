@@ -193,6 +193,9 @@ public class Entity : ObjectBase
     internal JObject GameplayProxyState => _gameplayProxyState;
     private JObject _gameplayProxyState;
 
+    /// <summary>The script class that saved <see cref="GameplayProxyState"/>. No other class is given that state (ADR-0543).</summary>
+    internal string GameplayProxyStateClassName { get; private set; }
+
     public bool IsEnabled
     {
         get => _isEnabled;
@@ -416,6 +419,7 @@ public class Entity : ObjectBase
         GameplayProxyClassName = entity.GameplayProxyClassName;
         GameplayProxy = entity.GameplayProxy?.Clone();
         _gameplayProxyState = entity._gameplayProxyState;
+        GameplayProxyStateClassName = entity.GameplayProxyStateClassName;
 
         foreach (var component in entity._components)
         {
@@ -460,9 +464,11 @@ public class Entity : ObjectBase
             GameplayProxy = ElementFactory.CreateScriptObject<GameplayProxy>(GameplayProxyClassName, "script_class_name", this);
             IsGameplayProxyDrawDisabled = false;
 
-            if (GameplayProxy != null && _gameplayProxyState != null)
+            if (GameplayProxy != null && _gameplayProxyState != null
+                && string.Equals(GameplayProxyStateClassName, GameplayProxyClassName, StringComparison.Ordinal))
             {
-                GameplayProxy.Load(_gameplayProxyState);
+                // A copy: the copies of this entity and the next save use the loaded state as it is (ADR-0543).
+                GameplayProxy.Load((JObject)_gameplayProxyState.DeepClone());
             }
         }
 
@@ -1635,6 +1641,7 @@ public class Entity : ObjectBase
         var owner = $"entity '{Name}'";
         GameplayProxyClassName = element.ReadOptionalText("script_class_name", owner, string.Empty);
         _gameplayProxyState = element["script"] as JObject;
+        GameplayProxyStateClassName = GameplayProxyClassName;
 
         // The components read their own keys and name the entity in their warnings; their errors get it here.
         string? previousLoadingEntity = LoadingEntity;

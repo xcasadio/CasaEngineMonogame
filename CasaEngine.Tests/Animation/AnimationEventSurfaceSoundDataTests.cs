@@ -8,7 +8,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Animation;
 
-/// <summary>Format, validation and copies of the <c>surfaces</c> of the sound of an animation event (ADR-0542).</summary>
+/// <summary>Format, validation and copies of the <c>surfaces</c> of the sound of an animation event (ADR-0545).</summary>
 public sealed class AnimationEventSurfaceSoundDataTests
 {
     private static readonly Guid DefaultId = new("6f3c2a10-94b1-4d7e-8a55-1b2c3d4e5f60");

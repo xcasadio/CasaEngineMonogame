@@ -15,7 +15,7 @@ namespace CasaEngine.Tests.Animation;
 
 /// <summary>
 /// A <c>.skeletonAnim</c>, and a <c>.model</c> through its <c>animation_events</c>, hold the <c>.sound</c> assets of the
-/// <c>surfaces</c> of their events and give them back with themselves, as they do for the default sound (ADR-0542).
+/// <c>surfaces</c> of their events and give them back with themselves, as they do for the default sound (ADR-0545).
 /// </summary>
 public sealed class AnimationEventSurfaceSoundLoaderTests : IDisposable
 {

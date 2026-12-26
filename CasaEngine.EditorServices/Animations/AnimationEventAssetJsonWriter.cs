@@ -60,7 +60,7 @@ public static class AnimationEventAssetJsonWriter
             node[AnimationEventAssetJsonSerializer.GroupKey] = sound.Group;
         }
 
-        // ADR-0542: written only when not empty, in the order of the entries.
+        // ADR-0545: written only when not empty, in the order of the entries.
         if (sound.Surfaces is { Count: > 0 })
         {
             var surfaces = new JArray();
