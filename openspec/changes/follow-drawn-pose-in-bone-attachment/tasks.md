@@ -35,7 +35,11 @@ Changement proposé le 2026-12-23, approuvé et lancé par l'auteur le 2026-12-2
 
 ## 4. Intégration
 
-- [ ] ⏳ 4.1 Builds des deux solutions, suite complète par groupes sous le chien de garde (`Tools/test-resources/run-test-groups.sh`), `openspec validate follow-drawn-pose-in-bone-attachment --strict`, revue indépendante (action `independent-review`). Validation : sorties et verdict notés sous la tâche ; ADR-0413 passée en `Accepted` après la recette de l'auteur.
+- [ ] 🧪 4.1 Builds des deux solutions, suite complète par groupes sous le chien de garde (`Tools/test-resources/run-test-groups.sh`), `openspec validate follow-drawn-pose-in-bone-attachment --strict`, revue indépendante (action `independent-review`). Validation : sorties et verdict notés sous la tâche ; ADR-0413 passée en `Accepted` après la recette de l'auteur.
+  - Fait le 2026-12-26 : `main` (`79c51372d`) fusionné dans la branche (`10e1c82d7`). La fusion textuelle plaçait l'entrée des composants enfants dans `PrepareSkinnedMesh`, aussi appelée quand un autre asset est choisi dans un monde (ADR-0533) : elle reste dans `InitializeWithWorld`. Test ajouté dans `BoneAttachmentWorldEntryTests`, vu en échec sur la fusion textuelle (2 entrées au lieu de 1), puis vert.
+  - Builds Release de `CasaEngine.MonoGame.sln`, `CasaEngine.Editor.MonoGame.sln` et `CasaEngine.Tests` : 0 erreur. Groupes complets sous le chien de garde, en Release : `Animation` 844 réussis sur 844, `Rendering` 2670 sur 2670, `Scene` 1197 sur 1198. L'échec est `RenderInterpolationWorldTests.OpenAndCloseRenderScopes_OpenEveryClockOfTheWorldAndCloseThemInBalance` : il attend `TransformWriteGuard.IsScopeOpen`, toujours faux hors de `DEBUG` ; ni le test ni la garde ne sont touchés par la branche. Tests ciblés de `Application`, `Assets`, `UI`, `Effects` et `Cutscenes` (entrée dans le monde, rechargement de modèle, éléments attachés au monde, horloge de rendu) : 346 réussis sur 346.
+  - `openspec validate follow-drawn-pose-in-bone-attachment --strict` : valide. `python -I Tools/check_docs.py --strict` : `violations: 0`.
+  - Reste : suite complète par groupes, revue indépendante, démo non relancée après la fusion, passage d'ADR-0413 en `Accepted` (recette de l'auteur donnée le 2026-12-24, avant la fusion).
 
 ## Points ouverts
 
