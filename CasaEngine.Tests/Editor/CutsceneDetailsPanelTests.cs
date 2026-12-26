@@ -614,6 +614,32 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
     }
 
     [Fact]
+    public void ABranchOfARandomChoice_ShowsItsWeightAndItsShare()
+    {
+        var rig = Open();
+        var choice = rig.Add<RandomChoiceCutsceneActionData>(CutsceneActionTypes.RandomChoice);
+        var first = rig.Add<EventCutsceneActionData>(CutsceneActionTypes.Event);
+        rig.Document.SelectAction(choice);
+        rig.Add<EventCutsceneActionData>(CutsceneActionTypes.Event);
+        Assert.Equal(2, choice.Actions.Count);
+        rig.Document.SelectAction(first);
+
+        var weight = InspectorAdoptionAssert.Property<float>(rig.Inspector, "branch/weight");
+        var share = InspectorAdoptionAssert.Property<string>(rig.Inspector, "branch/share");
+        Assert.Equal("50 %", share.GetValue());
+        Assert.True(weight.TrySetValue(3f));
+        Assert.Equal(3f, first.Weight);
+        Assert.Equal("75 %", share.GetValue());
+        Assert.False(weight.TrySetValue(-1f));
+        Assert.Equal(3f, first.Weight);
+
+        // Out of the choice the action is no branch any more: the group goes, although the same action stays selected.
+        EditorHistoryService.Current.Execute(Context, new MoveCutsceneActionCommand(rig.Session, first, rig.Root, 0));
+        Assert.Same(first, rig.Document.SelectedAction);
+        Assert.False(rig.Inspector.Tree.TryFind("branch", out _));
+    }
+
+    [Fact]
     public void TheFieldsKeepTheirProperties_WhenTheDocumentChangesInPlace()
     {
         var rig = Open();

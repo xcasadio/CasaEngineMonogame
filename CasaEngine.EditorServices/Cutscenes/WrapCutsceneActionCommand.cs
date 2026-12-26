@@ -4,15 +4,18 @@ using CasaEngine.Framework.Cutscenes;
 namespace CasaEngine.EditorServices.Cutscenes;
 
 /// <summary>
-/// Wraps an action in a new container (Sequence, Parallel or Repeat): the container, created by the catalogue, takes the
+/// Wraps an action in a new container (Sequence, Parallel, Repeat, At or RandomChoice): the container, created by the catalogue, takes the
 /// place of the action, which becomes its only child. The same action instance stays in the tree, so it keeps its load
-/// losses. The root can be wrapped: the container becomes the new root (P2).
+/// losses. The root can be wrapped: the container becomes the new root (P2). The container of a branch of a RandomChoice
+/// takes its weight, since it is now the branch (ADR-0544).
 /// </summary>
 public sealed class WrapCutsceneActionCommand : IEditorCommand
 {
     private readonly CutsceneEditSession _session;
     private readonly List<CutsceneActionData>? _parentChildren;
     private readonly int _index;
+    private readonly float _branchWeight;
+    private readonly bool _isBranch;
 
     /// <exception cref="ArgumentException">The wrap is refused, see <see cref="GetRefusal"/>.</exception>
     public WrapCutsceneActionCommand(CutsceneEditSession session, CutsceneActionData action, string containerType)
@@ -36,6 +39,8 @@ public sealed class WrapCutsceneActionCommand : IEditorCommand
             _index = -1;
         }
 
+        _isBranch = CutsceneBranch.TryGetChoice(session.Asset.RootAction, action, out _, out _);
+        _branchWeight = action.Weight;
         _session = session;
         Action = action;
         Container = CutsceneActionCatalog.Create(containerType);
@@ -52,7 +57,7 @@ public sealed class WrapCutsceneActionCommand : IEditorCommand
 
     /// <summary>
     /// The reason an action cannot be wrapped in a container of a type, or null when it can. Refused: an action that is not
-    /// in the cutscene, and a type that is not a container type of the catalogue.
+    /// in the cutscene, a branch whose weight is malformed, and a type that is not a container type of the catalogue.
     /// </summary>
     public static string? GetRefusal(CutsceneEditSession session, CutsceneActionData action, string containerType)
     {
@@ -64,6 +69,11 @@ public sealed class WrapCutsceneActionCommand : IEditorCommand
         if (root == null || !CutsceneActionTree.Contains(root, action))
         {
             return "The action is not in the cutscene.";
+        }
+
+        if (action.WeightFormatError != null)
+        {
+            return "The weight of this branch is not a number: fix it first.";
         }
 
         return IsContainerType(containerType) ? null : $"'{containerType}' is not a container type.";
@@ -89,6 +99,12 @@ public sealed class WrapCutsceneActionCommand : IEditorCommand
     public void Execute()
     {
         CutsceneLoadFidelity.GetChildren(Container)!.Add(Action);
+        if (_isBranch)
+        {
+            Container.Weight = _branchWeight;
+            Action.Weight = 1f;
+        }
+
         if (_parentChildren == null)
         {
             _session.Asset.RootAction = Container;
@@ -102,6 +118,7 @@ public sealed class WrapCutsceneActionCommand : IEditorCommand
     public void Undo()
     {
         CutsceneLoadFidelity.GetChildren(Container)!.Remove(Action);
+        Action.Weight = _branchWeight;
         if (_parentChildren == null)
         {
             _session.Asset.RootAction = Action;

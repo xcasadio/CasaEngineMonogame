@@ -158,6 +158,9 @@ public static class CutsceneActionCatalog
 
         var copy = new CutsceneAsset();
         CutsceneAssetJsonSerializer.Load(copy, node);
-        return copy.RootAction!;
+
+        // The root of a copy is no branch, so its weight is not in the JSON: a pasted branch keeps it (ADR-0544).
+        copy.RootAction!.Weight = action.Weight;
+        return copy.RootAction;
     }
 }

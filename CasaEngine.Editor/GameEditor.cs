@@ -10961,7 +10961,7 @@ public partial class GameEditor : Game, IObservableUpdate
                     return "refused: no action is selected to retarget";
                 }
 
-                var layout = CutsceneTimelineProjection.Build(root, document.Preview?.Timings.Durations, document.TimelineClipDurations, document.Preview?.SpritePositions);
+                var layout = document.BuildTimelineLayout(root);
                 var item = layout.Items.FirstOrDefault(candidate => ReferenceEquals(candidate.Action, selected) && candidate.IsPrimary);
                 return DescribeAutomationRefusal(document.RetargetActionAt(selected, operation.Argument, item?.StartSeconds ?? 0d));
             }

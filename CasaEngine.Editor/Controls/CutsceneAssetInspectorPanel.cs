@@ -558,7 +558,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             _session,
             actions,
             offsetSeconds,
-            () => CutsceneTimelineProjection.Build(root, _preview?.Timings.Durations, TimelineClipDurations, _preview?.SpritePositions),
+            () => BuildTimelineLayout(root),
             out string error);
         if (command == null)
         {
@@ -940,7 +940,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         var rule = CutscenePlacement.Resolve(root, action);
         if (rule.CanDrag)
         {
-            var layout = CutsceneTimelineProjection.Build(root, _preview?.Timings.Durations, TimelineClipDurations, _preview?.SpritePositions);
+            var layout = BuildTimelineLayout(root);
             var item = FindPrimaryItem(layout, action);
             // A drop at the same instant (within half a frame) changes the row only: no wrap in an At(0), no placement.
             if (item != null && Math.Abs(timelineSeconds - item.StartSeconds) >= 0.5 / CutscenePlacement.FramesPerSecond)
@@ -994,7 +994,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         string error;
         var command = action is PlayClipCutsceneActionData playClip
             ? CutsceneActionDuration.TryCreateClipResize(_session!, playClip, durationSeconds, FindClipSeconds(playClip), out error)
-            : CutsceneActionDuration.TryCreateResize(_session!, action, durationSeconds, out error);
+            : CutsceneActionDuration.TryCreateResize(_session!, action, ConvertBarResize(action, durationSeconds), out error);
         if (command == null)
         {
             return error;
@@ -1003,6 +1003,18 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         ExecuteCommand(historyContext, command);
         SetSelection(action);
         return null;
+    }
+
+    // The bar of a Wait with a random part has the length drawn for the preview, not its declared duration (ADR-0544).
+    private double ConvertBarResize(CutsceneActionData action, double barSeconds)
+    {
+        if (action is not WaitCutsceneActionData { RandomExtraSeconds: > 0f })
+        {
+            return barSeconds;
+        }
+
+        var item = FindPrimaryItem(BuildTimelineLayout(_session!.Asset.RootAction!), action);
+        return item == null ? barSeconds : CutsceneActionDuration.ConvertResize(action, item.DurationSeconds, barSeconds);
     }
 
     // The length of the clip of a PlayClip, as the timeline reads it, or null when it is not known.
@@ -1032,7 +1044,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
 
         var root = _session!.Asset.RootAction!;
-        var layout = CutsceneTimelineProjection.Build(root, _preview?.Timings.Durations, TimelineClipDurations, _preview?.SpritePositions);
+        var layout = BuildTimelineLayout(root);
         var item = FindPrimaryItem(layout, action);
         if (item == null)
         {
@@ -1046,6 +1058,10 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         command = CutscenePlacement.TryCreatePlace(_session, action, seconds, out string error);
         return command == null ? error : null;
     }
+
+    /// <summary>The times of the actions as the timeline shows them, for the edits that convert a time of the timeline.</summary>
+    internal CutsceneTimelineLayout BuildTimelineLayout(CutsceneActionData? root)
+        => CutsceneTimelineProjection.Build(root, _preview?.Timings.Durations, TimelineClipDurations, _preview?.SpritePositions);
 
     private static CutsceneTimelineItem? FindPrimaryItem(CutsceneTimelineLayout layout, CutsceneActionData action)
     {
@@ -1146,7 +1162,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             return "Select a Parallel, or an action inside one, to add an action at a time.";
         }
 
-        var layout = CutsceneTimelineProjection.Build(root, _preview?.Timings.Durations, TimelineClipDurations, _preview?.SpritePositions);
+        var layout = BuildTimelineLayout(root);
         if (!layout.TryGetContainerStart(target, out double start))
         {
             return "The Parallel is not shown in the timeline.";

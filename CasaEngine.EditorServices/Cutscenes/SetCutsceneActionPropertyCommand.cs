@@ -25,7 +25,7 @@ public sealed class SetCutsceneActionPropertyCommand : IEditorCommand
         ArgumentNullException.ThrowIfNull(action);
         ArgumentNullException.ThrowIfNull(property);
 
-        if (!CutsceneActionPropertyEditor.GetProperties(action).Contains(property) && !(IsWeight(property) && IsBranch(session, action)))
+        if (!CutsceneActionPropertyEditor.GetProperties(action).Contains(property) && !(IsWeight(property) && CutsceneBranch.TryGetChoice(session.Asset.RootAction, action, out _, out _)))
         {
             throw new ArgumentException($"'{property.Key}' is not an editable property of a {action.Type} action.", nameof(property));
         }
@@ -79,12 +79,6 @@ public sealed class SetCutsceneActionPropertyCommand : IEditorCommand
     }
 
     private static bool IsWeight(CutsceneActionProperty property) => ReferenceEquals(property, CutsceneActionPropertyEditor.Weight);
-
-    // Only a direct child of a RandomChoice has a weight (ADR-0544).
-    private static bool IsBranch(CutsceneEditSession session, CutsceneActionData action)
-        => session.Asset.RootAction is { } root
-           && CutsceneActionTree.TryFindParent(root, action, out var parent, out _)
-           && parent is RandomChoiceCutsceneActionData;
 
     private void SetFormatError(string? error)
     {
