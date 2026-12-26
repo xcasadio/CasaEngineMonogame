@@ -327,7 +327,8 @@ public sealed class ComponentEditorSectionsTests : IDisposable
 
         InspectorAdoptionAssert.SingleInspector(content);
         InspectorAdoptionAssert.NoHandMadeRowsOutsideTheInspector(content, allowedTextBoxes: 1);
-        Assert.Equal(new[] { "Transform", "Mesh" }, InspectorAdoptionAssert.CategoryIds(inspector).Take(2));
+        // The settings of a sub-mesh are not kept by the save: only what it draws is shown.
+        Assert.Equal(new[] { "Mesh" }, InspectorAdoptionAssert.CategoryIds(inspector));
 
         Assert.Equal("Wheel", InspectorAdoptionAssert.Property<string>(inspector, "Mesh/Mesh").GetValue());
         Assert.Equal("paint", InspectorAdoptionAssert.Property<string>(inspector, "Mesh/Material").GetValue());

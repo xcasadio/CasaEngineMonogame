@@ -74,6 +74,7 @@ The three mode buttons and the two space buttons behave as radio buttons: clicki
 - With an entity selected and no component, the header is the entity name and the categories are `Script` and `Entity`.
 - With a component selected in the component tree, the header is the component label and the rows are those of the editor of that component. The label is the display name of the type, followed by `[<name>]` when the component has another name, as in `Sub Mesh [Root]`. The header escapes the brackets; the label of the component tree does not, so there they are read as markup (D17).
 - The Inspector follows the undo, the redo and the remote commands: it reads the values again at each frame.
+- Characters do not move in the edited world: no gravity, navigation or bridge runs outside Play ([ADR-0531](../decisions/0531-the-edited-world-moves-no-character.md)), so a character stays where it is put. A world saved by an earlier editor may hold a character that fell: place it again.
 
 ## Actions
 
@@ -145,7 +146,7 @@ All the rows are always shown (`EntityDetailsPanel.AddWorldEnvironmentCategory`)
 
 ### Component
 
-The rows come from the editor of the component type (`ComponentEditorRegistry`), in this order of precedence: `StaticModelComponent` (the `Model` category with `Model Asset`, the `Materials` category), `StaticModelSubMeshComponent` (a read-only `Mesh` category), `LightComponent`, `CutsceneBindingComponent`, `CameraComponent` (the `Camera` category with `FieldOfView`, `Near Plane`, `Far Plane`), physics components, any other `SceneComponent` (the `Transform` category), and any other component (a `Properties` category, or `No editable properties are available yet for this component.`). A `SceneComponent` editor starts with the `Transform` category:
+The rows come from the editor of the component type (`ComponentEditorRegistry`), in this order of precedence: `StaticModelComponent` (the `Model` category with `Model Asset`, the `Materials` category), `StaticModelSubMeshComponent` (a read-only `Mesh` category only: no `Transform` nor `Properties`, and `Sub Mesh` is not offered by Add Component), `LightComponent`, `CutsceneBindingComponent`, `CameraComponent` (the `Camera` category with `FieldOfView`, `Near Plane`, `Far Plane`), physics components, any other `SceneComponent` (the `Transform` category), and any other component (a `Properties` category, or `No editable properties are available yet for this component.`). A `SceneComponent` editor starts with the `Transform` category:
 
 | Row | Meaning |
 |---|---|

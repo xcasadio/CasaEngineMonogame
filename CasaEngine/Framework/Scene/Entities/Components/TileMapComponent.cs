@@ -187,6 +187,7 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
     /// <summary>Number of tiles currently queued in the runtime sorted overlay. Exposed for tests and diagnostics.</summary>
     public int SortedOverlayTileCount => _sortedOverlayTiles.Count;
 
+    [Browsable(false)]
     public int ChunkTileSize
     {
         get => _chunkTileSize;
