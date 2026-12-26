@@ -236,7 +236,7 @@ public sealed class TimelineTransportBarTests
     {
         _bar.Update();
         _bar.Update();
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int frame = 0; frame < 100; frame++)
         {
             _bar.Update();
