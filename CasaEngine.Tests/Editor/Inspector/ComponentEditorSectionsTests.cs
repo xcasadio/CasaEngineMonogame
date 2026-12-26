@@ -479,6 +479,25 @@ public sealed class ComponentEditorSectionsTests : IDisposable
         }
     }
 
+    // The operation of the remote command component.material_override, with material omitted.
+    [Fact]
+    public void An_Override_With_Settings_Only_Is_Cleared_To_The_Model_Material_And_Undo_Puts_It_Back()
+    {
+        StaticModelComponent component = NewStaticModelComponent(meshCount: 1);
+        StaticModelMaterialSlot slot = component.GetMaterialSlots()[0];
+        var materialOverride = new MaterialSlotOverride { SlotName = slot.SlotName, SlotIndex = slot.SlotIndex };
+        materialOverride.MaterialInstanceData.SetPropertyOverride("roughness", MaterialPropertyType.Float, 0.25f);
+        component.MaterialOverrides.Add(materialOverride);
+        var saved = ModelChoiceKeepsSlotsTests.Saved(component);
+
+        Assert.True(EditorWorldOperations.SetMaterialOverride(Context, component, slot, Guid.Empty));
+        Assert.Empty(component.MaterialOverrides);
+        Assert.False(EditorWorldOperations.SetMaterialOverride(Context, component, slot, Guid.Empty));
+
+        Undo();
+        Assert.Equal(saved, ModelChoiceKeepsSlotsTests.Saved(component));
+    }
+
     [Fact]
     public void An_Override_Without_A_Slot_Is_Kept_And_Told_In_A_Message_Row()
     {

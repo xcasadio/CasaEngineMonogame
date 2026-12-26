@@ -316,14 +316,24 @@ public class StaticModelComponent : PrimitiveComponent
     {
         ArgumentNullException.ThrowIfNull(overrides);
 
-        MaterialOverrides.Clear();
-        for (int i = 0; i < overrides.Count; i++)
+        // Copied before the list is emptied: it may be the one given.
+        var restored = new MaterialSlotOverride[overrides.Count];
+        for (int i = 0; i < restored.Length; i++)
         {
-            MaterialOverrides.Add(overrides[i].Clone());
+            restored[i] = overrides[i].Clone();
         }
+
+        MaterialOverrides.Clear();
+        MaterialOverrides.AddRange(restored);
 
         _shownOverrides = new List<MaterialSlotOverride>();
         UpdateOverridesForModel();
+        // Already matched to the model: no copy is kept apart, so that the list follows the next reimports.
+        if (HasSameSlots(MaterialOverrides, _shownOverrides))
+        {
+            _shownOverrides = null;
+        }
+
         RefreshGeneratedMaterialOverrides();
     }
 
@@ -840,6 +850,25 @@ public class StaticModelComponent : PrimitiveComponent
 
         _shownOverrides = null;
         NormalizeMaterialOverrides(MaterialOverrides);
+    }
+
+    private static bool HasSameSlots(List<MaterialSlotOverride> first, List<MaterialSlotOverride> second)
+    {
+        if (first.Count != second.Count)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < first.Count; i++)
+        {
+            if (first[i].SlotIndex != second[i].SlotIndex
+                || !string.Equals(first[i].SlotName, second[i].SlotName, StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private void NormalizeMaterialOverrides(List<MaterialSlotOverride> overrides)

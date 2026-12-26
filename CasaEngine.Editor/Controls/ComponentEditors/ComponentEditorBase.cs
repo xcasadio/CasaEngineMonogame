@@ -201,7 +201,7 @@ public abstract class ComponentEditorBase
                 return false;
             }
 
-            if (model.GetMaterialOverrideAssetId(slot) == value)
+            if (!EditorMaterialOverrideChange.Changes(model, slot, value))
             {
                 return true;
             }

@@ -35,15 +35,7 @@ public class ModelChoiceKeepsSlotsTests
         public object LoadAsset(string fileName, AssetContentManager assetContentManager)
         {
             var id = Guid.Parse(Path.GetFileNameWithoutExtension(fileName));
-            var model = new StaticModel { RootNode = new StaticModelNode { Name = "root" } };
-            var names = Slots[id];
-            for (int index = 0; index < names.Length; index++)
-            {
-                model.Meshes.Add(new StaticModelMesh { Name = names[index], SlotName = names[index], MaterialSlotIndex = index });
-            }
-
-            // Buffers need a GraphicsDevice, and the parts of this model draw nothing.
-            typeof(StaticModel).GetField("_isInitialized", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(model, true);
+            var model = NewModel(Slots[id]);
             if (id == BrokenId)
             {
                 model.RootNode.Children.Add(null);
@@ -53,6 +45,26 @@ public class ModelChoiceKeepsSlotsTests
         }
 
         public bool IsFileSupported(string fileName) => true;
+    }
+
+    private static StaticModel NewModel(params string[] names)
+    {
+        var model = new StaticModel { RootNode = new StaticModelNode { Name = "root" } };
+        for (int index = 0; index < names.Length; index++)
+        {
+            model.Meshes.Add(new StaticModelMesh { Name = names[index], SlotName = names[index], MaterialSlotIndex = index });
+        }
+
+        // Buffers need a GraphicsDevice, and the parts of this model draw nothing.
+        typeof(StaticModel).GetField("_isInitialized", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(model, true);
+        return model;
+    }
+
+    // What a reimport does to a component: the same asset, a model with other slots.
+    private static void Reimport(StaticModelComponent component, params string[] names)
+    {
+        component.StaticModel = NewModel(names);
+        component.InitializeWithWorld(component.Owner.World);
     }
 
     private static StaticModelComponent Enter(Guid modelId, params (string Name, int Index, Guid Material)[] overrides)
@@ -163,6 +175,35 @@ public class ModelChoiceKeepsSlotsTests
 
         Assert.Equal(saved, Saved(component));
         Assert.Equal(shown, Shown(component));
+    }
+
+    [Fact]
+    public void AfterAnUndoWithNoModelChosen_TheKeptSlotNamesStillFollowReimports()
+    {
+        var component = TwoSlots();
+        var previous = component.MaterialOverrides.Select(materialOverride => materialOverride.Clone()).ToArray();
+        component.SetMaterialOverride(component.GetMaterialSlots()[0], MaterialB);
+        component.RestoreMaterialOverrides(previous);
+
+        Reimport(component, "Door", "Roof");
+        Reimport(component, "Roof", "Door");
+
+        Assert.Equal([MaterialB, MaterialA], Shown(component));
+        Assert.Equal(
+            [("Door", 1, MaterialA), ("Roof", 0, MaterialB)],
+            component.MaterialOverrides.Select(o => (o.SlotName, o.SlotIndex, o.MaterialAssetId)).ToArray());
+    }
+
+    [Fact]
+    public void RestoringItsOwnList_KeepsIt()
+    {
+        var component = TwoSlots();
+        var saved = Saved(component);
+
+        component.RestoreMaterialOverrides(component.MaterialOverrides);
+
+        Assert.Equal(saved, Saved(component));
+        Assert.Equal([MaterialA, MaterialB], Shown(component));
     }
 
     [Fact]

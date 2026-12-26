@@ -296,8 +296,7 @@ internal static class EditorWorldOperations
     public static bool SetMaterialOverride(EditorHistoryContext context, StaticModelComponent component, StaticModelMaterialSlot slot, Guid materialAssetId)
     {
         ArgumentNullException.ThrowIfNull(component);
-        Guid previous = component.GetMaterialOverrideAssetId(slot);
-        if (previous == materialAssetId)
+        if (!EditorMaterialOverrideChange.Changes(component, slot, materialAssetId))
         {
             return false;
         }
