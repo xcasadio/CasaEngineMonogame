@@ -293,7 +293,10 @@ internal static class EditorWorldOperations
     /// Sets (or, with <see cref="Guid.Empty"/>, clears) the material override of a static model slot, as the static model
     /// editor does (ADR-0093 P6). Returns false, without a history entry, when nothing changes.
     /// </summary>
-    public static bool SetMaterialOverride(EditorHistoryContext context, StaticModelComponent component, StaticModelMaterialSlot slot, Guid materialAssetId)
+    /// <param name="applied">Run with the change and its redo, in the same entry: a selection that goes with it.</param>
+    /// <param name="reverted">Run with its undo.</param>
+    public static bool SetMaterialOverride(EditorHistoryContext context, StaticModelComponent component, StaticModelMaterialSlot slot,
+        Guid materialAssetId, Action applied = null, Action reverted = null)
     {
         ArgumentNullException.ThrowIfNull(component);
         if (!EditorMaterialOverrideChange.Changes(component, slot, materialAssetId))
@@ -302,7 +305,19 @@ internal static class EditorWorldOperations
         }
 
         var (apply, restore) = EditorMaterialOverrideChange.Of(component, slot, materialAssetId);
-        Execute(context, "Edit Static Model Material", apply, restore);
+        Execute(
+            context,
+            "Edit Static Model Material",
+            () =>
+            {
+                apply();
+                applied?.Invoke();
+            },
+            () =>
+            {
+                restore();
+                reverted?.Invoke();
+            });
         return true;
     }
 

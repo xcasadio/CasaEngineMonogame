@@ -92,23 +92,24 @@ Limite : un plugin de l'éditeur peut encore créer sa fenêtre. Le guide le dit
 1. rayon de `GizmoRay.FromScreen`, celui de la sélection, juste aussi en vue 2D ;
 2. objets que la vue laisse sélectionner, entités cachées comprises seulement si la vue les montre ;
 3. boîte de chaque Sub Mesh, puis triangles du mesh dans son repère ; la touche la plus proche gagne ;
-4. le triangle donne le `SubMesh`, donc la partie.
+4. une face que le rendu élimine n'est pas touchée : le réglage du material dont la partie est dessinée décide, et une échelle qui met en miroir renverse les faces ;
+5. le triangle donne le `SubMesh`, donc la partie.
 
-La sélection au clic teste seulement la boîte de l'entité (`GizmoTool/Gizmo.cs:1007`) : insuffisant pour choisir une partie, mais utile pour nommer l'objet refusé quand aucun Static Model n'est touché.
+Ce qui dessine sans être un Static Model (modèle animé, sprite, tile map, particules…) prend la souris quand sa boîte est rencontrée avant le triangle : refus qui nomme l'objet. Un modèle animé est testé par les boîtes de ses os. Ne prennent pas la souris : ce qui ne dessine rien en jeu (lumière, caméra, volume, son, sprite, tile map ou particules sans asset, film en fond de vue), un lens flare, dont le halo ne cache rien, et une boîte qui contient le point de départ du rayon. La boîte reste plus large que ce qui est dessiné ; écrit dans le guide.
 
 Le calcul est refait seulement quand la souris a bougé, sans allocation. *Écarté* : un rendu d'identifiants par la carte graphique, plus lourd et inutile pour un geste.
 
 ### D6. Un material déposé
 
 - Accepté : un seul `.material`, sur un Static Model, dans la vue du monde ou d'une entité. Chaque vue dit si elle accepte ; les autres aperçus gardent « non » par défaut.
-- Application par `EditorWorldOperations.SetMaterialOverride`, avec le contexte d'historique de la vue. La sélection fait partie de la même entrée.
+- Application par `EditorWorldOperations.SetMaterialOverride`, avec le contexte d'historique de la vue. La sélection fait partie de la même entrée : l'annulation rend l'entité, le composant et toute la sélection du gizmo.
 - Survol : boîte dessinée par `EditorHiddenEntityWireOverlayRenderer`, auquel on passe une couleur, et une ligne de texte en haut de la vue (« Crate, Lid », ou la raison du refus). Textes de l'interface en anglais, comme le reste de l'éditeur.
 - En Play, le refus arrive dès le survol, pour tous les types d'assets.
 - Material avec d'autres fichiers : les autres types gardent leur règle, le material est ignoré. Plusieurs materials seuls : refus.
 
 ### D7. Une texture déposée (Q1)
 
-- `CasaEngine.EditorServices/Materials/TextureMaterialService.cs` : cherche `<nom>.material` à côté de la texture. S'il montre cette texture, il est réutilisé ; sinon un nom libre est pris. Material `lit-diffuse` avec `base_color_texture`, comme celui que fabrique le moteur en secours.
+- `CasaEngine.EditorServices/Materials/TextureMaterialService.cs` : cherche `<nom>.material` à côté de la texture. S'il montre cette texture et n'est pas ouvert avec des changements non enregistrés, il est réutilisé ; sinon un nom libre est pris. Material `lit-diffuse` avec `base_color_texture`, comme celui que fabrique le moteur en secours.
 - Écriture par `EditorAssetWriterService`, puis ajout au catalogue. Un échec d'écriture est montré et rien n'est appliqué.
 - L'annulation ne supprime pas le fichier : un autre objet peut déjà l'utiliser.
 
