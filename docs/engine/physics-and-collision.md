@@ -1,7 +1,7 @@
 # Physics and collision
 
 > **Status:** Implemented
-> **Verified against:** `cd06e20b1`; the negative up axis of the height grid against `bf3293920` + this change; the unknown profile of a sprite volume against `f70755045` + this change; the zero mass warning and the mass given by the editor and the names in the component errors against `e249e3dc2 + this change`; the pose written after the physics step against `b2e46af06` + this change; the saved component settings against `221e27347` + this change; the refused compound shape (ADR-0534) against `0b85ce53d` + this change
+> **Verified against:** `cd06e20b1`; the negative up axis of the height grid against `bf3293920` + this change; the unknown profile of a sprite volume against `f70755045` + this change; the zero mass warning and the mass given by the editor and the names in the component errors against `e249e3dc2 + this change`; the pose written after the physics step against `b2e46af06` + this change; the saved component settings against `221e27347` + this change; the refused compound shape (ADR-0534) against `0b85ce53d` + this change; the cylinder length, the refused cone and the table of shapes against `4ef14f30f` + this change (tests)
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How a game gives an entity a physics body (static, kinetic or dynamic), shapes it with collider fixtures, filters it with collision channels and profiles, reads its contacts and sweeps, picks the simulation space of a world, and shows the result with the physics debug view.
 > **Code:** `CasaEngine/Engine/Physics/` (`PhysicsDefinition`, `PhysicsType`, `ColliderFixture`, `CollisionProfiles.cs`, `SimulationSpacePolicy.cs`, `PhysicsEngineSettings`, `PhysicsQueryShape`), `CasaEngine/Framework/Physics/` (`Collision`, `ContactPoint`, `HitResult`), `CasaEngine/Framework/Application/Components/Physics/` (`IPhysicsWorld`, `PhysicsWorld`, `PhysicsSystemComponent`, `PhysicsDebugViewRendererComponent`), `CasaEngine/Framework/Scene/Entities/Components/` (`PhysicsBaseComponent`, `CollisionComponent`)
@@ -70,6 +70,24 @@ A world names its policy in the `space_policy` key of the `.world` file (`World.
 | `Identity3dZUp` (`identity_3d_z_up`) | `Vector3.UnitZ` | none | same as simulation, no pixel snap |
 
 A 2D shape (`Shape2d`) authored on a sprite becomes a `Box` (rectangle, depth `ExtrusionDepth`, 1 by default) or a `Sphere` (circle) through `SimulationSpacePolicy.Lower`. A line, a polygon or a compound throws `NotSupportedException`.
+
+### Which shapes are saved and simulated
+
+| Shape | Written in | Saved | Simulated by the physics |
+|---|---|---|---|
+| `Box` | fixture (entity, world, animation) | yes: `w`, `h`, `l` | yes |
+| `Sphere` | fixture | yes: `radius` | yes |
+| `Capsule` | fixture | yes: `radius`, `length` | yes |
+| `Cylinder` | fixture | yes: `radius`, `length` | yes |
+| `Cone` | fixture | refused at save and at load | no |
+| `Shape3dCompound` | fixture | refused at save and at load | no |
+| `ShapeRectangle` | sprite, tile set | yes: `w`, `h` | yes, as a `Box` |
+| `ShapeCircle` | sprite, tile set | yes: `radius` | yes, as a `Sphere` |
+| `ShapeLine` | sprite, tile set | yes: `start`, `end` | no (`NotSupportedException`) |
+| `ShapePolygone` | sprite, tile set | yes: `isABox`, `points` | no (`NotSupportedException`) |
+| `Shape2dCompound` | sprite, tile set | refused at save and at load | no |
+
+See [ADR-0534](../decisions/0534-every-collision-shape-is-saved-or-refused.md). The `Cone` shape of a particle emitter is another type and is not concerned.
 
 `SnapRenderPosition` is used by `RenderProjectionComponent` when its `SnapToPixel` is on. The policy is chosen once per world; the other policies floor all three axes (`Identity3dZUp` does not snap).
 
@@ -267,7 +285,7 @@ The editor serializes the component through `EditorEntityJsonSerializer`. The ed
 - **Bounding box (D16).** `CollisionComponent.ComputeBoundingBox` starts from an empty box at the origin, so a volume that is off the origin gives a box that reaches the origin.
 - **`NotImplementedException` members.** `PhysicsDebugDrawComponent.Draw3dText` and `ReportErrorWarning` throw (D13); the engine never calls them. There is no ray cast method: use `ShapeSweep` with a small shape for a ray test (the 3D demo does).
 - **Sweeps.** A sweep reports the tag of the fixture only for a body with a single fixture (`HitResult.Tag` is null for a compound body). For a sweep that starts in contact, the point is the sweep origin for `ShapeSweep` and the world origin for `ShapeSweepPenetrating` (D14).
-- **Cone and compound shapes cannot be bodies.** `BepuShapeCache` accepts only box, sphere, capsule and cylinder; `Cone` and `Shape3dCompound` throw `ArgumentOutOfRangeException` when a body is built, and `ShapeLoader.LoadShape3d` rejects a `Cone` node. A body with several volumes uses several fixtures. A compound shape is also refused at the save of an entity or an animation, and at the load ([ADR-0534](../decisions/0534-every-collision-shape-is-saved-or-refused.md)).
+- **Cone and compound shapes cannot be bodies.** `BepuShapeCache` accepts only box, sphere, capsule and cylinder; a `Cone` or a `Shape3dCompound` made by code throws `ArgumentOutOfRangeException` when a body is built. A body with several volumes uses several fixtures. Both are also refused at the save of an entity, a world or an animation, and at the load ([ADR-0534](../decisions/0534-every-collision-shape-is-saved-or-refused.md)).
 - **`ContactPoint` hashing (D15)** is not consistent with its equality.
 - **Gravity (D8).** The default is -9.87, while the character settings and the particle emitter use 9.81 and [collision-2d-3d-architecture-design-notes.md](collision-2d-3d-architecture-design-notes.md) writes -9.81 in a proposed preset.
 - The dead code (D17) has no effect: `EventCollisionArgs`, `PhysicsBaseComponent.ReCreatePhysicsObject`, `PhysicsEngineFlags.CollisionsOnly`.
@@ -290,7 +308,7 @@ The editor serializes the component through `EditorEntityJsonSerializer`. The ed
 - A profile name with a typo in a component or a fixture: `InvalidOperationException: Unknown collision profile '<name>'` when the body is built. In a sprite volume: a warning and a `Trigger` body.
 - A dynamic component whose fixtures name two different profiles: `InvalidOperationException` ("must use a single collision profile"), naming the entity and the component.
 - A fixture with no shape: `InvalidOperationException` ("has no shape"), naming the entity and the component.
-- A cone or compound shape: `ArgumentOutOfRangeException` ("This kind of shape cannot be lowered to a Bepu shape").
+- A cone or compound shape: at save, `InvalidOperationException` that names the entity or the asset; at load, `InvalidDataException`; made by code, `ArgumentOutOfRangeException` ("This kind of shape cannot be lowered to a Bepu shape").
 - A world with a space policy name that is not one of the four: `ArgumentException` listing the known names, when the world is loaded.
 - A 2D sprite volume that is a line or a polygon: `NotSupportedException`.
 - Moving the entity of a static or dynamic body and expecting the body to follow: call `SyncTransformFromScene()`.

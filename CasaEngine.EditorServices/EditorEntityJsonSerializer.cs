@@ -326,6 +326,12 @@ internal static class EditorEntityJsonSerializer
             throw CompoundShapeRefused(owner);
         }
 
+        // The physics cannot simulate a cone, and nothing wrote its data (ADR-0534).
+        if (shape is Cone)
+        {
+            throw new InvalidOperationException($"{owner} cannot be saved: a cone shape cannot be a collision shape. Use another shape.");
+        }
+
         EditorJsonSaveHelper.SaveObjectBase(shape, node);
         node.Add("shape_type", shape.Type.ConvertToString());
 
