@@ -86,7 +86,7 @@ internal sealed class TileMapHierarchyPanel
             return;
         }
 
-        _root.TryAddChild(CreateText($"[b]{FTTokenizer.EscapeMarkdown(tileMapData.Name)}[/b]", EditorThemePalette.PrimaryHeaderOpacity));
+        _root.TryAddChild(CreateText(EditorMarkup.Bold(tileMapData.Name), EditorThemePalette.PrimaryHeaderOpacity));
         _root.TryAddChild(CreateText($"{tileMapData.MapSize.Width}x{tileMapData.MapSize.Height} - {tileMapData.Layers.Count} layer(s)", EditorThemePalette.SecondaryTextOpacity));
 
         for (var layerIndex = 0; layerIndex < tileMapData.Layers.Count; layerIndex++)

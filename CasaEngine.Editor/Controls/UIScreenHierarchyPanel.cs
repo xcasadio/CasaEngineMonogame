@@ -334,7 +334,7 @@ public sealed class UIScreenHierarchyPanel
     {
         var label = string.IsNullOrWhiteSpace(node.Name)
             ? node.ControlType
-            : $"{node.ControlType}  [italic][opacity=0.65]{FTTokenizer.EscapeMarkdown(node.Name)}[/opacity][/italic]";
+            : $"{node.ControlType}  [italic][opacity=0.65]{FTTokenizer.EscapeMarkdown(node.Name)}";
 
         var textBlock = new MGTextBlock(_window, label)
         {

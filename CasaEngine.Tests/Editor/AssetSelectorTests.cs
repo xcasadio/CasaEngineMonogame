@@ -80,6 +80,20 @@ public sealed class AssetSelectorTests : IDisposable
     }
 
     [Fact]
+    public void AnAssetNameWithBrackets_IsShownAsItIs()
+    {
+        var harness = ContentBrowserViewTestHarness.Create();
+        var selector = new AssetSelector(harness.Window);
+        var id = Guid.Parse("d1000000-0000-0000-0000-00000000000b");
+        AssetCatalog.AddInternal(new AssetInfo(id) { Name = "Mur [b]", FileName = "Sounds/mur.wav" });
+
+        selector.AssetId = id;
+
+        var block = selector.TraverseVisualTree().OfType<MGTextBlock>().First();
+        Assert.Equal("Mur [b]", string.Concat(block.Runs.OfType<MGUI.Core.UI.Text.MGTextRunText>().Select(run => run.Text)));
+    }
+
+    [Fact]
     public void TheSoundInspector_OpensASoundWhoseAudioFileIsNotCatalogued()
     {
         EngineEnvironment.ProjectPath = Path.Combine(Path.GetTempPath(), "casa-asset-selector");

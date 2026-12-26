@@ -436,7 +436,7 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
         _materialPreview?.SetMaterialAsset(_materialAsset);
 
         var definition = _materialAsset.GetRequiredDefinition();
-        _headerText.Text = $"[b]{FTTokenizer.EscapeMarkdown(_materialAsset.Name)}[/b]";
+        _headerText.Text = EditorMarkup.Bold(_materialAsset.Name);
         _sourceText.Text = BuildSourceText(definition);
         _statusText.Text = string.IsNullOrWhiteSpace(_loadedRelativePath)
             ? string.Empty
@@ -529,11 +529,11 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
     private string BuildPropertyToolTip(MaterialPropertyDefinition definition)
     {
         string resetText = TryGetInheritedPropertySource(definition.Key, out var sourceAsset, out _)
-            ? $"Inherited from {FTTokenizer.EscapeMarkdown(sourceAsset.Name)} unless overridden."
+            ? $"Inherited from {sourceAsset.Name} unless overridden."
             : "Definition default unless overridden.";
         return string.IsNullOrWhiteSpace(definition.Description)
             ? resetText
-            : $"{FTTokenizer.EscapeMarkdown(definition.Description)}\n{resetText}";
+            : $"{definition.Description}\n{resetText}";
     }
 
     private string BuildSourceText(MaterialDefinition definition)

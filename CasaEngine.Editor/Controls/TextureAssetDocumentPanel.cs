@@ -384,7 +384,7 @@ internal sealed class TextureAssetDocumentPanel : IDisposable
             return;
         }
 
-        _headerText.Text = "[b]" + FTTokenizer.EscapeMarkdown(_document.Texture.Name ?? string.Empty) + "[/b]";
+        _headerText.Text = EditorMarkup.Bold(_document.Texture.Name ?? string.Empty);
         _sourceText.Text = FTTokenizer.EscapeMarkdown(_loadedRelativePath ?? string.Empty);
 
         var builder = new InspectorBuilder();

@@ -596,7 +596,7 @@ public sealed class EntityDetailsPanel
             if (_selectedWorld != null)
             {
                 ShowTree(
-                    $"[b]{FTTokenizer.EscapeMarkdown(string.IsNullOrWhiteSpace(_selectedWorld.Name) ? "World" : _selectedWorld.Name)}[/b]",
+                    EditorMarkup.Bold(string.IsNullOrWhiteSpace(_selectedWorld.Name) ? "World" : _selectedWorld.Name),
                     WorldInspectorSettingsKey,
                     BuildWorldTree());
             }
@@ -612,7 +612,7 @@ public sealed class EntityDetailsPanel
         {
             _activeComponentEditor = null;
             ShowTree(
-                $"[b]{FTTokenizer.EscapeMarkdown(string.IsNullOrWhiteSpace(_selectedEntity.Name) ? "Entity" : _selectedEntity.Name)}[/b]",
+                EditorMarkup.Bold(string.IsNullOrWhiteSpace(_selectedEntity.Name) ? "Entity" : _selectedEntity.Name),
                 EntityInspectorSettingsKey,
                 BuildEntityTree());
             return;
@@ -633,7 +633,7 @@ public sealed class EntityDetailsPanel
 
     private void ShowComponentTree()
         => ShowTree(
-            $"[b]{FTTokenizer.EscapeMarkdown(GetComponentLabel(_selectedComponent))}[/b]",
+            EditorMarkup.Bold(GetComponentLabel(_selectedComponent)),
             GetInspectorSettingsKey(_selectedComponent),
             _activeComponentEditor.BuildTree());
 

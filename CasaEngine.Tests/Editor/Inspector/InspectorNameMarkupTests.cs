@@ -21,6 +21,7 @@ public sealed class InspectorNameMarkupTests
         @"C:\[Mur]",
         "[]",
         "",
+        @"Mur\",
     };
 
     [Theory]
@@ -50,6 +51,18 @@ public sealed class InspectorNameMarkupTests
         var content = Show(new Entity { Name = name }, null, includeComponentTree: false);
 
         Assert.Equal(name.Length == 0 ? "Entity" : name, VisibleTitle(content));
+    }
+
+    [Fact]
+    public void CameraPreviewLabel_ShowsTheNameAsItIs()
+    {
+        var (desktop, _) = HeadlessUiTestHarness.NewDesktop();
+        var window = new MGWindow(desktop, 0, 0, 200, 100);
+        var label = new MGTextBlock(window, string.Empty, null, null, false);
+
+        WorldViewportPanel.SetCameraPreviewName(label, "Cam [1]");
+
+        Assert.Equal("Cam [1]", label.Text);
     }
 
     private static MGElement Show(Entity entity, EntityComponent component, bool includeComponentTree)

@@ -67,7 +67,7 @@ public abstract class ComponentEditorBase
 
     protected MGTextBlock CreateMessage(string text)
     {
-        return new MGTextBlock(Window, text)
+        return new MGTextBlock(Window, FTTokenizer.EscapeMarkdown(text))
         {
             WrapText = true,
         };

@@ -1049,7 +1049,7 @@ public sealed class UIScreenPreviewPanel
 
         CreateContent();
 
-        _titleText!.Text = $"[b]{FTTokenizer.EscapeMarkdown(asset.Name)}[/b]";
+        _titleText!.Text = EditorMarkup.Bold(asset.Name);
         _sourceText!.Text = FTTokenizer.EscapeMarkdown($"{asset.FileName} -> {asset.SourceXamlFile}");
 
         // Whatever called it (a reopening or a change on disk), a document already shown is replaced by new nodes.
@@ -1316,7 +1316,7 @@ public sealed class UIScreenPreviewPanel
             PreferredWidth = 520,
         };
 
-        errorPanel.TryAddChild(new MGTextBlock(_window, $"[b][c=Orange]{FTTokenizer.EscapeMarkdown(title)}[/c][/b]")
+        errorPanel.TryAddChild(new MGTextBlock(_window, $"[b][c=Orange]{FTTokenizer.EscapeMarkdown(title)}")
         {
             WrapText = true,
         });

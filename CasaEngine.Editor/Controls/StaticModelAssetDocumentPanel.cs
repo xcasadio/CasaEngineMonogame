@@ -472,7 +472,7 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
         }
 
         StaticModel model = _document.Model;
-        _headerText.Text = "[b]" + FTTokenizer.EscapeMarkdown(model.Name ?? string.Empty) + "[/b]";
+        _headerText.Text = EditorMarkup.Bold(model.Name ?? string.Empty);
         _sourceText.Text = FTTokenizer.EscapeMarkdown(_loadedRelativePath ?? string.Empty);
 
         var builder = new InspectorBuilder();

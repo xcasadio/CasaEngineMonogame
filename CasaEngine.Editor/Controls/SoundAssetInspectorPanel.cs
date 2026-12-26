@@ -550,7 +550,7 @@ public sealed class SoundAssetInspectorPanel : IDisposable
             return;
         }
 
-        _headerText.Text = $"[b]{FTTokenizer.EscapeMarkdown(_soundAsset.Name)}[/b]";
+        _headerText.Text = EditorMarkup.Bold(_soundAsset.Name);
         _sourceText.Text = FTTokenizer.EscapeMarkdown(_loadedRelativePath ?? string.Empty);
 
         // The list of buses is read again each time the tree is built (plan P57).

@@ -1998,7 +1998,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
     {
         if (_headerText != null && _particleAsset != null)
         {
-            _headerText.Text = $"[b]{FTTokenizer.EscapeMarkdown(_particleAsset.Name)}[/b]";
+            _headerText.Text = EditorMarkup.Bold(_particleAsset.Name);
         }
     }
 

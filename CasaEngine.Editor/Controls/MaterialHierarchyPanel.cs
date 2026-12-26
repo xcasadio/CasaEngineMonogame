@@ -61,7 +61,7 @@ public sealed class MaterialHierarchyPanel
             return;
         }
 
-        _root.TryAddChild(new MGTextBlock(_window, $"[b]{FTTokenizer.EscapeMarkdown(materialAsset.Name)}[/b]")
+        _root.TryAddChild(new MGTextBlock(_window, EditorMarkup.Bold(materialAsset.Name))
         {
             WrapText = true,
         });

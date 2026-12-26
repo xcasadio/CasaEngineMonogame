@@ -2700,7 +2700,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             return;
         }
 
-        _headerText.Text = $"[b]{FTTokenizer.EscapeMarkdown(_document.AssetName)}[/b]";
+        _headerText.Text = EditorMarkup.Bold(_document.AssetName);
         _sourceText.Text = string.IsNullOrWhiteSpace(_loadedRelativePath)
             ? "No source path."
             : FTTokenizer.EscapeMarkdown(_loadedRelativePath);

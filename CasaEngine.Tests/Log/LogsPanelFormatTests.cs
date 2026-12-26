@@ -17,6 +17,7 @@ public class LogsPanelFormatTests
     [InlineData(@"Load asset D:\development\repo\Content\UI/Textures/background.png")]
     [InlineData("[EntityDetails] RebuildPropertyEditors entity='EditorAutomationAnchor' component=<null>")]
     [InlineData(@"a \[ and a \[ stay as written")]
+    [InlineData(@"Folder C:\x\")]
     public void FormatMarkupEntry_ShowsTheClipboardTextInTheVerbosityColour(string message)
     {
         var entry = new LogEntry(LogVerbosity.Warning, message);

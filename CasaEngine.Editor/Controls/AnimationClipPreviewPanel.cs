@@ -1007,7 +1007,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
             string title = _animationClipAsset?.Name;
             _titleText.Text = string.IsNullOrWhiteSpace(title)
                 ? "[b]Animation Clip Preview[/b]"
-                : $"[b]Animation Clip Preview[/b]  [opacity=0.7]{FTTokenizer.EscapeMarkdown(title)}[/opacity]";
+                : $"[b]Animation Clip Preview[/b]  [opacity=0.7]{FTTokenizer.EscapeMarkdown(title)}";
         }
 
         if (_sourceText != null)

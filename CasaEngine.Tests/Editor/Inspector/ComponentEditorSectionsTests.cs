@@ -437,6 +437,19 @@ public sealed class ComponentEditorSectionsTests : IDisposable
     }
 
     [Fact]
+    public void A_Message_Row_Shows_A_Slot_Name_With_Brackets_As_It_Is()
+    {
+        StaticModelComponent component = NewStaticModelComponent(meshCount: 1);
+        component.MaterialOverrides.Add(new MaterialSlotOverride { SlotName = "[b]Gone", SlotIndex = 42, MaterialAssetId = MaterialA });
+
+        var (_, _, inspector) = Select(component);
+
+        Assert.True(inspector.Tree.TryFind("Materials/Orphans", out InspectorNode orphans));
+        var message = Assert.IsType<MGTextBlock>(orphans.CustomElement);
+        Assert.Contains("[b]Gone", string.Concat(message.Runs.OfType<MGUI.Core.UI.Text.MGTextRunText>().Select(run => run.Text)));
+    }
+
+    [Fact]
     public void SubMesh_Shows_Its_Mesh_As_Read_Only_Properties()
     {
         var mesh = new StaticModelMesh { Name = "Wheel", MaterialAssetId = MaterialA, MaterialIndex = 3 };

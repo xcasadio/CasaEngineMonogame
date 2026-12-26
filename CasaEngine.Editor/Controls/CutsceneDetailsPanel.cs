@@ -1080,7 +1080,7 @@ internal sealed class CutsceneDetailsPanel
 
     private void AddTitle(string text)
     {
-        _header!.TryAddChild(new MGTextBlock(_window, "[b]" + FTTokenizer.EscapeMarkdown(text) + "[/b]")
+        _header!.TryAddChild(new MGTextBlock(_window, EditorMarkup.Bold(text))
         {
             FontSize = 16,
             WrapText = true,

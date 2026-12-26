@@ -3225,7 +3225,7 @@ public class WorldViewportPanel : IDisposable
         if (!string.Equals(_cameraPreviewName, name, StringComparison.Ordinal))
         {
             _cameraPreviewName = name;
-            _cameraPreviewLabel.Text = FTTokenizer.EscapeMarkdown(name);
+            SetCameraPreviewName(_cameraPreviewLabel, name);
         }
 
         if (_cameraPreviewBox.Visibility != Visibility.Visible)
@@ -3233,6 +3233,9 @@ public class WorldViewportPanel : IDisposable
             _cameraPreviewBox.Visibility = Visibility.Visible;
         }
     }
+
+    internal static void SetCameraPreviewName(MGTextBlock label, string name)
+        => label.Text = name;
 
     private void HideCameraPreview()
     {

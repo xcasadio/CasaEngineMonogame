@@ -87,7 +87,7 @@ public class ProjectLauncherWindow
 
         _recentList = new MGListBox<string>(_launcherWindow);
         _recentList.SetItemsSource(_recentProjects);
-        _recentList.ItemTemplate = path => new MGTextBlock(_launcherWindow, FTTokenizer.EscapeMarkdown(Path.GetFileName(path)) + "\n[i]" + FTTokenizer.EscapeMarkdown(path) + "[/i]")
+        _recentList.ItemTemplate = path => new MGTextBlock(_launcherWindow, FTTokenizer.EscapeMarkdown(Path.GetFileName(path)) + "\n[i]" + FTTokenizer.EscapeMarkdown(path))
         {
             VerticalAlignment = VerticalAlignment.Center
         };

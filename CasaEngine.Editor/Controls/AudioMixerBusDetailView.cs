@@ -433,7 +433,7 @@ internal sealed class AudioMixerBusDetailView : IDisposable
         _root.Visibility = Visibility.Visible;
 
         string name = bus.Name;
-        _root.TryAddChild(new MGTextBlock(_window, $"[b]Effects and sends of {FTTokenizer.EscapeMarkdown(name)}[/b]")
+        _root.TryAddChild(new MGTextBlock(_window, $"[b]Effects and sends of {FTTokenizer.EscapeMarkdown(name)}")
         {
             Margin = new Thickness(0, 0, 0, 4),
             WrapText = true,

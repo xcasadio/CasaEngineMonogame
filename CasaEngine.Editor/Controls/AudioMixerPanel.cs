@@ -695,7 +695,7 @@ public sealed class AudioMixerPanel : IDisposable
         var asset = document.Asset;
         string id = (asset.AssetId != Guid.Empty ? asset.AssetId : asset.Id).ToString();
 
-        SetText(_headerText!, $"[b]{FTTokenizer.EscapeMarkdown(asset.Name)}[/b]");
+        SetText(_headerText!, EditorMarkup.Bold(asset.Name));
         SetText(_sourceText!, $"Source: {FTTokenizer.EscapeMarkdown(_loadedRelativePath ?? document.RelativePath)}\nId: {id}  Version: {asset.Version}");
         SetText(_statusText!, document.IsDirty
             ? $"Modified {FTTokenizer.EscapeMarkdown(document.RelativePath)}"

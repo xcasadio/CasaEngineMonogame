@@ -75,7 +75,7 @@ public sealed class UIScreenToolboxPanel
         foreach (var (category, entries) in grouped)
         {
             // Category header
-            outerStack.TryAddChild(new MGTextBlock(_window, $"[b]{FTTokenizer.EscapeMarkdown(category)}[/b]")
+            outerStack.TryAddChild(new MGTextBlock(_window, EditorMarkup.Bold(category))
             {
                 Margin = new Thickness(2, 6, 2, 2),
                 Opacity = EditorThemePalette.SectionHeaderOpacity,
