@@ -17,7 +17,7 @@ Règles communes :
 
 - [x] ✅ 1.1 Créer le projet avec l'ancienne version du calcul (M). Prendre les cinq fichiers et leurs tests à `2dd0bc7e5` ; appliquer D1 (projet, namespace, visibilité, licence, `README.md` avec les origines de D6). Validation : hors namespace et visibilité, aucune différence avec les fichiers du moteur ; tests verts ; aucune référence de projet ni de paquet dans la bibliothèque. Commit : `feat(spu): add the PlayStation sound chip taken from CasaEngine` Fait : `7c1be81` ; l'aide de test `AllocationWindow` est reprise aussi ; 101 tests verts. Repris dans `PsxSdkMonogame`, branche `feat/psx-spu-core` : `39c82ac`, mêmes octets hors chemins, 101 tests verts, solution compilée.
 - [x] ✅ 1.2 Reprendre la correction du bruit (S, après 1.1). Prendre `PsxSpu.cs` et les tests à `79c51372d`. Validation : les tests ajoutés sont rouges sans la correction, verts avec ; même comparaison qu'en 1.1. Commit : `fix(spu): a new noise clock acts at the next frame` Fait : `f69960d` ; sans la correction 4 tests rouges sur 110, avec 110 verts. Repris dans `PsxSdkMonogame` : `cbec71b`, 110 tests verts, solution compilée.
-- [ ] ⚠️ 1.3 Publier le projet (S, après 1.2). Attend l'accord de l'auteur pour le push de `feat/psx-spu-core` et sa fusion dans `main` de `PsxSdkMonogame`, sans squash ni rebase. Avant le push, relire les fichiers ajoutés : aucun son, aucune table de jeu, aucun nom de projet privé. Validation : un clone neuf se construit et les tests de `PsxSpuCore` sont verts. Pas de commit.
+- [x] ✅ 1.3 Publier le projet (S, après 1.2). Avant le push, relire les fichiers ajoutés : aucun son, aucune table de jeu, aucun nom de projet privé. Validation : un clone neuf se construit et les tests de `PsxSpuCore` sont verts. Pas de commit. Fait le 2026-12-26 : `main` de `PsxSdkMonogame` = `cbec71b`, les deux commits gardés ; clone neuf, solution compilée sans erreur, 110 tests verts.
 
 ## 2. Convertisseur A
 
@@ -53,4 +53,4 @@ Branche `refactor/remove-psx-audio` depuis `main` à jour. Ne commencer qu'aprè
 
 ## Points ouverts
 
-Aucun. La publication (1.3) attend l'accord de l'auteur pour le push et la fusion.
+Aucun.

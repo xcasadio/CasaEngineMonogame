@@ -39,7 +39,7 @@ Chaque projet ajoute le dépôt `PsxSdkMonogame` en sous-module et référence `
 
 Écarté : un paquet NuGet, qui demande un serveur de paquets et une publication à chaque correctif. Écarté aussi : un chemin direct vers le dossier voisin, qui casse dans une copie de travail placée ailleurs et n'épingle aucune version.
 
-Un sous-module demande une adresse que les autres machines peuvent lire. Le dépôt existe et il est public ; le push de la branche `feat/psx-spu-core` et sa fusion attendent l'accord de l'auteur (1.3). La fusion garde les deux commits, sans squash ni rebase, car les convertisseurs les épinglent.
+Un sous-module demande une adresse que les autres machines peuvent lire. Le dépôt existe et il est public ; les deux commits sont dans `main` depuis le 2026-12-26 (1.3), sans squash ni rebase, car les convertisseurs les épinglent.
 
 ### D3. Deux commits pour les deux versions
 
