@@ -7,13 +7,15 @@
 # usage: Tools/test-resources/run-test-groups.sh <test project .csproj> <root namespace> <out dir> <group>...
 #   <group> is the namespace segment under the root namespace: "Rendering" runs FullyQualifiedName~<root>.Rendering.
 # environment: TEST_USER_LIMIT (default 2000), TEST_SAMPLE_MS (default 200), TEST_NO_BUILD=0 to let dotnet test build,
-#   TEST_EXTRA_FILTER, a filter term added to every group, e.g. "Category!=Graphics".
+#   TEST_EXTRA_FILTER, a filter term added to every group, e.g. "Category!=Graphics",
+#   TEST_CONFIGURATION (default Debug), Debug or Release.
+# Unless TEST_NO_BUILD=0, nothing starts when the binaries are missing or older than the sources (check_test_binaries.py).
 # output in <out dir>: samples.csv (watchdog), groups.log (one START and one END line per group), test-<group>.log.
 # exit code: 0 when every group ran and passed, 1 when a group failed or matched no test, 2 when the watchdog stopped
-#   a testhost, 3 when the watchdog is not running.
+#   a testhost, 3 when the watchdog is not running, 4 when the binaries are missing or stale.
 set -u
 if [ "$#" -lt 4 ]; then
-  sed -n '2,13p' "$0"
+  sed -n '2,16p' "$0"
   exit 64
 fi
 PROJECT="$1"; ROOT_NS="$2"; OUT="$3"; shift 3
@@ -23,6 +25,11 @@ LIMIT="${TEST_USER_LIMIT:-2000}"
 INTERVAL="${TEST_SAMPLE_MS:-200}"
 EXTRA_FILTER=""
 if [ -n "${TEST_EXTRA_FILTER:-}" ]; then EXTRA_FILTER="&$TEST_EXTRA_FILTER"; fi
+CONFIGURATION="${TEST_CONFIGURATION:-Debug}"
+case "$CONFIGURATION" in
+  Debug|Release) ;;
+  *) echo "TEST_CONFIGURATION must be Debug or Release, not: $CONFIGURATION" >&2; exit 64 ;;
+esac
 NO_BUILD="--no-build"
 if [ "${TEST_NO_BUILD:-1}" = "0" ]; then NO_BUILD=""; fi
 
@@ -34,6 +41,11 @@ if [ ! -f "$PROJECT" ]; then
   echo "test project not found from the repository root: $PROJECT" >&2
   exit 64
 fi
+echo "configuration: $CONFIGURATION"
+if [ -n "$NO_BUILD" ]; then
+  python -I "$(cygpath -w "$HERE/check_test_binaries.py")" "$PROJECT" "$CONFIGURATION" || exit 4
+fi
+echo "$(date -Iseconds) CONFIGURATION $CONFIGURATION" >> "$OUT/groups.log"
 # The testhost of this project runs from its bin folder: the trailing separator keeps sibling working trees out.
 MATCH="$(cygpath -w "$(cd "$(dirname "$PROJECT")" && pwd)/bin")\\"
 
@@ -60,7 +72,7 @@ for group in "$@"; do
   fi
   start=$(date +%s)
   echo "$(date -Iseconds) START $group" >> "$OUT/groups.log"
-  dotnet test "$PROJECT" $NO_BUILD --filter "FullyQualifiedName~$ROOT_NS.$group.$EXTRA_FILTER" \
+  dotnet test "$PROJECT" -c "$CONFIGURATION" $NO_BUILD --filter "FullyQualifiedName~$ROOT_NS.$group.$EXTRA_FILTER" \
     -- xUnit.ParallelizeTestCollections=false xUnit.MaxParallelThreads=1 > "$OUT/test-$group.log" 2>&1
   code=$?
   summary=$(LC_ALL=C grep -a -E "^[^ ]+! +- |Aucun test|No test" "$OUT/test-$group.log" | tail -1)
