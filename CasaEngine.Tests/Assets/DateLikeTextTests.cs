@@ -96,15 +96,34 @@ public sealed class DateLikeTextTests : IDisposable
         }
 
         Assert.NotNull(root);
-        var converting = new Regex(@"\b(JObject|JArray|JToken)\.(Parse|ReadFrom)\b|\bJsonConvert\.DeserializeObject<J");
         var found = new[] { "CasaEngine", "CasaEngine.EditorServices", "CasaEngine.Editor", "CasaEngine.Demos" }
             .SelectMany(project => Directory.EnumerateFiles(Path.Combine(root.FullName, project), "*.cs", SearchOption.AllDirectories))
             .Where(path => !path.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar)
                            && !path.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar))
-            .Where(path => File.ReadLines(path).Any(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal) && converting.IsMatch(line)))
+            .Where(path => TurnsTextsIntoDates(File.ReadAllLines(path)))
             .Select(path => Path.GetRelativePath(root.FullName, path))
             .ToList();
 
         Assert.True(found.Count == 0, "Use JsonHelper.ParseObject in:\n" + string.Join("\n", found));
+    }
+
+    [Theory]
+    [InlineData("var a = JObject.Parse(text);", true)]
+    [InlineData("using var reader = new JsonTextReader(text);\nvar a = JObject.Load(reader);", true)]
+    [InlineData("using var reader = new JsonTextReader(text) { DateParseHandling = DateParseHandling.None };", false)]
+    [InlineData("using var reader = new JsonTextReader(text)\n{\n    DateParseHandling = DateParseHandling.None,\n};", false)]
+    [InlineData("using var reader = new JsonTextReader(text);\nreader.DateParseHandling = DateParseHandling.None;", false)]
+    [InlineData("// JObject.Parse(text)", false)]
+    public void TheSearch_SeesEveryReadThatTurnsTextsIntoDates(string code, bool expected)
+        => Assert.Equal(expected, TurnsTextsIntoDates(code.Split('\n')));
+
+    // A JsonTextReader is told on its line or on one of the three that follow.
+    private static bool TurnsTextsIntoDates(string[] lines)
+    {
+        var converting = new Regex(@"\b(JObject|JArray|JToken)\.(Parse|ReadFrom)\b|\bJsonConvert\.DeserializeObject<J");
+        var code = lines.Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal)).ToList();
+        return code.Where((line, index) => converting.IsMatch(line)
+            || line.Contains("new JsonTextReader(", StringComparison.Ordinal)
+            && !code.Skip(index).Take(4).Any(next => next.Contains("DateParseHandling = DateParseHandling.None", StringComparison.Ordinal))).Any();
     }
 }

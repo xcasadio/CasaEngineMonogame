@@ -128,7 +128,9 @@ public static class UIScreenDesignTimeDataLoader
         {
             try
             {
-                JsonConvert.PopulateObject(values.ToString(), instance);
+                // A text that looks like a date stays a text, also in a property of type object (ADR-0535).
+                JsonConvert.PopulateObject(values.ToString(), instance,
+                    new JsonSerializerSettings { DateParseHandling = DateParseHandling.None });
             }
             catch (Exception ex)
             {
