@@ -1,6 +1,6 @@
 # Tasks
 
-Écrit le 2026-12-26 sur `5d8b39a65`. **En attente de l'approbation de l'auteur** ; aucun code avant. Lire d'abord [design.md](design.md).
+Écrit le 2026-12-26 sur `5d8b39a65`. Approuvé par l'auteur le 2026-12-26. Lire d'abord [design.md](design.md).
 
 Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked
 
@@ -15,9 +15,9 @@ Règles communes :
 
 ## 1. Dépôt partagé `PsxSpuCore`
 
-- [ ] ⏳ 1.1 Créer le dépôt local avec l'ancienne version du calcul (M). Prendre les cinq fichiers et leurs tests à `2dd0bc7e5` ; appliquer D1 (projet, namespace, visibilité, licence, `README.md` avec les origines de D6). Validation : hors namespace et visibilité, aucune différence avec les fichiers du moteur ; tests verts ; aucune référence de projet ni de paquet dans la bibliothèque. Commit : `feat(spu): add the PlayStation sound chip taken from CasaEngine`
-- [ ] ⏳ 1.2 Reprendre la correction du bruit (S, après 1.1). Prendre `PsxSpu.cs` et les tests à `79c51372d`. Validation : les tests ajoutés sont rouges sans la correction, verts avec ; même comparaison qu'en 1.1. Commit : `fix(spu): a new noise clock acts at the next frame`
-- [ ] ⚠️ 1.3 Publier le dépôt (S, après 1.2). Attend la réponse à Q1. Avant le push, relire tous les fichiers : aucun son, aucune table de jeu, aucun nom de projet privé. Validation : un clone neuf se construit et ses tests sont verts. Pas de commit.
+- [x] ✅ 1.1 Créer le dépôt local avec l'ancienne version du calcul (M). Prendre les cinq fichiers et leurs tests à `2dd0bc7e5` ; appliquer D1 (projet, namespace, visibilité, licence, `README.md` avec les origines de D6). Validation : hors namespace et visibilité, aucune différence avec les fichiers du moteur ; tests verts ; aucune référence de projet ni de paquet dans la bibliothèque. Commit : `feat(spu): add the PlayStation sound chip taken from CasaEngine` Fait : `7c1be81` ; l'aide de test `AllocationWindow` est reprise aussi ; 101 tests verts.
+- [x] ✅ 1.2 Reprendre la correction du bruit (S, après 1.1). Prendre `PsxSpu.cs` et les tests à `79c51372d`. Validation : les tests ajoutés sont rouges sans la correction, verts avec ; même comparaison qu'en 1.1. Commit : `fix(spu): a new noise clock acts at the next frame` Fait : `f69960d` ; sans la correction 4 tests rouges sur 110, avec 110 verts.
+- [ ] ⚠️ 1.3 Publier le dépôt (S, après 1.2). Attend que l'auteur crée le dépôt vide, public, sur GitHub (Q1). Avant le push, relire tous les fichiers : aucun son, aucune table de jeu, aucun nom de projet privé. Validation : un clone neuf se construit et ses tests sont verts. Pas de commit.
 
 ## 2. Convertisseur A
 
@@ -48,8 +48,9 @@ Branche `refactor/remove-psx-audio` depuis `main` à jour. Ne commencer qu'aprè
 | Réverbération | Gravée dans les musiques ; par le moteur pour les bruitages, seulement là où l'original en avait |
 | Les deux autres portages | L'un plus tard, avec écoute ; l'autre hors du plan |
 | Musiques Ogg lues en flux | Utile, plus tard, chantier à part |
+| Q1. Dépôt GitHub de `PsxSpuCore` | Public ; l'auteur le crée lui-même, vide |
+| Q2. Quand passer les deux convertisseurs | Chaque projet à sa prochaine pause ; le convertisseur B depuis sa branche la plus avancée |
 
 ## Points ouverts
 
-- **Q1. Dépôt GitHub de `PsxSpuCore`** (bloque 1.3, donc les groupes 2 à 4). Acceptez-vous sa création, le push de ses deux commits, et en public ou en privé ? Conseil : oui, sous ce nom et en public. Le code est déjà public dans le moteur, sous licence MIT, et un sous-module public se clone sans droit particulier.
-- **Q2. Quand passer les deux convertisseurs ?** (groupes 2 et 3). Conseil : confier chaque tâche à la session du projet, à sa prochaine pause. Pour le convertisseur B, partir de sa branche la plus avancée, sans attendre sa fusion dans `main`.
+Aucun. La publication (1.3) attend la création du dépôt vide sur GitHub par l'auteur.
