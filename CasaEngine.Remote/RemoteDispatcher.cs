@@ -37,6 +37,12 @@ internal sealed class RemoteDispatcher
 
     private readonly ConcurrentQueue<(LogVerbosity Verbosity, string Message)> _pendingLogs = new();
 
+    /// <summary>
+    /// Why a command is not served now, or null; asked before it reads anything, and again while it is deferred. Null to
+    /// serve them all, as the editor does.
+    /// </summary>
+    public Func<RemoteCommand, RemoteError> Refusal { get; set; }
+
     public int DeferredCount => _deferred.Count;
 
     /// <summary>
@@ -89,6 +95,13 @@ internal sealed class RemoteDispatcher
         for (int i = _deferred.Count - 1; i >= 0; i--)
         {
             RemoteCall call = _deferred[i];
+            if (!call.IsCompleted && Refusal != null && _registry.TryGet(call.Method, out var command)
+                && Refusal(command) is { } refused)
+            {
+                call.Fail(refused);
+                call.Abandoned?.Invoke();
+            }
+
             if (!call.IsCompleted)
             {
                 Poll(call, now);
@@ -138,6 +151,12 @@ internal sealed class RemoteDispatcher
         if (!_registry.TryGet(call.Method, out RemoteCommand command))
         {
             call.Fail(new RemoteError { Code = RemoteErrorCodes.MethodNotFound, Message = $"Unknown command '{call.Method}'. Call '{RemoteProtocol.ListCommandsMethod}' for the list." });
+            return;
+        }
+
+        if (Refusal?.Invoke(command) is { } notServed)
+        {
+            call.Fail(notServed);
             return;
         }
 

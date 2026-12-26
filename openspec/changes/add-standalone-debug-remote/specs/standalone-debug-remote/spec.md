@@ -97,3 +97,15 @@ La comparaison SHALL donner la part de pixels qui diffèrent au-delà d'une tol�
 
 - **WHEN** un objet a bougé entre les deux images
 - **THEN** la comparaison échoue et donne la zone de l'objet
+
+### Requirement: Outils éteints, tout s'arrête
+
+Outils éteints, l'accès d'un jeu lancé seul MUST refuser toute commande à son entrée, lectures comprises, et terminer celles en attente. Seules `game.status`, `editor.hello` et `commands.list` SHALL répondre. `game.status` SHALL dire si les outils sont allumés, le nom du projet et, outils allumés, le nom du monde, sans aucun chemin. Les commandes de l'éditeur ne changent pas.
+
+#### Scenario: Une commande outils éteints
+- **WHEN** le jeu a éteint ses outils et qu'un client demande `entity.get`
+- **THEN** la commande est refusée avec `The debug tools are off.`
+
+#### Scenario: L'état outils éteints
+- **WHEN** le jeu a éteint ses outils et qu'un client demande `game.status`
+- **THEN** la réponse porte `tools_enabled` à faux et le nom du projet, sans nom de monde

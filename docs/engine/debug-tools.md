@@ -358,6 +358,7 @@ It also serves two commands the editor does not have under these names:
 
 | Command | What it does |
 |---|---|
+| `game.status` | `tools_enabled`, the name of the project and, while the tools are on, of the current world. No path. |
 | `capture.game` | Writes the picture the game shows after its next draw to a PNG file in `%TEMP%/CasaEngine/debug-tools/`, and returns its path and size. The in-game menu, the frame curve and the inspection frame are left out; `{"tools":true}` keeps them. Through the MCP server the picture comes back as an image. |
 | `world.entities`, `entity.get` | The entities of the current world and the editable properties of the components of one of them, in the shape the editor answers ([../editor/editor-remote-control.md](../editor/editor-remote-control.md)). |
 | `entity.set_live` | Changes one of those properties in the running game: `entity_id`, `component_id`, `property`, `value`. Nothing is saved. |
@@ -383,7 +384,7 @@ The access has the protections of the one of the editor ([../editor/editor-remot
 
 `casa-editor --target game` and `casa-editor-mcp --target game` (the `casa-game` entry of `.mcp.json` and `.vscode/mcp.json`) reach it; without `--target` both reach an editor. With several games, pass `--pid`.
 
-The access stays open when the game turns the tools off: it was asked for at launch. `debug.set` and `debug.run` still act, so what the turn-off gave back can be turned on again from outside; the menu and its key stay off until the game turns the tools on. A command of this access refuses an argument it does not know.
+The access stays open when the game turns the tools off, but it then refuses every command, reads included (`The debug tools are off.`), and ends those still waiting. Only `game.status`, `editor.hello` and `commands.list` answer, until the game turns the tools on again; nothing from outside turns them on. A command of this access refuses an argument it does not know.
 
 A game with its own executable does not get the access: `GameRemoteHost` is internal to the engine and only the launcher opens it.
 

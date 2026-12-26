@@ -140,6 +140,68 @@ public sealed class GameRemoteHostTests : IDisposable
     }
 
     [Fact]
+    public void WithTheToolsOff_EveryCommandIsRefused_ButTheStatusAndThoseOfTheProtocol()
+    {
+        using var host = Open("1")!;
+        bool ran = false;
+        host.Access.Registry.Register(new RemoteCommand(
+            "later.command", "Registered after the others.", null, readOnly: true, destructive: false, _ => ran = true));
+        _game.DebugTools.IsEnabled = false;
+        string[] served = ["editor.hello", "commands.list", "game.status"];
+
+        Assert.All(host.Access.Registry.Commands, command =>
+        {
+            var response = host.Access.Invoke(command.Name);
+            if (served.Contains(command.Name))
+            {
+                Assert.Null(response.Error);
+            }
+            else
+            {
+                Assert.Equal("The debug tools are off.", response.Error?.Message);
+                Assert.Equal(RemoteErrorReasons.Failed, response.Error!.Data!.Reason);
+            }
+        });
+        Assert.Contains(host.Access.Registry.Commands, command => command.Name == "entity.get");
+        Assert.False(ran);
+    }
+
+    [Fact]
+    public void TheStatus_NamesTheProjectAndTheWorld_AndNoPath()
+    {
+        _game.RuntimeContext.ProjectSettings.ProjectName = "My game";
+        using var host = Open("1")!;
+
+        var on = host.Access.Invoke("game.status").Result!.Value;
+        _game.DebugTools.IsEnabled = false;
+        var off = host.Access.Invoke("game.status").Result!.Value;
+
+        Assert.True(on.GetProperty("tools_enabled").GetBoolean());
+        Assert.Equal("My game", on.GetProperty("project_name").GetString());
+        Assert.Equal("First", on.GetProperty("world_name").GetString());
+        Assert.False(off.GetProperty("tools_enabled").GetBoolean());
+        Assert.Equal("My game", off.GetProperty("project_name").GetString());
+        Assert.False(off.TryGetProperty("world_name", out _));
+        Assert.DoesNotContain("Game.json", on.GetRawText());
+    }
+
+    [Fact]
+    public void ACommandStillWaiting_EndsWhenTheToolsAreTurnedOff()
+    {
+        using var host = Open("1")!;
+        var capture = Enqueue(host, "capture.game");
+        _rig.Update();
+        Assert.False(capture.IsCompleted);
+
+        _game.DebugTools.IsEnabled = false;
+        _rig.Update();
+
+        // Checked first: waiting for a result that never comes would hang the run.
+        Assert.True(capture.IsCompleted);
+        Assert.Equal("The debug tools are off.", capture.Completion.Result.Error!.Message);
+    }
+
+    [Fact]
     public void Closing_RemovesTheDiscoveryRecord_AndLeavesTheGameAlone()
     {
         var host = Open("1")!;

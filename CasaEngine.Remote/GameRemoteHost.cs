@@ -7,7 +7,7 @@ namespace CasaEngine.Remote;
 
 /// <summary>
 /// The remote access of a game run alone (ADR-0504): off unless the environment asks for it, and then the debug tools are on
-/// too. Commands run on the game thread at the start of each update. Disposing it stops the pipe and removes the discovery
+/// too. While the game keeps them off, every command is refused but the status and those of the protocol. Commands run on the game thread at the start of each update. Disposing it stops the pipe and removes the discovery
 /// record.
 /// </summary>
 internal sealed class GameRemoteHost : IRemoteReportSource, IDisposable
@@ -27,6 +27,7 @@ internal sealed class GameRemoteHost : IRemoteReportSource, IDisposable
             () => typeof(CasaEngineGame).Assembly.GetName().Version?.ToString() ?? string.Empty,
             () => projectFile,
             discoveryDirectory);
+        Access.Dispatcher.Refusal = Refusal;
         RemoteDebugCommands.Register(Access.Registry, this);
         RemoteGameCommands.Register(Access.Registry, this);
         RemoteEntityCommands.Register(Access.Registry, () => game.GameManager.CurrentWorld, () => null, refusesUnknownArguments: true);
@@ -109,9 +110,22 @@ internal sealed class GameRemoteHost : IRemoteReportSource, IDisposable
         CasaEngine.Core.Logging.Logs.RemoveLogger(Logs);
     }
 
+    // Refused unless named here: a command added later is refused too.
+    private RemoteError? Refusal(RemoteCommand command)
+        => _game.DebugTools.IsEnabled
+           || command.Name is RemoteProtocol.HelloMethod or RemoteProtocol.ListCommandsMethod or RemoteGameCommands.StatusMethod
+            ? null
+            : RemoteError.Refused(RemoteErrorReasons.Failed, "The debug tools are off.");
+
     // Allocates nothing while no picture is asked for.
     private void TakePictures(bool withTools)
     {
+        // Their commands were refused when the tools went off.
+        if (!_game.DebugTools.IsEnabled)
+        {
+            _pictures.Clear();
+        }
+
         for (int i = _pictures.Count - 1; i >= 0; i--)
         {
             if (_pictures[i].WithTools == withTools)
