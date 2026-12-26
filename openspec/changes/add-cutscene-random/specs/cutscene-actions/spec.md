@@ -49,6 +49,11 @@ Chaque lecture SHALL avoir une graine : celle que le jeu donne au directeur, sin
 - **WHEN** le jeu ne donne pas de graine et joue la cutscene deux fois
 - **THEN** chaque lecture tire sa propre graine
 
+#### Scenario: Lecture remplacée pendant une notification
+
+- **WHEN** un abonné au démarrage d'une action à hasard relance la cutscene
+- **THEN** la nouvelle lecture donne les tirages complets de sa graine
+
 ### Requirement: Validation du hasard
 
 La validation SHALL refuser un `weight` ou un `random_extra_seconds` négatif ou non fini, un RandomChoice dont tous les poids sont nuls, et un Repeat sans fin dont un tour est connu comme instantané avec un enfant de poids positif. Les règles des actions, des rôles et des paramètres SHALL valoir pour tous les enfants, tirés ou non.
@@ -57,6 +62,16 @@ La validation SHALL refuser un `weight` ou un `random_extra_seconds` négatif ou
 
 - **WHEN** un Repeat de `count` 0 ne contient qu'un RandomChoice dont un enfant est une Sequence vide
 - **THEN** la validation produit une erreur qui nomme le Repeat
+
+#### Scenario: Parallel d'actions instantanées
+
+- **WHEN** un Repeat de `count` 0 ne contient qu'un RandomChoice dont l'enfant est un Parallel d'Event
+- **THEN** la validation l'accepte et il se joue sur l'horloge du monde
+
+#### Scenario: Poids mal formé
+
+- **WHEN** un enfant d'un RandomChoice porte `"weight": "abc"`
+- **THEN** la validation signale `weight`
 
 #### Scenario: Rôle manquant dans une branche
 
