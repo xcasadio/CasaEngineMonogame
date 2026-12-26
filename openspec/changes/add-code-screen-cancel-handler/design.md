@@ -8,7 +8,7 @@ Les faits, avec fichier:ligne, sont dans `proposal.md` (« Why »). En bref, à 
 2. puis par le bureau MGUI, qui le donne au seul élément qui a le focus (une liste déroulante ouverte le consomme, un bouton non) ;
 3. puis, si rien ne l'a consommé et que la touche n'est pas gardée par une zone de texte, par `CancelNotHandled`, que `UIRoot` relie à `ReportCancelToTopScreen` : seul un `DataDrivenScreen` en `ScreenStack.Top` est prévenu.
 
-Un écran écrit en code n'a donc aucun moyen de recevoir l'annulation, alors qu'il peut déjà accepter `Submit` (`IUIScreenSubmitHandler`, ADR-0410) et déclarer sa politique de navigation (`IUIScreenInputPolicy`, ADR-0414).
+Un écran écrit en code n'a donc aucun moyen de recevoir l'annulation, alors qu'il peut déjà accepter `Submit` (`IUIScreenSubmitHandler`, ADR-0446) et déclarer sa politique de navigation (`IUIScreenInputPolicy`, ADR-0449).
 
 ## Comment font les moteurs modernes
 
@@ -25,7 +25,7 @@ Commun : l'annulation est une action d'UI nommée ; un écran ou un widget qui v
 **Goals:**
 
 - Un écran écrit en code reçoit `Cancel` du mapping d'UI quand rien d'autre ne l'a consommé, sans lire les périphériques.
-- Même règle de destinataire que `Submit` (ADR-0410) : l'écran en haut de la couche la plus haute.
+- Même règle de destinataire que `Submit` (ADR-0446) : l'écran en haut de la couche la plus haute.
 - Aucun changement pour les écrans existants, le chemin `cancel_command`, le saut des vidéos et la boîte de dialogue.
 - Aucune allocation par appui dans le code ajouté.
 
@@ -45,7 +45,7 @@ Commun : l'annulation est une action d'UI nommée ; un écran ou un widget qui v
    - c'est déjà l'ordre de `cancel_command` : « An open combo box closes first » (`docs/engine/data-driven-screens.md`) ; une liste déroulante ouverte se ferme sans fermer le menu (`MGComboBox.cs:955`) ;
    - la protection des zones de texte (`IsKeptByAFocusedTextBox`) s'applique sans rien ajouter.
 
-   `Submit` suit l'ordre inverse (écran d'abord, ADR-0410) parce que la boîte doit passer avant le bouton qui a le focus ; rien de tel n'est demandé pour `Cancel`. Un écran qui voudrait passer avant le focus resterait sans moyen : c'est l'option (b) de O1, non recommandée.
+   `Submit` suit l'ordre inverse (écran d'abord, ADR-0446) parce que la boîte doit passer avant le bouton qui a le focus ; rien de tel n'est demandé pour `Cancel`. Un écran qui voudrait passer avant le focus resterait sans moyen : c'est l'option (b) de O1, non recommandée.
 
 3. **Destinataire : l'écran rendu par `UIRoot.TopOfHighestLayer`** (O3 (a)), le dernier poussé de la couche la plus haute, comme pour `Submit`. Un panneau HUD poussé après un menu ne lui vole pas l'annulation ; une boîte modale au-dessus d'un menu la garde.
 
@@ -81,11 +81,11 @@ Additif. Aucun écran existant n'implémente l'interface ; aucun format ne chang
 | Réf | Question | Recommandation |
 |---|---|---|
 | O1 | Ordre : (a) élément qui a le focus, puis écran (dans `CancelNotHandled`) ; (b) écran d'abord, comme `Submit` ; (c) les deux, l'écran choisissant par une propriété | **(a)** : ordre des moteurs cités et de `cancel_command` ; une liste ouverte ou une zone de texte passe avant le menu. |
-| O2 | Forme : (a) interface optionnelle `IUIScreenCancelHandler`, `bool HandleCancel()` ; (b) méthode virtuelle de `UIScreenBase` | **(a)** : symétrique d'ADR-0410, sans effet sur les écrans existants ni sur un `IUIScreen` qui ne dérive pas de `UIScreenBase`. |
+| O2 | Forme : (a) interface optionnelle `IUIScreenCancelHandler`, `bool HandleCancel()` ; (b) méthode virtuelle de `UIScreenBase` | **(a)** : symétrique d'ADR-0446, sans effet sur les écrans existants ni sur un `IUIScreen` qui ne dérive pas de `UIScreenBase`. |
 | O3 | Destinataire : (a) dernier poussé de la couche la plus haute (`TopOfHighestLayer`) ; (b) `ScreenStack.Top` | **(a)** : même règle que `Submit` ; un HUD poussé après le menu ne prend pas l'annulation. |
 | O4 | Chemin piloté par données : (a) inchangé et exclusif (`Top` piloté par données : `ReportCancel` seul) ; (b) unifier sur la couche la plus haute ; (c) `DataDrivenScreen` implémente l'interface | **(a)** : aucun changement de l'existant ; (b) ou (c) changent `cancel_command` et demandent leur propre décision. |
 | O5 | Boîte de dialogue : (a) ignore `Cancel` (n'implémente pas l'interface), et le menu en dessous ne le reçoit pas ; (b) l'implémente (terminer la frappe, fermer) | **(a)** : comportement actuel ; (b) seulement sur un besoin exprimé. |
 | O6 | `HandleCancel` rend faux : (a) l'appui s'arrête là ; (b) il passe à l'écran suivant de la pile | **(a)** : un seul destinataire, comme `Submit` ; (b) ferait fermer deux menus d'un appui si un écran se trompe. |
-| O7 | Sans mapping d'UI : (a) non disponible, documenté ; (b) crochet dans MGUI | **(a)**, comme O3 d'ADR-0410. |
+| O7 | Sans mapping d'UI : (a) non disponible, documenté ; (b) crochet dans MGUI | **(a)**, comme O3 d'ADR-0446. |
 | O8 | Démo : Échap et Back sont `Cancel` et `App.Back` (retour à l'écran principal, lu dans les périphériques par `DemosGame`) : (a) la démo montre `Cancel` avec le bouton B, Échap quittant toujours la démo, documenté ; (b) l'hôte ignore `App.Back` quand l'UI a consommé une annulation (nouvelle requête du moteur) ; (c) ajouter une touche clavier à `Cancel` dans `demos-ui-input` | **(a)** : aucun mapping partagé ni l'hôte ne change ; (c) si la recette doit se faire au clavier, avec une touche que l'auteur choisit (elle s'applique à toutes les démos). |
 | O9 | Appui pendant une animation propre de l'écran : (a) l'écran le vérifie lui-même (ou suspend sa navigation) ; (b) le moteur filtre | **(a)**, comme `HandleSubmit`. |

@@ -174,7 +174,7 @@ No threading found. `rg` for `Thread`, `Task`, `lock`, `Interlocked`, `async` an
 | `IRenderHost.PreviewUpdate`, `EndUpdate` | `ViewRenderHost`, `CasaGameRenderHost` | `CasaDesktopRuntime` (lambdas, never removed) |
 | `CasaDesktopRuntime.EndUpdate`, `TextEngineChanged` | `CasaDesktopRuntime` | Not checked: the subscribers are on the MGUI side |
 | `ViewManager.ViewAdded`, `ViewRemoved` | `ViewManager` | `CasaEngineGame` (creates and disposes the roots) |
-| `UINavigationInput.CancelNotHandled`, `SubmitOrCancelActionPressed` | `UINavigationInput` | `UIRoot` (skips the videos of the top `DataDrivenScreen`; `Submit` to the top of the highest layer when it is an `IUIScreenSubmitHandler`, ADR-0410; a Cancel nothing consumed to the top `DataDrivenScreen`, otherwise to the top of the highest layer when it is an `IUIScreenCancelHandler`, ADR-0420: `UIRoot.ReportCancelToTopScreen`). `SubmitOrCancelPressed` has no subscriber in the runtime |
+| `UINavigationInput.CancelNotHandled`, `SubmitOrCancelActionPressed` | `UINavigationInput` | `UIRoot` (skips the videos of the top `DataDrivenScreen`; `Submit` to the top of the highest layer when it is an `IUIScreenSubmitHandler`, ADR-0446; a Cancel nothing consumed to the top `DataDrivenScreen`, otherwise to the top of the highest layer when it is an `IUIScreenCancelHandler`, ADR-0420: `UIRoot.ReportCancelToTopScreen`). `SubmitOrCancelPressed` has no subscriber in the runtime |
 | `BitmapFont.Disposed` | `BitmapFont` | `UIFontRegistry` |
 | `SpriteBatch.Disposing` | MonoGame | `CasaTextureCache` |
 | Window `WindowClosed`, button command handlers | MGUI | screens written in code (see the demos) |

@@ -374,7 +374,7 @@ public sealed class ShopScreen : XamlUIScreenBase
 - `NavigationDirections` (`All` by default): as `navigation_directions`, through a `UIInputMapping` only. A screen written in code has no load to refuse it at: without a mapping the value is simply not read.
 - A data-driven screen answers both from its waits and its `navigation_directions`, unchanged. A screen that implements `IUIScreen` without the interface never suspends the navigation nor limits the directions.
 
-A screen written in code acts on Cancel through the optional interface `IUIScreenCancelHandler` (ADR-0420), the counterpart of `IUIScreenSubmitHandler` (ADR-0410):
+A screen written in code acts on Cancel through the optional interface `IUIScreenCancelHandler` (ADR-0420), the counterpart of `IUIScreenSubmitHandler` (ADR-0446):
 
 ```csharp
 public sealed class PartyMenuScreen : XamlUIScreenBase, IUIScreenCancelHandler

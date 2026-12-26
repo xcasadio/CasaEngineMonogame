@@ -2,7 +2,7 @@
 
 ## Why
 
-Un écran de menu écrit en code (dérivé de `XamlUIScreenBase`) ne peut pas recevoir l'action d'UI `Cancel` du mapping d'UI du projet. Il en a besoin pour fermer le menu, quitter une sous-sélection ou lâcher un emplacement tenu, sans lire les périphériques. Aujourd'hui, seul un écran piloté par données reçoit une annulation que rien n'a consommée (`cancel_command`), et l'écran du dessus ne peut accepter que `Submit` (ADR-0410).
+Un écran de menu écrit en code (dérivé de `XamlUIScreenBase`) ne peut pas recevoir l'action d'UI `Cancel` du mapping d'UI du projet. Il en a besoin pour fermer le menu, quitter une sous-sélection ou lâcher un emplacement tenu, sans lire les périphériques. Aujourd'hui, seul un écran piloté par données reçoit une annulation que rien n'a consommée (`cancel_command`), et l'écran du dessus ne peut accepter que `Submit` (ADR-0446).
 
 Faits vérifiés à `main` = `e48701731` (pointeur MGUI `2c526732`) :
 
@@ -14,7 +14,7 @@ Faits vérifiés à `main` = `e48701731` (pointeur MGUI `2c526732`) :
 - `ReportCancelToTopScreen` ne sert qu'un `DataDrivenScreen` qui est `ScreenStack.Top` (le dernier poussé, toutes couches confondues) : `screen.ReportCancel()` (`UIRoot.cs:123-129`), qui retient sa `cancel_command` si l'enveloppe en déclare une (`DataDrivenScreen.cs:259-265`). Un écran écrit en code n'est jamais prévenu.
 - Bureau MGUI (sous-module au commit `2c526732`) : `MGDesktop.TryHandleInputAction` traduit `InputAction.Cancel` en `UINavigationAction.Cancel` (`MGUI.Core/UI/MGDesktop.cs:569-570`, `:646-657`) et le donne au seul élément qui a le focus (`MGUI.Core/UI/Navigation/UIFocusNavigationService.cs:246-258`), puis à une navigation de repli qui ne connaît que les déplacements (`:259-263`, `TryPerformFallbackNavigation`). `MGElement.TryHandleNavigationAction` rend faux par défaut (`MGUI.Core/UI/MGElement.cs:3002`) ; un bouton ne traite que `Submit` (`MGUI.Core/UI/MGButton.cs:374-375`) ; une liste déroulante ouverte consomme `Cancel` pour se fermer (`MGUI.Core/UI/MGComboBox.cs:955`).
 
-**Interface « continuer » d'ADR-0410 et politique d'entrée d'ADR-0414**
+**Interface « continuer » d'ADR-0446 et politique d'entrée d'ADR-0449**
 
 - L'interface est `IUIScreenSubmitHandler`, méthode `bool HandleSubmit()` (`CasaEngine/Framework/UI/IUIScreenSubmitHandler.cs:8-15`). Elle est lue sur l'écran rendu par `UIRoot.TopOfHighestLayer` : le dernier poussé de la couche `UILayer` la plus haute, sans allocation (`UIRoot.cs:149-162`).
 - `DialogueScreen` l'implémente (`CasaEngine/Framework/Dialogue/UI/DialogueScreen.cs:36`, `:255-296`) et n'a aucun traitement de `Cancel` (recherche de `Cancel` dans le fichier : aucune occurrence) ; il est modal (`:485`).
@@ -56,7 +56,7 @@ Aucune. La règle `cancel_command` de `ui-screen-commands` (`openspec/specs/ui-s
 
 ## Hors périmètre
 
-- Projet sans mapping d'UI (MGUI lit ses tables, aucun crochet pour le moteur), comme O3 d'ADR-0410.
+- Projet sans mapping d'UI (MGUI lit ses tables, aucun crochet pour le moteur), comme O3 d'ADR-0446.
 - Changement du chemin `cancel_command` des écrans pilotés par données, ou implémentation de l'interface par `DataDrivenScreen`.
 - `Cancel` dans la boîte de dialogue (par exemple choisir un choix « annuler »).
 - Propagation de `Cancel` le long des parents de l'élément qui a le focus dans MGUI (plan du sous-module s'il le faut).
@@ -72,7 +72,7 @@ Aucune. La règle `cancel_command` de `ui-screen-commands` (`openspec/specs/ui-s
 - **ADR** : ADR-0420 dans `docs/decisions/`, index `docs/decisions/README.md`.
 - **Screenshots** : aucune capture dans le dépôt ; la démo est validée par l'auteur sur des captures hors dépôt.
 - **Examples** : `WorldDialogueMenuScreen` de `CasaEngine.Demos`, et l'exemple de code de la section « Screens written in code ».
-- **Documentation validation** : `bash Tools/check-docs.sh --strict` ; ligne S24 de `docs/documentation-coverage.md` mise à jour.
+- **Documentation validation** : `python -I Tools/check_docs.py --strict` ; ligne S24 de `docs/documentation-coverage.md` mise à jour.
 
 ## Impact
 

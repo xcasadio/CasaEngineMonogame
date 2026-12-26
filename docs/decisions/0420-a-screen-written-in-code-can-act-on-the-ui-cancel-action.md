@@ -7,7 +7,7 @@
 ## Context
 
 - With a project UI input mapping (ADR-0080), `UINavigationInput` sends a press of `Cancel` to the MGUI desktop, which gives it to the focused element only (an open combo box consumes it to close, a button does not). When nothing consumed it and no focused text box keeps the key, it calls `CancelNotHandled`.
-- `UIRoot` linked that hook to the top screen of the stack only when it is a `DataDrivenScreen`, which then keeps its `cancel_command`. A screen written in code (derived from `XamlUIScreenBase`, or any `IUIScreen`) was never told, although it can already act on `Submit` (`IUIScreenSubmitHandler`, ADR-0410) and declare its navigation policy (ADR-0414).
+- `UIRoot` linked that hook to the top screen of the stack only when it is a `DataDrivenScreen`, which then keeps its `cancel_command`. A screen written in code (derived from `XamlUIScreenBase`, or any `IUIScreen`) was never told, although it can already act on `Submit` (`IUIScreenSubmitHandler`, ADR-0446) and declare its navigation policy (ADR-0449).
 - Before the desktop, a press of `Submit` or `Cancel` first skips the skippable videos of a data-driven top screen (`UIRoot.SkipVideosOfTopScreen`).
 - `Cancel` fires on its press edge only and never repeats; while the last pushed screen suspends the navigation, no edge fires.
 - `DialogueScreen` has no handling of `Cancel` and is modal.
@@ -41,4 +41,4 @@ How modern engines do it (pages read on 2026-12-23):
 - In the engine demos, Escape and Back also trigger the host's back action, read from the devices; the demo shows the gamepad B button.
 - The MGUI focus path still allocates a closure per key action when an element has the focus; out of scope here.
 
-See also: ADR-0080, ADR-0410, ADR-0414.
+See also: ADR-0080, ADR-0446, ADR-0449.
