@@ -1,7 +1,6 @@
 using System.Numerics;
 using CasaEngine.Framework.Audio.Effects;
 using CasaEngine.Framework.Audio.Mixing;
-using CasaEngine.Framework.Audio.Psx;
 using CasaEngine.Framework.Audio.Spatial;
 using CasaEngine.Framework.Audio.Streaming;
 
@@ -53,7 +52,6 @@ public sealed class AudioService : IDisposable
     private readonly AudioLogThrottle _refusedVoiceLog = new();
     private readonly AudioLogThrottle _missingClipLog = new();
     private readonly AudioLogThrottle _loopStartLog = new();
-    private readonly AudioLogThrottle _spuLog = new();
     private readonly StereoVoiceMixer _stereoVoiceMixer;
 
     // Send thresholds of the per-voice modulation (plan decision P44): only a change beyond them is sent, so a still sound
@@ -83,9 +81,6 @@ public sealed class AudioService : IDisposable
     private readonly AudioGameParameterRegistry _gameParameters = new();
     private readonly int[] _startBindingIndices = new int[SoundAsset.MaxParameterBindings];
 
-    private PsxSpuPort _spuPort;
-    private string _spuBusName;
-    private bool _isSpuSuspended;
     // The suspension of the game audio by a debug tool (see SetSuspended), and the bus it leaves alone.
     private bool _isSuspended;
     private string _suspensionPreservedBus;
@@ -1728,8 +1723,7 @@ public sealed class AudioService : IDisposable
     /// <paramref name="preservedBusName"/>, or nothing when it is null. This is a reason of silence of its own, apart from
     /// <see cref="Pause"/>, <see cref="PauseAllExceptBus"/> and <see cref="SetHeldByOwner"/>: the resume plays again only the
     /// voices none of them holds. While suspended, a voice started is silent too, voice and bus fades do not advance (a fade
-    /// continues for its remaining time at the resume), and the PlayStation SPU does not run. The preserved bus keeps the time
-    /// given to <see cref="Update"/>.
+    /// continues for its remaining time at the resume). The preserved bus keeps the time given to <see cref="Update"/>.
     /// </summary>
     internal void SetSuspended(bool suspended, string preservedBusName)
     {
@@ -1765,7 +1759,6 @@ public sealed class AudioService : IDisposable
             }
         }
 
-        SyncSpuSuspension();
     }
 
     // A voice started during the suspension starts paused where the backend can: SuspendNewVoice pauses it in a second order.
@@ -1861,22 +1854,6 @@ public sealed class AudioService : IDisposable
         }
     }
 
-    // The SPU is not a voice: it is frozen as a whole. Called again by Update in case the backend could not take the order.
-    private void SyncSpuSuspension()
-    {
-        if (_spuPort == null || _spuPort.IsDisposed)
-        {
-            return;
-        }
-
-        var suspend = _isSuspended && !string.Equals(_spuBusName, _suspensionPreservedBus, StringComparison.OrdinalIgnoreCase);
-
-        if (suspend != _isSpuSuspended && _spuPort.TrySetSuspended(suspend))
-        {
-            _isSpuSuspended = suspend;
-        }
-    }
-
     private static bool IsOnBus(VoiceEntry entry, string busName)
     {
         return busName != null && string.Equals(entry.BusName, busName, StringComparison.OrdinalIgnoreCase);
@@ -1899,52 +1876,6 @@ public sealed class AudioService : IDisposable
 
         _backend.StopAll();
         ActiveVoiceCount = 0;
-    }
-
-    /// <summary>
-    /// Creates the PlayStation SPU on a backend that hosts one (<see cref="IPsxSpuHost"/>, the software backend)
-    /// and routes its output to <paramref name="busName"/> "like a voice": the gain set on the port is multiplied by
-    /// the effective gain of the bus, and re-applied when the bus gains change; with <see cref="IAudioBusBackend"/> the SPU
-    /// is routed to the bus and mixed with it by the backend instead. Without the capability, or when an SPU is already alive or the backend is unavailable,
-    /// returns false with a throttled "SPU unavailable" log and a null <paramref name="port"/>. Game thread only.
-    /// </summary>
-    public bool TryCreatePsxSpu(PsxSpuHardwareTables tables, string busName, out PsxSpuPort port)
-    {
-        ArgumentNullException.ThrowIfNull(tables);
-        port = null;
-
-        if (_isDisposed)
-        {
-            return false;
-        }
-
-        if (_backend is not IPsxSpuHost host)
-        {
-            _spuLog.WriteWarning("Audio: SPU unavailable, the audio backend does not host the PlayStation SPU.");
-            return false;
-        }
-
-        if (!host.TryCreatePsxSpu(tables, out port))
-        {
-            port = null;
-            _spuLog.WriteWarning("Audio: SPU unavailable, the audio backend is not running or an SPU is already alive.");
-            return false;
-        }
-
-        _spuPort = port;
-        _spuBusName = busName;
-        _isSpuSuspended = false;
-        if (_busBackend != null)
-        {
-            _busBackend.TrySetPsxSpuBus(port, ResolveBackendBus(busName));
-        }
-        else
-        {
-            port.SetBusGain(Mixer.GetEffectiveGain(busName));
-        }
-
-        SyncSpuSuspension();
-        return true;
     }
 
     /// <summary>
@@ -2027,20 +1958,6 @@ public sealed class AudioService : IDisposable
             }
         }
 
-        if (_spuPort != null)
-        {
-            if (_spuPort.IsDisposed)
-            {
-                _spuPort = null;
-            }
-            else if (mixerChanged && _busBackend == null)
-            {
-                _spuPort.SetBusGain(Mixer.GetEffectiveGain(_spuBusName));
-            }
-
-            SyncSpuSuspension();
-        }
-
         if (mixerChanged)
         {
             _appliedMixerVersion = Mixer.Version;
@@ -2114,8 +2031,6 @@ public sealed class AudioService : IDisposable
         _hasActiveListener = false;
         Music.Dispose();
         StopAll();
-        _spuPort?.Dispose();
-        _spuPort = null;
         _isDisposed = true;
         _backend.Dispose();
     }

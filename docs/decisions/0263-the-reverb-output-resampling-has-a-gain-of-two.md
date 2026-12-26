@@ -1,6 +1,6 @@
 # ADR-0263: The reverb output resampling has a gain of two
 
-- **Status**: Accepted
+- **Status**: Superseded by ADR-0540 (was: Accepted)
 - **Date**: 2026-11-30
 - **Source**: this chantier: `docs/tasks/spu-reverb-output-gain-tasks.md` (decision D1, arbitrations P1 to P5, task T1.1). Amends ADR-0058.
 - Renumbered from ADR-0160 on 2026-12-04 when origin/main was merged (its ADR-0160 is another decision)

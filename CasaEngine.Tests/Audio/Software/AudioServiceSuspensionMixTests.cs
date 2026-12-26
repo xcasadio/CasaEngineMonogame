@@ -1,7 +1,6 @@
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Audio.Backends;
 using CasaEngine.Framework.Audio.Mixing;
-using CasaEngine.Framework.Audio.Psx;
 using Xunit;
 
 namespace CasaEngine.Tests.Audio.Software;
@@ -240,31 +239,4 @@ public class AudioServiceSuspensionMixTests
         Assert.Equal(0f, rig.RenderedLevel(), 0.001f);
     }
 
-    [Fact]
-    public void ThePlayStationSpu_IsSilentWhileSuspended_AndGoesOnAfter()
-    {
-        using var rig = new Rig();
-        Assert.True(rig.Service.TryCreatePsxSpu(
-            new PsxSpuHardwareTables(new int[5], new int[5]), AudioBusNames.Sfx, out var port));
-
-        var loop = new byte[16];
-        loop[1] = 7;
-        Array.Fill(loop, (byte)0x44, 2, 14);
-        Assert.True(port.TryUpload(0x1000, loop));
-        Assert.True(port.TrySetStartAddress(0, 0x1000 / 8));
-        Assert.True(port.TrySetPitch(0, 0x1000));
-        Assert.True(port.TrySetAdsr(0, 0x1FC0000F));
-        Assert.True(port.TrySetVolume(0, false, 0x3FFF));
-        Assert.True(port.TrySetVolume(0, true, 0x3FFF));
-        Assert.True(port.TryKeyOn(1));
-        rig.Tick();
-        Assert.True(rig.Tick(3) > 0.1f);
-
-        rig.Suspend();
-        rig.Tick();
-        Assert.Equal(0f, rig.Tick(5));
-
-        rig.Resume();
-        Assert.True(rig.Tick(3) > 0.1f);
-    }
 }

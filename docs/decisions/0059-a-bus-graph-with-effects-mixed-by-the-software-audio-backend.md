@@ -1,6 +1,6 @@
 # ADR-0059: A bus graph with effects, sends, ramps and snapshots mixed by the software audio backend
 
-- **Status**: Accepted
+- **Status**: Accepted (amended by ADR-0540: no SPU source)
 - **Date**: 2026-10-06 (decided by the agent in AUTO mode after the author's "fini tout", within the approved
   program envelope; to be confirmed by the author on return)
 - **Source**: this chantier: `docs/tasks/audio-modern-tasks.md`, slice S4 (tasks T5.1-T5.6, decisions P14 and

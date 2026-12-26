@@ -37,7 +37,7 @@ Aucune : aucune spec actuelle ne parle de la puce.
 
 ## Documentation Impact
 
-- **Engine** : supprimer `docs/engine/psx-spu.md` ; mettre à jour `audio-system.md`, `audio-system-design-notes.md`, `audio.md`, `demos-and-samples.md` et `README.md`.
+- **Engine** : supprimer `psx-spu.md` ; mettre à jour `audio-system.md`, `audio-system-design-notes.md`, `audio.md`, `demos-and-samples.md` et `README.md`.
 - **Editor** : `docs/editor/audio-profiler-panel.md`.
 - **Architecture** : `docs/architecture/audio.md` et sa ligne dans `README.md`.
 - **Tutorials** : `docs/tutorials/sound-and-mixer.md`, qui cite la ligne « SPU » de la démo audio.

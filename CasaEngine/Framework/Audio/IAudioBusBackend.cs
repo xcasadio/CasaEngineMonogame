@@ -1,4 +1,3 @@
-using CasaEngine.Framework.Audio.Psx;
 
 namespace CasaEngine.Framework.Audio;
 
@@ -43,9 +42,6 @@ public interface IAudioBusBackend
     /// the next one goes to Master again unless this is called again. An unknown bus means Master.
     /// </summary>
     void SetNextVoiceBus(int busIndex);
-
-    /// <summary>Routes the output of a hosted SPU (<see cref="IPsxSpuHost"/>) to a bus. Returns false when it cannot be sent.</summary>
-    bool TrySetPsxSpuBus(PsxSpuPort port, int busIndex);
 
     /// <summary>
     /// Ramps the volume of a voice to <paramref name="targetVolume"/> over <paramref name="durationSeconds"/> (plan

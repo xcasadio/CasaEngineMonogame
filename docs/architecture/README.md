@@ -27,7 +27,7 @@ The architecture references written before 2026-12-22 stay in [../engine/README.
 - [tilemaps.md](tilemaps.md) — Implemented. How a `.tileMap` becomes pixels and bodies: data and runtime tile classes, chunked draw paths, layer order, collision chunks and merged rectangles, the offscreen surface, the Tiled import, serialization and the defects found by the review.
 - [video-guide.md](video-guide.md) — Implemented. Video architecture: container, two-stage decoder, player and its clock, memory, threads, world and UI hosts.
 - [particles.md](particles.md) — Implemented. Particles internals: runtime pools, packet extraction and sort, `ParticleRendererComponent`, serialization and versions.
-- [audio.md](audio.md) — Implemented. How the audio runtime is built: service and voices, backends, lock-free software mixer, OpenAL output, streaming worker, decoders, bus graph, SPU emulation and threads.
+- [audio.md](audio.md) — Implemented. How the audio runtime is built: service and voices, backends, lock-free software mixer, OpenAL output, streaming worker, decoders, bus graph and threads.
 - [debug-tools.md](debug-tools.md) — Partial. The debug tool registry of a game: ownership, the single write path, the session scope, the free camera, the in-game menu and the build without tools.
 - [dialogue-and-fonts.md](dialogue-and-fonts.md) — Partial. How the dialogue pipeline (service, presenter, screen, Yarn runner, `.dialogue` asset, compiler) and the bitmap font path (loader, `BitmapFont`, `UIFontRegistry`) are built, owned and connected.
 - [cutscenes.md](cutscenes.md) — Implemented. Cutscene action data and format, director and states, coroutine factory, validation and save, role binding, runtime and editor boundary.

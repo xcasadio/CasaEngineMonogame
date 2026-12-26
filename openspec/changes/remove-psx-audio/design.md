@@ -78,7 +78,7 @@ Vérifié dans le code : rien ne vient d'un jeu commercial ni d'un BIOS.
 | Règles d'enveloppe et de bruit | Écrites d'après psx-spx et vérifiées avec les captures publiques de `nugget` (MIT), qui ne sont pas copiées |
 | Sons des tests | Blocs fabriqués par les tests |
 
-Le `README.md` du nouveau projet reprend ce tableau et la section « Accuracy » de `docs/engine/psx-spu.md`. La table gaussienne lue par un convertisseur reste chez lui : elle n'entre jamais dans `PsxSpuCore`.
+Le `README.md` du nouveau projet reprend ce tableau et la section « Accuracy » de `psx-spu.md`. La table gaussienne lue par un convertisseur reste chez lui : elle n'entre jamais dans `PsxSpuCore`.
 
 ### D7. Retrait du moteur en deux commits
 
