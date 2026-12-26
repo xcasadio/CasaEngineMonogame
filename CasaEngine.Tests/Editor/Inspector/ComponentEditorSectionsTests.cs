@@ -503,7 +503,7 @@ public sealed class ComponentEditorSectionsTests : IDisposable
     public void Clearing_A_Slot_Without_An_Override_After_A_Model_Choice_Adds_No_History_Entry()
     {
         var component = ModelChoiceKeepsSlotsTests.TwoSlots();
-        // Only Roof, number 1, settings only. The chosen model shows it on Window, number 1: its Roof slot has nothing.
+        // Only Roof, number 1, settings only. The chosen model shows it on its Roof slot, not on Window, number 1 (ADR-0541).
         component.MaterialOverrides.RemoveAt(0);
         component.MaterialOverrides[0].MaterialAssetId = Guid.Empty;
         component.MaterialOverrides[0].MaterialInstanceData.SetPropertyOverride("roughness", MaterialPropertyType.Float, 0.25f);
@@ -511,8 +511,8 @@ public sealed class ComponentEditorSectionsTests : IDisposable
         var roof = component.GetMaterialSlots()[3];
         var window = component.GetMaterialSlots()[1];
 
-        Assert.False(EditorWorldOperations.SetMaterialOverride(Context, component, roof, Guid.Empty));
-        Assert.True(EditorWorldOperations.SetMaterialOverride(Context, component, window, Guid.Empty));
+        Assert.False(EditorWorldOperations.SetMaterialOverride(Context, component, window, Guid.Empty));
+        Assert.True(EditorWorldOperations.SetMaterialOverride(Context, component, roof, Guid.Empty));
     }
 
     [Fact]

@@ -104,6 +104,56 @@ public class ModelChoiceKeepsSlotsTests
     internal static StaticModelComponent TwoSlots()
         => Enter(TwoId, ("Wall", 0, MaterialA), ("Roof", 1, MaterialB));
 
+    // ADR-0541: the name of every part first, then the numbers of the overrides left, on the parts nothing took.
+
+    [Fact]
+    public void AReimportThatPutsAPartBefore_LeavesTheMaterialOnTheNamedPart()
+    {
+        var component = Enter(TwoId, ("Wall", 0, MaterialA));
+
+        Reimport(component, "Door", "Wall");
+
+        Assert.Equal([Guid.Empty, MaterialA], Shown(component));
+        Assert.Equal(
+            [("Wall", 1, MaterialA)],
+            component.MaterialOverrides.Select(o => (o.SlotName, o.SlotIndex, o.MaterialAssetId)).ToArray());
+    }
+
+    [Fact]
+    public void AChosenModel_GivesEachNamedPartItsMaterial_AndNoOtherPartThatMaterial()
+    {
+        var component = TwoSlots();
+
+        component.StaticModelAssetId = ShiftedId;
+
+        Assert.Equal([Guid.Empty, MaterialA], Shown(component));
+        Assert.Equal("Roof", Assert.Single(component.GetOrphanMaterialOverrides()).SlotName);
+    }
+
+    [Theory]
+    [InlineData("Facade")]
+    [InlineData("")]
+    public void AnOverrideWhoseNameNoPartHas_GoesByItsNumberToAFreePart(string name)
+    {
+        var component = Enter(TwoId, (name, 1, MaterialA));
+
+        Assert.Equal([Guid.Empty, MaterialA], Shown(component));
+        Assert.Empty(component.GetOrphanMaterialOverrides());
+    }
+
+    [Fact]
+    public void AChoiceOnAPart_KeepsTheOverrideStoredWithItsNumber()
+    {
+        var component = Enter(TwoId, ("Gone", 0, MaterialA), ("Wall", 0, MaterialB));
+        Assert.Equal("Gone", Assert.Single(component.GetOrphanMaterialOverrides()).SlotName);
+
+        component.SetMaterialOverride(component.GetMaterialSlots()[0], MaterialA);
+
+        Assert.Equal(
+            [("Gone", 0, MaterialA), ("Wall", 0, MaterialA)],
+            component.MaterialOverrides.Select(o => (o.SlotName, o.SlotIndex, o.MaterialAssetId)).ToArray());
+    }
+
     [Theory]
     [InlineData("a2222222-2222-2222-2222-222222222222")]
     [InlineData("a3333333-3333-3333-3333-333333333333")]
