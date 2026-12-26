@@ -1509,7 +1509,7 @@ public static class CutsceneValidator
     }
 
     /// <summary>The children of a container, null for any other action.</summary>
-    private static List<CutsceneActionData> GetChildren(CutsceneActionData action) => action switch
+    internal static List<CutsceneActionData> GetChildren(CutsceneActionData action) => action switch
     {
         SequenceCutsceneActionData sequence => sequence.Actions,
         ParallelCutsceneActionData parallel => parallel.Actions,
