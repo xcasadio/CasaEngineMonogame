@@ -980,8 +980,8 @@ public class AnimatedSpriteCollisionTimelineTests
         Assert.Equal(1f, MathF.Abs(Vector3.Dot(expected, actual)), 4);
     }
 
-    // Under an attachment that takes its scale or its rotation in world space, the matrix drops mirrors of the mesh that the
-    // image of an animated sprite, drawn with its scale, keeps: the volume stays on the side of the image.
+    // Under an attachment that takes its scale or its rotation in world space, neither the matrix nor the scale carries the
+    // mirror of the mesh (ADR-0544): the image of an animated sprite is not flipped, and its volume stays on the same side.
     [Theory]
     [InlineData(false, false)]
     [InlineData(true, false)]

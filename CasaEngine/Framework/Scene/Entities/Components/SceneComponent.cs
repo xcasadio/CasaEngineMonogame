@@ -229,13 +229,16 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     /// when a component turns, and the parity of the mirrors is right; under a turned child of a mirror, the axis that carries
     /// the minus is not always the one that looks flipped. Writing it divides by the same stretch, so it reads back the
     /// written value; an axis the parents crush to nothing is left unchanged. Allocation free.
+    /// Under a <see cref="BoneAttachmentComponent"/> the stretch is that of the matrix (ADR-0544): the followed scale of the
+    /// bone counts, for its size and not for its sign, and a world rule cuts what is above the attachment out. An attachment
+    /// that takes its scale in world space reads and writes its <see cref="LocalScale"/>.
     /// </summary>
     public Vector3 Scale
     {
-        get => SpatialParent is { } parent ? LocalScale * GetParentStretch(parent) : LocalScale;
+        get => SpatialParent is { } parent && !TakesScaleInWorldSpace ? LocalScale * GetParentStretch(parent) : LocalScale;
         set
         {
-            if (SpatialParent is not { } parent)
+            if (SpatialParent is not { } parent || TakesScaleInWorldSpace)
             {
                 LocalScale = value;
                 return;
@@ -252,19 +255,29 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         }
     }
 
+    private bool TakesScaleInWorldSpace => this is BoneAttachmentComponent { AbsoluteScale: true };
+
     // The size of the stretch comes from how the axes of this component are drawn; its sign, on each axis, from the product
     // of the parent scales on that axis, so that it stays the same while a component turns.
     // Parents that all scale the three axes alike stretch every axis by the product of those numbers, whatever the rotations.
-    // So do parents of any scale when nothing under the top one is turned. Any other chain is measured.
+    // So do parents of any scale when nothing under the top one is turned. Any other chain is measured. A chain that holds a
+    // bone attachment is measured on the matrix, the only one to know the bone and the world rule.
     private Vector3 GetParentStretch(SceneComponent parent)
     {
         var product = 1f;
         var alike = true;
+        var attached = this is BoneAttachmentComponent;
         for (var ancestor = parent; ancestor != null; ancestor = ancestor.SpatialParent)
         {
             var scale = ancestor.LocalScale;
             alike &= scale.X == scale.Y && scale.Y == scale.Z;
             product *= scale.X;
+            attached |= ancestor is BoneAttachmentComponent;
+        }
+
+        if (attached)
+        {
+            return MeasureStretchThroughBone();
         }
 
         if (alike)
@@ -314,6 +327,22 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
             Vector3.TransformNormal(ref z, ref scaled, out z);
         }
 
+        return signs * new Vector3(x.Length(), y.Length(), z.Length());
+    }
+
+    private Vector3 MeasureStretchThroughBone()
+    {
+        var local = TryGetPresentedLocalMatrix(out var presented) ? presented : LocalTransform.LocalMatrixNoScale;
+        var frame = ParentFrameWithScale;
+        Vector3 x = local.Right, y = local.Up, z = local.Backward;
+        Vector3.TransformNormal(ref x, ref frame, out x);
+        Vector3.TransformNormal(ref y, ref frame, out y);
+        Vector3.TransformNormal(ref z, ref frame, out z);
+
+        // With its rotation alone in world space, an attachment carries no mirror of its parents.
+        var signs = this is BoneAttachmentComponent { AbsoluteRotation: true }
+            ? Vector3.One
+            : SpriteCollisionHelper.GetParentMirrorSigns(this);
         return signs * new Vector3(x.Length(), y.Length(), z.Length());
     }
 
