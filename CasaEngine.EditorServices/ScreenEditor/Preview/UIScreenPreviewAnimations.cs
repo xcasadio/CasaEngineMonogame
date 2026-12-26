@@ -128,7 +128,8 @@ public sealed class UIScreenPreviewAnimations
         _playing = null;
     }
 
-    private static void CollectNamedElements(UIScreenNode node, IReadOnlyDictionary<DocumentNodeId, MGElement> nodeMap,
+    /// <summary>The elements of the named nodes under <paramref name="node"/>: for a name declared twice, that of the first node.</summary>
+    internal static void CollectNamedElements(UIScreenNode node, IReadOnlyDictionary<DocumentNodeId, MGElement> nodeMap,
         Dictionary<string, MGElement> elementsByName)
     {
         if (!string.IsNullOrEmpty(node.Name) && nodeMap.TryGetValue(node.Id, out var element))

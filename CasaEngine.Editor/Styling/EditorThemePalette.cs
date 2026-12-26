@@ -18,6 +18,8 @@ public static class EditorThemePalette
     public static readonly Color GridItemPreviewBackground = new(18, 18, 22);
 
     public static readonly Color PreviewClearColor = new(20, 22, 28);
+    public static readonly Color PreviewMediumBackground = new(118, 122, 130);
+    public static readonly Color PreviewLightBackground = new(214, 217, 223);
     public static readonly Color PreviewSurfaceBackground = new(18, 18, 22);
     public static readonly Color PreviewSurfaceBorder = new(74, 74, 82);
 

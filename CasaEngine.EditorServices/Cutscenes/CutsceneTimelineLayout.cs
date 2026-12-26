@@ -17,6 +17,9 @@ public enum CutsceneTimelineRowKind
     /// <summary>The actions that target one entity; one row per entity.</summary>
     Entity,
 
+    /// <summary>The actions that tint a render group of the world (ADR-0436).</summary>
+    RenderGroups,
+
     Screen,
     Audio,
     WorldAndInput,
@@ -130,7 +133,7 @@ public sealed class CutsceneTimelineItem
     /// <summary>The full summary of the action (<see cref="CutsceneActionSummary"/>), shown in the tooltip.</summary>
     public string Summary { get; internal init; }
 
-    /// <summary>True when the duration is a guess (frames converted at 60 per second, or an unmeasured duration).</summary>
+    /// <summary>True when the duration is a guess: an unmeasured duration.</summary>
     public bool IsEstimated { get; internal set; }
 
     /// <summary>True when the duration comes from a play.</summary>

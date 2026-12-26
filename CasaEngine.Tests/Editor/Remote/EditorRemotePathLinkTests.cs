@@ -3,6 +3,7 @@ using CasaEngine.Editor.Remote;
 using CasaEngine.Editor.Remote.Protocol;
 using Xunit;
 using Xunit.Abstractions;
+using CasaEngine.Remote;
 
 namespace CasaEngine.Tests.Editor.Remote;
 
@@ -81,7 +82,7 @@ public sealed class EditorRemotePathLinkTests : IDisposable
     {
         _host ??= new RemoteTestHost { ProjectDirectory = _project };
         _control ??= new EditorRemoteControl(_host, Path.Combine(_directory, "discovery"));
-        var call = new EditorRemoteCall(new RemoteRequest
+        var call = new RemoteCall(new RemoteRequest
         {
             Id = 1,
             Method = method,
@@ -202,7 +203,7 @@ public sealed class EditorRemotePathLinkTests : IDisposable
     {
         string junction = CreateJunction(Path.Combine(_project, "linked"), _outside);
 
-        var refusal = Assert.Throws<EditorRemoteArgumentException>(() => EditorRemoteAssets.Resolve(_project, "linked/a.world", null));
+        var refusal = Assert.Throws<RemoteArgumentException>(() => EditorRemoteAssets.Resolve(_project, "linked/a.world", null));
         Assert.Contains(junction, refusal.Message);
 
         RemoteResponse response = Call("asset.open", new { asset = "linked/a.world" });

@@ -1,0 +1,35 @@
+<Window xmlns="clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core"
+        WindowStyle="None"
+        Padding="0"
+        BorderThickness="0"
+        Background="Transparent">
+
+  <!-- The screen of WorldAttachedUIDemo, one per view. The elements that follow the world are declared Hidden: the entries of
+       world_attachments in world-attached-ui.uiscreen say how each is placed, and the code says what it follows. The canvas fills
+       the view, so nothing is cut before the edge of the view. -->
+  <Canvas>
+    <Border Name="post" Visibility="Hidden" Padding="6,2" BorderThickness="1" BorderBrush="White" Background="rgba(20,30,45,220)">
+      <TextBlock Text="Fixed point" />
+    </Border>
+
+    <Border Name="box" Visibility="Hidden" Padding="6,2" BorderThickness="1" BorderBrush="Orange" Background="rgba(60,35,10,220)">
+      <TextBlock Text="Moving entity" />
+    </Border>
+
+    <Border Name="head" Visibility="Hidden" Padding="6,2" BorderThickness="1" BorderBrush="LightGreen" Background="rgba(15,45,20,220)">
+      <TextBlock Text="Bone" />
+    </Border>
+
+    <!-- Three texts used in turn. The attachment moves the border; the text inside it rises, out of the border: without ClipToBounds="False" it
+         would be cut there. -->
+    <Border Name="rise0" Visibility="Hidden" ClipToBounds="False" Padding="0" BorderThickness="0">
+      <TextBlock Name="riseText0" FontSize="16" />
+    </Border>
+    <Border Name="rise1" Visibility="Hidden" ClipToBounds="False" Padding="0" BorderThickness="0">
+      <TextBlock Name="riseText1" FontSize="16" />
+    </Border>
+    <Border Name="rise2" Visibility="Hidden" ClipToBounds="False" Padding="0" BorderThickness="0">
+      <TextBlock Name="riseText2" FontSize="16" />
+    </Border>
+  </Canvas>
+</Window>

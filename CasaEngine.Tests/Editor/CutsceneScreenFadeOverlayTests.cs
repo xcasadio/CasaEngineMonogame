@@ -245,5 +245,56 @@ public class CutsceneScreenFadeOverlayTests
 
             Assert.InRange(pixels[(Size / 2) * Size + Size / 2].R, 229, 231);
         }
+
+        [GpuFact]
+        public void TheIndependentVeils_AreDrawnWithTheMainOne_InTheirOrder()
+        {
+            var effect = new ScreenEffectService();
+            var world = new CasaEngine.Framework.Scene.World.World();
+            ScreenVeil first = Add(new Vector3(0f, 0f, 1f), 1f);
+            ScreenVeil second = Add(new Vector3(0f, 1f, 0f), 0.5f);
+            Assert.Equal(new Color(0, 128, 127), Middle(out int draws), new Near());
+            Assert.Equal(2, draws);
+
+            // The main one of the same order goes first; a veil of a lower order goes under it.
+            effect.SetOverlay(255, 0, 0, 255, SpriteBlendMode.AlphaBlend);
+            Assert.Equal(new Color(0, 128, 127), Middle(out _), new Near());
+            first.SortOrder = 50;
+            Assert.Equal(new Color(127, 128, 0), Middle(out _), new Near());
+
+            // Above the interface: last, whatever its place in the list.
+            first.SortOrder = null;
+            first.Layer = ScreenEffectLayer.AboveUI;
+            Assert.Equal(new Color(0, 0, 255), Middle(out draws), new Near());
+            Assert.Equal(3, draws);
+
+            first.Opacity = 0f;
+            second.Opacity = 0f;
+            effect.Clear();
+            Assert.Equal(new Color(200, 200, 200), Middle(out draws), new Near());
+            Assert.Equal(0, draws);
+
+            ScreenVeil Add(Vector3 color, float opacity)
+            {
+                ScreenVeil veil = effect.AddVeil(world);
+                veil.Color = color;
+                veil.Opacity = opacity;
+                return veil;
+            }
+
+            Color Middle(out int count)
+            {
+                var pixels = DrawVeil(effect, null, out count, out bool restored);
+                Assert.True(restored);
+                return pixels[(Size / 2) * Size + Size / 2];
+            }
+        }
+
+        private sealed class Near : IEqualityComparer<Color>
+        {
+            public bool Equals(Color x, Color y) => Math.Abs(x.R - y.R) <= 1 && Math.Abs(x.G - y.G) <= 1 && Math.Abs(x.B - y.B) <= 1;
+
+            public int GetHashCode(Color color) => 0;
+        }
     }
 }

@@ -250,6 +250,21 @@ public sealed class UIScreenInspectorPanelInspectorTests : IDisposable
     }
 
     [Fact]
+    public void ABoundProperty_ShowsItsBinding_AndReplacingItByAnotherBinding_IsKept()
+    {
+        var rig = Open();
+        var text = rig.Property<string>("textblock/Text");
+        Assert.True(text.TrySetValue("{Binding A}"));
+        rig.Blur();
+        Assert.Equal("{Binding A}", text.GetValue());
+
+        Assert.True(text.TrySetValue("{Binding B}"));
+        rig.Blur();
+
+        Assert.Equal("{Binding B}", rig.TextBlock.Properties["Text"].EffectiveSerializedValue);
+    }
+
+    [Fact]
     public void SelectingAnotherNode_ShowsItsProperties_AndTheTextNotYetValidatedIsWrittenFirst()
     {
         var rig = Open();

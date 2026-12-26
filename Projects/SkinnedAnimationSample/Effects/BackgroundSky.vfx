@@ -1,0 +1,105 @@
+{
+  "id": "10d60e51-4bc1-5e6a-9786-7bd80f5a0476",
+  "name": "BackgroundSky",
+  "type": "VisualEffectAsset",
+  "version": 12,
+  "schema_version": 12,
+  "duration_seconds": 4.0,
+  "elements": [
+    {
+      "type": "mesh",
+      "name": "Tunnel",
+      "start_seconds": 1.0,
+      "model": "fc41af30-a416-59a3-ad6b-4c324cdcf3e4",
+      "blend": "additive",
+      "anchor": {
+        "target": "$actor",
+        "offset": {
+          "x": 0.0,
+          "y": 1.0,
+          "z": 0.0
+        }
+      },
+      "render_layer": "background",
+      "background_priority": 1,
+      "tracks": {
+        "opacity": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": 0.0
+            },
+            {
+              "t": 0.6,
+              "v": 1.0
+            },
+            {
+              "t": 2.0,
+              "v": 1.0
+            },
+            {
+              "t": 2.6,
+              "v": 0.0
+            }
+          ]
+        },
+        "rotation": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              }
+            },
+            {
+              "t": 3.0,
+              "v": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 270.0
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "mesh",
+      "name": "Sky",
+      "model": "46163427-8d74-5141-aef4-78396c2d7988",
+      "anchor": {
+        "target": "$actor",
+        "offset": {
+          "x": 0.0,
+          "y": 1.0,
+          "z": 0.0
+        }
+      },
+      "render_layer": "background",
+      "tracks": {
+        "opacity": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": 0.0
+            },
+            {
+              "t": 0.6,
+              "v": 1.0
+            },
+            {
+              "t": 3.2,
+              "v": 1.0
+            },
+            {
+              "t": 3.8,
+              "v": 0.0
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

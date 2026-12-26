@@ -1,7 +1,7 @@
 # Character motion
 
 > **Status:** Implemented
-> **Verified against:** `bb78b7d43`
+> **Verified against:** `bb78b7d43`; the change of `ApplyRotation` during a clip against `1187be3ad` + this change; the saved component settings against `221e27347` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How a game moves a character: the `CharacterControllerComponent`, its three movement modes (footprint, triangle mover, and the heading mode on a walk mesh), steps, jumps, `MoveTo`, solids and push, ground regions and the settings that tune them. The page also names what is not covered or not verified.
 > **Code:** `CasaEngine/Framework/Scene/CharacterMotion/` (`CharacterMotionSystem`, `ICharacterMotionService`, `ICharacterMotionHandle`, `CharacterMoveToOptions`, `CharacterMotionCommand`, `CharacterMotionAuthority`, `CharacterExternalMove`, `JumpMove`, `LadderMove`), `CasaEngine/Framework/Scene/Entities/Components/CharacterController*.cs`, `CasaEngine/Framework/Scene/Entities/Components/SolidCylinderComponent.cs`, `CasaEngine/Framework/Scene/Solids/SolidRegistry.cs`, `CasaEngine/Framework/Scene/Regions/`, `CasaEngine/Framework/Scene/WalkMeshes/SegmentTriggerSystem.cs`
@@ -26,6 +26,7 @@ No OpenSpec spec covers this system (none in `openspec/specs/` is named after it
 
 - `CharacterControllerComponent` (`CasaEngine/Framework/Scene/Entities/Components/`) is an `EntityComponent`. It reads an **intent**, resolves it and writes the position of the root component of its entity.
 - `CharacterMotionSystem` (`CasaEngine/Framework/Scene/CharacterMotion/`) is the world system that updates every active controller, in a fixed order, once per **step**. Each world has one: `World.CharacterMotion`. A controller is driven by it only while the component is active; `Entity.Update` does not update it when the entity is in a world.
+- The system does nothing in a world whose execution policy does not update the physics components: the world edited in the editor. No gravity, `MoveTo`, navigation, bridge, trigger segment or ground region runs there; Play, a game and the cutscene preview run them ([ADR-0531](../decisions/0531-the-edited-world-moves-no-character.md)). A character saved too low by an earlier editor, after a fall in the edited world, has to be placed again.
 - A game gives intents directly (`SetMoveIntent`), or asks the system for a `MoveTo`, or hands the position to a jump or a ladder.
 
 ### Intent
@@ -124,7 +125,7 @@ Footprint and triangle mover modes only. With `IsVerticalOwnedExternally` true, 
 ### Companion components
 
 - `CharacterControllerAnimationBridgeComponent`: each step, builds `CharacterControllerLocomotionAnimationData` from the controller (`LocomotionData`) for the animation side.
-- `CharacterControllerRootMotionBridgeComponent`: applies the root motion delta of an animated mesh through `Move`, so it goes through the collision solver (see the limitation D1 below for the heading mode).
+- `CharacterControllerRootMotionBridgeComponent`: applies the root motion delta of an animated mesh through `Move`, turned by the orientation of the entity, so it goes through the collision solver; with `ApplyRotation = false` (the default) the entity does not turn: it walks the path of the clip, turned by its current orientation. Keep it false when the game or the controller turns the character; set it to true when the clip itself has to turn it, such as a turn on the spot or a walk in a curve. If it goes from true to false while a clip plays, the entity keeps the turn it has already taken, and the raw path of the clip is then turned by that orientation (ADR-0495) (see the limitation D1 below for the heading mode). `ApplyRotation` and `ForceApplyRootMotionMode` are saved with the component (`apply_rotation`, `force_apply_root_motion_mode`).
 - `CharacterControllerRagdollBridgeComponent`: `EnterRagdoll` / exit transition; it is not driven by the system, you call it.
 - `CharacterControllerMoveToDriverComponent`: an older driver of the same job as `MoveTo`; hidden from the editor (`[Browsable(false)]`). Prefer `MoveTo`.
 - The navigation driver and the steering bridge (`CasaEngine/Framework/AI/Navigation/`) belong to the navigation system.

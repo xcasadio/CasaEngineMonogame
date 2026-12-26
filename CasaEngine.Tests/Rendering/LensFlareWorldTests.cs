@@ -3,6 +3,7 @@ using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.RenderGroups;
 using CasaEngine.Tests.Video;
 using Microsoft.Xna.Framework;
 using Xunit;
@@ -198,6 +199,21 @@ public sealed class LensFlareWorldTests
         Assert.Equal(0, rig.Drawn());
 
         entity.IsVisible = true;
+        Assert.Equal(1, rig.Drawn());
+    }
+
+    [Fact]
+    public void AHiddenRenderGroup_DoesNotDrawItsFlare_UntilItIsShown()
+    {
+        var rig = new Rig();
+        var entity = new Entity { Name = "Sun", RootComponent = NewFlare() };
+        entity.AddComponent(new RenderGroupComponent { Group = "sky" });
+        rig.Enter(entity);
+
+        RenderGroupHideHandle hide = rig.World.RuntimeSystems.RenderGroups.Hide("sky");
+        Assert.Equal(0, rig.Drawn());
+
+        rig.World.RuntimeSystems.RenderGroups.Show(hide);
         Assert.Equal(1, rig.Drawn());
     }
 

@@ -1,5 +1,4 @@
-﻿using System;
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO;
 using System.Threading;
 
@@ -11,17 +10,8 @@ namespace CasaEngine.Shaders;
 // file 'Licences\MonoGame.txt', which is part of this source code package.
 public static class ProcessLauncher
 {
-    public static int Run(string command, string arguments)
-    {
-        string stdout, stderr;
-        var result = Run(command, arguments, out stdout, out stderr);
-        if (result < 0)
-            throw new Exception(string.Format("{0} returned exit code {1}", command, result));
-
-        return result;
-    }
-
-    public static int Run(string command, string arguments, out string stdout, out string stderr, string stdin = null)
+    public static int Run(string command, string arguments, out string stdout, out string stderr, string stdin = null,
+        string workingDirectory = null)
     {
         // This particular case is likely to be the most common and thus
         // warrants its own specific error message rather than falling
@@ -44,6 +34,7 @@ public static class ProcessLauncher
             WindowStyle = ProcessWindowStyle.Hidden,
             ErrorDialog = false,
             FileName = command,
+            WorkingDirectory = workingDirectory ?? string.Empty,
             UseShellExecute = false,
             RedirectStandardOutput = true,
             RedirectStandardError = true,

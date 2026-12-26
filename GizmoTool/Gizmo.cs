@@ -172,9 +172,10 @@ public class Gizmo : IDisposable
     private Vector3 _scaleDelta = Vector3.Zero;
 
     // -- Translation Variables -- //
-    private Vector3 _tDelta;
-    private Vector3 _lastIntersectionPosition;
-    private Vector3 _intersectPosition;
+    private GizmoDragPlane _dragPlane;
+    private GizmoAxis _dragAxis = GizmoAxis.None;
+    private Vector3 _dragOffset;
+    private bool _hasDragOffset;
 
     // copy
     private bool _copyActivated;
@@ -349,8 +350,10 @@ public class Gizmo : IDisposable
             }
 
             selectionChanged |= PickObject(mouseloc, removeFromSelection);
+
+            // Only without an axis: the 2D views pick on the press, right after the start of a drag.
+            ResetDeltas();
         }
-        ResetDeltas();
 
         if (selectionChanged)
         {
@@ -390,11 +393,79 @@ public class Gizmo : IDisposable
         SelectionChanged?.Invoke(this, _selection?.ToList());
     }
 
+    /// <summary>
+    /// Starts a drag of <see cref="ActiveAxis"/> at the pointer position of the press. The deltas and the snap remainder of the
+    /// previous drag are forgotten, and the first move or scale step is measured from here: without it, the first step of the
+    /// pointer is lost, and the distance depends on the frame rate. The plane of the drag is chosen here and kept to the release
+    /// (<see cref="GizmoDragPlane"/>).
+    /// </summary>
+    public void StartDrag(Vector2 mousePosition)
+    {
+        ResetDeltas();
+        _translationScaleSnapDelta = Vector3.Zero;
+
+        // Not _cameraPosition: the eye of the view matrix is the one the pixels are seen from.
+        var cameraWorld = Matrix.Invert(_view);
+        var sight = IsOrthographic ? cameraWorld.Forward : _position - cameraWorld.Translation;
+        if (sight.LengthSquared() < 1e-12f)
+        {
+            sight = cameraWorld.Forward;
+        }
+
+        _dragPlane = new GizmoDragPlane(ActiveAxis, _rotationMatrix, _position, Vector3.Normalize(sight));
+        _dragAxis = ActiveAxis;
+        _hasDragOffset = _dragPlane.TryGetOffset(GetPixelLine(mousePosition), IsOrthographic, out _dragOffset);
+    }
+
+    private bool IsOrthographic => _projection.M44 != 0f;
+
+    /// <summary>The line seen under a pixel, from the eye in perspective: nothing between the eye and the near plane is lost.</summary>
+    private Ray GetPixelLine(Vector2 mousePosition)
+    {
+        var line = ConvertMouseToRay(mousePosition);
+        if (!IsOrthographic)
+        {
+            line.Position = Matrix.Invert(_view).Translation;
+        }
+
+        return line;
+    }
+
+    /// <summary>The move of the pointer since the last frame along the dragged axis or plane, in the axes of the gizmo.</summary>
+    private Vector3 ReadDragStep(Vector2 mousePosition)
+    {
+        if (_dragAxis != ActiveAxis)
+        {
+            // No StartDrag for this gesture: it is measured from here.
+            StartDrag(mousePosition);
+            return Vector3.Zero;
+        }
+
+        if (!_dragPlane.TryGetOffset(GetPixelLine(mousePosition), IsOrthographic, out var offset))
+        {
+            return Vector3.Zero;
+        }
+
+        var step = _hasDragOffset ? offset - _dragOffset : Vector3.Zero;
+        _dragOffset = offset;
+        _hasDragOffset = true;
+
+        return ActiveAxis switch
+        {
+            GizmoAxis.X => new Vector3(step.X, 0, 0),
+            GizmoAxis.Y => new Vector3(0, step.Y, 0),
+            GizmoAxis.Z => new Vector3(0, 0, step.Z),
+            GizmoAxis.XY => new Vector3(step.X, step.Y, 0),
+            GizmoAxis.YZ => new Vector3(0, step.Y, step.Z),
+            _ => new Vector3(step.X, 0, step.Z),
+        };
+    }
+
     protected void ResetDeltas()
     {
-        _tDelta = Vector3.Zero;
-        _lastIntersectionPosition = Vector3.Zero;
-        _intersectPosition = Vector3.Zero;
+        _dragAxis = GizmoAxis.None;
+        _dragOffset = Vector3.Zero;
+        _hasDragOffset = false;
     }
 
     /// <summary>
@@ -415,8 +486,6 @@ public class Gizmo : IDisposable
 
         if (_isActive)
         {
-            _lastIntersectionPosition = _intersectPosition;
-
             if (WasButtonHeld(MouseButtons.Left) && ActiveAxis != GizmoAxis.None)
             {
                 if (IsCopyKeyPressed())
@@ -444,83 +513,7 @@ public class Gizmo : IDisposable
                     {
                         #region Translate & Scale
 
-                        var delta = Vector3.Zero;
-                        var ray = ConvertMouseToRay(mousePosition);
-
-                        var transform = Matrix.Invert(_rotationMatrix);
-                        ray.Position = Vector3.Transform(ray.Position, transform);
-                        ray.Direction = Vector3.TransformNormal(ray.Direction, transform);
-
-
-                        switch (ActiveAxis)
-                        {
-                            case GizmoAxis.XY:
-                            case GizmoAxis.X:
-                            {
-                                var plane = new Plane(Vector3.Forward,
-                                    Vector3.Transform(_position, transform).Z);
-
-                                var intersection = ray.Intersects(plane);
-                                if (intersection.HasValue)
-                                {
-                                    _intersectPosition = (ray.Position + (ray.Direction * intersection.Value));
-                                    if (_lastIntersectionPosition != Vector3.Zero)
-                                    {
-                                        _tDelta = _intersectPosition - _lastIntersectionPosition;
-                                    }
-                                    delta = ActiveAxis == GizmoAxis.X
-                                        ? new Vector3(_tDelta.X, 0, 0)
-                                        : new Vector3(_tDelta.X, _tDelta.Y, 0);
-                                }
-                            }
-                                break;
-                            case GizmoAxis.Z:
-                            case GizmoAxis.YZ:
-                            case GizmoAxis.Y:
-                            {
-                                var plane = new Plane(Vector3.Left, Vector3.Transform(_position, transform).X);
-
-                                var intersection = ray.Intersects(plane);
-                                if (intersection.HasValue)
-                                {
-                                    _intersectPosition = (ray.Position + (ray.Direction * intersection.Value));
-                                    if (_lastIntersectionPosition != Vector3.Zero)
-                                    {
-                                        _tDelta = _intersectPosition - _lastIntersectionPosition;
-                                    }
-                                    switch (ActiveAxis)
-                                    {
-                                        case GizmoAxis.Y:
-                                            delta = new Vector3(0, _tDelta.Y, 0);
-                                            break;
-                                        case GizmoAxis.Z:
-                                            delta = new Vector3(0, 0, _tDelta.Z);
-                                            break;
-                                        default:
-                                            delta = new Vector3(0, _tDelta.Y, _tDelta.Z);
-                                            break;
-                                    }
-                                }
-                            }
-                                break;
-                            case GizmoAxis.ZX:
-                            {
-                                var plane = new Plane(Vector3.Down, Vector3.Transform(_position, transform).Y);
-
-                                var intersection = ray.Intersects(plane);
-                                if (intersection.HasValue)
-                                {
-                                    _intersectPosition = (ray.Position + (ray.Direction * intersection.Value));
-                                    if (_lastIntersectionPosition != Vector3.Zero)
-                                    {
-                                        _tDelta = _intersectPosition - _lastIntersectionPosition;
-                                    }
-                                }
-                                delta = new Vector3(_tDelta.X, 0, _tDelta.Z);
-                            }
-                                break;
-                        }
-
+                        var delta = ReadDragStep(mousePosition);
 
                         if (SnapEnabled)
                         {
@@ -554,7 +547,7 @@ public class Gizmo : IDisposable
                         if (ActiveMode == GizmoMode.Translate)
                         {
                             // transform (local or world)
-                            delta = Vector3.Transform(delta, _rotationMatrix);
+                            delta = _dragPlane.ToWorld(delta);
                             _translationDelta = delta;
                         }
                         else if (ActiveMode == GizmoMode.NonUniformScale || ActiveMode == GizmoMode.UniformScale)
@@ -620,6 +613,11 @@ public class Gizmo : IDisposable
             }
             else
             {
+                if (_currentMouseState.LeftButton == ButtonState.Released)
+                {
+                    _dragAxis = GizmoAxis.None;
+                }
+
                 if (_currentMouseState.LeftButton == ButtonState.Released &&
                     _currentMouseState.RightButton == ButtonState.Released)
                 {
@@ -1118,14 +1116,18 @@ public class Gizmo : IDisposable
             return;
         }
 
-        _graphics.RasterizerState = RasterizerState.CullCounterClockwise;
-        _graphics.DepthStencilState = DepthStencilState.None;
-        _graphics.BlendState = BlendState.Opaque;
-
         if (_view == Matrix.Identity || _projection == Matrix.Identity)
         {
             throw new InvalidOperationException("Must call UpdateCameraProperties() before Draw()");
         }
+
+        var rasterizerState = _graphics.RasterizerState;
+        var depthStencilState = _graphics.DepthStencilState;
+        var blendState = _graphics.BlendState;
+
+        _graphics.RasterizerState = RasterizerState.CullCounterClockwise;
+        _graphics.DepthStencilState = DepthStencilState.None;
+        _graphics.BlendState = BlendState.Opaque;
 
         #region Draw: Axis-Lines
 
@@ -1262,7 +1264,9 @@ public class Gizmo : IDisposable
             DrawSelectionBox();
         }
 
-        _graphics.DepthStencilState = DepthStencilState.Default;
+        _graphics.RasterizerState = rasterizerState;
+        _graphics.DepthStencilState = depthStencilState;
+        _graphics.BlendState = blendState;
     }
     #endregion
 

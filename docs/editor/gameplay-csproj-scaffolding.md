@@ -128,7 +128,7 @@ At the end of `CreateProject`, after the scaffolding:
 - `ContentBrowserConfig.ExcludedDirectories` is `bin`, `obj`, `.git`, `.casaeditor`, `.vs`.
 - The standalone runtime loads `GameplayDllName` with `AssemblyManager.Load`, with the default loader `Assembly.LoadFile`.
 - The .NET SDK is required on the machine for `EditorScriptBuildService`.
-- Tests: `CasaEngine.Tests/EditorServices/EditorGameplayProjectScaffolderTests.cs` and `EditorProjectAuthoringServiceTests.cs` (the latter call `CreateProject` with `buildGameplayProject: false`). `Scaffold_WithRealEngineInstallation_ProducesACsprojThatCompiles` generates a project and builds it with `EditorScriptBuildService`; it passed on 2026-12-23, as did the 15 tests of `EditorProjectAuthoringServiceTests`.
+- Tests: `CasaEngine.Tests/EditorServices/EditorGameplayProjectScaffolderTests.cs` and `EditorProjectAuthoringServiceTests.cs` (the latter call `CreateProject` with `buildGameplayProject: false`). `Scaffold_WithRealEngineInstallation_ProducesACsprojThatCompiles` generates a project and builds it with `EditorScriptBuildService`; it passed on 2026-12-23, as did the 19 test cases of `EditorProjectAuthoringServiceTests`.
 
 ## Limitations
 

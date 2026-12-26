@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.CharacterMotion;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -15,10 +16,13 @@ public sealed class CharacterControllerNavigationDriverComponent : EntityCompone
     private bool _hasPreviousControlMode;
     private bool _hasTargetEntity;
 
+    [SerializedProperty("auto_set_control_mode")]
     public bool AutoSetControlMode { get; set; } = true;
 
+    [SerializedProperty("control_mode")]
     public CharacterControlMode ControlMode { get; set; } = CharacterControlMode.AI;
 
+    [SerializedProperty("restore_control_mode_on_complete")]
     public bool RestoreControlModeOnComplete { get; set; } = true;
 
     public float StoppingDistance { get; private set; } = 0.1f;

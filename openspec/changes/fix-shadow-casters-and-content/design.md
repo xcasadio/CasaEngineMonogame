@@ -32,7 +32,7 @@ Avec le depth warp actif, un caster est dessiné ailleurs que là où il est ran
 
 ### 2. Un parcours qui ne soumet que les casters
 
-Les entités de la deuxième requête absentes de la première sont parcourues par une méthode interne `Entity.SubmitShadowCasters`, qui suit les mêmes règles que `Entity.Draw` (active, visible, entités cachées seulement si la vue les demande) et visite les mêmes composants. Elle appelle une méthode interne virtuelle de `SceneComponent`, vide par défaut et récursive sur les enfants. Seuls `StaticModelSubMeshComponent` et `SkinnedMeshComponent` la redéfinissent. Sprites, particules, vidéo, interface et `GameplayProxy.Draw` restent dehors sans avoir à les filtrer.
+Les entités de la deuxième requête absentes de la première sont parcourues par une méthode interne `Entity.SubmitShadowCasters`, qui suit les mêmes règles que `Entity.Draw` (active, visible, entités cachées seulement si la vue les demande) et visite les mêmes composants. Elle appelle une méthode interne virtuelle de `SceneComponent`, vide par défaut et récursive sur les enfants. Seuls `StaticModelSubMeshComponent` et `SkinnedMeshComponent` soumettent quelque chose. Les composants dont `Draw` ne dessine pas les enfants (sprites, vidéo, tile map, `SkinnedMeshComponent`, `StaticModelComponent` non dessiné par son effet) redéfinissent aussi la méthode, pour visiter exactement les mêmes composants. Sprites, particules, vidéo, interface et `GameplayProxy.Draw` restent dehors sans avoir à les filtrer.
 
 L'exclusion des entités déjà vues passe par un `HashSet<Entity>` conservé et vidé à chaque image.
 

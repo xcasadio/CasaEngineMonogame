@@ -62,6 +62,7 @@ CommonVSOutput ComputeCommonVSOutput(float4 position)
 
 #define SetCommonVSOutputParams \
     vout.PositionPS = cout.Pos_ps; \
+    vout.OcclusionClip = cout.Pos_ps; \
     vout.Diffuse = cout.Diffuse; \
     vout.Specular = float4(cout.Specular, 1);
 
@@ -620,5 +621,6 @@ CommonVSOutputPixelLighting ComputeCommonVSOutputPixelLighting(float4 position, 
 
 #define SetCommonVSOutputParamsPixelLighting \
     vout.PositionPS = cout.Pos_ps; \
+    vout.OcclusionClip = cout.Pos_ps; \
     vout.PositionWS = float4(cout.Pos_ws, 1); \
     vout.NormalWS = cout.Normal_ws;

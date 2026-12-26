@@ -1,6 +1,8 @@
+using CasaEngine.Framework.Scene.CameraShakes;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.Shadows;
+using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Rendering;
 
@@ -14,11 +16,7 @@ public static class RenderFrameFactory
     /// </summary>
     public static RenderFrame From(CameraComponent camera, Rectangle viewportRect)
     {
-        return new RenderFrame(
-            camera.ViewMatrix,
-            camera.ProjectionMatrix,
-            camera.Position,
-            viewportRect) { Camera = camera };
+        return From(camera, viewportRect, default, null, null);
     }
 
     /// <summary>
@@ -27,13 +25,7 @@ public static class RenderFrameFactory
     /// </summary>
     public static RenderFrame From(CameraComponent camera, Rectangle viewportRect, in ResolvedEnvironmentSettings environment)
     {
-        return new RenderFrame(
-            camera.ViewMatrix,
-            camera.ProjectionMatrix,
-            camera.Position,
-            viewportRect,
-            in environment,
-            null) { Camera = camera };
+        return From(camera, viewportRect, in environment, null, null);
     }
 
     /// <summary>
@@ -54,14 +46,26 @@ public static class RenderFrameFactory
         LightingContext lighting,
         ShadowSettings shadows)
     {
-        return new RenderFrame(
-            camera.ViewMatrix,
-            camera.ProjectionMatrix,
-            camera.Position,
-            viewportRect,
-            in environment,
-            lighting,
-            shadows) { Camera = camera };
+        Matrix unshakenView = camera.UnshakenViewMatrix;
+        Vector3 position = camera.EyePosition;
+        CameraShakeOffset shake = camera.ShakeOffset;
+        if (shake.IsZero)
+        {
+            return new RenderFrame(unshakenView, camera.ProjectionMatrix, position, viewportRect, in environment, lighting, shadows)
+            {
+                Camera = camera,
+            };
+        }
+
+        // The eye of the drawn picture is the shaken one (ADR-0417 D1): the fog, the reflections and the sorting follow it.
+        Matrix view = unshakenView * shake.ToViewMatrix();
+        Vector3 eye = position + Vector3.TransformNormal(shake.Position, Matrix.Invert(unshakenView));
+        return new RenderFrame(view, camera.ProjectionMatrix, eye, viewportRect, in environment, lighting, shadows)
+        {
+            Camera = camera,
+            UnshakenView = unshakenView,
+            UnshakenCameraPosition = position,
+        };
     }
 
     /// <summary>

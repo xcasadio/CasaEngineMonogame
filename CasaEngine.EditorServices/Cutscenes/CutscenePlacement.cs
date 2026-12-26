@@ -60,7 +60,7 @@ public readonly struct CutscenePlacementRule
 /// </summary>
 public static class CutscenePlacement
 {
-    /// <summary>The timeline aligns a dragged time on this many frames per second.</summary>
+    /// <summary>The timeline snaps a dragged time to this many frames per second, a rate of snapping and display only.</summary>
     public const double FramesPerSecond = CutsceneTimelineProjection.FramesPerSecond;
 
     /// <summary>

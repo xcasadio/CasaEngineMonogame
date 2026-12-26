@@ -52,11 +52,13 @@ public class SpriteData : ObjectBase
 
     public override void Load(JObject element)
     {
+        _ = element.ReadRequired("name", "sprite", JsonHelper.GetString);
         base.Load(element);
 
-        SpriteSheetAssetId = element["sprite_sheet_asset_id"].GetGuid();
-        PositionInTexture = element["location"].GetRectangle();
-        Origin = element["hotspot"].GetPoint();
+        string owner = $"sprite '{Name}'";
+        SpriteSheetAssetId = element.ReadRequired("sprite_sheet_asset_id", owner, JsonHelper.GetGuid);
+        PositionInTexture = element.ReadRequired("location", owner, JsonHelper.GetRectangle);
+        Origin = element.ReadRequired("hotspot", owner, JsonHelper.GetPoint);
         PsxSemiTransparency = ReadPsxSemiTransparency(element);
 
         if (element.TryGetValue("collisions", out var collisionsElement))
@@ -64,7 +66,15 @@ public class SpriteData : ObjectBase
             foreach (var collisionElement in collisionsElement)
             {
                 var collision2d = new Collision2d();
-                collision2d.Load((JObject)collisionElement);
+                try
+                {
+                    collision2d.Load((JObject)collisionElement);
+                }
+                catch (InvalidDataException exception)
+                {
+                    throw new InvalidDataException($"Sprite '{Name}': {exception.Message}", exception);
+                }
+
                 CollisionShapes.Add(collision2d);
             }
         }
@@ -74,7 +84,15 @@ public class SpriteData : ObjectBase
             foreach (var socketElement in socketsElement)
             {
                 var socket = new Socket();
-                socket.Load((JObject)socketElement);
+                try
+                {
+                    socket.Load((JObject)socketElement);
+                }
+                catch (InvalidDataException exception)
+                {
+                    throw new InvalidDataException($"Sprite '{Name}': {exception.Message}", exception);
+                }
+
                 Sockets.Add(socket);
             }
         }

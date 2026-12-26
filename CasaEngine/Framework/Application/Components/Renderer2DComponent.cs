@@ -1,4 +1,5 @@
 ﻿using System.Runtime.CompilerServices;
+using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Assets.Sprites;
 using CasaEngine.Engine.Geometry;
 using CasaEngine.Framework.Rendering.Draw2D;
@@ -9,7 +10,13 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace CasaEngine.Framework.Application.Components;
 
-public class Renderer2DComponent : DrawableGameComponent, IViewFlushableRenderer, IPostTonemapRenderer
+/// <summary>
+/// The screen-space 2D layer of the game: sprites, texts and lines queued in screen pixels (<c>DrawSprite</c>, <c>DrawText</c>,
+/// <c>DrawLine</c>) and drawn by a <see cref="SpriteBatch"/> without a matrix. It is a screen-space layer of
+/// every view (<see cref="IScreenLayer"/>, ADR-0391), at <see cref="ScreenLayerOrder"/>: above the screen effect veil and
+/// under the interface by default. The queue is drawn by the first view that composes it, then cleared.
+/// </summary>
+public class Renderer2DComponent : DrawableGameComponent, IScreenLayer
 {
     private struct SpriteDisplayData
     {
@@ -72,6 +79,58 @@ public class Renderer2DComponent : DrawableGameComponent, IViewFlushableRenderer
 
     public SpriteBatch SpriteBatch { get; set; }
 
+    private int _screenLayerOrder = Rendering.ScreenLayerOrder.Screen2D;
+    private bool _composedThisFrame;
+    private bool _viewDrawnThisFrame;
+    private bool _undrawnQueueReported;
+
+    /// <summary>
+    /// The order of this layer among the screen-space layers of each view (ADR-0391): <see cref="Rendering.ScreenLayerOrder.Screen2D"/>
+    /// by default, above the screen effect veil (<see cref="Rendering.ScreenLayerOrder.Veil"/>) and under the interface
+    /// (<see cref="RenderView.InterfaceOrder"/>). A change takes effect on each view the next time it is drawn.
+    /// </summary>
+    public int ScreenLayerOrder
+    {
+        get => _screenLayerOrder;
+        set => _screenLayerOrder = value;
+    }
+
+    /// <summary>True while sprites, texts or lines are queued and not drawn yet.</summary>
+    internal bool HasQueuedPrimitives => _spritesData.Count > 0 || _textsData.Count > 0 || _lines.Count > 0;
+
+    /// <summary>
+    /// Registers this layer on <paramref name="view"/> at <see cref="ScreenLayerOrder"/>, or moves it there when its order
+    /// changed. Called for every view just before it is drawn; a no-op, without allocation, when the view already has it at
+    /// that order. It also records that a view is drawn this frame, for the warning of the fallback (<see cref="Draw"/>).
+    /// </summary>
+    public void RegisterOn(RenderView view)
+    {
+        ArgumentNullException.ThrowIfNull(view);
+        _viewDrawnThisFrame = true;
+        if (view.TryGetScreenLayerOrder(this, out var order))
+        {
+            if (order == _screenLayerOrder)
+            {
+                return;
+            }
+
+            view.UnregisterScreenLayer(this);
+        }
+
+        view.RegisterScreenLayer(this, _screenLayerOrder);
+    }
+
+    /// <summary>
+    /// Draws the queue in the view being composed, then clears it: the first view that composes this layer draws it (ADR-0391).
+    /// After the tonemapping of the linear HDR pipeline the depth of the scene is not bound, so nothing is tested against depth
+    /// (ADR-0107); elsewhere the queue is tested against the depth of the view, as when it was the last renderer of the view.
+    /// </summary>
+    void IScreenLayer.Draw(GraphicsDevice graphicsDevice, RenderView view, in RenderFrame frame)
+    {
+        _composedThisFrame = true;
+        FlushQueues(depthTest: !frame.ComposedAfterTonemap);
+    }
+
     public Renderer2DComponent(Game game) : base(game)
     {
         if (game == null)
@@ -106,19 +165,10 @@ public class Renderer2DComponent : DrawableGameComponent, IViewFlushableRenderer
         base.Dispose(disposing);
     }
 
-    /// <inheritdoc/>
+    /// <summary>Draws the queue now in the bound target, tested against its depth, then clears it.</summary>
     public void Flush(in RenderFrame frame, RenderStats stats = null)
     {
         FlushQueues(depthTest: true);
-    }
-
-    /// <summary>
-    /// Linear HDR colour pipeline (ADR-0107): the sprites, texts and lines are flushed on the tonemapped destination, where
-    /// the depth of the scene is not available, so nothing is tested against depth.
-    /// </summary>
-    public void FlushPostTonemap(in RenderFrame frame, RenderStats stats = null)
-    {
-        FlushQueues(depthTest: false);
     }
 
     private void FlushQueues(bool depthTest)
@@ -135,6 +185,12 @@ public class Renderer2DComponent : DrawableGameComponent, IViewFlushableRenderer
 
         var tmpVec2 = Vector2.Zero;
         var hotspot = Vector2.Zero;
+
+        var graphicsDevice = Game.GraphicsDevice;
+        var previousDepthStencilState = graphicsDevice.DepthStencilState;
+        var previousRasterizerState = graphicsDevice.RasterizerState;
+        var previousBlendState = graphicsDevice.BlendState;
+        var previousSamplerState = graphicsDevice.SamplerStates[0];
 
         Game.GraphicsDevice.RasterizerState = RasterizerState.CullCounterClockwise;
         Game.GraphicsDevice.DepthStencilState = depthTest ? DepthStencilState.Default : DepthStencilState.None;
@@ -251,6 +307,11 @@ public class Renderer2DComponent : DrawableGameComponent, IViewFlushableRenderer
 
         SpriteBatch.End();
 
+        graphicsDevice.DepthStencilState = previousDepthStencilState;
+        graphicsDevice.RasterizerState = previousRasterizerState;
+        graphicsDevice.BlendState = previousBlendState;
+        graphicsDevice.SamplerStates[0] = previousSamplerState;
+
         //RoundLine
         //_RoundLineManager.Draw(_RoundLines, 1.0f, Color.Red, GameInfo);
 
@@ -260,14 +321,38 @@ public class Renderer2DComponent : DrawableGameComponent, IViewFlushableRenderer
     }
 
     /// <summary>
-    /// Fallback for when the multi-view pipeline is not active.
-    /// The pipeline calls <see cref="Flush"/> directly; this override is only
-    /// reached when the queues were not already drained by Flush().
+    /// Fallback after the render pipeline: draws what no view drew, so the queue never grows from one frame to the next. With
+    /// no view drawn this frame (none yet, or views drawn on demand or throttled that were skipped), or for primitives queued
+    /// after the pipeline, this is the expected path. When a view was drawn this frame (<see cref="RegisterOn"/>) but none
+    /// composed this layer (a composition service or a view pipeline provided by the host that does not call
+    /// <see cref="DefaultUICompositionService.ComposeScreen"/>), the queue is drawn here, after the pipeline, and a warning is
+    /// written once (ADR-0391).
     /// </summary>
     public override void Draw(GameTime gameTime)
     {
+        EndFrame();
         Flush(default);
     }
+
+    /// <summary>True once a queue that no view composed although a view was drawn was reported.</summary>
+    internal bool UndrawnQueueReported => _undrawnQueueReported;
+
+    /// <summary>Writes the warning of the fallback when it applies (<see cref="Draw"/>), then clears the record of the frame.</summary>
+    internal void EndFrame()
+    {
+        if (ShouldReportUndrawnQueue(_composedThisFrame, HasQueuedPrimitives, _viewDrawnThisFrame, _undrawnQueueReported))
+        {
+            _undrawnQueueReported = true;
+            Logs.WriteWarning("[Renderer2D] Views were drawn but none composed the screen-space 2D layer: its queue is drawn after the render pipeline. A composition service or a view pipeline provided by the host calls DefaultUICompositionService.ComposeScreen (ADR-0391).");
+        }
+
+        _composedThisFrame = false;
+        _viewDrawnThisFrame = false;
+    }
+
+    /// <summary>True when the fallback finds primitives that no view drew although a view was drawn this frame, not reported yet.</summary>
+    internal static bool ShouldReportUndrawnQueue(bool composedThisFrame, bool hasQueuedPrimitives, bool viewDrawnThisFrame, bool alreadyReported)
+        => !alreadyReported && !composedThisFrame && hasQueuedPrimitives && viewDrawnThisFrame;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void DrawSprite(Sprite sprite, SpriteData spriteData, Vector2 pos, float rot, Vector2 scale, Color color, float zOrder, SpriteEffects effects = SpriteEffects.None)
@@ -440,6 +525,19 @@ public class Renderer2DComponent : DrawableGameComponent, IViewFlushableRenderer
                 break;
             case Shape2dType.Rectangle:
                 var rectangle = collision2d.Shape as ShapeRectangle;
+                if (collision2d.Rotation != 0f)
+                {
+                    Span<Vector2> corners = stackalloc Vector2[4];
+                    Collision2d.GetRectangleCorners(collision2d.LocalPosition.X, collision2d.LocalPosition.Y, rectangle.Width,
+                        rectangle.Height, collision2d.Rotation, corners);
+                    for (var i = 0; i < corners.Length; i++)
+                    {
+                        DrawLine(position + corners[i] * scale, position + corners[(i + 1) % corners.Length] * scale, color, z);
+                    }
+
+                    break;
+                }
+
                 DrawRectangle(position.X + collision2d.LocalPosition.X * scale.X, position.Y + collision2d.LocalPosition.Y * scale.Y, rectangle.Width * scale.X, rectangle.Height * scale.Y, color, z);
                 break;
             case Shape2dType.Circle:

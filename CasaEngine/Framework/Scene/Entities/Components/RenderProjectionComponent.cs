@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using System.ComponentModel;
 using CasaEngine.Engine.Physics;
 using Microsoft.Xna.Framework;
@@ -17,8 +18,9 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// and this component projects before it updates its children, so it always publishes the position of the
 /// root of the same frame. The only placement constraint is the natural one: it must be a descendant of
 /// the entity root, not the root itself.
-/// An <see cref="AnimatedSpriteComponent"/> is safe here: it places the bodies of its collision timeline
-/// on the logical pose of the entity root. A <see cref="StaticSpriteComponent"/> carrying authored
+/// An <see cref="AnimatedSpriteComponent"/> is safe here: the bodies of its collision timeline stay in the
+/// logical space, on the entity root when the policy renders in another space, else where the sprite is drawn
+/// without the pixel snap (ADR-0432). A <see cref="StaticSpriteComponent"/> carrying authored
 /// collision volumes is not: it builds its bodies from its own world transform, so those volumes would
 /// land in render space instead of the logical space of the simulation.
 /// </remarks>
@@ -48,6 +50,7 @@ public class RenderProjectionComponent : SceneComponent, IEntityPolicyDefaultsPr
     /// texel grid against the screen's and blurs it at non-unit zoom.
     /// </summary>
     [DefaultValue(false)]
+    [SerializedProperty("snap_to_pixel")]
     public bool SnapToPixel { get; set; }
 
     /// <summary>Draws nothing: its box only marks its place (ADR-0274).</summary>
@@ -62,6 +65,12 @@ public class RenderProjectionComponent : SceneComponent, IEntityPolicyDefaultsPr
     {
         UpdateProjection();
         base.Update(elapsedTime);
+    }
+
+    internal override void OnMovedByPhysics()
+    {
+        UpdateProjection();
+        base.OnMovedByPhysics();
     }
 
     /// <summary>
@@ -86,17 +95,7 @@ public class RenderProjectionComponent : SceneComponent, IEntityPolicyDefaultsPr
         }
 
         //Everything WorldMatrixNoScale applies on top of the local matrix of this component.
-        var ambientMatrix = Matrix.Identity;
-
-        if (Parent != null)
-        {
-            ambientMatrix *= Parent.WorldMatrixNoScale;
-        }
-
-        if (Owner?.Parent?.RootComponent != null)
-        {
-            ambientMatrix *= Owner.Parent.RootComponent.WorldMatrixNoScale;
-        }
+        var ambientMatrix = SpatialParent?.WorldMatrixNoScale ?? Matrix.Identity;
 
         var newLocalPosition = Vector3.Transform(renderPosition, Matrix.Invert(ambientMatrix));
 
@@ -137,6 +136,21 @@ public class RenderProjectionComponent : SceneComponent, IEntityPolicyDefaultsPr
             }
 
             if (renderPosition != probe)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>True when <paramref name="policy"/> renders elsewhere than it simulates, the pixel snap aside.</summary>
+    internal static bool ChangesSpace(SimulationSpacePolicy policy)
+    {
+        ArgumentNullException.ThrowIfNull(policy);
+        foreach (var probe in IdentityProbes)
+        {
+            if (policy.DeriveRenderPosition(probe) != probe)
             {
                 return true;
             }

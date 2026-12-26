@@ -69,13 +69,17 @@ public sealed class ContentContextMenu
         Action onCopyPath = null,
         Action onShowInExplorer = null,
         Action onProperties = null,
-        Action onDelete = null)
+        Action onDelete = null,
+        Action onReimport = null,
+        Action onReimportFrom = null)
     {
         var menu = new MGContextMenu(_window, null);
 
         if (selectedItem != null)
         {
             AddButton(menu, "Open", selectedItem.IsDirectory ? EditorIcons.FolderOpen : EditorIcons.FilePlus, onOpen);
+            AddButton(menu, "Reimport", EditorIcons.RefreshCw, onReimport);
+            AddButton(menu, "Reimport From...", EditorIcons.FilePlus, onReimportFrom);
             AddButton(menu, "Rename", EditorIcons.Pencil, onRename);
             AddButton(menu, "Duplicate", EditorIcons.CopyPlus ?? EditorIcons.Copy, onDuplicate);
             AddButton(menu, "Copy", EditorIcons.Copy, onCopy);

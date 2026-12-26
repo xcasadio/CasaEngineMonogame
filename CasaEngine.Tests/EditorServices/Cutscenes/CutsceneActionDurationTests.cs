@@ -23,23 +23,24 @@ public sealed class CutsceneActionDurationTests
     public static TheoryData<string, string, CutsceneDurationUnit> DeclaredDurations => new()
     {
         { CutsceneActionTypes.Wait, "seconds", CutsceneDurationUnit.Seconds },
-        { CutsceneActionTypes.WaitFrames, "frames", CutsceneDurationUnit.Frames },
         { CutsceneActionTypes.FadeScreen, "duration_seconds", CutsceneDurationUnit.Seconds },
-        { CutsceneActionTypes.FadeScreenFrames, "frames", CutsceneDurationUnit.Frames },
         { CutsceneActionTypes.FadeMusic, "duration_seconds", CutsceneDurationUnit.Seconds },
         { CutsceneActionTypes.TintSprite, "duration", CutsceneDurationUnit.Seconds },
         { CutsceneActionTypes.PlayMusic, "fade_in_seconds", CutsceneDurationUnit.Seconds },
         { CutsceneActionTypes.StopMusic, "fade_out_seconds", CutsceneDurationUnit.Seconds },
+        { CutsceneActionTypes.StopSound, "fade_out_seconds", CutsceneDurationUnit.Seconds },
         { CutsceneActionTypes.FaceEntity, "seconds", CutsceneDurationUnit.Seconds },
         { CutsceneActionTypes.MoveRelative, "seconds", CutsceneDurationUnit.Seconds },
         { CutsceneActionTypes.MoveBy, "seconds", CutsceneDurationUnit.Seconds },
         { CutsceneActionTypes.RestoreTransform, "seconds", CutsceneDurationUnit.Seconds },
         { CutsceneActionTypes.FadeEntity, "seconds", CutsceneDurationUnit.Seconds },
+        { CutsceneActionTypes.TintGroup, "seconds", CutsceneDurationUnit.Seconds },
+        { CutsceneActionTypes.CameraShake, "seconds", CutsceneDurationUnit.Seconds },
     };
 
     [Theory]
     [MemberData(nameof(DeclaredDurations))]
-    public void EachOfTheThirteenTypesWithADeclaredDuration_GivesItsPropertyAndItsUnit(string type, string key, CutsceneDurationUnit unit)
+    public void EachTypeWithADeclaredDuration_GivesItsPropertyInSeconds(string type, string key, CutsceneDurationUnit unit)
     {
         var action = CutsceneActionCatalog.Create(type);
 
@@ -109,40 +110,20 @@ public sealed class CutsceneActionDurationTests
     }
 
     [Fact]
-    public void ResizingAWaitFramesTo0Point26Seconds_Writes16Frames()
+    public void ResizingAWaitTo0Point26Seconds_WritesSixteenSixtiethsOfASecond()
     {
-#pragma warning disable CS0618 // The deprecated frame actions (ADR-0341) stay editable.
-        var waitFrames = new WaitFramesCutsceneActionData { Frames = 30 };
-#pragma warning restore CS0618
-        var session = Session(waitFrames);
+        var wait = new WaitCutsceneActionData { Seconds = 0.5f };
+        var session = Session(wait);
 
-        var command = CutsceneActionDuration.TryCreateResize(session, waitFrames, 0.26, out string error);
+        var command = CutsceneActionDuration.TryCreateResize(session, wait, 0.26, out string error);
 
         Assert.Equal(string.Empty, error);
         Assert.NotNull(command);
         history.Execute(command);
-        Assert.Equal(16, waitFrames.Frames);
+        Assert.Equal((float)(16 / 60.0), wait.Seconds);
 
         history.Undo();
-        Assert.Equal(30, waitFrames.Frames);
-    }
-
-    [Fact]
-    public void ResizingAFadeScreenFramesWithNoFramesYet_WritesTheFrames()
-    {
-#pragma warning disable CS0618 // The deprecated frame actions (ADR-0341) stay editable.
-        var fade = new FadeScreenFramesCutsceneActionData();
-#pragma warning restore CS0618
-        var session = Session(fade);
-
-        var command = CutsceneActionDuration.TryCreateResize(session, fade, 1, out string error);
-
-        Assert.Equal(string.Empty, error);
-        history.Execute(command!);
-        Assert.Equal(60, fade.Frames);
-
-        history.Undo();
-        Assert.Null(fade.Frames);
+        Assert.Equal(0.5f, wait.Seconds);
     }
 
     [Fact]
@@ -168,34 +149,23 @@ public sealed class CutsceneActionDurationTests
     public void ARequestBelowOneFrame_WritesOneFrame(double requested)
     {
         var wait = new WaitCutsceneActionData { Seconds = 2 };
-#pragma warning disable CS0618 // The deprecated frame actions (ADR-0341) stay editable.
-        var waitFrames = new WaitFramesCutsceneActionData { Frames = 30 };
-#pragma warning restore CS0618
-        var session = Session(wait, waitFrames);
+        var session = Session(wait);
 
         history.Execute(CutsceneActionDuration.TryCreateResize(session, wait, requested, out _)!);
-        history.Execute(CutsceneActionDuration.TryCreateResize(session, waitFrames, requested, out _)!);
 
         Assert.Equal((float)(1.0 / 60.0), wait.Seconds);
-        Assert.Equal(1, waitFrames.Frames);
     }
 
     [Fact]
     public void ADurationThatIsUnchangedAfterAlignment_IsRefusedWithoutACommand()
     {
         var wait = new WaitCutsceneActionData { Seconds = 0.5f };
-#pragma warning disable CS0618 // The deprecated frame actions (ADR-0341) stay editable.
-        var waitFrames = new WaitFramesCutsceneActionData { Frames = 16 };
-#pragma warning restore CS0618
-        var session = Session(wait, waitFrames);
+        var session = Session(wait);
 
         Assert.Null(CutsceneActionDuration.TryCreateResize(session, wait, 0.5 + 0.001, out string waitError));
         Assert.NotEqual(string.Empty, waitError);
-        Assert.Null(CutsceneActionDuration.TryCreateResize(session, waitFrames, 0.26, out string framesError));
-        Assert.NotEqual(string.Empty, framesError);
         Assert.False(history.CanUndo);
         Assert.Equal(0.5f, wait.Seconds);
-        Assert.Equal(16, waitFrames.Frames);
     }
 
     [Theory]
@@ -232,15 +202,13 @@ public sealed class CutsceneActionDurationTests
     }
 
     [Fact]
-    public void ResizingAFadeScreenFramesWithAWipeEdge_WritesOnlyTheFrames_AndKeepsTheEdgeAndTheOtherFields()
+    public void ResizingAFadeScreenWithAWipeEdge_WritesOnlyTheSeconds_AndKeepsTheEdgeAndTheOtherFields()
     {
-#pragma warning disable CS0618 // The deprecated frame actions (ADR-0341) stay editable.
-        var fade = new FadeScreenFramesCutsceneActionData
-#pragma warning restore CS0618
+        var fade = new FadeScreenCutsceneActionData
         {
             From = Color.Black,
             To = Color.Transparent,
-            Frames = 45,
+            DurationSeconds = 0.75f,
             Layer = ScreenEffectLayer.AboveUI,
             BlendMode = SpriteBlendMode.AlphaBlend,
             WipeEdge = ScreenWipeEdge.Right,
@@ -254,7 +222,7 @@ public sealed class CutsceneActionDurationTests
         Assert.Equal(string.Empty, error);
         history.Execute(command);
 
-        Assert.Equal(30, fade.Frames);
+        Assert.Equal(0.5f, fade.DurationSeconds);
         Assert.Equal(ScreenWipeEdge.Right, fade.WipeEdge);
         Assert.Equal(0.25f, fade.WipeFrom);
         Assert.Equal(0.75f, fade.WipeTo);
@@ -266,7 +234,7 @@ public sealed class CutsceneActionDurationTests
         var longer = CutsceneActionDuration.TryCreateResize(session, fade, 2, out _);
         history.Execute(longer);
 
-        Assert.Equal(120, fade.Frames);
+        Assert.Equal(2f, fade.DurationSeconds);
         Assert.Equal(ScreenWipeEdge.Right, fade.WipeEdge);
         Assert.Equal(0.25f, fade.WipeFrom);
         Assert.Equal(0.75f, fade.WipeTo);
@@ -274,7 +242,7 @@ public sealed class CutsceneActionDurationTests
         history.Undo();
         history.Undo();
 
-        Assert.Equal(45, fade.Frames);
+        Assert.Equal(0.75f, fade.DurationSeconds);
         Assert.Equal(ScreenWipeEdge.Right, fade.WipeEdge);
     }
 
@@ -319,6 +287,35 @@ public sealed class CutsceneActionDurationTests
     }
 
     [Fact]
+    public void AStopSound_IsABarOfItsFadeOnTheAudioRow_ItsResizeIsUndoable_AndTheSequenceDoesNotAdvance()
+    {
+        var stop = new StopSoundCutsceneActionData { Name = "charge", FadeOutSeconds = 0.5f };
+        var after = new EventCutsceneActionData { Name = "after" };
+        var root = new SequenceCutsceneActionData();
+        root.Actions.Add(new WaitCutsceneActionData { Seconds = 1 });
+        root.Actions.Add(stop);
+        root.Actions.Add(after);
+
+        var layout = CutsceneTimelineProjection.Build(root);
+
+        var item = Assert.Single(layout.Items, candidate => ReferenceEquals(candidate.Action, stop));
+        Assert.Equal(CutsceneTimelineItemShape.Bar, item.Shape);
+        Assert.Equal(1, item.StartSeconds, 6);
+        Assert.Equal(0.5, item.DurationSeconds, 6);
+        Assert.Equal(1, Assert.Single(layout.Items, candidate => ReferenceEquals(candidate.Action, after)).StartSeconds, 6);
+        Assert.Contains(layout.Rows, row => row.Kind == CutsceneTimelineRowKind.Audio);
+
+        var session = Session(stop);
+        var command = CutsceneActionDuration.TryCreateResize(session, stop, 2, out string error);
+        Assert.True(command != null, error);
+        command!.Execute();
+        Assert.Equal(2f, stop.FadeOutSeconds);
+        Assert.Equal("charge", stop.Name);
+        command.Undo();
+        Assert.Equal(0.5f, stop.FadeOutSeconds);
+    }
+
+    [Fact]
     public void AnEvent_HasNoDuration_ItIsAMarkerOnTheFlowRow_AndTheSequenceDoesNotAdvance()
     {
         var events = new EventCutsceneActionData { Name = "impact" };
@@ -345,6 +342,8 @@ public sealed class CutsceneActionDurationTests
     [InlineData(CutsceneActionTypes.MoveBy)]
     [InlineData(CutsceneActionTypes.RestoreTransform)]
     [InlineData(CutsceneActionTypes.FadeEntity)]
+    [InlineData(CutsceneActionTypes.TintGroup)]
+    [InlineData(CutsceneActionTypes.CameraShake)]
     public void ResizingAnEntityGesture_WritesItsSecondsAlignedOnFrames_InOneHistoryEntry_AndUndoPutsTheOldValueBack(string type)
     {
         var action = CutsceneActionCatalog.Create(type);

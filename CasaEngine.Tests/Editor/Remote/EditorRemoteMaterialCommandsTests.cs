@@ -2,6 +2,8 @@ using System.Text.Json;
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.Remote;
 using CasaEngine.Editor.Remote.Protocol;
+using CasaEngine.EditorServices;
+using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Materials.Definitions;
 using CasaEngine.Framework.Materials.Runtime;
@@ -10,6 +12,7 @@ using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
 using Microsoft.Xna.Framework;
 using Xunit;
+using CasaEngine.Remote;
 
 namespace CasaEngine.Tests.Editor.Remote;
 
@@ -21,17 +24,20 @@ public sealed class EditorRemoteMaterialCommandsTests : IDisposable
     private readonly RemoteTestHost _host;
     private readonly EditorRemoteControl _control;
     private readonly List<Guid> _catalogEntries = new();
+    private readonly string _previousProjectPath = EngineEnvironment.ProjectPath;
 
     public EditorRemoteMaterialCommandsTests()
     {
         Directory.CreateDirectory(Path.Combine(_directory, "project", "Materials"));
         _host = new RemoteTestHost { ProjectDirectory = Path.Combine(_directory, "project") };
+        EngineEnvironment.ProjectPath = _host.ProjectDirectory;
         _control = new EditorRemoteControl(_host, Path.Combine(_directory, "discovery"));
     }
 
     public void Dispose()
     {
         _control.Dispose();
+        EngineEnvironment.ProjectPath = _previousProjectPath;
         foreach (Guid id in _catalogEntries)
         {
             AssetCatalog.RemoveInternal(id, out _);
@@ -53,7 +59,7 @@ public sealed class EditorRemoteMaterialCommandsTests : IDisposable
 
     private RemoteResponse Call(string method, object parameters = null)
     {
-        var call = new EditorRemoteCall(new RemoteRequest
+        var call = new RemoteCall(new RemoteRequest
         {
             Id = 1,
             Method = method,
@@ -76,7 +82,11 @@ public sealed class EditorRemoteMaterialCommandsTests : IDisposable
     {
         string name = "RemoteMaterial" + Guid.NewGuid().ToString("N")[..8];
 
+        var announced = new List<(string RelativePath, Guid AssetId)>();
+        EventHandler<EditorAssetSavedEventArgs> onSaved = (_, e) => announced.Add((e.RelativePath, e.AssetId));
+        EditorAssetWriterService.AssetSaved += onSaved;
         JsonElement result = Ok(Call("material.create", new { name, folder = "Materials" }));
+        EditorAssetWriterService.AssetSaved -= onSaved;
 
         Guid id = result.GetProperty("asset_id").GetGuid();
         _catalogEntries.Add(id);
@@ -85,6 +95,19 @@ public sealed class EditorRemoteMaterialCommandsTests : IDisposable
         Assert.Contains("\"definition_id\": \"lit-diffuse\"", File.ReadAllText(file));
         Assert.Equal(name, AssetCatalog.Get(id)!.Name);
         Assert.Equal("Materials/" + name + ".material", result.GetProperty("file").GetString());
+        Assert.Equal((Path.Combine("Materials", name + ".material"), id), Assert.Single(announced));
+    }
+
+    [Fact]
+    public void Create_WhoseCatalogCannotBeSaved_LeavesNeitherFileNorEntry()
+    {
+        string name = "RemoteMaterial" + Guid.NewGuid().ToString("N")[..8];
+        _host.CatalogSaveFailure = new IOException("held");
+
+        Assert.NotNull(Call("material.create", new { name, folder = "Materials" }).Error);
+
+        Assert.Empty(Directory.GetFiles(_host.ProjectDirectory!, "*", SearchOption.AllDirectories));
+        Assert.DoesNotContain(AssetCatalog.AssetInfos, info => string.Equals(info.Name, name, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>Security review S2-4: no catalogued name, no folder outside the project, no existing file, no unknown definition.</summary>
@@ -189,9 +212,9 @@ public sealed class EditorRemoteMaterialCommandsTests : IDisposable
         Assert.Equal("true", EditorRemoteMaterialCommands.ToRawValue(JsonDocument.Parse("true").RootElement));
         Assert.Equal("1,2,3", EditorRemoteMaterialCommands.ToRawValue(JsonDocument.Parse("[1,2,3]").RootElement));
         Assert.Equal("cutout", EditorRemoteMaterialCommands.ToRawValue(JsonDocument.Parse("\"cutout\"").RootElement));
-        Assert.Throws<EditorRemoteArgumentException>(() => EditorRemoteMaterialCommands.ToRawValue(JsonDocument.Parse("{}").RootElement));
-        Assert.Throws<EditorRemoteArgumentException>(() => EditorRemoteMaterialCommands.ToRawValue(JsonDocument.Parse("[1,\"a\"]").RootElement));
-        Assert.Throws<EditorRemoteArgumentException>(() => EditorRemoteMaterialCommands.ToRawValue(JsonDocument.Parse("[1,2,3,4,5]").RootElement));
+        Assert.Throws<RemoteArgumentException>(() => EditorRemoteMaterialCommands.ToRawValue(JsonDocument.Parse("{}").RootElement));
+        Assert.Throws<RemoteArgumentException>(() => EditorRemoteMaterialCommands.ToRawValue(JsonDocument.Parse("[1,\"a\"]").RootElement));
+        Assert.Throws<RemoteArgumentException>(() => EditorRemoteMaterialCommands.ToRawValue(JsonDocument.Parse("[1,2,3,4,5]").RootElement));
     }
 
     [Fact]

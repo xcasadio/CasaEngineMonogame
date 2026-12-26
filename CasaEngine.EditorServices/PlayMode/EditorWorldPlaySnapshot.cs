@@ -22,14 +22,15 @@ public static class EditorWorldPlaySnapshot
 
     /// <summary>
     /// Creates a world from a snapshot. Entities are only materialized later, when the
-    /// game loads the world (<c>World.LoadContent</c>), exactly like a world loaded from disk.
+    /// game loads the world (<c>World.LoadContent</c>), exactly like a world loaded from disk. The world gets its own copy of
+    /// the snapshot, which can give another world later.
     /// </summary>
     public static World CreatePlayWorld(JObject snapshot, string? fileName = null)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
 
         var world = new World();
-        world.Load(snapshot);
+        world.Load((JObject)snapshot.DeepClone());
         world.FileName = fileName;
         return world;
     }

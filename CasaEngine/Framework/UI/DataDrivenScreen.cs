@@ -4,8 +4,10 @@ using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.UI.MGUI;
 using CasaEngine.Framework.Video;
 using MGUI.Core.UI;
+using MGUI.Core.UI.Navigation;
 using MGUI.Core.UI.Animation;
 using MGUI.Core.UI.Animation.Easing;
+using MGUI.Core.UI.Animation.Targets;
 using MGUI.Shared.Assets;
 using MGUI.Shared.Input.Keyboard;
 using Microsoft.Xna.Framework;
@@ -144,7 +146,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     /// <summary>The directions that move the focus while this screen is at the top (ADR-0337).</summary>
     public override UIScreenNavigationDirections NavigationDirections => Asset.NavigationDirections;
 
-    /// <summary>The navigation is suspended while a list of actions waits (<see cref="IsCommandSuspended"/>, ADR-0414).</summary>
+    /// <summary>The navigation is suspended while a list of actions waits (<see cref="IsCommandSuspended"/>, ADR-0449).</summary>
     public override bool IsNavigationSuspended => IsCommandSuspended;
 
     /// <summary>
@@ -434,6 +436,11 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
             catch (InvalidOperationException exception)
             {
                 throw new InvalidOperationException($"UIScreen asset '{AssetFilePath}': {exception.Message}", exception);
+            }
+
+            if (FindWorldAttachmentMovedBy(root) is { } attached)
+            {
+                throw InvalidEnvelope($"Animation '{data.Name}' moves element '{attached}', which is attached to the world ('world_attachments'): animate a child of it.");
             }
 
             var animation = new ScreenAnimation(root, completedCommand);
@@ -845,6 +852,13 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         animation.Duration = TimeSpan.FromSeconds(duration);
         animation.Delay = TimeSpan.FromSeconds(delay);
 
+        // The element is the one the action names, not the owner of the animation: it is given when the animation starts.
+        if (string.Equals(action.Property, UIBuiltInAnimationTargets.Paths.RenderTransformTranslation, StringComparison.OrdinalIgnoreCase)
+            && IsWorldAttachment(element))
+        {
+            throw InvalidEnvelope($"{where} with the property '{action.Property}', but the element is attached to the world ('world_attachments'): animate a child of it.");
+        }
+
         _animationsByAction.Add(action, (element, animation));
         _animations.Add(animation);
     }
@@ -1224,9 +1238,8 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     }
 
     /// <summary>
-    /// <see cref="ScreenStack"/> takes the window off the desktop without telling MGUI it closed, so the focus would
-    /// stay on an element nothing updates, which leaves the keyboard dead for the screen below, and the desktop's focus
-    /// history would keep the window alive. Closing it through MGUI settles both. <c>CanCloseWindow</c> only speaks for
+    /// Closes the window through MGUI, so that the focus leaves it at once, before the screen is disposed.
+    /// <see cref="ScreenStack"/> releases the focus of every screen as well, without the close events. <c>CanCloseWindow</c> only speaks for
     /// the user's close button, not for the screen.
     /// <para/>
     /// A window with an exit effect, its own or its theme's, gives the focus away while it is still on the desktop, and
@@ -1280,7 +1293,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     }
 
     /// <summary>
-    /// Waits for the focus, because the list of <see cref="MGDesktop.GetFocusableElements"/> starts from the window that
+    /// Waits for the focus, because the list of <see cref="UIFocusNavigationService.GetDirectionalNavigationTargets"/> starts from the window that
     /// holds it. Runs once: an element shown or enabled later is not in the list. MGUI tries a neighbour before its
     /// geometry, and goes back to its geometry when the neighbour can no longer take the focus.
     /// </summary>
@@ -1293,7 +1306,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
 
         _isFocusWrapPending = false;
 
-        var elements = Window.Desktop.GetFocusableElements();
+        var elements = Window.Desktop.NavigationService.GetDirectionalNavigationTargets();
         if (elements.Count < 2)
         {
             return;

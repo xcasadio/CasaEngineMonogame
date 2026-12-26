@@ -35,6 +35,12 @@ public sealed class EngineRuntimeContext
 
     public IWindowInputSource WindowInputSource { get; set; }
 
+    /// <summary>
+    /// Creates the game instance of a session; null by default. It takes precedence over
+    /// <see cref="ProjectSettings.GameInstanceClass"/>, for a host that loads no project file and for tests.
+    /// </summary>
+    public Func<GameInstance> GameInstanceFactory { get; set; }
+
     private IReadOnlyList<string> _launchArguments = Array.Empty<string>();
 
     /// <summary>
@@ -102,6 +108,7 @@ public sealed class EngineRuntimeContext
             MaterialCache = MaterialCache,
             MaterialAuthoringCache = MaterialAuthoringCache,
             WindowInputSource = WindowInputSource,
+            GameInstanceFactory = GameInstanceFactory,
             _launchArguments = _launchArguments,
         };
     }

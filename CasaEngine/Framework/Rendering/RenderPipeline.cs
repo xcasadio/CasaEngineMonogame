@@ -1,3 +1,4 @@
+using CasaEngine.Framework.DebugTools;
 using System.Diagnostics;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Application.Components;
@@ -36,11 +37,23 @@ public sealed class RenderPipeline : IDisposable
     private readonly GraphicsDevice                       _graphicsDevice;
     private readonly IReadOnlyList<IViewFlushableRenderer> _renderers;
     private readonly SpriteBatch                          _spriteBatch;
+
+    // The settings a view is drawn with while the debug tools cut its shadows.
+    private static readonly Shadows.ShadowSettings NoShadows = new() { Enabled = false };
     private readonly Texture2D                            _pixel;
     private readonly DefaultViewPipeline                  _defaultPipeline = DefaultViewPipeline.Instance;
     // Scene render target used when shadows are active on a back-buffer view.
     // Prevents D3D11 back-buffer discards caused by shadow-pass RT switches.
+    // The scene target of the view being drawn, one of the targets below.
     private RenderTarget2D _sceneRt;
+
+    // One scene target per view size, so that views of different sizes do not recreate it in turn (ADR-0105 eviction).
+    private readonly Dictionary<(int Width, int Height), (RenderTarget2D Target, int LastUsedRender)> _sceneTargets = new();
+    private readonly List<(int Width, int Height)> _staleSceneSizes = new();
+
+    internal int SceneTargetCreationCount { get; private set; }
+
+    internal int SceneTargetDisposalCount { get; private set; }
 
     // Tonemapping shader of the linear HDR colour pipeline (ADR-0105). Loaded by the game once its content root is set;
     // null until then (the editor, tests), which only matters for a view in LinearHdr.
@@ -163,6 +176,12 @@ public sealed class RenderPipeline : IDisposable
     /// same renderer flush as the owning view.
     /// </summary>
     public Action<RenderView> BeforeViewRender { get; set; }
+
+    /// <summary>True while <see cref="DrawViewLabels"/> has something to write; the surfaces are bound again only then.</summary>
+    internal Func<bool> HasViewLabels { get; set; }
+
+    /// <summary>Writes over the picture of a view, once it is in its surface, with the frame it was drawn with.</summary>
+    internal Action<RenderView, RenderFrame> DrawViewLabels { get; set; }
 
 #if DEBUG
     /// <summary>
@@ -292,9 +311,17 @@ public sealed class RenderPipeline : IDisposable
     /// <summary>The cache of the IBL textures; the binders request through it and <see cref="Render"/> executes the requests (ADR-0110).</summary>
     public IblCache IblCache => _iblCache;
 
-    /// <summary>Releases the IBL textures, the BRDF table and the generator.</summary>
+    /// <summary>Releases the scene targets, the IBL textures, the BRDF table and the generator.</summary>
     public void Dispose()
     {
+        foreach (var entry in _sceneTargets.Values)
+        {
+            entry.Target.Dispose();
+            SceneTargetDisposalCount++;
+        }
+
+        _sceneTargets.Clear();
+        _sceneRt = null;
         _iblCache.Dispose();
         _iblCubeGenerator?.Dispose();
     }
@@ -366,10 +393,25 @@ public sealed class RenderPipeline : IDisposable
         _iblCache.ViewLoopActive = false;
         _iblCache.Flush(_iblCubeGenerator);
 
-        foreach (var world in views.Select(static view => view.World).Distinct())
+        for (int i = 0; i < views.Count; i++)
         {
+            if (!IsFirstViewOfItsWorld(views, i))
+            {
+                continue;
+            }
+
+            var world = views[i].World;
             world.DrawWorldUIToTextures();
             world.DrawTileMapSurfacesToTextures();
+        }
+
+        // The white textures the debug views asked for are made here, before any view is drawn (ADR-0509).
+        for (int i = 0; i < views.Count; i++)
+        {
+            if (views[i].DebugState is { UsesWhiteTextures: true, ViewShader: { } viewShader } debugState)
+            {
+                debugState.WhiteCopies.Make(_graphicsDevice, viewShader, _renderIndex);
+            }
         }
 
         // Capture the render target that is active when Render() is entered.
@@ -380,13 +422,9 @@ public sealed class RenderPipeline : IDisposable
             ? initialTargets[0].RenderTarget as RenderTarget2D
             : null;
 
-        // RenderTarget views first, then BackBuffer views.
-        var orderedViews = views
-            .Where(v => v.Enabled && IsViewPresented(v) && !v.Surface.IsBackBuffer)
-            .Concat(views.Where(v => v.Enabled && IsViewPresented(v) && v.Surface.IsBackBuffer));
-
         _iblCache.ViewLoopActive = true;
-        foreach (var view in orderedViews)
+        int viewCursor = 0;
+        while (NextViewToRender(views, ref viewCursor) is { } view)
         {
             if (!ShouldRenderThisFrame(view, deltaSeconds))
             {
@@ -403,7 +441,12 @@ public sealed class RenderPipeline : IDisposable
             // PreserveContents RenderTarget2D and blitting once at the end avoids this.
             // WPF editor views already use a non-null initialRenderTarget (the D3D11Host
             // texture), so that path is unaffected.
-            var shadowSettings = (view.EnvironmentOverride ?? view.World.EnvironmentSettings).Shadows;
+            // The debug tools cut effects for this draw only (ADR-0508): the shadows and the colour pipeline here, because they
+            // decide how the targets are bound, the other effects on the resolved environment below.
+            var debug = view.DebugState;
+            var shadowSettings = debug is { HideShadows: true }
+                ? NoShadows
+                : (view.EnvironmentOverride ?? view.World.EnvironmentSettings).Shadows;
             var retention = Retention;
             var screenFeedback = ScreenFeedback;
             var viewRectangle = view.Surface.ViewportRect;
@@ -442,7 +485,9 @@ public sealed class RenderPipeline : IDisposable
 
             // The colour pipeline is read ahead, like the shadow settings, because it decides how the view's target is
             // bound. Legacy (the default) never takes the HDR path: every line below behaves as before it existed.
-            var colorMode = ResolveColorPipelineMode(view);
+            var colorMode = debug is { HideTonemap: true } or { ReplacesShaders: true }
+                ? ColorPipelineMode.Legacy
+                : ResolveColorPipelineMode(view);
             var colorPlan = ColorPipelinePlanner.Plan(new ColorPipelineInputs(
                 colorMode,
                 view.ClearColorBuffer,
@@ -502,7 +547,12 @@ public sealed class RenderPipeline : IDisposable
                 resolvedEnvironment = resolvedEnvironment with { LinearColorActive = true };
             }
 
-            WorldLightCollector.Collect(view.World, view.Lighting, in resolvedEnvironment, view.Camera.Position);
+            if (debug != null)
+            {
+                resolvedEnvironment = debug.Apply(in resolvedEnvironment);
+            }
+
+            WorldLightCollector.Collect(view.World, view.Lighting, in resolvedEnvironment, view.RenderEye);
             var resolvedClearColor = resolvedEnvironment.BackgroundMode == EnvironmentBackgroundMode.SolidColor
                 ? resolvedEnvironment.BackgroundColor
                 : view.ClearColor;
@@ -520,6 +570,10 @@ public sealed class RenderPipeline : IDisposable
             //
             // For RenderTarget surfaces a full Clear(Target) is safe (they are
             // independent textures, not shared with other views).
+            // Reset per-view counters before the clear and the renderer flushes add to them.
+            view.RenderStats.Reset();
+
+            FrameProfiler.Begin("clear");
             long clearStartTimestamp = Stopwatch.GetTimestamp();
 
             if (useHdr)
@@ -566,6 +620,7 @@ public sealed class RenderPipeline : IDisposable
             }
 
             view.RenderStats.ClearCpuMilliseconds = GetElapsedMilliseconds(clearStartTimestamp);
+            FrameProfiler.End();
 
             // 4. Build the camera frame for this view
             var frame = RenderFrameFactory.From(view.Camera, view.Surface.ViewportRect, in resolvedEnvironment, view.Lighting, shadowSettings) with
@@ -574,9 +629,21 @@ public sealed class RenderPipeline : IDisposable
                 SceneDepth = _sceneDepth,
                 PreserveSceneDepth = !view.ClearDepthBuffer,
             };
+            if (view.ViewpointOverride is { } viewpoint)
+            {
+                frame = viewpoint.ApplyTo(in frame);
+            }
 
-            // Reset per-view counters before renderer flushes aggregate into them.
-            view.RenderStats.Reset();
+            if (debug != null)
+            {
+                frame = debug.Freeze(view, frame with { DebugState = debug });
+                // The views of one render add up to one count.
+                if (debug.SkippedRenderIndex != _renderIndex)
+                {
+                    debug.SkippedRenderIndex = _renderIndex;
+                    debug.SkippedItems = 0;
+                }
+            }
 
             long viewStartTimestamp = Stopwatch.GetTimestamp();
 
@@ -593,7 +660,9 @@ public sealed class RenderPipeline : IDisposable
             }
             else
             {
+                var rasterizerBeforeView = _graphicsDevice.RasterizerState;
                 pipeline.RenderView(_graphicsDevice, view, in frame, _renderers);
+                RestoreRasterizerAfterWireframe(in frame, rasterizerBeforeView);
             }
             view.RenderStats.RenderedThisFrame = true;
             view.RenderStats.TotalCpuMilliseconds += GetElapsedMilliseconds(pipelineStartTimestamp);
@@ -659,6 +728,21 @@ public sealed class RenderPipeline : IDisposable
                 _graphicsDevice.SetRenderTarget(initialRenderTarget);
             }
 
+            if (HasViewLabels?.Invoke() == true)
+            {
+                if (view.Surface.IsBackBuffer)
+                {
+                    _graphicsDevice.SetRenderTarget(initialRenderTarget);
+                }
+                view.Surface.Apply(_graphicsDevice);
+                DrawViewLabels?.Invoke(view, frame);
+
+                if (!view.Surface.IsBackBuffer)
+                {
+                    _graphicsDevice.SetRenderTarget(initialRenderTarget);
+                }
+            }
+
             // 7. Optional debug overlay (drawn into the view's surface)
             if (view.ShowDebugOverlay && DebugOverlay != null)
             {
@@ -682,6 +766,12 @@ public sealed class RenderPipeline : IDisposable
 
             // 8. Optional presenter (blit RT → backbuffer, expose texture to UI, etc.)
             long presenterStartTimestamp = Stopwatch.GetTimestamp();
+            bool isPresented = feedbackOnWindow || view.Presenter != null;
+            if (isPresented)
+            {
+                FrameProfiler.Begin("present");
+            }
+
             if (feedbackOnWindow)
             {
                 PresentWithWindowFeedback(view, screenFeedback, (VirtualResolutionPresenter)view.Presenter, initialRenderTarget);
@@ -689,6 +779,11 @@ public sealed class RenderPipeline : IDisposable
             else
             {
                 view.Presenter?.Present(_graphicsDevice, view);
+            }
+
+            if (isPresented)
+            {
+                FrameProfiler.End();
             }
 
             view.RenderStats.PresenterCpuMilliseconds += GetElapsedMilliseconds(presenterStartTimestamp);
@@ -711,6 +806,7 @@ public sealed class RenderPipeline : IDisposable
 
         _iblCache.ViewLoopActive = false;
         ReleaseUnusedHdrTargets();
+        ReleaseUnusedSceneTargets();
 
         // After all views: restore initial target + full-screen viewport.
         _graphicsDevice.SetRenderTarget(initialRenderTarget);
@@ -814,6 +910,15 @@ public sealed class RenderPipeline : IDisposable
         }
 
         return false;
+    }
+
+    // In wireframe the meshes leave a line state on the device: what is drawn after them gets the state of before.
+    private void RestoreRasterizerAfterWireframe(in RenderFrame frame, RasterizerState before)
+    {
+        if (frame.DebugState is { Mode: DebugRenderMode.Wireframe })
+        {
+            _graphicsDevice.RasterizerState = before;
+        }
     }
 
     private bool HasFxaaShader()
@@ -1170,6 +1275,8 @@ public sealed class RenderPipeline : IDisposable
                 sceneDepthActive = BeginSceneDepth(view.Surface.ViewportRect);
             }
 
+            var rasterizerBeforeScene = _graphicsDevice.RasterizerState;
+
             if (composeInterfaceAfter)
             {
                 scenePipeline.RenderScene(_graphicsDevice, view, in frame, _renderers);
@@ -1185,6 +1292,8 @@ public sealed class RenderPipeline : IDisposable
                 pipeline.RenderView(_graphicsDevice, view, in frame, _renderers);
             }
 
+            RestoreRasterizerAfterWireframe(in frame, rasterizerBeforeScene);
+
             var viewRectangle = view.Surface.ViewportRect;
 
             // SSAO (ADR-0116) multiplies the scene target by the occlusion, between the scene and the bloom. It runs only when the
@@ -1192,12 +1301,16 @@ public sealed class RenderPipeline : IDisposable
             // the HDR target yet and is never darkened.
             if (sceneDepthActive)
             {
+                FrameProfiler.Begin("ssao");
                 ApplySsao(hdrTarget, in frame, viewRectangle, view.RenderStats);
+                FrameProfiler.End();
             }
 
             if (frame.Environment.BloomEnabled)
             {
+                FrameProfiler.Begin("bloom");
                 ApplyBloom(hdrTarget, in frame);
+                FrameProfiler.End();
             }
 
             // FXAA (ADR-0114) filters the scene only when the interface is composed afterwards, so the interface is never
@@ -1210,11 +1323,15 @@ public sealed class RenderPipeline : IDisposable
                 {
                     _graphicsDevice.SetRenderTarget(displayTarget);
                     _graphicsDevice.Viewport = new Viewport(0, 0, viewRectangle.Width, viewRectangle.Height);
+                    FrameProfiler.Begin("tonemap");
                     DrawTonemap(hdrTarget, viewRectangle.Width, viewRectangle.Height, frame.Environment.Tonemapper, frame.Environment.Exposure,
                         frame.Environment.Brightness, frame.Environment.Contrast, frame.Environment.ColorOffset);
+                    FrameProfiler.End();
 
                     BindHdrDestination(view, colorPlan.Destination, in capturePlan, initialRenderTarget, viewRectangle);
+                    FrameProfiler.Begin("fxaa");
                     _fxaaRenderer.Draw(_fxaaShader, displayTarget, viewRectangle.Width, viewRectangle.Height);
+                    FrameProfiler.End();
                     view.RenderStats.FxaaPasses++;
                 }
                 finally
@@ -1225,8 +1342,10 @@ public sealed class RenderPipeline : IDisposable
             else
             {
                 BindHdrDestination(view, colorPlan.Destination, in capturePlan, initialRenderTarget, viewRectangle);
+                FrameProfiler.Begin("tonemap");
                 DrawTonemap(hdrTarget, viewRectangle.Width, viewRectangle.Height, frame.Environment.Tonemapper, frame.Environment.Exposure,
                     frame.Environment.Brightness, frame.Environment.Contrast, frame.Environment.ColorOffset);
+                FrameProfiler.End();
             }
 
             if (composeInterfaceAfter)
@@ -1235,8 +1354,12 @@ public sealed class RenderPipeline : IDisposable
 
                 long uiComposeStartTimestamp = Stopwatch.GetTimestamp();
 
+                // Display colours, no scene depth: the screen-space layers know it from the frame (ADR-0391).
+                var composeFrame = frame with { ComposedAfterTonemap = true };
+                FrameProfiler.Begin("ui");
                 (view.UICompositionService ?? DefaultUICompositionService.Instance)
-                    .Compose(_graphicsDevice, view, in frame);
+                    .Compose(_graphicsDevice, view, in composeFrame);
+                FrameProfiler.End();
 
                 view.RenderStats.UiComposeCpuMilliseconds += GetElapsedMilliseconds(uiComposeStartTimestamp);
             }
@@ -1284,7 +1407,7 @@ public sealed class RenderPipeline : IDisposable
     }
 
     /// <summary>
-    /// Flushes the renderers that draw display-ready colours (<see cref="IPostTonemapRenderer"/>, the screen sprites and text)
+    /// Flushes the renderers that draw display-ready colours (<see cref="IPostTonemapRenderer"/>, the lens flares; the screen sprites and text are a screen-space layer, ADR-0391)
     /// on the tonemapped destination, before the interface (ADR-0107). The depth of the scene lives in the HDR target, so the
     /// depth test is off for these flushes.
     /// </summary>
@@ -1442,7 +1565,7 @@ public sealed class RenderPipeline : IDisposable
         return ClearOptions.DepthBuffer | ClearOptions.Stencil;
     }
 
-    private static void ApplyResolutionScale(RenderView view)
+    internal static void ApplyResolutionScale(RenderView view)
     {
         if (view.Surface is not RenderTargetSurface renderTargetSurface)
         {
@@ -1459,14 +1582,49 @@ public sealed class RenderPipeline : IDisposable
         }
         else
         {
-            var viewport = renderTargetSurface.ViewportRect;
-            baseWidth = Math.Max(1, viewport.Width);
-            baseHeight = Math.Max(1, viewport.Height);
+            baseWidth = Math.Max(1, renderTargetSurface.RequestedWidth);
+            baseHeight = Math.Max(1, renderTargetSurface.RequestedHeight);
         }
 
         var scaledWidth = Math.Max(1, (int)Math.Round(baseWidth * view.ResolutionScale));
         var scaledHeight = Math.Max(1, (int)Math.Round(baseHeight * view.ResolutionScale));
-        renderTargetSurface.EnsureSize(scaledWidth, scaledHeight);
+        renderTargetSurface.ResizeTargetForScale(scaledWidth, scaledHeight);
+    }
+
+    /// <summary>
+    /// The enabled, presented views one after the other: those drawn into a render target first, then those drawn into the back
+    /// buffer. <paramref name="cursor"/> starts at 0. Nothing is allocated.
+    /// </summary>
+    internal static RenderView NextViewToRender(IReadOnlyList<RenderView> views, ref int cursor)
+    {
+        // Two walks of the list: the first half of the cursor keeps the target views, the second the back buffer ones.
+        while (cursor < views.Count * 2)
+        {
+            bool backBuffer = cursor >= views.Count;
+            var view = views[cursor % views.Count];
+            cursor++;
+            if (view.Enabled && IsViewPresented(view) && view.Surface.IsBackBuffer == backBuffer)
+            {
+                return view;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>True when no earlier view of the list looks at the world of the view at <paramref name="index"/>.</summary>
+    internal static bool IsFirstViewOfItsWorld(IReadOnlyList<RenderView> views, int index)
+    {
+        var world = views[index].World;
+        for (int i = 0; i < index; i++)
+        {
+            if (ReferenceEquals(views[i].World, world))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static bool IsViewPresented(RenderView view)
@@ -1480,29 +1638,57 @@ public sealed class RenderPipeline : IDisposable
     }
 
     /// <summary>
-    /// Creates or resizes <see cref="_sceneRt"/> to cover <paramref name="width"/>×<paramref name="height"/>.
-    /// Uses <see cref="RenderTargetUsage.PreserveContents"/> so that switching to the shadow-map
+    /// The scene target of <paramref name="width"/>×<paramref name="height"/>, created at the first view of this size and kept
+    /// while views use it. Uses <see cref="RenderTargetUsage.PreserveContents"/> so that switching to the shadow-map
     /// atlas and back does not discard the scene content.
     /// </summary>
     private RenderTarget2D EnsureSceneRt(int width, int height)
     {
-        if (_sceneRt != null && !_sceneRt.IsDisposed
-            && _sceneRt.Width == width && _sceneRt.Height == height)
+        var size = (width, height);
+        RenderTarget2D target = _sceneTargets.TryGetValue(size, out var entry) && !entry.Target.IsDisposed ? entry.Target : null;
+        if (target is null)
         {
-            return _sceneRt;
+            target = new RenderTarget2D(
+                _graphicsDevice,
+                width,
+                height,
+                false,
+                SurfaceFormat.Color,
+                DepthFormat.Depth24Stencil8,
+                0,
+                RenderTargetUsage.PreserveContents);
+            SceneTargetCreationCount++;
         }
 
-        _sceneRt?.Dispose();
-        _sceneRt = new RenderTarget2D(
-            _graphicsDevice,
-            width,
-            height,
-            false,
-            SurfaceFormat.Color,
-            DepthFormat.Depth24Stencil8,
-            0,
-            RenderTargetUsage.PreserveContents);
-        return _sceneRt;
+        _sceneTargets[size] = (target, _renderIndex);
+        _sceneRt = target;
+        return target;
+    }
+
+    // Once per Render: a size that no view has drawn for a few renders is released, so a window resize leaves nothing behind.
+    private void ReleaseUnusedSceneTargets()
+    {
+        _staleSceneSizes.Clear();
+        foreach (var entry in _sceneTargets)
+        {
+            if (HdrTargetEviction.IsStale(entry.Value.LastUsedRender, _renderIndex))
+            {
+                _staleSceneSizes.Add(entry.Key);
+            }
+        }
+
+        for (int i = 0; i < _staleSceneSizes.Count; i++)
+        {
+            var target = _sceneTargets[_staleSceneSizes[i]].Target;
+            if (ReferenceEquals(target, _sceneRt))
+            {
+                _sceneRt = null;
+            }
+
+            target.Dispose();
+            _sceneTargets.Remove(_staleSceneSizes[i]);
+            SceneTargetDisposalCount++;
+        }
     }
 
 #if DEBUG

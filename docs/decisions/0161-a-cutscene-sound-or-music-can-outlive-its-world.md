@@ -1,6 +1,6 @@
 # ADR-0161: A cutscene sound or music action can outlive its world
 
-- **Status**: Proposed
+- **Status**: Proposed. Amended by ADR-0419 (`StopSound` and named sounds exist)
 - **Date**: 2026-11-26
 - **Source**: this chantier: `docs/tasks/video-audio-and-voice-lifetime-tasks.md` (phase 2, task T2.1; decided points O7, O8 and O9)
 

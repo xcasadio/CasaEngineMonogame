@@ -21,3 +21,7 @@ The document poses five open questions ("Risques et décisions à valider") abou
 - Dialogue does not yet fully pause the `World`; systems other than gameplay input keep running while a dialogue box is open in V1.
 - A future MGUI-based dialogue presentation remains an open follow-up conditioned on MGUI becoming the main UI.
 - Implementation status observed in code: `DialogueService` (`CasaEngine/Framework/Dialogue/Runtime/DialogueService.cs`) and `YarnDialogueRunner` (`CasaEngine/Framework/Dialogue/Yarn/YarnDialogueRunner.cs`) exist, along with `DialogueAsset`, `DialogueAssetJsonSerializer`, and `DialogueScreen` under `CasaEngine/Framework/Dialogue/`. The runtime consumes a precompiled program: `DialogueAsset.FromCompiledProgram(...)` takes the program bytes and `YarnDialogueRunner` refuses an asset without `HasCompiledProgram` (`CasaEngine/Framework/Dialogue/Assets/DialogueAsset.cs:20-22`, `CasaEngine/Framework/Dialogue/Yarn/YarnDialogueRunner.cs:29`), which is consistent with import-time compilation. No compiler invocation was found under `CasaEngine/`, `CasaEngine.EditorServices/` or `CasaEngine.Editor/`, so the editor-side compilation step itself is unverified in code.
+
+## Note (2026-12-25, audit S23-D2)
+
+The first decision above is not implemented: `DialogueService` references neither `World` nor `GameManager`. Until it is attached, the game owns the service: it creates it and closes it when the world changes. Attaching it to the world is left for later (author's answer, 2026-12-25).

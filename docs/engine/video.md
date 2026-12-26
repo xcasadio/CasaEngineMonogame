@@ -1,7 +1,7 @@
 # Video playback
 
 > **Status:** Implemented
-> **Verified against:** `60a9022ff`
+> **Verified against:** `60a9022ff`; the camera track on the clock of a video, in seconds (ADR-0393), against `5a4351c74`
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** MDEC video playback from the `.mdecvideo` container: the decoder specification, container format, `MdecVideoPlayer` with its WAV audio track, the MGUI `Video` element, skipping, the `PlayVideo` cut-scene action and the world `VideoSpriteComponent` with its cut-scene actions.
 > **Code:** `CasaEngine/Framework/Video/`, `CasaEngine/Framework/Scene/Entities/Components/VideoSpriteComponent.cs`, `CasaEngine/Framework/UI/Backend/MonoGame/Assets/CasaUIAssetProvider.cs`, `MGUI/MGUI.Core/UI/MGVideo.cs`
@@ -530,4 +530,4 @@ A runnable project: `Projects/VideoSpriteExitSample`.
 * **State.** The quad is drawn with an opaque blend and without testing or writing the depth, and the previous blend, depth, rasterizer and sampler states are restored. In the linear colour path the shader decodes the display colours, as for the sprite film, with no copy of the texture.
 * **Sky.** For a view that received a background, the sky of the environment is not drawn, because it would cover the film; the environment lighting is unchanged. The default clear colour mode is not concerned.
 * **Limits.** One background per view (the first visible one registered); no depth written, so nothing of the scene is hidden by it and it is never in front of anything.
-* **Picture notice.** `CurrentFrameIndex` (0 is the first picture, -1 without a player) is public, and `FrameChanged(int)` is raised in `Update` when the picture changes and by each `Play()` once the film is back on its first picture, so a subscriber sees the picture of the frame being drawn. `PositionSeconds` (public, 0 without a player) is the played time of the film between its pictures, the clock that chooses the picture (paced by the sound when it plays); a linear camera track follows it (ADR-0350 D7).
+* **Picture notice.** `CurrentFrameIndex` (0 is the first picture, -1 without a player) is public, and `FrameChanged(int)` is raised in `Update` when the picture changes and by each `Play()` once the film is back on its first picture, so a subscriber sees the picture of the frame being drawn. `PositionSeconds` (public, 0 without a player) is the played time of the film between its pictures, the clock that chooses the picture (paced by the sound when it plays); a linear or Hermite camera track follows it (ADR-0350 D7). A step camera track takes the key of the time of the picture shown, picture i at i × denominator / numerator of the video (`FrameTimeSeconds`, internal, computed as the time of a key), not the key of its index: a track keyed at the rate of the film shows key i with picture i, and a track of another rate follows time ([ADR-0393](../decisions/0393-camera-track-keys-are-seconds.md)).

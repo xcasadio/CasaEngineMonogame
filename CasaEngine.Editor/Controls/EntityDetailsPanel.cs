@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Controls.ComponentEditors;
+using CasaEngine.Editor.Extensibility;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Inspector;
 using CasaEngine.Editor.Runtime;
@@ -12,6 +13,7 @@ using CasaEngine.Editor.Workspaces;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Engine.Environment;
+using CasaEngine.Framework.Gameplay;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.Shadows;
@@ -49,7 +51,7 @@ public sealed class EntityDetailsPanel
     private static readonly int[] ShadowFilterTaps = [12, 32, 64];
 
     // The asset pickers narrowed to one asset type: the world rows, and the material overrides of the static model component.
-    private static readonly string[] FilteredAssetTypes = ["gamemode", "gameplaymode", "entity", "environment", "dds", "material"];
+    private static readonly string[] FilteredAssetTypes = ["gamemode", "gameplaymode", "entity", "environment", "dds", "material", "model", "staticmodel"];
 
     // The settings are written this long after their last change, so dragging the splitter writes the file once.
     private const long InspectorSettingsSaveDelayMilliseconds = 1000;
@@ -67,6 +69,7 @@ public sealed class EntityDetailsPanel
     private MGDockPanel _componentDetails;
     private MGTextBlock _componentHeaderText;
     private MGInspector _componentInspector;
+    private PluginContentGuard _componentInspectorGuard;
     // Shared by every panel (the world details and the entity asset inspector) so that neither overwrites the other's saved state.
     private static EditorInspectorSettings s_inspectorSettings;
     private static string s_inspectorSettingsDirectory;
@@ -162,7 +165,10 @@ public sealed class EntityDetailsPanel
         _componentInspector.LabelColumnWidthChanged += OnComponentInspectorLabelColumnWidthChanged;
         _componentDetails = new MGDockPanel(_window);
         _componentDetails.TryAddChild(_componentHeaderText, Dock.Top);
-        _componentDetails.TryAddChild(_componentInspector, Dock.Top);
+        _componentInspectorGuard = new PluginContentGuard(
+            _window, "The component editor of a plugin", _ => ShowGenericEditor(), () => _activeComponentEditor is PluginComponentEditor);
+        _componentInspectorGuard.SetContent(_componentInspector);
+        _componentDetails.TryAddChild(_componentInspectorGuard, Dock.Top);
 
         _detailsArea = new MGGrid(_window);
         _detailsArea.AddRow(GridLength.CreateWeightedLength(1));
@@ -248,7 +254,20 @@ public sealed class EntityDetailsPanel
         {
             // The inspector reads the values of its visible rows: a gizmo, an undo or a redo shows at once (no allocation when nothing changed).
             _selectedComponentRefreshPending = false;
-            _componentInspector.RefreshValues();
+            if (_activeComponentEditor is { NeedsRebuild: true })
+            {
+                RebuildPropertyEditors();
+            }
+
+            try
+            {
+                _componentInspector.RefreshValues();
+            }
+            catch (Exception exception) when (_activeComponentEditor is PluginComponentEditor)
+            {
+                ReplacePluginEditor(exception);
+            }
+
             return;
         }
 
@@ -600,10 +619,37 @@ public sealed class EntityDetailsPanel
 
         // Each component type keeps its own expanded groups; the label column width is shared.
         _activeComponentEditor = ComponentEditorRegistry.Create(_window, _selectedComponent, RefreshSelectedComponentEditor, HistoryContext);
-        ShowTree(
+        _componentInspectorGuard.Reset();
+        try
+        {
+            ShowComponentTree();
+        }
+        catch (Exception exception) when (_activeComponentEditor is PluginComponentEditor)
+        {
+            ReplacePluginEditor(exception);
+        }
+    }
+
+    private void ShowComponentTree()
+        => ShowTree(
             $"[b]{EscapeMarkup(GetComponentLabel(_selectedComponent))}[/b]",
             GetInspectorSettingsKey(_selectedComponent),
             _activeComponentEditor.BuildTree());
+
+    private void ReplacePluginEditor(Exception exception)
+    {
+        Logs.WriteError($"{((PluginComponentEditor)_activeComponentEditor).Subject} failed, the generic one is shown: {exception}");
+        ShowGenericEditor();
+    }
+
+    /// <summary>Shows the standard details in place of those of a plugin, until the component is selected again.</summary>
+    private void ShowGenericEditor()
+    {
+        if (_activeComponentEditor is PluginComponentEditor failed)
+        {
+            _activeComponentEditor = failed.CreateGenericEditor();
+            ShowComponentTree();
+        }
     }
 
     /// <summary>Shows <paramref name="tree"/> in the inspector under <paramref name="header"/>, its expanded categories kept under <paramref name="settingsKey"/>.</summary>
@@ -768,6 +814,8 @@ public sealed class EntityDetailsPanel
     {
         InspectorEditorRegistry registry = EditorInspectorOptions.CreateEditorRegistry();
         registry.Register<string>(ScriptValueEditor.EditorKey, window => new ScriptValueEditor(window));
+        registry.Register<string>(ScriptValueEditor.GameplayModeEditorKey,
+            window => new ScriptValueEditor(window, typeof(GameplayMode), "mode_class_name"));
         registry.Register<CutsceneChoice>(CutsceneChoiceValueEditor.EditorKey, window => new CutsceneChoiceValueEditor(window));
         registry.Register<int>(ShadowResolutionEditorKey, window => new IntChoiceValueEditor(window, ShadowResolutions));
         registry.Register<int>(ShadowFilterTapsEditorKey, window => new IntChoiceValueEditor(window, ShadowFilterTaps));
@@ -1002,8 +1050,10 @@ public sealed class EntityDetailsPanel
                 "Change World Gameplay Mode",
                 value => world.GameplayModeAssetId = value,
                 null,
-                rebuildsTree: false),
+                // The class row below belongs to the chosen mode.
+                rebuildsTree: true),
             "Gameplay Mode");
+        AddGameplayModeClassRow(category, world);
 
         if (modeId != Guid.Empty)
         {
@@ -1013,6 +1063,69 @@ public sealed class EntityDetailsPanel
                 "defaultPawnNote",
                 CreateNote(_window, $"The default pawn belongs to the game mode '{EscapeMarkup(modeLabel)}': it applies to every world that uses this game mode, and is saved with the project."));
         }
+    }
+
+    /// <summary>
+    /// The class of the gameplay mode asset the world uses. Like the default pawn, it belongs to a shared asset: the command
+    /// edits the shared instance and records it first, and its file is written with the project save.
+    /// </summary>
+    private void AddGameplayModeClassRow(InspectorNodeBuilder category, World world)
+    {
+        var modeId = world.GameplayModeAssetId;
+        var assetContentManager = world.Game?.AssetContentManager;
+        var edits = GameModeEdits;
+        if (modeId == Guid.Empty || assetContentManager == null || edits == null)
+        {
+            return;
+        }
+
+        GameplayModeAsset mode;
+        try
+        {
+            mode = PendingGameModeEdits.ReadGameplayMode(assetContentManager, modeId);
+        }
+        catch (Exception exception)
+        {
+            Logs.WriteWarning($"The gameplay mode {modeId} could not be loaded: {exception.Message}");
+            category.CustomRow("modeClassNote", CreateNote(_window, $"The gameplay mode could not be loaded: {EscapeMarkup(exception.Message)}"));
+            return;
+        }
+
+        const string description = "Change Gameplay Mode Class";
+        category.Property(
+            "modeClass",
+            new InspectorProperty<string>(
+                    () => mode.ModeClassName ?? string.Empty,
+                    value =>
+                    {
+                        if (EditorHistoryService.Current.RefuseWhileSuspended(description))
+                        {
+                            return false;
+                        }
+
+                        ApplyScriptChange(description,
+                            () => mode.ModeClassName,
+                            name =>
+                            {
+                                mode = edits.RecordGameplayMode(assetContentManager, modeId);
+                                mode.ModeClassName = name;
+                            },
+                            value);
+                        return true;
+                    })
+                .WithEditorKey(ScriptValueEditor.GameplayModeEditorKey),
+            "Mode Class");
+
+        if (TryGetScriptProblem(typeof(GameplayMode), "mode_class_name", mode.ModeClassName, out string message))
+        {
+            category.CustomRow("modeClassMessage", CreateNote(_window, EscapeMarkup(message)));
+        }
+
+        string assetName = AssetCatalog.Get(modeId)?.Name;
+        string assetLabel = string.IsNullOrWhiteSpace(assetName) ? modeId.ToString() : assetName;
+        category.CustomRow(
+            "modeClassOwnerNote",
+            CreateNote(_window, $"The class belongs to the gameplay mode '{EscapeMarkup(assetLabel)}': it applies to every world that uses this gameplay mode, and is saved with the project."));
     }
 
     /// <summary>
@@ -1339,6 +1452,9 @@ public sealed class EntityDetailsPanel
     /// message of the resolution (key, value, searched assemblies, hint).
     /// </summary>
     internal static bool TryGetScriptProblem(string scriptName, out string message)
+        => TryGetScriptProblem(typeof(GameplayProxy), "script_class_name", scriptName, out message);
+
+    internal static bool TryGetScriptProblem(Type baseType, string key, string scriptName, out string message)
     {
         message = string.Empty;
         if (string.IsNullOrWhiteSpace(scriptName))
@@ -1346,16 +1462,18 @@ public sealed class EntityDetailsPanel
             return false;
         }
 
-        return !ElementFactory.TryResolveScriptType(typeof(GameplayProxy), "script_class_name", scriptName, out _, out message);
+        return !ElementFactory.TryResolveScriptType(baseType, key, scriptName, out _, out message);
     }
 
     /// <summary>
     /// The entries of the Script list: the full names of the script classes of the registered assemblies, plus the
     /// current name when it is not among them. Never an empty entry.
     /// </summary>
-    internal static List<string> GetScriptChoices(string currentName)
+    internal static List<string> GetScriptChoices(string currentName) => GetScriptChoices(typeof(GameplayProxy), currentName);
+
+    internal static List<string> GetScriptChoices(Type baseType, string currentName)
     {
-        var names = ElementFactory.GetScriptTypeNames(typeof(GameplayProxy));
+        var names = ElementFactory.GetScriptTypeNames(baseType);
         if (!string.IsNullOrWhiteSpace(currentName) && !names.Contains(currentName, StringComparer.Ordinal))
         {
             names.Insert(0, currentName);
@@ -1607,7 +1725,9 @@ public sealed class EntityDetailsPanel
     private static bool IsAddableComponentType(Type type)
     {
         //  An unresolved component only stands for a component of unknown type found in a file (ADR-0119).
+        //  A sub-mesh is generated by its Static Model; one added by hand draws nothing. It is still loaded and saved.
         return type != typeof(UnresolvedComponent)
+               && type != typeof(StaticModelSubMeshComponent)
                && type.GetCustomAttribute<BrowsableAttribute>()?.Browsable != false;
     }
 

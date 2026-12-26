@@ -170,7 +170,11 @@ public sealed class UIScreenNode
 
         foreach (var prop in Properties.Values)
         {
-            clone.SetProperty(prop.Name, prop.SerializedValue, prop.ValueType);
+            var copy = clone.SetProperty(prop.Name, prop.SerializedValue, prop.ValueType);
+            if (prop.Binding is { } binding)
+            {
+                copy.Binding = new UIScreenBindingValue { BindingPath = binding.BindingPath, FallbackValue = binding.FallbackValue };
+            }
         }
 
         foreach (var child in Children)

@@ -31,14 +31,18 @@ public static class EditorScriptReloadCoordinator
             return true;
         }
 
-        string csprojPath = ResolveCsprojPath();
+        return HasSourceNewerThan(ResolveCsprojPath(), EditorScriptAssemblyService.LoadedSourceWriteTimeUtc);
+    }
+
+    /// <summary>True when the csproj, or a C# source in its folder outside of <c>bin</c> and <c>obj</c>, is newer than the assembly.</summary>
+    internal static bool HasSourceNewerThan(string csprojPath, DateTime loadedWriteTime)
+    {
         string? rootDirectory = Path.GetDirectoryName(csprojPath);
         if (rootDirectory == null || !Directory.Exists(rootDirectory))
         {
             return false;
         }
 
-        DateTime loadedWriteTime = EditorScriptAssemblyService.LoadedSourceWriteTimeUtc;
         if (File.Exists(csprojPath) && File.GetLastWriteTimeUtc(csprojPath) > loadedWriteTime)
         {
             return true;

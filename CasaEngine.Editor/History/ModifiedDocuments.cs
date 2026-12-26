@@ -32,6 +32,17 @@ internal static class ModifiedDocuments
     }
 
     /// <summary>
+    /// What a save of the project logs: <paramref name="modified"/> holds the documents it left modified, and only an
+    /// empty list is a saved project.
+    /// </summary>
+    public static (bool Complete, string Message) DescribeProjectSave(string projectFilePath, IReadOnlyList<string> modified)
+    {
+        return modified.Count == 0
+            ? (true, $"Project saved: {projectFilePath}")
+            : (false, $"Project only partly saved, still modified: {string.Join(", ", modified)} ({projectFilePath})");
+    }
+
+    /// <summary>
     /// Saves each modified document, goes on after a failure, and returns true only when no document is modified after the
     /// pass.
     /// </summary>

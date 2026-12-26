@@ -75,8 +75,8 @@ public sealed class CutsceneOutlinerPanelTests : IDisposable
             ["id"] = Guid.NewGuid().ToString(),
             ["name"] = name,
             ["type"] = "CutsceneAsset",
-            ["version"] = 1,
-            ["schema_version"] = 1,
+            ["version"] = 2,
+            ["schema_version"] = 2,
             ["root_action"] = new JObject
             {
                 ["type"] = "Sequence",

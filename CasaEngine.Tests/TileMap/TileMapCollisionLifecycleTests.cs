@@ -14,6 +14,29 @@ public class TileMapCollisionLifecycleTests
 {
     private static Entity OwnerOf(TileMapBreakableTileTests.TileMapFixture fixture) => fixture.Component.Owner!;
 
+    // ADR-0458: no body while the scale of the map is zero on an axis.
+    [Theory]
+    [InlineData(0f, 1f, 1f)]
+    [InlineData(1f, 0f, 1f)]
+    [InlineData(1f, 1f, 0f)]
+    public void AMapOfNoSize_HasNoCollisionObjectUntilItHasASize(float x, float y, float z)
+    {
+        var reference = TileMapBreakableTileTests.BuildTileMapFixture().PhysicsWorld.CollisionObjectCount;
+        var fixture = TileMapBreakableTileTests.BuildTileMapFixture(
+            place: map => map.LocalScale = new Microsoft.Xna.Framework.Vector3(x, y, z));
+
+        fixture.Component.Update(0f);
+
+        Assert.Equal(0, fixture.PhysicsWorld.CollisionObjectCount);
+        Assert.True(fixture.Component.ShouldUpdateWhenConditional(OwnerOf(fixture)));
+
+        fixture.Component.LocalScale = Microsoft.Xna.Framework.Vector3.One;
+        fixture.Component.Update(0f);
+        fixture.Component.Update(0f);
+
+        Assert.Equal(reference, fixture.PhysicsWorld.CollisionObjectCount);
+    }
+
     [Fact]
     public void AnEnabledMap_HasCollisionObjects()
     {

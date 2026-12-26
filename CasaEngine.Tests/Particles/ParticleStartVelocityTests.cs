@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Particles;
 using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Runtime;
@@ -279,7 +280,7 @@ public class ParticleStartVelocityTests
         var plain = new ParticleEffectAsset();
         plain.Emitters.Add(new ParticleEmitterDefinition());
         var plainNode = new JObject();
-        ParticleEffectAssetJsonSerializer.Save(plain, plainNode);
+        ParticleEffectAssetJsonWriter.Save(plain, plainNode);
         Assert.Null(plainNode["emitters"]![0]!["initial"]!["velocity_add"]);
 
         var asset = new ParticleEffectAsset();
@@ -287,13 +288,13 @@ public class ParticleStartVelocityTests
         emitter.Initial.VelocityAdd = new Vector3Range(new Vector3(-1.0f, 0.5f, 0.0f), new Vector3(1.0f, 2.5f, 0.25f));
         asset.Emitters.Add(emitter);
         var node = new JObject();
-        ParticleEffectAssetJsonSerializer.Save(asset, node);
+        ParticleEffectAssetJsonWriter.Save(asset, node);
 
         var loaded = new ParticleEffectAsset();
         loaded.Load(node);
         Assert.Equal(emitter.Initial.VelocityAdd, loaded.Emitters[0].Initial.VelocityAdd);
         var again = new JObject();
-        ParticleEffectAssetJsonSerializer.Save(loaded, again);
+        ParticleEffectAssetJsonWriter.Save(loaded, again);
         Assert.True(JToken.DeepEquals(node, again));
     }
 
@@ -376,7 +377,7 @@ public class ParticleStartVelocityTests
         var plain = new ParticleEffectAsset();
         plain.Emitters.Add(new ParticleEmitterDefinition());
         var plainNode = new JObject();
-        ParticleEffectAssetJsonSerializer.Save(plain, plainNode);
+        ParticleEffectAssetJsonWriter.Save(plain, plainNode);
         Assert.Null(plainNode["emitters"]![0]!["initial"]!["uniform_size"]);
 
         var asset = new ParticleEffectAsset();
@@ -384,13 +385,13 @@ public class ParticleStartVelocityTests
         emitter.Initial.UniformSize = true;
         asset.Emitters.Add(emitter);
         var node = new JObject();
-        ParticleEffectAssetJsonSerializer.Save(asset, node);
+        ParticleEffectAssetJsonWriter.Save(asset, node);
 
         var loaded = new ParticleEffectAsset();
         loaded.Load(node);
         Assert.True(loaded.Emitters[0].Initial.UniformSize);
         var again = new JObject();
-        ParticleEffectAssetJsonSerializer.Save(loaded, again);
+        ParticleEffectAssetJsonWriter.Save(loaded, again);
         Assert.True(JToken.DeepEquals(node, again));
     }
 

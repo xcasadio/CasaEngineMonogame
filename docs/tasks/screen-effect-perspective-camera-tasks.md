@@ -37,7 +37,7 @@ Celles de `docs/plan-template.md`. Branche `chantier/screen-effect-perspective-c
 
 ## Points ouverts
 
-- O1 : le voile `BelowUI` est soumis dans `Update` à la file partagée, vidée avec le cadre de la vue : sous une caméra perspective, il garde le défaut. Non corrigé faute de cas d'usage ; à traiter dans un chantier à part.
+- O1 : le voile `BelowUI` est soumis dans `Update` à la file partagée, vidée avec le cadre de la vue : sous une caméra perspective, il garde le défaut. Non corrigé faute de cas d'usage ; à traiter dans un chantier à part. Repris par [screen-effect-belowui-coverage-tasks.md](screen-effect-belowui-coverage-tasks.md) (ADR-0391) : voile en espace écran, à son ordre parmi les couches d'écran de la vue, sous toute caméra.
 
 ## Validation globale
 

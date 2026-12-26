@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using System.ComponentModel;
 using System.Globalization;
 using CasaEngine.Framework.Rendering;
@@ -155,37 +156,54 @@ public sealed class DepthSortable2DComponent : EntityComponent
         }
     }
 
-    private static int ReadInt32(JObject element, string key, int defaultValue)
+    private T Unreadable<T>(string key, JToken token, T defaultValue)
     {
-        var token = element[key];
-        if (token is { Type: JTokenType.Integer })
-        {
-            return token.Value<int>();
-        }
-
-        return token != null && int.TryParse(token.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)
-            ? value
-            : defaultValue;
+        Logs.WriteWarning($"Depth sortable component '{Name}': the value '{token}' of key '{key}' cannot be read; '{defaultValue}' is used.");
+        return defaultValue;
     }
 
-    private static float ReadSingle(JObject element, string key, float defaultValue)
+    private int ReadInt32(JObject element, string key, int defaultValue)
     {
         var token = element[key];
-        if (token is { Type: JTokenType.Float or JTokenType.Integer })
+        if (token == null)
+        {
+            return defaultValue;
+        }
+
+        return int.TryParse(token.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)
+            ? value
+            : Unreadable(key, token, defaultValue);
+    }
+
+    private float ReadSingle(JObject element, string key, float defaultValue)
+    {
+        var token = element[key];
+        if (token == null)
+        {
+            return defaultValue;
+        }
+
+        if (token.Type is JTokenType.Float or JTokenType.Integer)
         {
             return token.Value<float>();
         }
 
-        return token != null && float.TryParse(token.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
+        return float.TryParse(token.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
             ? value
-            : defaultValue;
+            : Unreadable(key, token, defaultValue);
     }
 
-    private static Vector2 ReadVector2(JObject element, string key, Vector2 defaultValue)
+    private Vector2 ReadVector2(JObject element, string key, Vector2 defaultValue)
     {
-        if (element[key] is not JObject vectorNode)
+        var token = element[key];
+        if (token == null)
         {
             return defaultValue;
+        }
+
+        if (token is not JObject vectorNode)
+        {
+            return Unreadable(key, token, defaultValue);
         }
 
         return new Vector2(
@@ -193,7 +211,7 @@ public sealed class DepthSortable2DComponent : EntityComponent
             ReadSingle(vectorNode, "y", defaultValue.Y));
     }
 
-    private static TEnum ReadEnum<TEnum>(JObject element, string key, TEnum defaultValue)
+    private TEnum ReadEnum<TEnum>(JObject element, string key, TEnum defaultValue)
         where TEnum : struct, Enum
     {
         var token = element[key];
@@ -207,11 +225,11 @@ public sealed class DepthSortable2DComponent : EntityComponent
         {
             return Enum.IsDefined(typeof(TEnum), numericValue)
                 ? (TEnum)Enum.ToObject(typeof(TEnum), numericValue)
-                : defaultValue;
+                : Unreadable(key, token, defaultValue);
         }
 
         return Enum.TryParse<TEnum>(value, ignoreCase: true, out var result)
             ? result
-            : defaultValue;
+            : Unreadable(key, token, defaultValue);
     }
 }

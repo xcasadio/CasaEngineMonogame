@@ -1,7 +1,7 @@
 # 2D / 2.5D / 3D collision architecture
 
 > **Status:** Partial
-> **Verified against:** `cd06e20b1`
+> **Verified against:** `cd06e20b1`; the unknown profile of a sprite volume against `f70755045` + this change; the saved component settings against `221e27347` + this change
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** One 3D physics simulation (bepuphysics2 behind `IPhysicsWorld`) serves 2D, 2.5D and 3D games; dimensionality is a world policy (`SimulationSpacePolicy`). Covers fixtures, collision profiles, animated fixtures, collision fields and their limits; unbuilt proposals are in the design notes.
 > **Code:** `CasaEngine/Engine/Physics/`, `CasaEngine/Framework/Physics/`, `CasaEngine/Framework/Application/Components/Physics/IPhysicsWorld.cs`, `CollisionComponent`, `SimulationSpacePolicy`, `ColliderFixture`, `ICollisionField`
@@ -36,7 +36,7 @@ implemented by `PhysicsWorld`. Consequences, checked in the code:
 - Contacts carry the child index of both sides of a pair, compounds included (`ConfigureContactManifold(..., childIndexA, childIndexB, ...)`, `BepuBodyBackend.ResolveFixtureTag`). Sweeps do not: `ISweepHitHandler.AllowTest(collidable, childIndex)` receives an index but `OnHit` does not report it, so `HitResult.Tag` stays `null` for a compound hit by a sweep (test `ShapeSweep_ReportsNoTag_WhenItHitsACompoundBody`).
 - `PhysicsDefinition.LinearFactor` is applied by cancelling the velocity in `BepuPoseIntegratorCallbacks.IntegrateVelocity`, and the engine clamps the locked axes again after each step (`BepuPhysicsEngine.EnforceLinearLocks`).
 - `PhysicsDefinition` has a single `SleepThreshold` (default `0.64`, negative = never sleeps) and the constant `SleepDelaySeconds` (2 s). `PhysicsDefinition.Load` tolerates a node without `physics_type` (the current type is kept).
-- Debug draw: `BepuPhysicsDebugRenderer` (Bepu has no native debug draw), shown by `PhysicsDebugViewRendererComponent` (`DisplayPhysics`, `true` by default).
+- Debug draw: `BepuPhysicsDebugRenderer` (Bepu has no native debug draw), shown by `PhysicsDebugViewRendererComponent` (`DisplayPhysics`, `false` by default).
 
 ### Shape vocabulary
 
@@ -58,7 +58,7 @@ Body creation rules (`PhysicsBaseComponent.CreatePhysicsObject`, `BuildFixtureGr
 - a `Dynamic` component accepts a single profile only (`InvalidOperationException` otherwise);
 - by `PhysicsType`: `Static` creates a static body, `Kinetic` a ghost, `Dynamic` a rigid body; a single fixture with an identity pose is created without a compound.
 
-The only `Dynamic` body writes the transform of the parent back (`PhysicsBaseComponent.Update`); `Static` and `Kinetic` are driven by gameplay (`Kinetic` reads the scene transform again, `SyncTransformFromScene`). The review notes that this write-back puts the body's world pose into the parent's local transform ([D34](../audits/retrodoc-review-sprites.md) of the sprite review).
+The only `Dynamic` body writes the transform of the parent back (`PhysicsBaseComponent.Update`); `Static` and `Kinetic` are driven by gameplay (`Kinetic` reads the scene transform again, `SyncTransformFromScene`). The write-back places the parent so that the component takes the pose of the body, whatever the parents of the entity ([ADR-0431](../decisions/0431-dynamic-body-driven-in-world-coordinates.md)).
 
 ### Channels, responses, named profiles
 
@@ -98,15 +98,15 @@ A world names its policy: `World.SpacePolicyName` (key `space_policy`, empty = p
 
 ### Logical pose and render pose
 
-Physics bodies read the logical pose of the entity (`WorldMatrixNoScale`), never a projected render pose. Under a non-identity policy, pure visuals attach under a
+Physics bodies read the logical pose of the entity (the rotation of `WorldMatrixNoScale`, at `Position`, [ADR-0432](../decisions/0432-world-pose-follows-the-matrices.md)), never a projected render pose. Under a non-identity policy, pure visuals attach under a
 [RenderProjectionComponent](../../CasaEngine/Framework/Scene/Entities/Components/RenderProjectionComponent.cs)
 which places itself every frame at `DeriveRenderPosition` of the logical position of the entity root (translation only, inert under an identity policy). Constraints:
 
 - it must be a descendant of the entity root, not the root itself;
-- `SnapToPixel` (default `false`) rounds the render position through `SnapRenderPosition`;
+- `SnapToPixel` (default `false`, saved as `snap_to_pixel`) rounds the render position through `SnapRenderPosition`;
 - each real position change calls `Owner.RootComponent.MarkBoundingBoxDirty()` (`SceneComponent`), because the spatial index of the world inspects only the root and the entity-level components;
 - it implements `IEntityPolicyDefaultsProvider` and contributes `EntityPolicySet.DynamicDefault`: a projected entity is therefore not resolved as `StaticMaterialAnimated`;
-- an `AnimatedSpriteComponent` can live under it (its collision bodies are placed on the root); a `StaticSpriteComponent` with authored `Collision2d` volumes cannot, because it computes the pose of its volumes from its own world transform.
+- an `AnimatedSpriteComponent` can live under it (its collision bodies stay in the logical space: on the root when the policy renders in another space); a `StaticSpriteComponent` with authored `Collision2d` volumes cannot, because it computes the pose of its volumes from its own world transform.
 
 [TransformComponent](../../CasaEngine/Framework/Scene/Entities/Components/TransformComponent.cs) is a concrete inert root, without state or visual of its own, that can carry a pure logical pose. Its `GetBoundingBox` returns the union of the boxes of its drawable descendants, recursively, excluding `PhysicsBaseComponent` (they live in the physics world, not in render space); without a drawable descendant it keeps the inherited box.
 
@@ -114,13 +114,13 @@ Demo: `TopDownElevationDemo` (`CasaEngine.Demos/Demos/TopDownElevationDemo.cs`, 
 
 ### Sprite volumes
 
-[SpriteCollisionHelper](../../CasaEngine/Framework/Scene/Entities/Components/SpriteCollisionHelper.cs) creates the bodies of the `Collision2d` volumes: shape lowered by the world policy, ghost created on the profile of the volume. `UpdateBodyTransformation` places the volume from the authored top-left corner; it handles rectangle and circle (the circle is placed by its radius) and throws `NotSupportedException` for any other type. `StaticSpriteComponent` carries its `Collision2d` volumes. Tiles (`TileMapComponent`) create one static body per tile, each backed by a `TileCollisionManager` (`ICollideableComponent`); the tile `TileCollisionType` and its key `collision_type` are a concept distinct from profiles.
+[SpriteCollisionHelper](../../CasaEngine/Framework/Scene/Entities/Components/SpriteCollisionHelper.cs) creates the bodies of the `Collision2d` volumes: shape lowered by the world policy, ghost created on the profile of the volume (an unknown name: a warning and the `Trigger` profile). `UpdateBodyTransformation` places the volume from the authored top-left corner; it handles rectangle and circle (the circle is placed by its radius) and throws `NotSupportedException` for any other type. For a static sprite, with or without a spatial parent, the centre of a volume follows the matrix the sprite is drawn with and the body takes its rotation, without scale ([ADR-0432](../decisions/0432-world-pose-follows-the-matrices.md)). `StaticSpriteComponent` carries its `Collision2d` volumes. Tiles (`TileMapComponent`) create one static body per tile, each backed by a `TileCollisionManager` (`ICollideableComponent`); the tile `TileCollisionType` and its key `collision_type` are a concept distinct from profiles.
 
 ### Animated fixtures
 
 An animation 2D asset carries an optional `collision_keyframes` list (sorted at load, `Animation2dData`) of `ColliderFixture` sets with the same schema as above, with `time_seconds`. It enters `GetDurationSeconds`, is copied into the composition snapshot and is sampled as a `Step` by `Animation2dCompositionSampler` (`CurrentCollisionKeyframeIndex`, `-1` before the first keyframe, updated in `Update`, `Seek` and on loop).
 
-`AnimatedSpriteComponent` (opt-in `CreatePhysicsForEachFrame`, `true` by default) creates the bodies of a set the first time it is active (one ghost per resolved profile, a fixture without a profile being a `Trigger`), keeps them in a cache by (sampler, keyframe index) and only removes and adds them again when the keyframe changes, without allocation in the steady state. The bodies are placed on `Owner.RootComponent.WorldMatrixNoScale`. A disabled owner has no active body; disabling and `Detach` destroy the cached bodies.
+`AnimatedSpriteComponent` (opt-in `CreatePhysicsForEachFrame`, `true` by default) creates the bodies of a set the first time it is active (one ghost per resolved profile, a fixture without a profile being a `Trigger`), keeps them in a cache by (sampler, keyframe index, mirror of the drawn scale on X and Y) and only removes and adds them again when the keyframe or the mirror changes, without allocation in the steady state. While the root scale is zero on an axis no body is built; a mirror reverses the offset and turn of the fixtures, and under a mirroring parent the volumes of the root turn as the drawn matrix does ([ADR-0458](../decisions/0458-bodies-and-images-under-a-mirror-or-no-size.md)). On the root component they take its pose. Under the root they are placed where the component is drawn, at its `Position` without any rotation (its image does not turn with it), without the move of a `RenderProjectionComponent`; under a projection whose policy renders elsewhere, or outside the tree of the root component, they are on the root. Their size and the offset of their centres follow the `LocalScale` of the root without its sign, not the scale of the component; the volumes of a turned root sprite turn although its image does not ([ADR-0432](../decisions/0432-world-pose-follows-the-matrices.md)). A disabled owner has no active body; disabling and `Detach` destroy the cached bodies.
 
 - Authoring rule: `Step` sampling returns nothing active before the first keyframe, including right after a loop; a volume alive from the start of the loop needs a keyframe at `t = 0`.
 - An animated sprite does not consume `SpriteData.CollisionShapes`: the timeline replaces them.

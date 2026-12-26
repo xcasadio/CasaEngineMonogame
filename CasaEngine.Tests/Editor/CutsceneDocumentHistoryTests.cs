@@ -59,8 +59,8 @@ public sealed class CutsceneDocumentHistoryTests : IDisposable
             ["id"] = Guid.NewGuid().ToString(),
             ["name"] = "Intro",
             ["type"] = "CutsceneAsset",
-            ["version"] = 1,
-            ["schema_version"] = 1,
+            ["version"] = 2,
+            ["schema_version"] = 2,
             ["root_action"] = new JObject { ["type"] = "Wait", ["seconds"] = 1.0 },
         });
         var wait = Assert.IsType<WaitCutsceneActionData>(session.Asset.RootAction);

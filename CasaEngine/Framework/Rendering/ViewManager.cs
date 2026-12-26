@@ -16,6 +16,9 @@ namespace CasaEngine.Framework.Rendering;
 /// </summary>
 public sealed class ViewManager
 {
+    /// <summary>The most views <see cref="SplitScreenLayout"/> divides the screen into.</summary>
+    private const int MaxSplitScreenViews = 4;
+
     private readonly List<RenderView>              _views  = new();
     private readonly Dictionary<ViewId, RenderView> _byId   = new();
 
@@ -73,6 +76,7 @@ public sealed class ViewManager
     /// and notifies the camera via <c>OnScreenResized</c>.
     /// Does nothing if <see cref="AutoLayoutMode"/> is null or there are no BackBuffer views.
     /// </summary>
+    /// <exception cref="InvalidOperationException">There are more than four BackBuffer views; no view is moved.</exception>
     public void ApplyBackBufferLayout(int screenWidth, int screenHeight)
     {
         SynchronizeHostStates();
@@ -92,6 +96,13 @@ public sealed class ViewManager
         if (bbViews.Count == 0)
         {
             return;
+        }
+
+        if (bbViews.Count > MaxSplitScreenViews)
+        {
+            throw new InvalidOperationException(
+                $"The automatic split screen layout takes at most {MaxSplitScreenViews} back-buffer views, and there are {bbViews.Count}. "
+                + "Remove views, or set AutoLayoutMode to null and place their rectangles yourself.");
         }
 
         var rects = SplitScreenLayout.Compute(GetLayoutArea(screenWidth, screenHeight), bbViews.Count, AutoLayoutMode.Value);

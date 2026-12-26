@@ -82,8 +82,8 @@ Instructions provided, all `sealed` in `CasaEngine.Framework.Scripting.Coroutine
 
 | Type | Behaviour |
 |---|---|
-| `WaitForSeconds(float duration)` | subtracts `DeltaTime`; done when the rest is ≤ 1e-6; exposes `Duration`, `RemainingTime` |
-| `WaitForSecondsRealtime(float duration)` | same with `UnscaledDeltaTime` |
+| `WaitForSeconds(float duration)` | subtracts `DeltaTime` from a rest kept in `double` (ADR-0392); done when the rest is ≤ 1e-6; exposes `Duration`, `RemainingTime` (rounded to `float`) |
+| `WaitForSecondsRealtime(float duration)` | same with `UnscaledDeltaTime`, the rest kept in `float` |
 | `WaitForFrames(int frameCount)` | counts down at each `Update`; done when the rest is ≤ 0; exposes `FrameCount`, `RemainingFrames` |
 | `WaitUntil(Func<bool>)` | done when the predicate returns true; a null predicate throws `ArgumentNullException` |
 | `WaitWhile(Func<bool>)` | done when the predicate returns false |

@@ -15,6 +15,9 @@ namespace CasaEngine.Tests.Particles;
 /// runtime. Each reference is a 64-bit FNV-1a hash of the raw bits of every particle field, of the alive count and of the
 /// random state after every step, plus the final random state and alive count in clear. The hash holds the exact bits of
 /// <see cref="MathF"/> results, so it is tied to the platform and runtime the reference was captured on (x64, .NET 9).
+/// The captured runtime left a particle at its start values until its first update; it is now born with its curves
+/// (ADR-0460). A particle of age 0 is therefore hashed with its start values, which keeps the reference as captured and shows
+/// that nothing else moved; <see cref="ParticleBirthCurvesTests"/> covers the values at birth.
 /// </summary>
 public class ParticlePlaybackIdentityTests
 {
@@ -143,18 +146,20 @@ public class ParticlePlaybackIdentityTests
         Mix(ref hash, particle.Position);
         Mix(ref hash, particle.Velocity);
         Mix(ref hash, particle.InitialVelocity);
-        Mix(ref hash, particle.Size.X);
-        Mix(ref hash, particle.Size.Y);
+        bool newborn = particle.Age == 0.0f;
+        Vector2 size = newborn ? particle.StartSize : particle.Size;
+        Mix(ref hash, size.X);
+        Mix(ref hash, size.Y);
         Mix(ref hash, particle.StartSize.X);
         Mix(ref hash, particle.StartSize.Y);
         Mix(ref hash, particle.Rotation);
-        Mix(ref hash, particle.Alpha);
+        Mix(ref hash, newborn ? particle.StartColor.A / 255.0f : particle.Alpha);
         Mix(ref hash, particle.Age);
         Mix(ref hash, particle.Lifetime);
         Mix(ref hash, particle.AgeSteps);
         Mix(ref hash, particle.LifeSteps);
         Mix(ref hash, particle.FlipbookFrame);
-        Mix(ref hash, particle.Color.PackedValue);
+        Mix(ref hash, (newborn ? particle.StartColor : particle.Color).PackedValue);
         Mix(ref hash, particle.FlipX ? 1 : 0);
         Mix(ref hash, particle.FlipY ? 1 : 0);
     }

@@ -7,20 +7,18 @@ using CasaEngine.EditorServices.History;
 using CasaEngine.EditorServices.PlayMode;
 using CasaEngine.Core.Math;
 using CasaEngine.Engine.Environment;
-using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Application;
-using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Configuration.Project;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
+using CasaEngine.Tests.Application;
+using CasaEngine.Tests.Audio;
 using CasaEngine.Tests.Serialization;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
-using System.Reflection;
-using System.Runtime.CompilerServices;
 using Xunit;
 
 namespace CasaEngine.Tests.EditorServices;
@@ -101,7 +99,7 @@ public class EditorWorldWriterTests
             Assert.Equal(assetId, (Guid?)ReadWorld(EngineEnvironment.ProjectPath)["entity_references"]![0]!["asset_id"]);
             Assert.Equal(Vector3.Zero, child.RootComponent.LocalPosition);
 
-            var controller = new EditorPlaySessionController(() => game);
+            var controller = NewPlayController(game);
             var playMode = new EditorPlayModeService(controller);
             Assert.True(GameEditor.TryPersistWorld(playMode.TryStartPlay, refusals.Add));
             controller.PlayWorld.LoadContent(game);
@@ -151,7 +149,7 @@ public class EditorWorldWriterTests
                 EditorWorldWriter.SaveWorld(world);
                 return true;
             }, refusals.Add));
-            var controller = new EditorPlaySessionController(() => game);
+            var controller = NewPlayController(game);
             var playMode = new EditorPlayModeService(controller);
             Assert.False(GameEditor.TryPersistWorld(playMode.TryStartPlay, refusals.Add));
             Assert.False(GameEditor.TryPersistWorld(() =>
@@ -248,23 +246,19 @@ public class EditorWorldWriterTests
             };
             var manager = new AssetContentManager { RuntimeContext = context };
             manager.RegisterAssetLoader(typeof(Entity), new AssetLoader<Entity>());
-            var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
-            var gameManager = new GameManager(null);
-            SetGameField(nameof(CasaEngineGame.GameManager), gameManager);
-            SetGameField(nameof(CasaEngineGame.RuntimeContext), context);
-            SetGameField(nameof(CasaEngineGame.AssetContentManager), manager);
-            var physics = (PhysicsSystemComponent)RuntimeHelpers.GetUninitializedObject(typeof(PhysicsSystemComponent));
-            typeof(PhysicsSystemComponent).GetField("_physicsWorldContexts", BindingFlags.Instance | BindingFlags.NonPublic)!
-                .SetValue(physics, new Dictionary<World, PhysicsWorld>());
-            SetGameField(nameof(CasaEngineGame.PhysicsSystemComponent), physics);
-            game.ExecutionPolicy = GameplayExecutionPolicies.EditorPreview;
+            var rig = new HeadlessGameRig(GameplayExecutionPolicies.EditorPreview);
+            rig.Set(typeof(CasaEngineGame), "<RuntimeContext>k__BackingField", context);
+            rig.Set(typeof(CasaEngineGame), "<AssetContentManager>k__BackingField", manager);
+            rig.AddServices(new FakeAudioBackend());
+            var game = rig.Game;
+            var gameManager = rig.Manager;
             var catalogPath = Path.Combine(projectPath, "AssetInfos.json");
             File.WriteAllText(catalogPath, "{}");
             AssetCatalog.Load(catalogPath);
             try
             {
                 world.LoadContent(game);
-                gameManager.SetWorldToLoad(world);
+                gameManager.RestoreWorld(world);
                 test(world, game, source, info.Id);
             }
             finally
@@ -272,11 +266,11 @@ public class EditorWorldWriterTests
                 gameManager.CurrentWorld?.Clear();
                 AssetCatalog.ClearInternal();
             }
-
-            void SetGameField(string name, object value) => typeof(CasaEngineGame)
-                .GetField($"<{name}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(game, value);
         });
     }
+
+    private static EditorPlaySessionController NewPlayController(CasaEngineGame game)
+        => new(() => game, mode => new EditorGameHost(game, null, mode, null, () => true, () => Rectangle.Empty, _ => { }));
 
     private const string WorldFile = "Offline.world";
 

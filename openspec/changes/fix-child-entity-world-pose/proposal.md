@@ -21,7 +21,8 @@ Décisions de l'auteur du 2026-12-23 :
 
 - **La pose monde suit les matrices.** Le test qui fige le double parent change. Un nouvel ADR remplace ce que l'ADR-0064 en dit.
 - **Un corps dynamique d'une entité enfant est piloté en coordonnées monde.**
-- **La position d'un enfant tient compte de l'échelle du parent.** Les collisions qui lisent `Position` (`StaticSpriteComponent`, `SolidRegistry`, `GroundRegionSystem`, contrôleur de personnage) suivent donc l'objet dessiné. Le son et les autres corps physiques gardent leur matrice actuelle, sans l'échelle ; l'écart qui demeure pour eux sous un parent mis à l'échelle est accepté.
+- **La position d'un enfant tient compte de l'échelle du parent.** Les collisions qui lisent `Position` (`StaticSpriteComponent`, `SolidRegistry`, `GroundRegionSystem`, contrôleur de personnage) suivent donc l'objet dessiné.
+- **Tous les corps physiques des enfants sont placés là où l'enfant est dessiné** (réponse de l'auteur du 2026-12-24), dont ceux d'un `CollisionComponent` et d'un `AnimatedSpriteComponent`. La taille de chaque corps reste celle réglée sur lui, et le son garde sa place actuelle.
 - **Le corps dynamique décalé de sa racine est corrigé aussi pour une entité sans parent.**
 - **Aucun mode ni option de compatibilité.** Si un jeu compense à la main la mauvaise position des enfants, « ce n'est pas voulu ». Une compensation trouvée dans un jeu est une erreur à corriger dans ce jeu, dans son propre dépôt, et seulement avec l'accord de l'auteur. Rien n'établit qu'aucun jeu ne compense : une tâche en lecture seule le vérifie avant la fusion.
 
@@ -29,14 +30,18 @@ Concrètement :
 
 - La racine de l'entité parente ne s'applique qu'à un composant sans `Parent`, partout où la composition est écrite.
 - `Orientation` compose, en lecture comme en écriture ; `Forward` et `Up` suivent.
-- `Position` est la translation de la matrice monde avec échelle, là où l'objet est dessiné. `Scale` reste un produit, inexact sous un parent tourné à échelle non uniforme, et documenté comme tel.
+- `Position` est la translation de la matrice monde avec échelle, là où l'objet est dessiné. `Scale` est la taille dessinée : échelle locale fois étirement réel des axes de l'enfant par ses parents, avec le signe d'un miroir (décision de l'auteur du 2026-12-24, qui remplace le produit des échelles). Sous un parent tourné à échelle non uniforme les axes sont cisaillés : `Scale` rend leurs longueurs.
 - Le corps dynamique donne au composant parent la pose locale qui place le corps là où la simulation le met.
 
-**BREAKING** : `Position`, `Orientation`, `Forward`, `Up`, `Scale` et les matrices monde rendent d'autres valeurs pour un composant d'une entité enfant, et `Position` et `Orientation` pour un composant sous un composant tourné ou mis à l'échelle. Aucune signature ne change.
+**BREAKING** : `Position`, `Orientation`, `Forward`, `Up`, `Scale` et les matrices monde rendent d'autres valeurs pour un composant d'une entité enfant, et `Position`, `Orientation` et `Scale` pour un composant sous un composant tourné ou mis à l'échelle. Aucune signature ne change.
 
 ### Ce qui ne change pas
 
-La pose monde d'un composant sans aucun parent, donc la racine d'une entité de premier niveau. Seule exception voulue : la racine déplacée par un corps dynamique qui a un décalage local. C'est le cas de presque tous les lecteurs dans les démos et les exemples. Les deux cas d'entité enfant du dépôt sont l'épée de RPGDemo (`MeleeWeapon.cs:17`, composant racine) et `SoldierHierarchy.entity` (transforms identité).
+La pose monde d'un composant sans aucun parent, donc la racine d'une entité de premier niveau. C'est le cas de presque tous les lecteurs dans les démos et les exemples. Deux exceptions voulues :
+
+- la racine déplacée par un corps dynamique qui a un décalage local ;
+- les volumes de collision d'un sprite statique racine tourné, qui changent de place et d'orientation pour suivre le dessin (décision de l'auteur du 2026-12-24).
+ Les deux cas d'entité enfant du dépôt sont l'épée de RPGDemo (`MeleeWeapon.cs:17`, composant racine) et `SoldierHierarchy.entity` (transforms identité).
 
 ### Hors périmètre
 
@@ -58,7 +63,7 @@ Aucune.
 
 ## Impact
 
-- **Runtime** : `SceneComponent.cs`, `RenderProjectionComponent.cs`, `ScreenTexelGrid.cs`, `PhysicsBaseComponent.cs` ; commentaires d'`AudioScenePose.cs` et de `World.ApplyEntityShift`.
+- **Runtime** : `SceneComponent.cs`, `RenderProjectionComponent.cs`, `ScreenTexelGrid.cs`, `PhysicsBaseComponent.cs`, `AnimatedSpriteComponent.cs`, `RenderFrameFactory.cs`, `World.cs` ; commentaires d'`AudioScenePose.cs` et de `World.ApplyEntityShift`.
 - **Lecteurs** : de nombreux emplacements lisent une valeur qui change. La liste complète est dans `design.md`, avec ce que chacun risque.
 - **Formats** : aucun changement. Le même fichier peut s'afficher ailleurs s'il porte une entité enfant.
 - **Ordre** (décision de l'auteur du 2026-12-23) : en dernier, après `fix-editor-data-loss` et `fix-shadow-casters-and-content`. Ce dernier ajoute un parcours des casters d'ombre dans `SceneComponent` et `Entity` : le relevé des lecteurs est rejoué en 1.1.

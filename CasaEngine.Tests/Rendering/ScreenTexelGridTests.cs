@@ -1,4 +1,5 @@
 using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
 using Xunit;
@@ -144,6 +145,32 @@ public sealed class ScreenTexelGridTests
         {
             Assert.True(singleViewGrids.Count > 1, $"grids with the single-precision view: {string.Join(", ", singleViewGrids)}");
         }
+    }
+
+    // A layer under the root of a child entity gets the root of the parent entity once, like the matrix that draws it.
+    [Fact]
+    public void ALayerInAChildEntity_GetsTheGridOfTheMatrixThatAppliesTheParentEntityOnce()
+    {
+        var parentRoot = new TransformComponent { LocalPosition = new Vector3(3f, 0f, 0f) };
+        var childRoot = new TransformComponent();
+        var layer = new TransformComponent { LocalPosition = new Vector3(0f, 0f, -10f), LocalScale = new Vector3(0.05f, 0.05f, 1f) };
+        var parent = new Entity { RootComponent = parentRoot };
+        var child = new Entity { RootComponent = childRoot };
+        parent.AddChild(child);
+        childRoot.AddChildComponent(layer);
+        var view = Matrix.CreateLookAt(Vector3.Zero, -Vector3.UnitZ, Vector3.Up);
+        var projection = Matrix.CreatePerspectiveFieldOfView(FieldOfView, 4f / 3f, 0.1f, 1000f);
+        var viewProjection = view * projection;
+        var quad = Matrix.CreateScale(SourceWidth, SourceHeight, 1f);
+        var once = quad * layer.LocalTransform.LocalMatrixWithScale * Matrix.CreateTranslation(3f, 0f, 0f);
+
+        Assert.True(ScreenTexelGrid.TryCompute(layer, in quad, null, in view, in projection, 1440, 1080, SourceWidth,
+            SourceHeight, out var origin, out var size));
+        Assert.True(ScreenTexelGrid.TryCompute(in once, in viewProjection, 1440, 1080, SourceWidth, SourceHeight,
+            out var expectedOrigin, out var expectedSize));
+
+        Assert.Equal(expectedOrigin, origin);
+        Assert.Equal(expectedSize, size);
     }
 
     private static Matrix ViewProjection(int width, int height)

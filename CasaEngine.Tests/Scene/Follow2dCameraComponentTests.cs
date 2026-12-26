@@ -72,6 +72,17 @@ public sealed class Follow2dCameraComponentTests
         Assert.Equal(0f, seen.Y, 3);
     }
 
+    [Fact]
+    public void ATargetUnderAScaledParent_IsFollowedWhereItIsDrawn()
+    {
+        var rig = new Rig();
+        var parent = new Entity { RootComponent = new TransformComponent { LocalScale = new Vector3(3f) } };
+        parent.AddChild(rig.Target);
+
+        // Drawn at (240, 0), so the camera stops 50 short of it, the half width of the dead zone.
+        Assert.Equal(new Vector3(190f, 0f, CameraZ), rig.MoveTargetAndUpdate(80f, 0f));
+    }
+
     [Theory]
     [InlineData(0f, 0f)]
     [InlineData(50f, 30f)]

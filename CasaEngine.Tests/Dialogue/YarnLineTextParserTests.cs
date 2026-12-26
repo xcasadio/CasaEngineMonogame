@@ -1,9 +1,12 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Dialogue.Runtime;
 using CasaEngine.Framework.Dialogue.Yarn;
+using CasaEngine.Tests.ContentBrowser;
 using Xunit;
 
 namespace CasaEngine.Tests.Dialogue;
 
+[Collection(ProjectEnvironmentCollection.Name)]
 public sealed class YarnLineTextParserTests
 {
     [Fact]
@@ -44,6 +47,17 @@ public sealed class YarnLineTextParserTests
 
         Assert.Equal("Hello [b foo=] world.", line.Text);
         Assert.Empty(line.Attributes);
+    }
+
+    [Fact]
+    public void Parse_InvalidMarkup_WritesAWarningWithTheLineText()
+    {
+        var log = new WarningRecorder();
+        Logs.AddLogger(log);
+
+        YarnLineTextParser.Parse("Warned [b foo=] line.");
+
+        Assert.Contains(log.Warnings, warning => warning.Contains("Warned [b foo=] line."));
     }
 
     [Fact]

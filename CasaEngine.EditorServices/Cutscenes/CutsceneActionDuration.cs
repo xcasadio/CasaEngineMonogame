@@ -4,27 +4,24 @@ using CasaEngine.Framework.Cutscenes;
 
 namespace CasaEngine.EditorServices.Cutscenes;
 
-/// <summary>The unit a declared duration is written in.</summary>
+/// <summary>The unit a declared duration is written in: seconds only since ADR-0392.</summary>
 public enum CutsceneDurationUnit
 {
     /// <summary>A number of seconds, written as a <see cref="float"/>.</summary>
     Seconds,
-
-    /// <summary>A number of frames of 1/60 s, written as a whole number.</summary>
-    Frames,
 }
 
 /// <summary>
 /// The declared duration of a cutscene action (ADR-0280): which property of which action type holds it and in which unit,
-/// and the undoable command that resizes it from the timeline. Only the thirteen types that declare a duration have one:
-/// Wait, WaitFrames, FadeScreen, FadeScreenFrames, FadeMusic, TintSprite, PlayMusic, StopMusic and, in seconds, the entity
-/// gestures FaceEntity, MoveRelative, MoveBy and RestoreTransform (ADR-0303), FadeEntity (ADR-0346) and FollowPath (ADR-0401),
-/// whose optional <c>seconds</c> cannot be less than the time of its last point. PlayClip has none: its bar is the length of
+/// and the undoable command that resizes it from the timeline. Every declared duration is in seconds (ADR-0392). Only the fifteen
+/// types that declare a duration have one: Wait, FadeScreen, FadeMusic, TintSprite, PlayMusic, StopMusic, StopSound (ADR-0419), the entity gestures
+/// FaceEntity, MoveRelative, MoveBy and RestoreTransform (ADR-0303), FadeEntity (ADR-0346), TintGroup (ADR-0436), CameraShake (ADR-0417) and
+/// FollowPath (ADR-0401), whose optional <c>seconds</c> cannot be less than the time of its last point. PlayClip has none: its bar is the length of
 /// the clip, or the measured duration of the play; resizing the bar of a PlayClip that does not loop changes its speed (ADR-0314).
 /// </summary>
 public static class CutsceneActionDuration
 {
-    /// <summary>The timeline aligns a duration on this many frames per second.</summary>
+    /// <summary>The timeline snaps a duration to this many frames per second, a rate of snapping and display only.</summary>
     public const double FramesPerSecond = CutsceneTimelineProjection.FramesPerSecond;
 
     /// <summary>
@@ -45,6 +42,8 @@ public static class CutsceneActionDuration
             case CutsceneActionTypes.RestoreTransform:
             case CutsceneActionTypes.FadeEntity:
             case CutsceneActionTypes.FollowPath:
+            case CutsceneActionTypes.TintGroup:
+            case CutsceneActionTypes.CameraShake:
                 key = "seconds";
                 unit = CutsceneDurationUnit.Seconds;
                 break;
@@ -66,14 +65,9 @@ public static class CutsceneActionDuration
                 break;
 
             case CutsceneActionTypes.StopMusic:
+            case CutsceneActionTypes.StopSound:
                 key = "fade_out_seconds";
                 unit = CutsceneDurationUnit.Seconds;
-                break;
-
-            case CutsceneActionTypes.WaitFrames:
-            case CutsceneActionTypes.FadeScreenFrames:
-                key = "frames";
-                unit = CutsceneDurationUnit.Frames;
                 break;
 
             default:
@@ -97,8 +91,8 @@ public static class CutsceneActionDuration
     public static bool HasDeclaredDuration(CutsceneActionData action) => TryGetProperty(action, out _, out _);
 
     /// <summary>
-    /// The number of frames a requested duration is aligned on: the nearest whole number of 1/60 s, at least one. The
-    /// request must be a finite number.
+    /// The number of snapping steps of 1/60 s a requested duration is aligned on: the nearest whole number, at least one. The
+    /// request must be a finite number. The duration itself is written in seconds (<see cref="AlignSeconds"/>).
     /// </summary>
     public static int AlignToFrames(double seconds)
     {
@@ -117,7 +111,7 @@ public static class CutsceneActionDuration
     /// <summary>
     /// The reason an action cannot be resized to a duration, or null when it can. Refused: an action that is not in the
     /// cutscene, an action without a declared duration, a duration that is not a finite number, and a duration that is
-    /// already the one of the action once aligned. A negative or null request is not refused: it is aligned to one frame.
+    /// already the one of the action once aligned. A negative or null request is not refused: it is aligned to one step of 1/60 s.
     /// </summary>
     public static string? GetResizeRefusal(CutsceneEditSession session, CutsceneActionData action, double seconds)
     {
@@ -130,7 +124,7 @@ public static class CutsceneActionDuration
             return "The action is not in the cutscene.";
         }
 
-        if (!TryGetProperty(action, out var property, out var unit))
+        if (!TryGetProperty(action, out var property, out _))
         {
             return "This action has no declared duration: only a Wait, a fade, a tint or a timed entity gesture can be resized.";
         }
@@ -150,13 +144,12 @@ public static class CutsceneActionDuration
             return $"A FollowPath lasts at least the time of its last point ({lastTime.ToString("0.###", CultureInfo.InvariantCulture)} s): move the points in the file to shorten the path.";
         }
 
-        return AlignedValue(seconds, unit).Equals(property.GetValue(action)) ? "The action already has this duration." : null;
+        return AlignedValue(seconds).Equals(property.GetValue(action)) ? "The action already has this duration." : null;
     }
 
     /// <summary>
-    /// Creates the command that resizes an action, as one history entry: it writes the declared duration, aligned on 1/60 s
-    /// and at least one frame, in seconds or in frames according to the type. Returns null, with the reason, when the
-    /// resize is refused (<see cref="GetResizeRefusal"/>).
+    /// Creates the command that resizes an action, as one history entry: it writes the declared duration in seconds, aligned
+    /// on 1/60 s and at least 1/60 s. Returns null, with the reason, when the resize is refused (<see cref="GetResizeRefusal"/>).
     /// </summary>
     public static IEditorCommand? TryCreateResize(CutsceneEditSession session, CutsceneActionData action, double seconds, out string error)
     {
@@ -166,9 +159,9 @@ public static class CutsceneActionDuration
             return null;
         }
 
-        TryGetProperty(action, out var property, out var unit);
+        TryGetProperty(action, out var property, out _);
         string description = $"Resize {action.Type} to {AlignSeconds(seconds).ToString("0.###", CultureInfo.InvariantCulture)} s";
-        return new EditorCompositeCommand(description, new SetCutsceneActionPropertyCommand(session, action, property, AlignedValue(seconds, unit)));
+        return new EditorCompositeCommand(description, new SetCutsceneActionPropertyCommand(session, action, property, AlignedValue(seconds)));
     }
 
     /// <summary>
@@ -249,7 +242,6 @@ public static class CutsceneActionDuration
     private static float ClipSpeed(double playableSeconds, double seconds)
         => (float)(playableSeconds / AlignSeconds(seconds));
 
-    // The boxed value the property takes: a float of seconds, or an int of frames.
-    private static object AlignedValue(double seconds, CutsceneDurationUnit unit)
-        => unit == CutsceneDurationUnit.Frames ? (object)AlignToFrames(seconds) : (float)AlignSeconds(seconds);
+    // The boxed value the property takes: a float of seconds.
+    private static object AlignedValue(double seconds) => (float)AlignSeconds(seconds);
 }

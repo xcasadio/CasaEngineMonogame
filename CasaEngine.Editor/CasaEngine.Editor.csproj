@@ -20,6 +20,7 @@
   <ItemGroup>
     <ProjectReference Include="..\CasaEngine\CasaEngine.csproj" />
     <ProjectReference Include="..\CasaEngine.EditorServices\CasaEngine.EditorServices.csproj" />
+    <ProjectReference Include="..\CasaEngine.Editor.Extensibility\CasaEngine.Editor.Extensibility.csproj" />
     <ProjectReference Include="..\CasaEngine.Shaders\CasaEngine.Shaders.csproj" />
     <ProjectReference Include="..\GizmoTool\GizmoTools.csproj" />
     <ProjectReference Include="..\MGUI\MGUI.Core\MGUI.Core.csproj" />
@@ -28,6 +29,7 @@
     <ProjectReference Include="..\NvgSharp\src\XNA\NvgSharp.MonoGame.csproj" />
     <ProjectReference Include="..\NvgSharp\src\NvgSharp.Text\NvgSharp.Text.MonoGame.csproj" />
     <ProjectReference Include="..\Tools\CasaEngine.Editor.Remote.Protocol\CasaEngine.Editor.Remote.Protocol.csproj" />
+    <ProjectReference Include="..\CasaEngine.Remote\CasaEngine.Remote.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Update="Content\UI\**\*.xaml">
@@ -37,5 +39,9 @@
   <Target Name="RestoreDotnetTools" BeforeTargets="CollectPackageReferences">
     <Message Text="Restoring dotnet tools (this might take a while depending on your internet speed and should only happen upon building your project for the first time, or after upgrading MonoGame, or clearing your nuget cache)" Importance="High" />
     <Exec Command="dotnet tool restore" />
+  </Target>
+  <!-- The pause of the editor goes through the debug tools (ADR-0485, ADR-0486). -->
+  <Target Name="RefuseBuildWithoutDebugTools" BeforeTargets="BeforeResolveReferences" Condition="'$(CasaEngineDebugTools)' != 'true'">
+    <Error Text="The editor needs the debug tools: build it without -p:CasaEngineDebugTools=false." />
   </Target>
 </Project>

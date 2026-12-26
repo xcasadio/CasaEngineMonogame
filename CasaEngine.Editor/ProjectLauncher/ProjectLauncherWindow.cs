@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 using CasaEngine.Editor.Controls;
+using CasaEngine.Editor.Runtime;
 using CasaEngine.EditorServices;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
@@ -21,12 +22,11 @@ namespace CasaEngine.Editor.ProjectLauncher;
 /// </summary>
 public class ProjectLauncherWindow
 {
-    private const string RecentProjectsFile = "mostRecentProjects.json";
-
     private readonly MGWindow _parentWindow;
     private readonly Action<string> _requestOpenProject;
     private readonly Action<string, string> _requestCreateProject;
     private readonly EditorMessageBoxes _messageBoxes;
+    private readonly RecentProjectsStore _recentStore;
     private MGWindow _launcherWindow;
     private MGListBox<string> _recentList;
     private List<string> _recentProjects;
@@ -35,26 +35,31 @@ public class ProjectLauncherWindow
         MGWindow parentWindow,
         Action<string> requestOpenProject,
         Action<string, string> requestCreateProject)
-        : this(parentWindow, requestOpenProject, requestCreateProject, null)
+        : this(parentWindow, requestOpenProject, requestCreateProject, null, null)
     {
     }
 
     /// <param name="messageBoxes">The editor's shared message box queue (ADR-0041); null gives this launcher a queue of its own.</param>
+    /// <param name="userFolder">Where the recent projects are kept; null is the folder of the user preferences.</param>
     internal ProjectLauncherWindow(
         MGWindow parentWindow,
         Action<string> requestOpenProject,
         Action<string, string> requestCreateProject,
-        EditorMessageBoxes messageBoxes)
+        EditorMessageBoxes messageBoxes,
+        string userFolder)
     {
         _parentWindow = parentWindow;
         _requestOpenProject = requestOpenProject;
         _requestCreateProject = requestCreateProject;
         _messageBoxes = messageBoxes ?? new EditorMessageBoxes(parentWindow.Desktop);
+        _recentStore = new RecentProjectsStore(Path.Combine(
+            userFolder ?? Path.GetDirectoryName(EditorPreferencesStore.DefaultFilePath),
+            RecentProjectsStore.FileName));
     }
 
     public void Show()
     {
-        _recentProjects = LoadRecentProjects();
+        _recentProjects = _recentStore.Load();
 
         var desktop = _parentWindow.Desktop;
         var screenBounds = desktop.ValidScreenBounds;
@@ -158,12 +163,12 @@ public class ProjectLauncherWindow
 
             _recentProjects.Remove(fileName);
             _recentList.SetItemsSource(_recentProjects.ToList());
-            SaveRecentProjects();
+            _recentStore.Save(_recentProjects);
             return;
         }
 
         AddToRecent(fileName);
-        SaveRecentProjects();
+        _recentStore.Save(_recentProjects);
 
         _launcherWindow.TryCloseWindow();
         _requestOpenProject(fileName);
@@ -245,7 +250,7 @@ public class ProjectLauncherWindow
 
             var projectFile = Path.Combine(path, name + Constants.FileNameExtensions.Project);
             AddToRecent(projectFile);
-            SaveRecentProjects();
+            _recentStore.Save(_recentProjects);
             _launcherWindow.TryCloseWindow();
             _requestCreateProject(name, path);
         });
@@ -255,36 +260,6 @@ public class ProjectLauncherWindow
 
         formStack.TryAddChild(createRow);
         outerStack.TryAddChild(formStack);
-    }
-
-    private List<string> LoadRecentProjects()
-    {
-        if (!File.Exists(RecentProjectsFile))
-        {
-            return new List<string>();
-        }
-
-        try
-        {
-            var json = File.ReadAllText(RecentProjectsFile);
-            return JsonConvert.DeserializeObject<List<string>>(json) ?? new List<string>();
-        }
-        catch
-        {
-            return new List<string>();
-        }
-    }
-
-    private void SaveRecentProjects()
-    {
-        try
-        {
-            var json = JsonConvert.SerializeObject(_recentProjects.Distinct().ToList(), Formatting.Indented);
-            File.WriteAllText(RecentProjectsFile, json);
-        }
-        catch
-        {
-        }
     }
 
     private void AddToRecent(string fileName)

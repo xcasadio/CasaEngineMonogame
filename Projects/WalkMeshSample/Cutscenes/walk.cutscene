@@ -2,8 +2,8 @@
   "id": "7a1f0028-5c3e-4b6d-9a20-0000000f7f00",
   "name": "walk-cutscene",
   "type": "CutsceneAsset",
-  "version": 1,
-  "schema_version": 1,
+  "version": 2,
+  "schema_version": 2,
   "root_action": {
     "type": "FollowPath",
     "entity": "player",

@@ -1,3 +1,4 @@
+using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Rendering.ScreenEffects;
 
 namespace CasaEngine.Framework.Cutscenes;
@@ -9,6 +10,11 @@ public static class CutsceneValidator
         ArgumentNullException.ThrowIfNull(asset);
 
         var result = new CutsceneValidationResult();
+        if (asset.FramesPerSecondError != null)
+        {
+            result.AddError(Serialization.CutsceneAssetUpgrader.FramesPerSecondKey, asset.FramesPerSecondError);
+        }
+
         ValidateRoles(asset, result);
         if (asset.RootAction == null)
         {
@@ -17,6 +23,21 @@ public static class CutsceneValidator
         }
 
         ValidateAction(asset.RootAction, "root_action", asset.Roles, result);
+
+        var soundNames = new HashSet<string>(StringComparer.Ordinal);
+        CollectSoundNames(asset.RootAction, soundNames);
+        ValidateSoundNames(asset.RootAction, "root_action", soundNames, null, result);
+
+        // A frame action of a version 1 file that its upgrade could not convert reads as an unknown type (ADR-0392, D6):
+        // its own error gives the cause and the conversion the upgrade would have made.
+        if (asset.UpgradeReport != null)
+        {
+            foreach (var issue in asset.UpgradeReport.NotConverted)
+            {
+                result.AddError(issue.Path, issue.Message);
+            }
+        }
+
         return result;
     }
 
@@ -33,6 +54,8 @@ public static class CutsceneValidator
         switch (action)
         {
             case WaitCutsceneActionData waitAction:
+                ReportFormatError("seconds", waitAction.FormatErrors, path, "Wait", result);
+
                 if (waitAction.Seconds < 0f)
                 {
                     result.AddError(path, "Wait.seconds must be greater than or equal to zero.");
@@ -41,6 +64,11 @@ public static class CutsceneValidator
                 break;
 
             case MoveToCutsceneActionData moveToAction:
+                ReportFormatError("entity", moveToAction.FormatErrors, path, "MoveTo", result);
+                ReportFormatError("destination", moveToAction.FormatErrors, path, "MoveTo", result);
+                ReportFormatError("stopping_distance", moveToAction.FormatErrors, path, "MoveTo", result);
+                ReportFormatError("timeout_seconds", moveToAction.FormatErrors, path, "MoveTo", result);
+
                 if (string.IsNullOrWhiteSpace(moveToAction.EntityName))
                 {
                     result.AddError(path, "MoveTo.entity is required.");
@@ -59,6 +87,11 @@ public static class CutsceneValidator
                 break;
 
             case NavigateToCutsceneActionData navigateToAction:
+                ReportFormatError("entity", navigateToAction.FormatErrors, path, "NavigateTo", result);
+                ReportFormatError("destination", navigateToAction.FormatErrors, path, "NavigateTo", result);
+                ReportFormatError("stopping_distance", navigateToAction.FormatErrors, path, "NavigateTo", result);
+                ReportFormatError("timeout_seconds", navigateToAction.FormatErrors, path, "NavigateTo", result);
+
                 if (string.IsNullOrWhiteSpace(navigateToAction.EntityName))
                 {
                     result.AddError(path, "NavigateTo.entity is required.");
@@ -77,6 +110,8 @@ public static class CutsceneValidator
                 break;
 
             case PlayEffectCutsceneActionData playEffectAction:
+                ReportFormatError("effect", playEffectAction.FormatErrors, path, "PlayEffect", result);
+
                 if (playEffectAction.EffectAssetId == Guid.Empty)
                 {
                     result.AddError(path, "PlayEffect.effect is required.");
@@ -99,6 +134,10 @@ public static class CutsceneValidator
                 break;
 
             case PlaySoundCutsceneActionData playSoundAction:
+                ReportFormatError("sound_asset_id", playSoundAction.FormatErrors, path, "PlaySound", result);
+                ReportFormatError("volume", playSoundAction.FormatErrors, path, "PlaySound", result);
+                ReportFormatError("bus_name", playSoundAction.FormatErrors, path, "PlaySound", result);
+
                 if (playSoundAction.SoundAssetId == Guid.Empty)
                 {
                     result.AddError(path, "PlaySound.sound_asset_id is required.");
@@ -128,9 +167,28 @@ public static class CutsceneValidator
                     }
                 }
 
+                // ADR-0419: a named sound ends with its play, so it cannot outlive its world.
+                ReportFormatError("name", playSoundAction.FormatErrors, path, "PlaySound", result);
+                if (!string.IsNullOrEmpty(playSoundAction.Name))
+                {
+                    if (string.IsNullOrWhiteSpace(playSoundAction.Name))
+                    {
+                        result.AddError(path, "PlaySound.name must not be blank.");
+                    }
+
+                    if (playSoundAction.Lifetime == CutsceneAudioLifetime.Game)
+                    {
+                        result.AddError(path, $"PlaySound.name '{playSoundAction.Name}' makes the sound end with its play, so its lifetime cannot be {nameof(CutsceneAudioLifetime.Game)}.");
+                    }
+                }
+
                 break;
 
             case PlayMusicCutsceneActionData playMusicAction:
+                ReportFormatError("sound_asset_id", playMusicAction.FormatErrors, path, "PlayMusic", result);
+                ReportFormatError("fade_in_seconds", playMusicAction.FormatErrors, path, "PlayMusic", result);
+                ReportFormatError("crossfade", playMusicAction.FormatErrors, path, "PlayMusic", result);
+
                 if (playMusicAction.SoundAssetId == Guid.Empty)
                 {
                     result.AddError(path, "PlayMusic.sound_asset_id is required.");
@@ -146,6 +204,8 @@ public static class CutsceneValidator
                 break;
 
             case StopMusicCutsceneActionData stopMusicAction:
+                ReportFormatError("fade_out_seconds", stopMusicAction.FormatErrors, path, "StopMusic", result);
+
                 if (stopMusicAction.FadeOutSeconds < 0f)
                 {
                     result.AddError(path, "StopMusic.fade_out_seconds must be greater than or equal to zero.");
@@ -153,7 +213,26 @@ public static class CutsceneValidator
 
                 break;
 
+            case StopSoundCutsceneActionData stopSoundAction:
+                if (string.IsNullOrWhiteSpace(stopSoundAction.Name))
+                {
+                    ReportMissing("name", stopSoundAction.FormatErrors, path, "StopSound", result);
+                }
+
+                ReportFormatError("fade_out_seconds", stopSoundAction.FormatErrors, path, "StopSound", result);
+
+                // An endless fade would never give the voice back.
+                if (!float.IsFinite(stopSoundAction.FadeOutSeconds) || stopSoundAction.FadeOutSeconds < 0f)
+                {
+                    result.AddError(path, "StopSound.fade_out_seconds must be a finite number greater than or equal to zero.");
+                }
+
+                break;
+
             case FadeMusicCutsceneActionData fadeMusicAction:
+                ReportFormatError("target_volume", fadeMusicAction.FormatErrors, path, "FadeMusic", result);
+                ReportFormatError("duration_seconds", fadeMusicAction.FormatErrors, path, "FadeMusic", result);
+
                 if (fadeMusicAction.TargetVolume is < 0f or > 1f)
                 {
                     result.AddError(path, "FadeMusic.target_volume must be between zero and one.");
@@ -167,6 +246,12 @@ public static class CutsceneValidator
                 break;
 
             case FadeScreenCutsceneActionData fadeScreenAction:
+                ReportFormatError("r", fadeScreenAction.FormatErrors, path, "FadeScreen", result);
+                ReportFormatError("g", fadeScreenAction.FormatErrors, path, "FadeScreen", result);
+                ReportFormatError("b", fadeScreenAction.FormatErrors, path, "FadeScreen", result);
+                ReportFormatError("duration_seconds", fadeScreenAction.FormatErrors, path, "FadeScreen", result);
+                ReportFormatError("blend_mode", fadeScreenAction.FormatErrors, path, "FadeScreen", result);
+
                 if (fadeScreenAction.DurationSeconds < 0f)
                 {
                     result.AddError(path, "FadeScreen.duration_seconds must be greater than or equal to zero.");
@@ -177,26 +262,6 @@ public static class CutsceneValidator
                     ValidateExplicitFadeScreen(fadeScreenAction, path, result);
                 }
 
-                break;
-
-#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
-            case WaitFramesCutsceneActionData waitFramesAction:
-                ValidateFrames(waitFramesAction.Frames, waitFramesAction.FormatErrors, path, "WaitFrames", result);
-                result.AddWarning(path, DeprecatedFramesMessage("WaitFrames", waitFramesAction.Frames, "Wait with seconds"));
-                break;
-
-            case FadeScreenFramesCutsceneActionData fadeFramesAction:
-#pragma warning restore CS0618
-                ValidateRequired(fadeFramesAction.From, "from", fadeFramesAction.FormatErrors, path, "FadeScreenFrames", result);
-                ValidateRequired(fadeFramesAction.To, "to", fadeFramesAction.FormatErrors, path, "FadeScreenFrames", result);
-                ValidateFrames(fadeFramesAction.Frames, fadeFramesAction.FormatErrors, path, "FadeScreenFrames", result);
-                ValidateRequired(fadeFramesAction.Layer, "layer", fadeFramesAction.FormatErrors, path, "FadeScreenFrames", result);
-                ValidateRequired(fadeFramesAction.BlendMode, "blend_mode", fadeFramesAction.FormatErrors, path, "FadeScreenFrames", result);
-                ValidateWipe(fadeFramesAction, path, result);
-                result.AddWarning(path, DeprecatedFramesMessage(
-                    "FadeScreenFrames",
-                    fadeFramesAction.Frames,
-                    "the explicit FadeScreen with the same from, to, layer, blend_mode and wipe keys, and duration_seconds"));
                 break;
 
             case OpenScreenCutsceneActionData openScreenAction:
@@ -475,9 +540,20 @@ public static class CutsceneValidator
 
                 break;
 
+            case CameraShakeCutsceneActionData cameraShakeAction:
+                ValidateCameraShake(cameraShakeAction, path, result);
+                break;
+
+            case TintGroupCutsceneActionData tintGroupAction:
+                ValidateTintGroup(tintGroupAction, path, result);
+                break;
+
+            case AnimateTransformCutsceneActionData animateTransformAction:
+                ValidateAnimateTransform(animateTransformAction, path, result);
+                break;
+
             case SetVisibleCutsceneActionData setVisibleAction:
-                ValidateRequiredString(setVisibleAction.EntityName, "entity", setVisibleAction.FormatErrors, path, "SetVisible", result);
-                ValidateRequired(setVisibleAction.Visible, "visible", setVisibleAction.FormatErrors, path, "SetVisible", result);
+                ValidateSetVisible(setVisibleAction, path, result);
                 break;
 
             case RestoreTransformCutsceneActionData restoreTransformAction:
@@ -506,7 +582,7 @@ public static class CutsceneValidator
                 break;
 
             case UnknownCutsceneActionData unknownAction:
-                result.AddError(path, $"Unknown cutscene action type: {unknownAction.UnknownType}.");
+                result.AddError(path, RemovedFrameActionMessage(unknownAction.UnknownType) ?? $"Unknown cutscene action type: {unknownAction.UnknownType}.");
                 break;
 
             default:
@@ -702,29 +778,15 @@ public static class CutsceneValidator
     }
 
     /// <summary>
-    /// The warning of a deprecated frame action (ADR-0341): its replacement in seconds, and the equivalent of its count at
-    /// MonoGame's default rate of 60 updates a second, given as an example only, since the rate is the one the content was
-    /// written for.
+    /// The error of a frame action, removed with the durations in frames (ADR-0392): its replacement in seconds, which the
+    /// load of a version 1 file writes; null for any other type.
     /// </summary>
-    private static string DeprecatedFramesMessage(string actionName, int? frames, string replacement)
+    private static string RemovedFrameActionMessage(string type) => type switch
     {
-        string example = frames is int count and > 0
-            ? $" For example, {count.ToString(System.Globalization.CultureInfo.InvariantCulture)} frames at 60 updates a second last {(count / 60.0).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)} s."
-            : string.Empty;
-        return $"{actionName} is deprecated (ADR-0341): a frame has no fixed duration. Use {replacement} = frames / rate, the rate the content was written for.{example}";
-    }
-
-    private static void ValidateFrames(int? frames, Dictionary<string, string> formatErrors, string path, string actionName, CutsceneValidationResult result)
-    {
-        if (frames == null)
-        {
-            ReportMissing("frames", formatErrors, path, actionName, result);
-        }
-        else if (frames < 0)
-        {
-            result.AddError(path, $"{actionName}.frames must be greater than or equal to zero.");
-        }
-    }
+        "WaitFrames" => "WaitFrames was removed (ADR-0392): durations are in seconds. Use a Wait with seconds = frames / rate; a version 1 file is upgraded to it on load.",
+        "FadeScreenFrames" => "FadeScreenFrames was removed (ADR-0392): durations are in seconds. Use the explicit FadeScreen with the same keys and duration_seconds = frames / rate; a version 1 file is upgraded to it on load.",
+        _ => null,
+    };
 
     private static void ValidateTarget(string target, string path, string actionName, CutsceneValidationResult result)
     {
@@ -861,9 +923,195 @@ public static class CutsceneValidator
         }
     }
 
+    private static readonly string[] CameraShakeKeys =
+    [
+        "seconds", "position_amplitude", "rotation_amplitude_degrees", "frequency", "waveform", "seed", "fade_in_seconds",
+        "half_life_seconds", "fade_out_seconds", "wait",
+    ];
+
+    /// <summary>CameraShake (ADR-0417 D3): a camera, then every rule of the shake its values break.</summary>
+    private static void ValidateCameraShake(CameraShakeCutsceneActionData action, string path, CutsceneValidationResult result)
+    {
+        const string actionName = "CameraShake";
+        ValidateRequiredString(action.EntityName, "entity", action.FormatErrors, path, actionName, result);
+        bool isWellFormed = true;
+        foreach (string key in CameraShakeKeys)
+        {
+            isWellFormed &= !action.FormatErrors.ContainsKey(key);
+            ReportFormatError(key, action.FormatErrors, path, actionName, result);
+        }
+
+        // A malformed value reads as its default: the rules would speak of a value the file does not hold.
+        if (isWellFormed)
+        {
+            foreach (string error in action.ToSettings().GetErrors())
+            {
+                result.AddError(path, $"{actionName}.{error}");
+            }
+        }
+    }
+
+    /// <summary>
+    /// SetVisible (ADR-0346, ADR-0463 D6): an entity or a render group, not both, and what it becomes. An empty target, as the
+    /// editor leaves a cleared field, is an absent one.
+    /// </summary>
+    private static void ValidateSetVisible(SetVisibleCutsceneActionData action, string path, CutsceneValidationResult result)
+    {
+        const string actionName = "SetVisible";
+        bool hasEntity = !string.IsNullOrEmpty(action.EntityName);
+        bool hasGroup = !string.IsNullOrEmpty(action.Group);
+        ReportFormatError("group", action.FormatErrors, path, actionName, result);
+        if (!hasGroup && !action.FormatErrors.ContainsKey("group"))
+        {
+            ValidateRequiredString(hasEntity ? action.EntityName : null, "entity", action.FormatErrors, path, actionName, result);
+        }
+        else
+        {
+            ReportFormatError("entity", action.FormatErrors, path, actionName, result);
+        }
+
+        if (hasGroup && hasEntity)
+        {
+            result.AddError(path, "SetVisible names an entity or a group, not both.");
+        }
+
+        if (hasGroup && string.IsNullOrWhiteSpace(action.Group))
+        {
+            result.AddError(path, "SetVisible.group must name a render group.");
+        }
+
+        ValidateRequired(action.Visible, "visible", action.FormatErrors, path, actionName, result);
+    }
+
+    /// <summary>TintGroup (ADR-0436 D7): a group, a colour or an amount at least, each in its range.</summary>
+    private static void ValidateTintGroup(TintGroupCutsceneActionData action, string path, CutsceneValidationResult result)
+    {
+        const string actionName = "TintGroup";
+        ValidateRequiredString(action.Group, "group", action.FormatErrors, path, actionName, result);
+        ReportFormatError("color", action.FormatErrors, path, actionName, result);
+        ReportFormatError("amount", action.FormatErrors, path, actionName, result);
+        ReportFormatError("seconds", action.FormatErrors, path, actionName, result);
+        ReportFormatError("interpolation", action.FormatErrors, path, actionName, result);
+        if (action.Group != null && string.IsNullOrWhiteSpace(action.Group))
+        {
+            result.AddError(path, "TintGroup.group must name a render group.");
+        }
+
+        if (action.Color == null && action.Amount == null
+            && !action.FormatErrors.ContainsKey("color") && !action.FormatErrors.ContainsKey("amount"))
+        {
+            result.AddError(path, "TintGroup needs a color, an amount, or both.");
+        }
+
+        if (action.Color is { } color && !(color.X >= 0f && color.Y >= 0f && color.Z >= 0f))
+        {
+            result.AddError(path, "TintGroup.color must be three numbers greater than or equal to zero (above one is allowed).");
+        }
+
+        if (action.Amount is { } amount && !(amount >= 0f && amount <= 1f))
+        {
+            result.AddError(path, "TintGroup.amount must be between zero and one.");
+        }
+
+        if (!action.FormatErrors.ContainsKey("seconds") && action.Seconds < 0f)
+        {
+            result.AddError(path, "TintGroup.seconds must be greater than or equal to zero.");
+        }
+    }
+
+    /// <summary>AnimateTransform (ADR-0437): one track at least among position, rotation and scale, each well formed, and a scale above zero.</summary>
+    private static void ValidateAnimateTransform(AnimateTransformCutsceneActionData action, string path, CutsceneValidationResult result)
+    {
+        const string actionName = "AnimateTransform";
+        ValidateRequiredString(action.EntityName, "entity", action.FormatErrors, path, actionName, result);
+        bool hasTrackError = false;
+        foreach ((string key, string message) in action.FormatErrors)
+        {
+            if (key != "entity")
+            {
+                hasTrackError |= key.StartsWith("tracks", StringComparison.Ordinal);
+                result.AddError(path, $"{actionName}.{message}");
+            }
+        }
+
+        if (action.Tracks.Count == 0 && !hasTrackError)
+        {
+            result.AddError(path, "AnimateTransform.tracks needs a position, a rotation or a scale track.");
+        }
+
+        for (int index = 0; index < action.Tracks.Count; index++)
+        {
+            VisualEffectPropertyTrack entry = action.Tracks[index];
+            string name = $"{actionName}.tracks.{VisualEffectProperties.GetName(entry.Property)}";
+            if (!AnimateTransformCutsceneActionData.Properties.Contains(entry.Property))
+            {
+                result.AddError(path, $"{name} is not a property of a transform: use position, rotation or scale.");
+                continue;
+            }
+
+            if (!ReferenceEquals(action.FindTrack(entry.Property), entry.Track))
+            {
+                result.AddError(path, $"{name} is given twice.");
+                continue;
+            }
+
+            ValidateTransformTrack(entry.Property, entry.Track, name, hasTrackError, path, result);
+        }
+    }
+
+    private static void ValidateTransformTrack(VisualEffectProperty property, EffectTrack track, string name, bool hasFormatError, string path, CutsceneValidationResult result)
+    {
+        bool isScale = property == VisualEffectProperty.Scale;
+        if (track.Kind != EffectTrackKind.Vector3 && !(isScale && track.Kind == EffectTrackKind.Number))
+        {
+            result.AddError(path, $"{name} must hold vectors{(isScale ? " or numbers" : string.Empty)}, but holds {track.Kind} values.");
+            return;
+        }
+
+        // A key the loader could not read is reported by the loader.
+        if (track.KeyCount == 0 && !hasFormatError)
+        {
+            result.AddError(path, $"{name} has no key.");
+        }
+
+        for (int index = 0; index < track.KeyCount; index++)
+        {
+            EffectTrackKey key = track.Keys[index];
+            if (key.Time < 0d)
+            {
+                result.AddError(path, $"{name}.keys[{index}].t must be greater than or equal to zero, but is {key.Time}.");
+            }
+
+            if (isScale && !(key.Value.X > 0f && (track.Kind == EffectTrackKind.Number || (key.Value.Y > 0f && key.Value.Z > 0f))))
+            {
+                result.AddError(path, $"{name}.keys[{index}].v must be above zero: an entity without size has no inverse transform. Use SetVisible or FadeEntity to make it disappear.");
+            }
+        }
+
+        if (track.ScaleByParameter != null && !CutscenePlayParameters.IsValidName(track.ScaleByParameter))
+        {
+            result.AddError(path, $"{name}.scale_by '{track.ScaleByParameter}' is not a parameter name: use ASCII letters, digits, '-' and '_'.");
+        }
+
+        if (track.Min is { } min && !float.IsFinite(min))
+        {
+            result.AddError(path, $"{name}.min must be a finite number.");
+        }
+
+        if (track.Max is { } max && !(float.IsFinite(max) && (!isScale || max > 0f)))
+        {
+            result.AddError(path, isScale ? $"{name}.max must be a finite number above zero." : $"{name}.max must be a finite number.");
+        }
+
+        if (track.Min > track.Max)
+        {
+            result.AddError(path, $"{name}.min ({track.Min}) is greater than its max ({track.Max}).");
+        }
+    }
+
     /// <summary>
     /// The explicit form of FadeScreen (ADR-0340): <c>from</c> and <c>to</c> required, no <c>r</c>, <c>g</c> or <c>b</c>,
-    /// a well-formed layer, and the wipe rules of FadeScreenFrames.
+    /// a well-formed layer, and the wipe rules.
     /// </summary>
     private static void ValidateExplicitFadeScreen(FadeScreenCutsceneActionData action, string path, CutsceneValidationResult result)
     {
@@ -871,9 +1119,10 @@ public static class CutsceneValidator
         ValidateRequired(action.From, "from", action.FormatErrors, path, actionName, result);
         ValidateRequired(action.To, "to", action.FormatErrors, path, actionName, result);
         ReportFormatError("layer", action.FormatErrors, path, actionName, result);
+        ReportFormatError("sort_order", action.FormatErrors, path, actionName, result);
         if (action.HasColourChannels)
         {
-            result.AddError(path, $"{actionName}.r, g and b belong to the colour-only form: with from, to, layer or a wipe, give the target colour in to.");
+            result.AddError(path, $"{actionName}.r, g and b belong to the colour-only form: with from, to, layer, sort_order or a wipe, give the target colour in to.");
         }
 
         ValidateWipe(action.WipeEdge, action.WipeFrom, action.WipeTo, action.FormatErrors, path, actionName, result);
@@ -930,12 +1179,6 @@ public static class CutsceneValidator
             result.AddError(path, $"FadeScreen.{key} must be a number from 0 to 1, but is {value.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}.");
         }
     }
-
-    /// <summary>Reports what the loader found malformed in an optional field.</summary>
-#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
-    private static void ValidateWipe(FadeScreenFramesCutsceneActionData action, string path, CutsceneValidationResult result)
-#pragma warning restore CS0618
-        => ValidateWipe(action.WipeEdge, action.WipeFrom, action.WipeTo, action.FormatErrors, path, "FadeScreenFrames", result);
 
     private static void ValidateWipe(ScreenWipeEdge? wipeEdge, float? wipeFrom, float? wipeTo, Dictionary<string, string> formatErrors, string path, string actionName, CutsceneValidationResult result)
     {
@@ -1000,6 +1243,7 @@ public static class CutsceneValidator
         }
     }
 
+    /// <summary>Reports what the loader found malformed in an optional field.</summary>
     private static void ReportFormatError(string key, Dictionary<string, string> formatErrors, string path, string actionName, CutsceneValidationResult result)
     {
         if (formatErrors.TryGetValue(key, out string message))
@@ -1014,6 +1258,78 @@ public static class CutsceneValidator
             ? $"{actionName}.{message}"
             : $"{actionName}.{key} is required.");
     }
+
+    /// <summary>The names the PlaySound actions of the tree give to their sounds (ADR-0419).</summary>
+    private static void CollectSoundNames(CutsceneActionData action, HashSet<string> names)
+    {
+        if (action is PlaySoundCutsceneActionData { Name.Length: > 0 } playSound)
+        {
+            names.Add(playSound.Name);
+        }
+
+        List<CutsceneActionData> children = GetChildren(action);
+        for (int index = 0; index < children?.Count; index++)
+        {
+            CollectSoundNames(children[index], names);
+        }
+    }
+
+    /// <summary>
+    /// The rules that need the whole tree (ADR-0419): a StopSound names a sound of the cutscene, or a typing mistake would let
+    /// the sound go on; and a named sound that a <c>Repeat</c> starts again is stopped in that same Repeat, or its voices add up.
+    /// </summary>
+    /// <param name="repeat">The nearest Repeat of more than one lap around the action, or null.</param>
+    private static void ValidateSoundNames(CutsceneActionData action, string path, HashSet<string> soundNames, RepeatCutsceneActionData repeat, CutsceneValidationResult result)
+    {
+        if (action is StopSoundCutsceneActionData { Name.Length: > 0 } stopSound && !soundNames.Contains(stopSound.Name))
+        {
+            result.AddError(path, $"StopSound.name '{stopSound.Name}' is not the name of a PlaySound of the cutscene.");
+        }
+        else if (repeat != null && action is PlaySoundCutsceneActionData { Name.Length: > 0 } playSound && !StopsSound(repeat, playSound.Name))
+        {
+            result.AddWarning(path, $"PlaySound.name '{playSound.Name}' is started again by a Repeat that has no StopSound of that name: a sound that loops adds a voice at each lap.");
+        }
+
+        if (action is RepeatCutsceneActionData { Count: not 1 } innerRepeat)
+        {
+            repeat = innerRepeat;
+        }
+
+        List<CutsceneActionData> children = GetChildren(action);
+        for (int index = 0; index < children?.Count; index++)
+        {
+            ValidateSoundNames(children[index], $"{path}.actions[{index}]", soundNames, repeat, result);
+        }
+    }
+
+    private static bool StopsSound(CutsceneActionData action, string name)
+    {
+        if (action is StopSoundCutsceneActionData stopSound)
+        {
+            return string.Equals(stopSound.Name, name, StringComparison.Ordinal);
+        }
+
+        List<CutsceneActionData> children = GetChildren(action);
+        for (int index = 0; index < children?.Count; index++)
+        {
+            if (StopsSound(children[index], name))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>The children of a container, null for any other action.</summary>
+    private static List<CutsceneActionData> GetChildren(CutsceneActionData action) => action switch
+    {
+        SequenceCutsceneActionData sequence => sequence.Actions,
+        ParallelCutsceneActionData parallel => parallel.Actions,
+        RepeatCutsceneActionData repeat => repeat.Actions,
+        AtCutsceneActionData at => at.Actions,
+        _ => null,
+    };
 
     private static void ValidateActionList(List<CutsceneActionData> actions, string path, string actionName, List<string> roles, CutsceneValidationResult result)
     {

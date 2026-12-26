@@ -1,9 +1,12 @@
 #nullable enable
 
 using CasaEngine.EditorServices.Cutscenes;
+using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Effects;
+using CasaEngine.Framework.Rendering.ScreenEffects;
 using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
 using World = CasaEngine.Framework.Scene.World.World;
 
@@ -17,7 +20,8 @@ namespace CasaEngine.EditorServices.Effects;
 /// </summary>
 /// <remarks>
 /// The elements that name a <c>$role</c> are bound to <see cref="Target"/>, and the elements that have no anchor are placed on
-/// it (at the origin when there is no target). An effect that cannot start (an entity that is not there, a model that cannot be
+/// it (at the origin when there is no target). The roles that only an end anchor names (ADR-0411) are bound to
+/// <see cref="EndTarget"/> when there is one, so that a path has a length. An effect that cannot start (an entity that is not there, a model that cannot be
 /// loaded) leaves its reason in <see cref="Failure"/> and shows nothing.
 /// <para>
 /// With <see cref="ClipName"/> set, the clip of that name is played on <see cref="Target"/> by a <c>PlayClip</c> action of an
@@ -48,6 +52,7 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
 
     private readonly World _world;
     private readonly EventHandler<CutsceneEndedEventArgs> _clipEndedHandler;
+    private readonly PreviewHost _host = new();
     private CutsceneDirector? _director;
     private int _directorRate = -1;
     private CutsceneDirector? _clipDirector;
@@ -73,11 +78,20 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
     /// <summary>Steps per second of the clock the effect is played on, or 0 for the time of the world. Takes effect at the next <see cref="Start"/>.</summary>
     public int StepsPerSecond { get; set; } = DefaultStepsPerSecond;
 
+    /// <summary>
+    /// The screen veils of the effect (ADR-0434): a service of this preview, never the one of the game, for the preview to draw over
+    /// its own image.
+    /// </summary>
+    public ScreenEffectService ScreenEffects => _host.ScreenEffects;
+
     /// <summary>True restarts the effect when it ends.</summary>
     public bool Loop { get; set; } = true;
 
     /// <summary>The entity the roles of the effect are bound to, and that places the elements without anchor; null for none.</summary>
     public Entity? Target { get; set; }
+
+    /// <summary>The entity the roles that only an end anchor names are bound to (ADR-0411); null binds them to <see cref="Target"/>.</summary>
+    public Entity? EndTarget { get; set; }
 
     /// <summary>Why the last <see cref="Start"/> did not start the effect, or an empty string.</summary>
     public string Failure { get; private set; } = string.Empty;
@@ -140,6 +154,21 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
 
         jointName = joint ?? string.Empty;
         return true;
+    }
+
+    /// <summary>
+    /// The place of the path of the element at <paramref name="elementIndex"/> at a progress (ADR-0411): the line and the arc, between its
+    /// anchors at the step the preview shows. False without a path, before the element is on it or when no effect plays.
+    /// </summary>
+    public bool TryGetPathPoint(int elementIndex, float progress, out Vector3 point)
+    {
+        if (_director?.FindEffect(_effectId) is { } effect)
+        {
+            return effect.TryGetPathPoint(elementIndex, progress, out point);
+        }
+
+        point = default;
+        return false;
     }
 
     internal double? ReplayTargetSeconds => _replayTargetSeconds;
@@ -209,6 +238,15 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
         else
         {
             anchor = new EffectAnchorData { Position = Vector3.Zero };
+        }
+
+        if (EndTarget is { ToBeRemoved: false } endTarget)
+        {
+            roles ??= new Dictionary<string, Entity>(StringComparer.Ordinal);
+            foreach (string role in VisualEffectAssetEditing.CollectEndRoles(asset))
+            {
+                roles[role] = endTarget;
+            }
         }
 
         // The clip is posed for step 0 before the effect reads its anchors (ADR-0376).
@@ -374,6 +412,14 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
         ReleaseClipDirector();
         _disposed = true;
     }
+
+    /// <summary>
+    /// True for the entity of an element anchored in the frame of the camera (ADR-0412): it has no place in the world, so the
+    /// viewport does not frame it.
+    /// </summary>
+    public static bool IsAnchoredToCamera(Entity entity)
+        => entity?.RootComponent is StaticModelComponent { EffectDraw.ViewPlacement.Camera: not null }
+            or ParticleSystemComponent { ViewPlacement.Camera: not null };
 
     /// <summary>
     /// The box of the living segments of a trail element whose entity is <paramref name="entity"/>, in world coordinates
@@ -600,6 +646,7 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
         ReleaseDirector();
         _directorRate = rate;
         _director = rate > 0 ? _world.RuntimeSystems.CreateCutsceneDirector(rate) : _world.RuntimeSystems.CutsceneDirector;
+        _director.EffectHost = _host;
     }
 
     private void ReleaseDirector()
@@ -614,7 +661,22 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
             _director?.StopEffects();
         }
 
+        if (_director != null)
+        {
+            _director.EffectHost = null;
+        }
+
         _director = null;
         _directorRate = -1;
+    }
+
+    // An effect uses the screen effects of its host and nothing else.
+    private sealed class PreviewHost : ICutsceneEffectHost
+    {
+        public AudioService Audio => null!;
+
+        public ScreenEffectService ScreenEffects { get; } = new();
+
+        public bool AllowGameRequest(CutsceneActionData action) => false;
     }
 }

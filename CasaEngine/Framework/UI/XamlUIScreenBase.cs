@@ -1,7 +1,11 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.UI.MGUI;
+using CasaEngine.Framework.Video;
 using MGUI.Core.UI;
+using MGUI.Core.UI.Animation;
+using MGUI.Core.UI.Animation.Targets;
 using MGUI.Core.UI.XAML;
 using Microsoft.Xna.Framework;
 
@@ -31,7 +35,7 @@ public abstract class XamlUIScreenBase : UIScreenBase, IDisposable
     // The bounds the screen last saw, from the build or from NotifyScreenBounds.
     private Rectangle _lastScreenBounds;
 
-    // The design scale (ADR-0411): the top left corner of a window that follows it, read in design pixels at build.
+    // The design scale (ADR-0447): the top left corner of a window that follows it, read in design pixels at build.
     private Point _designTopLeft;
     private bool _hasDesignTopLeft;
 
@@ -40,18 +44,22 @@ public abstract class XamlUIScreenBase : UIScreenBase, IDisposable
     // nothing here to give back.
     private readonly AssetHandle<UIScreenAsset> _assetHandle;
 
+    // The entries of world_attachments, resolved once the window is loaded.
+    private UIWorldAttachmentSlot[] _worldAttachments = Array.Empty<UIWorldAttachmentSlot>();
+    private bool _hasWarnedOfNoCamera;
+
     /// <summary>The window built from the XAML, or null until the screen has been initialized.</summary>
     protected MGWindow Window { get; private set; }
 
     /// <summary>
-    /// The resolution the view's screens are written at (ADR-0079, ADR-0411), or null when the project does not set
+    /// The resolution the view's screens are written at (ADR-0079, ADR-0447), or null when the project does not set
     /// <c>ScaleUI</c>. Set by <see cref="ScreenStack"/> before the window is built and with every
     /// <see cref="ScreenStack.NotifyScreenBounds"/>; a test that builds the window itself sets it first.
     /// </summary>
     internal Point? DesignResolution { get; set; }
 
     /// <summary>
-    /// The whole factor from design pixels to pixels of the desktop (ADR-0411): that of
+    /// The whole factor from design pixels to pixels of the desktop (ADR-0447): that of
     /// <see cref="VirtualResolutionLayout.Compute"/> on the bounds of the desktop and <see cref="DesignResolution"/>, 1 without
     /// one. Computed when the window is built and when the bounds or the resolution change; read by any screen, applied
     /// only to one that <see cref="FollowsDesignScale"/>.
@@ -63,7 +71,7 @@ public abstract class XamlUIScreenBase : UIScreenBase, IDisposable
     protected float MarkupScale { get; private set; } = 1f;
 
     /// <summary>
-    /// Whether the window is drawn at the design scale (ADR-0411): false by default, so that a screen written before keeps
+    /// Whether the window is drawn at the design scale (ADR-0447): false by default, so that a screen written before keeps
     /// its look. A screen that returns true is drawn at <see cref="MarkupScale"/> times <see cref="DesignScale"/>, and its
     /// <c>Left</c> and <c>Top</c> are read as design pixels (see <see cref="PlaceAtDesignScale"/>). Read when the window is built.
     /// </summary>
@@ -149,11 +157,18 @@ public abstract class XamlUIScreenBase : UIScreenBase, IDisposable
     /// construction, and the seam a test drives instead of <see cref="OnInitialize"/>.
     /// </summary>
     /// <exception cref="XamlLoaderException">The document failed to parse, validate, or attach.</exception>
+    /// <exception cref="InvalidOperationException"><c>world_attachments</c> is invalid (ADR-0435).</exception>
     public MGWindow BuildWindow(MGDesktop desktop)
     {
         if (desktop == null)
         {
             throw new ArgumentNullException(nameof(desktop));
+        }
+
+        // Before the load: nothing is built then, so there is nothing to give back.
+        if (_asset is { WorldAttachmentFormatErrors.Count: > 0 })
+        {
+            throw InvalidWorldAttachments(string.Join(" ", _asset.WorldAttachmentFormatErrors), null);
         }
 
         Window = LoadWindow(desktop);
@@ -164,6 +179,7 @@ public abstract class XamlUIScreenBase : UIScreenBase, IDisposable
         {
             PlaceAtDesignScale(_lastScreenBounds);
         }
+        ResolveWorldAttachments();
 
         OnWindowLoaded(Window);
         return Window;
@@ -211,6 +227,131 @@ public abstract class XamlUIScreenBase : UIScreenBase, IDisposable
         Window.ValidateWindowSizeAndPosition();
     }
 
+    private void ResolveWorldAttachments()
+    {
+        if (_asset == null || _asset.WorldAttachments.Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            _worldAttachments = UIWorldAttachmentSlot.Resolve(_asset.WorldAttachments, Window);
+        }
+        catch (InvalidOperationException exception)
+        {
+            // The load created the players of the videos, and no subclass has seen the window to dispose them.
+            foreach (var video in Window.TraverseVisualTree<MGVideo>())
+            {
+                (video.Video as MdecVideoPlayer)?.StopSound();
+                video.Dispose();
+            }
+
+            throw InvalidWorldAttachments(exception.Message, exception);
+        }
+    }
+
+    private InvalidOperationException InvalidWorldAttachments(string problem, Exception innerException)
+        => new($"UIScreen asset '{_assetFilePath}': {problem}", innerException);
+
+    /// <summary>
+    /// Attaches an element of <c>world_attachments</c> to a point of the world, an entity or a bone (ADR-0435). The element shows
+    /// on the next frame drawn, at a constant size, and follows its anchor until it is detached, attached to something else, or
+    /// the screen leaves its stack. Attaching allocates nothing.
+    /// </summary>
+    /// <param name="elementName">The name of the element, as <c>world_attachments</c> gives it.</param>
+    /// <param name="anchor">What the element follows.</param>
+    /// <exception cref="InvalidOperationException">The screen is not loaded, <c>world_attachments</c> has no such element, or the
+    /// entity has no such bone. What the element was attached to is then kept.</exception>
+    public UIWorldAttachment AttachToWorld(string elementName, in UIWorldAnchor anchor)
+    {
+        if (Window == null)
+        {
+            throw new InvalidOperationException($"Screen '{GetType().Name}' attached element '{elementName}' to the world before its XAML was loaded.");
+        }
+
+        foreach (var slot in _worldAttachments)
+        {
+            if (string.Equals(slot.Name, elementName, StringComparison.Ordinal))
+            {
+                AttachToWorld(slot, in anchor);
+                return new UIWorldAttachment(slot);
+            }
+        }
+
+        throw new InvalidOperationException(
+            $"Screen '{GetType().Name}' attached element '{elementName}' to the world, which 'world_attachments' of '{SourceDescription}' does not declare.");
+    }
+
+    private void AttachToWorld(UIWorldAttachmentSlot slot, in UIWorldAnchor anchor)
+    {
+        try
+        {
+            slot.Attach(in anchor);
+        }
+        catch (InvalidOperationException exception)
+        {
+            throw new InvalidOperationException($"UIScreen '{SourceDescription}': element '{slot.Name}' cannot be attached: {exception.Message}", exception);
+        }
+    }
+
+    /// <summary>Puts the attached elements at their place. Called by <see cref="ScreenStack"/> between the layout and the draw.</summary>
+    internal void PlaceWorldAttachments(in Matrix viewProjection, Rectangle surface)
+    {
+        foreach (var slot in _worldAttachments)
+        {
+            slot.Place(in viewProjection, surface, SourceDescription);
+        }
+    }
+
+    /// <summary>Hides the attached elements: the interface is drawn without a camera.</summary>
+    internal void HideWorldAttachments()
+    {
+        foreach (var slot in _worldAttachments)
+        {
+            if (!slot.IsAttached)
+            {
+                continue;
+            }
+
+            slot.HideForThisFrame();
+            if (!_hasWarnedOfNoCamera)
+            {
+                _hasWarnedOfNoCamera = true;
+                Logs.WriteWarning($"UIScreen '{SourceDescription}': its elements attached to the world stay hidden, its interface is drawn without a camera.");
+            }
+        }
+    }
+
+    /// <summary>Ends every attachment and lets go of the entities. The elements can be attached again.</summary>
+    internal void EndWorldAttachments()
+    {
+        foreach (var slot in _worldAttachments)
+        {
+            slot.End();
+        }
+    }
+
+    /// <summary>True when <paramref name="element"/> is an entry of <c>world_attachments</c>, attached now or not.</summary>
+    private protected bool IsWorldAttachment(MGElement element) => Array.Exists(_worldAttachments, slot => ReferenceEquals(slot.Element, element));
+
+    /// <summary>
+    /// The name of the element of <c>world_attachments</c> whose place <paramref name="root"/> animates, or null. The attachment
+    /// writes that place on each frame (ADR-0435), so a screen refuses the animation.
+    /// </summary>
+    private protected string FindWorldAttachmentMovedBy(UIAnimation root)
+    {
+        foreach (var slot in _worldAttachments)
+        {
+            if (UIScreenAnimationReader.Animates(root, Window, slot.Element, UIBuiltInAnimationTargets.Paths.RenderTransformTranslation))
+            {
+                return slot.Name;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>
     /// Tells the screen the bounds of its desktop (the view's rectangle, view-local) as they are now. Calls
     /// <see cref="OnScreenBoundsChanged"/> when they differ from the ones the screen last saw, and does nothing before
@@ -220,7 +361,7 @@ public abstract class XamlUIScreenBase : UIScreenBase, IDisposable
     public void NotifyScreenBounds(Rectangle bounds) => NotifyScreenBounds(bounds, DesignResolution);
 
     /// <summary>
-    /// The same, with the view's design resolution (ADR-0411), which <see cref="ScreenStack"/> passes: when
+    /// The same, with the view's design resolution (ADR-0447), which <see cref="ScreenStack"/> passes: when
     /// <see cref="DesignScale"/> changes, a screen that <see cref="FollowsDesignScale"/> is placed again
     /// (<see cref="PlaceAtDesignScale"/>) before <see cref="OnScreenBoundsChanged"/>. Allocation-free: every frame.
     /// </summary>
@@ -340,6 +481,7 @@ public abstract class XamlUIScreenBase : UIScreenBase, IDisposable
     /// </summary>
     public virtual void Dispose()
     {
+        EndWorldAttachments();
         Window?.RemoveDataBindings(IncludeChildren: true);
         _assetHandle?.Dispose();
     }

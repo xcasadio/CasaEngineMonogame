@@ -177,7 +177,7 @@ Les pages citées sont relues en T0.1 ; une page qui ne dit pas ce que ce tablea
 - `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur.
 - `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : 0 échec ; les tests de zéro allocation passent en suite filtrée et en suite complète (instabilité connue : [alloc-test-stability-tasks.md](alloc-test-stability-tasks.md)).
 - Compatibilité : chaque `.vfx` et `.particle` de `Projects/` est relu puis réécrit à l'octet près (`VisualEffectTrailFormatTests.ProjectEffects_AreWrittenBackWithTheBytesOfTheBaseCommit`, `ParticleProjectFilesFormatTests`) ; un effet existant rendu avant et après le chantier donne 0 pixel différent (pipeline hérité et pipeline linéaire).
-- `bash Tools/check-docs.sh --strict` : 0 erreur.
+- `python -I Tools/check_docs.py --strict` : 0 erreur.
 - Recette : captures de l'échantillon aux pas listés en T4.2, regardées par l'auteur.
 
 ---

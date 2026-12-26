@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Materials;
 using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Materials.Serialization;
@@ -59,13 +60,13 @@ public class MaterialUvWrapTests
     public void Save_OfAMaterialWithoutTheCorners_WritesNoWrapKey_AndARoundTripKeepsThem()
     {
         var plainNode = new JObject();
-        MaterialAssetJsonSerializer.Save(new MaterialAsset("lit-diffuse"), plainNode);
+        MaterialAssetJsonWriter.Save(new MaterialAsset("lit-diffuse"), plainNode);
         Assert.DoesNotContain("uv_wrap", plainNode.ToString(), StringComparison.Ordinal);
 
         var asset = new MaterialAsset("unlit-texture");
         asset.SetPropertyValue("uv_wrap_rect_max", MaterialValue.FromVector2(new Vector2(0.5f, 1.0f)));
         var node = new JObject();
-        MaterialAssetJsonSerializer.Save(asset, node);
+        MaterialAssetJsonWriter.Save(asset, node);
 
         var loaded = new MaterialAsset("unlit-texture");
         MaterialAssetJsonSerializer.Load(loaded, node);

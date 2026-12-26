@@ -54,6 +54,10 @@ public sealed class SaveGameService
     {
     }
 
+    internal void UseHostFolder(Func<string> folderProvider) => _storage.UseHostFolder(folderProvider);
+
+    internal string ResolveFolderPath() => _storage.ResolveFolderPath();
+
     internal SaveGameService(SaveGameFileStorage storage)
     {
         ArgumentNullException.ThrowIfNull(storage);

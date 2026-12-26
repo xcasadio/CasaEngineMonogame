@@ -78,7 +78,7 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 
 - `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur, aucun avertissement nouveau dans les fichiers touchés ; `skinEffect.fx` compile pour chaque plateforme que ces builds produisent (dont le profil `OPENGL`, `ps_3_0`).
 - `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : tous les tests passent, dont les nouveaux ; `SkinnedMeshBlendModeGpuTests`, `SceneDepthPrepassGpuTests` et `GltfModelPreviewRuntimeParityGpuTests` restent verts sans changement de leurs attentes. Un échec connu pour instable dans la suite parallèle doit passer seul (comme noté dans `mesh-material-blend-modes-tasks.md`).
-- `bash Tools/check-docs.sh --strict` : 0 violation.
+- `python -I Tools/check_docs.py --strict` : 0 violation.
 - Démo « Skinned tint and blend » : sur un fond connu, un modèle teinté par paliers, puis en mélange additif, puis caché ; les captures montrent les valeurs attendues (T2.1).
 
 ---

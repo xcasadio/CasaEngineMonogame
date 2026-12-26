@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Dialogue.Assets;
 using Newtonsoft.Json.Linq;
@@ -13,7 +14,7 @@ public sealed class DialogueAssetLoader : IAssetLoader
     {
         try
         {
-            var jsonDocument = JObject.Parse(File.ReadAllText(fileName));
+            var jsonDocument = JsonHelper.ParseObject(File.ReadAllText(fileName));
             var asset = new DialogueAsset();
             asset.Load(jsonDocument);
             return asset;

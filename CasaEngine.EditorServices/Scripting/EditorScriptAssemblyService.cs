@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using CasaEngine.Core.Logging;
 using CasaEngine.Engine.Plugins;
 using CasaEngine.Framework.Assets;
@@ -63,7 +64,7 @@ public static class EditorScriptAssemblyService
             return true;
         }
 
-        ElementFactory.UnregisterScriptAssembly(Host.LoadedAssembly!);
+        UnregisterLoadedAssembly();
         LoadedSourcePath = null;
         LoadedSourceWriteTimeUtc = default;
 
@@ -75,6 +76,10 @@ public static class EditorScriptAssemblyService
 
         return collected;
     }
+
+    // In its own frame: a temporary of the caller would keep the assembly alive while its context is checked.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void UnregisterLoadedAssembly() => ElementFactory.UnregisterScriptAssembly(Host.LoadedAssembly!);
 
     private static void CopySiblingIfExists(string dllPath, string shadowDirectory, string extension)
     {

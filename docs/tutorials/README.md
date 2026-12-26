@@ -19,3 +19,4 @@ The guides are in [../engine/README.md](../engine/README.md) and [../editor/READ
 - [cutscene.md](cutscene.md) — Implemented. Open, edit, preview and save a cutscene in the editor on SpriteCutsceneSample.
 - [ui-screen.md](ui-screen.md) — Implemented. Open the Main Menu screen of SampleProject, add and edit a text block, undo, save, and read the written XAML.
 - [first-world-in-the-editor.md](first-world-in-the-editor.md) — Implemented. Copy EmptyProject, add and rename an entity, add a visible component, move it, undo, save and read the world file.
+- [project-plugin.md](project-plugin.md) — Implemented. Create a plugin with a game module and an editor module in a copy of EmptyProject, build and reload it in the editor, then ship the copy.

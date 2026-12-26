@@ -8,11 +8,28 @@ public struct ParticleRenderPacket
     internal ParticleMeshResources MeshResources;
 
     // 0 for a billboard or a mesh; n > 0 for the explicit quad n - 1 of the renderer, whose corners, texture coordinates and
-    // colours are kept apart (ADR-0380): one int, so that the packet the sort copies stays small.
+    // colours are kept apart (ADR-0380): two ints, so that the packet the sort copies stays small.
     internal int ExplicitQuad;
 
-    /// <summary>The index of the explicit quad of this packet in the renderer, or -1 for a billboard or a mesh (ADR-0380).</summary>
+    // How many explicit quads follow the first one in the renderer: a ribbon is one packet (ADR-0409).
+    internal int FollowingExplicitQuads;
+
+    /// <summary>True for explicit quads that look like a billboard when they have no texture, instead of being drawn white.</summary>
+    internal bool KeepsFallbackTexture;
+
+    /// <summary>The index of the first explicit quad of this packet in the renderer, or -1 for a billboard or a mesh (ADR-0380).</summary>
     internal readonly int ExplicitQuadIndex => ExplicitQuad - 1;
+
+    /// <summary>How many quads this packet draws: its explicit quads, one for a billboard, none for a mesh.</summary>
+    internal readonly int QuadCount => RenderMode == ParticleRenderMode.Mesh ? 0 : FollowingExplicitQuads + 1;
+
+    /// <summary>Makes the packet draw <paramref name="count"/> (1 or more) consecutive explicit quads of the renderer.</summary>
+    internal void SetExplicitQuads(int first, int count)
+    {
+        ExplicitQuad = first + 1;
+        FollowingExplicitQuads = count - 1;
+        RenderMode = ParticleRenderMode.Billboard;
+    }
 
     public Quaternion MeshOrientation;
     public Vector3 Position;

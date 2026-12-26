@@ -47,6 +47,18 @@
       "name": "drone",
       "file_name": "Audio\\drone.sound",
       "asset_type": "sound"
+    },
+    {
+      "id": "5b0c8f0e-6d0f-4a51-9d0e-2f6f0c4b7a31",
+      "name": "charge-wav",
+      "file_name": "Audio\\charge.wav",
+      "asset_type": "wav"
+    },
+    {
+      "id": "c1b7a5d2-3e64-4f0b-8a57-91d3e6f2084c",
+      "name": "charge",
+      "file_name": "Audio\\charge.sound",
+      "asset_type": "sound"
     }
   ]
 }

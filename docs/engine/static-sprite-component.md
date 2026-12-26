@@ -15,13 +15,14 @@ All keys are on the component node, next to `spriteDataName`. `color`, `blend_mo
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `spriteDataName` | string | none | Name of a catalogued `.sprite`. Absent, empty or `"null"` means no sprite. |
+| `sprite_asset_id` | GUID | none | Asset id of the sprite. Written for a sprite chosen through `SpriteAssetId` (Inspector, remote command, drag and drop, code) or read from the file; a file that only names its sprite keeps only the name, and choosing that same sprite again writes no id. It wins over the name when the catalog knows it, so a renamed sprite is found again ([ADR-0524](../decisions/0524-the-file-keeps-what-the-author-chose.md)). |
 | `color` | object `{"r", "g", "b", "a"}` | white | Tint passed to the renderer. Four integer keys from 0 to 255. |
 | `blend_mode` | string | `Opaque` | Exact name of `SpriteBlendMode`: `Opaque`, `AlphaBlend`, `Additive`, `Subtractive`. |
 | `draw_order` | integer | `0` | Order of the sprite among sprites of equal Z and no sort key (see [Draw order of sprites of equal depth](#draw-order-of-sprites-of-equal-depth)). |
 | `translucent` | boolean | `false` | The sprite blends over what lies behind it: drawn after the other sprites without a sort key, the farthest first, without writing depth (see [Translucent sprites](#translucent-sprites)). |
 | `color_scale` | number | `1` | Factor applied to the red, green and blue of `color` before they modulate the texture, from 0 to 2; above 1 the sprite is brighter than its texture (see [Colour scale](#colour-scale)). |
 | `screen_texel_snap` | boolean | `false` | The sprite picks the texel of each pixel from its position on the screen (ADR-0301); see [sprites.md](sprites.md#screen-texel-snap). |
-| `billboard` | string | `None` | Exact name of `SpriteBillboardMode`: `None`, `FaceCamera`. `FaceCamera` draws the sprite in each view with the rotation of the camera of that view, its position and scale kept (ADR-0417, [oriented-sprites.md](oriented-sprites.md#facing-the-camera-of-each-view)). |
+| `billboard` | string | `None` | Exact name of `SpriteBillboardMode`: `None`, `FaceCamera`. `FaceCamera` draws the sprite in each view with the rotation of the camera of that view, its position and scale kept (ADR-0452, [oriented-sprites.md](oriented-sprites.md#facing-the-camera-of-each-view)). |
 
 The entity node carries `is_visible` (boolean, true when absent). `Entity.IsVisible` false cuts the entity's `Draw`, so an entity can start hidden and a cutscene shows it.
 
@@ -51,7 +52,9 @@ A `color` without one of the four keys, with a non-integer or a value outside 0.
 
 ### Sprite name resolution
 
-`Load` only keeps `spriteDataName`. The name is resolved in `InitializeWithWorld`, once the entity and its world are known, through the asset catalogue. A name that is not in the catalogue throws an `InvalidDataException` that names the sprite (also for `TryLoadSpriteData`). The copy constructor carries the sprite name and data, the id, the colour, the blend mode, the draw order, `translucent`, `screen_texel_snap`, the colour scale and `billboard`, and a clone builds its sprite in `InitializeWithWorld`, so an entity declared in a `.world` and a cloned asset entity both draw. The editor saves `color`, `blend_mode`, `draw_order` and `billboard` only when they differ from the defaults (`EditorEntityJsonSerializer`).
+`Load` only keeps `spriteDataName` and `sprite_asset_id`. They are resolved in `InitializeWithWorld`, once the entity and its world are known: the asset of the id when the catalog knows it, else the name, else the id alone.
+
+Setting `SpriteAssetId` (the image picker of the Inspector, its undo and redo, a remote command) on a component that is in a world loads that sprite at once; `Guid.Empty` removes the sprite and its bodies. An asset that cannot be loaded as a sprite is logged and the current one is kept. Outside a world the sprite is loaded at the next entry. A name that is not in the catalogue throws an `InvalidDataException` that names the sprite (also for `TryLoadSpriteData`). The copy constructor carries the sprite name and data, the id, the colour, the blend mode, the draw order, `translucent`, `screen_texel_snap`, the colour scale and `billboard`, and a clone builds its sprite in `InitializeWithWorld`, so an entity declared in a `.world` and a cloned asset entity both draw. The editor saves `color`, `blend_mode`, `draw_order` and `billboard` only when they differ from the defaults (`EditorEntityJsonSerializer`).
 
 ## Draw order of a blended sprite
 
@@ -103,6 +106,15 @@ From the code (`Camera2dComponent`, `SpriteRendererComponent` core `DrawSprite`)
 - The hotspot of a sprite (the `hotspot` of the `.sprite` file, `SpriteData.Origin`) is placed on the component position: the left edge of the quad is at `position.x - origin.x` and its top edge at `position.y + origin.y`.
 
 > **Unverified:** that the viewport of the view is the 320x180 `VirtualResolution` when the sample runs at the Launcher (the virtual resolution presenter was not read), and the measure of a sprite sent to (-60, 35) on a capture shown at 960x540 (the capture was not repeated).
+
+## Mirrors and zero size
+
+[ADR-0457](../decisions/0457-mirrored-sprites-are-drawn-two-sided.md), [ADR-0458](../decisions/0458-bodies-and-images-under-a-mirror-or-no-size.md).
+
+* **Mirror.** A negative X or Y scale, of the component or of a parent, shows the picture mirrored about the sprite origin, where its collision body and outline are, a turned sprite under a mirroring parent included. A sprite whose drawn matrix has a negative determinant is drawn without face culling, so it is visible from behind too. A sprite without a mirror seen from behind is not drawn.
+* **Mirror with a negative Z.** An X or Y mirror combined with a negative Z (on the component or a parent) gives a matrix of positive determinant, that of a half turn: the sprite is culled and not seen, as a tile map in the same case. In the `FaceCamera` mode a negative Z changes nothing.
+* **Mirror facing the camera.** `billboard: FaceCamera` keeps the X and Y mirrors and drops the rotations (ADR-0452, [oriented-sprites.md](oriented-sprites.md#facing-the-camera-of-each-view)).
+* **Zero size.** While the local scale is zero on an axis, the sprite builds no collision body; it builds them at the first update where the three axes are not zero. Such a sprite follows its local scale from then on, after a disable or a reload too. A sprite that always had a size keeps the size its bodies were built at; no body is reshaped to zero.
 
 ## Motion and tint
 

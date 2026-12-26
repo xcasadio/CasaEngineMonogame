@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Materials.Runtime;
 using CasaEngine.Framework.Rendering.Shaders;
 using CasaEngine.Framework.Rendering.Shadows;
@@ -16,6 +17,12 @@ public sealed class ShadowPass : RenderPass
     private const SurfaceFormat FallbackShadowMapSurfaceFormat = SurfaceFormat.Color;
 
     private RenderTarget2D _shadowMapAtlas;
+
+    // The sizes the device refused: each is tried once and warned about once.
+    private readonly HashSet<int> _refusedResolutions = new();
+
+    // A seam for a test: the creation of the map for a size and a format.
+    internal Func<GraphicsDevice, int, SurfaceFormat, RenderTarget2D> CreateShadowMapAtlas { get; set; } = AcquireShadowMapAtlas;
 
     public ShaderWrapper ShadowShader { get; set; }
 
@@ -36,18 +43,12 @@ public sealed class ShadowPass : RenderPass
         }
 
         context.Shadows.Clear();
-        if (!context.Shadows.Settings.Enabled)
+        if (!TryCreateShadowLight(context.Shadows.Settings, context.Lighting, context.Frame.CameraPosition, out ShadowLight shadowLight))
         {
             return;
         }
 
-        int directionalLightIndex = FindShadowCastingDirectionalLightIndex(context.Lighting);
-        if (directionalLightIndex < 0)
-        {
-            return;
-        }
-
-        int resolution = Math.Max(1, context.Shadows.Settings.Resolution);
+        int resolution = shadowLight.AtlasViewport.Width;
         EnsureShadowMapAtlas(context.Device, resolution);
         if (_shadowMapAtlas is null)
         {
@@ -55,15 +56,6 @@ public sealed class ShadowPass : RenderPass
         }
 
         context.Shadows.ShadowMapAtlas = _shadowMapAtlas;
-
-        ShadowLight shadowLight = CreateDirectionalShadowLight(
-            context.Shadows.Settings,
-            directionalLightIndex,
-            context.Frame.CameraPosition,
-            context.Lighting.DirectionalLights[directionalLightIndex].Direction,
-            resolution);
-        Matrix lightViewProjection = shadowLight.LightViewProjection;
-
         context.Shadows.AddVisibleLight(shadowLight);
 
         using var guard = new GraphicsStateGuard(context.Device);
@@ -82,8 +74,20 @@ public sealed class ShadowPass : RenderPass
             context.Stats.EffectBinds++;
         }
 
-        foreach (var item in items)
+        DrawShadowCasterItems(items, in shadowLight, in context);
+        DrawShadowCasterItems(context.ShadowCasterItems, in shadowLight, in context);
+    }
+
+    private void DrawShadowCasterItems(IReadOnlyList<RenderItem> items, in ShadowLight shadowLight, in RenderContext context)
+    {
+        if (items is null)
         {
+            return;
+        }
+
+        for (int i = 0; i < items.Count; i++)
+        {
+            RenderItem item = items[i];
             if (!item.EffectiveCastShadows
                 || item.Material.Queue >= RenderQueue.Transparent
                 || item.Mesh.VertexBuffer is null
@@ -166,7 +170,7 @@ public sealed class ShadowPass : RenderPass
         return false;
     }
 
-    private void EnsureShadowMapAtlas(GraphicsDevice device, int resolution)
+    internal void EnsureShadowMapAtlas(GraphicsDevice device, int resolution)
     {
         if (_shadowMapAtlas is not null
             && !_shadowMapAtlas.IsDisposed
@@ -178,22 +182,38 @@ public sealed class ShadowPass : RenderPass
 
         ReleaseShadowMapAtlas();
 
+        if (_refusedResolutions.Contains(resolution))
+        {
+            return;
+        }
+
         _shadowMapAtlas = TryAcquireShadowMapAtlas(device, resolution, PreferredShadowMapSurfaceFormat)
             ?? TryAcquireShadowMapAtlas(device, resolution, FallbackShadowMapSurfaceFormat);
+
+        if (_shadowMapAtlas is null)
+        {
+            _refusedResolutions.Add(resolution);
+            Logs.WriteWarning($"The shadow map of {resolution} x {resolution} cannot be created: the image is drawn without shadows.");
+        }
     }
 
-    private static RenderTarget2D TryAcquireShadowMapAtlas(GraphicsDevice device, int resolution, SurfaceFormat surfaceFormat)
+    private RenderTarget2D TryAcquireShadowMapAtlas(GraphicsDevice device, int resolution, SurfaceFormat surfaceFormat)
     {
         try
         {
-            var renderTargetPool = RenderTargetPool.Resolve(null);
-            return renderTargetPool?.Acquire(resolution, resolution, surfaceFormat, DepthFormat.Depth24)
-                ?? new RenderTarget2D(device, resolution, resolution, false, surfaceFormat, DepthFormat.Depth24);
+            return CreateShadowMapAtlas(device, resolution, surfaceFormat);
         }
         catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or NotSupportedException)
         {
             return null;
         }
+    }
+
+    private static RenderTarget2D AcquireShadowMapAtlas(GraphicsDevice device, int resolution, SurfaceFormat surfaceFormat)
+    {
+        var renderTargetPool = RenderTargetPool.Resolve(null);
+        return renderTargetPool?.Acquire(resolution, resolution, surfaceFormat, DepthFormat.Depth24)
+            ?? new RenderTarget2D(device, resolution, resolution, false, surfaceFormat, DepthFormat.Depth24);
     }
 
     private void ReleaseShadowMapAtlas()
@@ -214,6 +234,38 @@ public sealed class ShadowPass : RenderPass
         }
 
         _shadowMapAtlas = null;
+    }
+
+    /// <summary>
+    /// The light of the shadow map of a view: false when its shadows are off or no directional light casts one. The pass
+    /// and the search for off-screen casters (<see cref="Scene.World.World.Draw(in RenderFrame)"/>) both ask here, so they
+    /// cannot disagree on the volume.
+    /// </summary>
+    internal static bool TryCreateShadowLight(
+        ShadowSettings settings,
+        LightingContext lighting,
+        Vector3 cameraPosition,
+        out ShadowLight shadowLight)
+    {
+        shadowLight = default;
+        if (settings is not { Enabled: true } || lighting is null)
+        {
+            return false;
+        }
+
+        int lightIndex = FindShadowCastingDirectionalLightIndex(lighting);
+        if (lightIndex < 0)
+        {
+            return false;
+        }
+
+        shadowLight = CreateDirectionalShadowLight(
+            settings,
+            lightIndex,
+            cameraPosition,
+            lighting.DirectionalLights[lightIndex].Direction,
+            Math.Max(1, settings.Resolution));
+        return true;
     }
 
     private static int FindShadowCastingDirectionalLightIndex(LightingContext lighting)

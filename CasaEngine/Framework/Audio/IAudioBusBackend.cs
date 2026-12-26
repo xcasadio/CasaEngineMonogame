@@ -65,6 +65,15 @@ public interface IAudioBusBackend
     /// </summary>
     bool TryRampVoiceVolume(AudioVoiceHandle voice, float startVolume, float targetVolume, float durationSeconds);
 
+    /// <summary>
+    /// Releases a voice like <see cref="IAudioBackend.Release"/>, but lets its running ramp be heard to its end first: the
+    /// handle is stale at once, and the audio thread ends the voice with the ramp. The caller counts the time of a ramp in game
+    /// frames, the audio thread in rendered samples, so a stop sent when the caller finds the ramp finished would cut it, and
+    /// even skip one shorter than a frame. Without a running ramp the voice ends at the next audio block. A voice that ends this
+    /// way no longer counts in <see cref="IAudioBackend.ActiveVoiceCount"/>, and gives its place up at once when no other is free.
+    /// </summary>
+    void ReleaseAfterRamp(AudioVoiceHandle voice);
+
     /// <summary>Stops the volume ramp of a voice at the value it has reached. Ignored when no ramp runs.</summary>
     void FreezeVoiceVolume(AudioVoiceHandle voice);
 

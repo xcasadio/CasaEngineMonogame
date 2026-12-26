@@ -1,9 +1,15 @@
-﻿using System.Reflection;
+using CasaEngine.EditorServices.Animations;
+using CasaEngine.EditorServices.Materials;
+using CasaEngine.EditorServices.Rendering;
+using System.Reflection;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using CasaEngine.Engine.Physics;
+using CasaEngine.Framework.Animations;
+using CasaEngine.Framework.AI.Navigation;
 using CasaEngine.Framework.Assets.Sprites;
 using CasaEngine.Framework.Audio.Mixing;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
@@ -19,8 +25,6 @@ namespace CasaEngine.EditorServices;
 
 internal static class EditorEntityJsonSerializer
 {
-    private static readonly FieldInfo? WorldEntityReferencesField = typeof(World).GetField("_entityReferences", BindingFlags.Instance | BindingFlags.NonPublic);
-    private static readonly FieldInfo? StaticSpriteDataField = typeof(StaticSpriteComponent).GetField("_spriteData", BindingFlags.Instance | BindingFlags.NonPublic);
     private static readonly ConditionalWeakTable<EntityReference, JObject> LoadedReferenceSnapshots = new();
 
     internal static void CaptureLoadedReferences(World world)
@@ -119,7 +123,7 @@ internal static class EditorEntityJsonSerializer
         node.Add("gameplay_mode_asset_id", world.GameplayModeAssetId);
 
         var environmentNode = new JObject();
-        world.EnvironmentSettings.Save(environmentNode);
+        WorldEnvironmentJsonWriter.Save(world.EnvironmentSettings, environmentNode);
         node.Add("environment", environmentNode);
 
         // ADR-0088: written only when the world names a startup cutscene, so a world without one keeps its file unchanged.
@@ -167,7 +171,7 @@ internal static class EditorEntityJsonSerializer
             node.Add("is_visible", false);
         }
 
-        // Written only when set (ADR-0400), so an entity without it is saved as before.
+        // Written only when set (ADR-0427), so an entity without it is saved as before.
         if (!string.IsNullOrEmpty(entity.ParentAttachmentName))
         {
             node.Add("parent_attachment", entity.ParentAttachmentName);
@@ -255,7 +259,7 @@ internal static class EditorEntityJsonSerializer
         }
     }
 
-    internal static void SaveCollision2d(Collision2d collision2d, JObject node)
+    internal static void SaveCollision2d(Collision2d collision2d, JObject node, string owner)
     {
         node.Add("collision_profile", collision2d.ProfileName ?? string.Empty);
         node.Add("tag", collision2d.Tag ?? string.Empty);
@@ -265,11 +269,16 @@ internal static class EditorEntityJsonSerializer
         node.Add("location", locationNode);
         node.Add("orientation", collision2d.Rotation);
 
-        SaveShape2d(collision2d.Shape, node);
+        SaveShape2d(collision2d.Shape, node, owner);
     }
 
-    internal static void SaveShape2d(Shape2d shape, JObject node)
+    internal static void SaveShape2d(Shape2d shape, JObject node, string owner)
     {
+        if (shape is Shape2dCompound)
+        {
+            throw CompoundShapeRefused(owner);
+        }
+
         node.Add("shape_type", shape.Type.ConvertToString());
 
         switch (shape)
@@ -282,11 +291,48 @@ internal static class EditorEntityJsonSerializer
                 node.Add("w", rectangle.Width);
                 node.Add("h", rectangle.Height);
                 break;
+
+            case ShapeLine line:
+                var startNode = new JObject();
+                line.Start.Save(startNode);
+                node.Add("start", startNode);
+                var endNode = new JObject();
+                line.End.Save(endNode);
+                node.Add("end", endNode);
+                break;
+
+            case ShapePolygone polygon:
+                node.Add("isABox", polygon.IsABox);
+                var points = new JArray();
+                foreach (var point in polygon.Points)
+                {
+                    var pointNode = new JObject();
+                    point.Save(pointNode);
+                    points.Add(pointNode);
+                }
+
+                node.Add("points", points);
+                break;
         }
     }
 
-    internal static void SaveShape3d(Shape3d shape, JObject node)
+    // A compound shape has no file format: writing only its type would lose its shapes (ADR-0534).
+    private static InvalidOperationException CompoundShapeRefused(string owner)
+        => new($"{owner} cannot be saved: a compound shape has no file format. Use separate shapes instead.");
+
+    internal static void SaveShape3d(Shape3d shape, JObject node, string owner)
     {
+        if (shape is Shape3dCompound)
+        {
+            throw CompoundShapeRefused(owner);
+        }
+
+        // The physics cannot simulate a cone, and nothing wrote its data (ADR-0534).
+        if (shape is Cone)
+        {
+            throw new InvalidOperationException($"{owner} cannot be saved: a cone shape cannot be a collision shape. Use another shape.");
+        }
+
         EditorJsonSaveHelper.SaveObjectBase(shape, node);
         node.Add("shape_type", shape.Type.ConvertToString());
 
@@ -316,7 +362,7 @@ internal static class EditorEntityJsonSerializer
 
     public static IReadOnlyList<EntityReference> GetEntityReferences(World world)
     {
-        return WorldEntityReferencesField?.GetValue(world) as IReadOnlyList<EntityReference> ?? Array.Empty<EntityReference>();
+        return world.EntityReferences;
     }
 
     private static void SaveEntityReference(EntityReference entityReference, JObject node)
@@ -448,10 +494,52 @@ internal static class EditorEntityJsonSerializer
                 SaveSceneComponent(sceneComponent, node);
                 return;
 
+            case SteeringAgentComponent steeringAgentComponent:
+                SaveSteeringAgentComponent(steeringAgentComponent, node);
+                return;
+            case NavigationAgentComponent navigationAgentComponent:
+                SaveNavigationAgentComponent(navigationAgentComponent, node);
+                return;
             default:
                 SaveEntityComponent(component, node);
                 return;
         }
+    }
+
+    private static void SaveSteeringAgentComponent(SteeringAgentComponent component, JObject node)
+    {
+        SaveEntityComponent(component, node);
+        var settings = component.Settings;
+        node.Add("settings", new JObject
+        {
+            ["mass"] = settings.Mass,
+            ["max_speed"] = settings.MaxSpeed,
+            ["max_force"] = settings.MaxForce,
+            ["max_turn_rate"] = settings.MaxTurnRate,
+            ["output_mode"] = settings.OutputMode.ToString(),
+            ["use_prioritized_accumulation"] = settings.UsePrioritizedAccumulation,
+            ["neighborhood_participation_mask"] = settings.NeighborhoodParticipationMask,
+        });
+    }
+
+    private static void SaveNavigationAgentComponent(NavigationAgentComponent component, JObject node)
+    {
+        SaveEntityComponent(component, node);
+        var query = component.Query;
+        var agent = query.AgentSettings;
+        node.Add("query", new JObject
+        {
+            ["layer_mask"] = query.LayerMask.ToString(),
+            ["allow_diagonal_movement"] = query.AllowDiagonalMovement,
+            ["prevent_diagonal_corner_cutting"] = query.PreventDiagonalCornerCutting,
+            ["agent_settings"] = new JObject
+            {
+                ["radius"] = agent.Radius,
+                ["height"] = agent.Height,
+                ["max_speed"] = agent.MaxSpeed,
+                ["layer_mask"] = agent.LayerMask.ToString(),
+            },
+        });
     }
 
     /// <summary>Writes back the node the component was loaded from (ADR-0119), with the component's current id (a clone
@@ -512,8 +600,6 @@ internal static class EditorEntityJsonSerializer
     private static void SaveCameraComponent(CameraComponent component, JObject node)
     {
         SaveSceneComponent(component, node);
-
-        node.Add("view_distance", component.ViewDistance);
 
         var viewportNode = new JObject();
         component.Viewport.Save(viewportNode);
@@ -576,8 +662,13 @@ internal static class EditorEntityJsonSerializer
 
     private static void SaveStaticSpriteComponent(StaticSpriteComponent component, JObject node)
     {
-        var spriteData = StaticSpriteDataField?.GetValue(component) as SpriteData;
+        var spriteData = component.LoadedSpriteData;
         node.Add("spriteDataName", spriteData?.Name ?? component.PendingSpriteDataName ?? "null");
+        // Written only for a chosen asset (ADR-0524), whatever the catalog holds now: a file without a choice does not change.
+        if (component.ChosenSpriteAssetId != Guid.Empty)
+        {
+            node.Add("sprite_asset_id", component.ChosenSpriteAssetId);
+        }
         SaveSceneComponent(component, node);
 
         // Written only when they differ from the defaults, so a sprite saved before these fields existed keeps its file unchanged.
@@ -864,7 +955,8 @@ internal static class EditorEntityJsonSerializer
     private static void SaveCollisionComponent(CollisionComponent component, JObject node)
     {
         SavePhysicsBaseComponent(component, node);
-        node.AddArray("fixtures", component.Fixtures, SaveColliderFixture);
+        string owner = $"Entity '{component.Owner?.Name}'";
+        node.AddArray("fixtures", component.Fixtures, (ColliderFixture fixture, JObject fixtureNode) => SaveColliderFixture(fixture, fixtureNode, owner));
     }
 
     /// <summary>
@@ -954,10 +1046,10 @@ internal static class EditorEntityJsonSerializer
         node.Add("stable_id", component.StableId);
     }
 
-    internal static void SaveColliderFixture(ColliderFixture fixture, JObject node)
+    internal static void SaveColliderFixture(ColliderFixture fixture, JObject node, string owner)
     {
         var shapeNode = new JObject();
-        SaveShape3d(fixture.Shape, shapeNode);
+        SaveShape3d(fixture.Shape, shapeNode, owner);
         node.Add("shape", shapeNode);
 
         var localPositionNode = new JObject();
@@ -1014,7 +1106,7 @@ internal static class EditorEntityJsonSerializer
                 }
 
                 var overrideNode = new JObject();
-                MaterialSlotOverrideJsonSerializer.Save(materialOverride, overrideNode);
+                MaterialSlotOverrideJsonWriter.Save(materialOverride, overrideNode);
                 materialOverridesArray.Add(overrideNode);
             }
 
@@ -1032,8 +1124,19 @@ internal static class EditorEntityJsonSerializer
         SaveMeshRenderLayer(component.RenderLayer, component.BackgroundPriority, node);
         // The id of the SkinnedMesh asset (.model), read back by SkinnedMeshComponent.Load; not the id of its rigged model.
         node.Add("skinned_mesh_id", component.SkinnedMeshAssetId);
-        // Written only when set (ADR-0398), so a component without flipbooks is saved as before.
-        SkinnedMeshTextureFlipbookJsonSerializer.Save(component, node);
+        // Written only when it differs from the rigged model's mode, so a component that keeps it is saved as before.
+        if (component.SkinningModeSelection != SkinningModeSelection.RiggedModelDefault)
+        {
+            node.Add("skinning_mode_selection", component.SkinningModeSelection.ToString());
+        }
+
+        if (component.RootMotionMode != RootMotionMode.Observe)
+        {
+            node.Add("root_motion_mode", component.RootMotionMode.ToString());
+        }
+
+        // Written only when set (ADR-0425), so a component without flipbooks is saved as before.
+        SkinnedMeshTextureFlipbookJsonWriter.Save(component, node);
     }
 
     private static void SaveMeshRenderLayer(MeshRenderLayer layer, int priority, JObject node)

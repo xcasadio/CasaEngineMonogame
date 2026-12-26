@@ -1,7 +1,7 @@
 # Editor shell
 
 > **Status:** Implemented
-> **Verified against:** `354bcf49c`
+> **Verified against:** `354bcf49c`; the history of a closed Animation2D document against `93f59cb71` with the change that drops it; the recent projects list, the start-up options and the clipboard warnings against `e249e3dc2 + this change`
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** The main window of the editor: the project launcher, the default panel layout, the File, Edit, Windows, Tools and Help menus, the global shortcuts, undo and redo, saving, saved layouts, the Logs panel, the Editor Preferences panel and the start-up options a user needs.
 > **Code:** `CasaEngine.Editor/GameEditor.cs` (`GameEditor`), `CasaEngine.Editor/Program.cs`, `CasaEngine.Editor/EditorAutomationOptions.cs`, `CasaEngine.Editor/ProjectLauncher/ProjectLauncherWindow.cs`, `CasaEngine.Editor/Docking/EditorShellLayoutBuilder.cs`, `CasaEngine.Editor/Workspaces/`, `CasaEngine.Editor/History/EditorHistoryService.cs`, `CasaEngine.EditorServices/History/EditorHistoryStack.cs`, `CasaEngine.Editor/Controls/LogsPanel.cs`, `CasaEngine.Editor/Log/LoggerEditor.cs`, `CasaEngine.Editor/Controls/EditorPreferencesPanel.cs`, `CasaEngine.Editor/Runtime/EditorPreferencesStore.cs`
@@ -29,9 +29,9 @@ Open a project, work in a docked window with a menu bar, undo and redo what was 
 | `--open-asset <path>` | After the project is loaded, opens the asset in its panel. A relative path is resolved against the project folder; a path outside the project is refused. A path that cannot be resolved, or an asset that cannot be opened, writes a warning in the Logs panel ("Unable to open startup asset ..."). Used alone, it is not an automated run. |
 | `--remote` | Starts the remote-control server when the editor runtime is initialised (the same switch as Tools > Remote Control). That initialisation runs when a project opens (`GameEditor.EnsureEditorRuntimeInitialized`) or under automation, so without `--project` the server starts only once a project is opened from the launcher. The window title then ends with " [Remote Control]". See [editor-remote-control.md](editor-remote-control.md). |
 
-The editor has many other options (`--screenshot-out`, `--save-project`, the `--cutscene-...` family...). They are the automation options of the remote-control document, not a user feature. An unknown option or a value that cannot be read is ignored without any message (D15 of [the review](../audits/retrodoc-review-editor-shell.md)): a misspelt `--projet` starts the editor on the launcher, and an option that takes a value takes the next argument whatever it is (`--project --remote` reads `--remote` as the project path).
+The editor has many other options (`--screenshot-out`, `--save-project`, the `--cutscene-...` family...). They are the automation options of the remote-control document, not a user feature. An unknown option, a missing value or a value that cannot be read writes a warning in the log at start-up, and the editor starts without it: a misspelt `--projet` starts the editor on the launcher. An argument that starts with `--` is never taken as a value (`--project --remote` reports that `--project` has no value and starts the remote control). In an automation run each of these also makes the exit code 1.
 
-Observed in the editor: started with `--remote --project <copy of a sample>`, the editor opened the project directly, without the launcher and without writing `mostRecentProjects.json` in its working folder.
+Observed in the editor: started with `--remote --project <copy of a sample>`, the editor opened the project directly, without the launcher and without writing `mostRecentProjects.json`.
 
 ### The project launcher
 
@@ -48,7 +48,7 @@ The launcher is a modal window titled "Open a project", 700 by 480 pixels, centr
 - "Create" with an empty name or path shows the box "Validation" ("Please enter a project name and path."). A folder that cannot be created shows the box "Error" ("Cannot create directory: ..."). A folder that already holds `AssetInfos.json`, `DefaultWorld.world` or `<Name>.json` shows the box "New Project" (`The folder already holds a project (...). Choose another folder.`) and the launcher stays open. Otherwise the folder is created if it does not exist, the launcher closes, and the project `<Path>/<Name>.json` is created and opened.
 - A project that fails to open or to create shows the box "Error" with "Failed to open project:" or "Failed to create project:" and the reason. The launcher comes back once the box is dismissed.
 - When documents or the world are modified, the choice is first confirmed by the question "Open Project" ([editor-message-boxes.md](editor-message-boxes.md)); every open document of the old project is then closed before the new one loads.
-- The recent list is the file `mostRecentProjects.json`, read and written in the working folder of the editor, not in a user folder (D10). The list therefore depends on the folder the editor was started from, an unreadable file gives an empty list, and a write that fails is lost, without any message.
+- The recent list is the file `%APPDATA%/CasaEngine/mostRecentProjects.json`, next to the editor preferences, so it is the same from any folder the editor is started from. When that file does not exist, a `mostRecentProjects.json` found in the working folder is read and written there; the old file is left as it is. A file that cannot be read or written gives a warning in the log with its path.
 - "New Project" under the File menu does not open this form: it opens the launcher on the recent list, like "Open Project" (D12). Each click on the "New Project" button adds another copy of the form under the first one, and the project is added to the recent list before it is created (D10).
 - Closing the launcher with its close button when no project is open leaves an editor without menu bar and without any way to open a project; the editor has to be restarted (D9).
 - The launcher is refused during a Play session: the Logs panel gets the warning "Play mode is active: stop the play session before switching project."
@@ -104,7 +104,7 @@ The Logs panel shows the messages the editor and the engine write through `Logs`
 
 - The log keeps the last 10 000 messages. Past that limit the oldest 1 000 are dropped at once (`LoggerEditor`). The filtered view is rebuilt on every such cut.
 - The list jumps to the bottom each time a line is added, even while the user reads higher up (D21).
-- A clipboard failure is ignored without any message: "Copy all" and "Copy line" fail silently (D20).
+- A clipboard failure of "Copy all" or "Copy line" writes a warning in the log.
 - Observed in the editor: after `panel.activate` on `panel_output`, the capture shows the panel with "All", "Copy all" and the trash icon, and the lines of the start-up (asset loading, "Entity added", audio output).
 
 ### Editor Preferences panel
@@ -122,7 +122,7 @@ Not observed in the editor: no remote command opens this panel, and the preferen
 | New Project | Opens the project launcher on the recent list (same as Open Project, D12). |
 | Open Project | Opens the project launcher. |
 | Save | Saves the project (see Saving). |
-| Build Scripts | Rebuilds the gameplay scripts of the project and reloads them. Refused during Play: the log gets "Stop the play session before rebuilding the gameplay scripts." |
+| Build Scripts | Rebuilds the gameplay scripts and the plugins of the project and reloads them. Refused during Play: the log gets "Stop the play session before rebuilding the gameplay scripts." |
 | Exit | Closes the editor, after the question "Quit" if documents or the world are modified. The window close button does the same. |
 
 ### Edit menu
@@ -144,6 +144,7 @@ Duplicate, Cut, Copy and Paste are never greyed, and they do nothing when no scr
 |---|---|
 | Audio | Docks the Audio panel, or brings it to the front. |
 | Editor Preferences | Docks the Editor Preferences panel, or brings it to the front. |
+| One entry per plugin panel | Docks the panel, or brings it to the front. Present when the plugins of the project add panels ([editor-plugins.md](editor-plugins.md)). |
 | Save Layout | Writes the current layout (see Saved layouts). |
 | Load Layout | Reads the saved layout back. |
 | Reset Layout | Puts back the default layout. |
@@ -153,6 +154,7 @@ Duplicate, Cut, Copy and Paste are never greyed, and they do nothing when no scr
 | Entry | What it does |
 |---|---|
 | Remote Control (check box) | Checked while the remote-control server runs. Checking it starts the server, unchecking it stops it. Off by default. See [editor-remote-control.md](editor-remote-control.md). |
+| One submenu per plugin | The commands that the plugin adds ([editor-plugins.md](editor-plugins.md)). |
 
 ### Help menu
 
@@ -191,25 +193,24 @@ The global shortcuts are read in `GameEditor.Update`.
 
 ## Saving
 
-Ctrl+S and File > Save run the same code (`GameEditor.SaveCurrentProject`).
+Ctrl+S and File > Save run the same code (`GameEditor.RequestSaveProject`, which asks before overwriting a UI screen that another program changed, then calls `SaveCurrentProject`).
 
 - Refused during Play: the Logs panel gets "Play mode is active: stop the play session before saving the project." and nothing is written.
 - Without a loaded project: "No project is currently loaded."
-- Otherwise, in this order: the active Animation2D and cutscene documents, then every document that has unsaved changes (screens, materials, textures, static models, sprites, sounds, particles, audio mixers, Animation2D, cutscenes, entity assets), then the game modes edited from the world inspector, then the world and the project file, then the asset catalog. The log ends with "Project saved: <project file>".
-- If a game mode cannot be saved, the world stays modified and the log says "A game mode could not be saved: the world stays modified."
+- Otherwise, in this order: the active Animation2D and cutscene documents, then every document that has unsaved changes (screens, materials, textures, static models, visual effects, sprites, sounds, particles, audio mixers, Animation2D, cutscenes, entity assets, documents of plugins), then the game modes edited from the world inspector, then the shared assets edited in the viewport ([viewport-component-handles.md](viewport-component-handles.md#saving)), then the world and the project file, then the asset catalog. The log ends with "Project saved: <project file>" when nothing is left modified, and otherwise with the warning "Project only partly saved, still modified: <Kind: title, …> (<project file>)".
+- If a game mode cannot be saved, the world stays modified and the log says "A game mode could not be saved: the world stays modified." If only a shared asset cannot be saved, it says "An asset edited in the viewport could not be saved: the world stays modified."
 - Observed in the editor, through the remote command `project.save`, which calls the same method: on the copy of the sample, after one entity was added, `AssetInfos.json`, `DrawOrderWorld.world` and the project file `SpriteDrawOrderSample.json` were rewritten, `editor.status` went from `unsaved_changes: true` to `false`, and the log got "Project saved: <project file>". The layout file was not written by the save.
 
 What the user must know about failures:
 
 - A write error on the world or the project file, or a world that has no file name, shows a message with the error and leaves the editor open; the world stays modified (`GameEditor.TryPersistWorld`). Not tried in the running editor.
-- The line "Project saved" is written even when one document failed to save (D1).
+- When a document could not be saved, the line "Project saved" is not written: the warning "Project only partly saved, still modified: <Kind: title, …> (<project file>)" names what is left (`ModifiedDocuments.DescribeProjectSave`). Not tried in the running editor.
 
 ### Unsaved changes and the questions
 
 A document with unsaved changes shows " *" at the end of its tab title. Closing it, quitting, opening another project and opening another world ask "Save / Don't Save / Cancel". The questions, their texts and the documents that ask are in [editor-message-boxes.md](editor-message-boxes.md).
 
-- Past 100 entries of history, undoing all the way back can mark a document as unmodified while it still holds its first change: no question is then asked on close, quit or project switch (D2).
-- Closing an Animation2D document keeps its history. The document reopened takes the old entries: Undo then acts on the closed panel, and the document can show as modified without a change (D3).
+- Closing a document drops its undo history, Animation2D included: a document opened again starts with an empty one.
 - A document shown in a floating window or an auto-hide drawer does not get its " *" updated, and reopening it docks a second tab (D6).
 
 ## Undo and redo
@@ -246,22 +247,18 @@ The per-user preferences are written by the shell, not by the project: `%APPDATA
 
 Defects of [the review](../audits/retrodoc-review-editor-shell.md) that touch the gestures above:
 
-- **D1** "Project saved" is written even when a document failed. A write error during Save or Save Layout shows a message naming the file and leaves the editor open (the world stays modified after Save). Not tried here.
-- **D2** Beyond 100 history entries, undoing to the start marks a modified document as unmodified.
-- **D3** An Animation2D document keeps its history after it is closed.
+- **D1** (fixed) "Project saved" was written even when a document failed. A write error during Save or Save Layout shows a message naming the file and leaves the editor open (the world stays modified after Save). Not tried here.
 - **D6** The shell finds its panels only in the docked tree: the titles of floating and hidden documents are not updated and a second tab can be docked.
 - **D7** A reloaded layout shows "Panel unavailable" for seven kinds of documents.
 - **D8** Reset Layout replaces the docked tree only and removes the tabs of the open documents without closing them.
 - **D9** Closing the launcher at start-up leaves the editor unusable until restarted.
-- **D10** The recent projects file lives in the working folder, and its errors are swallowed. A new project is listed before it is created; the name is not validated; the path is inserted without escaping in the formatted text of the list.
+- **D10** A new project is listed before it is created; the name is not validated; the path is inserted without escaping in the formatted text of the list.
 - **D11** Without a project, layout and viewport state are written in the working folder.
 - **D12** About CasaEngine does nothing; New Project opens the same window as Open Project; Duplicate, Cut, Copy and Paste are always enabled and act on the last screen opened.
 - **D23** Edit > Cut and Ctrl+X outside a screen or cutscene document call the copy first (`GameEditor.ExecuteCut` calls `ExecuteCopy` before the check of the active screen), so they replace the node clipboard with the selected node of the last screen opened and cut nothing. D12 states that Duplicate, Cut and Paste do nothing outside a screen; for Cut, D23 shows the clipboard is overwritten.
 - **D13** Undo reports success during a text transaction without undoing; Ctrl+Z during Play does nothing and says nothing; Clear on a history undoes an open transaction.
 - **D14** The global shortcuts read the raw keyboard, also when the window is inactive (a question of the review, not a confirmed defect).
-- **D15** An unknown or malformed command-line option is ignored without a message.
 - **D18** A preferences file that cannot be read, or that has the keys of a newer version, is overwritten by the first change, without a copy.
-- **D20** Clipboard failures of the Logs panel and an invalid clipboard on screen paste are ignored without a message.
 - **D21** The Logs filter shows one exact level, the list scrolls to the bottom on every line, and the view is rebuilt on every cut of the log.
 
 Other limits:

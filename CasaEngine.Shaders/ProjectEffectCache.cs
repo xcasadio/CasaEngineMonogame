@@ -12,7 +12,7 @@ namespace CasaEngine.Shaders;
 /// <para/>
 /// Location: <c>&lt;project root&gt;/.cache/effects/&lt;relative path of the .fx&gt;.cfx</c>.
 /// <para/>
-/// Format, little-endian: magic <c>CFX1</c> (4 ASCII bytes), version <c>uint16</c> = 1, profile <c>uint16</c> (the
+/// Format, little-endian: magic <c>CFX1</c> (4 ASCII bytes), version <c>uint16</c> = 2, profile <c>uint16</c> (the
 /// <see cref="TargetPlatform"/> value used), source count <c>n</c> (<c>uint16</c>), then <c>n</c> times the path relative to
 /// the project root (<c>uint16</c> length, UTF-8, <c>/</c> as separator) and the SHA-256 of the file (32 bytes). The first
 /// source is the effect source itself; the next ones are its dependencies under the project root. Then the length of the
@@ -24,7 +24,8 @@ public static class ProjectEffectCache
     public const string CacheDirectoryName = ".cache";
     public const string EffectsDirectoryName = "effects";
     public const string CacheFileExtension = ".cfx";
-    public const ushort FormatVersion = 1;
+    // 2: the code of mgfxc 3.8.5.1. A file of version 1 holds code of the older compiler with unchanged sources (ADR-0522).
+    public const ushort FormatVersion = 2;
 
     internal const int HashLength = 32;
     internal static readonly byte[] Magic = { (byte)'C', (byte)'F', (byte)'X', (byte)'1' };

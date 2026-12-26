@@ -31,7 +31,7 @@ public sealed class CasaEditorCliTests : IDisposable
     }
 
     [Theory]
-    [InlineData(new[] { "editors" }, CliVerb.Editors)]
+    [InlineData(new[] { "targets" }, CliVerb.Targets)]
     [InlineData(new[] { "commands" }, CliVerb.Commands)]
     [InlineData(new[] { "run", "script.json" }, CliVerb.Run)]
     [InlineData(new[] { "call", "editor.status" }, CliVerb.Call)]
@@ -88,14 +88,14 @@ public sealed class CasaEditorCliTests : IDisposable
         var one = new RemoteDiscoveryRecord { ProcessId = 10 };
         var two = new RemoteDiscoveryRecord { ProcessId = 20 };
 
-        Assert.False(CliApp.TrySelectEditor(Array.Empty<RemoteDiscoveryRecord>(), null, out _, out _));
-        Assert.True(CliApp.TrySelectEditor(new[] { one }, null, out var selected, out _));
+        Assert.False(CliApp.TrySelectTarget(Array.Empty<RemoteDiscoveryRecord>(), "editor", null, out _, out _));
+        Assert.True(CliApp.TrySelectTarget(new[] { one }, "editor", null, out var selected, out _));
         Assert.Same(one, selected);
-        Assert.False(CliApp.TrySelectEditor(new[] { one, two }, null, out _, out string error));
+        Assert.False(CliApp.TrySelectTarget(new[] { one, two }, "editor", null, out _, out string error));
         Assert.Contains("--pid", error);
-        Assert.True(CliApp.TrySelectEditor(new[] { one, two }, 20, out selected, out _));
+        Assert.True(CliApp.TrySelectTarget(new[] { one, two }, "editor", 20, out selected, out _));
         Assert.Same(two, selected);
-        Assert.False(CliApp.TrySelectEditor(new[] { one }, 99, out _, out _));
+        Assert.False(CliApp.TrySelectTarget(new[] { one }, "editor", 99, out _, out _));
     }
 
     [Fact]
@@ -171,9 +171,32 @@ public sealed class CasaEditorCliTests : IDisposable
         });
         var output = new StringWriter();
 
-        Assert.Equal(CliApp.Success, await CliApp.RunAsync(new[] { "editors" }, output, new StringWriter(), _directory));
+        Assert.Equal(CliApp.Success, await CliApp.RunAsync(new[] { "targets" }, output, new StringWriter(), _directory));
 
         Assert.Contains("game.casaproject", output.ToString());
         Assert.DoesNotContain(token, output.ToString());
+    }
+
+    [Theory]
+    [InlineData(new[] { "commands" }, "editor")]
+    [InlineData(new[] { "commands", "--target", "game" }, "game")]
+    public void Target_IsTheEditorUnlessAsked(string[] args, string target)
+        => Assert.Equal(target, CliArguments.Parse(args).Target);
+
+    [Fact]
+    public void Target_RefusesAnotherWord() => Assert.NotNull(CliArguments.Parse(new[] { "commands", "--target", "server" }).Error);
+
+    [Fact]
+    public void ANewerGame_IsNotChosenForAnEditorCommand_AndTwoGamesAreRefusedWithTheirList()
+    {
+        var editor = new RemoteDiscoveryRecord { ProcessId = 10 };
+        var game = new RemoteDiscoveryRecord { ProcessId = 20, Kind = "game", ProcessStartUtcTicks = 1, ProjectPath = "a.json" };
+        var other = new RemoteDiscoveryRecord { ProcessId = 30, Kind = "game" };
+
+        Assert.True(CliApp.TrySelectTarget(new[] { editor, game }, "editor", null, out var selected, out _));
+        Assert.Same(editor, selected);
+        Assert.False(CliApp.TrySelectTarget(new[] { editor, game, other }, "game", null, out _, out string error));
+        Assert.Contains("20 (a.json)", error);
+        Assert.Contains("30 (no project)", error);
     }
 }

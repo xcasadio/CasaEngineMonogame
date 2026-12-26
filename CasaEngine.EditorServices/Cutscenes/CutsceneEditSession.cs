@@ -1,4 +1,6 @@
+using System.Globalization;
 using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Cutscenes.Serialization;
 using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.EditorServices.Cutscenes;
@@ -21,7 +23,8 @@ public sealed class CutsceneEditSession
 
     /// <summary>
     /// Loads the asset from the JSON of a file and records what the loader dropped or rewrote without a format error
-    /// (<see cref="CutsceneLoadFidelity.FindLosses"/>).
+    /// (<see cref="CutsceneLoadFidelity.FindLosses"/>). A file of an older version is upgraded in memory (ADR-0392) and the
+    /// session holds an <see cref="UpgradeNotice"/>; the file is not changed.
     /// </summary>
     /// <exception cref="InvalidOperationException">The file is of a newer version than the loader supports.</exception>
     public static CutsceneEditSession Load(JObject source)
@@ -31,13 +34,44 @@ public sealed class CutsceneEditSession
         var asset = new CutsceneAsset();
         asset.Load(source);
 
-        var session = new CutsceneEditSession(asset);
+        var session = new CutsceneEditSession(asset)
+        {
+            UpgradeNotice = DescribeUpgrade(asset),
+        };
         foreach (var loss in CutsceneLoadFidelity.FindLosses(source, asset))
         {
             session.AddLoadLoss(loss);
         }
 
         return session;
+    }
+
+    /// <summary>
+    /// The notice of a document opened from an older version of the format, which only a save writes in the current version
+    /// (ADR-0392, D11); null when the file was at the current version, or once <see cref="MarkUpgradeSaved"/> was called.
+    /// </summary>
+    public string? UpgradeNotice { get; private set; }
+
+    /// <summary>Clears <see cref="UpgradeNotice"/> once the document was saved in the current version.</summary>
+    public void MarkUpgradeSaved() => UpgradeNotice = null;
+
+    private static string? DescribeUpgrade(CutsceneAsset asset)
+    {
+        if (asset.UpgradedFrom is not { } fromVersion)
+        {
+            return null;
+        }
+
+        var report = asset.UpgradeReport;
+        string rate = (report?.FramesPerSecond ?? CutsceneAsset.Version1FramesPerSecond).ToString("R", CultureInfo.InvariantCulture);
+        string source = report switch
+        {
+            { RateError: not null } => $"{CutsceneAssetUpgrader.FramesPerSecondKey} is not usable, so no frame action was converted",
+            { RateDeclared: true } => $"declared by {CutsceneAssetUpgrader.FramesPerSecondKey}",
+            _ => $"the version {fromVersion.ToString(CultureInfo.InvariantCulture)} default",
+        };
+
+        return $"Upgraded from version {fromVersion.ToString(CultureInfo.InvariantCulture)} at {rate} frames per second ({source}); save to write version {CutsceneAsset.CurrentVersion.ToString(CultureInfo.InvariantCulture)}.";
     }
 
     /// <summary>What the loader dropped or rewrote silently and that no edit has replaced yet.</summary>

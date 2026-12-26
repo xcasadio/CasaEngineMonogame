@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Rendering.ScrollingLayers;
@@ -40,6 +41,7 @@ public sealed class ScrollingLayerService
     private LayerRuntime[] _layers = System.Array.Empty<LayerRuntime>();
     private ScrollingTintDefinition? _tint;
     private ScrollingLayerConfiguration _configuration;
+    private bool _warnedNoCanvas;
 
     /// <summary>Canvas/view sizes the current layers tile against.</summary>
     public ScrollingLayerConfiguration Configuration => _configuration;
@@ -78,7 +80,11 @@ public sealed class ScrollingLayerService
     public void SetConfiguration(ScrollingLayerConfiguration configuration)
     {
         _configuration = configuration;
+        _warnedNoCanvas = false;
     }
+
+    /// <summary>False while the canvas has no size: the layers can be neither advanced nor tiled.</summary>
+    internal bool HasCanvas => _configuration.CanvasWidth > 0 && _configuration.CanvasHeight > 0;
 
     /// <summary>
     /// Replaces every layer, resetting all per-layer runtime state to zero (a fresh accumulator/cadence
@@ -165,10 +171,24 @@ public sealed class ScrollingLayerService
     /// every layer's final wrapped offset from <see cref="LastPushedScrollX"/>/<see cref="LastPushedScrollY"/>
     /// and its own accumulator. The offset recompute always runs, even for zero ticks, so a new pushed
     /// scroll is reflected immediately (exactly like the original, which recomputes every frame
-    /// regardless of tick count).
+    /// regardless of tick count). While the canvas has no size (<see cref="SetConfiguration"/> not called),
+    /// the pending frame is consumed, no layer moves, and one warning is logged.
     /// </summary>
     public void Advance()
     {
+        if (!HasCanvas)
+        {
+            if (_layers.Length > 0 && !_warnedNoCanvas)
+            {
+                _warnedNoCanvas = true;
+                Logs.WriteWarning("Scrolling layers are held: the canvas has no size. Call SetConfiguration.");
+            }
+
+            PendingTicks = 0;
+            HasPendingFrame = false;
+            return;
+        }
+
         var ticks = PendingTicks;
 
         for (var tick = 0; tick < ticks; tick++)

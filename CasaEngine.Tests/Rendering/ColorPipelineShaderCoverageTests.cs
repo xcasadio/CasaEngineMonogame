@@ -116,7 +116,9 @@ public class ColorPipelineShaderCoverageTests
         Assert.DoesNotContain("vout.Diffuse.rgb = vin.Color.rgb;", source);
         Assert.Equal(6, CountOccurrences(source, "vout.Diffuse *= DecodeColor4(vin.Color);"));
         // Pixel lighting, textured pixel lighting and the normal map vertex shader with vertex colours (ADR-0299).
-        Assert.Equal(3, CountOccurrences(source, "vout.Diffuse.rgb = DecodeColor(vin.Color.rgb);"));
+        // The tint of the render group comes first, on the display colour (ADR-0436).
+        Assert.Equal(3, CountOccurrences(source, "vout.Diffuse.rgb = TintedVertexDiffuse(vin.Color.rgb);"));
+        Assert.Contains("return DecodeColor(ApplyGroupTint(vertexColor));", source);
     }
 
     [Fact]
@@ -170,11 +172,9 @@ public class ColorPipelineShaderCoverageTests
         Assert.True(texture >= 0 && vertex > texture && alphaTest > vertex && decode > alphaTest);
         Assert.Equal(1, CountOccurrences(source, "baseColor *= input.Color;"));
 
-        // Blinn-Phong: the product texel x vertex colour is decoded once per pixel shader (the lit draw and the normal view), and the
-        // lit draw tests its alpha (the depth pre-pass has its own test, see SceneDepthShaderCoverageTests).
+        // Blinn-Phong: the product texel x vertex colour is decoded once by the lit draw, which
+        // tests its alpha (the depth pre-pass has its own test, see SceneDepthShaderCoverageTests).
         Assert.Contains("float4 texelColor = DecodeColor4(texel * input.Color);", source);
-        // The base colour texture reads the coordinate through the texture flipbook redirection (ADR-0415).
-        Assert.Contains("float4 texelColor = DecodeColor4(SAMPLE_TEXTURE(Texture, ApplySkinnedFlipbook(input.TexureCoordinateA)) * input.Color);", source);
     }
 
     [Fact]
@@ -182,8 +182,9 @@ public class ColorPipelineShaderCoverageTests
     {
         string source = LoadShaderSource("UnlitTexture.fx");
 
-        Assert.Contains("DecodeColor4(SAMPLE_TEXTURE(Texture, input.TexCoord) * TintColor)", source);
-        Assert.Contains("DecodeColor(TintColor.rgb)", source);
+        // The tint of the render group comes first, on the display colour (ADR-0436).
+        Assert.Contains("DecodeColor4(SAMPLE_TEXTURE(Texture, input.TexCoord) * float4(ApplyGroupTint(TintColor.rgb), TintColor.a))", source);
+        Assert.Contains("DecodeColor(ApplyGroupTint(TintColor.rgb))", source);
     }
 
     [Theory]

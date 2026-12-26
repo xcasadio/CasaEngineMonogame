@@ -3,6 +3,7 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Sprites;
 using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Framework.Application.Components;
+using CasaEngine.Framework.DebugTools;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.Shaders;
@@ -26,12 +27,62 @@ using Texture = CasaEngine.Framework.Assets.Textures.Texture;
 
 namespace CasaEngine.Framework.Application;
 
-public class CasaEngineGame : Game, IObservableUpdate
+public partial class CasaEngineGame : Game, IObservableUpdate
 {
     private readonly string _projectFileName;
     private readonly GraphicsDeviceManager _graphicsDeviceManager;
     private readonly DisplayRateController _displayRate;
     public GameManager GameManager { get; }
+
+    /// <summary>
+    /// The object of the running game that lives across worlds, or null: the project declares none, or no session runs (the
+    /// editor outside its play mode).
+    /// </summary>
+    public GameInstance GameInstance => GameManager?.GameInstance;
+
+    /// <summary>What owns the window when the game does not (the editor during a play session). Null with the launcher.</summary>
+    public IGameHost Host => GameManager?.Host;
+
+    /// <summary>The window the game is shown in: the one of its host, or its own.</summary>
+    public GameWindow HostWindow => Host?.Window ?? Window;
+
+    /// <summary>True while the player has the game in front: the host decides, or the focus of the window of the game.</summary>
+    public bool IsGameActive => Host?.IsActive ?? IsActive;
+
+    /// <summary>The rectangle of the game in <see cref="HostWindow"/>, in pixels: the whole window without a host.</summary>
+    public Rectangle GameScreenBounds
+    {
+        get
+        {
+            if (Host is { } host)
+            {
+                return host.ScreenBounds;
+            }
+
+            var bounds = Window.ClientBounds;
+            return new Rectangle(0, 0, bounds.Width, bounds.Height);
+        }
+    }
+
+    /// <summary>
+    /// Asks for the end of the game. Without a host the game closes, as <c>Exit</c> does; a host (the editor) ends the play
+    /// session once the update is over. A game calls this and not <c>Exit</c>.
+    /// </summary>
+    public void RequestExit()
+    {
+        if (Host is { } host)
+        {
+            host.RequestExit();
+        }
+        else
+        {
+            Exit();
+        }
+    }
+
+    // What this game asked for under a host, which keeps its own window; null until it is read or asked.
+    private DisplaySettings? _hostedDisplaySettings;
+    private GameSession _session;
 
     // ---- IObservableUpdate (required by MGUI's GameRenderHost/ViewRenderHost) ----
 
@@ -55,9 +106,13 @@ public class CasaEngineGame : Game, IObservableUpdate
 
     /// <summary>
     /// The mapping a <see cref="UIRoot"/> reads its navigation from (ADR-0080), or null when the project names none
-    /// or the editor owns the input. Read once in <see cref="Initialize"/>, before any view exists.
+    /// or the editor owns the input. Read in <see cref="Initialize"/>, before any view exists, and again at the start of each
+    /// session under a host (<see cref="BeginGameSession"/>), whose end forgets it.
     /// </summary>
     public ButtonsMapping UIInputMapping { get; private set; }
+    /// <summary>What the end of a session silences; a test puts its own.</summary>
+    internal IGameOutputDevices OutputDevices { get; set; } = new GameOutputDevices();
+
     internal byte[] DefaultFontSystemTtfData { get; private set; } = Array.Empty<byte>();
     public SpriteBatch SpriteBatch { get; set; }
     public InputComponent InputComponent { get; private set; }
@@ -79,6 +134,7 @@ public class CasaEngineGame : Game, IObservableUpdate
     public CellularLayerComponent CellularLayerComponent { get; private set; }
     public EffectQuadComponent EffectQuadComponent { get; private set; }
     public FrozenFrameComponent FrozenFrameComponent { get; private set; }
+    public ScreenTransitionComponent ScreenTransitionComponent { get; private set; }
     public ScreenFeedbackComponent ScreenFeedbackComponent { get; private set; }
     public IUIViewRuntimeFactory UIViewRuntimeFactory { get; }
     public IUICompositionService DefaultUICompositionService { get; }
@@ -119,6 +175,13 @@ public class CasaEngineGame : Game, IObservableUpdate
 
     private readonly MaterialDependencyIndex _materialDependencyIndex = new();
     private readonly List<Scene.World.World> _renderScopeWorlds = [];
+    private const int MaxLoggedDrawErrors = 32;
+    // Reused from one frame to the next by Update and Draw.
+    private readonly List<RenderView> _updatedViews = [];
+    private readonly List<Scene.World.World> _updatedWorlds = [];
+    private readonly List<GameComponent> _orderedUpdateables = [];
+    private List<IDrawable> _orderedDrawables;
+    private HashSet<(Type, string)> _loggedDrawErrors;
 
     // ---- Multi-view render pipeline ----
     private RenderPipeline _renderPipeline;
@@ -190,7 +253,7 @@ public class CasaEngineGame : Game, IObservableUpdate
         RuntimeContext.MaterialCache = MaterialCache;
         RuntimeContext.MaterialAuthoringCache ??= new MaterialAuthoringAssetCache();
         _displayRate = new DisplayRateController(new GameLoop(this), new FrameRateLimiter());
-        LoadTimeDiscard = new LoadTimeDiscard(ResetElapsedTime);
+        LoadTimeDiscard = new LoadTimeDiscard(DropElapsedTime);
         GameManager = new GameManager(this);
         UIViewRuntimeFactory = RuntimeContext.UIViewRuntimeFactory;
         DefaultUICompositionService = RuntimeContext.UICompositionService;
@@ -226,14 +289,49 @@ public class CasaEngineGame : Game, IObservableUpdate
         }
     }
 
-    /// <summary>The current display settings, with the update and draw rate (<see cref="DisplaySettings.Rate"/>).</summary>
+    /// <summary>
+    /// The current display settings, with the update and draw rate (<see cref="DisplaySettings.Rate"/>). Under a
+    /// <see cref="Host"/>, what the game last asked for, and first what the project declares; the real size stays in
+    /// <see cref="ScreenSizeWidth"/> and <see cref="ScreenSizeHeight"/>.
+    /// </summary>
     public DisplaySettings GetDisplaySettings()
     {
+        if (Host != null)
+        {
+            return _hostedDisplaySettings ??= ProjectDisplaySettings();
+        }
+
         bool isFullScreen = _graphicsDeviceManager?.IsFullScreen
             ?? RuntimeContext.ProjectSettings.DebugIsFullScreen;
         bool isVSyncEnabled = _graphicsDeviceManager?.SynchronizeWithVerticalRetrace
             ?? RuntimeContext.ProjectSettings.VSyncEnabled;
         return new DisplaySettings(ScreenSizeWidth, ScreenSizeHeight, isFullScreen, isVSyncEnabled, GetDisplayRate());
+    }
+
+    private DisplaySettings ProjectDisplaySettings()
+    {
+        var project = RuntimeContext.ProjectSettings;
+        return new DisplaySettings(project.DebugWidth, project.DebugHeight, project.DebugIsFullScreen, project.VSyncEnabled, ProjectDisplayRate());
+    }
+
+    /// <summary>The window, the device and the project stay as they are: only the values the game reads back change.</summary>
+    private bool KeepHostedDisplaySettings(DisplaySettings requested)
+    {
+        var current = GetDisplaySettings();
+        if (requested.Rate == null)
+        {
+            requested = requested.WithRate(current.Rate.Value);
+        }
+
+        if (requested.Equals(current))
+        {
+            return false;
+        }
+
+        _hostedDisplaySettings = requested;
+        Logs.WriteInfo($"Display settings kept for the game, not applied to the window of the host: {requested.Width}x{requested.Height}, "
+            + $"full screen {requested.IsFullScreen}, vertical sync {requested.IsVSyncEnabled}.");
+        return true;
     }
 
     private DisplayRateSettings GetDisplayRate() => _displayRate.HasRate ? _displayRate.Rate : ProjectDisplayRate();
@@ -263,6 +361,8 @@ public class CasaEngineGame : Game, IObservableUpdate
     /// <summary>
     /// Applies the settings; with a <see cref="DisplaySettings.Rate"/>, also the fixed or variable step, the rate of the fixed
     /// step and the frame rate cap, at once and without a restart (ADR-0349). Returns true when something changed.
+    /// Under a <see cref="Host"/> the values are only kept for <see cref="GetDisplaySettings"/> and
+    /// <see cref="SaveDisplaySettings"/>, and <paramref name="persistToProjectSettings"/> is ignored.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">
     /// The fixed step of the rate, or the frame of its cap, is longer than <c>MaxElapsedTime</c>; nothing changes.
@@ -272,6 +372,11 @@ public class CasaEngineGame : Game, IObservableUpdate
         if (displaySettings.Rate is { } checkedRate)
         {
             _displayRate.EnsureFits(checkedRate, nameof(displaySettings));
+        }
+
+        if (Host != null)
+        {
+            return KeepHostedDisplaySettings(displaySettings);
         }
 
         if (persistToProjectSettings)
@@ -335,7 +440,7 @@ public class CasaEngineGame : Game, IObservableUpdate
                 persistedSettings.IsVSyncEnabled, currentSettings.Rate);
         }
 
-        if (applyToGraphicsDevice)
+        if (applyToGraphicsDevice || Host != null)
         {
             ApplyDisplaySettings(persistedSettings);
         }
@@ -567,6 +672,7 @@ public class CasaEngineGame : Game, IObservableUpdate
         CellularLayerComponent = new CellularLayerComponent(this);
         EffectQuadComponent = new EffectQuadComponent(this);
         FrozenFrameComponent = new FrozenFrameComponent(this);
+        ScreenTransitionComponent = new ScreenTransitionComponent(this);
         ScreenFeedbackComponent = new ScreenFeedbackComponent(this);
         FontSystem = new FontSystem();
         UIFonts = new UIFontRegistry(AssetContentManager);
@@ -582,15 +688,14 @@ public class CasaEngineGame : Game, IObservableUpdate
             SpriteRendererComponent,
             ParticleRendererComponent,
             Line3dRendererComponent,
-            // After the tone curve and before the interface (ADR-0261): the flares are drawn before Renderer2DComponent.
+            // After the tone curve and before the interface (ADR-0261).
             LensFlareRendererComponent,
-            Renderer2DComponent,
+            // Renderer2DComponent is not a renderer of the view: it is a screen-space layer of every view, registered below and
+            // drawn at its order by the composition of the view (ADR-0391).
         }, SpriteBatch!);
-        _renderPipeline.BeforeViewRender = view =>
-        {
-            PhysicsDebugViewRendererComponent.RenderForView(view);
-            LensFlareRendererComponent.BeginView(view);
-        };
+        _renderPipeline.BeforeViewRender = PrepareViewForRendering;
+        _renderPipeline.HasViewLabels = HasDebugTexts;
+        _renderPipeline.DrawViewLabels = DrawDebugTextsOf;
         _renderPipeline.Retention = FrozenFrameComponent.Retention;
         _renderPipeline.ScreenFeedback = ScreenFeedbackComponent.Pass;
 
@@ -655,6 +760,9 @@ public class CasaEngineGame : Game, IObservableUpdate
 
         AssetLoaderRegistry.RegisterLoaders(AssetContentManager);
 
+        // Before the first asset is read. The plugins are initialized already, except those of a project the editor opens later.
+        GameSettings.PluginAssets.Attach(AssetContentManager);
+
         // Order: settings and catalog (loaded above) -> audio component -> asset loaders -> mixer asset, which needs all three.
         AudioSystemComponent.ApplyProjectMixerAsset();
 
@@ -683,7 +791,7 @@ public class CasaEngineGame : Game, IObservableUpdate
     {
         string mappingName = RuntimeContext.ProjectSettings.UIInputMapping;
 
-        if (ExecutionPolicy.UseExternalViewManagement || string.IsNullOrWhiteSpace(mappingName))
+        if ((ExecutionPolicy.UseExternalViewManagement && !ExecutionPolicy.HostsGameUI) || string.IsNullOrWhiteSpace(mappingName))
         {
             return null;
         }
@@ -696,7 +804,162 @@ public class CasaEngineGame : Game, IObservableUpdate
         CreateDefaultTexture();
         base.LoadContent();
         LoadContentPrivate();
-        GameManager.EndLoadContent();
+        StartGame();
+    }
+
+    /// <summary>
+    /// The start of a game that owns its window: its game instance, which may choose the first world, then the first world of
+    /// the project. Under external view management the editor starts and ends the sessions itself.
+    /// </summary>
+    internal void StartGame()
+    {
+        if (!ExecutionPolicy.UseExternalViewManagement)
+        {
+            StartGameInstance(GameStartMode.FullGame, RuntimeContext.LaunchArguments, isInEditor: false);
+        }
+
+        try
+        {
+            GameManager.EndLoadContent();
+        }
+        catch
+        {
+            EndGame();
+            throw;
+        }
+    }
+
+    /// <summary>The end of a game that owns its window: its world, then its game instance. It never throws.</summary>
+    private void EndGame()
+    {
+        try
+        {
+            GameManager?.CurrentWorld?.Clear();
+        }
+        catch (Exception exception)
+        {
+            Logs.WriteException(exception);
+        }
+
+        ShutdownGameInstance();
+    }
+
+    /// <summary>
+    /// Begins a session in <paramref name="host"/>, once its policy is set and before the game instance starts: notes what the
+    /// game may change, and reads the interface mapping of the project when the policy hosts the interface of the game.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">A session already runs, or the interface mapping of the project cannot be read:
+    /// the caller then ends the session.</exception>
+    internal void BeginGameSession(IGameHost host)
+    {
+        ArgumentNullException.ThrowIfNull(host);
+        if (_session != null)
+        {
+            throw new InvalidOperationException("A game session already runs.");
+        }
+
+        _session = new GameSession(this);
+        DebugTools.BeginSession();
+        _hostedDisplaySettings = null;
+        GameManager.Host = host;
+        GameManager.ResetTime();
+        UIInputMapping = LoadUIInputMapping();
+    }
+
+    /// <summary>
+    /// Ends the session of <see cref="BeginGameSession"/>, once; without a session, nothing. It never throws: a step that fails is
+    /// logged. The current world is cleared: a host that has to keep it installs another one, or none, before.
+    /// </summary>
+    internal void EndGameSession()
+    {
+        var session = _session;
+        if (session == null)
+        {
+            return;
+        }
+
+        _session = null;
+        session.End();
+        _hostedDisplaySettings = null;
+        UIInputMapping = null;
+        GameManager.Host = null;
+    }
+
+    /// <summary>
+    /// Creates the game instance of a session, if there is one, and starts it. When its start throws, the object is shut down
+    /// and the exception goes up.
+    /// </summary>
+    internal void StartGameInstance(GameStartMode startMode, IReadOnlyList<string> launchArguments, bool isInEditor)
+    {
+        var instance = CreateGameInstance();
+        if (instance == null)
+        {
+            return;
+        }
+
+        instance.Game = this;
+        GameManager.GameInstance = instance;
+
+        try
+        {
+            instance.OnStart(new GameInstanceContext(this, launchArguments, RuntimeContext.ProjectPath, startMode, isInEditor));
+        }
+        catch
+        {
+            ShutdownGameInstance();
+            throw;
+        }
+    }
+
+    /// <summary>Ends the game instance of the session, once. A failure is logged and does not stop the end of the session.</summary>
+    internal void ShutdownGameInstance()
+    {
+        var instance = GameInstance;
+        if (instance == null)
+        {
+            return;
+        }
+
+        try
+        {
+            instance.OnShutdown();
+        }
+        catch (Exception exception)
+        {
+            Logs.WriteException(exception);
+        }
+        finally
+        {
+            GameManager.GameInstance = null;
+        }
+    }
+
+    /// <summary>The object of the host first, then the class the project names; null when there is neither.</summary>
+    /// <exception cref="InvalidOperationException">The factory of the host gives no object.</exception>
+    /// <exception cref="ScriptTypeResolutionException">No gameplay assembly has the class the project names.</exception>
+    private GameInstance CreateGameInstance()
+    {
+        if (RuntimeContext.GameInstanceFactory != null)
+        {
+            return RuntimeContext.GameInstanceFactory()
+                ?? throw new InvalidOperationException($"{nameof(EngineRuntimeContext.GameInstanceFactory)} gave no game instance.");
+        }
+
+        string className = RuntimeContext.ProjectSettings.GameInstanceClass;
+        if (string.IsNullOrWhiteSpace(className))
+        {
+            return null;
+        }
+
+        try
+        {
+            return ElementFactory.CreateScriptObject<GameInstance>(className, nameof(ProjectSettings.GameInstanceClass));
+        }
+        catch (ScriptTypeResolutionException exception)
+        {
+            exception.CompleteFileName(_projectFileName);
+            throw;
+        }
     }
 
     private void CreateDefaultTexture()
@@ -715,8 +978,13 @@ public class CasaEngineGame : Game, IObservableUpdate
     {
         long updateStartTimestamp = Stopwatch.GetTimestamp();
 
+        // Before the frame is recorded and before the clock decides what it simulates: a step asked now runs in it.
+        RunRemoteCommands();
+        BeginRecordedUpdate();
+
         try
         {
+            FrameProfiler.Begin("update");
 #if CASAENGINE_FIRST_WORLD_UPDATE_PROBE
             var probe = StartupUpdateProbe;
             if (probe?.IsAwaitingFirstPresentation(ExecutionPolicy) == true)
@@ -739,52 +1007,94 @@ public class CasaEngineGame : Game, IObservableUpdate
                 frameCachedWindowInputSource.CaptureFrameInput();
             }
 
+            // From here the update runs at the simulated time: nothing while paused, one fixed step for a step (ADR-0486). The
+            // views of the editor keep the real one.
+            var realTime = gameTime;
+            RealTotalTime = realTime.TotalGameTime;
+            gameTime = SimulationClock.BeginFrame(gameTime, GameSettings.PhysicsEngineSettings.FixedTimeStep);
+            bool isHalted = SimulationClock.IsFrameHalted;
+            UpdateDebugInputCapture();
+
             // Fire MGUI PreviewUpdate so all ViewRenderHost instances refresh their input state.
             PreviewUpdate?.Invoke(this, gameTime.TotalGameTime);
+            UpdateDebugMenu(realTime);
+            FrameProfiler.Begin("interface");
 
             // Update all per-view UI runtimes BEFORE gameplay so the UI has first-chance input.
             // Snapshot Views so that a demo change (ViewManager.Clear inside a button callback)
             // does not throw "Collection was modified" during enumeration.
-            foreach (var view in GameManager.ViewManager.Views.ToArray())
+            _updatedViews.Clear();
+            var liveViews = GameManager.ViewManager.Views;
+            for (int i = 0; i < liveViews.Count; i++)
             {
-                SyncUIViewMetrics(view);
-                view.UIView?.Update(gameTime);
+                _updatedViews.Add(liveViews[i]);
             }
+
+            for (int i = 0; i < _updatedViews.Count; i++)
+            {
+                var view = _updatedViews[i];
+                SyncUIViewMetrics(view);
+                if (!GameManager.GameViews.Contains(view))
+                {
+                    view.UIView?.Update(realTime);
+                }
+                else if (!isHalted)
+                {
+                    view.UIView?.Update(gameTime);
+                }
+            }
+
+            // No view is held between two frames
+            _updatedViews.Clear();
 
             if (_windowUI != null)
             {
                 SyncWindowUIMetrics();
-                _windowUI.Update(gameTime);
+                if (!isHalted)
+                {
+                    _windowUI.Update(gameTime);
+                }
             }
 
-            var worldsWithUI = GameManager.ViewManager.Views
-                .Select(static view => view.World)
-                .Distinct()
-                .ToList();
-
-            if (GameManager.CurrentWorld != null && !worldsWithUI.Contains(GameManager.CurrentWorld))
+            _updatedWorlds.Clear();
+            var views = GameManager.ViewManager.Views;
+            for (int i = 0; i < views.Count; i++)
             {
-                worldsWithUI.Add(GameManager.CurrentWorld);
+                if (!_updatedWorlds.Contains(views[i].World))
+                {
+                    _updatedWorlds.Add(views[i].World);
+                }
             }
 
-            foreach (var world in worldsWithUI)
+            if (GameManager.CurrentWorld != null && !_updatedWorlds.Contains(GameManager.CurrentWorld))
             {
-                world.UpdateWorldUI(gameTime);
+                _updatedWorlds.Add(GameManager.CurrentWorld);
             }
+
+            for (int i = 0; i < _updatedWorlds.Count; i++)
+            {
+                var world = _updatedWorlds[i];
+                if (!IsGameWorld(world))
+                {
+                    world.UpdateWorldUI(realTime);
+                }
+                else if (!isHalted)
+                {
+                    world.UpdateWorldUI(gameTime);
+                }
+            }
+
+            _updatedWorlds.Clear();
+            FrameProfiler.End();
 
             GameManager.UpdateWorld(gameTime);
 
             if (ExecutionPolicy.UseExternalViewManagement)
             {
-                var sortedGameComponents = new List<GameComponent>(Components.Count);
-                sortedGameComponents.AddRange(Components
-                    .Where(x => x is IUpdateable { Enabled: true })
-                    .Cast<GameComponent>()
-                    .OrderBy(x => x.UpdateOrder));
-
-                foreach (var component in sortedGameComponents)
+                CollectUpdateables(Components, _orderedUpdateables);
+                for (int i = 0; i < _orderedUpdateables.Count; i++)
                 {
-                    component.Update(gameTime);
+                    _orderedUpdateables[i].Update(gameTime);
                 }
             }
             else
@@ -796,6 +1106,22 @@ public class CasaEngineGame : Game, IObservableUpdate
             EndUpdate?.Invoke(this, EventArgs.Empty);
 
             FrameComputed?.Invoke(this, EventArgs.Empty);
+
+            // Last: the views are no longer walked, so the game can add or remove one.
+            if (!isHalted)
+            {
+                GameInstance?.OnUpdate(GameManager.LastFrameTime);
+            }
+
+            SimulationClock.EndFrame();
+            FrameProfiler.End();
+            EndRecordedUpdate();
+        }
+        catch when (GameInstance != null && Host == null)
+        {
+            // The exception leaves the loop and nothing closes the game after it. A host ends its session itself.
+            EndGame();
+            throw;
         }
         finally
         {
@@ -813,6 +1139,63 @@ public class CasaEngineGame : Game, IObservableUpdate
         return base.DrawWorld();
     }
     */
+
+    // The same error comes back at every draw: each kind is written once. Bounded, for messages that vary from frame to frame.
+    private void LogDrawErrorOnce(Exception exception)
+    {
+        _loggedDrawErrors ??= new HashSet<(Type, string)>();
+        if (_loggedDrawErrors.Count >= MaxLoggedDrawErrors)
+        {
+            _loggedDrawErrors.Clear();
+        }
+
+        if (_loggedDrawErrors.Add((exception.GetType(), exception.Message)))
+        {
+            Logs.WriteException(exception);
+        }
+    }
+
+    internal static void CollectUpdateables(GameComponentCollection components, List<GameComponent> target)
+    {
+        target.Clear();
+        // Insertion sort, stable: equal orders keep the order of registration. Indexed, the enumerator would allocate.
+        for (int i = 0; i < components.Count; i++)
+        {
+            if (components[i] is not IUpdateable { Enabled: true })
+            {
+                continue;
+            }
+
+            var component = (GameComponent)components[i];
+            int index = target.Count;
+            while (index > 0 && target[index - 1].UpdateOrder > component.UpdateOrder)
+            {
+                index--;
+            }
+
+            target.Insert(index, component);
+        }
+    }
+
+    internal static void CollectDrawables(GameComponentCollection components, List<IDrawable> target)
+    {
+        target.Clear();
+        for (int i = 0; i < components.Count; i++)
+        {
+            if (components[i] is not IDrawable { Visible: true } drawable)
+            {
+                continue;
+            }
+
+            int index = target.Count;
+            while (index > 0 && target[index - 1].DrawOrder > drawable.DrawOrder)
+            {
+                index--;
+            }
+
+            target.Insert(index, drawable);
+        }
+    }
 
     private void OpenRenderScopes()
     {
@@ -833,6 +1216,16 @@ public class CasaEngineGame : Game, IObservableUpdate
         }
     }
 
+    // ADR-0394: the camera occluders of each drawn world advance once per draw of the game, by its simulated frame time,
+    // before any view is drawn.
+    private void BeginCameraOcclusionFrame(float elapsedSeconds)
+    {
+        for (int index = 0; index < _renderScopeWorlds.Count; index++)
+        {
+            _renderScopeWorlds[index].RuntimeSystems.CameraOccluders.BeginFrame(elapsedSeconds);
+        }
+    }
+
     private void CloseRenderScopes()
     {
         for (int index = 0; index < _renderScopeWorlds.Count; index++)
@@ -843,18 +1236,37 @@ public class CasaEngineGame : Game, IObservableUpdate
         _renderScopeWorlds.Clear();
     }
 
+    /// <summary>
+    /// Runs for each view just before the render pipeline draws it (<see cref="RenderPipeline.BeforeViewRender"/>): the physics
+    /// debug lines and the lens flares of the view, the screen-space 2D layer registered on the view at its order, and the
+    /// screen effect overlay told that the view is drawn (ADR-0391).
+    /// </summary>
+    internal void PrepareViewForRendering(RenderView view)
+    {
+        PhysicsDebugViewRendererComponent.RenderForView(view);
+        DrawEngineDebugFor(view);
+        LensFlareRendererComponent.BeginView(view);
+        Renderer2DComponent.RegisterOn(view);
+        ScreenEffectComponent.BeginView(view);
+    }
+
     protected override void Draw(GameTime gameTime)
     {
         long drawStartTimestamp = Stopwatch.GetTimestamp();
+        BeginRecordedDraw();
 
         try
         {
+            FrameProfiler.Begin("draw");
             // ADR-0350: the whole drawing, from the first component to the window UI, sees the drawn state of the entities
             // attached to the render interpolation clocks of the drawn worlds. The scopes are open before the render frames
             // are built, so the cameras follow too.
             OpenRenderScopes();
+            BeginCameraOcclusionFrame(SimulationClock.TakeDrawElapsedSeconds((float)gameTime.ElapsedGameTime.TotalSeconds));
             if (_renderPipeline != null)
             {
+                BeginMeasuredGameDraw();
+
                 // ---- Multi-view pipeline path ----
                 //
                 // Draw order issue: some game components (e.g. UINeoForceManager at DrawOrder=GUIBegin=1)
@@ -865,11 +1277,8 @@ public class CasaEngineGame : Game, IObservableUpdate
                 //
                 // We therefore iterate components manually and split at ComponentDrawOrder.MeshComponent.
 
-                var sortedComponents = Components
-                    .Where(x => x is IDrawable { Visible: true })
-                    .Cast<IDrawable>()
-                    .OrderBy(x => x.DrawOrder)
-                    .ToList();
+                var sortedComponents = _orderedDrawables ??= new List<IDrawable>();
+                CollectDrawables(Components, sortedComponents);
 
                 // Phase 1 — components whose DrawOrder < MeshComponent (e.g. GUIBegin / UI setup).
                 int meshDrawOrder = (int)ComponentDrawOrder.MeshComponent;
@@ -913,21 +1322,33 @@ public class CasaEngineGame : Game, IObservableUpdate
                 // Window-level UI (ADR-0070): drawn last, over everything, on its own surface. Every state the UI
                 // changes is restored, as the pipeline does for each view, so the next frame starts from the state the
                 // pipeline expects.
-                if (_windowUI != null)
+                if (_windowUI != null && !IsInterfaceHidden)
                 {
                     using var guard = new GraphicsStateGuard(GraphicsDevice);
                     _windowUISurface.Apply(GraphicsDevice);
+                    FrameProfiler.Begin("ui");
                     _windowUI.Draw();
+                    FrameProfiler.End();
                 }
+
+                EndMeasuredGameDraw();
+                ShowFrameToRemote(withTools: false);
+                DrawDebugMenu();
+                EndMeasuredToolDraw();
+                ShowFrameToRemote(withTools: true);
             }
+
+            FrameProfiler.End();
         }
-        catch (Exception e)
+        //  A play session of the editor lets the error out, once the finally below ran, and stops on it
+        catch (Exception e) when (!ExecutionPolicy.PropagatesDrawExceptions)
         {
-            Logs.WriteException(e);
+            LogDrawErrorOnce(e);
         }
         finally
         {
             CloseRenderScopes();
+            EndRecordedFrame();
             var debugOverlay = _renderPipeline?.DebugOverlay;
             if (debugOverlay != null)
             {
@@ -1026,7 +1447,8 @@ public class CasaEngineGame : Game, IObservableUpdate
     }
 
     /// <summary>
-    /// Clears the current world when the game closes (ADR-0253), once and before anything it uses is released.
+    /// Clears the current world when the game closes (ADR-0253), once and before anything it uses is released, then ends the
+    /// game instance and stops the plugins of the project (ADR-0406).
     /// MonoGame 3.8.5.1 closes in this order: <c>OnExiting</c> (which a handler can cancel), <c>UnloadContent</c>, then, when
     /// the caller disposes the game, <see cref="Dispose(bool)"/> - game components (audio, physics, renderers), the content
     /// manager, the graphics device. This runs after the exit is confirmed and before any of that, so <c>OnEndPlay</c> and
@@ -1036,16 +1458,23 @@ public class CasaEngineGame : Game, IObservableUpdate
     /// </summary>
     protected override void UnloadContent()
     {
+        EndGame();
+        DisposeDebugMenu();
+        StopPlugins();
+        base.UnloadContent();
+    }
+
+    // After the world and the game instance, whose code may be of a plugin, and before the content: the reverse of the start.
+    private static void StopPlugins()
+    {
         try
         {
-            GameManager?.CurrentWorld?.Clear();
+            GameSettings.PluginManager.StopForExit();
         }
         catch (Exception exception)
         {
             Logs.WriteException(exception);
         }
-
-        base.UnloadContent();
     }
 
     /// <summary>Releases what the render pipeline generated (image-based-lighting textures, BRDF table) before the device goes away.</summary>
@@ -1054,6 +1483,7 @@ public class CasaEngineGame : Game, IObservableUpdate
         if (disposing)
         {
             _renderPipeline?.Dispose();
+            GameSettings.PluginAssets.Detach(AssetContentManager);
         }
 
         base.Dispose(disposing);
@@ -1075,6 +1505,21 @@ public class CasaEngineGame : Game, IObservableUpdate
 
         view.UICompositionService ??= DefaultUICompositionService;
         SyncUIViewMetrics(view);
+    }
+
+    /// <summary>Gives a registered view a new interface, without the screens of the previous one.</summary>
+    internal void RecreateViewUI(RenderView view)
+    {
+        var previous = view.UIView;
+        view.UIView = null;
+        try
+        {
+            previous?.Dispose();
+        }
+        finally
+        {
+            OnViewAddedCreateUIRuntime(view);
+        }
     }
 
     /// <summary>
@@ -1113,6 +1558,49 @@ public class CasaEngineGame : Game, IObservableUpdate
 
     public MaterialHotReloadMetrics ReloadMaterialAsset(Guid materialAssetId)
         => ReloadMaterialAsset(materialAssetId, null);
+
+    /// <summary>
+    /// Shows the files of models that changed on disk (ADR-0515): images, textures, materials, skeletons, geometry, clips and
+    /// models whose id is in <paramref name="assetIds"/>, and the cached assets made of them, are read again and given to the
+    /// components of the current world and of the worlds of the views. Call it between two frames. A running animation starts
+    /// over. Old instances are freed once nobody holds them.
+    /// Do not call it during Play: the edit world sleeps outside the current world and the views, so it is not reloaded and
+    /// keeps materials whose old textures are freed at the next collection.
+    /// </summary>
+    /// <exception cref="Exception">A new file cannot be loaded; the old instances stay in use. A component that cannot take
+    /// its new model is left without one and logged, without an exception.</exception>
+    public void ReloadModelAssets(IReadOnlyCollection<Guid> assetIds)
+    {
+        ArgumentNullException.ThrowIfNull(assetIds);
+
+        var worlds = new List<CasaEngine.Framework.Scene.World.World>();
+        if (GameManager.CurrentWorld is { } currentWorld)
+        {
+            worlds.Add(currentWorld);
+        }
+
+        foreach (var view in GameManager.ViewManager.Views)
+        {
+            if (view.World is { } world && !worlds.Contains(world))
+            {
+                worlds.Add(world);
+            }
+        }
+
+        // A changed material also changes those that inherit from it.
+        var changedIds = new HashSet<Guid>(assetIds);
+        foreach (Guid id in assetIds)
+        {
+            if (ModelAssetReloader.IsMaterial(AssetContentManager, id))
+            {
+                _materialDependencyIndex.RefreshMaterialDependency(id);
+                changedIds.UnionWith(_materialDependencyIndex.GetAffectedMaterialAssetIds(id));
+            }
+        }
+
+        ModelAssetReloader.Reload(AssetContentManager, changedIds, worlds);
+        InvalidateAllViews();
+    }
 
     public ParticleHotReloadMetrics ReloadParticleAsset(Guid particleAssetId)
         => ReloadParticleAsset(particleAssetId, null);

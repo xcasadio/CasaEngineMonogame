@@ -38,7 +38,6 @@ internal sealed class ParticlePreviewViewport : IDisposable
     internal const int Cadence = ParticlePreviewOpening.StepsPerSecond;
     internal const int MaxStepsPerUpdate = 8;
     private readonly MGWindow _window;
-    private readonly WorldEnvironmentSettings _environmentOverride = PreviewEnvironmentFactory.CreateNeutralPreview(EditorThemePalette.PreviewClearColor);
     private readonly PreviewWorldDriver _previewWorldDriver;
 
     private MGElement _playbackToolbar;
@@ -73,6 +72,8 @@ internal sealed class ParticlePreviewViewport : IDisposable
     private int _lastKilledCount;
     private int _lastMaxAliveCountReached;
     private bool _lastMaxReached;
+    private bool _lastTrailCut;
+    private bool _shownTrailCut;
     private int _shownAliveCount = int.MinValue;
     private int _shownDeadCount;
     private int _shownEmittedCount;
@@ -108,7 +109,10 @@ internal sealed class ParticlePreviewViewport : IDisposable
         : string.Create(CultureInfo.InvariantCulture, $"{DescribePlaybackState()} · {PreviewSeconds:0.000} s · {(_previewStep < 0 ? "before step 0" : $"step {_previewStep}")} at {Cadence} Hz");
 
     /// <summary>The neutral lighting environment of the preview, for a standard viewport that shows the preview world.</summary>
-    public WorldEnvironmentSettings EnvironmentOverride => _environmentOverride;
+    public WorldEnvironmentSettings EnvironmentOverride => Background.Environment;
+
+    /// <summary>The background the user chose for this preview; the viewport takes <see cref="EnvironmentOverride"/> again when it changes.</summary>
+    internal PreviewBackgroundPicker Background { get; } = new();
 
     /// <summary>The Play, Pause, Stop and Restart buttons, for the toolbar above the standard viewport. Built on first call.</summary>
     public MGElement CreatePlaybackToolbar(Action frameEffect)
@@ -183,6 +187,8 @@ internal sealed class ParticlePreviewViewport : IDisposable
             ConfigurePlayback();
         });
         optionsRow.TryAddChild(_loopCheckBox);
+        optionsRow.TryAddChild(new MGTextBlock(_window, "Background") { VerticalAlignment = VerticalAlignment.Center });
+        optionsRow.TryAddChild(Background.CreateComboBox(_window));
 
         var speedRow = CreateSliderRow("Sim Speed", 0.0f, 3.0f, _simulationSpeed, "F2", out _speedSlider, value =>
         {
@@ -339,7 +345,7 @@ internal sealed class ParticlePreviewViewport : IDisposable
 
     private bool HasRemainingSimulation() => _previewStep < int.MaxValue
         && _particleComponent.RuntimeInstance is { } runtime
-        && (runtime.PlaybackState == ParticlePlaybackState.Playing || runtime.AliveCount != 0);
+        && (runtime.PlaybackState == ParticlePlaybackState.Playing || runtime.HasContent);
 
     private void AdvanceStep()
     {
@@ -421,6 +427,7 @@ internal sealed class ParticlePreviewViewport : IDisposable
         _lastKilledCount = metrics.LastKilledCount;
         _lastMaxAliveCountReached = metrics.MaxAliveCountReached;
         _lastMaxReached = metrics.MaxReached;
+        _lastTrailCut = runtimeInstance != null && Array.Exists(runtimeInstance.Emitters, static emitter => emitter.IsTrailCutByMaxPoints);
         RefreshMetricsText();
     }
 
@@ -465,6 +472,7 @@ internal sealed class ParticlePreviewViewport : IDisposable
             $"Last killed: {_lastKilledCount}",
             $"Max alive reached: {_lastMaxAliveCountReached}",
             $"Max reached: {_lastMaxReached}",
+            $"Trail cut by max points: {_lastTrailCut}",
             $"World: {_previewWorldDriver.World?.Name ?? "<none>"}",
             $"Preview: {_statusMessage}",
         };
@@ -618,6 +626,7 @@ internal sealed class ParticlePreviewViewport : IDisposable
             _lastKilledCount = 0;
             _lastMaxAliveCountReached = 0;
             _lastMaxReached = false;
+            _lastTrailCut = false;
             SetStatusMessage("No particle asset loaded.");
             RefreshMetricsText();
             return;
@@ -666,7 +675,7 @@ internal sealed class ParticlePreviewViewport : IDisposable
             return;
         }
 
-        if (_particleComponent.RuntimeInstance is { PlaybackState: ParticlePlaybackState.Stopped, AliveCount: 0 })
+        if (_particleComponent.RuntimeInstance is { PlaybackState: ParticlePlaybackState.Stopped, HasContent: false })
         {
             ResetSimulation();
         }
@@ -699,6 +708,7 @@ internal sealed class ParticlePreviewViewport : IDisposable
         _lastKilledCount = 0;
         _lastMaxAliveCountReached = 0;
         _lastMaxReached = false;
+        _lastTrailCut = false;
         SetStatusMessage("Preview stopped.");
         UpdatePlaybackButtons();
         RefreshMetricsText();
@@ -738,6 +748,7 @@ internal sealed class ParticlePreviewViewport : IDisposable
             && _lastKilledCount == _shownKilledCount
             && _lastMaxAliveCountReached == _shownMaxAliveCountReached
             && _lastMaxReached == _shownMaxReached
+            && _lastTrailCut == _shownTrailCut
             && playbackState == _shownPlaybackState
             && _simulationSpeed == _shownSimulationSpeed)
         {
@@ -750,12 +761,13 @@ internal sealed class ParticlePreviewViewport : IDisposable
         _shownKilledCount = _lastKilledCount;
         _shownMaxAliveCountReached = _lastMaxAliveCountReached;
         _shownMaxReached = _lastMaxReached;
+        _shownTrailCut = _lastTrailCut;
         _shownPlaybackState = playbackState;
         _shownSimulationSpeed = _simulationSpeed;
 
         string metricsText =
             $"Alive: {_lastAliveCount}  Dead: {_lastDeadCount}  Emit/Kill: {_lastEmittedCount}/{_lastKilledCount}  Max: {_lastMaxAliveCountReached}{(_lastMaxReached ? "!" : string.Empty)}\n" +
-            $"State: {DescribePlaybackState()}  Speed: {_simulationSpeed:0.##}x";
+            $"State: {DescribePlaybackState()}  Speed: {_simulationSpeed:0.##}x{(_lastTrailCut ? "\nTrails are shortened by their Max Points" : string.Empty)}";
         _metricsText.SetText(metricsText, MGTextInvalidationMode.ReflowLocal);
     }
 

@@ -197,6 +197,7 @@ public sealed class CutscenePreviewEffectHost : ICutsceneEffectHost, IDisposable
 
         ScreenEffects.SetOverlay(0, 0, 0, 255, SpriteBlendMode.Opaque);
         ScreenEffects.Clear();
+        ScreenEffects.SortOrder = null;
         ScreenEffects.Layer = ScreenEffectLayer.BelowUI;
 
         if (!_isDisposed)

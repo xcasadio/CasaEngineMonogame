@@ -2,8 +2,8 @@
   "id": "df7518fd-676d-4f50-ae69-d193c8fb5aad",
   "name": "Sprite Live",
   "type": "CutsceneAsset",
-  "version": 1,
-  "schema_version": 1,
+  "version": 2,
+  "schema_version": 2,
   "root_action": {
     "type": "Sequence",
     "actions": [

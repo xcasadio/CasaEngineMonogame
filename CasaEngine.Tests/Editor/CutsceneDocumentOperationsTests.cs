@@ -108,8 +108,8 @@ public sealed class CutsceneDocumentOperationsTests : IDisposable
             ["id"] = Guid.NewGuid().ToString(),
             ["name"] = "Operations",
             ["type"] = "CutsceneAsset",
-            ["version"] = 1,
-            ["schema_version"] = 1,
+            ["version"] = 2,
+            ["schema_version"] = 2,
             ["root_action"] = rootAction,
         };
         string fullPath = Path.Combine(_projectDirectory, "Operations.cutscene");
@@ -143,8 +143,8 @@ public sealed class CutsceneDocumentOperationsTests : IDisposable
             ["id"] = Guid.NewGuid().ToString(),
             ["name"] = name,
             ["type"] = "CutsceneAsset",
-            ["version"] = 1,
-            ["schema_version"] = 1,
+            ["version"] = 2,
+            ["schema_version"] = 2,
             ["root_action"] = rootAction,
         };
         string fullPath = Path.Combine(_projectDirectory, name + ".cutscene");

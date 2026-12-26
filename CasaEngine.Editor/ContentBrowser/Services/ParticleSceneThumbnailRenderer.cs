@@ -1,10 +1,13 @@
+using CasaEngine.Core.Serialization;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.Editor.Runtime.Rendering.Environment;
 using CasaEngine.Editor.Styling;
 using CasaEngine.Framework.Configuration;
+using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Environment;
@@ -56,7 +59,8 @@ internal sealed class ParticleSceneThumbnailRenderer : IAssetThumbnailRenderer
     private readonly HostedEditorGameAdapter _editorRuntime;
     private readonly GraphicsDevice _graphicsDevice;
     private readonly int _thumbnailSize;
-    private readonly WorldEnvironmentSettings _environmentOverride = PreviewEnvironmentFactory.CreateNeutralPreview(EditorThemePalette.PreviewClearColor);
+    private readonly WorldEnvironmentSettings _darkEnvironment = PreviewEnvironmentFactory.CreateNeutralPreview(EditorThemePalette.PreviewClearColor);
+    private readonly WorldEnvironmentSettings _lightEnvironment = PreviewEnvironmentFactory.CreateNeutralPreview(EditorThemePalette.PreviewLightBackground);
     private readonly PreviewWorldDriver _previewWorldDriver;
     private readonly Queue<PendingThumbnailRequest> _pendingRequests = new();
     private readonly Queue<AssetThumbnailRenderResult> _completedResults = new();
@@ -186,6 +190,7 @@ internal sealed class ParticleSceneThumbnailRenderer : IAssetThumbnailRenderer
             return;
         }
 
+        _renderView.EnvironmentOverride = NeedsLightBackground(particleAsset) ? _lightEnvironment : _darkEnvironment;
         _renderView.RenderStats.RenderedThisFrame = false;
         _renderView.Invalidate();
         _activeRequest = request;
@@ -221,8 +226,9 @@ internal sealed class ParticleSceneThumbnailRenderer : IAssetThumbnailRenderer
                 new Point(renderTarget.Width, renderTarget.Height),
                 true));
         }
-        catch
+        catch (Exception exception)
         {
+            ContentBrowserWarnings.WarnOnce(_activeRequest.Path, "Cannot render the thumbnail of", exception);
             _completedResults.Enqueue(new AssetThumbnailRenderResult(_activeRequest.RequestId, _activeRequest.Path, null, null, false));
         }
         finally
@@ -296,7 +302,7 @@ internal sealed class ParticleSceneThumbnailRenderer : IAssetThumbnailRenderer
             Camera = _camera,
             Surface = _surface,
             ClearColor = EditorThemePalette.PreviewClearColor,
-            EnvironmentOverride = _environmentOverride,
+            EnvironmentOverride = _darkEnvironment,
             UpdateMode = ViewUpdateMode.OnDemand,
         });
 
@@ -308,21 +314,33 @@ internal sealed class ParticleSceneThumbnailRenderer : IAssetThumbnailRenderer
         _renderView = renderView;
     }
 
-    private static ParticleEffectAsset TryLoadParticleAsset(string path)
+    /// <summary>True when an enabled emitter darkens the target: it would not show on the dark background (ADR-0438).</summary>
+    internal static bool NeedsLightBackground(ParticleEffectAsset asset)
+        => asset.Emitters.Exists(emitter => emitter.Enabled
+            && emitter.Renderer.BlendMode is ParticleBlendMode.Subtractive or ParticleBlendMode.Multiply);
+
+    internal static ParticleEffectAsset TryLoadParticleAsset(string path)
     {
         try
         {
-            var node = JObject.Parse(File.ReadAllText(path));
+            var node = JsonHelper.ParseObject(File.ReadAllText(path));
             var asset = new ParticleEffectAsset();
             asset.Load(node);
             asset.FileName = path;
             asset.AssetId = asset.Id;
 
             IReadOnlyList<string> errors = asset.Validate();
-            return errors.Count == 0 ? asset : null;
+            if (errors.Count > 0)
+            {
+                Logs.WriteWarning($"No thumbnail for the particle effect '{path}': {string.Join(" ", errors)}");
+                return null;
+            }
+
+            return asset;
         }
-        catch
+        catch (Exception exception)
         {
+            ContentBrowserWarnings.WarnOnce(path, "Cannot read the particle effect", exception);
             return null;
         }
     }

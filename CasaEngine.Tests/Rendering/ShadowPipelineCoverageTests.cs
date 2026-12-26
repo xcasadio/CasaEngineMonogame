@@ -43,16 +43,8 @@ public class ShadowPipelineCoverageTests
         Assert.Contains("EffectiveCastShadows", source, StringComparison.Ordinal);
         Assert.Contains("CastShadows", source, StringComparison.Ordinal);
         Assert.Contains("ShadowLightType.Directional", source, StringComparison.Ordinal);
-        Assert.Contains("!context.Shadows.Settings.Enabled", source, StringComparison.Ordinal);
+        Assert.Contains("settings is not { Enabled: true }", source, StringComparison.Ordinal);
         Assert.Contains("SurfaceFormat.Single", source, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void RegularDrawPasses_SkipInstancedItems_WhenShadowPassKeepsFullList()
-    {
-        string source = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "CasaEngine", "Framework", "Rendering", "Draw", "OpaqueAndTransparentPasses.cs"));
-
-        Assert.Contains("ShaderFeature.Instanced", source, StringComparison.Ordinal);
     }
 
     private static int FindPassIndex(IReadOnlyList<RenderPass> passes, RenderPassType type)

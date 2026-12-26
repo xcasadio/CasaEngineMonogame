@@ -1,13 +1,16 @@
 using CasaEngine.Framework.Rendering.Depth;
+using CasaEngine.Framework.Scene.Interpolation;
+using GameWorld = CasaEngine.Framework.Scene.World.World;
 
 namespace CasaEngine.Framework.Rendering.ScreenEffects;
 
 /// <summary>
 /// Engine-side screen fade/tint logic: a single colour overlay over the viewport, or over a band of it anchored to an edge
-/// (a wipe), with an optional ramp toward a target colour.
+/// (a wipe), with an optional ramp toward a target colour. Next to that main overlay, it holds any number of independent
+/// <see cref="ScreenVeil"/> (ADR-0434 D6), which none of the members of the overlay changes.
 /// </summary>
 /// <remarks>
-/// Deliberately free of any MonoGame type, including <c>Color</c> and <c>Game</c>: this is what
+/// The overlay is deliberately free of any MonoGame type, including <c>Color</c> and <c>Game</c>: this is what
 /// makes the ramp behaviour unit testable, exactly like <see cref="Audio.AudioService"/>.
 /// <see cref="Application.Components.ScreenEffectComponent"/> is the thin component that drives it
 /// from the game loop and submits the overlay quad.
@@ -27,12 +30,59 @@ public sealed class ScreenEffectService
     private byte _fadeToG;
     private byte _fadeToB;
     private byte _fadeToA;
+    // The ramp in seconds: the elapsed time is kept in double precision and the ramp ends within a microsecond of its
+    // duration (ADR-0392), as a WaitForSeconds of the same duration does.
+    private const double FadeCompletionEpsilon = 0.000001d;
     private float _fadeDuration;
-    private float _fadeElapsed;
-    private int _fadeFrameCount;
-    private int _fadeFrameStep;
+    private double _fadeElapsed;
     private float _coverageFrom = 1f;
     private float _coverageTo = 1f;
+    private readonly List<ScreenVeil> _veils = [];
+
+    /// <summary>The independent veils, in the order they were added.</summary>
+    public IReadOnlyList<ScreenVeil> Veils => _veils;
+
+    /// <summary>
+    /// Adds a veil over the views of <paramref name="world"/>, until <see cref="RemoveVeil"/> or until the world is cleared. It has
+    /// no opacity yet, so it draws nothing before its values are set. The main overlay does not change.
+    /// </summary>
+    /// <param name="world">The world whose views the veil covers.</param>
+    /// <param name="renderClock">
+    /// The clock of the logic that sets the veil, when its entities are drawn interpolated (ADR-0350): the veil of a step is then
+    /// drawn with the poses of that step. Null to draw the veil as soon as it is set.
+    /// </param>
+    /// <exception cref="ArgumentNullException"><paramref name="world"/> is null.</exception>
+    public ScreenVeil AddVeil(GameWorld world, RenderInterpolationClock renderClock = null)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        var veil = new ScreenVeil(world, renderClock);
+        _veils.Add(veil);
+        return veil;
+    }
+
+    /// <summary>Removes a veil at once. False, without effect, for null and for a veil this service does not hold any more.</summary>
+    public bool RemoveVeil(ScreenVeil veil)
+    {
+        if (veil == null || !_veils.Remove(veil))
+        {
+            return false;
+        }
+
+        veil.Release();
+        return true;
+    }
+
+    /// <summary>Removes the veils of <paramref name="world"/>, which is being cleared.</summary>
+    internal void RemoveVeilsOf(GameWorld world)
+    {
+        for (int index = _veils.Count - 1; index >= 0; index--)
+        {
+            if (ReferenceEquals(_veils[index].World, world))
+            {
+                RemoveVeil(_veils[index]);
+            }
+        }
+    }
 
     /// <summary>False when no overlay should be submitted this frame.</summary>
     public bool Active { get; private set; }
@@ -57,12 +107,13 @@ public sealed class ScreenEffectService
     /// <summary>Blend mode the overlay quad is drawn with while <see cref="Active"/>.</summary>
     public SpriteBlendMode Blend { get; private set; }
 
-    /// <summary>True while a ramp started by <see cref="StartFade"/> has not yet reached its target.</summary>
+    /// <summary>True while a ramp started by <see cref="StartFade"/> has not yet reached its target. A pose (<c>PoseFade</c>) is not a ramp.</summary>
     public bool IsFading => _isFading;
 
     /// <summary>
     /// A number that changes each time the overlay is set or a ramp is started or cancelled: every call of
-    /// <see cref="StartFade(byte,byte,byte,byte,byte,byte,byte,byte,float,SpriteBlendMode)"/>, <see cref="StartFadeFrames(byte,byte,byte,byte,byte,byte,byte,byte,int,SpriteBlendMode)"/>,
+    /// <see cref="StartFade(byte,byte,byte,byte,byte,byte,byte,byte,float,SpriteBlendMode)"/>,
+    /// <see cref="PoseFade(byte,byte,byte,byte,byte,byte,byte,byte,float,SpriteBlendMode)"/>,
     /// <see cref="SetOverlay(byte,byte,byte,byte,SpriteBlendMode)"/> and <see cref="Clear"/>, of any overload, increments it
     /// (ADR-0340). A caller that noted it when it started a ramp knows the ramp is still its own while it has not changed:
     /// the ramp is over when <see cref="IsFading"/> is false, or replaced when this number changed.
@@ -80,10 +131,20 @@ public sealed class ScreenEffectService
     public ScreenEffectLayer Layer { get; set; } = ScreenEffectLayer.BelowUI;
 
     /// <summary>
+    /// The explicit order of the overlay among the screen-space layers of the active view (ADR-0391), or null (the default)
+    /// for the order that follows from <see cref="Layer"/>: <see cref="ScreenEffectLayer.BelowUI"/> is a screen-space layer at
+    /// <c>ScreenLayerOrder.Veil</c> (100) under a camera that is not 2D, and keeps its world quad under a 2D camera while every
+    /// other screen-space layer of the view is above 100; <see cref="ScreenEffectLayer.AboveUI"/> draws after the interface.
+    /// When set, the overlay is a screen-space layer at this order under any camera, whatever <see cref="Layer"/>: the
+    /// explicit order wins. A rendering setting like <see cref="Layer"/>: <see cref="Clear"/> leaves it untouched.
+    /// </summary>
+    public int? SortOrder { get; set; }
+
+    /// <summary>
     /// Part of the view the overlay covers, from 0 (nothing) to 1 (the whole view, the default),
-    /// anchored to <see cref="WipeEdge"/>. Only the wipe overloads of <see cref="StartFadeFrames(byte,byte,byte,byte,byte,byte,byte,byte,int,SpriteBlendMode,ScreenWipeEdge,float,float)"/>
-    /// and <see cref="StartFade(byte,byte,byte,byte,byte,byte,byte,byte,float,SpriteBlendMode,ScreenWipeEdge,float,float)"/>
-    /// set it below 1; every other way of setting the overlay resets it to 1.
+    /// anchored to <see cref="WipeEdge"/>. Only the wipe overload of
+    /// <see cref="StartFade(byte,byte,byte,byte,byte,byte,byte,byte,float,SpriteBlendMode,ScreenWipeEdge,float,float)"/>
+    /// sets it below 1; every other way of setting the overlay resets it to 1.
     /// </summary>
     public float Coverage { get; private set; } = 1f;
 
@@ -288,12 +349,7 @@ public sealed class ScreenEffectService
     public void StartFade(byte fromR, byte fromG, byte fromB, byte fromA, byte toR, byte toG, byte toB, byte toA, float durationSeconds, SpriteBlendMode blend, ScreenTransitionMask mask, float fromCoverage, float toCoverage, float softness, bool invert)
     {
         ArgumentNullException.ThrowIfNull(mask);
-        ValidateCoverage(fromCoverage, nameof(fromCoverage));
-        ValidateCoverage(toCoverage, nameof(toCoverage));
-        if (!ScreenTransitionMask.IsValidSoftness(softness))
-        {
-            throw new ArgumentOutOfRangeException(nameof(softness), softness, "A mask softness is a number from 0 to 1.");
-        }
+        ValidateMask(fromCoverage, toCoverage, softness);
 
         Mask = mask;
         MaskSoftness = softness;
@@ -338,7 +394,6 @@ public sealed class ScreenEffectService
         B = fromB;
         A = fromA;
 
-        _fadeFrameCount = 0;
         _fadeFromR = fromR;
         _fadeFromG = fromG;
         _fadeFromB = fromB;
@@ -348,19 +403,30 @@ public sealed class ScreenEffectService
         _fadeToB = toB;
         _fadeToA = toA;
         _fadeDuration = durationSeconds;
-        _fadeElapsed = 0f;
+        _fadeElapsed = 0d;
         _isFading = true;
     }
 
     private static void ValidateWipe(ScreenWipeEdge edge, float fromCoverage, float toCoverage)
     {
-        if (!Enum.IsDefined(edge))
+        // A range test, not Enum.IsDefined: a pose runs at every step of a clock, and Enum.IsDefined may allocate.
+        if (edge < ScreenWipeEdge.Left || edge > ScreenWipeEdge.Bottom)
         {
             throw new ArgumentOutOfRangeException(nameof(edge), edge, "The wipe edge is not a ScreenWipeEdge.");
         }
 
         ValidateCoverage(fromCoverage, nameof(fromCoverage));
         ValidateCoverage(toCoverage, nameof(toCoverage));
+    }
+
+    private static void ValidateMask(float fromCoverage, float toCoverage, float softness)
+    {
+        ValidateCoverage(fromCoverage, nameof(fromCoverage));
+        ValidateCoverage(toCoverage, nameof(toCoverage));
+        if (!ScreenTransitionMask.IsValidSoftness(softness))
+        {
+            throw new ArgumentOutOfRangeException(nameof(softness), softness, "A mask softness is a number from 0 to 1.");
+        }
     }
 
     private static void ValidateCoverage(float coverage, string name)
@@ -371,64 +437,86 @@ public sealed class ScreenEffectService
         }
     }
 
-    /// <summary>
-    /// Ramps the overlay colour and opacity from <paramref name="fromR"/>/<paramref name="fromG"/>/
-    /// <paramref name="fromB"/>/<paramref name="fromA"/> to <paramref name="toR"/>/
-    /// <paramref name="toG"/>/<paramref name="toB"/>/<paramref name="toA"/> over
-    /// <paramref name="frames"/> calls of <see cref="Update"/>, whatever the elapsed time they are given.
-    /// The starting colour is the ramp's frame 0 and is only held until the first <see cref="Update"/>;
-    /// the k-th <see cref="Update"/> sets the colour to the starting colour interpolated by k / frames
-    /// (rounded exactly like the seconds ramp), and the <paramref name="frames"/>-th sets the exact
-    /// target and ends the ramp. A count of zero or less applies the target immediately - no ramp is
-    /// started. <see cref="StartFade(byte,byte,byte,byte,byte,byte,byte,byte,float,SpriteBlendMode)"/>,
-    /// <see cref="SetOverlay(byte,byte,byte,byte,SpriteBlendMode)"/> and <see cref="Clear"/> cancel it.
-    /// </summary>
-    [Obsolete("A frame has no fixed duration. Use StartFade with a duration in seconds (frames / rate). See docs/decisions/0341-frame-counted-cutscene-and-fade-apis-are-deprecated.md.")]
-    public void StartFadeFrames(byte fromR, byte fromG, byte fromB, byte fromA, byte toR, byte toG, byte toB, byte toA, int frames, SpriteBlendMode blend)
+    /// <summary>Advances the ramp started by <see cref="StartFade"/>, if any. Allocation free.</summary>
+    public void Update(float elapsedSeconds)
     {
-        StartFadeFrames(fromR, fromG, fromB, fromA, toR, toG, toB, toA, frames, blend, ScreenWipeEdge.Left, 1f, 1f);
-    }
-
-    /// <summary>
-    /// The frame ramp of <see cref="StartFadeFrames(byte,byte,byte,byte,byte,byte,byte,byte,int,SpriteBlendMode)"/>,
-    /// with the covered part of the view (<see cref="Coverage"/>) ramped as well, from
-    /// <paramref name="fromCoverage"/> to <paramref name="toCoverage"/>, anchored to <paramref name="edge"/>:
-    /// a wipe. The coverage is interpolated by k / frames like the colour, without rounding, and the
-    /// <paramref name="frames"/>-th <see cref="Update"/> sets the exact target. A count of zero or
-    /// less applies the target coverage immediately.
-    /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException">A coverage is outside 0..1 or NaN, or the edge is not a <see cref="ScreenWipeEdge"/>.</exception>
-    [Obsolete("A frame has no fixed duration. Use the wipe overload of StartFade with a duration in seconds (frames / rate). See docs/decisions/0341-frame-counted-cutscene-and-fade-apis-are-deprecated.md.")]
-    public void StartFadeFrames(byte fromR, byte fromG, byte fromB, byte fromA, byte toR, byte toG, byte toB, byte toA, int frames, SpriteBlendMode blend, ScreenWipeEdge edge, float fromCoverage, float toCoverage)
-    {
-        ValidateWipe(edge, fromCoverage, toCoverage);
-
-        ClearMask();
-        Blend = blend;
-        Active = true;
-        RampSerial++;
-        WipeEdge = edge;
-        _coverageFrom = fromCoverage;
-        _coverageTo = toCoverage;
-
-        if (frames <= 0)
+        if (!_isFading)
         {
-            R = toR;
-            G = toG;
-            B = toB;
-            A = toA;
-            Coverage = toCoverage;
-            _isFading = false;
             return;
         }
 
-        Coverage = fromCoverage;
+        _fadeElapsed += elapsedSeconds;
 
-        R = fromR;
-        G = fromG;
-        B = fromB;
-        A = fromA;
+        float progress = _fadeElapsed >= _fadeDuration - FadeCompletionEpsilon
+            ? 1f
+            : (float)(_fadeElapsed / _fadeDuration);
 
+        ApplyProgress(progress);
+        if (progress >= 1f)
+        {
+            _isFading = false;
+        }
+    }
+
+    /// <summary>
+    /// Poses the overlay at <paramref name="progress"/> of the way from a colour and opacity to another, over the whole view and
+    /// with no ramp: 0 poses the start, 1 the exact target, and any progress the value <see cref="Update"/> gives a ramp at the
+    /// same progress, rounded the same way. The overlay then holds it until the next pose, whatever <see cref="Update"/> is
+    /// given: this is how a clock of its own drives a fade (ADR-0434 D1). Activates the overlay and cancels a ramp in progress.
+    /// Allocation free.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="progress"/> is outside 0..1 or NaN.</exception>
+    public void PoseFade(byte fromR, byte fromG, byte fromB, byte fromA, byte toR, byte toG, byte toB, byte toA, float progress, SpriteBlendMode blend)
+    {
+        ValidateProgress(progress);
+        ResetCoverage();
+        Pose(fromR, fromG, fromB, fromA, toR, toG, toB, toA, progress, blend);
+    }
+
+    /// <summary>
+    /// The pose of <see cref="PoseFade(byte,byte,byte,byte,byte,byte,byte,byte,float,SpriteBlendMode)"/>, with the covered part of
+    /// the view (<see cref="Coverage"/>) posed at the same progress, anchored to <paramref name="edge"/>: a step of a wipe.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The progress or a coverage is outside 0..1 or NaN, or the edge is not a <see cref="ScreenWipeEdge"/>.</exception>
+    public void PoseFade(byte fromR, byte fromG, byte fromB, byte fromA, byte toR, byte toG, byte toB, byte toA, float progress, SpriteBlendMode blend, ScreenWipeEdge edge, float fromCoverage, float toCoverage)
+    {
+        ValidateProgress(progress);
+        ValidateWipe(edge, fromCoverage, toCoverage);
+
+        ClearMask();
+        WipeEdge = edge;
+        _coverageFrom = fromCoverage;
+        _coverageTo = toCoverage;
+        Pose(fromR, fromG, fromB, fromA, toR, toG, toB, toA, progress, blend);
+    }
+
+    /// <summary>
+    /// The pose of <see cref="PoseFade(byte,byte,byte,byte,byte,byte,byte,byte,float,SpriteBlendMode)"/>, drawn through
+    /// <paramref name="mask"/> whose advance (<see cref="Coverage"/>) is posed at the same progress: a step of a masked
+    /// transition (ADR-0343). As at the arrival of a ramp, a progress of 1 at a coverage of 1 removes the mask.
+    /// </summary>
+    /// <exception cref="ArgumentNullException"><paramref name="mask"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The progress, a coverage or the softness is outside 0..1 or NaN.</exception>
+    public void PoseFade(byte fromR, byte fromG, byte fromB, byte fromA, byte toR, byte toG, byte toB, byte toA, float progress, SpriteBlendMode blend, ScreenTransitionMask mask, float fromCoverage, float toCoverage, float softness, bool invert)
+    {
+        ArgumentNullException.ThrowIfNull(mask);
+        ValidateProgress(progress);
+        ValidateMask(fromCoverage, toCoverage, softness);
+
+        Mask = mask;
+        MaskSoftness = softness;
+        MaskInvert = invert;
+        _coverageFrom = fromCoverage;
+        _coverageTo = toCoverage;
+        Pose(fromR, fromG, fromB, fromA, toR, toG, toB, toA, progress, blend);
+    }
+
+    private void Pose(byte fromR, byte fromG, byte fromB, byte fromA, byte toR, byte toG, byte toB, byte toA, float progress, SpriteBlendMode blend)
+    {
+        Blend = blend;
+        Active = true;
+        RampSerial++;
+        _isFading = false;
         _fadeFromR = fromR;
         _fadeFromG = fromG;
         _fadeFromB = fromB;
@@ -437,36 +525,20 @@ public sealed class ScreenEffectService
         _fadeToG = toG;
         _fadeToB = toB;
         _fadeToA = toA;
-        _fadeFrameCount = frames;
-        _fadeFrameStep = 0;
-        _isFading = true;
+        ApplyProgress(progress);
     }
 
-    /// <summary>Advances the ramp started by <see cref="StartFade"/> or <see cref="StartFadeFrames"/>, if any. Allocation free.</summary>
-    public void Update(float elapsedSeconds)
+    private static void ValidateProgress(float progress)
     {
-        if (!_isFading)
+        if (!(progress >= 0f && progress <= 1f))
         {
-            return;
+            throw new ArgumentOutOfRangeException(nameof(progress), progress, "A fade progress is a number from 0 to 1.");
         }
+    }
 
-        float progress;
-        if (_fadeFrameCount > 0)
-        {
-            _fadeFrameStep++;
-            progress = _fadeFrameStep >= _fadeFrameCount
-                ? 1f
-                : _fadeFrameStep / (float)_fadeFrameCount;
-        }
-        else
-        {
-            _fadeElapsed += elapsedSeconds;
-
-            progress = _fadeElapsed >= _fadeDuration
-                ? 1f
-                : _fadeElapsed / _fadeDuration;
-        }
-
+    // The value of a ramp at a progress: shared by Update and PoseFade, so that a pose and a ramp round the same way.
+    private void ApplyProgress(float progress)
+    {
         R = Lerp(_fadeFromR, _fadeToR, progress);
         G = Lerp(_fadeFromG, _fadeToG, progress);
         B = Lerp(_fadeFromB, _fadeToB, progress);
@@ -477,7 +549,6 @@ public sealed class ScreenEffectService
 
         if (progress >= 1f)
         {
-            _isFading = false;
             DropMaskAtFullCoverage();
         }
     }

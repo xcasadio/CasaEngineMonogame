@@ -2,9 +2,11 @@
 using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.AI.Messaging;
+using CasaEngine.Framework.DebugTools;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Cutscenes;
@@ -14,6 +16,8 @@ using CasaEngine.Framework.Physics;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.UI;
 using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Rendering.Shadows;
+using CasaEngine.Framework.Rendering.Draw;
 using CasaEngine.Framework.Scripting;
 using CasaEngine.Framework.Scripting.Coroutines;
 using CasaEngine.Framework.Scene.CharacterMotion;
@@ -29,6 +33,9 @@ namespace CasaEngine.Framework.Scene.World;
 public sealed class World : ObjectBase
 {
     private readonly List<EntityReference> _entityReferences = [];
+
+    /// <summary>The entities the world file lists, for the editor that writes it.</summary>
+    internal IReadOnlyList<EntityReference> EntityReferences => _entityReferences;
     private readonly List<Entity> _entities = [];
     private readonly List<Entity> _baseObjectsToAdd = [];
     private readonly List<WorldUIComponent> _worldUiComponents = [];
@@ -44,7 +51,26 @@ public sealed class World : ObjectBase
     private readonly HashSet<Guid> _warnedPolicyEntities = [];
 
     private readonly List<Entity> _entitiesVisible = new(1000);
+
+    // ADR-0412: the entities whose pose is in the frame of the camera of each view. They have no place in the world, so they are
+    // never in the spatial index and every view draws them.
+    private readonly List<Entity> _viewEntities = new();
+
+    // ADR-0499: what the update of this frame left to do once the physics has stepped. Emptied by ApplySteppedBodyPoses.
+    private readonly List<PhysicsBaseComponent> _dynamicPoseWrites = new();
+    private readonly List<PhysicsBaseComponent> _unorderedPoseWrites = new();
+    private int[] _poseDepthSlots = new int[8];
+    private readonly List<IPhysicsPoseFollower> _poseFollowers = new();
+    private int _poseStamp;
     private Vector3[] _warpCullingCorners;
+    // The entities found in the volume of the shadow map, and those already drawn; kept and cleared, so no draw allocates.
+    private readonly List<Entity> _shadowCandidates = new();
+    private readonly HashSet<Entity> _drawnEntities = [];
+    private BoundingFrustum _viewFrustum;
+    private Vector3[] _frozenCorners;
+    private BoundingFrustum _shadowFrustum;
+    // How many times a draw searched the index for shadow casters: none while the shadows of the view are inactive.
+    internal int ShadowCasterQueryCount { get; private set; }
     private readonly List<VideoSpriteComponent> _viewBackgrounds = new();
 
     private readonly List<PlayerController> _playerControllers = [];
@@ -217,6 +243,9 @@ public sealed class World : ObjectBase
 
     public bool DisplaySpacePartitioning { get; set; }
 
+    /// <summary>Draws what the camera occluders tested in the last game view (ADR-0394 D13); not saved.</summary>
+    public bool DisplayCameraOccluders { get; set; }
+
 
     public event EventHandler EntitiesClear;
     public event EventHandler EntitiesCleared;
@@ -229,6 +258,9 @@ public sealed class World : ObjectBase
 
     /// <summary>True while <see cref="Clear"/> or <see cref="ClearEntities"/> runs: every entity is being thrown away.</summary>
     internal bool IsBeingCleared => _clearDepth > 0;
+
+    /// <summary>True once <see cref="Clear"/> ran, until the world loads its content again.</summary>
+    internal bool IsCleared { get; private set; }
 
     /// <summary>
     /// True when the active state of this world's cameras changes for a reason that is not a camera going away for
@@ -249,7 +281,8 @@ public sealed class World : ObjectBase
     /// active components, the children before their parent, as a disabled entity does. Nothing is detached, no flag of an
     /// entity or of a component changes, and it is not an end of play (<c>OnEndPlay</c> is not sent, and <c>HasBegunPlay</c>
     /// stays). An entity that enters or is enabled while the world sleeps stays inactive. Does nothing when the world is
-    /// already asleep. A callback that throws is logged and the others are called.
+    /// already asleep. A callback that throws is logged and the others are called. The named sounds of its cutscenes pause until
+    /// the first update after it wakes (ADR-0419); its other voices go on.
     /// <para/>
     /// To leave a world and come back to it (ADR-0293): put it to sleep, install the other world with
     /// <see cref="Application.GameManager.SetWorldToLoad(World)"/> (a world loaded by the caller, not by name:
@@ -267,6 +300,7 @@ public sealed class World : ObjectBase
 
         IsAsleep = true;
         RefreshEntitiesState();
+        RuntimeSystems.RefreshHeldSoundPauses();
     }
 
     /// <summary>
@@ -329,6 +363,7 @@ public sealed class World : ObjectBase
         }
         finally
         {
+            IsCleared = true;
             _clearDepth--;
         }
     }
@@ -364,6 +399,9 @@ public sealed class World : ObjectBase
 
         GameplayModeRunner.Stop();
         RuntimeSystems.Clear();
+
+        // The veils over the views of this world must not survive it (ADR-0434 D6).
+        Game?.ScreenEffectComponent?.Service.RemoveVeilsOf(this);
 
         // Voices started by this world must not survive it: leaving a world silences its sounds,
         // while voices with another owner (UI, editor preview) keep playing.
@@ -434,6 +472,46 @@ public sealed class World : ObjectBase
         {
             entity.ListingWorld = null;
         }
+
+        _viewEntities.Remove(entity);
+    }
+
+    /// <summary>True for an entity posed in the frame of the camera of each view (ADR-0412).</summary>
+    internal bool IsViewEntity(Entity entity) => _viewEntities.Count != 0 && _viewEntities.Contains(entity);
+
+    /// <summary>
+    /// Moves an entity in the spatial index now, when its bounds changed, for an owner that moves it after the entity loop of the
+    /// update (the elements of a visual effect, ADR-0351 P8): the next picture finds it where it is, not where it was one update
+    /// before. Ends a hold (<see cref="HoldSpatialBounds"/>). Does nothing for an entity posed in the frame of a view. Allocates nothing.
+    /// </summary>
+    internal void RefreshSpatialBounds(Entity entity)
+    {
+        if (!IsViewEntity(entity) && (entity.AreSpatialBoundsHeld || IsBoundingBoxDirty(entity)))
+        {
+            entity.AreSpatialBoundsHeld = false;
+            SetSpatialBounds(entity, entity.GetBoundingBox());
+        }
+    }
+
+    /// <summary>
+    /// Moves an entity in the spatial index now and holds it there, for an owner that knows better than the logic state where the
+    /// entity is drawn (between two steps of a render clock, ADR-0378): neither the updates nor a change of origin replaces
+    /// <paramref name="bounds"/> with the box of the logic, until the next call or <see cref="RefreshSpatialBounds"/>. Does nothing for
+    /// an entity posed in the frame of a view. Allocates nothing.
+    /// </summary>
+    internal void HoldSpatialBounds(Entity entity, BoundingBox bounds)
+    {
+        if (!IsViewEntity(entity))
+        {
+            entity.AreSpatialBoundsHeld = true;
+            SetSpatialBounds(entity, bounds);
+        }
+    }
+
+    private void SetSpatialBounds(Entity entity, BoundingBox bounds)
+    {
+        SpatialServices.WorldIndex.Move(entity, bounds);
+        entity.ClearBoundingBoxDirty();
     }
 
     public void RemoveEntity(Entity entity)
@@ -527,24 +605,25 @@ public sealed class World : ObjectBase
 
         foreach (var entity in group)
         {
-            // An entity that left the world since the request has nothing to move; one under a member moves with it.
-            if (!ReferenceEquals(entity.World, this) || entity.ToBeRemoved || entity.RootComponent == null || HasAncestorIn(entity, group))
+            // An entity that left the world since the request has nothing to move; one under a member moves with it; the pose
+            // of a view entity does not depend on the origin of the world.
+            if (!ReferenceEquals(entity.World, this) || entity.ToBeRemoved || entity.RootComponent == null || HasAncestorIn(entity, group) || IsViewEntity(entity))
             {
                 continue;
             }
 
-            // The position of a component is its local position plus those of its parents (SceneComponent.Position): a
-            // translation of the root moves the whole entity, its child components and its child entities.
-            entity.RootComponent.LocalPosition += offset;
+            // A translation of the root moves the whole entity, its child components and its child entities. Position, not
+            // LocalPosition: the root of a child entity shifted without its parent moves by the same world vector as its bodies.
+            entity.RootComponent.Position += offset;
             shifted = true;
             translated ??= new HashSet<Entity>();
             CollectWithDescendants(entity, translated);
 
-            // Only the entities of the world's list are in the index; a child entity is covered by its root entity.
-            if (entity.Parent == null)
+            // Only the entities of the world's list are in the index; a child entity is covered by its root entity. Bounds held by an
+            // owner stay: a render clock draws the entity where it was until its next step.
+            if (entity.Parent == null && !entity.AreSpatialBoundsHeld)
             {
-                SpatialServices.WorldIndex.Move(entity, entity.GetBoundingBox());
-                entity.ClearBoundingBoxDirty();
+                SetSpatialBounds(entity, entity.GetBoundingBox());
             }
         }
 
@@ -563,6 +642,11 @@ public sealed class World : ObjectBase
         }
 
         RuntimeSystems.CharacterMotion.ShiftMoveToRequests(translated, offset);
+
+        for (int i = 0; i < _poseFollowers.Count; i++)
+        {
+            _poseFollowers[i].OnShifted(translated, offset);
+        }
     }
 
     private static void CollectWithDescendants(Entity entity, HashSet<Entity> set)
@@ -716,7 +800,8 @@ public sealed class World : ObjectBase
         SpatialServices.WorldIndex.Clear();
         _observedEntities.Clear();
         _warnedPolicyEntities.Clear();
-        MessageBus.Reset();
+        // The world time runs on after a clear: the delays asked from now on count from it.
+        MessageBus.Reset(ScaledTime);
         PolicyDiagnostics = EntityPolicyDiagnosticsSnapshot.Empty;
 
         if (clearReferences)
@@ -731,6 +816,7 @@ public sealed class World : ObjectBase
     public void LoadContent(CasaEngineGame game)
     {
         Game = game;
+        IsCleared = false;
         InitializePhysicsWorldContext();
         LoadContent(AssetCatalog.IsLoaded);
         game.RuntimeContext?.WorldContentLoaded?.Invoke(this);
@@ -767,6 +853,8 @@ public sealed class World : ObjectBase
 
         //after everything initialized entities are added
         InternalAddEntities();
+
+        ConnectPlayerControllerInputs();
 
         if (ExecutionPolicy.InitializePlayerControllers)
         {
@@ -903,6 +991,96 @@ public sealed class World : ObjectBase
         return null;
     }
 
+    /// <summary>
+    /// Adds a player controller made by game code: it gets the input of its player and, when this world is the current world,
+    /// a view of the game, like a controller the engine creates. Set <see cref="PlayerController.Player"/> before: it gives the
+    /// player. A controller added before the world loads is connected when it loads; the controllers of the default pawn are
+    /// created all the same, whatever was added. The pawn is up to the caller (<see cref="Controller.Possess"/>).
+    /// </summary>
+    /// <exception cref="ArgumentNullException"><paramref name="playerController"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">The controller is already in this world.</exception>
+    public void AddPlayerController(PlayerController playerController)
+    {
+        ArgumentNullException.ThrowIfNull(playerController);
+
+        if (_playerControllers.Contains(playerController))
+        {
+            throw new InvalidOperationException($"The player controller is already in the world '{Name}'.");
+        }
+
+        _playerControllers.Add(playerController);
+        ConnectPlayerControllerInput(playerController);
+        AssignViewsToPlayers();
+    }
+
+    /// <summary>
+    /// Removes a player controller: it leaves its pawn, its input and its view. The pawn stays in the world. Returns false when
+    /// the controller is not in this world.
+    /// </summary>
+    public bool RemovePlayerController(PlayerController playerController)
+    {
+        if (playerController == null || !_playerControllers.Remove(playerController))
+        {
+            return false;
+        }
+
+        ReleasePlayerController(playerController);
+        AssignViewsToPlayers();
+        return true;
+    }
+
+    /// <summary>Removes every player controller of this world, as <see cref="RemovePlayerController"/> does for one.</summary>
+    public void ClearPlayerControllers()
+    {
+        while (_playerControllers.Count > 0)
+        {
+            var playerController = _playerControllers[^1];
+            _playerControllers.RemoveAt(_playerControllers.Count - 1);
+            ReleasePlayerController(playerController);
+        }
+    }
+
+    private void ReleasePlayerController(PlayerController playerController)
+    {
+        playerController.UnPossess();
+        playerController.Input = null;
+        playerController.AssignedViewId = ViewId.Empty;
+        playerController.UIView = null;
+
+        // The other worlds of the game do not own the assignment of the players.
+        if (IsCurrentWorld)
+        {
+            Game.InputComponent?.InputRouter?.UnassignPlayer(playerController.PlayerIndex);
+        }
+    }
+
+    /// <summary>Gives their input to the controllers added while the world had no game. Internal so that a test can run it.</summary>
+    internal void ConnectPlayerControllerInputs()
+    {
+        foreach (var playerController in _playerControllers)
+        {
+            ConnectPlayerControllerInput(playerController);
+        }
+    }
+
+    private void ConnectPlayerControllerInput(PlayerController playerController)
+    {
+        if (playerController.Input == null && Game?.InputComponent != null)
+        {
+            playerController.Input = new PlayerInput(playerController, Game.InputComponent);
+        }
+    }
+
+    private bool IsCurrentWorld => Game?.GameManager != null && ReferenceEquals(Game.GameManager.CurrentWorld, this);
+
+    private void AssignViewsToPlayers()
+    {
+        if (IsCurrentWorld)
+        {
+            Game.GameManager.SyncPlayerViewAssignments();
+        }
+    }
+
     internal PlayerController CreateLocalPlayerController(PlayerIndex playerIndex, Entity pawn, PlayerStartComponent playerStart)
     {
         // Empty = the engine's PlayerController, created by code; otherwise the full name of a class of the
@@ -912,11 +1090,7 @@ public sealed class World : ObjectBase
             : ElementFactory.CreateScriptObject<PlayerController>(PlayerStartupSettings.PlayerControllerClass, "player_controller_class", PlayerStartupSettings);
         playerController.Player = new LocalPlayer { ControllerId = playerIndex };
         playerController.Possess(pawn);
-        if (Game?.InputComponent != null)
-        {
-            playerController.Input = new PlayerInput(playerController, Game.InputComponent);
-        }
-        _playerControllers.Add(playerController);
+        AddPlayerController(playerController);
 
         if (playerStart != null)
         {
@@ -1071,9 +1245,171 @@ public sealed class World : ObjectBase
         ApplyPendingEntityShifts();
     }
 
+    /// <summary>A dynamic component updated in this frame: its pose is written again after the step (ADR-0499).</summary>
+    internal void QueueDynamicPoseWrite(PhysicsBaseComponent component) => _dynamicPoseWrites.Add(component);
+
+    /// <summary>
+    /// Something posed from an entity in this frame, to be posed again if a dynamic body moves in the step (ADR-0499). Followers
+    /// are applied in the order they were first queued.
+    /// </summary>
+    internal void QueuePoseFollower(IPhysicsPoseFollower follower)
+    {
+        if (!_poseFollowers.Contains(follower))
+        {
+            _poseFollowers.Add(follower);
+        }
+    }
+
+    /// <summary>True when the last <see cref="ApplySteppedBodyPoses"/> moved this component (ADR-0499).</summary>
+    internal bool WasMovedByStep(SceneComponent component) => component != null && component.PhysicsPoseStamp == _poseStamp;
+
+    /// <summary>
+    /// Writes the pose of the dynamic bodies to their entities after the step of the physics, so that the frame that is drawn
+    /// shows what the physics holds: what hangs under a written component derives its values again, those entities are moved
+    /// in the spatial index and the followers are applied again (ADR-0499). Does nothing when nothing moved. Allocates nothing.
+    /// </summary>
+    internal void ApplySteppedBodyPoses()
+    {
+        bool moved = false;
+        _poseStamp++;
+        SortPoseWritesByDepth();
+        for (int i = 0; i < _dynamicPoseWrites.Count; i++)
+        {
+            var component = _dynamicPoseWrites[i];
+            if (component.Owner?.World != this || !component.WriteSteppedBodyPose())
+            {
+                continue;
+            }
+
+            moved = true;
+            var entity = component.Owner;
+            MoveSubtree(component.Parent);
+            MoveChildEntitiesUnder(entity, component.Parent);
+            while (entity.Parent != null)
+            {
+                entity = entity.Parent;
+            }
+
+            if (EntityPolicyResolver.ResolveRuntimePolicies(entity).UsesDynamicSpatialMaintenance
+                && !entity.AreSpatialBoundsHeld && IsBoundingBoxDirty(entity) && !IsViewEntity(entity))
+            {
+                SetSpatialBounds(entity, entity.GetBoundingBox());
+            }
+        }
+
+        _dynamicPoseWrites.Clear();
+
+        if (moved)
+        {
+            SpatialServices.WorldIndex.ApplyPendingMoves();
+            for (int i = 0; i < _poseFollowers.Count; i++)
+            {
+                _poseFollowers[i].FollowPhysicsPose();
+            }
+        }
+
+        _poseFollowers.Clear();
+    }
+
+    // Counting sort by depth: stable and linear, and its buffers only grow. A queue already in order, the usual case, is left
+    // as it is.
+    private void SortPoseWritesByDepth()
+    {
+        int count = _dynamicPoseWrites.Count;
+        int maxDepth = 0;
+        int previousDepth = 0;
+        bool ordered = true;
+        for (int i = 0; i < count; i++)
+        {
+            var component = _dynamicPoseWrites[i];
+            int depth = 0;
+            for (var parent = component.SpatialParent; parent != null; parent = parent.SpatialParent)
+            {
+                depth++;
+            }
+
+            component.PoseDepth = depth;
+            ordered &= depth >= previousDepth;
+            previousDepth = depth;
+            maxDepth = Math.Max(maxDepth, depth);
+        }
+
+        if (ordered)
+        {
+            return;
+        }
+
+        if (_poseDepthSlots.Length <= maxDepth)
+        {
+            _poseDepthSlots = new int[Math.Max(maxDepth + 1, _poseDepthSlots.Length * 2)];
+        }
+
+        Array.Clear(_poseDepthSlots, 0, maxDepth + 1);
+        for (int i = 0; i < count; i++)
+        {
+            _poseDepthSlots[_dynamicPoseWrites[i].PoseDepth]++;
+        }
+
+        // From the number of components of each depth to the first slot of that depth.
+        int start = 0;
+        for (int depth = 0; depth <= maxDepth; depth++)
+        {
+            int ofDepth = _poseDepthSlots[depth];
+            _poseDepthSlots[depth] = start;
+            start += ofDepth;
+        }
+
+        _unorderedPoseWrites.AddRange(_dynamicPoseWrites);
+        for (int i = 0; i < count; i++)
+        {
+            var component = _unorderedPoseWrites[i];
+            _dynamicPoseWrites[_poseDepthSlots[component.PoseDepth]++] = component;
+        }
+
+        _unorderedPoseWrites.Clear();
+    }
+
+    private void MoveSubtree(SceneComponent component)
+    {
+        if (!component.IsActiveInWorld)
+        {
+            return;
+        }
+
+        component.PhysicsPoseStamp = _poseStamp;
+        component.OnMovedByPhysics();
+        for (int i = 0; i < component.Children.Count; i++)
+        {
+            MoveSubtree(component.Children[i]);
+        }
+    }
+
+    // The child entities that hang under the moved component, and theirs.
+    private void MoveChildEntitiesUnder(Entity entity, SceneComponent moved)
+    {
+        var children = entity.ChildList;
+        for (int i = 0; i < children.Count; i++)
+        {
+            var child = children[i];
+            var attachment = child.ParentSpaceComponent;
+            while (attachment != null && attachment != moved)
+            {
+                attachment = attachment.Parent;
+            }
+
+            if (attachment == moved && child.RootComponent != null)
+            {
+                MoveSubtree(child.RootComponent);
+                MoveChildEntitiesUnder(child, child.RootComponent);
+            }
+        }
+    }
+
     private void UpdateBody(FrameTime frameTime)
     {
         UpdateSequence++;
+        _dynamicPoseWrites.Clear();
+        _poseFollowers.Clear();
 
         float elapsedTime = frameTime.DeltaTime;
         if (float.IsFinite(elapsedTime) && elapsedTime > 0.0f)
@@ -1089,9 +1425,16 @@ public sealed class World : ObjectBase
         bool invalidateOnDemandViews = false;
 
         InternalAddEntities();
+        // Delayed messages reach their receivers on the scaled time of the world, the entities that just entered included.
+        MessageBus.DispatchDueMessages(ScaledTime);
         SpatialServices.SteeringIndex.PrepareForWorldUpdate();
         SpatialServices.NeighborhoodService.PrepareForWorldUpdate();
+        FrameProfiler.Begin("systems");
         RuntimeSystems.Update(frameTime);
+        FrameProfiler.End();
+
+        // One step for all the entities, their scripts and animations included: never one step per object.
+        FrameProfiler.Begin("entities");
 
         // An entity can enter during this loop (a script that plays a visual effect enters the entities of its elements at once,
         // AddRuntimeEntityImmediate): the loop walks the entities that were there when it began, the new ones are updated
@@ -1104,7 +1447,7 @@ public sealed class World : ObjectBase
             if (entity.ToBeRemoved)
             {
                 _entitiesToRemove.Add(entity);
-                SpatialServices.WorldIndex.Remove(entity);
+                RemoveFromSpacePartitioning(entity);
             }
             else
             {
@@ -1121,10 +1464,9 @@ public sealed class World : ObjectBase
                     diagnosticsBuilder.MarkUpdated();
                 }
 
-                if (runtimePolicies.UsesDynamicSpatialMaintenance && IsBoundingBoxDirty(entity))
+                if (runtimePolicies.UsesDynamicSpatialMaintenance && !entity.AreSpatialBoundsHeld && IsBoundingBoxDirty(entity) && !IsViewEntity(entity))
                 {
-                    SpatialServices.WorldIndex.Move(entity, entity.GetBoundingBox());
-                    entity.ClearBoundingBoxDirty();
+                    SetSpatialBounds(entity, entity.GetBoundingBox());
                 }
             }
         }
@@ -1149,6 +1491,7 @@ public sealed class World : ObjectBase
 
         SpatialServices.WorldIndex.ApplyPendingMoves();
         PolicyDiagnostics = diagnosticsBuilder.Build();
+        FrameProfiler.End();
 
         // ADR-0355 P7: the camera shots are posed after every entity of this update.
         RuntimeSystems.PoseCameraShots(frameTime);
@@ -1160,7 +1503,12 @@ public sealed class World : ObjectBase
 
         if (ExecutionPolicy?.UpdateGameplayScripts ?? false)
         {
-            GameplayProxy?.Update(elapsedTime);
+            if (GameplayProxy != null)
+            {
+                FrameProfiler.Begin("world_script");
+                GameplayProxy.Update(elapsedTime);
+                FrameProfiler.End();
+            }
         }
     }
 
@@ -1369,6 +1717,9 @@ public sealed class World : ObjectBase
             : default;
     }
 
+    /// <summary>Enters the entities added since the last drain, without moving the time of the world.</summary>
+    internal void EnterPendingEntities() => InternalAddEntities();
+
     private void InternalAddEntities()
     {
         if (_baseObjectsToAdd.Count == 0)
@@ -1449,7 +1800,7 @@ public sealed class World : ObjectBase
 
         MessageBus.UnregisterEntity(entity);
         UnsubscribeEntityTree(entity);
-        SpatialServices.WorldIndex.Remove(entity);
+        RemoveFromSpacePartitioning(entity);
         _entities.Remove(entity);
         ReleaseListing(entity);
         entity.StopAllOwnedCoroutines();
@@ -1471,8 +1822,22 @@ public sealed class World : ObjectBase
 
     private void AddInSpacePartitioning(Entity actor)
     {
+        if (IsViewEntity(actor))
+        {
+            return;
+        }
+
+        actor.AreSpatialBoundsHeld = false;
         SpatialServices.WorldIndex.Add(actor, actor.GetBoundingBox());
         actor.ClearBoundingBoxDirty();
+    }
+
+    private void RemoveFromSpacePartitioning(Entity entity)
+    {
+        if (!IsViewEntity(entity))
+        {
+            SpatialServices.WorldIndex.Remove(entity);
+        }
     }
 
     /// <summary>Registers a film placed as the background of the view; <see cref="Draw"/> submits it to the view background renderer.</summary>
@@ -1515,7 +1880,8 @@ public sealed class World : ObjectBase
     /// <summary>
     /// Draws the world for <paramref name="frame"/>. With <paramref name="drawHiddenEntities"/> set, the entities whose
     /// <see cref="Entity.IsVisible"/> is <c>false</c> are drawn too, without changing it: only a view that edits the world
-    /// asks for it, the game never does.
+    /// asks for it, the game never does. The camera occluders are tested for the view first, and only a view of the game
+    /// makes them give way (ADR-0394).
     /// </summary>
     public void Draw(in RenderFrame frame, bool drawHiddenEntities)
     {
@@ -1523,20 +1889,22 @@ public sealed class World : ObjectBase
 
         try
         {
+            RuntimeSystems.CameraOccluders.BeginView(in frame, drawHiddenEntities);
             SubmitViewBackground();
 
-            var boundingFrustum = new BoundingFrustum(frame.ViewProjection);
+            _viewFrustum ??= new BoundingFrustum(frame.ViewProjection);
+            _viewFrustum.Matrix = frame.CullingViewProjection ?? frame.ViewProjection;
 
             // The depth warp (ADR-0322) draws a point lower or higher than it is stored: with it active, the frustum would
             // cull an entity that the warp brings into view, so the volume tested is the horizontal extent of the frustum.
             if (DepthWarpView.Create(in frame).IsActive)
             {
                 _warpCullingCorners ??= new Vector3[BoundingFrustum.CornerCount];
-                SpatialServices.WorldIndex.Query(DepthWarp.GetCullingBounds(boundingFrustum, _warpCullingCorners), _entitiesVisible);
+                SpatialServices.WorldIndex.Query(DepthWarp.GetCullingBounds(_viewFrustum, _warpCullingCorners), _entitiesVisible);
             }
             else
             {
-                SpatialServices.WorldIndex.Query(boundingFrustum, _entitiesVisible);
+                SpatialServices.WorldIndex.Query(_viewFrustum, _entitiesVisible);
             }
 
             foreach (var entityBase in _entitiesVisible)
@@ -1547,15 +1915,93 @@ public sealed class World : ObjectBase
                 }
             }
 
+            for (var index = 0; index < _viewEntities.Count; index++)
+            {
+                _viewEntities[index].Draw(0f, drawHiddenEntities);
+            }
+
+            SubmitOffScreenShadowCasters(in frame, drawHiddenEntities);
+
+            if (frame.CullingViewProjection.HasValue)
+            {
+                DrawFrozenVolume(Game?.Line3dRendererComponent);
+            }
+
             if (DisplaySpacePartitioning)
             {
                 SpatialServices.WorldIndex.DebugDraw(Game.Line3dRendererComponent);
             }
+
+            if (DisplayCameraOccluders)
+            {
+                RuntimeSystems.CameraOccluders.DebugDraw(Game?.Line3dRendererComponent);
+            }
         }
         finally
         {
+            RuntimeSystems.CameraOccluders.EndView();
             _entitiesVisible.Clear();
+            _shadowCandidates.Clear();
+            _drawnEntities.Clear();
             CurrentRenderFrame = null;
+        }
+    }
+
+    // The limits of the volume the debug tools froze: its near and far rectangles and the edges between them.
+    private void DrawFrozenVolume(Line3dRendererComponent lines)
+    {
+        if (lines is null)
+        {
+            return;
+        }
+
+        _frozenCorners ??= new Vector3[BoundingFrustum.CornerCount];
+        _viewFrustum.GetCorners(_frozenCorners);
+        for (int i = 0; i < 4; i++)
+        {
+            int next = (i + 1) % 4;
+            lines.AddLine(_frozenCorners[i], _frozenCorners[next], Color.Yellow);
+            lines.AddLine(_frozenCorners[4 + i], _frozenCorners[4 + next], Color.Yellow);
+            lines.AddLine(_frozenCorners[i], _frozenCorners[4 + i], Color.Yellow);
+        }
+    }
+
+    // The camera does not see what stands behind it, but its shadow can fall in view: the index is queried a second time
+    // with the volume of the shadow map, and what the first query missed submits its casters and nothing else.
+    private void SubmitOffScreenShadowCasters(in RenderFrame frame, bool drawHiddenEntities)
+    {
+        if (!ShadowPass.TryCreateShadowLight(frame.Shadows, frame.Lighting, frame.CameraPosition, out ShadowLight shadowLight))
+        {
+            return;
+        }
+
+        _shadowFrustum ??= new BoundingFrustum(shadowLight.LightViewProjection);
+        _shadowFrustum.Matrix = shadowLight.LightViewProjection;
+        ShadowCasterQueryCount++;
+
+        // Same widening as the camera volume: the depth warp draws a caster elsewhere than where it is stored.
+        if (DepthWarpView.Create(in frame).IsActive)
+        {
+            _warpCullingCorners ??= new Vector3[BoundingFrustum.CornerCount];
+            SpatialServices.WorldIndex.Query(DepthWarp.GetCullingBounds(_shadowFrustum, _warpCullingCorners), _shadowCandidates);
+        }
+        else
+        {
+            SpatialServices.WorldIndex.Query(_shadowFrustum, _shadowCandidates);
+        }
+
+        for (int i = 0; i < _entitiesVisible.Count; i++)
+        {
+            _drawnEntities.Add(_entitiesVisible[i]);
+        }
+
+        for (int i = 0; i < _shadowCandidates.Count; i++)
+        {
+            Entity entity = _shadowCandidates[i];
+            if (entity.RootComponent != null && !_drawnEntities.Contains(entity))
+            {
+                entity.SubmitShadowCasters(drawHiddenEntities);
+            }
         }
     }
 
@@ -1651,14 +2097,15 @@ public sealed class World : ObjectBase
         base.Load(element);
         EnvironmentSettings.ResetToDefaults();
 
-        foreach (var entityReferenceNode in element["entity_references"])
+        var owner = $"world '{Name}'";
+        foreach (var entityReferenceNode in element.ReadOptionalList("entity_references", owner))
         {
             var entityReference = new EntityReference();
             entityReference.Load((JObject)entityReferenceNode);
             _entityReferences.Add(entityReference);
         }
 
-        GameplayProxyClassName = element["script_class_name"].GetString();
+        GameplayProxyClassName = element.ReadOptionalText("script_class_name", owner, string.Empty);
         _gameplayProxyState = element["script"] as JObject;
 
         SpacePolicyName = element["space_policy"]?.Value<string>() ?? string.Empty;
@@ -1691,7 +2138,7 @@ public sealed class World : ObjectBase
         // Absent means absent: a reload never keeps the flag of the previous document.
         IsDemoWorld = DemoWorldFlag.Read(element[DemoWorldFlag.Key], Name);
 
-        if (element["environment"] is JObject environmentNode)
+        if (SettingsBlock.ReadBlock(element, $"world '{Name}'", "environment") is { } environmentNode)
         {
             EnvironmentSettings.Load(environmentNode);
         }
@@ -1789,11 +2236,20 @@ public sealed class World : ObjectBase
     /// when it is enabled, so that an owner that advances its components in the same step finds them active. It leaves the world
     /// through <see cref="Entity.Destroy"/> like any other entity.
     /// </summary>
-    internal void AddRuntimeEntityImmediate(Entity entity)
+    /// <param name="entity">The entity to enter.</param>
+    /// <param name="posedInView">
+    /// True when the pose of the entity is in the frame of the camera of each view (ADR-0412): it has no place in the world, so it is
+    /// not in the spatial index, no change of origin moves it, and every view draws it once.
+    /// </param>
+    internal void AddRuntimeEntityImmediate(Entity entity, bool posedInView = false)
     {
         System.Diagnostics.Debug.Assert(entity != null, "AddRuntimeEntityImmediate() : entity can't be null");
         ThrowIfChildEntity(entity);
         var addNotificationStarted = false;
+        if (posedInView)
+        {
+            _viewEntities.Add(entity);
+        }
 
         try
         {
@@ -1842,8 +2298,8 @@ public sealed class World : ObjectBase
         MessageBus.UnregisterEntity(entity);
         UnsubscribeEntityTree(entity);
         _entities.Remove(entity);
+        RemoveFromSpacePartitioning(entity);
         ReleaseListing(entity);
-        SpatialServices.WorldIndex.Remove(entity);
         NotifyEntityRemovedRecursive(entity);
 
         // ADR-0248: the editor's delete gives back what the components hold, as the removal in Update does.

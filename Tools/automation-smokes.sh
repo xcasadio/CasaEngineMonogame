@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Automation smokes S1-S8 of docs/tasks/archive/editor-remote-control-2-tasks.md (T0.2 baseline, T3.1 comparison).
+# Automation smokes: S1-S8 of docs/tasks/archive/editor-remote-control-2-tasks.md (T0.2 baseline, T3.1 comparison), and S9, the full game play mode (ADR-0400).
 # Usage: Tools/automation-smokes.sh <output-folder>
 # Each smoke runs the built editor on a fresh copy of Projects/SampleProject and records, in <output-folder>:
 #   sN-automation.txt  [Automation] / [PlaySmoke] diagnostics lines, timestamps and copy paths removed
@@ -40,6 +40,7 @@ run_smoke s5 --entity ground --drop-particle-asset Particles/SparkBurst_Additive
 run_smoke s6 --open-asset Screens/main-menu.uiscreen --set-screen-property btnPlay:Content=Start
 run_smoke s7 --entity ground --save-project
 run_smoke s8 --entity ground --play-smoke
+run_smoke s9 --entity ground --play-smoke-mode full-game
 
 rm -rf "$WORK"
 echo "done: $OUT"

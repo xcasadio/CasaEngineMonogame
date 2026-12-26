@@ -28,6 +28,7 @@ public sealed class StaticModelEffectDrawTests
         Assert.Equal(Vector3.One, draw.BaseTintColor);
         Assert.Equal(0.0f, draw.BaseTintAmount);
         Assert.False(draw.DoubleSided);
+        Assert.Null(draw.TextureOverride);
         Assert.Null(new StaticModelComponent().EffectDraw);
     }
 
@@ -271,7 +272,7 @@ public sealed class StaticModelEffectDrawTests
     [Fact]
     public void Resolve_AllocatesNothing_OnceTheMaterialsExist()
     {
-        var draw = new StaticModelEffectDraw();
+        var draw = new StaticModelEffectDraw { BlendMode = RiggedMaterialBlendMode.Additive };
         var sources = new MaterialBase[] { new LitDiffuseMaterial(), new LitPbrMaterial(), new UnlitTextureMaterial() };
         foreach (var source in sources)
         {

@@ -59,7 +59,7 @@ P1 à P5, option (a) chacune, approuvées par l'auteur le 2026-12-13 : « Oui, (
 
 - `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur.
 - `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : suite complète verte.
-- `bash Tools/check-docs.sh --strict` : 0 violation.
+- `python -I Tools/check_docs.py --strict` : 0 violation.
 - Démo : un son placé sur un os d'un modèle animé, entendu du côté de l'os et non de la racine (T3.1).
 
 ---

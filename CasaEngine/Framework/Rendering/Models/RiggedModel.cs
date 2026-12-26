@@ -75,6 +75,13 @@ public class RiggedModel : IAssetable
     public List<RiggedModelMaterial> UnusedMaterials { get; } = new();
 
     /// <summary>
+    /// The animations of morph weights of the source file, read only when the reader is asked to
+    /// (<see cref="Assets.Animations.GltfRiggedModelReader.ReadMorphTargets"/>), for the import of a static model (ADR-0410). The
+    /// skinned runtime does not play them: it has its own <see cref="MorphClips"/>.
+    /// </summary>
+    public List<RiggedMorphWeightClip> MorphWeightClips { get; } = new();
+
+    /// <summary>
     /// 1×1 white fallback texture used for skinned meshes that ship without a texture.
     /// Provided by the renderer at content-load time.
     /// </summary>
@@ -492,7 +499,7 @@ public class RiggedModel : IAssetable
         Effect.Parameters[ShaderParameterNames.SkinnedTintAmount]?.SetValue(0.0f);
         Effect.Parameters[ShaderParameterNames.SkinnedBaseTintAmount]?.SetValue(0.0f);
         Effect.Parameters[ShaderParameterNames.SkinnedDissolveAmount]?.SetValue(0.0f);
-        // Nor any texture flipbook region (ADR-0415).
+        // Nor any texture flipbook region (ADR-0450).
         Effect.Parameters[ShaderParameterNames.SkinnedFlipbookSource]?.SetValue(Vector4.Zero);
 
         bool supportsCoverage = Effect.Parameters[ShaderParameterNames.SkinnedSourceCoverage] is not null
@@ -817,6 +824,29 @@ public class RiggedModel : IAssetable
 
     public void OverrideRuntimeAnimationAssets(SkeletonDefinition skeletonDefinition, IReadOnlyList<AnimationClip> animationClips)
     {
+        CheckRuntimeAnimationAssets(skeletonDefinition, animationClips);
+
+        SkeletonDefinition = skeletonDefinition;
+        LocalPose = null;
+        ModelPose = null;
+        AnimationController = null;
+
+        _animationClips.Clear();
+        for (var clipIndex = 0; clipIndex < animationClips.Count; clipIndex++)
+        {
+            _animationClips.Add(animationClips[clipIndex]);
+        }
+
+        CurrentAnimationFrameTime = 0f;
+        CurrentFrame = 0;
+        AnimationRunning = false;
+        _currentAnimation = 0;
+        ResetModernPoseToBindPose();
+    }
+
+    /// <summary>Throws when the skeleton does not fit the nodes of this model, or a clip is not on that skeleton.</summary>
+    internal void CheckRuntimeAnimationAssets(SkeletonDefinition skeletonDefinition, IReadOnlyList<AnimationClip> animationClips)
+    {
         ArgumentNullException.ThrowIfNull(skeletonDefinition);
         ArgumentNullException.ThrowIfNull(animationClips);
 
@@ -847,23 +877,6 @@ public class RiggedModel : IAssetable
                 throw new InvalidOperationException($"Animation clip '{animationClips[clipIndex].Name}' does not reference the provided skeleton instance.");
             }
         }
-
-        SkeletonDefinition = skeletonDefinition;
-        LocalPose = null;
-        ModelPose = null;
-        AnimationController = null;
-
-        _animationClips.Clear();
-        for (var clipIndex = 0; clipIndex < animationClips.Count; clipIndex++)
-        {
-            _animationClips.Add(animationClips[clipIndex]);
-        }
-
-        CurrentAnimationFrameTime = 0f;
-        CurrentFrame = 0;
-        AnimationRunning = false;
-        _currentAnimation = 0;
-        ResetModernPoseToBindPose();
     }
 
     public void OverrideRuntimeMorphAssets(IReadOnlyList<MorphTarget> morphTargets, IReadOnlyList<MorphClip> morphClips)
@@ -1170,6 +1183,12 @@ public class RiggedModel : IAssetable
         public RiggedModelMaterial ImportedMaterial { get; internal set; }
 
         /// <summary>
+        /// The morph targets of the source primitive, read only when the reader is asked to
+        /// (<see cref="Assets.Animations.GltfRiggedModelReader.ReadMorphTargets"/>, ADR-0410); empty otherwise.
+        /// </summary>
+        public IReadOnlyList<StaticMorphTarget> MorphTargets { get; internal set; } = Array.Empty<StaticMorphTarget>();
+
+        /// <summary>
         /// glTF <c>material.doubleSided</c>: the renderer must disable back-face culling for this mesh.
         /// </summary>
         public bool IsDoubleSided { get; set; }
@@ -1285,6 +1304,12 @@ public class RiggedModel : IAssetable
         /// at their defaults and only <see cref="BindLocalTransformMg"/> holds the node transform.
         /// </summary>
         public bool HasSourceTransform { get; internal set; } = true;
+
+        /// <summary>
+        /// The weights of the morph targets of the node at rest, its own or those of its mesh, read with the targets (ADR-0410);
+        /// empty when the file gives none, which means zero.
+        /// </summary>
+        public IReadOnlyList<float> MorphWeights { get; internal set; } = Array.Empty<float>();
 
         /// <summary>True when the source file declares the node an attach point (ADR-0395).</summary>
         public bool IsDeclaredAttachPoint { get; internal set; }

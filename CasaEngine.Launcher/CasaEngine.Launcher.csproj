@@ -18,9 +18,15 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CasaEngine\CasaEngine.csproj" />
+    <!-- A game without the debug tools has no remote access either (ADR-0504). -->
+    <ProjectReference Include="..\CasaEngine.Remote\CasaEngine.Remote.csproj" Condition="'$(CasaEngineDebugTools)' == 'true'" />
   </ItemGroup>
   <Target Name="RestoreDotnetTools" BeforeTargets="Restore">
     <Message Text="Restoring dotnet tools" Importance="High" />
     <Exec Command="dotnet tool restore" />
+  </Target>
+  <!-- A published game should not carry the debug tools (ADR-0485); Tools/publish-launcher.sh leaves them out. -->
+  <Target Name="WarnPublishWithDebugTools" BeforeTargets="PrepareForPublish" Condition="'$(CasaEngineDebugTools)' == 'true'">
+    <Warning Text="This publication keeps the debug tools. Publish a game with Tools/publish-launcher.sh, or pass -p:CasaEngineDebugTools=false." />
   </Target>
 </Project>

@@ -72,4 +72,31 @@ public class ScreenFadeWiringTests
 
         Assert.Equal(ScreenEffectLayer.BelowUI, effects.Layer);
     }
+
+    [Fact]
+    public void AFadeWithAnOrder_SetsTheOrderOnTheService()
+    {
+        var effects = new ScreenEffectService();
+        var fade = Fade();
+        fade.SortOrder = 300;
+
+        GameManager.StartScreenFade(effects, fade);
+
+        Assert.Equal(300, effects.SortOrder);
+    }
+
+    [Fact]
+    public void AFadeWithoutAnOrder_AfterAFadeWithOne_ClearsTheOrder()
+    {
+        // The order survives Clear, like the layer: a fade that does not give one must not inherit the previous one (ADR-0391).
+        var effects = new ScreenEffectService();
+        var first = Fade();
+        first.SortOrder = 300;
+        GameManager.StartScreenFade(effects, first);
+        effects.Clear();
+
+        GameManager.StartScreenFade(effects, Fade());
+
+        Assert.Null(effects.SortOrder);
+    }
 }

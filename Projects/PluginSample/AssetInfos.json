@@ -1,0 +1,34 @@
+{
+  "asset_infos": [
+    {
+      "id": "5b1e0001-3a7c-4d52-9f16-0000000f7f00",
+      "name": "SpinnerWorld",
+      "file_name": "SpinnerWorld.world",
+      "asset_type": "world"
+    },
+    {
+      "id": "d44ad788-099a-44bd-ac40-12a5078b838c",
+      "name": "box-model",
+      "file_name": "Models\\box.staticModel",
+      "asset_type": "staticmodel"
+    },
+    {
+      "id": "9c3e0010-6b1d-4f0a-8e51-0000000f7f00",
+      "name": "red-image",
+      "file_name": "Images\\red.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "9c3e0011-6b1d-4f0a-8e51-0000000f7f00",
+      "name": "red-texture",
+      "file_name": "Images\\red.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "9c3e0012-6b1d-4f0a-8e51-0000000f7f00",
+      "name": "red-material",
+      "file_name": "Models\\red.material",
+      "asset_type": "material"
+    }
+  ]
+}

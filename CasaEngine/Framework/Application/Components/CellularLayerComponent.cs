@@ -60,6 +60,9 @@ public class CellularLayerComponent : GameComponent
     /// </summary>
     public System.Func<uint> RandomSource { get; set; } = WarnOnceAndReturnZero;
 
+    /// <summary>Forgets the generator of the game, which may live in an assembly the editor reloads.</summary>
+    internal void ResetRandomSource() => RandomSource = WarnOnceAndReturnZero;
+
     private static bool _warnedAboutUnwiredRandomSource;
 
     private static uint WarnOnceAndReturnZero()
@@ -132,12 +135,22 @@ public class CellularLayerComponent : GameComponent
                     continue;
                 }
 
-                var texture = loader(id);
+                Texture2D texture = null;
+                var reason = "the loader returned no texture";
+                try
+                {
+                    texture = loader(id);
+                }
+                catch (System.Exception exception)
+                {
+                    reason = exception.Message;
+                }
+
                 if (texture == null)
                 {
                     Logs.WriteWarning(
                         $"CellularLayerComponent: layer index {i} (LayerId {definition.LayerId}) sheet "
-                        + $"PalDex {s} texture '{id}' failed to load; cells using it are skipped.");
+                        + $"PalDex {s} texture '{id}' failed to load ({reason}); cells using it are skipped.");
                     continue;
                 }
 

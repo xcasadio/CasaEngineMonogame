@@ -1,5 +1,6 @@
 using System.Globalization;
 using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Rendering;
 using CasaEngine.Framework.Particles.Runtime;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -175,6 +176,64 @@ public sealed class ParticleRenderClockTests
         }
     }
 
+    /// <summary>
+    /// ADR-0409: the ribbons of the particles are drawn at the step of the particles. The rings of their points are not copied, so
+    /// each step is drawn twice: when it is the last one, then under the next one, while particles die and are born in their places.
+    /// </summary>
+    [Fact]
+    public void TheRibbonsOfAStep_AreDrawnWithItsParticles_AndAReplayGivesTheSame()
+    {
+        List<List<string>> first = Play();
+        Assert.Contains(first, step => step.Count > 20);
+        Assert.Equal(first, Play());
+
+        static List<List<string>> Play()
+        {
+            var scene = new TrackedParticles(static asset =>
+            {
+                for (int index = 0; index < LocalEmitter; index++)
+                {
+                    asset.Emitters[index].Trail = new ParticleTrailModule
+                    {
+                        LifetimeSeconds = 0.15f, MaxPoints = 4, MinVertexDistance = 0f, Jitter = 0.05f, JitterIntervalSeconds = 0.05f, DieWithParticle = index == 0,
+                    };
+                }
+            });
+            var steps = new List<List<string>>();
+            scene.HalfStep();
+            scene.HalfStep();
+            List<string> last = Ribbons(scene);
+            for (int step = 1; step <= 16; step++)
+            {
+                scene.Step(step);
+                scene.HalfStep();
+                Assert.Equal(last, Ribbons(scene));
+                scene.HalfStep();
+                last = Ribbons(scene);
+                steps.Add(last);
+            }
+
+            return steps;
+        }
+
+        static List<string> Ribbons(TrackedParticles scene)
+        {
+            var lines = new List<string>();
+            scene.Drawn(() => scene.Component().Draw(0f));
+            foreach (ParticleRenderPacket packet in scene.Scene.Packets())
+            {
+                for (int quad = 0; packet.ExplicitQuadIndex >= 0 && quad < packet.QuadCount; quad++)
+                {
+                    lines.Add($"em={packet.EmitterIndex} q={quad} " + string.Join(" ", scene.Scene.Renderer.ExplicitQuads.Get(packet.ExplicitQuadIndex + quad).ToArray().Select(corner => corner.ToString())));
+                }
+            }
+
+            scene.Scene.ClearRenderer();
+            scene.Scene.Renderer.ExplicitQuads.Clear();
+            return lines;
+        }
+    }
+
     private static List<string> ReferenceStep(int step)
     {
         string header = string.Create(CultureInfo.InvariantCulture, $"s{step} n=");
@@ -219,7 +278,7 @@ public sealed class ParticleRenderClockTests
     /// </summary>
     private sealed class TrackedParticles
     {
-        public TrackedParticles()
+        public TrackedParticles(Action<ParticleEffectAsset> configure = null)
         {
             Scene = new ParticleScene();
             Clock = Scene.Fixture.World.RuntimeSystems.CreateRenderInterpolationClock(StepSeconds);
@@ -227,7 +286,7 @@ public sealed class ParticleRenderClockTests
             Scene.Body.AttachRenderInterpolation(Clock);
             Director = Scene.Fixture.World.RuntimeSystems.CreateCutsceneDirector(Rate);
             Clock.Commit();
-            Assert.True(Director.PlayEffect(Scene.Effect()) > 0, Director.LastEffectFailure);
+            Assert.True(Director.PlayEffect(Scene.Effect(configure)) > 0, Director.LastEffectFailure);
             Assert.Same(Clock, Component().RenderInterpolationClock);
             Clock.Advance(StepSeconds);
             Clock.Commit();

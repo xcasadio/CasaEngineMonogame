@@ -1,3 +1,11 @@
+using CasaEngine.Editor.ContentBrowser.Services;
+using CasaEngine.Editor.Controls;
+using CasaEngine.Editor.History;
+using CasaEngine.EditorServices;
+using CasaEngine.EditorServices.History;
+using CasaEngine.Framework.DebugTools;
+using CasaEngine.Framework.Application;
+using CasaEngine.EditorServices.PlayMode;
 using CasaEngine.Editor.Log;
 using CasaEngine.Editor.Remote;
 using CasaEngine.Framework.Scene.Entities;
@@ -11,11 +19,57 @@ internal sealed class RemoteTestHost : IEditorRemoteHost
 {
     public string EditorVersion { get; set; } = "9.9.9";
 
+    public DebugToolRegistry DebugTools { get; set; } = new();
+
     public string ProjectFilePath { get; set; }
 
     public string CurrentWorldName => CurrentWorld?.Name;
 
     public bool IsPlaySessionActive { get; set; }
+
+    public List<(string Title, string FullPath)> ModifiedReimportDocuments { get; } = new();
+
+    /// <summary>The history entry of the last reimport, as the Content Browser makes it.</summary>
+    public AppliedModelReimport ReimportEntry { get; private set; }
+
+    private (bool Done, string Error)? _reimportStep;
+
+    public ModelReimportHost ModelReimportHost => new()
+    {
+        IsPlaySessionActive = () => IsPlaySessionActive,
+        ModifiedDocuments = () => ModifiedReimportDocuments,
+        ReloadAssets = _ => { },
+    };
+
+    public void AddReimportToHistory(AppliedModelReimport applied)
+    {
+        ReimportEntry = applied;
+        // The command of the Content Browser, so that a refused step behaves here as it does in the editor.
+        var service = new FileOperationService();
+        var operation = new ReversibleFileOperation(
+            _ => Step(service, applied, applied.TryRedo(ModelReimportHost, out string redoError), redoError),
+            _ => Step(service, applied, applied.TryUndo(ModelReimportHost, out string undoError), undoError));
+        EditorHistoryService.Current.Execute(EditorHistoryContext.ContentBrowser,
+            new ContentBrowserPanel.ExecutedContentBrowserCommand("Reimport", service, operation, () => { }, () => { }));
+    }
+
+    private bool Step(FileOperationService service, AppliedModelReimport applied, bool done, string error)
+    {
+        _reimportStep = (done, error);
+        if (!done)
+        {
+            service.ReportRefusal(error, applied.IsRefusedForGood);
+        }
+
+        return done;
+    }
+
+    public (bool Done, string Error)? TakeReimportStepResult()
+    {
+        var result = _reimportStep;
+        _reimportStep = null;
+        return result;
+    }
 
     public bool HasUnsavedWorldChanges { get; set; }
 
@@ -75,8 +129,13 @@ internal sealed class RemoteTestHost : IEditorRemoteHost
 
     public int StartPlayCount { get; private set; }
 
-    public void StartPlay()
+    public EditorPlayOptions PlayOptions { get; private set; }
+
+    public GameStartMode? PlayMode => IsPlaySessionActive ? PlayOptions?.Mode ?? GameStartMode.OpenWorld : null;
+
+    public void StartPlay(EditorPlayOptions options)
     {
+        PlayOptions = options;
         StartPlayCount++;
         IsPlaySessionActive = PlayStarts;
     }
@@ -274,7 +333,17 @@ internal sealed class RemoteTestHost : IEditorRemoteHost
         return true;
     }
 
-    public void SaveAssetCatalog() => CatalogSaves++;
+    public Exception CatalogSaveFailure { get; set; }
+
+    public void SaveAssetCatalog()
+    {
+        if (CatalogSaveFailure != null)
+        {
+            throw CatalogSaveFailure;
+        }
+
+        CatalogSaves++;
+    }
 
     public CasaEngine.EditorServices.ScreenEditor.DocumentModel.UIScreenDocument ScreenDocument { get; set; }
 

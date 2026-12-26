@@ -36,6 +36,27 @@ public sealed class GameplayExecutionPolicy
     /// the game, sets it: the editor opens, reloads and plays demo worlds. False when not set.
     /// </summary>
     public bool RefusesDemoWorlds { get; init; }
+
+    /// <summary>
+    /// True when an exception of the drawing of a frame leaves <c>Draw</c>, once the render scopes are closed, so that a play
+    /// session of the editor stops on it. Only <see cref="GameplayExecutionPolicies.EditorSimulation"/> and
+    /// <see cref="GameplayExecutionPolicies.EditorFullGame"/> set it; otherwise each error is logged once and the game goes on.
+    /// </summary>
+    public bool PropagatesDrawExceptions { get; init; }
+
+    /// <summary>
+    /// True when a script that throws in its draw is put aside and the rest of the world is drawn (ADR-0516). Set by the
+    /// policies of a world the editor shows without playing it.
+    /// </summary>
+    internal bool IsolatesScriptDrawErrors { get; init; }
+
+    /// <summary>
+    /// True when the user interface of the game opens although something else manages the views
+    /// (<see cref="UseExternalViewManagement"/>): the first screen of the project, the screens and the videos of the cutscenes,
+    /// and the UI input mapping of the project. Only <see cref="GameplayExecutionPolicies.EditorFullGame"/> sets it; a game that
+    /// manages its own views opens them in any case. False when not set.
+    /// </summary>
+    public bool HostsGameUI { get; init; }
 }
 
 public static class GameplayExecutionPolicies
@@ -69,6 +90,7 @@ public static class GameplayExecutionPolicies
         UpdatePhysicsEngine = false,
         RaiseGameplayNotifications = true,
         ThrowOnScriptTypeResolution = false,
+        IsolatesScriptDrawErrors = true,
     };
 
     /// <summary>
@@ -93,6 +115,7 @@ public static class GameplayExecutionPolicies
         UpdatePhysicsEngine = false,
         RaiseGameplayNotifications = false,
         ThrowOnScriptTypeResolution = false,
+        IsolatesScriptDrawErrors = true,
     };
 
     public static GameplayExecutionPolicy EditorSimulation { get; } = new()
@@ -108,5 +131,28 @@ public static class GameplayExecutionPolicies
         UpdatePhysicsEngine = true,
         RaiseGameplayNotifications = true,
         ThrowOnScriptTypeResolution = true,
+        PropagatesDrawExceptions = true,
+    };
+
+    /// <summary>
+    /// Policy of the full game played in the editor: <see cref="EditorSimulation"/>, with the screens of the game and the
+    /// refusal of demo worlds, as with the launcher.
+    /// </summary>
+    public static GameplayExecutionPolicy EditorFullGame { get; } = new()
+    {
+        IsEditorPreview = false,
+        UseExternalViewManagement = true,
+        InitializePlayerControllers = true,
+        InitializeGameplayOnLoad = true,
+        RunBeginPlay = true,
+        UpdateGameplayScripts = true,
+        UpdateAnimatedSprites = true,
+        UpdatePhysicsComponents = true,
+        UpdatePhysicsEngine = true,
+        RaiseGameplayNotifications = true,
+        ThrowOnScriptTypeResolution = true,
+        PropagatesDrawExceptions = true,
+        RefusesDemoWorlds = true,
+        HostsGameUI = true,
     };
 }

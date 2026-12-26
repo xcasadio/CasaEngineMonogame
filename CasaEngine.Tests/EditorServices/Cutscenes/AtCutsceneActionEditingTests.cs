@@ -209,7 +209,7 @@ public sealed class AtCutsceneActionEditingTests
     private static string Describe(CutsceneActionData action)
     {
         var node = new JObject();
-        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { RootAction = action }, node);
+        CutsceneAssetJsonWriter.Save(new CutsceneAsset { RootAction = action }, node);
         return node["root_action"]!.ToString();
     }
 

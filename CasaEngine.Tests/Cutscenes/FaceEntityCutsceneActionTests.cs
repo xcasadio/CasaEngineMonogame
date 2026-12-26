@@ -38,7 +38,7 @@ public sealed class FaceEntityCutsceneActionTests
         var asset = new CutsceneAsset { Roles = { "actor", "target" }, RootAction = action };
         var node = new JObject();
 
-        CutsceneAssetJsonSerializer.Save(asset, node);
+        CutsceneAssetJsonWriter.Save(asset, node);
         var loaded = new CutsceneAsset();
         CutsceneAssetJsonSerializer.Load(loaded, node);
 
@@ -57,7 +57,7 @@ public sealed class FaceEntityCutsceneActionTests
         Assert.True(loaded.Validate().IsValid);
 
         var saveAgain = new JObject();
-        CutsceneAssetJsonSerializer.Save(loaded, saveAgain);
+        CutsceneAssetJsonWriter.Save(loaded, saveAgain);
         Assert.True(JToken.DeepEquals(node["root_action"], saveAgain["root_action"]));
     }
 

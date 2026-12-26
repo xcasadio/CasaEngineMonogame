@@ -1,3 +1,4 @@
+using CasaEngine.Framework.Application;
 using CasaEngine.Editor;
 using Xunit;
 
@@ -345,7 +346,7 @@ public class EditorAutomationOptionsTests
         {
             "--cutscene-preview-seek", "0.5",
             "--cutscene-select-action", "root_action.actions[1].actions[3]",
-            "--cutscene-add-action", "WaitFrames",
+            "--cutscene-add-action", "Wait",
             "--cutscene-edit-after-transport",
             "--cutscene-preview-step", "-2",
             "--cutscene-preview-resume",
@@ -354,7 +355,7 @@ public class EditorAutomationOptionsTests
         Assert.True(options.CutsceneEditAfterTransport);
         Assert.Equal(new[] { 0.5 }, options.CutscenePreviewSeekSeconds);
         Assert.Equal("root_action.actions[1].actions[3]", options.CutsceneSelectActionPath);
-        Assert.Equal("WaitFrames", options.CutsceneAddActionType);
+        Assert.Equal("Wait", options.CutsceneAddActionType);
         Assert.Equal(-2, options.CutscenePreviewStepFrames);
         Assert.True(options.CutscenePreviewResume);
         Assert.False(options.CutscenePreviewStop);
@@ -598,5 +599,70 @@ public class EditorAutomationOptionsTests
     public void TryParseSeconds_RefusesWhatIsNotAFiniteNumber(string? text)
     {
         Assert.False(CutsceneEditOperation.TryParseSeconds(text, out _));
+    }
+
+    [Theory]
+    [InlineData("open-world", GameStartMode.OpenWorld)]
+    [InlineData("full-game", GameStartMode.FullGame)]
+    public void PlaySmokeMode_AsksForTheSmoke_InThatMode(string text, GameStartMode mode)
+    {
+        var options = EditorAutomationOptions.Parse(["--play-smoke-mode", text]);
+
+        Assert.True(options.PlaySmoke);
+        Assert.True(options.HasAutomation);
+        Assert.Equal(mode, options.PlaySmokeMode);
+        Assert.Null(options.UnknownPlaySmokeMode);
+    }
+
+    [Fact]
+    public void PlaySmoke_WithoutMode_IsTheOpenWorld()
+    {
+        var options = EditorAutomationOptions.Parse(["--play-smoke"]);
+
+        Assert.True(options.PlaySmoke);
+        Assert.Equal(GameStartMode.OpenWorld, options.PlaySmokeMode);
+    }
+
+    [Fact]
+    public void PlaySmokeMode_ThatDoesNotExist_IsKeptForTheError()
+        => Assert.Equal("full_game", EditorAutomationOptions.Parse(["--play-smoke-mode", "full_game"]).UnknownPlaySmokeMode);
+
+    [Theory]
+    [InlineData(new[] { "--projet", "a.json" }, "--projet")]
+    [InlineData(new[] { "stray" }, "stray")]
+    [InlineData(new[] { "--project" }, "--project")]
+    [InlineData(new[] { "--project", "--remote" }, "--project")]
+    [InlineData(new[] { "--entity-index", "first" }, "first")]
+    [InlineData(new[] { "--set-material-property", "Color" }, "Color")]
+    [InlineData(new[] { "--set-screen-property", "Label" }, "Label")]
+    [InlineData(new[] { "--capture-delay", "soon" }, "soon")]
+    [InlineData(new[] { "--automation-timeout", "long" }, "long")]
+    [InlineData(new[] { "--cutscene-preview-seek", "1,abc" }, "1,abc")]
+    [InlineData(new[] { "--cutscene-preview-step", "many" }, "many")]
+    public void Parse_WhatCannotBeRead_IsAnError(string[] args, string named)
+    {
+        var options = EditorAutomationOptions.Parse(args);
+
+        Assert.Contains(options.Errors, error => error.Contains(named, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Parse_AnOptionWithoutValue_LeavesTheNextOption()
+    {
+        var options = EditorAutomationOptions.Parse(new[] { "--project", "--remote" });
+
+        Assert.Null(options.ProjectPath);
+        Assert.True(options.StartRemoteControl);
+    }
+
+    [Fact]
+    public void Parse_WhatItCanRead_HasNoError()
+    {
+        var options = EditorAutomationOptions.Parse(new[]
+        {
+            "--project", "a.json", "--remote", "--entity-index", "0", "--cutscene-preview-step", "-2", "--keep-open",
+        });
+
+        Assert.Empty(options.Errors);
     }
 }

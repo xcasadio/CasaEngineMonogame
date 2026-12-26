@@ -84,7 +84,7 @@ Namespace `CasaEngine.EditorServices.ScreenEditor`, with no UI control.
 
 Project `CasaEngine.Editor`, `Controls/`: `UIScreenHierarchyPanel`, `UIScreenInspectorPanel`, `UIScreenPreviewPanel`, `UIScreenToolboxPanel`. `GameEditor` links them (shared selection `UIScreenSelectionService`, one `UICommandStack` per screen panel, created on an `EditorHistoryContext` of the `UIScreen` kind).
 
-The preview panel itself holds the current document: it loads the asset, parses the XAML (`UIScreenXamlParser`), rebuilds the preview (`BuildWithMapping`), watches the `.uiscreen` and XAML files to reload, and saves through `TrySaveDocument` (`UIScreenDocumentFileWriter.Write`, same guarantees as `UIScreenEditorSession.Save`). The document does not depend on its preview: when the preview cannot be built, for instance for a value MGUI refuses, the panel shows the error and keeps the document, which can still be undone and saved. A document that cannot be serialized (no root node) makes `TrySaveDocument` return false with a message.
+The preview panel itself holds the current document: it loads the asset, parses the XAML (`UIScreenXamlParser`), rebuilds the preview (`BuildWithMapping`), watches the `.uiscreen` and XAML files to reload, and saves through `TrySaveDocument` (`UIScreenDocumentFileWriter`, same guarantees as `UIScreenEditorSession.Save`, and `UIScreenWorldAttachmentFileWriter` for the attachments to the world). The document does not depend on its preview: when the preview cannot be built, for instance for a value MGUI refuses, the panel shows the error and keeps the document, which can still be undone and saved. A document that cannot be serialized (no root node) makes `TrySaveDocument` return false with a message.
 
 This layer does not persist the XAML itself outside `UIScreenDocumentFileWriter`, and acts on the document through the `UICommandStack` commands.
 
@@ -147,10 +147,10 @@ Interaction rules:
 
 ### 4.3 Saving
 1. the current document is retrieved
-2. `UIScreenDocumentFileWriter.Write` writes the XAML (see 2.3)
+2. `UIScreenDocumentFileWriter` prepares then writes the XAML (see 2.3); in the panel, `UIScreenWorldAttachmentFileWriter` first prepares the `.uiscreen` when `UIScreenDocument.WorldAttachments` changed, and it is written before the XAML
 3. the session or the panel goes back to not dirty if the write succeeds
 
-In the editor, Ctrl+S and File > Save call `GameEditor.SaveCurrentProject`, which writes the modified screen documents first (`SaveDirtyScreenDocuments`, with the other modified asset documents), then the current world and the asset catalog. Only the XAML is written; the `.uiscreen` is not (see D24 in the [review](../../audits/retrodoc-review-ui-screens.md)).
+In the editor, Ctrl+S and File > Save call `GameEditor.RequestSaveProject`, which asks before overwriting a screen that another program changed; `SaveCurrentProject` then writes the modified screen documents first (`SaveDirtyScreenDocuments`, with the other modified asset documents), then the current world and the asset catalog. The `.uiscreen` is written only when its attachments to the world changed, and only its `world_attachments` key (ADR-0435); no other field is (see D24 in the [review](../../audits/retrodoc-review-ui-screens.md)).
 
 ## 5. Separation rules
 

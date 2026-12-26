@@ -36,7 +36,7 @@ Décisions de l'auteur du 2026-12-23, reprises telles quelles :
 - **Rotation** (S29-D26) : corriger la méthode publique `GetYawPitchRoll` sur place, même signature.
 - **Avertissement avant écrasement** (S24-D2) : une boîte Oui / Non « le fichier a changé, l'écraser ? » ; sans personne devant l'écran (automatisation, pilotage à distance), l'enregistrement est refusé avec une erreur.
 - **New Project** (S07-D14) : refuser un dossier qui contient déjà un projet, c'est-à-dire `AssetInfos.json`, `DefaultWorld.world` ou un fichier de projet du même nom.
-- **Restauration** (S31-D2) : refuser quand la destination existe, avec un message, en contrôlant toutes les destinations avant de commencer.
+- **Restauration** (S31-D2) : quand la destination existe, restaurer sous un nom libre et le dire dans un message, sans rien écraser (`design.md`, décision 10, qui remplace le refus décidé d'abord).
 
 Corrections sans choix à faire :
 
@@ -90,4 +90,4 @@ Corrections sans choix à faire :
 - **ADR** : un, pour la valeur rendue par `GetYawPitchRoll` (API publique).
 - **Screenshots** : celle de l'inspecteur montre une rotation fausse (`world-editing.md:153`) ; à refaire dans la tâche 2.2.
 - **Examples** : aucun.
-- **Documentation validation** : `bash Tools/check-docs.sh --strict` à chaque tâche qui touche un document ; `doc-verifier` à la fin.
+- **Documentation validation** : `python -I Tools/check_docs.py --strict` à chaque tâche qui touche un document ; `doc-verifier` à la fin.

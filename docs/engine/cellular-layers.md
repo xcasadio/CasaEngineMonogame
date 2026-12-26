@@ -1,7 +1,7 @@
 # CasaEngine cellular layers (mechanism)
 
 > **Status:** Implemented
-> **Verified against:** `4696b8f74`
+> **Verified against:** `4696b8f74`; the loader failures of the backdrop layers against `447c438ed` with the change that catches them
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** `CellularLayerService` and `CellularLayerComponent` implement cellular background layers (up to 200 independent sprite cells per layer with drift, period, parallax and wave motion); the document covers cell types, per-tick rules, depth, blending and limits.
 > **Code:** `CasaEngine/Framework/Rendering/CellularLayers/CellularLayerService.cs`, `CasaEngine/Framework/Application/Components/CellularLayerComponent.cs`
@@ -134,7 +134,7 @@ A layer that carries a `PsxSemiTransparency` other than `None` (ADR-0053, which 
 - The two dead bytes of the original (`Unused0`/`Unused1`) are not represented in `CellularCellDefinition`.
 
   > **Unverified:** that the 8 `Cellular` fields and 16 `Cell` fields of the converter are copied 1:1 (and "up to 8 sheets per map" in section 10) concerns the converter of the game, which is not in this repository. Question left open: confirm it against the converter.
-- **A texture id missing from the catalog throws at every update (D1).** `LoadTexture` calls `AssetContentManager.Acquire<Texture>` without a `try`; the exception leaves `ResolveTextures` before `_resolvedLayersVersion` is set, so every `Update` throws again. A texture that loads as null is not concerned: it is logged and skipped (section 10). See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D1.
+- **A texture id missing from the catalog** is logged once for each resolution, with the cause, and the cells that use it are skipped, like a texture that loads as null (section 10).
 - **Several updates before one draw submit the cells several times (D3, open question)** and **the scissor is the device scissor read at update time (D4, open question)**: see [the overview](backdrop-layers-and-screen-effects.md#limitations) and [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D3 and D4.
 - **A public `ResolveTextures` is overwritten by the next `Update` (D6).** Only `Update` records the version, and the resolution resets the state of every layer (`ResetLayerRuntimeState`). See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D6.
 - **An empty `SetLayers` makes the wave counter run (D10, open question).** `SetLayers` sets `_hasBackdrop = true` whatever the length of the array, and the counter advances while it is set. Whether the original does the same for a map without cellular layer is not known. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D10.

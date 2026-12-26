@@ -60,6 +60,42 @@ public class DetailViewTests
         Assert.Single(detailView.SelectedItems);
     }
 
+    [Fact]
+    public void SelectRowAt_AnotherRow_SelectsTheRowUnderThePointer()
+    {
+        ContentBrowserViewTestHarness harness = ContentBrowserViewTestHarness.Create();
+        DetailView detailView = CreateDetailView(harness);
+        List<ContentItem> items = new()
+        {
+            new ContentItem(@"D:\TestAssets\hero.png", false),
+            new ContentItem(@"D:\TestAssets\villain.png", false),
+        };
+        detailView.SetItems(items);
+        harness.AdvanceFrame(0);
+        harness.AdvanceFrame(16);
+        harness.Click(48, GetRowCenter(detailView, 0));
+
+        ContentItem? picked = detailView.SelectRowAt(GetRowCenter(detailView, 1));
+
+        Assert.Equal(items[1].FullPath, picked!.FullPath);
+        Assert.Equal(items[1].FullPath, Assert.Single(detailView.SelectedItems).FullPath);
+    }
+
+    [Fact]
+    public void SelectRowAt_OutsideAnyRow_ReturnsNoItem()
+    {
+        ContentBrowserViewTestHarness harness = ContentBrowserViewTestHarness.Create();
+        DetailView detailView = CreateDetailView(harness);
+        detailView.SetItems(new List<ContentItem> { new(@"D:\TestAssets\hero.png", false) });
+        harness.AdvanceFrame(0);
+        harness.AdvanceFrame(16);
+        harness.Click(48, GetRowCenter(detailView, 0));
+
+        Point belowTheRows = GetRowCenter(detailView, 0) + new Point(0, 100);
+
+        Assert.Null(detailView.SelectRowAt(belowTheRows));
+    }
+
     private static DetailView CreateDetailView(ContentBrowserViewTestHarness harness)
     {
         DetailView detailView = new(harness.Window, static _ => null);
@@ -67,10 +103,12 @@ public class DetailViewTests
         return detailView;
     }
 
-    private static Point GetFirstRowCenter(DetailView detailView)
+    private static Point GetFirstRowCenter(DetailView detailView) => GetRowCenter(detailView, 0);
+
+    private static Point GetRowCenter(DetailView detailView, int index)
     {
         Assert.NotEmpty(detailView.ListView.RowItems);
-        MGListViewItem<ContentItem> rowItem = detailView.ListView.RowItems[0];
+        MGListViewItem<ContentItem> rowItem = detailView.ListView.RowItems[index];
         Dictionary<MGListViewColumn<ContentItem>, MGElement> rowContents = rowItem.GetRowContents();
         foreach (MGElement cell in rowContents.Values)
         {
@@ -80,7 +118,7 @@ public class DetailViewTests
             }
         }
 
-        Assert.Fail("No realized cell was found for the first row.");
+        Assert.Fail("No realized cell was found for the row.");
         return Point.Zero;
     }
 }

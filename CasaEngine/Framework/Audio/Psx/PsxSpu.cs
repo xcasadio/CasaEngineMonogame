@@ -81,9 +81,10 @@ public sealed class PsxSpu
     private uint _pitchModulation;
 
     // Noise generator state (psx-spx "SPU Noise Generator").
+    private const int LongestNoisePeriod = 0x20000; // of shift 0, in frames; every other period divides it
     private int _noiseShift;
     private int _noiseStep = 4;
-    private int _noiseTimer;
+    private int _noisePosition; // frames since the start, modulo the longest period
     private int _noiseLevel;
 
     /// <param name="tables">Hardware tables supplied by the caller.</param>
@@ -217,7 +218,8 @@ public sealed class PsxSpu
 
     /// <summary>
     /// Noise clock from the SPUCNT register: <paramref name="shift"/> is bits 13-10 (0..15, low to high frequency),
-    /// <paramref name="step"/> is bits 9-8 (0..3, noise step 4..7).
+    /// <paramref name="step"/> is bits 9-8 (0..3, noise step 4..7). It takes effect at the next output frame: the level
+    /// does not wait for the end of the period of the clock before.
     /// </summary>
     public void SetNoiseClock(int shift, int step)
     {
@@ -423,28 +425,28 @@ public sealed class PsxSpu
         return step > 0x3FFF ? 0x4000 : step;
     }
 
-    // Noise generator of psx-spx "SPU Noise Generator", once per output frame, before the voices.
-    // AMBIGUOUS (psx-spx): the initial timer and noise level are not specified (both zero), and the three "IF Timer<0"
-    // lines are run in the written order: the level update and the first reload see the same timer, the second reload
-    // sees the timer after the first.
+    // Noise generator of psx-spx "SPU Noise Generator", once per output frame, before the voices. A period is
+    // 20000h SHR NoiseShift frames and the level moves NoiseStep times in it, spread evenly, once per frame at most. At a
+    // fixed clock this is the timer of psx-spx, frame for frame.
+    // AMBIGUOUS (psx-spx): the initial position and noise level are not specified (both zero).
+    // On purpose, not the pseudo-code to the letter: its timer keeps the period it was loaded with, and would hold the
+    // level for up to 8000h frames after the slowest clock. Here the position runs freely and only the current clock
+    // reads it (docs/engine/psx-spu.md, "Accuracy").
     private void StepNoise()
     {
-        _noiseTimer -= _noiseStep;
+        var periodBits = 17 - _noiseShift;
+        var period = 1 << periodBits;
+        var position = _noisePosition & (period - 1);
+        _noisePosition = (_noisePosition + 1) & (LongestNoisePeriod - 1);
+        var movesBefore = (_noiseStep * position + period - 1) >> periodBits;
+        var movesAfter = (_noiseStep * (position + 1) + period - 1) >> periodBits;
+        if (movesAfter == movesBefore)
+        {
+            return;
+        }
+
         var parity = ((_noiseLevel >> 15) ^ (_noiseLevel >> 12) ^ (_noiseLevel >> 11) ^ (_noiseLevel >> 10) ^ 1) & 1;
-        if (_noiseTimer < 0)
-        {
-            _noiseLevel = ((_noiseLevel << 1) + parity) & 0xFFFF;
-        }
-
-        if (_noiseTimer < 0)
-        {
-            _noiseTimer += 0x20000 >> _noiseShift;
-        }
-
-        if (_noiseTimer < 0)
-        {
-            _noiseTimer += 0x20000 >> _noiseShift;
-        }
+        _noiseLevel = ((_noiseLevel << 1) + parity) & 0xFFFF;
     }
 
     // One envelope step of a voice (psx-spx "ADSR Register" and "Envelope Operation"), once per output frame after the

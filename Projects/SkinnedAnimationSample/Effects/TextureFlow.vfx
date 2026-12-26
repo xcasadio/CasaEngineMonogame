@@ -1,0 +1,151 @@
+{
+  "id": "4b77fa67-7b0c-5b67-bfd7-2f3a816323d5",
+  "name": "TextureFlow",
+  "type": "VisualEffectAsset",
+  "version": 12,
+  "schema_version": 12,
+  "duration_seconds": 2.0,
+  "elements": [
+    {
+      "type": "mesh",
+      "name": "Constant flow",
+      "model": "c8c92f39-006d-5fef-af14-59a4309bfe4f",
+      "double_sided": true,
+      "rotation_degrees": {
+        "x": 0.0,
+        "y": 180.0,
+        "z": 0.0
+      },
+      "anchor": {
+        "target": "$actor",
+        "offset": {
+          "x": 1.1,
+          "y": 1.2,
+          "z": 0.8
+        }
+      },
+      "tracks": {
+        "uv_offset": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            {
+              "t": 2.0,
+              "v": {
+                "x": 0.0,
+                "y": 4.0
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "mesh",
+      "name": "Accelerated flow",
+      "model": "c8c92f39-006d-5fef-af14-59a4309bfe4f",
+      "double_sided": true,
+      "rotation_degrees": {
+        "x": 0.0,
+        "y": 180.0,
+        "z": 0.0
+      },
+      "anchor": {
+        "target": "$actor",
+        "offset": {
+          "x": -1.1,
+          "y": 1.2,
+          "z": 0.8
+        }
+      },
+      "tracks": {
+        "uv_offset": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            {
+              "t": 0.2,
+              "v": {
+                "x": 0.0,
+                "y": 0.04
+              }
+            },
+            {
+              "t": 0.4,
+              "v": {
+                "x": 0.0,
+                "y": 0.16
+              }
+            },
+            {
+              "t": 0.6,
+              "v": {
+                "x": 0.0,
+                "y": 0.36
+              }
+            },
+            {
+              "t": 0.8,
+              "v": {
+                "x": 0.0,
+                "y": 0.64
+              }
+            },
+            {
+              "t": 1.0,
+              "v": {
+                "x": 0.0,
+                "y": 1.0
+              }
+            },
+            {
+              "t": 1.2,
+              "v": {
+                "x": 0.0,
+                "y": 1.44
+              }
+            },
+            {
+              "t": 1.4,
+              "v": {
+                "x": 0.0,
+                "y": 1.96
+              }
+            },
+            {
+              "t": 1.6,
+              "v": {
+                "x": 0.0,
+                "y": 2.56
+              }
+            },
+            {
+              "t": 1.8,
+              "v": {
+                "x": 0.0,
+                "y": 3.24
+              }
+            },
+            {
+              "t": 2.0,
+              "v": {
+                "x": 0.0,
+                "y": 4.0
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

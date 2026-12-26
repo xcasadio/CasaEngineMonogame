@@ -2,8 +2,8 @@
   "id": "18086f73-c97d-5066-a58f-34a8253ead66",
   "name": "Sprite Loop",
   "type": "CutsceneAsset",
-  "version": 1,
-  "schema_version": 1,
+  "version": 2,
+  "schema_version": 2,
   "root_action": {
     "type": "Sequence",
     "actions": [

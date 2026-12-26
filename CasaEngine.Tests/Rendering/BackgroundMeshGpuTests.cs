@@ -316,6 +316,47 @@ public sealed class BackgroundMeshGpuTests
         });
     }
 
+    /// <summary>ADR-0415: an effect mesh of the background fades over what is behind it, by priority, and stays behind the actors.</summary>
+    [GpuFact]
+    public void AnEffectMeshOfTheBackground_FadesOverTheBackdropBehindEveryActor()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scene = new Scene();
+            var red = CreateQuad(scene.Device, new UnlitTextureMaterial { Tint = Color.Red, RasterizerState = RasterizerState.CullNone });
+            using var vertices = red.VertexBuffer;
+            using var indices = red.IndexBuffer;
+            var sky = new StaticModelEffectDraw();
+            var tunnel = new StaticModelEffectDraw { Opacity = 0.5f };
+            var frame = scene.Frame(false);
+
+            // The tunnel is farther than the sky and still in front of it, by its priority.
+            scene.Begin();
+            scene.SubmitStatic(8f, MeshRenderLayer.Background, red, priority: 1, effect: tunnel);
+            scene.SubmitStatic(5f, MeshRenderLayer.Background, effect: sky);
+            scene.FlushStatic(in frame);
+            var faded = scene.Pixel();
+            Assert.InRange(faded.R, 127, 128);
+            Assert.InRange(faded.G, 127, 128);
+
+            // At opacity 0 what is behind it is unchanged.
+            tunnel.Opacity = 0f;
+            scene.Begin();
+            scene.SubmitStatic(8f, MeshRenderLayer.Background, red, priority: 1, effect: tunnel);
+            scene.SubmitStatic(5f, MeshRenderLayer.Background, effect: sky);
+            scene.FlushStatic(in frame);
+            Assert.Equal(Color.Lime, scene.Pixel());
+
+            // An actor behind both in depth is drawn over them.
+            tunnel.Opacity = 1f;
+            scene.Begin();
+            scene.SubmitStatic(3f, MeshRenderLayer.Background, red, priority: 1, effect: tunnel);
+            scene.SubmitStatic(10f, MeshRenderLayer.Default);
+            scene.FlushStatic(in frame);
+            Assert.Equal(Color.Lime, scene.Pixel());
+        });
+    }
+
     [GpuFact]
     public void BackgroundPriorityWinsAcrossFamiliesAndOpposingCameras()
     {

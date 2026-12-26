@@ -1,3 +1,4 @@
+using CasaEngine.Core.Math.Geometry;
 using CasaEngine.EditorServices.Effects;
 using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
@@ -133,6 +134,73 @@ public class ParticleRuntimeBoundsTests
         Assert.True(instance.HasBounds);
         Assert.Equal(new Vector3(-1.0f, -1.0f, -1.0f), instance.Bounds.Min);
         Assert.Equal(new Vector3(6.0f, 1.0f, 1.0f), instance.Bounds.Max);
+    }
+
+    // ADR-0378: the particles kept from the step before are measured again where the root carries them, without going back by its inverse.
+    [Theory]
+    [InlineData("billboard")]
+    [InlineData("pivot")]
+    [InlineData("stretched")]
+    [InlineData("ribbon")]
+    public void KeptParticles_MeasuredAtAMatrix_HaveTheBoxTheyHadAlive(string look)
+    {
+        // A single ribbon: its tail, which the time of the step cuts, is a side of the box.
+        int count = look == "ribbon" ? 1 : 8;
+        var asset = new ParticleEffectAsset();
+        foreach (ParticleSimulationSpace space in new[] { ParticleSimulationSpace.Local, ParticleSimulationSpace.World })
+        {
+            ParticleEmitterDefinition definition = CreateDefinition(space, new Vector2(1f, 0.5f));
+            definition.MaxParticles = count;
+            definition.Duration = 100f;
+            definition.Emission.RateOverTime = 0f;
+            definition.Shape.ShapeType = ParticleShapeType.Sphere;
+            definition.Shape.Radius = 3f;
+            definition.Initial.Lifetime = FloatRange.Constant(50f);
+            definition.Initial.Speed = FloatRange.Constant(6f);
+            definition.Renderer.CameraOffset = 0.25f;
+            definition.Renderer.BillboardPivot = look == "pivot" ? new Vector2(0.25f, -0.5f) : Vector2.Zero;
+            definition.Renderer.RenderMode = look == "stretched" ? ParticleRenderMode.StretchedBillboard : ParticleRenderMode.Billboard;
+            definition.Trail = look == "ribbon" ? new ParticleTrailModule { LifetimeSeconds = 0.5f, MaxPoints = 32, Width = 0.4f } : null;
+            asset.Emitters.Add(definition);
+        }
+
+        Assert.Empty(asset.Validate());
+        var instance = new ParticleRuntimeInstance(asset, 5u);
+        foreach (ParticleEmitterRuntime emitter in instance.Emitters)
+        {
+            emitter.Emit(count);
+        }
+
+        for (int step = 0; step < 20; step++)
+        {
+            instance.Step(15);
+        }
+
+        var kept = new ParticleRenderSnapshot(instance);
+        kept.Capture(instance);
+        Matrix[] places = new[] { Vector3.One, Vector3.Zero, new Vector3(0f, 1f, 1f), new Vector3(-2f, 1f, 3f) }
+            .Select(scale => Matrix.CreateScale(scale) * Matrix.CreateRotationZ(0.5f) * Matrix.CreateTranslation(100f, 20f, 3f)).ToArray();
+        BoundingBox[] alive = places.Select(Living).ToArray();
+
+        // The living ones go on, and the kept ones do not.
+        instance.Step(15);
+        for (int index = 0; index < places.Length; index++)
+        {
+            BoundingBox measured = BoundingBoxHelper.Create();
+            kept.ExpandByLocalSpace(ref measured, instance, places[index]);
+            Assert.Equal(alive[index], measured);
+        }
+
+        Assert.NotEqual(alive[0], Living(places[0]));
+
+        // Only the emitter in local space follows the matrix.
+        BoundingBox Living(Matrix place)
+        {
+            instance.WorldMatrix = place;
+            instance.UpdateBounds();
+            Assert.True(instance.Emitters[0].HasBounds && instance.Emitters[1].HasBounds);
+            return instance.Emitters[0].WorldBounds;
+        }
     }
 
     [Fact]

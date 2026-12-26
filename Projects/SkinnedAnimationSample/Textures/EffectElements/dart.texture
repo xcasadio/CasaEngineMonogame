@@ -1,0 +1,22 @@
+{
+  "id": "ac1057fa-b81c-54ac-a077-9892f29d7579",
+  "name": "effect-elements-dart",
+  "texture_asset_id": "0e038367-b0ea-5b56-b368-310dbac2f9c3",
+  "sampler_state": {
+    "texture_filter": "Linear",
+    "address_u": "Clamp",
+    "address_v": "Clamp",
+    "address_w": "Clamp",
+    "border_color": {
+      "r": 255,
+      "g": 255,
+      "b": 255,
+      "a": 255
+    },
+    "max_anisotropy": 4,
+    "max_mip_level": 0,
+    "mip_map_level_of_detail_bias": 0.0,
+    "comparison_function": "Never",
+    "filter_mode": "Default"
+  }
+}

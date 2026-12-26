@@ -42,7 +42,10 @@ public struct Particle
     /// <summary>The local mesh yaw sampled at birth, in degrees. Does not affect billboard rotation.</summary>
     public float MeshYawDegrees;
 
-    /// <summary>The detached mesh orientation acquired at birth in world simulation space.</summary>
+    /// <summary>
+    /// The detached mesh orientation acquired at birth in world simulation space: that of the emitter, after <see cref="MeshYawDegrees"/>
+    /// unless the particle keeps a rotation of its own (ADR-0408), which then holds the yaw.
+    /// </summary>
     public Quaternion WorldMeshOrientation;
 
     private float _colorIntensity;

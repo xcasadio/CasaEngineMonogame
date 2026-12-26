@@ -446,6 +446,45 @@ public sealed class CutscenePreviewEffectHostTests
         Assert.Equal(0, rig.Backend.ActiveVoiceCount);
     }
 
+    /// <summary>ADR-0419: a preview that stops, or that the author pauses or moves, leaves no held sound behind.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AHeldSound_IsGoneOnceThePreviewStopsOrRestoresTheEditorAudio(bool stopFirst)
+    {
+        using var rig = new AudioRig();
+        rig.Host.IsSoundOn = true;
+        rig.Host.IsNormalPlayStep = true;
+        rig.Host.TakeMixerSnapshot();
+        rig.World.CutsceneDirector.Play(new CutsceneAsset
+        {
+            Name = "Rig",
+            RootAction = new SequenceCutsceneActionData
+            {
+                Actions =
+                {
+                    new PlaySoundCutsceneActionData { SoundAssetId = AudioRig.SoundAssetId, Name = "charge" },
+                    new WaitCutsceneActionData { Seconds = 100f },
+                },
+            },
+        });
+        rig.World.CoroutineManager.Update(new CoroutineUpdateContext(Step, Step, 1f, 1));
+        Assert.Equal(1, rig.Backend.ActiveVoiceCount);
+
+        if (stopFirst)
+        {
+            rig.World.CutsceneDirector.Stop();
+        }
+
+        rig.Host.RestoreEditorAudio(rig.World);
+        Assert.Equal(0, rig.Backend.ActiveVoiceCount);
+
+        // The end of the play, after its voices are gone, touches nothing.
+        rig.World.CutsceneDirector.Stop();
+        Assert.Equal(0, rig.Backend.ActiveVoiceCount);
+        Assert.Equal(1, rig.Backend.PlayCount);
+    }
+
     [Fact]
     public void RestoreEditorAudio_AfterAnExtinctionAndALaterSwitchOn_StillPutsTheSameStateBack()
     {

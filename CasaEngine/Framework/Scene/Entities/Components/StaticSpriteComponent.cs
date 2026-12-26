@@ -1,4 +1,5 @@
-﻿using System.ComponentModel;
+﻿using CasaEngine.Core.Logging;
+using System.ComponentModel;
 using CasaEngine.Core.Serialization;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Assets;
@@ -24,6 +25,13 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     // Name read from the data. It is resolved in InitializeWithWorld, once the world (and so the asset manager) is known:
     // Load runs before the component is attached to its entity.
     private string _spriteDataName;
+    private Guid _spriteAssetId = Guid.Empty;
+    // True when the id is a choice, of the author or of the file: only then is it saved. Else the file keeps the name only.
+    private bool _isAssetChosen;
+    // The asset the name gave when nothing was chosen: going back to it is going back to no choice.
+    private Guid _assetOfName;
+    // Between InitializeWithWorld and Detach, when a chosen asset can be loaded.
+    private bool _isInWorld;
 
     // ADR-0037: the sprite data is a shared asset, held through a counted handle for as long as the
     // component references it and given back in ReleaseSpriteAssetHandles (InitializeWithWorld's reset,
@@ -32,6 +40,17 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     private SpriteRendererComponent _spriteRendererComponent;
     private DepthSortable2DComponent _depthSortable2DComponent;
     private readonly List<(Collision2d, PhysicsBody)> _collisionObjects = new();
+
+    // In the order of _collisionObjects: the rotation of the volume at the last update, and the scale its shape was built
+    // with.
+    private readonly List<(float Rotation, Vector3 Scale)> _collisionSizes = new();
+
+    // True while bodies are wanted but the sprite has no size on an axis: Update builds them once it has one.
+    private bool _collisionsAwaitSize;
+
+    // A body built once a sprite of no size has one starts at whatever size it had then. Such a sprite follows its scale from
+    // then on, through the bodies it rebuilds too.
+    private bool _followsScale;
 
     // Motion in progress (C2): straight line to the target at a constant speed, advanced in Update by the received time.
     private bool _isMoving;
@@ -105,10 +124,8 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         }
     }
 
-    public SpriteEffects SpriteEffect { get; set; }
-
     /// <summary>
-    /// How the sprite turns toward the camera when drawn (ADR-0417). <see cref="SpriteBillboardMode.None"/> (the default)
+    /// How the sprite turns toward the camera when drawn (ADR-0452). <see cref="SpriteBillboardMode.None"/> (the default)
     /// draws it with its world transform; <see cref="SpriteBillboardMode.FaceCamera"/> draws it, in each view, with the
     /// rotation of the camera of that view, its world position and scale kept. Only the drawing changes: the transform, the
     /// collisions and the sort key of the component do not. Its bounding box then holds the quad in any orientation.
@@ -128,14 +145,24 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         }
     }
 
+    /// <summary>The data of the sprite shown; null while none is resolved.</summary>
+    internal SpriteData LoadedSpriteData => _spriteData;
+
     /// <summary>Name of the sprite read from the data, until the sprite itself is resolved in <see cref="InitializeWithWorld"/>.</summary>
     internal string PendingSpriteDataName => _spriteDataName;
 
+    /// <summary>The asset id the world file keeps (ADR-0524), <see cref="Guid.Empty"/> when it keeps the name only.</summary>
+    internal Guid ChosenSpriteAssetId => _isAssetChosen ? _spriteAssetId : Guid.Empty;
+
     /// <summary>
-    /// Optional asset ID used to pre-configure the sprite when creating an entity
-    /// via drag-and-drop. Loaded during <see cref="InitializeWithWorld"/>.
+    /// The sprite asset shown. Set on a component that is in a world, it loads at once (ADR-0524); outside a world it is
+    /// loaded during <see cref="InitializeWithWorld"/>. <see cref="Guid.Empty"/> shows nothing.
     /// </summary>
-    public Guid SpriteAssetId { get; set; } = Guid.Empty;
+    public Guid SpriteAssetId
+    {
+        get => _spriteAssetId;
+        set => SelectSpriteAsset(value);
+    }
 
     public StaticSpriteComponent()
     {
@@ -146,7 +173,9 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     {
         _spriteData = other._spriteData;
         _spriteDataName = other._spriteDataName;
-        SpriteAssetId = other.SpriteAssetId;
+        _spriteAssetId = other._spriteAssetId;
+        _isAssetChosen = other._isAssetChosen;
+        _assetOfName = other._assetOfName;
         Color = other.Color;
         BlendMode = other.BlendMode;
         DrawOrder = other.DrawOrder;
@@ -172,6 +201,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         _spriteRendererComponent = Owner.World.Game.GetGameComponent<SpriteRendererComponent>();
     _depthSortable2DComponent = Owner.GetComponent<DepthSortable2DComponent>();
         _physicsWorldContext = Owner.World.PhysicsWorld;
+        _isInWorld = true;
 
         if (_sprite != null)
         {
@@ -179,13 +209,19 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
             return;
         }
 
-        if (!string.IsNullOrEmpty(_spriteDataName))
+        // The id names one asset, a name may be shared by several: the id wins when the catalog knows it.
+        var chosenAsset = _spriteAssetId != Guid.Empty ? AssetCatalog.Get(_spriteAssetId) : null;
+        if (chosenAsset != null)
+        {
+            LoadSpriteData(chosenAsset);
+        }
+        else if (!string.IsNullOrEmpty(_spriteDataName))
         {
             LoadSpriteData(_spriteDataName);
         }
-        else if (SpriteAssetId != Guid.Empty)
+        else if (_spriteAssetId != Guid.Empty)
         {
-            _spriteDataHandle = Owner.World.Game.AssetContentManager.Acquire<SpriteData>(SpriteAssetId);
+            _spriteDataHandle = Owner.World.Game.AssetContentManager.Acquire<SpriteData>(_spriteAssetId);
             _spriteData = _spriteDataHandle.Asset;
             _sprite = Sprite.Create(_spriteData, Owner.World.Game.AssetContentManager);
             AddCollisions();
@@ -200,6 +236,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         RemoveCollisions();
         ReleaseSpriteAssetHandles();
         _physicsWorldContext = null;
+        _isInWorld = false;
         base.Detach();
     }
 
@@ -358,6 +395,16 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         return (byte)MathF.Round(from + (to - from) * t, MidpointRounding.AwayFromZero);
     }
 
+    internal override void OnMovedByPhysics()
+    {
+        base.OnMovedByPhysics();
+
+        foreach (var (collision2d, collisionObject) in _collisionObjects)
+        {
+            PlaceBody(collisionObject, collision2d);
+        }
+    }
+
     public override void Update(float elapsedTime)
     {
         if (_isMoving)
@@ -372,9 +419,16 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
 
         foreach (var (collision2d, collisionObject) in _collisionObjects)
         {
-            SpriteCollisionHelper.UpdateBodyTransformation(Position, Orientation, Scale,
-                collisionObject, collision2d, _spriteData.Origin, _spriteData.PositionInTexture);
+            PlaceBody(collisionObject, collision2d);
         }
+
+        if (_collisionsAwaitSize && HasSize())
+        {
+            AddCollisions();
+        }
+
+        // After the pose: a new shape takes its bounds from it.
+        ResizeBodies();
 
         base.Update(elapsedTime);
     }
@@ -390,7 +444,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     }
 
     /// <summary>
-    /// The box that holds <paramref name="local"/> in any orientation about the origin of <paramref name="world"/> (ADR-0417):
+    /// The box that holds <paramref name="local"/> in any orientation about the origin of <paramref name="world"/> (ADR-0452):
     /// a cube around the world position, of half side the largest distance from the origin to a corner of the local box
     /// scaled by the lengths of the world axes.
     /// </summary>
@@ -407,6 +461,11 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         return new BoundingBox(world.Translation - extent, world.Translation + extent);
     }
 
+    // Draw does not draw the children, so the shadow walk does not visit them either.
+    internal override void SubmitShadowCasters()
+    {
+    }
+
     public override void Draw(float elapsedTime)
     {
         if (_spriteData == null || _sprite?.Texture?.Resource == null)
@@ -421,22 +480,63 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     /// Queues the sprite on the renderer, placed by the world transform of this component: position, orientation and
     /// scale, parents included (ADR-0151). A sprite sorted by a <see cref="DepthSortable2DComponent"/> goes through its
     /// sort key; any other goes through the z of its transform, then its draw order. In <see cref="SpriteBillboardMode.FaceCamera"/>
-    /// the renderer replaces the rotation by the one of the camera of each view at its flush (ADR-0417).
+    /// the renderer replaces the rotation by the one of the camera of each view at its flush, the mirrors kept (ADR-0452). A
+    /// mirrored sprite is drawn two sided (ADR-0457).
     /// </summary>
     internal void Submit(Rectangle scissorRectangle)
     {
         Matrix worldTransform = WorldMatrixWithScale;
         bool faceCamera = _billboard == SpriteBillboardMode.FaceCamera;
+        bool mirrorX = false;
+        bool mirrorY = false;
+        if (faceCamera)
+        {
+            GetScaleMirrors(out mirrorX, out mirrorY);
+        }
+
+        // As for a tile map (ADR-0440): a negative determinant winds the quad the other way. Facing the camera, the drawn
+        // matrix keeps the X and Y mirrors only: one of them alone winds the quad the other way.
+        _spriteRendererComponent.SubmissionTwoSided = faceCamera ? mirrorX != mirrorY : worldTransform.Determinant() < 0f;
+        try
+        {
+            Queue(in worldTransform, scissorRectangle, faceCamera, mirrorX, mirrorY);
+        }
+        finally
+        {
+            _spriteRendererComponent.SubmissionTwoSided = false;
+        }
+    }
+
+    // The mirrors of the scales that the world matrix composes, axis by axis, rotations aside (ADR-0452). An attachment of
+    // absolute scale ends the chain: nothing above it scales what is under it.
+    private void GetScaleMirrors(out bool mirrorX, out bool mirrorY)
+    {
+        mirrorX = false;
+        mirrorY = false;
+        for (SceneComponent component = this; component != null; component = component.SpatialParent)
+        {
+            var scale = component.LocalScale;
+            mirrorX ^= scale.X < 0f;
+            mirrorY ^= scale.Y < 0f;
+            if (component is BoneAttachmentComponent { AbsoluteScale: true })
+            {
+                break;
+            }
+        }
+    }
+
+    private void Queue(in Matrix worldTransform, Rectangle scissorRectangle, bool faceCamera, bool mirrorX, bool mirrorY)
+    {
         if (_depthSortable2DComponent != null)
         {
             var sortKey = _depthSortable2DComponent.BuildSortKey(Position, Owner.World.CurrentRenderFrame);
             _spriteRendererComponent.DrawSprite(_sprite, in worldTransform, Color, ColorScale, in sortKey, BlendMode, scissorRectangle,
-                drawDebug: true, ScreenTexelSnap ? this : null, faceCamera);
+                drawDebug: true, ScreenTexelSnap ? this : null, faceCamera, mirrorX, mirrorY);
             return;
         }
 
         _spriteRendererComponent.DrawSprite(_sprite, in worldTransform, Color, ColorScale, BlendMode, DrawOrder, Translucent, scissorRectangle,
-            drawDebug: true, ScreenTexelSnap ? this : null, faceCamera);
+            drawDebug: true, ScreenTexelSnap ? this : null, faceCamera, mirrorX, mirrorY);
     }
 
     protected override void OnEnable()
@@ -459,6 +559,10 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         _spriteDataName = string.IsNullOrEmpty(spriteDataName) || string.Equals(spriteDataName, "null", StringComparison.CurrentCultureIgnoreCase)
             ? null
             : spriteDataName;
+        // Only written when the name does not identify the asset (ADR-0524).
+        _spriteAssetId = element["sprite_asset_id"]?.GetGuid() ?? Guid.Empty;
+        _isAssetChosen = _spriteAssetId != Guid.Empty;
+        _assetOfName = Guid.Empty;
 
         Color = element.ContainsKey("color") ? ReadColor(element["color"]) : Color.White;
         BlendMode = element.ContainsKey("blend_mode") ? ReadBlendMode(element["blend_mode"]) : SpriteBlendMode.Opaque;
@@ -585,11 +689,47 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
             $"{nameof(StaticSpriteComponent)}: invalid 'blend_mode' {token.ToString(Newtonsoft.Json.Formatting.None)}: expected one of {string.Join(", ", Enum.GetNames<SpriteBlendMode>())}.");
     }
 
+    private void SelectSpriteAsset(Guid spriteAssetId)
+    {
+        if (spriteAssetId == _spriteAssetId)
+        {
+            return;
+        }
+
+        var isChoice = spriteAssetId != Guid.Empty && spriteAssetId != _assetOfName;
+        var assetInfo = spriteAssetId != Guid.Empty ? AssetCatalog.Get(spriteAssetId) : null;
+        if (_isInWorld && assetInfo != null)
+        {
+            var wasChosen = _isAssetChosen;
+            _isAssetChosen = true;
+            try
+            {
+                LoadSpriteData(assetInfo);
+                _spriteAssetId = spriteAssetId;
+                _isAssetChosen = isChoice;
+            }
+            catch (Exception exception)
+            {
+                _isAssetChosen = wasChosen;
+                Logs.WriteError($"{nameof(StaticSpriteComponent)}: the asset '{assetInfo.Name}' cannot be shown as a sprite, the current one is kept: {exception.Message}");
+            }
+
+            return;
+        }
+
+        // Nothing can be loaded now: what was shown is no longer the choice.
+        RemoveCollisions();
+        ReleaseSpriteAssetHandles();
+        _spriteData = null;
+        _spriteAssetId = spriteAssetId;
+        _isAssetChosen = isChoice;
+        _spriteDataName = assetInfo?.Name;
+        IsBoundingBoxDirty = true;
+    }
+
     /// <summary>Resolves a sprite data by its catalog name, then holds it through a handle (P6).</summary>
     private void LoadSpriteData(string spriteDataName)
     {
-        var assetContentManager = Owner.World.Game.AssetContentManager;
-
         var assetInfo = AssetCatalog.Get(spriteDataName);
         if (assetInfo == null)
         {
@@ -598,6 +738,13 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
             _spriteData = null;
             throw new InvalidDataException($"{nameof(StaticSpriteComponent)}: sprite '{spriteDataName}' is not in the asset catalog.");
         }
+
+        LoadSpriteData(assetInfo);
+    }
+
+    private void LoadSpriteData(AssetInfo assetInfo)
+    {
+        var assetContentManager = Owner.World.Game.AssetContentManager;
 
         // The new sprite is made before the current one is given back: a sprite that fails to load leaves the current one in place.
         var newHandle = assetContentManager.Acquire<SpriteData>(assetInfo.Id);
@@ -615,10 +762,11 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         ReleaseSpriteAssetHandles();
         _spriteDataHandle = newHandle;
         _spriteData = newHandle.Asset;
-        _spriteDataName = spriteDataName;
-        if (_spriteData.AssetId != Guid.Empty)
+        _spriteDataName = assetInfo.Name;
+        if (!_isAssetChosen)
         {
-            SpriteAssetId = _spriteData.AssetId;
+            _spriteAssetId = assetInfo.Id;
+            _assetOfName = assetInfo.Id;
         }
 
         _sprite = newSprite;
@@ -647,9 +795,9 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         _spriteDataHandle?.Dispose();
         _spriteDataHandle = null;
         _spriteData = spriteData;
-        if (spriteData.AssetId != Guid.Empty)
+        if (spriteData.AssetId != Guid.Empty && !_isAssetChosen)
         {
-            SpriteAssetId = spriteData.AssetId;
+            _spriteAssetId = spriteData.AssetId;
         }
 
         RemoveCollisions();
@@ -671,7 +819,8 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     /// Builds the collision bodies of the sprite data and inserts them in the physics world. Does nothing without sprite
     /// data or physics world (before the entry, after a <see cref="Detach"/>), while the component is not active in its world
     /// (ADR-0257: <see cref="OnEnable"/> builds them, <see cref="OnDisable"/> removes them), or when the bodies already exist
-    /// (ADR-0250: never a second set).
+    /// (ADR-0250: never a second set). A sprite whose local scale is zero on an axis gets them at the first
+    /// <see cref="Update"/> where it is not (ADR-0457).
     /// </summary>
     private void AddCollisions()
     {
@@ -680,17 +829,103 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
             return;
         }
 
+        // A shape cannot take a zero scale.
+        _collisionsAwaitSize = !HasSize();
+        if (_collisionsAwaitSize)
+        {
+            _followsScale = true;
+            return;
+        }
+
         foreach (var collisionShape in _spriteData.CollisionShapes)
         {
-            var collisionObject = SpriteCollisionHelper.CreateCollisionBody(collisionShape, LocalScale, WorldMatrixNoScale, _physicsWorldContext, this);
+            var measured = TryGetBodyScale(collisionShape, out var bodyScale);
+            var collisionObject = SpriteCollisionHelper.CreateCollisionBody(collisionShape, bodyScale,
+                WorldMatrixNoScale, _physicsWorldContext, this);
             if (collisionObject != null)
             {
-                SpriteCollisionHelper.UpdateBodyTransformation(Position, Orientation, Scale,
-                    collisionObject, collisionShape, _spriteData.Origin, _spriteData.PositionInTexture);
+                PlaceBody(collisionObject, collisionShape);
                 _physicsWorldContext.AddCollisionObject(collisionObject);
                 _collisionObjects.Add(new(collisionShape, collisionObject));
+                // A turned box that cannot be measured keeps an angle no volume has, so that it is resized once it can.
+                _collisionSizes.Add((measured ? collisionShape.Rotation : float.NaN, bodyScale));
             }
         }
+    }
+
+    // A box is symmetric: a mirrored sprite needs the size of its scale, not its sign. A volume with a rotation of its own
+    // takes that size along its turned axes; false when a flat axis of the drawn matrix leaves them unknown.
+    private bool TryGetBodyScale(Collision2d collision2d, out Vector3 bodyScale)
+    {
+        var scale = LocalScale;
+        bodyScale = new Vector3(MathF.Abs(scale.X), MathF.Abs(scale.Y), MathF.Abs(scale.Z));
+        if (collision2d.Rotation != 0f && collision2d.Shape is ShapeRectangle)
+        {
+            var drawnWorld = WorldMatrixWithScale;
+            if (!SpriteCollisionHelper.TryGetTurnedBox(in drawnWorld, scale, collision2d.Rotation, out _, out var turnedScale))
+            {
+                return false;
+            }
+
+            bodyScale = turnedScale;
+        }
+
+        return true;
+    }
+
+    // A size under this is zero: a quarter turn leaves a rounding residue where the scale of an axis is zero.
+    private const float NullBodyScale = 1e-6f;
+
+    private bool HasSize()
+    {
+        var scale = LocalScale;
+        return MathF.Abs(scale.X) > NullBodyScale && MathF.Abs(scale.Y) > NullBodyScale && MathF.Abs(scale.Z) > NullBodyScale;
+    }
+
+    // The place of a body follows its volume at every update, its size is fixed by its shape. Under an uneven scale a new
+    // angle changes the size: the body takes another shape and stays in the simulation, so its contacts go on. So does a
+    // body built late when the scale changes. Nothing is reshaped, nor allocated, while the size stays.
+    private void ResizeBodies()
+    {
+        for (var i = 0; i < _collisionObjects.Count; i++)
+        {
+            var (collision2d, collisionObject) = _collisionObjects[i];
+            var (rotation, builtScale) = _collisionSizes[i];
+            if (!_followsScale && collision2d.Rotation == rotation)
+            {
+                continue;
+            }
+
+            // Compared with the shape, not with the last angle: small steps do not add up.
+            var measured = TryGetBodyScale(collision2d, out var scale);
+
+            // No size on an axis, under a zero scale: a shape cannot take it. The angle stays unrecorded, so the body is
+            // resized once the scale is back, even if the angle no longer changes.
+            if (!measured || scale.X <= NullBodyScale || scale.Y <= NullBodyScale || scale.Z <= NullBodyScale)
+            {
+                continue;
+            }
+
+            if (Vector3.DistanceSquared(builtScale, scale) > 1e-8f)
+            {
+                collisionObject.Reshape(_physicsWorldContext.SpacePolicy.Lower(collision2d.Shape), scale);
+                builtScale = scale;
+            }
+
+            _collisionSizes[i] = (collision2d.Rotation, builtScale);
+        }
+    }
+
+    // The volume follows the matrix the sprite is drawn with, so a turned sprite or a turned parent turns it too
+    // (ADR-0432).
+    private void PlaceBody(PhysicsBody collisionObject, Collision2d collision2d)
+    {
+        var drawnWorld = WorldMatrixWithScale;
+        var orientation = SpriteCollisionHelper.TryGetMirroredParentOrientation(this, in drawnWorld, 1f, 1f, out var mirrored)
+            ? Quaternion.CreateFromRotationMatrix(mirrored)
+            : Orientation;
+        SpriteCollisionHelper.UpdateBodyTransformation(in drawnWorld, orientation,
+            collisionObject, collision2d, _spriteData.Origin);
     }
 
     /// <summary>
@@ -699,6 +934,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     /// </summary>
     public void RemoveCollisions()
     {
+        _collisionsAwaitSize = false;
         if (_collisionObjects.Count == 0)
         {
             return;
@@ -712,6 +948,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         }
 
         _collisionObjects.Clear();
+        _collisionSizes.Clear();
         _physicsWorldContext?.ClearCollisionDataFrom(this);
     }
 
@@ -722,7 +959,18 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
             return;
         }
 
-        LoadSpriteData(spriteDataName);
+        // A sprite asked by name replaces the chosen asset.
+        var wasChosen = _isAssetChosen;
+        _isAssetChosen = false;
+        try
+        {
+            LoadSpriteData(spriteDataName);
+        }
+        catch
+        {
+            _isAssetChosen = wasChosen;
+            throw;
+        }
     }
 
 }

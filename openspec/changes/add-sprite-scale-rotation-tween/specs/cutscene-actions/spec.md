@@ -2,7 +2,7 @@
 
 ### Requirement: Jeu d'actions reconnues
 
-Le moteur SHALL reconnaître exactement 34 types d'action, identifiés par la chaîne du champ JSON `type` : Wait, MoveTo, NavigateTo, Sequence, Parallel, PlaySound, PlayMusic, StopMusic, FadeMusic, FadeScreen, WaitFrames, FadeScreenFrames, OpenScreen, PlayVideo, ChangeWorld, ShowSprite, HideSprite, PlayVideoSprite, StartVideoSprite, PlayCameraTrack, StartCameraTrack, MoveSprite, TintSprite, ScaleSprite, RotateSprite, Repeat, At, ExitOnInput, Event, PlayClip, FaceEntity, MoveRelative, MoveBy, RestoreTransform.
+Le moteur SHALL reconnaître exactement 37 types d'action, identifiés par la chaîne du champ JSON `type` : Wait, MoveTo, NavigateTo, Sequence, Parallel, PlaySound, PlayMusic, StopMusic, FadeMusic, FadeScreen, OpenScreen, PlayVideo, ChangeWorld, ShowSprite, HideSprite, PlayVideoSprite, StartVideoSprite, PlayCameraTrack, StartCameraTrack, MoveSprite, TintSprite, ScaleSprite, RotateSprite, Repeat, At, ExitOnInput, Event, PlayClip, FaceEntity, MoveRelative, MoveBy, RestoreTransform, SetVisible, FadeEntity, CameraShot, PlayEffect, WaitSignal. WaitFrames et FadeScreenFrames, comptés en images, sont retirés (ADR-0392).
 
 Source : `CasaEngine/Framework/Cutscenes/CutsceneActionTypes.cs`
 

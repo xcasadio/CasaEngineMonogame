@@ -543,7 +543,7 @@ public sealed class ManualClockPlacementClipCutTests
         }
 
         sequence.Actions.Add(new EventCutsceneActionData { Name = "change" });
-        sequence.Actions.Add(new WaitFramesCutsceneActionData { Frames = 3 });
+        sequence.Actions.Add(new WaitCutsceneActionData { Seconds = 3f / Rate });
         return sequence;
     }
 

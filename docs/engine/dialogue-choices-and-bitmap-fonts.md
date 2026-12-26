@@ -227,7 +227,7 @@ These come from [the review](../audits/retrodoc-review-dialogue-and-fonts.md) an
 
 ## 6. Typed reveal
 
-Decision: [ADR-0391](../decisions/0391-the-dialogue-box-reveals-its-line-in-characters-per-second.md).
+Decision: [ADR-0421](../decisions/0421-the-dialogue-box-reveals-its-line-in-characters-per-second.md).
 `DialogueScreen` types the line at `CharactersPerSecond` characters per second of elapsed time. The default value, 0,
 shows the whole line at once, as before. The speaker name is visible from the start.
 
@@ -239,7 +239,7 @@ if (screen.IsRevealing) screen.CompleteReveal(); else runner.Continue();
 ```
 
 - **Layout of the full text.** The whole text is set and laid out; `MGTextBlock.MaxVisibleCharacters`
-  (MGUI ADR-0050) draws only its first characters. A word therefore never jumps to the next line during the
+  (MGUI ADR-0052) draws only its first characters. A word therefore never jumps to the next line during the
   reveal, and the box has the size of the full line from the start.
 - **Counted characters.** Those that the MGUI formatted text counts for `DialogueLine.Text` and for the speaker
   (`DialogueRevealSchedule.CountCharacters`): a line break counts nothing and costs no time, a
@@ -258,7 +258,7 @@ if (screen.IsRevealing) screen.CompleteReveal(); else runner.Continue();
     handler that throws. A box served by another presenter that does not check warns once and shows the whole
     line;
   - `[space=n/]` (n an integer from 1 to 9999) becomes, at its position, the `[space=n]` tag of the MGUI formatted text (MGUI
-    ADR-0050): a horizontal space of n layout pixels, which counts no character and therefore does not change the
+    ADR-0052): a horizontal space of n layout pixels, which counts no character and therefore does not change the
     reveal (`DialogueTextBlockMarkup.WithSpaceTags`). A tag that would follow a backslash is set before
     the run of backslashes, which would escape it otherwise. Another value refuses the line like an invalid speed;
   - any other attribute is ignored by the reveal.
@@ -283,8 +283,8 @@ and 1/144, size of the box, skip, single end, new line, refused line, no allocat
 
 ## 7. Box anchored on a world point
 
-Decisions: [ADR-0392](../decisions/0392-a-world-point-is-projected-onto-the-desktop-of-its-view.md) (projection) and
-[ADR-0393](../decisions/0393-the-dialogue-box-can-follow-a-world-point-with-a-tail.md) (anchoring, width, tail).
+Decisions: [ADR-0422](../decisions/0422-a-world-point-is-projected-onto-the-desktop-of-its-view.md) (projection) and
+[ADR-0423](../decisions/0423-the-dialogue-box-can-follow-a-world-point-with-a-tail.md) (anchoring, width, tail).
 Without an anchor, nothing changes: the box stays centred at the bottom of the screen.
 
 ```csharp
@@ -320,7 +320,7 @@ screen.Anchor = null;
   chooses the place of the box around the point.
 - **Limits.** Only the horizontal position of the tail follows the point; its height is the one of the markup. The box stays
   modal.
-- **Design scale** ([ADR-0411](../decisions/0411-every-screen-can-follow-the-design-scale-of-its-view.md)).
+- **Design scale** ([ADR-0447](../decisions/0447-every-screen-can-follow-the-design-scale-of-its-view.md)).
   In a `ScaleUI` project, the box follows the whole factor `k` of the view (`DesignScale`): it is drawn at `k` times
   the `Scale` of its markup, and its widths (`MinWidth`, `MaxWidth`, 320 to 720 without an anchor) and placement margins
   are in pixels of the box, hence in design pixels for a markup without a `Scale`; `ScreenMargin` is in design pixels
@@ -339,8 +339,8 @@ bubble held at the edge, tail at the end of its row, tail restored to the markup
 
 ## 8. Animated opening and closing
 
-Decisions: [ADR-0394](../decisions/0394-the-dialogue-box-opens-and-closes-with-an-animation-in-seconds.md) (animations) and
-[ADR-0414](../decisions/0414-any-screen-can-suspend-the-navigation-and-choose-its-directions.md) (suspended navigation).
+Decisions: [ADR-0424](../decisions/0424-the-dialogue-box-opens-and-closes-with-an-animation-in-seconds.md) (animations) and
+[ADR-0449](../decisions/0449-any-screen-can-suspend-the-navigation-and-choose-its-directions.md) (suspended navigation).
 Without a set animation (default), the box opens and closes at once, as before.
 
 ```csharp
@@ -362,7 +362,7 @@ screen.Close();
   action given to the constructor; without a closing animation, it calls it at once. A `Close()` during the
   closing does nothing. The "Close" button of the box goes through `Close()`. `IsOpening` and `IsClosing` tell the phase.
 - **Navigation.** During the opening and the closing, the screen declares the navigation suspended (`IsNavigationSuspended`,
-  ADR-0414): a press does not move the focus and validates no choice, the mouse reaches nothing.
+  ADR-0449): a press does not move the focus and validates no choice, the mouse reaches nothing.
   `SuspendNavigationWhileAnimating = false` lifts this suspension.
 - **Time.** The animation advances in `Update`, in ticks of elapsed time, without allocation, whatever the frame rate.
 - **Limits.** MGUI scales a window from its top left corner (`MGWindow.Scale`): the screen shifts `Left` and
@@ -380,7 +380,7 @@ through `UIRoot.RunFrame`, unknown curve, no allocation).
 
 `CasaEngine.Demos`, UI theme, "World-Anchored Dialogue Demo" (`CasaEngine.Demos/Demos/WorldDialogueDemo.cs`): a
 character walks in a 320 x 224 world in `LayeredIntegerFit` (ADR-0333), with `ScaleUI`; the window opens at
-960 x 672 (k = 3). The bubble is anchored above its head with a tail on the left, drawn at k (§7, ADR-0411), in the
+960 x 672 (k = 3). The bubble is anchored above its head with a tail on the left, drawn at k (§7, ADR-0447), in the
 bitmap font `dialogue-pixel` (`Content/Fonts/`, generated by `make-dialogue-block.ps1 -Scale 1 -FontName dialogue-pixel`
 from the glyphs of the pixel sample, one cell per design pixel), typed at 24 characters per second with `[speed]`
 and `[pause]`, opened and closed with an animation. Enter, Space or A (`Submit` of the UI input mapping of the demos,
@@ -394,7 +394,7 @@ its enter fade, active now that the demos app has a UI input mapping.
 
 ## 10. Moving the box on with the UI "continue" action
 
-Decision: [ADR-0410](../decisions/0410-the-dialogue-box-continues-on-the-ui-submit-action.md). The box is modal: while
+Decision: [ADR-0446](../decisions/0446-the-dialogue-box-continues-on-the-ui-submit-action.md). The box is modal: while
 it is open, the game gets no key (the modal view becomes the target of the input, with no input of its own). So it
 reads the `Submit` action of the project's UI input mapping itself (`ProjectSettings.UIInputMapping`, ADR-0080).
 

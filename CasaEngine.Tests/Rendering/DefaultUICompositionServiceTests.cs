@@ -66,6 +66,25 @@ public class DefaultUICompositionServiceTests
         Assert.Equal(new[] { "UIView.Draw" }, recordedCalls);
     }
 
+    /// <summary>What the interface places on the world needs the camera of its view (ADR-0435).</summary>
+    [Fact]
+    public void Compose_GivesTheInterface_TheFrameOfTheView_BetweenTheLayersBelowAndAbove()
+    {
+        var recordedCalls = new List<string>();
+        var runtime = new FrameRecordingUIViewRuntime(recordedCalls);
+        var view = CreateView(runtime);
+        view.RegisterScreenLayer(new RecordingScreenLayer(recordedCalls, "Below"), view.InterfaceOrder - 1);
+        view.RegisterScreenLayer(new RecordingScreenLayer(recordedCalls, "Above"), view.InterfaceOrder + 1);
+        view.RegisterPostUIOverlay(new RecordingPostUIOverlay(recordedCalls));
+        var frame = new RenderFrame(Matrix.CreateTranslation(1f, 2f, 3f), Matrix.CreateScale(2f), new Vector3(4f, 5f, 6f), new Rectangle(7, 8, 9, 10));
+
+        DefaultUICompositionService.Instance.Compose(null, view, in frame);
+
+        Assert.Equal(new[] { "Below", "UIView.Draw(frame)", "Above", "Overlay.Draw" }, recordedCalls);
+        Assert.Equal(frame.ViewProjection, runtime.Drawn.ViewProjection);
+        Assert.Equal(frame.CameraPosition, runtime.Drawn.CameraPosition);
+    }
+
     private static readonly RenderFrame EmptyFrame =
         new(Matrix.Identity, Matrix.Identity, Vector3.Zero, new Rectangle(0, 0, 1, 1));
 
@@ -94,7 +113,24 @@ public class DefaultUICompositionServiceTests
         }
     }
 
-    private sealed class RecordingUIViewRuntime : IUIViewRuntime
+    private sealed class RecordingScreenLayer(List<string> recordedCalls, string name) : IScreenLayer
+    {
+        public void Draw(GraphicsDevice graphicsDevice, RenderView view, in RenderFrame frame) => recordedCalls.Add(name);
+    }
+
+    private sealed class FrameRecordingUIViewRuntime(List<string> recordedCalls) : RecordingUIViewRuntime(recordedCalls), IUIViewRuntime
+    {
+        public RenderFrame Drawn { get; private set; }
+
+        public void Draw(in RenderFrame frame)
+        {
+            recordedCalls.Add("UIView.Draw(frame)");
+            Drawn = frame;
+        }
+    }
+
+    /// <summary>Has no <c>Draw(in RenderFrame)</c>: the default one of the interface calls <see cref="Draw"/>.</summary>
+    private class RecordingUIViewRuntime : IUIViewRuntime
     {
         private readonly List<string> _recordedCalls;
 

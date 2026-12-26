@@ -41,6 +41,7 @@
     <Compile Include="..\CasaEngine.Demos\Demos\DemoUI\DemoHelpOverlay.cs" Link="Demos\DemoHelpOverlay.cs" />
     <Compile Include="..\CasaEngine.Demos\Demos\AnimationHudText.cs" Link="Demos\AnimationHudText.cs" />
     <Compile Include="..\CasaEngine.Demos\Demos\AudioHudText.cs" Link="Demos\AudioHudText.cs" />
+    <Compile Include="..\CasaEngine.Demos\Demos\DebugToolsDemoTools.cs" Link="Demos\DebugToolsDemoTools.cs" />
     <None Include="..\CasaEngine.Demos\Content\Screens\main-menu.xaml" Link="Content\Screens\main-menu.xaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\CasaEngine.Demos\Content\Screens\demo-help.xaml" Link="Content\Screens\demo-help.xaml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
@@ -56,12 +57,17 @@
     <ProjectReference Include="..\CasaEngine.Compiler\CasaEngine.Compiler.csproj" />
     <ProjectReference Include="..\CasaEngine\CasaEngine.csproj" />
     <ProjectReference Include="..\CasaEngine.Editor\CasaEngine.Editor.csproj" />
+    <ProjectReference Include="..\CasaEngine.Editor.Extensibility\CasaEngine.Editor.Extensibility.csproj" />
     <ProjectReference Include="..\CasaEngine.EditorServices\CasaEngine.EditorServices.csproj" />
     <ProjectReference Include="..\CasaEngine.Shaders\CasaEngine.Shaders.csproj" />
     <ProjectReference Include="..\Tools\CasaEngine.Editor.Remote.Protocol\CasaEngine.Editor.Remote.Protocol.csproj" />
+    <ProjectReference Include="..\CasaEngine.Remote\CasaEngine.Remote.csproj" />
     <ProjectReference Include="..\Tools\CasaEngine.Editor.Cli\CasaEngine.Editor.Cli.csproj" />
     <ProjectReference Include="..\Tools\CasaEngine.Editor.Mcp\CasaEngine.Editor.Mcp.csproj" />
     <ProjectReference Include="..\Projects\CasaEngine.RPGDemo\CasaEngine.RPGDemo.csproj" />
+    <ProjectReference Include="..\Projects\CasaEngine.GameInstanceSample\CasaEngine.GameInstanceSample.csproj" />
+    <!-- Built with the tests, which load the modules from the folder of the sample as the game does. -->
+    <ProjectReference Include="..\Projects\PluginSample\Plugins\Spinner\Source\Spinner.Editor\Spinner.Editor.csproj" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
 
 </Project>

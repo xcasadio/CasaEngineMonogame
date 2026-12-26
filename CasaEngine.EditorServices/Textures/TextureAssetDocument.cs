@@ -54,7 +54,7 @@ public sealed class TextureAssetDocument
 
         try
         {
-            var root = JObject.Parse(File.ReadAllText(fullPath));
+            var root = JsonHelper.ParseObject(File.ReadAllText(fullPath));
             var texture = new Texture();
             texture.Load(root);
             texture.FileName = fullPath;
@@ -206,7 +206,7 @@ public sealed class TextureAssetDocument
         value = null;
         try
         {
-            var token = JObject.Parse(File.ReadAllText(fullPath))["sampler_state"]?[key?.Trim().ToLowerInvariant() ?? string.Empty];
+            var token = JsonHelper.ParseObject(File.ReadAllText(fullPath))["sampler_state"]?[key?.Trim().ToLowerInvariant() ?? string.Empty];
             if (token == null || token.Type == JTokenType.Null)
             {
                 return false;

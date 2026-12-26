@@ -29,6 +29,9 @@ float4 WarpEyeStrength;
 float4 WarpForwardPivot;
 float4 WarpViewProjRowY;
 
+// Camera occlusion dither (ADR-0394), written by CameraOcclusionShaderBinder at every draw: see CameraOcclusionDither.fxh.
+float4 CameraOcclusionDither;
+
 // The texture coordinate transform (ADR-0324), written at every draw: the cut-out follows the colour pass. See UvTransform.fxh.
 float4 UvTransform = float4(1, 1, 0, 0);
 // The wrap sub-rectangle (ADR-0325), written at every draw: UvWrapRect xy min, zw size (zero = off); UvWrapClamp xy lower, zw upper bound.
@@ -36,6 +39,7 @@ float4 UvWrapRect;
 float4 UvWrapClamp;
 
 #include "DepthWarp.fxh"
+#include "CameraOcclusionDither.fxh"
 #include "UvTransform.fxh"
 
 DECLARE_TEXTURE(Texture, 0);
@@ -52,6 +56,7 @@ struct VS_OUTPUT
     float4 Position  : SV_POSITION;
     float2 TexCoord  : TEXCOORD0;
     float  ViewDepth : TEXCOORD1;
+    float4 OcclusionClip : TEXCOORD2;
 };
 
 VS_OUTPUT VS_Main(VS_INPUT input)
@@ -63,16 +68,19 @@ VS_OUTPUT VS_Main(VS_INPUT input)
     output.Position = clipPosition;
     output.TexCoord = ApplyUvTransform(input.TexCoord);
     output.ViewDepth = clipPosition.w;
+    output.OcclusionClip = clipPosition;
     return output;
 }
 
 float4 PS_Solid(VS_OUTPUT input) : SV_TARGET
 {
+    ClipCameraOcclusion(input.OcclusionClip);
     return float4(input.ViewDepth, 0.0f, 0.0f, 1.0f);
 }
 
 float4 PS_Textured(VS_OUTPUT input) : SV_TARGET
 {
+    ClipCameraOcclusion(input.OcclusionClip);
     input.TexCoord = ApplyUvWrap(input.TexCoord);
     float alpha = SAMPLE_TEXTURE(Texture, input.TexCoord).a;
     if (AlphaCutoff > 0.0f)

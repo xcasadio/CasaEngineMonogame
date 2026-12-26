@@ -9,12 +9,12 @@ namespace CasaEngine.EditorServices.Cutscenes;
 /// </summary>
 public static class CutsceneGroupEdit
 {
-    // Half a frame: a start that the alignment on frames leaves within it is the start that was asked for.
+    // Half a snapping step of 1/60 s: a start that the snapping leaves within it is the start that was asked for.
     private const double StartTolerance = 0.5 / CutscenePlacement.FramesPerSecond;
 
     /// <summary>
     /// Creates the command that moves every action of <paramref name="actions"/> in time by <paramref name="offsetSeconds"/>,
-    /// aligned on the frames, as one history entry. The targets are computed on one projection taken before the move; the command is
+    /// snapped to steps of 1/60 s, as one history entry. The targets are computed on one projection taken before the move; the command is
     /// then tried on the live tree (executed, projected again by <paramref name="project"/> with the same measures, undone) and kept
     /// only if every final start is the start before plus the offset. Refused, with a message that names the action: an action that
     /// contains another selected one, an action that no drag places, two actions placed by the same At or node, a placement refused,

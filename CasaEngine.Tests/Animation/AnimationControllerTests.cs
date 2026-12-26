@@ -501,6 +501,141 @@ public class AnimationControllerTests
     }
 
     [Fact]
+    public void Update_UnderAGraph_AdvancesTheLayers()
+    {
+        var skeleton = CreateSkeleton();
+        var clipNode = new AnimationClipNode(CreateClip(skeleton, "Base", Vector3.Zero, Vector3.Zero), loop: false);
+        var layerClip = CreateClip(skeleton, "Layer", Vector3.Zero, new Vector3(4f, 0f, 0f));
+        var controller = new AnimationController(skeleton);
+
+        controller.PlayGraph(clipNode);
+        controller.SetLayerAnimation(0, layerClip, loop: false);
+        controller.Update(0.5f);
+
+        Assert.Equal(0.5f, controller.Layers[0].State.TimeSeconds);
+        Assert.Equal(new Vector3(2f, 0f, 0f), controller.OutputPose.GetTransform(0).Translation);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Advance_WhilePaused_AdvancesTheLayers(bool underAGraph)
+    {
+        var skeleton = CreateSkeleton();
+        var baseClip = CreateClip(skeleton, "Base", Vector3.Zero, Vector3.Zero);
+        var layerClip = CreateClip(skeleton, "Layer", Vector3.Zero, new Vector3(4f, 0f, 0f));
+        var controller = new AnimationController(skeleton);
+
+        if (underAGraph)
+        {
+            controller.PlayGraph(new AnimationClipNode(baseClip, loop: false));
+        }
+        else
+        {
+            controller.Play(baseClip, loop: false);
+        }
+
+        controller.SetLayerAnimation(0, layerClip, loop: false);
+        controller.Pause();
+        controller.Advance(0.5f);
+
+        Assert.Equal(0.5f, controller.Layers[0].State.TimeSeconds);
+        Assert.Equal(new Vector3(2f, 0f, 0f), controller.OutputPose.GetTransform(0).Translation);
+    }
+
+    [Theory]
+    [InlineData(AnimationTransitionMode.CrossFade)]
+    [InlineData(AnimationTransitionMode.Inertialize)]
+    public void Pause_DuringACrossFade_FreezesTheFadeUntilResume(AnimationTransitionMode transitionMode)
+    {
+        var skeleton = CreateSkeleton();
+        var clipA = CreateClip(skeleton, "A", Vector3.Zero, Vector3.Zero);
+        var clipB = CreateClip(skeleton, "B", new Vector3(10f, 0f, 0f), new Vector3(10f, 0f, 0f));
+        var controller = new AnimationController(skeleton);
+
+        controller.Play(clipA);
+        controller.CrossFade(clipB, 1f, new AnimationCrossFadeSettings { TransitionMode = transitionMode });
+        controller.Update(0.25f);
+        var pausedWeight = controller.CrossFadeBlendWeight;
+        var pausedTranslation = controller.OutputPose.GetTransform(0).Translation;
+
+        controller.Pause();
+        controller.Update(2f);
+
+        Assert.True(controller.IsCrossFading);
+        Assert.Equal(pausedWeight, controller.CrossFadeBlendWeight);
+        Assert.Equal(pausedTranslation, controller.OutputPose.GetTransform(0).Translation);
+
+        controller.Resume();
+        controller.Update(0.25f);
+
+        Assert.Equal(0.5f, controller.CrossFadeBlendWeight);
+    }
+
+    [Fact]
+    public void Pause_DuringACrossFadeThatPreservesRootVelocity_KeepsThePose()
+    {
+        var skeleton = CreateSkeleton();
+        var movingClip = CreateClip(skeleton, "Move", Vector3.Zero, new Vector3(10f, 0f, 0f));
+        var idleClip = CreateClip(skeleton, "Idle", Vector3.Zero, Vector3.Zero);
+        var controller = new AnimationController(skeleton);
+
+        controller.Play(movingClip);
+        controller.Update(0.4f);
+        controller.CrossFade(idleClip, 1f, new AnimationCrossFadeSettings { PreserveRootTranslationVelocity = true });
+        controller.Update(0.2f);
+        var pausedTranslation = controller.OutputPose.GetTransform(0).Translation;
+
+        controller.Pause();
+        controller.Update(0.2f);
+
+        Assert.Equal(pausedTranslation, controller.OutputPose.GetTransform(0).Translation);
+    }
+
+    [Fact]
+    public void CrossFade_AfterTheSourceClipEnded_StillRuns()
+    {
+        var skeleton = CreateSkeleton();
+        var clipA = CreateClip(skeleton, "A", Vector3.Zero, Vector3.Zero);
+        var clipB = CreateClip(skeleton, "B", Vector3.Zero, Vector3.Zero);
+        var controller = new AnimationController(skeleton);
+
+        controller.Play(clipA, loop: false);
+        controller.CrossFade(clipB, 1f);
+        controller.Update(1.5f);
+
+        Assert.False(controller.IsCrossFading);
+        Assert.Equal("B", controller.CurrentState!.Clip.Name);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CrossFade_WhilePaused_RunsAfterANewRequestOrAdvance(bool advance)
+    {
+        var skeleton = CreateSkeleton();
+        var clipA = CreateClip(skeleton, "A", Vector3.Zero, Vector3.Zero);
+        var clipB = CreateClip(skeleton, "B", Vector3.Zero, Vector3.Zero);
+        var controller = new AnimationController(skeleton);
+
+        controller.Play(clipA);
+        if (advance)
+        {
+            controller.CrossFade(clipB, 1f);
+            controller.Pause();
+            controller.Advance(0.5f);
+        }
+        else
+        {
+            controller.Pause();
+            controller.CrossFade(clipB, 1f);
+            controller.Update(0.5f);
+        }
+
+        Assert.Equal(0.5f, controller.CrossFadeBlendWeight);
+    }
+
+    [Fact]
     public void Inertialize_FirstUpdateAfterTransitionStart_HasNoPop()
     {
         var skeleton = CreateThreeJointSkeleton();

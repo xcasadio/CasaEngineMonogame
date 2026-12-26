@@ -40,7 +40,7 @@ public sealed class CutscenePlacementCommandTests
     private static string Serialize(CutsceneEditSession session)
     {
         var node = new JObject();
-        CutsceneAssetJsonSerializer.Save(session.Asset, node);
+        CutsceneAssetJsonWriter.Save(session.Asset, node);
         return node.ToString();
     }
 

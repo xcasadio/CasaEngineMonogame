@@ -57,7 +57,7 @@ Une `.vfx` peut désigner, sous l'entité qu'elle cible déjà par nom ou rôle,
 
 - `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : aucune erreur.
 - `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : nouveaux cas verts et tests d'effets existants inchangés et verts, dont sérialisation, ancres, cutscenes, aperçu et invariant des enfants hors de `World.Entities`.
-- `bash Tools/check-docs.sh --strict` ; rejouer « Visual effect asset demo » : le maillage de l'enfant est le seul à changer d'opacité, et le repère suit sa pose mondiale quand le parent ou l'enfant bouge. Dans l'aperçu de la `.vfx`, une doublure avec la bonne hiérarchie démarre ; une doublure sans le descendant affiche le diagnostic.
+- `python -I Tools/check_docs.py --strict` ; rejouer « Visual effect asset demo » : le maillage de l'enfant est le seul à changer d'opacité, et le repère suit sa pose mondiale quand le parent ou l'enfant bouge. Dans l'aperçu de la `.vfx`, une doublure avec la bonne hiérarchie démarre ; une doublure sans le descendant affiche le diagnostic.
 
 ---
 

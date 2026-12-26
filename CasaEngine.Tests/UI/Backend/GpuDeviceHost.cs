@@ -72,7 +72,7 @@ internal sealed class GpuDeviceHost
 
     private readonly BlockingCollection<Action> _work = new();
     private readonly Thread _thread;
-    private readonly Lazy<(bool Available, string Reason)> _probe;
+    private readonly Lazy<MissingDevice> _probe;
 
     private const int IdlePumpIntervalMilliseconds = 20;
     private const int ExitTimeoutMilliseconds = 2000;
@@ -91,7 +91,7 @@ internal sealed class GpuDeviceHost
 
         _thread = new Thread(RunLoop) { IsBackground = true, Name = "CasaEngine-GPU-Test-Thread" };
         _thread.Start();
-        _probe = new Lazy<(bool, string)>(Probe, LazyThreadSafetyMode.ExecutionAndPublication);
+        _probe = new Lazy<MissingDevice>(Probe, LazyThreadSafetyMode.ExecutionAndPublication);
         AppDomain.CurrentDomain.ProcessExit += OnProcessExit;
     }
 
@@ -106,10 +106,11 @@ internal sealed class GpuDeviceHost
     /// <summary>True if a real <see cref="GraphicsDevice"/> could be created in this process. Probed once, lazily: the first
     /// read creates the game, its SDL window and the device. Test discovery must never read it, or every test process would own
     /// a window, even one that runs no graphics test.</summary>
-    public bool IsAvailable => _probe.Value.Available;
+    public bool IsAvailable => _probe.Value == null;
 
-    /// <summary>Null when <see cref="IsAvailable"/>; otherwise a human-readable explanation, usable as an xunit <c>Skip</c> reason.</summary>
-    public string UnavailableReason => _probe.Value.Reason;
+    /// <summary>Null when <see cref="IsAvailable"/>; otherwise why the device could not be created. Reading it probes the device
+    /// like <see cref="IsAvailable"/>, with the same rule: never during test discovery.</summary>
+    public MissingDevice MissingDevice => _probe.Value;
 
     /// <summary>The real device backing every GPU test in this process. Only valid inside an <see cref="Invoke(Action)"/> callback.</summary>
     public GraphicsDevice GraphicsDevice => _game.GraphicsDevice;
@@ -131,7 +132,7 @@ internal sealed class GpuDeviceHost
         return ((VertexBufferBinding)get.Invoke(bindings, new object[] { 0 })!).VertexBuffer;
     }
 
-    private (bool, string) Probe()
+    private MissingDevice Probe()
     {
         try
         {
@@ -144,11 +145,11 @@ internal sealed class GpuDeviceHost
                     throw new InvalidOperationException($"{nameof(HeadlessGame)}.{nameof(HeadlessGame.GraphicsDevice)} was still null after {nameof(Game.RunOneFrame)}().");
                 }
             });
-            return (true, null);
+            return null;
         }
         catch (Exception ex)
         {
-            return (false, $"No real GraphicsDevice could be created in this process (no GPU/display?): {ex}");
+            return MissingDevice.After(ex);
         }
     }
 
@@ -160,7 +161,7 @@ internal sealed class GpuDeviceHost
 
         if (!IsAvailable)
         {
-            throw new InvalidOperationException(UnavailableReason);
+            throw new InvalidOperationException(MissingDevice.SkipReason);
         }
 
         InvokeOnGpuThread(action);
@@ -327,6 +328,16 @@ internal static class GpuTestTraits
     }
 }
 
+/// <summary>Reports a graphics test case as one skipped test whose displayed name carries the cause. The name is composed when
+/// the test runs: the discovered name, the full name used by the filters and the identifier of the test case do not change.</summary>
+internal static class GpuTestSkip
+{
+    public static Task<RunSummary> ReportAsync(XunitTestCase testCase, MissingDevice missing, object[] constructorArguments, IMessageBus messageBus, ExceptionAggregator aggregator, CancellationTokenSource cancellationTokenSource)
+    {
+        return new XunitTestCaseRunner(testCase, missing.NameSkippedTest(testCase.DisplayName), missing.SkipReason, constructorArguments, testCase.TestMethodArguments, messageBus, aggregator, cancellationTokenSource).RunAsync();
+    }
+}
+
 /// <summary>A test case that creates the device when it runs and reports itself skipped when there is none.</summary>
 public sealed class GpuTestCase : XunitTestCase
 {
@@ -348,9 +359,9 @@ public sealed class GpuTestCase : XunitTestCase
 
     public override Task<RunSummary> RunAsync(IMessageSink diagnosticMessageSink, IMessageBus messageBus, object[] constructorArguments, ExceptionAggregator aggregator, CancellationTokenSource cancellationTokenSource)
     {
-        if (string.IsNullOrEmpty(SkipReason) && !GpuDeviceHost.Instance.IsAvailable)
+        if (string.IsNullOrEmpty(SkipReason) && GpuDeviceHost.Instance.MissingDevice is { } missing)
         {
-            SkipReason = GpuDeviceHost.Instance.UnavailableReason;
+            return GpuTestSkip.ReportAsync(this, missing, constructorArguments, messageBus, aggregator, cancellationTokenSource);
         }
 
         return base.RunAsync(diagnosticMessageSink, messageBus, constructorArguments, aggregator, cancellationTokenSource);
@@ -378,10 +389,10 @@ public sealed class GpuTheoryTestCase : XunitTheoryTestCase
 
     public override Task<RunSummary> RunAsync(IMessageSink diagnosticMessageSink, IMessageBus messageBus, object[] constructorArguments, ExceptionAggregator aggregator, CancellationTokenSource cancellationTokenSource)
     {
-        if (!GpuDeviceHost.Instance.IsAvailable)
+        if (GpuDeviceHost.Instance.MissingDevice is { } missing)
         {
             // The theory runner enumerates the data rows before it looks at a skip reason: report the whole theory as one skipped test.
-            return new XunitTestCaseRunner(this, DisplayName, GpuDeviceHost.Instance.UnavailableReason, constructorArguments, TestMethodArguments, messageBus, aggregator, cancellationTokenSource).RunAsync();
+            return GpuTestSkip.ReportAsync(this, missing, constructorArguments, messageBus, aggregator, cancellationTokenSource);
         }
 
         return base.RunAsync(diagnosticMessageSink, messageBus, constructorArguments, aggregator, cancellationTokenSource);

@@ -1,6 +1,6 @@
 namespace CasaEngine.Framework.Dialogue.UI;
 
-/// <summary>The side of the tail of a <see cref="DialogueScreen"/>, chosen by the game (ADR-0393).</summary>
+/// <summary>The side of the tail of a <see cref="DialogueScreen"/>, chosen by the game (ADR-0423).</summary>
 public enum DialogueTailSide
 {
     /// <summary>No tail is shown.</summary>

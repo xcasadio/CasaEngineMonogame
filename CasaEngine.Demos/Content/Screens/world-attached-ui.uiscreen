@@ -1,0 +1,26 @@
+{
+  "id": "5b0c1c6e-6f0a-4d5b-9b53-0d2f3a9e7c41",
+  "name": "world-attached-ui",
+  "source_xaml_file": "world-attached-ui.xaml",
+  "theme_name": "",
+  "preview_resolution": {
+    "x": 512,
+    "y": 768
+  },
+  "fill_view": true,
+  "resource_files": [],
+  "world_attachments": [
+    { "element": "post", "pivot": [ 0.5, 1 ], "offset": [ 0, -6 ], "preview_point": [ 0.5, 0.35 ] },
+    {
+      "element": "box",
+      "pivot": [ 0.5, 1 ],
+      "offset": [ 0, -6 ],
+      "bounds": { "mode": "clamp", "left": 60, "top": 40, "right": 60, "bottom": 20 },
+      "preview_point": [ 0.3, 0.6 ]
+    },
+    { "element": "head", "pivot": [ 0, 0.5 ], "offset": [ 24, 0 ], "preview_point": [ 0.65, 0.5 ] },
+    { "element": "rise0", "preview_point": [ 0.3, 0.7 ] },
+    { "element": "rise1", "preview_point": [ 0.3, 0.75 ] },
+    { "element": "rise2", "preview_point": [ 0.3, 0.8 ] }
+  ]
+}

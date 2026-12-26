@@ -7,8 +7,9 @@ namespace CasaEngine.Framework.Rendering;
 
 /// <summary>
 /// Wraps an existing view pipeline with a simple sky background pass driven by <see cref="SkySettings"/>.
+/// It makes its textures at the first draw: who made the pipeline disposes it.
 /// </summary>
-public sealed class SkyBackgroundViewPipeline : IViewRenderPipeline, IScenePhaseViewPipeline
+public sealed class SkyBackgroundViewPipeline : IViewRenderPipeline, IScenePhaseViewPipeline, IDisposable
 {
     private readonly IViewRenderPipeline _inner;
 
@@ -74,11 +75,7 @@ public sealed class SkyBackgroundViewPipeline : IViewRenderPipeline, IScenePhase
             return;
         }
 
-        _spriteBatch?.Dispose();
-        _gradientTexture?.Dispose();
-        _linearGradientTexture?.Dispose();
-        _linearGradientTexture = null;
-        _sunTexture?.Dispose();
+        Dispose();
 
         _graphicsDevice = graphicsDevice;
         _resourceSkySettings = Sky;
@@ -87,9 +84,24 @@ public sealed class SkyBackgroundViewPipeline : IViewRenderPipeline, IScenePhase
         _sunTexture = CreateSunTexture(graphicsDevice, 128);
     }
 
+    /// <summary>
+    /// Releases the textures, not the wrapped pipeline. A view that still draws with this pipeline makes them again.
+    /// </summary>
+    public void Dispose()
+    {
+        _spriteBatch?.Dispose();
+        _spriteBatch = null;
+        _gradientTexture?.Dispose();
+        _gradientTexture = null;
+        _linearGradientTexture?.Dispose();
+        _linearGradientTexture = null;
+        _sunTexture?.Dispose();
+        _sunTexture = null;
+    }
+
     private void DrawBackground(in RenderFrame frame)
     {
-        if (_spriteBatch == null || _gradientTexture == null || _sunTexture == null)
+        if (_spriteBatch == null || _gradientTexture == null || _sunTexture == null || frame.DebugState is { HideSky: true })
         {
             return;
         }
@@ -103,11 +115,22 @@ public sealed class SkyBackgroundViewPipeline : IViewRenderPipeline, IScenePhase
         bool linearColor = frame.Environment.LinearColorActive;
         Texture2D gradientTexture = linearColor ? EnsureLinearGradientTexture() : _gradientTexture;
 
+        // The scene of the wrapped pipeline draws with the states it found. By hand: a GraphicsStateGuard allocates each frame.
+        BlendState blendState = _graphicsDevice.BlendState;
+        DepthStencilState depthStencilState = _graphicsDevice.DepthStencilState;
+        RasterizerState rasterizerState = _graphicsDevice.RasterizerState;
+        SamplerState samplerState = _graphicsDevice.SamplerStates[0];
+
         _spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.LinearClamp, DepthStencilState.None, RasterizerState.CullNone);
         _spriteBatch.Draw(gradientTexture, viewportRect, Color.White);
         _spriteBatch.End();
 
         DrawSun(in frame, viewportRect, linearColor);
+
+        _graphicsDevice.BlendState = blendState;
+        _graphicsDevice.DepthStencilState = depthStencilState;
+        _graphicsDevice.RasterizerState = rasterizerState;
+        _graphicsDevice.SamplerStates[0] = samplerState;
     }
 
     private Texture2D EnsureLinearGradientTexture()

@@ -1,10 +1,10 @@
 # Cameras and views architecture
 
 > **Status:** Implemented
-> **Verified against:** `766750000`
+> **Verified against:** `766750000`; the four view limit of the automatic layout against `e1068fa70` + this change; the requested size of a scaled render target against `5a30348af` + this change; the camera loading messages against `93c5daebf` + this change; the removal of the back buffer presenter against `d71e1d9a5` + this change; the refresh of the debug overlay text against `9bea60fa0` + this change; the list of presenters against `2c0093922` + this change; the pose written after the physics step against `b2e46af06` + this change; the removal of the `view_distance` key against `a49813c42` + this change (tests)
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How a world reaches a surface: the camera components, `RenderView`, `ViewManager`, surfaces and hosts, presenters, the render target pool, the default view pipeline, the composition of the UI, the virtual resolution runtime, and who owns and disposes each object.
-> **Code:** `CasaEngine/Framework/Rendering/` (`RenderView.cs`, `ViewManager.cs`, `ViewDefinition.cs`, `ViewId.cs`, `IRenderSurface.cs`, `BackBufferSurface.cs`, `RenderTargetSurface.cs`, `RenderTargetPool.cs`, `IViewHost.cs`, `BackBufferHost.cs`, `RenderTargetHost.cs`, `IViewPresenter.cs`, `VirtualResolutionPresenter.cs`, `BackBufferPresenter.cs`, `TexturePresenter.cs`, `VirtualResolutionLayout.cs`, `SplitScreenLayout.cs`, `DefaultViewPipeline.cs`, `IViewRenderPipeline.cs`, `IScenePhaseViewPipeline.cs`, `IUICompositionService.cs`, `DefaultUICompositionService.cs`, `IPostUIOverlay.cs`, `DebugOverlay.cs`, `PixelPerfectDiagnostics.cs`, `GraphicsStateGuard.cs`), `CasaEngine/Framework/Scene/Cameras/`, `CasaEngine/Framework/Scene/Entities/Components/*Camera*.cs`, `CasaEngine/Framework/Application/` (`DefaultRuntimeViewBootstrapper.cs`, `VirtualResolutionRuntime.cs`, `ActiveCameraSearch.cs`, `GameManager.cs`, `CasaEngineGame.cs`)
+> **Code:** `CasaEngine/Framework/Rendering/` (`RenderView.cs`, `ViewManager.cs`, `ViewDefinition.cs`, `ViewId.cs`, `IRenderSurface.cs`, `BackBufferSurface.cs`, `RenderTargetSurface.cs`, `RenderTargetPool.cs`, `IViewHost.cs`, `BackBufferHost.cs`, `RenderTargetHost.cs`, `IViewPresenter.cs`, `VirtualResolutionPresenter.cs`, `TexturePresenter.cs`, `VirtualResolutionLayout.cs`, `SplitScreenLayout.cs`, `DefaultViewPipeline.cs`, `IViewRenderPipeline.cs`, `IScenePhaseViewPipeline.cs`, `IUICompositionService.cs`, `DefaultUICompositionService.cs`, `IPostUIOverlay.cs`, `DebugOverlay.cs`, `PixelPerfectDiagnostics.cs`, `GraphicsStateGuard.cs`), `CasaEngine/Framework/Scene/Cameras/`, `CasaEngine/Framework/Scene/Entities/Components/*Camera*.cs`, `CasaEngine/Framework/Application/` (`DefaultRuntimeViewBootstrapper.cs`, `VirtualResolutionRuntime.cs`, `ActiveCameraSearch.cs`, `GameManager.cs`, `CasaEngineGame.cs`)
 
 This page describes what the code contains. The usage is in [the engine guide](../engine/cameras-and-views.md). What the render pipeline draws inside a view (passes, lights, shadows, the colour pipeline) is another system and is only named here.
 
@@ -56,7 +56,7 @@ flowchart LR
 
 | Type | Duty |
 |---|---|
-| `CameraComponent` (abstract), `PerspectiveCameraComponent`, `Camera2dComponent` | View and projection matrices from the world transform; viewport and depth range; lazy recomputation (`ViewMatrix`, `ProjectionMatrix`); notifies the world when it stops being active |
+| `CameraComponent` (abstract), `PerspectiveCameraComponent`, `Camera2dComponent` | View and projection matrices from the world transform; viewport and depth range; lazy recomputation (`ViewMatrix`, `ProjectionMatrix`); holds the offsets of its shakes, which `ViewMatrix` adds and the transform never sees (ADR-0417); notifies the world when it stops being active |
 | `OrbitCameraComponent`, `Follow2dCameraComponent`, `CameraTrackComponent` | Write the local transform of the camera of their entity (entity components, not cameras) |
 | `CameraTrackAsset` | Parses and samples a `.cameratrack`; no allocation when sampling |
 | `ViewportCameraNavigation`, `ViewportCameraState` | The gesture state and the eye placement of an Unreal-style viewport navigation; the caller owns the state |
@@ -68,7 +68,7 @@ flowchart LR
 | `IRenderSurface`: `BackBufferSurface`, `RenderTargetSurface` | Bind the target and viewport of a view (`Apply`, `Restore`) |
 | `RenderTargetPool` | Reuses `RenderTarget2D` by (width, height, surface format, depth format) |
 | `IViewHost`: `BackBufferHost`, `RenderTargetHost`, editor hosts | UI container of a view |
-| `IViewPresenter`: `VirtualResolutionPresenter`, `TexturePresenter`, `BackBufferPresenter` | Final step of a view after the pipeline |
+| `IViewPresenter`: `VirtualResolutionPresenter`, `TexturePresenter` | Final step of a view after the pipeline |
 | `VirtualResolutionLayout` | Pure arithmetic of the integer fit, the buffered presentation rectangle and the design-pixel fill |
 | `SplitScreenLayout` | Pure arithmetic of the split rectangles |
 | `IViewRenderPipeline`, `IScenePhaseViewPipeline`, `DefaultViewPipeline` | Draw the scene of a view, then its UI; the scene phase alone is used by the HDR path |
@@ -123,13 +123,15 @@ flowchart TD
     P3 --> WU[window UI, ADR-0070]
 ```
 
+The physics steps after the update of the world, in `PhysicsSystemComponent`, a game component. When a dynamic body moved, `World.ApplySteppedBodyPoses` writes its entity again, then `Follow2dCameraComponent`, a following `CameraTrackComponent` and a following camera shot whose own target was moved redo their step of the frame, from the state they started it with, so the camera and its target are drawn at the same instant (not for a camera drawn through a render interpolation clock: its captured pose dates from before the step, one step more behind a dynamic target off that clock; `ShiftEntities` shifts what is redone with the group) ([ADR-0499](../decisions/0499-a-dynamic-body-pose-is-written-again-after-the-step.md)). A camera attached to an entity follows it through the transform hierarchy and needs nothing. `OrbitCameraComponent` orbits a point the game sets, and camera shakes depend on time only.
+
 Inside `RenderPipeline.Render(views, dt)` (`RenderPipeline.cs`):
 
 1. The image-based lighting requests of the previous frame are flushed (3D pipeline).
 2. For each distinct world of the views: `DrawWorldUIToTextures()` and `DrawTileMapSurfacesToTextures()` (off-screen passes, before any view).
 3. The render target that is bound on entry is captured; it is restored after each render-target view and at the end.
 4. Views are ordered: those with `Enabled`, presented, and not a back-buffer surface first, then back-buffer views; each group in list order. The order is built with `Where` and `Concat` in each frame.
-5. For each view: `ShouldRenderThisFrame` (`RealTime` always, `OnDemand` when dirty, `Throttled` when the accumulated time reaches `1 / TargetFrameRate`), `ApplyResolutionScale`, `PixelPerfectDiagnostics.WarnOnce`; the scene and colour planning (3D pipeline); a `GraphicsStateGuard`; surface applied (a back-buffer view starts from the initial target, a render-target view binds its texture); clear; the `RenderFrame` from `view.Camera` and the surface viewport; `RenderStats.Reset`; the `BeforeViewRender` hook (physics debug, lens flare); then `(view.Pipeline ?? default).RenderView(...)`, or the HDR path, which draws the scene phase through `IScenePhaseViewPipeline`, tonemaps, and composes the UI itself.
+5. For each view: `ShouldRenderThisFrame` (`RealTime` always, `OnDemand` when dirty, `Throttled` when the accumulated time reaches `1 / TargetFrameRate`), `ApplyResolutionScale` (a render-target surface keeps the requested size apart from the size of its target; the scale applies to the requested size, or to the size of the host), `PixelPerfectDiagnostics.WarnOnce`; the scene and colour planning (3D pipeline); a `GraphicsStateGuard`; surface applied (a back-buffer view starts from the initial target, a render-target view binds its texture); clear; the `RenderFrame` from `view.Camera` and the surface viewport, then, when `view.ViewpointOverride` is set (debug camera, ADR-0490), its view, view-projection and camera position replaced by those of the override, whose eye also ranks the lights and chooses the reflection probes (`RenderView.RenderEye`); `RenderStats.Reset`; the `BeforeViewRender` hook (physics debug, lens flare); then `(view.Pipeline ?? default).RenderView(...)`, or the HDR path, which draws the scene phase through `IScenePhaseViewPipeline`, tonemaps, and composes the UI itself.
 6. After an RT view, the initial target is restored. Then the debug overlay (`DebugOverlay.Draw`, when `ShowDebugOverlay`), then `view.Presenter.Present` (or `PresentWithWindowFeedback` for a view of the window screen-feedback scope), then the `OnDemand` dirty flag is cleared, then the guard restores the state.
 7. After all views: the initial target and the full back-buffer viewport are restored.
 
@@ -150,7 +152,7 @@ The order of the two component groups is fixed by `DrawOrder` (`CasaEngineGame.D
 
 ## Data flows
 
-**Camera to matrices.** The transform of the camera component → `WorldMatrixNoScale` → `ViewMatrix` (inverse, recomputed when the matrix differs from the last one used; `Camera2dComponent` snaps x and y to the texel grid when `PixelSnap`) and `ProjectionMatrix` (recomputed when the flag is set by the viewport size, field of view, offset, scale, zoom or depth range) → `RenderFrameFactory.From(view.Camera, surface viewport, ...)` (3D pipeline).
+**Camera to matrices.** The transform of the camera component → `WorldMatrixNoScale` → `ViewMatrix` (inverse, recomputed when the matrix differs from the last one used; `Camera2dComponent` snaps x and y to the texel grid when `PixelSnap`) and `ProjectionMatrix` (recomputed when the flag is set by the viewport size, field of view, offset, scale, zoom or depth range) → `RenderFrameFactory.From(view.Camera, surface viewport, ...)` (3D pipeline). With a shake (`CameraShakeSystem`, `Scene/CameraShakes/`), `ViewMatrix` is that inverse followed by the inverse of the summed offset, and the frame has the eye of this view; it also carries the view and the eye without the shake (`UnshakenView`, `UnshakenCameraPosition`), which `CameraOccluderSystem` reads. Without a shake both are the same values, bit for bit.
 
 **Window size to surface and camera.** `OnScreenResized(w, h)` → `GameManager.CurrentWorld.OnScreenResized` (every camera takes the window size) → one of: `TryResizeBufferedView` (one view with a `VirtualResolutionPresenter`); `ResizeSingleBackBufferView` (one back-buffer view: the layout area, or the integer-fit image of `VirtualResolutionLayout.Apply`); `ViewManager.ApplyBackBufferLayout` (several views with `AutoLayoutMode`); the active camera alone (otherwise) → `OnViewsResized` for the game → every view is invalidated.
 
@@ -174,7 +176,7 @@ The order of the two component groups is fixed by `DrawOrder` (`CasaEngineGame.D
 - `VirtualResolutionPresenter` owns the surface it was given and its `SpriteBatch` (created at the first `Present`); `Dispose` releases both. The default view creates it; the removal of the view disposes it.
 - `RenderTargetHost` owns its surface and disposes it on `Dispose`; `BackBufferHost` owns a `BackBufferSurface`. The editor hosts own their surfaces.
 - `CameraTrackComponent` holds an `AssetHandle<CameraTrackAsset>` from `InitializeWithWorld` until `Detach` or `Dispose`.
-- `DebugOverlay` is created by `CasaEngineGame.Initialize` and kept by `RenderPipeline.DebugOverlay`; it creates a 1x1 `Texture2D` that nothing disposes (D7). `DebugOverlay.Draw` allocates a list and strings on each call (D4).
+- `DebugOverlay` is created by `CasaEngineGame.Initialize` and kept by `RenderPipeline.DebugOverlay`; it creates a 1x1 `Texture2D` that nothing disposes (D7). `DebugOverlay` keeps the text of each view in a `ConditionalWeakTable` and rebuilds it every half second.
 - `RenderView` allocates its post-UI overlay lists on the first registration (capacity 4); `PostUIOverlays` returns an empty shared array until then.
 - `GraphicsStateGuard` is a `readonly struct`; `GraphicsStateSnapshot` is captured by value and holds the array returned by `GetRenderTargets()`.
 - `ViewManager.ApplyBackBufferLayout` allocates a list and the rectangles on each call (resize only).
@@ -198,8 +200,8 @@ No thread, task or lock is used in the files of this system. `ViewId.Next` uses 
 
 ## Serialization
 
-- `CameraComponent.Load` reads `view_distance` and `viewport` (`x`, `y`, `w`, `h`, `min_depth`, `max_depth`); `PerspectiveCameraComponent.Load` adds `fieldOfView`; `Camera2dComponent.Load` adds `zoom` and `pixel_snap`; `OrbitCameraComponent.Load` reads `target`, `distance`, `yaw`, `pitch`; `Follow2dCameraComponent.Load` reads the optional `limits`; properties marked `[SerializedProperty]` use their key (`picture_offset`, `picture_scale`, `target_entity_name`, `dead_zone`, `track`, `clock`). `UpAxis` of the orbit is not serialized.
-- The writer is in `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs` (`SaveCameraComponent`, `SavePerspectiveCameraComponent`, `SaveCamera2dComponent`, `SaveOrbitCameraComponent`, `SaveFollow2dCameraComponent`). It writes `view_distance` and `viewport` as the component holds them: the size is the window size of the last resize and `view_distance` is `max_depth - min_depth`, which the loader recomputes (D15 and D32 of the reviews). The camera data written is not versioned.
+- `CameraComponent.Load` reads `viewport` (`x`, `y`, `w`, `h`, `min_depth`, `max_depth`); `PerspectiveCameraComponent.Load` adds `fieldOfView`; `Camera2dComponent.Load` adds `zoom` and `pixel_snap`; `OrbitCameraComponent.Load` reads `target`, `distance`, `yaw`, `pitch`; `Follow2dCameraComponent.Load` reads the optional `limits`; properties marked `[SerializedProperty]` use their key (`picture_offset`, `picture_scale`, `target_entity_name`, `dead_zone`, `track`, `clock`). `UpAxis` of the orbit is not serialized.
+- The writer is in `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs` (`SaveCameraComponent`, `SavePerspectiveCameraComponent`, `SaveCamera2dComponent`, `SaveOrbitCameraComponent`, `SaveFollow2dCameraComponent`). It writes `viewport` as the component holds it: the size is the window size of the last resize (D32 of the reviews). The view distance, `max_depth - min_depth`, is computed at load and not written ([ADR-0529](../decisions/0529-old-keys-of-the-project-files.md)). The camera data written is not versioned.
 - `CameraTrackAsset` JSON: `frame_rate`, `interpolation`, `keys`; documented in [camera-behaviour-components.md](../engine/camera-behaviour-components.md#the-cameratrack-asset).
 - Project and world virtual resolution: `VirtualResolution` of the project file and `virtual_resolution` of a world (`WorldVirtualResolutionReader.Key`); see [rendering-2d-3d-spaces.md](../engine/rendering-2d-3d-spaces.md).
 - Views are not serialized. The editor can store the state of its own viewport camera (`EditorViewportViewStateSerializer`); that belongs to the editor tooling.
@@ -212,14 +214,12 @@ No thread, task or lock is used in the files of this system. `ViewId.Next` uses 
 
 ## Errors
 
-- Camera data: a missing required key throws from Newtonsoft with no context; some invalid values are replaced silently (D5). A depth range that is invalid when the camera joins a world is replaced by 1..1000 with a warning.
+- Camera data: every camera key is read with `ReadOptional` (ADR-0500): a missing or wrong value keeps the default and is warned about with the component, entity and key. A `zoom` under `Camera2dComponent.MinimumZoom`, and a `fieldOfView` that is 0 or less or at least pi, are warned about too. A depth range that is invalid when the camera joins a world is replaced by 1..1000 with a warning.
 - Camera track: `CameraTrackAsset` refuses any invalid field with an `InvalidDataException` that names the asset, the key and the field; `CameraTrackComponent.InitializeWithWorld` throws an `InvalidDataException` naming the component, the field and the value; `Play` logs an error when the clock or the camera is missing, and throws `InvalidOperationException` when the track is not loaded.
 - Views: `ViewManager` methods throw `ArgumentNullException` on a null view. `SetActive` does not check registration (D9). `RenderTargetPool.Acquire` throws `ObjectDisposedException` on a disposed pool.
-- Layout: `SplitScreenLayout.Compute` clamps the count to 1..4 and `ApplyBackBufferLayout` then indexes one rectangle per view, which throws `IndexOutOfRangeException` with five views (D1). `VirtualResolutionLayout.Compute` and `ComputePresentation` throw `ArgumentOutOfRangeException` for a size of 0 or less. A layout area that is not the whole window with a virtual resolution throws `InvalidOperationException` (`VirtualResolutionRuntime.ThrowIfLayoutAreaIsNotTheWindow`).
+- Layout: `SplitScreenLayout.Compute` clamps the count to 1..4; `ApplyBackBufferLayout` refuses more than four back-buffer views with an `InvalidOperationException` before it moves any view. `VirtualResolutionLayout.Compute` and `ComputePresentation` throw `ArgumentOutOfRangeException` for a size of 0 or less. A layout area that is not the whole window with a virtual resolution throws `InvalidOperationException` (`VirtualResolutionRuntime.ThrowIfLayoutAreaIsNotTheWindow`).
 - Rebinding: a view whose camera is inactive in a world with no active camera keeps its camera and logs a warning; a view moved is logged at information level.
 - `CasaEngineGame.Draw` catches every exception of the frame and logs it (`Logs.WriteException`), so an exception inside the pipeline does not stop the game.
-- `ApplyResolutionScale` recomputes the size from the current target size, so a scale other than 1 changes the target size each frame (D2); with the clamp of the scale at 0.25 .. 2 this ends at 1x1 pixel or at the limit of the device.
-- `BackBufferPresenter` fills no letterbox bar and does not restore the GPU state (D3).
 
 ## Extension points
 
@@ -236,7 +236,7 @@ No thread, task or lock is used in the files of this system. `ViewId.Next` uses 
 
 - Hot paths here: `ViewManager.ScreenToView` (each pointer event), `ViewMatrix` and `ProjectionMatrix` reads, `RenderPipeline.Render`, `DefaultUICompositionService.Compose`, the presenters, `DebugOverlay.Draw`.
 - Followed (AGENTS.md section 9.3): the camera view cache compares two matrices without allocating; `CameraTrackAsset.TrySample` and `CameraTrackComponent.Update` allocate nothing; `Follow2dCameraComponent.ResolveTarget` indexes the entity list with a `for` loop; `ActiveCameraSearch` allocates nothing and runs only when a camera went inactive; `PixelPerfectDiagnostics` returns cached strings; `VirtualResolutionPresenter.Present` allocates nothing and restores the states it changes; `DefaultUICompositionService.Compose` loops with `for`; `RenderView.PostUIOverlays` never allocates.
-- Broken or unchecked: `DebugOverlay.Draw` builds a list and interpolated strings each call (D4); `ViewManager.SynchronizeHostStates` uses `FirstOrDefault` with a method group when the active view stops being presented, and runs on each `ScreenToView` (D10); `ViewportCameraState.ApplyTo` poses the camera five times (D11); `RenderPipeline.Render` builds the view order with `Where`/`Concat` and a lambda and the distinct worlds with `Select`/`Distinct` in each frame (noted by the review as a point for the 3D pipeline system); `GraphicsStateGuard` reads the render targets for each view and each overlay (D14, whether `GetRenderTargets` allocates was not verified); `RenderTargetPool` keeps targets of every size a view took (D6).
+- Broken or unchecked: `DebugOverlay.Draw` builds its list and strings only at a refresh, twice a second (measured: nothing between two refreshes); `ViewManager.SynchronizeHostStates` uses `FirstOrDefault` with a method group when the active view stops being presented, and runs on each `ScreenToView` (D10); `ViewportCameraState.ApplyTo` poses the camera five times (D11); `RenderPipeline.Render` builds the view order with `Where`/`Concat` and a lambda and the distinct worlds with `Select`/`Distinct` in each frame (noted by the review as a point for the 3D pipeline system); `GraphicsStateGuard` reads the render targets for each view and each overlay (D14, whether `GetRenderTargets` allocates was not verified); `RenderTargetPool` keeps targets of every size a view took (D6).
 - The pool and the surfaces avoid allocation of GPU memory during a docking resize: a view that changes size several times in one frame recreates its target once (`RequestResize` then `ApplyPendingResize`).
 
 ## Patterns in use
@@ -250,8 +250,7 @@ No thread, task or lock is used in the files of this system. `ViewId.Next` uses 
 - **RAII state guard.** `GraphicsStateGuard`.
 - Duplicates found by the review, stated as facts ([the review](../audits/retrodoc-review-cameras-and-views.md)):
   - X1: four places look up an entity by name in `world.Entities` with small differences (two camera components, the cutscene factory, the steering component).
-  - X2: the fit of an image in a rectangle with bands is computed in three places (`BackBufferPresenter.FitRect`, `VirtualResolutionLayout.ComputePresentation`, `ViewBackgroundRendererComponent.Flush`).
-  - X3: `BackBufferPresenter` and `VirtualResolutionPresenter` both copy a view target to the back buffer; only the second is used by the runtime.
+  - X2: the fit of an image in a rectangle with bands is computed in two places (`VirtualResolutionLayout.ComputePresentation`, `ViewBackgroundRendererComponent.Flush`).
   - X4: three places save and restore GPU state by hand next to `GraphicsStateGuard`.
   - X5: the yaw and pitch convention is written twice (`OrbitCameraComponent.ComputeOrientation`, `ViewportCameraNavigation.ComputeForward`).
   - X6: the selection of back-buffer views is repeated in `ViewManager.ApplyBackBufferLayout` and `CasaEngineGame.OnScreenResized`.
@@ -264,6 +263,7 @@ No thread, task or lock is used in the files of this system. `ViewId.Next` uses 
 - [ADR-0054](../decisions/0054-mgui-clip-rectangles-are-local-to-the-view.md): UI clip rectangles are local to the view.
 - [ADR-0070](../decisions/0070-view-layout-area-and-window-ui.md): the layout area and the window-level UI.
 - [ADR-0087](../decisions/0087-a-world-declares-its-design-resolution-and-may-render-into-a-buffer.md): a world declares its resolution and may render into a buffer.
+- [ADR-0499](../decisions/0499-a-dynamic-body-pose-is-written-again-after-the-step.md): cameras that follow are applied again after the physics step.
 - [ADR-0089](../decisions/0089-viewport-camera-navigation-follows-unreal.md): the viewport navigation.
 - [ADR-0095](../decisions/0095-3d-camera-keeps-its-vertical-field-of-view.md): the vertical field of view.
 - [ADR-0105](../decisions/0105-the-linear-hdr-pipeline-renders-the-scene-into-a-pooled-hdr-target-and-tonemaps-before-the-ui.md): the HDR scene phase and the UI after it.
@@ -277,3 +277,4 @@ No thread, task or lock is used in the files of this system. `ViewId.Next` uses 
 - [ADR-0278](../decisions/0278-a-screen-may-fill-the-view-in-design-pixels.md): a screen that fills the view in design pixels.
 - [ADR-0294](../decisions/0294-the-full-screen-pass-may-cover-the-whole-window.md): the window scope of the screen feedback pass.
 - [ADR-0300](../decisions/0300-a-world-may-use-the-whole-window-or-render-at-the-presented-size.md): `NativeFit` and the `Window` mode.
+- [ADR-0490](../decisions/0490-a-debug-camera-changes-the-viewpoint-of-the-picture-only.md): a debug camera changes the viewpoint of the drawn picture only.

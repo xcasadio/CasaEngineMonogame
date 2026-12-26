@@ -21,6 +21,13 @@ public sealed class CameraTrackAssetTests
 
     private static CameraTrackAsset Parse(string json) => CameraTrackAsset.Parse(json, Name);
 
+    // The pose at a frame of a version 1 track, upgraded on load: at the time frame × d / n of that frame (ADR-0393).
+    private static bool TrySampleFrame(CameraTrackAsset asset, double frame, out CameraTrackPose pose)
+    {
+        CameraTrackFrameRate rate = asset.DisplayFrameRate!.Value;
+        return asset.TrySampleAt(frame * rate.Denominator / rate.Numerator, out pose);
+    }
+
     private static void AssertError(string json, string expected)
     {
         var exception = Assert.Throws<InvalidDataException>(() => Parse(json));
@@ -35,12 +42,14 @@ public sealed class CameraTrackAssetTests
             "{\"numerator\": 30000, \"denominator\": 1001}"));
 
         Assert.Equal(Name, asset.Name);
-        Assert.Equal(30000u, asset.FrameRateNumerator);
-        Assert.Equal(1001u, asset.FrameRateDenominator);
+        Assert.Equal(30000u, asset.DisplayFrameRate!.Value.Numerator);
+        Assert.Equal(1001u, asset.DisplayFrameRate.Value.Denominator);
+        Assert.Equal(1, asset.UpgradedFrom);
         Assert.Equal(CameraTrackInterpolation.Linear, asset.Interpolation);
         Assert.False(asset.HasDepthRange);
         Assert.Equal(2, asset.KeyCount);
-        Assert.Equal(4, asset.LastFrame);
+        Assert.Equal(4 * 1001d / 30000, asset.GetKey(1).TimeSeconds);
+        Assert.Equal(5 * 1001d / 30000, asset.DurationSeconds);
         Assert.Equal(new Vector3(2f, 0f, 0f), asset.GetKey(1).Pose.Position);
         Assert.Equal(1.2f, asset.GetKey(1).Pose.FieldOfView);
     }
@@ -164,9 +173,9 @@ public sealed class CameraTrackAssetTests
     {
         var asset = Parse(Track(Key(3, 1f) + "," + Key(6, 2f)));
 
-        Assert.False(asset.TrySample(2, out var pose));
+        Assert.False(TrySampleFrame(asset, 2, out var pose));
         Assert.Equal(default, pose.Position);
-        Assert.False(asset.TrySample(-1, out _));
+        Assert.False(TrySampleFrame(asset, -1, out _));
     }
 
     [Fact]
@@ -174,15 +183,15 @@ public sealed class CameraTrackAssetTests
     {
         var asset = Parse(Track(Key(0, 1f) + "," + Key(4, 2f) + "," + Key(8, 3f)));
 
-        Assert.True(asset.TrySample(0, out var pose));
+        Assert.True(TrySampleFrame(asset, 0, out var pose));
         Assert.Equal(1f, pose.Position.X);
-        asset.TrySample(3, out pose);
+        TrySampleFrame(asset, 3, out pose);
         Assert.Equal(1f, pose.Position.X);
-        asset.TrySample(4, out pose);
+        TrySampleFrame(asset, 4, out pose);
         Assert.Equal(2f, pose.Position.X);
-        asset.TrySample(7, out pose);
+        TrySampleFrame(asset, 7, out pose);
         Assert.Equal(2f, pose.Position.X);
-        asset.TrySample(8, out pose);
+        TrySampleFrame(asset, 8, out pose);
         Assert.Equal(3f, pose.Position.X);
     }
 
@@ -193,7 +202,7 @@ public sealed class CameraTrackAssetTests
         {
             var asset = Parse(Track(Key(0, 1f) + "," + Key(4, 2f), interpolation));
 
-            Assert.True(asset.TrySample(1000, out var pose));
+            Assert.True(TrySampleFrame(asset, 1000, out var pose));
             Assert.Equal(2f, pose.Position.X);
         }
     }
@@ -206,14 +215,14 @@ public sealed class CameraTrackAssetTests
             Key(4, 8f, 2f, extra: "\"near_plane\": 3, \"far_plane\": 200"),
             "\"interpolation\": \"linear\", "));
 
-        Assert.True(asset.TrySample(1, out var pose));
+        Assert.True(TrySampleFrame(asset, 1, out var pose));
 
         Assert.Equal(2f, pose.Position.X, 5);
         Assert.Equal(1.25f, pose.FieldOfView, 5);
         Assert.True(pose.HasDepthRange);
         Assert.Equal(1.5f, pose.NearPlane, 5);
         Assert.Equal(125f, pose.FarPlane, 5);
-        asset.TrySample(4, out pose);
+        TrySampleFrame(asset, 4, out pose);
         Assert.Equal(8f, pose.Position.X);
     }
 
@@ -229,7 +238,7 @@ public sealed class CameraTrackAssetTests
             Key(0, rotation: Format(a)) + "," + Key(2, rotation: Format(flipped)),
             "\"interpolation\": \"linear\", "));
 
-        Assert.True(asset.TrySample(1, out var pose));
+        Assert.True(TrySampleFrame(asset, 1, out var pose));
 
         var expected = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathHelper.ToRadians(30f));
         var dot = Quaternion.Dot(pose.Rotation, expected);
@@ -249,7 +258,7 @@ public sealed class CameraTrackAssetTests
             Key(0, 0f, 0.5f, extra: "\"near_plane\": 1, \"far_plane\": 10") + "," + Key(4, 8f, 0.9f, extra: "\"near_plane\": 3, \"far_plane\": 50"),
             "\"interpolation\": \"linear\", "));
 
-        Assert.True(asset.TrySample(1.5, out var pose));
+        Assert.True(TrySampleFrame(asset, 1.5, out var pose));
 
         Assert.Equal(3f, pose.Position.X, 5);
         Assert.Equal(0.65f, pose.FieldOfView, 5);
@@ -267,8 +276,8 @@ public sealed class CameraTrackAssetTests
 
         for (var frame = 0; frame < 10; frame++)
         {
-            Assert.True(asset.TrySample(frame, out var whole));
-            Assert.True(asset.TrySample((double)frame, out var continuous));
+            Assert.True(TrySampleFrame(asset, frame, out var whole));
+            Assert.True(TrySampleFrame(asset, (double)frame, out var continuous));
             Assert.Equal(whole, continuous);
         }
     }
@@ -280,8 +289,8 @@ public sealed class CameraTrackAssetTests
 
         for (var frame = 0.0; frame < 12.0; frame += 0.25)
         {
-            Assert.True(asset.TrySample(frame, out var continuous));
-            Assert.True(asset.TrySample((int)Math.Floor(frame), out var whole));
+            Assert.True(TrySampleFrame(asset, frame, out var continuous));
+            Assert.True(TrySampleFrame(asset, (int)Math.Floor(frame), out var whole));
             Assert.Equal(whole, continuous);
         }
     }
@@ -291,9 +300,9 @@ public sealed class CameraTrackAssetTests
     {
         var asset = Parse(Track(Key(0, 0f) + "," + Key(4, 8f) + "," + Key(6, 0f), "\"interpolation\": \"linear\", "));
 
-        Assert.True(asset.TrySample(4.0 - 1e-6, out var before));
-        Assert.True(asset.TrySample(4.0, out var at));
-        Assert.True(asset.TrySample(4.0 + 1e-6, out var after));
+        Assert.True(TrySampleFrame(asset, 4.0 - 1e-6, out var before));
+        Assert.True(TrySampleFrame(asset, 4.0, out var at));
+        Assert.True(TrySampleFrame(asset, 4.0 + 1e-6, out var after));
 
         Assert.Equal(at.Position.X, before.Position.X, 3);
         Assert.Equal(at.Position.X, after.Position.X, 3);
@@ -304,12 +313,12 @@ public sealed class CameraTrackAssetTests
     {
         var asset = Parse(Track(Key(2, 1f) + "," + Key(6, 5f), "\"interpolation\": \"linear\", "));
 
-        Assert.False(asset.TrySample(1.999, out var none));
+        Assert.False(TrySampleFrame(asset, 1.999, out var none));
         Assert.Equal(default, none);
-        Assert.False(asset.TrySample(double.NaN, out _));
-        Assert.True(asset.TrySample(6.5, out var past));
+        Assert.False(TrySampleFrame(asset, double.NaN, out _));
+        Assert.True(TrySampleFrame(asset, 6.5, out var past));
         Assert.Equal(5f, past.Position.X);
-        Assert.True(asset.TrySample(double.PositiveInfinity, out var infinite));
+        Assert.True(TrySampleFrame(asset, double.PositiveInfinity, out var infinite));
         Assert.Equal(5f, infinite.Position.X);
     }
 
@@ -317,13 +326,13 @@ public sealed class CameraTrackAssetTests
     public void TrySampleAtAFraction_AllocatesNothing()
     {
         var asset = Parse(Track(Key(0, 0f) + "," + Key(10, 5f) + "," + Key(20, 9f), "\"interpolation\": \"linear\", "));
-        asset.TrySample(5.5, out _);
+        TrySampleFrame(asset, 5.5, out _);
         var sum = 0f;
 
         var before = AllocationWindow.Start();
         for (var frame = -2.0; frame < 30.0; frame += 0.3)
         {
-            asset.TrySample(frame, out var pose);
+            TrySampleFrame(asset, frame, out var pose);
             sum += pose.Position.X;
         }
 
@@ -339,7 +348,7 @@ public sealed class CameraTrackAssetTests
 
     private static float Fraction(CameraTrackAsset asset, double frame)
     {
-        Assert.True(asset.TrySample(frame, out var pose));
+        Assert.True(TrySampleFrame(asset, frame, out var pose));
         return pose.Position.X;
     }
 
@@ -429,17 +438,17 @@ public sealed class CameraTrackAssetTests
             Key(0) + "," + Key(3, 1f, rotation: Format(q1)) + "," + Key(7, 2f, rotation: Format(q2)) + "," + Key(10, 3f, rotation: Format(Quaternion.Identity)),
             Hermite));
 
-        Assert.True(asset.TrySample(0.0, out var previous));
+        Assert.True(TrySampleFrame(asset, 0.0, out var previous));
         for (var frame = 0.05; frame <= 10.0; frame += 0.05)
         {
-            Assert.True(asset.TrySample(frame, out var pose));
+            Assert.True(TrySampleFrame(asset, frame, out var pose));
             Assert.Equal(1f, pose.Rotation.Length(), 4);
             Assert.True(Quaternion.Dot(previous.Rotation, pose.Rotation) > 0.99f, $"Sign jump or jump at frame {frame}.");
             previous = pose;
         }
 
         // The key is the rotation it gives, on the hemisphere of the key before it.
-        Assert.True(asset.TrySample(7, out var key));
+        Assert.True(TrySampleFrame(asset, 7, out var key));
         Assert.True(MathF.Abs(Quaternion.Dot(key.Rotation, q2)) > 0.99999f);
         Assert.True(Quaternion.Dot(key.Rotation, q2) < 0f);
     }
@@ -456,7 +465,7 @@ public sealed class CameraTrackAssetTests
 
         for (var frame = 0.0; frame <= 4.0; frame += 0.1)
         {
-            Assert.True(asset.TrySample(frame, out var pose));
+            Assert.True(TrySampleFrame(asset, frame, out var pose));
             Assert.InRange(pose.FieldOfView, CameraTrackAsset.MinFieldOfView, CameraTrackAsset.MaxFieldOfView);
             Assert.InRange(pose.NearPlane, 1f, 1.5f);
             Assert.InRange(pose.FarPlane, 2f, 3f);
@@ -500,7 +509,7 @@ public sealed class CameraTrackAssetTests
         for (var step = 1; step < 8; step++)
         {
             var t = step / 8.0;
-            Assert.True(asset.TrySample(4 * t, out var pose));
+            Assert.True(TrySampleFrame(asset, 4 * t, out var pose));
             var expected = ReferenceSquad(Quaternion.Identity, q1, a0, b1, t);
             var swapped = ReferenceSquad(Quaternion.Identity, q1, b1, a0, t);
             Assert.True(Quaternion.Dot(expected, pose.Rotation) > 0.99999f, $"t = {t}: {pose.Rotation} drawn, {expected} expected.");
@@ -558,10 +567,10 @@ public sealed class CameraTrackAssetTests
                 + "," + Key(4, 1f, rotation: Format(q1), extra: $"\"rotation_in_tangent\": {Format(Turned(q1, 89f))}"),
                 Hermite));
 
-            Assert.True(asset.TrySample(0.0, out var previous));
+            Assert.True(TrySampleFrame(asset, 0.0, out var previous));
             for (var frame = 0.005; frame <= 4.0; frame += 0.005)
             {
-                Assert.True(asset.TrySample(frame, out var pose));
+                Assert.True(TrySampleFrame(asset, frame, out var pose));
                 Assert.Equal(1f, pose.Rotation.Length(), 4);
                 Assert.True(Quaternion.Dot(previous.Rotation, pose.Rotation) > 0.99f, $"Track {track}: jump at frame {frame}.");
                 previous = pose;
@@ -579,12 +588,12 @@ public sealed class CameraTrackAssetTests
             + "," + Key(4, extra: "\"near_plane\": 5, \"far_plane\": 10"),
             Hermite));
 
-        Assert.True(asset.TrySample(1.0, out var pose));
+        Assert.True(TrySampleFrame(asset, 1.0, out var pose));
         Assert.Equal(2f, pose.NearPlane, 4);
         Assert.Equal(4f, pose.FarPlane, 4);
         for (var frame = 0.0; frame <= 4.0; frame += 0.1)
         {
-            Assert.True(asset.TrySample(frame, out pose));
+            Assert.True(TrySampleFrame(asset, frame, out pose));
             Assert.True(pose.FarPlane > pose.NearPlane, $"frame {frame}");
         }
     }
@@ -608,10 +617,10 @@ public sealed class CameraTrackAssetTests
         for (var step = 1; step < 8; step++)
         {
             var t = step / 8.0;
-            Assert.True(asset.TrySample(2 * t, out var first));
+            Assert.True(TrySampleFrame(asset, 2 * t, out var first));
             Assert.Equal((float)Curve(0.5, slope0, 0.9, slope1, 2, t), first.FieldOfView, 4);
             Assert.Equal((float)Curve(1, 0.5, 2, 0, 2, t), first.NearPlane, 4);
-            Assert.True(asset.TrySample(2 + 4 * t, out var second));
+            Assert.True(TrySampleFrame(asset, 2 + 4 * t, out var second));
             Assert.Equal((float)Curve(0.9, slope1, 0.7, slope2, 4, t), second.FieldOfView, 4);
         }
     }
@@ -627,7 +636,7 @@ public sealed class CameraTrackAssetTests
         // Over 40 frames each tangent term overflows to infinity, of opposite signs: their sum is not a number.
         for (var frame = 0.0; frame <= 40.0; frame += 2.5)
         {
-            Assert.True(asset.TrySample(frame, out var pose));
+            Assert.True(TrySampleFrame(asset, frame, out var pose));
             Assert.True(float.IsFinite(pose.Position.X), $"frame {frame}");
             Assert.True(float.IsFinite(pose.FieldOfView), $"frame {frame}");
         }
@@ -638,7 +647,7 @@ public sealed class CameraTrackAssetTests
     {
         var asset = Parse(Track(Key(2, 5f), Hermite));
 
-        Assert.True(asset.TrySample(2.5, out var pose));
+        Assert.True(TrySampleFrame(asset, 2.5, out var pose));
         Assert.Equal(5f, pose.Position.X);
     }
 
@@ -646,15 +655,15 @@ public sealed class CameraTrackAssetTests
     public void Hermite_TrySample_AllocatesNothing()
     {
         var asset = Parse(Track(Key(0, 0f) + "," + Key(10, 5f, rotation: "[0, 0.6, 0, 0.8]") + "," + Key(20, 9f), Hermite));
-        asset.TrySample(5.5, out _);
-        asset.TrySample(5, out _);
+        TrySampleFrame(asset, 5.5, out _);
+        TrySampleFrame(asset, 5, out _);
         var sum = 0f;
 
         var before = AllocationWindow.Start();
         for (var frame = -2.0; frame < 30.0; frame += 0.3)
         {
-            asset.TrySample(frame, out var pose);
-            asset.TrySample((int)frame, out var whole);
+            TrySampleFrame(asset, frame, out var pose);
+            TrySampleFrame(asset, (int)frame, out var whole);
             sum += pose.Position.X + whole.Position.X;
         }
 
@@ -668,13 +677,13 @@ public sealed class CameraTrackAssetTests
     public void TrySample_AllocatesNothing()
     {
         var asset = Parse(Track(Key(0, 0f) + "," + Key(10, 5f) + "," + Key(20, 9f), "\"interpolation\": \"linear\", "));
-        asset.TrySample(5, out _);
+        TrySampleFrame(asset, 5, out _);
         var sum = 0f;
 
         var before = AllocationWindow.Start();
         for (var frame = -2; frame < 30; frame++)
         {
-            asset.TrySample(frame, out var pose);
+            TrySampleFrame(asset, frame, out var pose);
             sum += pose.Position.X;
         }
 

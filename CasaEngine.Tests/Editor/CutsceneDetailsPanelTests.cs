@@ -3,9 +3,11 @@ using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Inspector;
 using CasaEngine.EditorServices.Cutscenes;
+using CasaEngine.EditorServices.Effects;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.ScreenEffects;
 using CasaEngine.Tests.ContentBrowser;
@@ -131,8 +133,8 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
             ["id"] = Guid.NewGuid().ToString(),
             ["name"] = "Details",
             ["type"] = "CutsceneAsset",
-            ["version"] = 1,
-            ["schema_version"] = 1,
+            ["version"] = 2,
+            ["schema_version"] = 2,
             ["root_action"] = new JObject
             {
                 ["type"] = "Sequence",
@@ -221,8 +223,8 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
         rig.Property<float>("fade_in_seconds");
         rig.Property<bool>("crossfade");
 
-        // The three channels of the fade are one colour property; the duration and the blend mode follow, then the six
-        // keys of the explicit form (ADR-0340) and the five keys of a transition through a mask (ADR-0343).
+        // The three channels of the fade are one colour property; the duration and the blend mode follow, then the seven
+        // keys of the explicit form (ADR-0340, sort_order from ADR-0391) and the five keys of a transition through a mask (ADR-0343).
         rig.Add<FadeScreenCutsceneActionData>(CutsceneActionTypes.FadeScreen);
         rig.Property<Color>("r,g,b");
         Assert.False(rig.Has("r"));
@@ -230,13 +232,13 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
         Assert.False(rig.Has("b"));
         rig.Property<float>("duration_seconds");
         rig.Property<SpriteBlendMode>("blend_mode");
-        foreach (string key in new[] { "from", "to", "layer", "wipe_edge", "wipe_from", "wipe_to", "mask", "mask_from", "mask_to", "mask_softness" })
+        foreach (string key in new[] { "from", "to", "layer", "sort_order", "wipe_edge", "wipe_from", "wipe_to", "mask", "mask_from", "mask_to", "mask_softness" })
         {
             Assert.True(rig.Has(key), key);
         }
 
         rig.Property<bool>("mask_invert");
-        Assert.Equal(14, rig.PropertyCount());
+        Assert.Equal(15, rig.PropertyCount());
 
         // A nullable value shows its default and is not overridden until the action holds a value; a nullable number shows no value.
         rig.Add<ShowSpriteCutsceneActionData>(CutsceneActionTypes.ShowSprite);
@@ -273,6 +275,60 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
 
         // The layer, another optional enumeration, follows the same rule.
         Assert.Equal("(none)", rig.Property<CutsceneChoice>("layer").GetValue().Label);
+    }
+
+    [Fact]
+    public void TheTracksOfAnAnimateTransform_AreEditedKeyByKey_EachInOneHistoryEntry()
+    {
+        var rig = Open();
+        var animate = rig.Add<AnimateTransformCutsceneActionData>(CutsceneActionTypes.AnimateTransform);
+        Assert.Equal(["properties", "tracks", "messages"], InspectorAdoptionAssert.CategoryIds(rig.Inspector));
+        Assert.Equal(3, rig.PropertyCount());
+        Assert.False(InspectorAdoptionAssert.HasNode(rig.Inspector, "tracks/track_scale"));
+
+        // Two keys on the scale; the rows follow the document.
+        ClearHistory();
+        Assert.Null(rig.Document.EditTracks(animate, "Animate", tracks => EffectTrackEditing.TryAddTrack(tracks, VisualEffectProperty.Scale) ? null : "no"));
+        Assert.Null(rig.Document.EditTracks(animate, "Add key", tracks => EffectTrackEditing.TryAddKey(tracks, VisualEffectProperty.Scale, null, out _, out string error) ? null : error));
+        EffectTrack Scale() => animate.FindTrack(VisualEffectProperty.Scale)!;
+        Assert.True(InspectorAdoptionAssert.HasNode(rig.Inspector, "tracks/track_scale/key1"));
+        Assert.False(InspectorAdoptionAssert.HasNode(rig.Inspector, "tracks/track_scale/key1/curve"));
+
+        ClearHistory();
+        Assert.True(InspectorAdoptionAssert.Property<float>(rig.Inspector, "tracks/track_scale/key0/value").TrySetValue(0.5f));
+        Assert.Equal(0.5f, Scale().Keys[0].Value.X);
+        UndoTheOnlyEntry();
+        Assert.Equal(1f, Scale().Keys[0].Value.X);
+
+        ClearHistory();
+        Assert.True(InspectorAdoptionAssert.Property<double>(rig.Inspector, "tracks/track_scale/key1/time").TrySetValue(0.8));
+        Assert.Equal(0.8d, animate.DurationSeconds);
+        UndoTheOnlyEntry();
+        Assert.Equal(VisualEffectAssetEditing.DefaultKeySpacingSeconds, animate.DurationSeconds);
+
+        ClearHistory();
+        Assert.True(InspectorAdoptionAssert.Property<EffectKeyCurve>(rig.Inspector, "tracks/track_scale/key0/curve").TrySetValue(EffectKeyCurve.Accelerate));
+        Assert.Equal(EffectTrackInterpolation.Accelerate, Scale().Keys[0].Interpolation);
+        UndoTheOnlyEntry();
+        Assert.Null(Scale().Keys[0].Interpolation);
+    }
+
+    [Fact]
+    public void ARefusedKey_IsExplainedUnderItsRow_AndWritesNothing()
+    {
+        var rig = Open();
+        var animate = rig.Add<AnimateTransformCutsceneActionData>(CutsceneActionTypes.AnimateTransform);
+        Assert.Null(rig.Document.EditTracks(animate, "Animate", tracks => EffectTrackEditing.TryAddTrack(tracks, VisualEffectProperty.Scale) ? null : "no"));
+        ClearHistory();
+
+        var value = InspectorAdoptionAssert.Property<float>(rig.Inspector, "tracks/track_scale/key0/value");
+        Assert.False(value.TrySetValue(0f));
+        Assert.Equal("A scale must be above zero.", value.ErrorMessage);
+        Assert.False(CanUndo());
+        Assert.Equal(1f, animate.FindTrack(VisualEffectProperty.Scale)!.Keys[0].Value.X);
+
+        Assert.True(value.TrySetValue(2f));
+        Assert.Null(value.ErrorMessage);
     }
 
     [Fact]

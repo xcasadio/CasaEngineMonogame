@@ -1,5 +1,6 @@
 #nullable enable
 
+using CasaEngine.Core.Serialization;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -40,6 +41,7 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
 
     private SpriteData? _spriteData;
     private string? _loadedRelativePath;
+    private Guid _loadedCatalogId;
     private string? _historyContextId;
     private bool _isDirty;
     private bool _disposed;
@@ -134,6 +136,7 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
         _inspector?.CommitPendingEdit();
         _spriteData = spriteData;
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
+        _loadedCatalogId = OpenAssetFile.CatalogIdOf(_loadedRelativePath);
         CacheLoadedSpriteAsset();
         RefreshPreviewState();
         SetDirty(false);
@@ -159,6 +162,11 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
         }
 
         if (IsModified && !discardChanges)
+        {
+            return false;
+        }
+
+        if (!OpenAssetFile.TryFollow(_loadedCatalogId, ref _loadedRelativePath, out _))
         {
             return false;
         }
@@ -194,6 +202,11 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
         if (!force && !IsModified)
         {
             return true;
+        }
+
+        if (!OpenAssetFile.TryFollow(_loadedCatalogId, ref _loadedRelativePath, out errorMessage))
+        {
+            return false;
         }
 
         try
@@ -290,12 +303,14 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
 
         try
         {
-            var document = JObject.Parse(File.ReadAllText(fullPath));
-            if (document["sprite_sheet_asset_id"] == null
-                || document["location"] == null
-                || document["hotspot"] == null)
+            var document = JsonHelper.ParseObject(File.ReadAllText(fullPath));
+            foreach (string key in new[] { "sprite_sheet_asset_id", "location", "hotspot" })
             {
-                return false;
+                if (document[key] == null)
+                {
+                    Logs.WriteWarning($"Sprite '{fullPath}' cannot be opened: the key '{key}' is missing.");
+                    return false;
+                }
             }
 
             spriteData.Load(document);
@@ -316,8 +331,9 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
 
             return true;
         }
-        catch
+        catch (Exception exception)
         {
+            Logs.WriteWarning($"Sprite '{fullPath}' cannot be opened: {exception.Message}");
             return false;
         }
     }
@@ -668,7 +684,7 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
         }
 
         var restored = new SpriteData();
-        restored.Load(JObject.Parse(snapshot));
+        restored.Load(JsonHelper.ParseObject(snapshot));
         restored.FileName = _spriteData.FileName;
         restored.AssetId = _spriteData.AssetId;
         restored.Name = _spriteData.Name;

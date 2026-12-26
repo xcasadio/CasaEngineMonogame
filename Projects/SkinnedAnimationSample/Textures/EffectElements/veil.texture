@@ -1,0 +1,22 @@
+{
+  "id": "d19929df-1712-5705-8fa1-834914fab931",
+  "name": "effect-elements-veil",
+  "texture_asset_id": "ccf01eee-1cba-5424-8eeb-1b0ff0010aa0",
+  "sampler_state": {
+    "texture_filter": "Point",
+    "address_u": "Clamp",
+    "address_v": "Clamp",
+    "address_w": "Clamp",
+    "border_color": {
+      "r": 255,
+      "g": 255,
+      "b": 255,
+      "a": 255
+    },
+    "max_anisotropy": 4,
+    "max_mip_level": 0,
+    "mip_map_level_of_detail_bias": 0.0,
+    "comparison_function": "Never",
+    "filter_mode": "Default"
+  }
+}

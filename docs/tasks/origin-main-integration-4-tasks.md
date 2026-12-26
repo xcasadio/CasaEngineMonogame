@@ -126,7 +126,7 @@ Un composant s'inscrit dans un système en `OnEnable` et s'en retire en `OnDisab
 
 - Les deux solutions compilent sans erreur.
 - `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : tout passe ; comptage P11 expliqué.
-- `Tools/check-docs.sh` passe.
+- `Tools/check_docs.py` passe.
 - Samples lancés : le sample du champ au sol (ex-`WalkMeshSample`, converti par P22) dans les modes `TriangleMover` et `HeadingDeflect`, le sample de la piste caméra, `VideoAudioSample`, celui du son local ; observations notées.
 - Un vérificateur neuf, contre l'énoncé exact du plan et le diff, rend CONFIRMED.
 - Le projet de jeu en aval rejoue ses scènes de référence sur le résultat (suivi dans son plan, hors de ce dépôt) avant D3.
@@ -301,7 +301,7 @@ Un composant s'inscrit dans un système en `OnEnable` et s'en retire en `OnDisab
 ### ✅ T4.1 — Validation globale et vérificateur neuf
 
 - Objectif : validation globale complète ; samples lancés ; vérificateur neuf contre l'énoncé de l'objectif, les décisions D1 à D3 et le diff `c0af9dbe..HEAD` ; verdict noté ici.
-- Validation : build et tests complets verts ; comptage P11 expliqué ; `Tools/check-docs.sh` passe ; verdict CONFIRMED.
+- Validation : build et tests complets verts ; comptage P11 expliqué ; `Tools/check_docs.py` passe ; verdict CONFIRMED.
 - Commit : `docs(tasks): record the validation of the fourth integration`
 - Fait le 2026-12-04. Build : `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln`, 0 erreur. `dotnet test` complet (sans `--no-build`) à `9cf58bea` : `Réussi! - échec : 0, réussite : 10855`. Comptage P11 : 7956 (7946 à la fusion ; −1 en T2.1, −13 en T2.2, +6 en T2.3, +9 en T3.1, +1 avec `15af0c4e`, +4 en T3.2, +3 en T3.3, +1 avec `063a558b`). `bash Tools/check-docs.sh --strict` : 0 violation, après l'en-tête donné aux trois documents de cette branche (`2aea286a`).
 - Samples lancés 15 s chacun par le Launcher, sans exception : le sample du champ au sol en `HeadingDeflect` et, sur une copie hors dépôt, en `TriangleMover` ; `VideoCameraTrackSample` ; `VideoAudioSample` ; `CutsceneAudioLifetimeSample`. Rien n'a joué le clavier : marche, saut, échelle et son audible ne sont pas exercés.

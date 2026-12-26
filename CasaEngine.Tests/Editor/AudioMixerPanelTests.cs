@@ -176,6 +176,44 @@ public sealed class AudioMixerPanelTests : IDisposable
         return rig;
     }
 
+    [Theory]
+    [InlineData("Main_restored.audioMixer")]
+    [InlineData("Mixers/Main.audioMixer")]
+    public void A_Mixer_Moved_In_The_Catalog_Is_Saved_To_Its_New_Path_And_The_Old_File_Is_Left_Alone(string newFile)
+    {
+        var rig = Open();
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(_projectDirectory, newFile))!);
+        File.Move(rig.FullPath, Path.Combine(_projectDirectory, newFile));
+        AssetCatalog.RemoveInternal(rig.AssetId, out _);
+        AssetCatalog.AddInternal(new AssetInfo(rig.AssetId) { Name = "Main", FileName = newFile });
+        File.WriteAllText(rig.FullPath, "another file");
+        AssetCatalog.AddInternal(new AssetInfo(Guid.NewGuid()) { Name = "Other", FileName = RelativeFile });
+        Assert.True(rig.Document.TryAddBus("Narration", null, out string busError), busError);
+
+        Assert.True(rig.Panel.TrySaveLoadedAsset(out string error), error);
+
+        Assert.Equal("another file", File.ReadAllText(rig.FullPath));
+        Assert.Contains("Narration", File.ReadAllText(Path.Combine(_projectDirectory, newFile)));
+        Assert.Equal(newFile, rig.Panel.LoadedRelativePath);
+        Assert.True(rig.Panel.ReloadFromDisk());
+        Assert.Contains(rig.Document.Asset.Buses, bus => bus.Name == "Narration");
+    }
+
+    [Fact]
+    public void A_Deleted_Mixer_Is_Not_Written_Back_To_Its_Old_Path()
+    {
+        var rig = Open();
+        File.Delete(rig.FullPath);
+        AssetCatalog.RemoveInternal(rig.AssetId, out _);
+        Assert.True(rig.Document.TryAddBus("Narration", null, out string busError), busError);
+
+        Assert.False(rig.Panel.TrySaveLoadedAsset(out string error));
+
+        Assert.Contains("no longer in the project", error);
+        Assert.False(File.Exists(rig.FullPath));
+        Assert.True(rig.Panel.IsDirty);
+    }
+
     private static List<MGTextBlock> TextBlocks(MGElement content)
         => content.TraverseVisualTree().OfType<MGTextBlock>().ToList();
 

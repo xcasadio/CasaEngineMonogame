@@ -334,7 +334,8 @@ public sealed class CutsceneDrivenCameraDemo : Demo
             _traceText.AppendLine(_catchUpText);
         }
         else if (_followingHead && _cameraTrack.IsEnded && _model.TryGetDrawnJoint(_headJoint, out var head)
-                 && _followTrack.TrySample(_followTrack.LastFrame - 1d + _clock.Alpha, out var key))
+                 && _followTrack.TrySampleAt(
+                     _followTrack.GetKey(_followTrack.KeyCount - 1).TimeSeconds - ((1d - _clock.Alpha) / StepsPerSecond), out var key))
         {
             Vector3 headWorld = Vector3.Transform(head.Translation, _model.WorldMatrixWithScale);
             _traceText.AppendLine(CultureInfo.InvariantCulture,

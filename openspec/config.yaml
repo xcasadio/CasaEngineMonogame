@@ -26,7 +26,7 @@ rules:
     - "Poser à l'auteur, en une seule fois, toutes les questions dont la réponse change le travail, avant d'écrire la proposition."
     - "Séparer les faits vérifiés (avec fichier:ligne) des hypothèses ; une hypothèse non confirmée devient une question."
     - "Écrire explicitement le périmètre et le hors-périmètre ; une amélioration hors périmètre se documente, elle ne s'implémente pas."
-    - "Ne jamais nommer un dépôt de projet consommateur ni son jeu ; formuler le besoin par ce que le moteur doit faire (ADR-0412)."
+    - "Ne jamais nommer un dépôt de projet consommateur ni son jeu ; formuler le besoin par ce que le moteur doit faire (ADR-0448)."
     - "Porter une section « Documentation Impact » à huit rubriques (Engine, Editor, Architecture, Tutorials, ADR, Screenshots, Examples, Documentation validation), ou la ligne « Documentation impact: None » suivie d'une justification courte et factuelle (skill documentation-lifecycle)."
   specs:
     - "Ne décrire que des comportements vus dans le code ou décidés avec l'auteur ; citer le fichier source des comportements existants."
@@ -77,7 +77,7 @@ lifecycle:
         Vérifier que chaque décision d'architecture, de format d'asset, d'API publique ou de
         backend du changement a son ADR dans docs/decisions/, que la documentation touchée
         est à jour, et que la ligne de chaque système touché dans docs/documentation-coverage.md
-        l'est aussi. Lancer bash Tools/check-docs.sh --strict. Signaler tout manque à l'auteur
+        l'est aussi. Lancer python -I Tools/check_docs.py --strict. Signaler tout manque à l'auteur
         avant d'archiver.
 
   triggers:

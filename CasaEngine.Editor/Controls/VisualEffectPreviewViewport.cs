@@ -16,6 +16,7 @@ using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 
 namespace CasaEngine.Editor.Controls;
 
@@ -28,6 +29,10 @@ namespace CasaEngine.Editor.Controls;
 internal sealed class VisualEffectPreviewViewport : IDisposable
 {
     private const int OpeningBudgetSeconds = 2;
+
+    /// <summary>How far in front of the stand-in the end stand-in is, in metres, until the user says otherwise.</summary>
+    public const float DefaultEndDistance = 3f;
+
     private static readonly BoundingBox OriginBounds = new(new Vector3(-1f), Vector3.One);
     private readonly WorldEnvironmentSettings _environmentOverride = PreviewEnvironmentFactory.CreateNeutralPreview(EditorThemePalette.PreviewClearColor);
     private readonly HostedEditorGameAdapter _editorRuntime;
@@ -37,8 +42,13 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
     private VisualEffectPreviewPlayback? _playback;
     private double? _queuedSeekSeconds;
     private double _lastPublishedSeconds;
+    private VisualEffectPreviewFloor? _floor;
     private Entity? _standIn;
     private Guid _standInAssetId = Guid.Empty;
+    private Entity? _endStandIn;
+    private Guid _endStandInAssetId = Guid.Empty;
+    private float _endDistance = DefaultEndDistance;
+    private string? _endStandInFailure;
     private string? _clipName;
     private float _clipSpeed = 1f;
     private bool _clipLoop;
@@ -71,8 +81,28 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
     /// <summary>The stand-in entity the roles are bound to, or null.</summary>
     public Entity? StandIn => _standIn;
 
+    /// <summary>
+    /// True (default) shows a floor in the first render group the effect tints (ADR-0436 D8), for an effect that tints one. Takes
+    /// effect at the next start.
+    /// </summary>
+    public bool ShowGroupFloor { get; set; } = true;
+
+    /// <summary>The floor of the tinted render group, or null when the effect tints none or when it is hidden.</summary>
+    internal Entity? GroupFloor => _floor?.Entity;
+
     /// <summary>The entity asset the stand-in comes from, or <see cref="Guid.Empty"/>.</summary>
     public Guid StandInAssetId => _standInAssetId;
+
+    /// <summary>
+    /// The entity the roles that only an end anchor names are bound to (ADR-0411), or null when the effect has none: the entity asset of
+    /// <see cref="SetEndStandIn"/>, or an empty entity without one.
+    /// </summary>
+    public Entity? EndStandIn => _endStandIn;
+
+    /// <summary>True when <paramref name="target"/> is a role that only an end anchor of <paramref name="asset"/> names.</summary>
+    internal static bool IsEndRole(VisualEffectAsset asset, string? target)
+        => Framework.Cutscenes.CutsceneRoles.IsRoleReference(target)
+            && VisualEffectAssetEditing.CollectEndRoles(asset).Contains(Framework.Cutscenes.CutsceneRoles.GetRoleName(target!));
 
     public VisualEffectPreviewAssessment Assessment { get; private set; } = VisualEffectPreviewAssessment.Unchecked;
 
@@ -110,6 +140,17 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
     }
 
     /// <summary>
+    /// Where the paths of the effect arrive in the preview (ADR-0411): an entity asset, or <see cref="Guid.Empty"/> for an empty entity,
+    /// <paramref name="distance"/> metres in front of the stand-in and turned towards it. Takes effect at the next <see cref="Start"/>.
+    /// </summary>
+    public void SetEndStandIn(Guid entityAssetId, float distance)
+    {
+        _endStandInAssetId = entityAssetId;
+        _endDistance = distance;
+        InvalidateAssessment();
+    }
+
+    /// <summary>
     /// The clip played on the stand-in with the effect (ADR-0377): its name (null or empty for none), speed and loop, as a PlayClip
     /// action. Takes effect at the next <see cref="Start"/>; a clip the stand-in does not have degrades the preview, which plays on.
     /// </summary>
@@ -126,12 +167,6 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
 
     /// <summary>Adds the clips of the current stand-in to <paramref name="names"/>, found the way PlayClip finds them.</summary>
     public void CollectStandInClipNames(List<string> names) => PreviewClipLookup.CollectClipNames(_standIn, names);
-
-    /// <summary>
-    /// Adds the joints a <c>bone</c> of <paramref name="target"/> can name on the stand-in (ADR-0381): see <see cref="CollectJoints"/>.
-    /// </summary>
-    public void CollectStandInJoints(string? target, string? childPath, List<PreviewJoint> joints)
-        => CollectJoints(_standIn, target, childPath, joints);
 
     /// <summary>
     /// Adds the joints a <c>bone</c> of <paramref name="target"/> can name in the preview (ADR-0381): a <c>$role</c> is the
@@ -178,7 +213,7 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
         int budget = OpeningBudgetSeconds * (playback.StepsPerSecond > 0 ? playback.StepsPerSecond : ParticlePreviewOpening.StepsPerSecond);
         for (int step = 0; ; step++)
         {
-            if (TryGetEffectBounds(out _))
+            if (TryGetEffectBounds(out _) || HasDrawnVeil(playback))
             {
                 OpeningNote = string.Create(CultureInfo.InvariantCulture, $"First visible effect at {playback.ElapsedSeconds:0.000} s. Preview paused.");
                 return;
@@ -201,7 +236,8 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
     {
         ClearOpeningNote();
         _queuedSeekSeconds = null;
-        string? standInFailure = ResetStandIn(_standInAssetId);
+        UpdateFloor(asset);
+        string? standInFailure = ResetStandIn(_standInAssetId, asset);
         // The clip is checked on the stand-in before the assessment, which reports a missing clip without blocking (ADR-0377).
         string? clipProblem = standInFailure == null ? VisualEffectPreviewPlayback.CheckClip(_standIn, _clipName) : null;
         var playback = Playback;
@@ -210,7 +246,7 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
         playback.ClipLoop = _clipLoop;
         bool hasDrivenClip = playback.ClipName != null && playback.StepsPerSecond > 0;
         ParticlePreviewResources.BeginPreview(_editorRuntime);
-        Assessment = VisualEffectPreviewAssessment.Check(asset, Probe, _editorRuntime.AssetContentManager, standInFailure, clipProblem, hasDrivenClip);
+        Assessment = VisualEffectPreviewAssessment.Check(asset, Probe, _editorRuntime.AssetContentManager, standInFailure ?? _endStandInFailure, clipProblem, hasDrivenClip);
         return Assessment.PlayableAsset != null && StartPlayable(Assessment.PlayableAsset);
     }
 
@@ -250,17 +286,72 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
         _playback?.CancelReplay();
     }
 
-    private string? ResetStandIn(Guid standInAssetId)
+    private void UpdateFloor(VisualEffectAsset asset)
+    {
+        string group = string.Empty;
+        for (int index = 0; index < asset.Elements.Count && group.Length == 0; index++)
+        {
+            group = asset.Elements[index] is VisualEffectGroupTintElement tint ? tint.Group : string.Empty;
+        }
+
+        World world = GetOrCreatePreviewWorld();
+        GraphicsDevice? device = _editorRuntime.AssetContentManager?.GraphicsDevice;
+        if (!ShowGroupFloor || string.IsNullOrWhiteSpace(group) || device == null)
+        {
+            _floor?.Remove();
+            return;
+        }
+
+        _floor ??= new VisualEffectPreviewFloor(device);
+        _floor.Show(world, group);
+        _previewWorldDriver.RefreshNow();
+    }
+
+    private string? ResetStandIn(Guid standInAssetId, VisualEffectAsset asset)
     {
         var playback = Playback;
         playback.Stop();
         RemoveStandIn();
         string? standInFailure = TrySpawnStandIn(_previewWorldDriver, standInAssetId, out _standIn);
         playback.Target = _standIn;
+        _endStandIn = SpawnEndStandIn(_previewWorldDriver, asset, _standIn, out _endStandInFailure);
+        playback.EndTarget = _endStandIn;
         _initialEntities.Clear();
         _initialEntities.UnionWith(_previewWorldDriver.World.Entities);
         _initialAppearance.Clear();
         return standInFailure;
+    }
+
+    // Nothing for an effect whose paths arrive on no role of their own. An asset that cannot be loaded gives the empty entity and
+    // its reason: the effect plays on.
+    private Entity? SpawnEndStandIn(PreviewWorldDriver driver, VisualEffectAsset asset, Entity? standIn, out string? failure)
+    {
+        failure = null;
+        if (VisualEffectAssetEditing.CollectEndRoles(asset).Count == 0)
+        {
+            return null;
+        }
+
+        failure = TrySpawnStandIn(driver, _endStandInAssetId, out Entity? end);
+        if (end?.RootComponent == null)
+        {
+            end = new Entity { Name = "Preview end", RootComponent = new StaticModelComponent() };
+            driver.World!.AddEntity(end);
+        }
+
+        PlaceInFront(end.RootComponent!, standIn?.RootComponent, _endDistance);
+        driver.RefreshNow();
+        return end;
+    }
+
+    // In front of the stand-in, on its heading, and turned towards it; the origin and the forward of the world without one.
+    internal static void PlaceInFront(SceneComponent end, SceneComponent? standIn, float distance)
+    {
+        Vector3 forward = standIn == null ? Vector3.Forward : Vector3.Transform(Vector3.Forward, standIn.LocalOrientation);
+        forward.Y = 0f;
+        forward = forward.LengthSquared() > 1e-6f ? Vector3.Normalize(forward) : Vector3.Forward;
+        end.LocalPosition = (standIn?.LocalPosition ?? Vector3.Zero) + forward * distance;
+        end.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(forward.X, forward.Z));
     }
 
     private bool StartPlayable(VisualEffectAsset asset)
@@ -282,7 +373,7 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
 
     private bool RestartPlayable(VisualEffectAsset asset)
     {
-        string? failure = ResetStandIn(_standIn == null ? Guid.Empty : _standInAssetId);
+        string? failure = ResetStandIn(_standIn == null ? Guid.Empty : _standInAssetId, asset);
         if (failure != null)
         {
             MarkPlaybackFailure(failure);
@@ -290,6 +381,20 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
         }
 
         return StartPlayable(asset);
+    }
+
+    // A veil has no place in the world: it is seen without giving the camera anything to frame (ADR-0434).
+    private static bool HasDrawnVeil(VisualEffectPreviewPlayback playback)
+    {
+        foreach (var veil in playback.ScreenEffects.Veils)
+        {
+            if (veil.TryGetDrawColor(out _))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private bool TryGetEffectBounds(out BoundingBox bounds)
@@ -300,7 +405,8 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
         {
             foreach (var entity in _previewWorldDriver.World.Entities)
             {
-                if (!entity.IsVisibleInHierarchy || !entity.IsActiveInWorld || entity.ToBeRemoved || _initialEntities.Contains(entity))
+                if (!entity.IsVisibleInHierarchy || !entity.IsActiveInWorld || entity.ToBeRemoved || _initialEntities.Contains(entity)
+                    || VisualEffectPreviewPlayback.IsAnchoredToCamera(entity))
                 {
                     continue;
                 }
@@ -320,6 +426,12 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
                     Include(trailBounds);
                 }
             }
+        }
+
+        if (_floor?.Entity is { RootComponent: { } floor } floorEntity
+            && _previewWorldDriver.World!.RuntimeSystems.RenderGroups is { } groups && groups.GetTint(groups.GetGroup(floorEntity)).Amount > 0f)
+        {
+            Include(floor.GetBoundingBox());
         }
 
         if (!found)
@@ -391,7 +503,7 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
             return failure;
         }
 
-        using var playback = new VisualEffectPreviewPlayback(world) { Target = standIn, StepsPerSecond = Playback.StepsPerSecond };
+        using var playback = new VisualEffectPreviewPlayback(world) { Target = standIn, EndTarget = SpawnEndStandIn(driver, asset, standIn, out _), StepsPerSecond = Playback.StepsPerSecond };
         return playback.Start(asset) ? null : playback.Failure;
     }
 
@@ -505,8 +617,11 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
         _playback?.Dispose();
         _playback = null;
         _disposed = true;
+        _floor?.Dispose();
+        _floor = null;
         _previewWorldDriver.Dispose();
         _standIn = null;
+        _endStandIn = null;
     }
 
     private void RemoveStandIn()
@@ -514,13 +629,24 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
         if (_standIn != null)
         {
             _previewWorldDriver.World?.RemoveEntity(_standIn);
+        }
+
+        if (_endStandIn != null)
+        {
+            _previewWorldDriver.World?.RemoveEntity(_endStandIn);
+        }
+
+        if (_standIn != null || _endStandIn != null)
+        {
             _previewWorldDriver.RefreshNow();
         }
 
         _standIn = null;
+        _endStandIn = null;
         if (_playback != null)
         {
             _playback.Target = null;
+            _playback.EndTarget = null;
         }
     }
 }

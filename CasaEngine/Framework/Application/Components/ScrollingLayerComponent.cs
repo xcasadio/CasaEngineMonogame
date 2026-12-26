@@ -116,7 +116,20 @@ public class ScrollingLayerComponent : GameComponent
         for (var frameIndex = 0; frameIndex < frameIds.Length; frameIndex++)
         {
             var frameId = frameIds[frameIndex];
-            var texture = frameId == System.Guid.Empty ? null : loader(frameId);
+            Texture2D texture = null;
+            var reason = "the loader returned no texture";
+            if (frameId != System.Guid.Empty)
+            {
+                try
+                {
+                    texture = loader(frameId);
+                }
+                catch (System.Exception exception)
+                {
+                    reason = exception.Message;
+                }
+            }
+
 
             if (texture == null)
             {
@@ -124,14 +137,14 @@ public class ScrollingLayerComponent : GameComponent
                 {
                     Logs.WriteWarning(
                         $"ScrollingLayerComponent: layer index {layerIndex} (StableId {stableId}) frame 0 "
-                        + $"texture '{frameId}' failed to load; layer skipped (no world name available - "
+                        + $"texture '{frameId}' failed to load ({reason}); layer skipped (no world name available - "
                         + "the service is asset-agnostic).");
                     return System.Array.Empty<Texture2D>();
                 }
 
                 Logs.WriteWarning(
                     $"ScrollingLayerComponent: layer index {layerIndex} (StableId {stableId}) frame "
-                    + $"{frameIndex} texture '{frameId}' failed to load; layer falls back to frame 0 only.");
+                    + $"{frameIndex} texture '{frameId}' failed to load ({reason}); layer falls back to frame 0 only.");
                 return new[] { frames[0] };
             }
 
@@ -209,6 +222,11 @@ public class ScrollingLayerComponent : GameComponent
                     scissorRectangle,
                     tintBlend);
             }
+        }
+
+        if (!Service.HasCanvas)
+        {
+            return;
         }
 
         for (var i = 0; i < Service.LayerCount; i++)

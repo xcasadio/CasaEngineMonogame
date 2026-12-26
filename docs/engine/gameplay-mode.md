@@ -1,7 +1,7 @@
 # GameplayMode in CasaEngine
 
 > **Status:** Partial
-> **Verified against:** `81ab6c5be`
+> **Verified against:** `81ab6c5be`; creating a mode and choosing its class against `c981ecd8a` + this change
 > **Verification:** code, tests
 > **Summary:** `GameplayMode` holds the gameplay rules of a `World` (result, pause, restart, objectives, events) and `GameplayModeRunner` runs the active mode; the player startup settings (`.gameMode`) are a separate asset. The editor panel for the live mode state is design only.
 > **Code:** `CasaEngine/Framework/Gameplay/` (`GameplayMode`, `GameplayModeRunner`, `GameplayState`, `GameplayContext`, `ObjectiveGameplayMode`, `GameplayModeAsset`, `PlayerStartupSettings`), `World.SetGameplayMode`
@@ -106,8 +106,11 @@ The editor inspector (`EntityDetailsPanel`, [ADR-0077](../decisions/0077-the-wor
 - **Game Mode**: `World.PlayerStartupSettingsAssetId`, chosen among the `.gameMode` assets only. Changing it reloads the settings of the world (`World.LoadPlayerStartupSettings`) when the world has a `Game`.
 - **Default Pawn**: `DefaultPawnAssetId` of the mode of the world, chosen among the `.entity` assets only. The pawn belongs to the `.gameMode`, shared by all the worlds that use it: a text under the rows says so, and the row is greyed out when the world has no mode.
 - **Gameplay Mode**: `World.GameplayModeAssetId`, chosen among the `.gameplayMode` assets only. Read only when the game starts: nothing to reload.
+- **Mode Class**: `ModeClassName` of that `.gameplayMode`, chosen among the `GameplayMode` classes of the loaded project and plugin assemblies; a name that does not resolve is kept and flagged. The engine provides no concrete mode class.
 
-Each choice goes through the history and can be undone. Game Mode and Gameplay Mode are saved with the world. The `.gameMode` of an edited pawn is written only when the project is saved, by `PendingGameModeEdits` (`CasaEngine.Editor/Controls/`): keys `id`, `name`, `default_pawn_asset_id`, `player_controller_class`, `ai_controller_class`, `hud_class` (the older key `hud_classClass` is still read and no longer written, `EditorAssetJsonSerializer`). Leaving the current world without saving drops the changes (the original pawn is put back); a script reload keeps them; a write that fails is logged (warning) and its entry is kept.
+A `.gameplayMode` is created in the Content Browser (**Create Gameplay Mode** on a folder, [world-editing.md](../editor/world-editing.md#create-and-set-a-gameplay-mode)).
+
+Each choice goes through the history and can be undone. Game Mode and Gameplay Mode are saved with the world. The `.gameMode` of an edited pawn and the `.gameplayMode` of an edited class are written only when the project is saved, by `PendingGameModeEdits` (`CasaEngine.Editor/Controls/`): keys `id`, `name`, `default_pawn_asset_id`, `player_controller_class`, `ai_controller_class`, `hud_class` (the older key `hud_classClass` is still read and no longer written, `EditorAssetJsonSerializer`). Leaving the current world without saving drops the changes (the original pawn and class are put back); a script reload keeps them; a write that fails is logged (warning) and its entry is kept. A mode that left the project (deleted, or its creation undone in the Content Browser) is not written and does not fail the save; its change is kept in memory and written if the asset comes back before the world is left.
 
 ## Limitations
 

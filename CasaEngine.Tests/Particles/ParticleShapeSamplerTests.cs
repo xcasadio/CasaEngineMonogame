@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Particles;
 using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Runtime;
@@ -356,7 +357,7 @@ public class ParticleShapeSamplerTests
         var plain = new ParticleEffectAsset();
         plain.Emitters.Add(new ParticleEmitterDefinition());
         var plainNode = new JObject();
-        ParticleEffectAssetJsonSerializer.Save(plain, plainNode);
+        ParticleEffectAssetJsonWriter.Save(plain, plainNode);
         var plainShape = (JObject)plainNode["emitters"]![0]!["shape"]!;
         Assert.Null(plainShape["arc_degrees"]);
         Assert.Null(plainShape["rotation_degrees"]);
@@ -370,7 +371,7 @@ public class ParticleShapeSamplerTests
         emitter.Shape.DirectionFromAngle = true;
         asset.Emitters.Add(emitter);
         var node = new JObject();
-        ParticleEffectAssetJsonSerializer.Save(asset, node);
+        ParticleEffectAssetJsonWriter.Save(asset, node);
 
         var loaded = new ParticleEffectAsset();
         loaded.Load(node);
@@ -378,7 +379,7 @@ public class ParticleShapeSamplerTests
         Assert.Equal(new Vector3(90.0f, 15.0f, -5.0f), loaded.Emitters[0].Shape.RotationDegrees);
         Assert.True(loaded.Emitters[0].Shape.DirectionFromAngle);
         var again = new JObject();
-        ParticleEffectAssetJsonSerializer.Save(loaded, again);
+        ParticleEffectAssetJsonWriter.Save(loaded, again);
         Assert.True(JToken.DeepEquals(node, again));
     }
 

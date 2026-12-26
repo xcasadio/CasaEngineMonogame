@@ -412,16 +412,6 @@ public sealed class BepuPhysicsEngine
         ShapeSweepPenetrating(queryShape, from, to, resultsOutput, channelMask, hitTriggers, ignoredComponent);
     }
 
-    public bool NearBodyWorldRayCast(ref Vector3 position, ref Vector3 feelers, out Vector3 contactPoint, out Vector3 contactNormal)
-    {
-        throw new NotImplementedException();
-    }
-
-    public bool WorldRayCast(ref Vector3 start, ref Vector3 end, Vector3 dir)
-    {
-        throw new NotImplementedException();
-    }
-
     [ThreadStatic]
     private static ClosestSweepHitHandler _closestSweepHandlerStatic;
 
@@ -688,6 +678,10 @@ public sealed class BepuPhysicsEngine
     /// <summary>Contacts recorded during the last <see cref="Update"/> step, for the debug renderer.</summary>
     internal BepuContactBuffer ContactBuffer => _contactBuffer;
 
+    internal TypedIndex AcquireShape(Shape3d shape, Vector3 localScale) => _shapeCache.GetOrAdd(shape, localScale);
+
+    internal void ReleaseShape(TypedIndex shapeIndex) => _shapeCache.Release(shapeIndex);
+
     internal void ReleaseBodyShape(BepuBodyBackend backend)
     {
         if (backend.IsCompound)
@@ -760,6 +754,23 @@ public sealed class BepuPhysicsEngine
             Simulation.Timestep(FixedTimeStep);
             EnforceLinearLocks();
         }
+    }
+
+    /// <summary>
+    /// One step of <see cref="FixedTimeStep"/>, the accumulator untouched; without sub-steps (<see cref="MaxSubSteps"/> 0),
+    /// one step of <paramref name="deltaTime"/> as <see cref="Update"/> does.
+    /// </summary>
+    internal void Step(float deltaTime)
+    {
+        if (MaxSubSteps == 0)
+        {
+            Update(deltaTime);
+            return;
+        }
+
+        _contactBuffer.Clear();
+        Simulation.Timestep(FixedTimeStep);
+        EnforceLinearLocks();
     }
 
     internal void UpdateContacts()

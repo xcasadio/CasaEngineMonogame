@@ -57,7 +57,7 @@ public class ObjectBase : ISerializable
 
     public virtual void Load(JObject element)
     {
-        Id = element["id"].GetGuid();
+        Id = element.ReadRequired("id", GetType().Name, JsonHelper.GetGuid);
         Name = element["name"].GetString();
     }
 }

@@ -2,6 +2,7 @@ using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Assets.Data;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Rendering.Models;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace CasaEngine.Framework.Assets;
@@ -26,6 +27,10 @@ public class AssetContentManager
     private readonly Dictionary<Guid, AssetLease> _leases = new();
     private readonly List<Guid> _collectCandidates = new();
 
+    // ADR-0515: instances taken out of the cache by a model reload, each with the lease of its own holders.
+    private readonly List<RetiredAsset> _retired = new();
+    private readonly List<IDisposable> _releasedAtNextCollection = new();
+
     public GraphicsDevice GraphicsDevice { get; private set; }
 
     public string RootDirectory { get; set; }
@@ -48,6 +53,108 @@ public class AssetContentManager
     public void RegisterAssetLoader(Type type, IAssetLoader loader)
     {
         _assetLoaderByType.Add(type, loader);
+    }
+
+    /// <summary>The types that have a loader.</summary>
+    internal IReadOnlyCollection<Type> LoaderTypes => _assetLoaderByType.Keys;
+
+    /// <summary>
+    /// Removes <paramref name="loader"/> and the cached assets of its type (ADR-0406): the ones nobody holds are freed, the
+    /// others leave the cache without being disposed under their holders. Does nothing for a loader that is not registered.
+    /// </summary>
+    /// <returns>The ids of the assets still held.</returns>
+    internal IReadOnlyList<Guid> WithdrawAssetLoader(Type type, IAssetLoader loader)
+    {
+        if (!_assetLoaderByType.TryGetValue(type, out var registered) || !ReferenceEquals(registered, loader))
+        {
+            return Array.Empty<Guid>();
+        }
+
+        try
+        {
+            return RemoveFromCache((asset, lease) => lease.AssetType == type || asset.GetType() == type);
+        }
+        finally
+        {
+            _assetLoaderByType.Remove(type);
+        }
+    }
+
+    /// <summary>
+    /// Removes <paramref name="schema"/> and the cached documents that use it, by the rules of
+    /// <see cref="WithdrawAssetLoader"/>. Does nothing for a schema that is not registered.
+    /// </summary>
+    /// <returns>The ids of the documents still held.</returns>
+    internal IReadOnlyList<Guid> WithdrawTypedDataSchema(TypedDataSchema schema)
+    {
+        if (!TypedDataSchemas.Contains(schema))
+        {
+            return Array.Empty<Guid>();
+        }
+
+        try
+        {
+            return RemoveFromCache((asset, _) => asset is TypedDataAsset document && ReferenceEquals(document.Schema, schema));
+        }
+        finally
+        {
+            TypedDataSchemas.Remove(schema);
+        }
+    }
+
+    // Frees the withdrawn assets nobody holds, takes the others out of the cache and returns their ids. An asset that fails to be
+    // freed is reported and stops nothing: the code that made it is about to go. The other assets of the cache are not touched.
+    private List<Guid> RemoveFromCache(Func<object, AssetLease, bool> isWithdrawn)
+    {
+        bool freedThisPass;
+        do
+        {
+            freedThisPass = false;
+            foreach (var id in FindInCache((asset, lease) => lease.HandleCount == 0 && isWithdrawn(asset, lease)))
+            {
+                // Freeing an earlier asset may have acquired this one again.
+                if (!_leases.TryGetValue(id, out var lease) || lease.HandleCount > 0 || !_assets.Remove(id, out var asset))
+                {
+                    continue;
+                }
+
+                _leases.Remove(id);
+                freedThisPass = true;
+                try
+                {
+                    // It may give back its hold on another withdrawn asset: the next pass frees that one.
+                    DisposeFreedAsset(asset);
+                }
+                catch (Exception exception)
+                {
+                    Logs.WriteError($"Asset '{id}' of type '{asset.GetType().FullName}' could not be freed: {exception}");
+                }
+            }
+        }
+        while (freedThisPass);
+
+        var heldIds = FindInCache(isWithdrawn);
+        foreach (var id in heldIds)
+        {
+            _assets.Remove(id);
+            _leases.Remove(id);
+        }
+
+        return heldIds;
+    }
+
+    private List<Guid> FindInCache(Func<object, AssetLease, bool> isMatch)
+    {
+        var ids = new List<Guid>();
+        foreach (var pair in _assets)
+        {
+            if (isMatch(pair.Value, _leases[pair.Key]))
+            {
+                ids.Add(pair.Key);
+            }
+        }
+
+        return ids;
     }
 
     public bool IsFileSupported(string fileName)
@@ -89,11 +196,12 @@ public class AssetContentManager
         {
             asset = LoadNew<T>(id, out _);
             _assets[id] = asset;
-            _leases[id] = new AssetLease();
+            _leases[id] = new AssetLease { AssetType = typeof(T) };
         }
 
-        _leases[id].HandleCount++;
-        return new AssetHandle<T>(this, id, asset);
+        var lease = _leases[id];
+        lease.HandleCount++;
+        return new AssetHandle<T>(id, asset, this, lease);
     }
 
     /// <summary>
@@ -126,8 +234,9 @@ public class AssetContentManager
                 $"An asset is already present under '{id}'; use Replace to swap its instance.");
         }
 
-        _leases[id] = new AssetLease { HandleCount = 1 };
-        return new AssetHandle<T>(this, id, asset);
+        var lease = new AssetLease { AssetType = typeof(T), HandleCount = 1 };
+        _leases[id] = lease;
+        return new AssetHandle<T>(id, asset, this, lease);
     }
 
     /// <summary>
@@ -143,10 +252,14 @@ public class AssetContentManager
         ValidateTypedDataId(id, asset);
 
         _assets[id] = asset;
-        if (!_leases.ContainsKey(id))
+        ReplacementCount++;
+        if (!_leases.TryGetValue(id, out var lease))
         {
-            _leases[id] = new AssetLease();
+            lease = new AssetLease();
+            _leases[id] = lease;
         }
+
+        lease.AssetType = typeof(T);
     }
 
     /// <summary>
@@ -158,6 +271,12 @@ public class AssetContentManager
     /// <returns>The number of assets freed.</returns>
     public int CollectUnreferenced()
     {
+        foreach (IDisposable holds in _releasedAtNextCollection)
+        {
+            holds.Dispose();
+        }
+
+        _releasedAtNextCollection.Clear();
         var freed = 0;
         bool freedThisPass;
         do
@@ -197,8 +316,102 @@ public class AssetContentManager
         while (freedThisPass);
 
         _collectCandidates.Clear();
+        FreeRetired();
         return freed;
     }
+
+    /// <summary>The assets present in the cache, held or pending.</summary>
+    internal IReadOnlyDictionary<Guid, object> CachedAssets => _assets;
+
+    /// <summary>The number of replaced instances that someone still holds (ADR-0515).</summary>
+    internal int RetiredCount => _retired.Count;
+
+    /// <summary>
+    /// Takes the instance of <paramref name="id"/> out of the cache with its own count of holders (ADR-0515), so that the next
+    /// acquisition loads a fresh one; null when nothing is cached. Give the result to <see cref="Retire"/> or <see cref="Restore"/>.
+    /// Unlike <see cref="Replace{T}(Guid, T)"/>, the holders of the old instance are not counted with those of the new one.
+    /// </summary>
+    internal RetiredAsset Evict(Guid id)
+    {
+        if (!_assets.Remove(id, out var asset))
+        {
+            return null;
+        }
+
+        _leases.Remove(id, out var lease);
+        return new RetiredAsset(id, asset, lease);
+    }
+
+    /// <summary>Frees the evicted instance once nobody holds it, at the next <see cref="FreeRetired"/>.</summary>
+    internal void Retire(RetiredAsset retired) => _retired.Add(retired);
+
+    /// <summary>Puts an evicted instance back; what was loaded under its id meanwhile is retired.</summary>
+    internal void Restore(RetiredAsset retired)
+    {
+        if (Evict(retired.Id) is { } loaded)
+        {
+            Retire(loaded);
+        }
+
+        _assets[retired.Id] = retired.Asset;
+        _leases[retired.Id] = retired.Lease;
+    }
+
+    /// <summary>
+    /// Keeps <paramref name="holds"/> until the next <see cref="CollectUnreferenced"/> (ADR-0515): what was compiled with
+    /// them may still be drawn by a holder a model reload did not reach.
+    /// </summary>
+    internal void ReleaseAtNextCollection(IDisposable holds) => _releasedAtNextCollection.Add(holds);
+
+    /// <summary>Frees the retired instances nobody holds, and those that this releases.</summary>
+    internal void FreeRetired()
+    {
+        bool freedThisPass;
+        do
+        {
+            freedThisPass = false;
+            for (var index = _retired.Count - 1; index >= 0; index--)
+            {
+                var retired = _retired[index];
+                if (retired.Lease.HandleCount > 0)
+                {
+                    continue;
+                }
+
+                _retired.RemoveAt(index);
+                freedThisPass = true;
+                try
+                {
+                    DisposeFreedAsset(retired.Asset);
+                    // A replaced static model takes its GPU buffers with it: Dispose only gives back its textures.
+                    if (retired.Asset is StaticModel model)
+                    {
+                        foreach (var mesh in model.Meshes)
+                        {
+                            mesh.ReleaseGraphicsBuffers();
+                        }
+                    }
+                }
+                catch (Exception exception)
+                {
+                    Logs.WriteError($"Replaced asset '{retired.Id}' of type '{retired.Asset.GetType().FullName}' could not be freed: {exception}");
+                }
+            }
+        }
+        while (freedThisPass);
+    }
+
+    /// <summary>Grows at each <see cref="Replace{T}(Guid, T)"/>: a holder compares it to know when to look for new instances.</summary>
+    internal int ReplacementCount { get; private set; }
+
+    /// <summary>The instance present under <paramref name="id"/>, or null.</summary>
+    internal object GetCached(Guid id) => _assets.GetValueOrDefault(id);
+
+    /// <summary>True when an instance of <typeparamref name="T"/> is present under <paramref name="id"/>, held or pending.</summary>
+    internal bool IsCached<T>(Guid id) where T : class => _assets.TryGetValue(id, out var asset) && asset is T;
+
+    /// <summary>True when the catalog this manager resolves ids with has an entry for <paramref name="id"/>.</summary>
+    internal bool IsCatalogued(Guid id) => ResolveAssetInfo(id) != null;
 
     private static void ValidateTypedDataId(Guid id, object asset)
     {
@@ -222,9 +435,9 @@ public class AssetContentManager
         }
     }
 
-    internal void Release(Guid id)
+    internal static void Release(AssetLease lease)
     {
-        if (_leases.TryGetValue(id, out var lease) && lease.HandleCount > 0)
+        if (lease.HandleCount > 0)
         {
             lease.HandleCount--;
         }
@@ -303,6 +516,9 @@ public class AssetContentManager
         return newAsset;
     }
 
+    /// <summary>The catalog entry of <paramref name="id"/>, or null.</summary>
+    internal AssetInfo FindAssetInfo(Guid id) => ResolveAssetInfo(id);
+
     private AssetInfo ResolveAssetInfo(Guid id)
     {
         if (RuntimeContext?.ResolveAssetInfo != null)
@@ -369,9 +585,16 @@ public class AssetContentManager
             }
         }
     }
+}
 
-    private sealed class AssetLease
-    {
-        public int HandleCount;
-    }
+/// <summary>An instance a model reload took out of the cache, with the lease its holders count in (ADR-0515).</summary>
+internal sealed record RetiredAsset(Guid Id, object Asset, AssetLease Lease);
+
+/// <summary>Who holds one cached asset. The handles keep it, so that a hold on a withdrawn asset never counts for its successor.</summary>
+internal sealed class AssetLease
+{
+    public int HandleCount;
+
+    /// <summary>The type the asset was acquired or stored as, which selects its loader.</summary>
+    public Type AssetType;
 }

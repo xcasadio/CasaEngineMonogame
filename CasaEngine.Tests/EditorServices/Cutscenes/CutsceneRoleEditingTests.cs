@@ -241,7 +241,7 @@ public sealed class CutsceneRoleEditingTests
         history.Execute(CutsceneRoleEditing.TryCreateAdd(session, "c", out _)!);
 
         var saved = new JObject();
-        CutsceneAssetJsonSerializer.Save(session.Asset, saved);
+        CutsceneAssetJsonWriter.Save(session.Asset, saved);
 
         Assert.Equal(["b", "a", "c"], saved["roles"]!.Select(role => (string?)role));
     }

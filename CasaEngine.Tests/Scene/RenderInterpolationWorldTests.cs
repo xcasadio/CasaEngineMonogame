@@ -87,7 +87,7 @@ public sealed class RenderInterpolationWorldTests
         clock.Advance(0.25d);
         Assert.Equal(commitAfterUpdate ? 40f : 20f, DrawnX(camera, clock));
         Assert.Equal(40f, camera.LocalPosition.X);
-        Assert.Equal(3d, track.StandaloneTrackPosition);
+        Assert.Equal(3d, track.StandaloneTimeSeconds * 8d);
         AssertSameLogic(controlCamera, controlTrack, camera, track);
     }
 
@@ -247,9 +247,9 @@ public sealed class RenderInterpolationWorldTests
     private static void AssertSameLogic(PerspectiveCameraComponent controlCamera, CameraTrackComponent controlTrack,
         PerspectiveCameraComponent camera, CameraTrackComponent track)
     {
-        Assert.Equal((controlTrack.StandaloneTimeSeconds, controlTrack.StandaloneTrackPosition, controlTrack.IsPlaying,
+        Assert.Equal((controlTrack.StandaloneTimeSeconds, controlTrack.IsPlaying,
                 controlTrack.IsEnded, controlTrack.HasPose, controlTrack.PlayGeneration),
-            (track.StandaloneTimeSeconds, track.StandaloneTrackPosition, track.IsPlaying, track.IsEnded,
+            (track.StandaloneTimeSeconds, track.IsPlaying, track.IsEnded,
                 track.HasPose, track.PlayGeneration));
         Assert.Equal((controlCamera.LocalPosition, controlCamera.LocalOrientation, controlCamera.FieldOfView,
                 controlCamera.NearPlane, controlCamera.FarPlane),

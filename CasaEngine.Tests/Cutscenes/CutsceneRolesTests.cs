@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Cutscenes.Serialization;
 using Newtonsoft.Json.Linq;
@@ -14,7 +15,7 @@ public sealed class CutsceneRolesTests
         CutsceneAsset asset = CreateAsset("attacker", "target");
         var node = new JObject();
 
-        CutsceneAssetJsonSerializer.Save(asset, node);
+        CutsceneAssetJsonWriter.Save(asset, node);
 
         Assert.Equal(new[] { "attacker", "target" }, node["roles"]!.Values<string>());
         var loaded = new CutsceneAsset();
@@ -32,7 +33,7 @@ public sealed class CutsceneRolesTests
         asset.RootAction = new WaitCutsceneActionData { Seconds = 0.5f };
         var node = new JObject();
 
-        CutsceneAssetJsonSerializer.Save(asset, node);
+        CutsceneAssetJsonWriter.Save(asset, node);
 
         Assert.Equal(["id", "name", "type", "version", "schema_version", "root_action"], node.Properties().Select(property => property.Name));
     }
@@ -46,8 +47,8 @@ public sealed class CutsceneRolesTests
               "id": "{{id}}",
               "name": "Old",
               "type": "CutsceneAsset",
-              "version": 1,
-              "schema_version": 1,
+              "version": 2,
+              "schema_version": 2,
               "root_action": {
                 "type": "Sequence",
                 "actions": [
@@ -62,7 +63,7 @@ public sealed class CutsceneRolesTests
         asset.Load(original);
         var saved = new JObject();
 
-        CutsceneAssetJsonSerializer.Save(asset, saved);
+        CutsceneAssetJsonWriter.Save(asset, saved);
 
         Assert.Empty(asset.Roles);
         Assert.True(JToken.DeepEquals(original, saved), saved.ToString());
@@ -74,7 +75,7 @@ public sealed class CutsceneRolesTests
     {
         CutsceneAsset asset = CreateAsset("attacker");
         var node = new JObject();
-        CutsceneAssetJsonSerializer.Save(asset, node);
+        CutsceneAssetJsonWriter.Save(asset, node);
         node["roles"] = new JArray("attacker", 3);
 
         var loaded = new CutsceneAsset();

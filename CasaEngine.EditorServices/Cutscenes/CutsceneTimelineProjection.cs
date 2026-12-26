@@ -8,7 +8,10 @@ namespace CasaEngine.EditorServices.Cutscenes;
 /// </summary>
 public static class CutsceneTimelineProjection
 {
-    /// <summary>Frames are converted to seconds at this rate; such items are marked as estimated.</summary>
+    /// <summary>
+    /// The rate the timeline snaps dragged times and durations to and shows its ruler in; every duration is in seconds
+    /// (ADR-0392).
+    /// </summary>
     public const double FramesPerSecond = 60.0;
 
     /// <summary>The duration shown for an action whose duration only a play can measure.</summary>
@@ -180,28 +183,10 @@ public static class CutsceneTimelineProjection
                     return seconds;
                 }
 
-#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
-                case WaitFramesCutsceneActionData waitFrames:
-#pragma warning restore CS0618
-                {
-                    double seconds = FramesToSeconds(waitFrames.Frames);
-                    AddBar(action, CutsceneTimelineRowKind.Flow, null, start, seconds, true, false);
-                    return seconds;
-                }
-
                 case FadeScreenCutsceneActionData fadeScreen:
                 {
                     double seconds = Clamp(fadeScreen.DurationSeconds);
                     AddBar(action, CutsceneTimelineRowKind.Screen, null, start, seconds, false, false);
-                    return seconds;
-                }
-
-#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
-                case FadeScreenFramesCutsceneActionData fadeFrames:
-#pragma warning restore CS0618
-                {
-                    double seconds = FramesToSeconds(fadeFrames.Frames);
-                    AddBar(action, CutsceneTimelineRowKind.Screen, null, start, seconds, true, false);
                     return seconds;
                 }
 
@@ -240,6 +225,16 @@ public static class CutsceneTimelineProjection
                 case MoveByCutsceneActionData moveBy:
                     return PlaceDeclared(action, moveBy.EntityName, start, moveBy.Seconds);
 
+                case AnimateTransformCutsceneActionData animateTransform:
+                    // Its duration is the time of its last key: the bar shows it and the keys change it (ADR-0437).
+                    return PlaceDeclared(action, animateTransform.EntityName, start, (float)animateTransform.DurationSeconds);
+
+                case CameraShakeCutsceneActionData cameraShake:
+                    {
+                        double seconds = PlaceDeclared(action, cameraShake.EntityName, start, cameraShake.Seconds);
+                        return cameraShake.Wait ? seconds : 0;
+                    }
+
                 case RestoreTransformCutsceneActionData restoreTransform:
                     return PlaceDeclared(action, restoreTransform.EntityName, start, restoreTransform.Seconds);
 
@@ -261,6 +256,10 @@ public static class CutsceneTimelineProjection
 
                 case StopMusicCutsceneActionData stopMusic:
                     AddBar(action, CutsceneTimelineRowKind.Audio, null, start, Clamp(stopMusic.FadeOutSeconds), false, false);
+                    return 0;
+
+                case StopSoundCutsceneActionData stopSound:
+                    AddBar(action, CutsceneTimelineRowKind.Audio, null, start, Clamp(stopSound.FadeOutSeconds), false, false);
                     return 0;
 
                 case EventCutsceneActionData:
@@ -298,8 +297,16 @@ public static class CutsceneTimelineProjection
                 case FadeEntityCutsceneActionData fadeEntity:
                     return PlaceDeclared(action, fadeEntity.EntityName, start, fadeEntity.Seconds);
 
+                case TintGroupCutsceneActionData tintGroup:
+                    {
+                        double seconds = Clamp(tintGroup.Seconds);
+                        AddBar(action, CutsceneTimelineRowKind.RenderGroups, null, start, seconds, false, false);
+                        return seconds;
+                    }
+
                 case SetVisibleCutsceneActionData setVisible:
-                    AddMarker(action, CutsceneTimelineRowKind.Entity, setVisible.EntityName, start);
+                    bool hidesGroup = !string.IsNullOrEmpty(setVisible.Group);
+                    AddMarker(action, hidesGroup ? CutsceneTimelineRowKind.RenderGroups : CutsceneTimelineRowKind.Entity, hidesGroup ? null : setVisible.EntityName, start);
                     return 0;
 
                 case StartVideoSpriteCutsceneActionData startVideoSprite:
@@ -955,6 +962,7 @@ public static class CutsceneTimelineProjection
                 }
             }
 
+            AddRowIfUsed(rows, CutsceneTimelineRowKind.RenderGroups, "Render groups");
             AddRowIfUsed(rows, CutsceneTimelineRowKind.Screen, "Screen");
             AddRowIfUsed(rows, CutsceneTimelineRowKind.Audio, "Audio");
             AddRowIfUsed(rows, CutsceneTimelineRowKind.WorldAndInput, "World and input");
@@ -1085,8 +1093,6 @@ public static class CutsceneTimelineProjection
                 }
             }
         }
-
-        private static double FramesToSeconds(int? frames) => frames is { } count && count > 0 ? count / FramesPerSecond : 0;
 
         private static double Clamp(float value) => float.IsFinite(value) && value > 0 ? value : 0;
 

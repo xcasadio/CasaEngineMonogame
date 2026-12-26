@@ -2,6 +2,7 @@ using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Rendering.ScreenEffects;
+using CasaEngine.Framework.Scene.CameraShakes;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.EditorServices.Cutscenes;
@@ -60,7 +61,7 @@ public static class CutsceneActionPropertyEditor
     }
 
     /// <summary>
-    /// The <c>FormatErrors</c> dictionary of the thirteen action classes that carry one, keyed by JSON key; null for the others.
+    /// The <c>FormatErrors</c> dictionary of the action classes that carry one, keyed by JSON key; null for the others.
     /// </summary>
     public static Dictionary<string, string>? GetFormatErrors(CutsceneActionData action)
     {
@@ -68,12 +69,9 @@ public static class CutsceneActionPropertyEditor
         return action switch
         {
             PlaySoundCutsceneActionData playSound => playSound.FormatErrors,
+            StopSoundCutsceneActionData stopSound => stopSound.FormatErrors,
             PlayMusicCutsceneActionData playMusic => playMusic.FormatErrors,
             FadeScreenCutsceneActionData fadeScreen => fadeScreen.FormatErrors,
-#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
-            WaitFramesCutsceneActionData waitFrames => waitFrames.FormatErrors,
-            FadeScreenFramesCutsceneActionData fadeScreenFrames => fadeScreenFrames.FormatErrors,
-#pragma warning restore CS0618
             ShowSpriteCutsceneActionData showSprite => showSprite.FormatErrors,
             HideSpriteCutsceneActionData hideSprite => hideSprite.FormatErrors,
             PlayVideoSpriteCutsceneActionData playVideoSprite => playVideoSprite.FormatErrors,
@@ -97,6 +95,9 @@ public static class CutsceneActionPropertyEditor
             FadeEntityCutsceneActionData fadeEntity => fadeEntity.FormatErrors,
             CameraShotCutsceneActionData cameraShot => cameraShot.FormatErrors,
             PlayEffectCutsceneActionData playEffect => playEffect.FormatErrors,
+            TintGroupCutsceneActionData tintGroup => tintGroup.FormatErrors,
+            AnimateTransformCutsceneActionData animateTransform => animateTransform.FormatErrors,
+            CameraShakeCutsceneActionData cameraShake => cameraShake.FormatErrors,
             _ => null,
         };
     }
@@ -140,6 +141,12 @@ public static class CutsceneActionPropertyEditor
                 Text<PlaySoundCutsceneActionData>("bone", a => a.Bone, (a, v) => a.Bone = v).JointOf("entity"),
                 Flag<PlaySoundCutsceneActionData>("follow", a => a.Follow, (a, v) => a.Follow = v),
                 Choice<PlaySoundCutsceneActionData, CutsceneAudioLifetime>("lifetime", a => a.Lifetime, (a, v) => a.Lifetime = v),
+                Text<PlaySoundCutsceneActionData>("name", a => a.Name, (a, v) => a.Name = v),
+            ],
+            [CutsceneActionTypes.StopSound] =
+            [
+                Text<StopSoundCutsceneActionData>("name", a => a.Name, (a, v) => a.Name = v),
+                Number<StopSoundCutsceneActionData>("fade_out_seconds", a => a.FadeOutSeconds, (a, v) => a.FadeOutSeconds = v).Within(0),
             ],
             [CutsceneActionTypes.PlayMusic] =
             [
@@ -169,6 +176,7 @@ public static class CutsceneActionPropertyEditor
                 NullableColor<FadeScreenCutsceneActionData>("from", a => a.From, (a, v) => { a.From = v; a.HasColourChannels = false; }),
                 NullableColor<FadeScreenCutsceneActionData>("to", a => a.To, (a, v) => { a.To = v; a.HasColourChannels = false; }),
                 NullableChoice<FadeScreenCutsceneActionData, ScreenEffectLayer>("layer", a => a.Layer, (a, v) => { a.Layer = v; a.HasColourChannels = false; }),
+                NullableInteger<FadeScreenCutsceneActionData>("sort_order", a => a.SortOrder, (a, v) => { a.SortOrder = v; a.HasColourChannels = false; }),
                 NullableChoice<FadeScreenCutsceneActionData, ScreenWipeEdge>("wipe_edge", a => a.WipeEdge, (a, v) => { a.WipeEdge = v; a.HasColourChannels = false; }),
                 NullableNumber<FadeScreenCutsceneActionData>("wipe_from", a => a.WipeFrom, (a, v) => { a.WipeFrom = v; a.HasColourChannels = false; }).Within(0, 1),
                 NullableNumber<FadeScreenCutsceneActionData>("wipe_to", a => a.WipeTo, (a, v) => { a.WipeTo = v; a.HasColourChannels = false; }).Within(0, 1),
@@ -179,23 +187,6 @@ public static class CutsceneActionPropertyEditor
                 NullableNumber<FadeScreenCutsceneActionData>("mask_to", a => a.MaskTo, (a, v) => { a.MaskTo = v; a.HasColourChannels = false; }).Within(0, 1),
                 NullableNumber<FadeScreenCutsceneActionData>("mask_softness", a => a.MaskSoftness, (a, v) => { a.MaskSoftness = v; a.HasColourChannels = false; }).Within(0, 1),
                 NullableFlag<FadeScreenCutsceneActionData>("mask_invert", a => a.MaskInvert, (a, v) => { a.MaskInvert = v; a.HasColourChannels = false; }),
-            ],
-            [CutsceneActionTypes.WaitFrames] =
-            [
-#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
-                NullableInteger<WaitFramesCutsceneActionData>("frames", a => a.Frames, (a, v) => a.Frames = v).Within(0),
-            ],
-            [CutsceneActionTypes.FadeScreenFrames] =
-            [
-                NullableColor<FadeScreenFramesCutsceneActionData>("from", a => a.From, (a, v) => a.From = v),
-                NullableColor<FadeScreenFramesCutsceneActionData>("to", a => a.To, (a, v) => a.To = v),
-                NullableInteger<FadeScreenFramesCutsceneActionData>("frames", a => a.Frames, (a, v) => a.Frames = v).Within(0),
-                NullableChoice<FadeScreenFramesCutsceneActionData, ScreenEffectLayer>("layer", a => a.Layer, (a, v) => a.Layer = v),
-                NullableChoice<FadeScreenFramesCutsceneActionData, SpriteBlendMode>("blend_mode", a => a.BlendMode, (a, v) => a.BlendMode = v),
-                NullableChoice<FadeScreenFramesCutsceneActionData, ScreenWipeEdge>("wipe_edge", a => a.WipeEdge, (a, v) => a.WipeEdge = v),
-                NullableNumber<FadeScreenFramesCutsceneActionData>("wipe_from", a => a.WipeFrom, (a, v) => a.WipeFrom = v).Within(0, 1),
-                NullableNumber<FadeScreenFramesCutsceneActionData>("wipe_to", a => a.WipeTo, (a, v) => a.WipeTo = v).Within(0, 1),
-#pragma warning restore CS0618
             ],
             [CutsceneActionTypes.OpenScreen] =
             [
@@ -318,9 +309,24 @@ public static class CutsceneActionPropertyEditor
             [CutsceneActionTypes.SetVisible] =
             [
                 Text<SetVisibleCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
+                Text<SetVisibleCutsceneActionData>("group", a => a.Group, (a, v) => a.Group = v),
                 NullableFlag<SetVisibleCutsceneActionData>("visible", a => a.Visible, (a, v) => a.Visible = v),
             ],
             [CutsceneActionTypes.CameraShot] = BuildCameraShotProperties(),
+            [CutsceneActionTypes.CameraShake] =
+            [
+                Text<CameraShakeCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
+                Number<CameraShakeCutsceneActionData>("seconds", a => a.Seconds, (a, v) => a.Seconds = v).Within(0, isMinimumExclusive: true),
+                Vector<CameraShakeCutsceneActionData>("position_amplitude", a => a.PositionAmplitude, (a, v) => a.PositionAmplitude = v).OmittedAtDefault(),
+                Vector<CameraShakeCutsceneActionData>("rotation_amplitude_degrees", a => a.RotationAmplitudeDegrees, (a, v) => a.RotationAmplitudeDegrees = v).OmittedAtDefault(),
+                Number<CameraShakeCutsceneActionData>("frequency", a => a.Frequency, (a, v) => a.Frequency = v).Within(0, isMinimumExclusive: true),
+                Choice<CameraShakeCutsceneActionData, CameraShakeWaveform>("waveform", a => a.Waveform, (a, v) => a.Waveform = v).OmittedAtDefault(),
+                Integer<CameraShakeCutsceneActionData>("seed", a => a.Seed, (a, v) => a.Seed = v).OmittedAtDefault(),
+                Number<CameraShakeCutsceneActionData>("fade_in_seconds", a => a.FadeInSeconds, (a, v) => a.FadeInSeconds = v).Within(0).OmittedAtDefault(),
+                NullableNumber<CameraShakeCutsceneActionData>("half_life_seconds", a => a.HalfLifeSeconds, (a, v) => a.HalfLifeSeconds = v).Within(0, isMinimumExclusive: true),
+                Number<CameraShakeCutsceneActionData>("fade_out_seconds", a => a.FadeOutSeconds, (a, v) => a.FadeOutSeconds = v).Within(0).OmittedAtDefault(),
+                Flag<CameraShakeCutsceneActionData>("wait", a => a.Wait, (a, v) => a.Wait = v).OmittedAtDefault(),
+            ],
             [CutsceneActionTypes.PlayEffect] =
             [
                 Identifier<PlayEffectCutsceneActionData>("effect", a => a.EffectAssetId, (a, v) => a.EffectAssetId = v).Means(CutsceneActionPropertySemantic.VisualEffect),
@@ -337,6 +343,21 @@ public static class CutsceneActionPropertyEditor
                 Number<FadeEntityCutsceneActionData>("seconds", a => a.Seconds, (a, v) => a.Seconds = v).Within(0),
                 NullableChoice<FadeEntityCutsceneActionData, RiggedMaterialBlendMode>("blend", a => a.Blend, (a, v) => a.Blend = v),
                 NullableChoice<FadeEntityCutsceneActionData, SkinnedBlendLayering>("layering", a => a.Layering, (a, v) => a.Layering = v),
+            ],
+            [CutsceneActionTypes.TintGroup] =
+            [
+                Text<TintGroupCutsceneActionData>("group", a => a.Group, (a, v) => a.Group = v),
+                NullableVector<TintGroupCutsceneActionData>("color", a => a.Color, (a, v) => a.Color = v),
+                NullableNumber<TintGroupCutsceneActionData>("amount", a => a.Amount, (a, v) => a.Amount = v).Within(0, 1),
+                Number<TintGroupCutsceneActionData>("seconds", a => a.Seconds, (a, v) => a.Seconds = v).Within(0),
+                Choice<TintGroupCutsceneActionData, CutsceneRampInterpolation>("interpolation", a => a.Interpolation, (a, v) => a.Interpolation = v).OmittedAtDefault(),
+            ],
+            // The tracks are not a row of text: they have their own key editor, as the children of a group have the tree.
+            [CutsceneActionTypes.AnimateTransform] =
+            [
+                Text<AnimateTransformCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
+                Choice<AnimateTransformCutsceneActionData, TransformOffsetAxes>("axes", a => a.Axes, (a, v) => a.Axes = v).OmittedAtDefault(),
+                Choice<AnimateTransformCutsceneActionData, AnimateTransformEnd>("at_end", a => a.AtEnd, (a, v) => a.AtEnd = v).OmittedAtDefault(),
             ],
             [CutsceneActionTypes.ExitOnInput] =
             [
@@ -477,6 +498,10 @@ public static class CutsceneActionPropertyEditor
         where TAction : CutsceneActionData
         => new(key, CutsceneActionPropertyKind.Number, true, typeof(float), a => get((TAction)a), (a, v) => set((TAction)a, (float?)v));
 
+    private static CutsceneActionProperty Integer<TAction>(string key, Func<TAction, int> get, Action<TAction, int> set)
+        where TAction : CutsceneActionData
+        => new(key, CutsceneActionPropertyKind.Integer, false, typeof(int), a => get((TAction)a), (a, v) => set((TAction)a, (int)v!));
+
     private static CutsceneActionProperty NullableInteger<TAction>(string key, Func<TAction, int?> get, Action<TAction, int?> set)
         where TAction : CutsceneActionData
         => new(key, CutsceneActionPropertyKind.Integer, true, typeof(int), a => get((TAction)a), (a, v) => set((TAction)a, (int?)v));
@@ -504,6 +529,10 @@ public static class CutsceneActionPropertyEditor
     private static CutsceneActionProperty Vector<TAction>(string key, Func<TAction, Vector3> get, Action<TAction, Vector3> set)
         where TAction : CutsceneActionData
         => new(key, CutsceneActionPropertyKind.Vector3, false, typeof(Vector3), a => get((TAction)a), (a, v) => set((TAction)a, (Vector3)v!));
+
+    private static CutsceneActionProperty NullableVector<TAction>(string key, Func<TAction, Vector3?> get, Action<TAction, Vector3?> set)
+        where TAction : CutsceneActionData
+        => new(key, CutsceneActionPropertyKind.Vector3, true, typeof(Vector3), a => get((TAction)a), (a, v) => set((TAction)a, (Vector3?)v));
 
     private static CutsceneActionProperty Choice<TAction, TEnum>(string key, Func<TAction, TEnum> get, Action<TAction, TEnum> set)
         where TAction : CutsceneActionData

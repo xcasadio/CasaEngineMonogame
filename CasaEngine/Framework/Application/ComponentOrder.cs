@@ -53,7 +53,11 @@ public enum ComponentUpdateOrder
 
     // Same reasoning as FrozenFrames - ScreenFeedbackComponent only points the pass at the active view; the pass runs in the render pipeline.
     // Appended last to keep existing enum values stable.
-    ScreenFeedback
+    ScreenFeedback,
+
+    // Same reasoning as FrozenFrames - ScreenTransitionComponent only follows the service the DLL pushes to from GameManager.UpdateWorld.
+    // Appended last to keep existing enum values stable.
+    ScreenTransitions
 }
 
 public enum ComponentDrawOrder

@@ -1,9 +1,9 @@
 # AI navigation and steering
 
 > **Status:** Partial
-> **Verified against:** `eddd3b224`
+> **Verified against:** `b26a2a1c8`; the fields of the navigation and steering components against `47f7e5677` + this change
 > **Verification:** code, build, tests, demo, manual check missing
-> **Summary:** How to send a character along a path found on a navigation grid: the grid, the grid pathfinder, the navigation agent and its driver, the cutscene `NavigateTo` action. The steering code is driven by the world's motion system and steering index, but no engine, demo or sample code creates a steering agent or registers a behaviour on one; the older graph and search code has no caller at all. The page says so and does not teach them.
+> **Summary:** How to send a character along a path found on a navigation grid: the grid, the grid pathfinder, the navigation agent and its driver, the cutscene `NavigateTo` action. The steering code is driven by the world's motion system and steering index, but no engine, demo or sample code creates a steering agent or registers a behaviour on one. The page says so and does not teach it.
 > **Code:** `CasaEngine/Framework/AI/Navigation/` (`NavigationGrid2D`, `NavigationGridCell`, `NavigationLayerMask`, `NavigationQuery`, `NavigationAgentSettings`, `NavigationPath`, `GridPathfinder2D`, `NavigationAgentComponent`, `CharacterControllerNavigationDriverComponent`, `NavigationDebugDraw2D`, `NavigationDebugDraw3D`, `NavigationDebugDrawBudget`), `CasaEngine/Framework/Scene/CharacterMotion/CharacterMotionSystem.cs`, `CasaEngine/Framework/Cutscenes/CutsceneActionCoroutineFactory.cs` (`TryStartNavigateTo`), `CasaEngine.Demos/Demos/CutsceneNavigateToDemo.cs`
 
 ![The NavigateTo demo: the red cube between the blue start marker and the yellow destination marker](../images/engine/ai-navigation-cutscene-navigate-to.png)
@@ -12,7 +12,7 @@
 
 A game that wants a character to walk to a place, around blocked cells, gives the character a navigation agent and a destination. The agent asks a grid for a path, a driver turns that path into moves for the character controller, and the controller does the actual walking. Navigation does not move the character itself: it finds where to go, and the [character controller](character-motion.md) resolves the ground and the walls.
 
-What is in use today is the 2D grid route. The rest of the folder (steering behaviours, an older graph and search stack) has no caller; see [Code that has no caller](#code-that-has-no-caller). How the parts fit together is in [the architecture page](../architecture/ai-navigation.md). The proposals for a 3D navigation mesh, off-mesh links and later versions are in [navigation-engine-features-design-notes.md](navigation-engine-features-design-notes.md) and are not built. The decision behind the grid is [ADR-0023](../decisions/0023-navigation-v1-on-tilemap-grids.md).
+What is in use today is the 2D grid route. The rest of the folder (the steering behaviours) has no caller; see [Code that has no caller](#code-that-has-no-caller). How the parts fit together is in [the architecture page](../architecture/ai-navigation.md). The proposals for a 3D navigation mesh, off-mesh links and later versions are in [navigation-engine-features-design-notes.md](navigation-engine-features-design-notes.md) and are not built. The decision behind the grid is [ADR-0023](../decisions/0023-navigation-v1-on-tilemap-grids.md).
 
 ## Concepts
 
@@ -154,7 +154,7 @@ To follow a list of points or an entity without a grid, call `SetPath`, `MoveTo`
 
 ## Editor integration
 
-There is no navigation tool, panel or asset type in the editor: no file of `CasaEngine.Editor` or `CasaEngine.EditorServices` names a navigation or steering type (`rg` on the names of the system). The generic add-component list offers every `EntityComponent` that has a parameterless constructor and is not marked `[Browsable(false)]` (`EntityDetailsPanel.BuildAddableComponentTypes`), and none of the navigation or steering components is marked; so they appear in it. What they keep when the world is saved is in [Limitations](#limitations). This was read in the code; the editor was not opened for this page.
+There is no navigation tool, panel or asset type in the editor. The inspector has its own section builders for the Steering Agent and the Navigation Agent, which show their settings and path query; the other navigation and steering components use the generic section ([editor inspector](../editor/editor-inspector.md)). The generic add-component list offers every `EntityComponent` that has a parameterless constructor and is not marked `[Browsable(false)]` (`EntityDetailsPanel.BuildAddableComponentTypes`), and none of the navigation or steering components is marked; so they appear in it. What they keep when the world is saved is in [Limitations](#limitations). This was read in the code; the editor was not opened for this page.
 
 ## Constraints
 
@@ -169,7 +169,7 @@ There is no navigation tool, panel or asset type in the editor: no file of `Casa
 
 The defects below come from [the review](../audits/retrodoc-review-ai-navigation.md); none is corrected by this page.
 
-- **The components do not save their settings (D15).** `NavigationAgentComponent`, `CharacterControllerNavigationDriverComponent` and the steering components write only `id`, `name` and `type`, and read back `id` and `name`. `NavigationMap`, `Query`, `StoppingDistance` and the driver's options are not stored in any file. A navigation agent is therefore configured by code, and a `NavigateTo` action needs an agent that code has configured. Whether the editor's inspector lets you edit these properties was not checked.
+- **Settings are saved, the map and behaviours are not.** `NavigationAgentComponent`, `CharacterControllerNavigationDriverComponent` and the steering components write their settings ([ADR-0491](../decisions/0491-navigation-and-steering-components-save-their-settings.md)), but not `NavigationMap`, the steering behaviours or the destination of an agent. A navigation agent still gets its map from code, so a `NavigateTo` action needs an agent that code has configured.
 - **The path starts at the centre of the first cell and ends at the centre of the last (D20, open question).** The agent first walks to the centre of its own cell, possibly backwards, then stops at the centre of the arrival cell, not on the requested destination: `ReachedDestination` becomes true within half a cell of it. The test `GridPathfinder2D_PrefersLowerTotalCostOverShortestCellCount` expects the centre of the start cell as the first point. Whether the agent should replace the first and last points is not decided.
 - **A stopped driver leaves the agent "on its way" (D19).** If the character controller or its root disappears while the driver walks, or a followed entity loses its root, the driver stops without reaching the destination, and the agent keeps `HasPath` true and `ReachedDestination` false. A `NavigateTo` with `TimeoutSeconds` 0 (the default, which disables the delay) then waits for ever. The same happens when other code calls `MoveTo` on the driver while the agent has a path: the agent takes the driver's arrival for its own.
 - **Two overlapping walks leave the controller in `AI` mode (D17).** A second `MoveTo`, `SetPath` or `FollowTarget` while the driver is moving stores `AI`, set by the first, as the mode to restore.
@@ -178,24 +178,24 @@ The defects below come from [the review](../audits/retrodoc-review-ai-navigation
 - **A `NavigateTo` failure is not logged (D6 of [the cutscene review](../audits/retrodoc-review-cutscenes.md)).** See [cutscenes.md](cutscenes.md).
 - **Steering and navigation use different axes (D18, open question).** Steering works in X/Y, navigation in X/Z; the two cannot be mixed on one entity without conversion, and how the controller reads a steering intent in a world with Y up was not checked. See [the architecture page](../architecture/ai-navigation.md).
 - **A grid built from a tile map is always at the world origin (D30, open question).** `NavigationGrid2D.TryCreateFromTileMap` (both overloads) takes no origin and does not read the position of the map; the grid is created with `Origin` at `Vector3.Zero`, which has no setter, and map row `y` becomes world Z. A map placed elsewhere than (0, 0, 0) gives paths that are shifted. `cellSize` is free and is not compared with the tile size. Only tests call the method (`NavigationGrid2DTests`). Whether the grid should follow the map was not decided. See [the review](../audits/retrodoc-review-ai-navigation.md).
-- **Not checked.** A grid built from a tile map in a running game; the inspector's handling of these components; any run of the steering code.
+- **Not checked.** A grid built from a tile map in a running game; the inspector of these components on screen; any run of the steering code.
 
 ### Code that has no caller
 
 These parts of `CasaEngine/Framework/AI/` exist and compile, but nothing in the engine, the demos or the samples creates a steering agent or registers a behaviour. For the 14 behaviours, `rg -w` on each name, tests and demos included, finds only the file that defines it. The steering components below are different: the motion system and the world's steering index drive them once they are on an entity.
 
 - **The 14 steering behaviours** (`SeekSteeringBehaviorRuntime`, `FleeSteeringBehaviorRuntime`, `ArriveSteeringBehaviorRuntime`, `PursuitSteeringBehaviorRuntime`, `EvadeSteeringBehaviorRuntime`, `InterposeSteeringBehaviorRuntime`, `OffsetPursuitSteeringBehaviorRuntime`, `WanderSteeringBehaviorRuntime`, `AlignmentSteeringBehaviorRuntime`, `CohesionSteeringBehaviorRuntime`, `SeparationSteeringBehaviorRuntime`, `FollowPathSteeringBehaviorRuntime`, `ObstacleAvoidanceSteeringBehaviorRuntime`, `WallAvoidanceSteeringBehaviorRuntime`). `SteeringAgentComponent` runs behaviours that you register on it and produces a `CurrentCommand`; the engine registers none, no demo or sample does, and two tests register a test class, `ConstantSteeringBehavior`. Their output is untested. They are not documented here as a feature.
-- **Steering components** `SteeringObstacleComponent`, `SteeringWallComponent`, `SteeringPhysicsBridgeComponent` and `CharacterControllerSteeringBridgeComponent`: no engine, demo or sample code creates them; only tests do. Placed on an entity (the editor's add-component list offers them), they are driven: `CharacterMotionSystem` updates the agent and the two bridges (`UpdateSteeringAgents`, `UpdateSteeringPhysicsBridges`, `UpdateSteeringBridges`), and every world's `UniformGridSteeringSpatialIndex` reads each `SteeringAgentComponent` at each update and takes the obstacle and wall components as providers. They save nothing (D15).
-- **The older steering stack** (`Steeringbehaviors`, `SumAlgorithms`, `MovingObject` and the eight classes of `AI/Navigation/SteeringsBehaviors/`). It cannot be used: a call to it fails or gives a wrong result (D1 and D2 for the aggregator and `Pursuit`), and the ray casts of `MovingObject` (`CanMoveBetween`, `NearBodyWorldRayCast`), used by `WallAvoidance` and the path code, reach methods that throw `NotImplementedException` (D25).
-- **The older graph and search stack** (`Graph<T, TK>`, `GraphBuilder`, `Heuristics`, `AStarSearch`, `DijkstraSearch`, `DepthFirstSearch`, `WidthFirstSearch`, `PathPlanner`, `PathManager`, `PathSmoothAlgorithms`). It cannot be used for the same reason: it returns a wrong path or ignores its budget (D3 to D9).
+- **Steering components** `SteeringObstacleComponent`, `SteeringWallComponent`, `SteeringPhysicsBridgeComponent` and `CharacterControllerSteeringBridgeComponent`: no engine, demo or sample code creates them; only tests do. Placed on an entity (the editor's add-component list offers them), they are driven: `CharacterMotionSystem` updates the agent and the two bridges (`UpdateSteeringAgents`, `UpdateSteeringPhysicsBridges`, `UpdateSteeringBridges`), and every world's `UniformGridSteeringSpatialIndex` reads each `SteeringAgentComponent` at each update and takes the obstacle and wall components as providers. They save their settings. A wall stands where its entity is drawn, with its points at the length authored on them ([ADR-0432](../decisions/0432-world-pose-follows-the-matrices.md)).
 - **`SteeringPerformanceDiagnostics`** is never switched on (D24).
 
 The grid pathfinder does not depend on any of these.
 
+The older steering stack (`Steeringbehaviors`, `MovingObject` and their behaviours) and the older graph and search stack, with its path planner, are deleted ([ADR-0465](../decisions/0465-remove-the-ai-code-nobody-calls.md)).
+
 ## Performance
 
 - **Cost of a search.** Each `TryFindPath` allocates three arrays of the size of the grid, a priority queue and a list (D28). It runs on a request, not on every frame: `RequestPath` is called once per `MoveTo`. A big grid costs time and memory at each request, even for a short trip.
-- **Steering.** Every world rebuilds two neighbour structures at each update, even without a steering agent, and one of them allocates a list per occupied cell (D12, D13). See [the architecture page](../architecture/ai-navigation.md).
+- **Steering.** Every world rebuilds two neighbour structures at each update, even without a steering agent (D13). See [the architecture page](../architecture/ai-navigation.md).
 - **Debug draw.** `NavigationDebugDraw2D.DrawGrid` stops at the primitive budget (2048 by default); call `ResetFrameBudget()` each frame.
 
 ## Common errors
@@ -210,6 +210,8 @@ The grid pathfinder does not depend on any of these.
 | Start or goal outside the grid, on a blocked cell, or no route | `TryFindPath` returns `false` with a `null` path; the agent sets `HasPath` to false. |
 | `NavigateTo` on an entity that lacks the agent, the map, the driver or the controller | The play fails with a message naming the missing part. See [cutscenes.md](cutscenes.md). |
 | No grid on the agent | `RequestPath()` returns `false`, no message. |
+
+In a running game, the `draw.navigation` debug tool draws the path of each agent ([debug-tools.md](debug-tools.md#debug-drawings-of-the-engine)).
 
 ## Links
 

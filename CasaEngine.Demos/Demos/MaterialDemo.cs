@@ -432,6 +432,7 @@ public partial class MaterialDemo : Demo
         }
 
         _game = null;
+        _skyPipeline?.Dispose();
         _skyPipeline = null;
     }
 

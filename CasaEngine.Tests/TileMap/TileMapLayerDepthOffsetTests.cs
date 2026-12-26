@@ -46,6 +46,24 @@ public class TileMapLayerDepthOffsetTests
     }
 
     [Fact]
+    public void DrawTileMap_ScaledOnZ_ScalesTheLayerOffsetsAsTheWorldMatrixPathDoes()
+    {
+        var (component, _, tiles) = CreateComponent(translationZ: 5f);
+        component.LocalScale = new Vector3(1f, 1f, 0.05f);
+
+        component.Draw(0f);
+        InvokeGetRenderedLayerWorldZRange(component, 5f, out var minZ, out var maxZ);
+
+        var ground = RenderPassDepthOffset.DeriveDepthOffset(RenderPass2D.Ground);
+        var foreground = RenderPassDepthOffset.DeriveDepthOffset(RenderPass2D.Foreground) + 0.1f;
+        Assert.Equal(5f, tiles[0].LastZ, 5);
+        Assert.Equal(5f + ground * 0.05f, tiles[1].LastZ, 5);
+        Assert.Equal(5f + foreground * 0.05f, tiles[2].LastZ, 5);
+        Assert.Equal(tiles.Min(tile => tile.LastZ), minZ);
+        Assert.Equal(tiles.Max(tile => tile.LastZ), maxZ);
+    }
+
+    [Fact]
     public void DrawWithWorldMatrix_LayerWithDepthMetadata_FoldsItsRenderPassIntoWorldZ()
     {
         // A rotation forces the DrawWithWorldMatrix path; the world matrix itself carries the

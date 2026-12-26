@@ -1,4 +1,5 @@
 using CasaEngine.Framework.UI.MGUI;
+using MGUI.Core.UI;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.UI;
@@ -15,16 +16,36 @@ namespace CasaEngine.Framework.UI;
 public sealed class ScreenStack
 {
     private readonly UIRoot         _root;
+    private readonly MGDesktop       _desktop;
     private readonly List<IUIScreen> _screens = new();
 
+    // What had the keyboard focus when a screen was pushed: it gets it back when that screen goes away with the focus.
+    private readonly Dictionary<IUIScreen, MGElement> _focusBefore = new();
+
+    // The focus asked for by the last removal. MGUI gives it at its next update; a screen pushed before that has to know it.
+    private MGElement _focusBeingRestored;
+
+    // Never shown: see TakeOffDesktop. Created at the first removal.
+    private MGWindow _closingOwner;
+
     // Index of the screen Update is updating, -1 outside its loop. A removal at or below it steps it back one, so that
-    // the loop reaches the screen that followed the removed one instead of skipping it (ADR-0405).
+    // the loop reaches the screen that followed the removed one instead of skipping it (ADR-0453).
     private int _updateIndex = -1;
 
-    public ScreenStack(UIRoot root) => _root = root;
+    public ScreenStack(UIRoot root)
+        : this(root, root?.Desktop)
+    {
+    }
+
+    /// <summary>For tests: a <see cref="UIRoot"/> needs a graphics device, a desktop does not.</summary>
+    internal ScreenStack(UIRoot root, MGDesktop desktop)
+    {
+        _root = root;
+        _desktop = desktop;
+    }
 
     /// <summary>
-    /// The resolution the screens of this view are written at (ADR-0079, ADR-0411), null when the project does not set
+    /// The resolution the screens of this view are written at (ADR-0079, ADR-0447), null when the project does not set
     /// <c>ScaleUI</c>. <see cref="UIRoot"/> sets it from the game; every <see cref="XamlUIScreenBase"/> gets it before its
     /// window is built and with <see cref="NotifyScreenBounds"/>, and computes its <see cref="XamlUIScreenBase.DesignScale"/> from it.
     /// </summary>
@@ -41,7 +62,7 @@ public sealed class ScreenStack
 
     /// <summary>
     /// True while the screen at the top declares a suspension through <see cref="IUIScreenInputPolicy"/> -- a data-driven
-    /// screen that waits for a fade or its animations (ADR-0081), or a screen written in code (ADR-0414) -- which stops the
+    /// screen that waits for a fade or its animations (ADR-0081), or a screen written in code (ADR-0449) -- which stops the
     /// keyboard, the gamepad and the mouse. Only the top counts: a suspended screen with another one above it has no say
     /// over that one's navigation. Read every frame rather than told, so nothing has to give the navigation back when a
     /// suspended screen is frozen or goes away.
@@ -50,7 +71,7 @@ public sealed class ScreenStack
 
     /// <summary>
     /// The directions that move the focus, those the screen at the top declares through <see cref="IUIScreenInputPolicy"/>,
-    /// all of them when it declares nothing (ADR-0337, ADR-0414). Read every frame, as <see cref="IsNavigationSuspended"/> is.
+    /// all of them when it declares nothing (ADR-0337, ADR-0449). Read every frame, as <see cref="IsNavigationSuspended"/> is.
     /// </summary>
     public UIScreenNavigationDirections NavigationDirections
         => Top is IUIScreenInputPolicy policy ? policy.NavigationDirections : UIScreenNavigationDirections.All;
@@ -87,6 +108,11 @@ public sealed class ScreenStack
     {
         ArgumentNullException.ThrowIfNull(screen);
 
+        if ((_desktop?.FocusedKeyboardHandler ?? _focusBeingRestored) is { } focused)
+        {
+            _focusBefore[screen] = focused;
+        }
+
         // Initialize once.
         if (!_screens.Contains(screen))
         {
@@ -97,7 +123,7 @@ public sealed class ScreenStack
 
             screen.Initialize(_root);
             foreach (var w in screen.GetWindows())
-                _root.Desktop.Windows.Add(w);
+                _desktop.Windows.Add(w);
         }
 
         _screens.Add(screen);
@@ -127,11 +153,7 @@ public sealed class ScreenStack
 
         var screen = _screens[^1];
         RemoveAt(_screens.Count - 1);
-        screen.Hide();
-
-        foreach (var w in screen.GetWindows())
-            _root.Desktop.Windows.Remove(w);
-
+        TakeOffDesktop(screen);
         return screen;
     }
 
@@ -143,9 +165,74 @@ public sealed class ScreenStack
             return;
         }
 
+        TakeOffDesktop(screen);
+    }
+
+    /// <summary>
+    /// Hides a screen that left the stack and removes its windows from the desktop, and from MGUI's keyboard focus: an element of
+    /// a window that is only taken off <see cref="MGDesktop.Windows"/> keeps the focus for ever, which captures the keyboard of
+    /// the view. The focus goes back to what had it when the screen was pushed.
+    /// <para/>
+    /// <see cref="MGWindow.TryCloseWindow"/> would release the focus too, but it raises <see cref="MGWindow.WindowClosed"/>,
+    /// which tells a screen that the player closed it, and a handler commonly answers by popping the screen. Leaving the modal
+    /// windows of another window is the public way to make MGUI forget a window without that event.
+    /// </summary>
+    private void TakeOffDesktop(IUIScreen screen)
+    {
+        // Before Hide: a screen may close its window there, which already releases the focus.
+        bool hadFocus = IsInWindowsOf(screen, _desktop?.FocusedKeyboardHandler);
+        _focusBefore.Remove(screen, out var focusBefore);
+
         screen.Hide();
-        foreach (var w in screen.GetWindows())
-            _root.Desktop.Windows.Remove(w);
+        EndWorldAttachments(screen);
+
+        foreach (var window in screen.GetWindows())
+        {
+            // First: MGUI may look for another element to focus, and must not find this window.
+            _desktop.Windows.Remove(window);
+
+            _closingOwner ??= new MGWindow(_desktop, 0, 0, 1, 1);
+            _closingOwner.PushModalWindow(window);
+            _closingOwner.RemoveModalWindow(window);
+        }
+
+        // The screens pushed above this one must not give the focus back to it.
+        for (int i = 0; i < _screens.Count; i++)
+        {
+            if (_focusBefore.TryGetValue(_screens[i], out var element) && IsInWindowsOf(screen, element))
+            {
+                if (focusBefore != null)
+                {
+                    _focusBefore[_screens[i]] = focusBefore;
+                }
+                else
+                {
+                    _focusBefore.Remove(_screens[i]);
+                }
+            }
+        }
+
+        if (hadFocus && focusBefore != null)
+        {
+            focusBefore.Focus();
+            _focusBeingRestored = focusBefore;
+        }
+    }
+
+    private static bool IsInWindowsOf(IUIScreen screen, MGElement element)
+    {
+        for (var window = element?.SelfOrParentWindow; window != null; window = window.ParentWindow)
+        {
+            foreach (var screenWindow in screen.GetWindows())
+            {
+                if (ReferenceEquals(screenWindow, window))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Takes the first occurrence of <paramref name="screen"/> off the list, as <see cref="List{T}.Remove"/> does.</summary>
@@ -180,6 +267,38 @@ public sealed class ScreenStack
             Pop();
     }
 
+    /// <summary>Not left to <see cref="IUIScreen.Hide"/>, which a screen can override without calling its base (ADR-0435).</summary>
+    internal static void EndWorldAttachments(IUIScreen screen) => (screen as XamlUIScreenBase)?.EndWorldAttachments();
+
+    /// <summary>
+    /// Puts the elements attached to the world by every <see cref="XamlUIScreenBase"/> on the stack at their place, frozen or not:
+    /// the camera can move under a modal screen (ADR-0435).
+    /// </summary>
+    /// <param name="viewProjection">The camera the view is drawn with.</param>
+    /// <param name="surface">The bounds of the desktop.</param>
+    internal void PlaceWorldAttachments(in Matrix viewProjection, Rectangle surface)
+    {
+        for (int i = 0; i < _screens.Count; i++)
+        {
+            if (_screens[i] is XamlUIScreenBase xamlScreen)
+            {
+                xamlScreen.PlaceWorldAttachments(in viewProjection, surface);
+            }
+        }
+    }
+
+    /// <summary>What <see cref="PlaceWorldAttachments"/> is for an interface drawn without a camera: the elements stay hidden.</summary>
+    internal void HideWorldAttachments()
+    {
+        for (int i = 0; i < _screens.Count; i++)
+        {
+            if (_screens[i] is XamlUIScreenBase xamlScreen)
+            {
+                xamlScreen.HideWorldAttachments();
+            }
+        }
+    }
+
     /// <summary>
     /// Tells every <see cref="XamlUIScreenBase"/> on the stack the bounds of the desktop, frozen or not: a screen
     /// under a modal one still has to follow the window.
@@ -200,11 +319,14 @@ public sealed class ScreenStack
     /// <summary>
     /// Updates the stack according to the modal-blocking rule.
     /// If a modal screen exists, only screens at or above its index are updated.
-    /// A screen may change the stack during its update (ADR-0405): a screen pushed is updated on this frame, a screen
+    /// A screen may change the stack during its update (ADR-0453): a screen pushed is updated on this frame, a screen
     /// removed before the loop reaches it is not, and a removal skips none of the screens that stay.
     /// </summary>
     public void Update(GameTime gameTime)
     {
+        // The desktop was updated just before.
+        _focusBeingRestored = null;
+
         if (_screens.Count == 0)
         {
             return;

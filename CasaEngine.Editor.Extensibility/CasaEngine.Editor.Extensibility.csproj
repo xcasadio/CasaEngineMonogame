@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>$(WindowsTargetFramework)</TargetFramework>
+    <OutputType>Library</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CasaEngine\CasaEngine.csproj" />
+    <ProjectReference Include="..\CasaEngine.EditorServices\CasaEngine.EditorServices.csproj" />
+    <ProjectReference Include="..\MGUI\MGUI.Core\MGUI.Core.csproj" />
+  </ItemGroup>
+</Project>

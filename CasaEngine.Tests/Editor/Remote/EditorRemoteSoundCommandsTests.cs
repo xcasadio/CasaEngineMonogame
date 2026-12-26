@@ -5,6 +5,7 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Audio.Spatial;
 using Xunit;
+using CasaEngine.Remote;
 
 namespace CasaEngine.Tests.Editor.Remote;
 
@@ -50,7 +51,7 @@ public sealed class EditorRemoteSoundCommandsTests : IDisposable
 
     private RemoteResponse Call(string method, object parameters = null)
     {
-        var call = new EditorRemoteCall(new RemoteRequest
+        var call = new RemoteCall(new RemoteRequest
         {
             Id = 1,
             Method = method,
@@ -178,11 +179,27 @@ public sealed class EditorRemoteSoundCommandsTests : IDisposable
     [InlineData("bus_name", "\"NoSuchBus\"")]
     [InlineData("audio_file_asset_id", "\"not-a-guid\"")]
     [InlineData("variation_audio_file_asset_ids", "\"00000000-0000-0000-0000-000000000000\"")]
-    [InlineData("loop_start_sample", "0")]
+    [InlineData("loop_start_sample", "-1")]
+    [InlineData("loop_start_sample", "2.5")]
+    [InlineData("loop_start_sample", "1e30")]
+    [InlineData("loop_start_sample", "\"1000\"")]
     [InlineData("name", "\"x\"")]
     public void Validate_RefusesValuesOutsideTheInspectorBounds(string property, string json)
     {
         Assert.NotNull(EditorRemoteSoundCommands.Validate(property, Json(json)));
+    }
+
+    /// <summary>ADR-0419: more samples than an int or a float holds exactly.</summary>
+    [Theory]
+    [InlineData(0L)]
+    [InlineData(1000L)]
+    [InlineData(4294967297L)]
+    public void SetProperty_WritesTheLoopStart_AndGetReadsIt(long sample)
+    {
+        Ok(Set("loop_start_sample", sample));
+
+        Assert.Equal(sample, _host.SoundAsset!.LoopStartSample);
+        Assert.Equal(sample, Ok(Call("sound.get", new { asset = _soundId.ToString() })).GetProperty("loop_start_sample").GetInt64());
     }
 
     [Fact]

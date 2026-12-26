@@ -5,6 +5,7 @@ using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.RenderGroups;
 using CasaEngine.Tests.UI.Backend;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -315,6 +316,26 @@ public sealed class VideoViewBackgroundGpuTests : IDisposable
             AssertClose(film, PixelAt(first, 32, 16, 16), "first view of the world");
             AssertClose(ClearColor, PixelAt(other, 32, 16, 16), "a view of another world shows no background", 0);
             AssertClose(film, PixelAt(second, 32, 16, 16), "second view of the world");
+        });
+    }
+
+    [GpuFact]
+    public void AHiddenRenderGroup_DrawsNoBackground_UntilItIsShown()
+    {
+        var path = NewVideo();
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var rig = new Rig(path);
+            var renderers = new IViewFlushableRenderer[] { rig.Background };
+            Entity entity = rig.AddBackground();
+            entity.AddComponent(new RenderGroupComponent { Group = "sky" });
+            Color film = rig.FirstPicture(entity);
+
+            RenderGroupHideHandle hide = rig.World.RuntimeSystems.RenderGroups.Hide("sky");
+            AssertClose(ClearColor, PixelAt(RenderView(rig.World, renderers, 32, 32), 32, 16, 16), "hidden", 0);
+
+            rig.World.RuntimeSystems.RenderGroups.Show(hide);
+            AssertClose(film, PixelAt(RenderView(rig.World, renderers, 32, 32), 32, 16, 16), "shown");
         });
     }
 

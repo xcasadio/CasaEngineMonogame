@@ -11,17 +11,82 @@ internal interface IParticleEmitterInitializeModule
 
 internal interface IParticleEmitterUpdateModule
 {
-    bool Update(ref Particle particle, float elapsedSeconds, ref ParticleRandom random, out ParticleGroundContact contact);
+    /// <param name="particleIndex">The slot of the particle in its emitter, for the state kept beside it.</param>
+    bool Update(ref Particle particle, float elapsedSeconds, ref ParticleRandom random, out ParticleGroundContact contact, int particleIndex = 0);
 }
 
 internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterInitializeModule, IParticleEmitterUpdateModule
 {
     private readonly ParticleEmitterDefinition _definition;
+    private readonly ParticleForceField _forces;
+
+    /// <summary>The rotation of the mesh particles, or null for an emitter that does not use it.</summary>
+    internal ParticleMeshMotion MeshMotion { get; }
+
+    /// <summary>The motion of each particle, by slot, or null for an emitter that does not draw its particles along it.</summary>
+    internal ParticleHeading[] Headings { get; }
+
+    // The direction of the emission of the last particle initialized, in the space of the simulation.
+    private Vector3 _emissionDirection;
 
     public FixedParticleEmitterRuntimeModules(ParticleEmitterDefinition definition)
     {
         ArgumentNullException.ThrowIfNull(definition);
         _definition = definition;
+        if (definition.Simulation.Forces.Count > 0)
+        {
+            _forces = new ParticleForceField(definition.Simulation.Forces, definition.MaxParticles);
+        }
+        MeshMotion = ParticleMeshMotion.Create(definition);
+        if (definition.Renderer is { RenderMode: ParticleRenderMode.Mesh, MeshAlignment: ParticleMeshAlignment.Velocity }
+            or { RenderMode: ParticleRenderMode.StretchedBillboard })
+        {
+            Headings = new ParticleHeading[definition.MaxParticles];
+        }
+    }
+
+    /// <summary>Places what a step reads from the matrix of the emitter; called once before the particles of the step.</summary>
+    internal void BeginStep(Matrix worldMatrix, Quaternion? worldEmissionRotation)
+    {
+        if (_forces != null && _definition.Simulation.SimulationSpace == ParticleSimulationSpace.World)
+        {
+            _forces.Place(worldMatrix, worldEmissionRotation);
+        }
+    }
+
+    /// <summary>Draws what is kept beside a particle, after every draw of <c>Initialize</c>, so that the older draws do not move.</summary>
+    internal void DrawParallelState(int particleIndex, in Particle particle, ref ParticleRandom random)
+    {
+        _forces?.Draw(particleIndex, ref random);
+        MeshMotion?.Initialize(particleIndex, in particle, ref random);
+        if (Headings != null)
+        {
+            Headings[particleIndex] = new ParticleHeading { Direction = _emissionDirection };
+            UpdateHeading(particleIndex, in particle, 0f);
+        }
+    }
+
+    /// <summary>Reads how the particle moves from its place, its velocity and its forces at the relative age <paramref name="life"/>.</summary>
+    internal void UpdateHeading(int particleIndex, in Particle particle, float life)
+    {
+        if (Headings == null)
+        {
+            return;
+        }
+
+        Vector3 velocity = particle.Velocity * _definition.Simulation.VelocityOverLifetime.Evaluate(life);
+        if (_forces is { HasMotions: true })
+        {
+            Vector3 motion = _forces.GetMotionVelocity(particleIndex, particle.Position, life);
+            if (particle.Grounded)
+            {
+                motion.Y = 0f;
+            }
+
+            velocity += motion;
+        }
+
+        Headings[particleIndex].Set(velocity);
     }
 
     public void Initialize(Matrix worldMatrix, ref ParticleRandom random, ref Particle particle)
@@ -58,6 +123,7 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
                 ? Vector3.Transform(direction, rotation)
                 : NormalizeOrFallback(Vector3.TransformNormal(direction, worldMatrix), direction);
         }
+        _emissionDirection = direction;
 
         particle.Age = 0.0f;
         particle.Lifetime = MathF.Max(0.0001f, lifetime);
@@ -65,13 +131,10 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         particle.InitialVelocity = direction * speed;
         particle.Velocity = particle.InitialVelocity;
         particle.StartSize = size;
-        particle.Size = size;
         particle.Rotation = MathHelper.ToRadians(_definition.Initial.Rotation.Sample(ref random));
         particle.AngularVelocity = MathHelper.ToRadians(_definition.Initial.AngularVelocity.Sample(ref random));
         particle.StartColor = startColor;
-        particle.Color = startColor;
-        particle.ColorIntensity = _definition.Initial.StartColor.EvaluateIntensity(0.0f);
-        particle.Alpha = startColor.A / 255.0f;
+        ApplyLifetimeCurves(ref particle, 0.0f);
 
         ParticleFlipbookModule flipbook = _definition.Renderer.Flipbook;
         particle.FlipbookStartFrame = flipbook != null && flipbook.RandomStartFrame
@@ -113,8 +176,11 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         if (_definition.Renderer.RenderMode == ParticleRenderMode.Mesh
             && _definition.Simulation.SimulationSpace == ParticleSimulationSpace.World)
         {
-            particle.WorldMeshOrientation = Quaternion.Concatenate(
-                ParticleMeshResources.Yaw(particle.MeshYawDegrees), worldEmissionRotation ?? ParticleMeshResources.EmitterOrientation(worldMatrix));
+            Quaternion emitterOrientation = worldEmissionRotation ?? ParticleMeshResources.EmitterOrientation(worldMatrix);
+            // The yaw of a particle that keeps its own rotation is the start of that rotation.
+            particle.WorldMeshOrientation = MeshMotion != null
+                ? emitterOrientation
+                : Quaternion.Concatenate(ParticleMeshResources.Yaw(particle.MeshYawDegrees), emitterOrientation);
         }
 
         // Drawn after every other draw (ADR-0384), so an emitter without a random row keeps the random sequence it always had.
@@ -128,7 +194,7 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
     /// Turns <paramref name="value"/> by the rotation part of <paramref name="matrix"/>: each row of its upper 3x3 block is
     /// normalized, which removes the scale (a row that has no length is left as the identity row).
     /// </summary>
-    private static Vector3 RotateWithoutScale(Vector3 value, Matrix matrix)
+    internal static Vector3 RotateWithoutScale(Vector3 value, Matrix matrix)
     {
         Vector3 right = NormalizeOrFallback(new Vector3(matrix.M11, matrix.M12, matrix.M13), Vector3.UnitX);
         Vector3 up = NormalizeOrFallback(new Vector3(matrix.M21, matrix.M22, matrix.M23), Vector3.UnitY);
@@ -136,9 +202,10 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         return right * value.X + up * value.Y + backward * value.Z;
     }
 
-    public bool Update(ref Particle particle, float elapsedSeconds, ref ParticleRandom random, out ParticleGroundContact contact)
+    public bool Update(ref Particle particle, float elapsedSeconds, ref ParticleRandom random, out ParticleGroundContact contact, int particleIndex = 0)
     {
         contact = default;
+        float previousAge = particle.Age;
         particle.Age += elapsedSeconds;
         if (particle.Age >= particle.Lifetime)
         {
@@ -146,7 +213,7 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         }
 
         float normalizedLifetime = MathHelper.Clamp(particle.Age / particle.Lifetime, 0.0f, 1.0f);
-        if (!Integrate(ref particle, elapsedSeconds, normalizedLifetime, ref random, out contact))
+        if (!Integrate(ref particle, particleIndex, elapsedSeconds, previousAge / particle.Lifetime, normalizedLifetime, ref random, out contact))
         {
             return false;
         }
@@ -159,7 +226,7 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
     /// life are whole numbers of steps (<c>round(life * stepsPerSecond)</c>, at least 1), so it lives for exactly
     /// <see cref="Particle.LifeSteps"/> steps; its flipbook frame is <c>floor(ageSteps * fps / stepsPerSecond)</c>.
     /// </summary>
-    public bool UpdateStep(ref Particle particle, int stepsPerSecond, ref ParticleRandom random, out ParticleGroundContact contact)
+    public bool UpdateStep(ref Particle particle, int stepsPerSecond, ref ParticleRandom random, out ParticleGroundContact contact, int particleIndex = 0)
     {
         contact = default;
         if (particle.LifeSteps <= 0)
@@ -175,7 +242,7 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
 
         particle.Age = (float)(particle.AgeSteps / (double)stepsPerSecond);
         float normalizedLifetime = (float)particle.AgeSteps / particle.LifeSteps;
-        if (!Integrate(ref particle, 1.0f / stepsPerSecond, normalizedLifetime, ref random, out contact))
+        if (!Integrate(ref particle, particleIndex, 1.0f / stepsPerSecond, (particle.AgeSteps - 1f) / particle.LifeSteps, normalizedLifetime, ref random, out contact))
         {
             return false;
         }
@@ -183,10 +250,15 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         return true;
     }
 
-    private bool Integrate(ref Particle particle, float elapsedSeconds, float normalizedLifetime,
-        ref ParticleRandom random, out ParticleGroundContact contact)
+    private bool Integrate(ref Particle particle, int particleIndex, float elapsedSeconds, float previousNormalizedLifetime,
+        float normalizedLifetime, ref ParticleRandom random, out ParticleGroundContact contact)
     {
         Vector3 acceleration = _definition.Simulation.Gravity * _definition.Simulation.GravityScale;
+        if (_forces is { HasAccelerations: true })
+        {
+            acceleration += _forces.GetAcceleration(particleIndex, particle.Position, previousNormalizedLifetime, normalizedLifetime);
+        }
+
         Vector3 velocityBeforeForces = particle.Velocity;
         particle.Velocity += acceleration * elapsedSeconds;
 
@@ -206,6 +278,20 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
             acceleration, drag, velocityBeforeForces, ref random, out contact))
         {
             return false;
+        }
+
+        if (_forces is { HasMotions: true })
+        {
+            Vector3 moved = _forces.Move(particleIndex, particle.Position, elapsedSeconds, previousNormalizedLifetime, normalizedLifetime);
+            if (_definition.Collision is { } ground)
+            {
+                // A particle on the ground slides on it; another one stops at the ground and touches it at the next step.
+                moved.Y = particle.Grounded || particle.PendingGroundImpactVelocity != null
+                    ? particle.Position.Y
+                    : MathF.Max(moved.Y, ground.GroundHeight);
+            }
+
+            particle.Position = moved;
         }
 
         // After the move, so a particle born with a velocity v moves by v on its first step and by v * exp(-k * dt) on the next.
@@ -231,13 +317,30 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
             particle.Velocity = velocity;
         }
 
+        UpdateHeading(particleIndex, in particle, normalizedLifetime);
+        if (MeshMotion != null)
+        {
+            MeshMotion.Turn(particleIndex, elapsedSeconds, previousNormalizedLifetime, normalizedLifetime);
+            MeshMotion.Touch(particleIndex, touched: contact.Ordinal != 0, rests: particle.Grounded && particle.Velocity.Y <= 0f);
+        }
+
         particle.Rotation += particle.AngularVelocity * elapsedSeconds;
-        particle.Size = particle.StartSize * _definition.Simulation.SizeOverLifetime.Evaluate(normalizedLifetime);
-        particle.Color = MultiplyColors(particle.StartColor, _definition.Simulation.ColorOverLifetime.Evaluate(normalizedLifetime));
-        particle.ColorIntensity = _definition.Initial.StartColor.EvaluateIntensity(0.0f)
-            * _definition.Simulation.ColorOverLifetime.EvaluateIntensity(normalizedLifetime);
-        particle.Alpha = (particle.Color.A / 255.0f) * _definition.Simulation.AlphaOverLifetime.Evaluate(normalizedLifetime);
+        ApplyLifetimeCurves(ref particle, normalizedLifetime);
         return true;
+    }
+
+    /// <summary>
+    /// The size, the colour, the intensity and the opacity of a particle at a relative age: its start values times its curves. A birth
+    /// (age 0) and an update both read them here (ADR-0460).
+    /// </summary>
+    private void ApplyLifetimeCurves(ref Particle particle, float normalizedLifetime)
+    {
+        ParticleSimulationModule simulation = _definition.Simulation;
+        particle.Size = particle.StartSize * simulation.SizeOverLifetime.Evaluate(normalizedLifetime);
+        particle.Color = MultiplyColors(particle.StartColor, simulation.ColorOverLifetime.Evaluate(normalizedLifetime));
+        particle.ColorIntensity = _definition.Initial.StartColor.EvaluateIntensity(0.0f)
+            * simulation.ColorOverLifetime.EvaluateIntensity(normalizedLifetime);
+        particle.Alpha = (particle.Color.A / 255.0f) * simulation.AlphaOverLifetime.Evaluate(normalizedLifetime);
     }
 
     private static bool MoveAgainstGround(ref Particle particle, ParticleGroundCollisionModule collision, float elapsedSeconds,
@@ -279,15 +382,15 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
             double returnTime = GroundReturnTime(velocityBeforeForces.Y, acceleration.Y);
             if (returnTime <= elapsedSeconds)
             {
-                Vector3 point = GroundLandingPoint(start, velocityBeforeForces, velocityScale, returnTime);
-                Vector3 impactVelocity = velocityBeforeForces;
+                Vector3 point = GroundLandingPoint(start, velocityBeforeForces, velocityScale, returnTime, acceleration);
+                Vector3 impactVelocity = AccelerateHorizontally(velocityBeforeForces, acceleration, (float)returnTime);
                 impactVelocity.Y = -impactVelocity.Y;
                 return ResolveExplicitImpact(ref particle, collision, takeoffRestSpeed, point, impactVelocity,
                     elapsedSeconds - (float)returnTime, velocityScale, acceleration, drag, ref random, out contact);
             }
 
-            particle.Position = AdvanceGroundFlight(start, velocityBeforeForces, velocityScale, elapsedSeconds, acceleration.Y);
-            particle.Velocity = velocityBeforeForces;
+            particle.Position = AdvanceGroundFlight(start, velocityBeforeForces, velocityScale, elapsedSeconds, acceleration);
+            particle.Velocity = AccelerateHorizontally(velocityBeforeForces, acceleration, elapsedSeconds);
             particle.Velocity.Y += acceleration.Y * elapsedSeconds;
             return true;
         }
@@ -316,8 +419,10 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
             {
                 Vector3 remainingVelocity = velocity;
                 remainingVelocity.Y += remainingGravity;
+                // The horizontal velocity already holds the acceleration of the whole step: the flight starts without the rest of it.
+                velocity = AccelerateHorizontally(velocity, acceleration, -remainingSeconds);
                 MoveAfterExplicitBounce(ref particle, point, restSpeed, velocity, remainingVelocity,
-                    remainingSeconds, velocityScale, acceleration.Y);
+                    remainingSeconds, velocityScale, acceleration);
                 return true;
             }
 
@@ -379,12 +484,12 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
             remainingVelocity *= MathF.Max(0f, 1f - drag * remainingSeconds);
         }
         MoveAfterExplicitBounce(ref particle, point, restSpeed, outgoing, remainingVelocity,
-            remainingSeconds, velocityScale, acceleration.Y);
+            remainingSeconds, velocityScale, acceleration);
         return true;
     }
 
     private static void MoveAfterExplicitBounce(ref Particle particle, Vector3 point, float restSpeed, Vector3 outgoing,
-        Vector3 remainingVelocity, float remainingSeconds, float velocityScale, float verticalAcceleration)
+        Vector3 remainingVelocity, float remainingSeconds, float velocityScale, Vector3 acceleration)
     {
         particle.Grounded = outgoing.Y <= restSpeed;
         if (particle.Grounded)
@@ -403,10 +508,11 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
             return;
         }
 
-        double returnTime = GroundReturnTime(outgoing.Y, verticalAcceleration);
+        double returnTime = GroundReturnTime(outgoing.Y, acceleration.Y);
         if (returnTime <= remainingSeconds)
         {
-            particle.Position = GroundLandingPoint(point, outgoing, velocityScale, returnTime);
+            particle.Position = GroundLandingPoint(point, outgoing, velocityScale, returnTime, acceleration);
+            outgoing = AccelerateHorizontally(outgoing, acceleration, (float)returnTime);
             // Keep the impact velocity separately so damping cannot modify the deferred contact.
             outgoing.Y = -outgoing.Y;
             particle.Velocity = outgoing;
@@ -414,27 +520,41 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         }
         else
         {
-            particle.Position = AdvanceGroundFlight(point, outgoing, velocityScale, remainingSeconds, verticalAcceleration);
-            particle.Velocity = outgoing;
-            particle.Velocity.Y += verticalAcceleration * remainingSeconds;
+            particle.Position = AdvanceGroundFlight(point, outgoing, velocityScale, remainingSeconds, acceleration);
+            particle.Velocity = AccelerateHorizontally(outgoing, acceleration, remainingSeconds);
+            particle.Velocity.Y += acceleration.Y * remainingSeconds;
         }
     }
 
     private static double GroundReturnTime(float outgoingSpeed, float verticalAcceleration)
         => verticalAcceleration < 0f ? -2d * outgoingSpeed / verticalAcceleration : double.PositiveInfinity;
 
-    private static Vector3 GroundLandingPoint(Vector3 takeoff, Vector3 outgoing, float velocityScale, double seconds)
+    /// <summary>
+    /// Adds the horizontal part of an acceleration that lasts <paramref name="seconds"/>. Nothing is added without one, so a
+    /// vertical gravity keeps every bit of the velocity.
+    /// </summary>
+    private static Vector3 AccelerateHorizontally(Vector3 velocity, Vector3 acceleration, float seconds)
+    {
+        if (acceleration.X != 0f || acceleration.Z != 0f)
+        {
+            velocity.X += acceleration.X * seconds;
+            velocity.Z += acceleration.Z * seconds;
+        }
+        return velocity;
+    }
+
+    private static Vector3 GroundLandingPoint(Vector3 takeoff, Vector3 outgoing, float velocityScale, double seconds, Vector3 acceleration)
     {
         Vector3 point = takeoff + outgoing * velocityScale * (float)seconds;
         point.Y = takeoff.Y;
-        return point;
+        return AccelerateHorizontally(point, acceleration, (float)(0.5d * velocityScale * seconds * seconds));
     }
 
     private static Vector3 AdvanceGroundFlight(Vector3 takeoff, Vector3 outgoing, float velocityScale,
-        double seconds, float verticalAcceleration)
+        double seconds, Vector3 acceleration)
     {
-        Vector3 position = GroundLandingPoint(takeoff, outgoing, velocityScale, seconds);
-        position.Y += (float)Math.Max(0d, velocityScale * seconds * (outgoing.Y + 0.5d * verticalAcceleration * seconds));
+        Vector3 position = GroundLandingPoint(takeoff, outgoing, velocityScale, seconds, acceleration);
+        position.Y += (float)Math.Max(0d, velocityScale * seconds * (outgoing.Y + 0.5d * acceleration.Y * seconds));
         return position;
     }
 

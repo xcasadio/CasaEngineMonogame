@@ -1,3 +1,4 @@
+using CasaEngine.Framework.Rendering.Draw;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.PostProcess;
 using CasaEngine.Framework.Rendering.Shadows;
@@ -26,6 +27,9 @@ public struct RenderContext
 
     /// <summary>Per-frame rendering statistics (draw calls, binds, etc.).</summary>
     public RenderStats Stats;
+
+    /// <summary>Items drawn in the shadow map only, beside the drawn items; null when there are none.</summary>
+    internal IReadOnlyList<RenderItem> ShadowCasterItems;
 
     /// <summary>Optional forward-shadow resources resolved for the current view.</summary>
     public ForwardShadowResources Shadows;

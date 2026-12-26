@@ -38,8 +38,15 @@ internal static class UIScreenSemanticSnapshot
 
         foreach (var property in node.Properties.Values.OrderBy(static value => value.Name, StringComparer.Ordinal))
         {
+            // A property with no value is not written, so it means nothing.
+            var value = property.EffectiveSerializedValue;
+            if (value == null)
+            {
+                continue;
+            }
+
             builder.Append(property.Name).Append('=').Append(property.ValueType).Append(':')
-                   .Append(property.EffectiveSerializedValue ?? string.Empty).Append(';');
+                   .Append(value).Append(';');
         }
 
         builder.Append("]{");

@@ -11,6 +11,8 @@ public sealed class SetPropertyCommand : IUIScreenCommand
     private readonly string _propertyName;
     private readonly string? _newValue;
     private readonly string? _previousValue;
+    private readonly UIScreenBindingValue? _previousBinding;
+    private readonly string _previousValueType = "string";
 
     public string Description { get; }
 
@@ -21,13 +23,17 @@ public sealed class SetPropertyCommand : IUIScreenCommand
         _newValue     = newValue;
 
         // Capture the existing value before the command is executed
-        _previousValue = node.Properties.TryGetValue(propertyName, out var existing)
-            ? existing.SerializedValue
-            : null;
+        if (node.Properties.TryGetValue(propertyName, out var existing))
+        {
+            _previousValue = existing.SerializedValue;
+            _previousBinding = existing.Binding;
+            _previousValueType = existing.ValueType;
+        }
 
         Description = $"Set {propertyName} = {newValue ?? "(none)"}";
     }
 
     public void Execute()   => _node.SetProperty(_propertyName, _newValue);
-    public void Undo()      => _node.SetProperty(_propertyName, _previousValue);
+    public void Undo()
+        => _node.SetProperty(_propertyName, null).Restore(_previousValue, _previousBinding, _previousValueType);
 }

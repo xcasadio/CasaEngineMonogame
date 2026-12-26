@@ -5,6 +5,7 @@ using CasaEngine.Core.Logging;
 using CasaEngine.Engine.Primitives.ThreeD;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -28,6 +29,9 @@ namespace CasaEngine.Demos.Demos;
 /// frame, dated by the remainder of its accumulator, so the actors and their clips are drawn between their two last steps,
 /// the pose drawn at step k being key k. A key turns the interpolation off and on: the trace does not change.
 /// <para/>
+/// The hit flashes the screen with two <c>FadeScreen</c>, which this director poses at its steps (ADR-0434): the flash lasts the
+/// same steps whatever the frame rate, and one step of a paused clock moves it by one step.
+/// <para/>
 /// With <c>CASAENGINE_PLACEMENT_CUT_SAMPLE=1</c> the demo shows gestures of no duration followed by a clip on the same step
 /// instead, some of them compensated by the clip (see CutsceneManualClockDemo.PlacementCut.cs).
 /// <para/>
@@ -49,6 +53,9 @@ public sealed partial class CutsceneManualClockDemo : Demo
     private const string ReactionClip = "TPose";
     private const int RestartDelaySteps = 20;
     private const int TraceLineCount = 9;
+    private const int FlashDecaySteps = 5;
+
+    private static readonly Color FlashColor = new(170, 165, 140);
 
     private static readonly Guid HitSoundAssetId = new("b41f0a6c-2d58-4a19-9f73-0c5e8a91d2b4");
 
@@ -95,6 +102,7 @@ public sealed partial class CutsceneManualClockDemo : Demo
     {
         "The world never advances this director: the demo calls Step once for each 1/15 s of game time.",
         "Each event is traced with its step: arrived, hit and done fall on the same steps at every play.",
+        "The hit flashes the screen: two FadeScreen posed at the steps of the director, white on the step of the hit, gone 5 steps later.",
         "Paused, the actors hold their pose; one step moves them by exactly one step of the sequence.",
         "Each actor idles through its own director: one idle cutscene, its looping clip started at a phase given to the play (start_seconds_add).",
         "Interpolated, the actors move and animate smoothly between the steps; off, they move by whole steps. arrived, hit and done stay on steps 12, 23 and 35.",
@@ -265,6 +273,8 @@ public sealed partial class CutsceneManualClockDemo : Demo
     {
         // The world is cleared before Clean: the director stays registered and is released here.
         CleanPlacementCut();
+        // A fade leaves the overlay active on its target: clearing it is left to the game.
+        _game?.ScreenEffectComponent.Service.Clear();
         if (_director != null)
         {
             _director.EventRaised -= OnEvent;
@@ -342,8 +352,29 @@ public sealed partial class CutsceneManualClockDemo : Demo
                     new PlayClipCutsceneActionData { EntityName = attacker, Clip = AttackClip, Wait = PlayClipWait.End },
                     new EventCutsceneActionData { Name = "hit" },
                     new PlaySoundCutsceneActionData { SoundAssetId = HitSoundAssetId, EntityName = target },
-                    new MoveByCutsceneActionData { EntityName = attacker, Offset = new Vector3(0f, 0f, 0.8f), Seconds = 0.4f },
-                    new RestoreTransformCutsceneActionData { EntityName = attacker, Position = true, Rotation = true, Seconds = 0.4f },
+                    new ParallelCutsceneActionData
+                    {
+                        Actions =
+                        {
+                            new SequenceCutsceneActionData
+                            {
+                                Actions =
+                                {
+                                    new MoveByCutsceneActionData { EntityName = attacker, Offset = new Vector3(0f, 0f, 0.8f), Seconds = 0.4f },
+                                    new RestoreTransformCutsceneActionData { EntityName = attacker, Position = true, Rotation = true, Seconds = 0.4f },
+                                },
+                            },
+                            // A flash in two fades: white on the step of the hit, then back to black, which adds nothing.
+                            new SequenceCutsceneActionData
+                            {
+                                Actions =
+                                {
+                                    CreateFlashFade(Color.Black, FlashColor, 1),
+                                    CreateFlashFade(FlashColor, Color.Black, FlashDecaySteps),
+                                },
+                            },
+                        },
+                    },
                     new EventCutsceneActionData { Name = "done" },
                 },
             },
@@ -352,6 +383,10 @@ public sealed partial class CutsceneManualClockDemo : Demo
         asset.Roles.Add(TargetRole);
         return asset;
     }
+
+    // A fade that lasts whole steps of the director (ADR-0434): step k poses k / steps of the way, the last one the target.
+    private static FadeScreenCutsceneActionData CreateFlashFade(Color from, Color to, int steps)
+        => new() { From = from, To = to, DurationSeconds = steps / (float)StepsPerSecond, BlendMode = SpriteBlendMode.Additive };
 
     // The idle loop of one actor (ADR-0305): a looping clip that starts at the phase the play gives, posed at each step while
     // the play waits. Another caller that takes the mesh, like the attack's clips, ends the posing.

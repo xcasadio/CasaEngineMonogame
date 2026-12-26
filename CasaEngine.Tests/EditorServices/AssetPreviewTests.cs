@@ -73,6 +73,7 @@ public sealed class AssetPreviewTests : IDisposable
     [InlineData(".dialogue")]
     [InlineData(".sound")]
     [InlineData(".audioMixer")]
+    [InlineData(".spline")]
     public void Classify_RefusesEveryEngineAssetFormat(string extension)
     {
         string path = WriteBytes("asset" + extension, Encoding.UTF8.GetBytes("{}"));

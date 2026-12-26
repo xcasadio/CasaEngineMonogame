@@ -7,6 +7,10 @@ Les audits sont en lecture seule. Ceux marqués « historique » décrivent un �
 
 - [analysis-component-lifecycle.md](analysis-component-lifecycle.md) — audit du cycle de vie des composants d'entité (entrée dans un monde, activation, visibilité, sortie, destruction) à `origin/main` `abcb2942b`, le 2026-11-23 : le cycle tel qu'il est, la matrice chemin par chemin de ce que reçoit chaque sorte de composant, 53 défauts classés par gravité (12 graves, 20 moyens, 21 faibles) avec un cas chacun, et ce que garantissent Unity, Unreal et Godot (sources citées). Né de la tâche T3 (lens flare) de [render-fidelity-tasks.md](../tasks/render-fidelity-tasks.md), qui l'attend.
 
+## Outils de débogage
+
+- [debug-tools-study.md](debug-tools-study.md) — étude du 2026-12-25 à `56f758009` pour choisir les outils de débogage à ajouter : 44 outils candidats comparés à Unreal, Unity et Godot, huit lots et un lot 5 bis, choix approuvés par l'auteur le même jour, trois défauts à corriger, limites de MonoGame et existant du moteur.
+
 ## Manques du moteur et de MGUI
 
 - [mgui-gaps-from-xaml-screens.md](mgui-gaps-from-xaml-screens.md) — ce que MGUI et le moteur ne savaient pas faire, relevé en convertissant les écrans en XAML. Ouvert le 2026-09-20. Règle de l'auteur : pas de contournement silencieux, un manque se consigne. **Les trois manques sont corrigés dans MGUI le 2026-09-20** (G1 l'étiquette de valeur d'un curseur, G3 la taille de départ surchargeable, G2 le placement par rapport au bureau), et les contournements ont disparu du moteur. **Quatre au total** : G4 corrige aussi la garde de plage du DTO `Slider`, qui lisait `MaxHeight` au lieu de `Maximum` — faute latente, masquée par le constructeur, mesurée avant d'être affirmée. 
@@ -29,6 +33,7 @@ Les audits sont en lecture seule. Ceux marqués « historique » décrivent un �
 - [structure-analyze-tasks.md](structure-analyze-tasks.md) — analyse détaillée structure & architecture (constats ⚠️ encore exploitables). Historique pour l'état des projets et du backend physique.
 - [editor-runtime-separation-audit-report.md](editor-runtime-separation-audit-report.md) — audit de la séparation éditeur/runtime. Historique (projets `EditorUI`/`WithEditor` disparus).
 - [runtime-editor-separation-reliquats-audit.md](runtime-editor-separation-reliquats-audit.md) — reliquats de séparation runtime/éditeur (dernière passe).
+- [runtime-save-load-separation-audit.md](runtime-save-load-separation-audit.md) — le runtime charge, seul l'éditeur sauvegarde : audit du 2026-12-25 à `6f651b9ff`. Écritures du runtime classées, tableau chargement/sauvegarde par format et par composant, réglages perdus à la sauvegarde, dix lots proposés et sept questions à l'auteur.
 - [analysis-possession-gameplay-framework.md](analysis-possession-gameplay-framework.md) — état de la possession (Pawn/Controller/PlayerController) et comparaison Unreal/Unity/Godot.
 - [analysis-bepuphysics2-migration.md](analysis-bepuphysics2-migration.md) — migration du backend physique BulletSharp → bepuphysics2 2.5.0-beta.29 : surface consommée, correspondance concept par concept, risques sémantiques, plan en 6 tranches. Historique pour l'état d'avant migration (décisions reprises dans ADR-0008 et ADR-0009).
 

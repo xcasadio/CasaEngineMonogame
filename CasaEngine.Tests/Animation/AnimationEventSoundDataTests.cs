@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Animations;
 using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Assets.Animations;
 using Microsoft.Xna.Framework;
@@ -6,7 +7,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Animation;
 
-/// <summary>Format, validation and copies of the <c>sound</c> of an animation event (ADR-0408).</summary>
+/// <summary>Format, validation and copies of the <c>sound</c> of an animation event (ADR-0444).</summary>
 public class AnimationEventSoundDataTests
 {
     private static readonly Guid SoundId = new("6f3c2a10-94b1-4d7e-8a55-1b2c3d4e5f60");
@@ -19,7 +20,7 @@ public class AnimationEventSoundDataTests
             Sound = new AnimationEventSoundAsset(SoundId, BoneName: "LeftFoot", Group: "feet"),
         };
 
-        var node = AnimationEventAssetJsonSerializer.Save(animationEvent);
+        var node = AnimationEventAssetJsonWriter.Save(animationEvent);
         var soundNode = Assert.IsType<JObject>(node["sound"]);
 
         Assert.Equal(SoundId.ToString(), soundNode["sound_asset_id"]!.Value<string>());
@@ -40,7 +41,7 @@ public class AnimationEventSoundDataTests
             Sound = new AnimationEventSoundAsset(SoundId, 0.5f, "Head", true, "voice"),
         };
 
-        var loaded = AnimationEventAssetJsonSerializer.Load(AnimationEventAssetJsonSerializer.Save(animationEvent));
+        var loaded = AnimationEventAssetJsonSerializer.Load(AnimationEventAssetJsonWriter.Save(animationEvent));
 
         Assert.Equal(animationEvent, loaded);
         Assert.Equal(0.5f, loaded.Sound.Volume);
@@ -65,7 +66,7 @@ public class AnimationEventSoundDataTests
         clipAsset.Load(document);
 
         var rewritten = new JObject();
-        AnimationClipAssetJsonSerializer.Save(clipAsset, rewritten);
+        AnimationClipAssetJsonWriter.Save(clipAsset, rewritten);
 
         Assert.True(JToken.DeepEquals(document["events"], rewritten["events"]), rewritten["events"]!.ToString());
         Assert.Null(clipAsset.Events[0].Sound);

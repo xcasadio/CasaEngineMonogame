@@ -12,13 +12,13 @@ public static class TypedDataAssetSerializer
     {
         ArgumentNullException.ThrowIfNull(schemas);
         ArgumentNullException.ThrowIfNull(provenance);
-        schemas.Resolve(schemaId, version).RequireType<T>(schemaId, version);
+        var schema = schemas.Resolve(schemaId, version).RequireType<T>(schemaId, version);
         return schemas.ReadDocument(new JObject
         {
             ["id"] = id.ToString("D"),
             ["schema"] = schemaId,
             ["version"] = version,
-            ["data"] = SerializeData(data),
+            ["data"] = SerializeData(schema, data),
             ["provenance"] = provenance.DeepClone(),
         });
     }
@@ -28,8 +28,8 @@ public static class TypedDataAssetSerializer
     {
         ArgumentNullException.ThrowIfNull(asset);
         var schema = asset.RequireSchema<T>();
-        var previous = SerializeData(asset.ReadData<T>());
-        var edited = SerializeData(data);
+        var previous = SerializeData(schema, asset.ReadData<T>());
+        var edited = SerializeData(schema, data);
         var payload = (JObject)ApplyEdits(asset.Payload, previous, edited);
         schema.Validate(payload);
         var document = asset.CopyDocument();
@@ -37,7 +37,7 @@ public static class TypedDataAssetSerializer
         return new TypedDataAsset(asset.Id, asset.SchemaId, asset.SchemaVersion, document, schema);
     }
 
-    private static JObject SerializeData<T>(T data) where T : class
+    private static JObject SerializeData<T>(TypedDataSchema<T> schema, T data) where T : class
     {
         ArgumentNullException.ThrowIfNull(data);
         if (data.GetType() != typeof(T))
@@ -45,7 +45,7 @@ public static class TypedDataAssetSerializer
             throw new ArgumentException($"The payload must be an instance of '{typeof(T).FullName}'.", nameof(data));
         }
 
-        return TypedDataJson.ParseObject(JsonSerializer.Serialize(data));
+        return TypedDataJson.ParseObject(JsonSerializer.Serialize(data, schema.Options));
     }
 
     private static JToken ApplyEdits(JToken? source, JToken? previous, JToken edited)

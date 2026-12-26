@@ -1,3 +1,5 @@
+using CasaEngine.Framework.Effects;
+
 namespace CasaEngine.Framework.Cutscenes;
 
 /// <summary>
@@ -29,5 +31,20 @@ public static class CutscenePlayParameters
         };
 
         return string.IsNullOrEmpty(name) ? null : name;
+    }
+
+    /// <summary>The names of the play parameters the tracks of an <c>AnimateTransform</c> read (<c>scale_by</c>), none for another action.</summary>
+    public static IEnumerable<string> GetTrackParameterReferences(CutsceneActionData action)
+    {
+        if (action is AnimateTransformCutsceneActionData animateTransform)
+        {
+            foreach (VisualEffectPropertyTrack track in animateTransform.Tracks)
+            {
+                if (!string.IsNullOrEmpty(track.Track.ScaleByParameter))
+                {
+                    yield return track.Track.ScaleByParameter;
+                }
+            }
+        }
     }
 }

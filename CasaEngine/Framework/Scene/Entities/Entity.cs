@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Runtime.ExceptionServices;
 using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.Interpolation;
 using CasaEngine.Framework.Scripting;
@@ -69,7 +70,7 @@ public class Entity : ObjectBase
 
     /// <summary>
     /// The name of a <see cref="BoneAttachmentComponent"/> of the parent entity that places this entity instead of the root of
-    /// the parent (ADR-0400); null or empty (the default) keeps the root of the parent. Resolved when the entity is initialized
+    /// the parent (ADR-0427); null or empty (the default) keeps the root of the parent. Resolved when the entity is initialized
     /// with its world, which fails when the parent has no bone attachment of that name. Read from <c>parent_attachment</c>.
     /// </summary>
     public string ParentAttachmentName
@@ -99,6 +100,12 @@ public class Entity : ObjectBase
     internal IReadOnlyList<Entity> ChildList => _children;
 
     internal IReadOnlyList<EntityComponent> ComponentList => _components;
+
+    /// <summary>
+    /// The active camera occluder of this entity (ADR-0394), held by the camera occluder system while the marker is active;
+    /// the meshes of the entity read it when they draw. Null when the entity has none.
+    /// </summary>
+    internal CameraOccluderComponent CameraOccluder { get; set; }
 
     public EntityPolicyState Policies { get; private set; } = new();
 
@@ -154,6 +161,14 @@ public class Entity : ObjectBase
     public IGameplayProxy GameplayProxy { get; private set; }
 
     /// <summary>
+    /// True once the proxy threw in its draw while its world was edited: it is not drawn again in editing. A new proxy, as the
+    /// reload of the scripts makes, starts enabled (ADR-0516).
+    /// </summary>
+    internal bool IsGameplayProxyDrawDisabled { get; private set; }
+
+    private ScriptDrawState _scriptDrawState;
+
+    /// <summary>
     /// Sets the gameplay proxy of this entity from code, for an engine-owned script such as
     /// <see cref="CasaEngine.Framework.Scripting.ScriptArcBallCamera"/>: no name is looked up (ADR-0075).
     /// <see cref="GameplayProxyClassName"/> is set to the full name of the proxy type so that
@@ -164,6 +179,7 @@ public class Entity : ObjectBase
         ArgumentNullException.ThrowIfNull(proxy);
 
         GameplayProxy = proxy;
+        IsGameplayProxyDrawDisabled = false;
         GameplayProxyClassName = proxy.GetType().FullName;
 
         if (IsInitialized)
@@ -289,6 +305,15 @@ public class Entity : ObjectBase
         }
     }
 
+    /// <summary>True when the render group of this entity is hidden at the drawn step (ADR-0463). Its children follow their own group.</summary>
+    internal bool IsGroupDrawnHidden => World?.RuntimeSystems.RenderGroups.IsDrawnHidden(this) ?? false;
+
+    /// <summary>
+    /// True when what this entity draws is drawn: it is visible in the hierarchy (<see cref="IsDrawnVisibleInHierarchy"/>) and its
+    /// render group is not hidden (ADR-0463). Read by the draw paths only.
+    /// </summary>
+    internal bool IsDrawnVisible => IsDrawnVisibleInHierarchy && !IsGroupDrawnHidden;
+
     /// <summary>
     /// True when this entity has finished entering a world, is not leaving it, its world is not asleep and
     /// <see cref="IsEnabledInHierarchy"/> is true (ADR-0255). Held by the engine: the components of an active entity
@@ -299,6 +324,13 @@ public class Entity : ObjectBase
 
     /// <summary>Where this entity stands with a world (ADR-0255, K2).</summary>
     internal EntityWorldPhase WorldPhase { get; private set; }
+
+    /// <summary>
+    /// How many times this entity started to leave a world, by itself or with its parent. Whoever follows an entity and only
+    /// looks at it now and then keeps the value and compares it: an entity that left and came back in between is told apart
+    /// from one that stayed. <see cref="EntryToken"/> cannot tell: it also changes when a game rebuilds an entity in place.
+    /// </summary>
+    internal int WorldExitCount { get; private set; }
 
     /// <summary>
     /// True from the <c>OnBeginPlay</c> of this entity's proxy until its <c>OnEndPlay</c> (ADR-0258). It is raised when the
@@ -426,6 +458,7 @@ public class Entity : ObjectBase
                 || !string.Equals(GameplayProxy.GetType().FullName, GameplayProxyClassName, StringComparison.Ordinal)))
         {
             GameplayProxy = ElementFactory.CreateScriptObject<GameplayProxy>(GameplayProxyClassName, "script_class_name", this);
+            IsGameplayProxyDrawDisabled = false;
 
             if (GameplayProxy != null && _gameplayProxyState != null)
             {
@@ -471,7 +504,7 @@ public class Entity : ObjectBase
 
     /// <summary>
     /// Finds the bone attachment named <see cref="ParentAttachmentName"/> in the parent entity (its root component tree, then its
-    /// other components and their trees), ADR-0400. Throws when the name is set and nothing matches.
+    /// other components and their trees), ADR-0427. Throws when the name is set and nothing matches.
     /// </summary>
     private void ResolveParentAttachment()
     {
@@ -677,6 +710,10 @@ public class Entity : ObjectBase
     private void SetPhaseRecursive(EntityWorldPhase phase)
     {
         WorldPhase = phase;
+        if (phase == EntityWorldPhase.Leaving)
+        {
+            WorldExitCount++;
+        }
 
         for (int i = 0; i < _children.Count; i++)
         {
@@ -1229,6 +1266,12 @@ public class Entity : ObjectBase
         }
     }
 
+    /// <summary>
+    /// True while an owner holds the place of this entity in the spatial index of its world (<c>World.HoldSpatialBounds</c>): the world
+    /// does not replace it with <see cref="GetBoundingBox"/>.
+    /// </summary>
+    internal bool AreSpatialBoundsHeld { get; set; }
+
     public void ClearBoundingBoxDirty()
     {
         RootComponent?.ClearBoundingBoxDirtyRecursive();
@@ -1409,7 +1452,8 @@ public class Entity : ObjectBase
     /// Draws the components and the child entities of this entity. An entity that is not active in a world
     /// (<see cref="IsActiveInWorld"/>) or not visible in the hierarchy (<see cref="IsDrawnVisibleInHierarchy"/>: itself or a
     /// parent is hidden, at the drawn step for an entity drawn on a render clock, ADR-0378) is not drawn, nor are its children
-    /// and its gameplay proxy (ADR-0256).
+    /// and its gameplay proxy (ADR-0256). An entity whose render group is hidden is not drawn either, but its children follow
+    /// their own group (ADR-0463).
     /// </summary>
     public void Draw(float elapsedTime)
     {
@@ -1419,7 +1463,7 @@ public class Entity : ObjectBase
     /// <summary>
     /// Draws the entity and its children. An entity that is not active in a world is never drawn. An entity that is not
     /// visible in the hierarchy is skipped, with its whole subtree, unless <paramref name="drawHidden"/> is <c>true</c>: a view
-    /// that edits the world then shows it, and <see cref="IsVisible"/> is read, never written.
+    /// that edits the world then shows it, with the hidden render groups, and <see cref="IsVisible"/> is read, never written.
     /// </summary>
     public void Draw(float elapsedTime, bool drawHidden)
     {
@@ -1428,13 +1472,17 @@ public class Entity : ObjectBase
             return;
         }
 
-        RootComponent?.Draw(elapsedTime);
-
-        for (int i = 0; i < _components.Count; i++)
+        bool isGroupHidden = !drawHidden && IsGroupDrawnHidden;
+        if (!isGroupHidden)
         {
-            if (_components[i] is PrimitiveComponent sceneComponent)
+            RootComponent?.Draw(elapsedTime);
+
+            for (int i = 0; i < _components.Count; i++)
             {
-                sceneComponent.Draw(elapsedTime);
+                if (_components[i] is PrimitiveComponent sceneComponent)
+                {
+                    sceneComponent.Draw(elapsedTime);
+                }
             }
         }
 
@@ -1443,7 +1491,70 @@ public class Entity : ObjectBase
             _children[i].Draw(elapsedTime, drawHidden);
         }
 
-        GameplayProxy?.Draw();
+        if (!isGroupHidden && GameplayProxy != null)
+        {
+            DrawGameplayProxy();
+        }
+    }
+
+    // While the world is edited, a script that fails is put aside and the rest of the scene is drawn (ADR-0516). Elsewhere the
+    // exception leaves as it is (ADR-0503).
+    private void DrawGameplayProxy()
+    {
+        if (World?.ExecutionPolicy?.IsolatesScriptDrawErrors != true)
+        {
+            GameplayProxy.Draw();
+            return;
+        }
+
+        if (IsGameplayProxyDrawDisabled)
+        {
+            return;
+        }
+
+        _scriptDrawState ??= new ScriptDrawState();
+        _scriptDrawState.Capture(World.Game?.SpriteBatch);
+        var proxy = GameplayProxy;
+        try
+        {
+            proxy.Draw();
+        }
+        catch (Exception exception)
+        {
+            IsGameplayProxyDrawDisabled = true;
+            _scriptDrawState.Restore();
+            Logs.WriteError($"Entity '{Name}': the draw of the script {proxy.GetType().FullName} failed. It is not drawn again until the scripts are compiled again. {exception}");
+        }
+    }
+
+    /// <summary>
+    /// Submits the shadow casters of the entity and of its children, under the rules of <see cref="Draw(float, bool)"/>, and
+    /// nothing else: no colour submission, no <see cref="GameplayProxy"/>.
+    /// </summary>
+    internal void SubmitShadowCasters(bool drawHidden)
+    {
+        if (!IsActiveInWorld || (!drawHidden && !IsDrawnVisibleInHierarchy))
+        {
+            return;
+        }
+
+        if (drawHidden || !IsGroupDrawnHidden)
+        {
+            RootComponent?.SubmitShadowCasters();
+
+            for (int i = 0; i < _components.Count; i++)
+            {
+                if (_components[i] is PrimitiveComponent sceneComponent)
+                {
+                    sceneComponent.SubmitShadowCasters();
+                }
+            }
+        }
+
+        for (int i = 0; i < _children.Count; i++)
+        {
+            _children[i].SubmitShadowCasters(drawHidden);
+        }
     }
 
     public void OnScreenResized(int width, int height)
@@ -1458,6 +1569,10 @@ public class Entity : ObjectBase
             }
         }
     }
+
+    // The name of the entity whose components are being read, for their messages.
+    [ThreadStatic]
+    internal static string? LoadingEntity;
 
     public override void Load(JObject element)
     {
@@ -1490,7 +1605,9 @@ public class Entity : ObjectBase
 
         if (element.ContainsKey("updates_enabled"))
         {
-            UpdatesEnabled = element["updates_enabled"]!.GetBoolean();
+            bool updatesEnabled = element["updates_enabled"]!.GetBoolean();
+            UpdatesEnabled = updatesEnabled;
+            Logs.WriteWarning($"Entity '{Name}' has the old key 'updates_enabled' ({(updatesEnabled ? "true" : "false")}). The editor drops it at the next save and in Play: to keep it, set Policy Source to Explicit and Tick Policy to {(updatesEnabled ? TickPolicy.EveryFrame : TickPolicy.Never)}.");
         }
 
         if (element.TryGetValue("is_visible", out var isVisibleNode))
@@ -1515,20 +1632,39 @@ public class Entity : ObjectBase
             ParentAttachmentName = parentAttachmentNode.Value<string>();
         }
 
-        GameplayProxyClassName = element["script_class_name"].GetString();
+        var owner = $"entity '{Name}'";
+        GameplayProxyClassName = element.ReadOptionalText("script_class_name", owner, string.Empty);
         _gameplayProxyState = element["script"] as JObject;
 
-        var node = element["root_component"];
-        if (node.Type == JTokenType.Object)
+        // The components read their own keys and name the entity in their warnings; their errors get it here.
+        string? previousLoadingEntity = LoadingEntity;
+        LoadingEntity = Name;
+        try
         {
-            RootComponent = ElementFactory.LoadComponent<SceneComponent>((JObject)node);
-        }
+            var node = element["root_component"];
+            if (node == null)
+            {
+                Logs.WriteWarning($"The {owner} has no 'root_component'. It has no root.");
+            }
+            else if (node.Type == JTokenType.Object)
+            {
+                RootComponent = ElementFactory.LoadComponent<SceneComponent>((JObject)node);
+            }
 
-        foreach (var componentNode in element["components"])
+            foreach (var componentNode in element.ReadOptionalList("components", owner))
+            {
+                var entityComponent = ElementFactory.LoadComponent<EntityComponent>((JObject)componentNode);
+                //_components.Add(entityComponent);
+                AddComponent(entityComponent);
+            }
+        }
+        catch (InvalidDataException exception)
         {
-            var entityComponent = ElementFactory.LoadComponent<EntityComponent>((JObject)componentNode);
-            //_components.Add(entityComponent);
-            AddComponent(entityComponent);
+            throw new InvalidDataException($"Entity '{Name}': {exception.Message}", exception);
+        }
+        finally
+        {
+            LoadingEntity = previousLoadingEntity;
         }
 
         if (element.TryGetValue("children", out var childrenNode))

@@ -1,7 +1,10 @@
 using CasaEngine.Core.Serialization;
+using CasaEngine.Framework.Effects;
+using CasaEngine.Framework.Effects.Serialization;
 using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Rendering.ScreenEffects;
+using CasaEngine.Framework.Scene.CameraShakes;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 
@@ -9,43 +12,33 @@ namespace CasaEngine.Framework.Cutscenes.Serialization;
 
 public static class CutsceneAssetJsonSerializer
 {
-    public static void Save(CutsceneAsset asset, JObject node)
-    {
-        ArgumentNullException.ThrowIfNull(asset);
-        ArgumentNullException.ThrowIfNull(node);
-
-        node["id"] = asset.Id.ToString();
-        node["name"] = asset.Name;
-        node["type"] = nameof(CutsceneAsset);
-        node["version"] = asset.Version;
-        node["schema_version"] = CutsceneAsset.CurrentVersion;
-
-        if (asset.Roles.Count > 0)
-        {
-            var roles = new JArray();
-            for (int index = 0; index < asset.Roles.Count; index++)
-            {
-                roles.Add(asset.Roles[index]);
-            }
-
-            node["roles"] = roles;
-        }
-
-        if (asset.RootAction != null)
-        {
-            node["root_action"] = SaveAction(asset.RootAction);
-        }
-    }
-
     public static void Load(CutsceneAsset asset, JObject node)
     {
         ArgumentNullException.ThrowIfNull(asset);
         ArgumentNullException.ThrowIfNull(node);
 
-        int version = node["version"]?.GetInt32() ?? CutsceneAsset.CurrentVersion;
+        // A file without a version is a version 1 file; a version 1 file is upgraded to seconds before it is read (ADR-0392).
+        int version = CutsceneAssetUpgrader.ReadVersion(node);
         if (!CanMigrate(version))
         {
-            throw new InvalidOperationException($"Cutscene asset version {version} is newer than supported version {CutsceneAsset.CurrentVersion}.");
+            throw new InvalidOperationException(version > CutsceneAsset.CurrentVersion
+                ? $"Cutscene asset version {version} is newer than supported version {CutsceneAsset.CurrentVersion}."
+                : $"Cutscene asset version {version} is invalid (the first version is 1).");
+        }
+
+        asset.UpgradedFrom = null;
+        asset.UpgradeReport = null;
+        asset.FramesPerSecondError = null;
+        if (version < CutsceneAsset.CurrentVersion)
+        {
+            node = CutsceneAssetUpgrader.Upgrade(node, out CutsceneUpgradeReport report);
+            asset.UpgradedFrom = version;
+            asset.UpgradeReport = report;
+            asset.FramesPerSecondError = report.RateError;
+        }
+        else if (node[CutsceneAssetUpgrader.FramesPerSecondKey] != null)
+        {
+            asset.FramesPerSecondError = $"{CutsceneAssetUpgrader.FramesPerSecondKey} is read only in a version 1 file, to declare the rate of its frames; a version {CutsceneAsset.CurrentVersion} file is in seconds.";
         }
 
         asset.Version = CutsceneAsset.CurrentVersion;
@@ -88,602 +81,21 @@ public static class CutsceneAssetJsonSerializer
     public static bool CanMigrate(int version)
         => version > 0 && version <= CutsceneAsset.CurrentVersion;
 
-    private static JObject SaveAction(CutsceneActionData action)
-    {
-        var node = new JObject
-        {
-            ["type"] = action.Type
-        };
-
-        switch (action)
-        {
-            case WaitCutsceneActionData waitAction:
-                node["seconds"] = waitAction.Seconds;
-                break;
-
-            case MoveToCutsceneActionData moveToAction:
-                node["entity"] = moveToAction.EntityName;
-                node["destination"] = SaveVector3(moveToAction.Destination);
-                node["stopping_distance"] = moveToAction.StoppingDistance;
-                node["timeout_seconds"] = moveToAction.TimeoutSeconds;
-                break;
-
-            case NavigateToCutsceneActionData navigateToAction:
-                node["entity"] = navigateToAction.EntityName;
-                node["destination"] = SaveVector3(navigateToAction.Destination);
-                node["stopping_distance"] = navigateToAction.StoppingDistance;
-                node["timeout_seconds"] = navigateToAction.TimeoutSeconds;
-                break;
-
-            case SequenceCutsceneActionData sequenceAction:
-                node["actions"] = SaveActions(sequenceAction.Actions);
-                break;
-
-            case ParallelCutsceneActionData parallelAction:
-                node["actions"] = SaveActions(parallelAction.Actions);
-                break;
-
-            case AtCutsceneActionData atAction:
-                node["seconds"] = atAction.Seconds;
-                node["actions"] = SaveActions(atAction.Actions);
-                break;
-
-            case RepeatCutsceneActionData repeatAction:
-                if (repeatAction.Count is { } repeatCount)
-                {
-                    node["count"] = repeatCount;
-                }
-
-                node["actions"] = SaveActions(repeatAction.Actions);
-                break;
-
-            case PlayEffectCutsceneActionData playEffectAction:
-                node["effect"] = playEffectAction.EffectAssetId.ToString();
-                if (!string.IsNullOrEmpty(playEffectAction.EntityName))
-                {
-                    node["entity"] = playEffectAction.EntityName;
-                }
-
-                if (!string.IsNullOrEmpty(playEffectAction.Bone))
-                {
-                    node["bone"] = playEffectAction.Bone;
-                }
-
-                if (playEffectAction.Offset != Vector3.Zero)
-                {
-                    node["offset"] = SaveVector3(playEffectAction.Offset);
-                }
-
-                // Each flag only when it leaves its default, so that a file without them is written back as it was.
-                if (!playEffectAction.Follow)
-                {
-                    node["follow"] = false;
-                }
-
-                if (!playEffectAction.Wait)
-                {
-                    node["wait"] = false;
-                }
-
-                break;
-
-            case PlaySoundCutsceneActionData playSoundAction:
-                node["sound_asset_id"] = playSoundAction.SoundAssetId.ToString();
-                node["volume"] = playSoundAction.Volume;
-                node["bus_name"] = playSoundAction.BusName;
-                if (!string.IsNullOrEmpty(playSoundAction.EntityName))
-                {
-                    node["entity"] = playSoundAction.EntityName;
-                }
-
-                // ADR-0317: each key only when given, so a file without them is written back as it was.
-                if (!string.IsNullOrEmpty(playSoundAction.Bone))
-                {
-                    node["bone"] = playSoundAction.Bone;
-                }
-
-                if (playSoundAction.Follow)
-                {
-                    node["follow"] = true;
-                }
-
-                if (playSoundAction.Lifetime != CutsceneAudioLifetime.World)
-                {
-                    node["lifetime"] = playSoundAction.Lifetime.ToString();
-                }
-
-                break;
-
-            case PlayMusicCutsceneActionData playMusicAction:
-                node["sound_asset_id"] = playMusicAction.SoundAssetId.ToString();
-                node["fade_in_seconds"] = playMusicAction.FadeInSeconds;
-                node["crossfade"] = playMusicAction.Crossfade;
-                if (playMusicAction.Lifetime != CutsceneAudioLifetime.World)
-                {
-                    node["lifetime"] = playMusicAction.Lifetime.ToString();
-                }
-
-                break;
-
-            case StopMusicCutsceneActionData stopMusicAction:
-                node["fade_out_seconds"] = stopMusicAction.FadeOutSeconds;
-                break;
-
-            case FadeMusicCutsceneActionData fadeMusicAction:
-                node["target_volume"] = fadeMusicAction.TargetVolume;
-                node["duration_seconds"] = fadeMusicAction.DurationSeconds;
-                break;
-
-            case FadeScreenCutsceneActionData fadeScreenAction:
-                SaveFadeScreen(fadeScreenAction, node);
-                break;
-
-#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
-            case WaitFramesCutsceneActionData waitFramesAction:
-                if (waitFramesAction.Frames is { } waitFrames)
-                {
-                    node["frames"] = waitFrames;
-                }
-
-                break;
-
-            case FadeScreenFramesCutsceneActionData fadeFramesAction:
-#pragma warning restore CS0618
-                if (fadeFramesAction.From is { } from)
-                {
-                    node["from"] = SaveColor(from);
-                }
-
-                if (fadeFramesAction.To is { } to)
-                {
-                    node["to"] = SaveColor(to);
-                }
-
-                if (fadeFramesAction.Frames is { } fadeFrames)
-                {
-                    node["frames"] = fadeFrames;
-                }
-
-                if (fadeFramesAction.Layer is { } layer)
-                {
-                    node["layer"] = layer.ToString();
-                }
-
-                if (fadeFramesAction.BlendMode is { } blendMode)
-                {
-                    node["blend_mode"] = blendMode.ToString();
-                }
-
-                if (fadeFramesAction.WipeEdge is { } wipeEdge)
-                {
-                    node["wipe_edge"] = wipeEdge.ToString();
-                }
-
-                if (fadeFramesAction.WipeFrom is { } wipeFrom)
-                {
-                    node["wipe_from"] = wipeFrom;
-                }
-
-                if (fadeFramesAction.WipeTo is { } wipeTo)
-                {
-                    node["wipe_to"] = wipeTo;
-                }
-
-                break;
-
-            case OpenScreenCutsceneActionData openScreenAction:
-                if (openScreenAction.Target != null)
-                {
-                    node["target"] = openScreenAction.Target;
-                }
-
-                break;
-
-            case ShowSpriteCutsceneActionData showSpriteAction:
-                if (showSpriteAction.EntityName != null)
-                {
-                    node["entity"] = showSpriteAction.EntityName;
-                }
-
-                if (showSpriteAction.Sprite != null)
-                {
-                    node["sprite"] = showSpriteAction.Sprite;
-                }
-
-                if (showSpriteAction.X is { } showX)
-                {
-                    node["x"] = showX;
-                }
-
-                if (showSpriteAction.Y is { } showY)
-                {
-                    node["y"] = showY;
-                }
-
-                if (showSpriteAction.Color is { } showColor)
-                {
-                    node["color"] = SaveColor(showColor);
-                }
-
-                if (showSpriteAction.BlendMode is { } showBlendMode)
-                {
-                    node["blend_mode"] = showBlendMode.ToString();
-                }
-
-                break;
-
-            case HideSpriteCutsceneActionData hideSpriteAction:
-                if (hideSpriteAction.EntityName != null)
-                {
-                    node["entity"] = hideSpriteAction.EntityName;
-                }
-
-                break;
-
-            case PlayVideoSpriteCutsceneActionData playVideoSpriteAction:
-                if (playVideoSpriteAction.EntityName != null)
-                {
-                    node["entity"] = playVideoSpriteAction.EntityName;
-                }
-
-                break;
-
-            case StartVideoSpriteCutsceneActionData startVideoSpriteAction:
-                if (startVideoSpriteAction.EntityName != null)
-                {
-                    node["entity"] = startVideoSpriteAction.EntityName;
-                }
-
-                break;
-
-            case PlayCameraTrackCutsceneActionData playCameraTrackAction:
-                if (playCameraTrackAction.EntityName != null)
-                {
-                    node["entity"] = playCameraTrackAction.EntityName;
-                }
-
-                // ADR-0353 and ADR-0347: each key only when given, so a file without them is written back as it was.
-                if (!string.IsNullOrEmpty(playCameraTrackAction.TrackName))
-                {
-                    node["track"] = playCameraTrackAction.TrackName;
-                }
-
-                if (!string.IsNullOrEmpty(playCameraTrackAction.FollowName))
-                {
-                    node["follow"] = playCameraTrackAction.FollowName;
-                }
-
-                if (!string.IsNullOrEmpty(playCameraTrackAction.Bone))
-                {
-                    node["bone"] = playCameraTrackAction.Bone;
-                }
-
-                break;
-
-            case StartCameraTrackCutsceneActionData startCameraTrackAction:
-                if (startCameraTrackAction.EntityName != null)
-                {
-                    node["entity"] = startCameraTrackAction.EntityName;
-                }
-
-                // ADR-0353: only when given, so a file without it is written back as it was.
-                if (!string.IsNullOrEmpty(startCameraTrackAction.TrackName))
-                {
-                    node["track"] = startCameraTrackAction.TrackName;
-                }
-
-                break;
-
-            case MoveSpriteCutsceneActionData moveSpriteAction:
-                if (moveSpriteAction.EntityName != null)
-                {
-                    node["entity"] = moveSpriteAction.EntityName;
-                }
-
-                if (moveSpriteAction.X is { } moveX)
-                {
-                    node["x"] = moveX;
-                }
-
-                if (moveSpriteAction.Y is { } moveY)
-                {
-                    node["y"] = moveY;
-                }
-
-                if (moveSpriteAction.Speed is { } moveSpeed)
-                {
-                    node["speed"] = moveSpeed;
-                }
-
-                break;
-
-            case TintSpriteCutsceneActionData tintSpriteAction:
-                if (tintSpriteAction.EntityName != null)
-                {
-                    node["entity"] = tintSpriteAction.EntityName;
-                }
-
-                if (tintSpriteAction.Color is { } tintColor)
-                {
-                    node["color"] = SaveColor(tintColor);
-                }
-
-                if (tintSpriteAction.Duration is { } tintDuration)
-                {
-                    node["duration"] = tintDuration;
-                }
-
-                break;
-
-            case ExitOnInputCutsceneActionData exitOnInputAction:
-                if (exitOnInputAction.Mapping != null)
-                {
-                    node["mapping"] = exitOnInputAction.Mapping;
-                }
-
-                var exitInputs = new JArray();
-                for (int index = 0; index < exitOnInputAction.Inputs.Count; index++)
-                {
-                    exitInputs.Add(exitOnInputAction.Inputs[index]);
-                }
-
-                node["inputs"] = exitInputs;
-                if (exitOnInputAction.NextCutscene != null)
-                {
-                    node["next_cutscene"] = exitOnInputAction.NextCutscene;
-                }
-
-                break;
-
-            case WaitSignalCutsceneActionData waitSignalAction:
-                if (waitSignalAction.Name != null)
-                {
-                    node["name"] = waitSignalAction.Name;
-                }
-
-                if (waitSignalAction.TimeoutSeconds is { } timeoutSeconds)
-                {
-                    node["timeout_seconds"] = timeoutSeconds;
-                }
-
-                break;
-
-            case EventCutsceneActionData eventAction:
-                if (eventAction.Name != null)
-                {
-                    node["name"] = eventAction.Name;
-                }
-
-                if (eventAction.Payload != null)
-                {
-                    node["payload"] = eventAction.Payload;
-                }
-
-                break;
-
-            case PlayClipCutsceneActionData playClipAction:
-                if (playClipAction.EntityName != null)
-                {
-                    node["entity"] = playClipAction.EntityName;
-                }
-
-                if (playClipAction.Clip != null)
-                {
-                    node["clip"] = playClipAction.Clip;
-                }
-
-                node["loop"] = playClipAction.Loop;
-                node["wait"] = playClipAction.Wait == PlayClipWait.None ? "none" : "end";
-                node["hold"] = playClipAction.Hold;
-                node["speed"] = playClipAction.Speed;
-                node["fade_seconds"] = playClipAction.FadeSeconds;
-                if (playClipAction.StartSeconds != 0f)
-                {
-                    node["start_seconds"] = playClipAction.StartSeconds;
-                }
-
-                if (playClipAction.StartSecondsAddParameter != null)
-                {
-                    node["start_seconds_add"] = playClipAction.StartSecondsAddParameter;
-                }
-
-                break;
-
-            case FaceEntityCutsceneActionData faceEntityAction:
-                if (faceEntityAction.EntityName != null)
-                {
-                    node["entity"] = faceEntityAction.EntityName;
-                }
-
-                if (faceEntityAction.TowardName != null)
-                {
-                    node["toward"] = faceEntityAction.TowardName;
-                }
-
-                node["seconds"] = faceEntityAction.Seconds;
-                node["yaw_offset_degrees"] = faceEntityAction.YawOffsetDegrees;
-                break;
-
-            case MoveRelativeCutsceneActionData moveRelativeAction:
-                if (moveRelativeAction.EntityName != null)
-                {
-                    node["entity"] = moveRelativeAction.EntityName;
-                }
-
-                if (moveRelativeAction.TowardName != null)
-                {
-                    node["toward"] = moveRelativeAction.TowardName;
-                }
-
-                node["stop_distance"] = moveRelativeAction.StopDistance;
-                if (moveRelativeAction.StopDistanceAddParameter != null)
-                {
-                    node["stop_distance_add"] = moveRelativeAction.StopDistanceAddParameter;
-                }
-
-                node["seconds"] = moveRelativeAction.Seconds;
-                node["keep_height"] = moveRelativeAction.KeepHeight;
-                break;
-
-            case MoveByCutsceneActionData moveByAction:
-                if (moveByAction.EntityName != null)
-                {
-                    node["entity"] = moveByAction.EntityName;
-                }
-
-                node["offset"] = SaveVector3(moveByAction.Offset);
-                node["seconds"] = moveByAction.Seconds;
-                if (moveByAction.TurnDegrees != 0f)
-                {
-                    node["turn_degrees"] = moveByAction.TurnDegrees;
-                }
-
-                break;
-
-            case FollowPathCutsceneActionData followPathAction:
-                SaveFollowPath(followPathAction, node);
-                break;
-
-            case RestoreTransformCutsceneActionData restoreTransformAction:
-                if (restoreTransformAction.EntityName != null)
-                {
-                    node["entity"] = restoreTransformAction.EntityName;
-                }
-
-                node["position"] = restoreTransformAction.Position;
-                node["rotation"] = restoreTransformAction.Rotation;
-                node["seconds"] = restoreTransformAction.Seconds;
-                break;
-
-            case FadeEntityCutsceneActionData fadeEntityAction:
-                if (fadeEntityAction.EntityName != null)
-                {
-                    node["entity"] = fadeEntityAction.EntityName;
-                }
-
-                if (fadeEntityAction.Opacity is { } fadeOpacity)
-                {
-                    node["opacity"] = fadeOpacity;
-                }
-
-                node["seconds"] = fadeEntityAction.Seconds;
-                if (fadeEntityAction.Blend is { } fadeBlend)
-                {
-                    node["blend"] = fadeBlend.ToString();
-                }
-
-                if (fadeEntityAction.Layering is { } fadeLayering)
-                {
-                    node["layering"] = fadeLayering.ToString();
-                }
-
-                break;
-
-            case CameraShotCutsceneActionData cameraShotAction:
-                if (cameraShotAction.EntityName != null)
-                {
-                    node["entity"] = cameraShotAction.EntityName;
-                }
-
-                if (cameraShotAction.Eye != null)
-                {
-                    node["eye"] = SaveCameraShotPoint(cameraShotAction.Eye);
-                }
-
-                if (cameraShotAction.Focus != null)
-                {
-                    node["focus"] = SaveCameraShotPoint(cameraShotAction.Focus);
-                }
-
-                if (!cameraShotAction.Wait)
-                {
-                    node["wait"] = false;
-                }
-
-                break;
-
-            case SetVisibleCutsceneActionData setVisibleAction:
-                if (setVisibleAction.EntityName != null)
-                {
-                    node["entity"] = setVisibleAction.EntityName;
-                }
-
-                if (setVisibleAction.Visible is { } visible)
-                {
-                    node["visible"] = visible;
-                }
-
-                break;
-
-            case PlayVideoCutsceneActionData playVideoAction:
-                if (playVideoAction.Target != null)
-                {
-                    node["target"] = playVideoAction.Target;
-                }
-
-                break;
-
-            case ChangeWorldCutsceneActionData changeWorldAction:
-                if (changeWorldAction.Target != null)
-                {
-                    node["target"] = changeWorldAction.Target;
-                }
-
-                break;
-        }
-
-        return node;
-    }
-
-    private static JArray SaveActions(List<CutsceneActionData> actions)
-    {
-        var actionsNode = new JArray();
-        for (int index = 0; index < actions.Count; index++)
-        {
-            actionsNode.Add(SaveAction(actions[index]));
-        }
-
-        return actionsNode;
-    }
-
     private static CutsceneActionData LoadAction(JObject node)
     {
         string actionType = node["type"]?.GetString() ?? string.Empty;
         return actionType switch
         {
-            CutsceneActionTypes.Wait => new WaitCutsceneActionData
-            {
-                Seconds = node["seconds"]?.GetSingle() ?? 0f
-            },
-            CutsceneActionTypes.MoveTo => new MoveToCutsceneActionData
-            {
-                EntityName = node["entity"]?.GetString() ?? string.Empty,
-                Destination = node["destination"] is { } destinationNode ? destinationNode.GetVector3() : Vector3.Zero,
-                StoppingDistance = node["stopping_distance"]?.GetSingle() ?? 0.1f,
-                TimeoutSeconds = node["timeout_seconds"]?.GetSingle() ?? 0f,
-            },
-            CutsceneActionTypes.NavigateTo => new NavigateToCutsceneActionData
-            {
-                EntityName = node["entity"]?.GetString() ?? string.Empty,
-                Destination = node["destination"] is { } destinationNode ? destinationNode.GetVector3() : Vector3.Zero,
-                StoppingDistance = node["stopping_distance"]?.GetSingle() ?? 0.1f,
-                TimeoutSeconds = node["timeout_seconds"]?.GetSingle() ?? 0f,
-            },
+            CutsceneActionTypes.Wait => LoadWait(node),
+            CutsceneActionTypes.MoveTo => LoadMoveTo(node),
+            CutsceneActionTypes.NavigateTo => LoadNavigateTo(node),
             CutsceneActionTypes.PlaySound => LoadPlaySound(node),
             CutsceneActionTypes.PlayEffect => LoadPlayEffect(node),
             CutsceneActionTypes.PlayMusic => LoadPlayMusic(node),
-            CutsceneActionTypes.StopMusic => new StopMusicCutsceneActionData
-            {
-                FadeOutSeconds = node["fade_out_seconds"]?.GetSingle() ?? 0f,
-            },
-            CutsceneActionTypes.FadeMusic => new FadeMusicCutsceneActionData
-            {
-                TargetVolume = node["target_volume"]?.GetSingle() ?? 0f,
-                DurationSeconds = node["duration_seconds"]?.GetSingle() ?? 0f,
-            },
+            CutsceneActionTypes.StopMusic => LoadStopMusic(node),
+            CutsceneActionTypes.StopSound => LoadStopSound(node),
+            CutsceneActionTypes.FadeMusic => LoadFadeMusic(node),
             CutsceneActionTypes.FadeScreen => LoadFadeScreen(node),
-            CutsceneActionTypes.WaitFrames => LoadWaitFrames(node),
-            CutsceneActionTypes.FadeScreenFrames => LoadFadeScreenFrames(node),
             CutsceneActionTypes.OpenScreen => new OpenScreenCutsceneActionData { Target = ReadTarget(node) },
             CutsceneActionTypes.PlayVideo => new PlayVideoCutsceneActionData { Target = ReadTarget(node) },
             CutsceneActionTypes.ChangeWorld => new ChangeWorldCutsceneActionData { Target = ReadTarget(node) },
@@ -711,16 +123,59 @@ public static class CutsceneAssetJsonSerializer
             CutsceneActionTypes.SetVisible => LoadSetVisible(node),
             CutsceneActionTypes.FadeEntity => LoadFadeEntity(node),
             CutsceneActionTypes.CameraShot => LoadCameraShot(node),
+            CutsceneActionTypes.TintGroup => LoadTintGroup(node),
+            CutsceneActionTypes.CameraShake => LoadCameraShake(node),
+            CutsceneActionTypes.AnimateTransform => LoadAnimateTransform(node),
             _ => new UnknownCutsceneActionData(actionType)
         };
     }
 
+    private static WaitCutsceneActionData LoadWait(JObject node)
+    {
+        var action = new WaitCutsceneActionData();
+        action.Seconds = ReadNumber(node, "seconds", action.FormatErrors) ?? 0f;
+        return action;
+    }
+
+    private static MoveToCutsceneActionData LoadMoveTo(JObject node)
+    {
+        var action = new MoveToCutsceneActionData();
+        action.EntityName = ReadOptionalText(node, "entity", action.FormatErrors) ?? string.Empty;
+        action.Destination = ReadVector3(node, "destination", action.FormatErrors) ?? Vector3.Zero;
+        action.StoppingDistance = ReadNumber(node, "stopping_distance", action.FormatErrors) ?? 0.1f;
+        action.TimeoutSeconds = ReadNumber(node, "timeout_seconds", action.FormatErrors) ?? 0f;
+        return action;
+    }
+
+    private static NavigateToCutsceneActionData LoadNavigateTo(JObject node)
+    {
+        var action = new NavigateToCutsceneActionData();
+        action.EntityName = ReadOptionalText(node, "entity", action.FormatErrors) ?? string.Empty;
+        action.Destination = ReadVector3(node, "destination", action.FormatErrors) ?? Vector3.Zero;
+        action.StoppingDistance = ReadNumber(node, "stopping_distance", action.FormatErrors) ?? 0.1f;
+        action.TimeoutSeconds = ReadNumber(node, "timeout_seconds", action.FormatErrors) ?? 0f;
+        return action;
+    }
+
+    private static StopMusicCutsceneActionData LoadStopMusic(JObject node)
+    {
+        var action = new StopMusicCutsceneActionData();
+        action.FadeOutSeconds = ReadNumber(node, "fade_out_seconds", action.FormatErrors) ?? 0f;
+        return action;
+    }
+
+    private static FadeMusicCutsceneActionData LoadFadeMusic(JObject node)
+    {
+        var action = new FadeMusicCutsceneActionData();
+        action.TargetVolume = ReadNumber(node, "target_volume", action.FormatErrors) ?? 0f;
+        action.DurationSeconds = ReadNumber(node, "duration_seconds", action.FormatErrors) ?? 0f;
+        return action;
+    }
+
     private static PlayEffectCutsceneActionData LoadPlayEffect(JObject node)
     {
-        var action = new PlayEffectCutsceneActionData
-        {
-            EffectAssetId = node["effect"] is { } idNode ? idNode.GetGuid() : Guid.Empty,
-        };
+        var action = new PlayEffectCutsceneActionData();
+        action.EffectAssetId = ReadAssetId(node, "effect", action.FormatErrors);
         action.EntityName = ReadString(node, "entity", action.FormatErrors);
         action.Bone = ReadString(node, "bone", action.FormatErrors);
         action.Offset = ReadVector3(node, "offset", action.FormatErrors) ?? Vector3.Zero;
@@ -731,49 +186,55 @@ public static class CutsceneAssetJsonSerializer
 
     private static PlaySoundCutsceneActionData LoadPlaySound(JObject node)
     {
-        var action = new PlaySoundCutsceneActionData
-        {
-            SoundAssetId = node["sound_asset_id"] is { } idNode ? idNode.GetGuid() : Guid.Empty,
-            Volume = node["volume"]?.GetSingle() ?? 1f,
-            BusName = node["bus_name"]?.GetString() ?? string.Empty,
-        };
+        var action = new PlaySoundCutsceneActionData();
+        action.SoundAssetId = ReadAssetId(node, "sound_asset_id", action.FormatErrors);
+        action.Volume = ReadNumber(node, "volume", action.FormatErrors) ?? 1f;
+        action.BusName = ReadOptionalText(node, "bus_name", action.FormatErrors) ?? string.Empty;
         action.EntityName = ReadString(node, "entity", action.FormatErrors);
         action.Bone = ReadString(node, "bone", action.FormatErrors);
         action.Follow = ReadBoolean(node, "follow", action.FormatErrors) ?? false;
         action.Lifetime = ReadEnum<CutsceneAudioLifetime>(node, "lifetime", action.FormatErrors) ?? CutsceneAudioLifetime.World;
+        action.Name = ReadString(node, "name", action.FormatErrors);
+        return action;
+    }
+
+    private static StopSoundCutsceneActionData LoadStopSound(JObject node)
+    {
+        var action = new StopSoundCutsceneActionData();
+        action.Name = ReadString(node, "name", action.FormatErrors);
+        action.FadeOutSeconds = ReadNumber(node, "fade_out_seconds", action.FormatErrors) ?? 0f;
         return action;
     }
 
     private static PlayMusicCutsceneActionData LoadPlayMusic(JObject node)
     {
-        var action = new PlayMusicCutsceneActionData
-        {
-            SoundAssetId = node["sound_asset_id"] is { } idNode ? idNode.GetGuid() : Guid.Empty,
-            FadeInSeconds = node["fade_in_seconds"]?.GetSingle() ?? 0f,
-            Crossfade = node["crossfade"]?.GetBoolean() ?? true,
-        };
+        var action = new PlayMusicCutsceneActionData();
+        action.SoundAssetId = ReadAssetId(node, "sound_asset_id", action.FormatErrors);
+        action.FadeInSeconds = ReadNumber(node, "fade_in_seconds", action.FormatErrors) ?? 0f;
+        action.Crossfade = ReadBoolean(node, "crossfade", action.FormatErrors) ?? true;
         action.Lifetime = ReadEnum<CutsceneAudioLifetime>(node, "lifetime", action.FormatErrors) ?? CutsceneAudioLifetime.World;
         return action;
     }
 
     /// <summary>
-    /// The colour-only keys are read as before; the keys of the explicit form (ADR-0340) are read like those of
-    /// FadeScreenFrames, absent ones staying null.
+    /// The colour-only keys are read as before; the keys of the explicit form (ADR-0340) are read with absent ones staying
+    /// null.
     /// </summary>
     private static FadeScreenCutsceneActionData LoadFadeScreen(JObject node)
     {
         var action = new FadeScreenCutsceneActionData
         {
-            R = node["r"]?.GetByte() ?? 0,
-            G = node["g"]?.GetByte() ?? 0,
-            B = node["b"]?.GetByte() ?? 0,
-            DurationSeconds = node["duration_seconds"]?.GetSingle() ?? 0f,
-            BlendMode = ParseBlendMode(node["blend_mode"]),
             HasColourChannels = node["r"] != null || node["g"] != null || node["b"] != null,
         };
+        action.R = ReadByte(node, "r", action.FormatErrors) ?? 0;
+        action.G = ReadByte(node, "g", action.FormatErrors) ?? 0;
+        action.B = ReadByte(node, "b", action.FormatErrors) ?? 0;
+        action.DurationSeconds = ReadNumber(node, "duration_seconds", action.FormatErrors) ?? 0f;
+        action.BlendMode = ReadEnum<SpriteBlendMode>(node, "blend_mode", action.FormatErrors) ?? SpriteBlendMode.Additive;
         action.From = ReadColor(node, "from", action.FormatErrors);
         action.To = ReadColor(node, "to", action.FormatErrors);
         action.Layer = ReadEnum<ScreenEffectLayer>(node, "layer", action.FormatErrors);
+        action.SortOrder = ReadInteger(node, "sort_order", action.FormatErrors);
         action.WipeEdge = ReadEnum<ScreenWipeEdge>(node, "wipe_edge", action.FormatErrors);
         action.WipeFrom = ReadNumber(node, "wipe_from", action.FormatErrors);
         action.WipeTo = ReadNumber(node, "wipe_to", action.FormatErrors);
@@ -782,98 +243,6 @@ public static class CutsceneAssetJsonSerializer
         action.MaskTo = ReadNumber(node, "mask_to", action.FormatErrors);
         action.MaskSoftness = ReadNumber(node, "mask_softness", action.FormatErrors);
         action.MaskInvert = ReadBoolean(node, "mask_invert", action.FormatErrors);
-        return action;
-    }
-
-    /// <summary>The colour-only form writes what it always wrote; the explicit form writes only the keys that are set.</summary>
-    private static void SaveFadeScreen(FadeScreenCutsceneActionData action, JObject node)
-    {
-        if (!action.IsExplicit || action.HasColourChannels)
-        {
-            node["r"] = action.R;
-            node["g"] = action.G;
-            node["b"] = action.B;
-        }
-
-        node["duration_seconds"] = action.DurationSeconds;
-        node["blend_mode"] = action.BlendMode.ToString();
-
-        if (action.From is { } from)
-        {
-            node["from"] = SaveColor(from);
-        }
-
-        if (action.To is { } to)
-        {
-            node["to"] = SaveColor(to);
-        }
-
-        if (action.Layer is { } layer)
-        {
-            node["layer"] = layer.ToString();
-        }
-
-        if (action.WipeEdge is { } wipeEdge)
-        {
-            node["wipe_edge"] = wipeEdge.ToString();
-        }
-
-        if (action.WipeFrom is { } wipeFrom)
-        {
-            node["wipe_from"] = wipeFrom;
-        }
-
-        if (action.WipeTo is { } wipeTo)
-        {
-            node["wipe_to"] = wipeTo;
-        }
-
-        if (action.Mask != null)
-        {
-            node["mask"] = action.Mask;
-        }
-
-        if (action.MaskFrom is { } maskFrom)
-        {
-            node["mask_from"] = maskFrom;
-        }
-
-        if (action.MaskTo is { } maskTo)
-        {
-            node["mask_to"] = maskTo;
-        }
-
-        if (action.MaskSoftness is { } maskSoftness)
-        {
-            node["mask_softness"] = maskSoftness;
-        }
-
-        if (action.MaskInvert is { } maskInvert)
-        {
-            node["mask_invert"] = maskInvert;
-        }
-    }
-
-#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
-    private static WaitFramesCutsceneActionData LoadWaitFrames(JObject node)
-    {
-        var action = new WaitFramesCutsceneActionData();
-        action.Frames = ReadFrames(node, action.FormatErrors);
-        return action;
-    }
-
-    private static FadeScreenFramesCutsceneActionData LoadFadeScreenFrames(JObject node)
-    {
-        var action = new FadeScreenFramesCutsceneActionData();
-#pragma warning restore CS0618
-        action.From = ReadColor(node, "from", action.FormatErrors);
-        action.To = ReadColor(node, "to", action.FormatErrors);
-        action.Frames = ReadFrames(node, action.FormatErrors);
-        action.Layer = ReadEnum<ScreenEffectLayer>(node, "layer", action.FormatErrors);
-        action.BlendMode = ReadEnum<SpriteBlendMode>(node, "blend_mode", action.FormatErrors);
-        action.WipeEdge = ReadEnum<ScreenWipeEdge>(node, "wipe_edge", action.FormatErrors);
-        action.WipeFrom = ReadNumber(node, "wipe_from", action.FormatErrors);
-        action.WipeTo = ReadNumber(node, "wipe_to", action.FormatErrors);
         return action;
     }
 
@@ -983,158 +352,6 @@ public static class CutsceneAssetJsonSerializer
         action.Seconds = ReadNumber(node, "seconds", action.FormatErrors) ?? 0f;
         action.KeepHeight = ReadBoolean(node, "keep_height", action.FormatErrors) ?? true;
         return action;
-    }
-
-    private static JObject SaveCameraShotPoint(CameraShotPointData point)
-    {
-        // ADR-0355: each key only when it differs from its default, so a point is written back as it was read.
-        var node = new JObject();
-        if (point.Position is { } position)
-        {
-            node["position"] = SaveVector3(position);
-        }
-
-        if (point.Target != null)
-        {
-            node["target"] = point.Target;
-        }
-
-        if (point.Targets.Count > 0)
-        {
-            node["targets"] = new JArray(point.Targets);
-        }
-
-        if (point.Bone != null)
-        {
-            node["bone"] = point.Bone;
-        }
-
-        if (point.RelativeTo == CameraShotRelativePoint.Focus)
-        {
-            node["relative_to"] = "focus";
-        }
-
-        if (point.Offset != Vector3.Zero)
-        {
-            node["offset"] = SaveVector3(point.Offset);
-        }
-
-        if (!point.Follow)
-        {
-            node["follow"] = false;
-        }
-
-        if (!point.AnchorHeight)
-        {
-            node["anchor_height"] = false;
-        }
-
-        if (point.OffsetScaleParameters.Count > 0)
-        {
-            node["offset_scale"] = new JArray(point.OffsetScaleParameters);
-        }
-
-        if (point.OffsetTurnParameter != null)
-        {
-            node["offset_turn_degrees"] = point.OffsetTurnParameter;
-        }
-
-        if (point.OffsetAddParameters.Count > 0)
-        {
-            node["offset_add"] = new JArray(point.OffsetAddParameters);
-        }
-
-        if (!point.Orbit.IsDefault)
-        {
-            node["orbit"] = SaveCameraShotOrbit(point.Orbit);
-        }
-
-        var blend = new JObject();
-        CameraShotTransitionData transition = point.Transition;
-        if (transition.Curve != CameraShotCurve.Cut)
-        {
-            blend["curve"] = SaveCameraShotCurve(transition.Curve);
-        }
-
-        if (transition.Seconds != 0f)
-        {
-            blend["seconds"] = transition.Seconds;
-        }
-
-        if (transition.HalfLifeSeconds != 0f)
-        {
-            blend["half_life_seconds"] = transition.HalfLifeSeconds;
-        }
-
-        if (transition.Tolerance != CameraShotBlend.DefaultTolerance)
-        {
-            blend["tolerance"] = transition.Tolerance;
-        }
-
-        if (blend.Count > 0)
-        {
-            node["blend"] = blend;
-        }
-
-        return node;
-    }
-
-    private static JObject SaveCameraShotOrbit(CameraShotOrbitData orbit)
-    {
-        // ADR-0387: each key only when it differs from its default, like the other keys of a point.
-        var node = new JObject();
-        if (orbit.Degrees != 0f)
-        {
-            node["degrees"] = orbit.Degrees;
-        }
-
-        if (orbit.Radius != 0f)
-        {
-            node["radius"] = orbit.Radius;
-        }
-
-        if (orbit.Height != 0f)
-        {
-            node["height"] = orbit.Height;
-        }
-
-        if (orbit.DegreesPerSecond != 0f)
-        {
-            node["degrees_per_second"] = orbit.DegreesPerSecond;
-        }
-
-        if (orbit.RadiusPerSecond != 0f)
-        {
-            node["radius_per_second"] = orbit.RadiusPerSecond;
-        }
-
-        if (orbit.HeightPerSecond != 0f)
-        {
-            node["height_per_second"] = orbit.HeightPerSecond;
-        }
-
-        if (orbit.Seconds != 0f)
-        {
-            node["seconds"] = orbit.Seconds;
-        }
-
-        if (orbit.HoldAtEnd)
-        {
-            node["hold_at_end"] = true;
-        }
-
-        return node;
-    }
-
-    private static string SaveCameraShotCurve(CameraShotCurve curve)
-    {
-        return curve switch
-        {
-            CameraShotCurve.Linear => "linear",
-            CameraShotCurve.Ease => "ease",
-            CameraShotCurve.Damp => "damp",
-            _ => "cut",
-        };
     }
 
     private static CameraShotCutsceneActionData LoadCameraShot(JObject node)
@@ -1344,65 +561,6 @@ public static class CutsceneAssetJsonSerializer
         return action;
     }
 
-    /// <summary>Writes only what the action holds: an optional field left null is not written.</summary>
-    private static void SaveFollowPath(FollowPathCutsceneActionData action, JObject node)
-    {
-        if (action.EntityName != null)
-        {
-            node["entity"] = action.EntityName;
-        }
-
-        var points = new JArray();
-        for (int index = 0; index < action.Points.Count; index++)
-        {
-            FollowPathPoint point = action.Points[index];
-            var pointNode = new JObject();
-            if (point.Time is { } time)
-            {
-                pointNode["time"] = time;
-            }
-
-            if (point.Position is { } position)
-            {
-                pointNode["position"] = SaveVector3(position);
-            }
-
-            if (point.Event != null)
-            {
-                var eventNode = new JObject();
-                if (point.Event.Name != null)
-                {
-                    eventNode["name"] = point.Event.Name;
-                }
-
-                if (point.Event.Payload != null)
-                {
-                    eventNode["payload"] = point.Event.Payload;
-                }
-
-                pointNode["event"] = eventNode;
-            }
-
-            points.Add(pointNode);
-        }
-
-        node["points"] = points;
-        if (action.Seconds is { } seconds)
-        {
-            node["seconds"] = seconds;
-        }
-
-        if (action.Orient is { } orient)
-        {
-            node["orient"] = orient.ToString();
-        }
-
-        if (action.YawOffsetDegrees is { } yawOffsetDegrees)
-        {
-            node["yaw_offset_degrees"] = yawOffsetDegrees;
-        }
-    }
-
     private static RestoreTransformCutsceneActionData LoadRestoreTransform(JObject node)
     {
         var action = new RestoreTransformCutsceneActionData();
@@ -1417,6 +575,7 @@ public static class CutsceneAssetJsonSerializer
     {
         var action = new SetVisibleCutsceneActionData();
         action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.Group = ReadString(node, "group", action.FormatErrors);
         action.Visible = ReadBoolean(node, "visible", action.FormatErrors);
         return action;
     }
@@ -1430,6 +589,147 @@ public static class CutsceneAssetJsonSerializer
         action.Blend = ReadEnum<RiggedMaterialBlendMode>(node, "blend", action.FormatErrors);
         action.Layering = ReadEnum<SkinnedBlendLayering>(node, "layering", action.FormatErrors);
         return action;
+    }
+
+    private static TintGroupCutsceneActionData LoadTintGroup(JObject node)
+    {
+        var action = new TintGroupCutsceneActionData();
+        action.Group = ReadString(node, "group", action.FormatErrors);
+        action.Color = ReadColorComponents(node, "color", action.FormatErrors);
+        action.Amount = ReadNumber(node, "amount", action.FormatErrors);
+        action.Seconds = ReadNumber(node, "seconds", action.FormatErrors) ?? 0f;
+        action.Interpolation = ReadRampInterpolation(node, action.FormatErrors);
+        return action;
+    }
+
+    private static CameraShakeCutsceneActionData LoadCameraShake(JObject node)
+    {
+        var action = new CameraShakeCutsceneActionData();
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.Seconds = ReadNumber(node, "seconds", action.FormatErrors) ?? 0f;
+        action.PositionAmplitude = ReadVector3(node, "position_amplitude", action.FormatErrors) ?? Vector3.Zero;
+        action.RotationAmplitudeDegrees = ReadVector3(node, "rotation_amplitude_degrees", action.FormatErrors) ?? Vector3.Zero;
+        action.Frequency = ReadNumber(node, "frequency", action.FormatErrors) ?? 0f;
+        action.Waveform = ReadChoice(node, "waveform", "noise", "sine", action.FormatErrors) ? CameraShakeWaveform.Sine : CameraShakeWaveform.Noise;
+        action.Seed = ReadInteger(node, "seed", action.FormatErrors) ?? 0;
+        action.FadeInSeconds = ReadNumber(node, "fade_in_seconds", action.FormatErrors) ?? 0f;
+        action.HalfLifeSeconds = ReadNumber(node, "half_life_seconds", action.FormatErrors);
+        action.FadeOutSeconds = ReadNumber(node, "fade_out_seconds", action.FormatErrors) ?? 0f;
+        action.Wait = ReadBoolean(node, "wait", action.FormatErrors) ?? true;
+        return action;
+    }
+
+    private static AnimateTransformCutsceneActionData LoadAnimateTransform(JObject node)
+    {
+        var action = new AnimateTransformCutsceneActionData();
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.Axes = ReadChoice(node, "axes", "entity", "parent", action.FormatErrors) ? TransformOffsetAxes.Parent : TransformOffsetAxes.Entity;
+        action.AtEnd = ReadChoice(node, "at_end", "keep", "restore", action.FormatErrors) ? AnimateTransformEnd.Restore : AnimateTransformEnd.Keep;
+        const string key = "tracks";
+        if (node[key] is not { } token)
+        {
+            return action;
+        }
+
+        if (token is not JObject tracks)
+        {
+            action.FormatErrors[key] = $"{key} must be an object of position, rotation and scale tracks, but is {token.ToString(Newtonsoft.Json.Formatting.None)}.";
+            return action;
+        }
+
+        // The tracks have the format and the messages of those of a visual effect (ADR-0437 D1).
+        var errors = new List<VisualEffectValidationMessage>();
+        foreach (JProperty property in tracks.Properties())
+        {
+            string trackPath = $"{key}.{property.Name}";
+            if (!VisualEffectProperties.TryParse(property.Name, out VisualEffectProperty effectProperty)
+                || !AnimateTransformCutsceneActionData.Properties.Contains(effectProperty))
+            {
+                errors.Add(new VisualEffectValidationMessage(trackPath, "is not a property of a transform: use position, rotation or scale."));
+            }
+            else if (property.Value is not JObject trackNode)
+            {
+                errors.Add(new VisualEffectValidationMessage(trackPath, $"must be an object, but is {property.Value.ToString(Newtonsoft.Json.Formatting.None)}."));
+            }
+            else
+            {
+                action.Tracks.Add(new VisualEffectPropertyTrack(effectProperty, VisualEffectAssetJsonSerializer.LoadTrack(effectProperty, trackNode, trackPath, errors)));
+            }
+        }
+
+        foreach (VisualEffectValidationMessage error in errors)
+        {
+            action.FormatErrors[error.Path] = $"{error.Path} {error.Message}";
+        }
+
+        return action;
+    }
+
+    /// <summary>True for <paramref name="other"/>, false for <paramref name="normal"/> or a missing key; anything else is a format error.</summary>
+    private static bool ReadChoice(JObject node, string key, string normal, string other, Dictionary<string, string> errors)
+    {
+        if (node[key] is not { } value)
+        {
+            return false;
+        }
+
+        string name = value.Type == JTokenType.String ? value.GetString() : null;
+        if (name != normal && name != other)
+        {
+            errors[key] = $"{key} must be \"{normal}\" or \"{other}\", but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
+        }
+
+        return name == other;
+    }
+
+    /// <summary>Three finite numbers, red, green and blue; anything else is a format error, a missing key reads as absent.</summary>
+    private static Vector3? ReadColorComponents(JObject node, string key, Dictionary<string, string> errors)
+    {
+        if (node[key] is not { } value)
+        {
+            return null;
+        }
+
+        if (value is JArray { Count: 3 } components
+            && TryGetFiniteNumber(components[0], out float red)
+            && TryGetFiniteNumber(components[1], out float green)
+            && TryGetFiniteNumber(components[2], out float blue))
+        {
+            return new Vector3(red, green, blue);
+        }
+
+        errors[key] = $"{key} must be [ red, green, blue ], three finite numbers, but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
+        return null;
+    }
+
+    internal static string GetRampInterpolationName(CutsceneRampInterpolation interpolation) => interpolation switch
+    {
+        CutsceneRampInterpolation.Ease => "ease",
+        CutsceneRampInterpolation.Accelerate => "accelerate",
+        CutsceneRampInterpolation.Decelerate => "decelerate",
+        _ => "linear",
+    };
+
+    /// <summary>The curve of a ramp by its name, <c>"linear"</c> when the key is missing; anything else is a format error.</summary>
+    private static CutsceneRampInterpolation ReadRampInterpolation(JObject node, Dictionary<string, string> errors)
+    {
+        const string key = "interpolation";
+        if (node[key] is not { } value)
+        {
+            return CutsceneRampInterpolation.Linear;
+        }
+
+        string name = value.Type == JTokenType.String ? value.GetString() : null;
+        foreach (CutsceneRampInterpolation interpolation in Enum.GetValues<CutsceneRampInterpolation>())
+        {
+            if (GetRampInterpolationName(interpolation) == name)
+            {
+                return interpolation;
+            }
+        }
+
+        errors[key] = $"{key} must be \"linear\", \"ease\", \"accelerate\" or \"decelerate\", but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
+        return CutsceneRampInterpolation.Linear;
     }
 
     private static PlayClipCutsceneActionData LoadPlayClip(JObject node)
@@ -1522,7 +822,7 @@ public static class CutsceneAssetJsonSerializer
     }
 
     /// <summary>A number, integer or decimal.</summary>
-    private static float? ReadNumber(JObject node, string key, Dictionary<string, string> errors)
+    internal static float? ReadNumber(JObject node, string key, Dictionary<string, string> errors)
     {
         if (node[key] is not { } value)
         {
@@ -1549,12 +849,8 @@ public static class CutsceneAssetJsonSerializer
     private static string ReadTarget(JObject node)
         => node["target"] is { Type: JTokenType.String } value ? value.GetString() : null;
 
-    /// <summary>An integer. A negative one is kept, the validator refuses it.</summary>
-    private static int? ReadFrames(JObject node, Dictionary<string, string> errors)
-        => ReadInteger(node, "frames", errors);
-
     /// <summary>An integer, not a decimal number. A negative one is kept, the validator refuses it.</summary>
-    private static int? ReadInteger(JObject node, string key, Dictionary<string, string> errors)
+    internal static int? ReadInteger(JObject node, string key, Dictionary<string, string> errors)
     {
         if (node[key] is not { } value)
         {
@@ -1570,8 +866,42 @@ public static class CutsceneAssetJsonSerializer
         return null;
     }
 
+    /// <summary>The text of an asset id; anything else is a format error, a missing key reads as no asset.</summary>
+    private static Guid ReadAssetId(JObject node, string key, Dictionary<string, string> errors)
+    {
+        if (node[key] is not { } value)
+        {
+            return Guid.Empty;
+        }
+
+        if (value.Type == JTokenType.String && Guid.TryParse(value.GetString(), out var id))
+        {
+            return id;
+        }
+
+        errors[key] = $"{key} must be an asset id, but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
+        return Guid.Empty;
+    }
+
+    /// <summary>An integer from 0 to 255; anything else is a format error, a missing key reads as absent.</summary>
+    private static byte? ReadByte(JObject node, string key, Dictionary<string, string> errors)
+    {
+        if (node[key] is not { } value)
+        {
+            return null;
+        }
+
+        if (TryGetInteger(value, out long integer) && integer is >= byte.MinValue and <= byte.MaxValue)
+        {
+            return (byte)integer;
+        }
+
+        errors[key] = $"{key} must be an integer from 0 to 255, but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
+        return null;
+    }
+
     /// <summary>An exact name of the enum: a number parses as an enum too.</summary>
-    private static TEnum? ReadEnum<TEnum>(JObject node, string key, Dictionary<string, string> errors)
+    internal static TEnum? ReadEnum<TEnum>(JObject node, string key, Dictionary<string, string> errors)
         where TEnum : struct, Enum
     {
         if (node[key] is not { } value)
@@ -1589,7 +919,7 @@ public static class CutsceneAssetJsonSerializer
     }
 
     /// <summary><c>[r, g, b]</c>, opaque, or <c>[r, g, b, a]</c>, each an integer from 0 to 255.</summary>
-    private static Color? ReadColor(JObject node, string key, Dictionary<string, string> errors)
+    internal static Color? ReadColor(JObject node, string key, Dictionary<string, string> errors)
     {
         if (node[key] is not { } value)
         {
@@ -1677,11 +1007,6 @@ public static class CutsceneAssetJsonSerializer
         }
     }
 
-    private static JArray SaveColor(Color color)
-    {
-        return new JArray(color.R, color.G, color.B, color.A);
-    }
-
     private static SequenceCutsceneActionData LoadSequence(JObject node)
     {
         var action = new SequenceCutsceneActionData();
@@ -1764,23 +1089,5 @@ public static class CutsceneAssetJsonSerializer
                 actions.Add(LoadAction(actionNode));
             }
         }
-    }
-
-    private static SpriteBlendMode ParseBlendMode(JToken node)
-    {
-        var text = node?.GetString();
-        return !string.IsNullOrEmpty(text) && Enum.TryParse<SpriteBlendMode>(text, out var blendMode)
-            ? blendMode
-            : SpriteBlendMode.Additive;
-    }
-
-    private static JObject SaveVector3(Vector3 value)
-    {
-        return new JObject
-        {
-            ["x"] = value.X,
-            ["y"] = value.Y,
-            ["z"] = value.Z,
-        };
     }
 }

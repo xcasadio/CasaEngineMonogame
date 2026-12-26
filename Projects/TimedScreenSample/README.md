@@ -2,7 +2,7 @@
 
 A project with no gameplay DLL whose three worlds chain timed screens from data alone (ADR-0088, ADR-0340, ADR-0343). Each world starts a cutscene when it begins to play, through the `startup_cutscene_asset_id` key of its `.world`. The project's `FirstScreenName` is empty: both screens come from the cutscenes.
 
-`first.cutscene` and `second.cutscene` are the same sequence, in seconds, with the explicit form of `FadeScreen` (ADR-0340):
+The three cutscenes are `version` 2 files: every duration is in seconds (ADR-0392). `first.cutscene` and `second.cutscene` are the same sequence, with the explicit form of `FadeScreen` (ADR-0340):
 
 1. `FadeScreen`, 0 s: the screen goes opaque black at once, above the UI.
 2. `OpenScreen`: the world's screen opens, under the black.

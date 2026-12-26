@@ -74,12 +74,14 @@ public sealed class StaticShadowValidationDemo : Demo
 
     public override string Description =>
         "Directional shadows on static meshes, in three columns: normal cast and receive, ReceiveShadows off " +
-        "on the receivers, CastShadows off on the caster. The reference scene for checking shadow rendering.";
+        "on the receivers, CastShadows off on the caster. In front, a ground shadowed by a box the camera does " +
+        "not see. The reference scene for checking shadow rendering.";
 
     public override IReadOnlyList<string> Highlights { get; } = new[]
     {
         "Left: the shadow of the caster lies on the receivers.",
         "Centre: no shadow on the receivers. Right: the caster casts none.",
+        "Front: the shadow of a box high above the view.",
     };
 
     public override string DocumentationPath => "docs/engine/light-component.md";
@@ -201,6 +203,10 @@ public sealed class StaticShadowValidationDemo : Demo
         if (_measurementConfiguration)
         {
             CreateMeasurementReflectiveSphere(world, game.GraphicsDevice);
+        }
+        else
+        {
+            CreateOffScreenCaster(world, game.GraphicsDevice);
         }
     }
 
@@ -594,6 +600,38 @@ public sealed class StaticShadowValidationDemo : Demo
             SpecularColor = new Vector3(0.06f),
             SpecularPower = 6.0f,
         };
+    }
+
+    // A ground in front of the columns, and above the view a box that shadows it: the box is never on screen, only in the
+    // shadow map. It is placed back along the key light from the middle of that ground. Not part of the measurement
+    // configuration, whose pixels are compared from one version to the next.
+    private void CreateOffScreenCaster(World world, GraphicsDevice graphicsDevice)
+    {
+        const float height = 24.0f;
+        var shadowCentre = new Vector3(0.0f, 0.0f, 8.0f);
+        var keyLight = new Vector3(0.42f, -0.8f, -0.42f);
+
+        SpawnStaticPrimitive(
+            world,
+            graphicsDevice,
+            "OffScreenGroundEntity",
+            new BoxPrimitive(8.0f, 0.25f, 4.0f),
+            shadowCentre + new Vector3(0.0f, -0.125f, 0.0f),
+            Quaternion.Identity,
+            CreateGroundMaterial("OffScreen"),
+            castShadows: false,
+            receiveShadows: true);
+
+        SpawnStaticPrimitive(
+            world,
+            graphicsDevice,
+            "OffScreenCasterEntity",
+            new BoxPrimitive(3.0f, 0.4f, 1.5f),
+            shadowCentre + keyLight * (height / keyLight.Y),
+            Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.ToRadians(28.0f)),
+            new LitDiffuseMaterial { Name = "OffScreenCaster", DiffuseColor = new Color(172, 118, 92) },
+            castShadows: true,
+            receiveShadows: true);
     }
 
     private void CreateValidationColumn(World world, GraphicsDevice graphicsDevice, string columnName, float centerX, bool casterCastShadows, bool receiverReceiveShadows)

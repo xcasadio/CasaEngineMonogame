@@ -2,7 +2,6 @@ using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Shaders;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.Framework.Materials.Runtime;
 
@@ -73,26 +72,5 @@ public class UnlitTextureMaterial : MaterialBase
             MaterialShaderFamily.Unlit,
             hasBasColorTexture: BasColor is not null || BasColorAssetId != Guid.Empty,
             isTransparent: Alpha < 0.999f || Tint.A < byte.MaxValue);
-
-    public override void Load(JObject element)
-    {
-        base.Load(element);
-
-        if (element["BasColor_asset_id"] is { } a)
-        {
-            BasColorAssetId = Guid.Parse(a.Value<string>()!);
-        }
-
-        if (element["tint_color"] is JObject tc)
-        {
-            Tint = new Color(
-                tc["r"]?.Value<int>() ?? 255,
-                tc["g"]?.Value<int>() ?? 255,
-                tc["b"]?.Value<int>() ?? 255,
-                tc["a"]?.Value<int>() ?? 255);
-        }
-
-        Alpha = element["alpha"]?.Value<float>() ?? 1.0f;
-    }
 
 }

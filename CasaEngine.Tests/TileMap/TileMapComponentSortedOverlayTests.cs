@@ -49,6 +49,24 @@ public class TileMapComponentSortedOverlayTests
         Assert.Equal(key, (RenderSortKey2D)GetField(entry, "SortKey"));
     }
 
+    [Theory]
+    // A map mirrored on one axis or on both goes through the world matrix path, which keeps its overlay.
+    [InlineData(-1f, 1f)]
+    [InlineData(1f, -1f)]
+    [InlineData(-1f, -1f)]
+    public void AMirroredMap_KeepsItsSortedOverlay(float scaleX, float scaleY)
+    {
+        var component = CreateComponentWithOverlaySupport(out var spriteRendererComponent);
+        component.LocalScale = new Vector3(scaleX, scaleY, 1f);
+        var key = new RenderSortKey2D((int)RenderPass2D.YSortedWorld, 2, 3, 5, 7, 11, 13);
+
+        component.AddSortedOverlayTile(new TileMapTileReference(0, TileId), 2, 3, in key);
+        component.Draw(0f);
+
+        var entry = Assert.Single(GetSpriteDatas(spriteRendererComponent))!;
+        Assert.Equal(key, (RenderSortKey2D)GetField(entry, "SortKey"));
+    }
+
     [Fact]
     public void SortedOverlayTiles_OrderByElevation_LikeAnyOtherKeyedSprite()
     {

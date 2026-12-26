@@ -168,6 +168,10 @@ public sealed class ColorGradient
         }
     }
 
+    /// <summary>True when the gradient is opaque white without intensity at any time.</summary>
+    internal bool IsWhite
+        => !HasIntensity && _colorKeys.TrueForAll(static key => key.Color == Color.White) && _alphaKeys.TrueForAll(static key => key.Alpha == 1.0f);
+
     /// <summary>
     /// The intensity at <paramref name="time"/> (ADR-0397): the linear interpolation of the intensities of the colour keys around
     /// it, held before the first key and after the last, 1 without a key. The colour is evaluated as before, by <see cref="Evaluate"/>.

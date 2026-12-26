@@ -10,7 +10,7 @@ using TestSceneComponent = CasaEngine.Tests.Animation.BoneAttachmentTestRig.Test
 namespace CasaEngine.Tests.Scene;
 
 /// <summary>
-/// ADR-0404 while a render-time pose is presented: a perspective camera that samples its track at render time, at the root
+/// ADR-0428 while a render-time pose is presented: a perspective camera that samples its track at render time, at the root
 /// of a child entity under a turned parent. Its orientation reads the presented pose composed with the parent while the
 /// render scope is open, and the logic pose once it is closed.
 /// </summary>

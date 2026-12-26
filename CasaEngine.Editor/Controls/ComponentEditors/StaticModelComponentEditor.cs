@@ -40,19 +40,12 @@ public sealed class StaticModelComponentEditor : TransformComponentEditor
         var category = builder.Category("Model");
         category.Property(
             "ModelAsset",
-            CreateProperty(
+            CreateAssetChoiceProperty(
                     "Model Asset",
                     () => StaticModelComponent.StaticModelAssetId,
-                    nextValue =>
-                    {
-                        StaticModelComponent.StaticModelAssetId = nextValue;
-                        if (StaticModelComponent.Owner?.World is { } world)
-                        {
-                            StaticModelComponent.InitializeWithWorld(world);
-                        }
-                    },
+                    nextValue => StaticModelComponent.StaticModelAssetId = nextValue,
                     RefreshRequested)
-                .WithEditorKey(EditorInspectorOptions.AssetEditorKey),
+                .WithEditorKey(EntityDetailsPanel.GetAssetEditorKey("staticmodel")),
             "Model Asset");
     }
 

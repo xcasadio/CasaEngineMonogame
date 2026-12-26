@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Assets.Animations;
@@ -15,8 +16,8 @@ public sealed class AnimationClipLoader : IAssetLoader
     {
         try
         {
-            var jsonDocument = JObject.Parse(File.ReadAllText(fileName));
-            var animationClipAsset = new AnimationClipAsset();
+            var jsonDocument = JsonHelper.ParseObject(File.ReadAllText(fileName));
+            var animationClipAsset = new AnimationClipAsset { FileName = fileName };
             animationClipAsset.Load(jsonDocument);
 
             if (animationClipAsset.SkeletonAssetId == Guid.Empty)
@@ -26,7 +27,7 @@ public sealed class AnimationClipLoader : IAssetLoader
 
             // ADR-0037: the clip keeps its skeleton, so it holds it and gives it back when it is freed.
             var skeletonHold = assetContentManager.Acquire<SkeletonDefinition>(animationClipAsset.SkeletonAssetId);
-            // ADR-0408: and the .sound assets its events play, so that crossing an event loads nothing.
+            // ADR-0444: and the .sound assets its events play, so that crossing an event loads nothing.
             var soundHolds = AcquireEventSounds(animationClipAsset, fileName, assetContentManager);
             try
             {
@@ -62,7 +63,7 @@ public sealed class AnimationClipLoader : IAssetLoader
 
     /// <summary>
     /// Acquires each distinct <c>.sound</c> the events of the clip cite. A sound that cannot be loaded is logged once
-    /// here and left out: its events stay signalled and play nothing (ADR-0408).
+    /// here and left out: its events stay signalled and play nothing (ADR-0444).
     /// </summary>
     private static Dictionary<Guid, AssetHandle<SoundAsset>> AcquireEventSounds(
         AnimationClipAsset animationClipAsset,

@@ -19,7 +19,12 @@ public class StaticModel : ObjectBase, IDisposable
 
     public List<StaticModelMesh> Meshes { get; } = new();
 
+    /// <summary>The animations of the morph weights of the meshes, which the <c>morph</c> of a visual effect plays (ADR-0410).</summary>
+    public List<StaticMorphClip> MorphClips { get; } = new();
+
     private bool _isInitialized;
+
+    internal bool IsInitialized => _isInitialized;
 
     // ------------------------------------------------------------------
     //  Factory helpers
@@ -206,6 +211,9 @@ public class StaticModel : ObjectBase, IDisposable
                 Meshes.Add(mesh);
             }
         }
+
+        MorphClips.Clear();
+        MorphClips.AddRange(StaticMorphJsonSerializer.LoadClips(element, this));
 
         StaticModelMaterialSlots.EnsureMetadata(this);
     }

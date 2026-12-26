@@ -83,6 +83,8 @@ struct VSOutput
 {
     float4 Diffuse : COLOR0;
     float4 Specular : COLOR1;
+    // The clip position, read by the camera occlusion dither (CameraOcclusionDither.fxh, ADR-0394).
+    float4 OcclusionClip : TEXCOORD0;
     float4 PositionPS : SV_Position;
 };
 
@@ -91,6 +93,8 @@ struct VSOutputTx
     float4 Diffuse : COLOR0;
     float4 Specular : COLOR1;
     float2 TexCoord : TEXCOORD0;
+    // The clip position, read by the camera occlusion dither (CameraOcclusionDither.fxh, ADR-0394).
+    float4 OcclusionClip : TEXCOORD1;
     float4 PositionPS : SV_Position;
 };
 
@@ -99,6 +103,8 @@ struct VSOutputPixelLighting
     float4 PositionWS : TEXCOORD0;
     float3 NormalWS : TEXCOORD1;
     float4 Diffuse : COLOR0;
+    // The clip position, read by the camera occlusion dither (CameraOcclusionDither.fxh, ADR-0394).
+    float4 OcclusionClip : TEXCOORD2;
     float4 PositionPS : SV_Position;
 };
 
@@ -108,6 +114,8 @@ struct VSOutputPixelLightingTx
     float4 PositionWS : TEXCOORD1;
     float3 NormalWS : TEXCOORD2;
     float4 Diffuse : COLOR0;
+    // The clip position, read by the camera occlusion dither (CameraOcclusionDither.fxh, ADR-0394).
+    float4 OcclusionClip : TEXCOORD3;
     float4 PositionPS : SV_Position;
 };
 
@@ -119,5 +127,7 @@ struct VSOutputPixelLightingTxTan
     float3 TangentWS : TEXCOORD3;
     float3 BitangentWS : TEXCOORD4;
     float4 Diffuse : COLOR0;
+    // The clip position, read by the camera occlusion dither (CameraOcclusionDither.fxh, ADR-0394).
+    float4 OcclusionClip : TEXCOORD5;
     float4 PositionPS : SV_Position;
 };

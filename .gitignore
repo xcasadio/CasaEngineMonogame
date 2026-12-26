@@ -67,9 +67,6 @@ CasaEngine/artifacts/
 # (Logs.AddLogger(new FileLogger("log.txt")) in DemosGame.Initialize and its siblings).
 log.txt
 
-# Visual effect files the effect asset demo writes at each launch (CasaEngine.Demos/Demos/EffectAssetDemo.cs).
-CasaEngine.Demos/Content/Effects/
-
 # Local CodeGraph index
 .codegraph/
 
@@ -84,6 +81,14 @@ Projects/OrientedSpriteSample/*.pdb
 # WalkMeshSample gameplay binaries (copied by CasaEngine.WalkMeshSample PostBuild) #
 Projects/WalkMeshSample/*.dll
 Projects/WalkMeshSample/*.pdb
+
+# GameInstanceSample gameplay binaries (copied by CasaEngine.GameInstanceSample PostBuild) #
+Projects/GameInstanceSample/*.dll
+Projects/GameInstanceSample/*.pdb
+
+# Plugin modules of a project (ADR-0406), and the engine path the editor writes beside their csproj #
+Projects/*/Plugins/**/Binaries/
+CasaEngine.EnginePath.props
 
 # Derived cache of a project (ADR-0297): compiled effects, written again by the editor #
 #######################################################################################

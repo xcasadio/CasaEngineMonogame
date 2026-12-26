@@ -3,6 +3,7 @@ using System.IO;
 using System.Text;
 using CasaEngine.Editor.Remote.Protocol;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Remote;
 
 namespace CasaEngine.Editor.Remote;
 
@@ -26,18 +27,18 @@ internal static class EditorRemoteAssetCreation
     {
         if (string.IsNullOrWhiteSpace(projectDirectory))
         {
-            throw new EditorRemoteRefusedException(RemoteErrorReasons.NotFound, "No project is open.");
+            throw new RemoteRefusedException(RemoteErrorReasons.NotFound, "No project is open.");
         }
 
         if (!EditorRemoteValidation.IsValidWorldName(name))
         {
-            throw new EditorRemoteArgumentException($"'{name}' is not a valid asset name: letters, digits, space, '_' or '-', 64 characters at most.");
+            throw new RemoteArgumentException($"'{name}' is not a valid asset name: letters, digits, space, '_' or '-', 64 characters at most.");
         }
 
         string folderPath = string.IsNullOrWhiteSpace(folder) || folder.Trim() is "." or "/" ? string.Empty : folder.Replace('\\', '/').Trim('/');
         if (folderPath.Length > 0 && !HasOnlyPlainSegments(folderPath))
         {
-            throw new EditorRemoteArgumentException($"'{folder}' is not a valid folder: a folder segment cannot be empty nor end with a dot or a space ('.', '..' and names such as 'Models.' are refused).");
+            throw new RemoteArgumentException($"'{folder}' is not a valid folder: a folder segment cannot be empty nor end with a dot or a space ('.', '..' and names such as 'Models.' are refused).");
         }
 
         string folderFull = Path.GetFullPath(projectDirectory);
@@ -46,17 +47,17 @@ internal static class EditorRemoteAssetCreation
         {
             throw folderLinkPath != null
                 ? EditorRemoteValidation.LinkRefusal(folder, folderLinkPath)
-                : new EditorRemoteArgumentException($"'{folder}' is not a folder inside the project.");
+                : new RemoteArgumentException($"'{folder}' is not a folder inside the project.");
         }
 
         if (!Directory.Exists(folderFull))
         {
-            throw new EditorRemoteRefusedException(RemoteErrorReasons.NotFound, $"The folder '{folder}' does not exist.");
+            throw new RemoteRefusedException(RemoteErrorReasons.NotFound, $"The folder '{folder}' does not exist.");
         }
 
         if ((File.GetAttributes(folderFull) & FileAttributes.ReparsePoint) != 0)
         {
-            throw new EditorRemoteArgumentException($"'{folder}' is a link: assets are created in real project folders only.");
+            throw new RemoteArgumentException($"'{folder}' is a link: assets are created in real project folders only.");
         }
 
         string relativeFile = (folderPath.Length > 0 ? folderPath + "/" : string.Empty) + name + EditorRemoteAssetTypes.Extension(type);
@@ -64,25 +65,25 @@ internal static class EditorRemoteAssetCreation
         {
             throw fileLinkPath != null
                 ? EditorRemoteValidation.LinkRefusal(relativeFile, fileLinkPath)
-                : new EditorRemoteArgumentException($"'{relativeFile}' is not inside the project.");
+                : new RemoteArgumentException($"'{relativeFile}' is not inside the project.");
         }
 
         foreach (AssetInfo info in AssetCatalog.AssetInfos)
         {
             if (string.Equals(info.Name, name, StringComparison.OrdinalIgnoreCase))
             {
-                throw new EditorRemoteRefusedException(RemoteErrorReasons.InvalidArgument, $"The asset catalog already has an asset named '{info.Name}'.");
+                throw new RemoteRefusedException(RemoteErrorReasons.InvalidArgument, $"The asset catalog already has an asset named '{info.Name}'.");
             }
         }
 
         if (AssetCatalog.GetByFileName(relativeFile) != null || AssetCatalog.GetByFileName(relativeFile.Replace('/', '\\')) != null)
         {
-            throw new EditorRemoteRefusedException(RemoteErrorReasons.InvalidArgument, $"The asset catalog already has an entry for '{relativeFile}'.");
+            throw new RemoteRefusedException(RemoteErrorReasons.InvalidArgument, $"The asset catalog already has an entry for '{relativeFile}'.");
         }
 
         if (File.Exists(fullPath))
         {
-            throw new EditorRemoteRefusedException(RemoteErrorReasons.InvalidArgument, $"'{relativeFile}' already exists.");
+            throw new RemoteRefusedException(RemoteErrorReasons.InvalidArgument, $"'{relativeFile}' already exists.");
         }
 
         return new RemoteNewAssetFile(relativeFile.Replace('/', Path.DirectorySeparatorChar), fullPath, name);
@@ -130,7 +131,7 @@ internal static class EditorRemoteAssetCreation
         }
         catch (IOException ex) when (File.Exists(fullPath))
         {
-            throw new EditorRemoteRefusedException(RemoteErrorReasons.InvalidArgument, $"'{fullPath}' already exists: {ex.Message}");
+            throw new RemoteRefusedException(RemoteErrorReasons.InvalidArgument, $"'{fullPath}' already exists: {ex.Message}");
         }
     }
 }

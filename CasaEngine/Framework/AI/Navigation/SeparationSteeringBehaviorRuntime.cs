@@ -24,8 +24,10 @@ public sealed class SeparationSteeringBehaviorRuntime : SteeringBehaviorRuntime
         LastNeighborPositions.Clear();
         LastNeighborCount = 0;
 
-        foreach (SteeringNeighborSnapshot neighbor in agent.FindNeighborSnapshots(NeighborRadius))
+        IReadOnlyList<SteeringNeighborSnapshot> neighbors = agent.FindNeighborSnapshots(NeighborRadius);
+        for (int neighborIndex = 0; neighborIndex < neighbors.Count; neighborIndex++)
         {
+            SteeringNeighborSnapshot neighbor = neighbors[neighborIndex];
             Entity entity = neighbor.Entity;
             if (!string.IsNullOrWhiteSpace(ExcludedEntityName)
                 && string.Equals(entity.Name, ExcludedEntityName, StringComparison.OrdinalIgnoreCase))

@@ -1,3 +1,5 @@
+using CasaEngine.EditorServices.Effects;
+using CasaEngine.EditorServices.Particles;
 using CasaEngine.Engine.Environment;
 using CasaEngine.EditorServices;
 using CasaEngine.Framework.Assets;
@@ -127,7 +129,7 @@ public sealed class VisualEffectAssetSerializationTests
     private static JObject Save(VisualEffectAsset asset)
     {
         var node = new JObject();
-        VisualEffectAssetJsonSerializer.Save(asset, node);
+        VisualEffectAssetJsonWriter.Save(asset, node);
         return node;
     }
 
@@ -345,7 +347,7 @@ public sealed class VisualEffectAssetSerializationTests
         emitter.Initial.MeshYawDegrees = new DiscreteFloatRange(0, 90, 4);
         particleAsset.Emitters.Add(emitter);
         var particleJson = new JObject();
-        ParticleEffectAssetJsonSerializer.Save(particleAsset, particleJson);
+        ParticleEffectAssetJsonWriter.Save(particleAsset, particleJson);
         Assert.Equal(3, (int)particleJson["version"]!);
 
         var asset = new VisualEffectAsset();
@@ -570,7 +572,48 @@ public sealed class VisualEffectAssetSerializationTests
             { "type": "mesh", "model": "{{ModelId}}", "tracks": { "opacity": { "interpolation": "bezier", "keys": [ { "t": 0, "v": 1 } ] } } }
             """);
 
-        AssertError(asset.Validate(), "elements[0].tracks.opacity.interpolation", "one of step, linear, ease");
+        AssertError(asset.Validate(), "elements[0].tracks.opacity.interpolation", "one of step, linear, ease, accelerate, decelerate");
+    }
+
+    [Theory]
+    [InlineData("\"interpolation\": \"decelerate\", \"keys\": [ { \"t\": 0.0, \"v\": 1.0 }, { \"t\": 1.0, \"v\": 0.0 } ]", "elements[0].tracks.opacity")]
+    [InlineData("\"keys\": [ { \"t\": 0.0, \"v\": 1.0, \"interpolation\": \"accelerate\" }, { \"t\": 0.5, \"v\": 0.5, \"interpolation\": \"step\" }, { \"t\": 1.0, \"v\": 0.0 } ]", "elements[0].tracks.opacity")]
+    public void ACurveOfVersion11_RoundTripsAtVersion11_AndAnOlderFileCannotHoldIt(string track, string path)
+    {
+        string element = $$"""{ "type": "mesh", "model": "{{ModelId}}", "tracks": { "opacity": { {{track}} } } }""";
+        VisualEffectAsset asset = LoadText($$"""{ "id": "{{Guid.NewGuid()}}", "name": "test", "version": 11, "duration_seconds": 1.0, "elements": [ {{element}} ] }""");
+        Assert.True(asset.Validate().IsValid);
+        var saved = new JObject();
+        VisualEffectAssetJsonWriter.Save(asset, saved);
+        Assert.Equal(11, saved["version"]!.Value<int>());
+        Assert.Equal(JObject.Parse("{" + track + "}").ToString(), saved["elements"]![0]!["tracks"]!["opacity"]!.ToString());
+
+        saved["version"] = 10;
+        saved["schema_version"] = 10;
+        var old = new VisualEffectAsset();
+        VisualEffectAssetJsonSerializer.Load(old, saved);
+        AssertError(old.Validate(), path, "require visual effect version 11");
+    }
+
+    [Fact]
+    public void ATrackWithoutACurvePerKey_KeepsItsVersion()
+    {
+        VisualEffectAsset asset = LoadOneElement($$"""{ "type": "mesh", "model": "{{ModelId}}", "tracks": { "opacity": { "interpolation": "ease", "keys": [ { "t": 0, "v": 1 }, { "t": 1, "v": 0 } ] } } }""");
+        var saved = new JObject();
+        VisualEffectAssetJsonWriter.Save(asset, saved);
+
+        Assert.Equal(1, saved["version"]!.Value<int>());
+        Assert.DoesNotContain("interpolation", saved["elements"]![0]!["tracks"]!["opacity"]!["keys"]!.ToString());
+    }
+
+    [Theory]
+    [InlineData("opacity", "1", "\"bezier\"", "one of step, linear, ease, accelerate, decelerate")]
+    [InlineData("visible", "true", "\"step\"", "always read as steps")]
+    public void Load_ACurveAKeyCannotHave_IsReportedWithItsPath(string property, string value, string curve, string message)
+    {
+        VisualEffectAsset asset = LoadOneElement($$"""{ "type": "mesh", "model": "{{ModelId}}", "tracks": { "{{property}}": { "keys": [ { "t": 0, "v": {{value}}, "interpolation": {{curve}} } ] } } }""");
+
+        AssertError(asset.Validate(), $"elements[0].tracks.{property}.keys[0].interpolation", message);
     }
 
     [Fact]

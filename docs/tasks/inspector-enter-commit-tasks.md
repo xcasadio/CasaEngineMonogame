@@ -121,7 +121,7 @@ Les moteurs courants valident un champ nombre de l'inspecteur de deux façons : 
 
 - `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur.
 - `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --filter "FullyQualifiedName~InspectorHistoryShortcutTests"` : tout réussi. Ensuite, la suite complète, sans nouvel échec.
-- `bash Tools/check-docs.sh --strict` : 0 violation.
+- `python -I Tools/check_docs.py --strict` : 0 violation.
 - Recette manuelle de l'auteur (T1.3, faite le 2026-12-22) : Entrée, tapé au clavier par un appui normal puis par un appui très bref, valide `Seed` et `Clip speed` dans l'éditeur réel.
 
 ---

@@ -1,0 +1,236 @@
+{
+  "id": "6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7a0b",
+  "name": "Comets_Trail",
+  "type": "ParticleEffectAsset",
+  "version": 8,
+  "schema_version": 8,
+  "seed": 7,
+  "emitters": [
+    {
+      "name": "Comets",
+      "enabled": true,
+      "duration": 2.0,
+      "looping": true,
+      "start_delay": 0.0,
+      "max_particles": 256,
+      "emission": {
+        "rate_over_time": 5.0,
+        "bursts": []
+      },
+      "shape": {
+        "shape_type": "Cone",
+        "size": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "radius": 1.0,
+        "angle_degrees": 16.0,
+        "emit_from_shell": false
+      },
+      "initial": {
+        "lifetime": {
+          "min": 1.1,
+          "max": 1.1
+        },
+        "speed": {
+          "min": 5.0,
+          "max": 6.5
+        },
+        "rotation": {
+          "min": 0.0,
+          "max": 360.0
+        },
+        "angular_velocity": {
+          "min": -90.0,
+          "max": 90.0
+        },
+        "size": {
+          "min": {
+            "x": 0.2,
+            "y": 0.2
+          },
+          "max": {
+            "x": 0.2,
+            "y": 0.2
+          }
+        },
+        "start_color": {
+          "color_keys": [
+            {
+              "time": 0.0,
+              "color": {
+                "r": 255,
+                "g": 225,
+                "b": 170,
+                "a": 255
+              }
+            },
+            {
+              "time": 1.0,
+              "color": {
+                "r": 255,
+                "g": 225,
+                "b": 170,
+                "a": 255
+              }
+            }
+          ],
+          "alpha_keys": []
+        },
+        "uniform_size": true
+      },
+      "simulation": {
+        "simulation_space": "World",
+        "gravity": {
+          "x": 0.0,
+          "y": -9.81,
+          "z": 0.0
+        },
+        "gravity_scale": 1.0,
+        "drag": 0.0,
+        "size_over_lifetime": {
+          "keys": [
+            {
+              "time": 0.0,
+              "value": 1.0
+            },
+            {
+              "time": 1.0,
+              "value": 1.0
+            }
+          ]
+        },
+        "alpha_over_lifetime": {
+          "keys": [
+            {
+              "time": 0.0,
+              "value": 1.0
+            },
+            {
+              "time": 1.0,
+              "value": 1.0
+            }
+          ]
+        },
+        "velocity_over_lifetime": {
+          "keys": [
+            {
+              "time": 0.0,
+              "value": 1.0
+            },
+            {
+              "time": 1.0,
+              "value": 1.0
+            }
+          ]
+        },
+        "color_over_lifetime": {
+          "color_keys": [
+            {
+              "time": 0.0,
+              "color": {
+                "r": 255,
+                "g": 255,
+                "b": 255,
+                "a": 255
+              }
+            },
+            {
+              "time": 1.0,
+              "color": {
+                "r": 255,
+                "g": 255,
+                "b": 255,
+                "a": 255
+              }
+            }
+          ],
+          "alpha_keys": []
+        }
+      },
+      "renderer": {
+        "render_mode": "Billboard",
+        "texture_asset_id": "2af8c1e7-8d4e-4a87-b146-8b84d888fff2",
+        "flipbook": {
+          "columns": 1,
+          "rows": 1,
+          "frame_count": 1,
+          "random_start_frame": false,
+          "frames_per_second": 0.0,
+          "frame_over_lifetime": {
+            "keys": [
+              {
+                "time": 0.0,
+                "value": 0.0
+              },
+              {
+                "time": 1.0,
+                "value": 0.0
+              }
+            ]
+          }
+        },
+        "blend_mode": "Additive",
+        "sort_mode": "None",
+        "depth_test": true,
+        "depth_write": false,
+        "render_queue": 3000,
+        "layer": 0,
+        "always_visible": false
+      },
+      "trail": {
+        "lifetime_seconds": 0.5,
+        "max_points": 40,
+        "width": 0.12,
+        "width_over_trail": {
+          "keys": [
+            {
+              "time": 0.0,
+              "value": 1.0
+            },
+            {
+              "time": 1.0,
+              "value": 0.0
+            }
+          ]
+        },
+        "color_over_trail": {
+          "color_keys": [
+            {
+              "time": 0.0,
+              "color": {
+                "r": 255,
+                "g": 200,
+                "b": 110,
+                "a": 255
+              },
+              "intensity": 3.0
+            },
+            {
+              "time": 1.0,
+              "color": {
+                "r": 255,
+                "g": 60,
+                "b": 20,
+                "a": 255
+              }
+            }
+          ],
+          "alpha_keys": [
+            {
+              "time": 0.0,
+              "alpha": 1.0
+            },
+            {
+              "time": 1.0,
+              "alpha": 0.0
+            }
+          ]
+        },
+        "inherit_particle_color": false,
+        "die_with_particle": false
+      }
+    }
+  ]
+}

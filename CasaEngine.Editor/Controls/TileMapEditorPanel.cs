@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -5,6 +6,7 @@ using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.Editor.Styling;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Assets.Sprites;
 using CasaEngine.Framework.Assets.TileMap;
 using CasaEngine.Engine.Geometry;
 using MGUI.Core.UI;
@@ -427,7 +429,7 @@ internal sealed class TileMapEditorPanel : IDisposable
 
         try
         {
-            var document = JObject.Parse(File.ReadAllText(fullPath));
+            var document = JsonHelper.ParseObject(File.ReadAllText(fullPath));
             if (document["map_size"] == null || document["layers"] == null)
             {
                 return false;
@@ -668,6 +670,7 @@ internal sealed class TileMapEditorPanel : IDisposable
         var tileHeight = _tileSets[0].TileSize.Height;
         GetVisibleTileRange(tileWidth, tileHeight, out var minTileX, out var maxTileX, out var minTileY, out var maxTileY);
 
+        Span<Vector2> corners = stackalloc Vector2[4];
         for (var layerIndex = 0; layerIndex < _tileMapData.Layers.Count; layerIndex++)
         {
             if (!IsLayerVisible(layerIndex))
@@ -687,10 +690,16 @@ internal sealed class TileMapEditorPanel : IDisposable
                         continue;
                     }
 
-                    var collisionRectangle = GetCollisionRectangle(tileData, x, y, tileWidth, tileHeight);
                     var color = tileData.CollisionType == TileCollisionType.NoContactResponse
                         ? new Color(255, 210, 86, 210)
                         : new Color(255, 72, 72, 220);
+                    if (TryGetTurnedCollisionCorners(tileData, layer.GetTileFlags(tileIndex), x, y, tileWidth, tileHeight, corners))
+                    {
+                        DrawTurnedRectangle(spriteBatch, corners, color);
+                        continue;
+                    }
+
+                    var collisionRectangle = GetCollisionRectangle(tileData, layer.GetTileFlags(tileIndex), x, y, tileWidth, tileHeight);
                     DrawRectangleFill(spriteBatch, collisionRectangle, color * 0.18f);
                     DrawRectangleOutline(spriteBatch, collisionRectangle, color, 2);
                 }
@@ -698,13 +707,69 @@ internal sealed class TileMapEditorPanel : IDisposable
         }
     }
 
-    private Rectangle GetCollisionRectangle(TileData tileData, int tileX, int tileY, int tileWidth, int tileHeight)
+    // The corners of a volume with a rotation of its own, placed and turned as its body: false for any other tile.
+    internal static bool TryGetTurnedCollisionCorners(TileData tileData, TileCellFlags flags, int tileX, int tileY, int tileWidth,
+        int tileHeight, Span<Vector2> corners)
+    {
+        var collision = tileData.CollisionShape;
+        if (collision?.Shape is not ShapeRectangle { Width: > 0f, Height: > 0f } rectangle || collision.Rotation == 0f)
+        {
+            return false;
+        }
+
+        var flipHorizontal = tileData is not AutoTileData && (flags & TileCellFlags.FlipHorizontal) != 0;
+        var flipVertical = tileData is not AutoTileData && (flags & TileCellFlags.FlipVertical) != 0;
+        var left = flipHorizontal ? tileWidth - collision.LocalPosition.X - rectangle.Width : collision.LocalPosition.X;
+        var top = flipVertical ? tileHeight - collision.LocalPosition.Y - rectangle.Height : collision.LocalPosition.Y;
+        Collision2d.GetRectangleCorners(tileX * tileWidth + left, tileY * tileHeight + top, rectangle.Width, rectangle.Height,
+            collision.GetDrawnRotation(flipHorizontal, flipVertical), corners);
+        return true;
+    }
+
+    // Filled and outlined, like the unturned rectangles. The corners go round from the top left one.
+    private void DrawTurnedRectangle(SpriteBatch spriteBatch, ReadOnlySpan<Vector2> corners, Color color)
+    {
+        if (_whitePixel == null)
+        {
+            return;
+        }
+
+        var across = corners[1] - corners[0];
+        var down = corners[3] - corners[0];
+        spriteBatch.Draw(_whitePixel, (corners[0] + corners[2]) / 2f, null, color * 0.18f, MathF.Atan2(across.Y, across.X),
+            new Vector2(0.5f), new Vector2(across.Length(), down.Length()), SpriteEffects.None, 0f);
+
+        for (var i = 0; i < corners.Length; i++)
+        {
+            var edge = corners[(i + 1) % corners.Length] - corners[i];
+            spriteBatch.Draw(_whitePixel, corners[i], null, color, MathF.Atan2(edge.Y, edge.X), Vector2.Zero,
+                new Vector2(edge.Length(), 2f), SpriteEffects.None, 0f);
+        }
+    }
+
+    // Where the game puts the body: a flipped tile mirrors its volume inside its cell, an auto tile ignores the flags.
+    internal static Rectangle GetCollisionRectangle(TileData tileData, TileCellFlags flags, int tileX, int tileY, int tileWidth, int tileHeight)
     {
         if (tileData.CollisionShape?.Shape is ShapeRectangle rectangle && rectangle.Width > 0f && rectangle.Height > 0f)
         {
+            var left = tileData.CollisionShape.LocalPosition.X;
+            var top = tileData.CollisionShape.LocalPosition.Y;
+            if (tileData is not AutoTileData)
+            {
+                if ((flags & TileCellFlags.FlipHorizontal) != 0)
+                {
+                    left = tileWidth - left - rectangle.Width;
+                }
+
+                if ((flags & TileCellFlags.FlipVertical) != 0)
+                {
+                    top = tileHeight - top - rectangle.Height;
+                }
+            }
+
             return new Rectangle(
-                tileX * tileWidth + (int)MathF.Round(tileData.CollisionShape.LocalPosition.X),
-                tileY * tileHeight + (int)MathF.Round(tileData.CollisionShape.LocalPosition.Y),
+                tileX * tileWidth + (int)MathF.Round(left),
+                tileY * tileHeight + (int)MathF.Round(top),
                 (int)MathF.Round(rectangle.Width),
                 (int)MathF.Round(rectangle.Height));
         }

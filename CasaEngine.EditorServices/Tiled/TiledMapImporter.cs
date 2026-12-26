@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using System.Globalization;
 using System.Xml.Linq;
 using CasaEngine.Framework.Assets.TileMap;
@@ -79,6 +80,7 @@ public sealed class TiledMapImporter
         CopyCustomProperties(ReadCustomProperties(mapElement), result.CustomProperties);
         AddTilesetWarnings(tilesetReferences, result.Warnings);
 
+        var layerDepthStep = GetLayerDepthStep(mapElement.Elements("layer").Count());
         var layerIndex = 0;
         foreach (var layerElement in mapElement.Elements("layer"))
         {
@@ -93,14 +95,15 @@ public sealed class TiledMapImporter
                 ?? throw new InvalidDataException($"Tiled layer '{ReadOptionalString(layerElement, "name", string.Empty)}' has no data element.");
             var tiles = ReadLayerTiles(dataElement, mapWidth * mapHeight, tilesetReferences, result.Warnings, out var tileSources, out var tileFlags);
             var layerName = ReadOptionalString(layerElement, "name", $"Layer {layerIndex + 1}");
-            result.Layers.Add(new TiledTileLayer(layerName, layerIndex * 0.1f, tiles, tileSources, tileFlags, ReadCustomProperties(layerElement)));
+            result.Layers.Add(new TiledTileLayer(layerName, layerIndex * layerDepthStep, tiles, tileSources, tileFlags, ReadCustomProperties(layerElement)));
             layerIndex++;
         }
 
+        var objectLayerDepthStep = GetLayerDepthStep(mapElement.Elements("objectgroup").Count());
         var objectLayerIndex = 0;
         foreach (var objectGroupElement in mapElement.Elements("objectgroup"))
         {
-            result.ObjectLayers.Add(ReadObjectLayer(objectGroupElement, objectLayerIndex * 0.1f));
+            result.ObjectLayers.Add(ReadObjectLayer(objectGroupElement, objectLayerIndex * objectLayerDepthStep));
             objectLayerIndex++;
         }
 
@@ -110,6 +113,24 @@ public sealed class TiledMapImporter
         }
 
         return result;
+    }
+
+    // The offsets of one group stay below 1, the step between two render passes: 0.1 apart up to ten layers, closer beyond.
+    private static float GetLayerDepthStep(int layerCount) => layerCount <= 10 ? 0.1f : 1f / layerCount;
+
+    private static int CountLayersOfType(JArray layers, string layerType)
+    {
+        var count = 0;
+        foreach (var layer in layers)
+        {
+            if (layer is JObject layerObject
+                && string.Equals(ReadOptionalString(layerObject, "type", string.Empty), layerType, StringComparison.OrdinalIgnoreCase))
+            {
+                count++;
+            }
+        }
+
+        return count;
     }
 
     private static TiledMapImportDocument ImportTmj(string sourceFilePath)
@@ -146,7 +167,7 @@ public sealed class TiledMapImporter
         ArgumentException.ThrowIfNullOrWhiteSpace(mapFilePath);
         ArgumentNullException.ThrowIfNull(resolveExternalTileset);
 
-        var mapObject = JObject.Parse(mapJsonText);
+        var mapObject = JsonHelper.ParseObject(mapJsonText);
 
         var orientation = ReadRequiredString(mapObject, "orientation", "map");
         if (!string.Equals(orientation, "orthogonal", StringComparison.OrdinalIgnoreCase))
@@ -177,6 +198,7 @@ public sealed class TiledMapImporter
 
         var layers = mapObject["layers"] as JArray
             ?? throw new InvalidDataException("Tiled JSON map requires a 'layers' array.");
+        var layerDepthStep = GetLayerDepthStep(CountLayersOfType(layers, "tilelayer"));
         var layerIndex = 0;
         for (var index = 0; index < layers.Count; index++)
         {
@@ -200,10 +222,11 @@ public sealed class TiledMapImporter
 
             var tiles = ReadLayerTilesJson(layerObject, mapWidth * mapHeight, tilesetReferences, result.Warnings, out var tileSources, out var tileFlags);
             var layerName = ReadOptionalString(layerObject, "name", $"Layer {layerIndex + 1}");
-            result.Layers.Add(new TiledTileLayer(layerName, layerIndex * 0.1f, tiles, tileSources, tileFlags, ReadCustomProperties(layerObject)));
+            result.Layers.Add(new TiledTileLayer(layerName, layerIndex * layerDepthStep, tiles, tileSources, tileFlags, ReadCustomProperties(layerObject)));
             layerIndex++;
         }
 
+        var objectLayerDepthStep = GetLayerDepthStep(CountLayersOfType(layers, "objectgroup"));
         var objectLayerIndex = 0;
         for (var index = 0; index < layers.Count; index++)
         {
@@ -215,7 +238,7 @@ public sealed class TiledMapImporter
             var layerType = ReadOptionalString(layerObject, "type", string.Empty);
             if (string.Equals(layerType, "objectgroup", StringComparison.OrdinalIgnoreCase))
             {
-                result.ObjectLayers.Add(ReadObjectLayerJson(layerObject, objectLayerIndex * 0.1f));
+                result.ObjectLayers.Add(ReadObjectLayerJson(layerObject, objectLayerIndex * objectLayerDepthStep));
                 objectLayerIndex++;
             }
         }
@@ -408,7 +431,7 @@ public sealed class TiledMapImporter
         ArgumentNullException.ThrowIfNull(tilesetJsonText);
         ArgumentException.ThrowIfNullOrWhiteSpace(tilesetFilePath);
 
-        return ReadTilesetJsonObject(JObject.Parse(tilesetJsonText), tilesetFilePath, firstGid, mapTileWidth, mapTileHeight);
+        return ReadTilesetJsonObject(JsonHelper.ParseObject(tilesetJsonText), tilesetFilePath, firstGid, mapTileWidth, mapTileHeight);
     }
 
     private static TiledTilesetReference ReadTilesetJsonObject(
@@ -772,7 +795,8 @@ public sealed class TiledMapImporter
                     ReadOptionalFloat(objectElement, "x", 0f),
                     ReadOptionalFloat(objectElement, "y", 0f),
                     width,
-                    height);
+                    height,
+                    ReadOptionalFloat(objectElement, "rotation", 0f));
                 acceptedCollision = true;
             }
         }
@@ -834,7 +858,8 @@ public sealed class TiledMapImporter
                     ReadOptionalFloat(objectElement, "x", 0f),
                     ReadOptionalFloat(objectElement, "y", 0f),
                     width,
-                    height);
+                    height,
+                    ReadOptionalFloat(objectElement, "rotation", 0f));
                 acceptedCollision = true;
             }
         }
@@ -1344,7 +1369,13 @@ public sealed class TiledTileAnimationFrame
 public sealed class TiledTileCollision
 {
     public TiledTileCollision(float x, float y, float width, float height)
+        : this(x, y, width, height, 0f)
     {
+    }
+
+    public TiledTileCollision(float x, float y, float width, float height, float rotation)
+    {
+        Rotation = rotation;
         X = x;
         Y = y;
         Width = width;
@@ -1355,6 +1386,9 @@ public sealed class TiledTileCollision
     public float Y { get; }
     public float Width { get; }
     public float Height { get; }
+
+    /// <summary>Degrees, clockwise, around (<see cref="X"/>, <see cref="Y"/>), the top left corner, as Tiled stores it.</summary>
+    public float Rotation { get; }
 }
 
 public sealed class TiledTileLayer

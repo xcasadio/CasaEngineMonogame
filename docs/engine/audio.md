@@ -24,14 +24,14 @@ Play short sounds, looped sounds and long music in a game, route them through na
 
 ## Features
 
-- Resident sounds: one-shot, looped, with volume, pitch (octaves, -1 to 1), pan, fades, pause and resume.
+- Resident sounds: one-shot, looped (whole, or from `loop_start_sample` after an attack that plays once), with volume, pitch (octaves, -1 to 1), pan, fades, pause and resume.
 - Variations: a random file, volume factor and pitch offset per play; voice priorities with stealing; exclusion groups. See [audio-system.md](audio-system.md) sections 3 and 4.
 - Streamed music: fade in, fade out, crossfade, loop point (`loop_start_sample`). See section 5 of the same page.
 - Bus graph on the software backend: effects (biquad filter, compressor, reverb, limiter, ducking), sends, bus fades, snapshots, a Master limiter, level meters. Section 2 bis.
 - A project mixer asset (`.audioMixer`) applied at startup. Section 2 ter.
 - Spatial sound: distance models of OpenAL 1.1, a stereo pan from the listener, optional Doppler, game parameters bound to volume or pitch. Section 5 quater.
 - Stereo voices with explicit left and right gains (`PlayClipStereo`). Section 5 bis.
-- Scene components `SoundEmitterComponent` and `AudioListenerComponent`; cutscene actions `PlaySound`, `PlayMusic`, `StopMusic`, `FadeMusic`.
+- Scene components `SoundEmitterComponent` and `AudioListenerComponent`; cutscene actions `PlaySound`, `StopSound`, `PlayMusic`, `StopMusic`, `FadeMusic`.
 - Project mute (`IsAudioMuted`) and a switch for the Master limiter.
 - Formats read: WAV (PCM 8, 16, 24, 32 bit, float 32 bit, Microsoft ADPCM, IMA ADPCM) and Ogg Vorbis as resident clips; streamed music is 16-bit PCM WAV only. See Limitations.
 
@@ -72,6 +72,16 @@ The service itself is reached through `game.AudioSystemComponent.Service` (a `Ga
 3. A voice that ends is released at the next `Update`; its handle becomes stale.
 4. Leaving a world stops the voices that world owns. In the editor, Stop in play mode stops all voices except the `Editor` bus.
 5. Shutdown: the service is disposed and the held clips are given back.
+
+### Suspension by a debug tool
+
+`AudioService` can silence a whole game for a debug tool (pause and frame step), with a reason of its own (`SetSuspended`, internal to the engine). The simulation clock calls it: a paused game is silent, after a step too ([debug-tools.md](debug-tools.md)). The `Editor` bus is preserved under the editor only.
+
+- Every voice, the music and the PlayStation SPU are silent, including a sound started while suspended. The voices of one preserved bus (the `Editor` bus, for the previews) keep playing and keep their fades.
+- Voice and bus fades do not advance: a fade continues for its remaining time at the resume.
+- The pauses of the game are kept apart: a voice paused with `Pause`, `PauseAllExceptBus` or by its owner is still paused after the resume.
+- The game does not see the suspension: `IsPlaying` stays true for a voice that only the suspension silences.
+- Limits: the tail of a bus effect already sounding (a reverb, say) decays instead of stopping. With the MonoGame backend a sound started while suspended is started then paused, so a few milliseconds may be heard: not checked by ear.
 
 ## C# usage
 

@@ -36,6 +36,18 @@ public static class ParticlePreviewOpening
 
         foreach (var emitter in instance.Emitters)
         {
+            if (emitter.Trails is { } trails && trails.GetLineBounds(emitter.AliveParticleIndices) is var line
+                && Vector3.DistanceSquared(line.Min, line.Max) is > 0f and < float.PositiveInfinity)
+            {
+                bounds = instance.Bounds;
+                return IsUsable(bounds);
+            }
+
+            if (emitter.Definition.Trail is { DrawParticle: false })
+            {
+                continue;
+            }
+
             foreach (int index in emitter.AliveParticleIndices)
             {
                 ref var particle = ref emitter.GetParticle(index);

@@ -4,7 +4,7 @@ using CasaEngine.Framework.Scene.Entities.Components;
 namespace CasaEngine.Framework.Scene.Interpolation;
 
 /// <summary>
-/// The visibility of an entity whose root is drawn on a render clock (ADR-0378): its own <see cref="Entities.Entity.IsVisible"/>
+/// The visibility of an entity whose root, or whose visibility alone (ADR-0463), is drawn on a render clock (ADR-0378): its own <see cref="Entities.Entity.IsVisible"/>
 /// kept at the two last committed steps, captured with the transform of the root, at each commit. Drawn by step: the step before
 /// until <see cref="RenderInterpolationClock.Alpha"/> reaches 1, then the last step. Allocates nothing once built.
 /// </summary>
@@ -28,11 +28,28 @@ internal sealed class EntityVisibilityRenderState : IRenderInterpolated
         _root = root;
     }
 
-    /// <summary>The render state of the transform of the root, captured first at each commit; null while detached.</summary>
+    /// <summary>The render state of the transform of the root, captured first at each commit; null while the root is drawn at its logic state.</summary>
     public IRenderInterpolated Transform { get; set; }
 
-    /// <summary>The visibility of the drawn step at <paramref name="alpha"/>.</summary>
-    public bool IsVisibleAt(float alpha) => alpha >= 1f ? _current : _previous;
+    /// <summary>
+    /// The visibility of the drawn step at <paramref name="alpha"/>. With the visibility alone on the clock, the last step
+    /// reached gives way to the logic: when no other step comes, what the game shows or hides is drawn at once.
+    /// </summary>
+    public bool IsVisibleAt(float alpha)
+    {
+        if (alpha < 1f)
+        {
+            return _previous;
+        }
+
+        if (Transform == null)
+        {
+            // Kept, so that the next step starts from what was drawn.
+            _current = ReadLogic();
+        }
+
+        return _current;
+    }
 
     void IRenderInterpolated.CaptureStep(bool keepPrevious, float fromAlpha)
     {
@@ -47,7 +64,7 @@ internal sealed class EntityVisibilityRenderState : IRenderInterpolated
         _current = ReadLogic();
 
         // A pose captured before this state in the same commit asked for the cut: it is applied now, after the capture.
-        _capturedCommit = _root.RenderInterpolationClock?.CommitCount ?? 0;
+        _capturedCommit = _root.DrawnVisibilityClock?.CommitCount ?? 0;
         if (_cutCommit == _capturedCommit)
         {
             _previous = _current;

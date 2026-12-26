@@ -2,8 +2,8 @@
   "id": "7d2f4b1e-6a93-5c08-8e51-3b9d0f27a4c6",
   "name": "Sprite Stagger",
   "type": "CutsceneAsset",
-  "version": 1,
-  "schema_version": 1,
+  "version": 2,
+  "schema_version": 2,
   "root_action": {
     "type": "Sequence",
     "actions": [

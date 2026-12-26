@@ -1,0 +1,546 @@
+{
+  "id": "9362ae40-4662-4088-b112-b986ad9fa1c9",
+  "name": "Every action",
+  "type": "CutsceneAsset",
+  "version": 2,
+  "schema_version": 2,
+  "roles": [
+    "Hero",
+    "Villain"
+  ],
+  "root_action": {
+    "type": "Sequence",
+    "actions": [
+      {
+        "type": "Parallel",
+        "actions": [
+          {
+            "type": "Wait",
+            "seconds": 1.5
+          }
+        ]
+      },
+      {
+        "type": "Repeat",
+        "count": 3,
+        "actions": [
+          {
+            "type": "Wait",
+            "seconds": 0.5
+          }
+        ]
+      },
+      {
+        "type": "At",
+        "seconds": 2.0,
+        "actions": [
+          {
+            "type": "Wait",
+            "seconds": 0.5
+          }
+        ]
+      },
+      {
+        "type": "Event",
+        "name": "boom",
+        "payload": "p"
+      },
+      {
+        "type": "WaitSignal",
+        "name": "go",
+        "timeout_seconds": 4.0
+      },
+      {
+        "type": "MoveTo",
+        "entity": "Actor",
+        "destination": {
+          "x": 1.0,
+          "y": 2.0,
+          "z": 3.0
+        },
+        "stopping_distance": 0.5,
+        "timeout_seconds": 3.0
+      },
+      {
+        "type": "NavigateTo",
+        "entity": "Actor",
+        "destination": {
+          "x": 1.0,
+          "y": 2.0,
+          "z": 3.0
+        },
+        "stopping_distance": 0.5,
+        "timeout_seconds": 3.0
+      },
+      {
+        "type": "FaceEntity",
+        "entity": "Actor",
+        "toward": "Other",
+        "seconds": 1.0,
+        "yaw_offset_degrees": 45.0
+      },
+      {
+        "type": "MoveRelative",
+        "entity": "Actor",
+        "toward": "Other",
+        "stop_distance": 1.5,
+        "stop_distance_add": "extra",
+        "seconds": 2.0,
+        "keep_height": false
+      },
+      {
+        "type": "MoveBy",
+        "entity": "Actor",
+        "offset": {
+          "x": 1.0,
+          "y": 0.0,
+          "z": 1.0
+        },
+        "seconds": 2.0,
+        "turn_degrees": 30.0
+      },
+      {
+        "type": "FollowPath",
+        "entity": "Actor",
+        "points": [
+          {
+            "time": 0.0,
+            "position": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "event": {
+              "name": "start",
+              "payload": "p"
+            }
+          },
+          {
+            "time": 1.0,
+            "position": {
+              "x": 1.0,
+              "y": 0.0,
+              "z": 0.0
+            }
+          }
+        ],
+        "seconds": 2.0,
+        "orient": "Path",
+        "yaw_offset_degrees": 15.0
+      },
+      {
+        "type": "RestoreTransform",
+        "entity": "Actor",
+        "position": false,
+        "rotation": true,
+        "seconds": 1.0
+      },
+      {
+        "type": "PlayClip",
+        "entity": "Actor",
+        "clip": "Run",
+        "loop": true,
+        "wait": "none",
+        "hold": true,
+        "speed": 2.0,
+        "fade_seconds": 0.25,
+        "start_seconds": 0.5,
+        "start_seconds_add": "offset"
+      },
+      {
+        "type": "SetVisible",
+        "entity": "Actor",
+        "group": "Enemies",
+        "visible": false
+      },
+      {
+        "type": "FadeEntity",
+        "entity": "Actor",
+        "opacity": 0.5,
+        "seconds": 1.0,
+        "blend": "Additive",
+        "layering": "NearestLayer"
+      },
+      {
+        "type": "PlayEffect",
+        "effect": "9362ae40-4662-4088-b112-b986ad9fa1c9",
+        "entity": "Actor",
+        "bone": "Hand",
+        "offset": {
+          "x": 0.0,
+          "y": 1.0,
+          "z": 0.0
+        },
+        "follow": false,
+        "wait": false
+      },
+      {
+        "type": "TintGroup",
+        "group": "Enemies",
+        "color": [
+          1.0,
+          0.5,
+          0.0
+        ],
+        "amount": 0.5,
+        "seconds": 1.0,
+        "interpolation": "decelerate"
+      },
+      {
+        "type": "AnimateTransform",
+        "entity": "Actor",
+        "axes": "parent",
+        "at_end": "restore",
+        "tracks": {
+          "position": {
+            "interpolation": "accelerate",
+            "scale_by": "s1",
+            "min": -5.0,
+            "max": 5.0,
+            "keys": [
+              {
+                "t": 0.0,
+                "v": {
+                  "x": 0.0,
+                  "y": 0.0,
+                  "z": 0.0
+                }
+              },
+              {
+                "t": 1.0,
+                "v": {
+                  "x": 1.0,
+                  "y": 1.0,
+                  "z": 1.0
+                },
+                "interpolation": "ease"
+              }
+            ]
+          },
+          "rotation": {
+            "keys": [
+              {
+                "t": 0.0,
+                "v": {
+                  "x": 0.0,
+                  "y": 0.0,
+                  "z": 0.0
+                }
+              },
+              {
+                "t": 1.0,
+                "v": {
+                  "x": 0.0,
+                  "y": 90.0,
+                  "z": 0.0
+                },
+                "interpolation": "ease"
+              }
+            ]
+          },
+          "scale": {
+            "keys": [
+              {
+                "t": 0.0,
+                "v": {
+                  "x": 1.0,
+                  "y": 1.0,
+                  "z": 1.0
+                }
+              },
+              {
+                "t": 1.0,
+                "v": {
+                  "x": 2.0,
+                  "y": 2.0,
+                  "z": 2.0
+                },
+                "interpolation": "ease"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "ShowSprite",
+        "entity": "Actor",
+        "sprite": "hero",
+        "x": 10.0,
+        "y": 20.0,
+        "color": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "blend_mode": "Additive"
+      },
+      {
+        "type": "HideSprite",
+        "entity": "Actor"
+      },
+      {
+        "type": "MoveSprite",
+        "entity": "Actor",
+        "x": 10.0,
+        "y": 20.0,
+        "speed": 5.0
+      },
+      {
+        "type": "TintSprite",
+        "entity": "Actor",
+        "color": [
+          4,
+          3,
+          2,
+          1
+        ],
+        "duration": 1.0
+      },
+      {
+        "type": "PlayVideoSprite",
+        "entity": "Actor"
+      },
+      {
+        "type": "StartVideoSprite",
+        "entity": "Actor"
+      },
+      {
+        "type": "PlayCameraTrack",
+        "entity": "Actor",
+        "track": "intro",
+        "follow": "Other",
+        "bone": "Head"
+      },
+      {
+        "type": "StartCameraTrack",
+        "entity": "Actor",
+        "track": "intro"
+      },
+      {
+        "type": "CameraShot",
+        "entity": "Actor",
+        "eye": {
+          "position": {
+            "x": 1.0,
+            "y": 2.0,
+            "z": 3.0
+          },
+          "target": "Actor",
+          "targets": [
+            "Actor",
+            "Other"
+          ],
+          "bone": "Hand",
+          "relative_to": "focus",
+          "offset": {
+            "x": 0.5,
+            "y": 1.0,
+            "z": -1.0
+          },
+          "follow": false,
+          "anchor_height": false,
+          "offset_scale": [
+            "s1"
+          ],
+          "offset_turn_degrees": "turn",
+          "offset_add": [
+            "a1"
+          ],
+          "orbit": {
+            "degrees": 90.0,
+            "radius": 2.0,
+            "height": 1.0,
+            "degrees_per_second": 10.0,
+            "radius_per_second": 0.5,
+            "height_per_second": 0.25,
+            "seconds": 3.0,
+            "hold_at_end": true
+          },
+          "blend": {
+            "curve": "damp",
+            "seconds": 1.0,
+            "half_life_seconds": 0.5,
+            "tolerance": 0.02
+          }
+        },
+        "focus": {
+          "position": {
+            "x": 1.0,
+            "y": 2.0,
+            "z": 3.0
+          },
+          "target": "Actor",
+          "targets": [
+            "Actor",
+            "Other"
+          ],
+          "bone": "Hand",
+          "relative_to": "focus",
+          "offset": {
+            "x": 0.5,
+            "y": 1.0,
+            "z": -1.0
+          },
+          "follow": false,
+          "anchor_height": false,
+          "offset_scale": [
+            "s1"
+          ],
+          "offset_turn_degrees": "turn",
+          "offset_add": [
+            "a1"
+          ],
+          "blend": {
+            "curve": "ease"
+          }
+        },
+        "wait": false
+      },
+      {
+        "type": "CameraShot",
+        "eye": {
+          "position": {
+            "x": 1.0,
+            "y": 2.0,
+            "z": 3.0
+          },
+          "target": "Actor",
+          "targets": [
+            "Actor",
+            "Other"
+          ],
+          "bone": "Hand",
+          "relative_to": "focus",
+          "offset": {
+            "x": 0.5,
+            "y": 1.0,
+            "z": -1.0
+          },
+          "follow": false,
+          "anchor_height": false,
+          "offset_scale": [
+            "s1"
+          ],
+          "offset_turn_degrees": "turn",
+          "offset_add": [
+            "a1"
+          ],
+          "blend": {
+            "curve": "linear"
+          }
+        }
+      },
+      {
+        "type": "CameraShake",
+        "entity": "Actor",
+        "seconds": 2.0,
+        "position_amplitude": {
+          "x": 1.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "rotation_amplitude_degrees": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 5.0
+        },
+        "frequency": 12.0,
+        "waveform": "sine",
+        "seed": 7,
+        "fade_in_seconds": 0.1,
+        "half_life_seconds": 0.5,
+        "fade_out_seconds": 0.2,
+        "wait": false
+      },
+      {
+        "type": "PlaySound",
+        "sound_asset_id": "9362ae40-4662-4088-b112-b986ad9fa1c9",
+        "volume": 0.5,
+        "bus_name": "Sfx",
+        "entity": "Actor",
+        "bone": "Hand",
+        "follow": true,
+        "lifetime": "Game",
+        "name": "loop1"
+      },
+      {
+        "type": "StopSound",
+        "name": "loop1",
+        "fade_out_seconds": 0.5
+      },
+      {
+        "type": "PlayMusic",
+        "sound_asset_id": "9362ae40-4662-4088-b112-b986ad9fa1c9",
+        "fade_in_seconds": 1.0,
+        "crossfade": true,
+        "lifetime": "Game"
+      },
+      {
+        "type": "StopMusic",
+        "fade_out_seconds": 2.0
+      },
+      {
+        "type": "FadeMusic",
+        "target_volume": 0.3,
+        "duration_seconds": 2.0
+      },
+      {
+        "type": "FadeScreen",
+        "r": 10,
+        "g": 20,
+        "b": 30,
+        "duration_seconds": 1.0,
+        "blend_mode": "Additive"
+      },
+      {
+        "type": "FadeScreen",
+        "duration_seconds": 1.0,
+        "blend_mode": "AlphaBlend",
+        "from": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "to": [
+          0,
+          0,
+          0,
+          255
+        ],
+        "layer": "AboveUI",
+        "sort_order": 2,
+        "wipe_edge": "Left",
+        "wipe_from": 0.0,
+        "wipe_to": 1.0,
+        "mask": "Textures/mask",
+        "mask_from": 0.1,
+        "mask_to": 0.9,
+        "mask_softness": 0.05,
+        "mask_invert": true
+      },
+      {
+        "type": "OpenScreen",
+        "target": "Menu"
+      },
+      {
+        "type": "PlayVideo",
+        "target": "intro.mp4"
+      },
+      {
+        "type": "ChangeWorld",
+        "target": "Town"
+      },
+      {
+        "type": "ExitOnInput",
+        "mapping": "Gameplay",
+        "inputs": [
+          "Skip",
+          "Accept"
+        ],
+        "next_cutscene": "next"
+      }
+    ]
+  }
+}

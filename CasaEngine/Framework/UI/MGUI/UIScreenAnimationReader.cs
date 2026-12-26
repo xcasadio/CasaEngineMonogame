@@ -92,6 +92,31 @@ public static class UIScreenAnimationReader
         return root;
     }
 
+    /// <summary>True when a node of the tree of <paramref name="root"/> animates <paramref name="property"/> of <paramref name="element"/>.</summary>
+    /// <param name="window">The window a root with no owner runs on.</param>
+    internal static bool Animates(UIAnimation root, MGWindow window, MGElement element, string property)
+        => AnimatesNode(root, window, element, property);
+
+    private static bool AnimatesNode(UIAnimation node, MGElement inheritedOwner, MGElement element, string property)
+    {
+        var owner = node.Owner ?? inheritedOwner;
+
+        if (node is not UIAnimationGroup group)
+        {
+            return ReferenceEquals(owner, element) && string.Equals(PropertyOf(node), property, StringComparison.OrdinalIgnoreCase);
+        }
+
+        for (int i = 0; i < group.Children.Count; i++)
+        {
+            if (AnimatesNode(group.Children[i], owner, element, property))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>
     /// MGUI resolves a node's element the same way when it plays it (<see cref="UIAnimationGroup"/>): a child with no
     /// owner runs on its group's, and the root with no owner on the element that starts it, here the window.

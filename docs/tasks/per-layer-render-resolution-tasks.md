@@ -138,7 +138,7 @@ Réponses de l'auteur du 2026-12-22.
 
 - `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur.
 - `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : tous les tests passent, nouveaux tests GPU compris.
-- `bash Tools/check-docs.sh --strict` : sans erreur.
+- `python -I Tools/check_docs.py --strict` : sans erreur.
 - Démo `Projects/BufferedResolutionSample`, nouveau monde : les couches de fond montrent des pixels virtuels de `k × k` pixels natifs ; le maillage a des bords fins (pixels natifs) ; il passe derrière la couche de premier plan, coupé sur ses bords, et devant la couche de fond ; redimensionner la fenêtre change `k` et garde l'alignement.
 
 ---

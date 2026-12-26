@@ -22,6 +22,8 @@ namespace CasaEngine.Editor.Runtime.Overlays;
 /// restored. A veil with a <see cref="ScreenEffectService.Mask"/> is drawn through it over the whole viewport with the
 /// <c>SpriteBatch</c> technique of the engine's mask effect (ADR-0343), loaded from the content given to the constructor;
 /// without content, or with a mask that has no texture, it is not drawn.
+/// The independent veils of the service (ADR-0434 D6) are drawn too, among themselves and the main one in the order the game
+/// gives them: by order, the veils above the interface last, then in the order they were added. The preview has no interface.
 /// </remarks>
 public sealed class CutsceneScreenFadeOverlay : IPostUIOverlay, IDisposable
 {
@@ -81,7 +83,7 @@ public sealed class CutsceneScreenFadeOverlay : IPostUIOverlay, IDisposable
         _content = content;
     }
 
-    /// <summary>How many times the veil has been drawn.</summary>
+    /// <summary>How many times a veil has been drawn, the main one and the independent ones.</summary>
     public int DrawCount { get; private set; }
 
     /// <summary>True when the effect is active and visible enough to be drawn.</summary>
@@ -105,6 +107,85 @@ public sealed class CutsceneScreenFadeOverlay : IPostUIOverlay, IDisposable
 
     public void Draw(GraphicsDevice graphicsDevice, RenderView view, in RenderFrame frame)
     {
+        if (_effect.Veils.Count == 0)
+        {
+            DrawMain(graphicsDevice);
+            return;
+        }
+
+        // From the lowest order up: at each one the main veil, then the independent ones. There are few of them, and no list is made.
+        long main = DrawOrder(_effect.SortOrder, _effect.Layer);
+        for (long? order = NextOrder(long.MinValue, main); order is { } current; order = NextOrder(current, main))
+        {
+            if (current == main)
+            {
+                DrawMain(graphicsDevice);
+            }
+
+            for (int index = 0; index < _effect.Veils.Count; index++)
+            {
+                ScreenVeil veil = _effect.Veils[index];
+                if (DrawOrder(veil.SortOrder, veil.Layer) == current && veil.TryGetDrawColor(out Color color))
+                {
+                    DrawVeil(graphicsDevice, color, veil.Blend);
+                }
+            }
+        }
+    }
+
+    // After every order that can be asked: a veil above the interface draws last.
+    private static long DrawOrder(int? sortOrder, ScreenEffectLayer layer)
+        => sortOrder ?? (layer == ScreenEffectLayer.AboveUI ? long.MaxValue : ScreenLayerOrder.Veil);
+
+    private long? NextOrder(long after, long main)
+    {
+        long? next = main > after ? main : null;
+        for (int index = 0; index < _effect.Veils.Count; index++)
+        {
+            long order = DrawOrder(_effect.Veils[index].SortOrder, _effect.Veils[index].Layer);
+            if (order > after && (next == null || order < next))
+            {
+                next = order;
+            }
+        }
+
+        return next;
+    }
+
+    private void DrawVeil(GraphicsDevice graphicsDevice, Color color, SpriteBlendMode blend)
+    {
+        ArgumentNullException.ThrowIfNull(graphicsDevice);
+        EnsureResources(graphicsDevice);
+        var viewport = graphicsDevice.Viewport;
+        using var guard = new GraphicsStateGuard(graphicsDevice);
+        DrawPixel(new Rectangle(0, 0, viewport.Width, viewport.Height), color, blend);
+        DrawCount++;
+    }
+
+    private void EnsureResources(GraphicsDevice graphicsDevice)
+    {
+        if (_spriteBatch == null)
+        {
+            _spriteBatch = new SpriteBatch(graphicsDevice);
+            _pixel = new Texture2D(graphicsDevice, 1, 1, false, SurfaceFormat.Color);
+            _pixel.SetData(new[] { Color.White });
+        }
+    }
+
+    private void DrawPixel(Rectangle area, Color color, SpriteBlendMode blend)
+    {
+        _spriteBatch.Begin(
+            SpriteSortMode.Deferred,
+            GetBlendState(blend),
+            SamplerState.PointClamp,
+            DepthStencilState.None,
+            RasterizerState.CullNone);
+        _spriteBatch.Draw(_pixel, area, color);
+        _spriteBatch.End();
+    }
+
+    private void DrawMain(GraphicsDevice graphicsDevice)
+    {
         if (!ShouldDraw(_effect))
         {
             return;
@@ -126,13 +207,7 @@ public sealed class CutsceneScreenFadeOverlay : IPostUIOverlay, IDisposable
             return;
         }
 
-        if (_spriteBatch == null)
-        {
-            _spriteBatch = new SpriteBatch(graphicsDevice);
-            _pixel = new Texture2D(graphicsDevice, 1, 1, false, SurfaceFormat.Color);
-            _pixel.SetData(new[] { Color.White });
-        }
-
+        EnsureResources(graphicsDevice);
         using var guard = new GraphicsStateGuard(graphicsDevice);
 
         if (mask != null)
@@ -142,15 +217,7 @@ public sealed class CutsceneScreenFadeOverlay : IPostUIOverlay, IDisposable
             return;
         }
 
-        _spriteBatch.Begin(
-            SpriteSortMode.Deferred,
-            GetBlendState(_effect.Blend),
-            SamplerState.PointClamp,
-            DepthStencilState.None,
-            RasterizerState.CullNone);
-        _spriteBatch.Draw(_pixel, new Rectangle(x, y, width, height), new Color(_effect.R, _effect.G, _effect.B, _effect.A));
-        _spriteBatch.End();
-
+        DrawPixel(new Rectangle(x, y, width, height), new Color(_effect.R, _effect.G, _effect.B, _effect.A), _effect.Blend);
         DrawCount++;
     }
 

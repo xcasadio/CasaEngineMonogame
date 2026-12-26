@@ -160,7 +160,7 @@ public sealed class ParticleSystemDemo : Demo
         world.AddEntity(entity);
     }
 
-    private static ParticleEffectAsset CreateFireLoop()
+    internal static ParticleEffectAsset CreateFireLoop()
     {
         // The fire: a looping emitter with a steady rate. Emission decides when particles appear, Shape where and in which
         // direction, Initial their starting values (each a random range), Simulation how they change, Renderer how they
@@ -264,7 +264,7 @@ public sealed class ParticleSystemDemo : Demo
         return curve;
     }
 
-    private static ParticleEffectAsset CreateSparkBurst()
+    internal static ParticleEffectAsset CreateSparkBurst()
     {
         // The sparks: a non-looping emitter with one burst at time 0 (28 to 40 particles) instead of a rate. Update
         // restarts it to fire the burst again.
@@ -286,7 +286,7 @@ public sealed class ParticleSystemDemo : Demo
         emitter.Initial.Rotation = new FloatRange(-MathHelper.Pi, MathHelper.Pi);
         emitter.Initial.AngularVelocity = new FloatRange(-2.0f, 2.0f);
         emitter.Initial.Size = new Vector2Range(new Vector2(0.04f), new Vector2(0.09f));
-        emitter.Initial.StartColor = ColorGradient.Fire();
+        emitter.Initial.StartColor = ColorGradient.White;
         // Gravity points down here (negative Y), reduced by GravityScale, so the sparks are pulled down gently. Queue 3100
         // is the highest of the three effects, so the sparks are drawn last.
         emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
@@ -294,7 +294,7 @@ public sealed class ParticleSystemDemo : Demo
         emitter.Simulation.GravityScale = 0.18f;
         emitter.Simulation.Drag = 0.08f;
         emitter.Simulation.SizeOverLifetime = FloatCurve.FadeOut();
-        emitter.Simulation.AlphaOverLifetime = FloatCurve.FadeOut();
+        emitter.Simulation.ColorOverLifetime = ColorGradient.Fire();
         emitter.Simulation.VelocityOverLifetime = FloatCurve.Constant(0.7f);
         emitter.Renderer.TextureAssetId = SoftParticleTextureAssetId;
         emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
@@ -373,13 +373,13 @@ public sealed class ParticleSystemDemo : Demo
         emitter.Initial.Rotation = new FloatRange(-0.4f, 0.4f);
         emitter.Initial.AngularVelocity = new FloatRange(-0.45f, 0.45f);
         emitter.Initial.Size = new Vector2Range(new Vector2(0.18f), new Vector2(0.42f));
-        emitter.Initial.StartColor = ColorGradient.Smoke();
+        emitter.Initial.StartColor = ColorGradient.White;
         emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
         emitter.Simulation.Gravity = new Vector3(0.0f, 0.55f, 0.0f);
         emitter.Simulation.GravityScale = 0.3f;
         emitter.Simulation.Drag = 0.25f;
         emitter.Simulation.SizeOverLifetime = FloatCurve.Pulse();
-        emitter.Simulation.AlphaOverLifetime = FloatCurve.FadeOut();
+        emitter.Simulation.ColorOverLifetime = ColorGradient.Smoke();
         emitter.Simulation.VelocityOverLifetime = FloatCurve.Constant(0.45f);
         emitter.Renderer.TextureAssetId = SoftParticleTextureAssetId;
         emitter.Renderer.BlendMode = ParticleBlendMode.Alpha;

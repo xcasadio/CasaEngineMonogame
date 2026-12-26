@@ -101,6 +101,58 @@ public sealed class MaterialCache
         _runtimeMaterials.Clear();
     }
 
+    /// <summary>
+    /// Empties the cache without giving back its texture holds (ADR-0515): the result goes back with <see cref="Restore"/>,
+    /// or is disposed once nothing draws with these materials.
+    /// </summary>
+    internal Snapshot Detach()
+    {
+        var snapshot = new Snapshot(new(_compiledMaterials), new(_runtimeMaterials), new(_textureHolds));
+        _compiledMaterials.Clear();
+        _runtimeMaterials.Clear();
+        _textureHolds.Clear();
+        return snapshot;
+    }
+
+    /// <summary>Drops what was compiled since <see cref="Detach"/> and puts <paramref name="snapshot"/> back.</summary>
+    internal void Restore(Snapshot snapshot)
+    {
+        Clear();
+        foreach (var (id, material) in snapshot.Compiled)
+        {
+            _compiledMaterials[id] = material;
+        }
+
+        foreach (var (id, material) in snapshot.Runtime)
+        {
+            _runtimeMaterials[id] = material;
+        }
+
+        foreach (var (id, holds) in snapshot.TextureHolds)
+        {
+            _textureHolds[id] = holds;
+        }
+    }
+
+    internal sealed record Snapshot(
+        Dictionary<Guid, CompiledMaterial> Compiled,
+        Dictionary<Guid, MaterialBase> Runtime,
+        Dictionary<Guid, IReadOnlyList<IDisposable>> TextureHolds) : IDisposable
+    {
+        public void Dispose()
+        {
+            foreach (var holds in TextureHolds.Values)
+            {
+                foreach (var hold in holds)
+                {
+                    hold.Dispose();
+                }
+            }
+
+            TextureHolds.Clear();
+        }
+    }
+
     private void ReleaseTextureHolds(Guid materialAssetId)
     {
         if (_textureHolds.Remove(materialAssetId, out var holds))

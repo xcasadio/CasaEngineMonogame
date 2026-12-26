@@ -44,6 +44,10 @@
 		     CopyToOutputDirectory flows to the output of every project that references CasaEngine. -->
 		<None Update="Framework\Audio\Output\OpenAl\alsoft.ini" Link="alsoft.ini" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
+	<!-- The menu, the free camera and the built-in tools are left out of a build without the debug tools (ADR-0485). -->
+	<ItemGroup Condition="'$(CasaEngineDebugTools)' != 'true'">
+		<Compile Remove="Framework\DebugTools\Internal\**" />
+	</ItemGroup>
 	<Target Name="RestoreDotnetTools" BeforeTargets="Restore">
 		<Message Text="Restoring dotnet tools" Importance="High" />
 		<Exec Command="dotnet tool restore" />

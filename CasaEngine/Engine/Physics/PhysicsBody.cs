@@ -1,3 +1,4 @@
+using CasaEngine.Engine.Geometry;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Engine.Physics;
@@ -69,6 +70,14 @@ public sealed class PhysicsBody : IDisposable
         Backend.RefreshAabb();
     }
 
+    /// <summary>
+    /// Gives a ghost body of one shape another one, in place: its handle, its pose and therefore its contacts are kept.
+    /// </summary>
+    internal void Reshape(Shape3d shape, Vector3 localScale)
+    {
+        Backend.Reshape(shape, localScale);
+    }
+
     public void Dispose()
     {
         _backend?.Dispose();
@@ -99,4 +108,6 @@ internal interface IPhysicsBodyBackend : IDisposable
     void Translate(Vector3 offset);
 
     void RefreshAabb();
+
+    void Reshape(Shape3d shape, Vector3 localScale);
 }

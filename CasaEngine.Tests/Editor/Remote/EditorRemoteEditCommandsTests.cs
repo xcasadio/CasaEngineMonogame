@@ -10,6 +10,7 @@ using CasaEngine.Framework.Scene.World;
 using Microsoft.Xna.Framework;
 using Xunit;
 using Xunit.Abstractions;
+using CasaEngine.Remote;
 
 namespace CasaEngine.Tests.Editor.Remote;
 
@@ -51,9 +52,9 @@ public sealed class EditorRemoteEditCommandsTests : IDisposable
         PathSegmentJunctions.DeleteTreeWithoutLinks(_directory);
     }
 
-    private EditorRemoteCall Start(string method, object parameters = null)
+    private RemoteCall Start(string method, object parameters = null)
     {
-        var call = new EditorRemoteCall(new RemoteRequest
+        var call = new RemoteCall(new RemoteRequest
         {
             Id = 1,
             Method = method,
@@ -66,7 +67,7 @@ public sealed class EditorRemoteEditCommandsTests : IDisposable
 
     private RemoteResponse Call(string method, object parameters = null)
     {
-        EditorRemoteCall call = Start(method, parameters);
+        RemoteCall call = Start(method, parameters);
         Assert.True(call.IsCompleted, $"'{method}' did not answer.");
         return call.Completion.Result;
     }
@@ -86,7 +87,7 @@ public sealed class EditorRemoteEditCommandsTests : IDisposable
     private Entity CreateEntity(string name, Entity parent = null)
     {
         Guid id = Ok(Call("entity.create", parent == null ? new { name } : new { name, parent_id = parent.Id.ToString() })).GetProperty("entity_id").GetGuid();
-        return EditorRemoteWorldModel.FindEntity(_world, id)!;
+        return RemoteWorldModel.FindEntity(_world, id)!;
     }
 
     [Theory]
@@ -154,12 +155,12 @@ public sealed class EditorRemoteEditCommandsTests : IDisposable
         Assert.Equal("B", entity.Name);
 
         Guid copyId = Ok(Call("entity.duplicate", new { entity_id = entity.Id.ToString() })).GetProperty("entity_id").GetGuid();
-        Assert.Equal("B Copy", EditorRemoteWorldModel.FindEntity(_world, copyId)!.Name);
+        Assert.Equal("B Copy", RemoteWorldModel.FindEntity(_world, copyId)!.Name);
 
         Ok(Call("entity.delete", new { entity_id = entity.Id.ToString() }));
-        Assert.Null(EditorRemoteWorldModel.FindEntity(_world, entity.Id));
+        Assert.Null(RemoteWorldModel.FindEntity(_world, entity.Id));
         Ok(Call("history.undo"));
-        Assert.NotNull(EditorRemoteWorldModel.FindEntity(_world, entity.Id));
+        Assert.NotNull(RemoteWorldModel.FindEntity(_world, entity.Id));
     }
 
     [Fact]
@@ -229,7 +230,7 @@ public sealed class EditorRemoteEditCommandsTests : IDisposable
         Entity entity = CreateEntity("E");
         string id = entity.Id.ToString();
         Guid componentId = Ok(Call("component.add", new { entity_id = id, type = nameof(RemoteEditComponent) })).GetProperty("component_id").GetGuid();
-        var component = (RemoteEditComponent)EditorRemoteWorldModel.FindComponent(entity, componentId)!;
+        var component = (RemoteEditComponent)RemoteWorldModel.FindComponent(entity, componentId)!;
         string cid = componentId.ToString();
 
         Assert.True(Ok(Call("property.set", new { entity_id = id, component_id = cid, property = "Speed", value = 4.5 })).GetProperty("changed").GetBoolean());
@@ -237,6 +238,12 @@ public sealed class EditorRemoteEditCommandsTests : IDisposable
         Ok(Call("property.set", new { entity_id = id, component_id = cid, property = "Tint", value = new[] { 10, 20, 30 } }));
         Ok(Call("property.set", new { entity_id = id, component_id = cid, property = "Mode", value = "Fast" }));
         Ok(Call("property.set", new { entity_id = id, component_id = cid, property = "Label", value = "hello" }));
+        Ok(Call("property.set", new { entity_id = id, component_id = cid, property = "Pivot", value = new[] { 4, 5 } }));
+
+        Assert.Equal(new Vector2(4, 5), component.Pivot);
+        Assert.Equal(new[] { 4f, 5f }, Assert.IsType<float[]>(RemoteWorldModel.ToJsonValue(component.Pivot)));
+        Ok(Call("history.undo"));
+        Assert.Equal(Vector2.Zero, component.Pivot);
 
         Assert.Equal(4.5f, component.Speed);
         Assert.Equal(new Vector3(1, 2, 3), component.Offset);
@@ -264,6 +271,8 @@ public sealed class EditorRemoteEditCommandsTests : IDisposable
     [InlineData("Mode", "\"1\"")]
     [InlineData("Mode", "1")]
     [InlineData("Offset", "[1, 2]")]
+    [InlineData("Pivot", "[1, 2, 3]")]
+    [InlineData("Pivot", "1")]
     [InlineData("Tint", "[1, 2, 300]")]
     [InlineData("Label", "12")]
     public void PropertySet_RejectsWhatTheInspectorWouldNotDo(string property, string valueJson)
@@ -304,7 +313,7 @@ public sealed class EditorRemoteEditCommandsTests : IDisposable
     [Fact]
     public void WorldCreate_CreatesOpensAndAnswersOnceLoaded()
     {
-        EditorRemoteCall call = Start("world.create", new { name = "Level 2" });
+        RemoteCall call = Start("world.create", new { name = "Level 2" });
 
         Assert.Equal(("Level 2", "Level 2.world"), Assert.Single(_host.CreatedWorlds));
         Assert.Equal(Path.Combine(_host.ProjectDirectory!, "Level 2.world"), Assert.Single(_host.OpenedWorlds));
@@ -387,7 +396,7 @@ public sealed class EditorRemoteEditCommandsTests : IDisposable
         Assert.True(File.Exists(Path.Combine(project, "Real ", onlyOutsideFile)));
         string[] target = PathSegmentJunctions.Snapshot(outside);
 
-        EditorRemoteCall call = Start("world.open", new { file = "Real " + separator + onlyOutsideFile });
+        RemoteCall call = Start("world.open", new { file = "Real " + separator + onlyOutsideFile });
         _log.WriteLine($"world.open: completed {call.IsCompleted}, error: {(call.IsCompleted ? call.Completion.Result.Error?.Message : null)}; host opens: [{string.Join(", ", _host.OpenedWorlds)}]");
 
         Assert.Empty(_host.OpenedWorlds);
@@ -442,6 +451,8 @@ public sealed class EditorRemoteEditCommandsTests : IDisposable
         public float Speed { get; set; }
 
         public Vector3 Offset { get; set; }
+
+        public Vector2 Pivot { get; set; }
 
         public Color Tint { get; set; }
 

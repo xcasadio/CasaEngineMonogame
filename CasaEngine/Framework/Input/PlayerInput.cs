@@ -1,5 +1,6 @@
 using CasaEngine.Engine.Input;
 using CasaEngine.Framework.Gameplay;
+using CasaEngine.Framework.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 
@@ -11,10 +12,8 @@ namespace CasaEngine.Framework.Input;
 /// <see cref="InputRouter"/> (the player's assigned view must be the one currently
 /// receiving input), and (3) UI-first arbitration (MGUI capture wins over gameplay).
 ///
-/// V1 limitation: <see cref="GetButtonState"/> treats keyboard and gamepad mappings as a
-/// single button; it is only suppressed by keyboard/UI capture when no gamepad is connected
-/// for this player, so a mixed keyboard+gamepad mapping may still read the gamepad side while
-/// the keyboard side is captured by UI.
+/// <see cref="GetButtonState"/> applies the UI capture per device: a keyboard or a mouse the UI has
+/// taken is ignored, the gamepad of a mixed action is still read.
 /// </summary>
 public sealed class PlayerInput
 {
@@ -172,13 +171,58 @@ public sealed class PlayerInput
 
     public Vector2 ThumbStickLeft => IsGamePadAvailable ? GamePadState.ThumbSticks.Left : Vector2.Zero;
 
+    /// <summary>
+    /// The state of an action, read without the keyboard while the UI of this player's view has it and without the mouse
+    /// (buttons, movement and wheel) while the pointer is over that UI. A key or a button still held when the UI lets go is
+    /// not just pressed.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">No action has this name.</exception>
     public Engine.Input.ButtonState GetButtonState(string name)
     {
-        if (!IsInputEnabled || !IsKeyboardAvailable && !IsGamePadConnected)
+        if (!IsInputEnabled)
         {
             return new Engine.Input.ButtonState();
         }
 
-        return _inputMappingManager.GetButtonState(name);
+        var router = _inputRouterAccessor();
+        var view = router?.GetRenderViewForPlayer(PlayerIndex);
+        var allowed = InputSources.All;
+        if (view != null)
+        {
+            if (router.IsKeyboardCapturedByUI(view))
+            {
+                allowed &= ~InputSources.Keyboard;
+            }
+
+            if (router.IsMouseHandledByUI(view))
+            {
+                allowed &= ~InputSources.Mouse;
+            }
+        }
+
+        // Without a gamepad, a player whose view does not receive the input reads nothing, UI capture apart.
+        if (!IsGamePadConnected && !IsRoutedToThisPlayer(router, view))
+        {
+            return new Engine.Input.ButtonState();
+        }
+
+        if (!_inputMappingManager.TryGet(name, out var mapping))
+        {
+            throw new InvalidOperationException("Input: the button named " + name + " does not exist.");
+        }
+
+        mapping.Read(allowed, out bool isPressed, out bool isJustPressed, out float value);
+        return new Engine.Input.ButtonState { IsKeyPressed = isPressed, IsKeyJustPressed = isJustPressed, Value = value };
+    }
+
+    private static bool IsRoutedToThisPlayer(InputRouter router, RenderView view)
+    {
+        if (router == null)
+        {
+            return true;
+        }
+
+        var contextViewId = router.CurrentInputContext.ViewId;
+        return contextViewId.IsEmpty || view != null && contextViewId == view.Id;
     }
 }

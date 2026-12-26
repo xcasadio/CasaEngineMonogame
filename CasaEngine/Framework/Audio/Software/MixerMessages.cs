@@ -29,11 +29,17 @@ internal enum MixerCommandKind
     /// <summary>Routes the attached <see cref="MixerCommand.Spu"/> to bus <see cref="MixerCommand.Bus"/>.</summary>
     RoutePsxSpu,
 
+    /// <summary>Freezes (<see cref="MixerCommand.Frames"/> not zero) or releases the attached <see cref="MixerCommand.Spu"/>.</summary>
+    SuspendPsxSpu,
+
     /// <summary>Ramps the volume of a voice to <see cref="MixerCommand.Volume"/> over <see cref="MixerCommand.Frames"/> frames.</summary>
     RampVoice,
 
     /// <summary>Stops the volume ramp of a voice at its current value.</summary>
     FreezeVoice,
+
+    /// <summary>Ends the voice when its running volume ramp ends, or at once without a ramp, and reports it (<see cref="MixerEventKind.VoiceEnded"/>).</summary>
+    StopAfterRamp,
 
     /// <summary>Ramps the own gain of bus <see cref="MixerCommand.Bus"/> to <see cref="MixerCommand.Volume"/> over <see cref="MixerCommand.Frames"/> frames.</summary>
     RampBus,
@@ -99,6 +105,9 @@ internal struct MixerCommand
     /// </summary>
     public bool ExplicitGains;
 
+    /// <summary><see cref="MixerCommandKind.StartResident"/> and <see cref="MixerCommandKind.StartStreaming"/>: the voice starts paused.</summary>
+    public bool Paused;
+
     public float LeftGain;
     public float RightGain;
 
@@ -116,7 +125,7 @@ internal enum MixerEventKind
 {
     None = 0,
 
-    /// <summary>A resident, non-looped voice reached the end of its clip.</summary>
+    /// <summary>A resident, non-looped voice reached the end of its clip, or a voice was ended by <see cref="MixerCommandKind.StopAfterRamp"/>.</summary>
     VoiceEnded,
 
     /// <summary>A streaming voice fully consumed a submitted buffer.</summary>

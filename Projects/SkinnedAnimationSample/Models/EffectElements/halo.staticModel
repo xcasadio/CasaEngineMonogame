@@ -1,0 +1,109 @@
+{
+  "id": "1dc89043-66ea-578c-a1d9-a6f5bfe78645",
+  "name": "effect-elements-halo",
+  "root_node": {
+    "name": "halo",
+    "mesh_index": 0,
+    "position": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "rotation": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0,
+      "w": 1.0
+    },
+    "scale": {
+      "x": 1.0,
+      "y": 1.0,
+      "z": 1.0
+    },
+    "children": []
+  },
+  "meshes": [
+    {
+      "name": "halo",
+      "slot_name": "halo",
+      "material_slot_index": 0,
+      "primitive_type": "TriangleList",
+      "material_index": -1,
+      "texture_asset_id": "8b507d5d-a83c-58a9-9b20-3e970cd5f2a2",
+      "vertices": [
+        {
+          "position": {
+            "x": -0.5,
+            "y": 0.5,
+            "z": 0.0
+          },
+          "normal": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 1.0
+          },
+          "texture_coordinate": {
+            "x": 0.0,
+            "y": 0.0
+          }
+        },
+        {
+          "position": {
+            "x": -0.5,
+            "y": -0.5,
+            "z": 0.0
+          },
+          "normal": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 1.0
+          },
+          "texture_coordinate": {
+            "x": 0.0,
+            "y": 1.0
+          }
+        },
+        {
+          "position": {
+            "x": 0.5,
+            "y": -0.5,
+            "z": 0.0
+          },
+          "normal": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 1.0
+          },
+          "texture_coordinate": {
+            "x": 1.0,
+            "y": 1.0
+          }
+        },
+        {
+          "position": {
+            "x": 0.5,
+            "y": 0.5,
+            "z": 0.0
+          },
+          "normal": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 1.0
+          },
+          "texture_coordinate": {
+            "x": 1.0,
+            "y": 0.0
+          }
+        }
+      ],
+      "indices": [
+        0,
+        2,
+        1,
+        0,
+        3,
+        2
+      ]
+    }
+  ]
+}

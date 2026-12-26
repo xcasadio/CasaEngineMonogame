@@ -1,5 +1,6 @@
 using System.ComponentModel;
 
+using CasaEngine.Core.Logging;
 using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Rendering.Models;
@@ -22,20 +23,17 @@ public class StaticModelComponent : PrimitiveComponent
 {
     private Guid _staticModelAssetId = Guid.Empty;
 
-    /// <summary>Asset ID of the <see cref="StaticModel"/> to render.</summary>
+    // Between InitializeWithWorld and Detach, when a chosen asset can be loaded.
+    private bool _isInWorld;
+
+    /// <summary>
+    /// Asset ID of the <see cref="StaticModel"/> to render. Set on a component that is in a world, the model is loaded and its
+    /// parts are built at once (ADR-0533); outside a world this happens during <see cref="InitializeWithWorld"/>.
+    /// </summary>
     public Guid StaticModelAssetId
     {
         get => _staticModelAssetId;
-        set
-        {
-            if (_staticModelAssetId == value)
-            {
-                return;
-            }
-
-            _staticModelAssetId = value;
-            StaticModel = null;
-        }
+        set => SelectStaticModelAsset(value);
     }
 
     /// <summary>Runtime reference to the loaded model.</summary>
@@ -56,6 +54,13 @@ public class StaticModelComponent : PrimitiveComponent
     private AssetHandle<StaticModel> _staticModelHandle;
 
     public List<MaterialSlotOverride> MaterialOverrides { get; } = new();
+
+    // Set once a model has been chosen in a world (ADR-0533): the overrides as they apply to that model, the slot names and
+    // numbers matched to it as a world entry matches them. MaterialOverrides stays as the author left it, so that going back
+    // to the previous model finds it whole.
+    private List<MaterialSlotOverride> _shownOverrides;
+
+    private IReadOnlyList<MaterialSlotOverride> ShownOverrides => (IReadOnlyList<MaterialSlotOverride>)_shownOverrides ?? MaterialOverrides;
 
     /// <summary>
     /// When set, every sub-mesh of the model is drawn by the effect draw: no lighting, the vertex colours kept, a blend mode, an
@@ -83,6 +88,23 @@ public class StaticModelComponent : PrimitiveComponent
     /// <summary>The offset set by <see cref="SetUvOffset"/> for <paramref name="slotIndex"/>, when there is one.</summary>
     public bool TryGetUvOffset(int slotIndex, out Vector2 offset) => _uvOffsetOverrides.TryGet(slotIndex, out offset);
 
+    /// <summary>
+    /// The name of the morph clip of the model this component plays (ADR-0410), or null; set by a visual effect before the
+    /// component enters the world. The time of the clip is the one of <see cref="EffectDraw"/>. Runtime only.
+    /// </summary>
+    internal string MorphClipName { get; set; }
+
+    /// <summary>True plays the morph clip again when it ends.</summary>
+    internal bool MorphLoop { get; set; }
+
+    /// <summary>The morph clip found in the model for <see cref="MorphClipName"/>, null when the model has none of this name.</summary>
+    internal StaticMorphClip MorphClip { get; private set; }
+
+    /// <summary>The meshes that have a shape of their own while the clip plays, one per node that has one.</summary>
+    internal IReadOnlyList<StaticMorphMeshInstance> MorphInstances => _morphInstances ?? (IReadOnlyList<StaticMorphMeshInstance>)Array.Empty<StaticMorphMeshInstance>();
+
+    private List<StaticMorphMeshInstance> _morphInstances;
+
     public StaticModelComponent() { }
 
     public override void Draw(float elapsedTime)
@@ -95,6 +117,16 @@ public class StaticModelComponent : PrimitiveComponent
         }
 
         base.Draw(elapsedTime);
+    }
+
+    internal override void SubmitShadowCasters()
+    {
+        if (EffectDraw is { IsDrawn: false })
+        {
+            return;
+        }
+
+        base.SubmitShadowCasters();
     }
 
     public StaticModelComponent(StaticModelComponent other) : base(other)
@@ -117,13 +149,30 @@ public class StaticModelComponent : PrimitiveComponent
     /// </summary>
     public override void Detach()
     {
+        _isInWorld = false;
         if (_staticModelHandle is { IsDisposed: false } && ReferenceEquals(StaticModel, _staticModelHandle.Asset))
         {
             StaticModel = null;
         }
 
+        ReleaseMorphInstances();
         ReleaseStaticModelHandle();
         base.Detach();
+    }
+
+    private void ReleaseMorphInstances()
+    {
+        if (_morphInstances == null)
+        {
+            return;
+        }
+
+        foreach (StaticMorphMeshInstance instance in _morphInstances)
+        {
+            instance.Dispose();
+        }
+
+        _morphInstances.Clear();
     }
 
     private void ReleaseStaticModelHandle()
@@ -146,7 +195,7 @@ public class StaticModelComponent : PrimitiveComponent
     {
         ArgumentNullException.ThrowIfNull(slot);
 
-        return StaticModelMaterialSlots.FindMatchingOverride(MaterialOverrides, slot)?.MaterialAssetId ?? Guid.Empty;
+        return StaticModelMaterialSlots.FindMatchingOverride(ShownOverrides, slot)?.MaterialAssetId ?? Guid.Empty;
     }
 
     public IReadOnlyList<MaterialSlotOverride> GetOrphanMaterialOverrides()
@@ -156,7 +205,7 @@ public class StaticModelComponent : PrimitiveComponent
             return Array.Empty<MaterialSlotOverride>();
         }
 
-        return StaticModelMaterialSlots.FindOrphanOverrides(StaticModel, MaterialOverrides);
+        return StaticModelMaterialSlots.FindOrphanOverrides(StaticModel, ShownOverrides);
     }
 
     public bool ReferencesAnyMaterialAsset(ISet<Guid> materialAssetIds)
@@ -218,6 +267,8 @@ public class StaticModelComponent : PrimitiveComponent
             return;
         }
 
+        AdoptShownOverrides();
+
         MaterialSlotOverride existingOverride = null;
         for (int i = 0; i < MaterialOverrides.Count; i++)
         {
@@ -244,6 +295,7 @@ public class StaticModelComponent : PrimitiveComponent
     public void ClearMaterialOverride(StaticModelMaterialSlot slot)
     {
         ArgumentNullException.ThrowIfNull(slot);
+        AdoptShownOverrides();
 
         for (int i = MaterialOverrides.Count - 1; i >= 0; i--)
         {
@@ -256,9 +308,39 @@ public class StaticModelComponent : PrimitiveComponent
         RefreshGeneratedMaterialOverrides();
     }
 
+    /// <summary>Takes the current instance of the model again and rebuilds its parts (ADR-0515); the placement and the chosen materials stay.</summary>
+    internal void ReloadStaticModel()
+    {
+        StaticModel = null;
+        InitializeWithWorld(Owner.World);
+    }
+
+    /// <summary>Forgets the model and its parts, when it could not take a reloaded one (ADR-0515).</summary>
+    internal void DropStaticModel()
+    {
+        ReleaseMorphInstances();
+        RemoveGeneratedChildren();
+        StaticModel = null;
+        ReleaseStaticModelHandle();
+    }
+
+    // Remove any previously generated children (e.g. re-initialize, or a model that lost its root node).
+    private void RemoveGeneratedChildren()
+    {
+        var old = Children
+            .OfType<StaticModelSubMeshComponent>()
+            .Where(c => c.IsGeneratedFromModel)
+            .ToList();
+        foreach (var c in old)
+        {
+            RemoveChildComponent(c);
+        }
+    }
+
     public override void InitializeWithWorld(CasaEngine.Framework.Scene.World.World world)
     {
         base.InitializeWithWorld(world);
+        _isInWorld = true;
 
         if (StaticModelAssetId != Guid.Empty)
         {
@@ -275,26 +357,128 @@ public class StaticModelComponent : PrimitiveComponent
         }
 
         StaticModel?.Initialize(world.Game.AssetContentManager);
-        NormalizeMaterialOverrides();
+        BuildModelParts(world);
+    }
 
+    /// <summary>Why the last asset set on a component in a world was not taken (ADR-0533), or null when it was.</summary>
+    [Browsable(false)]
+    public string AssetRefusal { get; private set; }
+
+    private void SelectStaticModelAsset(Guid staticModelAssetId)
+    {
+        if (staticModelAssetId == _staticModelAssetId)
+        {
+            return;
+        }
+
+        AssetRefusal = null;
+
+        if (!_isInWorld)
+        {
+            _staticModelAssetId = staticModelAssetId;
+            StaticModel = null;
+            return;
+        }
+
+        if (staticModelAssetId == Guid.Empty)
+        {
+            _staticModelAssetId = staticModelAssetId;
+            _shownOverrides ??= new List<MaterialSlotOverride>();
+            DropStaticModel();
+            UpdateOverridesForModel();
+            IsBoundingBoxDirty = true;
+            return;
+        }
+
+        var world = Owner.World;
+        var assetContentManager = world.Game.AssetContentManager;
+        // Refused before it is loaded: an asset read as another type would stay in the cache under that type.
+        var assetInfo = assetContentManager.FindAssetInfo(staticModelAssetId);
+        if (assetInfo != null && assetInfo.FileName?.EndsWith(Constants.FileNameExtensions.StaticModel, StringComparison.OrdinalIgnoreCase) != true)
+        {
+            AssetRefusal = $"'{assetInfo.FileName}' is not a {Constants.FileNameExtensions.StaticModel} asset";
+            Logs.WriteError($"[StaticModelComponent] '{Name}': {AssetRefusal}, the current model is kept.");
+            return;
+        }
+
+        var previousId = _staticModelAssetId;
+        var previousModel = StaticModel;
+        var previous = _staticModelHandle;
+        var previousShownOverrides = _shownOverrides;
+        AssetHandle<StaticModel> handle = null;
+        try
+        {
+            handle = assetContentManager.Acquire<StaticModel>(staticModelAssetId);
+            handle.Asset.Initialize(assetContentManager);
+            _staticModelAssetId = staticModelAssetId;
+            _staticModelHandle = handle;
+            StaticModel = handle.Asset;
+            _shownOverrides = new List<MaterialSlotOverride>();
+            BuildModelParts(world);
+        }
+        catch (Exception exception)
+        {
+            AssetRefusal = $"the model '{assetInfo?.FileName}' ({staticModelAssetId}) cannot be used: {exception.Message}";
+            Logs.WriteError($"[StaticModelComponent] '{Name}': {AssetRefusal}. The current one is kept.");
+            _staticModelAssetId = previousId;
+            _staticModelHandle = previous;
+            StaticModel = previousModel;
+            _shownOverrides = previousShownOverrides ?? new List<MaterialSlotOverride>();
+            // The parts may be half built: those of the model kept replace them.
+            BuildModelParts(world);
+            handle?.Dispose();
+            return;
+        }
+
+        previous?.Dispose();
+        IsBoundingBoxDirty = true;
+    }
+
+    // Replaces the generated parts by those of the model held now.
+    private void BuildModelParts(CasaEngine.Framework.Scene.World.World world)
+    {
+        UpdateOverridesForModel();
+        ReleaseMorphInstances();
+        Dictionary<StaticModelNode, StaticMorphChannel> morphChannels = FindMorphChannels();
+
+        RemoveGeneratedChildren();
         if (StaticModel?.RootNode != null)
         {
-            // Remove any previously generated children (e.g. re-initialize).
-            var old = Children
-                .OfType<StaticModelSubMeshComponent>()
-                .Where(c => c.IsGeneratedFromModel)
-                .ToList();
-            foreach (var c in old)
-            {
-                RemoveChildComponent(c);
-            }
-
             // Build the component hierarchy from the model node tree.
-            BuildHierarchy(StaticModel.RootNode, this, world);
+            BuildHierarchy(StaticModel.RootNode, this, world, morphChannels);
         }
     }
 
-    private void BuildHierarchy(StaticModelNode node, SceneComponent parent, CasaEngine.Framework.Scene.World.World world)
+    // The channel of the morph clip that moves each node, or null when the component plays no clip.
+    private Dictionary<StaticModelNode, StaticMorphChannel> FindMorphChannels()
+    {
+        MorphClip = MorphClipName == null ? null : StaticModel?.MorphClips.Find(clip => string.Equals(clip.Name, MorphClipName, StringComparison.Ordinal));
+        if (MorphClip == null)
+        {
+            return null;
+        }
+
+        var nodes = StaticModelNodePaths.Build(StaticModel.RootNode).ToDictionary(static entry => entry.Path, static entry => entry.Node, StringComparer.Ordinal);
+        var channels = new Dictionary<StaticModelNode, StaticMorphChannel>(ReferenceEqualityComparer.Instance);
+        foreach (StaticMorphChannel channel in MorphClip.Channels)
+        {
+            foreach (string path in channel.Nodes)
+            {
+                if (nodes.TryGetValue(path, out StaticModelNode node))
+                {
+                    channels[node] = channel;
+                }
+            }
+        }
+
+        return channels;
+    }
+
+    private void BuildHierarchy(
+        StaticModelNode node,
+        SceneComponent parent,
+        CasaEngine.Framework.Scene.World.World world,
+        Dictionary<StaticModelNode, StaticMorphChannel> morphChannels)
     {
         StaticModelMesh modelMesh = null;
         if (node.MeshIndex >= 0 && node.MeshIndex < StaticModel!.Meshes.Count)
@@ -321,6 +505,14 @@ public class StaticModelComponent : PrimitiveComponent
             var resolvedOverrides = CreateResolvedMaterialOverrides(modelMesh, world.Game.AssetContentManager, out _);
             sub.MaterialOverridesBySlotIndex = resolvedOverrides?.MaterialOverridesBySlotIndex;
             sub.PropertyOverridesBySlotIndex = resolvedOverrides?.PropertyOverridesBySlotIndex;
+
+            // A clip that plays gives a shape to the nodes it moves, and to those that rest on another shape than the base.
+            if (morphChannels != null && modelMesh.MorphTargets.Count > 0
+                && (morphChannels.TryGetValue(node, out StaticMorphChannel channel) || node.MorphWeights.Targets.Length > 0))
+            {
+                sub.MorphInstance = new StaticMorphMeshInstance(modelMesh, MorphClip, channel, node.MorphWeights, MorphLoop);
+                (_morphInstances ??= new List<StaticMorphMeshInstance>()).Add(sub.MorphInstance);
+            }
         }
 
         // Entered here, once, with the world this call runs for: the model enters from its own InitializeWithWorld, so
@@ -340,7 +532,7 @@ public class StaticModelComponent : PrimitiveComponent
 
         foreach (var child in node.Children)
         {
-            BuildHierarchy(child, sub, world);
+            BuildHierarchy(child, sub, world, morphChannels);
         }
     }
 
@@ -425,6 +617,7 @@ public class StaticModelComponent : PrimitiveComponent
         RenderLayer = MeshRenderLayerJson.ReadLayer(element, nameof(StaticModelComponent));
         BackgroundPriority = MeshRenderLayerJson.ReadPriority(element, nameof(StaticModelComponent));
         MaterialOverrides.Clear();
+        _shownOverrides = null;
 
         if (element.ContainsKey("static_model_asset_id"))
         {
@@ -460,7 +653,7 @@ public class StaticModelComponent : PrimitiveComponent
             return default;
         }
 
-        NormalizeMaterialOverrides();
+        UpdateOverridesForModel();
         var resolvedOverridesByMesh = new Dictionary<StaticModelMesh, (ResolvedStaticModelMaterialOverrides Overrides, MaterialOverrideResolutionMetrics Metrics)>();
         return RefreshGeneratedMaterialOverrides(this, Owner.World.Game.AssetContentManager, affectedMaterialAssetIds, resolvedOverridesByMesh);
     }
@@ -526,13 +719,13 @@ public class StaticModelComponent : PrimitiveComponent
         Assets.AssetContentManager assetContentManager,
         out MaterialOverrideResolutionMetrics metrics)
     {
-        if (MaterialOverrides.Count == 0)
+        if (ShownOverrides.Count == 0)
         {
             metrics = default;
             return null;
         }
 
-        return StaticModelMaterialOverrideResolver.ResolveForMesh(modelMesh, MaterialOverrides, assetContentManager, out metrics);
+        return StaticModelMaterialOverrideResolver.ResolveForMesh(modelMesh, ShownOverrides, assetContentManager, out metrics);
     }
 
     private bool ShouldRefreshGeneratedMaterialOverrides(StaticModelMesh modelMesh, ISet<Guid> affectedMaterialAssetIds)
@@ -544,7 +737,7 @@ public class StaticModelComponent : PrimitiveComponent
             return true;
         }
 
-        if (MaterialOverrides.Count == 0)
+        if (ShownOverrides.Count == 0)
         {
             return false;
         }
@@ -572,7 +765,7 @@ public class StaticModelComponent : PrimitiveComponent
 
     private bool IsAffectedMaterialOverrideSlot(StaticModelMaterialSlot slot, ISet<Guid> affectedMaterialAssetIds)
     {
-        var slotOverride = StaticModelMaterialSlots.FindMatchingOverride(MaterialOverrides, slot);
+        var slotOverride = StaticModelMaterialSlots.FindMatchingOverride(ShownOverrides, slot);
         if (slotOverride == null || !slotOverride.HasAnyOverride)
         {
             return false;
@@ -594,13 +787,43 @@ public class StaticModelComponent : PrimitiveComponent
         return instanceMaterialAssetId != Guid.Empty && affectedMaterialAssetIds.Contains(instanceMaterialAssetId);
     }
 
-    private void NormalizeMaterialOverrides()
+    // Matches the overrides to the slots of the model: those of the author, or, once a model has been chosen, a copy of them.
+    private void UpdateOverridesForModel()
     {
-        for (int i = MaterialOverrides.Count - 1; i >= 0; i--)
+        if (_shownOverrides == null)
         {
-            if (!MaterialOverrides[i].HasAnyOverride)
+            NormalizeMaterialOverrides(MaterialOverrides);
+            return;
+        }
+
+        _shownOverrides.Clear();
+        for (int i = 0; i < MaterialOverrides.Count; i++)
+        {
+            _shownOverrides.Add(MaterialOverrides[i].Clone());
+        }
+
+        NormalizeMaterialOverrides(_shownOverrides);
+    }
+
+    // An edit is made on the slots shown: the author's overrides take their names and numbers first.
+    private void AdoptShownOverrides()
+    {
+        if (_shownOverrides == null)
+        {
+            return;
+        }
+
+        _shownOverrides = null;
+        NormalizeMaterialOverrides(MaterialOverrides);
+    }
+
+    private void NormalizeMaterialOverrides(List<MaterialSlotOverride> overrides)
+    {
+        for (int i = overrides.Count - 1; i >= 0; i--)
+        {
+            if (!overrides[i].HasAnyOverride)
             {
-                MaterialOverrides.RemoveAt(i);
+                overrides.RemoveAt(i);
             }
         }
 
@@ -613,7 +836,7 @@ public class StaticModelComponent : PrimitiveComponent
         for (int i = 0; i < slots.Count; i++)
         {
             var slot = slots[i];
-            var slotOverride = StaticModelMaterialSlots.FindMatchingOverride(MaterialOverrides, slot);
+            var slotOverride = StaticModelMaterialSlots.FindMatchingOverride(overrides, slot);
             if (slotOverride == null)
             {
                 continue;

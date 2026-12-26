@@ -186,7 +186,7 @@ Aucune : les choix sont dans « Points à valider ». Contraintes de cadrage don
 
 - `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur.
 - `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : tous les tests passent, nouveaux tests compris.
-- `bash Tools/check-docs.sh --strict` : sans erreur.
+- `python -I Tools/check_docs.py --strict` : sans erreur.
 - Smoke : `dotnet run --project CasaEngine.Launcher -- Projects/TimedScreenSample/TimedScreenSample.json` : fondus en secondes au-dessus de l'UI, un balayage en secondes, une transition par masque ; la démo des signaux attend une touche ; la démo d'entrée montre la valeur brute et la valeur traitée du stick.
 
 ---
@@ -411,7 +411,7 @@ Aucune : les choix sont dans « Points à valider ». Contraintes de cadrage don
 
 - Fichiers : `CasaEngine.Demos/Demos/PlayerInputDemo.cs` (à confirmer à la lecture, O4), mapping de la démo, `docs/engine/player-input.md`.
 - Étapes : afficher la valeur brute et la valeur traitée du stick gauche, en radial et en axial ; doc de la clé, de l'ordre des traitements et du sens de `dead_zone` (seuil d'appui).
-- Validation : `check-docs --strict` ; démo lancée avec une manette (🧪 si aucune manette).
+- Validation : `check_docs.py --strict` ; démo lancée avec une manette (🧪 si aucune manette).
 - Commit : `docs(demos): show raw and rescaled stick values`
 - Note (2026-12-22) : O4 tranché : `PlayerInputDemo` n'avait aucun affichage de valeurs ; un `PostDraw` y ajoute une ligne de texte (reconstruite seulement quand une valeur au centième change) et trois carrés : stick gauche brut (`GamePad.RawLeftStick`), puis à travers les actions `PlayerInput.AxialX/Y` et `PlayerInput.RadialX/Y`, ajoutées à `CasaEngine.Demos/Content/demos-input.buttonsMapping` (`AnalogInput`, `axis_dead_zone` 0,2 à 0,9, `dead_zone` 0,5) et lues par le nouveau `DemoInput.Value`. Un point « What to look at » décrit l'essai. Doc : section « Axis dead zone of an analog action » de `docs/engine/player-input.md` (clé, valeur lue, ordre brut → zone → `invert` → `dead_zone` / `dead_zone × release_threshold`, sens de `dead_zone`, validation, limites), renvoi depuis `data-driven-screens.md`, résumé de l'index `docs/engine/README.md`, section « Fixed while building it » de l'ADR-0342 (lecture paresseuse, interaction avec `release_threshold`, refus). Liens et index vérifiés à la main ; `check-docs.sh --strict` non lancé (plus de 30 min ici). Builds des deux solutions : 0 erreur ; suite complète : 12821 réussis, 1 échec instable connu (`SegmentTriggerTests.EvaluatingTheSegments_AllocatesNothing`), réussi relancé seul. Démo lancée sous verrou d'écran, une manette est branchée : stick au repos, la dérive brute (0,01 ; −0,06) donne 0 en axial et en radial (capture `tts-09`). 🧪 : stick non manipulé ; l'essai en diagonale reste à faire par l'auteur.
 
@@ -453,7 +453,7 @@ Aucune : les choix sont dans « Points à valider ». Contraintes de cadrage don
   1. Retirer les API et leurs branches ; `WaitFrames` et `FadeScreenFrames` deviennent des types inconnus, avec un message de validation qui renvoie à la note de migration (P18) ; test de ce message.
   2. Garder `WaitForFrames` et `PlayElapsedFrames` (P16).
   3. ADR-0088 et ADR-0172 : ne pas les modifier ; l'ADR de E2 dit qu'il les remplace sur ce point.
-- Validation : build des deux solutions, tests, `check-docs --strict`.
+- Validation : build des deux solutions, tests, `check_docs.py --strict`.
 - Commit : `refactor(cutscenes): remove frame-counted waits and fades`
 
 ---

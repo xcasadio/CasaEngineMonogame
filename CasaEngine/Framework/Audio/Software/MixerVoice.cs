@@ -58,6 +58,9 @@ internal struct MixerVoice
     public double RampIncrement;
     public int RampFramesLeft;
 
+    /// <summary>The voice ends with its running ramp: the game thread already gave it up.</summary>
+    public bool StopsAfterRamp;
+
     /// <summary>Per-voice modulation gain at the start of the block, in [0, 1] (published by the game thread, orthogonal to the volume).</summary>
     public float ModGainApplied;
 

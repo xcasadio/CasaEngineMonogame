@@ -1,5 +1,6 @@
 using CasaEngine.Framework.Configuration.Project;
 using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.UI;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.EditorServices.ScreenEditor.Preview;
@@ -74,16 +75,42 @@ public readonly record struct UIScreenPreviewLayout(
     /// (the top-left corner of the scaled container), both in the same screen space. The result covers every pixel the scaled
     /// rectangle touches.
     /// </summary>
-    public Rectangle ToScreen(Rectangle unscaled, Point pivot)
+    public Rectangle ToScreen(Rectangle unscaled, Point pivot) => ToScreen(unscaled, pivot, Vector2.Zero);
+
+    /// <summary>
+    /// As <see cref="ToScreen(Rectangle, Point)"/>, for a rectangle drawn <paramref name="translation"/> away from its layout, in
+    /// screen design pixels.
+    /// </summary>
+    public Rectangle ToScreen(Rectangle unscaled, Point pivot, Vector2 translation)
     {
+        // The rectangle of a translated element is snapped to a pixel of the game, a fraction of a design pixel: what the sum
+        // of floats adds to it must not take one more pixel.
+        const float tolerance = 0.001f;
         float s = DrawScale;
-        float left = pivot.X + (unscaled.Left - pivot.X) * s;
-        float top = pivot.Y + (unscaled.Top - pivot.Y) * s;
-        float right = pivot.X + (unscaled.Right - pivot.X) * s;
-        float bottom = pivot.Y + (unscaled.Bottom - pivot.Y) * s;
+        float left = pivot.X + (unscaled.Left + translation.X - pivot.X) * s + tolerance;
+        float top = pivot.Y + (unscaled.Top + translation.Y - pivot.Y) * s + tolerance;
+        float right = pivot.X + (unscaled.Right + translation.X - pivot.X) * s - tolerance;
+        float bottom = pivot.Y + (unscaled.Bottom + translation.Y - pivot.Y) * s - tolerance;
         int x = (int)MathF.Floor(left);
         int y = (int)MathF.Floor(top);
         return new Rectangle(x, y, (int)MathF.Ceiling(right) - x, (int)MathF.Ceiling(bottom) - y);
+    }
+
+    /// <summary>
+    /// Where the game puts the window of the screen in a view of the preview resolution, in view pixels: the zoom does not count.
+    /// </summary>
+    /// <param name="fillsView">True for a screen with <c>fill_view</c> (ADR-0278), whose window takes the view.</param>
+    /// <param name="topLeft">Left and Top of the window, as its document gives them; unused with <paramref name="fillsView"/>.</param>
+    /// <param name="size">Size of the window, in screen design pixels; unused with <paramref name="fillsView"/>.</param>
+    public UIWorldAttachmentWindow GetWindowInGame(bool fillsView, Point topLeft, Point size)
+    {
+        if (!fillsView)
+        {
+            return new UIWorldAttachmentWindow(new Vector2(topLeft.X * DesignScale, topLeft.Y * DesignScale), size.ToVector2(), DesignScale);
+        }
+
+        var fill = VirtualResolutionLayout.ComputeFill(PreviewWidth, PreviewHeight, DesignScale);
+        return new UIWorldAttachmentWindow(fill.Origin.ToVector2(), fill.DesignSize.ToVector2(), DesignScale);
     }
 
     /// <summary>A mouse movement in editor pixels, as a whole number of screen design pixels (rounded to nearest, halves away from zero).</summary>

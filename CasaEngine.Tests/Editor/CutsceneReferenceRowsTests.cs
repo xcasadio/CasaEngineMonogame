@@ -123,8 +123,8 @@ public sealed class CutsceneReferenceRowsTests : IDisposable
             ["id"] = Guid.NewGuid().ToString(),
             ["name"] = "References",
             ["type"] = "CutsceneAsset",
-            ["version"] = 1,
-            ["schema_version"] = 1,
+            ["version"] = 2,
+            ["schema_version"] = 2,
             ["root_action"] = new JObject { ["type"] = "Sequence", ["actions"] = new JArray() },
         };
         string fullPath = Path.Combine(_projectDirectory, "References.cutscene");

@@ -18,7 +18,7 @@ public interface IPostUIOverlay
 {
     /// <summary>
     /// Draws this overlay. Called by <see cref="DefaultUICompositionService.Compose"/> right after
-    /// <c>view.UIView?.Draw()</c>, with the view's render target and viewport still active.
+    /// <c>view.UIView?.Draw(in frame)</c>, with the view's render target and viewport still active.
     /// </summary>
     void Draw(GraphicsDevice graphicsDevice, RenderView view, in RenderFrame frame);
 }

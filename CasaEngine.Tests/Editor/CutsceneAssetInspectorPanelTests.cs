@@ -133,15 +133,15 @@ public sealed class CutsceneAssetInspectorPanelTests : IDisposable
     /// A project with one cutscene file on disk, a document that opens it as the editor does, and the details panel of that
     /// document on the headless window. Nothing is selected.
     /// </summary>
-    private Rig Open(JObject? rootAction = null, bool setHistoryContext = true)
+    private Rig Open(JObject? rootAction = null, bool setHistoryContext = true, int version = CutsceneAsset.CurrentVersion)
     {
         var document = new JObject
         {
             ["id"] = Guid.NewGuid().ToString(),
             ["name"] = "Intro",
             ["type"] = "CutsceneAsset",
-            ["version"] = 1,
-            ["schema_version"] = 1,
+            ["version"] = version,
+            ["schema_version"] = version,
             ["root_action"] = rootAction ?? DefaultActions(),
         };
         string fullPath = Path.Combine(_projectDirectory, RelativeFile);
@@ -410,6 +410,68 @@ public sealed class CutsceneAssetInspectorPanelTests : IDisposable
         Assert.Contains("Teleport", error);
         Assert.True(rig.Panel.IsDirty);
         Assert.Equal(before, File.ReadAllText(rig.FullPath));
+    }
+
+    private const string UpgradeNotice = "Upgraded from version 1 at 60 frames per second (the version 1 default); save to write version 2.";
+
+    private static JObject Version1Actions() => new()
+    {
+        ["type"] = "Sequence",
+        ["actions"] = new JArray
+        {
+            new JObject { ["type"] = "WaitFrames", ["frames"] = 90 },
+            new JObject { ["type"] = "OpenScreen", ["target"] = "title" },
+        },
+    };
+
+    [Fact]
+    public void AVersion1File_OpensModified_WithTheUpgradeNotice_AndTheFileIsUnchanged()
+    {
+        var rig = Open(Version1Actions(), version: 1);
+        string before = File.ReadAllText(rig.FullPath);
+
+        Assert.True(rig.Panel.IsDirty);
+        Assert.Equal(UpgradeNotice, rig.Session.UpgradeNotice);
+        Assert.Contains("Modified.", StatusText(rig.Content));
+        Assert.Contains(UpgradeNotice, StatusText(rig.Content));
+        Assert.Equal(1.5f, rig.Wait.Seconds);
+        Assert.Empty(rig.Session.LoadLosses);
+        Assert.Equal(before, File.ReadAllText(rig.FullPath));
+    }
+
+    [Fact]
+    public void AVersion1File_StaysModified_WhenItsFirstEditIsUndone()
+    {
+        var rig = Open(Version1Actions(), version: 1);
+        rig.Panel.SelectAction(rig.Wait);
+        TypeAndPressEnter(rig, rig.TextBoxOf("seconds"), "2.5");
+
+        EditorHistoryService.Current.GetOrCreate(Context).Undo();
+
+        Assert.Equal(1.5f, rig.Wait.Seconds);
+        Assert.True(rig.Panel.IsDirty);
+    }
+
+    [Fact]
+    public void TheSaveOfAVersion1File_WritesVersion2_ClearsTheNotice_AndTheReopenedFileHasNone()
+    {
+        var rig = Open(Version1Actions(), version: 1);
+
+        Assert.True(rig.Panel.TrySaveLoadedAsset(out string? error), error);
+
+        Assert.False(rig.Panel.IsDirty);
+        Assert.Null(rig.Session.UpgradeNotice);
+        Assert.DoesNotContain("Upgraded from", StatusText(rig.Content));
+        var saved = JObject.Parse(File.ReadAllText(rig.FullPath));
+        Assert.Equal(CutsceneAsset.CurrentVersion, saved["version"]!.Value<int>());
+        var first = saved["root_action"]!["actions"]![0]!;
+        Assert.Equal("Wait", first["type"]!.Value<string>());
+        Assert.Equal(1.5f, first["seconds"]!.Value<float>());
+
+        Assert.True(CutsceneAssetInspectorPanel.TryLoadAsset(rig.FullPath, out var reopened));
+        Assert.Null(reopened!.UpgradeNotice);
+        rig.Panel.LoadAsset(reopened, rig.FullPath);
+        Assert.False(rig.Panel.IsDirty);
     }
 
     [Fact]

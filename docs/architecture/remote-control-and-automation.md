@@ -1,29 +1,30 @@
 # Remote control and automation architecture
 
 > **Status:** Implemented
-> **Verified against:** `04df783fe`
+> **Verified against:** `04df783fe`; the exit code against `93f59cb71` with the change that remembers each failed step; `asset.reimport` and the `content_browser` history against `058373b6d` + this change (code, build, tests)
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** How the editor serves typed commands on a local named pipe, how a command reaches the game thread, how the `casa-editor` command line and the `casa-editor-mcp` MCP server find and call an editor, and how the start-up automation options run inside the editor and set its exit code.
-> **Code:** `CasaEngine.Editor/Remote/` (`EditorRemoteControl`, `EditorRemoteServer`, `EditorRemoteDispatcher`, `EditorRemoteCommandRegistry`, `EditorRemoteCall`, `EditorRemoteValidation`, `EditorRemoteLogReader`), `CasaEngine.Editor/GameEditor.Remote.cs` (`GameEditorRemoteHost`), `CasaEngine.Editor/EditorAutomationOptions.cs`, `CasaEngine.Editor/EditorAutomationOutcome.cs`, `CasaEngine.Editor/GameEditor.cs` (`RunAutomation`), `Tools/CasaEngine.Editor.Remote.Protocol/`, `Tools/CasaEngine.Editor.Cli/`, `Tools/CasaEngine.Editor.Mcp/`, `Tools/automation-smokes.sh`
+> **Code:** `CasaEngine.Remote/` (`RemoteAccess`, `RemoteServer`, `RemoteDispatcher`, `RemoteCommandRegistry`, `RemoteCall`, `RemoteDebugCommands`, `GameRemoteHost`, `RemoteGameCommands`, `GamePicture`, `DebugLogBuffer`, `RemoteLog`, `RemoteCompareCommands`, `RemoteReportCommands`, `ImageComparison`, `CaptureCard`, `PngWriter`), `CasaEngine.Editor/Remote/` (`EditorRemoteControl`, `EditorRemoteValidation`, `EditorRemoteLogReader`), `CasaEngine.Editor/GameEditor.Remote.cs` (`GameEditorRemoteHost`), `CasaEngine.Editor/EditorAutomationOptions.cs`, `CasaEngine.Editor/EditorAutomationOutcome.cs`, `CasaEngine.Editor/GameEditor.cs` (`RunAutomation`), `Tools/CasaEngine.Editor.Remote.Protocol/`, `Tools/CasaEngine.Editor.Cli/`, `Tools/CasaEngine.Editor.Mcp/`, `Tools/automation-smokes.sh`
 
 How to use the tools is in [the guide](../editor/editor-remote-control.md): this document describes how they are built. The defects named D1 to D14 below come from [the review](../audits/retrodoc-review-remote-control-and-automation.md); the doubles X1 to X4 and C1, C2 come from the same review.
 
 ## Solutions and projects
 
-All four projects are in `CasaEngine.Editor.MonoGame.sln`.
+All five projects are in `CasaEngine.Editor.MonoGame.sln`; `CasaEngine.Remote` is in `CasaEngine.MonoGame.sln` too.
 
 | Project | Output | Content |
 |---|---|---|
 | `Tools/CasaEngine.Editor.Remote.Protocol` | library | `RemoteProtocol` (version, limits), `RemoteMessageCodec`, `RemoteLineReader`, `RemoteDiscovery`, `RemoteEditorClient`, the message types of `RemoteMessages.cs`. No reference to the engine. |
+| `CasaEngine.Remote` | library | `RemoteAccess` (registry, dispatcher, pipe server, discovery file), `RemoteCall`, the `debug.*` commands, `GameRemoteHost`, `capture.game` and `logs.read` of a game, `world.entities` and `entity.get` of the editor and a game (`RemoteEntityCommands`, `RemoteWorldModel`), `IDebugRemoteHost` and `IRemoteCommandGuard`. References `CasaEngine` and the protocol project ([ADR-0504](../decisions/0504-one-remote-server-shared-by-the-editor-and-a-game.md)). |
 | `Tools/CasaEngine.Editor.Cli` | `casa-editor` (exe) | `CliApp`, `CliArguments`, `CliScript`. References the protocol project only. |
 | `Tools/CasaEngine.Editor.Mcp` | `casa-editor-mcp` (exe) | `EditorConnection`, `EditorToolCatalog`, `EditorToolCatalogState`, `Program`. References the protocol project and the `ModelContextProtocol` package. |
-| `CasaEngine.Editor` | editor | The server and the commands (`Remote/`), the host (`GameEditor.Remote.cs`), the automation (`EditorAutomationOptions`, `EditorAutomationOutcome`, the `Automation` methods of `GameEditor`). References the protocol project. |
+| `CasaEngine.Editor` | editor | The editor commands (`Remote/`), the host (`GameEditor.Remote.cs`), the automation (`EditorAutomationOptions`, `EditorAutomationOutcome`, the `Automation` methods of `GameEditor`). References `CasaEngine.Remote` and the protocol project. |
 
-`CasaEngine.Tests` references the three `Tools/` projects. `.mcp.json` and `.vscode/mcp.json` declare the MCP server on `Tools/CasaEngine.Editor.Mcp/bin/Debug/net9.0/casa-editor-mcp.exe` with no argument.
+`CasaEngine.Tests` references the three `Tools/` projects. `.mcp.json` and `.vscode/mcp.json` declare the MCP server on `Tools/CasaEngine.Editor.Mcp/bin/Debug/net9.0/casa-editor-mcp.exe` twice: `casa-editor` with no argument, `casa-game` with `--target game`.
 
 ## Runtime and editor boundary
 
-Everything here is editor and tooling. The runtime (`CasaEngine`) does not reference the protocol project, and no remote command is compiled into a game. The commands call `CasaEngine.EditorServices` services and `GameEditor` panels through the `IEditorRemoteHost` interface (`EditorRemoteControl.cs`), implemented by the nested class `GameEditor.GameEditorRemoteHost`. The interface is also what the tests fake.
+The runtime (`CasaEngine`) references neither the protocol project nor `CasaEngine.Remote`, and `CasaEngine` only shows its internals to `CasaEngine.Remote`. `CasaEngine.Launcher` references `CasaEngine.Remote` in a build with the debug tools only: `GameRemoteHost` opens a `RemoteAccess` of kind `game` when `CASAENGINE_DEBUG_REMOTE` is 1, registers the `debug.*` commands, `world.entities` and `entity.get` (over the current world of the game), `debug.report` (`RemoteReportCommands`, over an `IRemoteReportSource` the editor implements too; it waits for the picture of a draw and reads the rest at the start of the next update, before anything is simulated, so that all of it is one frame), `capture.compare` (`RemoteCompareCommands`, which the editor registers too, with `ImageComparison` and a `PngWriter` that needs no graphics device), `capture.game` and `logs.read` (`RemoteGameCommands`), and sets two hooks of `CasaEngineGame`: `PumpRemoteAccess`, called at the start of each update, paused or not, and `RemoteFrameDrawn`, called in the draw before and after what the debug tools draw, where a `GamePicture` reads the back buffer. The log lines of a game are kept in a `DebugLogBuffer`, an `ILogger` added while the access is open. `CasaEngine.Remote` compiles to an empty library in a build without the debug tools. The commands call `CasaEngine.EditorServices` services and `GameEditor` panels through the `IEditorRemoteHost` interface (`EditorRemoteControl.cs`), implemented by the nested class `GameEditor.GameEditorRemoteHost`. The interface is also what the tests fake.
 
 The three `Tools/` projects are separate executables and a library: an agent can run them without the editor assemblies.
 
@@ -34,25 +35,30 @@ flowchart LR
   CLI["casa-editor (Cli)"] --> P["Remote.Protocol"]
   MCP["casa-editor-mcp (Mcp)"] --> P
   ED["CasaEngine.Editor (Remote/)"] --> P
+  ED --> REM["CasaEngine.Remote"]
+  REM --> P
+  REM --> RT
   MCP --> SDK["ModelContextProtocol package"]
   ED --> SVC["CasaEngine.EditorServices"]
   ED --> RT["CasaEngine (runtime)"]
 ```
 
 - The protocol project holds what both ends must agree on: message types, codec, line reader, discovery files, pipe client.
-- Nothing depends on the commands except the editor itself and the tests. Searches done with `rg` only (no CodeGraph or Serena result is cited).
+- Nothing depends on the server or the commands except the editor and the tests. Searches done with `rg` only (no CodeGraph or Serena result is cited).
 
 ## Responsibilities
 
 | Type | File | Duty |
 |---|---|---|
-| `EditorRemoteControl` | `Remote/EditorRemoteControl.cs` | Owns the registry, the dispatcher and, while started, the server and the discovery file. `Start`, `Stop`, `Pump`, `Invoke`, `RefreshDiscovery`. Registers `editor.status` and the two handshake methods. |
-| `EditorRemoteServer` | `Remote/EditorRemoteServer.cs` | Four pipe instances, one accept loop each; reads lines, hands each request to the dispatcher, writes the answer. |
-| `EditorRemoteDispatcher` | `Remote/EditorRemoteDispatcher.cs` | Queue between the pipe threads and the game thread; `Pump` runs the calls. |
-| `EditorRemoteCommandRegistry`, `EditorRemoteCommand` | `Remote/EditorRemoteCommandRegistry.cs` | Name, description, argument schema, `readOnly`, `destructive` and handler of each command. |
-| `EditorRemoteCall` | `Remote/EditorRemoteCall.cs` | One request in flight: typed argument readers, `Succeed`, `Fail`, `Defer`; the pipe thread waits on its `Completion`. |
-| `EditorRemote*Commands` | `Remote/EditorRemote{Read,Edit,View,Asset,Material,Particle,Screen,Sound,EntityAsset}Commands.cs` | The handlers, one `Register` method per family. |
-| `EditorRemoteValidation`, `EditorRemoteAssets`, `EditorRemoteAssetCreation`, `EditorRemoteEntityAssets`, `EditorRemoteWorldModel` | `Remote/` | Path and value checks, asset resolution, new-file reservation, entity-asset creation, the shapes returned by `world.entities` and `entity.get`. |
+| `RemoteAccess` | `CasaEngine.Remote/RemoteAccess.cs` | Owns the registry, the dispatcher and, while started, the server and the discovery file. `Start`, `Stop`, `Pump`, `Invoke`, `RefreshDiscovery`. Registers the two handshake methods. |
+| `EditorRemoteControl` | `Remote/EditorRemoteControl.cs` | A `RemoteAccess` with the editor commands, `editor.status` among them, their captures and the editor log. |
+| `EditorPointerGestureGuard` | `Remote/EditorPointerGestureGuard.cs` | The `IRemoteCommandGuard` of the editor: it suspends a gizmo drag around a command. |
+| `RemoteServer` | `CasaEngine.Remote/RemoteServer.cs` | Four pipe instances, one accept loop each; reads lines, hands each request to the dispatcher, writes the answer. |
+| `RemoteDispatcher` | `CasaEngine.Remote/RemoteDispatcher.cs` | Queue between the pipe threads and the game thread; `Pump` runs the calls. |
+| `RemoteCommandRegistry`, `RemoteCommand` | `CasaEngine.Remote/RemoteCommandRegistry.cs` | Name, description, argument schema, `readOnly`, `destructive` and handler of each command. |
+| `RemoteCall` | `CasaEngine.Remote/RemoteCall.cs` | One request in flight: typed argument readers, `Succeed`, `Fail`, `Defer`; the pipe thread waits on its `Completion`. |
+| `EditorRemote*Commands`, `RemoteDebugCommands` | `Remote/EditorRemote{Read,Edit,View,Asset,Material,Particle,Screen,Sound,EntityAsset,Handle}Commands.cs`, `CasaEngine.Remote/RemoteDebugCommands.cs` | The handlers, one `Register` method per family. The handle commands ask `IEditorRemoteHandleHost`, a second small host that the world viewport answers (`ViewportHandleController`). |
+| `EditorRemoteValidation`, `EditorRemoteAssets`, `EditorRemoteAssetCreation`, `EditorRemoteEntityAssets` | `Remote/` | Path and value checks, asset resolution, new-file reservation, entity-asset creation. The shapes returned by `world.entities` and `entity.get` are in `CasaEngine.Remote` (`RemoteWorldModel`). |
 | `EditorRemoteLogReader` | `Remote/EditorRemoteLogReader.cs` | Cursor over the editor log. |
 | `GameEditorRemoteHost` | `GameEditor.Remote.cs` | What the commands read and call on the editor. |
 | `RemoteDiscovery`, `RemoteEditorClient`, `RemoteMessageCodec`, `RemoteLineReader` | `Tools/CasaEngine.Editor.Remote.Protocol/` | Discovery files, client end of the pipe, line codec. |
@@ -73,7 +79,7 @@ flowchart LR
 ### Server
 
 1. `EditorRemoteControl.Start` returns `true` at once when a server already runs. It refuses, with a warning in the log, when the process is elevated (`IsProcessElevated`).
-2. It draws a pipe name `casaengine-editor-<32 hex>` and starts an `EditorRemoteServer`. `Start` of the server creates four `NamedPipeServerStream` instances (`MaxClients = 4`) with the same security and starts one accept loop per instance. The first instance is created with `PipeOptions.FirstPipeInstance`, so an already existing name fails. A pipe that cannot be opened logs a warning and `Start` returns `false`.
+2. It draws a pipe name `casaengine-editor-<32 hex>` and starts an `RemoteServer`. `Start` of the server creates four `NamedPipeServerStream` instances (`MaxClients = 4`) with the same security and starts one accept loop per instance. The first instance is created with `PipeOptions.FirstPipeInstance`, so an already existing name fails. A pipe that cannot be opened logs a warning and `Start` returns `false`.
 3. It draws a token and writes the discovery file `%LOCALAPPDATA%/CasaEngine/editor-remote/<pid>.json`: protocol version, process id, process start time in UTC ticks, pipe name, token, project file path. The file is written to a temporary name and moved over the final one (`RemoteDiscovery.Write`). `RefreshDiscovery` rewrites it when the project changes.
 4. `Stop` disposes the server (cancels the loops, disposes the instances, waits up to 2 seconds), fails every queued or deferred call with `The editor stopped its remote control.` and deletes the discovery file.
 5. `Pump` reports once, through `RunningChanged`, a server whose four loops all ended. A later `Start` replaces it.
@@ -81,7 +87,7 @@ flowchart LR
 
 ### A pipe instance
 
-`AcceptLoopAsync` waits for a client, refuses it when `IsLocalClient` is false (see Threading), serves it with `ServeClientAsync` until the client leaves or stays idle for 10 minutes (`EditorRemoteControl.IdleTimeout`), then always calls `Disconnect` and waits for the next client. The instance is reused, never recreated, so the name is never free while the server runs.
+`AcceptLoopAsync` waits for a client, refuses it when `IsLocalClient` is false (see Threading), serves it with `ServeClientAsync` until the client leaves or stays idle for 10 minutes (`RemoteAccess.IdleTimeout`), then always calls `Disconnect` and waits for the next client. The instance is reused, never recreated, so the name is never free while the server runs.
 
 ### Discovery
 
@@ -101,10 +107,10 @@ Paths that draw outside this order: the window capture and every automation scre
 sequenceDiagram
   participant C as Client (CLI or MCP)
   participant P as Pipe thread (server instance)
-  participant D as EditorRemoteDispatcher
+  participant D as RemoteDispatcher
   participant G as Game thread (GameEditor.Update)
   C->>P: one JSON line
-  P->>D: Enqueue(EditorRemoteCall)
+  P->>D: Enqueue(RemoteCall)
   G->>D: Pump (4 calls at most)
   D->>G: command.Handler(call)
   G-->>P: call.Completion (Succeed, Fail or deferred)
@@ -113,28 +119,28 @@ sequenceDiagram
 
 1. **Request.** One JSON object per line, UTF-8: `jsonrpc` `"2.0"`, numeric `id`, `method`, optional `params` object (`RemoteMessageCodec.TryDecodeRequest`). Names use snake_case, null members are omitted (`RemoteProtocol.JsonOptions`).
 2. **Line.** `RemoteLineReader` keeps at most `MaxMessageBytes` (1 MiB) of a line; a longer line is skipped to the next end of line and answered with `-32600` and the reason `message_too_long`.
-3. **Call.** The server wraps the request in an `EditorRemoteCall`, enqueues it, and waits for `Completion` or for the answer timeout (`EditorRemoteControl.AnswerTimeout`, 5 minutes).
-4. **Execution.** `Pump` finds the command in the registry and runs its handler. The handler reads typed arguments (`GetString`, `GetGuid`, `GetOptionalInt`...), which throw `EditorRemoteArgumentException`, and ends with `Succeed`, `Fail` or `Defer`.
-5. **Deferred commands.** `Defer(poll, timeoutSeconds)` keeps the call in the dispatcher's deferred list; its poll function runs once per frame until it completes the call. Used by `world.create` and `world.open` (60 s, until the new world is the current one) and `capture.window` and `capture.viewport` (30 s, until `ProcessRemoteCapture` has a result). A deferred call that passes its deadline fails with the reason `timeout`.
+3. **Call.** The server wraps the request in a `RemoteCall`, enqueues it, and waits for `Completion` or for the answer timeout (`RemoteAccess.AnswerTimeout`, 5 minutes).
+4. **Execution.** `Pump` finds the command in the registry and runs its handler. The handler reads typed arguments (`GetString`, `GetGuid`, `GetOptionalInt`...), which throw `RemoteArgumentException`, and ends with `Succeed`, `Fail` or `Defer`.
+5. **Deferred commands.** `Defer(poll, timeoutSeconds)` keeps the call in the dispatcher's deferred list; its poll function runs once per frame until it completes the call. Used by `world.create` and `world.open` (60 s, until the new world is the current one) and `capture.window` and `capture.viewport` (30 s, until `ProcessRemoteCapture` has a result). `debug.run` is deferred too (60 s, until the action has no run left). A deferred call that passes its deadline fails with the reason `timeout`.
 6. **Answer.** The pipe thread encodes the response. An answer longer than `MaxMessageBytes + 1` bytes is replaced by a `message_too_long` refusal that advises asking for less.
 7. **Capture.** A capture command asks the host for a PNG at `%TEMP%/CasaEngine/editor-remote/capture-<guid>.png` (`EditorRemoteControl.NewCapturePath`; the client does not choose the name). `ProcessRemoteCapture` writes the file with `FileMode.CreateNew` at the end of the frame: the world viewport capture saves the viewport render target, the window capture calls `SaveDesktopAsPng`. The command answers `file`, `width`, `height` and `kind`.
 
 ### Selection of the editor
 
 - `casa-editor`: `CliApp.TrySelectEditor` takes the record whose process id is `--pid`; without `--pid` it takes the only record, and refuses when there are none or several (exit code 3).
-- `casa-editor-mcp`: `EditorConnection.ConnectAsync` reads the discovery folder at every call and takes the process id given by `--pid`; without it, the only record, or the one with the latest `ProcessStartUtcTicks`. The connection is dropped after every call, so the choice is made again at the next call: a second editor started with `--remote` during a session takes the following calls, and the ids read from the first are then sent to the second (D10).
+- `casa-editor-mcp`: `EditorConnection.ConnectAsync` reads the discovery folder at every call and takes the process id given by `--pid`; without it, for the editor, the only record, or the one with the latest `ProcessStartUtcTicks`. The connection is dropped after every call, so the choice is made again at the next call: a second editor started with `--remote` during a session takes the following calls, and the ids read from the first are then sent to the second (D10).
 
 ### Command line
 
-`CliArguments.Parse` accepts `editors`, `commands`, `call <command> [json]`, `run <script.json>`, `--pid` and `--timeout` (seconds, above 0 and at most 3600, default 120). `CliApp.RunAsync` reads the discovery folder, selects the editor, connects with `RemoteEditorClient.ConnectAsync` (wait limited to the smaller of `--timeout` and 30 s), then calls each step with the `--timeout` as the answer wait. `commands` is a call of `commands.list`. A script is a JSON array of at most `CliScript.MaxSteps` (1000) steps `{ "command", "params" }`; the first refusal stops it. Output is indented JSON on stdout; exit codes are `Success` 0, `CommandFailed` 1, `UsageError` 2, `NoEditor` 3. The token of a record is not printed by `editors`.
+`CliArguments.Parse` accepts `targets`, `commands`, `call <command> [json]`, `run <script.json>`, `--target editor|game` (`editor` by default), `--pid` and `--timeout` (seconds, above 0 and at most 3600, default 120). `CliApp.RunAsync` reads the discovery folder, selects the program of the target kind (`TrySelectTarget`), connects with `RemoteEditorClient.ConnectAsync` (wait limited to the smaller of `--timeout` and 30 s), then calls each step with the `--timeout` as the answer wait. `commands` is a call of `commands.list`. A script is a JSON array of at most `CliScript.MaxSteps` (1000) steps `{ "command", "params" }`; the first refusal stops it. Output is indented JSON on stdout; exit codes are `Success` 0, `CommandFailed` 1, `UsageError` 2, `NoEditor` 3. The token of a record is not printed by `targets`. A discovery record carries its `Kind` (`editor` when absent) and a game pipe is named `casaengine-game-<32 hex>`, so a command line that only knows editors does not list games.
 
 Exit code 3 is also returned when the connection breaks or the wait ends during a call (`IOException` or `OperationCanceledException`), which includes the `--timeout` expiring. The editor keeps a command that was still queued when the client left and runs it later (D7).
 
 ### MCP server
 
-`Program.cs` serves tools on stdio. `EditorToolCatalog.Build` makes one tool per command from `commands.list`, except `editor.hello` and `commands.list`: 52 tools for 54 commands. A tool name is the command name with every character that is not a letter, a digit, `_` or `-` replaced by `_` (`entity.create` becomes `entity_create`). Its description is the command description, the command name and `DataNotice`; `ReadOnlyHint` and `DestructiveHint` copy the command flags. The argument schema of the command is the tool schema: it is not applied by the editor (D11). When no editor serves, the list holds only `editor_connection`. `EditorToolCatalogState` keeps the previous list while the editor is busy or a call failed, and a timer in `Program.cs` refreshes the list every 5 seconds and sends the tool-list-changed notification when it differs. `casa-editor-mcp` accepts only `--pid <id>`; any other argument, or an unreadable id, ends with code 2.
+`Program.cs` serves tools on stdio. `EditorToolCatalog.Build` makes one tool per command from `commands.list`, except `editor.hello` and `commands.list`: 52 tools for 54 commands. A tool name is the command name with every character that is not a letter, a digit, `_` or `-` replaced by `_` (`entity.create` becomes `entity_create`). Its description is the command description, the command name and `DataNotice`; `ReadOnlyHint` and `DestructiveHint` copy the command flags. The argument schema of the command is the tool schema: it is not applied by the editor (D11). When no editor serves, the list holds only `editor_connection`. `EditorToolCatalogState` keeps the previous list while the editor is busy or a call failed, and a timer in `Program.cs` refreshes the list every 5 seconds and sends the tool-list-changed notification when it differs. `casa-editor-mcp` accepts `--target editor|game` and `--pid <id>`; any other argument, or an unreadable value, ends with code 2. Bound to games, the server is named `casa-game`; it keeps the game it reached until that game ends, and refuses with their list when several serve and none was chosen.
 
-A capture answer is turned into an image: `TryReadCapture` reads the PNG only when its directory is the capture folder and its size is at most `MaxImageBytes` (8 MiB). The text returned to the model is cut at `MaxTextLength` (100 000 characters). The capture folder is written in `EditorRemoteControl.DefaultCaptureDirectory` and again in `TryReadCapture` (C1).
+A capture answer is turned into an image: `TryReadCapture` reads the PNG only when its directory is the capture folder of the editor or the one of a game (`%TEMP%/CasaEngine/debug-tools/`), or a `report-*` folder inside one of them, and its size is at most `MaxImageBytes` (8 MiB). The text returned to the model is cut at `MaxTextLength` (100 000 characters). The capture folder is written in `EditorRemoteControl.DefaultCaptureDirectory` and again in `TryReadCapture` (C1).
 
 ### Start-up automation
 
@@ -149,11 +155,11 @@ The order 2, then 3, means the diagnostics file does not say whether the restore
 
 The steps that change the project go through the commands, in process: `TryRunAutomationCommand` calls `EditorRemoteControl.Invoke`, which runs one registered command at once through `Dispatcher.ExecuteNow`, with the arguments a pipe client would send. A deferred command is refused there. `Invoke` is a C# method, not a command, so no pipe client reaches it, and it works whether or not the server runs. The flags that call a command are listed in [the guide](../editor/editor-remote-control.md); the others (dock, content browser, logs filter, cutscene, texture, static model, animation clip, undo smokes, play smoke) act on the panels directly.
 
-A run has a time limit: `--automation-timeout` (default 300 s, at least 1 s). Past it, `StopTimedOutAutomation` writes `[Automation] Timed out after ...`, the diagnostics, restores, deletes, and exits.
+A run has a time limit: `--automation-timeout` (default 300 s, at least 1 s). Past it, `StopTimedOutAutomation` writes `[Automation] Timed out after ...`, then `ReportAutomationStepsNotDone` names each step of `EnumerateAutomationSteps` not done (only once the world is loaded), writes the diagnostics, restores, deletes, and exits.
 
-**Exit code.** `ExitAutomation` sets `Environment.ExitCode` to `EditorAutomationOutcome.ComputeExitCode`: 2 when the run timed out; 1 when a diagnostics entry starts with `[Automation] Unable to open asset`, `[Automation] Failed to `, `[Automation] Refused to ` or `[Automation] Timed out`, or a play smoke result starts with `FAIL`; else 0. Only these four prefixes count (D1): `--save-project` failing (`[Automation] project.save failed`), a refused `--create-particle-asset` or `--drop-particle-asset`, a missing node of `--set-screen-property`, an unknown `--logs-filter`, `--dock-resize` or `--dock-input-drag` target, and a failed step of `--document-undo-smoke` write other prefixes, and the process exits with 0. The code also reads the 256 entries of `EditorDiagnosticsBuffer`: an older failure line is not seen ([D5 of the editor shell review](../audits/retrodoc-review-editor-shell.md)). With `--keep-open`, `ExitAutomation` is never called, so the exit code is not set from the outcome (D12). An unknown option or an unreadable value is ignored without a message ([D15 of the editor shell review](../audits/retrodoc-review-editor-shell.md)).
+**Exit code.** `ExitAutomation` sets `Environment.ExitCode` to `EditorAutomationOutcome.ComputeExitCode`: 1 when `GameEditor._automationStepFailed` is set or a play smoke result starts with `FAIL`; else 2 when the run timed out; else 0 ([ADR-0480](../decisions/0480-an-automation-run-exits-with-one-as-soon-as-a-requested-step-is-not-done.md)). Every step writes its line through `ReportAutomationStep` or `ReportAutomationFailure`, which sets the field when the step was not done; the field is never reset, so a failure does not depend on the 256 entries of `EditorDiagnosticsBuffer`. Two lines stay warnings only: an entity not found or not selected, which is asked again at every frame (a run that never finds it names the step at the timeout and exits with 1), and the file kept because it changed after the automation wrote it. With `--keep-open`, `ExitAutomation` is never called, so the exit code is not set from the outcome (D12). An unknown option or an unreadable value is ignored without a message ([D15 of the editor shell review](../audits/retrodoc-review-editor-shell.md)).
 
-**Smokes script.** `Tools/automation-smokes.sh <output-folder>` runs the built editor (`CasaEngine.Editor/bin/Debug/net9.0-windows/CasaEngine.Editor.exe`) eight times, each on a fresh copy of `Projects/SampleProject` in a temporary folder, with `timeout 300`:
+**Smokes script.** `Tools/automation-smokes.sh <output-folder>` runs the built editor (`CasaEngine.Editor/bin/Debug/net9.0-windows/CasaEngine.Editor.exe`) nine times, each on a fresh copy of `Projects/SampleProject` in a temporary folder, with `timeout 300`:
 
 | Smoke | Options |
 |---|---|
@@ -165,20 +171,21 @@ A run has a time limit: `--automation-timeout` (default 300 s, at least 1 s). Pa
 | s6 | `--open-asset Screens/main-menu.uiscreen --set-screen-property btnPlay:Content=Start` |
 | s7 | `--entity ground --save-project` |
 | s8 | `--entity ground --play-smoke` |
+| s9 | `--entity ground --play-smoke-mode full-game` |
 
 Every run adds `--diagnostics-out <copy>/diagnostics.txt`. For each smoke the script writes `sN-exit.txt` (the exit code), `sN-automation.txt` (the `[Automation]` and `[PlaySmoke]` lines, with timestamps and copy paths removed) and `sN-hashes.txt` (SHA-256 of every file of the copy after the editor exited, except `.casaeditor/`). Compared with a baseline run, the hashes show what a run wrote. It is run by hand; nothing in the repository calls it. The script header names a plan archived under `docs/tasks/archive/`.
 
 ## Memory and ownership
 
 - `EditorRemoteControl` owns the registry, the dispatcher, the log reader and the server; the `GameEditor` owns the control and disposes it. The server owns its four pipe instances and its cancellation source.
-- The queue is a `ConcurrentQueue<EditorRemoteCall>`; the deferred list is only touched on the game thread. Each call is one allocation plus its `TaskCompletionSource`.
+- The queue is a `ConcurrentQueue<RemoteCall>`; the deferred list is only touched on the game thread. Each call is one allocation plus its `TaskCompletionSource`.
 - Captures: `EditorRemoteControl` records each capture path and deletes the files in `Dispose`, not in `Stop`. A capture whose answer timed out stays until the editor closes. `SaveDesktopAsPng` creates a `RenderTarget2D` for each capture and disposes it (one allocation per capture, outside any loop).
 - The automation keeps a snapshot of each file it edits: text snapshots (material, particle) and byte snapshots (texture, static model), taken before the first edit of the file. The restore writes them back and reloads the asset. A text snapshot is restored only while the file still holds what the automation wrote (`IsAutomationFileUnchangedSinceWrite`; a `Kept '…'` line is logged and appended to the diagnostics file otherwise); a byte snapshot is restored without that test ([D17 of the editor shell review](../audits/retrodoc-review-editor-shell.md)).
-- Which files a run leaves changed: `--set-material-property`, `--set-particle-property`, `--set-texture-sampler` and `--set-static-model-material` are snapshotted and restored. `--create-particle-asset` creates a file that the end of the run deletes unless `--keep-open` is set (D12). `--save-project` restores nothing ([D17 of the editor shell review](../audits/retrodoc-review-editor-shell.md)). `--document-undo-smoke` on a sound saves the `.sound` file with the edited volume and takes no snapshot, so the file is not restored (D2).
+- Which files a run leaves changed: `--set-material-property`, `--set-particle-property`, `--set-texture-sampler` and `--set-static-model-material` are snapshotted and restored. `--create-particle-asset` creates a file that the end of the run deletes unless `--keep-open` is set (D12). `--save-project` restores nothing ([D17 of the editor shell review](../audits/retrodoc-review-editor-shell.md)). `--document-undo-smoke` on a sound saves the `.sound` file with the edited volume; its bytes are snapshotted before the first edit and written back at the end.
 
 ## Threading
 
-- **Pipe threads.** Four `Task.Run` accept loops, one per instance. They decode, enqueue, wait and write. They never run a handler and never touch the editor: they log through `EditorRemoteDispatcher.PostLog`, which queues the line for `Pump`, because the editor log is not thread-safe.
+- **Pipe threads.** Four `Task.Run` accept loops, one per instance. They decode, enqueue, wait and write. They never run a handler and never touch the editor: they log through `RemoteDispatcher.PostLog`, which queues the line for `Pump`, because the editor log is not thread-safe.
 - **Game thread.** `Pump` runs every handler, so a command never races the editor. Commands from several clients run one at a time, at most four new ones per frame. A busy frame delays every answer.
 - **Client check on the server.** `IsLocalClient` calls `GetNamedPipeClientComputerName` (P/Invoke, `kernel32.dll`): a client that came through the network redirector, even `\\localhost`, has a computer name and is dropped; Windows answers `ERROR_PIPE_LOCAL` (229) for a local one, and any other answer is refused.
 - **Pipe security.** `CreatePipeSecurity` gives full control to the current user and denies the network SID; the owner is the current user. Buffers are created with size 0.
@@ -189,11 +196,11 @@ Every run adds `--diagnostics-out <copy>/diagnostics.txt`. For each smoke the sc
 
 - `EditorRemoteControl.RunningChanged`: raised by `Start`, `Stop` and, once, by `Pump` when the loops ended. `GameEditor` subscribes `UpdateWindowTitle`, which appends ` [Remote Control]` to the window title while `IsRunning`.
 - `LoggerEditor.EntriesTrimmed`: `EditorRemoteLogReader` subscribes in its constructor and unsubscribes in `Dispose`, to keep a sequence number that survives the trimming of the log.
-- Pipe messages are not events: a request is one `EditorRemoteCall`.
+- Pipe messages are not events: a request is one `RemoteCall`.
 
 ## Serialization
 
-- **Messages.** JSON Lines over the pipe, shape of JSON-RPC 2.0 (`RemoteRequest`, `RemoteResponse`, `RemoteError`). Standard codes: `-32700` parse error, `-32600` invalid request, `-32601` unknown method, `-32602` invalid parameters, `-32603` internal error. The code `-32000` (`CommandRefused`) carries a machine-readable `data.reason`: `play_mode_active`, `unsaved_changes`, `not_found`, `invalid_argument`, `timeout`, `failed`, `message_too_long`. Some refusals of invalid arguments use `-32000` with the reason `invalid_argument` (`world.create` of an existing file, the "already exists" and catalog-name refusals of `EditorRemoteAssetCreation`), the others use `-32602` with the same reason (every `EditorRemoteArgumentException`, among them `EditorRemoteValidation.LinkRefusal`): the same reason travels under two codes (checked in the editor: `entity.get` with a name that is not a GUID gives `-32602`, `world.create` of an existing world gives `-32000`).
+- **Messages.** JSON Lines over the pipe, shape of JSON-RPC 2.0 (`RemoteRequest`, `RemoteResponse`, `RemoteError`). Standard codes: `-32700` parse error, `-32600` invalid request, `-32601` unknown method, `-32602` invalid parameters, `-32603` internal error. The code `-32000` (`CommandRefused`) carries a machine-readable `data.reason`: `play_mode_active`, `unsaved_changes`, `not_found`, `invalid_argument`, `timeout`, `failed`, `message_too_long`. Some refusals of invalid arguments use `-32000` with the reason `invalid_argument` (`world.create` of an existing file, the "already exists" and catalog-name refusals of `EditorRemoteAssetCreation`), the others use `-32602` with the same reason (every `RemoteArgumentException`, among them `EditorRemoteValidation.LinkRefusal`): the same reason travels under two codes (checked in the editor: `entity.get` with a name that is not a GUID gives `-32602`, `world.create` of an existing world gives `-32000`).
 - **Limits.** `RemoteProtocol.MaxMessageBytes` 1 MiB per line each way; `RemoteProtocol.Version` 1, incremented on an incompatible change.
 - **Discovery file.** `RemoteDiscoveryRecord`: `protocol_version`, `process_id`, `process_start_utc_ticks`, `pipe_name`, `token`, `project_path`.
 - **Command list.** `commands.list` returns each command with `name`, `description`, `input_schema`, `read_only`, `destructive`. The schemas declare `additionalProperties: false`, but the editor does not compare the arguments with them (D11).
@@ -203,28 +210,30 @@ Every run adds `--diagnostics-out <copy>/diagnostics.txt`. For each smoke the sc
 
 The commands that take an asset resolve it with `EditorRemoteAssets.Resolve`: a GUID looked up in `AssetCatalog`, or a project-relative file looked up by name. The catalog file name and the argument must stay inside the project, have the expected type and exist; the five openable types are `material`, `particle`, `uiscreen`, `sound` and `entity` (`EditorRemoteAssetTypes`). `asset.open` opens the asset in its panel through `IEditorRemoteHost.OpenAsset`; the `*.get` commands do the same, and the `*.set_property` and `*.save` commands act on the open panel.
 
+`asset.reimport` (`EditorRemoteReimportCommands`) resolves any catalogued type, then runs the service of the Content Browser (`ModelReimportTarget`, `ModelReimport.Plan`, `NewModel`, `Refusal`, `TryApply`) and, when files changed, adds the history entry of the browser through `IEditorRemoteHost.AddReimportToHistory`. It refuses a plan that makes a new model, and replaces every folder of this computer in its answer and errors (`HidePaths`); the log keeps the whole exception. `StepHistory` accepts `content_browser` and reads `TakeReimportStepResult`, so that a refused undo or redo of a reimport is an error.
+
 New assets (`material.create`, `particle.create`, `sound.create`, `entity_asset.create`): `EditorRemoteAssetCreation` checks the name and the folder and reserves the file in `FileMode.CreateNew`, then the host writes it, adds it to the `AssetCatalog` and saves the catalog. The three families do not roll back alike: the particle and sound hosts call `EditorAssetCatalogService.Remove` for an `IOException` or `UnauthorizedAccessException`, `EditorRemoteEntityAssets.Create` undoes every step on any exception, and `material.create` has no rollback (D4, X4). `world.create` is another path: the host writes the world with `EditorWorldWriter.SaveWorld` and adds it to the catalog in memory, without saving `AssetInfos.json` and without reserving the file in `CreateNew`; the catalog entry is written by the next `project.save` (D3; checked in the editor on a copy: after `world.create`, `asset.list` listed the world and `AssetInfos.json` did not).
 
 ## Errors
 
-- **Argument and state errors** are exceptions of two kinds: `EditorRemoteArgumentException` (answered `-32602`, reason `invalid_argument`) and `EditorRemoteRefusedException` (answered `-32000` with its reason). Any other exception is logged as a warning, `[Remote] '<method>' failed: ...`, and answered `-32603` `'<method>' failed: <message>`. No exception leaves `Pump` (`EditorRemoteDispatcher.Execute` and `Poll` catch them all).
+- **Argument and state errors** are exceptions of two kinds: `RemoteArgumentException` (answered `-32602`, reason `invalid_argument`) and `RemoteRefusedException` (answered `-32000` with its reason). Any other exception is logged as a warning, `[Remote] '<method>' failed: ...`, and answered `-32603` `'<method>' failed: <message>`. No exception leaves `Pump` (`RemoteDispatcher.Execute` and `Poll` catch them all).
 - **Some answers carry a wrong reason**: a disk error of `particle.create` is answered `invalid_argument`, `sound.create` answers `failed` for the same case; `material.set_property` and `particle.set_property` throw an argument error with no fallback text; `TrySetSoundProperty` answers `The sound is not open.` even when the panel is open and refused the change (D14).
 - **Unknown arguments are ignored** (D11): `entity.create` with `{"name":"A","parent":"..."}` creates the entity at the root and answers success (checked in the editor).
 - **`logs.read` with `source: diagnostics`** answers `entries` only: `from_sequence` is not read, there is no `next_sequence` or `lost`, and `sequence` is the index in a buffer of 256 entries (D6; checked in the editor: `from_sequence: 5` still returned sequence 0).
 - **Read-only and destructive flags** do not follow their definition in `RemoteCommandDescriptor`: the five save commands are `destructive: false`; `material.get`, `particle.get`, `screen.get`, `sound.get` and `entity_asset.get` are `readOnly: true` and open a panel, the last one loading the asset's script in a preview world (D5; for `sound.get`, [D11 of the audio review](../audits/retrodoc-review-audio.md)). The MCP server copies the flags into its tool hints.
-- **Play mode guard.** A write command calls its family's private `RequireEditable` (`EditorRemoteEditCommands`, `...Material...`, `...Particle...`, `...Sound...`) or tests `IsPlaySessionActive` inline (`screen.set_property`, `entity_asset.*`, `asset.open` of an `.entity`) and throws the refusal `play_mode_active` with the message `The editor is in play mode: call play.stop first.` (written seven times in six files; X1 of the review); the `asset.open` check carries its own message, `The editor is in play mode: opening an entity asset loads it in a preview world, call play.stop first.` The guarded commands are `world.create`, `world.open`, `project.save`, `entity.create`, `entity.delete`, `entity.rename`, `entity.reparent`, `entity.duplicate`, `component.add`, `component.remove`, `property.set`, `history.undo`, `history.redo`, `component.material_override`, `material.create`, `material.set_property`, `material.save`, `particle.create`, `particle.set_property`, `particle.save`, `particle.drop`, `sound.create`, `sound.set_property`, `sound.save`, `screen.set_property`, every `entity_asset.*` command, and `asset.open` of an `.entity`. Not guarded: the reads, `selection.set`, `capture.*`, `play.*`, `panel.*`, `asset.open` of the other types, and `material.get`, `particle.get`, `screen.get`, `sound.get`.
-- **`history.undo` and `history.redo`.** The handler calls `EditorHistoryStack.Undo` or `Redo`, which return without doing anything while a transaction is open, and answers `done: true` with the description of the entry that was not undone ([D13 of the editor shell review](../audits/retrodoc-review-editor-shell.md)). It answers `done: false` when the stack has nothing to undo.
+- **Play mode guard.** A write command calls its family's private `RequireEditable` (`EditorRemoteEditCommands`, `...Material...`, `...Particle...`, `...Sound...`, `...Handle...`) or tests `IsPlaySessionActive` inline (`screen.set_property`, `entity_asset.*`, `asset.open` of an `.entity`) and throws the refusal `play_mode_active` with the message `The editor is in play mode: call play.stop first.` (written eight times in seven files; X1 of the review); the `asset.open` check carries its own message, `The editor is in play mode: opening an entity asset loads it in a preview world, call play.stop first.` The guarded commands are `world.create`, `world.open`, `project.save`, `entity.create`, `entity.delete`, `entity.rename`, `entity.reparent`, `entity.duplicate`, `component.add`, `component.remove`, `property.set`, `asset.reimport`, `history.undo`, `history.redo`, `component.material_override`, `material.create`, `material.set_property`, `material.save`, `particle.create`, `particle.set_property`, `particle.save`, `particle.drop`, `sound.create`, `sound.set_property`, `sound.save`, `screen.set_property`, the five `viewport.handle_*` commands, every `entity_asset.*` command, and `asset.open` of an `.entity`. Not guarded: the reads, `selection.set`, `capture.*`, `play.*`, `panel.*`, `asset.open` of the other types, and `material.get`, `particle.get`, `screen.get`, `sound.get`, `viewport.handles`.
+- **`history.undo` and `history.redo`.** The handler calls `EditorHistoryStack.TryUndo` or `TryRedo`. It answers `done: true` when the step ran. It answers `done: false` when the stack has nothing to undo, and, with `description` and `reason`, when nothing was done: the command refused (`IRefusableEditorCommand`, the file operations and the reimport of the Content Browser) or a transaction is open, in which case `reason` is null. A refused entry stays where it is ([ADR-0523](../decisions/0523-a-refused-history-step-stays-in-the-history.md)). When `EditorHistoryStack.UndoRefusedForGood` or `RedoRefusedForGood` names the entry, the reason adds that the editor offers to forget it; no remote command calls `Forget`.
 - **`project.save`** answers `saved: true` when `CutsceneSaveGuard` refused the save of a cutscene document ([D15 of the cutscene review](../audits/retrodoc-review-cutscenes.md)).
-- **Waits.** A client abandons a call at its own timeout; the call stays queued and runs later, and `casa-editor` returns code 3 for a wait that ended (D7). `EditorRemoteServer.RunAsync` marks a call that passed the answer timeout as failed so the dispatcher drops it if it has not started.
+- **Waits.** A client abandons a call at its own timeout; the call stays queued and runs later, and `casa-editor` returns code 3 for a wait that ended (D7). `RemoteServer.RunAsync` marks a call that passed the answer timeout as failed so the dispatcher drops it if it has not started.
 - **Capture** (D9, question). `SaveDesktopAsPng` restores the render targets in a `finally`, and nothing else of the device state: the viewport, scissor rectangle, blend, rasterizer and depth-stencil states are not read or restored (AGENTS.md §9.4). The remote window capture is taken at the end of `Draw`; the automation captures are taken from `Update`. Whether `SetRenderTargets` of MonoGame resets the viewport was not checked.
-- **Automation errors** are lines of `EditorDiagnosticsBuffer` with the prefix `[Automation]`; see the exit code above (D1).
+- **Automation errors** are lines of `EditorDiagnosticsBuffer` with the prefix `[Automation]`, written by `ReportAutomationFailure`, which also sets the exit code above.
 - **Discovery.** A discovery file that cannot be written logs a warning and the server does not start.
 
 ## Extension points
 
-- **A new command**: create an `EditorRemoteCommand` (name, description, JSON schema string, `readOnly`, `destructive`, handler) in a family's `Register` method or in a new one, and call that `Register` from the `EditorRemoteControl` constructor. The registry refuses a duplicated name. The command is then in `commands.list`, and the MCP server lists it as a tool by itself.
+- **A new command**: create a `RemoteCommand` (name, description, JSON schema string, `readOnly`, `destructive`, handler) in a family's `Register` method or in a new one, and call that `Register` from the `EditorRemoteControl` constructor. The registry refuses a duplicated name. The command is then in `commands.list`, and the MCP server lists it as a tool by itself.
 - **What a command calls on the editor** goes through a method of `IEditorRemoteHost` and its implementation in `GameEditorRemoteHost`: add one there, with a fake in the tests.
-- **A new automation option**: a property and a `case` in `EditorAutomationOptions.Parse`, a term in `HasAutomation`, a step in `RunAutomation`. A step that changes the project should call a command through `TryRunAutomationCommand` and write a failure with one of the four prefixes of `EditorAutomationOutcome` (D1), and snapshot the files it edits.
+- **A new automation option**: a property and a `case` in `EditorAutomationOptions.Parse`, a term in `HasAutomation`, a step in `RunAutomation`. A step that changes the project should call a command through `TryRunAutomationCommand` and report a failure with `ReportAutomationFailure`, and snapshot the files it edits.
 - No plug-in point exists for external code; the registry is filled by the editor assembly.
 
 ## Performance constraints
@@ -237,12 +246,12 @@ New assets (`material.create`, `particle.create`, `sound.create`, `entity_asset.
 
 ## Patterns in use
 
-- **Registry and handler delegates** for the commands (`EditorRemoteCommandRegistry`).
-- **Producer and consumer queue** between the pipe threads and the game thread (`ConcurrentQueue`, `EditorRemoteCall.Completion`).
-- **Deferred completion by polling** (`EditorRemoteCall.Defer`).
+- **Registry and handler delegates** for the commands (`RemoteCommandRegistry`).
+- **Producer and consumer queue** between the pipe threads and the game thread (`ConcurrentQueue`, `RemoteCall.Completion`).
+- **Deferred completion by polling** (`RemoteCall.Defer`).
 - **Host interface** (`IEditorRemoteHost`) between the commands and the editor, a real boundary: the tests use a fake host.
 - **Repeated code, as the review lists it.** X1: six copies of the play-mode refusal and five of "resolve then open the asset". X2: `component.add` and `entity_asset.add_component`, `property.set` and `entity_asset.set_property`. X3: two path containment checks and two texts of the link refusal (`EditorRemoteValidation`, `EditorRemoteAssetCreation`). X4: three ways to create an asset and to roll back (see Asset pipeline). C1: the capture folder is written in two processes. C2: value checks repeated between asset families, with a different letter-case rule for enum names. See [the review](../audits/retrodoc-review-remote-control-and-automation.md).
-- **The two selection rules are not a duplicate**: the command line refuses several editors without `--pid`; the MCP server takes the latest one, with the consequence of D10. Both share discovery and handshake through the protocol project.
+- **The two selection rules are not a duplicate**: the command line refuses several programs without `--pid`; the MCP server takes the latest editor, with the consequence of D10. Both share discovery and handshake through the protocol project.
 
 ## Related ADRs
 

@@ -190,7 +190,7 @@ Aucun format de matériau ni de modèle ne change.
 - `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur.
 - `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : tous les tests passent, nouveaux compris ; les tests d'allocation nulle passent en suite complète.
 - `skinEffect.fx` compile sans erreur pour `OPENGL` (`ps_3_0`) et pour `DirectX_11` (budget d'instructions, de constantes et d'interpolateurs).
-- `bash Tools/check-docs.sh --strict` : sans erreur.
+- `python -I Tools/check_docs.py --strict` : sans erreur.
 - Démo `EffectAssetDemo` avec la variable de l'échantillon de dissolution : le soldat se ronge par plaques avec un bord orangé en mode opaque, alpha et additif, puis disparaît ; l'aperçu de l'éditeur montre la même chose.
 
 ---
