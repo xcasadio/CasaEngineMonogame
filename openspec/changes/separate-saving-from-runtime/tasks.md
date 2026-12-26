@@ -16,7 +16,8 @@ Règles communes :
 ## 1. Règle écrite et garde-fou
 
 - [x] ✅ 1.1 Écrire la règle (S). ADR-0527 (D5) : les six exceptions, dont les instantanés du contrôleur de personnage, et les trois conditions des exports de débogage ; ADR-0233 remplacé, ADR-0044 complété ; `AGENTS.md` §9.9 ; `docs/architecture/overview.md`. Validation : `python Tools/check_docs.py --strict`. Commit : `docs(decisions): the runtime loads and the editor saves`
-- [ ] ⏳ 1.2 Test garde-fou (M, après 1.1), D1. Test : `CasaEngine.Tests/Architecture/RuntimeWriteRuleTests.cs` ; le voir rouge avec une fonction `Save(JObject)` d'essai, puis avec une exception sans code. `perf.export` est déjà dans `main` : `MeasurementTools.Export` et `DebugOutputFolder.NewFile` entrent dans les exceptions, attendues seulement si `CASAENGINE_DEBUG_TOOLS` est défini. Les écarts restants sont inscrits avec leur numéro de tâche. Commit : `test(architecture): refuse a new save function in the runtime`
+- [x] ✅ 1.2 Test garde-fou (M, après 1.1), D1. Test : `CasaEngine.Tests/Architecture/RuntimeWriteRuleTests.cs` ; le voir rouge avec une fonction `Save(JObject)` d'essai, puis avec une exception sans code. `perf.export` est déjà dans `main` : `MeasurementTools.Export` et `DebugOutputFolder.NewFile` entrent dans les exceptions, attendues seulement si `CASAENGINE_DEBUG_TOOLS` est défini. Les écarts restants sont inscrits avec leur numéro de tâche. Commit : `test(architecture): refuse a new save function in the runtime`
+  - Fait (2026-12-26) : 101 écarts inscrits (2.1 : 1, 3.1 : 2, 4.1 : 1, 4.2 : 9, 4.3 : 15, 4.4 : 13, 4.5 : 4, 4.6 : 6, 5.1 : 24, 5.3 : 15, 5.4 : 11). Rouge vu avec une fonction `Save(JObject)` d'essai dans le runtime, puis avec une exception sans code. 2.2 et 2.3 n'ont aucune ligne : leur code à retirer n'écrit rien dans le runtime. `EffectLoader` et `Texture2DLoader` ouvrent leur `FileStream` sans `FileAccess` : inscrits dans les exceptions comme lectures.
 
 ## 2. Code mort
 
