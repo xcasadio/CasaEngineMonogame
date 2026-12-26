@@ -127,6 +127,6 @@ Les sept points ci-dessous ont reçu leur réponse le 2026-12-24 : tâches 5.1 �
 - Constat 6 : ADR-0542 dit « no other key » pour une entrée ; le lecteur ignore les clés inconnues. Valider dans le lecteur ou préciser l'ADR (un ADR numéroté est en lecture seule) ?
 - Sample : d'après le code, `Hero` ne marche pas sur l'herbe ; les pas sur l'herbe ne sont joués que pendant son arrêt près d'`Enemy`. Changer les données pour qu'il marche sur l'herbe ?
 
-Point du 2026-12-26 sur ADR-0500, répondu le même jour par l'auteur : tâche 7.2. Un cas reste à trancher :
+Point du 2026-12-26 sur ADR-0500, répondu le même jour par l'auteur : tâche 7.2. Le dernier cas a été tranché le même jour :
 
-- `surfaces` qui n'est pas un tableau. L'auteur a demandé la valeur par défaut (liste vide) avec un avertissement, par les fonctions existantes du moteur. Or la fonction existante pour une liste, `JsonHelper.ReadOptionalList`, refuse une autre forme : la lire comme vide perdrait son contenu à l'enregistrement suivant. ADR-0500 ne parle pas des listes. Le refus actuel est gardé en attendant. Liste vide avec avertissement, ou refus comme les autres listes du moteur ?
+- `surfaces` qui n'est pas un tableau. L'auteur a demandé la valeur par défaut (liste vide) avec un avertissement, par les fonctions existantes du moteur. Or la fonction existante pour une liste, `JsonHelper.ReadOptionalList`, refuse une autre forme : la lire comme vide perdrait son contenu à l'enregistrement suivant. ADR-0500 ne parle pas des listes. Décision de l'auteur : refus, comme les autres listes du moteur. Le code ne change pas.

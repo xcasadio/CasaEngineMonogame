@@ -45,5 +45,5 @@ Changement proposé le 2026-12-23, approuvé et lancé par l'auteur le 2026-12-2
 ## Points ouverts
 
 - Q1 à Q5 : répondues le 2026-12-23 (`design.md`, « Réponses de l'auteur »).
-- Tâche 2.2 : l'auteur accepte-t-il de retirer l'exigence de lancer ces tests sur `main` ? Recommandation : oui, ils dépendent d'aides absentes de `main`.
+- Tâche 2.2 : l'auteur accepte-t-il de retirer l'exigence de lancer ces tests sur `main` ? Répondu par l'auteur le 2026-12-26 : oui, ils dépendent d'aides absentes de `main`.
 - Archivage après `add-mesh-texture-flipbook-and-bone-attachment` et `add-world-space-bone-attachment-rule` (la capacité `bone-attachment` n'est pas encore dans `openspec/specs/`).
