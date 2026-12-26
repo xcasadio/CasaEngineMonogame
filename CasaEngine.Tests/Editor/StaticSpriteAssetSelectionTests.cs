@@ -63,7 +63,7 @@ public sealed class StaticSpriteAssetSelectionTests : IDisposable
     }
 
     [Fact]
-    public void TheChosenImage_IsSavedByName_AndReadBack()
+    public void TheChosenImage_IsSaved_AndReadBack()
     {
         var data = AddSprite("chosen-saved");
         var sprite = Enter(new StaticSpriteComponent());
@@ -73,7 +73,7 @@ public sealed class StaticSpriteAssetSelectionTests : IDisposable
         var read = Enter(Load(node));
 
         Assert.Contains("chosen-saved", node.ToString());
-        Assert.DoesNotContain("sprite_asset_id", node.ToString());
+        Assert.Contains("sprite_asset_id", node.ToString());
         Assert.Equal(data.Id, read.SpriteAssetId);
         Assert.Same(data, Shown(read));
     }

@@ -15,7 +15,7 @@ All keys are on the component node, next to `spriteDataName`. `color`, `blend_mo
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `spriteDataName` | string | none | Name of a catalogued `.sprite`. Absent, empty or `"null"` means no sprite. |
-| `sprite_asset_id` | GUID | none | Asset id of the sprite. Written only when `spriteDataName` alone does not give the chosen asset back (another asset has the same name, or the name of the data is not its catalog name). It wins over the name when the catalog knows it ([ADR-0524](../decisions/0524-a-static-sprite-keeps-the-chosen-asset.md)). |
+| `sprite_asset_id` | GUID | none | Asset id of the sprite. Written for a sprite chosen through `SpriteAssetId` (Inspector, remote command, drag and drop, code) or read from the file; a file that only names its sprite keeps only the name, and choosing that same sprite again writes no id. It wins over the name when the catalog knows it, so a renamed sprite is found again ([ADR-0524](../decisions/0524-the-file-keeps-what-the-author-chose.md)). |
 | `color` | object `{"r", "g", "b", "a"}` | white | Tint passed to the renderer. Four integer keys from 0 to 255. |
 | `blend_mode` | string | `Opaque` | Exact name of `SpriteBlendMode`: `Opaque`, `AlphaBlend`, `Additive`, `Subtractive`. |
 | `draw_order` | integer | `0` | Order of the sprite among sprites of equal Z and no sort key (see [Draw order of sprites of equal depth](#draw-order-of-sprites-of-equal-depth)). |

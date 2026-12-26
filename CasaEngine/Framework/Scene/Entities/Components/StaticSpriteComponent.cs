@@ -26,6 +26,10 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     // Load runs before the component is attached to its entity.
     private string _spriteDataName;
     private Guid _spriteAssetId = Guid.Empty;
+    // True when the id is a choice, of the author or of the file: only then is it saved. Else the file keeps the name only.
+    private bool _isAssetChosen;
+    // The asset the name gave when nothing was chosen: going back to it is going back to no choice.
+    private Guid _assetOfName;
     // Between InitializeWithWorld and Detach, when a chosen asset can be loaded.
     private bool _isInWorld;
 
@@ -146,6 +150,9 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     /// <summary>Name of the sprite read from the data, until the sprite itself is resolved in <see cref="InitializeWithWorld"/>.</summary>
     internal string PendingSpriteDataName => _spriteDataName;
 
+    /// <summary>The asset id the world file keeps (ADR-0524), <see cref="Guid.Empty"/> when it keeps the name only.</summary>
+    internal Guid ChosenSpriteAssetId => _isAssetChosen ? _spriteAssetId : Guid.Empty;
+
     /// <summary>
     /// The sprite asset shown. Set on a component that is in a world, it loads at once (ADR-0524); outside a world it is
     /// loaded during <see cref="InitializeWithWorld"/>. <see cref="Guid.Empty"/> shows nothing.
@@ -166,6 +173,8 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         _spriteData = other._spriteData;
         _spriteDataName = other._spriteDataName;
         _spriteAssetId = other._spriteAssetId;
+        _isAssetChosen = other._isAssetChosen;
+        _assetOfName = other._assetOfName;
         Color = other.Color;
         BlendMode = other.BlendMode;
         DrawOrder = other.DrawOrder;
@@ -551,6 +560,8 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
             : spriteDataName;
         // Only written when the name does not identify the asset (ADR-0524).
         _spriteAssetId = element["sprite_asset_id"]?.GetGuid() ?? Guid.Empty;
+        _isAssetChosen = _spriteAssetId != Guid.Empty;
+        _assetOfName = Guid.Empty;
 
         Color = element.ContainsKey("color") ? ReadColor(element["color"]) : Color.White;
         BlendMode = element.ContainsKey("blend_mode") ? ReadBlendMode(element["blend_mode"]) : SpriteBlendMode.Opaque;
@@ -684,15 +695,21 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
             return;
         }
 
+        var isChoice = spriteAssetId != Guid.Empty && spriteAssetId != _assetOfName;
         var assetInfo = spriteAssetId != Guid.Empty ? AssetCatalog.Get(spriteAssetId) : null;
         if (_isInWorld && assetInfo != null)
         {
+            var wasChosen = _isAssetChosen;
+            _isAssetChosen = true;
             try
             {
                 LoadSpriteData(assetInfo);
+                _spriteAssetId = spriteAssetId;
+                _isAssetChosen = isChoice;
             }
             catch (Exception exception)
             {
+                _isAssetChosen = wasChosen;
                 Logs.WriteError($"{nameof(StaticSpriteComponent)}: the asset '{assetInfo.Name}' cannot be shown as a sprite, the current one is kept: {exception.Message}");
             }
 
@@ -704,6 +721,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         ReleaseSpriteAssetHandles();
         _spriteData = null;
         _spriteAssetId = spriteAssetId;
+        _isAssetChosen = isChoice;
         _spriteDataName = assetInfo?.Name;
         IsBoundingBoxDirty = true;
     }
@@ -744,7 +762,11 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         _spriteDataHandle = newHandle;
         _spriteData = newHandle.Asset;
         _spriteDataName = assetInfo.Name;
-        _spriteAssetId = assetInfo.Id;
+        if (!_isAssetChosen)
+        {
+            _spriteAssetId = assetInfo.Id;
+            _assetOfName = assetInfo.Id;
+        }
 
         _sprite = newSprite;
         RemoveCollisions();
@@ -772,7 +794,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         _spriteDataHandle?.Dispose();
         _spriteDataHandle = null;
         _spriteData = spriteData;
-        if (spriteData.AssetId != Guid.Empty)
+        if (spriteData.AssetId != Guid.Empty && !_isAssetChosen)
         {
             _spriteAssetId = spriteData.AssetId;
         }
@@ -936,7 +958,18 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
             return;
         }
 
-        LoadSpriteData(spriteDataName);
+        // A sprite asked by name replaces the chosen asset.
+        var wasChosen = _isAssetChosen;
+        _isAssetChosen = false;
+        try
+        {
+            LoadSpriteData(spriteDataName);
+        }
+        catch
+        {
+            _isAssetChosen = wasChosen;
+            throw;
+        }
     }
 
 }
