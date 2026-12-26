@@ -695,6 +695,26 @@ public sealed class CameraTrackComponentFollowTests
         }
     }
 
+    [Fact]
+    public void AFollowedEntityPlacedByABoneAttachmentOnAnotherClock_HasNoReadableDrawnPosition()
+    {
+        // ADR-0544: the clocks compared are those of what places the entity, the attachment it names included. A child entity
+        // is not listed by its world (ADR-0076), so it is listed here by hand, as this fixture lists its own entities.
+        var scene = new DrawnFollowScene();
+        var grip = new BoneAttachmentComponent { Name = "Grip", BoneName = "Child" };
+        scene.Mesh.AddChildComponent(grip);
+        grip.AttachRenderInterpolation(new RenderInterpolationClock(DrawnFollowScene.Interval, captureSkinnedPosesSynchronously: true));
+        var held = new CasaEngine.Framework.Scene.Entities.Entity { Name = "Held", RootComponent = new TransformComponent(), ParentAttachmentName = "Grip" };
+        scene.Mesh.Owner!.AddChild(held);
+        typeof(CasaEngine.Framework.Scene.Entities.Entity).GetMethod("ResolveParentAttachment", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .Invoke(held, null);
+        scene.Rig.World.Entities.Add(held);
+        Assert.True(CutsceneActionCoroutineFactory.TryGetCameraTrackFollow(scene.Rig.World, scene.Rig.World.CutsceneDirector,
+            new PlayCameraTrackCutsceneActionData { FollowName = "Held" }, scene.Camera.Owner!, out var follow, out var failure), failure);
+
+        Assert.False(follow.CanReadDrawnWorldPosition(scene.Clock));
+    }
+
     private sealed class DrawnFollowScene : IDisposable
     {
         public const double Interval = 0.125d;
