@@ -1,7 +1,7 @@
 # Walk mesh
 
 > **Status:** Implemented
-> **Verified against:** `bb78b7d43`
+> **Verified against:** `bb78b7d43`; surface tag and event sounds against `05448a848`
 > **Verification:** code, tests, manual check missing
 > **Summary:** The walk mesh built on the triangle collision field: locator, component, debug draw, heading walking mode, fixed step and MoveTo.
 > **Code:** `CasaEngine/Engine/Physics/TriangleMeshCollisionField.cs`, `CasaEngine/Engine/Physics/TriangleMeshLocator.cs`, `CasaEngine/Framework/Scene/Entities/Components/CollisionMeshComponent.cs`, `CasaEngine/Framework/Scene/Entities/Components/CharacterControllerComponent.WalkMesh.cs`, `CasaEngine/Framework/Scene/CharacterMotion/CharacterMotionSystem.cs`
@@ -26,6 +26,7 @@ CollisionTriangleMeshWriter.Save(mesh, "field.collisionMesh");
 ```
 
 - The up axis is one of +-X, +-Y, +-Z. A triangle has three vertices, three neighbours (the triangle **index** across the edges v0-v1, v1-v2 and v2-v0; -1 is a wall), a group, a mask, a surface tag and `Flags` (the engine gives them no meaning). The identifier of a triangle is its index.
+- The surface tag is the identity of the ground for the sounds of animation events (ADR-0543): an event `sound` with `surfaces` plays the entry whose `surface` equals, without case, the tag of the ground under the entity, read from `LastContact.GroundSurfaceTag` of its character controller, or sampled from the collision field of its world under its root when it has no controller; see [skinned-mesh-animation.md](skinned-mesh-animation.md#sounds-per-surface). `Flags` are never read as a surface.
 - The winding is not declared any more: the mesh gives the winding of its triangles. `TriangleMeshCollisionField.HeadingSign` is +1 when most of the surface is counter-clockwise in the heading plane and -1 when it is clockwise (see the controller mode).
 - Neighbours must be reciprocal across the same edge, in the opposite direction. Degenerate and vertical triangles are refused. Floors may be stacked: two triangles may overlap horizontally.
 - `segments` and `points` are data for the game, with no collision effect: a segment has two different ends, an id (at least 0, unique), a kind, `Active` (true by default), `NoSlide` (false by default) and properties; a point has an id, a position, a kind and properties.

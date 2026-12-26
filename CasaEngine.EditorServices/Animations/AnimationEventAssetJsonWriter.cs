@@ -60,6 +60,23 @@ public static class AnimationEventAssetJsonWriter
             node[AnimationEventAssetJsonSerializer.GroupKey] = sound.Group;
         }
 
+        // ADR-0542: written only when not empty, in the order of the entries.
+        if (sound.Surfaces is { Count: > 0 })
+        {
+            var surfaces = new JArray();
+            for (var index = 0; index < sound.Surfaces.Count; index++)
+            {
+                var surface = sound.Surfaces[index];
+                surfaces.Add(new JObject
+                {
+                    [AnimationEventAssetJsonSerializer.SurfaceKey] = surface.Surface,
+                    [AnimationEventAssetJsonSerializer.SoundAssetIdKey] = surface.SoundAssetId.ToString(),
+                });
+            }
+
+            node[AnimationEventAssetJsonSerializer.SurfacesKey] = surfaces;
+        }
+
         return node;
     }
 }

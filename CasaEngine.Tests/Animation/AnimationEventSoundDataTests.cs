@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices.Animations;
 using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Assets.Animations;
@@ -75,9 +76,6 @@ public class AnimationEventSoundDataTests
     [Theory]
     [InlineData("{ \"sound\": 3 }", "'sound' must be an object")]
     [InlineData("{ \"sound\": { \"sound_asset_id\": \"not-a-guid\" } }", "'sound.sound_asset_id' is not a valid asset id")]
-    [InlineData("{ \"sound\": { \"sound_asset_id\": \"6f3c2a10-94b1-4d7e-8a55-1b2c3d4e5f60\", \"volume\": \"loud\" } }", "'sound.volume' must be a number")]
-    [InlineData("{ \"sound\": { \"sound_asset_id\": \"6f3c2a10-94b1-4d7e-8a55-1b2c3d4e5f60\", \"follow\": \"yes\" } }", "'sound.follow' must be true or false")]
-    [InlineData("{ \"sound\": { \"sound_asset_id\": \"6f3c2a10-94b1-4d7e-8a55-1b2c3d4e5f60\", \"bone\": 4 } }", "'sound.bone' must be a string")]
     public void ClipSerializer_RefusesAMalformedSound_NamingClipEventAndKey(string soundJson, string expectedMessage)
     {
         var eventNode = JObject.Parse(soundJson);
@@ -95,6 +93,64 @@ public class AnimationEventSoundDataTests
         Assert.Contains("Animation clip 'Walk'", exception.Message);
         Assert.Contains("event 'Footstep'", exception.Message);
         Assert.Contains(expectedMessage, exception.Message);
+    }
+
+    [Theory]
+    [InlineData("volume", "\"loud\"")]
+    [InlineData("volume", "\"0.5\"")]
+    [InlineData("volume", "true")]
+    [InlineData("follow", "\"yes\"")]
+    [InlineData("follow", "1")]
+    [InlineData("bone", "4")]
+    [InlineData("group", "[ \"feet\" ]")]
+    public void ClipSerializer_GivesABadlyTypedOptionalValueItsDefault_WithOneWarning(string key, string valueJson)
+    {
+        var clipName = $"BadlyTyped-{Guid.NewGuid():N}";
+        var clipAsset = new AnimationClipAsset();
+
+        var warnings = CaptureWarnings($"animation clip '{clipName}'", () => clipAsset.Load(CreateDocument(clipName, key, valueJson)));
+
+        Assert.Equal(new AnimationEventSoundAsset(SoundId), Assert.Single(clipAsset.Events).Sound);
+        var warning = Assert.Single(warnings);
+        Assert.Contains("event 'Footstep'", warning);
+        Assert.Contains($"'{key}'", warning);
+        Assert.Contains("default value is used", warning);
+    }
+
+    [Theory]
+    [InlineData("volume")]
+    [InlineData("follow")]
+    [InlineData("bone")]
+    [InlineData("group")]
+    public void ClipSerializer_ReadsAnAbsentOrNullOptionalValueAsItsDefault_WithoutAWarning(string key)
+    {
+        var clipName = $"Defaults-{Guid.NewGuid():N}";
+        var clipAsset = new AnimationClipAsset();
+
+        var warnings = CaptureWarnings($"animation clip '{clipName}'", () => clipAsset.Load(CreateDocument(clipName, key, "null")));
+
+        Assert.Equal(new AnimationEventSoundAsset(SoundId), Assert.Single(clipAsset.Events).Sound);
+        Assert.Empty(warnings);
+    }
+
+    [Fact]
+    public void ModelSerializer_NamesTheModelAndTheClipOfABadlyTypedOptionalValue()
+    {
+        var modelName = $"Hero-{Guid.NewGuid():N}";
+        var document = new JObject
+        {
+            ["id"] = Guid.NewGuid().ToString(),
+            ["name"] = modelName,
+            ["animation_events"] = new JObject { ["Walk"] = CreateDocument("Walk", "volume", "\"loud\"")["events"] },
+        };
+        var asset = new SkinnedMeshAsset();
+
+        var warnings = CaptureWarnings($"model '{modelName}'", () => asset.Load(document));
+
+        Assert.Equal(1f, Assert.Single(Assert.Single(asset.AnimationEvents).Events).Sound.Volume);
+        var warning = Assert.Single(warnings);
+        Assert.Contains("clip 'Walk'", warning);
+        Assert.Contains("'volume'", warning);
     }
 
     [Fact]
@@ -243,6 +299,55 @@ public class AnimationEventSoundDataTests
         var exception = Assert.Throws<InvalidOperationException>(() => RetargetProcessor.RetargetClip(clip, profile));
 
         Assert.Contains("'LeftFoot'", exception.Message);
+    }
+
+    private static JObject CreateDocument(string clipName, string key, string valueJson)
+        => JObject.Parse($$"""
+            {
+              "id": "{{Guid.NewGuid()}}",
+              "name": "{{clipName}}",
+              "duration_seconds": 1.0,
+              "events": [ { "time_seconds": 0.25, "event_name": "Footstep", "sound": { "sound_asset_id": "{{SoundId}}", "{{key}}": {{valueJson}} } } ]
+            }
+            """);
+
+    /// <summary>The warnings written during <paramref name="load"/> that name <paramref name="owner"/>: other tests write theirs.</summary>
+    private static IReadOnlyList<string> CaptureWarnings(string owner, Action load)
+    {
+        var logger = new WarningLogger(owner);
+        Logs.AddLogger(logger);
+        try
+        {
+            load();
+        }
+        finally
+        {
+            Logs.RemoveLogger(logger);
+        }
+
+        return logger.Warnings;
+    }
+
+    private sealed class WarningLogger(string owner) : ILogger
+    {
+        public List<string> Warnings { get; } = new();
+
+        public void Close() { }
+        public void WriteTrace(string msg) { }
+        public void WriteDebug(string msg) { }
+        public void WriteInfo(string msg) { }
+        public void WriteError(string msg) { }
+
+        public void WriteWarning(string msg)
+        {
+            if (msg.Contains(owner, StringComparison.Ordinal))
+            {
+                lock (Warnings)
+                {
+                    Warnings.Add(msg);
+                }
+            }
+        }
     }
 
     private static SkeletonDefinition CreateSkeleton()
