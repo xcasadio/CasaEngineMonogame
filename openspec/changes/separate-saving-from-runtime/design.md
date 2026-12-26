@@ -50,6 +50,7 @@ Chaque résultat doit être dans l'une de deux listes : **exceptions permanentes
 - `ImportSourceStore.Write` passe par la même brique.
 - `EditorCreatedPaths.Write` entoure toujours l'écriture : l'annulation d'un import en dépend.
 - `AssetSaved` part après l'échange, donc jamais après un échec.
+- Un réimport ne lance pas `AssetSaved` : il recharge en une fois les assets changés, après le dernier fichier (Q10, réponse de l'auteur du 2026-12-26).
 - *Écarté* : une seconde brique indépendante, qui ferait deux règles pour un même besoin ; `File.Replace`, qui exige un fichier déjà présent.
 
 ### D4. Un seul point d'écriture, plusieurs contenus
@@ -77,6 +78,8 @@ Trois corrections entrent dans `main` avant le code de ce chantier :
 | `fix/import-continues-after-failure` | `FileOperationService`, `EditorCreatedPaths`, peut-être `EditorAssetImportService` | 6.2 et 6.6. 8.2 : même service pour créer un fichier. |
 
 Lu le 2026-12-26 dans leur état en cours, sans commit : à revérifier après leur fusion.
+
+`chore/fast-docs-check` (ADR-0530) entre aussi dans `main` avant le code : `Tools/check_docs.py` y remplace `Tools/check-docs.sh`. Les tâches qui contrôlent les documents l'utilisent.
 
 `add-model-reimport` garde ouvertes ses tâches 4.1 à 4.3 (image, son, carte Tiled). 4.1 touche au document `.texture` de 6.6 : ne pas les faire en même temps.
 

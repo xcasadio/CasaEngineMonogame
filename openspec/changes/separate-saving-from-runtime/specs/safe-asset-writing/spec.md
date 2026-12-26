@@ -27,7 +27,7 @@ L'éditeur SHALL écrire le nouveau contenu à côté du fichier, puis le mettre
 
 ### Requirement: Un enregistrement est annoncé
 
-Tout enregistrement d'asset par l'éditeur SHALL être annoncé au reste de l'éditeur, qu'il vienne d'un panneau, d'une commande à distance ou d'une restauration. Un réimport de modèle, son annulation et son rétablissement SHALL recharger en une fois les assets changés, à la place d'une annonce par fichier. Comportement existant, source : `CasaEngine.EditorServices/ModelReimport.cs`.
+Tout enregistrement d'asset par l'éditeur SHALL être annoncé au reste de l'éditeur, qu'il vienne d'un panneau, d'une commande à distance ou d'une restauration. Un réimport de modèle, son annulation et son rétablissement SHALL recharger en une fois les assets changés, sans annonce par fichier. Comportement existant, confirmé par l'auteur le 2026-12-26, source : `CasaEngine.EditorServices/ModelReimport.cs`.
 
 #### Scenario: Matériau créé à distance
 
@@ -37,7 +37,7 @@ Tout enregistrement d'asset par l'éditeur SHALL être annoncé au reste de l'é
 #### Scenario: Réimport d'un modèle
 
 - **WHEN** un réimport remplace plusieurs fichiers
-- **THEN** l'éditeur recharge les assets changés une seule fois, après le dernier fichier
+- **THEN** l'éditeur recharge les assets changés une seule fois, après le dernier fichier, et aucune annonce n'est faite par fichier
 
 #### Scenario: Échec
 

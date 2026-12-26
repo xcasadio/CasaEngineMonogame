@@ -55,4 +55,4 @@ Aucune : les specs actuelles ne décrivent pas ces comportements.
 - **ADR** : 0527 (règle et exceptions), 0528 (écriture sûre), 0529 (anciennes clés). ADR-0233 est remplacé, ADR-0044 est complété.
 - **Screenshots** : une, pour la création d'un mode de jeu.
 - **Examples** : `EffectAssetDemo`.
-- **Documentation validation** : `bash Tools/check-docs.sh --strict` et relecture indépendante.
+- **Documentation validation** : `python Tools/check_docs.py --strict` et relecture indépendante.

@@ -1,6 +1,6 @@
 # Tasks
 
-Plan approuvé par l'auteur le 2026-12-26. Écrit sur `bc04140d8`, relu sur `d58f1fe2b`. Branche : `refactor/separate-saving`. Avant le code, y fusionner `main` avec les trois corrections citées dans [design.md](design.md), « Chantiers voisins ». Si les lignes citées ont bougé, les relire d'abord.
+Plan approuvé par l'auteur le 2026-12-26. Écrit sur `bc04140d8`, relu sur `d58f1fe2b`. Branche : `refactor/separate-saving`. Avant le code, y fusionner `main` avec les trois corrections et le nouveau contrôle des documents cités dans [design.md](design.md), « Chantiers voisins ». Si les lignes citées ont bougé, les relire d'abord.
 
 Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked
 
@@ -10,12 +10,12 @@ Règles communes :
 - Builder `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln`, puis lancer les tests ciblés du dossier cité et `RuntimeWriteRuleTests`.
 - **Déplacement** (lots 3 à 5) : suivre D2. Écrire d'abord le texte de référence, le voir vert ; déplacer sans autre changement ; le voir vert ; retirer les lignes de la liste des écarts ; compléter la table des noms de l'ADR de 1.1.
 - **Autre tâche** : écrire le test, le voir rouge, coder, le voir vert.
-- ADR réservés : 0527 (1.1, complété par 2.2, 2.3 et chaque déplacement), 0528 (6.1, complété par 6.2 et 6.3), 0529 (7.1, complété par 7.2, 7.3 et 7.4). Les autres tâches n'en écrivent pas. Un besoin nouveau prend 0530.
+- ADR réservés : 0527 (1.1, complété par 2.2, 2.3 et chaque déplacement), 0528 (6.1, complété par 6.2 et 6.3), 0529 (7.1, complété par 7.2, 7.3 et 7.4). Les autres tâches n'en écrivent pas. 0530 est pris par `chore/fast-docs-check` : pour un besoin nouveau, demander un numéro.
 - Tailles : S = quelques fichiers, M = plusieurs fichiers, L = une grosse part de travail.
 
 ## 1. Règle écrite et garde-fou
 
-- [ ] ⏳ 1.1 Écrire la règle (S). ADR-0527 (D5) : les six exceptions, dont les instantanés du contrôleur de personnage, et les trois conditions des exports de débogage ; ADR-0233 remplacé, ADR-0044 complété ; `AGENTS.md` §9.9 ; `docs/architecture/overview.md`. Validation : `bash Tools/check-docs.sh --strict`. Commit : `docs(decisions): the runtime loads and the editor saves`
+- [ ] ⏳ 1.1 Écrire la règle (S). ADR-0527 (D5) : les six exceptions, dont les instantanés du contrôleur de personnage, et les trois conditions des exports de débogage ; ADR-0233 remplacé, ADR-0044 complété ; `AGENTS.md` §9.9 ; `docs/architecture/overview.md`. Validation : `python Tools/check_docs.py --strict`. Commit : `docs(decisions): the runtime loads and the editor saves`
 - [ ] ⏳ 1.2 Test garde-fou (M, après 1.1), D1. Test : `CasaEngine.Tests/Architecture/RuntimeWriteRuleTests.cs` ; le voir rouge avec une fonction `Save(JObject)` d'essai, puis avec une exception sans code. `perf.export` est déjà dans `main` : `MeasurementTools.Export` et `DebugOutputFolder.NewFile` entrent dans les exceptions, attendues seulement si `CASAENGINE_DEBUG_TOOLS` est défini. Les écarts restants sont inscrits avec leur numéro de tâche. Commit : `test(architecture): refuse a new save function in the runtime`
 
 ## 2. Code mort
@@ -50,7 +50,7 @@ Déplacements, chacun après 1.2.
 
 - [ ] ⏳ 6.1 Brique « écrire à côté, puis échanger », tirée de `FileReplacement` qui l'utilise aussitôt (M, après 1.2 et la fusion de `fix/reimport-backup-cleanup`), D3. `ImportSourceStore.Write`, qui a sa propre copie de cette règle, l'utilise aussi. Le suffixe provisoire finit par `.tmp`, que le Content Browser ignore déjà ; `.reimport-tmp` n'y est pas ignoré. Test : `SafeFileWriteTests`, échec pendant l'écriture, fichier tenu ouvert, fichier en lecture seule, nouveau fichier : ancien contenu intact et aucun reste ; `FileReplacementTests` et `ImportSourceStoreTests` verts, avec le nouveau suffixe dans les deux recherches de restes de `FileReplacementTests`, sans quoi elles ne prouvent plus rien. Docs : ADR-0528, `docs/architecture/assets.md`. Commit : `feat(assets): write a file beside the old one then exchange them`
 - [ ] ⏳ 6.2 L'utiliser pour `SaveAsset`, `SaveDocument`, le catalogue, le fichier de projet, les maillages de collision et le XAML des écrans (M, après 3.1, 6.1 et la fusion de `fix/import-continues-after-failure`). Test : arrêt simulé sur chacun ; annulation d'un import, complet ou partiel, toujours juste ; Content Browser et écran ouverts sans faux signal ; fichier provisoire invisible. Docs : `docs/editor/assets-editor.md`. Commit : `fix(assets): keep the old file when a save is interrupted`
-- [ ] ⏳ 6.3 Entrée commune pour un contenu prêt ; pistes de caméra, écrans et restauration de la corbeille y passent (M, après 6.2), D4, E1 et E2. Le réimport garde son écriture groupée, mais prend ici ses octets (`EditorAssetImportService.Reimport.cs`, `Serialize`, copie de `SaveDocument`). Test : contenu inchangé à l'octet près, annonce reçue une fois, aucune en cas d'échec. Commit : `refactor(editor): write camera tracks and screens through the asset writer`
+- [ ] ⏳ 6.3 Entrée commune pour un contenu prêt ; pistes de caméra, écrans et restauration de la corbeille y passent (M, après 6.2), D4, E1 et E2. Le réimport garde son écriture et son rechargement groupés, sans annonce par fichier (Q10), mais prend ici ses octets (`EditorAssetImportService.Reimport.cs`, `Serialize`, copie de `SaveDocument`). Test : contenu inchangé à l'octet près, annonce reçue une fois, aucune en cas d'échec. Commit : `refactor(editor): write camera tracks and screens through the asset writer`
 - [ ] ⏳ 6.4 Matériaux par le même chemin : inspecteur et création à distance (S, après 4.2 et 6.3), E3. Test : création à distance annoncée ; refus si le fichier existe ; catalogue inchangé en cas d'échec. Commit : `refactor(materials): save every material through the asset writer`
 - [ ] ⏳ 6.5 Remplacer la lecture par nom de champs privés par des membres `internal` (S, après la fusion de `fix/component-settings-leftovers`), E5 : `Texture`, `World`, `StaticSpriteComponent`. Garder la règle de `sprite_asset_id` (ADR-0524). Test : aller-retour des trois ; le sprite en attente de chargement garde son nom et son identifiant. Commit : `refactor(assets): read what is saved without reflection`
 - [ ] ⏳ 6.6 Un seul document `.texture` pour l'import, le réimport et le panneau (S, après 6.2 et la fusion de `fix/import-continues-after-failure`), E6. `CreateTextureWrapperDocument` a deux appelants : l'import et le réimport. Test : le fichier importé et le fichier réimporté sont identiques avant et après ; `StaticModelReimportTests` verts. Coordonner avec 4.1 d'`add-model-reimport` (réimport d'une image), si elle est ouverte. Commit : `refactor(textures): build the texture document in one place`
@@ -76,13 +76,13 @@ Un écart trouvé par ces tests devient une question, pas une correction silenci
 
 ## 10. Validation finale
 
-- [ ] ⏳ 10.1 Liste des écarts restants vide ; builds des deux solutions ; suite complète par groupes sous le chien de garde, sans autre `testhost` ; `EffectAssetDemo` lancée ; monde, matériau, particule, effet, cutscene et écran enregistrés dans l'éditeur ; `openspec validate --all` ; `bash Tools/check-docs.sh --strict` ; relecture indépendante ; recherche des tutoriels touchés. Commit : `docs(openspec): record the validation of the saving separation`
+- [ ] ⏳ 10.1 Liste des écarts restants vide ; builds des deux solutions ; suite complète par groupes sous le chien de garde, sans autre `testhost` ; `EffectAssetDemo` lancée ; monde, matériau, particule, effet, cutscene et écran enregistrés dans l'éditeur ; `openspec validate --all` ; `python Tools/check_docs.py --strict` ; relecture indépendante ; recherche des tutoriels touchés. Commit : `docs(openspec): record the validation of the saving separation`
 
 ## Ordre et parallèle
 
 | Étape | Tâches | En parallèle |
 |---|---|---|
-| 0 | Fusion dans `main` des trois corrections en cours, puis de `main` ici | |
+| 0 | Fusion dans `main` des trois corrections en cours et de `chore/fast-docs-check`, puis de `main` ici | |
 | 1 | 1.1, puis 1.2 | non : tout le reste s'appuie sur le garde-fou |
 | 2 | 2.1, 2.2, 2.3 | non : petites, à la suite |
 | 3 | 3.1 | oui, avec 9.1 |
@@ -107,7 +107,7 @@ Un écart trouvé par ces tests devient une question, pas une correction silenci
 
 ## Réponses de l'auteur (2026-12-26)
 
-Plan approuvé par l'auteur le 2026-12-26, avec les neuf conseils suivis sans changement.
+Plan approuvé par l'auteur le 2026-12-26, avec les neuf conseils suivis sans changement. Q10, posée après la relecture sur `d58f1fe2b`, a reçu sa réponse le même jour.
 
 | Question | Réponse | Tâche |
 |---|---|---|
@@ -120,7 +120,8 @@ Plan approuvé par l'auteur le 2026-12-26, avec les neuf conseils suivis sans ch
 | Q7. Démo des effets | Fournir les fichiers tout prêts. | 5.2 |
 | Q8. Assets d'environnement et de retarget | Garder leur écriture, branchée sur l'enregistrement commun, sans nouvel écran. | 4.5 |
 | Q9. `Save` des instantanés du contrôleur de personnage (R10) | Le garder : sixième exception nommée. | 1.1, 1.2 |
+| Q10. Annonce « fichier enregistré » pendant un réimport | Non : le réimport garde son rechargement groupé, sans annonce `AssetSaved` par fichier. | 6.3 |
 
 ## Points ouverts
 
-- **Q10. Un réimport de modèle doit-il aussi envoyer l'annonce « fichier enregistré » ?** Il est arrivé dans `main` après l'écriture du plan. Il prévient déjà l'éditeur d'une autre façon : il recharge en une fois les modèles, matériaux et images changés (`GameEditor.ReloadModelAssets`). Conseil : non, garder ce rechargement ; une annonce par fichier rechargerait tout plusieurs fois, au milieu du remplacement. La spec le note comme une exception en attendant la réponse. Seule la tâche 6.3 en dépend.
+Aucun.
