@@ -89,6 +89,12 @@ Décidé le 2026-12-24 par le coordinateur (l'auteur absent l'a laissé autonome
   Résultat : `AnimationEventAssetJsonSerializer` refuse une clé autre que `surface` et `sound_asset_id` dans une entrée de `surfaces` (`FormatException` qui nomme l'événement et la clé, puis le clip par le lecteur de clip). Cas ajouté à `ClipSerializer_RefusesMalformedSurfaces_NamingClipEventAndKey`. `docs/engine/skinned-mesh-animation.md` revient à « no other key » et cite ce refus. Builds des deux solutions sans erreur. Tests mesurés le 2026-12-24 (Release, sous le verrou de tests) : sur le code d'avant les corrections (`7b54f9f88`) avec les tests de la tête, 53 tests, 48 verts, 5 en échec, dont le cas `volume` de `ClipSerializer_RefusesMalformedSurfaces_NamingClipEventAndKey` en échec sur l'ancien lecteur (aucune exception) ; sur la tête, filtre `CasaEngine.Tests.Animation.`, `EntityGroundSurfaceTests` et `AnimationClipPreviewPanelTests` : 654 tests, 654 verts.
 
 
+## 6. Mise à jour sur `origin/main`
+
+- [x] ✅ 6.1 Fusionner `origin/main` (`79c51372d`) dans la branche, sans fusion vers `main`.
+
+  Résultat (2026-12-26, fusion `c93faf046`) : l'écriture de `surfaces` passe dans `AnimationEventAssetJsonWriter` (`CasaEngine.EditorServices`, ADR-0527), le runtime ne garde que la lecture ; les deux ADR de ce changement deviennent ADR-0536 et ADR-0537, et les citations de la branche suivent les numéros d'`origin/main`. Deux tests lisaient les clips par `SkinnedMesh.RiggedModel` ; ils lisent `SkinnedMesh.AnimationClips` (ADR-0492). Builds Release de `CasaEngine.MonoGame.sln`, `CasaEngine.Editor.MonoGame.sln` et `CasaEngine.Tests` : 0 erreur. Tests Release par groupes sous le chien de garde : `Architecture` 2 sur 2, `Animation` 867 sur 867 (après la correction des deux tests), `Physics` 959 sur 959, `Editor.Inspector` 414 sur 414, `Particles` 935 sur 935, `EditorServices.Cutscenes` 1 329 sur 1 329, `Scene` 1 197 sur 1 198. L'échec, `RenderInterpolationWorldTests.OpenAndCloseRenderScopes_OpenEveryClockOfTheWorldAndCloseThemInBalance`, se reproduit seul : `TransformWriteGuard` ne compte les portées que sous `#if DEBUG` ; échec déjà connu en Release, hors de ce changement. Non lancés : la suite complète, le sample et l'écoute (3.1, 3.2, 4.1 et 5.1 restent 🧪).
+
 ## Points ouverts
 
 Les sept points ci-dessous ont reçu leur réponse le 2026-12-24 : tâches 5.1 à 5.6 (point « Sample » → 5.1 ; constat 1 → 5.2 ; constat 2 → 5.3 ; constat 3 → 5.4 ; constats 4 et 5 → 5.5 ; constat 6 → 5.6).
@@ -100,3 +106,7 @@ Les sept points ci-dessous ont reçu leur réponse le 2026-12-24 : tâches 5.1 �
 - Constat 5 : message de `SkinnedMesh` (« its events play no sound ») trompeur quand c'est le `.sound` d'une entrée qui manque.
 - Constat 6 : ADR-0536 dit « no other key » pour une entrée ; le lecteur ignore les clés inconnues. Valider dans le lecteur ou préciser l'ADR (un ADR numéroté est en lecture seule) ?
 - Sample : d'après le code, `Hero` ne marche pas sur l'herbe ; les pas sur l'herbe ne sont joués que pendant son arrêt près d'`Enemy`. Changer les données pour qu'il marche sur l'herbe ?
+
+Point sans réponse (2026-12-26) :
+
+- ADR-0500 remplace par son défaut, avec un avertissement, une valeur facultative mal typée ; le lecteur refuse un `surfaces` qui n'est pas un tableau, comme il refuse déjà un `sound`, un `volume` ou un `follow` mal typé. ADR-0500 ne dit rien d'une clé inconnue, qu'ADR-0536 interdit et que le lecteur refuse. Garder ces refus, ou convertir tout le lecteur de `sound` à ADR-0500 ?

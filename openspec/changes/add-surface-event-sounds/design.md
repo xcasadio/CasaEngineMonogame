@@ -123,7 +123,7 @@ Les `.sound` des entrées sont acquis par le `.skeletonAnim` (ou par le `Skinned
 - **Sol d'une mise à jour antérieure.** Si un contrôleur n'est pas avancé dans la même mise à jour (pas fixe sans pas ce tour-là), `LastContact` est celui du dernier pas : au pire un pas de retard, sans effet audible attendu.
 - **Chemin de balayage sans tag.** Une entité qui marche sur des colliders physiques entend toujours le défaut (Q4).
 - **Tag par racine.** Un pied posé sur une autre surface que la racine prend le son de la racine (Q9).
-- **Partage des clips d'un glTF (ADR-0445).** Les `surfaces` venues d'`animation_events` suivent le même partage entre modèles de la même géométrie.
+- **Partage des clips d'un glTF (ADR-0445).** Depuis ADR-0492, chaque modèle garde ses propres clips : les `surfaces` venues d'`animation_events` ne passent plus aux autres modèles de la même géométrie.
 - **Casse.** Les tags d'un OBJ gardent leur casse ; la comparaison sans casse confond `Wood` et `wood` (Q8).
 
 ## Migration Plan
