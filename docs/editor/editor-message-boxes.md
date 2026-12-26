@@ -33,6 +33,8 @@ Four windows of the editor ask for a choice or a text: `Select Asset`, `Add Comp
 - The first useful field has the focus when the dialog opens, without a click.
 - A click outside does nothing: the dialog stays and the editor behind it does not get the click.
 - With a message box over a dialog, Escape closes the message first.
+- While a dialog is open, no shortcut of the editor acts (F5, Ctrl+Z, Ctrl+Y, Ctrl+S, Ctrl+D, C, X, V), whatever has
+  the focus in the dialog. A double-click on a recent project or on a list item opens or chooses it.
 
 In code, build the `EditorDialog` with its owner window, size and title, then call `Open(content, initialFocus, accept)`;
 the main button calls `Accept()` and `Cancel` calls `Cancel()`. `EditorDialogGuardTests` refuses a window built another

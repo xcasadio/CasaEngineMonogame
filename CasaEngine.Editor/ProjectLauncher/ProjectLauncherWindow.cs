@@ -80,7 +80,8 @@ public class ProjectLauncherWindow
 
         outerStack.TryAddChild(new MGTextBlock(_launcherWindow, "[b]Recent Projects[/b]"));
 
-        _recentList = new MGListBox<string>(_launcherWindow);
+        // The second click of a double-click must not undo the selection the first one made.
+        _recentList = new MGListBox<string>(_launcherWindow) { CanDeselectByClickingSelectedItem = false };
         _recentList.SetItemsSource(_recentProjects);
         _recentList.ItemTemplate = path => new MGTextBlock(_launcherWindow, FTTokenizer.EscapeMarkdown(Path.GetFileName(path)) + "\n[i]" + FTTokenizer.EscapeMarkdown(path))
         {

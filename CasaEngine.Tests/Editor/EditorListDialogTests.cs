@@ -103,6 +103,20 @@ public sealed class EditorListDialogTests
         Assert.Empty(_harness.Window.ModalWindows);
     }
 
+    // The first click of a double-click selects: the second must not undo it.
+    [Fact]
+    public void ADoubleClickOnTheSelectedItem_ChoosesIt()
+    {
+        Open(["alpha", "beta"]);
+        var center = CenterOf("alpha");
+
+        Click(center);
+        Click(center);
+
+        Assert.Equal("alpha", _chosen);
+        Assert.Empty(_harness.Window.ModalWindows);
+    }
+
     [Fact]
     public void TheCurrentItem_IsSelectedAndVisible_AtTheOpening()
     {
