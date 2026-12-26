@@ -1,0 +1,18 @@
+# ADR-0529: What the editor does with old or redundant keys of the project files
+
+- **Status**: Accepted
+- **Date**: 2026-12-26
+- **Source**: this chantier: `openspec/changes/separate-saving-from-runtime/` (answers Q1, Q2 and Q5 of `tasks.md`), approved by the author on 2026-12-26
+
+## Context
+
+Some keys of the project files were read and not written, or written and not used. `lane_id` of a 2D animation track was read and never written by the asset save, so a lane that differs from its part was lost at the first save, and the undo history of the panel added the key back by hand.
+
+## Decision
+
+- `lane_id` of a 2D animation track is written only when it is not blank and differs from `target_part_id`. A file whose lanes are those of its parts does not change.
+
+## Consequences
+
+- The asset save and the undo snapshot of the panel are the same serializer again, with no key added by hand.
+- A `lane_id` equal to the part of its track, written by another tool, is dropped at the next save; the runtime and the editor read the same lane without it.
