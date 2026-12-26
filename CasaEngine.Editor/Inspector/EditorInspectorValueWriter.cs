@@ -59,6 +59,33 @@ public sealed class EditorInspectorValueWriter : IInspectorValueWriter
         }
 
         Action<object, string> afterApply = AfterApply;
+        if (EditorAssetChoice.IsRefusable(target, propertyName))
+        {
+            apply(newValue);
+            if (!EqualityComparer<object>.Default.Equals(target.GetType().GetProperty(propertyName)!.GetValue(target), newValue))
+            {
+                return false;
+            }
+
+            afterApply?.Invoke(target, propertyName);
+            history.Execute(
+                _context,
+                EditorAssetChoice.Applied(
+                    description,
+                    target,
+                    () =>
+                    {
+                        apply(newValue);
+                        afterApply?.Invoke(target, propertyName);
+                    },
+                    () =>
+                    {
+                        apply(oldValue);
+                        afterApply?.Invoke(target, propertyName);
+                    }));
+            return true;
+        }
+
         history.Execute(
             _context,
             new EditorDelegateCommand(

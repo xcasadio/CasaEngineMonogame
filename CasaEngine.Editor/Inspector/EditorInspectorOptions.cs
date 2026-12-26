@@ -2,6 +2,8 @@ using System;
 using System.ComponentModel;
 using System.Reflection;
 using CasaEngine.Core.Inspection;
+using CasaEngine.Editor.Controls;
+using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Editor.Runtime;
 using MGUI.Core.UI.Inspector;
 using Microsoft.Xna.Framework;
@@ -84,6 +86,11 @@ public static class EditorInspectorOptions
     {
         ArgumentNullException.ThrowIfNull(property);
         Type valueType = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
+        if (property.DeclaringType == typeof(SkinnedMeshComponent) && property.Name == nameof(SkinnedMeshComponent.SkinnedMeshAssetId))
+        {
+            return EntityDetailsPanel.GetAssetEditorKey("model");
+        }
+
         if (valueType == typeof(Guid) && property.Name.EndsWith("AssetId", StringComparison.OrdinalIgnoreCase))
         {
             return AssetEditorKey;

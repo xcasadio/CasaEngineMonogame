@@ -524,6 +524,36 @@ internal static class EditorWorldOperations
             return false;
         }
 
+        if (EditorAssetChoice.IsRefusable(target, property.Name))
+        {
+            if (EditorHistoryService.Current.RefuseWhileSuspended(description))
+            {
+                return false;
+            }
+
+            property.SetValue(target, newValue);
+            if (!Equals(property.GetValue(target), newValue))
+            {
+                return false;
+            }
+
+            afterApply?.Invoke();
+            EditorHistoryService.Current.Execute(context, EditorAssetChoice.Applied(
+                description,
+                target,
+                () =>
+                {
+                    property.SetValue(target, newValue);
+                    afterApply?.Invoke();
+                },
+                () =>
+                {
+                    property.SetValue(target, currentValue);
+                    afterApply?.Invoke();
+                }));
+            return true;
+        }
+
         Execute(
             context,
             description,

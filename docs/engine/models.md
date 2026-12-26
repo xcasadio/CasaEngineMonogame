@@ -104,6 +104,7 @@ The sub-mesh children of a `StaticModelComponent` are not saved (`IsGeneratedFro
 - `StaticModelComponent` is a primitive component (`PrimitiveComponent`) and a scene component: it is the root component of an entity or a child of a scene component. It needs a model (`StaticModelAssetId`, or `StaticModel` set in code). When the world initialises it, it deletes the sub-mesh children it generated before, and builds one `StaticModelSubMeshComponent` per node of the model tree, with the local transform of the node, the mesh of the node and the overrides of the component. These children draw the meshes.
 - `StaticModelSubMeshComponent` is generated; its shadow flags come from the parent `StaticModelComponent`.
 - `SkinnedMeshComponent` needs a `.model` (`SkinnedMeshAssetId`) or a `SkinnedMesh` set in code. Its animation is run by the runtime described in [skinned-mesh-animation.md](skinned-mesh-animation.md). `SkinnedMeshComponent.Draw` does not draw the child components of the component. See [the review of the world and entities system](../audits/retrodoc-review-world-and-entities.md) (D10).
+- Setting `StaticModelAssetId` or `SkinnedMeshAssetId` on a component that is in a world loads the asset at once; `Guid.Empty` removes what was shown, and an asset that cannot be used (not a `.model` or a `.staticModel`, unreadable, or without the texture of a flipbook of the component) is logged and the current one is kept ([ADR-0533](../decisions/0533-a-model-chosen-in-a-world-is-loaded-at-once.md)).
 - `ArrowComponent` derives from `StaticModelComponent` and builds a small model of its own.
 
 ## Visible lifecycle
@@ -191,7 +192,6 @@ A glTF file read directly, as the tests do (`CasaEngine.Tests/Animation/GltfRigg
 
 Defects found by [the review of the models system](../audits/retrodoc-review-models.md) that touch the behaviour above:
 
-- **D1 (blocking).** Duplicating an entity that has a `SkinnedMeshComponent` loses the asset id: the copy constructor does not copy `SkinnedMeshAssetId`, so the copy shares the mesh instance of the original but is saved with an empty `skinned_mesh_id`, and has no mesh after the world is reloaded. A clone made by `World.SpawnEntity` from a stored entity has no mesh at all. See [the review](../audits/retrodoc-review-models.md).
 - **Joint limit.** A glTF with more than 127 joints does not load: one error gives the file, the number of joints and the limit, and `ModelLoader` returns null.
 - **D4.** `StaticModelSubMeshComponent.GetBoundingBox` transforms every vertex of the mesh at each request. The queue entries of both renderers are reused, so submitting allocates nothing. See [the review](../audits/retrodoc-review-models.md).
 - **D5.** The vertex and index buffers of a `StaticModel` are not released when the asset is freed (`StaticModel.Dispose` only gives back the texture handles); an `ArrowComponent` builds a new model per instance and never releases it. See [the review](../audits/retrodoc-review-models.md).
@@ -224,7 +224,6 @@ Defects found by [the review of the models system](../audits/retrodoc-review-mod
 - A model appears white or untextured when it should not: the skinned renderer ignores the base colour factor of the material (D10).
 - A skinning mode of `DualQuaternion` has no effect: `SkinningModeSelectionResolver.ResolveEffective` falls back to `LinearBlend` when the model cannot use dual quaternion skinning.
 - A skinned mesh without a component material draws with the default material of its renderer (white, anisotropic clamp sampling).
-- A duplicated skinned entity shows no mesh after the world is saved and reloaded (D1).
 - A `material_slot_overrides` entry that no longer matches any slot (after a re-import that renamed the mesh) is kept and ignored; the editor lists it under the "Materials" category.
 
 ## Links
