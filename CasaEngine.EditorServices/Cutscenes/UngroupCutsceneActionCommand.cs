@@ -62,8 +62,8 @@ public sealed class UngroupCutsceneActionCommand : IEditorCommand
 
     /// <summary>
     /// The reason a container cannot be ungrouped, or null when it can. Refused: an action that is not in the cutscene,
-    /// the root, an action that is not a container, and a branch of a RandomChoice that holds several actions or whose weight
-    /// is malformed.
+    /// the root, an action that is not a container, a RandomChoice with a branch whose weight is malformed, and a branch of a
+    /// RandomChoice that holds several actions or whose weight is malformed.
     /// </summary>
     public static string? GetRefusal(CutsceneEditSession session, CutsceneActionData container)
     {
@@ -86,6 +86,11 @@ public sealed class UngroupCutsceneActionCommand : IEditorCommand
             return $"A {container.Type} action holds no actions to ungroup.";
         }
 
+        if (container is RandomChoiceCutsceneActionData choice && choice.Actions.Exists(branch => branch?.WeightFormatError != null))
+        {
+            return CutsceneBranch.MalformedWeightRefusal;
+        }
+
         if (!CutsceneBranch.TryGetChoice(root, container, out _, out _))
         {
             return null;
@@ -93,7 +98,7 @@ public sealed class UngroupCutsceneActionCommand : IEditorCommand
 
         if (container.WeightFormatError != null)
         {
-            return "The weight of this branch is not a number: fix it first.";
+            return CutsceneBranch.MalformedWeightRefusal;
         }
 
         return CutsceneActionCatalog.GetChildren(container).Count > 1

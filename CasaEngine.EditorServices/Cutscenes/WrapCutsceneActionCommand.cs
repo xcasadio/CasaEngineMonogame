@@ -73,7 +73,7 @@ public sealed class WrapCutsceneActionCommand : IEditorCommand
 
         if (action.WeightFormatError != null)
         {
-            return "The weight of this branch is not a number: fix it first.";
+            return CutsceneBranch.MalformedWeightRefusal;
         }
 
         return IsContainerType(containerType) ? null : $"'{containerType}' is not a container type.";
@@ -102,6 +102,11 @@ public sealed class WrapCutsceneActionCommand : IEditorCommand
         if (_isBranch)
         {
             Container.Weight = _branchWeight;
+        }
+
+        if (_isBranch || Container is RandomChoiceCutsceneActionData)
+        {
+            // A new branch starts at the default, whatever weight the action had in a choice it left.
             Action.Weight = 1f;
         }
 

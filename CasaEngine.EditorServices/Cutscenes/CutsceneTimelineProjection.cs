@@ -781,7 +781,7 @@ public static class CutsceneTimelineProjection
 
             if (endless)
             {
-                _loopVaries |= !_notPicked && CutsceneRandomDraws.ContainsRandom(repeat);
+                _loopVaries |= !before && !_notPicked && CutsceneRandomDraws.ContainsRandom(repeat);
                 if (topLevel && _loopStart == null)
                 {
                     _loopStart = start;

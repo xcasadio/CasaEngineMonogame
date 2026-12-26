@@ -21,9 +21,14 @@ internal sealed class CutsceneRandomDraws
     /// <summary>The draws of a play of <paramref name="root"/>, or null when none of its actions draws.</summary>
     internal static CutsceneRandomDraws Create(CutsceneActionData root, int seed)
     {
+        if (!ContainsRandom(root))
+        {
+            return null;
+        }
+
         var draws = new CutsceneRandomDraws(seed);
         draws.Register(root);
-        return draws._streams.Count > 0 ? draws : null;
+        return draws;
     }
 
     /// <summary>True for an action that draws each time it runs: a choice, or a Wait or an At with extra seconds.</summary>

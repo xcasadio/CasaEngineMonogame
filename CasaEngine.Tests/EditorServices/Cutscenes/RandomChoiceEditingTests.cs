@@ -116,6 +116,35 @@ public sealed class RandomChoiceEditingTests
         Assert.Contains("weight", UngroupCutsceneActionCommand.GetRefusal(t.Session, t.Single));
     }
 
+    /// <summary>Out of its choice the Inspector no longer shows the weight: its error could not be fixed and would block every save.</summary>
+    [Fact]
+    public void ABranchWithAMalformedWeight_StaysInItsChoice()
+    {
+        var t = new Tree();
+        t.A.WeightFormatError = "weight must be a number";
+
+        Assert.Contains("weight", MoveCutsceneActionCommand.GetRefusal(t.Session, t.A, t.Root, 0));
+        Assert.Contains("weight", UngroupCutsceneActionCommand.GetRefusal(t.Session, t.Choice));
+        Assert.Null(MoveCutsceneActionCommand.GetRefusal(t.Session, t.A, t.Choice, 3));
+        Assert.Null(MoveCutsceneActionCommand.GetRefusal(t.Session, t.Group, t.Root, 0));
+        t.A.WeightFormatError = null;
+        Assert.Null(UngroupCutsceneActionCommand.GetRefusal(t.Session, t.Choice));
+    }
+
+    [Fact]
+    public void AnActionThatLeftItsChoice_StartsANewChoiceWithTheDefaultWeight()
+    {
+        var t = new Tree();
+        t.A.Weight = 0f;
+        _history.Execute(new MoveCutsceneActionCommand(t.Session, t.A, t.Root, 0));
+
+        _history.Execute(new WrapCutsceneActionCommand(t.Session, t.A, CutsceneActionTypes.RandomChoice));
+        Assert.Equal(1f, t.A.Weight);
+
+        _history.Undo();
+        Assert.Equal(0f, t.A.Weight);
+    }
+
     [Fact]
     public void AMovedACopiedAndADuplicatedBranch_KeepTheirWeight()
     {

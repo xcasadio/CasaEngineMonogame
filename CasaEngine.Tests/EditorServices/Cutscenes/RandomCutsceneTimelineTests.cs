@@ -165,6 +165,15 @@ public sealed class RandomCutsceneTimelineTests
     }
 
     [Fact]
+    public void ALoopThatNeverRuns_DoesNotStopTheWrap()
+    {
+        var layout = Build(Sequence(Repeat(0, Wait(1f)), Repeat(0, Wait(1f, 1f))), 0);
+
+        Assert.False(layout.LoopVaries);
+        Assert.Equal(0.5, layout.MapPlayTime(5.5), 6);
+    }
+
+    [Fact]
     public void AChoiceThatCanPickNothing_StillShowsItsBranches()
     {
         var branch = Wait(1f);
