@@ -756,6 +756,7 @@ public sealed class CutsceneDirector
             ParallelCutsceneActionData parallel => parallel.Actions,
             RepeatCutsceneActionData repeat => repeat.Actions,
             AtCutsceneActionData at => at.Actions,
+            RandomChoiceCutsceneActionData choice => choice.Actions,
             _ => null,
         };
 
@@ -808,6 +809,7 @@ public sealed class CutsceneDirector
             ParallelCutsceneActionData parallel => parallel.Actions,
             RepeatCutsceneActionData repeat => repeat.Actions,
             AtCutsceneActionData at => at.Actions,
+            RandomChoiceCutsceneActionData choice => choice.Actions,
             _ => null,
         };
 

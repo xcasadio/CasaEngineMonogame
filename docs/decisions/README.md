@@ -525,6 +525,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0541](0541-material-overrides-find-their-part-by-name-before-number.md) | Material overrides find their part by name before number | Accepted | 2026-12-26 |
 | [ADR-0542](0542-cutscene-delays-are-written-with-at.md) | Cutscene delays are written with At, and Wait only holds an end | Accepted | 2026-12-26 |
 | [ADR-0543](0543-a-script-keeps-the-saved-state-it-does-not-write.md) | A script keeps the saved state it does not write | Accepted | 2026-12-26 |
+| [ADR-0544](0544-cutscenes-draw-branches-and-delays-from-the-seed-of-the-play.md) | Cutscenes draw branches and delays from the seed of the play | Proposed | 2026-12-26 |
 | [ADR-0545](0545-an-animation-event-sound-can-depend-on-the-surface-under-the-entity.md) | An animation event sound can depend on the surface under the entity | Accepted | 2026-12-23 |
 | [ADR-0546](0546-the-surface-under-an-entity-is-the-surface-tag-of-its-ground.md) | The surface under an entity is the surface tag of its ground | Accepted | 2026-12-23 |
 

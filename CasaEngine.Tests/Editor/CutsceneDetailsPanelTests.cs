@@ -210,7 +210,7 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
 
         var wait = (WaitCutsceneActionData)rig.Root.Actions[0];
         rig.Document.SelectAction(wait);
-        Assert.Equal(1, rig.PropertyCount());
+        Assert.Equal(2, rig.PropertyCount());
         Assert.Equal(1.5f, rig.Property<float>("seconds").GetValue());
 
         rig.Add<MoveToCutsceneActionData>(CutsceneActionTypes.MoveTo);
@@ -601,7 +601,7 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
         Assert.False(state.TrySetValue("x") && state.GetValue() == "x" && state.CanResetToDefault);
 
         rig.Add<WaitCutsceneActionData>(CutsceneActionTypes.Wait);
-        Assert.Equal(1, rig.PropertyCount());
+        Assert.Equal(2, rig.PropertyCount());
 
         rig.Details.SetEditorPanel(null);
         Assert.Null(rig.Details.Document);
