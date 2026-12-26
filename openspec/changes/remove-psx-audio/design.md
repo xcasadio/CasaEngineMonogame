@@ -22,28 +22,28 @@ Faits vérifiés le 2026-12-26 :
 
 ## Decisions
 
-### D1. Un dépôt partagé `PsxSpuCore`
+### D1. Un projet `PsxSpuCore` dans le dépôt `PsxSdkMonogame`
 
-- **Où** : `D:\development\repo\PsxSpuCore`. Aucun dossier de ce nom n'y existe.
-- **Forme** : un projet `net9.0` sans dépendance, un projet de tests xUnit, un `README.md` et un `AGENTS.md` court.
-- **Licence** : MIT, comme le moteur d'où vient le code, avec le même titulaire.
+- **Où** : le dépôt public `https://github.com/xcasadio/PsxSdkMonogame`, dossiers `PsxSpuCore/` et `PsxSpuCore.Tests/`, ajoutés à `PsxSdkMonogame.slnx`, à côté du projet existant, qui ne change pas. Décision de l'auteur du 2026-12-26 : pas de nouveau dépôt. Un premier dépôt local, `D:\development\repo\PsxSpuCore` (`7c1be81`, `f69960d`), a servi de source ; il reste en place tant que des agents le lisent.
+- **Forme** : un projet `net9.0` sans dépendance, ni référence à MonoGame ni au projet voisin, un projet de tests xUnit et un `README.md`, qui porte les règles du projet et dit en quoi il diffère de `SpuCore.cs` du projet voisin.
+- **Licence** : celle du dépôt, MIT, même titulaire que le moteur d'où vient le code.
 - **Noms** : namespace `PsxSpuCore` ; les noms des types ne changent pas. Le champ `_outx` garde son nom.
 - **Visibilité** : `AdpcmPositive`, `AdpcmNegative`, `ReverbFir` et `GaussianTable` deviennent publics, car un convertisseur en a besoin depuis un autre assemblage. Le reste d'`internal` est ouvert aux seuls tests.
-- **Règle** : aucun son, aucune table ni aucun fichier d'un jeu ou d'un BIOS dans ce dépôt.
+- **Règle** : aucun son, aucune table ni aucun fichier d'un jeu ou d'un BIOS dans ce projet.
 
 Écarté : une copie par convertisseur. Un correctif, comme celui du bruit, serait à faire deux fois.
 
 ### D2. Référence par sous-module Git
 
-Chaque projet ajoute le dépôt en sous-module et le référence par `ProjectReference`. Les deux projets utilisent déjà des sous-modules ; le commit est épinglé et le code reste lisible.
+Chaque projet ajoute le dépôt `PsxSdkMonogame` en sous-module et référence `PsxSpuCore/PsxSpuCore.csproj` par `ProjectReference` ; cette référence n'apporte ni MonoGame ni le projet voisin. Les deux projets utilisent déjà des sous-modules ; le commit est épinglé et le code reste lisible.
 
 Écarté : un paquet NuGet, qui demande un serveur de paquets et une publication à chaque correctif. Écarté aussi : un chemin direct vers le dossier voisin, qui casse dans une copie de travail placée ailleurs et n'épingle aucune version.
 
-Un sous-module demande une adresse que les autres machines peuvent lire. La création du dépôt GitHub, sa visibilité et le push attendent donc l'accord de l'auteur (Q1 de [tasks.md](tasks.md)).
+Un sous-module demande une adresse que les autres machines peuvent lire. Le dépôt existe et il est public ; le push de la branche `feat/psx-spu-core` et sa fusion attendent l'accord de l'auteur (1.3). La fusion garde les deux commits, sans squash ni rebase, car les convertisseurs les épinglent.
 
 ### D3. Deux commits pour les deux versions
 
-Le dépôt partagé commence par l'ancienne version, puis reçoit la correction du bruit. Le convertisseur B se branche sur le premier commit, donc sans changer un son, puis avance dans une autre tâche. Le convertisseur A se branche sur le second.
+Le projet partagé commence par l'ancienne version, puis reçoit la correction du bruit. Le convertisseur B se branche sur le premier commit, donc sans changer un son, puis avance dans une autre tâche. Le convertisseur A se branche sur le second.
 
 Sans cela, le contrôle du convertisseur B mélangerait le déplacement et la correction du bruit.
 
@@ -78,7 +78,7 @@ Vérifié dans le code : rien ne vient d'un jeu commercial ni d'un BIOS.
 | Règles d'enveloppe et de bruit | Écrites d'après psx-spx et vérifiées avec les captures publiques de `nugget` (MIT), qui ne sont pas copiées |
 | Sons des tests | Blocs fabriqués par les tests |
 
-Le `README.md` du nouveau dépôt reprend ce tableau et la section « Accuracy » de `docs/engine/psx-spu.md`. La table gaussienne lue par un convertisseur reste chez lui : elle n'entre jamais dans `PsxSpuCore`.
+Le `README.md` du nouveau projet reprend ce tableau et la section « Accuracy » de `docs/engine/psx-spu.md`. La table gaussienne lue par un convertisseur reste chez lui : elle n'entre jamais dans `PsxSpuCore`.
 
 ### D7. Retrait du moteur en deux commits
 

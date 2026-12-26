@@ -6,8 +6,8 @@ Le moteur contient une puce sonore de PlayStation simulée. Aucun jeu ne s'en se
 
 ## What Changes
 
-- Un petit dépôt partagé, `PsxSpuCore`, reçoit le calcul de la puce et ses tests.
-- Les deux convertisseurs qui s'en servent passent sur ce dépôt, avec des WAV identiques octet pour octet.
+- Un projet partagé, `PsxSpuCore`, dans le dépôt `PsxSdkMonogame`, reçoit le calcul de la puce et ses tests.
+- Les deux convertisseurs qui s'en servent passent sur ce projet, avec des WAV identiques octet pour octet.
 - **BREAKING** : le moteur perd ensuite la puce, sans version `[Obsolete]` : le dossier `CasaEngine/Framework/Audio/Psx/`, `AudioService.TryCreatePsxSpu`, `IAudioBusBackend.TrySetPsxSpuBus`, `IPsxSpuHost` et les commandes de la puce dans le mixeur.
 - La démo audio perd son essai de la puce, et le panneau Audio de l'éditeur sa ligne « SPU ».
 - Règle pour les portages : musiques avec leur réverbération gravée ; bruitages secs, avec la réverbération du moteur seulement là où le jeu d'origine en avait.
