@@ -1,4 +1,5 @@
 using CasaEngine.Framework.Audio;
+using CasaEngine.Framework.Audio.Decoding;
 using CasaEngine.Framework.Audio.Mixing;
 using Xunit;
 
@@ -36,23 +37,139 @@ public class MusicPlayerTests
         };
     }
 
-    [Fact]
-    public void Play_RefusesAnOggStreamWithoutCreatingAVoice()
+    private const string LoopOgg = "sweep-noise-stereo-44100-q10.ogg";
+
+    private static SoundAsset CreateOggAsset(FakeAudioClipProvider provider, string fileName = LoopOgg, bool isLooped = true)
     {
-        var service = CreateService(out var backend, out var provider);
-        var asset = new SoundAsset
+        return new SoundAsset
         {
             Name = "ogg-theme",
-            AudioFileAssetId = provider.RegisterStream(AudioFixtures.ReadBytes(AudioFixtures.MonoOgg44100)),
+            AudioFileAssetId = provider.RegisterStream(AudioFixtures.ReadBytes(fileName)),
             BusName = AudioBusNames.Music,
             IsStreaming = true,
+            IsLooped = isLooped,
+        };
+    }
+
+    [Fact]
+    public void Play_StreamsAnOggFileWithItsFormat()
+    {
+        var service = CreateService(out var backend, out var provider);
+
+        var track = service.Music.Play(CreateOggAsset(provider, AudioFixtures.MonoOgg22050));
+
+        Assert.True(track.IsValid);
+        Assert.Equal(1, backend.StreamingVoiceCount);
+        var voice = new AudioVoiceHandle(0, 0);
+        Assert.Equal(22050, backend.GetSampleRate(voice));
+        Assert.Equal(1, backend.GetChannelCount(voice));
+    }
+
+    [Fact]
+    public void ALoopingOgg_PlaysTheDecodedFileOverSeveralTurns_FromItsLoopStart()
+    {
+        const int loopStartFrame = 100_000;
+        var decoded = OggDecoder.Decode(AudioFixtures.ReadBytes(LoopOgg), LoopOgg);
+        var service = CreateService(out var backend, out var provider);
+        backend.RecordSubmittedBuffers = true;
+        var asset = CreateOggAsset(provider);
+        asset.LoopStartSample = loopStartFrame;
+
+        service.Music.Play(asset);
+        var voice = new AudioVoiceHandle(0, 0);
+        var turnBytes = decoded.Samples.Length * sizeof(short);
+        for (var i = 0; i < 2000 && backend.GetSubmittedBytes(voice) < 4L * turnBytes; i++)
+        {
+            backend.ConsumeBuffers(voice, 4);
+            service.Update(0.016f);
+        }
+
+        var submitted = backend.GetSubmittedBuffers(voice).SelectMany(buffer => buffer).ToArray();
+        Assert.True(submitted.Length >= 4 * turnBytes);
+
+        var sample = 0;
+        for (var i = 0; i + 1 < submitted.Length; i += 2)
+        {
+            var actual = (short)(submitted[i] | (submitted[i + 1] << 8));
+            // One step of tolerance: the two decoders do not round the last bit alike.
+            Assert.True(Math.Abs(actual - decoded.Samples[sample]) <= 1, $"byte {i}: {actual} for {decoded.Samples[sample]}");
+            if (++sample == decoded.Samples.Length)
+            {
+                sample = loopStartFrame * 2;
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Crossfade_GoesFromAWavToAnOggAndBack(bool wavFirst)
+    {
+        var service = CreateService(out _, out var provider);
+        var wav = CreateStreamingAsset(provider, "wav", isLooped: true);
+        var ogg = CreateOggAsset(provider);
+        var first = service.Music.Play(wavFirst ? wav : ogg);
+
+        var second = service.Music.Crossfade(first, wavFirst ? ogg : wav, 1f);
+
+        Assert.True(second.IsValid);
+        service.Update(0.5f);
+        Assert.Equal(2, service.Music.ActiveTrackCount);
+        service.Update(0.5f);
+        Assert.False(service.Music.IsAlive(first));
+        Assert.True(service.Music.IsPlaying(second));
+    }
+
+    [Fact]
+    public void AnOggTrack_PausesTellsItsPositionAndClosesItsFileWhenStopped()
+    {
+        var backend = new FakeAudioBackend();
+        var provider = new TrackedStreamProvider(AudioFixtures.ReadBytes(LoopOgg));
+        var service = new AudioService(backend) { ClipProvider = provider };
+        var asset = new SoundAsset
+        {
+            Name = "ogg-theme", AudioFileAssetId = Guid.NewGuid(), BusName = AudioBusNames.Music, IsStreaming = true, IsLooped = true,
         };
 
         var track = service.Music.Play(asset);
+        service.Music.Pause(track);
+        Assert.False(service.Music.IsPlaying(track));
+        service.Music.Resume(track);
+        Assert.True(service.Music.IsPlaying(track));
 
-        Assert.False(track.IsValid);
-        Assert.Equal(0, service.Music.ActiveTrackCount);
+        // Twenty-four 16 KB buffers were queued at 176 400 bytes per second.
+        Assert.Equal(24 * 16384 / 176400d, service.Music.GetPosition(track).TotalSeconds, 2);
+        Assert.True(provider.Stream.CanRead);
+
+        service.Music.Stop(track);
+
+        Assert.False(service.Music.IsAlive(track));
+        Assert.False(provider.Stream.CanRead);
+    }
+
+    [Fact]
+    public void ADamagedOggThatCannotBeOpened_IsRefusedInsteadOfThrowing()
+    {
+        var service = CreateService(out var backend, out var provider);
+        var bytes = new byte[2048];
+        "OggS"u8.CopyTo(bytes);
+        var asset = new SoundAsset { Name = "fake", IsStreaming = true, AudioFileAssetId = provider.RegisterStream(bytes) };
+
+        Assert.False(service.Music.Play(asset).IsValid);
         Assert.Equal(0, backend.StreamingVoiceCount);
+    }
+
+    private sealed class TrackedStreamProvider : IAudioClipProvider
+    {
+        private readonly byte[] _content;
+
+        public TrackedStreamProvider(byte[] content) => _content = content;
+
+        public MemoryStream Stream { get; private set; }
+
+        public IAudioClip GetClip(Guid audioFileAssetId) => null;
+
+        public Stream OpenStream(Guid audioFileAssetId) => Stream = new MemoryStream(_content, writable: false);
     }
 
     [Fact]

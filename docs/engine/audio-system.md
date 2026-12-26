@@ -3,7 +3,7 @@
 > **Status:** Partial
 > **Verified against:** `4696b8f74`; link to the sounds per surface of animation events against `05448a848`
 > **Verification:** code, build, tests, demo, manual check missing
-> **Summary:** The engine audio runtime: sound assets, voices, streamed music, mixing buses with effects, spatial sound, the software mixer backend and the audio demo. What is not built (Ogg streaming, persisted player volumes, a PSX sequencer) is in the design notes.
+> **Summary:** The engine audio runtime: sound assets, voices, streamed music, mixing buses with effects, spatial sound, the software mixer backend and the audio demo. What is not built (persisted player volumes, a PSX sequencer) is in the design notes.
 > **Code:** `CasaEngine/Framework/Audio/` (`AudioService`, `SoundAsset`, `MusicPlayer`, `SoftwareAudioBackend`, `AudioMixer`), `AudioSystemComponent`, `SoundEmitterComponent`, `AudioListenerComponent`
 
 Short sounds, streamed music and mixing buses. The architecture decisions are fixed in
@@ -13,7 +13,7 @@ Bus graph, effects, sends, ducking, fades and snapshots of the software backend:
 Random variations and voice priorities: §3 and §4 ([ADR-0063](../decisions/0063-sound-variations-and-voice-priorities.md)).
 Listener, 2D and 3D sounds, Doppler and game parameters: §5 quater ([ADR-0064](../decisions/0064-listener-spatial-audio-doppler-and-game-parameters.md)).
 Project mixer asset `.audioMixer`: §2 ter ([ADR-0067](../decisions/0067-a-project-mixer-asset-applied-to-the-live-mixer.md)); editor mixing panel: [audio-mixer-panel.md](../editor/audio-mixer-panel.md).
-What is not built (Ogg streaming, persistence of the player's volumes, PSX sequencer): [audio-system-design-notes.md](audio-system-design-notes.md).
+What is not built (persistence of the player's volumes, PSX sequencer): [audio-system-design-notes.md](audio-system-design-notes.md).
 Entry point of the audio documentation, for people who make a game: [audio.md](audio.md); how it is built: [../architecture/audio.md](../architecture/audio.md).
 
 ---
@@ -464,6 +464,32 @@ the seam. The loop point is checked once in `Play`: at the end of the data or be
 warning (subject to the single delay of the player) and the loop returns to 0. A track is
 dropped only once its buffer queue is empty, never on a passing starvation.
 
+**Streamed Ogg (ADR-0547).** A streamed file is a 16-bit PCM WAV or an Ogg Vorbis file, told apart by its content, not
+by its extension. Both play through the same code: loop, loop start, fades, crossfade, pause and position behave alike.
+The stream the clip provider gives must be seekable. The samples are decoded on the streaming thread; `Play` opens the file
+and decodes the first queue on the calling thread.
+
+Cost of `Play` for an Ogg file of quality 10, measured in Release on one Windows machine with the demo music (22 050 Hz and
+resampled to 44 100 Hz): 2.4 to 2.8 ms once the code is warm, but about 40 ms for the first Ogg `Play` of a process and about
+10 ms for the next few dozen, the time the .NET runtime takes to compile the decoder. A WAV takes 2 ms on its first call.
+A damaged Ogg file plays up to the damaged passage and logs one warning; a truncated one only looks shorter.
+
+### Encoding music as Ogg (for converter authors)
+
+The engine has no encoder: the converter of a game writes the `.ogg` and its `.sound`.
+
+- **File**: Ogg Vorbis, one stream, mono or stereo. Keep the sample rate of the WAV; from 8 000 to 48 000 Hz it works with
+  both backends.
+- **Length**: exactly the same number of frames as the WAV, or the loop lands beside its point.
+- **`.sound`**: `is_streaming: true`, and `loop_start_sample` in frames, the same as for the WAV.
+- **Quality**: 10, the highest.
+- **Command**: `ffmpeg -i music.wav -map_metadata -1 -c:a libvorbis -q:a 10 music.ogg`
+- **Check**: decode with `ffmpeg -i music.ogg -c:a pcm_s16le check.wav`, compare the number of frames with the WAV, then
+  listen to the loop.
+
+Use ffmpeg with `libvorbis`: the C# encoder tried (OggVorbisEncoder 1.2.2) shifts the sound by 512 or 1 024 frames and
+degrades it from quality 8 up.
+
 **Queue depth (ADR-0073).** `MusicPlayer.DefaultQueuedBufferTarget` is 24 buffers of 16 KiB, about
 2.2 s of lead at 44.1 kHz stereo 16-bit (about 4.5 s at 22.05 kHz). At a loop seam, the short buffer reduces
 this margin. Cost per track played: 384 KiB of queue, a 768 KiB ring on the worker side and a synchronous
@@ -781,10 +807,8 @@ Defects found by [the review](../audits/retrodoc-review-audio.md) that touch the
 - **No MP3, FLAC or Opus.** These would be new dependencies (open question O13 of the
   plan). `.mp3` is not advertised as playable in the Content Browser. Convert to `.wav` or
   `.ogg`.
-- **Streaming: 16-bit PCM WAV only.** This is the format of the contract
-  `IAudioBackend.SubmitBuffer`. An **Ogg** track marked streaming is refused with a clear
-  message: NVorbis allocates for each decoded packet, which the engine rules forbid for
-  streaming (open question O11). An `.ogg` therefore plays as a resident clip (`is_streaming` false).
+- **Streaming: 16-bit PCM WAV or Ogg Vorbis.** 16-bit PCM is the format of the contract `IAudioBackend.SubmitBuffer`; the
+  Ogg reader converts to it (§5). No other format is streamed.
 - **Resident clips**: 8/16/24/32-bit integer PCM WAV, 32-bit float (`WAVE_FORMAT_EXTENSIBLE`
   included), Microsoft ADPCM (tag 2) and IMA/DVI (tag 0x11), Ogg Vorbis; mono or stereo.
   ADPCM in `WAVE_FORMAT_EXTENSIBLE` and the other tags (MP3 in a WAV, a-law…) are
@@ -819,7 +843,7 @@ Defects found by [the review](../audits/retrodoc-review-audio.md) that touch the
 - **Mixer asset** (§2 ter): a bus cannot be removed, renamed or re-parented live;
   after a project change in the editor, the buses of the previous project stay alive (put back to
   their original volume, without effect or send) until restart. The mutes are not in the
-  asset. Drawing a big Ogg decodes the whole file (like playing it, an Ogg being resident).
+  asset. Drawing a big Ogg decodes the whole file, even when its sound is streamed.
 - **Software backend latency** (ADR-0133): in callback mode, the device buffer that
   Windows grants, plus the wait for the next OpenAL Soft call (about 10 ms). The latency of
   Windows and of the hardware after OpenAL Soft is not measured. At the end of a
@@ -870,7 +894,7 @@ Defects found by [the review](../audits/retrodoc-review-audio.md) that touch the
 
 ## 10. Planned evolutions
 
-The evolutions that are not built (Ogg streaming, persistence of the player's volumes, SEQ/VAB sequencer and XA of the
+The evolutions that are not built (persistence of the player's volumes, SEQ/VAB sequencer and XA of the
 PSX module) are in [audio-system-design-notes.md](audio-system-design-notes.md).
 
 ---

@@ -17,6 +17,14 @@ internal interface IMusicStreamReader : IDisposable
     long Position { get; }
 
     /// <summary>
+    /// Does the work that would cost too much when the file is opened on the game thread. The streaming worker calls it
+    /// once, on its own thread, before it reads further. Nothing to do by default.
+    /// </summary>
+    void Prepare()
+    {
+    }
+
+    /// <summary>
     /// Fills <paramref name="buffer"/> with at most <paramref name="count"/> bytes of 16 bit PCM, in whole sample frames.
     /// Returns 0 at the end of the audio.
     /// </summary>

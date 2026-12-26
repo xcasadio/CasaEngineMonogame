@@ -72,6 +72,23 @@ public class OggStreamReaderTests
     }
 
     [Fact]
+    public void Prepare_BetweenTwoReads_DoesNotMoveTheReader()
+    {
+        using var reference = Open(LongStereo22050);
+        using var reader = Open(LongStereo22050);
+        var expected = new byte[32768];
+        var actual = new byte[32768];
+        reference.Read(expected, 0, expected.Length);
+        reference.Read(expected, 0, expected.Length);
+
+        reader.Read(actual, 0, actual.Length);
+        reader.Prepare();
+        reader.Read(actual, 0, actual.Length);
+
+        Assert.Equal(expected, actual);
+    }
+
+    [Fact]
     public void ReadAndSeek_AllocateNothingOnceWarmedUp()
     {
         using var reader = Open(LongStereo22050);
@@ -81,6 +98,7 @@ public class OggStreamReaderTests
             reader.Read(block, 0, block.Length);
         }
 
+        reader.Prepare();
         reader.SeekToSample(reader.SampleFrameCount / 2);
         reader.Read(block, 0, block.Length);
         reader.SeekToSample(0);
@@ -143,7 +161,7 @@ public class OggStreamReaderTests
         using var reader = new OggStreamReader(new MemoryStream(bytes), "damaged-music");
 
         var audio = ReadToEnd(reader);
-        reader.SeekToSample(reader.SampleFrameCount - 2);
+        reader.SeekToSample(audio.Length / (reader.ChannelCount * sizeof(short)) - 2);
         var block = new byte[1024];
         reader.Read(block, 0, block.Length);
         reader.SeekToSample(0);

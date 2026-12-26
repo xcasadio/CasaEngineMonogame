@@ -157,6 +157,7 @@ internal sealed class StreamingWorker : IDisposable
         internal int State;
 
         private IMusicStreamReader _reader;
+        private bool _isPrepared;
         private bool _isLooped;
         private long _loopStartSample;
         private string _name;
@@ -207,6 +208,7 @@ internal sealed class StreamingWorker : IDisposable
         {
             // Every field is written before State goes Active: the worker reads State first, then the rest.
             _reader = reader;
+            _isPrepared = false;
             _isLooped = isLooped;
             _loopStartSample = loopStartSample;
             _name = name;
@@ -249,6 +251,13 @@ internal sealed class StreamingWorker : IDisposable
 
             try
             {
+                if (!_isPrepared)
+                {
+                    _isPrepared = true;
+                    _reader.Prepare();
+                    didWork = true;
+                }
+
                 while (Volatile.Read(ref _writeCount) - Volatile.Read(ref _readCount) < _slotCount
                        && Volatile.Read(ref State) == ActiveState)
                 {

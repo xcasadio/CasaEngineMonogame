@@ -13,9 +13,10 @@ namespace CasaEngine.Framework.Audio.Streaming;
 /// Uses VorbisPizza, which allocates nothing once it is warmed up and seeks to the exact sample (ADR-0547).
 /// <c>OggDecoder</c> stays on NVorbis for the sounds loaded at once. Managed code only: it reads the stream it
 /// is given and opens no file. The samples are converted exactly like <c>OggDecoder</c> converts them.
-/// The decoder says nothing of a damaged passage, and may take it for the end of the file: the reader compares
-/// with the frame count of the last page of the file, and with what it gets, and warns once when frames are
-/// missing. A truncated file only looks shorter.
+/// The frame count is the one of the last page of the file, read by the reader itself: asking the decoder for it
+/// makes it walk every page, several milliseconds on the game thread. The decoder says nothing of a damaged
+/// passage, and may take it for the end of the file: the reader warns once when it gets fewer frames than
+/// announced. A truncated file only looks shorter.
 /// </remarks>
 internal sealed class OggStreamReader : IMusicStreamReader
 {
@@ -49,17 +50,14 @@ internal sealed class OggStreamReader : IMusicStreamReader
             throw new NotSupportedException("The Ogg stream must be seekable, looping needs to go back.");
         }
 
-        long announcedFrameCount;
-
         try
         {
-            announcedFrameCount = ReadLastPageFrameCount(stream);
+            SampleFrameCount = ReadLastPageFrameCount(stream);
             _decoder = new VorbisReader(stream, true);
             _decoder.Initialize();
             _decoder.ClipSamples = true;
             SampleRate = _decoder.SampleRate;
             ChannelCount = _decoder.Channels;
-            SampleFrameCount = _decoder.TotalSamples;
         }
         catch (Exception exception)
         {
@@ -75,11 +73,6 @@ internal sealed class OggStreamReader : IMusicStreamReader
         {
             throw new InvalidDataException($"Invalid Ogg Vorbis file: sample rate {SampleRate}, {SampleFrameCount} frames.");
         }
-
-        if (SampleFrameCount < announcedFrameCount)
-        {
-            WarnMissingFrames(SampleFrameCount, announcedFrameCount);
-        }
     }
 
     public int SampleRate { get; }
@@ -89,6 +82,16 @@ internal sealed class OggStreamReader : IMusicStreamReader
     public long SampleFrameCount { get; }
 
     public long Position => _frame * ChannelCount * sizeof(short);
+
+    /// <summary>
+    /// Makes the decoder walk the pages of the whole file, so that it builds its page index now rather than bit by bit,
+    /// allocating, while the music plays.
+    /// </summary>
+    public void Prepare()
+    {
+        ObjectDisposedException.ThrowIf(_isDisposed, this);
+        _ = _decoder.TotalSamples;
+    }
 
     public int Read(byte[] buffer, int offset, int count)
     {
@@ -127,9 +130,11 @@ internal sealed class OggStreamReader : IMusicStreamReader
             _frame += frames;
         }
 
-        if (readFrames < wantedFrames)
+        if (readFrames < wantedFrames && !_hasWarnedMissingFrames)
         {
-            WarnMissingFrames(_frame, SampleFrameCount);
+            _hasWarnedMissingFrames = true;
+            Logs.WriteWarning(
+                $"Audio: the Ogg file of music '{_name}' gives {_frame} of the {SampleFrameCount} frames it announces; it may be damaged.");
         }
 
         return readFrames * blockAlign;
@@ -165,18 +170,6 @@ internal sealed class OggStreamReader : IMusicStreamReader
         _isDisposed = true;
         _decoder.Dispose();
         _stream.Dispose();
-    }
-
-    private void WarnMissingFrames(long available, long announced)
-    {
-        if (_hasWarnedMissingFrames)
-        {
-            return;
-        }
-
-        _hasWarnedMissingFrames = true;
-        Logs.WriteWarning(
-            $"Audio: the Ogg file of music '{_name}' gives {available} of the {announced} frames it announces; it may be damaged.");
     }
 
     /// <summary>

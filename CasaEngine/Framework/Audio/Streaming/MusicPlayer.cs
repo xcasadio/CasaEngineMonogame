@@ -541,16 +541,8 @@ public sealed class MusicPlayer : IDisposable
 
         try
         {
-            if (StartsWithOggMagic(stream))
-            {
-                stream.Dispose();
-                _log.WriteError(
-                    $"Audio: music '{asset.Name}' is an Ogg file and Ogg streaming is not supported yet (open question O11). "
-                    + "Do not mark this sound as streaming: it will be loaded fully instead.");
-                return null;
-            }
-
-            return new WavStreamReader(stream);
+            // The content decides, not the extension.
+            return StartsWithOggMagic(stream) ? new OggStreamReader(stream, asset.Name) : new WavStreamReader(stream);
         }
         catch (Exception exception)
         {
