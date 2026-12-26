@@ -482,7 +482,12 @@ demo music (22 050 Hz and resampled to 44 100 Hz), through the test backend:
 | without the warm-up | about 40 ms | about 10 ms |
 | after the warm-up | 6.0 to 8.8 ms (16 runs, 2 above 8 ms) | 2.6 to 3.8 ms |
 
-A WAV takes 2 ms on its first call. A damaged Ogg file plays up to the damaged passage and logs one warning; a truncated one only looks shorter.
+A WAV takes 2 ms on its first call.
+
+**Damaged files.** A damaged Ogg file plays up to the damaged passage and logs one warning: the decoder takes the passage
+for the end of the file. A music that does not loop stops there; a looped one goes back to its loop start, or to the start
+of the file when the loop start is past the damage. A truncated file only looks shorter and logs nothing. A file with no
+readable sound before the damage does not play.
 
 ### Encoding music as Ogg (for converter authors)
 

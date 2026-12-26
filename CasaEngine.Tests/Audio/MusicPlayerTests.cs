@@ -103,6 +103,88 @@ public class MusicPlayerTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ADamagedLoopingOgg_WithALoopStartPastTheDamage_PlaysOnWithoutThrowing(bool useWorker)
+    {
+        var bytes = AudioFixtures.ReadBytes(LoopOgg);
+        Array.Clear(bytes, 120_000, 100);
+        var backend = new FakeAudioBackend();
+        var provider = new FakeAudioClipProvider();
+        var service = new AudioService(backend) { ClipProvider = provider };
+        var player = new MusicPlayer(service, useWorker);
+        var voice = new AudioVoiceHandle(0, 0);
+
+        try
+        {
+            var track = player.Play(new SoundAsset
+            {
+                Name = "damaged-theme",
+                AudioFileAssetId = provider.RegisterStream(bytes),
+                BusName = AudioBusNames.Music,
+                IsStreaming = true,
+                IsLooped = true,
+                LoopStartSample = 200_000,
+            });
+
+            Assert.True(SpinWait.SpinUntil(
+                () =>
+                {
+                    backend.ConsumeBuffers(voice, 4);
+                    player.Update(0.016f);
+                    return backend.GetSubmittedBytes(voice) > 4_000_000;
+                },
+                TimeSpan.FromSeconds(10)), $"submitted {backend.GetSubmittedBytes(voice)} alive {player.IsAlive(track)}");
+            Assert.True(player.IsAlive(track), "dead");
+        }
+        finally
+        {
+            player.Dispose();
+        }
+    }
+
+    [Fact]
+    public void ALoopingOggReadOnTheStreamingThread_PlaysTheDecodedFileOverItsTurns()
+    {
+        var decoded = OggDecoder.Decode(AudioFixtures.ReadBytes(LoopOgg), LoopOgg);
+        var backend = new FakeAudioBackend { RecordSubmittedBuffers = true };
+        var provider = new FakeAudioClipProvider();
+        var service = new AudioService(backend) { ClipProvider = provider };
+        var player = new MusicPlayer(service, useWorker: true);
+        var voice = new AudioVoiceHandle(0, 0);
+
+        try
+        {
+            player.Play(CreateOggAsset(provider));
+            Assert.True(SpinWait.SpinUntil(
+                () =>
+                {
+                    backend.ConsumeBuffers(voice, 4);
+                    player.Update(0.016f);
+                    return backend.GetSubmittedBytes(voice) > 3L * decoded.Samples.Length * sizeof(short);
+                },
+                TimeSpan.FromSeconds(10)));
+
+            var submitted = backend.GetSubmittedBuffers(voice).SelectMany(buffer => buffer).ToArray();
+            var wrong = 0;
+            for (var i = 0; i + 1 < submitted.Length; i += 2)
+            {
+                var actual = (short)(submitted[i] | (submitted[i + 1] << 8));
+                if (Math.Abs(actual - decoded.Samples[i / 2 % decoded.Samples.Length]) > 1)
+                {
+                    wrong++;
+                }
+            }
+
+            Assert.Equal(0, wrong);
+        }
+        finally
+        {
+            player.Dispose();
+        }
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void Crossfade_GoesFromAWavToAnOggAndBack(bool wavFirst)

@@ -79,7 +79,7 @@ Toutes les musiques partagent le même fil : un fichier bloqué peut retarder le
 
 - Fichier absent, illisible, ou avec plus de deux canaux : une erreur, et la musique ne démarre pas.
 - Erreur pendant la lecture : une erreur, et la musique s'arrête, comme pour un WAV.
-- Fichier abîmé au milieu : VorbisPizza saute le passage sans rien dire. Le lecteur compare donc les trames lues avec le nombre annoncé, et avertit une fois si elles manquent.
+- Fichier abîmé au milieu : VorbisPizza prend le passage pour la fin du fichier, sans rien dire. Le lecteur compare donc les trames lues avec le nombre annoncé, qu'il lit sur la dernière page entière, et avertit une fois si elles manquent. Sans boucle, la musique s'arrête là ; en boucle, elle revient au point de boucle, ou au début si ce point est après le passage.
 - Fichier coupé : il paraît seulement plus court. Le moteur ne peut pas toujours le voir ; le convertisseur vérifie le nombre de trames (D8).
 
 ### D6. Format : une seule clé ajoutée (reporté avec le groupe 2)

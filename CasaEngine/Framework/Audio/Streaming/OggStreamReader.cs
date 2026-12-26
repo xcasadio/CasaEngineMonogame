@@ -16,7 +16,8 @@ namespace CasaEngine.Framework.Audio.Streaming;
 /// The frame count is the one of the last page of the file, read by the reader itself: asking the decoder for it
 /// makes it walk every page, several milliseconds on the game thread. The decoder says nothing of a damaged
 /// passage, and may take it for the end of the file: the reader warns once when it gets fewer frames than
-/// announced. A truncated file only looks shorter.
+/// announced, and from then on treats a seek past what it could read as a seek to the start. A truncated file only looks
+/// shorter.
 /// </remarks>
 internal sealed class OggStreamReader : IMusicStreamReader
 {
@@ -32,6 +33,9 @@ internal sealed class OggStreamReader : IMusicStreamReader
     private readonly float[] _samples = new float[DecodeBufferLength];
 
     private long _frame;
+
+    // The frames the decoder can give: the announced count until a read comes short.
+    private long _readableFrameCount;
     private bool _hasWarnedMissingFrames;
     private bool _isDisposed;
 
@@ -73,6 +77,8 @@ internal sealed class OggStreamReader : IMusicStreamReader
         {
             throw new InvalidDataException($"Invalid Ogg Vorbis file: sample rate {SampleRate}, {SampleFrameCount} frames.");
         }
+
+        _readableFrameCount = SampleFrameCount;
     }
 
     public int SampleRate { get; }
@@ -104,7 +110,7 @@ internal sealed class OggStreamReader : IMusicStreamReader
         }
 
         var blockAlign = ChannelCount * sizeof(short);
-        var wantedFrames = (int)Math.Min(count / blockAlign, SampleFrameCount - _frame);
+        var wantedFrames = (int)Math.Max(0, Math.Min(count / blockAlign, _readableFrameCount - _frame));
         var written = offset;
         var readFrames = 0;
 
@@ -130,6 +136,11 @@ internal sealed class OggStreamReader : IMusicStreamReader
             _frame += frames;
         }
 
+        if (readFrames < wantedFrames)
+        {
+            _readableFrameCount = _frame;
+        }
+
         if (readFrames < wantedFrames && !_hasWarnedMissingFrames)
         {
             _hasWarnedMissingFrames = true;
@@ -147,6 +158,19 @@ internal sealed class OggStreamReader : IMusicStreamReader
         if (frame < 0 || frame >= SampleFrameCount)
         {
             throw new ArgumentOutOfRangeException(nameof(frame), frame, "The frame is outside the audio data.");
+        }
+
+        // Past what a damaged file gives, the decoder throws or never returns: go back to the start instead.
+        if (frame >= _readableFrameCount)
+        {
+            frame = 0;
+        }
+
+        // Nothing at all can be read: the next read says so, and the track ends.
+        if (_readableFrameCount == 0)
+        {
+            _frame = 0;
+            return;
         }
 
         // VorbisPizza 1.4.2 never returns from a read that follows a seek into the last frames of a file it has already
@@ -173,6 +197,27 @@ internal sealed class OggStreamReader : IMusicStreamReader
     }
 
     /// <summary>
+    /// False for a page cut by the end of the file, which the decoder drops: a truncated file announces what its last
+    /// whole page does.
+    /// </summary>
+    private static bool IsWholePage(ReadOnlySpan<byte> page)
+    {
+        var segmentCount = page[PageHeaderLength - 1];
+        var length = PageHeaderLength + segmentCount;
+        if (length > page.Length)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < segmentCount; i++)
+        {
+            length += page[PageHeaderLength + i];
+        }
+
+        return length <= page.Length;
+    }
+
+    /// <summary>
     /// The granule position of the last page of the stream, which for Vorbis is the frame count of the file; 0 when
     /// no page is found near the end. Leaves the stream at its start.
     /// </summary>
@@ -186,7 +231,7 @@ internal sealed class OggStreamReader : IMusicStreamReader
         for (var i = tail.Length - PageHeaderLength; i >= 0; i--)
         {
             // Capture pattern, then stream structure version 0.
-            if (tail.AsSpan(i, 4).SequenceEqual("OggS"u8) && tail[i + 4] == 0)
+            if (tail.AsSpan(i, 4).SequenceEqual("OggS"u8) && tail[i + 4] == 0 && IsWholePage(tail.AsSpan(i)))
             {
                 var granule = BitConverter.ToInt64(tail, i + 6);
                 if (granule > 0)

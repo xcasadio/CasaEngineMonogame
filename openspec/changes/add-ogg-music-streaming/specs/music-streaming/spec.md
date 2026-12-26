@@ -91,7 +91,7 @@ Un fichier impossible à lire SHALL donner une seule erreur qui nomme le son, et
 #### Scenario: Passage abîmé
 
 - **WHEN** des trames manquent par rapport au nombre annoncé par le fichier
-- **THEN** la musique continue avec ce qui est lisible et un avertissement est écrit une fois
+- **THEN** le passage abîmé est pris pour la fin du fichier : une musique sans boucle s'arrête là, une musique en boucle revient à son point de boucle, ou au début si ce point est après le passage, et un avertissement est écrit une fois
 
 ### Requirement: Longs Ogg dans l'éditeur
 

@@ -457,25 +457,30 @@ public sealed class MusicPlayer : IDisposable
              submitted < _queuedBufferTarget && !track.IsFinishing && _service.GetPendingBufferCount(track.Voice) < _queuedBufferTarget;
              submitted++)
         {
-            var read = track.Reader.Read(_scratchBuffer, 0, _scratchBuffer.Length);
+            int read;
+            try
+            {
+                read = track.Reader.Read(_scratchBuffer, 0, _scratchBuffer.Length);
+
+                if (read == 0 && track.IsLooped)
+                {
+                    // Loop: go back to the loop start and keep feeding, without submitting a partial buffer first.
+                    track.Reader.SeekToSample(track.LoopStartSample);
+                    read = track.Reader.Read(_scratchBuffer, 0, _scratchBuffer.Length);
+                }
+            }
+            catch (Exception exception)
+            {
+                // As on the streaming thread: a bad file stops its music, never the game.
+                Logs.WriteError($"Audio: reading the streamed music '{track.Name}' failed, the track is stopped. {exception.GetType().Name}: {exception.Message}");
+                track.IsFinishing = true;
+                return;
+            }
 
             if (read == 0)
             {
-                if (!track.IsLooped)
-                {
-                    track.IsFinishing = true;
-                    return;
-                }
-
-                // Loop: go back to the loop start and keep feeding, without submitting a partial buffer first.
-                track.Reader.SeekToSample(track.LoopStartSample);
-                read = track.Reader.Read(_scratchBuffer, 0, _scratchBuffer.Length);
-
-                if (read == 0)
-                {
-                    track.IsFinishing = true;
-                    return;
-                }
+                track.IsFinishing = true;
+                return;
             }
 
             _service.SubmitStreamBuffer(track.Voice, _scratchBuffer, 0, read);

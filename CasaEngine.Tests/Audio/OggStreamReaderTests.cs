@@ -104,7 +104,7 @@ public class OggStreamReaderTests
         reader.SeekToSample(0);
         reader.Read(block, 0, block.Length);
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
+        var before = AllocationWindow.Start();
         for (var turn = 0; turn < 20; turn++)
         {
             reader.SeekToSample(reader.SampleFrameCount - 30000);
@@ -174,16 +174,55 @@ public class OggStreamReaderTests
     }
 
     [Fact]
-    public void Read_ATruncatedFile_EndsWithoutAnError()
+    public void Read_ATruncatedFile_AnnouncesItsLastWholePageAndWarnsNothing()
     {
         var bytes = AudioFixtures.ReadBytes(LongStereo22050);
+        var logger = new RecordingLogger();
+        Logs.AddLogger(logger);
         using var whole = new OggStreamReader(new MemoryStream(bytes), "whole");
         using var reader = new OggStreamReader(new MemoryStream(bytes[..(bytes.Length / 2)]), "truncated");
 
         var audio = ReadToEnd(reader);
 
-        Assert.True(audio.Length > 0);
-        Assert.True(audio.Length < whole.SampleFrameCount * whole.ChannelCount * sizeof(short));
+        Assert.True(reader.SampleFrameCount < whole.SampleFrameCount);
+        Assert.Equal(reader.SampleFrameCount * reader.ChannelCount * sizeof(short), audio.Length);
+        Assert.DoesNotContain(logger.Warnings, warning => warning.Contains("truncated"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SeekToSample_PastWhatADamagedFileGives_GoesBackToTheStart(bool damageTheFirstAudioPage)
+    {
+        var bytes = AudioFixtures.ReadBytes(QualityTenStereo44100);
+        Array.Clear(bytes, damageTheFirstAudioPage ? FirstAudioPageBody(bytes) : 120_000, 100);
+        using var reader = new OggStreamReader(new MemoryStream(bytes), "damaged-loop");
+        var audio = ReadToEnd(reader);
+        var loopStart = reader.SampleFrameCount - 1000;
+        var block = new byte[16384];
+
+        for (var turn = 0; turn < 3; turn++)
+        {
+            reader.SeekToSample(loopStart);
+            var read = reader.Read(block, 0, block.Length);
+
+            Assert.Equal(audio.Length == 0, read == 0);
+            Assert.True(damageTheFirstAudioPage || audio.Length > 0);
+            ReadToEnd(reader);
+        }
+    }
+
+    private static int FirstAudioPageBody(byte[] bytes)
+    {
+        for (var i = 0; i + 27 < bytes.Length; i++)
+        {
+            if (bytes.AsSpan(i, 4).SequenceEqual("OggS"u8) && BitConverter.ToInt64(bytes, i + 6) > 0)
+            {
+                return i + 27 + bytes[i + 26];
+            }
+        }
+
+        throw new InvalidOperationException("No audio page.");
     }
 
     [Fact]

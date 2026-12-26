@@ -25,6 +25,8 @@
   referenced directly at the exact version MonoGame ships (central package management), into a `PcmAudioClip`.
   Float samples go through the same conversion as WAV float (`PcmConversion`). A streamed Ogg track is refused by
   `MusicPlayer` with a clear message, because streaming decode would allocate on every packet (open question O11).
+  Since [ADR-0547](0547-streamed-ogg-music-is-decoded-by-vorbispizza.md) a streamed Ogg track is decoded by VorbisPizza and plays:
+  this refusal no longer applies. Resident clips are unchanged.
 - **MS ADPCM (tag 2) and IMA/DVI ADPCM (tag 0x11)** are decoded by `WavDecoder` for resident clips (P16), mono and
   stereo, from the documentation cited in `AdpcmDecoder.cs`. The `fact` chunk trims the last block; a short final
   block that holds its full header is decoded. IMA uses the closed-form difference `((2·(nibble&7)+1)·step)>>3`,
@@ -36,7 +38,7 @@
 
 - Games can ship `.ogg` sound effects and short music as resident clips on both backends (the MonoGame backend
   receives the decoded `PcmAudioClip`).
-- A long Ogg music track costs its full decoded size in memory (16-bit PCM), since it cannot be streamed yet.
+- A long Ogg music track costs its full decoded size in memory (16-bit PCM), unless its sound is streamed (ADR-0547).
 - Decoders are covered by committed synthetic fixtures generated with ffmpeg (commands in
   `CasaEngine.Tests/Audio/Fixtures/README.md`); the ADPCM ones match ffmpeg's reference PCM exactly.
 - The editor's `.sound` inspector accepts `.wav` and `.ogg` files.

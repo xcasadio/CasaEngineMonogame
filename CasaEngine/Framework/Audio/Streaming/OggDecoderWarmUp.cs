@@ -24,8 +24,10 @@ internal static class OggDecoderWarmUp
     /// <summary>False when the game has no sound: no device, a test backend, or a muted project.</summary>
     public static bool IsNeeded(IAudioBackend backend, bool isMuted)
     {
-        return !isMuted && backend is SoftwareAudioBackend or MonoGameAudioBackend && backend.IsAvailable;
+        return IsNeeded(backend is SoftwareAudioBackend or MonoGameAudioBackend, backend.IsAvailable, isMuted);
     }
+
+    internal static bool IsNeeded(bool isRealBackend, bool isAvailable, bool isMuted) => isRealBackend && isAvailable && !isMuted;
 
     /// <summary>Starts the warm-up thread, once per process: null when it was already started.</summary>
     public static Thread Start()

@@ -46,7 +46,9 @@ public class OggDecoderWarmUpTests
     {
         Assert.False(OggDecoderWarmUp.IsNeeded(new FakeAudioBackend(), isMuted: false));
         Assert.False(OggDecoderWarmUp.IsNeeded(new NullAudioBackend(), isMuted: false));
-        Assert.False(OggDecoderWarmUp.IsNeeded(new FakeAudioBackend(), isMuted: true));
+        Assert.True(OggDecoderWarmUp.IsNeeded(isRealBackend: true, isAvailable: true, isMuted: false));
+        Assert.False(OggDecoderWarmUp.IsNeeded(isRealBackend: true, isAvailable: true, isMuted: true));
+        Assert.False(OggDecoderWarmUp.IsNeeded(isRealBackend: true, isAvailable: false, isMuted: false));
     }
 
     [Fact]
