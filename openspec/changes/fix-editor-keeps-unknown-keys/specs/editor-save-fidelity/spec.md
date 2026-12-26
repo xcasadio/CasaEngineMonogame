@@ -2,117 +2,76 @@
 
 ## Purpose
 
-Décrire ce qu'un enregistrement de l'éditeur garde, annonce ou refuse quand le fichier qu'il remplace contient des données que l'éditeur ne connaît pas.
+Décrire ce que l'éditeur garde de l'état d'un script de gameplay à l'enregistrement, et ce qu'il dit d'une clé qui disparaît d'un fichier.
 
 ## ADDED Requirements
 
-### Requirement: Une clé inconnue est gardée à sa place
+### Requirement: L'état qu'un script n'écrit pas est gardé
 
-L'éditeur SHALL garder, dans tout fichier d'asset, de catalogue ou de projet qu'il enregistre, chaque clé qu'il ne connaît pas, à la racine, dans un objet ou dans un élément de liste, avec sa valeur et à sa place. Le jeu MUST NOT garder ces données.
+L'éditeur SHALL garder, dans l'état enregistré d'un script de monde ou d'entité, chaque clé de l'état chargé que son `Save` n'écrit pas. La sortie de `Save` SHALL l'emporter sur l'état chargé. La copie d'une entité, la copie de jeu et le rechargement du code SHALL donner le même résultat que l'enregistrement.
 
-#### Scenario: Clé inconnue dans un composant
+#### Scenario: Script qui lit sans écrire
 
-- **WHEN** un composant d'un monde porte la clé inconnue `note` après `name`, et que l'auteur déplace l'entité puis enregistre
-- **THEN** le fichier contient la nouvelle position et la clé `note`, avec sa valeur, toujours après `name`
+- **WHEN** un script lit `speed` sans l'écrire dans `Save`, et que l'auteur enregistre puis rouvre le monde
+- **THEN** le fichier contient `speed` avec sa valeur, et le script la reçoit
 
-#### Scenario: Fichier sans donnée inconnue
+#### Scenario: Valeur écrite par le script
 
-- **WHEN** un fichier que l'éditeur a lui-même écrit est modifié puis enregistré
-- **THEN** ses octets sont ceux que l'éditeur écrivait avant ce changement
+- **WHEN** le script écrit `score` avec une valeur différente de celle du fichier
+- **THEN** le fichier contient la valeur du script
 
-#### Scenario: Valeur effacée par l'auteur
+#### Scenario: Rechargement du code
 
-- **WHEN** l'auteur remet à sa valeur par défaut une propriété que l'éditeur n'écrit pas par défaut, puis enregistre
-- **THEN** la clé disparaît du fichier
+- **WHEN** le code du jeu est rechargé pendant qu'un tel monde est ouvert
+- **THEN** le monde se rouvre et son état contient toujours `speed`
 
-### Requirement: Une valeur que le chargeur a réécrite garde son texte
+### Requirement: Le journal nomme les clés qu'un script n'écrit pas
 
-L'éditeur SHALL laisser dans le fichier une valeur connue que le chargeur a refusée ou remplacée, tant que l'auteur ne modifie pas cette valeur. Les valeurs d'un fichier d'une version plus ancienne SHALL suivre la conversion de son format.
+L'éditeur SHALL écrire un avertissement qui nomme la classe du script et la clé gardée, une seule fois par session pour une même classe et une même clé.
 
-#### Scenario: Valeur refusée et non modifiée
+#### Scenario: Deux enregistrements
 
-- **WHEN** un élément d'effet porte une valeur d'énumération inconnue, remplacée au chargement, et que l'auteur modifie une autre propriété puis enregistre
-- **THEN** la valeur d'origine est toujours dans le fichier
+- **WHEN** l'auteur enregistre deux fois un monde dont le script n'écrit pas `speed`
+- **THEN** le journal contient un seul avertissement pour cette classe et cette clé
 
-#### Scenario: Valeur refusée puis modifiée
+### Requirement: L'état appartient à la classe qui l'a enregistré
 
-- **WHEN** l'auteur choisit une autre valeur pour cette propriété puis enregistre
-- **THEN** le fichier contient la valeur choisie
+Le moteur MUST NOT donner à un script l'état enregistré par une autre classe, et l'éditeur MUST NOT écrire cet état sous le nom d'une autre classe. Une classe introuvable SHALL garder tout son état.
 
-### Requirement: Un nom retiré ne revient pas
+#### Scenario: Classe changée
 
-L'éditeur SHALL retirer du fichier une clé retirée exprès du format, ou l'ancien nom d'une clé convertie, là où ce format la lisait.
+- **WHEN** l'auteur choisit une autre classe de script pour une entité, puis enregistre
+- **THEN** le fichier ne contient plus l'état de l'ancienne classe
 
-#### Scenario: Ancien nom de la position
+#### Scenario: Changement annulé
 
-- **WHEN** un composant porte l'ancienne clé `coordinates`, et que l'auteur le déplace puis enregistre
-- **THEN** le fichier contient `local_transform` avec la nouvelle position, sans `coordinates`
+- **WHEN** l'auteur annule ce changement, puis enregistre
+- **THEN** le fichier contient l'état de la première classe
 
-### Requirement: Une donnée gardée ne change pas ce que lit le moteur
+### Requirement: Une erreur du script est un refus nommé
 
-L'éditeur SHALL relire le document avant de l'écrire quand il y a gardé une donnée, et MUST NOT écrire en silence un document que le moteur lirait autrement que ce que montre l'éditeur.
+Quand le `Save` d'un script lève une exception, l'éditeur SHALL refuser l'enregistrement avec un message qui nomme le script, rester ouvert et MUST NOT modifier le fichier.
 
-#### Scenario: Donnée gardée lue par le moteur
+#### Scenario: Script en erreur
 
-- **WHEN** une donnée gardée change ce que le chargeur relit
-- **THEN** elle est annoncée comme une perte avant l'écriture
+- **WHEN** le `Save` d'un script de monde lève une exception quelconque
+- **THEN** le message nomme le script, le fichier ne change pas et le monde reste modifié
 
-### Requirement: Les données suivent leur élément
+### Requirement: Une clé inconnue qui disparaît est nommée dans le journal
 
-L'éditeur SHALL rendre les données inconnues d'un élément de liste à ce même élément après un déplacement, une modification, une annulation ou un rétablissement. La copie d'une entité ou d'un composant SHALL porter les mêmes données que l'original. Un élément effacé SHALL emporter les siennes, et le journal SHALL les nommer.
+Quand un enregistrement d'asset, de catalogue ou de projet retire du fichier une clé dont le nom est inconnu du code du moteur et de l'éditeur, l'éditeur SHALL écrire une ligne de journal avec le fichier et la clé. Il SHALL enregistrer comme si la clé n'existait pas, sans question ni refus. Il MUST NOT signaler un défaut explicite, un ancien nom converti ni un nom retiré exprès.
 
-#### Scenario: Élément déplacé
+#### Scenario: Clé inconnue d'un effet
 
-- **WHEN** l'auteur change l'ordre des émetteurs d'un effet dont un seul porte une clé inconnue, puis enregistre
-- **THEN** la clé est dans le même émetteur, à sa nouvelle place
+- **WHEN** un effet visuel porte la clé `my_tool_note`, et que l'auteur l'enregistre
+- **THEN** le fichier est écrit sans cette clé, et le journal nomme le fichier et `my_tool_note`
 
-#### Scenario: Entité dupliquée
+#### Scenario: Défaut explicite et ancien nom
 
-- **WHEN** l'auteur duplique une entité dont un composant porte une clé inconnue, puis enregistre
-- **THEN** les deux entités portent la clé
+- **WHEN** l'enregistrement retire `is_visible: true` et convertit `coordinates`
+- **THEN** le journal ne signale aucune clé
 
-#### Scenario: Effacement annulé après un enregistrement
+#### Scenario: Ancien fichier illisible
 
-- **WHEN** l'auteur efface une entité qui porte une clé inconnue, enregistre, annule l'effacement, puis enregistre
-- **THEN** l'entité est dans le fichier avec sa clé inconnue
-
-### Requirement: Un script annonce les clés qu'il n'écrit pas
-
-L'éditeur SHALL garder les clés de l'état d'un script, ou d'un composant de jeu, que son code n'écrit pas, et SHALL les nommer dans un avertissement du journal.
-
-#### Scenario: Script qui lit une clé sans l'écrire
-
-- **WHEN** un script lit `speed` sans l'écrire, et que l'auteur enregistre le monde ouvert dans l'éditeur
-- **THEN** `speed` garde sa valeur dans le fichier et un avertissement nomme le script et la clé
-
-### Requirement: Une perte inévitable est dite avant l'écriture
-
-Quand une donnée du fichier ne peut pas être gardée, l'éditeur SHALL demander avant d'écrire, en nommant le fichier, l'élément et la clé. Sans personne devant l'écran, il SHALL refuser l'enregistrement avec une erreur et MUST NOT modifier le fichier.
-
-#### Scenario: Refus de l'auteur
-
-- **WHEN** l'auteur change le type d'un élément qui porte une clé inconnue, enregistre, et répond Non
-- **THEN** le fichier ne change pas et le document reste modifié
-
-#### Scenario: Enregistrement à distance
-
-- **WHEN** `project.save` rencontre la même perte
-- **THEN** le fichier ne change pas et la réponse est une erreur qui nomme le document
-
-### Requirement: Une action de cutscene de type inconnu reste intacte
-
-L'éditeur SHALL enregistrer une cutscene qui contient une action de type inconnu en gardant cette action telle qu'elle est dans le fichier. Il SHALL refuser de copier une telle action.
-
-#### Scenario: Autre action modifiée
-
-- **WHEN** l'auteur modifie une action connue d'une cutscene qui contient aussi une action de type inconnu, puis enregistre
-- **THEN** l'action inconnue garde toutes ses clés
-
-### Requirement: Un nouveau format ne peut pas perdre une clé sans le montrer
-
-Le dépôt SHALL porter un test qui ajoute une clé inconnue à chaque objet d'un exemple de chaque format, composant, action de cutscene et élément d'effet, et qui échoue si l'enregistrement en perd une.
-
-#### Scenario: Nouveau format sans exemple
-
-- **WHEN** un format est ajouté à la table des formats sans exemple pour le test
-- **THEN** le test échoue en nommant ce format
+- **WHEN** le fichier remplacé n'est pas un JSON lisible
+- **THEN** l'enregistrement a lieu normalement
