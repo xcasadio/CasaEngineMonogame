@@ -39,7 +39,9 @@ Branche `refactor/remove-psx-audio` depuis `main` à jour. Ne commencer qu'aprè
 
 ## 5. Essai final
 
-- [ ] ⏳ 5.1 Essai court (S, après 4.2). Lancer la démo audio : une musique en boucle, un bruitage, la réverbération, le filtre, puis quitter. Ouvrir le panneau Audio de l'éditeur : cinq lignes de texte, aucune erreur au journal. L'auteur écoute la démo deux minutes. Relecture indépendante du code et des documents. Commit : `docs(openspec): record the validation of the sound chip removal`
+- [ ] 🧪 5.1 Essai court (S, après 4.2). Lancer la démo audio : une musique en boucle, un bruitage, la réverbération, le filtre, puis quitter. Ouvrir le panneau Audio de l'éditeur : cinq lignes de texte, aucune erreur au journal. L'auteur écoute la démo deux minutes. Relecture indépendante du code et des documents. Commit : `docs(openspec): record the validation of the sound chip removal`
+  Partie faite le 2026-12-26 : l'auteur a écouté la démo (commit `b556c0d36`) et répondu « son ok » ; relecture indépendante de `2742130c9..87a2aac82` : CONFIRMED, ses six points mineurs corrigés dans `b556c0d36`. Panneau Audio : cinq lignes vues à la capture de la 4.1, l'éditeur n'a pas été relancé après la 4.2.
+  **Reste ouvert** : la suite de tests complète.
 
 ## Réponses de l'auteur (2026-12-26)
 
