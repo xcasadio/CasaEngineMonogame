@@ -129,7 +129,7 @@ public class AssetSelector : MGStackPanel
         AssetChanged?.Invoke(this, _assetId);
     }
 
-    private void OpenPickerWindow()
+    internal void OpenPickerWindow()
     {
         if (_parentWindow?.Desktop == null)
         {
@@ -140,7 +140,8 @@ public class AssetSelector : MGStackPanel
 
         int winWidth  = 420;
         int winHeight = 500;
-        var pickerWindow = EditorModalDialogHelper.CreateCenteredModalWindow(_parentWindow, winWidth, winHeight, "Select Asset");
+        var dialog = new EditorDialog(_parentWindow, winWidth, winHeight, "Select Asset");
+        var pickerWindow = dialog.Window;
 
         var content = new MGStackPanel(pickerWindow, Orientation.Vertical) { Spacing = 6, Padding = new Thickness(8) };
 
@@ -154,19 +155,11 @@ public class AssetSelector : MGStackPanel
 
         var buttonRow = new MGStackPanel(pickerWindow, Orientation.Horizontal) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
 
-        var selectButton = new MGButton(pickerWindow, _ =>
-        {
-            var selected = listBox.SelectedValue;
-            if (selected != null)
-            {
-                SelectAsset(selected);
-            }
-            pickerWindow.TryCloseWindow();
-        });
+        var selectButton = new MGButton(pickerWindow, _ => dialog.Accept());
         selectButton.SetContent(new MGTextBlock(pickerWindow, "Select"));
         selectButton.PreferredWidth = 80;
 
-        var cancelButton = new MGButton(pickerWindow, _ => pickerWindow.TryCloseWindow());
+        var cancelButton = new MGButton(pickerWindow, _ => dialog.Cancel());
         cancelButton.SetContent(new MGTextBlock(pickerWindow, "Cancel"));
         cancelButton.PreferredWidth = 80;
 
@@ -175,7 +168,16 @@ public class AssetSelector : MGStackPanel
 
         content.TryAddChild(listBox);
         content.TryAddChild(buttonRow);
-        pickerWindow.SetContent(content);
+        dialog.Open(content, listBox, () =>
+        {
+            var selected = listBox.SelectedValue;
+            if (selected != null)
+            {
+                SelectAsset(selected);
+            }
+
+            return true;
+        });
 
         // Mark currently selected item
         if (_assetId != Guid.Empty)

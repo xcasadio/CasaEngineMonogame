@@ -1577,7 +1577,7 @@ public sealed class EntityDetailsPanel
             });
     }
 
-    private void ShowAddComponentDialog()
+    internal void ShowAddComponentDialog()
     {
         if (_selectedEntity == null || _window.Desktop == null)
         {
@@ -1594,7 +1594,8 @@ public sealed class EntityDetailsPanel
 
         const int width = 360;
         const int height = 420;
-        var dialog = EditorModalDialogHelper.CreateCenteredModalWindow(_window, width, height, "Add Component");
+        var editorDialog = new EditorDialog(_window, width, height, "Add Component");
+        var dialog = editorDialog.Window;
 
         var content = new MGGrid(dialog)
         {
@@ -1626,17 +1627,17 @@ public sealed class EntityDetailsPanel
             HorizontalAlignment = HorizontalAlignment.Right,
         };
 
-        var addButton = new MGButton(dialog, _ =>
+        bool AddSelected()
         {
             var selectedName = listBox.SelectedValue;
             if (selectedName == null || !componentTypes.TryGetValue(selectedName, out var componentType))
             {
-                return;
+                return false;
             }
 
             if (Activator.CreateInstance(componentType) is not EntityComponent component)
             {
-                return;
+                return false;
             }
 
             if (_selectedEntity != null)
@@ -1645,12 +1646,14 @@ public sealed class EntityDetailsPanel
             }
 
             AddComponent(component);
-            dialog.TryCloseWindow();
-        });
+            return true;
+        }
+
+        var addButton = new MGButton(dialog, _ => editorDialog.Accept());
         addButton.SetContent(new MGTextBlock(dialog, "Add"));
         addButton.PreferredWidth = 80;
 
-        var cancelButton = new MGButton(dialog, _ => dialog.TryCloseWindow());
+        var cancelButton = new MGButton(dialog, _ => editorDialog.Cancel());
         cancelButton.SetContent(new MGTextBlock(dialog, "Cancel"));
         cancelButton.PreferredWidth = 80;
 
@@ -1660,7 +1663,7 @@ public sealed class EntityDetailsPanel
         content.TryAddChild(0, 0, new MGTextBlock(dialog, "Choose the type of component to add."));
         content.TryAddChild(1, 0, listBox);
         content.TryAddChild(2, 0, buttons);
-        dialog.SetContent(content);
+        editorDialog.Open(content, listBox, AddSelected);
     }
 
     private void AddComponent(EntityComponent component)

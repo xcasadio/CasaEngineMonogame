@@ -62,20 +62,10 @@ public class ProjectLauncherWindow
     {
         _recentProjects = _recentStore.Load();
 
-        var desktop = _parentWindow.Desktop;
-        var screenBounds = desktop.ValidScreenBounds;
-
         const int Width = 700;
         const int Height = 480;
-        int left = screenBounds.Left + (screenBounds.Width - Width) / 2;
-        int top = screenBounds.Top + (screenBounds.Height - Height) / 2;
-
-        _launcherWindow = new MGWindow(_parentWindow, left, top, Width, Height)
-        {
-            TitleText = "Open a project",
-            IsCloseButtonVisible = true
-        };
-        _parentWindow.PushModalWindow(_launcherWindow);
+        var dialog = new EditorDialog(_parentWindow, Width, Height, "Open a project");
+        _launcherWindow = dialog.Window;
 
         var outerStack = new MGStackPanel(_launcherWindow, Orientation.Vertical)
         {
@@ -100,7 +90,7 @@ public class ProjectLauncherWindow
             HorizontalAlignment = HorizontalAlignment.Right
         };
 
-        var openButton = new MGButton(_launcherWindow, _ => OpenSelectedProject());
+        var openButton = new MGButton(_launcherWindow, _ => dialog.Accept());
         openButton.SetContent(new MGTextBlock(_launcherWindow, "Open Selected"));
         openButton.PreferredWidth = 120;
         buttonRow.TryAddChild(openButton);
@@ -116,7 +106,12 @@ public class ProjectLauncherWindow
         buttonRow.TryAddChild(newButton);
 
         outerStack.TryAddChild(buttonRow);
-        _launcherWindow.SetContent(outerStack);
+        dialog.Open(outerStack, _recentList, () =>
+        {
+            // Opening a project closes the launcher itself, and a missing one keeps it open.
+            OpenSelectedProject();
+            return false;
+        });
 
         _recentList.MouseHandler.LMBClickedInside += (_, e) =>
         {
