@@ -9,6 +9,7 @@ using CasaEngine.Editor.Inspector;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.Editor.Styling;
 using CasaEngine.Editor.Controls.Timeline;
+using CasaEngine.Editor.Controls.Timeline.Playback;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Framework.Assets;
@@ -59,39 +60,29 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
     private MGTextBlock _headerText;
     private MGTextBlock _sourceText;
     private MGTextBlock _statusText;
-    private MGTextBlock _timelineText;
     private MGTextBlock _timelineZoomText;
     private Animation2dTimelineControl _timelineControl;
-    private Animation2dTimelinePlaybackController _timelinePlaybackController;
-    private MGButton _timelinePlayButton;
-    private MGButton _timelinePauseButton;
-    private MGButton _timelineStopButton;
+    private TimelineTransportBar _transportBar;
+    private readonly Animation2dPreviewTransport _transport;
     private MGInspector _inspector;
 
     private Animation2dData _animationData;
     private string _loadedRelativePath;
     private Guid _loadedCatalogId;
     private string _historyContextId;
-    private float _previewDurationSeconds;
-    private float _previewTimeSeconds;
     private float _timelineZoomFactor = 1f;
+    private float _shownZoomFactor;
     private int _selectedLaneIndex = -1;
     private int _selectedEventIndex = -1;
     private TimelineClipboardItem _copiedTimelineItem;
     private bool _isDirty;
-    private bool _isPreviewPlaying;
-    private bool _isPreviewLooping;
     private bool _isApplyingHistorySnapshot;
     private bool _suppressControlCallbacks;
-    private bool _isTimelineTimeTextWidthApplied;
     private bool _disposed;
 
     private const float TimelineMinimumZoomFactor = 0.5f;
     private const float TimelineMaximumZoomFactor = 5.0f;
     private const float TimelineBasePixelsPerSecond = 96f;
-    // Largeur reservee a l'affichage du temps : "xxx.xxxs/xxx.xxxs".
-    private const int TimelineTimeTextLength = 8;
-    private const string TimelineTimeTextTemplate = "000.000s/000.000s";
 
     private enum TimelineDisplayEventSourceKind
     {
@@ -256,7 +247,15 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
                     WorldName = "Animation2D Preview",
                     UpdateMode = PreviewWorldUpdateMode.Continuous,
                 });
+        _transport = new Animation2dPreviewTransport(
+            time => _previewSpriteComponent?.SeekCurrentAnimation(time),
+            CollectKeyTimes,
+            ApplyPreviewPlaybackState,
+            OnPreviewMoved);
     }
+
+    /// <summary>What the playback bar of the timeline drives.</summary>
+    internal ITimelineTransport Transport => _transport;
 
     public Animation2dData LoadedAnimationData => _animationData;
 
@@ -480,13 +479,20 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
         // Le monde de preview tourne sous GameplayExecutionPolicies.EditorPreview : les
         // AnimatedSpriteComponent ne s'auto-avancent pas. La lecture est donc pilotee ici.
-        if (_isPreviewPlaying)
+        if (_transport.IsPlaying)
         {
-            AdvancePreviewTime((float)gameTime.ElapsedGameTime.TotalSeconds);
+            if (_previewSpriteComponent == null)
+            {
+                _transport.Pause();
+            }
+            else
+            {
+                _transport.Advance((float)gameTime.ElapsedGameTime.TotalSeconds);
+            }
         }
         else if (_previewSpriteComponent != null)
         {
-            _previewTimeSeconds = _previewSpriteComponent.CurrentAnimationTimeSeconds;
+            _transport.Sync(_previewSpriteComponent.CurrentAnimationTimeSeconds);
         }
 
         if (!IsTimelinePresentationAttached())
@@ -495,7 +501,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         }
 
         RefreshTimelineText();
-        RefreshTimelineControls();
+        _transportBar?.Update();
         RefreshTimelinePlaybackState();
     }
 
@@ -641,8 +647,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             AddHint(empty.Category("animation", "Animation"), "empty", "No animation asset loaded.");
             ShowInspectorTree(empty);
             RefreshTimelineText();
-            RefreshTimelineControls();
-            RefreshTimelineData();
+                RefreshTimelineData();
             return;
         }
 
@@ -693,7 +698,6 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
         ShowInspectorTree(builder);
         RefreshTimelineText();
-        RefreshTimelineControls();
         RefreshTimelineData();
     }
 
@@ -1088,99 +1092,6 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         }
     }
 
-    private MGButton CreateTimelinePlaybackButton(string label, Action onClick)
-    {
-        var button = new MGButton(_window, _ => onClick())
-        {
-            Padding = new Thickness(6, 2, 6, 2),
-        };
-        button.SetContent(new MGTextBlock(_window, label)
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        return button;
-    }
-
-    private void PlayPreview()
-    {
-        if (_animationData == null || _previewDurationSeconds <= 0f)
-        {
-            return;
-        }
-
-        // Une animation non bouclee arretee en fin de piste ne repart pas : on repositionne le
-        // curseur au debut avant de relancer la lecture.
-        if (!_isPreviewLooping && _previewTimeSeconds >= _previewDurationSeconds)
-        {
-            SeekPreviewTime(0f);
-        }
-
-        SetPreviewPlaying(true);
-    }
-
-    private void PausePreview()
-    {
-        SetPreviewPlaying(false);
-    }
-
-    private void StopPreview()
-    {
-        SetPreviewPlaying(false);
-        SeekPreviewTime(0f);
-        _timelineControl?.EnsureTimeVisible(0f);
-    }
-
-    private void AdvancePreviewTime(float elapsedSeconds)
-    {
-        if (_previewSpriteComponent == null || _previewDurationSeconds <= 0f)
-        {
-            SetPreviewPlaying(false);
-            return;
-        }
-
-        float nextTimeSeconds = _previewTimeSeconds + Math.Max(0f, elapsedSeconds);
-        if (nextTimeSeconds >= _previewDurationSeconds)
-        {
-            if (_isPreviewLooping)
-            {
-                nextTimeSeconds %= _previewDurationSeconds;
-            }
-            else
-            {
-                nextTimeSeconds = _previewDurationSeconds;
-                SetPreviewPlaying(false);
-            }
-        }
-
-        ApplyPreviewTime(nextTimeSeconds);
-    }
-
-    private void SetPreviewPlaying(bool isPlaying)
-    {
-        _isPreviewPlaying = isPlaying;
-        SyncTimelinePlaybackController();
-        ApplyPreviewPlaybackState();
-        RefreshTimelineControls();
-    }
-
-    private void SyncTimelinePlaybackController()
-    {
-        if (_timelinePlaybackController == null)
-        {
-            return;
-        }
-
-        if (_isPreviewPlaying)
-        {
-            _timelinePlaybackController.Play();
-        }
-        else
-        {
-            _timelinePlaybackController.Pause();
-        }
-    }
-
     private MGElement CreateTimelinePanel()
     {
         var stack = new MGStackPanel(_window, Orientation.Vertical)
@@ -1190,36 +1101,15 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
 
-        var playbackRow = new MGStackPanel(_window, Orientation.Horizontal)
+        _transportBar = new TimelineTransportBar(_window) { Transport = _transport };
+        _timelineZoomText = new MGTextBlock(_window, string.Empty)
         {
-            Spacing = 4,
-        };
-        _timelinePlayButton = CreateTimelinePlaybackButton("Play", PlayPreview);
-        _timelinePauseButton = CreateTimelinePlaybackButton("Pause", PausePreview);
-        _timelineStopButton = CreateTimelinePlaybackButton("Stop", StopPreview);
-        playbackRow.TryAddChild(_timelinePlayButton);
-        playbackRow.TryAddChild(_timelinePauseButton);
-        playbackRow.TryAddChild(_timelineStopButton);
-
-        // Largeur fixe : le texte du temps change a chaque frame, il ne doit pas decaler ce qui suit.
-        _timelineText = new MGTextBlock(_window, string.Empty)
-        {
-            Margin = new Thickness(8, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
             Opacity = EditorThemePalette.SecondaryTextOpacity,
             WrapText = false,
-            ScaleDimensionsWithResponsive = false,
         };
-        _timelineZoomText = new MGTextBlock(_window, string.Empty)
-        {
-            Margin = new Thickness(8, 0, 0, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-            Opacity = EditorThemePalette.SecondaryTextOpacity,
-            WrapText = true,
-        };
-        playbackRow.TryAddChild(_timelineText);
-        playbackRow.TryAddChild(_timelineZoomText);
-        stack.TryAddChild(playbackRow);
+        _transportBar.Extras.TryAddChild(_timelineZoomText);
+        stack.TryAddChild(_transportBar.Element);
 
         _timelineControl = new Animation2dTimelineControl(_window)
         {
@@ -1231,10 +1121,8 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         _timelineControl.EditPolicy = new Animation2dTimelineEditPolicy();
         // Snapping reste desactive par defaut pour conserver le comportement time-based actuel.
         _timelineControl.SnapSettings.IsEnabled = false;
-        // La preview avance dans Update() de ce panneau ; le controleur expose seek/etat de lecture.
-        _timelinePlaybackController = new Animation2dTimelinePlaybackController(() => _previewTimeSeconds, SeekPreviewTime);
-        SyncTimelinePlaybackController();
-        _timelineControl.PlaybackController = _timelinePlaybackController;
+        _timelineControl.Transport = _transport;
+        _transportBar.Timeline = _timelineControl;
         _timelineControl.ItemSelected += SelectEvent;
         _timelineControl.TrackSelected += SelectLane;
         _timelineControl.TrackLabelEdited += OnTimelineLaneLabelEdited;
@@ -1273,15 +1161,14 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
         panel.SetContent(stack);
-        RefreshTimelineControls();
+        RefreshTimelineText();
+        _transportBar.Update();
         RefreshTimelineData();
         return panel;
     }
 
     private void RebuildPreviewState()
     {
-        _previewDurationSeconds = 0f;
-        _isPreviewLooping = false;
         ReleaseSpriteDataHandles();
         _spriteIdsToResolve.Clear();
 
@@ -1291,14 +1178,13 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             ClearTimelineDisplayEvents();
             _selectedLaneIndex = -1;
             _selectedEventIndex = -1;
-            _previewTimeSeconds = 0f;
+            _transport.SetAnimation(false, 0f, false);
             _previewWorldDriver?.Clear();
             _previewViewportPanel?.SetWorldOverride(null);
             _previewEntity = null;
             _previewSpriteComponent = null;
             RefreshTimelineText();
-            RefreshTimelineControls();
-            RefreshTimelineData();
+                RefreshTimelineData();
             return;
         }
 
@@ -1309,15 +1195,14 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
         if (_previewWorldDriver == null)
         {
+            _transport.SetAnimation(true, 0f, _animationData.AnimationType == AnimationType.Loop);
             RefreshTimelineText();
-            RefreshTimelineControls();
-            RefreshTimelineData();
+                RefreshTimelineData();
             return;
         }
 
         var composition = Animation2dCompositionAdapter.Create(_animationData);
-        _previewDurationSeconds = composition.DurationSeconds;
-        _isPreviewLooping = composition.IsLooping;
+        _transport.SetAnimation(true, composition.DurationSeconds, composition.IsLooping);
 
         var unresolvedSpriteCount = 0;
         Animation2dSpriteReferenceCollector.Collect(_animationData, _spriteIdsToResolve);
@@ -1344,16 +1229,14 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         }
 
         RebuildPreviewWorld(previewPosition);
-        _previewTimeSeconds = Math.Clamp(_previewTimeSeconds, 0f, Math.Max(0f, _previewDurationSeconds));
         ApplyPreviewPlaybackState();
-        SeekPreviewTime(_previewTimeSeconds);
+        SeekPreviewTime(_transport.Time);
         if (unresolvedSpriteCount > 0)
         {
             SetStatus($"Animation2D preview has {unresolvedSpriteCount.ToString(CultureInfo.InvariantCulture)} unresolved sprite reference(s).");
         }
 
         RefreshTimelineText();
-        RefreshTimelineControls();
         RefreshTimelineData();
     }
 
@@ -1398,7 +1281,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
                 _previewSpriteComponent.SetCurrentAnimation(0, true);
             }
 
-            _previewSpriteComponent.IsPlaybackPaused = !_isPreviewPlaying;
+            _previewSpriteComponent.IsPlaybackPaused = !_transport.IsPlaying;
         }
 
         _previewWorldDriver.RefreshNow();
@@ -1423,50 +1306,20 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
     private void RefreshTimelineText()
     {
-        if (_timelineText == null)
+        if (_timelineZoomText == null)
         {
             return;
         }
-
-        ApplyTimelineTimeTextWidth();
 
         if (_animationData == null)
         {
-            _timelineText.Text = $"{FormatTimelineSeconds(0f)}/{FormatTimelineSeconds(0f)}";
-            if (_timelineZoomText != null)
-            {
-                _timelineZoomText.Text = "No animation loaded.";
-            }
-
-            return;
+            _timelineZoomText.Text = "No animation loaded.";
         }
-
-        _timelineText.Text = $"{FormatTimelineSeconds(_previewTimeSeconds)}/{FormatTimelineSeconds(_previewDurationSeconds)}";
-        if (_timelineZoomText != null)
+        else if (_shownZoomFactor != _timelineZoomFactor)
         {
+            _shownZoomFactor = _timelineZoomFactor;
             _timelineZoomText.Text = $"Zoom:{FormatZoomPercentage(_timelineZoomFactor)}";
         }
-    }
-
-    /// <summary>Reserve une largeur fixe pour l'affichage du temps afin que le reste de la barre ne
-    /// bouge pas a chaque frame. La mesure est faite une seule fois, des que la police est resolue.</summary>
-    private void ApplyTimelineTimeTextWidth()
-    {
-        if (_timelineText == null || _isTimelineTimeTextWidthApplied)
-        {
-            return;
-        }
-
-        Vector2 textSize = _timelineText.MeasureText(TimelineTimeTextTemplate, false, false);
-        if (textSize.X <= 0f)
-        {
-            return;
-        }
-
-        int width = (int)MathF.Ceiling(textSize.X);
-        _timelineText.MinWidth = width;
-        _timelineText.PreferredWidth = width;
-        _isTimelineTimeTextWidthApplied = true;
     }
 
     private bool IsTimelinePresentationAttached()
@@ -1491,7 +1344,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         _timelineControl.PixelsPerSecond = TimelineBasePixelsPerSecond * _timelineZoomFactor;
         if (_animationData == null)
         {
-            _timelineControl.SetTimelineData(null, null, _previewDurationSeconds);
+            _timelineControl.SetTimelineData(null, null, _transport.Duration);
         }
         else
         {
@@ -1519,10 +1372,10 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
                 eventData.Add(new Animation2dTimelineItemData(item.LaneIndex, item.Event.TimeSeconds, item.Event.EventName, item.ValueText, true, BuildTimelineToolTipText(item)));
             }
 
-            _timelineControl.SetTimelineData(laneData, eventData, _previewDurationSeconds);
+            _timelineControl.SetTimelineData(laneData, eventData, _transport.Duration);
         }
 
-        _timelineControl.SetPlaybackState(_previewTimeSeconds, _selectedEventIndex, _selectedLaneIndex);
+        _timelineControl.SetPlaybackState(_transport.Time, _selectedEventIndex, _selectedLaneIndex);
     }
 
     private void RefreshTimelinePlaybackState()
@@ -1532,10 +1385,10 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             return;
         }
 
-        _timelineControl.SetPlaybackState(_previewTimeSeconds, _selectedEventIndex, _selectedLaneIndex);
-        if (_isPreviewPlaying)
+        _timelineControl.SetPlaybackState(_transport.Time, _selectedEventIndex, _selectedLaneIndex);
+        if (_transport.IsPlaying)
         {
-            _timelineControl.EnsureTimeVisible(_previewTimeSeconds);
+            _timelineControl.EnsureTimeVisible(_transport.Time);
         }
     }
 
@@ -2983,9 +2836,9 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             return true;
         }
 
-        if (_previewDurationSeconds > item.Event.TimeSeconds + TimelineControlMetrics.Epsilon)
+        if (_transport.Duration > item.Event.TimeSeconds + TimelineControlMetrics.Epsilon)
         {
-            durationSeconds = Math.Max(0f, _previewDurationSeconds - item.Event.TimeSeconds);
+            durationSeconds = Math.Max(0f, _transport.Duration - item.Event.TimeSeconds);
             return true;
         }
 
@@ -3163,46 +3016,30 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
     {
         if (_previewSpriteComponent != null)
         {
-            _previewSpriteComponent.IsPlaybackPaused = !_isPreviewPlaying;
+            _previewSpriteComponent.IsPlaybackPaused = !_transport.IsPlaying;
         }
     }
 
     private void SeekPreviewTime(float timeSeconds)
     {
-        ApplyPreviewTime(timeSeconds);
+        _transport.Place(timeSeconds);
         RefreshTimelineText();
-        RefreshTimelineControls();
+        _transportBar?.Update();
         RefreshTimelinePlaybackState();
     }
 
-    private void ApplyPreviewTime(float timeSeconds)
+    private void CollectKeyTimes(List<float> keyTimes)
     {
-        _previewTimeSeconds = Math.Clamp(timeSeconds, 0f, Math.Max(0f, _previewDurationSeconds));
-        _previewSpriteComponent?.SeekCurrentAnimation(_previewTimeSeconds);
+        for (int index = 0; index < _timelineDisplayEvents.Count; index++)
+        {
+            keyTimes.Add(_timelineDisplayEvents[index].Event.TimeSeconds);
+        }
     }
 
-    private void RefreshTimelineControls()
+    private void OnPreviewMoved()
     {
-        _suppressControlCallbacks = true;
-
-        bool canPlay = _animationData != null && _previewDurationSeconds > 0f;
-        if (_timelinePlayButton != null)
-        {
-            _timelinePlayButton.IsEnabled = canPlay && !_isPreviewPlaying;
-        }
-
-        if (_timelinePauseButton != null)
-        {
-            _timelinePauseButton.IsEnabled = canPlay && _isPreviewPlaying;
-        }
-
-        if (_timelineStopButton != null)
-        {
-            // Stop n'a de sens que si la lecture est en cours ou si le curseur a quitte le debut.
-            _timelineStopButton.IsEnabled = canPlay && (_isPreviewPlaying || _previewTimeSeconds > 0f);
-        }
-
-        _suppressControlCallbacks = false;
+        RefreshTimelinePlaybackState();
+        _timelineControl?.EnsureTimeVisible(_transport.Time);
     }
 
     private void OnTimelinePixelsPerSecondChanged(float pixelsPerSecond)
@@ -3214,7 +3051,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         }
 
         _timelineZoomFactor = actualZoomFactor;
-        RefreshTimelineControls();
+        RefreshTimelineText();
     }
 
     private static string FormatZoomPercentage(float zoomFactor)
@@ -3281,7 +3118,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             Document = SerializeAnimationData(_animationData),
             AssetId = _animationData.AssetId,
             FileName = _animationData.FileName ?? string.Empty,
-            PreviewTimeSeconds = _previewTimeSeconds,
+            PreviewTimeSeconds = _transport.Time,
             SelectedLaneIndex = _selectedLaneIndex,
             SelectedEventLocator = TryGetSelectedEventLocator(out TimelineDisplayEventLocator locator) ? locator : null,
         };
@@ -3300,7 +3137,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             animationData.FileName = snapshot.FileName;
 
             _animationData = animationData;
-            _previewTimeSeconds = snapshot.PreviewTimeSeconds;
+            _transport.Sync(snapshot.PreviewTimeSeconds);
             _selectedLaneIndex = snapshot.SelectedLaneIndex;
             _selectedEventIndex = -1;
 
@@ -3905,10 +3742,6 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
     private static string FormatSeconds(float value)
         => value.ToString("0.###", CultureInfo.InvariantCulture) + "s";
-
-    /// <summary>Format a largeur constante (jusqu'a "999.999s") pour l'entete de la timeline.</summary>
-    private static string FormatTimelineSeconds(float value)
-        => (value.ToString("0.000", CultureInfo.InvariantCulture) + "s").PadLeft(TimelineTimeTextLength);
 
     private static string FormatFloat(float value)
         => value.ToString("0.###", CultureInfo.InvariantCulture);

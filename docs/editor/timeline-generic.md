@@ -66,7 +66,7 @@ Public auxiliary types: `TimelineTimeUnit`, `TimelineViewTransform` (`PixelsPerS
 
 ## Abstractions plugged into the control
 
-Properties of `TimelineControl`: `Adapter`, `EditPolicy`, `ItemRenderer` (default `DefaultTimelineItemRenderer`), `PlaybackController`, `SnapSettings` (read-only, `TimelineSnapSettings`), and `ContextMenuProvider` (`internal`).
+Properties of `TimelineControl`: `Adapter`, `EditPolicy`, `ItemRenderer` (default `DefaultTimelineItemRenderer`), `Transport` (`internal`, see [timeline-playback.md](timeline-playback.md)), `SnapSettings` (read-only, `TimelineSnapSettings`), and `ContextMenuProvider` (`internal`).
 
 ### `ITimelineAdapter` (`Editing/`)
 
@@ -105,9 +105,9 @@ When `Adapter` is not null, the control calls it for: move (`MoveItem`, with the
 - `DefaultTimelineItemRenderer`: a diamond for `Instant`, a block for `Duration`, a range for `Range`, a vertical line for `Marker`. Its `HitTest` tests the rectangle.
 - `CutsceneTimelineItemRenderer` (`Controls/Cutscenes/`) replaces the default renderer in the cutscene panel.
 
-### `ITimelinePlaybackController` (`Playback/`)
+### `ITimelineTransport` (`Playback/`)
 
-`IsPlaying`, `CurrentTime`, `Play()`, `Pause()`, `Stop()`, `Seek(float)`, `Update(float)`. `TimelineControl.UpdatePlayback(deltaTime)` calls `Update` then `SetCurrentTimeSeconds(CurrentTime, notify: true)` when the controller is playing; no code in the repository calls `UpdatePlayback`. Only the Animation2D editor plugs a controller (`Animation2dTimelinePlaybackController`, whose `Update` does nothing: the preview advances in `Animation2dAssetInspectorPanel`).
+The preview a timeline drives, read by the playback bar and by the keys: see [timeline-playback.md](timeline-playback.md) and [ADR-0550](../decisions/0550-one-playback-bar-and-one-set-of-keys-for-every-timeline.md).
 
 ### `ITimelineContextMenuProvider` (`Menu/`)
 

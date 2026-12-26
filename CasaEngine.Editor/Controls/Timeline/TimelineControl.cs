@@ -90,8 +90,6 @@ internal class TimelineControl : MGGrid
 
     internal ITimelineContextMenuProvider? ContextMenuProvider { get; set; }
 
-    public ITimelinePlaybackController? PlaybackController { get; set; }
-
     /// <summary>The preview the keys of the timeline drive (ADR-0550): Space, Home, End, Left, Right, and Escape during a move.</summary>
     internal ITimelineTransport? Transport { get; set; }
 
@@ -1282,17 +1280,6 @@ internal class TimelineControl : MGGrid
     internal void InvalidateViewPresentation()
     {
         ArrangeChanged(this, true);
-    }
-
-    public void UpdatePlayback(float deltaTime)
-    {
-        if (PlaybackController == null || !PlaybackController.IsPlaying)
-        {
-            return;
-        }
-
-        PlaybackController.Update(deltaTime);
-        SetCurrentTimeSeconds(PlaybackController.CurrentTime, notify: true);
     }
 
     private void SetPixelsPerSecond(float desiredPixelsPerSecond)
