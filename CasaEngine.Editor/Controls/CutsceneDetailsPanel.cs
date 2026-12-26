@@ -16,7 +16,6 @@ using Microsoft.Xna.Framework;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Inspector;
-using MGUI.Core.UI.Text;
 using MonoGame.Extended;
 using HorizontalAlignment = MGUI.Core.UI.HorizontalAlignment;
 using VerticalAlignment = MGUI.Core.UI.VerticalAlignment;

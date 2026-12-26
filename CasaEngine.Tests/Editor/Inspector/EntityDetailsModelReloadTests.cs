@@ -1,6 +1,9 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Inspector;
+using CasaEngine.Editor.Runtime;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -102,6 +105,36 @@ public sealed class EntityDetailsModelReloadTests
 
         Assert.True(view.Panel.IsShowingComponentInspector);
         Assert.Equal(2, view.Tree.Items[0].Items.Count);
+    }
+
+    [Theory]
+    [InlineData("Body", "Glass", "Body", "Glass")]
+    [InlineData("Door", "Window", "Body", null)]
+    public void TheEntityEditor_SelectsAgainWhatAReloadRebuilt(string first, string second, string other, string? kept)
+    {
+        var model = NewModel(NewAsset(other, "Glass"));
+        var panel = NewEntityEditor(model.Owner);
+        var before = Child(model, "Glass");
+        panel.SetSelectedComponent(before);
+        var selections = new List<EntityComponent>();
+        panel.SelectedComponentChanged += selections.Add;
+
+        Reload(model, NewAsset(first, second));
+        panel.RestoreSelectionAfterModelReload();
+
+        var expected = kept == null ? (EntityComponent)model : Child(model, kept);
+        Assert.NotSame(before, panel.SelectedComponent);
+        Assert.Same(expected, panel.SelectedComponent);
+        Assert.Same(expected, Assert.Single(selections));
+    }
+
+    // Without a view: the adapter is only kept by the preview world, and loading a file would build that world.
+    private static EntityAssetEditorPanel NewEntityEditor(Entity entity)
+    {
+        var adapter = (HostedEditorGameAdapter)RuntimeHelpers.GetUninitializedObject(typeof(HostedEditorGameAdapter));
+        var panel = new EntityAssetEditorPanel(null!, null!, adapter, null!);
+        typeof(EntityAssetEditorPanel).GetField("_entity", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(panel, entity);
+        return panel;
     }
 
     private static StaticModel NewAsset(params string[] meshNames)

@@ -3433,6 +3433,18 @@ public class WorldViewportPanel : IDisposable
         }
     }
 
+    // Plain text, not markup: the label shows the name of the entity as the author typed it.
+    internal static MGTextBlock CreateCameraPreviewLabel(MGWindow window)
+        => new(window, string.Empty, Color.White, 11, false)
+        {
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(4),
+            Padding = new Thickness(4, 1, 4, 1),
+            BackgroundBrush = new VisualStateFillBrush(new MGSolidFillBrush(new Color(0, 0, 0, 150))),
+            IsHitTestVisible = false,
+        };
+
     internal static void SetCameraPreviewName(MGTextBlock label, string name)
         => label.Text = name;
 
@@ -3471,15 +3483,7 @@ public class WorldViewportPanel : IDisposable
         };
         _boundCameraPreviewTexture = surface.Texture;
 
-        _cameraPreviewLabel = new MGTextBlock(_window, string.Empty, Color.White, 11, false)
-        {
-            HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(4),
-            Padding = new Thickness(4, 1, 4, 1),
-            BackgroundBrush = new VisualStateFillBrush(new MGSolidFillBrush(new Color(0, 0, 0, 150))),
-            IsHitTestVisible = false,
-        };
+        _cameraPreviewLabel = CreateCameraPreviewLabel(_window);
 
         var content = new MGOverlayPanel(_window)
         {

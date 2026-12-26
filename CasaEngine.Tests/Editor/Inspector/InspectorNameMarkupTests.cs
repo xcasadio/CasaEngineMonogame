@@ -58,11 +58,11 @@ public sealed class InspectorNameMarkupTests
     {
         var (desktop, _) = HeadlessUiTestHarness.NewDesktop();
         var window = new MGWindow(desktop, 0, 0, 200, 100);
-        var label = new MGTextBlock(window, string.Empty, null, null, false);
+        var label = WorldViewportPanel.CreateCameraPreviewLabel(window);
 
-        WorldViewportPanel.SetCameraPreviewName(label, "Cam [1]");
+        WorldViewportPanel.SetCameraPreviewName(label, "[b]Cam [1]");
 
-        Assert.Equal("Cam [1]", label.Text);
+        Assert.Equal("[b]Cam [1]", VisibleText(label));
     }
 
     private static MGElement Show(Entity entity, EntityComponent component, bool includeComponentTree)
