@@ -11,8 +11,10 @@ Some keys of the project files were read and not written, or written and not use
 ## Decision
 
 - `lane_id` of a 2D animation track is written only when it is not blank and differs from `target_part_id`. A file whose lanes are those of its parts does not change.
+- `updates_enabled` of an entity is still read and applied as before, and writes one warning that names `tick_policy` and `policy_source`. It is not written.
 
 ## Consequences
 
 - The asset save and the undo snapshot of the panel are the same serializer again, with no key added by hand.
 - A `lane_id` equal to the part of its track, written by another tool, is dropped at the next save; the runtime and the editor read the same lane without it.
+- An old entity saved by the editor loses `updates_enabled`: its value has to be set again with the current keys, which the warning says.
