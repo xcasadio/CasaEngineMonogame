@@ -1,10 +1,10 @@
 # Editor message boxes
 
 > **Status:** Implemented
-> **Verified against:** `354bcf49c`
+> **Verified against:** `354bcf49c`; the Dialogs section against `109f31013` + this change; the `Save failed` box against `109f31013` + this change (tests, not tried in the editor); the refusal of a component under a generated Sub Mesh against `96cb93a06` + this change (tests, not tried in the editor)
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** Every question and message of the editor is an MGUI message box shown one at a time over the editor desktop, and every modified document asks to save before its changes are lost.
-> **Code:** `CasaEngine.Editor/Controls/EditorMessageBoxes.cs`, `EditorMessageBoxQueue`, `CasaEngine.Editor/History/ModifiedScreenCloseCoordinator.cs`, `ModifiedScreensExitCoordinator`, `ModifiedDocumentsGate`
+> **Code:** `CasaEngine.Editor/Controls/EditorMessageBoxes.cs`, `EditorMessageBoxQueue`, `CasaEngine.Editor/History/ModifiedScreenCloseCoordinator.cs`, `ModifiedScreensExitCoordinator`, `ModifiedDocumentsGate`, `CasaEngine.Editor/Controls/EditorDialog.cs`
 
 Every question and message of the editor is an MGUI message box (`MGMessageBox`), shown over the whole editor desktop,
 in the editor theme, while the game loop keeps running. Decisions: [ADR-0041](../decisions/0041-editor-message-boxes-are-mgui.md)
@@ -19,6 +19,27 @@ in the editor theme, while the game loop keeps running. Decisions: [ADR-0041](..
 - Labels: plain messages have "OK"; delete confirmations "Yes" / "No"; save questions "Save" / "Don't Save" / "Cancel".
 - A message too tall for the screen scrolls with the mouse wheel or its scroll bar, under the title; the buttons keep their place and size. `EditorMessageBoxes` puts the message block of `MGMessageBox` in a scroll viewer, so it relies on the box keeping that block and its button row in one panel (checked by `EditorMessageBoxesTests`). The keyboard does not scroll it: the focus stays on the buttons.
   No icons.
+
+## Dialogs
+
+Four windows of the editor ask for a choice or a text: `Select Asset`, `Add Component`, the name editor of the Hierarchy
+(`Rename Entity`) and `Open a project`. All are opened through `EditorDialog` and behave the same
+([ADR-0537](../decisions/0537-every-editor-dialog-goes-through-editor-dialog.md)):
+
+- The cross, Escape (also while a text is being typed) and the `Cancel` button close the dialog. Nothing changes and no
+  history entry is made. The project launcher has no `Cancel` button.
+- Enter does the main button, unless a button has the keyboard focus: Enter then does that button. A refused input, such
+  as an empty name, keeps the dialog open. In the project launcher the main button is `Open Selected`, and `Create` while the new project form is shown.
+- The first useful field has the focus when the dialog opens, without a click.
+- A click outside does nothing: the dialog stays and the editor behind it does not get the click.
+- With a message box over a dialog, Escape closes the message first.
+- While a dialog is open, no shortcut of the editor acts (F5, Ctrl+Z, Ctrl+Y, Ctrl+S, Ctrl+D, C, X, V), whatever has
+  the focus in the dialog. A double-click on a recent project or on a list item opens or chooses it.
+
+In code, build the `EditorDialog` with its owner window, size and title, then call `Open(content, initialFocus, accept)`;
+the main button calls `Accept()` and `Cancel` calls `Cancel()`. `EditorDialogGuardTests` refuses a window built another
+way in `CasaEngine.Editor`. It does not read the sources of an editor plugin: a window that a plugin builds itself has
+none of these behaviours, apart from its cross, which MGUI wires itself (MGUI ADR-0058).
 
 ## Usage (code)
 
@@ -71,8 +92,10 @@ window stops at its first modified document and retries after each document it c
 the chain.
 
 On quit and on project switch, Save writes each modified document one by one, then the world through the project
-save. The action goes on only if nothing of the list is still modified; otherwise it is cancelled and the reason is in
-the log. If a play session is running when Save is answered on quit, it is stopped first (the project save is refused
+save. The action goes on only if nothing of the list is still modified; otherwise it is cancelled, the reason is in
+the log, and a `Save failed` box says that the editor stays open (or that the other project was not opened), lists the
+documents still modified as `- <Kind>: <title>` and says what to do: restore a deleted asset or close its tab without
+saving, release a locked or read-only file (`ModifiedDocuments.TrySaveAllOrReport`). Under automation no box is shown. If a play session is running when Save is answered on quit, it is stopped first (the project save is refused
 during a session). Closing a tab during a session saves that document directly.
 
 When another project is loaded, every open document of the previous project is closed by code first (saved or
@@ -80,6 +103,10 @@ abandoned according to the answer), so none stays open with the paths of the old
 
 Under editor automation, nothing is asked on any of the three paths: the exit logs `[Automation] Exiting with N modified
 document(s) abandoned`. "Under automation" is `EditorAutomationOptions.HasAutomation`: an editor started with only `--project`, `--open-asset` or `--remote` still asks.
+
+## The box about a component that would not be saved
+
+In the Inspector of a world entity or of an `.entity` asset, adding a scene component under a Sub Mesh built by a model shows `Component not added`: the text names the Static Model, `Add to Static Model` adds the component there as one history entry, `Cancel` (Escape) adds nothing. The rule is `EditorSavedComponents` (`CasaEngine.EditorServices/EditorSavedComponents.cs`), the one the save uses.
 
 ## The question about a screen changed on disk
 

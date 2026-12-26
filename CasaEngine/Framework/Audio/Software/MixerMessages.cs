@@ -17,20 +17,8 @@ internal enum MixerCommandKind
     StopAll,
     SetStereoGains,
 
-    /// <summary>Attaches <see cref="MixerCommand.Spu"/> as the pulled SPU source (replacing any).</summary>
-    AttachPsxSpu,
-
-    /// <summary>Detaches <see cref="MixerCommand.Spu"/> if it is the attached source.</summary>
-    DetachPsxSpu,
-
     /// <summary>Creates bus <see cref="MixerCommand.Bus"/> as a child of <see cref="MixerCommand.ParentBus"/>.</summary>
     CreateBus,
-
-    /// <summary>Routes the attached <see cref="MixerCommand.Spu"/> to bus <see cref="MixerCommand.Bus"/>.</summary>
-    RoutePsxSpu,
-
-    /// <summary>Freezes (<see cref="MixerCommand.Frames"/> not zero) or releases the attached <see cref="MixerCommand.Spu"/>.</summary>
-    SuspendPsxSpu,
 
     /// <summary>Ramps the volume of a voice to <see cref="MixerCommand.Volume"/> over <see cref="MixerCommand.Frames"/> frames.</summary>
     RampVoice,
@@ -84,13 +72,12 @@ internal struct MixerCommand
     public int SampleRate;
     public float Volume;
     public SampleChunk Chunk;
-    public PsxSpuSource Spu;
     public AudioEffect Effect;
 
     /// <summary><see cref="MixerCommandKind.AddEffect"/>: audio-side memory of the effect, built on the producer thread.</summary>
     public object EffectState;
 
-    /// <summary>Bus index: the bus a voice starts on, the bus to create, or the bus the SPU is routed to.</summary>
+    /// <summary>Bus index: the bus a voice starts on, or the bus to create.</summary>
     public int Bus;
 
     /// <summary>

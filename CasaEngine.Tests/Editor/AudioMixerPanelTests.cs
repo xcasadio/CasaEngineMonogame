@@ -365,7 +365,7 @@ public sealed class AudioMixerPanelTests : IDisposable
         Assert.Equal(RelativeFile, rig.Panel.LoadedRelativePath);
 
         var texts = TextBlocks(rig.Content).Select(text => text.Text).ToList();
-        Assert.Contains("[b]Main[/b]", texts);
+        Assert.Contains("[b]Main", texts);
         Assert.Contains(texts, text => text != null && text.Contains($"Source: {RelativeFile}", StringComparison.Ordinal));
         Assert.Contains(texts, text => text != null && text.Contains($"Id: {rig.AssetId}", StringComparison.Ordinal));
         Assert.Contains($"Asset: {RelativeFile}", texts);
@@ -2120,7 +2120,7 @@ public sealed class AudioMixerPanelTests : IDisposable
         ClickCenterOf(rig, Tagged<MGTextBlock>(rig.Content, "bus:Sfx"));
 
         Assert.Equal("Sfx", rig.Panel.SelectedBus);
-        Assert.Equal("[b]Effects and sends of Sfx[/b]", Tagged<MGTextBlock>(rig.Content, "detail-title").Text);
+        Assert.Equal("[b]Effects and sends of Sfx", Tagged<MGTextBlock>(rig.Content, "detail-title").Text);
         Assert.False(IsTagged<MGTextBlock>(rig.Content, "detail-hint"));
         Assert.True(IsHighlighted(Tagged<MGTextBlock>(rig.Content, "bus:Sfx")));
         Assert.False(IsHighlighted(Tagged<MGTextBlock>(rig.Content, "bus:Music")));
@@ -2130,7 +2130,7 @@ public sealed class AudioMixerPanelTests : IDisposable
         ClickCenterOf(rig, Tagged<MGTextBlock>(rig.Content, "bus:Music"));
 
         Assert.Equal("Music", rig.Panel.SelectedBus);
-        Assert.Equal("[b]Effects and sends of Music[/b]", Tagged<MGTextBlock>(rig.Content, "detail-title").Text);
+        Assert.Equal("[b]Effects and sends of Music", Tagged<MGTextBlock>(rig.Content, "detail-title").Text);
         Assert.True(IsHighlighted(Tagged<MGTextBlock>(rig.Content, "bus:Music")));
         Assert.False(IsHighlighted(Tagged<MGTextBlock>(rig.Content, "bus:Sfx")));
         Assert.Equal(0, ParameterFieldCount(rig.Content, 0));

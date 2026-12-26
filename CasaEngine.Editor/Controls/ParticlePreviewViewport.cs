@@ -19,6 +19,7 @@ using MGUI.Core.UI;
 using MGUI.Core.UI.Brushes.BorderBrushes;
 using MGUI.Core.UI.Brushes.FillBrushes;
 using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Text;
 using MGUI.Shared.Helpers;
 using MGUI.Shared.Input.Mouse;
 using Microsoft.Xna.Framework;
@@ -844,7 +845,7 @@ internal sealed class ParticlePreviewViewport : IDisposable
         }
     }
 
-    private string GetPreviewMessage() => EscapeMarkup(_problems.Count == 0
+    private string GetPreviewMessage() => FTTokenizer.EscapeMarkdown(_problems.Count == 0
         ? _statusMessage
         : _statusMessage + "\n" + string.Join("\n", _problems));
 
@@ -860,7 +861,4 @@ internal sealed class ParticlePreviewViewport : IDisposable
 
         return false;
     }
-
-    private static string EscapeMarkup(string value)
-        => value.Replace("[", "\\[").Replace("]", "\\]");
 }

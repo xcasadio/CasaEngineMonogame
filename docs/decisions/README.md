@@ -71,11 +71,11 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0055](0055-engine-owned-software-audio-mixer-with-thin-native-outputs.md) | Engine-owned software audio mixer with thin native outputs | Accepted | 2026-10-05 |
 | [ADR-0056](0056-optional-audio-backend-capabilities-and-real-time-stereo-voices.md) | Optional audio backend capabilities, real-time stereo voices, loop regions and background music reads | Accepted | 2026-10-05 |
 | [ADR-0057](0057-ogg-vorbis-resident-clips-and-adpcm-decoding.md) | Ogg Vorbis resident clips and ADPCM decoding in one clip loader | Accepted | 2026-10-05 |
-| [ADR-0058](0058-a-software-playstation-spu-hosted-by-the-software-audio-backend.md) | A software PlayStation SPU hosted by the software audio backend | Accepted (hardware tables policy superseded in part by ADR-0061 and ADR-0062, amended by ADR-0084 and ADR-0263) | 2026-10-06 |
-| [ADR-0059](0059-a-bus-graph-with-effects-mixed-by-the-software-audio-backend.md) | A bus graph with effects, sends, ramps and snapshots mixed by the software audio backend | Accepted | 2026-10-06 |
+| [ADR-0058](0058-a-software-playstation-spu-hosted-by-the-software-audio-backend.md) | A software PlayStation SPU hosted by the software audio backend | Superseded by ADR-0540 | 2026-10-06 |
+| [ADR-0059](0059-a-bus-graph-with-effects-mixed-by-the-software-audio-backend.md) | A bus graph with effects, sends, ramps and snapshots mixed by the software audio backend | Accepted (amended by ADR-0540) | 2026-10-06 |
 | [ADR-0060](0060-lock-free-bus-metering-and-a-read-only-audio-profiler-panel.md) | Lock-free bus metering and a read-only audio profiler panel | Accepted | 2026-10-06 |
-| [ADR-0061](0061-author-decisions-for-the-audio-game-layer-mixer-asset-and-psx-module.md) | Author's decisions for the audio game layer, the mixer asset and the PSX module | Accepted (amended by ADR-0084) | 2026-10-06 |
-| [ADR-0062](0062-default-spu-tables-and-a-project-switch-for-the-master-limiter.md) | Default SPU tables and a project switch for the Master limiter | Accepted | 2026-10-06 |
+| [ADR-0061](0061-author-decisions-for-the-audio-game-layer-mixer-asset-and-psx-module.md) | Author's decisions for the audio game layer, the mixer asset and the PSX module | Accepted (amended by ADR-0084 and ADR-0540) | 2026-10-06 |
+| [ADR-0062](0062-default-spu-tables-and-a-project-switch-for-the-master-limiter.md) | Default SPU tables and a project switch for the Master limiter | Accepted (SPU tables superseded by ADR-0540) | 2026-10-06 |
 | [ADR-0063](0063-sound-variations-and-voice-priorities.md) | Sound variations and voice priorities | Accepted | 2026-10-06 |
 | [ADR-0064](0064-listener-spatial-audio-doppler-and-game-parameters.md) | Listener, spatial audio, Doppler and game parameters | Accepted | 2026-10-06 |
 | [ADR-0065](0065-character-controller-min-move-distance-setting.md) | The character controller minimum move distance is a per-controller setting | Accepted | 2026-10-06 |
@@ -97,7 +97,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0081](0081-screen-fades-and-waits-in-data-driven-commands.md) | Screen fades and waits in data-driven commands | Accepted (amended by ADR-0082) | 2026-10-31 |
 | [ADR-0082](0082-screens-run-a-command-on-open-and-mark-the-focus.md) | Screens run a command on open and mark the focus | Accepted (amended by ADR-0453) | 2026-11-01 |
 | [ADR-0083](0083-sounds-declare-an-exclusion-group.md) | Sounds declare an exclusion group | Accepted | 2026-11-01 |
-| [ADR-0084](0084-the-software-spu-follows-published-captures.md) | The software SPU follows published captures | Accepted | 2026-11-01 |
+| [ADR-0084](0084-the-software-spu-follows-published-captures.md) | The software SPU follows published captures | Superseded by ADR-0540 | 2026-11-01 |
 | [ADR-0085](0085-the-tiled-json-map-import-has-a-content-entry.md) | The Tiled JSON map import has a content entry beside the path entry (numbered ADR-0078 until 2026-11-07) | Accepted | 2026-11-07 |
 | [ADR-0086](0086-the-engine-keeps-the-last-frame-and-shows-it-frozen.md) | The engine keeps the last frame of the active view and shows it frozen (numbered ADR-0085 until 2026-11-08) | Accepted | 2026-11-08 |
 | [ADR-0087](0087-a-world-declares-its-design-resolution-and-may-render-into-a-buffer.md) | A world declares its design resolution and may render into a buffer (numbered ADR-0086 until 2026-11-08) | Accepted | 2026-11-08 |
@@ -243,7 +243,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0227](0227-backfill-origin-main-integration-2.md) | Second integration of origin/main and creation folder checks, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0228](0228-backfill-particle-system-implementation.md) | Particle system implementation plan, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0229](0229-backfill-pbr-rendering.md) | PBR rendering implementation plan, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0230](0230-backfill-psx-spu-capture-conformance.md) | PSX SPU capture conformance, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
+| [ADR-0230](0230-backfill-psx-spu-capture-conformance.md) | PSX SPU capture conformance, decisions of the plan (backfill) | Superseded by ADR-0540 | 2026-11-30 (backfill) |
 | [ADR-0231](0231-backfill-remote-path-segments.md) | Editor remote control path segments check, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0232](0232-backfill-rgce-editor-project-engine.md) | Loading and editing a consuming project in the editor, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0233](0233-backfill-runtime-save-jobject-cleanup.md) | Runtime Save(JObject) cleanup, decisions of the plan (backfill) | Superseded by ADR-0527 | 2026-11-30 (backfill) |
@@ -276,7 +276,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0260](0260-a-view-keeps-an-active-camera.md) | A view keeps an active camera (numbered ADR-0169 until 2026-11-30, ADR-0185 until 2026-12-02) | Proposed | 2026-11-23 |
 | [ADR-0261](0261-a-lens-flare-component-drawn-after-the-tone-curve.md) | A lens flare component drawn after the tone curve (numbered ADR-0186 until 2026-12-02) | Proposed; occlusion amended by ADR-0262 | 2026-12-01 |
 | [ADR-0262](0262-the-lens-flare-is-occluded-by-an-occlusion-query.md) | The lens flare is occluded by an occlusion query (numbered ADR-0187 until 2026-12-02) | Proposed | 2026-12-02 |
-| [ADR-0263](0263-the-reverb-output-resampling-has-a-gain-of-two.md) | The reverb output resampling has a gain of two (numbered ADR-0160 until 2026-12-04) | Accepted | 2026-11-30 |
+| [ADR-0263](0263-the-reverb-output-resampling-has-a-gain-of-two.md) | The reverb output resampling has a gain of two (numbered ADR-0160 until 2026-12-04) | Superseded by ADR-0540 | 2026-11-30 |
 | [ADR-0264](0264-a-video-plays-the-sound-of-its-container-and-follows-its-clock.md) | A video plays the sound of its container and follows its clock (numbered ADR-0161 until 2026-12-04) | Superseded by ADR-0281 | 2026-11-30 |
 | [ADR-0265](0265-a-video-can-be-drawn-as-the-background-of-the-3d-view.md) | A video can be drawn as the background of the 3D view (numbered ADR-0162 until 2026-12-04) | Proposed, amended by ADR-0257 | 2026-11-30 |
 | [ADR-0266](0266-a-camera-track-plays-a-keyed-pose-on-the-video-clock.md) | A camera track plays a keyed pose on the video clock (numbered ADR-0163 until 2026-12-04) | Proposed, amended by ADR-0257, ADR-0352, ADR-0353 and ADR-0393 | 2026-11-30 |
@@ -516,6 +516,12 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0533](0533-a-model-chosen-in-a-world-is-loaded-at-once.md) | A mesh or model asset chosen on a component in a world is loaded at once | Accepted | 2026-12-26 |
 | [ADR-0534](0534-every-collision-shape-is-saved-or-refused.md) | A collision shape is saved with its data, or the save is refused | Accepted | 2026-12-26 |
 | [ADR-0535](0535-a-text-that-looks-like-a-date-is-read-as-a-text.md) | A text that looks like a date is read as a text | Accepted | 2026-12-26 |
+| [ADR-0536](0536-an-asset-that-left-the-project-is-not-saved.md) | An asset that left the project is not saved, and does not fail the save | Accepted | 2026-12-26 |
+| [ADR-0537](0537-every-editor-dialog-goes-through-editor-dialog.md) | Every editor dialog goes through EditorDialog | Accepted | 2026-12-26 |
+| [ADR-0538](0538-a-sub-mesh-sets-the-material-its-model-keeps.md) | A sub-mesh sets the material its model keeps | Accepted | 2026-12-26 |
+| [ADR-0539](0539-a-material-dropped-in-a-viewport-goes-to-the-aimed-part.md) | A material or a texture dropped in a viewport goes to the model part under the pointer | Accepted | 2026-12-26 |
+| [ADR-0540](0540-the-playstation-spu-leaves-the-engine.md) | The PlayStation SPU leaves the engine | Accepted | 2026-12-26 |
+| [ADR-0541](0541-material-overrides-find-their-part-by-name-before-number.md) | Material overrides find their part by name before number | Accepted | 2026-12-26 |
 | [ADR-0542](0542-a-script-keeps-the-saved-state-it-does-not-write.md) | A script keeps the saved state it does not write | Proposed | 2026-12-26 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).

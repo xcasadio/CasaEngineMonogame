@@ -4,6 +4,7 @@ using System.Linq;
 using CasaEngine.Framework.Assets;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Text;
 using Thickness = MonoGame.Extended.Thickness;
 
 namespace CasaEngine.Editor.Controls;
@@ -104,7 +105,7 @@ public class AssetSelector : MGStackPanel
         {
             var info = AssetCatalog.Get(_assetId);
             // A Guid takes no width specifier: the short id is the first group of its "D" form.
-            _assetNameBlock.Text = info != null ? info.Name : $"[c=Orange]Unknown ({_assetId.ToString("D")[..8]}…)[/c]";
+            _assetNameBlock.Text = info != null ? FTTokenizer.EscapeMarkdown(info.Name) : $"[c=Orange]Unknown ({_assetId.ToString("D")[..8]}…)[/c]";
         }
     }
 
@@ -128,7 +129,7 @@ public class AssetSelector : MGStackPanel
         AssetChanged?.Invoke(this, _assetId);
     }
 
-    private void OpenPickerWindow()
+    internal void OpenPickerWindow()
     {
         if (_parentWindow?.Desktop == null)
         {
@@ -136,54 +137,13 @@ public class AssetSelector : MGStackPanel
         }
 
         var assetList = GetPickableAssets();
+        var current = _assetId != Guid.Empty ? assetList.FirstOrDefault(a => a.Id == _assetId) : null;
 
-        int winWidth  = 420;
-        int winHeight = 500;
-        var pickerWindow = EditorModalDialogHelper.CreateCenteredModalWindow(_parentWindow, winWidth, winHeight, "Select Asset");
-
-        var content = new MGStackPanel(pickerWindow, Orientation.Vertical) { Spacing = 6, Padding = new Thickness(8) };
-
-        var listBox = new MGListBox<AssetInfo>(pickerWindow);
-        listBox.SetItemsSource(assetList);
-        listBox.ItemTemplate = item => new MGTextBlock(pickerWindow, item.Name)
-        {
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        listBox.PreferredHeight = 400;
-
-        var buttonRow = new MGStackPanel(pickerWindow, Orientation.Horizontal) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
-
-        var selectButton = new MGButton(pickerWindow, _ =>
-        {
-            var selected = listBox.SelectedValue;
-            if (selected != null)
+        _ = new EditorListDialog<AssetInfo>(_parentWindow, 420, 500, "Select Asset", null, "Select",
+            assetList, item => item.Name, current, selected =>
             {
                 SelectAsset(selected);
-            }
-            pickerWindow.TryCloseWindow();
-        });
-        selectButton.SetContent(new MGTextBlock(pickerWindow, "Select"));
-        selectButton.PreferredWidth = 80;
-
-        var cancelButton = new MGButton(pickerWindow, _ => pickerWindow.TryCloseWindow());
-        cancelButton.SetContent(new MGTextBlock(pickerWindow, "Cancel"));
-        cancelButton.PreferredWidth = 80;
-
-        buttonRow.TryAddChild(selectButton);
-        buttonRow.TryAddChild(cancelButton);
-
-        content.TryAddChild(listBox);
-        content.TryAddChild(buttonRow);
-        pickerWindow.SetContent(content);
-
-        // Mark currently selected item
-        if (_assetId != Guid.Empty)
-        {
-            var current = assetList.FirstOrDefault(a => a.Id == _assetId);
-            if (current != null)
-            {
-                listBox.SelectedValue = current;
-            }
-        }
+                return true;
+            });
     }
 }

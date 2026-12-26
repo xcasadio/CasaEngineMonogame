@@ -8,11 +8,13 @@ using CasaEngine.Editor.Inspector;
 using CasaEngine.Editor.Workspaces;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities.Components;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Containers.Grids;
 using MGUI.Core.UI.Inspector;
+using MGUI.Core.UI.Text;
 using MonoGame.Extended;
 
 namespace CasaEngine.Editor.Controls.ComponentEditors;
@@ -66,7 +68,7 @@ public abstract class ComponentEditorBase
 
     protected MGTextBlock CreateMessage(string text)
     {
-        return new MGTextBlock(Window, text)
+        return new MGTextBlock(Window, FTTokenizer.EscapeMarkdown(text))
         {
             WrapText = true,
         };
@@ -161,6 +163,116 @@ public abstract class ComponentEditorBase
         });
     }
 
+    /// <summary>
+    /// The rows of one material slot of a static model: the material chosen for it, which the model component keeps, and what the
+    /// slot shows. Shared by the editor of the model and by those of its sub-meshes (ADR-0538).
+    /// </summary>
+    protected void AddMaterialSlotGroup(
+        InspectorNodeBuilder category,
+        string name,
+        StaticModelComponent model,
+        StaticModelMaterialSlot slot,
+        Action afterApply)
+    {
+        string label = string.IsNullOrWhiteSpace(slot.SlotName) ? $"Slot {slot.SlotIndex + 1}" : slot.SlotName;
+        var group = category.Group(name, label);
+
+        group.Property(
+            "Material",
+            CreateMaterialOverrideProperty(label, model, slot, afterApply)
+                .WithEditorKey(EntityDetailsPanel.GetAssetEditorKey("material"))
+                .WithDefaultValue(Guid.Empty),
+            "Override");
+        group.Property("Summary", new InspectorProperty<string>(new SlotSummary(model, slot).Get), "Material");
+    }
+
+    // Not CreateProperty: writing the previous material back does not give the settings of the override back.
+    private InspectorProperty<Guid> CreateMaterialOverrideProperty(
+        string subject,
+        StaticModelComponent model,
+        StaticModelMaterialSlot slot,
+        Action afterApply)
+    {
+        string description = BuildComponentCommandDescription(subject);
+        return new InspectorProperty<Guid>(() => model.GetMaterialOverrideAssetId(slot), value =>
+        {
+            if (EditorHistoryService.Current.RefuseWhileSuspended(description))
+            {
+                return false;
+            }
+
+            if (!EditorMaterialOverrideChange.Changes(model, slot, value))
+            {
+                return true;
+            }
+
+            var (apply, restore) = EditorMaterialOverrideChange.Of(model, slot, value);
+            ExecuteHistoryCommand(
+                description,
+                () =>
+                {
+                    apply();
+                    afterApply?.Invoke();
+                },
+                () =>
+                {
+                    restore();
+                    afterApply?.Invoke();
+                });
+            return true;
+        });
+    }
+
+    /// <summary>What a slot shows: its default material, and the override when there is one. Formatted again only when the override changes (read at each refresh).</summary>
+    private sealed class SlotSummary
+    {
+        private readonly StaticModelComponent _model;
+        private readonly StaticModelMaterialSlot _slot;
+        private Guid _shownOverride;
+        private string _text;
+
+        public SlotSummary(StaticModelComponent model, StaticModelMaterialSlot slot)
+        {
+            _model = model;
+            _slot = slot;
+        }
+
+        public string Get()
+        {
+            Guid overrideAssetId = _model.GetMaterialOverrideAssetId(_slot);
+            if (_text == null || overrideAssetId != _shownOverride)
+            {
+                _shownOverride = overrideAssetId;
+                string defaultLabel = GetDefaultMaterialLabel(_slot);
+                _text = overrideAssetId == Guid.Empty
+                    ? $"Default: {defaultLabel}"
+                    : $"Override: {FormatAssetReference(overrideAssetId)} | Default: {defaultLabel}";
+            }
+
+            return _text;
+        }
+    }
+
+    private static string GetDefaultMaterialLabel(StaticModelMaterialSlot slot)
+    {
+        if (slot.SubMesh != null && slot.SubMesh.MaterialAssetId != Guid.Empty)
+        {
+            return $"{FormatAssetReference(slot.SubMesh.MaterialAssetId)} (slot default)";
+        }
+
+        if (slot.Mesh.MaterialAssetId != Guid.Empty)
+        {
+            return $"{FormatAssetReference(slot.Mesh.MaterialAssetId)} (mesh default)";
+        }
+
+        if (slot.Mesh.TextureAssetId != Guid.Empty)
+        {
+            return $"{FormatAssetReference(slot.Mesh.TextureAssetId)} (generated LitDiffuseMaterial)";
+        }
+
+        return "<missing material>";
+    }
+
     protected MGComboBox<string> CreateStringCombo(IEnumerable<string> items, string selectedItem, Action<string> onChanged)
     {
         var combo = new MGComboBox<string>(Window)
@@ -171,11 +283,11 @@ public abstract class ComponentEditorBase
         combo.DropdownItemTemplate = item =>
         {
             var button = combo.CreateDefaultDropdownButton();
-            button.SetContent(item);
+            button.SetContent(FTTokenizer.EscapeMarkdown(item));
             return button;
         };
 
-        combo.SelectedItemTemplate = item => new MGTextBlock(Window, item)
+        combo.SelectedItemTemplate = item => new MGTextBlock(Window, FTTokenizer.EscapeMarkdown(item))
         {
             Padding = new Thickness(4, 1, 4, 1),
             VerticalAlignment = VerticalAlignment.Center,

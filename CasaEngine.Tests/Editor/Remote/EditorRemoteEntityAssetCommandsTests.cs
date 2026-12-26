@@ -194,6 +194,24 @@ public sealed class EditorRemoteEntityAssetCommandsTests : IDisposable
     }
 
     [Fact]
+    public void AddComponent_UnderAGeneratedPart_IsRefused_AndNamesTheStaticModel()
+    {
+        var model = new StaticModelComponent { Name = "Car" };
+        var part = new StaticModelSubMeshComponent { IsGeneratedFromModel = true };
+        model.AddChildComponent(part);
+        _entity.RootComponent = model;
+
+        RemoteResponse response = Call("entity_asset.add_component",
+            new { asset = Asset, type = nameof(RemoteEditSceneComponent), parent_component_id = part.Id.ToString() });
+
+        AssertInvalidParams(response);
+        Assert.Contains(model.Id.ToString(), response.Error!.Message);
+        Assert.Contains("'Car'", response.Error!.Message);
+        Assert.Empty(part.Children);
+        Assert.False(HasHistory());
+    }
+
+    [Fact]
     public void Get_ReadsTheEntityOfTheAsset_ThroughItsPanel()
     {
         (RemoteEditSceneComponent root, RemoteEditComponent listed) = SeedEntity();

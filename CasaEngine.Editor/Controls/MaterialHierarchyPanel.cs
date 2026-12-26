@@ -1,6 +1,7 @@
 
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Text;
 using MonoGame.Extended;
 
 namespace CasaEngine.Editor.Controls;
@@ -60,14 +61,14 @@ public sealed class MaterialHierarchyPanel
             return;
         }
 
-        _root.TryAddChild(new MGTextBlock(_window, $"[b]{EscapeMarkup(materialAsset.Name)}[/b]")
+        _root.TryAddChild(new MGTextBlock(_window, EditorMarkup.Bold(materialAsset.Name))
         {
             WrapText = true,
         });
 
         if (!string.IsNullOrWhiteSpace(_activeInspectorPanel?.LoadedRelativePath))
         {
-            _root.TryAddChild(new MGTextBlock(_window, $"Asset: {EscapeMarkup(_activeInspectorPanel.LoadedRelativePath!)}")
+            _root.TryAddChild(new MGTextBlock(_window, $"Asset: {FTTokenizer.EscapeMarkdown(_activeInspectorPanel.LoadedRelativePath!)}")
             {
                 Opacity = 0.8f,
                 WrapText = true,
@@ -79,12 +80,5 @@ public sealed class MaterialHierarchyPanel
             Opacity = 0.75f,
             WrapText = true,
         });
-    }
-
-    private static string EscapeMarkup(string text)
-    {
-        return text
-            .Replace("[", "[[")
-            .Replace("]", "]]");
     }
 }

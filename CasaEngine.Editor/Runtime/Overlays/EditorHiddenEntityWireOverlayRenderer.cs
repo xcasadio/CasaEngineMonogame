@@ -8,7 +8,8 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace CasaEngine.Editor.Runtime.Overlays;
 
-/// <summary>Draws a wire box of a dedicated color around each entity the game would not draw, to tell it from a visible one.</summary>
+/// <summary>Draws a wire box of one color around each of the given bounds: by default the entities the game would not draw, to
+/// tell them from a visible one.</summary>
 public sealed class EditorHiddenEntityWireOverlayRenderer : IDisposable
 {
     private const int LinesPerBox = 12;
@@ -30,7 +31,7 @@ public sealed class EditorHiddenEntityWireOverlayRenderer : IDisposable
 
     public int LastDrawnBoxCount { get; private set; }
 
-    public void Draw(GraphicsDevice graphicsDevice, in RenderFrame frame, IReadOnlyList<BoundingBox> bounds)
+    public void Draw(GraphicsDevice graphicsDevice, in RenderFrame frame, IReadOnlyList<BoundingBox> bounds, Color? color = null)
     {
         ArgumentNullException.ThrowIfNull(graphicsDevice);
         ArgumentNullException.ThrowIfNull(bounds);
@@ -39,7 +40,7 @@ public sealed class EditorHiddenEntityWireOverlayRenderer : IDisposable
         int count = Math.Min(bounds.Count, MaxBoxes);
         for (int index = 0; index < count; index++)
         {
-            AddBox(bounds[index]);
+            AddBox(bounds[index], color ?? MarkColor);
         }
 
         LastDrawnBoxCount = count;
@@ -71,7 +72,7 @@ public sealed class EditorHiddenEntityWireOverlayRenderer : IDisposable
         _effect.Dispose();
     }
 
-    private void AddBox(BoundingBox box)
+    private void AddBox(BoundingBox box, Color color)
     {
         Vector3 min = box.Min;
         Vector3 max = box.Max;
@@ -85,23 +86,23 @@ public sealed class EditorHiddenEntityWireOverlayRenderer : IDisposable
         Vector3 farRightTop = new(max.X, max.Y, max.Z);
         Vector3 farLeftTop = new(min.X, max.Y, max.Z);
 
-        AddLine(nearLeftBottom, nearRightBottom);
-        AddLine(nearRightBottom, nearRightTop);
-        AddLine(nearRightTop, nearLeftTop);
-        AddLine(nearLeftTop, nearLeftBottom);
-        AddLine(farLeftBottom, farRightBottom);
-        AddLine(farRightBottom, farRightTop);
-        AddLine(farRightTop, farLeftTop);
-        AddLine(farLeftTop, farLeftBottom);
-        AddLine(nearLeftBottom, farLeftBottom);
-        AddLine(nearRightBottom, farRightBottom);
-        AddLine(nearRightTop, farRightTop);
-        AddLine(nearLeftTop, farLeftTop);
+        AddLine(nearLeftBottom, nearRightBottom, color);
+        AddLine(nearRightBottom, nearRightTop, color);
+        AddLine(nearRightTop, nearLeftTop, color);
+        AddLine(nearLeftTop, nearLeftBottom, color);
+        AddLine(farLeftBottom, farRightBottom, color);
+        AddLine(farRightBottom, farRightTop, color);
+        AddLine(farRightTop, farLeftTop, color);
+        AddLine(farLeftTop, farLeftBottom, color);
+        AddLine(nearLeftBottom, farLeftBottom, color);
+        AddLine(nearRightBottom, farRightBottom, color);
+        AddLine(nearRightTop, farRightTop, color);
+        AddLine(nearLeftTop, farLeftTop, color);
     }
 
-    private void AddLine(Vector3 start, Vector3 end)
+    private void AddLine(Vector3 start, Vector3 end, Color color)
     {
-        _vertices[_vertexCount++] = new VertexPositionColor(start, MarkColor);
-        _vertices[_vertexCount++] = new VertexPositionColor(end, MarkColor);
+        _vertices[_vertexCount++] = new VertexPositionColor(start, color);
+        _vertices[_vertexCount++] = new VertexPositionColor(end, color);
     }
 }

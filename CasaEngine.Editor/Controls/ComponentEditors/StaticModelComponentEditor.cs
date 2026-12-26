@@ -67,63 +67,13 @@ public sealed class StaticModelComponentEditor : TransformComponentEditor
 
         for (int i = 0; i < slots.Count; i++)
         {
-            StaticModelMaterialSlot slot = slots[i];
-            var group = category.Group($"Slot{i}", GetSlotLabel(slot));
-
-            group.Property(
-                "Material",
-                CreateProperty(
-                        GetSlotLabel(slot),
-                        () => StaticModelComponent.GetMaterialOverrideAssetId(slot),
-                        nextValue =>
-                        {
-                            if (nextValue == Guid.Empty)
-                            {
-                                StaticModelComponent.ClearMaterialOverride(slot);
-                            }
-                            else
-                            {
-                                StaticModelComponent.SetMaterialOverride(slot, nextValue);
-                            }
-                        },
-                        RefreshRequested)
-                    .WithEditorKey(EntityDetailsPanel.GetAssetEditorKey("material"))
-                    .WithDefaultValue(Guid.Empty),
-                "Override");
-            group.Property("Summary", new InspectorProperty<string>(new SlotSummary(this, slot).Get), "Material");
+            AddMaterialSlotGroup(category, $"Slot{i}", StaticModelComponent, slots[i], RefreshRequested);
         }
 
         string orphanOverrideMessage = BuildOrphanOverrideMessage();
         if (!string.IsNullOrWhiteSpace(orphanOverrideMessage))
         {
             category.CustomRow("Orphans", CreateMessage(orphanOverrideMessage), spansRow: true);
-        }
-    }
-
-    /// <summary>What a slot shows: its default material, and the override when there is one. Formatted again only when the override changes (read at each refresh).</summary>
-    private sealed class SlotSummary
-    {
-        private readonly StaticModelComponentEditor _editor;
-        private readonly StaticModelMaterialSlot _slot;
-        private Guid _shownOverride;
-        private string _text;
-
-        public SlotSummary(StaticModelComponentEditor editor, StaticModelMaterialSlot slot)
-        {
-            _editor = editor;
-            _slot = slot;
-        }
-
-        public string Get()
-        {
-            Guid overrideAssetId = _editor.StaticModelComponent.GetMaterialOverrideAssetId(_slot);
-            if (_text == null || overrideAssetId != _shownOverride)
-            {
-                _shownOverride = overrideAssetId;
-                _text = GetSlotSummary(_slot, overrideAssetId);
-            }
-
-            return _text;
         }
     }
 
@@ -148,39 +98,5 @@ public sealed class StaticModelComponentEditor : TransformComponentEditor
         }
 
         return $"Stored overrides without a matching slot are kept for reimport compatibility: {string.Join(", ", slotNames)}.";
-    }
-
-    private static string GetSlotLabel(StaticModelMaterialSlot slot)
-        => string.IsNullOrWhiteSpace(slot.SlotName)
-            ? $"Slot {slot.SlotIndex + 1}"
-            : slot.SlotName;
-
-    private static string GetSlotSummary(StaticModelMaterialSlot slot, Guid overrideAssetId)
-    {
-        string defaultLabel = GetDefaultMaterialLabel(slot);
-
-        return overrideAssetId == Guid.Empty
-            ? $"Default: {defaultLabel}"
-            : $"Override: {FormatAssetReference(overrideAssetId)} | Default: {defaultLabel}";
-    }
-
-    private static string GetDefaultMaterialLabel(StaticModelMaterialSlot slot)
-    {
-        if (slot.SubMesh != null && slot.SubMesh.MaterialAssetId != Guid.Empty)
-        {
-            return $"{FormatAssetReference(slot.SubMesh.MaterialAssetId)} (slot default)";
-        }
-
-        if (slot.Mesh.MaterialAssetId != Guid.Empty)
-        {
-            return $"{FormatAssetReference(slot.Mesh.MaterialAssetId)} (mesh default)";
-        }
-
-        if (slot.Mesh.TextureAssetId != Guid.Empty)
-        {
-            return $"{FormatAssetReference(slot.Mesh.TextureAssetId)} (generated LitDiffuseMaterial)";
-        }
-
-        return "<missing material>";
     }
 }

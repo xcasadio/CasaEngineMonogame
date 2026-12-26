@@ -34,6 +34,8 @@ internal sealed class SplineHandleScene : IDisposable
         SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), Assets);
         SetBackingField(_world, nameof(World.Game), game);
         _hold = Assets.Register(Asset.Id, Asset);
+        // An asset of the project: one that left it is not to be saved.
+        AssetCatalog.AddInternal(new AssetInfo(Asset.Id) { Name = Asset.Name, FileName = "Curve.spline" });
         History = usesEditorState ? EditorHistoryService.Current : new EditorHistoryService();
         Pending = usesEditorState ? PendingSharedAssetEdits.Current : new PendingSharedAssetEdits();
         Selection = usesEditorState
@@ -139,6 +141,7 @@ internal sealed class SplineHandleScene : IDisposable
         }
 
         _hold.Dispose();
+        AssetCatalog.ClearInternal();
     }
 
     private static void SetBackingField(object instance, string propertyName, object value)

@@ -16,6 +16,7 @@ using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Gameplay;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Rendering.Environment;
+using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Rendering.Shadows;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -25,6 +26,7 @@ using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Containers.Grids;
 using MGUI.Core.UI.Inspector;
+using MGUI.Core.UI.Text;
 using MGUI.Shared.Helpers;
 using MonoGame.Extended;
 using HorizontalAlignment = MGUI.Core.UI.HorizontalAlignment;
@@ -60,6 +62,9 @@ public sealed class EntityDetailsPanel
     private readonly bool _includeComponentTree;
     private readonly Dictionary<MGTreeViewItem, EntityComponent> _itemToComponent = new();
     private readonly Dictionary<EntityComponent, MGTreeViewItem> _componentToItem = new();
+    // The models of the tree, with the instance of the model each had when the tree was built.
+    private readonly List<(StaticModelComponent Component, StaticModel Model)> _shownModels = new();
+    private ComponentSelectionMemo _selectionMemo;
 
     private MGDockPanel _root;
     private MGTextBox _entityNameTextBox;
@@ -108,6 +113,9 @@ public sealed class EntityDetailsPanel
     /// disabled while the panel has none; the editor gives it to the world inspector only.
     /// </summary>
     public PendingGameModeEdits GameModeEdits { get; set; }
+
+    /// <summary>Where the panel asks its questions; without it a refused add is only logged.</summary>
+    internal EditorMessageBoxes MessageBoxes { get; set; }
 
     /// <summary>The inspector of the panel (ADR-0308): the categories of the selected component, or the ones of the selected entity or world when no component is selected; its tree is empty when nothing is selected.</summary>
     internal MGInspector ComponentInspector => _componentInspector;
@@ -237,6 +245,11 @@ public sealed class EntityDetailsPanel
         if (worldChanged || entityChanged)
         {
             RefreshEntityHeader();
+        }
+
+        // A child component added to the same entity raises no entity event: the tree does not have it yet.
+        if (worldChanged || entityChanged || (component != null && !_componentToItem.ContainsKey(component)))
+        {
             RebuildComponentTree();
         }
 
@@ -246,6 +259,42 @@ public sealed class EntityDetailsPanel
     public void SyncSelection(Entity entity, EntityComponent component)
     {
         SyncSelection(entity?.World, entity, component);
+    }
+
+    /// <summary>
+    /// Rebuilds the tree and the Inspector when a model of the shown entity was read again, which rebuilds its sub meshes
+    /// (ADR-0515). The selection goes to the sub mesh of the same name, else to the Static Model. Nothing when no shown model changed.
+    /// </summary>
+    public void RefreshAfterModelReload()
+    {
+        if (!HasShownModelChanged())
+        {
+            return;
+        }
+
+        _componentInspector?.CommitPendingEdit();
+        var previous = _selectedComponent;
+        SetSelectedComponentInternal(_selectionMemo.Resolve(previous));
+        RebuildComponentTree();
+        RebuildPropertyEditors();
+
+        if (!ReferenceEquals(previous, _selectedComponent))
+        {
+            SelectedComponentChanged?.Invoke(_selectedComponent);
+        }
+    }
+
+    private bool HasShownModelChanged()
+    {
+        for (int i = 0; i < _shownModels.Count; i++)
+        {
+            if (!ReferenceEquals(_shownModels[i].Component.StaticModel, _shownModels[i].Model))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public void Update()
@@ -481,6 +530,7 @@ public sealed class EntityDetailsPanel
 
         _itemToComponent.Clear();
         _componentToItem.Clear();
+        _shownModels.Clear();
         _componentTree.ClearItems();
 
         if (_selectedEntity == null)
@@ -512,6 +562,11 @@ public sealed class EntityDetailsPanel
         item.Header = BuildComponentHeader(component, item);
         _itemToComponent[item] = component;
         _componentToItem[component] = item;
+
+        if (component is StaticModelComponent model)
+        {
+            _shownModels.Add((model, model.StaticModel));
+        }
 
         if (component is SceneComponent sceneComponent)
         {
@@ -545,7 +600,7 @@ public sealed class EntityDetailsPanel
             });
         }
 
-        header.TryAddChild(new MGTextBlock(_window, GetComponentLabel(component))
+        header.TryAddChild(new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(GetComponentLabel(component)))
         {
             VerticalAlignment = VerticalAlignment.Center,
             IsHitTestVisible = false,
@@ -595,7 +650,7 @@ public sealed class EntityDetailsPanel
             if (_selectedWorld != null)
             {
                 ShowTree(
-                    $"[b]{EscapeMarkup(string.IsNullOrWhiteSpace(_selectedWorld.Name) ? "World" : _selectedWorld.Name)}[/b]",
+                    EditorMarkup.Bold(string.IsNullOrWhiteSpace(_selectedWorld.Name) ? "World" : _selectedWorld.Name),
                     WorldInspectorSettingsKey,
                     BuildWorldTree());
             }
@@ -611,7 +666,7 @@ public sealed class EntityDetailsPanel
         {
             _activeComponentEditor = null;
             ShowTree(
-                $"[b]{EscapeMarkup(string.IsNullOrWhiteSpace(_selectedEntity.Name) ? "Entity" : _selectedEntity.Name)}[/b]",
+                EditorMarkup.Bold(string.IsNullOrWhiteSpace(_selectedEntity.Name) ? "Entity" : _selectedEntity.Name),
                 EntityInspectorSettingsKey,
                 BuildEntityTree());
             return;
@@ -632,7 +687,7 @@ public sealed class EntityDetailsPanel
 
     private void ShowComponentTree()
         => ShowTree(
-            $"[b]{EscapeMarkup(GetComponentLabel(_selectedComponent))}[/b]",
+            EditorMarkup.Bold(GetComponentLabel(_selectedComponent)),
             GetInspectorSettingsKey(_selectedComponent),
             _activeComponentEditor.BuildTree());
 
@@ -767,6 +822,7 @@ public sealed class EntityDetailsPanel
         _componentInspector?.CommitPendingEdit();
         DetachSelectedComponentObservers();
         _selectedComponent = component;
+        _selectionMemo = ComponentSelectionMemo.Capture(component);
         _activeComponentEditor = null;
         AttachSelectedComponentObservers();
     }
@@ -992,7 +1048,7 @@ public sealed class EntityDetailsPanel
 
         if (TryGetScriptProblem(getName() ?? string.Empty, out string message))
         {
-            category.CustomRow("message", CreateNote(_window, EscapeMarkup(message)));
+            category.CustomRow("message", CreateNote(_window, FTTokenizer.EscapeMarkdown(message)));
         }
     }
 
@@ -1061,7 +1117,7 @@ public sealed class EntityDetailsPanel
             string modeLabel = string.IsNullOrWhiteSpace(modeName) ? modeId.ToString() : modeName;
             category.CustomRow(
                 "defaultPawnNote",
-                CreateNote(_window, $"The default pawn belongs to the game mode '{EscapeMarkup(modeLabel)}': it applies to every world that uses this game mode, and is saved with the project."));
+                CreateNote(_window, $"The default pawn belongs to the game mode '{FTTokenizer.EscapeMarkdown(modeLabel)}': it applies to every world that uses this game mode, and is saved with the project."));
         }
     }
 
@@ -1087,7 +1143,7 @@ public sealed class EntityDetailsPanel
         catch (Exception exception)
         {
             Logs.WriteWarning($"The gameplay mode {modeId} could not be loaded: {exception.Message}");
-            category.CustomRow("modeClassNote", CreateNote(_window, $"The gameplay mode could not be loaded: {EscapeMarkup(exception.Message)}"));
+            category.CustomRow("modeClassNote", CreateNote(_window, $"The gameplay mode could not be loaded: {FTTokenizer.EscapeMarkdown(exception.Message)}"));
             return;
         }
 
@@ -1118,14 +1174,14 @@ public sealed class EntityDetailsPanel
 
         if (TryGetScriptProblem(typeof(GameplayMode), "mode_class_name", mode.ModeClassName, out string message))
         {
-            category.CustomRow("modeClassMessage", CreateNote(_window, EscapeMarkup(message)));
+            category.CustomRow("modeClassMessage", CreateNote(_window, FTTokenizer.EscapeMarkdown(message)));
         }
 
         string assetName = AssetCatalog.Get(modeId)?.Name;
         string assetLabel = string.IsNullOrWhiteSpace(assetName) ? modeId.ToString() : assetName;
         category.CustomRow(
             "modeClassOwnerNote",
-            CreateNote(_window, $"The class belongs to the gameplay mode '{EscapeMarkup(assetLabel)}': it applies to every world that uses this gameplay mode, and is saved with the project."));
+            CreateNote(_window, $"The class belongs to the gameplay mode '{FTTokenizer.EscapeMarkdown(assetLabel)}': it applies to every world that uses this gameplay mode, and is saved with the project."));
     }
 
     /// <summary>
@@ -1576,7 +1632,7 @@ public sealed class EntityDetailsPanel
             });
     }
 
-    private void ShowAddComponentDialog()
+    internal void ShowAddComponentDialog()
     {
         if (_selectedEntity == null || _window.Desktop == null)
         {
@@ -1591,75 +1647,23 @@ public sealed class EntityDetailsPanel
             return;
         }
 
-        const int width = 360;
-        const int height = 420;
-        var dialog = EditorModalDialogHelper.CreateCenteredModalWindow(_window, width, height, "Add Component");
-
-        var content = new MGGrid(dialog)
-        {
-            Padding = new Thickness(8),
-            RowSpacing = 8,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Stretch,
-        };
-        content.AddColumn(GridLength.CreateWeightedLength(1));
-        content.AddRow(GridLength.Auto);
-        content.AddRow(GridLength.CreateWeightedLength(1));
-        content.AddRow(GridLength.Auto);
-
-        var listBox = new MGListBox<string>(dialog)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Stretch,
-            ItemTemplate = item => new MGTextBlock(dialog, item)
+        _ = new EditorListDialog<string>(_window, 360, 420, "Add Component", "Choose the type of component to add.", "Add",
+            componentNames, name => name, null, name =>
             {
-                VerticalAlignment = VerticalAlignment.Center,
-            },
-        };
-        listBox.SetItemsSource(componentNames);
-        listBox.SelectedValue = componentNames[0];
+                if (!componentTypes.TryGetValue(name, out var componentType)
+                    || Activator.CreateInstance(componentType) is not EntityComponent component)
+                {
+                    return false;
+                }
 
-        var buttons = new MGStackPanel(dialog, Orientation.Horizontal)
-        {
-            Spacing = 8,
-            HorizontalAlignment = HorizontalAlignment.Right,
-        };
+                if (_selectedEntity != null)
+                {
+                    component.Name = EditorComponentNames.CreateUniqueName(_selectedEntity, component);
+                }
 
-        var addButton = new MGButton(dialog, _ =>
-        {
-            var selectedName = listBox.SelectedValue;
-            if (selectedName == null || !componentTypes.TryGetValue(selectedName, out var componentType))
-            {
-                return;
-            }
-
-            if (Activator.CreateInstance(componentType) is not EntityComponent component)
-            {
-                return;
-            }
-
-            if (_selectedEntity != null)
-            {
-                component.Name = EditorComponentNames.CreateUniqueName(_selectedEntity, component);
-            }
-
-            AddComponent(component);
-            dialog.TryCloseWindow();
-        });
-        addButton.SetContent(new MGTextBlock(dialog, "Add"));
-        addButton.PreferredWidth = 80;
-
-        var cancelButton = new MGButton(dialog, _ => dialog.TryCloseWindow());
-        cancelButton.SetContent(new MGTextBlock(dialog, "Cancel"));
-        cancelButton.PreferredWidth = 80;
-
-        buttons.TryAddChild(addButton);
-        buttons.TryAddChild(cancelButton);
-
-        content.TryAddChild(0, 0, new MGTextBlock(dialog, "Choose the type of component to add."));
-        content.TryAddChild(1, 0, listBox);
-        content.TryAddChild(2, 0, buttons);
-        dialog.SetContent(content);
+                AddComponent(component);
+                return true;
+            });
     }
 
     private void AddComponent(EntityComponent component)
@@ -1677,6 +1681,12 @@ public sealed class EntityDetailsPanel
             : attachAsRoot ? ComponentPlacement.Root
             : ComponentPlacement.List;
 
+        if (attachAsChild && EditorSavedComponents.IsRefusedParent(selectedSceneComponent, out var savedParent, out string reason))
+        {
+            OfferToAddUnderSavedParent(entity, (SceneComponent)component, savedParent, reason);
+            return;
+        }
+
         EditorWorldOperations.AddComponent(
             HistoryContext.IsEmpty ? DefaultHistoryContext : HistoryContext,
             entity,
@@ -1685,6 +1695,39 @@ public sealed class EntityDetailsPanel
             selectedSceneComponent,
             _selectedComponent,
             ApplyComponentMutationSelection);
+    }
+
+    private void OfferToAddUnderSavedParent(Entity entity, SceneComponent component, SceneComponent savedParent, string reason)
+    {
+        const string title = "Component not added";
+        if (MessageBoxes == null)
+        {
+            Logs.WriteWarning($"{title}: {reason}");
+            return;
+        }
+
+        if (savedParent == null)
+        {
+            MessageBoxes.ShowMessage(title, reason);
+            return;
+        }
+
+        var context = HistoryContext.IsEmpty ? DefaultHistoryContext : HistoryContext;
+        string addLabel = savedParent is StaticModelComponent ? "Add to Static Model" : "Add to parent";
+        MessageBoxes.Show(title, $"{reason}\n\nAdd it to {EditorSavedComponents.Describe(savedParent)} instead?",
+            [addLabel, "Cancel"], 0, 1, answer =>
+            {
+                // The answer comes frames later: the selection or the parent may be gone.
+                if (answer != 0 || !ReferenceEquals(_selectedEntity, entity)
+                    || !EditorWorldOperations.TryGetPlacement(entity, savedParent, out _, out _))
+                {
+                    return;
+                }
+
+                component.Name = EditorComponentNames.CreateUniqueName(entity, component);
+                EditorWorldOperations.AddComponent(context, entity, component, ComponentPlacement.Child, savedParent,
+                    _selectedComponent, ApplyComponentMutationSelection);
+            });
     }
 
     private void ExecuteHistoryCommand(string description, Action execute, Action undo)
@@ -1752,11 +1795,6 @@ public sealed class EntityDetailsPanel
         }
 
         return $"{displayName} [{instanceName}]";
-    }
-
-    private static string EscapeMarkup(string value)
-    {
-        return value.Replace("[", "[[", StringComparison.Ordinal);
     }
 
     private static string DescribeEntity(Entity entity)

@@ -1,6 +1,6 @@
 # ADR-0230: PSX SPU capture conformance, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Superseded by ADR-0540 (was: Proposed)
 - **Date**: 2026-11-30 (backfill; plan dated 2026-11-01 to 2026-11-07)
 - **Source**: `docs/tasks/archive/psx-spu-capture-conformance-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/psx-spu-capture-conformance-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-09.md`
 

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using CasaEngine.Core.Logging;
+using CasaEngine.Editor.ViewportHandles;
 using CasaEngine.EditorServices;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Gameplay;
@@ -40,6 +41,31 @@ public sealed class PendingGameModeEdits
     public int Count => _entries.Count + _gameplayModes.Count;
 
     public bool IsPending(Guid gameModeAssetId) => _entries.ContainsKey(gameModeAssetId) || _gameplayModes.ContainsKey(gameModeAssetId);
+
+    /// <summary>True while a save would write a mode. A mode that left the project does not count until it is back.</summary>
+    public bool HasUnsavedChanges
+    {
+        get
+        {
+            foreach (var (modeId, entry) in _entries)
+            {
+                if (entry.Handle.Asset.DefaultPawnAssetId != entry.OriginalPawn && !PendingSharedAssetEdits.HasLeftTheProject(modeId))
+                {
+                    return true;
+                }
+            }
+
+            foreach (var (modeId, entry) in _gameplayModes)
+            {
+                if (entry.Handle.Asset.ModeClassName != entry.OriginalClass && !PendingSharedAssetEdits.HasLeftTheProject(modeId))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
 
     /// <summary>The shared instance of a gameplay mode, without recording it.</summary>
     public static GameplayModeAsset ReadGameplayMode(AssetContentManager assetContentManager, Guid gameplayModeAssetId)
@@ -93,7 +119,13 @@ public sealed class PendingGameModeEdits
         {
             var settings = entry.Handle.Asset;
             bool changed = settings.DefaultPawnAssetId != entry.OriginalPawn;
-            if (changed && HasLeftTheProject(modeId) || changed && !TrySave(modeId, settings, errors))
+            if (changed && PendingSharedAssetEdits.HasLeftTheProject(modeId))
+            {
+                PendingSharedAssetEdits.LogNotWritten(settings.Name, modeId);
+                continue;
+            }
+
+            if (changed && !TrySave(modeId, settings, errors))
             {
                 continue;
             }
@@ -106,7 +138,13 @@ public sealed class PendingGameModeEdits
         {
             var mode = entry.Handle.Asset;
             bool changed = mode.ModeClassName != entry.OriginalClass;
-            if (changed && HasLeftTheProject(modeId) || changed && !TrySave(modeId, mode, errors))
+            if (changed && PendingSharedAssetEdits.HasLeftTheProject(modeId))
+            {
+                PendingSharedAssetEdits.LogNotWritten(mode.Name, modeId);
+                continue;
+            }
+
+            if (changed && !TrySave(modeId, mode, errors))
             {
                 continue;
             }
@@ -138,9 +176,6 @@ public sealed class PendingGameModeEdits
 
         _gameplayModes.Clear();
     }
-
-    // Removed from the project (deleted, or its creation undone): nothing to write, and the entry waits for its return.
-    private static bool HasLeftTheProject(Guid modeId) => AssetCatalog.Get(modeId) == null;
 
     private static bool TrySave(Guid modeId, object asset, List<string> errors)
     {

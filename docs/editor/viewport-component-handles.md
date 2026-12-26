@@ -1,7 +1,7 @@
 # Component handles and spline editing
 
 > **Status:** Implemented
-> **Verified against:** `b7a0111cb`
+> **Verified against:** `b7a0111cb`; the case of an asset removed from the project against `79c51372d` + this change
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** How to edit the points, tangents and markers of a spline in the World Viewport and its data in the Inspector: select a handle, drag it with the gizmo, cancel, insert, delete, undo, and save the shared `.spline` asset with the project.
 > **Code:** `CasaEngine.Editor/ViewportHandles/`, `CasaEngine.Editor/ViewportHandles/Splines/`, `CasaEngine.Editor/Controls/ComponentEditors/SplineComponentEditor.cs`, `CasaEngine.Editor/Runtime/EditorViewportGizmoController.cs`, `CasaEngine.Editor/Runtime/Overlays/EditorHandleOverlayRenderer.cs`
@@ -123,7 +123,7 @@ With the keyboard focus on the viewport and a handle selected:
 
 ## Saving
 
-The curve is a shared asset. An edit changes it in memory and marks the **world** as modified, even when the world file itself does not change. Ctrl+S, `File > Save` and `project.save` write the curves that changed, then the world. There is no save of a curve alone. When a curve cannot be written, the log says why, the world stays modified and the next save tries again.
+The curve is a shared asset. An edit changes it in memory and marks the **world** as modified, even when the world file itself does not change. Ctrl+S, `File > Save` and `project.save` write the curves that changed, then the world. There is no save of a curve alone. When a curve cannot be written, the log says why, the world stays modified and the next save tries again. A curve deleted from the project before the save is not written and does not fail the save, and the log says so; if the deletion is undone before you leave the world, the change is still there and the next save writes it (the save prompts ask again, the tab shows no ` *`). Changing the world drops it, even if you answer Save, and so does a plugin reload, without a message ([ADR-0536](../decisions/0536-an-asset-that-left-the-project-is-not-saved.md)).
 
 Opening another world without saving puts the curves back to their content on disk.
 
@@ -156,4 +156,4 @@ Both were taken on a temporary copy of `Projects/SplineEditingSample` whose firs
 
 - [Splines](../engine/splines.md) and [architecture of the component handles](../architecture/viewport-component-handles.md)
 - [World editing](world-editing.md), [2D viewport](editor-2d-viewport.md), [history](editor-history.md), [Inspector](editor-inspector.md), [remote control](editor-remote-control.md)
-- [ADR-0398](../decisions/0398-viewport-component-handles.md) (component handles), [ADR-0077](../decisions/0077-the-world-inspector-edits-the-world-game-mode.md) (shared assets saved with the project)
+- [ADR-0398](../decisions/0398-viewport-component-handles.md) (component handles), [ADR-0077](../decisions/0077-the-world-inspector-edits-the-world-game-mode.md) (shared assets saved with the project), [ADR-0536](../decisions/0536-an-asset-that-left-the-project-is-not-saved.md) (deleted assets)

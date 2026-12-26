@@ -332,6 +332,28 @@ internal sealed class EditorViewportGizmoController : IDisposable
         SetSelectedTransformable(selectedEntity?.RootComponent, world);
     }
 
+    /// <summary>Everything selected in the gizmo, which may be more than the editor selection names.</summary>
+    public IReadOnlyList<ITransformableObject> Selection => _gizmo?.CurrentSelection ?? [];
+
+    /// <summary>Selects <paramref name="items"/> in the gizmo again, without telling the editor selection.</summary>
+    public void RestoreSelection(IReadOnlyList<ITransformableObject> items)
+    {
+        if (_gizmo == null)
+        {
+            return;
+        }
+
+        ApplySelectionUpdate(() =>
+        {
+            _gizmo.ClearSelection();
+            for (int i = 0; i < items.Count; i++)
+            {
+                _gizmo.AddToSelection(items[i]);
+            }
+        });
+        RefreshPresentation();
+    }
+
     public void SetSelectedEntity(Entity entity)
     {
         SetSelectedTransformable(entity?.RootComponent, entity?.World ?? _gizmo?.SelectionWorld);

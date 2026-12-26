@@ -11,6 +11,7 @@ using MGUI.Shared.Input.Mouse;
 using MGUI.Shared.Text;
 using MGUI.Shared.Text.Engines;
 using CasaEngine.Editor.Controls.Timeline.Rendering;
+using MGUI.Core.UI.Text;
 
 namespace CasaEngine.Editor.Controls.Timeline;
 
@@ -693,7 +694,7 @@ internal sealed class TimelineViewport : MGElement
         string toolTipText = string.IsNullOrWhiteSpace(_hoveredItem.ToolTipText)
             ? BuildDefaultToolTipText(_hoveredItem)
             : _hoveredItem.ToolTipText;
-        _itemToolTip.SetContent(toolTipText, null, 12);
+        _itemToolTip.SetContent(FTTokenizer.EscapeMarkdown(toolTipText), null, 12);
         _itemToolTip.ApplySizeToContent(SizeToContent.WidthAndHeight, 40, 24, 520, 360, false);
         ToolTip = _itemToolTip;
     }

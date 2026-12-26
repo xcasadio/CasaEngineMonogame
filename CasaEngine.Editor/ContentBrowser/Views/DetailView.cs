@@ -4,6 +4,7 @@ using CasaEngine.Editor.Diagnostics;
 using CasaEngine.Editor.ContentBrowser.Models;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers.Grids;
+using MGUI.Core.UI.Text;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using HorizontalAlignment = MGUI.Core.UI.HorizontalAlignment;
@@ -277,7 +278,7 @@ public sealed class DetailView : IContentView
 
     private MGElement CreateNameCell(ContentItem item)
     {
-        return new MGTextBlock(_window, item.Name)
+        return new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(item.Name))
         {
             VerticalAlignment = VerticalAlignment.Center,
             WrapText = false,

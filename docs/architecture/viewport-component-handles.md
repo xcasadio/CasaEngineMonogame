@@ -1,7 +1,7 @@
 # Component handles architecture
 
 > **Status:** Implemented
-> **Verified against:** `b7a0111cb`
+> **Verified against:** `b7a0111cb`; the case of an asset removed from the project against `79c51372d` + this change
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** How the World Viewport shows and edits positions that live inside a component: the provider contract of the editor services, the selected handle, the single edit session shared by the mouse, the Inspector and the remote commands, the drawing and picking, the shared assets written with the project, and how to write a provider.
 > **Code:** `CasaEngine.EditorServices/ViewportHandles/`, `CasaEngine.Editor/ViewportHandles/`, `CasaEngine.Editor/Runtime/Overlays/EditorHandleOverlayCollector.cs`, `CasaEngine.Editor/Runtime/Overlays/EditorHandleOverlayRenderer.cs`, `CasaEngine.Editor/Runtime/EditorViewportGizmoController.cs`, `CasaEngine.Editor/Remote/EditorRemoteHandleCommands.cs`, `CasaEngine.Editor.Extensibility/IViewportHandleProviderRegistry.cs`
@@ -56,10 +56,14 @@ A target whose data is an asset used by several components returns a `ViewportSh
 | Committed edit | changed in memory, recorded | marked modified |
 | Project save | written when it differs from the original, then forgotten | written next |
 | Failed write | stays recorded | stays modified |
+| Project save while the asset is out of the project (deleted, or its creation undone) | not written (an information line in the log), stays recorded, the save succeeds | written next |
+| The asset comes back | written by the next save | counted as modified by the save prompts and the remote control (`IsWorldModified`); the tab shows no ` *` |
+| Another world opened while the asset is out of the project, even after "Save" | the change is dropped | closed |
+| Plugin reload while the asset is out of the project (Play can trigger one) | the change is dropped without a message | reloaded |
 | Undo after a save | recorded again, the saved content being the original | modified again |
 | Another world opened without saving | the original content is put back | closed |
 
-`GetModifiedAssets()` names the assets with unsaved changes: the reload of the plugins is refused while there are some, because it empties the undo history and a state may hold types of a plugin. The rebuild of the scripts of a project without plugin does not look at them.
+`GetModifiedAssets()` names the assets with unsaved changes, leaving out those removed from the project ([ADR-0536](../decisions/0536-an-asset-that-left-the-project-is-not-saved.md)): the reload of the plugins is refused while there are some, because it empties the undo history and a state may hold types of a plugin. The rebuild of the scripts of a project without plugin does not look at them.
 
 A history entry has its own hold on the asset, given back when the history forgets the entry: after the deletion of its only user and a world change, an undo still changes the instance that the component shows.
 

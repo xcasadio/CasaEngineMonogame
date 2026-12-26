@@ -224,7 +224,7 @@ public sealed class CutsceneAssetInspectorPanelTests : IDisposable
 
         Assert.Empty(rig.Content.TraverseVisualTree().OfType<MGTextBox>());
         var texts = rig.Content.TraverseVisualTree().OfType<MGTextBlock>().Select(text => text.Text).ToList();
-        Assert.Contains("[b]Intro[/b]", texts);
+        Assert.Contains("[b]Intro", texts);
         Assert.Contains(RelativeFile, texts);
         Assert.Contains("Validation OK. Not modified.", texts);
     }

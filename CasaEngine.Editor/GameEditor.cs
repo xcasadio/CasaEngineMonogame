@@ -67,6 +67,7 @@ using System.Linq;
 using System.Text;
 using CasaEngine.Editor.Runtime.Rendering.Environment;
 using CasaEngine.Editor.ViewportHandles;
+using MGUI.Core.UI.Text;
 using Newtonsoft.Json.Linq;
 using Thickness = MonoGame.Extended.Thickness;
 
@@ -490,13 +491,13 @@ public partial class GameEditor : Game, IObservableUpdate
             isAutomationActive: () => _automationOptions.HasAutomation,
             logAbandonedUnderAutomation: LogDocumentsAbandonedByAutomatedExit,
             ask: AskSaveBeforeQuitting,
-            trySaveAll: () => TrySaveAllModifiedDocuments("Exit cancelled: one or more modified documents could not be saved."),
+            trySaveAll: () => TrySaveAllModifiedDocuments("Exit cancelled: one or more modified documents could not be saved.", "The editor stays open."),
             requestExit: Exit);
         _projectSwitchGate = new ModifiedDocumentsGate(
             modifiedTitles: GetModifiedDocumentTitles,
             isAutomationActive: () => _automationOptions.HasAutomation,
             ask: AskSaveBeforeOpeningProject,
-            trySaveAll: () => TrySaveAllModifiedDocuments("Project switch cancelled: one or more modified documents could not be saved."));
+            trySaveAll: () => TrySaveAllModifiedDocuments("Project switch cancelled: one or more modified documents could not be saved.", "The other project was not opened."));
 
         // Register editor logger
         _loggerEditor = new LoggerEditor();
@@ -744,7 +745,7 @@ public partial class GameEditor : Game, IObservableUpdate
     }
 
     private static string BuildHistoryMenuLabel(string prefix, string description)
-        => string.IsNullOrWhiteSpace(description) ? prefix : $"{prefix} {description}";
+        => string.IsNullOrWhiteSpace(description) ? prefix : $"{prefix} {FTTokenizer.EscapeMarkdown(description)}";
 
     private void SetupInitialDockLayout()
     {
@@ -1809,6 +1810,10 @@ public partial class GameEditor : Game, IObservableUpdate
             _worldViewportPanel.ShowGizmoToolbar = true;
             _worldViewportPanel.AllowsHiddenEntities = true;
             _worldViewportPanel.ShowsComponentHandles = true;
+            _worldViewportPanel.AcceptsMaterialDrop = true;
+            _worldViewportPanel.DropFailed += error => ShowWorldPersistenceError("Drop Texture", error);
+            _worldViewportPanel.HasUnsavedChanges = HasUnsavedMaterial;
+            _worldViewportPanel.SelectedComponentRestored += component => _editorSelection.SetSelectedComponent(component);
             _worldViewportPanel.SelectedEntityChanged += OnViewportSelectedEntityChanged;
             _worldViewportPanel.PlayRequested += StartPlayMode;
             _worldViewportPanel.StopRequested += StopPlayMode;
@@ -2275,7 +2280,7 @@ public partial class GameEditor : Game, IObservableUpdate
     {
         if (_entityAssetInspectorPanel == null)
         {
-            _entityAssetInspectorPanel = new EntityDetailsPanel(_mainWindow);
+            _entityAssetInspectorPanel = new EntityDetailsPanel(_mainWindow) { MessageBoxes = _messageBoxes };
             _entityAssetInspectorPanel.SelectedComponentChanged += OnEntityAssetInspectorSelectedComponentChanged;
         }
 
@@ -2860,6 +2865,7 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             case EditorHistoryContextKind.World:
                 RefreshWorldSelectionViews();
+                _worldViewportPanel?.ApplyRestoredSelection();
                 break;
 
             case EditorHistoryContextKind.UIScreen:
@@ -2907,6 +2913,7 @@ public partial class GameEditor : Game, IObservableUpdate
             _entityDetailsPanel = new EntityDetailsPanel(_mainWindow)
             {
                 GameModeEdits = _pendingGameModeEdits,
+                MessageBoxes = _messageBoxes,
             };
             _entityDetailsPanel.SelectedComponentChanged += OnEntityDetailsSelectedComponentChanged;
             _entityDetailsPanel.EntityVisibilityChanged += _ =>
@@ -3966,7 +3973,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
     /// <summary>Saves every modified document and the world; false, with <paramref name="failureWarning"/> logged, when one is
     /// still modified afterwards. A running game session is stopped first: saving the project is refused during a session (P6).</summary>
-    private bool TrySaveAllModifiedDocuments(string failureWarning)
+    private bool TrySaveAllModifiedDocuments(string failureWarning, string outcome)
     {
         if (_playModeService?.IsPlaySessionActive == true)
         {
@@ -3975,13 +3982,9 @@ public partial class GameEditor : Game, IObservableUpdate
 
         var documents = new List<EditorSavableDocument>();
         CollectSavableDocuments(documents, includeWorld: true);
-        if (ModifiedDocuments.TrySaveAll(documents))
-        {
-            return true;
-        }
-
-        Logs.WriteWarning(failureWarning);
-        return false;
+        return ModifiedDocuments.TrySaveAllOrReport(documents, failureWarning, outcome,
+            canShowMessage: !_automationOptions.HasAutomation,
+            Logs.WriteWarning, (title, message) => _messageBoxes.ShowMessage(title, message));
     }
 
     private void AskSaveBeforeOpeningProject(IReadOnlyList<string> titles, Action<ModifiedScreenCloseDecision.Answer> answered)
@@ -4862,6 +4865,14 @@ public partial class GameEditor : Game, IObservableUpdate
     internal void ReloadModelAssets(IReadOnlyCollection<Guid> assetIds)
     {
         _editorRuntime.ReloadModelAssets(assetIds);
+
+        // The Inspectors first: what they select again is passed on to the selection and to the active entity document.
+        _entityDetailsPanel?.RefreshAfterModelReload();
+        _entityAssetInspectorPanel?.RefreshAfterModelReload();
+        foreach (var entityAssetEditorPanel in _entityAssetEditorPanels.Values)
+        {
+            entityAssetEditorPanel.RestoreSelectionAfterModelReload();
+        }
 
         foreach (var pair in _materialInspectorPanels)
         {
@@ -6082,7 +6093,7 @@ public partial class GameEditor : Game, IObservableUpdate
         }
 
         var worldHistoryContext = new EditorHistoryContext(EditorHistoryContextKind.World, EditorPanelIds.WorldViewport);
-        if (!unsavedChangesHandled && _editorDirtyState.IsDirty(worldHistoryContext))
+        if (!unsavedChangesHandled && IsWorldModified(worldHistoryContext))
         {
             AskSaveBeforeOpeningWorld(fullPath, worldHistoryContext, Path.GetFileNameWithoutExtension(assetInfo.FileName));
             return false;
@@ -6165,6 +6176,13 @@ public partial class GameEditor : Game, IObservableUpdate
                 }
             }));
     }
+
+    // The history alone misses one case: a save made while an edited asset was out of the project leaves the world clean, and
+    // the asset can come back, with its change still to write.
+    private bool IsWorldModified(EditorHistoryContext worldHistoryContext)
+        => _editorDirtyState.IsDirty(worldHistoryContext)
+           || _pendingGameModeEdits.HasUnsavedChanges
+           || PendingSharedAssetEdits.Current.HasUnsavedChanges;
 
     /// <summary>Saves the project and the world, for the Save answer of the questions that would otherwise lose the world's
     /// changes. False, with a diagnostic already reported, when the world is still modified afterwards.</summary>
@@ -7153,6 +7171,8 @@ public partial class GameEditor : Game, IObservableUpdate
         if (!_entityAssetEditorPanels.TryGetValue(panelId, out var entityAssetEditorPanel))
         {
             entityAssetEditorPanel = new EntityAssetEditorPanel(_mainWindow, GraphicsDevice, _editorRuntime, _windowInputSource);
+            entityAssetEditorPanel.DropFailed += error => ShowWorldPersistenceError("Drop Texture", error);
+            entityAssetEditorPanel.HasUnsavedChanges = HasUnsavedMaterial;
             _entityAssetEditorPanels.Add(panelId, entityAssetEditorPanel);
             createdPanel = true;
         }
@@ -7980,7 +8000,7 @@ public partial class GameEditor : Game, IObservableUpdate
             EditorPanelIds.WorldViewport,
             "World",
             string.IsNullOrWhiteSpace(worldName) ? "World" : worldName,
-            () => _editorDirtyState.IsDirty(worldHistoryContext),
+            () => IsWorldModified(worldHistoryContext),
             () => TrySaveProjectAndWorld(worldHistoryContext));
     }
 
@@ -8171,6 +8191,20 @@ public partial class GameEditor : Game, IObservableUpdate
     private bool IsMaterialDocumentModified(string panelId, MaterialAssetInspectorPanel inspectorPanel)
         => _editorDirtyState.IsDirty(new EditorHistoryContext(EditorHistoryContextKind.Material, panelId))
            || (inspectorPanel != null && inspectorPanel.IsDirty);
+
+    // A material open with changes its file does not have yet.
+    private bool HasUnsavedMaterial(Guid materialAssetId)
+    {
+        foreach (var pair in _materialInspectorPanels)
+        {
+            if (pair.Value.LoadedCatalogId == materialAssetId && IsMaterialDocumentModified(pair.Key, pair.Value))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     private bool IsSoundDocumentModified(string panelId, SoundAssetInspectorPanel inspectorPanel)
         => _editorDirtyState.IsDirty(new EditorHistoryContext(EditorHistoryContextKind.Sound, panelId))
@@ -8732,53 +8766,38 @@ public partial class GameEditor : Game, IObservableUpdate
 
         // ── Keyboard shortcuts ────────────────────────────────────────
         var kb = _windowInputSource.GetKeyboardState();
-        bool editorShellCapturesKeyboard = IsEditorShellCapturingKeyboard();
-        bool editorShellBlocksViewportPointer = IsEditorShellBlockingViewportPointer(_desktop);
-        if (TryGetPlayShortcut(_desktop, _worldViewportPanel?.PlayArgumentsBox, kb, _previousShortcutKeyboardState, out bool stopsPlaying))
+        bool editorShellCapturesKeyboard;
+        bool editorShellBlocksViewportPointer;
+        switch (ReadEditorShortcut(_desktop, _worldViewportPanel?.PlayArgumentsBox, kb, _previousShortcutKeyboardState))
         {
-            if (stopsPlaying)
-            {
-                StopPlayMode();
-            }
-            else
-            {
+            case EditorShortcut.Play:
                 StartPlayMode();
-            }
-        }
-        else if (TryGetHistoryShortcut(_desktop, kb, _previousShortcutKeyboardState, out bool redo))
-        {
-            if (redo)
-            {
-                ExecuteRedo();
-            }
-            else
-            {
+                break;
+            case EditorShortcut.StopPlay:
+                StopPlayMode();
+                break;
+            case EditorShortcut.Undo:
                 ExecuteUndo();
-            }
-        }
-        else if (!editorShellCapturesKeyboard && (kb.IsKeyDown(Keys.LeftControl) || kb.IsKeyDown(Keys.RightControl)))
-        {
-            if (IsShortcutJustPressed(kb, _previousShortcutKeyboardState, Keys.D))
-            {
+                break;
+            case EditorShortcut.Redo:
+                ExecuteRedo();
+                break;
+            case EditorShortcut.Duplicate:
                 ExecuteDuplicate();
-            }
-            else if (IsShortcutJustPressed(kb, _previousShortcutKeyboardState, Keys.C))
-            {
+                break;
+            case EditorShortcut.Copy:
                 ExecuteCopy();
-            }
-            else if (IsShortcutJustPressed(kb, _previousShortcutKeyboardState, Keys.X))
-            {
+                break;
+            case EditorShortcut.Cut:
                 ExecuteCut();
-            }
-            else if (IsShortcutJustPressed(kb, _previousShortcutKeyboardState, Keys.V))
-            {
+                break;
+            case EditorShortcut.Paste:
                 ExecutePaste();
-            }
-            else if (IsShortcutJustPressed(kb, _previousShortcutKeyboardState, Keys.S))
-            {
+                break;
+            case EditorShortcut.Save:
                 // D18: the same save as File > Save, guards included (play mode, no project).
                 RequestSaveProject();
-            }
+                break;
         }
 
         _previousShortcutKeyboardState = kb;
@@ -9065,6 +9084,36 @@ public partial class GameEditor : Game, IObservableUpdate
     private static bool IsEditorShellBlockingViewportPointer(MGDesktop? desktop)
         => desktop?.ActiveContextMenu != null
             || (desktop?.OverlayHost?.IsModal == true && desktop.OverlayHost.ActiveOverlay != null);
+
+    /// <summary>
+    /// The one place where the editor reads its own keys. A text box, a menu or a message box keeps the keys as each
+    /// shortcut states; a modal window keeps them all, whatever has the focus in it.
+    /// </summary>
+    internal static EditorShortcut ReadEditorShortcut(MGDesktop? desktop, MGElement? argumentsBox, KeyboardState current, KeyboardState previous)
+    {
+        var shortcut = EditorShortcut.None;
+        if (TryGetPlayShortcut(desktop, argumentsBox, current, previous, out bool stopsPlaying))
+        {
+            shortcut = stopsPlaying ? EditorShortcut.StopPlay : EditorShortcut.Play;
+        }
+        else if (TryGetHistoryShortcut(desktop, current, previous, out bool redo))
+        {
+            shortcut = redo ? EditorShortcut.Redo : EditorShortcut.Undo;
+        }
+        else if ((current.IsKeyDown(Keys.LeftControl) || current.IsKeyDown(Keys.RightControl))
+                 && desktop?.ShouldCaptureGameplayInput() != true)
+        {
+            shortcut = IsShortcutJustPressed(current, previous, Keys.D) ? EditorShortcut.Duplicate
+                : IsShortcutJustPressed(current, previous, Keys.C) ? EditorShortcut.Copy
+                : IsShortcutJustPressed(current, previous, Keys.X) ? EditorShortcut.Cut
+                : IsShortcutJustPressed(current, previous, Keys.V) ? EditorShortcut.Paste
+                : IsShortcutJustPressed(current, previous, Keys.S) ? EditorShortcut.Save
+                : EditorShortcut.None;
+        }
+
+        // Read only once a shortcut is asked: the list of the modal windows is built at each read.
+        return shortcut != EditorShortcut.None && desktop?.ActiveModalWindows.Count > 0 ? EditorShortcut.None : shortcut;
+    }
 
     /// <summary>
     /// F5, or Shift+F5 for <paramref name="stop"/>. A text box keeps the key, except the one of the launch arguments

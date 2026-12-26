@@ -119,11 +119,9 @@ The table of each theme lists the demos in the order of the main screen. "Guide"
 
 ### Audio
 
-> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the PlayStation SPU, driven through `PsxSpuPort` by the stress test of `AudioDemo`). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), entry S33-P1.
-
 | Title | Class | What it shows | Guide |
 | --- | --- | --- | --- |
-| Audio demo | `AudioDemo` (with `AudioDemo.Hud.cs`, `AudioDemo.Stress.cs`) | One-shot, looping and faded sound effects, streamed music with fade and crossfade, the Master, Sfx and Music buses, a spatial loop orbiting the listener; the G key starts a garbage-collection stress test. | [audio-system.md](audio-system.md), [psx-spu.md](psx-spu.md) |
+| Audio demo | `AudioDemo` (with `AudioDemo.Hud.cs`, `AudioDemo.Stress.cs`) | One-shot, looping and faded sound effects, streamed music with fade and crossfade, the Master, Sfx and Music buses, a spatial loop orbiting the listener; the G key starts a garbage-collection stress test. | [audio-system.md](audio-system.md) |
 
 ### Engine validation
 
