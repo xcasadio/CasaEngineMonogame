@@ -16,12 +16,14 @@
         "blend_mode": "Subtractive"
       },
       {
-        "type": "Wait",
-        "seconds": 5
-      },
-      {
-        "type": "ChangeWorld",
-        "target": "EndWorld.world"
+        "type": "At",
+        "seconds": 5,
+        "actions": [
+          {
+            "type": "ChangeWorld",
+            "target": "EndWorld.world"
+          }
+        ]
       }
     ]
   }

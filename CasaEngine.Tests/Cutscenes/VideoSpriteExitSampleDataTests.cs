@@ -67,14 +67,14 @@ public class VideoSpriteExitSampleDataTests
         var actions = Flatten(LoadCutscene("exit.cutscene").RootAction).ToList();
 
         var fade = Assert.Single(actions.OfType<FadeScreenCutsceneActionData>());
-        var wait = Assert.Single(actions.OfType<WaitCutsceneActionData>());
+        var delay = Assert.Single(actions.OfType<AtCutsceneActionData>());
         var change = Assert.Single(actions.OfType<ChangeWorldCutsceneActionData>());
         Assert.Equal(SpriteBlendMode.Subtractive, fade.BlendMode);
         Assert.Equal((128, 128, 128), (fade.R, fade.G, fade.B));
-        Assert.True(fade.DurationSeconds + wait.Seconds > ClipSeconds(), "the exit must outlast the rest of the film");
+        Assert.True(fade.DurationSeconds + delay.Seconds > ClipSeconds(), "the exit must outlast the rest of the film");
         Assert.Equal("EndWorld.world", change.Target);
-        Assert.True(actions.IndexOf(fade) < actions.IndexOf(wait));
-        Assert.True(actions.IndexOf(wait) < actions.IndexOf(change));
+        Assert.True(actions.IndexOf(fade) < actions.IndexOf(delay));
+        Assert.True(actions.IndexOf(delay) < actions.IndexOf(change));
     }
 
     [Fact]
@@ -82,14 +82,14 @@ public class VideoSpriteExitSampleDataTests
     {
         var actions = Flatten(LoadCutscene("end.cutscene").RootAction).ToList();
 
-        var wait = Assert.Single(actions.OfType<WaitCutsceneActionData>());
+        var delay = Assert.Single(actions.OfType<AtCutsceneActionData>());
         var reset = Assert.Single(actions.OfType<FadeScreenCutsceneActionData>());
         var change = Assert.Single(actions.OfType<ChangeWorldCutsceneActionData>());
-        Assert.True(wait.Seconds > 0f);
+        Assert.True(delay.Seconds > 0f);
         Assert.Equal(SpriteBlendMode.Subtractive, reset.BlendMode);
         Assert.Equal((0, 0, 0), (reset.R, reset.G, reset.B));
         Assert.Equal(FilmWorld, change.Target);
-        Assert.True(actions.IndexOf(wait) < actions.IndexOf(change));
+        Assert.True(actions.IndexOf(delay) < actions.IndexOf(change));
         Assert.True(actions.IndexOf(reset) < actions.IndexOf(change));
     }
 
@@ -200,6 +200,7 @@ public class VideoSpriteExitSampleDataTests
             SequenceCutsceneActionData sequence => sequence.Actions,
             ParallelCutsceneActionData parallel => parallel.Actions,
             RepeatCutsceneActionData repeat => repeat.Actions,
+            AtCutsceneActionData at => at.Actions,
             _ => null,
         };
 

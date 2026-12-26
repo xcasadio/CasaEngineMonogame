@@ -8,20 +8,22 @@
     "type": "Sequence",
     "actions": [
       {
-        "type": "Wait",
-        "seconds": 2
-      },
-      {
-        "type": "FadeScreen",
-        "r": 0,
-        "g": 0,
-        "b": 0,
-        "duration_seconds": 0,
-        "blend_mode": "Subtractive"
-      },
-      {
-        "type": "ChangeWorld",
-        "target": "ExitFilmWorld.world"
+        "type": "At",
+        "seconds": 2,
+        "actions": [
+          {
+            "type": "FadeScreen",
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "duration_seconds": 0,
+            "blend_mode": "Subtractive"
+          },
+          {
+            "type": "ChangeWorld",
+            "target": "ExitFilmWorld.world"
+          }
+        ]
       }
     ]
   }
