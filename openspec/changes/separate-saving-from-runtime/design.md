@@ -26,12 +26,13 @@ Voir [proposal.md](proposal.md) et l'audit cité. Faits qui guident le travail, 
 Le test lit l'assembly `CasaEngine` compilée et cherche :
 
 1. les méthodes, privées comprises, dont le nom commence par `Save`, `Write`, `Serialize` ou `ToJson` et dont un paramètre ou le résultat est un `JToken` ou un type dérivé ;
-2. les appels, dans le corps des méthodes, aux écritures de `File`, à `Directory.CreateDirectory`, `StreamWriter` et `FileStream`.
+2. les appels, dans le corps des méthodes, aux écritures de `File`, à `Directory.CreateDirectory`, `StreamWriter` et `FileStream` ;
+3. après la relecture du 2026-12-26, les méthodes qui remplissent un `JToken` (indexeur, `Add`, `new JProperty`), quel que soit leur nom. Chaque ligne nomme la méthode avec les types de ses paramètres.
 
 Chaque résultat doit être dans l'une de deux listes : **exceptions permanentes**, avec leur raison, ou **écarts restants**, avec la tâche qui les retire. Une ligne sans code correspondant fait échouer le test. Un `FileStream` ouvert en lecture est inscrit comme lecture, par méthode. Le code généré par le compilateur (lambdas, fonctions locales) est rattaché à la méthode qui le contient.
 
 - *Écarté* : la recherche de texte dans les sources, trompée par les commentaires et dépendante du dossier de travail ; un analyseur Roslyn, qui ajoute une dépendance.
-- *Limite* : une fonction au nom inattendu qui remplit un `JObject` échappe au point 1. Le point 2 l'arrête si elle touche au disque.
+- *Limite* : une écriture par une bibliothèque qui écrit elle-même dans un chemin, ou sur un flux déjà ouvert, n'est pas vue.
 
 ### D2. Déplacer sans changer le contenu
 

@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Reflection.Emit;
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json.Linq;
 
@@ -7,9 +8,13 @@ namespace CasaEngine.Tests.Architecture;
 
 /// <summary>
 /// Finds, in compiled types, the functions that save data and the calls that write files (ADR-0527).
-/// A finding is one line of text: <c>save Type.Method(Parameters)</c> for a method named Save, Write, Serialize or
-/// ToJson that takes or returns a JSON token, <c>write Type.Method -> Api</c> for a call that writes on disk, and
-/// <c>read Type.Method -> Api</c> for a FileStream, File.Open or File.OpenHandle whose constant access is read only.
+/// A finding is one line of text, naming the method with its parameter types:
+/// <list type="bullet">
+/// <item><c>save</c> for a method named Save, Write, Serialize or ToJson that takes or returns a JSON token;</item>
+/// <item><c>fills</c> for any other method that puts something into a JSON token (indexer, Add, new JProperty);</item>
+/// <item><c>write ... -> Api</c> for a call that writes on disk;</item>
+/// <item><c>read ... -> Api</c> for a FileStream, File.Open or File.OpenHandle whose constant access is read only.</item>
+/// </list>
 /// Code the compiler generates (lambdas, local functions, state machines) counts for the method that holds it.
 /// </summary>
 internal static class RuntimeWriteScanner
@@ -26,26 +31,148 @@ internal static class RuntimeWriteScanner
 
     public static SortedSet<string> Scan(IEnumerable<Type> types)
     {
+        var methods = types
+            .SelectMany(type => type.GetMethods(Declared).Cast<MethodBase>().Concat(type.GetConstructors(Declared)))
+            .ToList();
+        var holders = Holders(methods);
+
+        var saves = new HashSet<string>();
+        var fills = new HashSet<string>();
         var findings = new SortedSet<string>(StringComparer.Ordinal);
-        foreach (var type in types)
+        foreach (var method in methods)
         {
-            foreach (var method in type.GetMethods(Declared).Cast<MethodBase>().Concat(type.GetConstructors(Declared)))
+            var holder = holders.TryGetValue(method.MetadataToken, out var found) ? found : Describe(method);
+            if (IsSaveFunction(method))
             {
-                var (owner, name) = Attribute(method);
-                if (IsSaveFunction(method))
+                saves.Add(holder);
+                findings.Add($"save {holder}");
+            }
+
+            var constants = new List<int?>();
+            foreach (var (opCode, operand, il) in Instructions(method))
+            {
+                if (opCode.OperandType == OperandType.InlineMethod)
                 {
-                    var parameters = string.Join(", ", method.GetParameters().Select(p => p.ParameterType.Name));
-                    findings.Add($"save {owner.FullName}.{name}({parameters})");
+                    var called = Resolve(method, BitConverter.ToInt32(il, operand));
+                    if (FillsToken(called))
+                    {
+                        fills.Add(holder);
+                    }
+
+                    var api = FileWriteApi(called);
+                    if (api != null)
+                    {
+                        findings.Add($"{(IsReadOnlyOpen(called, constants) ? "read" : "write")} {holder} -> {api}");
+                    }
                 }
 
-                foreach (var (api, isRead) in FileCalls(method))
+                // A conversion keeps the value on the stack: it is not a new argument.
+                if (!opCode.Name!.StartsWith("conv.", StringComparison.Ordinal))
                 {
-                    findings.Add($"{(isRead ? "read" : "write")} {owner.FullName}.{name} -> {api}");
+                    constants.Add(Constant(opCode, il, operand));
                 }
             }
         }
 
+        // A save function is already listed as one.
+        findings.UnionWith(fills.Except(saves).Select(holder => $"fills {holder}"));
         return findings;
+    }
+
+    /// <summary>For each generated method, the description of the written method whose code holds it.</summary>
+    private static Dictionary<int, string> Holders(List<MethodBase> methods)
+    {
+        var holders = new Dictionary<int, string>();
+        foreach (var method in methods.Where(method => !IsGenerated(method)))
+        {
+            var holder = Describe(method);
+            var pending = new Stack<MethodBase>();
+            pending.Push(method);
+            while (pending.Count > 0)
+            {
+                var current = pending.Pop();
+                foreach (var target in References(current))
+                {
+                    if (IsGenerated(target) && holders.TryAdd(target.MetadataToken, holder))
+                    {
+                        pending.Push(target);
+                    }
+                }
+            }
+        }
+
+        return holders;
+    }
+
+    // The methods an async method, an iterator, a lambda or a local function reaches.
+    private static IEnumerable<MethodBase> References(MethodBase method)
+    {
+        foreach (var attribute in method.GetCustomAttributes<StateMachineAttribute>())
+        {
+            foreach (var member in attribute.StateMachineType.GetMethods(Declared))
+            {
+                yield return member;
+            }
+        }
+
+        foreach (var (opCode, operand, il) in Instructions(method))
+        {
+            if (opCode.OperandType != OperandType.InlineMethod)
+            {
+                continue;
+            }
+
+            var target = Resolve(method, BitConverter.ToInt32(il, operand));
+            if (target.DeclaringType!.Assembly != method.DeclaringType!.Assembly)
+            {
+                continue;
+            }
+
+            yield return target;
+        }
+    }
+
+    private static bool IsGenerated(MethodBase method)
+    {
+        if (method.Name.StartsWith('<'))
+        {
+            return true;
+        }
+
+        for (var type = method.DeclaringType; type != null; type = type.DeclaringType)
+        {
+            if (type.Name.StartsWith('<'))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static string Describe(MethodBase method)
+    {
+        var generics = method.IsGenericMethod
+            ? $"<{string.Join(", ", method.GetGenericArguments().Select(TypeName))}>"
+            : string.Empty;
+        var parameters = string.Join(", ", method.GetParameters().Select(parameter => TypeName(parameter.ParameterType)));
+        return $"{method.DeclaringType!.FullName}.{method.Name}{generics}({parameters})";
+    }
+
+    private static string TypeName(Type type)
+    {
+        if (type.IsByRef)
+        {
+            return "ref " + TypeName(type.GetElementType()!);
+        }
+
+        if (type.IsArray)
+        {
+            return TypeName(type.GetElementType()!) + "[]";
+        }
+
+        var tick = type.Name.IndexOf('`');
+        return tick < 0 ? type.Name : $"{type.Name[..tick]}<{string.Join(", ", type.GetGenericArguments().Select(TypeName))}>";
     }
 
     private static bool IsSaveFunction(MethodBase method)
@@ -77,36 +204,17 @@ internal static class RuntimeWriteScanner
         return types.Any(type => typeof(JToken).IsAssignableFrom(type.IsByRef ? type.GetElementType() : type));
     }
 
-    /// <summary>The written type and method a generated method belongs to.</summary>
-    private static (Type Owner, string Name) Attribute(MethodBase method)
-    {
-        var type = method.DeclaringType!;
-        var name = method.Name;
-        var generatedName = name.StartsWith('<') ? name : null;
-        while (type.Name.StartsWith('<') && type.DeclaringType != null)
-        {
-            // "<Method>d__1" is a state machine; "<>c" and "<>c__DisplayClass" only hold lambdas and local functions.
-            if (generatedName == null && !type.Name.StartsWith("<>", StringComparison.Ordinal))
-            {
-                generatedName = type.Name;
-            }
+    private static bool FillsToken(MethodBase called)
+        => called.IsConstructor
+            ? called.DeclaringType == typeof(JProperty)
+            : called.Name is "set_Item" or "Add" && typeof(JToken).IsAssignableFrom(called.DeclaringType);
 
-            type = type.DeclaringType;
-        }
+    private static MethodBase Resolve(MethodBase method, int token)
+        => method.Module.ResolveMethod(token,
+            method.DeclaringType!.IsGenericType ? method.DeclaringType.GetGenericArguments() : null,
+            method.IsGenericMethod ? method.GetGenericArguments() : null)!;
 
-        if (generatedName != null)
-        {
-            var holder = Regex.Match(generatedName, @"^<+([^<>]+)>");
-            if (holder.Success)
-            {
-                name = holder.Groups[1].Value;
-            }
-        }
-
-        return (type, name);
-    }
-
-    private static IEnumerable<(string Api, bool IsRead)> FileCalls(MethodBase method)
+    private static IEnumerable<(OpCode OpCode, int Operand, byte[] Il)> Instructions(MethodBase method)
     {
         var il = method.GetMethodBody()?.GetILAsByteArray();
         if (il == null)
@@ -114,8 +222,6 @@ internal static class RuntimeWriteScanner
             yield break;
         }
 
-        // The constants pushed just before the instruction, to read the FileAccess of a stream.
-        var constants = new List<int?>();
         for (var offset = 0; offset < il.Length;)
         {
             short value = il[offset++];
@@ -127,24 +233,7 @@ internal static class RuntimeWriteScanner
             var opCode = OpCodesByValue[value];
             var operand = offset;
             offset += OperandSize(opCode, il, offset);
-
-            if (opCode.OperandType == OperandType.InlineMethod)
-            {
-                var called = method.Module.ResolveMethod(BitConverter.ToInt32(il, operand),
-                    method.DeclaringType!.IsGenericType ? method.DeclaringType.GetGenericArguments() : null,
-                    method.IsGenericMethod ? method.GetGenericArguments() : null)!;
-                var api = FileWriteApi(called);
-                if (api != null)
-                {
-                    yield return (api, IsReadOnlyOpen(called, constants));
-                }
-            }
-
-            // A conversion keeps the value on the stack: it is not a new argument.
-            if (!opCode.Name!.StartsWith("conv.", StringComparison.Ordinal))
-            {
-                constants.Add(Constant(opCode, il, operand));
-            }
+            yield return (opCode, operand, il);
         }
     }
 

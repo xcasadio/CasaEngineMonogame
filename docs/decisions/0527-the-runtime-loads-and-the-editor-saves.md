@@ -21,7 +21,9 @@ The only writes allowed in the runtime are these six:
 5. The state a script gives to the editor (`IGameplayProxy.Save`, `GameplayProxy.Save`): only the script knows its state.
 6. The snapshots of the character controller (`CharacterControllerInputSnapshot.Save`, `CharacterControllerStateSnapshot.Save`): run time state for replay and tests, kept in memory.
 
-A test (`CasaEngine.Tests/Architecture/RuntimeWriteRuleTests.cs`) reads the compiled runtime and fails when it gains a save function or a file write that is neither one of these exceptions nor a listed deviation still to remove. The list of deviations only shrinks.
+A test (`CasaEngine.Tests/Architecture/RuntimeWriteRuleTests.cs`) reads the compiled runtime and fails when it gains a finding that is neither one of these exceptions nor a listed deviation still to remove: a function named `Save`, `Write`, `Serialize` or `ToJson` that takes or returns a JSON token, any other function that puts something into a JSON token, or a call that writes a file. A line names the method with its parameter types, so an overload of a listed function is a new finding. The list of deviations only shrinks.
+
+Filling a JSON document in memory is loading, not saving, when it converts an older document or keeps what was read; such functions are listed in the test with that reason.
 
 No `[Obsolete]` forwarder is left behind a moved writer: the runtime does not reference `CasaEngine.EditorServices`.
 
@@ -31,7 +33,8 @@ This record supersedes ADR-0233 and completes ADR-0044.
 
 - A published game built on the runtime alone cannot write project data through the engine.
 - Moving a writer or removing a member breaks the tools that call it. The author accepts it; the tools concerned already reference `CasaEngine.EditorServices`.
-- A function with an unexpected name that fills a `JObject` escapes the test. A write to disk is seen when it goes through `File`, `Directory`, a `StreamWriter`, a `FileStream`, an XML writer given a path or `ZipFile`; another library that writes to a path by itself is not seen.
+- A write to disk is seen when it goes through `File`, `Directory`, a `StreamWriter`, a `FileStream`, an XML writer given a path or `ZipFile`; a memory mapped file, or another library that writes to a path by itself, is not seen. A writer given a stream that is already open, and a serializer that only returns text, are not seen either.
+- A second write of the same kind in a listed method is not a new finding: `EffectLoader` and `Texture2DLoader` open their file without a `FileAccess`, so they are listed as writes although they only read.
 - The test reads the runtime as the test build compiles it: a write compiled only in another configuration is not seen.
 - The deviations that exist at this date are removed by the tasks of the change named above.
 

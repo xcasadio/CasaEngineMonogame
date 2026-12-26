@@ -1,3 +1,4 @@
+using System.Reflection;
 using CasaEngine.Framework.Scene.World;
 using Newtonsoft.Json.Linq;
 using Xunit;
@@ -16,24 +17,27 @@ public sealed class RuntimeWriteRuleTests
     {
         ["Opens a file for reading"] =
         [
-            "read CasaEngine.Engine.Physics.CollisionTriangleMeshFormat.Load -> new FileStream",
-            "read CasaEngine.Framework.Assets.Loaders.CompiledEffectCacheFile.HashFile -> new FileStream",
-            "read CasaEngine.Framework.Assets.Loaders.CompiledEffectCacheFile.ReadByteCode -> new FileStream",
-            "read CasaEngine.Framework.Audio.AssetContentManagerAudioClipProvider.OpenStream -> new FileStream",
-            "read CasaEngine.Framework.Video.MdecVideoAsset.Load -> new FileStream",
-            "read CasaEngine.Framework.Video.MdecVideoPlayer..ctor -> new FileStream",
-            "read CasaEngine.Framework.Video.MdecVideoPlayer.CreateAudio -> new FileStream",
+            "read CasaEngine.Engine.Physics.CollisionTriangleMeshFormat.Load(String) -> new FileStream",
+            "read CasaEngine.Framework.Assets.Loaders.CompiledEffectCacheFile.HashFile(String) -> new FileStream",
+            "read CasaEngine.Framework.Assets.Loaders.CompiledEffectCacheFile.ReadByteCode(String, String, UInt16) -> new FileStream",
+            "read CasaEngine.Framework.Audio.AssetContentManagerAudioClipProvider.OpenStream(Guid) -> new FileStream",
+            "read CasaEngine.Framework.Video.MdecVideoAsset.Load(String) -> new FileStream",
+            "read CasaEngine.Framework.Video.MdecVideoPlayer..ctor(GraphicsDevice, MdecVideoAsset, Action<MdecVideoPlayer>, AudioService, String, Object) -> new FileStream",
+            "read CasaEngine.Framework.Video.MdecVideoPlayer.CreateAudio() -> new FileStream",
         ],
         ["Player's save game (ADR-0044)"] =
         [
-            "read CasaEngine.Framework.SaveGames.SaveGameFileStorage.TryRead -> new FileStream",
-            "write CasaEngine.Framework.SaveGames.JsonSaveGameArchive.WriteFile -> new StreamWriter",
-            "write CasaEngine.Framework.SaveGames.SaveGameFileStorage.Delete -> File.Delete",
-            "write CasaEngine.Framework.SaveGames.SaveGameFileStorage.DeleteTemporaryFile -> File.Delete",
-            "read CasaEngine.Framework.SaveGames.SaveGameFileStorage.TryGetLastWriteTimeUtc -> File.OpenHandle",
-            "write CasaEngine.Framework.SaveGames.SaveGameFileStorage.Write -> Directory.CreateDirectory",
-            "write CasaEngine.Framework.SaveGames.SaveGameFileStorage.Write -> File.Move",
-            "write CasaEngine.Framework.SaveGames.SaveGameFileStorage.Write -> new FileStream",
+            "read CasaEngine.Framework.SaveGames.SaveGameFileStorage.TryRead(String, ref Byte[]) -> new FileStream",
+            "write CasaEngine.Framework.SaveGames.JsonSaveGameArchive.WriteFile(ISaveGameData, List<KeyValuePair<String, String>>) -> new StreamWriter",
+            "write CasaEngine.Framework.SaveGames.SaveGameFileStorage.Delete(String) -> File.Delete",
+            "write CasaEngine.Framework.SaveGames.SaveGameFileStorage.DeleteTemporaryFile(String) -> File.Delete",
+            "read CasaEngine.Framework.SaveGames.SaveGameFileStorage.TryGetLastWriteTimeUtc(String, ref DateTime) -> File.OpenHandle",
+            "write CasaEngine.Framework.SaveGames.SaveGameFileStorage.Write(String, Action<Stream>) -> Directory.CreateDirectory",
+            "write CasaEngine.Framework.SaveGames.SaveGameFileStorage.Write(String, Action<Stream>) -> File.Move",
+            "write CasaEngine.Framework.SaveGames.SaveGameFileStorage.Write(String, Action<Stream>) -> new FileStream",
+            "fills CasaEngine.Framework.SaveGames.JsonSaveGameArchive.AddField(String, JToken)",
+            "fills CasaEngine.Framework.SaveGames.JsonSaveGameArchive.WriteArrayElementCore(Int32, Int64, SaveGameIntegerKind)",
+            "fills CasaEngine.Framework.SaveGames.JsonSaveGameArchive.WriteFile(ISaveGameData, List<KeyValuePair<String, String>>)",
         ],
         ["Snapshot of the character controller, kept in memory"] =
         [
@@ -49,25 +53,40 @@ public sealed class RuntimeWriteRuleTests
             "save CasaEngine.Framework.Scripting.GameplayProxy.Save(JObject)",
             "save CasaEngine.Framework.Scripting.IGameplayProxy.Save(JObject)",
         ],
+        ["Converting an older document while loading it"] =
+        [
+            "fills CasaEngine.Framework.Audio.Mixing.AudioMixerAssetJsonSerializer.MigrateToCurrent(JObject)",
+            "fills CasaEngine.Framework.Cutscenes.Serialization.CutsceneAssetUpgrader.Upgrade(JObject, ref CutsceneUpgradeReport)",
+            "fills CasaEngine.Framework.Cutscenes.Serialization.CutsceneAssetUpgrader.UpgradeAction(JObject, String, Double, String, List<CutsceneUpgradeIssue>, ref Int32)",
+            "fills CasaEngine.Framework.Scene.Cameras.CameraTrackAssetUpgrader.PerSecond(JToken, UInt32, UInt32)",
+            "fills CasaEngine.Framework.Scene.Cameras.CameraTrackAssetUpgrader.Upgrade(JObject, String)",
+        ],
+        ["Reading: the document in memory holds what was read"] =
+        [
+            "fills CasaEngine.Framework.Assets.Data.TypedDataJson.ReadObject(JsonElement)",
+            "fills CasaEngine.Framework.Materials.Serialization.MaterialSlotOverrideJsonSerializer.Load(MaterialSlotOverride, JObject)",
+            "fills CasaEngine.Framework.Scene.Entities.Components.UnresolvedComponent.Load(JObject)",
+        ],
         ["The log"] =
         [
-            "write CasaEngine.Core.Logging.FileLogger..ctor -> new StreamWriter",
+            "write CasaEngine.Core.Logging.FileLogger..ctor(String) -> new StreamWriter",
         ],
         ["The player's display settings"] =
         [
-            "write CasaEngine.Framework.Application.DisplaySettingsPersistence.Save -> Directory.CreateDirectory",
-            "write CasaEngine.Framework.Application.DisplaySettingsPersistence.Save -> File.WriteAllText",
+            "write CasaEngine.Framework.Application.DisplaySettingsPersistence.Save(String, DisplaySettings) -> Directory.CreateDirectory",
+            "write CasaEngine.Framework.Application.DisplaySettingsPersistence.Save(String, DisplaySettings) -> File.WriteAllText",
+            "fills CasaEngine.Framework.Application.DisplaySettingsPersistence.Save(String, DisplaySettings)",
         ],
         ["Only reads: the FileStream is opened without a FileAccess"] =
         [
-            "write CasaEngine.Framework.Assets.Loaders.EffectLoader.LoadAsset -> new FileStream",
-            "write CasaEngine.Framework.Assets.Loaders.Texture2DLoader.LoadAsset -> new FileStream",
+            "write CasaEngine.Framework.Assets.Loaders.EffectLoader.LoadAsset(String, AssetContentManager) -> new FileStream",
+            "write CasaEngine.Framework.Assets.Loaders.Texture2DLoader.LoadAsset(String, AssetContentManager) -> new FileStream",
         ],
 #if CASAENGINE_DEBUG_TOOLS
         ["Debug export: diagnostic data only, outside the project, absent without the debug tools"] =
         [
-            "write CasaEngine.Framework.DebugTools.Internal.DebugOutputFolder.NewFile -> Directory.CreateDirectory",
-            "write CasaEngine.Framework.DebugTools.Internal.MeasurementTools.Export -> File.WriteAllText",
+            "write CasaEngine.Framework.DebugTools.Internal.DebugOutputFolder.NewFile(String, String, DateTime, String[]) -> Directory.CreateDirectory",
+            "write CasaEngine.Framework.DebugTools.Internal.MeasurementTools.Export() -> File.WriteAllText",
         ],
 #endif
     };
@@ -77,8 +96,9 @@ public sealed class RuntimeWriteRuleTests
     {
         ["3.1"] =
         [
-            "write CasaEngine.Framework.Configuration.Project.ProjectSettingsHelper.Save -> Directory.CreateDirectory",
-            "write CasaEngine.Framework.Configuration.Project.ProjectSettingsHelper.Save -> File.WriteAllText",
+            "write CasaEngine.Framework.Configuration.Project.ProjectSettingsHelper.Save(String, ProjectSettings) -> Directory.CreateDirectory",
+            "write CasaEngine.Framework.Configuration.Project.ProjectSettingsHelper.Save(String, ProjectSettings) -> File.WriteAllText",
+            "fills CasaEngine.Framework.Configuration.Project.ProjectSettingsHelper.Save(String, ProjectSettings)",
         ],
         ["4.1"] =
         [
@@ -106,8 +126,8 @@ public sealed class RuntimeWriteRuleTests
             "save CasaEngine.Framework.Assets.Animations.AnimationClipAssetJsonSerializer.SaveEvent(AnimationEventAsset)",
             "save CasaEngine.Framework.Assets.Animations.AnimationClipAssetJsonSerializer.SaveInterpolation(JObject, String, AnimationInterpolationMode)",
             "save CasaEngine.Framework.Assets.Animations.AnimationClipAssetJsonSerializer.SaveJointTrack(AnimationJointTrackAsset)",
-            "save CasaEngine.Framework.Assets.Animations.AnimationClipAssetJsonSerializer.SaveQuaternionKeyframes(IReadOnlyList`1)",
-            "save CasaEngine.Framework.Assets.Animations.AnimationClipAssetJsonSerializer.SaveVector3Keyframes(IReadOnlyList`1)",
+            "save CasaEngine.Framework.Assets.Animations.AnimationClipAssetJsonSerializer.SaveQuaternionKeyframes(IReadOnlyList<QuaternionAnimationKeyframeAsset>)",
+            "save CasaEngine.Framework.Assets.Animations.AnimationClipAssetJsonSerializer.SaveVector3Keyframes(IReadOnlyList<Vector3AnimationKeyframeAsset>)",
             "save CasaEngine.Framework.Assets.Animations.AnimationEventAssetJsonSerializer.Save(AnimationEventAsset)",
             "save CasaEngine.Framework.Assets.Animations.AnimationEventAssetJsonSerializer.SaveSound(AnimationEventSoundAsset)",
             "save CasaEngine.Framework.Assets.Animations.SkeletonAssetJsonSerializer.Save(SkeletonAsset, JObject)",
@@ -165,7 +185,6 @@ public sealed class RuntimeWriteRuleTests
             "save CasaEngine.Framework.Particles.Serialization.ParticleEffectAssetJsonSerializer.SaveShape(ParticleShapeModule)",
             "save CasaEngine.Framework.Particles.Serialization.ParticleEffectAssetJsonSerializer.SaveSimulation(ParticleSimulationModule)",
             "save CasaEngine.Framework.Particles.Serialization.ParticleEffectAssetJsonSerializer.SaveSubEmitters(ParticleEmitterDefinition, JObject)",
-            "save CasaEngine.Framework.Particles.Serialization.ParticleEffectAssetJsonSerializer.SaveTrail(Boolean, String, JToken)",
             "save CasaEngine.Framework.Particles.Serialization.ParticleEffectAssetJsonSerializer.SaveTrail(ParticleTrailModule)",
             "save CasaEngine.Framework.Particles.Serialization.ParticleEffectAssetJsonSerializer.SaveVector2(Vector2)",
             "save CasaEngine.Framework.Particles.Serialization.ParticleEffectAssetJsonSerializer.SaveVector2Range(Vector2Range)",
@@ -195,7 +214,7 @@ public sealed class RuntimeWriteRuleTests
         [
             "save CasaEngine.Framework.Cutscenes.Serialization.CutsceneAssetJsonSerializer.Save(CutsceneAsset, JObject)",
             "save CasaEngine.Framework.Cutscenes.Serialization.CutsceneAssetJsonSerializer.SaveAction(CutsceneActionData)",
-            "save CasaEngine.Framework.Cutscenes.Serialization.CutsceneAssetJsonSerializer.SaveActions(List`1)",
+            "save CasaEngine.Framework.Cutscenes.Serialization.CutsceneAssetJsonSerializer.SaveActions(List<CutsceneActionData>)",
             "save CasaEngine.Framework.Cutscenes.Serialization.CutsceneAssetJsonSerializer.SaveAnimateTransform(AnimateTransformCutsceneActionData, JObject)",
             "save CasaEngine.Framework.Cutscenes.Serialization.CutsceneAssetJsonSerializer.SaveCameraShake(CameraShakeCutsceneActionData, JObject)",
             "save CasaEngine.Framework.Cutscenes.Serialization.CutsceneAssetJsonSerializer.SaveCameraShotOrbit(CameraShotOrbitData)",
@@ -228,31 +247,74 @@ public sealed class RuntimeWriteRuleTests
     [Fact]
     public void TheScannerSeesTheWaysAWriteCanBeHidden()
     {
-        var found = RuntimeWriteScanner.Scan([typeof(Samples), .. typeof(Samples).GetNestedTypes(
-            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)]);
+        var samples = new[] { typeof(Samples) }
+            .Concat(typeof(Samples).GetNestedTypes(BindingFlags.NonPublic | BindingFlags.Public));
+        var found = RuntimeWriteScanner.Scan(samples);
 
         var prefix = typeof(Samples).FullName;
-        Assert.Equal(
-            new[]
-            {
-                $"read {prefix}.Reads -> new FileStream",
-                $"read {prefix}.ReadsByHandle -> File.OpenHandle",
-                $"save {prefix}.SaveParameter(JObject)",
-                $"save {prefix}.SerializeResult(Int32)",
-                $"save {prefix}.UsesALocalFunction(JObject)",
-                $"write {prefix}.AsAMethodGroup -> File.Delete",
-                $"write {prefix}.InALambda -> File.WriteAllText",
-                $"write {prefix}.InALocalFunction -> Directory.CreateDirectory",
-                $"write {prefix}.InAnAsyncMethod -> new StreamWriter",
-                $"write {prefix}.InAnIterator -> File.Copy",
-                $"write {prefix}.Writes -> new FileStream",
-            },
-            found.ToArray());
+        var expected = new[]
+        {
+            $"fills {prefix}..cctor()",
+            $"fills {prefix}.Fill(JObject)",
+            $"fills {prefix}.IntoAList(List<JObject>)",
+            $"fills {prefix}.ToDocument()",
+            $"fills {prefix}.get_Document()",
+            $"fills {prefix}+Sink.CasaEngine.Tests.Architecture.RuntimeWriteRuleTests.ISink.Put(JObject)",
+            $"fills {prefix}.SaveLater()",
+            $"fills {prefix}.SaveMany()",
+            $"read {prefix}.Reads(String) -> new FileStream",
+            $"read {prefix}.ReadsByHandle(String) -> File.OpenHandle",
+            $"save {prefix}.SaveParameter(JObject)",
+            $"save {prefix}.SaveParameter(JObject, List<Int32>)",
+            $"save {prefix}.SerializeResult(Int32)",
+            $"save {prefix}.UsesALocalFunction(JObject)",
+            $"write {prefix}.AsAMethodGroup() -> File.Delete",
+            $"write {prefix}.InALambda(String, Int32[]) -> File.WriteAllText",
+            $"write {prefix}.InALocalFunction(String) -> Directory.CreateDirectory",
+            $"write {prefix}.InAnAsyncMethod(String) -> new StreamWriter",
+            $"write {prefix}.InAnIterator(String) -> File.Copy",
+            $"write {prefix}.Writes(String) -> new FileStream",
+            $"write {prefix}.Writes(List<String>) -> File.Delete",
+        };
+
+        Assert.Equal(expected.Order(StringComparer.Ordinal), found);
+    }
+
+    private interface ISink
+    {
+        void Put(JObject node);
     }
 
     private static class Samples
     {
+        private static readonly Action<JObject> Stored = node => node["a"] = 1;
+
+        public static JObject Document
+        {
+            get
+            {
+                var node = new JObject();
+                node.Add("a", 1);
+                return node;
+            }
+        }
+
+        public static void Fill(JObject node) => node["a"] = 1;
+
+        public static JObject ToDocument() => new(new JProperty("a", 1));
+
+        public static void IntoAList(List<JObject> nodes) => nodes[0]["a"] = 1;
+
+        public static Task<JObject> SaveLater() => Task.FromResult(new JObject { ["a"] = 1 });
+
+        public static IEnumerable<JObject> SaveMany()
+        {
+            yield return new JObject { ["a"] = 1 };
+        }
+
         public static void SaveParameter(JObject node) => node["a"] = 1;
+
+        public static void SaveParameter(JObject node, List<int> values) => node["a"] = values.Count;
 
         public static JArray SerializeResult(int count) => new(count);
 
@@ -306,6 +368,19 @@ public sealed class RuntimeWriteRuleTests
         public static void Writes(string path)
         {
             using var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
+        }
+
+        public static void Writes(List<string> paths)
+        {
+            foreach (var path in paths)
+            {
+                File.Delete(path);
+            }
+        }
+
+        public sealed class Sink : ISink
+        {
+            void ISink.Put(JObject node) => node["a"] = 1;
         }
     }
 }

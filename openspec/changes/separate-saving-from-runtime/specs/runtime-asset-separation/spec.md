@@ -45,12 +45,17 @@ Un export de débogage SHALL ne contenir que des données de diagnostic, aller d
 
 ### Requirement: La règle est vérifiée automatiquement
 
-Une vérification automatique SHALL échouer quand le runtime reçoit une nouvelle fonction d'enregistrement ou une nouvelle écriture de fichier qui n'est pas une exception nommée.
+Une vérification automatique SHALL échouer quand le runtime reçoit une nouvelle fonction d'enregistrement, une nouvelle fonction qui remplit un document JSON, quel que soit son nom, ou une nouvelle écriture de fichier qui n'est pas une exception nommée. Remplir un document en mémoire pour convertir une ancienne version ou garder ce qui a été lu est un chargement ; ces fonctions sont nommées dans la vérification avec cette raison.
 
 #### Scenario: Nouvelle fonction d'enregistrement
 
 - **WHEN** une fonction qui remplit un document d'asset est ajoutée au runtime
 - **THEN** la vérification échoue et nomme cette fonction
+
+#### Scenario: Surcharge d'une fonction déjà nommée
+
+- **WHEN** une surcharge est ajoutée à une fonction déjà nommée dans la vérification
+- **THEN** la vérification échoue et nomme la surcharge avec ses paramètres
 
 #### Scenario: Exception devenue inutile
 
