@@ -15,7 +15,7 @@ Règles communes :
 
 ## 1. Règle écrite et garde-fou
 
-- [ ] ⏳ 1.1 Écrire la règle (S). ADR-0527 (D5) : les six exceptions, dont les instantanés du contrôleur de personnage, et les trois conditions des exports de débogage ; ADR-0233 remplacé, ADR-0044 complété ; `AGENTS.md` §9.9 ; `docs/architecture/overview.md`. Validation : `python Tools/check_docs.py --strict`. Commit : `docs(decisions): the runtime loads and the editor saves`
+- [x] ✅ 1.1 Écrire la règle (S). ADR-0527 (D5) : les six exceptions, dont les instantanés du contrôleur de personnage, et les trois conditions des exports de débogage ; ADR-0233 remplacé, ADR-0044 complété ; `AGENTS.md` §9.9 ; `docs/architecture/overview.md`. Validation : `python Tools/check_docs.py --strict`. Commit : `docs(decisions): the runtime loads and the editor saves`
 - [ ] ⏳ 1.2 Test garde-fou (M, après 1.1), D1. Test : `CasaEngine.Tests/Architecture/RuntimeWriteRuleTests.cs` ; le voir rouge avec une fonction `Save(JObject)` d'essai, puis avec une exception sans code. `perf.export` est déjà dans `main` : `MeasurementTools.Export` et `DebugOutputFolder.NewFile` entrent dans les exceptions, attendues seulement si `CASAENGINE_DEBUG_TOOLS` est défini. Les écarts restants sont inscrits avec leur numéro de tâche. Commit : `test(architecture): refuse a new save function in the runtime`
 
 ## 2. Code mort

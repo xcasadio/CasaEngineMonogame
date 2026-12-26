@@ -61,7 +61,7 @@ Three facts about unused or unreachable projects, seen in the project files:
 
 ## Runtime and editor boundary
 
-[AGENTS.md](../../AGENTS.md) section 9.9 sets the rule: the runtime does not depend on the editor UI, no editor feature leaks into the runtime, and saving or exporting assets belongs to the editor and the tooling (`CasaEngine.EditorServices`, `CasaEngine.Editor`). The player's save game is the one runtime write path added on purpose ([ADR-0044](../decisions/0044-runtime-save-games.md)).
+[AGENTS.md](../../AGENTS.md) section 9.9 sets the rule: the runtime does not depend on the editor UI, no editor feature leaks into the runtime, and saving or exporting assets belongs to the editor and the tooling (`CasaEngine.EditorServices`, `CasaEngine.Editor`). The runtime offers no function that saves project data, to disk or into a document; six writes are allowed, named by [ADR-0527](../decisions/0527-the-runtime-loads-and-the-editor-saves.md): the player's save game ([ADR-0044](../decisions/0044-runtime-save-games.md)), the log, the player's display settings, debug exports, the state a script gives to the editor, and the in-memory snapshots of the character controller. The code still holds deviations from this rule, listed below, which the change `separate-saving-from-runtime` removes.
 
 What the project files and the sources show:
 
@@ -335,7 +335,8 @@ Not applicable: this page maps the projects, not one system; see the architectur
 
 - [ADR-0389](../decisions/0389-documentation-categories-verification-line-and-coverage-tracker.md): the four documentation categories, the `Verification` line and the coverage tracker.
 - [ADR-0173](../decisions/0173-documentation-layout.md): one index per folder, finished plans kept as summaries.
-- [ADR-0044](../decisions/0044-runtime-save-games.md): the save game, the runtime write path.
+- [ADR-0044](../decisions/0044-runtime-save-games.md): the save game, a runtime write path.
+- [ADR-0527](../decisions/0527-the-runtime-loads-and-the-editor-saves.md): the runtime loads and the editor saves; the allowed runtime writes.
 - [ADR-0092](../decisions/0092-editor-remote-control-for-tools-and-ai-agents.md): the remote control that the `casa-editor` and `casa-editor-mcp` projects serve.
 - [ADR-0178](../decisions/0178-backfill-architecture-editor-refacto.md) and [ADR-0181](../decisions/0181-backfill-audit-verify-editor-ingame-separation.md): backfilled decisions of the plans on separating the runtime from the editor authoring code.
 - [ADR-0293](../decisions/0293-a-world-can-sleep-while-another-plays-and-resume.md) and [ADR-0313](../decisions/0313-cutscenes-are-previewed-in-demo-worlds-that-bind-their-roles.md): two decisions cited in the known exceptions above.

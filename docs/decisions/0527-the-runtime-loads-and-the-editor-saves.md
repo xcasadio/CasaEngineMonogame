@@ -1,0 +1,45 @@
+# ADR-0527: The runtime loads project data and the editor saves it
+
+- **Status**: Accepted
+- **Date**: 2026-12-26
+- **Source**: this chantier: `openspec/changes/separate-saving-from-runtime/` (design D1 and D5, answer Q9), approved by the author on 2026-12-26; audit `docs/audits/runtime-save-load-separation-audit.md` (`6f651b9ff`), approved on 2026-12-25
+
+## Context
+
+ADR-0233 removed every authoring `Save(JObject)` from `CasaEngine`. The audit found that such functions came back for materials, particles, visual effects, cutscenes, dialogues, animation, environment and morphs, that the runtime writes the project file, and that no test reported it. ADR-0044 described the player's save game as the one runtime write path, although the log and the player's display settings are written too.
+
+## Decision
+
+`CasaEngine` loads assets, worlds, entities and the project file, and offers no function that saves them: neither a write to disk nor a function that fills a document in memory. Saving belongs to the editor and the tooling (`CasaEngine.EditorServices`, `CasaEngine.Editor`). Converting an older document while loading it is loading.
+
+The only writes allowed in the runtime are these six:
+
+1. The player's save game (`Framework/SaveGames`, ADR-0044).
+2. The log (`FileLogger`).
+3. The player's display settings (`DisplaySettingsPersistence`), which do not touch the project file.
+4. Debug exports, under three conditions: diagnostic data only, a folder outside the project, and absent from a build without the debug tools.
+5. The state a script gives to the editor (`IGameplayProxy.Save`, `GameplayProxy.Save`): only the script knows its state.
+6. The snapshots of the character controller (`CharacterControllerInputSnapshot.Save`, `CharacterControllerStateSnapshot.Save`): run time state for replay and tests, kept in memory.
+
+A test reads the compiled runtime and fails when it gains a save function or a file write that is neither one of these exceptions nor a listed deviation still to remove. The list of deviations only shrinks.
+
+No `[Obsolete]` forwarder is left behind a moved writer: the runtime does not reference `CasaEngine.EditorServices`.
+
+This record supersedes ADR-0233 and completes ADR-0044.
+
+## Consequences
+
+- A published game built on the runtime alone cannot write project data through the engine.
+- Moving a writer or removing a member breaks the tools that call it. The author accepts it; the tools concerned already reference `CasaEngine.EditorServices`.
+- A function with an unexpected name that fills a `JObject` escapes the test; a write to disk does not.
+- The deviations that exist at this date are removed by the tasks of the change named above.
+
+## Removed public members
+
+None yet.
+
+## Moved writers
+
+| Former name | New name |
+|---|---|
+| None yet | |

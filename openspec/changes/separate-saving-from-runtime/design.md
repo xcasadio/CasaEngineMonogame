@@ -77,7 +77,7 @@ Trois corrections entrent dans `main` avant le code de ce chantier :
 | `fix/reimport-backup-cleanup` | `FileReplacement`, `ModelReimport`, `GameEditor` | 6.1 surtout. 6.2 : la suppression des copies ne doit pas prendre un fichier provisoire. |
 | `fix/import-continues-after-failure` | `FileOperationService`, `EditorCreatedPaths`, peut-être `EditorAssetImportService` | 6.2 et 6.6. 8.2 : même service pour créer un fichier. |
 
-Lu le 2026-12-26 dans leur état en cours, sans commit : à revérifier après leur fusion.
+Lu le 2026-12-26 dans leur état en cours, sans commit. Fusionnées dans cette branche avec `origin/main` (`c1a2821b3`) et relues : les tâches 2.3, 4.2, 4.6, 6.1, 6.2, 6.5, 6.6 et 8.2 restent justes. `SpriteEffect` a toujours sa ligne dans `NotSaved`, les trois lectures par réflexion et les deux appelants de `CreateTextureWrapperDocument` sont là, `FileReplacement` garde le suffixe `.reimport-tmp` que deux recherches de `FileReplacementTests` citent. La suppression des copies (ADR-0525) ne supprime que les fichiers de sa liste, donc aucun fichier provisoire d'écriture. L'import ne réécrit plus un `.texture` existant (ADR-0532), ce que 6.6 doit garder. Les ADR 0524 à 0526 et 0530 à 0532 sont pris ; 0527 à 0529 sont libres.
 
 `chore/fast-docs-check` (ADR-0530) entre aussi dans `main` avant le code : `Tools/check_docs.py` y remplace `Tools/check-docs.sh`. Les tâches qui contrôlent les documents l'utilisent.
 
