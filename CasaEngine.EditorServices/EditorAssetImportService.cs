@@ -835,7 +835,7 @@ public static partial class EditorAssetImportService
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
 
         string relativeFilePath = GetRelativeProjectPath(filePath);
-        if (AssetCatalog.GetByFileName(relativeFilePath) != null)
+        if (SafeFileWrite.IsLeftover(filePath) || AssetCatalog.GetByFileName(relativeFilePath) != null)
         {
             return false;
         }

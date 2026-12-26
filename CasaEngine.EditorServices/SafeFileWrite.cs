@@ -9,6 +9,22 @@ internal static class SafeFileWrite
     // The Content Browser hides this extension (ContentBrowserConfig.ExcludedExtensions).
     private const string TemporaryExtension = ".tmp";
 
+    /// <summary>
+    /// True for what a stopped write leaves behind: exactly <c>&lt;name&gt;.&lt;32 hexadecimal digits&gt;.tmp</c>. Any other .tmp
+    /// file is the author's.
+    /// </summary>
+    internal static bool IsLeftover(string path)
+    {
+        if (!path.EndsWith(TemporaryExtension, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        string stagedName = Path.GetFileNameWithoutExtension(path);
+        string mark = Path.GetExtension(stagedName);
+        return mark.Length == 33 && mark.Length < stagedName.Length && Guid.TryParseExact(mark[1..], "N", out _);
+    }
+
     internal static void Write(string path, byte[] content) => Write(path, stream => stream.Write(content));
 
     internal static void Write(string path, Action<Stream> writeContent)

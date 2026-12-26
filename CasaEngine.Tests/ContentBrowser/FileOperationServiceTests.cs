@@ -751,6 +751,39 @@ public sealed class FileOperationServiceTests : IDisposable
         return (history, created);
     }
 
+    // What an interrupted save leaves beside a file (ADR-0528) is not an asset; a .tmp file of the author is.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FolderCopyOrImport_LeavesTheRestOfAnInterruptedSaveBehind(bool import)
+    {
+        WithProject(() => WithExternalDirectory(external =>
+        {
+            string source = import ? Path.Combine(external, "pack") : Path.Combine(_rootPath, "pack");
+            Directory.CreateDirectory(Path.Combine(source, "sub"));
+            string leftover = "a.material." + Guid.NewGuid().ToString("N") + ".tmp";
+            string[] names = { "a.material", leftover, "notes.tmp", Path.Combine("sub", leftover) };
+            foreach (string name in names)
+            {
+                File.WriteAllText(Path.Combine(source, name), name);
+            }
+
+            string target = Path.Combine(_rootPath, "target");
+            Directory.CreateDirectory(target);
+            _service.SetRoot(FileSystemScanner.ScanDirectory(_rootPath));
+
+            Assert.True(import
+                ? _service.TryImportOperation(new[] { source }, target, out _)
+                : _service.TryCopyOperation(new[] { source }, target, out _));
+
+            string copy = Path.Combine(target, "pack");
+            Assert.Equal(new[] { "a.material", "notes.tmp" },
+                Directory.GetFiles(copy, "*", SearchOption.AllDirectories).Select(Path.GetFileName).Order().ToArray());
+            Assert.DoesNotContain(AssetCatalog.AssetInfos, info => info.FileName.EndsWith(leftover, StringComparison.Ordinal));
+            Assert.False(EditorAssetImportService.EnsureFileAssetRegistered(Path.Combine(source, leftover)));
+        }));
+    }
+
     [Fact]
     public void ImportFile_OfAnIdenticalImage_ReusesItAndAddsNoEntry()
     {

@@ -20,7 +20,13 @@ Rejected: a second brick independent of `FileReplacement`, which would make two 
 
 ## Consequences
 
-- An editor stopped during a write can leave a `.tmp` file beside the file; the old content is whole.
+- An editor stopped during a write can leave a `.tmp` file beside the file; the old content is whole. Nothing deletes it. Exactly `<name>.<32 hexadecimal digits>.tmp` is recognised as such a rest: it is never catalogued, and a folder copy or import leaves it behind. Any other `.tmp` file is the author's and is treated as any file.
+- A save replaces the file by a new one, where a write in place kept the file. What is lost (measured on Windows 11, NTFS):
+  - the creation date becomes the date of the save;
+  - permissions set on the file itself are dropped, it takes those of its folder;
+  - attributes are dropped, such as "not indexed";
+  - a hard link is cut: the other name keeps the old content. A symbolic link is a link of the same kind and is expected to be replaced by a real file; not tried, this machine may not create one.
+  - a hidden file is now replaced and is no longer hidden; the write in place refused it.
 - The exchange fails on a read-only file or on a file another program holds; the save fails instead of writing part of it.
 - The writes of asset documents (`SaveAsset`, `SaveDocument`), of the catalog, of the project file, of collision meshes and of screen XAML use this class (task 6.2).
 - A content the caller composes itself (camera tracks upgraded remotely, UI screens saved by the preview panel or rewritten by a trash restore) goes through `EditorAssetWriterService.SaveContent`, which writes it the same way and raises `AssetSaved` only after a successful write (task 6.3). A reimport keeps its own grouped writes and reloads and announces no file.

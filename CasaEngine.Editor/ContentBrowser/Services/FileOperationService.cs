@@ -1957,6 +1957,12 @@ public sealed class FileOperationService : IDisposable
 
         foreach (string filePath in Directory.GetFiles(sourceDirectory))
         {
+            // The rest of a stopped write is hidden in the browser: the author would copy it without seeing it.
+            if (SafeFileWrite.IsLeftover(filePath))
+            {
+                continue;
+            }
+
             string destinationFilePath = Path.Combine(destinationDirectory, Path.GetFileName(filePath));
             EditorCreatedPaths.Write(destinationFilePath, () => File.Copy(filePath, destinationFilePath));
         }
