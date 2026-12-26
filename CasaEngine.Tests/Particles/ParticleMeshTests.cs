@@ -1,3 +1,6 @@
+using CasaEngine.EditorServices.Particles;
+using System.Reflection;
+using CasaEngine.Core.Math.Geometry;
 using CasaEngine.EditorServices.Effects;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Application.Components;
@@ -32,7 +35,7 @@ public sealed class ParticleMeshTests
     {
         var source = new JObject();
         ParticleEffectAsset asset = CreateParticleAsset();
-        ParticleEffectAssetJsonSerializer.Save(asset, source);
+        ParticleEffectAssetJsonWriter.Save(asset, source);
         Assert.Equal(3, (int)source["version"]!);
         Assert.Equal(3, (int)source["schema_version"]!);
         var loaded = new ParticleEffectAsset();
@@ -46,7 +49,7 @@ public sealed class ParticleMeshTests
         loaded.Emitters.Clear();
         loaded.Emitters.Add(new ParticleEmitterDefinition());
         var legacy = new JObject();
-        ParticleEffectAssetJsonSerializer.Save(loaded, legacy);
+        ParticleEffectAssetJsonWriter.Save(loaded, legacy);
         Assert.Equal(2, (int)legacy["version"]!);
         Assert.Equal(2, (int)legacy["schema_version"]!);
         Assert.Null(legacy["emitters"]![0]!["renderer"]!["model_asset_id"]);
@@ -74,14 +77,14 @@ public sealed class ParticleMeshTests
         }
         Assert.Contains(option switch
         {
-            "multiply" => "Alpha or Additive",
+            "multiply" => "Alpha, Additive or Subtractive",
             "depth write" => "read-only depth",
             "model_asset_id" => "requires a static model asset",
             _ => option,
         },
             Assert.Single(asset.Validate()), StringComparison.OrdinalIgnoreCase);
         var document = new JObject();
-        ParticleEffectAssetJsonSerializer.Save(asset, document);
+        ParticleEffectAssetJsonWriter.Save(asset, document);
         Assert.Contains("emitters[0].renderer", Assert.Throws<JsonSerializationException>(() => new ParticleEffectAsset().Load(document)).Message);
     }
 
@@ -110,7 +113,7 @@ public sealed class ParticleMeshTests
                 });
             }
             var document = new JObject();
-            VisualEffectAssetJsonSerializer.Save(effect, document);
+            VisualEffectAssetJsonWriter.Save(effect, document);
             var loaded = new VisualEffectAsset();
             loaded.Load(document);
 
@@ -194,6 +197,7 @@ public sealed class ParticleMeshTests
             runtime.CameraOffsetOverride = -1f;
             runtime.UpdateBounds();
             AssertVector(new Vector3(2f, 4f, 4f), runtime.Bounds.Max - runtime.Bounds.Min);
+            AssertKeptBoundsAreTheLivingOnes(runtime);
 
             definition.Renderer.ModelAssetId = Guid.NewGuid();
             var error = Assert.Single(ParticlePreviewResources.Check(asset, assets));
@@ -204,6 +208,90 @@ public sealed class ParticleMeshTests
                 Assert.Throws<InvalidOperationException>(() => ParticleRenderPacketExtractor.Extract(runtime, Vector3.Up, Color.White, packets)).Message);
             DisposeGeometry(model);
         });
+    }
+
+    [GpuTheory]
+    [InlineData(ParticleSimulationSpace.Local)]
+    [InlineData(ParticleSimulationSpace.World)]
+    public void AModelThatTurns_IsExtractedWithItsRotation_AndItsBoundsHoldEveryOrientation(ParticleSimulationSpace space)
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var assets = new AssetContentManager();
+            assets.Initialize(GpuDeviceHost.Instance.GraphicsDevice);
+            var model = CreateModel(null);
+            ConfigureCatalog(assets, new ModelLoader(model));
+            var asset = CreateParticleAsset();
+            var definition = asset.Emitters[0];
+            definition.Simulation.SimulationSpace = space;
+            definition.Initial.Size = Vector2Range.Constant(new Vector2(4f));
+            definition.Initial.MeshAngularVelocity = Vector3Range.Constant(new Vector3(0f, 0f, 90f));
+            var runtime = new ParticleRuntimeInstance(asset) { WorldMatrix = Matrix.CreateTranslation(3f, 2f, 1f) };
+            using var resources = new ParticleMeshResources(definition, assets);
+            runtime.Emitters[0].MeshResources = resources;
+            Assert.Equal(1, runtime.Emit(1));
+            for (int step = 0; step < 30; step++)
+            {
+                runtime.Emitters[0].Step(30);
+            }
+            var packets = new List<ParticleRenderPacket>();
+            ParticleRenderPacketExtractor.Extract(runtime, Vector3.Up, Color.White, packets);
+            AssertVector(Vector3.Left, Vector3.Transform(Vector3.Up, packets[0].MeshOrientation));
+
+            // The corner (0.5, 0, 0.5) of the model, 4 times larger, in any direction.
+            runtime.UpdateBounds();
+            var extent = new Vector3(MathF.Sqrt(0.5f) * 4f);
+            AssertVector(new Vector3(3f, 2f, 1f) - extent, runtime.Bounds.Min);
+            AssertVector(new Vector3(3f, 2f, 1f) + extent, runtime.Bounds.Max);
+            if (space == ParticleSimulationSpace.Local)
+            {
+                AssertKeptBoundsAreTheLivingOnes(runtime);
+            }
+
+            DisposeGeometry(model);
+        });
+    }
+
+    // ADR-0460: the size a model is born with is that of its curve, in the packet and in the box.
+    [GpuFact]
+    public void AModelIsBornWithTheSizeOfItsCurve()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var assets = new AssetContentManager();
+            assets.Initialize(GpuDeviceHost.Instance.GraphicsDevice);
+            var model = CreateModel(null);
+            ConfigureCatalog(assets, new ModelLoader(model));
+            var asset = CreateParticleAsset();
+            var definition = asset.Emitters[0];
+            definition.Initial.Size = Vector2Range.Constant(new Vector2(4f));
+            definition.Simulation.SizeOverLifetime = FloatCurve.Constant(0.5f);
+            var runtime = new ParticleRuntimeInstance(asset);
+            using var resources = new ParticleMeshResources(definition, assets);
+            runtime.Emitters[0].MeshResources = resources;
+            Assert.Equal(1, runtime.Emit(1));
+            var packets = new List<ParticleRenderPacket>();
+            ParticleRenderPacketExtractor.Extract(runtime, Vector3.Up, Color.White, packets);
+            Assert.Equal(2f, Assert.Single(packets).Size.X);
+            AssertVector((resources.ModelBounds.Max - resources.ModelBounds.Min) * 2f, runtime.Bounds.Max - runtime.Bounds.Min);
+            DisposeGeometry(model);
+        });
+    }
+
+    // ADR-0378: the models kept from a step are measured where the root carries them, even without a volume.
+    private static void AssertKeptBoundsAreTheLivingOnes(ParticleRuntimeInstance runtime)
+    {
+        var kept = new ParticleRenderSnapshot(runtime);
+        kept.Capture(runtime);
+        foreach (Vector3 scale in new[] { Vector3.One, Vector3.Zero, new Vector3(0f, 1f, 1f), new Vector3(-2f, 1f, 3f) })
+        {
+            runtime.WorldMatrix = Matrix.CreateScale(scale) * Matrix.CreateRotationZ(0.5f) * Matrix.CreateTranslation(100f, 20f, 3f);
+            runtime.UpdateBounds();
+            BoundingBox measured = BoundingBoxHelper.Create();
+            kept.ExpandByLocalSpace(ref measured, runtime, runtime.WorldMatrix);
+            Assert.True(runtime.HasBounds && !measured.ContainsNaN());
+            Assert.Equal(runtime.Bounds, measured);
+        }
     }
 
     [GpuFact]
@@ -392,6 +480,31 @@ public sealed class ParticleMeshTests
             {
                 device.SetVertexBuffer(null);
                 device.SetRenderTargets(previousTargets);
+                DisposeGeometry(model);
+            }
+        });
+    }
+
+    [GpuFact]
+    public void AMeshWhoseIndicesLeaveItsBuffersIsRefused()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var assets = new AssetContentManager();
+            assets.Initialize(GpuDeviceHost.Instance.GraphicsDevice);
+            var model = CreateModel(null);
+            // What StaticModelMesh.Load records for a file whose indices or ranges leave its buffers.
+            typeof(StaticModelMesh).GetProperty("HasValidRanges", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(model.Meshes[0], false);
+            ConfigureCatalog(assets, new ModelLoader(model));
+            var emitter = CreateParticleAsset().Emitters[0];
+            try
+            {
+                var error = Assert.Throws<InvalidOperationException>(() => new ParticleMeshResources(emitter, assets));
+                Assert.Contains("leaves its buffers", error.Message);
+            }
+            finally
+            {
                 DisposeGeometry(model);
             }
         });

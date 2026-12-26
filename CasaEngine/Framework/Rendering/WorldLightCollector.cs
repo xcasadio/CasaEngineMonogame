@@ -41,6 +41,21 @@ public static class WorldLightCollector
             return;
         }
 
+        // ADR-0463: the lights of an entity whose render group is hidden are not collected; its children follow their own group.
+        if (!entity.IsGroupDrawnHidden)
+        {
+            CollectOwnLights(entity, lightingContext);
+        }
+
+        var children = entity.ChildList;
+        for (int i = 0; i < children.Count; i++)
+        {
+            CollectFromEntity(children[i], lightingContext);
+        }
+    }
+
+    private static void CollectOwnLights(Entity entity, LightingContext lightingContext)
+    {
         if (entity.RootComponent is SceneComponent rootComponent)
         {
             CollectFromSceneComponent(rootComponent, lightingContext);
@@ -60,12 +75,6 @@ public static class WorldLightCollector
             {
                 lightSource.AppendLights(lightingContext);
             }
-        }
-
-        var children = entity.ChildList;
-        for (int i = 0; i < children.Count; i++)
-        {
-            CollectFromEntity(children[i], lightingContext);
         }
     }
 

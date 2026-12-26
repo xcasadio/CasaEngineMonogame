@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Framework.Audio.Mixing;
 using CasaEngine.Framework.Common;
@@ -81,7 +82,14 @@ public sealed class AudioMixerDocument
 
     public AudioMixerAsset Asset { get; }
 
-    public string RelativePath { get; }
+    public string RelativePath { get; private set; }
+
+    /// <summary>Changes where <see cref="TrySave"/> writes, when the asset file of the open document was moved.</summary>
+    public void MoveTo(string relativePath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(relativePath);
+        RelativePath = relativePath;
+    }
 
     /// <summary>True while the document drives the live mixer.</summary>
     public bool IsLive => _applier != null;
@@ -530,7 +538,7 @@ public sealed class AudioMixerDocument
         }
 
         var saved = new AudioMixerAsset();
-        saved.Load(JObject.Parse(_savedSnapshot));
+        saved.Load(JsonHelper.ParseObject(_savedSnapshot));
         _applier.Apply(saved, logProblems: false);
         ApplyMutes();
     }
@@ -623,6 +631,30 @@ public sealed class AudioMixerDocument
         _soloed.Clear();
         ApplyMutes();
         Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// Runs <paramref name="step"/> without the live mutes of <paramref name="documents"/>, then sets the ones each document wants
+    /// at that moment.
+    /// </summary>
+    internal static void RunWithoutLiveMutes(IReadOnlyList<AudioMixerDocument> documents, Action step)
+    {
+        for (int index = 0; index < documents.Count; index++)
+        {
+            documents[index].RestoreOwnedMutes();
+        }
+
+        try
+        {
+            step();
+        }
+        finally
+        {
+            for (int index = 0; index < documents.Count; index++)
+            {
+                documents[index].ApplyMutes();
+            }
+        }
     }
 
     // ------------------------------------------------------------------ internals
@@ -813,7 +845,7 @@ public sealed class AudioMixerDocument
         _gestureOpen = false;
         _gestureBefore = null;
         _gestureNeedsSync = false;
-        Asset.Load(JObject.Parse(snapshot));
+        Asset.Load(JsonHelper.ParseObject(snapshot));
         _snapshot = snapshot;
         SyncLive();
         RefreshState();

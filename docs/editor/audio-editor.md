@@ -112,6 +112,7 @@ Properties of the sound document, by the labels of the Inspector. A reset button
 | Mix | Exclusion group | text (help: "A sound stops the voices of its group when it starts. Empty = no group.") | empty |
 | Mix | Exclusion fade | 0 to 10, step 0.01 | 0 |
 | Playback | Looped | check box | off |
+| Playback | Loop start | samples, from 0; enabled only when Looped is on | 0 |
 | Playback | Streaming | check box ("Decoded on the fly, for music.") | off |
 | Playback | Bus | drop-down: Sfx, Music, Voice, Ui, then the buses of the project mixer asset | Sfx |
 | Spatial | Spatial | None, Spatial2D, Spatial3D | None |
@@ -127,7 +128,8 @@ Behaviour of a few rows:
 - The Variations, Priority and Exclusion rows are ignored for a streaming sound ("Variations, priority and exclusion group are ignored for a streaming asset.").
 - Bus: a bus name that neither the engine nor the project mixer asset has is listed last in orange as "<name> (unknown bus)"; choosing it is refused and the row shows the real bus again. The list is read again from the project mixer asset on disk each time the Inspector is rebuilt, and after the mixer is saved.
 - Unchecking **No limit** gives Max distance the value 100000, the top of its range.
-- The line "Parameter bindings: n (edit the .sound file)" is text only: parameter bindings and the loop start sample of a looped stream have no row in the Inspector.
+- **Loop start** is the sample of the file a looped sound goes back to; what comes before it plays once. The line under it gives that instant in seconds, from the main audio file, or says that it is past the end of the file, in which case the whole file loops. **Play** in the tab plays the loop as the game does. Remote name: `loop_start_sample`.
+- The line "Parameter bindings: n (edit the .sound file)" is text only: parameter bindings have no row in the Inspector.
 
 ## Workflow
 
@@ -167,14 +169,15 @@ No shortcut is specific to the audio tools.
 
 ## Limitations
 
-- Remote `sound.set_property` describes itself as "NOT undoable (sounds have no history)" and answers `undoable: false`, but the change goes through `SoundAssetInspectorPanel.ApplyChange` into the editor history, and the replay showed a working undo (`EditorRemoteSoundCommands.cs`, `SoundAssetInspectorPanel.cs`). Remote `history.undo` does not reach a sound and answers `not_found` (`EditorRemoteEditCommands.StepHistory`). This is D14 of [the review](../audits/retrodoc-review-audio.md).
+- Remote `sound.set_property` answers `undoable: false`, since no remote command undoes it, but the change goes through `SoundAssetInspectorPanel.ApplyChange` into the editor history, and the replay showed a working undo (`EditorRemoteSoundCommands.cs`, `SoundAssetInspectorPanel.cs`). Remote `history.undo` does not reach a sound and answers `not_found` (`EditorRemoteEditCommands.StepHistory`). This is D14 of [the review](../audits/retrodoc-review-audio.md).
 - The status line of the Inspector keeps its start text "Open a .sound asset from the Content Browser." after a sound is loaded, until an action sets it: `LoadAsset` does not call `SetStatus` (`SoundAssetInspectorPanel`; D15 of [the review](../audits/retrodoc-review-audio.md)).
 - `sound.set_property` cannot give a sound its unlimited distance back: the `max_distance` key stops at 100000 and no `max_distance_unlimited` key exists, while `sound.get` reports that state. The Inspector does it with the **No limit** check box. This is D10 of [the review](../audits/retrodoc-review-audio.md).
 - `sound.get` is declared read only but opens the sound in its panel (D11 of [the review](../audits/retrodoc-review-audio.md)). It also omits `max_distance` from its answer when the distance is unlimited.
 - A `.sound` file whose `volume`, `pitch`, `is_looped`, `bus_name`, `is_streaming` or `audio_file_asset_id` has the wrong JSON type does not load: the exception is caught, the log reads "Cannot load sound asset '<path>'" and the document does not open (`SoundAssetInspectorPanel.TryLoadAsset`; D2 of [the review](../audits/retrodoc-review-audio.md)).
 - The "Audio" panel reads its statistics on the concrete software backend type, so the lines about voice capacity, output and drops exist only there (D8 of [the review](../audits/retrodoc-review-audio.md)); the meters exist only under a backend that measures levels.
 - The mixer validator does not see sends and duckings that the game created on live buses, so a loop through them is not reported in the problems list (D9 of [the review](../audits/retrodoc-review-audio.md)). A send added or removed in the mixer changes level in one step, with no ramp (D6 of [the review](../audits/retrodoc-review-audio.md)); whether it is audible as a click was not listened to.
-- The Inspector has no rows for parameter bindings and for the loop start sample; both are edited in the `.sound` file.
+- The Inspector has no row for parameter bindings; they are edited in the `.sound` file.
+- The rows of the loop start were checked by tests only: neither the editor nor the loop was seen or heard for this page.
 - The preview of a streaming sound is a copy that keeps volume, pitch, loop and loop start but routes to the Editor bus; the spatial settings, variations, priority and exclusion group are not previewed.
 - The waveform draws the main audio file only, not the variations.
 - Not verified: the sound of any preview, of the mixer and of the effects; the clicks on **Play** and **Stop**; the live mixer banner "Live: changes are applied to the mixer" and the play-session lock banner (read from `AudioMixerPanel` only, the replay mixer was not the project mixer, and `play.start` was not run).

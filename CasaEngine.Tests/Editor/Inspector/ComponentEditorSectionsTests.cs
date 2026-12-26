@@ -12,6 +12,8 @@ using CasaEngine.Tests.UI;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Inspector;
 using Microsoft.Xna.Framework;
+using CasaEngine.Tests.Scene;
+using CasaEngine.Editor.Runtime;
 using Xunit;
 
 namespace CasaEngine.Tests.Editor.Inspector;
@@ -37,8 +39,8 @@ public sealed class ComponentEditorSectionsTests : IDisposable
         EngineEnvironment.ProjectPath = _projectDirectory;
         EditorHistoryService.Current.Remove(Context);
         AssetCatalog.ClearInternal();
-        AssetCatalog.AddInternal(new AssetInfo(MaterialA) { Name = "paint", FileName = "Materials/paint.material" });
-        AssetCatalog.AddInternal(new AssetInfo(ModelAsset) { Name = "car", FileName = "Models/car.staticModel" });
+        AssetCatalog.AddInternal(MaterialA, "paint", "Materials/paint.material");
+        AssetCatalog.AddInternal(ModelAsset, "car", "Models/car.staticModel");
     }
 
     public void Dispose()
@@ -83,6 +85,122 @@ public sealed class ComponentEditorSectionsTests : IDisposable
         panel.SyncSelection(entity, component);
         Assert.True(panel.IsShowingComponentInspector);
         return (panel, content, panel.ComponentInspector);
+    }
+
+    // ADR-0533: the generic section writes the mesh id through the property, so a component in a world shows it at once.
+    [Fact]
+    public void SkinnedMeshAsset_ChosenInTheInspector_IsLoadedAtOnce_AndUndoTakesItAway()
+    {
+        var component = AssetChosenInWorldTests.Enter(AssetChosenInWorldTests.NewManager(), new SkinnedMeshComponent());
+        var (panel, _) = OpenPanel();
+        panel.SyncSelection(component.Owner, component);
+
+        Assert.True(InspectorAdoptionAssert.Property<Guid>(panel.ComponentInspector, "Properties/SkinnedMeshAssetId")
+            .TrySetValue(AssetChosenInWorldTests.FirstId));
+
+        Assert.NotNull(component.SkinnedMesh);
+        Undo();
+        Assert.Null(component.SkinnedMesh);
+    }
+
+    // ADR-0533: a refused choice records nothing, so the next undo takes back the choice before it.
+    [Fact]
+    public void SkinnedMeshAsset_RefusedInTheInspector_KeepsTheMesh_AndAddsNoHistoryEntry()
+    {
+        var component = AssetChosenInWorldTests.Enter(AssetChosenInWorldTests.NewManager(), new SkinnedMeshComponent());
+        var (panel, _) = OpenPanel();
+        panel.SyncSelection(component.Owner, component);
+        Assert.True(InspectorAdoptionAssert.Property<Guid>(panel.ComponentInspector, "Properties/SkinnedMeshAssetId")
+            .TrySetValue(AssetChosenInWorldTests.FirstId));
+        var mesh = component.SkinnedMesh;
+
+        Assert.False(InspectorAdoptionAssert.Property<Guid>(panel.ComponentInspector, "Properties/SkinnedMeshAssetId")
+            .TrySetValue(AssetChosenInWorldTests.FirstModelId));
+
+        Assert.Same(mesh, component.SkinnedMesh);
+        Undo();
+        Assert.Null(component.SkinnedMesh);
+        Assert.False(EditorHistoryService.Current.Undo());
+    }
+
+    [Fact]
+    public void StaticModelAsset_RefusedInTheInspector_AddsNoHistoryEntry()
+    {
+        var component = AssetChosenInWorldTests.Enter(AssetChosenInWorldTests.NewManager(), new StaticModelComponent());
+        var (panel, _) = OpenPanel();
+        panel.SyncSelection(component.Owner, component);
+
+        Assert.False(InspectorAdoptionAssert.Property<Guid>(panel.ComponentInspector, "Model/ModelAsset")
+            .TrySetValue(AssetChosenInWorldTests.FirstId));
+
+        Assert.Equal(Guid.Empty, component.StaticModelAssetId);
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.False(EditorHistoryService.Current.Undo());
+    }
+
+    // The remote commands write through this operation.
+    [Fact]
+    public void SetProperty_OnARefusedAsset_ReturnsFalse_SaysWhy_AndAddsNoHistoryEntry()
+    {
+        var component = AssetChosenInWorldTests.Enter(AssetChosenInWorldTests.NewManager(), new SkinnedMeshComponent());
+        var property = System.ComponentModel.TypeDescriptor.GetProperties(component)[nameof(SkinnedMeshComponent.SkinnedMeshAssetId)];
+
+        Assert.False(EditorWorldOperations.SetProperty(Context, "Edit", component, property, AssetChosenInWorldTests.FirstModelId));
+
+        Assert.Contains(".model", component.AssetRefusal);
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.False(EditorHistoryService.Current.Undo());
+        Assert.True(EditorWorldOperations.SetProperty(Context, "Edit", component, property, AssetChosenInWorldTests.FirstId));
+        Assert.Null(component.AssetRefusal);
+    }
+
+    // Editing a material after a choice writes the matched slot names, so undoing the choice puts the slots back as they were.
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(1, true)]
+    [InlineData(1, false)]
+    public void ChoiceThenMaterialEdit_UndoneAndRedone_GivesEveryPartItsMaterialBack(int slotIndex, bool setsAMaterial)
+    {
+        var component = ModelChoiceKeepsSlotsTests.TwoSlots();
+        var saved = ModelChoiceKeepsSlotsTests.Saved(component);
+        var shown = ModelChoiceKeepsSlotsTests.Shown(component);
+        var (panel, _) = OpenPanel();
+        panel.SyncSelection(component.Owner, component);
+        Assert.True(InspectorAdoptionAssert.Property<Guid>(panel.ComponentInspector, "Model/ModelAsset")
+            .TrySetValue(ModelChoiceKeepsSlotsTests.ShiftedId));
+        Assert.True(EditorWorldOperations.SetMaterialOverride(Context, component, component.GetMaterialSlots()[slotIndex],
+            setsAMaterial ? Guid.Parse("b3333333-3333-3333-3333-333333333333") : Guid.Empty));
+        var edited = ModelChoiceKeepsSlotsTests.Saved(component);
+        var editedShown = ModelChoiceKeepsSlotsTests.Shown(component);
+
+        for (var round = 0; round < 2; round++)
+        {
+            Undo();
+            Undo();
+
+            Assert.Equal(ModelChoiceKeepsSlotsTests.TwoId, component.StaticModelAssetId);
+            Assert.Equal(saved, ModelChoiceKeepsSlotsTests.Saved(component));
+            Assert.Equal(shown, ModelChoiceKeepsSlotsTests.Shown(component));
+
+            Assert.True(EditorHistoryService.Current.Redo());
+            Assert.True(EditorHistoryService.Current.Redo());
+
+            Assert.Equal(ModelChoiceKeepsSlotsTests.ShiftedId, component.StaticModelAssetId);
+            Assert.Equal(edited, ModelChoiceKeepsSlotsTests.Saved(component));
+            Assert.Equal(editedShown, ModelChoiceKeepsSlotsTests.Shown(component));
+        }
+    }
+
+    [Fact]
+    public void SkinnedMeshPicker_ListsOnlyModels()
+    {
+        var (_, _, inspector) = Select(new SkinnedMeshComponent());
+
+        var filter = InspectorAdoptionAssert.BindEditor<EditorAssetValueEditor>(inspector, "Properties/SkinnedMeshAssetId").Selector.Filter;
+
+        Assert.True(filter(new AssetInfo { FileName = "hero.model", AssetType = "model" }));
+        Assert.False(filter(new AssetInfo { FileName = "car.staticModel", AssetType = "staticmodel" }));
+        Assert.False(filter(AssetCatalog.Get(MaterialA)));
     }
 
     private static void Undo()
@@ -244,10 +362,12 @@ public sealed class ComponentEditorSectionsTests : IDisposable
         Assert.True(InspectorAdoptionAssert.Property<string>(inspector, "Materials/Slot0/Summary").IsReadOnly);
         Assert.StartsWith("Default: ", InspectorAdoptionAssert.Property<string>(inspector, "Materials/Slot0/Summary").GetValue());
 
-        // The material picker is narrowed to the materials; the model picker is not.
+        // Each picker is narrowed to the assets of its type (ADR-0533).
         var material = InspectorAdoptionAssert.BindEditor<EditorAssetValueEditor>(inspector, "Materials/Slot0/Material");
         Assert.NotNull(material.Selector.Filter);
-        Assert.Null(InspectorAdoptionAssert.BindEditor<EditorAssetValueEditor>(inspector, "Model/ModelAsset").Selector.Filter);
+        var model = InspectorAdoptionAssert.BindEditor<EditorAssetValueEditor>(inspector, "Model/ModelAsset").Selector.Filter;
+        Assert.True(model(AssetCatalog.Get(ModelAsset)));
+        Assert.False(model(AssetCatalog.Get(MaterialA)));
     }
 
     [Fact]
@@ -327,7 +447,8 @@ public sealed class ComponentEditorSectionsTests : IDisposable
 
         InspectorAdoptionAssert.SingleInspector(content);
         InspectorAdoptionAssert.NoHandMadeRowsOutsideTheInspector(content, allowedTextBoxes: 1);
-        Assert.Equal(new[] { "Transform", "Mesh" }, InspectorAdoptionAssert.CategoryIds(inspector).Take(2));
+        // The settings of a sub-mesh are not kept by the save: only what it draws is shown.
+        Assert.Equal(new[] { "Mesh" }, InspectorAdoptionAssert.CategoryIds(inspector));
 
         Assert.Equal("Wheel", InspectorAdoptionAssert.Property<string>(inspector, "Mesh/Mesh").GetValue());
         Assert.Equal("paint", InspectorAdoptionAssert.Property<string>(inspector, "Mesh/Material").GetValue());

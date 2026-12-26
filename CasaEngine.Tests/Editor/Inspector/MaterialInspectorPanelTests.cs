@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Materials;
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Inspector;
@@ -163,7 +164,7 @@ public sealed class MaterialInspectorPanelTests : IDisposable
     {
         var (panel, material, _) = OpenMaterial();
         var document = new JObject();
-        MaterialAssetJsonSerializer.Save(material, document);
+        MaterialAssetJsonWriter.Save(material, document);
         File.WriteAllText(Path.Combine(_projectDirectory, "Brick.material"), document.ToString());
         TypeWithoutEnter(panel, "detail_tiling", "7");
 

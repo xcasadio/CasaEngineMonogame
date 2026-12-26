@@ -91,7 +91,7 @@ D1 est le choix de l'auteur. D2 à D8 sont des propositions du rédacteur, revue
 
 - `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : sans erreur ni nouvel avertissement dans les fichiers touchés.
 - `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : suite complète verte, nouveaux tests compris ; les tests de caractérisation de T0.1 inchangés jusqu'à la fin.
-- `bash Tools/check-docs.sh --strict` : aucune violation.
+- `python -I Tools/check_docs.py --strict` : aucune violation.
 - Démo de T0.2 lancée avant et après la règle : planche figée au même `Alpha` des deux côtés (T2.1).
 
 ---

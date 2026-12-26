@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Particles;
 using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Runtime;
@@ -686,7 +687,7 @@ public class ParticleSimulationTests
         JObject Save(ParticleEffectAsset value)
         {
             var node = new JObject();
-            ParticleEffectAssetJsonSerializer.Save(value, node);
+            ParticleEffectAssetJsonWriter.Save(value, node);
             return node;
         }
 
@@ -742,7 +743,7 @@ public class ParticleSimulationTests
         Assert.Contains(diagnostic, Assert.Single(asset.Validate()));
         Assert.Contains(diagnostic, Assert.Throws<ArgumentException>(() => new ParticleEmitterRuntime(definition)).Message);
         var node = new JObject();
-        ParticleEffectAssetJsonSerializer.Save(asset, node);
+        ParticleEffectAssetJsonWriter.Save(asset, node);
         var error = Assert.Throws<Newtonsoft.Json.JsonSerializationException>(() => new ParticleEffectAsset().Load(node));
         Assert.Contains("emitters[0].collision", error.Message);
         Assert.Contains(diagnostic, error.Message);
@@ -801,7 +802,7 @@ public class ParticleSimulationTests
         var plain = new ParticleEffectAsset();
         plain.Emitters.Add(new ParticleEmitterDefinition());
         var plainNode = new JObject();
-        ParticleEffectAssetJsonSerializer.Save(plain, plainNode);
+        ParticleEffectAssetJsonWriter.Save(plain, plainNode);
         Assert.Null(plainNode["emitters"]![0]!["simulation"]!["damping"]);
 
         var asset = new ParticleEffectAsset();
@@ -809,13 +810,13 @@ public class ParticleSimulationTests
         emitter.Simulation.Damping = new Vector3(2.0f, 0.0f, 0.5f);
         asset.Emitters.Add(emitter);
         var node = new JObject();
-        ParticleEffectAssetJsonSerializer.Save(asset, node);
+        ParticleEffectAssetJsonWriter.Save(asset, node);
 
         var loaded = new ParticleEffectAsset();
         loaded.Load(node);
         Assert.Equal(new Vector3(2.0f, 0.0f, 0.5f), loaded.Emitters[0].Simulation.Damping);
         var again = new JObject();
-        ParticleEffectAssetJsonSerializer.Save(loaded, again);
+        ParticleEffectAssetJsonWriter.Save(loaded, again);
         Assert.True(JToken.DeepEquals(node, again));
     }
 

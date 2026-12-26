@@ -74,6 +74,10 @@ internal sealed class EditorSpriteOverlayRenderer : IDisposable
             Color strokeColor = collisionColor * opacity;
             switch (collision.Shape)
             {
+                case ShapeRectangle rectangle when collision.Rotation != 0f:
+                    DrawTurnedRectangle(drawContext, in mapper, spritePosition, spriteScale, spriteData.Origin, collision, rectangle, strokeColor);
+                    break;
+
                 case ShapeRectangle rectangle:
                     DrawRectangle(drawContext, in mapper, spritePosition, spriteScale, spriteData.Origin, collision.LocalPosition, rectangle, strokeColor);
                     break;
@@ -137,6 +141,33 @@ internal sealed class EditorSpriteOverlayRenderer : IDisposable
         DrawRectangleOutline(drawContext, new RectangleF(left, top, right - left, bottom - top), color, mapper.PixelWidth, mapper.PixelHeight);
     }
 
+    private static void DrawTurnedRectangle(
+        IUIDrawContext drawContext,
+        in ScreenSpaceMapper mapper,
+        Vector3 spritePosition,
+        Vector2 spriteScale,
+        Point origin,
+        Collision2d collision,
+        ShapeRectangle rectangle,
+        Color color)
+    {
+        Span<Vector2> corners = stackalloc Vector2[4];
+        Collision2d.GetRectangleCorners(collision.LocalPosition.X - origin.X, collision.LocalPosition.Y - origin.Y,
+            rectangle.Width, rectangle.Height, collision.Rotation, corners);
+        for (int index = 0; index < corners.Length; index++)
+        {
+            corners[index] = mapper.WorldToScreen(new Vector2(
+                spritePosition.X + corners[index].X * spriteScale.X,
+                spritePosition.Y - corners[index].Y * spriteScale.Y));
+        }
+
+        float strokeThickness = Math.Max(1f, MathF.Max(mapper.PixelWidth, mapper.PixelHeight));
+        for (int index = 0; index < corners.Length; index++)
+        {
+            drawContext.StrokeLineSegment(Vector2.Zero, corners[index], corners[(index + 1) % corners.Length], color, strokeThickness);
+        }
+    }
+
     private void DrawCircle(
         IUIDrawContext drawContext,
         in ScreenSpaceMapper mapper,
@@ -154,9 +185,8 @@ internal sealed class EditorSpriteOverlayRenderer : IDisposable
             return;
         }
 
-        Vector2 center = mapper.WorldToScreen(new Vector2(
-            spritePosition.X + (localPosition.X - origin.X) * spriteScale.X,
-            spritePosition.Y - (localPosition.Y - origin.Y) * spriteScale.Y));
+        Vector2 center = mapper.WorldToScreen(
+            GetCircleCenter(spritePosition, spriteScale, origin, localPosition, circle.Radius));
         float strokeThickness = Math.Max(1f, MathF.Max(mapper.PixelWidth, mapper.PixelHeight));
 
         for (int index = 0; index < CircleSegments; index++)
@@ -173,6 +203,15 @@ internal sealed class EditorSpriteOverlayRenderer : IDisposable
             Vector2 end = new(center.X + nextPoint.X * radiusX, center.Y - nextPoint.Y * radiusY);
             drawContext.StrokeLineSegment(Vector2.Zero, start, end, color, strokeThickness);
         }
+    }
+
+    /// <summary>The world centre of a circle volume of a sprite: its position is the top-left corner of the square that holds it.</summary>
+    internal static Vector2 GetCircleCenter(Vector3 spritePosition, Vector2 spriteScale, Point origin, Vector2 localPosition,
+        float radius)
+    {
+        return new Vector2(
+            spritePosition.X + (localPosition.X - origin.X + radius) * spriteScale.X,
+            spritePosition.Y - (localPosition.Y - origin.Y + radius) * spriteScale.Y);
     }
 
     private static void DrawRectangleOutline(IUIDrawContext drawContext, RectangleF rectangle, Color color, float verticalStrokeThickness, float horizontalStrokeThickness)

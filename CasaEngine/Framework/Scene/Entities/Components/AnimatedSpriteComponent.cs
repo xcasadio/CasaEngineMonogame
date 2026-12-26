@@ -32,9 +32,19 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     //a keyframe change only removes the outgoing bodies and re-adds the incoming ones.
     private readonly Dictionary<Animation2dCompositionSampler, List<PhysicsBody>[]> _collisionBodiesBySampler = new();
     private readonly List<int> _fixtureGroupProfileIds = new();
+    private HashSet<(string, string)> _warnedCollisionProfiles;
+    // Sprites of the current animation already reported missing: the parts are queued at each frame.
+    private readonly HashSet<Guid> _reportedMissingSprites = new();
     private readonly List<List<ColliderFixture>> _fixtureGroups = new();
     private Animation2dCompositionSampler _activeCollisionSampler;
     private List<PhysicsBody> _activeCollisionBodies;
+
+    // The mirror the active bodies are built for (bit 0: X, bit 1: Y); each keyframe keeps one set of bodies per mirror.
+    private int _activeCollisionMirror;
+    private const int CollisionMirrorCount = 4;
+
+    // Stored as the active keyframe while its bodies wait for a size, so that the next update tries again.
+    private const int AwaitingSizeKeyframe = -2;
     private int _activeCollisionKeyframeIndex = -1;
 
     private readonly List<Guid> _animationAssetIds = new();
@@ -92,6 +102,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     /// Opt-in of the animation driven physics volumes: when false this component activates no collision
     /// fixture set of the timeline of its animations.
     /// </summary>
+    [SerializedProperty("create_physics_for_each_frame")]
     public bool CreatePhysicsForEachFrame { get; set; } = true;
 
     public AnimatedSpriteComponent()
@@ -111,6 +122,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     {
         Color = other.Color;
         SpriteEffect = other.SpriteEffect;
+        CreatePhysicsForEachFrame = other.CreatePhysicsForEachFrame;
         CurrentAnimation = other.CurrentAnimation;
         Animations.AddRange(other.Animations);
         _animationAssetIds.AddRange(other._animationAssetIds);
@@ -134,6 +146,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         }
 
         CurrentAnimation = anim;
+        _reportedMissingSprites.Clear();
         CurrentAnimation.Reset();
         _compositionSamplerByAnimation.TryGetValue(CurrentAnimation, out _currentCompositionSampler);
         _currentCompositionSampler?.Reset();
@@ -186,6 +199,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         //CurrentAnimation is one of the animations just dropped: keeping it would make the
         //SetCurrentAnimation below take its same-name shortcut and leave the sampler unbound.
         CurrentAnimation = null;
+        _reportedMissingSprites.Clear();
         _currentSpriteId = Guid.Empty;
         ReleaseSpriteHandles();
         ReleaseAnimationDataHandles();
@@ -259,6 +273,11 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
                     }
                 }
             }
+        }
+
+        else if (_activeCollisionKeyframeIndex == AwaitingSizeKeyframe)
+        {
+            UpdateCollisionTimeline();
         }
 
         base.Update(elapsedTime);
@@ -435,6 +454,11 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         }
     }
 
+    // Draw does not draw the children, so the shadow walk does not visit them either.
+    internal override void SubmitShadowCasters()
+    {
+    }
+
     public override void Draw(float elapsedTime)
     {
         if (CurrentAnimation != null)
@@ -518,14 +542,32 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
 
     private void DrawComposedAnimation()
     {
+        // One negative scale of the two the parts are placed with winds their quads the other way (ADR-0457).
+        var scale = new Vector2(Scale.X, Scale.Y);
+        _spriteRenderer.SubmissionTwoSided = scale.X * scale.Y < 0f;
+        try
+        {
+            QueueParts(scale);
+        }
+        finally
+        {
+            _spriteRenderer.SubmissionTwoSided = false;
+        }
+    }
+
+    private void QueueParts(Vector2 scale)
+    {
         var runtimeState = _currentCompositionSampler.RuntimeState;
         var position = new Vector2(Position.X, Position.Y);
-        var scale = new Vector2(Scale.X, Scale.Y);
 
         // All parts of a composed animation share the entity's own sort coordinate (built once
         // here, from the component's world position, not from any per-part position); DrawOrder
         // (via BuildPartSortKey's LocalSortOffset) is what arbitrates draw order within the entity.
         var baseSortKey = BuildComposedAnimationBaseSortKey();
+
+        // The quad is scaled before it is turned: under a single mirror the angle of a part is reversed to mirror it too
+        // (ADR-0458).
+        var rotationSign = scale.X * scale.Y < 0f ? -1f : 1f;
 
         for (var drawIndex = 0; drawIndex < runtimeState.DrawPartIndices.Count; drawIndex++)
         {
@@ -537,7 +579,12 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
 
             if (!_spriteById.TryGetValue(part.SpriteId, out var sprite))
             {
-                Logs.WriteError($"AnimatedSpriteComponent : the sprite of the composed part '{part.PartId}' doesn't exist '{part.SpriteId}'");
+                // A part without a sprite is normal; a named sprite that cannot be found is said once.
+                if (part.SpriteId != Guid.Empty && _reportedMissingSprites.Add(part.SpriteId))
+                {
+                    Logs.WriteError($"AnimatedSpriteComponent : the sprite of the composed part '{part.PartId}' doesn't exist '{part.SpriteId}'");
+                }
+
                 continue;
             }
 
@@ -557,13 +604,13 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
                 var sortKey = BuildPartSortKey(baseSortKey, part);
                 // ADR-0051: a sprite that carries a PSX semi-transparency mode is queued as two disjoint passes.
                 // The zOrder path below stays opaque.
-                _spriteRenderer.DrawSprite(sprite, partPosition, part.Rotation, scale, Color, Position.Z, sortKey,
+                _spriteRenderer.DrawSprite(sprite, partPosition, part.Rotation * rotationSign, scale, Color, Position.Z, sortKey,
                     spriteEffects, sprite.SpriteData.PsxSemiTransparency);
                 continue;
             }
 
             var zOrder = Position.Z - part.DrawOrder * 0.0001f - part.SourceIndex * 0.000001f;
-            _spriteRenderer.DrawSprite(sprite, partPosition, part.Rotation, scale, Color, zOrder, spriteEffects);
+            _spriteRenderer.DrawSprite(sprite, partPosition, part.Rotation * rotationSign, scale, Color, zOrder, spriteEffects);
         }
     }
 
@@ -710,6 +757,16 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         IsBoundingBoxDirty = true;
     }
 
+    internal override void OnMovedByPhysics()
+    {
+        base.OnMovedByPhysics();
+
+        if (Owner.World.ExecutionPolicy.UpdateAnimatedSprites)
+        {
+            UpdateActiveCollisionBodyTransforms(refreshAabb: true);
+        }
+    }
+
     /// <summary>
     /// Activates the collision fixture set of the current animation time. The bodies of a set are built
     /// once and pooled: a keyframe change removes the outgoing bodies from the world and re-adds the
@@ -727,7 +784,11 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         var sampler = CreatePhysicsForEachFrame && IsActiveInWorld ? _currentCompositionSampler : null;
         int keyframeIndex = sampler?.CurrentCollisionKeyframeIndex ?? -1;
 
-        if (ReferenceEquals(sampler, _activeCollisionSampler) && keyframeIndex == _activeCollisionKeyframeIndex)
+        var hasKeyframe = sampler != null && keyframeIndex >= 0;
+        var mirror = hasKeyframe ? GetCollisionMirror() : _activeCollisionMirror;
+
+        if (ReferenceEquals(sampler, _activeCollisionSampler) && keyframeIndex == _activeCollisionKeyframeIndex
+            && mirror == _activeCollisionMirror)
         {
             UpdateActiveCollisionBodyTransforms(refreshAabb: true);
             return;
@@ -737,18 +798,20 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
 
         _activeCollisionSampler = sampler;
         _activeCollisionKeyframeIndex = keyframeIndex;
-        _activeCollisionBodies = sampler != null && keyframeIndex >= 0
-            ? GetOrCreateCollisionBodies(sampler, keyframeIndex)
-            : null;
+        _activeCollisionMirror = mirror;
+        _activeCollisionBodies = hasKeyframe ? GetOrCreateCollisionBodies(sampler, keyframeIndex, mirror) : null;
+        if (hasKeyframe && _activeCollisionBodies == null)
+        {
+            _activeCollisionKeyframeIndex = AwaitingSizeKeyframe;
+        }
 
         UpdateActiveCollisionBodyTransforms(refreshAabb: false);
         AddActiveCollisionBodies();
     }
 
     /// <summary>
-    /// Places the active bodies on the logical pose of the entity root. The volumes of a fixture set live
-    /// in the space the world simulates, never in the space this component renders in, so an animated
-    /// sprite may sit under a <see cref="RenderProjectionComponent"/> without displacing its volumes.
+    /// Places the active bodies where this component is drawn, in the space the world simulates and never in the space
+    /// a <see cref="RenderProjectionComponent"/> renders in (see <see cref="GetLogicalWorldMatrix"/>).
     /// </summary>
     private void UpdateActiveCollisionBodyTransforms(bool refreshAabb)
     {
@@ -800,31 +863,60 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         _activeCollisionBodies = null;
     }
 
-    private List<PhysicsBody> GetOrCreateCollisionBodies(Animation2dCompositionSampler sampler, int keyframeIndex)
+    // A size under this is zero.
+    private const float NullBodyScale = 1e-6f;
+
+    private bool HasCollisionSize()
+    {
+        var scale = GetLogicalLocalScale();
+        return MathF.Abs(scale.X) > NullBodyScale && MathF.Abs(scale.Y) > NullBodyScale && MathF.Abs(scale.Z) > NullBodyScale;
+    }
+
+    // The volumes are mirrored as the image is, by the signs of the scale the parts are drawn with. Without a size there is no
+    // sign to read: the bodies stay as they are.
+    private int GetCollisionMirror()
+    {
+        if (!HasCollisionSize())
+        {
+            return _activeCollisionMirror;
+        }
+
+        var scale = Scale;
+        return (scale.X < 0f ? 1 : 0) | (scale.Y < 0f ? 2 : 0);
+    }
+
+    /// <summary>The pooled bodies of a keyframe under a mirror; null while they cannot be built for lack of a size.</summary>
+    private List<PhysicsBody> GetOrCreateCollisionBodies(Animation2dCompositionSampler sampler, int keyframeIndex, int mirror)
     {
         if (!_collisionBodiesBySampler.TryGetValue(sampler, out var bodiesByKeyframe))
         {
-            bodiesByKeyframe = new List<PhysicsBody>[sampler.CollisionKeyframes.Count];
+            bodiesByKeyframe = new List<PhysicsBody>[sampler.CollisionKeyframes.Count * CollisionMirrorCount];
             _collisionBodiesBySampler.Add(sampler, bodiesByKeyframe);
         }
 
-        var bodies = bodiesByKeyframe[keyframeIndex];
-        if (bodies == null)
+        var index = keyframeIndex * CollisionMirrorCount + mirror;
+        var bodies = bodiesByKeyframe[index];
+        if (bodies == null && HasCollisionSize())
         {
-            bodies = CreateCollisionBodies(sampler.CollisionKeyframes[keyframeIndex]);
-            bodiesByKeyframe[keyframeIndex] = bodies;
+            bodies = CreateCollisionBodies(sampler.CollisionKeyframes[keyframeIndex], mirror);
+            bodiesByKeyframe[index] = bodies;
         }
 
         return bodies;
     }
 
-    private List<PhysicsBody> CreateCollisionBodies(Animation2dCollisionKeyframeData collisionKeyframe)
+    private List<PhysicsBody> CreateCollisionBodies(Animation2dCollisionKeyframeData collisionKeyframe, int mirror)
     {
         BuildFixtureGroups(collisionKeyframe.Fixtures);
+        if (mirror != 0)
+        {
+            MirrorFixtureGroups((mirror & 1) != 0 ? -1f : 1f, (mirror & 2) != 0 ? -1f : 1f);
+        }
 
         var collisionProfiles = GameSettings.PhysicsEngineSettings.CollisionProfiles;
         var worldMatrix = GetLogicalWorldMatrix();
-        var localScale = GetLogicalLocalScale();
+        var scale = GetLogicalLocalScale();
+        var localScale = new Vector3(MathF.Abs(scale.X), MathF.Abs(scale.Y), MathF.Abs(scale.Z));
         var bodies = new List<PhysicsBody>(_fixtureGroupProfileIds.Count);
 
         for (int i = 0; i < _fixtureGroupProfileIds.Count; i++)
@@ -835,6 +927,18 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         }
 
         return bodies;
+    }
+
+    private void MirrorFixtureGroups(float signX, float signY)
+    {
+        for (var groupIndex = 0; groupIndex < _fixtureGroupProfileIds.Count; groupIndex++)
+        {
+            var group = _fixtureGroups[groupIndex];
+            for (var i = 0; i < group.Count; i++)
+            {
+                group[i] = group[i].Mirrored(signX, signY, 1f);
+            }
+        }
     }
 
     /// <summary>
@@ -861,9 +965,13 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
                     $"Collider fixture {i} of a collision keyframe of '{CurrentAnimation?.Animation2dData?.Name}' has no shape.");
             }
 
-            int profileId = string.IsNullOrEmpty(fixture.ProfileName)
-                ? CollisionProfileIds.Trigger
-                : collisionProfiles.GetProfileId(fixture.ProfileName);
+            int profileId = CollisionProfileIds.Trigger;
+            if (!string.IsNullOrEmpty(fixture.ProfileName)
+                && !collisionProfiles.TryGetProfileId(fixture.ProfileName, out profileId))
+            {
+                profileId = CollisionProfileIds.Trigger;
+                WarnUnknownCollisionProfile(fixture.ProfileName);
+            }
 
             int groupIndex = _fixtureGroupProfileIds.IndexOf(profileId);
             if (groupIndex < 0)
@@ -878,6 +986,18 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
             }
 
             _fixtureGroups[groupIndex].Add(fixture);
+        }
+    }
+
+    // Once per animation and profile name: the bodies of every keyframe that names it are built on their own.
+    private void WarnUnknownCollisionProfile(string profileName)
+    {
+        string animationName = CurrentAnimation?.Animation2dData?.Name;
+        _warnedCollisionProfiles ??= new HashSet<(string, string)>();
+        if (_warnedCollisionProfiles.Add((animationName, profileName)))
+        {
+            Logs.WriteWarning(
+                $"AnimatedSpriteComponent : animation '{animationName}' names the unknown collision profile '{profileName}'; its volumes are triggers.");
         }
     }
 
@@ -912,11 +1032,72 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         _activeCollisionKeyframeIndex = -1;
     }
 
-    /// <summary>Logical pose of the entity: the pose the simulation uses, taken from the entity root.</summary>
+    /// <summary>
+    /// The pose of the collision bodies (ADR-0432). On the root: its place and rotation. Under the root: the drawn place of
+    /// this component without any rotation, since the image of an animated sprite never turns with its component. What a
+    /// render projection above it moves is taken back; a projection that renders in another space leaves the bodies on the
+    /// entity root, as does a component that is not in the tree of the root. Allocation free.
+    /// </summary>
     private Matrix GetLogicalWorldMatrix()
     {
         var root = Owner?.RootComponent;
-        return root != null ? root.WorldMatrixNoScale : WorldMatrixNoScale;
+        if (root == null || ReferenceEquals(root, this))
+        {
+            return GetBodyWorld(this);
+        }
+
+        // The nearest projection places itself absolutely: what is above it does not move this component.
+        RenderProjectionComponent projection = null;
+        var ancestor = Parent;
+        while (ancestor != null && !ReferenceEquals(ancestor, root))
+        {
+            projection ??= ancestor as RenderProjectionComponent;
+            ancestor = ancestor.Parent;
+        }
+
+        if (ancestor == null)
+        {
+            return GetBodyWorld(root);
+        }
+
+        var position = Position;
+        if (projection != null)
+        {
+            // Under another space, an offset below the projection is in render axes, which are not the logical ones.
+            if (RenderProjectionComponent.ChangesSpace(_physicsWorldContext.SpacePolicy))
+            {
+                return GetBodyWorld(root);
+            }
+
+            // Takes back the move of the projection: the pixel snap, or a place not updated yet.
+            position += root.Position - projection.Position;
+        }
+
+        return Matrix.CreateTranslation(position);
+    }
+
+    // The fixtures carry the mirror of the component; under a mirroring parent the body turns as the drawn matrix does.
+    private static Matrix GetBodyWorld(SceneComponent component)
+    {
+        var world = component.PhysicsWorldMatrix;
+        if (component.SpatialParent == null)
+        {
+            return world;
+        }
+
+        // The mirrors to take back are those the matrix carries, which are not all those of the scale the image is drawn with
+        // under an attachment in world space.
+        var signs = SpriteCollisionHelper.GetMirrorSigns(component.LocalScale)
+            * SpriteCollisionHelper.GetParentMirrorSigns(component);
+        var drawnWorld = component.WorldMatrixWithScale;
+        if (!SpriteCollisionHelper.TryGetMirroredParentOrientation(component, in drawnWorld, signs.X, signs.Y,
+                out var orientation))
+        {
+            return world;
+        }
+
+        orientation.Translation = world.Translation;
+        return orientation;
     }
 
     private Vector3 GetLogicalLocalScale()

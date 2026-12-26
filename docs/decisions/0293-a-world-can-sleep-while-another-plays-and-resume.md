@@ -1,6 +1,6 @@
 # ADR-0293: A world can sleep while another plays, then resume
 
-- **Status**: Proposed
+- **Status**: Proposed. Amended by ADR-0419 (the held sounds of a sleeping world pause)
 - **Date**: 2026-12-07
 - **Source**: this chantier: [world-resume-tasks.md](../tasks/world-resume-tasks.md) (decisions D2, D3, D4, D6 and D7; the author approved the plan and its correction O4 on 2026-12-07). It builds on [ADR-0036](0036-reference-counted-asset-handles-and-bitmap-fonts.md) (a world change frees what nobody holds), [ADR-0253](0253-the-engine-clears-the-current-world-when-the-game-closes.md) (a world passed by reference stays its caller's) and [ADR-0259](0259-the-edit-world-sleeps-during-play.md) (the sleeping state of a world); it replaces none of them.
 
@@ -56,3 +56,7 @@ A game can need to leave a world (a map), play another one (a short scene such a
 - **Demo.** The World resume demo of `CasaEngine.Demos` (theme "Scene and views", `WorldResumeDemo.cs`): world A (virtual resolution 320 x 240, a camera above and behind, three cubes that swing and count their frames) is put to sleep, world B (640 x 360, a camera above, two spinning cubes), built by the demo, is installed with `SetWorldToLoad(World)`, then `ResumeWorld(A)` gives A back and the demo clears B on `WorldResumed`. Space leaves A, R returns; `CASAENGINE_DEMO_WORLD_RESUME=<frames>` runs the sequence alone, writes the `[WorldResume]` lines and exits with 0 when its checks hold (A frozen during B, resolutions 320 x 240 / 640 x 360 / 320 x 240, the camera of the view is A's after the return, B cleared and not current, no error logged). The demo clears A itself in `Clean` when it is still asleep (the abandon case of D6: Esc while B plays).
 - **Measured in the demo run (O1).** The UI screens the app opened on the view of A (its reminder and help panel) are gone after the return: `DemosGame` logs `the UI stack of the active view held 0 screen(s), then 2 once the app opened its screens again` on `WorldResumed`, after 2 screens before B and 2 in B (opened on B's own view when B loaded). So `ViewManager.Clear()` at the installation of B, and the views the bootstrapper builds on the return, remove the screens, and the game reopens them on `WorldResumed`, as the consequence above says; `DemosGame.OnWorldResumed` does it. No engine change is needed for it.
 - **A static decoration is not updated.** A cube whose only component is a `StaticModelComponent` is a static decoration that is never ticked (`EntityPolicyResolver`): the demo's counting component implements `IEntityPolicyDefaultsProvider` and asks for `EntityPolicySet.DynamicDefault`.
+
+## Note (2026-12-25)
+
+D3 says "Like `SetWorldToLoad`, the call only notes the world to resume". That is true of `SetWorldToLoad(string)` only: `SetWorldToLoad(World)` makes its world the current world during the call, and `ResumeWorld` is deferred. Verified in `GameManager` at `e249e3dc2`; the code is kept, since a deferred call would break a game that gives its world before the first load (`SandBoxGame`).

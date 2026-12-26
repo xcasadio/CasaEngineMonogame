@@ -1,5 +1,6 @@
 using System.Text;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Tests.Serialization;
 using Xunit;
 
 namespace CasaEngine.Tests.Assets;
@@ -7,6 +8,102 @@ namespace CasaEngine.Tests.Assets;
 [Collection(ProjectEnvironmentCollection.Name)]
 public class AssetCatalogTests
 {
+    private readonly WarningCapture _warnings = WarningCapture.Start();
+
+    private static readonly Guid FirstHomonym = Guid.Parse("10000000-0000-0000-0000-000000000000");
+    private static readonly Guid SecondHomonym = Guid.Parse("20000000-0000-0000-0000-000000000000");
+
+    private static void AddHomonyms()
+    {
+        AssetCatalog.ClearInternal();
+        AssetCatalog.AddInternal(FirstHomonym, "Rock", "A\\rock.texture");
+        AssetCatalog.AddInternal(SecondHomonym, "Rock", "B\\rock.texture");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RemoveInternal_OfAHomonym_KeepsTheOtherFoundByItsName(bool removeTheSecond)
+    {
+        try
+        {
+            AddHomonyms();
+
+            Assert.True(AssetCatalog.RemoveInternal(removeTheSecond ? SecondHomonym : FirstHomonym, out _));
+
+            Assert.Same(AssetCatalog.Get(removeTheSecond ? FirstHomonym : SecondHomonym), AssetCatalog.Get("Rock"));
+        }
+        finally
+        {
+            AssetCatalog.ClearInternal();
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RemoveInternal_OfAHomonym_GivesTheNameToTheAssetAReloadWouldGiveItTo(bool reversedIds)
+    {
+        try
+        {
+            AssetCatalog.ClearInternal();
+            Guid[] ids = [FirstHomonym, SecondHomonym, Guid.Parse("30000000-0000-0000-0000-000000000000")];
+            if (reversedIds)
+            {
+                Array.Reverse(ids);
+            }
+
+            for (int i = 0; i < ids.Length; i++)
+            {
+                AssetCatalog.AddInternal(ids[i], "Rock", $"{i}\\rock.texture");
+            }
+
+            AssetCatalog.RemoveInternal(ids[2], out _);
+            Guid holder = AssetCatalog.Get("Rock").Id;
+
+            // A save writes the entries in the order the catalog lists them, and a load gives a name to the last one read.
+            var saved = AssetCatalog.AssetInfos.Select(info => (info.Id, info.Name, info.FileName)).ToArray();
+            AssetCatalog.ClearInternal();
+            foreach (var (id, name, fileName) in saved)
+            {
+                AssetCatalog.AddInternal(id, name, fileName);
+            }
+
+            Assert.Equal(AssetCatalog.Get("Rock").Id, holder);
+        }
+        finally
+        {
+            AssetCatalog.ClearInternal();
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RenameInternal_OfAHomonym_KeepsTheOtherFoundByTheOldName(bool renameTheSecond)
+    {
+        Guid renamed = renameTheSecond ? SecondHomonym : FirstHomonym;
+        Guid kept = renameTheSecond ? FirstHomonym : SecondHomonym;
+        try
+        {
+            AddHomonyms();
+            Assert.True(AssetCatalog.RenameInternal(renamed, "Stone", out _, out _));
+
+            Assert.Same(AssetCatalog.Get(kept), AssetCatalog.Get("Rock"));
+            Assert.Same(AssetCatalog.Get(renamed), AssetCatalog.Get("Stone"));
+
+            AddHomonyms();
+            AssetCatalog.RenameInternal(AssetCatalog.Get(renamed), "Stone");
+
+            Assert.Same(AssetCatalog.Get(kept), AssetCatalog.Get("Rock"));
+            Assert.Same(AssetCatalog.Get(renamed), AssetCatalog.Get("Stone"));
+        }
+        finally
+        {
+            AssetCatalog.ClearInternal();
+        }
+    }
+
     [Fact]
     public void Load_WithFullEntries_PopulatesCatalogAndIndexes()
     {
@@ -187,6 +284,67 @@ public class AssetCatalogTests
         finally
         {
             CleanUp(catalogFilePath);
+        }
+    }
+
+    private const string DuplicatedId = "11111111-2222-3333-4444-555555555555";
+
+    [Fact]
+    public void Load_TwoEqualEntries_KeepOne_AndWarn()
+    {
+        string entry = $$"""{ "id": "{{DuplicatedId}}", "name": "rock", "file_name": "rock.texture" }""";
+        string path = WriteCatalogFile($$"""{ "asset_infos": [ {{entry}}, {{entry}} ] }""");
+        try
+        {
+            AssetCatalog.Load(path);
+
+            Assert.Single(AssetCatalog.AssetInfos);
+            Assert.Single(_warnings.Containing(path));
+        }
+        finally
+        {
+            CleanUp(path);
+        }
+    }
+
+    [Fact]
+    public void Load_AnIdSharedByTwoAssets_IsRefusedWithTheFileAndBothNames()
+    {
+        string path = WriteCatalogFile($$"""
+            { "asset_infos": [
+                { "id": "{{DuplicatedId}}", "name": "rock", "file_name": "rock.texture" },
+                { "id": "{{DuplicatedId}}", "name": "tree", "file_name": "tree.texture" } ] }
+            """);
+        try
+        {
+            var exception = Assert.Throws<InvalidDataException>(() => AssetCatalog.Load(path));
+
+            Assert.Contains(path, exception.Message);
+            Assert.Contains("rock", exception.Message);
+            Assert.Contains("tree", exception.Message);
+        }
+        finally
+        {
+            CleanUp(path);
+        }
+    }
+
+    [Theory]
+    [InlineData("""{ "asset_infos": {} }""")]
+    [InlineData("""{ "asset_infos": "none" }""")]
+    public void Load_AssetInfosThatIsNotAList_IsRefusedWithTheFile(string content)
+    {
+        string path = WriteCatalogFile(content);
+        try
+        {
+            var exception = Assert.Throws<InvalidDataException>(() => AssetCatalog.Load(path));
+
+            Assert.Contains(path, exception.Message);
+            Assert.Contains("asset_infos", exception.Message);
+        }
+        finally
+        {
+            CleanUp(path);
         }
     }
 

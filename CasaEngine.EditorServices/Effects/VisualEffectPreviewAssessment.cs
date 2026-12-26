@@ -48,7 +48,8 @@ public sealed record VisualEffectPreviewAssessment(
         }
 
         bool hasStepStart = !hasDrivenClip
-            && asset.Elements.Exists(static element => GetAnchor(element)?.BonePoseSample == EffectBonePoseSample.StepStart);
+            && asset.Elements.Exists(static element => GetAnchor(element)?.BonePoseSample == EffectBonePoseSample.StepStart
+                || element is IVisualEffectPathElement { EndAnchor.BonePoseSample: EffectBonePoseSample.StepStart });
         if (hasStepStart)
         {
             messages.Add("Preview uses the current logical pose for Step start anchors: the stand-in has no driven clip. "
@@ -99,7 +100,7 @@ public sealed record VisualEffectPreviewAssessment(
         }
 
         var document = new JObject();
-        VisualEffectAssetJsonSerializer.Save(asset, document);
+        VisualEffectAssetJsonWriter.Save(asset, document);
         VisualEffectAsset Copy()
         {
             var copy = new VisualEffectAsset { FileName = asset.FileName, AssetId = asset.AssetId };
@@ -220,6 +221,11 @@ public sealed record VisualEffectPreviewAssessment(
         if (anchor?.Targets.Count > 0)
         {
             target = string.Join(", ", anchor.Targets);
+        }
+
+        if (element is VisualEffectGroupTintElement tint)
+        {
+            label += $" tinting the render group '{tint.Group}'";
         }
 
         if (target != null)

@@ -2,8 +2,8 @@
   "id": "fe473794-5f0b-4331-b2b8-1ec58dfb7a8e",
   "name": "Video Sprite End",
   "type": "CutsceneAsset",
-  "version": 1,
-  "schema_version": 1,
+  "version": 2,
+  "schema_version": 2,
   "root_action": {
     "type": "Sequence",
     "actions": [

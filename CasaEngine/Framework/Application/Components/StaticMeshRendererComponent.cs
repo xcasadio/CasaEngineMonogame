@@ -6,6 +6,7 @@ using CasaEngine.Framework.Rendering.Draw;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.Shadows;
 using CasaEngine.Framework.Rendering.Shaders;
+using CasaEngine.Framework.Scene.RenderGroups;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -15,6 +16,10 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
 {
     private readonly List<MeshInfo> _meshInfos = new();
     private readonly List<MeshInfo> _backgroundMeshes = new();
+    private readonly Stack<MeshInfo> _freeMeshInfos = new();
+    // Meshes the camera does not see, drawn in the shadow map only: they never enter the colour, depth or transparent lists.
+    private readonly List<ShadowCasterInfo> _shadowCasters = new();
+    private readonly List<RenderItem> _shadowCasterItems = new();
     private BackgroundMeshPass _backgroundPass;
     private readonly RenderSubmissionOrder _submissionOrder;
     internal ViewTransparentQueue ViewTransparentQueue { get; set; }
@@ -38,17 +43,6 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
     private ShaderManager         _shaderManager;
     private ShaderVariantLibrary  _variantLibrary;
     private RenderShaderSelector  _shaderSelector;
-
-    // Phase 9 — hardware instancing
-    private InstanceBatcher _instanceBatcher;
-
-    // Phase 9 — per-frame instancing containers, cached to avoid Draw-path allocations.
-    // Groups are keyed by object identity (VertexBuffer + Material + receive-shadows); the
-    // group lists are pooled and reused each frame instead of being reallocated.
-    // ADR-0324: the texture coordinate transform is part of the key, so the items of a group share the one bound for the batch.
-    private readonly Dictionary<(VertexBuffer, MaterialBase, bool, MaterialUvTransform), List<RenderItem>> _instanceGroups = new();
-    private readonly List<List<RenderItem>> _instanceListPool = new();
-    private int _instanceListPoolUsed;
 
     // Phase 10 — forward render pipeline
     private readonly ForwardRenderPipeline _pipeline = new();
@@ -167,27 +161,86 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         MeshRenderLayer renderLayer,
         int backgroundPriority,
         double uvTime = 0.0,
-        MaterialUvOffsetOverrides uvOffsetOverrides = null)
+        MaterialUvOffsetOverrides uvOffsetOverrides = null,
+        float cameraOcclusion = 0f,
+        CasaEngine.Framework.Scene.Entities.Components.CameraOccluderComponent cameraOccluder = null,
+        RenderGroupTint groupTint = default)
     {
-        var submissions = renderLayer == MeshRenderLayer.Background ? _backgroundMeshes : _meshInfos;
-        submissions.Add(new MeshInfo
+        if (!staticModelMesh.HasValidRanges)
         {
-            StaticModelMesh  = staticModelMesh,
-            World            = world,
-            WorldInvertTranspose = worldInvertTranspose,
-            Material         = staticModelMesh.Material,
-            MaterialOverridesBySlotIndex = materialOverridesBySlotIndex,
-            PropertyOverrides = propertyOverrides,
-            PropertyOverridesBySlotIndex = propertyOverridesBySlotIndex,
-            CastShadows = castShadows,
-            ReceiveShadows = receiveShadows,
-            EffectDraw = effectDraw,
-            BackgroundPriority = backgroundPriority,
-            SubmissionOrder = _submissionOrder.Next(),
-            UvTime = uvTime,
-            UvOffsetOverrides = uvOffsetOverrides,
-        });
+            return;
+        }
+
+        var submissions = renderLayer == MeshRenderLayer.Background ? _backgroundMeshes : _meshInfos;
+        if (!_freeMeshInfos.TryPop(out var info))
+        {
+            info = new MeshInfo();
+        }
+
+        info.StaticModelMesh = staticModelMesh;
+        info.World = world;
+        info.WorldInvertTranspose = worldInvertTranspose;
+        info.Material = staticModelMesh.Material;
+        info.MaterialOverridesBySlotIndex = materialOverridesBySlotIndex;
+        info.PropertyOverrides = propertyOverrides;
+        info.PropertyOverridesBySlotIndex = propertyOverridesBySlotIndex;
+        info.CastShadows = castShadows;
+        info.ReceiveShadows = receiveShadows;
+        info.EffectDraw = effectDraw;
+        info.BackgroundPriority = backgroundPriority;
+        info.SubmissionOrder = _submissionOrder.Next();
+        info.UvTime = uvTime;
+        info.UvOffsetOverrides = uvOffsetOverrides;
+        info.CameraOcclusion = cameraOcclusion;
+        info.CameraOccluder = cameraOccluder;
+        info.GroupTint = groupTint;
+        submissions.Add(info);
     }
+
+    // Gives the entries back to the pool, without what they referenced.
+    private void Recycle(List<MeshInfo> submissions)
+    {
+        for (int i = 0; i < submissions.Count; i++)
+        {
+            MeshInfo info = submissions[i];
+            info.StaticModelMesh = null;
+            info.Material = null;
+            info.MaterialOverridesBySlotIndex = null;
+            info.PropertyOverrides = null;
+            info.PropertyOverridesBySlotIndex = null;
+            info.EffectDraw = null;
+            info.UvOffsetOverrides = null;
+            info.CameraOccluder = null;
+            _freeMeshInfos.Push(info);
+        }
+
+        submissions.Clear();
+    }
+
+    /// <summary>
+    /// Enqueue a sub-mesh for the shadow map only (the camera does not see it). It takes no submission order, so the order of
+    /// the drawn meshes does not change.
+    /// </summary>
+    internal void AddShadowCaster(
+        StaticModelMesh staticModelMesh,
+        Matrix world,
+        IReadOnlyDictionary<int, MaterialBase> materialOverridesBySlotIndex,
+        StaticModelEffectDraw effectDraw,
+        double uvTime,
+        MaterialUvOffsetOverrides uvOffsetOverrides)
+    {
+        if (!staticModelMesh.HasValidRanges)
+        {
+            return;
+        }
+
+        _shadowCasters.Add(new ShadowCasterInfo(
+            staticModelMesh, world, staticModelMesh.Material, materialOverridesBySlotIndex, effectDraw, uvTime, uvOffsetOverrides));
+    }
+
+    internal int PendingShadowCasterCount => _shadowCasters.Count;
+
+    internal int PendingMeshCount => _meshInfos.Count + _backgroundMeshes.Count;
 
     protected override void LoadContent()
     {
@@ -195,7 +248,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         var unlitEffect = Game.Content.Load<Effect>(BuiltInShaderCatalog.UnlitTextureContentName);
         var pbrEffect = Game.Content.Load<Effect>(BuiltInShaderCatalog.LitPbrContentName);
         var shadowDepthEffect = Game.Content.Load<Effect>(BuiltInShaderCatalog.ShadowDepthContentName);
-        _skyEffect = Game.Content.Load<Effect>(BuiltInShaderCatalog.SkyCubemapContentName);
+        _skyEffect = Game.Content.Load<Effect>(BuiltInShaderCatalog.SkyCubemapContentName).Clone();
         _skyRenderer = new SkyCubemapRenderer(_skyEffect);
         _shadowDepthShaderWrapper = new ShaderWrapper(shadowDepthEffect);
         _pipeline.SetShadowShader(_shadowDepthShaderWrapper);
@@ -234,9 +287,6 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         _shaderSelector.RegisterShader(EffectiveShaderResolver.ReflectiveLitForwardShaderId, _legacyShaderWrapper);
         _shaderSelector.RegisterShader(EffectiveShaderResolver.UnlitTextureShaderId, _unlitShaderWrapper);
         _shaderSelector.RegisterShader(EffectiveShaderResolver.LitPbrShaderId, _pbrShaderWrapper);
-
-        // Phase 9: hardware instancing batcher
-        _instanceBatcher = new InstanceBatcher(_effect.GraphicsDevice);
 
         base.LoadContent();
     }
@@ -365,6 +415,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
 
     private void Flush(in RenderFrame frame, RenderStats stats, ViewTransparentQueue transparentQueue)
     {
+        GiveDebugViewShader(in frame);
         stats ??= new RenderStats();
         bool skipSky = frame.BackgroundMeshesComposited;
         try
@@ -396,9 +447,11 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
 
     internal void ClearSubmissions()
     {
-        _meshInfos.Clear();
-        _backgroundMeshes.Clear();
+        Recycle(_meshInfos);
+        Recycle(_backgroundMeshes);
         _renderItems.Clear();
+        _shadowCasters.Clear();
+        _shadowCasterItems.Clear();
     }
 
     internal void CollectBackground(BackgroundMeshPass pass, in RenderFrame frame)
@@ -407,16 +460,21 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         for (int i = 0; i < _renderItems.Count; i++)
         {
             var item = _renderItems[i];
-            item.Features &= ~ShaderFeature.Instanced;
+            if (item.IsCameraOccluded)
+            {
+                // A background mesh has no shadow of its own to keep: an occluded one is not drawn at all (ADR-0394).
+                continue;
+            }
+
             item.ComponentReceiveShadows = false;
             pass.AddStatic(this, in item, in frame);
         }
-        _backgroundMeshes.Clear();
+        Recycle(_backgroundMeshes);
     }
 
     internal void DrawBackgroundSky(in RenderFrame frame, RenderStats stats)
     {
-        if (frame.ViewSkyDrawn || (ViewBackgroundRenderer?.DrewBackground ?? false))
+        if (frame.ViewSkyDrawn || (ViewBackgroundRenderer?.DrewBackground ?? false) || frame.DebugState is { HideSky: true })
         {
             return;
         }
@@ -431,8 +489,21 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         _pipeline.DrawSky(in context);
     }
 
+    // The effect of the debug views is loaded the first time a view asks for one.
+    private ShaderWrapper _debugViewShaderWrapper;
+
+    private void GiveDebugViewShader(in RenderFrame frame)
+    {
+        if (frame.DebugState is { } debug && (debug.ReplacesShaders || debug.UsesWhiteTextures))
+        {
+            _debugViewShaderWrapper ??= new ShaderWrapper(Game.Content.Load<Effect>(BuiltInShaderCatalog.DebugViewContentName));
+            debug.ViewShader = _debugViewShaderWrapper;
+        }
+    }
+
     internal void DrawBackground(in RenderItem item, BackgroundMeshPass pass, in RenderFrame frame, RenderStats stats)
     {
+        GiveDebugViewShader(in frame);
         var context = new RenderContext
         {
             Device = _effect.GraphicsDevice,
@@ -486,87 +557,14 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         _shadowResources.Clear();
 
         BuildRenderItems(_meshInfos, in frame);
-
-        if (transparentQueue is not null)
-        {
-            for (int i = 0; i < _renderItems.Count; i++)
-            {
-                var item = _renderItems[i];
-                if (item.Queue >= RenderQueue.Transparent)
-                {
-                    item.Features &= ~ShaderFeature.Instanced;
-                    _renderItems[i] = item;
-                }
-            }
-        }
+        CountCameraOccludedItems(stats);
+        BuildShadowCasterItems();
+        context.ShadowCasterItems = _shadowCasterItems;
 
         // Sort by state (queue/shader/material/mesh); for transparent items the SortKey
         // also encodes reversed distance so they end up back-to-front within a state group.
         // Items of equal key keep their submission order: the sort is not stable, so the comparison breaks the tie itself.
         _renderItems.Sort(RenderItemOrder.Comparison);
-
-        // --- Phase 9: hardware-instanced draw for groups with ShaderFeature.Instanced ---
-        // Items that go through instancing are removed from the regular draw list.
-        if (_instanceBatcher is not null)
-        {
-            // Group by object identity (VertexBuffer, Material, receive-shadows). Reference equality
-            // on the vertex buffer and material guarantees every item in a group shares the exact
-            // buffers and material that DrawInstancedGroup binds from items[0] for the whole batch.
-            _instanceGroups.Clear();
-            _instanceListPoolUsed = 0;
-
-            for (int i = 0; i < _renderItems.Count; i++)
-            {
-                var item = _renderItems[i];
-                if ((item.Features & ShaderFeature.Instanced) == 0)
-                {
-                    continue;
-                }
-
-                var groupKey = (item.Mesh.VertexBuffer, item.Material, item.EffectiveReceiveShadows, item.UvTransform);
-                if (!_instanceGroups.TryGetValue(groupKey, out var list))
-                {
-                    if (_instanceListPoolUsed < _instanceListPool.Count)
-                    {
-                        list = _instanceListPool[_instanceListPoolUsed];
-                        list.Clear();
-                    }
-                    else
-                    {
-                        list = new List<RenderItem>();
-                        _instanceListPool.Add(list);
-                    }
-                    _instanceListPoolUsed++;
-                    _instanceGroups[groupKey] = list;
-                }
-                list.Add(item);
-            }
-
-            // Draw groups that exceed the threshold; put the rest back on the regular list
-            foreach (var group in _instanceGroups.Values)
-            {
-                if (group.Count < _instanceBatcher.MinInstanceThreshold)
-                {
-                    continue; // too small → handled by regular path
-                }
-
-                var firstItem = group[0];
-                if (firstItem.Material.Queue >= RenderQueue.Transparent)
-                {
-                    stats.TransparentItems += group.Count;
-                }
-                else
-                {
-                    stats.OpaqueItems += group.Count;
-                }
-
-                _stateCache.Apply(graphicsDevice, firstItem, stats);
-                var resolvedShader = _shaderSelector!.Resolve(in firstItem);
-                _shaderCache.BindGlobals(resolvedShader.Shader, in context);
-                _instanceBatcher.DrawInstancedGroup(group, resolvedShader.Shader, in context, resolvedShader.TechniqueSelectedBySelector);
-                stats.DrawCalls++;
-            }
-        }
 
         // --- Phase 10: delegate sorted items to ForwardRenderPipeline ---
         _pipeline.Render(context, _renderItems, _stateCache, _shaderCache, _shaderSelector!, transparentQueue is not null);
@@ -589,6 +587,23 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
             }
         }
 
+    }
+
+    // The items the camera occluders take out of the colour and depth passes of this view (ADR-0394).
+    private void CountCameraOccludedItems(RenderStats stats)
+    {
+        if (stats is null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < _renderItems.Count; i++)
+        {
+            if (_renderItems[i].IsCameraOccluded)
+            {
+                stats.CameraOccludedItems++;
+            }
+        }
     }
 
     private void BuildRenderItems(List<MeshInfo> submissions, in RenderFrame frame)
@@ -615,6 +630,57 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
                 AddRenderItem(info, mesh, subMesh, subMesh.MaterialSlotIndex, distance);
             }
         }
+    }
+
+    // Only what ShadowPass reads is resolved: no sort key, the casters are not sorted.
+    private void BuildShadowCasterItems()
+    {
+        _shadowCasterItems.Clear();
+        for (int i = 0; i < _shadowCasters.Count; i++)
+        {
+            ShadowCasterInfo caster = _shadowCasters[i];
+            var mesh = caster.Mesh;
+            if (mesh?.VertexBuffer is null || mesh.IndexBuffer is null)
+            {
+                continue;
+            }
+
+            if (mesh.SubMeshes.Count == 0)
+            {
+                AddShadowCasterItem(in caster, null, mesh.MaterialSlotIndex);
+                continue;
+            }
+
+            for (int j = 0; j < mesh.SubMeshes.Count; j++)
+            {
+                AddShadowCasterItem(in caster, mesh.SubMeshes[j], mesh.SubMeshes[j].MaterialSlotIndex);
+            }
+        }
+    }
+
+    private void AddShadowCasterItem(in ShadowCasterInfo caster, SubMesh subMesh, int slot)
+    {
+        var material = GetMaterialOverride(caster.MaterialOverridesBySlotIndex, slot) ?? subMesh?.Material ?? caster.Material;
+        if (material is null)
+        {
+            return;
+        }
+
+        if (caster.EffectDraw is { } effectDraw)
+        {
+            material = effectDraw.Resolve(material);
+        }
+
+        _shadowCasterItems.Add(new RenderItem
+        {
+            Mesh = caster.Mesh,
+            SubMesh = subMesh,
+            Material = material,
+            CompiledMaterial = ResolveCompiledMaterial(material),
+            ComponentCastShadows = true,
+            World = caster.World,
+            UvTransform = ResolveUvTransform(material, caster.UvTime, caster.UvOffsetOverrides, slot),
+        });
     }
 
     private void AddRenderItem(MeshInfo info, StaticModelMesh mesh, SubMesh subMesh, int slot, float distance)
@@ -651,6 +717,10 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
             SubmissionOrder = info.SubmissionOrder,
             BackgroundPriority = info.BackgroundPriority,
             UvTransform = ResolveUvTransform(material, info.UvTime, info.UvOffsetOverrides, slot),
+            CameraOcclusion = info.CameraOcclusion,
+            CameraOccluder = info.CameraOccluder,
+            // A model an effect draws has its own tint (ADR-0351), never the one of its group (ADR-0436 D3).
+            GroupTint = info.EffectDraw is not null || info.GroupTint.IsNone ? default : info.GroupTint,
         };
         item.SortKey = _order.GenerateKey(item.Queue, item.EffectiveShaderId, material.Id, mesh.VertexBuffer, distance);
         _renderItems.Add(item);
@@ -745,6 +815,15 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
             : null;
     }
 
+    private readonly record struct ShadowCasterInfo(
+        StaticModelMesh Mesh,
+        Matrix World,
+        MaterialBase Material,
+        IReadOnlyDictionary<int, MaterialBase> MaterialOverridesBySlotIndex,
+        StaticModelEffectDraw EffectDraw,
+        double UvTime,
+        MaterialUvOffsetOverrides UvOffsetOverrides);
+
     private class MeshInfo
     {
         public StaticModelMesh StaticModelMesh;
@@ -763,5 +842,11 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         public StaticModelEffectDraw EffectDraw;
         public double UvTime;
         public MaterialUvOffsetOverrides UvOffsetOverrides;
+        /// <summary>The camera occlusion of the submitting entity in the view (ADR-0394); 0 draws the mesh.</summary>
+        public float CameraOcclusion;
+        /// <summary>The camera occluder that gave <see cref="CameraOcclusion"/>; null when none.</summary>
+        public CasaEngine.Framework.Scene.Entities.Components.CameraOccluderComponent CameraOccluder;
+        /// <summary>The tint of the render group of the submitting entity (ADR-0436).</summary>
+        public RenderGroupTint GroupTint;
     }
 }

@@ -100,18 +100,6 @@ public class SpriteRendererComponentPsxSemiTransparencyTests
     }
 
     [Fact]
-    public void DrawDirectly_PosesTheNeutralWindow_BeforeTouchingTheDevice()
-    {
-        var component = CreateComponent(out _);
-        var poses = InstallRecorder(component);
-        SetField(component, "_effect", RuntimeHelpers.GetUninitializedObject(typeof(Effect)));
-
-        CallDeviceFacing(() => component.DrawDirectly(CreateTexture()));
-
-        Assert.Equal(new[] { (-1f, 2f) }, poses);
-    }
-
-    [Fact]
     public void DrawStaticBatch_PosesTheNeutralWindow_BeforeTouchingTheDevice()
     {
         var component = CreateComponent(out _);

@@ -1,7 +1,7 @@
 # Colour pipeline
 
 > **Status:** Implemented
-> **Verified against:** `19ac21338`
+> **Verified against:** `19ac21338`; the linear flags of the environment cubemaps against `df701394f` + this change; the settings loading warnings against `679b60b7f` + this change; one scene target per view size against `626088161` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** The per-world colour pipeline (`Legacy` or `LinearHdr`): settings and `color_pipeline` keys, frame order with tonemapping, bloom, FXAA and SSAO, what is decoded to linear light and where, limits and cost.
 > **Code:** `CasaEngine/Framework/Rendering/Environment/ColorPipelineSettings.cs`, `CasaEngine/Framework/Rendering/RenderPipeline.cs` (`RenderHdrView`), `CasaEngine/Content/Shaders/ColorPipeline.fxh`, `Tonemap.fx`, `Bloom.fx`, `Fxaa.fx`, `Ssao.fx`
@@ -63,8 +63,8 @@ For a view that really uses the HDR target (`RenderPipeline.RenderHdrView`):
 3. The destination of the legacy path is bound (back buffer, editor host texture, scene target, retained target of the frozen frame, or the render target of the view's own surface) and its depth cleared the way the legacy path clears it.
 4. `Tonemap.fx` (`Tonemap_Reinhard` or `Tonemap_AcesApprox`, parameter `Exposure`) is drawn full-rectangle and opaque through a `SpriteBatch`. It tonemaps then encodes with `pow(c, 1 / 2.2)`; when `Brightness`, `Contrast` or `ColorOffset` is not neutral (the flag `ColorAdjustmentActive`, set by `RenderPipeline.IsColorAdjustmentActive`), the encoded colour then goes through `AdjustDisplayColor` (offset, brightness, contrast, clamp).
    With `AntiAliasing = Fxaa` (and the interface composed afterwards), steps 3 and 4 become: the tonemapping (with the image colour settings) is drawn into a pooled `Color` target of the view size, then the destination is bound and `FxaaRenderer` draws that target 1:1 into it with `Fxaa.fx` (see below). The steps after are unchanged.
-5. The post-tonemap flush: renderers implementing `IPostTonemapRenderer` (`LensFlareRendererComponent`, then `Renderer2DComponent`: screen sprites, text, 2D lines) are flushed on the tonemapped image, with `DepthStencilState.None`.
-6. The interface (`IUICompositionService`) is composed on top, untouched.
+5. The post-tonemap flush: renderers implementing `IPostTonemapRenderer` (the lens flares, ADR-0261) are flushed on the tonemapped image, with `DepthStencilState.None`.
+6. The view is composed on top (`IUICompositionService`): its screen-space layers in order, the interface among them, then the post-interface overlays (ADR-0391). The frame passed to the composition carries `ComposedAfterTonemap`: the 2D layer of `Renderer2DComponent` (screen sprites, text, 2D lines) is drawn with `DepthStencilState.None`, and the screen effect veil in display colours.
 7. The HDR target goes back to the pool. The existing copy to the back buffer, the frozen-frame retention, the debug overlay and the presenter run after, unchanged.
 
 A split-screen of back-buffer views works because the back buffer's `RenderTargetUsage` is set to `PreserveContents` for the one binding of the destination, then restored (ADR-0105).
@@ -76,7 +76,7 @@ The colours the engine knows are display colours. In `LinearHdr` they are decode
 | Value | Decoded by | Where |
 |---|---|---|
 | Base colour (texture times detail, after the modulation), vertex colours, `DiffuseColor`, `EmissiveColor`, `SpecularColor`, `MaterialAmbientColor` | `DecodeColor` of `ColorPipeline.fxh` | Shader (lit, unlit, skinned) |
-| Environment cube, material reflection cube, local probes, sky cubes and their tint | `DecodeColor` | Shader (the shader skips it when `EnvironmentCubeIsLinear` is 1, which no resolved environment sets: see below) |
+| Environment cube, material reflection cube, local probes, sky cubes and their tint | `DecodeColor` | Shader (skipped when `EnvironmentCubeIsLinear` is 1, for a cube built from a `.hdr` panorama: see below) |
 | Particles, 3D sprites, 3D lines: texture times vertex or constant colour | `DecodeColor4` | Shader (`TexturedPrimitive.fx`, `SpriteBatch.fx`, `PsxQuad.fx`, `DebugPrimitiveColor.fx`) |
 | Light colours | `ColorSpace.Decode`, before the multiply by intensity | CPU (`ForwardLightBinder`) |
 | Ambient colour | `Decode(AmbientColor) * AmbientIntensity` | CPU (`ResolvedEnvironmentSettings.EffectiveAmbientColor`) |
@@ -84,7 +84,7 @@ The colours the engine knows are display colours. In `LinearHdr` they are decode
 | Clear colour of the HDR target | `ColorSpace.Decode` in floating point (`Vector4` overload of `Clear`) | CPU |
 | Sky background gradient and sun colour (`SkyBackgroundViewPipeline`) | The gradient is drawn from a second `HalfVector4` texture built from the decoded colours; the sun colour is decoded before its 0.65 factor | CPU |
 
-`EnvironmentResolver.Resolve` computes `BackgroundCubemapIsLinear` and `SpecularEnvironmentCubemapIsLinear` as true for a cube built from a `.hdr` panorama (decided by the file extension), but it never assigns them to the `ResolvedEnvironmentSettings` it returns, so both stay false and no cube is treated as linear (see [the review](../audits/retrodoc-review-environment-and-sky.md), D14). Every cube is therefore decoded, the `.hdr` one included, as are the procedural sky, the physical atmosphere, DDS and authored cubes, probes and the material reflection cube.
+`EnvironmentResolver.Resolve` sets `BackgroundCubemapIsLinear` and `SpecularEnvironmentCubemapIsLinear` for a cube built from a `.hdr` panorama (decided by the file extension), which is not decoded a second time. Every other cube is decoded: a panorama from an 8-bit image, the procedural sky, the physical atmosphere, DDS and authored cubes, probes and the material reflection cube.
 
 ### Which views decode: `LinearColorActive`
 
@@ -130,7 +130,7 @@ For the demos, the harness variables `CASAENGINE_DEMO_COLOR_PIPELINE`, `CASAENGI
 ## Known limits
 
 - **View pipelines without `IScenePhaseViewPipeline` (open point O1).** The interface is composed after the tonemapping only for a pipeline implementing `IScenePhaseViewPipeline` (`DefaultViewPipeline`, `SkyBackgroundViewPipeline` when its inner pipeline does). Any other pipeline (the editor's `OverlayViewPipeline`, a game's own pipeline) is rendered whole, interface included, into the HDR target and tonemapped with the scene; a warning is logged once per pipeline type.
-- **`Renderer2DComponent` loses the scene depth test (open point O3).** In `LinearHdr` the screen sprites, text and 2D lines are flushed after the tonemapping: the depth of the scene lives in the HDR target, not in the destination, so they never test it and are drawn over the scene like the interface. A pipeline without `IScenePhaseViewPipeline` keeps them in the HDR target, tonemapped with the scene.
+- **`Renderer2DComponent` loses the scene depth test (open point O3).** In `LinearHdr` the screen sprites, text and 2D lines are drawn after the tonemapping, at their order among the view's screen-space layers (ADR-0391): the depth of the scene lives in the HDR target, not in the destination, so they never test it and are drawn over the scene like the interface. A pipeline without `IScenePhaseViewPipeline` keeps them in the HDR target, tonemapped with the scene.
 - **Mipmaps are averaged in encoded space (open point O4).** The mip chain (ADR-0101) is built from display values; a high-contrast texture is slightly darker in `LinearHdr` when minified.
 - **Emissive colours are treated as display colours.** `EmissiveColor` is decoded like any colour, so an emissive colour is a display colour (at most 1 per channel), not a radiance that can exceed 1; a material cannot yet emit more than white.
 - **3D lines are covered by a text test only.** `Line3dRendererComponent` binds the constant (proved by a test on the shader text); no demo draws 3D lines in the measurement scene.
@@ -145,8 +145,7 @@ For the demos, the harness variables `CASAENGINE_DEMO_COLOR_PIPELINE`, `CASAENGI
 - **The image colour settings are applied by the tonemap draw only (ADR-0156).** They have no effect in `Legacy` (no tonemap pass runs there), nor in a view that stays on the legacy path. The post-tonemap renderers and the interface are drawn after the tonemap draw and do not receive them. With FXAA the filter reads the adjusted image. The guard of `Tonemap.fx` is a selection, not a skipped branch, on the `OpenGL` profile.
 - **Format of the retained frozen frame.** The retained and captured frozen-frame targets stay `Color`: they receive the tonemapped image.
 - **A view with `ClearColorBuffer` false is not rendered in HDR.**
-- **Settings are corrected silently, and a bad name throws.** `ColorPipelineSettings.Load` replaces an out-of-range or non-finite value (a negative exposure becomes 0, brightness and contrast are capped at 8) with no message, and a `mode`, `tonemapper` or `anti_aliasing` string that is not an enum name makes `Enum.Parse` throw, with no key name in the message. See [the review](../audits/retrodoc-review-render-pipeline.md), D6.
-- **Allocations in the view loop.** `RenderPipeline.Render` builds LINQ iterators at each call, and `EnsureSceneRt` recreates the shared scene target at each call whose size differs from the last one, which happens when two views of different sizes write through it (shadows on and a colour clear on a back-buffer view, destination `SceneRt`); this case was read in the code and not run. See [the review](../audits/retrodoc-review-render-pipeline.md), D1 and D2, and [the architecture document](../architecture/render-pipeline.md).
+- **Loading warns, code does not.** `ColorPipelineSettings.Load` keeps the default of a wrong value (an unknown `mode`, `tonemapper` or `anti_aliasing`, a text for a number) and corrects one out of range (a negative exposure becomes 0, brightness and contrast are capped at 8); both log a warning that names the block and the key ([ADR-0500](../decisions/0500-a-bad-value-in-a-data-file-is-named-refused-only-when-it-has-no-meaning.md)). A value set by code is corrected without a message.
 - **FXAA is not applied to a view that renders its interface with the scene.** A pipeline without `IScenePhaseViewPipeline` (the editor views, `OverlayViewPipeline`) draws everything into the HDR target and is tonemapped in one draw; filtering it would blur its interface, so `AntiAliasing` has no effect there (ADR-0114). The destinations that hold the retained frozen frame and the editor host texture are not exercised by the engine measurements.
 
 - **No SSAO in a view that renders its interface with the scene, nor with an orthographic projection.** The editor views (`OverlayViewPipeline`) have the grid, the handles and the interface in the HDR target, which a multiplication by an occlusion would darken, and the depth written is the clip-space w of a perspective projection: such a view has neither the pre-pass nor the composition, so `SsaoEnabled` has no effect there (ADR-0116), a limit that sits next to the FXAA one.

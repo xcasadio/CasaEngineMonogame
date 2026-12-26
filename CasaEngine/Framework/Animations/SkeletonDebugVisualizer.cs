@@ -11,6 +11,9 @@ public readonly record struct SkeletonDebugDrawOptions(
     Color AxisYColor,
     Color AxisZColor)
 {
+    /// <summary>True to draw the bones over everything, inside the mesh that would hide them.</summary>
+    public bool ThroughWalls { get; init; }
+
     public static SkeletonDebugDrawOptions Default { get; } = new(
         0.12f,
         true,
@@ -48,7 +51,7 @@ public static class SkeletonDebugVisualizer
             if (parentIndex >= 0)
             {
                 var parentWorldMatrix = modelPose.GetTransform(parentIndex) * worldMatrix;
-                lineRenderer.AddLine(parentWorldMatrix.Translation, jointPosition, options.BoneColor);
+                Add(lineRenderer, parentWorldMatrix.Translation, jointPosition, options.BoneColor, options.ThroughWalls);
             }
 
             if (!options.DrawAxes)
@@ -60,9 +63,21 @@ public static class SkeletonDebugVisualizer
             var axisX = SafeNormalize(Vector3.TransformNormal(Vector3.Right, jointWorldMatrix), Vector3.Right);
             var axisY = SafeNormalize(Vector3.TransformNormal(Vector3.Up, jointWorldMatrix), Vector3.Up);
             var axisZ = SafeNormalize(Vector3.TransformNormal(Vector3.Forward, jointWorldMatrix), Vector3.Forward);
-            lineRenderer.AddLine(jointPosition, jointPosition + axisX * axisLength, options.AxisXColor);
-            lineRenderer.AddLine(jointPosition, jointPosition + axisY * axisLength, options.AxisYColor);
-            lineRenderer.AddLine(jointPosition, jointPosition + axisZ * axisLength, options.AxisZColor);
+            Add(lineRenderer, jointPosition, jointPosition + axisX * axisLength, options.AxisXColor, options.ThroughWalls);
+            Add(lineRenderer, jointPosition, jointPosition + axisY * axisLength, options.AxisYColor, options.ThroughWalls);
+            Add(lineRenderer, jointPosition, jointPosition + axisZ * axisLength, options.AxisZColor, options.ThroughWalls);
+        }
+    }
+
+    private static void Add(Line3dRendererComponent lines, Vector3 start, Vector3 end, Color color, bool throughWalls)
+    {
+        if (throughWalls)
+        {
+            lines.AddOverlayLine(start, end, color);
+        }
+        else
+        {
+            lines.AddLine(start, end, color);
         }
     }
 

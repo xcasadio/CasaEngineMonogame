@@ -1,7 +1,7 @@
 # Editor inspector
 
 > **Status:** Implemented
-> **Verified against:** `354bcf49c`
+> **Verified against:** `354bcf49c`; the fields of the navigation and steering components against `47f7e5677` + this change
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** Every view of the contextual Inspector dock (14 views) shows its properties in the MGUI inspector control: collapsible categories, search, one label column, a reset button, an error message under a row and saved folding. Every value committed from the Inspector of a document is one entry of the editor history.
 > **Code:** `CasaEngine.Editor/Inspector/`, `CasaEngine.Editor/Controls/EntityDetailsPanel.cs`, `CasaEngine.Editor/Controls/ComponentEditors/`, `CasaEngine.Editor/Controls/MaterialAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/TileMapInspectorPanel.cs`, `CasaEngine.Editor/Controls/AssetPreviewPanel.cs`, `CasaEngine.Editor/Controls/TextureAssetDocumentPanel.cs`, `CasaEngine.Editor/Controls/StaticModelAssetDocumentPanel.cs`, `CasaEngine.Editor/Controls/AnimationClipPreviewPanel.cs`, `CasaEngine.Editor/Controls/SoundAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/SpriteAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/Animation2dAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/CutsceneDetailsPanel.cs`, `CasaEngine.Editor/Controls/UIScreenInspectorPanel.cs`, `CasaEngine.Editor/GameEditor.DocumentUndoSmoke.cs`, `CasaEngine/Core/Inspection/`
@@ -41,6 +41,8 @@ Every panel of the table creates an `MGInspector` (the World, Entity and Compone
 | UIScreen | `UIScreenInspectorPanel` | `uiscreen` | `UICommandStack` |
 
 Notes: the Physics, StaticModel and SubMesh component sections are rows of the control, not a separate grid. `CutsceneBindingComponentEditor` (ADR-0313) edits the cutscene of a `CutsceneBindingComponent` and its roles as properties shown by `CutsceneChoiceValueEditor` ("(none)", the choices, a stored value that is none of them marked "(missing)" and kept), and one number per play parameter, then a "Companions" category (ADR-0383): one group per companion cutscene, with its cutscene, its `Start seconds` and Up, Down and Remove buttons, and an "Add companion" button. Each change of the list is one history entry.
+
+The Steering Agent component shows its `Settings` in a "Steering" category (the neighbourhood participation mask included), and the Navigation Agent shows its `Query` in "Path query" and the query's agent size in "Path agent". A `Vector2` property is edited as two numbers (the ends of a Steering Wall, for example). A layer mask is a list of single values: a mask that combines several layers shows an empty list, and choosing a value replaces the combination.
 
 ## Undo and redo
 

@@ -47,6 +47,9 @@ public sealed class PsxSpuPort : IDisposable
         PublishGain();
     }
 
+    /// <summary>Freezes the SPU (no sample, no progress) or lets it go on. False when the backend could not take the order.</summary>
+    internal bool TrySetSuspended(bool suspended) => !IsDisposed && _backend.TrySetPsxSpuSuspended(_source, suspended);
+
     /// <summary>Sets the effective gain of the bus the SPU is routed to (set by <see cref="AudioService"/>).</summary>
     internal void SetBusGain(float busGain)
     {

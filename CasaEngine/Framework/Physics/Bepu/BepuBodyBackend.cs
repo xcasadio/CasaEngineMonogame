@@ -3,6 +3,7 @@ using System.Numerics;
 using BepuPhysics;
 using BepuPhysics.Collidables;
 using BepuUtilities;
+using CasaEngine.Engine.Geometry;
 using CasaEngine.Engine.Physics;
 using Microsoft.Xna.Framework;
 using Matrix = Microsoft.Xna.Framework.Matrix;
@@ -32,7 +33,7 @@ internal sealed class BepuBodyBackend : IPhysicsBodyBackend
 
     public BepuMobility Mobility { get; }
     public RigidPose Pose;
-    public TypedIndex ShapeIndex { get; }
+    public TypedIndex ShapeIndex { get; private set; }
     public BodyInertia Inertia { get; set; }
     public BodyActivityDescription Activity { get; set; } = new(-1f);
     public ContinuousDetection Continuity { get; set; } = ContinuousDetection.Passive;
@@ -315,6 +316,24 @@ internal sealed class BepuBodyBackend : IPhysicsBodyBackend
         {
             _engine.Simulation.Bodies.UpdateBounds(_bodyHandle.Value);
         }
+    }
+
+    public void Reshape(Shape3d shape, Vector3 localScale)
+    {
+        //A compound owns its children and a dynamic body an inertia: neither is resized in place.
+        if (IsCompound || Mobility != BepuMobility.Kinematic)
+        {
+            throw new NotSupportedException("Only a ghost body of one shape is reshaped in place.");
+        }
+
+        var previous = ShapeIndex;
+        ShapeIndex = _engine.AcquireShape(shape, localScale);
+        if (_bodyHandle.HasValue)
+        {
+            _engine.Simulation.Bodies[_bodyHandle.Value].SetShape(ShapeIndex);
+        }
+
+        _engine.ReleaseShape(previous);
     }
 
     public void InsertIntoSimulation()

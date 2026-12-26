@@ -1,12 +1,12 @@
 # Skinned mesh: vertex colours, meshes without texture, declared attach points, step animation, playback control, texture flipbooks and bone attachments
 
 > **Status:** Implemented
-> **Verified against:** `097131b4e`; texture flipbooks and bone attachments against `c1facfcb9`; world-space rotation and scale of bone attachments against `9b0266fb2`; drawn bone with render interpolation against `55d17dfa4`
+> **Verified against:** `097131b4e`; texture flipbooks and bone attachments against `c1facfcb9`; world-space rotation and scale of bone attachments against `9b0266fb2`; the per-model skeleton and clips against `f66aefe72` with the change that adds them; the lighting of double-sided meshes against `67727dfe6` with the change of ADR-0518; drawn bone with render interpolation against `55d17dfa4`
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How `SkinnedMeshComponent` draws rigid-part characters (vertex colour, meshes without texture), which joints are declared attach points, how its animation is played (step interpolation, playback control and the sounds of its events), how a texture region plays a flipbook, how a component or an entity follows a bone, and how its bounds follow the pose.
 > **Code:** `SkinnedMeshComponent`, `SkinnedMeshRendererComponent`, `SkinnedMeshBounds`, `GltfRiggedModelReader`, `skinEffect.fx`, `AnimationClipAsset`, `AnimationInterpolationMode`, `SkeletonJointDefinition`, `AnimationEventSound`, `AnimationEventSoundPlayer`, `SkinnedMeshTextureFlipbook`, `SkinnedMeshTextureFlipbookJsonSerializer`, `SkinnedTextureFlipbookShaderBinder`, `BoneAttachmentComponent`, `Entity.ParentAttachmentName`
 
-How a `SkinnedMeshComponent` draws a character made of rigid parts (every vertex follows one bone, most meshes without a texture, the colour coming from the vertices) and how its animation is played. Decisions: ADR-0157 (colour and texture), ADR-0158 (step tracks and `.skeletonAnim`), ADR-0159 (playback control and signals), ADR-0415, ADR-0416 and ADR-0398 (texture flipbooks), ADR-0399, ADR-0400 and ADR-0402 (bone attachments), ADR-0408 (animation event sounds), ADR-0409 (events added by a `.model`).
+How a `SkinnedMeshComponent` draws a character made of rigid parts (every vertex follows one bone, most meshes without a texture, the colour coming from the vertices) and how its animation is played. Decisions: ADR-0157 (colour and texture), ADR-0158 (step tracks and `.skeletonAnim`), ADR-0159 (playback control and signals), ADR-0450, ADR-0451, ADR-0425 and ADR-0462 (texture flipbooks), ADR-0426, ADR-0427 and ADR-0402 (bone attachments), ADR-0444 (animation event sounds), ADR-0445 (events added by a `.model`).
 
 ## Vertex colour and meshes without texture
 
@@ -14,6 +14,7 @@ How a `SkinnedMeshComponent` draws a character made of rigid parts (every vertex
 - `skinEffect.fx` multiplies the vertex colour by the bound material colour and texture in the four draw techniques (Blinn-Phong and PBR, linear blend and dual quaternion). Vertex alpha participates in imported `MASK` and `BLEND` coverage, including the scene depth and shadow masks.
 - A mesh without a base colour texture is drawn with a 1x1 white texture owned by `SkinnedMeshRendererComponent` (created in `LoadContent`, disposed in `UnloadContent`).
 - Lighting is the one of the engine: directional, point and spot lights of the world and its ambient. There is no unlit mode.
+- A double-sided mesh is lit on the side the camera sees: the shader flips the normal from the geometry of the triangle and its vertex normal, whatever was drawn before (ADR-0518). The order of the vertices does not matter.
 
 The loader retains glTF material properties, but the default renderer currently uses their alpha coverage and double-sided flag only; it does not yet shade with the imported PBR factors and textures. A script can set `SkinnedMeshComponent.Material` or `PbrMaterial` as before. Transparency, override rules and sorting limits are described in [pbr-rendering.md](pbr-rendering.md#transparency).
 
@@ -65,7 +66,7 @@ int current = mesh.CurrentAnimationIndex; // -1 when no clip is current
 
 ## Animation event sounds
 
-An event of a `.skeletonAnim` can carry a `sound` the engine plays itself, with no game code (ADR-0408):
+An event of a `.skeletonAnim` can carry a `sound` the engine plays itself, with no game code (ADR-0444):
 
 ```json
 { "time_seconds": 0.42, "event_name": "Footstep",
@@ -85,7 +86,7 @@ An event of a `.skeletonAnim` can carry a `sound` the engine plays itself, with 
 
 ### Events added by a `.model`
 
-The clips of a glTF have no events. A `.model` adds events to its clips, glTF or separated, with the key `animation_events` (ADR-0409), without touching the glTF:
+The clips of a glTF have no events. A `.model` adds events to its clips, glTF or separated, with the key `animation_events` (ADR-0445), without touching the glTF:
 
 ```json
 "animation_events": {
@@ -97,7 +98,7 @@ The clips of a glTF have no events. A `.model` adds events to its clips, glTF or
 - Each key is a clip name, each value an array of events in the `.skeletonAnim` format. The key is not written when empty.
 - `SkinnedMesh.Initialize` adds them in a copy of the clip, sorted by time, after the own events of the clip at the same time. The `SkinnedMesh` holds the `.sound` assets they cite and gives them back in `Dispose`.
 - A clip name the model lacks, an invalid sound, or an event the track refuses (empty name, negative time) is logged with the model and the clip; the other clips still get their events. A malformed key fails the read of the `.model`.
-- Limit: the clips of a geometry are shared by every `.model` that references it (`RiggedModel.OverrideRuntimeAnimationAssets`, as for the separated clips): the last model initialized gives its events to everyone.
+- The events belong to the model: another `.model` on the same geometry does not see them ([ADR-0492](../decisions/0492-each-model-has-its-own-skeleton-and-clips.md)).
 
 ## Tint and blend mode per component
 
@@ -119,7 +120,7 @@ mesh.BlendLayering = SkinnedBlendLayering.NearestLayer;   // AllLayers (default)
 
 ## Texture flipbooks
 
-A region of the texture of a mesh can show, in turn, images stored elsewhere in the same texture: eyes that blink, a mouth, a screen. The texture is never written; the draw redirects the texture coordinates that fall in the region (ADR-0415). Each component has its own state, so two characters sharing a model play independently (ADR-0416). Format: ADR-0398.
+A region of the texture of a mesh can show, in turn, images stored elsewhere in the same texture: eyes that blink, a mouth, a screen. The texture is never written; the draw redirects the texture coordinates that fall in the region (ADR-0450). Each component has its own state, so two characters sharing a model play independently (ADR-0451). Format: ADR-0425.
 
 ```json
 "texture_flipbooks": [
@@ -154,12 +155,12 @@ mesh.AddTextureFlipbook(new SkinnedMeshTextureFlipbook("Face", new Rectangle(64,
     TextureFlipbookMode.Loop, holdMinSeconds: 1f, holdMaxSeconds: 3f));
 ```
 
-- Draw: `SkinnedMeshRendererComponent` writes `SkinnedFlipbookSource` and `SkinnedFlipbookFrame` for every mesh it draws (colour, `NearestLayer` depth, scene depth pre-pass, shadow), converted to texture coordinates with the size of `RiggedModelMesh.Texture`, and turns them off at the end of its flush. In `skinEffect.fx`, `ApplySkinnedFlipbook` moves a coordinate inside the source rectangle (minimum included, maximum excluded) to the frame rectangle, clamped half a texel inside it, in the six pixel shaders that sample `Texture`; the alpha cut of the depth and shadow passes therefore follows the frame. `OpacityTexture` keeps the original coordinates.
-- Limits: one rectangular region per mesh; frames in the same texture as the region; the test is on the raw coordinates (a mesh that wraps outside [0, 1] must place the region in the coordinates it uses); a frame outside the texture is not detected (the clamp keeps the sample inside the frame rectangle, the sampler clamps or wraps outside the texture); a mesh without a texture, or the immediate `RiggedModel.Draw`, draws the region off; static models use the material UV transform instead ([material-uv-transform.md](material-uv-transform.md)); the conversion uses the size of `RiggedModelMesh.Texture`, so a material override that binds a texture of another size moves the region; with a mipmapped texture and a mip filter, a thin seam may appear along the border of the region and smaller levels mix the texels around the frame (ADR-0415, not measured). Cost: two constants per mesh draw and one test per pixel.
+- Draw: `SkinnedMeshRendererComponent` writes `SkinnedFlipbookSource` and `SkinnedFlipbookFrame` for every mesh it draws (colour, `NearestLayer` depth, scene depth pre-pass, shadow, that of a mesh out of view included), converted to texture coordinates with the size of `RiggedModelMesh.Texture`, and turns them off at the end of its flush. In `skinEffect.fx`, `ApplySkinnedFlipbook` moves a coordinate inside the source rectangle (minimum included, maximum excluded) to the frame rectangle, clamped half a texel inside it, in the six pixel shaders that sample `Texture`; the alpha cut of the depth and shadow passes therefore follows the frame. The mask of a `MASK` or `BLEND` material (`OpacityTexture`) follows the frame too when it is read from the texture of the colour, which is the case unless a material override binds another colour texture; a mask from another texture keeps the original coordinates ([ADR-0462](../decisions/0462-the-mask-of-a-flipbook-region-follows-the-frame-when-it-is-in-the-same-texture.md)).
+- Limits: one rectangular region per mesh; frames in the same texture as the region; the test is on the raw coordinates (a mesh that wraps outside [0, 1] must place the region in the coordinates it uses); a frame outside the texture is not detected (the clamp keeps the sample inside the frame rectangle, the sampler clamps or wraps outside the texture); a mesh without a texture, or the immediate `RiggedModel.Draw`, draws the region off; static models use the material UV transform instead ([material-uv-transform.md](material-uv-transform.md)); the conversion uses the size of `RiggedModelMesh.Texture`, so a material override that binds a texture of another size moves the region; with a mipmapped texture and a mip filter, a thin seam may appear along the border of the region and smaller levels mix the texels around the frame (ADR-0450, not measured). Cost: two constants per mesh draw and one test per pixel.
 
 ## Bone attachments
 
-A `BoneAttachmentComponent` ("Bone Attachment" in the editor) placed under a `SkinnedMeshComponent` follows a bone of that mesh in the current pose, like Godot's `BoneAttachment3D` (ADR-0399). Whatever is under it follows it: a sword in a hand, a sprite above a head. An entity can follow an attachment of its parent entity (ADR-0400).
+A `BoneAttachmentComponent` ("Bone Attachment" in the editor) placed under a `SkinnedMeshComponent` follows a bone of that mesh in the current pose, like Godot's `BoneAttachment3D` (ADR-0426). Whatever is under it follows it: a sword in a hand, a sprite above a head. An entity can follow an attachment of its parent entity (ADR-0427).
 
 ```json
 {
@@ -178,7 +179,7 @@ A `BoneAttachmentComponent` ("Bone Attachment" in the editor) placed under a `Sk
 - A bone that is not in the skeleton writes one error per skeleton and the attachment follows the mesh alone. A mesh without an animated pose (no clip) writes one warning and the attachment follows the mesh alone. `Status` tells what the last matrix read followed (`FollowingBone`, `NoPose`, `UnknownBone`, `NotUnderSkinnedMesh`).
 - The bone is found again when the skeleton of the pose changes (another model set on the mesh).
 - `SkinnedMeshComponent.Draw` draws its child components, so a model under an attachment is drawn.
-- `Position` and the three world matrices include the bone. `Orientation` is the rotation of `WorldMatrixNoScale` ([ADR-0404](../decisions/0404-the-world-orientation-of-a-scene-component-is-the-rotation-of-its-world-matrix.md)), so it includes the bone rotation when `follow_rotation` is true. `Scale` keeps the generic `SceneComponent` getter, which does not include the bone: read the world matrices for the bone scale.
+- `Position` and the three world matrices include the bone. `Orientation` is the rotation of `WorldMatrixNoScale` ([ADR-0428](../decisions/0428-the-world-orientation-of-a-scene-component-is-the-rotation-of-its-world-matrix.md)), so it includes the bone rotation when `follow_rotation` is true. `Scale` keeps the generic `SceneComponent` getter, which does not include the bone: read the world matrices for the bone scale.
 
 ### Rotation and scale in world space
 

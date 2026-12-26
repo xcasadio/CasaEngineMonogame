@@ -17,7 +17,16 @@ public class StaticModelMesh
     private VertexPositionNormalTextureTangent[] _tangentVertices = Array.Empty<VertexPositionNormalTextureTangent>();
     private uint[] _indices = Array.Empty<uint>();
     private Color[] _colors = Array.Empty<Color>();
+    private StaticMorphTarget[] _morphTargets = Array.Empty<StaticMorphTarget>();
+    private Dictionary<StaticMorphChannel, BoundingBox> _morphBounds;
+    private Vector3? _shapeInstanceCenter;
     private Dictionary<SubMesh, SubMeshCenter> _subMeshCenters;
+
+    // Whether the triangles make a closed surface (IsClosedSurface): 0 not established yet, 1 closed, 2 open.
+    private int _closedSurface;
+
+    /// <summary>False for a loaded mesh whose indices or ranges leave its buffers: it is never submitted to a draw.</summary>
+    internal bool HasValidRanges { get; private set; } = true;
 
     public string Name { get; set; } = string.Empty;
 
@@ -88,6 +97,94 @@ public class StaticModelMesh
     public IReadOnlyList<Color> GetColors() => _colors;
 
     /// <summary>
+    /// The shapes a visual effect can give the mesh (ADR-0410); empty for a mesh that has none. The mesh itself always holds its
+    /// base shape.
+    /// </summary>
+    public IReadOnlyList<StaticMorphTarget> MorphTargets => _morphTargets;
+
+    /// <summary>
+    /// Gives the mesh its morph targets, whose indices are those of <see cref="GetVertices"/>; null or empty removes them. Call
+    /// after <c>SetData</c>, which removes them.
+    /// </summary>
+    public void SetMorphTargets(StaticMorphTarget[] targets)
+    {
+        _morphTargets = targets ?? Array.Empty<StaticMorphTarget>();
+        _morphBounds?.Clear();
+    }
+
+    /// <summary>
+    /// The box, in the space of the mesh, that holds every shape <paramref name="channel"/> gives it (ADR-0410): the union of the
+    /// shapes of its keys, since a shape between two keys is a blend of both. Established the first time it is asked, then kept
+    /// with the mesh.
+    /// </summary>
+    internal BoundingBox GetMorphBounds(StaticMorphChannel channel)
+    {
+        _morphBounds ??= new Dictionary<StaticMorphChannel, BoundingBox>(ReferenceEqualityComparer.Instance);
+        if (!_morphBounds.TryGetValue(channel, out BoundingBox bounds))
+        {
+            var positions = new Vector3[_vertices.Length];
+            bounds = GetShapeBounds(new StaticMorphShape(channel.Keys[0].Weights), positions);
+            for (int index = 1; index < channel.Keys.Length; index++)
+            {
+                bounds = BoundingBox.CreateMerged(bounds, GetShapeBounds(new StaticMorphShape(channel.Keys[index].Weights), positions));
+            }
+
+            _morphBounds.Add(channel, bounds);
+        }
+
+        return bounds;
+    }
+
+    /// <summary>The box, in the space of the mesh, of the shape its targets have at <paramref name="weights"/>.</summary>
+    internal BoundingBox GetMorphBounds(in StaticMorphWeights weights) => GetShapeBounds(new StaticMorphShape(weights), new Vector3[_vertices.Length]);
+
+    /// <summary>
+    /// A mesh that draws the vertices of <paramref name="vertexBuffer"/> with the indices, the sub-meshes, the material and the
+    /// slots of this one (ADR-0410); it owns nothing. <paramref name="bounds"/> holds every shape the buffer can take, and its
+    /// centre is where the mesh is sorted.
+    /// </summary>
+    internal StaticModelMesh CreateShapeInstance(VertexBuffer vertexBuffer, in BoundingBox bounds)
+    {
+        var instance = new StaticModelMesh
+        {
+            Name = Name,
+            SlotName = SlotName,
+            MaterialSlotIndex = MaterialSlotIndex,
+            PrimitiveType = PrimitiveType,
+            MaterialIndex = MaterialIndex,
+            TextureAssetId = TextureAssetId,
+            MaterialAssetId = MaterialAssetId,
+            Material = Material,
+            Texture = Texture,
+            VertexBuffer = vertexBuffer,
+            IndexBuffer = IndexBuffer,
+            Min = bounds.Min,
+            Max = bounds.Max,
+        };
+        instance._vertices = _vertices;
+        instance._indices = _indices;
+        instance._colors = _colors;
+        instance._shapeInstanceCenter = (bounds.Min + bounds.Max) * 0.5f;
+        instance.HasValidRanges = HasValidRanges;
+        instance.SubMeshes.AddRange(SubMeshes);
+        return instance;
+    }
+
+    private BoundingBox GetShapeBounds(in StaticMorphShape shape, Vector3[] positions)
+    {
+        StaticMorphBlender.BlendPositions(_vertices, _morphTargets, shape, positions);
+        var min = new Vector3(float.MaxValue);
+        var max = new Vector3(float.MinValue);
+        foreach (Vector3 position in positions)
+        {
+            min = Vector3.Min(min, position);
+            max = Vector3.Max(max, position);
+        }
+
+        return new BoundingBox(min, max);
+    }
+
+    /// <summary>
     /// Gives the mesh one vertex colour per vertex, display colours, in the order of <see cref="GetVertices"/> (ADR-0299); null or
     /// empty removes them. Call after <c>SetData</c>, which removes them, and before <see cref="Initialize"/>.
     /// </summary>
@@ -115,8 +212,11 @@ public class StaticModelMesh
         _vertices = vertices;
         _tangentVertices = Array.Empty<VertexPositionNormalTextureTangent>();
         _colors = Array.Empty<Color>();
+        SetMorphTargets(null);
         _indices = indices;
         _subMeshCenters?.Clear();
+        _closedSurface = 0;
+        HasValidRanges = true;
         UpdateBounds(vertices);
     }
 
@@ -128,8 +228,11 @@ public class StaticModelMesh
         _tangentVertices = vertices;
         _vertices = ConvertVertices(vertices);
         _colors = Array.Empty<Color>();
+        SetMorphTargets(null);
         _indices = indices;
         _subMeshCenters?.Clear();
+        _closedSurface = 0;
+        HasValidRanges = true;
         UpdateBounds(_vertices);
     }
 
@@ -218,6 +321,13 @@ public class StaticModelMesh
         }
     }
 
+    /// <summary>Frees the vertex and index buffers; only for a model that nothing draws any more (ADR-0515).</summary>
+    internal void ReleaseGraphicsBuffers()
+    {
+        VertexBuffer?.Dispose();
+        IndexBuffer?.Dispose();
+    }
+
     /// <summary>Gives back the texture handle taken by <see cref="LoadTexture"/> (ADR-0037). No-op if none was taken.</summary>
     public void ReleaseTextureHandle()
     {
@@ -252,13 +362,159 @@ public class StaticModelMesh
         _vertices = element.GetElements("vertices", o => o.GetVertexPositionNormalTexture()).ToArray();
         _tangentVertices = LoadTangentVertices(element, _vertices, Name);
         _colors = LoadColors(element, _vertices.Length, Name);
+        SetMorphTargets(StaticMorphJsonSerializer.LoadMesh(element, _vertices.Length, Name));
         _indices = element.GetElements("indices", o => o.GetUInt32()).ToArray();
         _subMeshCenters?.Clear();
+        _closedSurface = 0;
         UpdateBounds(_vertices);
+        HasValidRanges = CheckRanges(out string fault);
+        if (!HasValidRanges)
+        {
+            Logs.WriteError($"Static model mesh '{Name}': {fault}. The mesh is not drawn.");
+        }
+    }
+
+    // The rules of GetDrawCenter, applied to every range the renderer draws.
+    private bool CheckRanges(out string fault)
+    {
+        if (SubMeshes.Count == 0)
+        {
+            return CheckIndices(0, _indices.Length, 0, out fault);
+        }
+
+        foreach (var subMesh in SubMeshes)
+        {
+            long indexCount = GetIndexCount(subMesh.PrimitiveCount);
+            long end = subMesh.IndexStart + indexCount;
+            if (subMesh.PrimitiveCount == 0)
+            {
+                continue;
+            }
+
+            if (indexCount < 0 || subMesh.PrimitiveCount < 0 || subMesh.IndexStart < 0 || end > _indices.Length)
+            {
+                fault = $"a sub-mesh has an invalid index range (start {subMesh.IndexStart}, {subMesh.PrimitiveCount} primitives, {_indices.Length} indices)";
+                return false;
+            }
+
+            if (!CheckIndices(subMesh.IndexStart, end, subMesh.VertexOffset, out fault))
+            {
+                return false;
+            }
+        }
+
+        fault = null;
+        return true;
+    }
+
+    private bool CheckIndices(long start, long end, int vertexOffset, out string fault)
+    {
+        for (long i = start; i < end; i++)
+        {
+            long vertexIndex = (long)_indices[i] + vertexOffset;
+            if (vertexIndex < 0 || vertexIndex >= _vertices.Length)
+            {
+                fault = $"an index points outside the {_vertices.Length} vertices (index {i} of the index buffer)";
+                return false;
+            }
+        }
+
+        fault = null;
+        return true;
+    }
+
+    // -1 for a primitive type the renderer does not draw.
+    private long GetIndexCount(int primitiveCount) => PrimitiveType switch
+    {
+        PrimitiveType.TriangleList => (long)primitiveCount * 3,
+        PrimitiveType.TriangleStrip => (long)primitiveCount + 2,
+        PrimitiveType.LineList => (long)primitiveCount * 2,
+        PrimitiveType.LineStrip => (long)primitiveCount + 1,
+        _ => -1,
+    };
+
+    /// <summary>
+    /// True when the indices, read as a triangle list, make a closed surface: once the vertices of the same position are merged,
+    /// every edge is shared by an even number of triangles (ADR-0394 D7). A triangle with two corners at the same position is
+    /// left out; an empty list, or one with an index past the vertices, is open. Established at the first read and kept with the
+    /// mesh, so it costs nothing afterwards; <see cref="SetData(VertexPositionNormalTexture[], uint[])"/>, its tangent overload
+    /// and <see cref="Load"/> make it established again. Arrays changed in place after <c>SetData</c> are not seen.
+    /// </summary>
+    internal bool IsClosedSurface
+    {
+        get
+        {
+            if (_closedSurface == 0)
+            {
+                _closedSurface = IsClosedTriangleList(_vertices, _indices) ? 1 : 2;
+            }
+
+            return _closedSurface == 1;
+        }
+    }
+
+    private static bool IsClosedTriangleList(VertexPositionNormalTexture[] vertices, uint[] indices)
+    {
+        // One id per position; adding 0 turns -0 into +0, whose hash differs.
+        var ids = new Dictionary<Vector3, int>(vertices.Length);
+        var merged = new int[vertices.Length];
+        for (int index = 0; index < vertices.Length; index++)
+        {
+            Vector3 position = vertices[index].Position + Vector3.Zero;
+            if (!ids.TryGetValue(position, out int id))
+            {
+                id = ids.Count;
+                ids.Add(position, id);
+            }
+
+            merged[index] = id;
+        }
+
+        // An edge seen an odd number of times stays in the set.
+        var oddEdges = new HashSet<(int, int)>();
+        int triangles = 0;
+        for (int index = 0; index + 2 < indices.Length; index += 3)
+        {
+            if (indices[index] >= vertices.Length || indices[index + 1] >= vertices.Length || indices[index + 2] >= vertices.Length)
+            {
+                return false;
+            }
+
+            int a = merged[indices[index]];
+            int b = merged[indices[index + 1]];
+            int c = merged[indices[index + 2]];
+            if (a == b || b == c || a == c)
+            {
+                continue;
+            }
+
+            triangles++;
+            ToggleEdge(oddEdges, a, b);
+            ToggleEdge(oddEdges, b, c);
+            ToggleEdge(oddEdges, c, a);
+        }
+
+        return triangles > 0 && oddEdges.Count == 0;
+    }
+
+    private static void ToggleEdge(HashSet<(int, int)> oddEdges, int a, int b)
+    {
+        // A tuple key: the hash of a long packing both ids is their exclusive or, which collides for most neighbouring ids.
+        (int, int) key = a < b ? (a, b) : (b, a);
+        if (!oddEdges.Add(key))
+        {
+            oddEdges.Remove(key);
+        }
     }
 
     internal Vector3 GetDrawCenter(SubMesh subMesh)
     {
+        // The vertices kept here are those of the base shape, not of the one that is drawn.
+        if (_shapeInstanceCenter is { } shapeCenter)
+        {
+            return shapeCenter;
+        }
+
         if (subMesh is null || subMesh.PrimitiveCount == 0)
         {
             return (Min + Max) * 0.5f;
@@ -274,14 +530,12 @@ public class StaticModelMesh
             return cached.Center;
         }
 
-        long indexCount = PrimitiveType switch
+        long indexCount = GetIndexCount(subMesh.PrimitiveCount);
+        if (indexCount < 0)
         {
-            PrimitiveType.TriangleList => (long)subMesh.PrimitiveCount * 3,
-            PrimitiveType.TriangleStrip => (long)subMesh.PrimitiveCount + 2,
-            PrimitiveType.LineList => (long)subMesh.PrimitiveCount * 2,
-            PrimitiveType.LineStrip => (long)subMesh.PrimitiveCount + 1,
-            _ => throw new InvalidOperationException($"Static mesh '{Name}' uses unsupported primitive type {PrimitiveType}."),
-        };
+            throw new InvalidOperationException($"Static mesh '{Name}' uses unsupported primitive type {PrimitiveType}.");
+        }
+
         long end = (long)subMesh.IndexStart + indexCount;
         if (subMesh.PrimitiveCount < 0 || subMesh.IndexStart < 0 || end > _indices.Length)
         {

@@ -11,7 +11,7 @@ using Xunit;
 namespace CasaEngine.Tests.Animation;
 
 /// <summary>
-/// The footsteps of <c>Projects/SkinnedAnimationSample</c> (ADR-0408, ADR-0409): the events of <c>Soldier_Walk</c> and the
+/// The footsteps of <c>Projects/SkinnedAnimationSample</c> (ADR-0444, ADR-0445): the events of <c>Soldier_Walk</c> and the
 /// <c>animation_events</c> of <c>Soldier_GltfClips.model</c> load through the engine loaders, each on a foot of the soldier,
 /// with the <c>.sound</c> of the sample and its two audio files.
 /// </summary>
@@ -56,7 +56,7 @@ public sealed class SkinnedAnimationSampleSoundDataTests
         var skinnedMesh = manager.LoadCopy<SkinnedMesh>(GltfClipsModelId);
         skinnedMesh.Initialize(manager);
 
-        var walk = skinnedMesh.RiggedModel.AnimationClips.Single(clip => clip.Name == "Walk");
+        var walk = skinnedMesh.AnimationClips.Single(clip => clip.Name == "Walk");
         var keyframes = walk.EventTrack!.Keyframes;
         Assert.Equal(new[] { "FootstepLeft", "FootstepRight" }, keyframes.Select(keyframe => keyframe.EventName));
         AssertFootstep(keyframes[0], "mixamorig:LeftFoot");

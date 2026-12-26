@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -35,6 +36,7 @@ public sealed class EntityAssetEditorPanel : IDisposable
     private EntityComponent _selectedComponent;
     private Entity _entity;
     private string _loadedRelativePath;
+    private Guid _loadedCatalogId;
     private string _historyContextId;
 
     internal EntityAssetEditorPanel(
@@ -106,6 +108,7 @@ public sealed class EntityAssetEditorPanel : IDisposable
 
         _entity = entity;
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
+        _loadedCatalogId = OpenAssetFile.CatalogIdOf(_loadedRelativePath);
         SetSelection(entity, null);
         RebuildPreviewWorld();
 
@@ -128,8 +131,9 @@ public sealed class EntityAssetEditorPanel : IDisposable
         }
 
         string fullPath = Path.Combine(EngineEnvironment.ProjectPath, _loadedRelativePath);
-        if (!TryLoadAsset(fullPath, out var entity))
+        if (!TryLoadAsset(fullPath, out var entity, out string error))
         {
+            Logs.WriteWarning(error);
             return false;
         }
 
@@ -150,6 +154,11 @@ public sealed class EntityAssetEditorPanel : IDisposable
         if (!IsDirty)
         {
             return true;
+        }
+
+        if (!OpenAssetFile.TryFollow(_loadedCatalogId, ref _loadedRelativePath, out errorMessage))
+        {
+            return false;
         }
 
         try
@@ -241,20 +250,23 @@ public sealed class EntityAssetEditorPanel : IDisposable
         return result;
     }
 
-    internal static bool TryLoadAsset(string fullPath, out Entity entity)
+    internal static bool TryLoadAsset(string fullPath, out Entity entity, out string error)
     {
         entity = new Entity();
+        error = string.Empty;
 
         if (!File.Exists(fullPath))
         {
+            error = $"'{fullPath}' does not exist.";
             return false;
         }
 
         try
         {
-            var document = JObject.Parse(File.ReadAllText(fullPath));
+            var document = JsonHelper.ParseObject(File.ReadAllText(fullPath));
             if (document["root_component"] == null && document["components"] == null)
             {
+                error = $"'{fullPath}' is not an entity: it has no 'root_component' nor 'components'.";
                 return false;
             }
 
@@ -276,8 +288,9 @@ public sealed class EntityAssetEditorPanel : IDisposable
 
             return true;
         }
-        catch
+        catch (Exception exception)
         {
+            error = $"'{fullPath}' could not be loaded: {exception.Message}";
             return false;
         }
     }

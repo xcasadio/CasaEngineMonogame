@@ -13,7 +13,7 @@ Le besoin vient de l'analyse d'écrans de menu d'un projet consommateur (session
 - **Deux nouvelles actions de cinématique**, sur le modèle de MoveSprite et TintSprite (elles démarrent l'animation, puis la séquence continue dans la même mise à jour) :
   - `ScaleSprite` : échelle X et Y cibles, durée en secondes ;
   - `RotateSprite` : angle cible en degrés, durée en secondes.
-- **Pilotées par le temps, jamais par le nombre de frames**, comme un moteur moderne : décision de l'auteur du 2026-12-22, qui vaut pour tous les composants. Le résultat à un instant donné ne dépend pas de la cadence d'affichage. Il n'y a pas de variante en frames ; WaitFrames et FadeScreenFrames existent déjà et ne sont pas touchées par ce changement.
+- **Pilotées par le temps, jamais par le nombre de frames**, comme un moteur moderne : décision de l'auteur du 2026-12-22, qui vaut pour tous les composants. Le résultat à un instant donné ne dépend pas de la cadence d'affichage. Il n'y a pas de variante en frames ; WaitFrames et FadeScreenFrames ont été retirées du moteur par ADR-0392.
 - **Interpolation linéaire uniquement**, de la valeur courante vers la cible. La cible est posée exactement à la fin, et une durée nulle l'applique tout de suite.
 - **Pas de pivot dans les actions.** L'échelle et la rotation tournent autour de l'`Origin` de l'asset sprite, comme le dessin et les collisions (décision de l'auteur du 2026-12-22).
 - **Échelle X et Y indépendantes.** L'échelle Z n'est pas touchée.
@@ -34,7 +34,7 @@ Aucune.
 ### Modified Capabilities
 
 - `cutscene-actions` :
-  - le jeu d'actions reconnues passe de 32 à 34 types ;
+  - le jeu d'actions reconnues passe de 35 à 37 types ;
   - l'exigence « aucune action n'anime l'échelle ni la rotation d'un sprite » est retirée ;
   - les actions de sprite gagnent ScaleSprite et RotateSprite, pilotées par le temps, et ShowSprite et HideSprite arrêtent aussi ces animations ;
   - les actions refusées sur l'horloge avancée par le jeu incluent les deux nouvelles.

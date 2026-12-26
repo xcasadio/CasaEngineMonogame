@@ -1,10 +1,9 @@
-using CasaEngine.Core.Serialization;
+using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Rendering.Shaders;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.Framework.Materials.Runtime;
 
@@ -22,12 +21,26 @@ public enum RenderQueue
 /// Concrete sub-classes (UnlitTextureMaterial, LitDiffuseMaterial…) implement
 /// <see cref="Bind"/> to push their specific parameters to the shader.
 /// </summary>
-public abstract class MaterialBase : ISerializable
+public abstract class MaterialBase
 {
     public virtual bool SupportsVariantTechniqueSelection => true;
 
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Name { get; set; } = string.Empty;
+
+    private bool _missingGroupTintNoted;
+
+    /// <summary>One note, the first time a tinted draw of this material goes through a shader without the group tint (ADR-0436).</summary>
+    internal void NoteMissingGroupTint()
+    {
+        if (_missingGroupTintNoted)
+        {
+            return;
+        }
+
+        _missingGroupTintNoted = true;
+        Logs.WriteInfo($"The shader of material '{Name}' has no group tint; its meshes are drawn without the tint of their render group (ADR-0436).");
+    }
 
     // --- Render states (null = use renderer defaults) ---
 
@@ -317,34 +330,6 @@ public abstract class MaterialBase : ISerializable
     // Serialisation
     // -------------------------------------------------------------------------
 
-    public virtual void Load(JObject element)
-    {
-        if (element["id"] is { } idToken)
-        {
-            Id = Guid.Parse(idToken.Value<string>()!);
-        }
-
-        Name = element["name"]?.Value<string>() ?? string.Empty;
-        IsTransparent = element["is_transparent"]?.Value<bool>() ?? false;
-        AlphaCutoff = element["alpha_cutoff"]?.Value<float>() ?? AlphaCutoff;
-
-        if (element["queue"] is { } queueToken &&
-            Enum.TryParse<RenderQueue>(queueToken.Value<string>(), out var queue))
-        {
-            Queue = queue;
-        }
-
-        if (element["shader_asset_id"] is { } shaderToken)
-        {
-            ShaderAssetId = Guid.Parse(shaderToken.Value<string>()!);
-        }
-
-        CastShadows    = element["cast_shadows"]?.Value<bool>() ?? true;
-        ReceiveShadows = element["receive_shadows"]?.Value<bool>() ?? true;
-
-        LoadRenderStates(element);
-    }
-
     // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
@@ -447,37 +432,6 @@ public abstract class MaterialBase : ISerializable
         {
             SamplerState = v;
         }
-    }
-
-    private void LoadRenderStates(JObject element)
-    {
-        if (element["blend_state"] is { } b && BlendStateMap.TryGetValue(b.Value<string>()!, out var blend))
-        {
-            BlendState = blend;
-        }
-
-        if (element["depth_stencil_state"] is { } d && DepthStateMap.TryGetValue(d.Value<string>()!, out var depth))
-        {
-            DepthStencilState = depth;
-        }
-
-        if (element["rasterizer_state"] is { } r && RasterizerMap.TryGetValue(r.Value<string>()!, out var rasterizer))
-        {
-            RasterizerState = rasterizer;
-        }
-
-        if (element["sampler_state"] is { } s && SamplerMap.TryGetValue(s.Value<string>()!, out var sampler))
-        {
-            SamplerState = sampler;
-        }
-    }
-
-    private void SaveRenderStates(JObject jObject)
-    {
-        jObject["blend_state"]          = BlendState == null ? "Opaque" : GetKeyOrDefault(BlendStateMap, BlendState!, "Opaque");
-        jObject["depth_stencil_state"]  = DepthStencilState == null ? "Default" : GetKeyOrDefault(DepthStateMap, DepthStencilState!, "Default");
-        jObject["rasterizer_state"]     = RasterizerState == null ? "CullCounterClockwise" : GetKeyOrDefault(RasterizerMap, RasterizerState!, "CullCounterClockwise");
-        jObject["sampler_state"]        = SamplerState == null ? "AnisotropicClamp" : GetKeyOrDefault(SamplerMap, SamplerState!, "AnisotropicClamp");
     }
 
     private static string GetKeyOrDefault<T>(Dictionary<string, T> map, T value, string defaultKey)

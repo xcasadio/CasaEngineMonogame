@@ -94,7 +94,23 @@ public sealed class UIScreenAsset : ObjectBase
     public bool HideFocusMarkersWhileBlocked { get; set; }
 
     /// <summary>
-    /// What <see cref="Load"/> could not read in the fields above. It reports here instead of throwing because
+    /// The elements the game can attach to the world, and how each is placed on its point (<c>world_attachments</c>,
+    /// ADR-0435). Read by every <see cref="XamlUIScreenBase"/> built from this envelope.
+    /// </summary>
+    public List<UIScreenWorldAttachmentData> WorldAttachments { get; } = new();
+
+    /// <summary>
+    /// What <see cref="Load"/> could not read in <see cref="WorldAttachments"/>. Apart from <see cref="CommandFormatErrors"/>:
+    /// every <see cref="XamlUIScreenBase"/> refuses an envelope with an entry here, and only a <see cref="DataDrivenScreen"/>
+    /// refuses the other errors.
+    /// </summary>
+    public List<string> WorldAttachmentFormatErrors { get; } = new();
+
+    /// <summary>What is wrong with a <c>preview_point</c> of <see cref="WorldAttachments"/>. Only the screen editor reads it.</summary>
+    public List<string> WorldAttachmentPreviewErrors { get; } = new();
+
+    /// <summary>
+    /// What <see cref="Load"/> could not read in the fields above, <see cref="WorldAttachments"/> apart. It reports here instead of throwing because
     /// <c>AssetLoader</c> swallows what a load throws and returns a null asset, which would lose the cause.
     /// <see cref="DataDrivenScreen"/> refuses an envelope with an entry here; other screens never read those fields.
     /// </summary>
@@ -123,6 +139,7 @@ public sealed class UIScreenAsset : ObjectBase
         }
 
         LoadCommandFields(element);
+        UIScreenWorldAttachmentReader.Read(element, WorldAttachments, WorldAttachmentFormatErrors, WorldAttachmentPreviewErrors);
     }
 
     private void LoadCommandFields(JObject element)
@@ -489,6 +506,7 @@ public sealed class UIScreenAsset : ObjectBase
     private void ReadFade(JObject element, UIScreenActionData action, string location)
     {
         action.Layer = ReadEnum<ScreenEffectLayer>(element, "layer", location);
+        action.SortOrder = ReadOptionalInteger(element, "sort_order", location);
         action.BlendMode = ReadEnum<SpriteBlendMode>(element, "blend_mode", location);
         action.From = ReadColor(element, "from", location);
         action.To = ReadColor(element, "to", location);
@@ -539,6 +557,24 @@ public sealed class UIScreenAsset : ObjectBase
         }
 
         CommandFormatErrors.Add($"{location}.{key} must be [r, g, b] or [r, g, b, a], each from 0 to 255, but is {value.ToString(Newtonsoft.Json.Formatting.None)}.");
+        return null;
+    }
+
+    /// <summary>A whole number that fits an <see cref="int"/>, or null when the key is absent. Anything else is reported.</summary>
+    private int? ReadOptionalInteger(JObject element, string key, string location)
+    {
+        if (element[key] is not { } value)
+        {
+            return null;
+        }
+
+        // An integer token holds a long, or a BigInteger beyond the range of a long.
+        if (value is JValue { Type: JTokenType.Integer, Value: long number } && number >= int.MinValue && number <= int.MaxValue)
+        {
+            return (int)number;
+        }
+
+        CommandFormatErrors.Add($"{location}.{key} must be a whole number from {int.MinValue} to {int.MaxValue}, but is {value.ToString(Newtonsoft.Json.Formatting.None)}.");
         return null;
     }
 

@@ -1,6 +1,6 @@
 # ADR-0233: Runtime Save(JObject) cleanup, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Superseded by ADR-0527
 - **Date**: 2026-11-30 (backfill; plan undated)
 - **Source**: `docs/tasks/archive/runtime-save-jobject-cleanup-plan.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/runtime-save-jobject-cleanup-plan.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-09.md`
 

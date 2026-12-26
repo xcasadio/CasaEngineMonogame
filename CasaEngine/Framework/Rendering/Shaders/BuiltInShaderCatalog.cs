@@ -20,6 +20,9 @@ public static class BuiltInShaderCatalog
     public const string SceneDepthContentName = "Shaders\\SceneDepth";
     public const string SsaoContentName = "Shaders\\Ssao";
     public const string IblConvolutionContentName = "Shaders\\IblConvolution";
+    /// <summary>The effect of the debug views (ADR-0509). Absent from <see cref="RuntimeShaders"/> while nothing rebinds it on a
+    /// source change.</summary>
+    public const string DebugViewContentName = "Shaders\\DebugView";
     /// <summary>Content name of the unlit textured vertex-colour effect. Deliberately absent from <see cref="RuntimeShaders"/>:
     /// that list drives the editor shader-source watcher, and no consumer implements a live rebind for this effect yet,
     /// so watching it would only report a reload that never happened (same choice as Shaders\DebugSolidColor).</summary>

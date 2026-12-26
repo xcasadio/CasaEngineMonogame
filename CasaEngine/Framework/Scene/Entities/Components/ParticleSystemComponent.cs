@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using CasaEngine.Core.Logging;
 using CasaEngine.Core.Math.Geometry;
 using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Application;
@@ -9,6 +10,7 @@ using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Rendering;
 using CasaEngine.Framework.Particles.Runtime;
+using CasaEngine.Framework.Rendering;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 
@@ -37,6 +39,7 @@ public class ParticleSystemComponent : SceneComponent
     private ParticleRendererComponent _reservedRenderer;
     private int _reservedPackets;
     private int _reservedQuads;
+    private int _reservedExplicitQuads;
     private readonly List<ParticleRenderPacket> _renderPackets = new(64);
     private float _simulationSpeed = 1.0f;
     private float _emissionScale = 1.0f;
@@ -110,6 +113,12 @@ public class ParticleSystemComponent : SceneComponent
     /// clock (ADR-0378); null otherwise.
     /// </summary>
     internal Effects.EffectElementRenderState EffectRenderState { get; set; }
+
+    /// <summary>
+    /// How each view places the particles of an effect element anchored in the frame of the camera (ADR-0412); null, the default,
+    /// draws them where the component is. The simulation does not read it. Runtime only.
+    /// </summary>
+    internal ViewPlacement ViewPlacement { get; set; }
 
     public int LastEmittedCount { get; private set; }
 
@@ -313,24 +322,36 @@ public class ParticleSystemComponent : SceneComponent
             return;
         }
 
+        ExtractPackets(in frame);
+        _particleRendererComponent.Submit(_renderPackets);
+    }
+
+    /// <summary>Puts in <see cref="RenderPackets"/> the particles as the view of <paramref name="frame"/> draws them.</summary>
+    internal void ExtractPackets(in RenderFrame frame)
+    {
+        // The matrix of this view goes to the extraction only: the one of the instance stays that of the logic (ADR-0412).
+        Matrix world = WorldMatrixWithScale;
+        Matrix drawnWorld = ViewPlacement != null ? ViewPlacement.Apply(world, world.Translation, in frame) : world;
         long extractionStartTimestamp;
         if (EffectRenderState != null && EffectRenderState.TryGetDrawnParticles(out ParticleRenderSnapshot snapshot, out Vector3 drawnColorScale))
         {
             // Inside the render scope of its clock: the particles of the drawn step, placed by the drawn root; the matrix of the
             // instance stays the logic one (ADR-0378).
             extractionStartTimestamp = Stopwatch.GetTimestamp();
-            LastExtractedPacketCount = ParticleRenderPacketExtractor.Extract(_runtimeInstance, snapshot, WorldMatrixWithScale, frame.CameraPosition, ColorTint, drawnColorScale, _renderPackets);
+            LastExtractedPacketCount = ParticleRenderPacketExtractor.Extract(_runtimeInstance, snapshot, drawnWorld, new ParticleView(in frame), ColorTint, drawnColorScale, _renderPackets, _particleRendererComponent?.ExplicitQuads);
         }
         else
         {
-            _runtimeInstance.WorldMatrix = WorldMatrixWithScale;
+            _runtimeInstance.WorldMatrix = world;
             extractionStartTimestamp = Stopwatch.GetTimestamp();
-            LastExtractedPacketCount = ParticleRenderPacketExtractor.Extract(_runtimeInstance, frame.CameraPosition, ColorTint, ColorScale, _renderPackets);
+            LastExtractedPacketCount = ParticleRenderPacketExtractor.Extract(_runtimeInstance, drawnWorld, new ParticleView(in frame), ColorTint, ColorScale, _renderPackets, _particleRendererComponent?.ExplicitQuads);
         }
 
         LastExtractionCpuMilliseconds = GetElapsedMilliseconds(extractionStartTimestamp);
-        _particleRendererComponent.Submit(_renderPackets);
     }
+
+    /// <summary>The particles of the last extraction.</summary>
+    internal IReadOnlyList<ParticleRenderPacket> RenderPackets => _renderPackets;
 
     public override void Load(JObject element)
     {
@@ -472,17 +493,32 @@ public class ParticleSystemComponent : SceneComponent
         }
 
         ReleaseParticleEffectAssetHandle();
-        var handle = Owner.World.Game.AssetContentManager.Acquire<ParticleEffectAsset>(ParticleEffectAssetId);
+        AssetHandle<ParticleEffectAsset> handle = null;
         try
         {
+            handle = Owner.World.Game.AssetContentManager.Acquire<ParticleEffectAsset>(ParticleEffectAssetId);
             RebuildRuntime(handle.Asset);
             _particleEffectAssetHandle = handle;
         }
-        catch
+        catch (Exception exception)
         {
-            handle.Dispose();
-            throw;
+            // The content is at fault, not the world: the effect is not shown and the world goes on loading.
+            Logs.WriteError($"The particle effect {ParticleEffectAssetId} of entity '{Owner.Name}' cannot be played: {exception.Message}");
+            DropRuntime();
+            handle?.Dispose();
         }
+    }
+
+    private void DropRuntime()
+    {
+        ReleaseRendering(_runtimeInstance);
+        _runtimeInstance = null;
+        _particleEffectAsset = null;
+        _renderPackets.Clear();
+        LastEmittedCount = 0;
+        LastExtractedPacketCount = 0;
+        LastExtractionCpuMilliseconds = 0.0;
+        IsBoundingBoxDirty = true;
     }
 
     private void PrepareRendering(ParticleRuntimeInstance instance, AssetContentManager assets)
@@ -494,6 +530,7 @@ public class ParticleSystemComponent : SceneComponent
 
         int packets = 0;
         int quads = 0;
+        int explicitQuads = 0;
         try
         {
             for (int i = 0; i < instance.Emitters.Length; i++)
@@ -507,6 +544,18 @@ public class ParticleSystemComponent : SceneComponent
                 else
                 {
                     quads = checked(quads + emitter.Capacity);
+                    if (emitter.Definition.Renderer.RenderMode == ParticleRenderMode.StretchedBillboard)
+                    {
+                        explicitQuads = checked(explicitQuads + emitter.Capacity);
+                    }
+                }
+                if (emitter.Trails is { } trails)
+                {
+                    // One packet for each ribbon, one quad between two of its points (ADR-0409).
+                    int ribbonQuads = checked(trails.Capacity * (trails.MaxPoints - 1));
+                    packets = checked(packets + trails.Capacity);
+                    quads = checked(quads + ribbonQuads);
+                    explicitQuads = checked(explicitQuads + ribbonQuads);
                 }
             }
 
@@ -514,15 +563,37 @@ public class ParticleSystemComponent : SceneComponent
             if (_reservedRenderer == null && _particleRendererComponent != null)
             {
                 _particleRendererComponent.ReserveCapacity(packets, quads);
+                _particleRendererComponent.ReserveExplicitQuads(explicitQuads);
                 _reservedRenderer = _particleRendererComponent;
                 _reservedPackets = packets;
                 _reservedQuads = quads;
+                _reservedExplicitQuads = explicitQuads;
             }
         }
         catch
         {
             ReleaseRendering(instance);
             throw;
+        }
+    }
+
+    /// <summary>
+    /// Builds the new mesh resources of the emitters that draw one of <paramref name="modelAssetIds"/> (ADR-0515), without
+    /// swapping them: <paramref name="swaps"/> receives them for <see cref="ParticleMeshSwap.Apply"/>.
+    /// </summary>
+    internal void PrepareMeshModelReload(HashSet<Guid> modelAssetIds, AssetContentManager assets, List<ParticleMeshSwap> swaps)
+    {
+        if (RuntimeInstance is not { } instance)
+        {
+            return;
+        }
+
+        foreach (var emitter in instance.Emitters)
+        {
+            if (emitter.MeshResources != null && modelAssetIds.Contains(emitter.Definition.Renderer.ModelAssetId))
+            {
+                swaps.Add(new ParticleMeshSwap(emitter, new ParticleMeshResources(emitter.Definition, assets)));
+            }
         }
     }
 
@@ -538,9 +609,11 @@ public class ParticleSystemComponent : SceneComponent
         }
 
         _reservedRenderer?.ReleaseCapacity(_reservedPackets, _reservedQuads);
+        _reservedRenderer?.ReleaseExplicitQuads(_reservedExplicitQuads);
         _reservedRenderer = null;
         _reservedPackets = 0;
         _reservedQuads = 0;
+        _reservedExplicitQuads = 0;
     }
 
     /// <summary>Gives back the hold this component itself took on its particle effect asset (ADR-0037).</summary>

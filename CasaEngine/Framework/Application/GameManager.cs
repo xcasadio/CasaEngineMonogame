@@ -1,8 +1,10 @@
 
 using CasaEngine.Core.Logging;
+using CasaEngine.Core.Time;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Configuration.Project;
+using CasaEngine.Framework.DebugTools;
 using CasaEngine.Framework.Gameplay;
 using CasaEngine.Framework.UI;
 using CasaEngine.Framework.Input;
@@ -45,6 +47,15 @@ public class GameManager
     // one reads a count.
     private readonly List<RenderView> _viewsToRebind = new(4);
 
+    // Kept up to date when a view is added or removed, never rebuilt per frame.
+    private readonly List<RenderView> _gameViews = new(2);
+    private readonly List<RenderView> _createdGameViews = new(1);
+    private bool _isCreatingGameView;
+    private IGameHost _host;
+
+    // The worlds that were current during the session of a host and are not cleared: the game may resume one until the end.
+    private readonly List<Scene.World.World> _hostedWorlds = new(2);
+
     public Scene.World.World CurrentWorld
     {
         get => _currentWorld;
@@ -53,7 +64,45 @@ public class GameManager
     /// <summary>Manages active render views for the multi-view render pipeline.</summary>
     public ViewManager ViewManager { get; } = new();
 
+    /// <summary>
+    /// The views that show the game, in the order they were added: every view when the game owns its window; under a host (the
+    /// editor during a play session), the view of the host and those of <see cref="CreateGameView"/>, never a view of the
+    /// editor. A game sets their pipeline, their clear color or their debug overlay when a world is ready
+    /// (<see cref="GameInstance.OnWorldLoaded"/>): each world starts again from the default look.
+    /// </summary>
+    public IReadOnlyList<RenderView> GameViews => _gameViews;
+
     public GameScreenManager ScreenManager { get; }
+
+    /// <summary>The game instance of the running session, or null.</summary>
+    internal GameInstance GameInstance { get; set; }
+
+    /// <summary>The time of the last update, as the current world received it.</summary>
+    internal FrameTime LastFrameTime { get; private set; }
+
+    /// <summary>What owns the window when the game does not, or null.</summary>
+    internal IGameHost Host
+    {
+        get => _host;
+        set
+        {
+            _host = value;
+            _gameViews.Clear();
+            foreach (var view in ViewManager.Views)
+            {
+                if (IsGameView(view))
+                {
+                    _gameViews.Add(view);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gives the world the current load by name must use instead of the file, or null for the file. The editor gives the
+    /// copy of the world it was editing, with its unsaved changes.
+    /// </summary>
+    internal Func<AssetInfo, Scene.World.World> WorldSourceOverride { get; set; }
 
     public float TimeScale
     {
@@ -92,7 +141,32 @@ public class GameManager
         if (world != null)
         {
             world.CameraDeactivated += OnCameraDeactivated;
+            if (_host != null)
+            {
+                KeepHostedWorld(world);
+            }
         }
+    }
+
+    private void KeepHostedWorld(Scene.World.World world)
+    {
+        for (int i = _hostedWorlds.Count - 1; i >= 0; i--)
+        {
+            if (_hostedWorlds[i].IsCleared || ReferenceEquals(_hostedWorlds[i], world))
+            {
+                _hostedWorlds.RemoveAt(i);
+            }
+        }
+
+        _hostedWorlds.Add(world);
+    }
+
+    /// <summary>Gives the worlds of the session that ends, and forgets them; some may be cleared since.</summary>
+    internal Scene.World.World[] TakeHostedWorlds()
+    {
+        var worlds = _hostedWorlds.ToArray();
+        _hostedWorlds.Clear();
+        return worlds;
     }
 
     public GameManager(CasaEngineGame game)
@@ -108,8 +182,95 @@ public class GameManager
         _game = game;
         _assetContentManager = assetContentManager;
         ScreenManager = new GameScreenManager(ViewManager);
-        ViewManager.ViewAdded += _ => SyncPlayerViewAssignments();
-        ViewManager.ViewRemoved += _ => SyncPlayerViewAssignments();
+        ScreenManager.DefaultViews = () => _gameViews;
+        ViewManager.ViewAdded += OnViewAdded;
+        ViewManager.ViewRemoved += OnViewRemoved;
+    }
+
+    /// <summary>
+    /// Creates a view of the game besides its main view: a second scene, a part of the screen. The engine removes it at the next
+    /// world, loaded or resumed, and at the end of the session.
+    /// </summary>
+    public RenderView CreateGameView(ViewDefinition definition)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+
+        _isCreatingGameView = true;
+        try
+        {
+            ViewManager.TryGetView(ViewManager.CreateView(definition), out var view);
+            return view;
+        }
+        finally
+        {
+            _isCreatingGameView = false;
+        }
+    }
+
+    private void OnViewAdded(RenderView view)
+    {
+        if (_isCreatingGameView)
+        {
+            _isCreatingGameView = false;
+            _createdGameViews.Add(view);
+        }
+
+        if (IsGameView(view))
+        {
+            _gameViews.Add(view);
+        }
+
+        SyncPlayerViewAssignments();
+    }
+
+    private void OnViewRemoved(RenderView view)
+    {
+        _createdGameViews.Remove(view);
+        _gameViews.Remove(view);
+        SyncPlayerViewAssignments();
+    }
+
+    private bool IsGameView(RenderView view)
+        => _host == null || ReferenceEquals(view, _host.MainView) || _createdGameViews.Contains(view);
+
+    /// <summary>Removes the views made by <see cref="CreateGameView"/>.</summary>
+    internal void RemoveCreatedGameViews()
+    {
+        for (int i = _createdGameViews.Count - 1; i >= 0; i--)
+        {
+            ViewManager.Remove(_createdGameViews[i]);
+        }
+    }
+
+    /// <summary>The views of the replaced world go. A host keeps its view: it binds it to the new world.</summary>
+    private void RemoveViewsOfReplacedWorld(GameplayExecutionPolicy policy)
+    {
+        if (_host != null)
+        {
+            RemoveCreatedGameViews();
+        }
+        else if (!policy.UseExternalViewManagement)
+        {
+            ViewManager.Clear();
+        }
+        else
+        {
+            return;
+        }
+
+        ScreenManager.ForgetState();
+    }
+
+    private void BindViewsToWorld(Scene.World.World world, GameplayExecutionPolicy policy, Action<Scene.World.World, ViewManager> bootstrapViews)
+    {
+        if (_host != null)
+        {
+            _host.BindWorld(world);
+        }
+        else if (!policy.UseExternalViewManagement)
+        {
+            bootstrapViews(world, ViewManager);
+        }
     }
 
     public void EndLoadContent()
@@ -119,7 +280,8 @@ public class GameManager
             return;
         }
 
-        if (CurrentWorld == null)
+        // A world the game asked for at its start replaces the first world of the project.
+        if (CurrentWorld == null && !HasPendingWorldLoad)
         {
             if (string.IsNullOrWhiteSpace(GameSettings.ProjectSettings.FirstWorldLoaded))
             {
@@ -131,6 +293,27 @@ public class GameManager
     }
 
     public void UpdateWorld(GameTime gameTime)
+    {
+        bool isWorldAskedFor = HasPendingWorldLoad;
+        bool isReplacedByTheGame = ChangeWorld(gameTime);
+
+        // Paused: the world asked for is loaded and shown, and its time does not move (ADR-0486).
+        if (_game?.SimulationClock.IsFrameHalted == true)
+        {
+            // What the load made appear enters the world now: its first instant is shown complete.
+            if (isWorldAskedFor)
+            {
+                CurrentWorld?.EnterPendingEntities();
+            }
+
+            return;
+        }
+
+        AdvanceTime(gameTime, isReplacedByTheGame);
+    }
+
+    /// <summary>Loads or resumes the world asked for. True when the game asked for another one as that one came.</summary>
+    private bool ChangeWorld(GameTime gameTime)
     {
         if (HasPendingWorldLoad)
         {
@@ -164,28 +347,30 @@ public class GameManager
             }
             else
             {
-                if (_currentWorld != null)
-                {
-                    _currentWorld.Clear();
-                }
-
                 // GetByFileName returns null for an unknown file name (AssetCatalog.GetByFileName), so a
                 // world path that is not in the catalog used to surface as a NullReferenceException on
                 // assetInfo.Id, one frame after whoever asked for the load - with nothing naming the path.
                 // Gameplay code can request a world by name (SetWorldToLoad(string)), so the caller needs
                 // to be told which path failed. Same exception shape EndLoadContent already uses for an
-                // undefined FirstWorldLoaded.
+                // undefined FirstWorldLoaded. Looked up before the current world is cleared, which stays as it is,
+                // and the name is forgotten so that the next update does not fail on it again.
                 if (assetInfo == null)
                 {
-                    throw new InvalidOperationException($"World not found in the asset catalog: '{_worldToLoad}'");
+                    string unknownWorld = _worldToLoad;
+                    _worldToLoad = null;
+                    throw new InvalidOperationException($"World not found in the asset catalog: '{unknownWorld}'");
                 }
 
-                SetCurrentWorld(_game.AssetContentManager.LoadCopy<Scene.World.World>(assetInfo.Id));
+                _currentWorld?.Clear();
+
+                SetCurrentWorld(WorldSourceOverride?.Invoke(assetInfo)
+                    ?? _game.AssetContentManager.LoadCopy<Scene.World.World>(assetInfo.Id));
                 _worldToLoad = null;
                 _isNewWorld = true;
             }
         }
 
+        bool isReplacedByTheGame = false;
         if (_isNewWorld)
         {
 #if CASAENGINE_FIRST_WORLD_UPDATE_PROBE
@@ -194,26 +379,26 @@ public class GameManager
             // ADR-0087: the world's own virtual resolution is in force before its views and screens are built.
             _game.UseWorldVirtualResolution(CurrentWorld);
 
-            if (!_game.ExecutionPolicy.UseExternalViewManagement)
-            {
-                // Clear views so the incoming world can register a fresh camera view.
-                ViewManager.Clear();
-            }
-
+            // Clear views so the incoming world can register a fresh camera view.
+            RemoveViewsOfReplacedWorld(_game.ExecutionPolicy);
             CurrentWorld.LoadContent(_game);
-
-            if (!_game.ExecutionPolicy.UseExternalViewManagement)
-            {
-                _game.RuntimeViewBootstrapper?.BootstrapViews(_game, CurrentWorld, ViewManager);
-            }
+            BindViewsToWorld(CurrentWorld, _game.ExecutionPolicy, BootstrapViewsOfTheGame);
 
             SyncPlayerViewAssignments();
             CurrentWorld.BeginPlay();
 
             _isNewWorld = false;
             OnWorldChange();
-            WorldLoaded?.Invoke(this, EventArgs.Empty);
-            OpenFirstScreen(_game.ExecutionPolicy, GameSettings.ProjectSettings.FirstScreenName, CreateDataDrivenScreen);
+            GameInstance?.OnWorldLoaded(CurrentWorld);
+
+            // The game asked for another world: this one is already left, and the other is not loaded yet.
+            isReplacedByTheGame = HasPendingWorldLoad;
+            if (!isReplacedByTheGame)
+            {
+                WorldLoaded?.Invoke(this, EventArgs.Empty);
+                OpenFirstScreen(_game.ExecutionPolicy, GameSettings.ProjectSettings.FirstScreenName, CreateDataDrivenScreen);
+            }
+
 #if CASAENGINE_FIRST_WORLD_UPDATE_PROBE
             var probe = _game.StartupUpdateProbe;
             if (!_isNewWorld && ReferenceEquals(CurrentWorld, loadingWorld)
@@ -232,6 +417,11 @@ public class GameManager
 #endif
         }
 
+        return isReplacedByTheGame;
+    }
+
+    private void AdvanceTime(GameTime gameTime, bool isReplacedByTheGame)
+    {
         float unscaledElapsedTime = GameTimeHelper.ConvertElapsedTimeToSeconds(gameTime);
         _scaledTotalTime += unscaledElapsedTime * TimeScale;
         _frameIndex++;
@@ -240,7 +430,15 @@ public class GameManager
 #if CASAENGINE_FIRST_WORLD_UPDATE_PROBE
         frameTime = _game?.StartupUpdateProbe?.ObserveUpdate(CurrentWorld, _game.ExecutionPolicy, frameTime) ?? frameTime;
 #endif
+        LastFrameTime = frameTime;
+        if (isReplacedByTheGame)
+        {
+            return;
+        }
+
+        FrameProfiler.Begin("world");
         CurrentWorld?.Update(frameTime);
+        FrameProfiler.End();
 
         // ADR-0260: after the whole update, so that a cascade of disables (a parent entity, a script that switches several
         // cameras) is over and the views only see the final state, and before the draw of the same frame.
@@ -249,20 +447,20 @@ public class GameManager
 
     /// <summary>
     /// ADR-0260: a camera of the current world stopped being active. It marks the views that look through it (their world is
-    /// the current world), unless the world is being cleared, closed or asleep, or the editor manages the views. Reads the
-    /// views when a camera goes inactive, never per frame.
+    /// the current world), unless the world is being cleared, closed or asleep, or the editor manages the views outside a
+    /// session. Reads the views of the game when a camera goes inactive, never per frame.
     /// </summary>
     private void OnCameraDeactivated(CameraComponent camera)
     {
         var world = _currentWorld;
         if (world == null
             || world.SuspendsViewRebinding
-            || (_game?.ExecutionPolicy?.UseExternalViewManagement ?? false))
+            || !RebindsCameras)
         {
             return;
         }
 
-        foreach (var view in ViewManager.Views)
+        foreach (var view in _gameViews)
         {
             if (ReferenceEquals(view.Camera, camera) && ReferenceEquals(view.World, world) && !_viewsToRebind.Contains(view))
             {
@@ -270,6 +468,9 @@ public class GameManager
             }
         }
     }
+
+    /// <summary>The game finds a camera for its views: when it owns them, and when a host shows them.</summary>
+    private bool RebindsCameras => _host != null || !(_game?.ExecutionPolicy?.UseExternalViewManagement ?? false);
 
     /// <summary>
     /// Moves the views marked by <see cref="OnCameraDeactivated"/> whose camera is still inactive to the first active
@@ -288,7 +489,7 @@ public class GameManager
         var world = _currentWorld;
         var canRebind = world != null
             && !world.SuspendsViewRebinding
-            && !(_game?.ExecutionPolicy?.UseExternalViewManagement ?? false);
+            && RebindsCameras;
 
         for (int i = 0; i < _viewsToRebind.Count; i++)
         {
@@ -325,23 +526,39 @@ public class GameManager
     /// Opens the project's first screen on the active view, the first time it is called with a name (ADR-0078). The
     /// policy and the factory are parameters because <c>_game</c> is null in tests.
     /// </summary>
-    /// <param name="policy">The running policy: under external view management the editor owns the views, so nothing opens.</param>
+    /// <param name="policy">The running policy: under external view management the editor owns the views, so nothing opens unless the policy hosts the UI of the game.</param>
     /// <param name="firstScreenName">The screen asset's id or name; empty opens nothing.</param>
     /// <param name="createScreen">Builds the screen for a view.</param>
     /// <exception cref="InvalidOperationException">A screen is named but no active view hosts a UI.</exception>
     internal void OpenFirstScreen(GameplayExecutionPolicy policy, string firstScreenName, Func<string, IUIViewRuntime, IUIScreen> createScreen)
     {
-        if (_firstScreenOpened || string.IsNullOrWhiteSpace(firstScreenName) || policy.UseExternalViewManagement)
+        if (_firstScreenOpened || string.IsNullOrWhiteSpace(firstScreenName) || !OpensGameUI(policy))
         {
             return;
         }
 
-        var view = ViewManager.GetActiveUIView()
+        var view = GetActiveGameUIView()
             ?? throw new InvalidOperationException($"First screen '{firstScreenName}' needs an active view that hosts a UI, and there is none.");
 
         _firstScreenOpened = true;
         PushNewScreen(view, createScreen(firstScreenName, view));
     }
+
+    /// <summary>Counts the time and the frames of the worlds from zero, for a new session.</summary>
+    internal void ResetTime()
+    {
+        _scaledTotalTime = 0f;
+        _frameIndex = 0;
+        LastFrameTime = default;
+    }
+
+    /// <summary>Lets the first screen of the project open again, for the next session.</summary>
+    internal void RearmFirstScreen() => _firstScreenOpened = false;
+
+    private static bool OpensGameUI(GameplayExecutionPolicy policy) => !policy.UseExternalViewManagement || policy.HostsGameUI;
+
+    /// <summary>Under a host, the view of the host: the active view may be one of the editor.</summary>
+    private IUIViewRuntime GetActiveGameUIView() => _host != null ? _host.MainView?.UIView : ViewManager.GetActiveUIView();
 
     /// <summary>
     /// Opens a screen for the <c>OpenScreen</c> cutscene action. Unlike <see cref="OpenFirstScreen"/> it opens on every
@@ -381,7 +598,7 @@ public class GameManager
         screen = null;
         view = null;
 
-        if (policy.UseExternalViewManagement)
+        if (!OpensGameUI(policy))
         {
             Logs.WriteInfo($"{actionName} '{screenName}' skipped: the editor manages the views.");
             return null;
@@ -392,7 +609,7 @@ public class GameManager
             return $"{actionName}: no screen asset '{screenName}' is registered in this project.";
         }
 
-        IUIViewRuntime activeView = ViewManager.GetActiveUIView();
+        IUIViewRuntime activeView = GetActiveGameUIView();
         if (activeView == null)
         {
             return $"{actionName}: screen '{screenName}' needs an active view that hosts a UI, and there is none.";
@@ -465,7 +682,7 @@ public class GameManager
             _game.ActiveVirtualResolution,
             fontId => _game.UIFonts.Acquire(fontId),
             _game.UIInputMapping != null,
-            _game.Exit);
+            _game.RequestExit);
 
     /// <summary>What a data-driven screen asks of the game. <paramref name="game"/> is a parameter because <c>_game</c> is null in tests.</summary>
     internal UIScreenActionContext CreateScreenActionContext(IUIViewRuntime view, ScreenGameServices game)
@@ -495,14 +712,16 @@ public class GameManager
     }
 
     /// <summary>
-    /// Starts the fade a checked <c>fade_screen</c> action describes (ADR-0081). The layer goes first: it stays on the
-    /// service, and the fade must not draw a frame on the previous one.
+    /// Starts the fade a checked <c>fade_screen</c> action describes (ADR-0081). The order and the layer go first: they
+    /// stay on the service, and the fade must not draw a frame on the previous ones. The order is always set, null when the
+    /// action has no <c>sort_order</c>, so the order of an earlier fade never applies silently (ADR-0391).
     /// </summary>
     internal static void StartScreenFade(ScreenEffectService effects, UIScreenActionData action)
     {
         var from = action.From.Value;
         var to = action.To.Value;
 
+        effects.SortOrder = action.SortOrder;
         effects.Layer = action.Layer.Value;
         effects.StartFade(from.R, from.G, from.B, from.A, to.R, to.G, to.B, to.A, action.DurationSeconds.Value, action.BlendMode.Value);
     }
@@ -628,7 +847,8 @@ public class GameManager
     /// Makes <paramref name="world"/> the current world; it loads in the next <see cref="UpdateWorld"/>. The world it replaces
     /// is not cleared: the caller keeps ownership of it and clears it (<see cref="Scene.World.World.Clear"/>) when it no longer
     /// needs it (ADR-0253). Only a world loaded by name (<see cref="SetWorldToLoad(string)"/>) is cleared by the manager when it
-    /// is replaced. The engine clears the current world once, when the game closes. A request made after
+    /// is replaced. The engine clears the current world once, when the game closes; under a host, the end of the session also
+    /// clears the replaced worlds nobody cleared. A request made after
     /// <see cref="ResumeWorld"/> cancels the resume (the last request wins).
     /// <para/>
     /// Under a policy that refuses demo worlds (<see cref="GameplayExecutionPolicy.RefusesDemoWorlds"/>, the game), a demo
@@ -644,6 +864,7 @@ public class GameManager
         }
 
         _worldToResume = null;
+        _worldToLoad = null;
         SetCurrentWorld(world);
         _isNewWorld = true;
     }
@@ -699,9 +920,9 @@ public class GameManager
 
     /// <summary>
     /// Gives back a world that was loaded, played and put to sleep (<see cref="Scene.World.World.Sleep"/>) while another
-    /// world played, and makes it the current world again (ADR-0293). Like <see cref="SetWorldToLoad(Scene.World.World)"/>
-    /// the call is deferred: it only notes the world, so the current world does not change during the call and it can be made
-    /// from the update of the current world or from a screen action. It cancels a pending load (a world given to
+    /// world played, and makes it the current world again (ADR-0293). Unlike <see cref="SetWorldToLoad(Scene.World.World)"/>,
+    /// which makes its world current during the call, this one is deferred: it only notes the world, so the current world does
+    /// not change during the call and it can be made from the update of the current world or from a screen action. It cancels a pending load (a world given to
     /// <see cref="SetWorldToLoad(Scene.World.World)"/> and not yet loaded is neither loaded nor cleared: its caller keeps it),
     /// and a later <see cref="SetWorldToLoad(string)"/>, <see cref="SetWorldToLoad(Scene.World.World)"/> or
     /// <see cref="RestoreWorld"/> cancels the resume: the last request wins.
@@ -785,14 +1006,17 @@ public class GameManager
         // the bootstrapper, must come last (CasaEngineGame.OnScreenResized does the same).
         world.OnScreenResized(screenWidth, screenHeight);
 
-        if (!policy.UseExternalViewManagement)
-        {
-            ViewManager.Clear();
-            bootstrapViews(world, ViewManager);
-        }
+        RemoveViewsOfReplacedWorld(policy);
+        BindViewsToWorld(world, policy, bootstrapViews);
 
         syncPlayerViewAssignments();
         OnWorldChange();
+        GameInstance?.OnWorldResumed(world);
+        if (HasPendingWorldLoad)
+        {
+            return;
+        }
+
         WorldResumed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -815,6 +1039,20 @@ public class GameManager
         _worldToResume = null;
         SetCurrentWorld(world);
         OnWorldChange();
+    }
+
+    /// <summary>
+    /// Sets the current world aside without clearing it, and forgets every pending request: the game then starts without a
+    /// world, as with the launcher. The caller owns the returned world and installs it again with <see cref="RestoreWorld"/>.
+    /// </summary>
+    internal Scene.World.World DetachCurrentWorld()
+    {
+        var world = _currentWorld;
+        _worldToLoad = null;
+        _isNewWorld = false;
+        _worldToResume = null;
+        SetCurrentWorld(null);
+        return world;
     }
 
     internal bool HasPendingWorldLoad => _isNewWorld || !string.IsNullOrEmpty(_worldToLoad) || _worldToResume != null;
@@ -846,11 +1084,10 @@ public class GameManager
             return;
         }
 
-        var views = ViewManager.Views;
         foreach (var playerController in CurrentWorld.PlayerControllers)
         {
             var playerIndex = ResolvePlayerIndex(playerController);
-            var view = ResolveAssignedView(playerController, playerIndex, views, inputRouter);
+            var view = ResolveAssignedView(playerController, playerIndex, inputRouter);
 
             if (view == null)
             {
@@ -887,11 +1124,11 @@ public class GameManager
     private RenderView ResolveAssignedView(
         PlayerController playerController,
         PlayerIndex playerIndex,
-        IReadOnlyList<RenderView> views,
         InputRouter inputRouter)
     {
         if (!playerController.AssignedViewId.IsEmpty
             && ViewManager.TryGetView(playerController.AssignedViewId, out var existingAssignedView)
+            && _gameViews.Contains(existingAssignedView)
             && existingAssignedView.Enabled
             && existingAssignedView.IsVisible)
         {
@@ -901,19 +1138,20 @@ public class GameManager
         var routerViewId = inputRouter.GetViewForPlayer(playerIndex);
         if (!routerViewId.IsEmpty
             && ViewManager.TryGetView(routerViewId, out var routerAssignedView)
+            && _gameViews.Contains(routerAssignedView)
             && routerAssignedView.Enabled
             && routerAssignedView.IsVisible)
         {
             return routerAssignedView;
         }
 
-        if (views.Count == 0)
+        if (_gameViews.Count == 0)
         {
             return null;
         }
 
-        var preferredIndex = Math.Clamp((int)playerIndex, 0, views.Count - 1);
-        return views[preferredIndex];
+        var preferredIndex = Math.Clamp((int)playerIndex, 0, _gameViews.Count - 1);
+        return _gameViews[preferredIndex];
     }
 
     private void OnWorldChange()

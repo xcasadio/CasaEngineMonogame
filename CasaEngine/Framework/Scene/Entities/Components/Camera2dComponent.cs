@@ -126,8 +126,14 @@ public class Camera2dComponent : CameraComponent
     {
         base.Load(element);
 
-        Zoom = element["zoom"].GetSingle();
-        _pixelSnap = element["pixel_snap"].GetBoolean();
+        float zoom = element.ReadOptional("zoom", MessageOwner, JsonHelper.GetSingle, _zoom);
+        if (zoom < MinimumZoom)
+        {
+            Logs.WriteWarning($"The {MessageOwner} has a 'zoom' below {MinimumZoom}: {zoom}. The minimum is used.");
+        }
+
+        Zoom = zoom;
+        _pixelSnap = element.ReadOptional("pixel_snap", MessageOwner, JsonHelper.GetBoolean, false);
         _needToComputeViewMatrix = true;
 
         if (element.ContainsKey("target"))

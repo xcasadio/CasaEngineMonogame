@@ -1,6 +1,7 @@
+using System.Text;
 using CasaEngine.Core.Logging;
 using CasaEngine.Core.Serialization;
-using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Materials.Runtime;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -60,49 +61,55 @@ public static class EditorAssetWriterService
             return;
         }
 
+        if (asset is LitDiffuseMaterial or UnlitTextureMaterial)
+        {
+            throw new InvalidOperationException(
+                $"'{asset.GetType().Name}' is an old material document: the editor does not open it: it is no longer read nor written. Use a Material asset.");
+        }
+
         throw new InvalidOperationException($"Asset type '{asset.GetType().FullName}' is not supported by the editor writer service.");
     }
 
     public static void SaveDocument(string fileName, JObject rootObject, EditorAssetSaveSource saveSource = EditorAssetSaveSource.Unknown)
     {
-
         var fullFileName = Path.Combine(EngineEnvironment.ProjectPath, fileName);
-        using (StreamWriter file = File.CreateText(fullFileName))
-        using (JsonTextWriter writer = new JsonTextWriter(file) { Formatting = Formatting.Indented })
-        {
-            rootObject.WriteTo(writer);
-        }
-
-        AssetSaved?.Invoke(null, new EditorAssetSavedEventArgs(fileName, fullFileName, rootObject["id"]?.GetGuid() ?? Guid.Empty, saveSource));
+        Write(fileName, fullFileName, Serialize(rootObject), rootObject["id"]?.GetGuid() ?? Guid.Empty, saveSource);
     }
 
-    public static void SaveSkeletonAnimationFromRiggedModel(string fileName, RiggedModel.RiggedAnimation riggedAnimation)
+    /// <summary>
+    /// Writes a content the caller has composed itself (a screen, a camera track) as an asset is written: beside the old file
+    /// then exchanged with it, then <see cref="AssetSaved"/>, which is not raised when the write fails.
+    /// </summary>
+    /// <param name="fileName">Relative to the project, or a full path.</param>
+    /// <param name="content">The bytes of the file, written as they are.</param>
+    /// <param name="assetId">The catalog id of the asset, when the caller knows it.</param>
+    public static void SaveContent(string fileName, byte[] content, Guid assetId = default, EditorAssetSaveSource saveSource = EditorAssetSaveSource.Unknown)
     {
-        JObject rootObject = new();
+        ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
+        ArgumentNullException.ThrowIfNull(content);
 
-        rootObject.Add("name", riggedAnimation.AnimationName);
+        string projectPath = EngineEnvironment.ProjectPath;
+        bool hasProject = !string.IsNullOrEmpty(projectPath);
+        string fullFileName = Path.IsPathRooted(fileName) || !hasProject ? fileName : Path.Combine(projectPath, fileName);
+        string relativePath = Path.IsPathRooted(fileName) && hasProject ? Path.GetRelativePath(projectPath, fileName) : fileName;
+        Write(relativePath, fullFileName, content, assetId, saveSource);
+    }
 
-        var animationNodesNode = new JArray();
-        foreach (var riggedAnimationAnimatedNode in riggedAnimation.AnimatedNodes)
+    /// <summary>The bytes <see cref="SaveDocument"/> writes: indented JSON, UTF-8 without a byte order mark.</summary>
+    internal static byte[] Serialize(JObject document)
+    {
+        var text = new StringWriter();
+        using (var writer = new JsonTextWriter(text) { Formatting = Formatting.Indented })
         {
-            JObject animationNode = new();
-            animationNode.Add("name", riggedAnimationAnimatedNode.Name);
-            animationNode.Add("node_name", riggedAnimationAnimatedNode.NodeRef.Name);
-
-            animationNode.AddArray("positions", riggedAnimationAnimatedNode.Position, (v, o) => v.Save(o));
-            animationNode.AddArray("position_times", riggedAnimationAnimatedNode.PositionTime);
-            animationNode.AddArray("rotations", riggedAnimationAnimatedNode.Rotation, (q, o) => q.Save(o));
-            animationNode.AddArray("rotation_times", riggedAnimationAnimatedNode.RotationTime);
-            animationNode.AddArray("scales", riggedAnimationAnimatedNode.Scale, (v, o) => v.Save(o));
-            animationNode.AddArray("scale_times", riggedAnimationAnimatedNode.ScaleTime);
-
-            animationNodesNode.Add(animationNode);
+            document.WriteTo(writer);
         }
 
-        rootObject.Add("animation_nodes", animationNodesNode);
+        return new UTF8Encoding(false, throwOnInvalidBytes: true).GetBytes(text.ToString());
+    }
 
-        SaveDocument(fileName, rootObject);
-
-        Logs.WriteInfo($"Save '{fileName}'");
+    private static void Write(string relativePath, string fullFileName, byte[] content, Guid assetId, EditorAssetSaveSource saveSource)
+    {
+        EditorCreatedPaths.Write(fullFileName, () => SafeFileWrite.Write(fullFileName, content));
+        AssetSaved?.Invoke(null, new EditorAssetSavedEventArgs(relativePath, fullFileName, assetId, saveSource));
     }
 }

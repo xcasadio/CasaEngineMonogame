@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Animations;
 using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
@@ -10,7 +11,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Animation;
 
-/// <summary>A <c>.skeletonAnim</c> holds the <c>.sound</c> assets its events cite, and gives them back with itself (ADR-0408).</summary>
+/// <summary>A <c>.skeletonAnim</c> holds the <c>.sound</c> assets its events cite, and gives them back with itself (ADR-0444).</summary>
 public sealed class AnimationEventSoundLoaderTests : IDisposable
 {
     private static readonly Guid SkeletonId = new("a0000000-0000-0000-0000-000000000001");
@@ -82,7 +83,7 @@ public sealed class AnimationEventSoundLoaderTests : IDisposable
         var clipAsset = new AnimationClipAsset { Name = "Walk", SkeletonAssetId = SkeletonId, DurationSeconds = 1f };
         clipAsset.Events.Add(new AnimationEventAsset(0.25f, "Footstep") { Sound = eventSound });
         var clipDocument = new JObject();
-        AnimationClipAssetJsonSerializer.Save(clipAsset, clipDocument);
+        AnimationClipAssetJsonWriter.Save(clipAsset, clipDocument);
         clipDocument["id"] = ClipId.ToString();
         File.WriteAllText(Path.Combine(_directory, "Walk.skeletonAnim"), clipDocument.ToString());
 

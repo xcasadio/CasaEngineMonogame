@@ -19,6 +19,19 @@ public sealed class ExplicitFadeScreenEditingTests
     }
 
     [Fact]
+    public void TheSummary_OfAnExplicitFade_GivesItsScreenLayerOrder_AfterTheDuration_OnlyWhenItHasOne()
+    {
+        var fade = new FadeScreenCutsceneActionData { From = new Color(0, 0, 0, 0), To = new Color(16, 32, 48, 255), DurationSeconds = 1.5f, SortOrder = -150 };
+        var masked = new FadeScreenCutsceneActionData { From = new Color(0, 0, 0, 255), To = new Color(0, 0, 0, 255), DurationSeconds = 1f, Mask = "diagonal", SortOrder = 150 };
+
+        Assert.Equal("FadeScreen  1.5 s  order -150  #00000000 → #102030", CutsceneActionSummary.Describe(fade));
+        Assert.Equal("FadeScreen  1 s  order 150  mask diagonal  #000000 → #000000", CutsceneActionSummary.Describe(masked));
+
+        fade.SortOrder = null;
+        Assert.Equal("FadeScreen  1.5 s  #00000000 → #102030", CutsceneActionSummary.Describe(fade));
+    }
+
+    [Fact]
     public void TheSummary_OfTheColourOnlyForm_IsUnchanged()
     {
         var fade = new FadeScreenCutsceneActionData { R = 16, G = 32, B = 48, DurationSeconds = 1.5f };

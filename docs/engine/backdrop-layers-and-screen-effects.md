@@ -1,14 +1,14 @@
 # 2D backdrop layers and screen effects
 
 > **Status:** Implemented
-> **Verified against:** `4696b8f74`
+> **Verified against:** `4696b8f74`; the removal of the frame fade (ADR-0392) against `5a4351c74`; the loader failures of the backdrop layers against `447c438ed` with the change that catches them; the scrolling layers without a configuration against `99874affb` with the change that holds them
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** Entry point of the system that draws what lies behind, between and over a 2D scene without being an entity: scrolling layers, cellular layers, effect quads, the screen veil (fade and wipe), the screen feedback pass and the frozen frame. For each feature it says what it is for, which service the game drives and when, and links the page that details it.
 > **Code:** `CasaEngine/Framework/Rendering/ScrollingLayers/`, `CasaEngine/Framework/Rendering/CellularLayers/`, `CasaEngine/Framework/Rendering/EffectQuads/`, `CasaEngine/Framework/Rendering/ScreenEffects/`, `CasaEngine/Framework/Rendering/ScreenFeedback/`, `CasaEngine/Framework/Rendering/FrozenFrames/`, `CasaEngine/Framework/Application/Components/` (`ScrollingLayerComponent`, `CellularLayerComponent`, `EffectQuadComponent`, `ScreenEffectComponent`, `FrozenFrameComponent`, `ScreenFeedbackComponent`), `CasaEngine/Framework/Application/ComponentOrder.cs`
 
 ## Objective
 
-Six independent features, all driven by the game from code, none of them an entity or a component of an entity:
+Seven independent features, all driven by the game from code, none of them an entity or a component of an entity:
 
 | Feature | What it draws | Page |
 |---|---|---|
@@ -18,8 +18,9 @@ Six independent features, all driven by the game from code, none of them an enti
 | Screen veil (screen effects) | A colour over the whole view, or over a band of it, with an optional fade | [screen-effects.md](screen-effects.md) |
 | Screen feedback pass | A full-screen shader of the game that reads the image of the view and its own previous output | [screen-feedback-pass.md](screen-feedback-pass.md) |
 | Frozen frame | The image of the previous tour, shown frozen | [frozen-frame.md](frozen-frame.md) |
+| Screen transitions | Pieces, shaken lines or a window over the whole view, from data | [screen-transitions.md](screen-transitions.md) |
 
-The engine provides the mechanism; the game provides the policy (which layers exist, when a fade starts, when to freeze). This page does not repeat the pages above: it says what the six have in common and where they differ. How the pieces are built and ordered inside a frame is in [the architecture document](../architecture/backdrop-layers-and-screen-effects.md). There is no OpenSpec spec for this system.
+The engine provides the mechanism; the game provides the policy (which layers exist, when a fade starts, when to freeze). This page does not repeat the pages above: it says what they have in common and where they differ. How the pieces are built and ordered inside a frame is in [the architecture document](../architecture/backdrop-layers-and-screen-effects.md). There is no OpenSpec spec for this system.
 
 ## Concepts
 
@@ -69,18 +70,18 @@ The engine keeps the last composed image of the active view and, when the game a
 
 ## Prerequisites
 
-- The six components exist as soon as `CasaEngineGame` is built (`CasaEngine/Framework/Application/CasaEngineGame.cs`, properties `ScreenEffectComponent`, `ScrollingLayerComponent`, `CellularLayerComponent`, `EffectQuadComponent`, `FrozenFrameComponent`, `ScreenFeedbackComponent`).
+- The seven components exist as soon as `CasaEngineGame` is built (`CasaEngine/Framework/Application/CasaEngineGame.cs`, properties `ScreenEffectComponent`, `ScrollingLayerComponent`, `CellularLayerComponent`, `EffectQuadComponent`, `FrozenFrameComponent`, `ScreenFeedbackComponent`, `ScreenTransitionComponent`).
 - Scrolling layers, cellular layers, effect quads and the veil below the interface draw through `SpriteRendererComponent`; without it nothing is submitted. A scene needs a camera (a `Camera2dComponent` for the veil placement; the layers follow the camera target the game pushes in `SetFrame`).
 - Layer pictures and quad sheets are texture assets named by id: the catalog must hold them, or the game must register them (`Layers2dDemo.RegisterTexture` registers textures made in code).
 - The screen feedback pass needs an `Effect` compiled by the game (see [screen-feedback-pass.md](screen-feedback-pass.md#the-games-effect-asset)).
 
 ## Configuration
 
-Not applicable: none of the six features has a serialized format. The game describes layers, cells, quads and fades with structs and calls (`ScrollingLayerDefinition`, `CellularLayerDefinition`, `EffectQuad`, ...). The data that other systems write for the veil is in [data-driven-screens.md](data-driven-screens.md) (UI screen actions) and [cutscene_commandes_sequentielles_async_coroutine.md](cutscene_commandes_sequentielles_async_coroutine.md) (cutscene actions).
+Not applicable: none of the seven features has a serialized format. The game describes layers, cells, quads and fades with structs and calls (`ScrollingLayerDefinition`, `CellularLayerDefinition`, `EffectQuad`, ...). The data that other systems write for the veil is in [data-driven-screens.md](data-driven-screens.md) (UI screen actions) and [cutscene_commandes_sequentielles_async_coroutine.md](cutscene_commandes_sequentielles_async_coroutine.md) (cutscene actions).
 
 ## Required components
 
-Not applicable: no entity component is involved. The six game components are listed in Prerequisites. Update order (`ComponentUpdateOrder`): `ScreenEffects`, `ScrollingLayers`, `CellularLayers`, `EffectQuads`, `FrozenFrames`, `ScreenFeedback`, all after the components that precede them in the enum.
+Not applicable: no entity component is involved. The seven game components are listed in Prerequisites. Update order (`ComponentUpdateOrder`): `ScreenEffects`, `ScrollingLayers`, `CellularLayers`, `EffectQuads`, `FrozenFrames`, `ScreenFeedback`, `ScreenTransitions`, all after the components that precede them in the enum.
 
 ## Visible lifecycle
 
@@ -135,21 +136,19 @@ The snippets of the veil, the feedback pass and the frozen frame are in their pa
 
 ## Editor integration
 
-Not applicable: no editor tool or panel exposes these six features. The editor reaches the veil only through the cutscene actions `FadeScreen` and `FadeScreenFrames` (`CasaEngine.EditorServices/Cutscenes/CutsceneActionCatalog.cs`) and through the overlay of its cutscene preview (`CasaEngine.Editor/Runtime/Overlays/CutsceneScreenFadeOverlay.cs`), documented in [screen-effects.md](screen-effects.md).
+Not applicable: no editor tool or panel exposes these seven features. The editor reaches the veil through the cutscene action `FadeScreen` (`CasaEngine.EditorServices/Cutscenes/CutsceneActionCatalog.cs`) and through the overlay of its cutscene preview (`CasaEngine.Editor/Runtime/Overlays/CutsceneScreenFadeOverlay.cs`), documented in [screen-effects.md](screen-effects.md), and through the `screen_veil` element of a visual effect, edited and previewed in the effect inspector ([visual-effects.md](visual-effects.md#screen-veil)).
 
 ## Constraints
 
-- **Time is counted by the game.** The two tick-driven features (scrolling and cellular layers) advance by the ticks the game gives to `SetFrame`, not by elapsed time; effect quads have no clock and follow the pushes and the updates. Converting time to ticks is the game's job; the engine never does it. The veil ramp in seconds uses elapsed time; the ramp in updates (`StartFadeFrames`) and the feedback `Step` advance by calls, whatever the elapsed time.
+- **Time is counted by the game.** The two tick-driven features (scrolling and cellular layers) advance by the ticks the game gives to `SetFrame`, not by elapsed time; effect quads have no clock and follow the pushes and the updates. Converting time to ticks is the game's job; the engine never does it. The veil ramp is in seconds and uses elapsed time (the ramp in updates, `StartFadeFrames`, is removed by [ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)); the feedback `Step` advances by calls, whatever the elapsed time.
 - **Submission is per `Update`, not per drawn frame.** The layers, the quads and the veil below the interface queue their quads in their `Update`; the queue is emptied when the view is flushed. See the limitations.
 - **Push before the components run.** The game pushes from `GameManager.UpdateWorld`, which `CasaEngineGame.Update` runs before the update of every game component, so the components read the state of the current frame.
-- **A configuration is needed for scrolling layers.** `SetConfiguration` must be called before layers advance.
+- **A configuration is needed for scrolling layers.** Until `SetConfiguration` gives the canvas a size, the layers are neither advanced nor drawn, and one warning is logged.
 - **One active view.** The veil, the frozen frame and the feedback pass work on the active view only (`ViewManager.ActiveView`).
 - **The game releases.** `Release` (frozen frame), `Stop` (feedback), `Clear` (the others) are the game's duty.
 
 ## Limitations
 
-- **A texture id missing from the catalog throws at every update (D1).** In scrolling and cellular layers, `Update` resolves textures with `AssetContentManager.Acquire`; an id absent from the catalog raises an exception, the resolved version is not recorded, and the next `Update` raises it again. Effect quads catch the exception and log once. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D1.
-- **Scrolling layers without `SetConfiguration` divide by zero at every update (D2).** The configuration has no default; with at least one active layer and a canvas size of 0, `Advance` raises `DivideByZeroException` before it clears the pending frame, so the next `Update` calls it again. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D2.
 - **Several updates before one draw submit several times (D3, open question).** The layers, the quads and the veil below the interface are submitted once per `Update`, with the same sort key and depth. With a fixed time step that runs several updates per drawn frame, the copies pile up; for a blend other than opaque, each copy blends with the previous one. The project setting `IsFixedTimeStep` decides this. Whether the engine must support it with these components is not decided. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D3.
 - **The scissor rectangle is read at update time (D4, open question).** `ScrollingLayerComponent`, `CellularLayerComponent` and `EffectQuadComponent` take `GraphicsDevice.ScissorRectangle` in `Update`, outside any render pass, although the doc comment of their `Submit` says the device scissor is never used. The veil below the interface takes the rectangle of the surface for a view drawn into its own target. Whether the device scissor is applied by the rasterizer states used is not checked. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D4.
 - Defects that touch one feature only are in its page: [scrolling-layers.md](scrolling-layers.md#8-known-limits), [cellular-layers.md](cellular-layers.md#12-known-limits), [frozen-frame.md](frozen-frame.md#limits).
@@ -164,8 +163,8 @@ Not applicable: no editor tool or panel exposes these six features. The editor r
 
 ## Common errors
 
-- Forgetting `SetConfiguration` before `SetLayers` and `SetFrame` on scrolling layers: `DivideByZeroException` at every update (D2).
-- Naming a texture id the catalog does not hold in a layer: exception at every update (D1); in an effect quad sheet: one warning, quads skipped.
+- Forgetting `SetConfiguration` before `SetFrame` on scrolling layers: the layers are held and not drawn, with one warning.
+- Naming a texture id the catalog does not hold: one warning with the cause, the layer, cells or quads are skipped.
 - Cellular layer with `FallRespawn` cells and no `RandomSource`: one warning, cells come back at abscissa 0.
 - `StartFade` with a start colour different from the colour on screen: the ramp restarts from the colour given.
 - Forgetting `FrozenFrameService.Release`: the screen stays frozen.

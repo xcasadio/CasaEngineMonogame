@@ -330,6 +330,8 @@ public class FirstScreenTests
 
         public Exception? PushFailure { get; set; }
 
+        public Action? Disposed { get; set; }
+
         public Action<IUIScreen>? OnPush { get; set; }
 
         public bool IsPointerOverUI => false;
@@ -338,14 +340,22 @@ public class FirstScreenTests
 
         public bool IsKeyboardCaptured => false;
 
-        public UIViewInputState InputState => new(false, false, false, false);
+        public UIViewInputState InputState => new(false, false, false, IsModal);
 
-        public bool HasModalInput => false;
+        public bool HasModalInput => IsModal;
+
+        public bool IsModal { get; set; }
 
         public UIViewMetrics Metrics { get; private set; } = new(new Point(1, 1), new Point(1, 1), 1.0f, Rectangle.Empty);
 
+        public int Updates { get; private set; }
+
+        public TimeSpan LastTotalTime { get; private set; }
+
         public void Update(GameTime gameTime)
         {
+            LastTotalTime = gameTime.TotalGameTime;
+            Updates++;
         }
 
         public void Draw()
@@ -374,8 +384,6 @@ public class FirstScreenTests
         {
         }
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() => Disposed?.Invoke();
     }
 }

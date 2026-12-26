@@ -1,0 +1,541 @@
+[
+  {
+    "id": "9362ae40-4662-4088-b112-b986ad9fa1c9",
+    "name": "Every key",
+    "type": "VisualEffectAsset",
+    "version": 12,
+    "schema_version": 12,
+    "duration_seconds": 2.0,
+    "seed": 4242,
+    "parameters": {
+      "s1": 1.0,
+      "s2": 2.0,
+      "turn": 90.0
+    },
+    "bone_walks": {
+      "walk": {
+        "target": "Actor",
+        "child_path": "Body",
+        "law": "walk",
+        "step_min": 2,
+        "step_max": 5,
+        "initial": 1,
+        "bones": [
+          "Hand",
+          "Head"
+        ]
+      },
+      "other": {
+        "target": "Actor",
+        "law": "uniform"
+      }
+    },
+    "elements": [
+      {
+        "type": "mesh",
+        "name": "Mesh",
+        "start_seconds": 0.25,
+        "end_seconds": 1.5,
+        "model": "9362ae40-4662-4088-b112-b986ad9fa1c9",
+        "blend": "additive",
+        "double_sided": true,
+        "rotation_degrees": {
+          "x": 10.0,
+          "y": 20.0,
+          "z": 30.0
+        },
+        "anchor": {
+          "position": {
+            "x": 1.0,
+            "y": 2.0,
+            "z": 3.0
+          },
+          "target": "Actor",
+          "child_path": "Body/Hand",
+          "targets": [
+            "Actor",
+            "Other"
+          ],
+          "bone": "Hand",
+          "bone_walk": "walk",
+          "bone_pose_sample": "step_start",
+          "inherit_bone_rotation": true,
+          "axes": "root_yaw",
+          "offset_in_bone_space": true,
+          "ground_height": 0.5,
+          "offset": {
+            "x": 0.25,
+            "y": 0.5,
+            "z": -0.75
+          },
+          "follow": false,
+          "offset_scale": [
+            "s1",
+            "s2"
+          ],
+          "offset_turn_degrees": "turn",
+          "offset_add": [
+            "a1",
+            "a2"
+          ]
+        },
+        "end_anchor": {
+          "position": {
+            "x": 1.0,
+            "y": 2.0,
+            "z": 3.0
+          },
+          "target": "Actor",
+          "child_path": "Body/Hand",
+          "targets": [
+            "Actor",
+            "Other"
+          ],
+          "bone": "Hand",
+          "bone_walk": "walk",
+          "bone_pose_sample": "step_start",
+          "inherit_bone_rotation": true,
+          "axes": "root",
+          "offset_in_bone_space": true,
+          "ground_height": 0.5,
+          "offset": {
+            "x": 0.25,
+            "y": 0.5,
+            "z": -0.75
+          },
+          "follow": false,
+          "offset_scale": [
+            "s1",
+            "s2"
+          ],
+          "offset_turn_degrees": "turn",
+          "offset_add": [
+            "a1",
+            "a2"
+          ]
+        },
+        "path": {
+          "speed": 2.5,
+          "at_arrival": "end",
+          "orient": "along",
+          "arc": {
+            "side": 1.0,
+            "up": 2.0,
+            "scale_by": "s1"
+          },
+          "wave": {
+            "side": 1.0,
+            "up": 2.0,
+            "frequency_hz": 3.0,
+            "phase_degrees": 45.0,
+            "taper": true,
+            "scale_by": "s1"
+          }
+        },
+        "flipbook": {
+          "columns": 4,
+          "rows": 2,
+          "cells_per_page": 4,
+          "frames_per_page": 8,
+          "frames_per_second": 12.0,
+          "start_frame": 1
+        },
+        "render_layer": "background",
+        "background_priority": 3,
+        "morph": {
+          "clip": "Open",
+          "speed": 2.0,
+          "loop": true,
+          "start_seconds": 0.5
+        },
+        "facing": "camera_yaw",
+        "tracks": {
+          "scale": {
+            "keys": [
+              {
+                "t": 0.0,
+                "v": {
+                  "x": 1.0,
+                  "y": 1.0,
+                  "z": 1.0
+                }
+              },
+              {
+                "t": 1.0,
+                "v": {
+                  "x": 2.0,
+                  "y": 2.0,
+                  "z": 2.0
+                },
+                "interpolation": "ease"
+              }
+            ]
+          },
+          "color": {
+            "interpolation": "ease",
+            "keys": [
+              {
+                "t": 0.0,
+                "v": [
+                  1.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              {
+                "t": 1.0,
+                "v": [
+                  0.0,
+                  1.0,
+                  0.0
+                ],
+                "interpolation": "ease"
+              }
+            ]
+          },
+          "opacity": {
+            "interpolation": "accelerate",
+            "scale_by": "s1",
+            "min": 0.0,
+            "max": 2.0,
+            "keys": [
+              {
+                "t": 0.0,
+                "v": 0.5
+              },
+              {
+                "t": 1.0,
+                "v": 1.0,
+                "interpolation": "decelerate"
+              }
+            ]
+          },
+          "tint_color": {
+            "keys": [
+              {
+                "t": 0.0,
+                "v": [
+                  1.0,
+                  1.0,
+                  0.0
+                ]
+              },
+              {
+                "t": 1.0,
+                "v": [
+                  0.0,
+                  1.0,
+                  1.0
+                ],
+                "interpolation": "ease"
+              }
+            ]
+          },
+          "tint_amount": {
+            "interpolation": "accelerate",
+            "scale_by": "s1",
+            "min": 0.0,
+            "max": 2.0,
+            "keys": [
+              {
+                "t": 0.0,
+                "v": 0.5
+              },
+              {
+                "t": 1.0,
+                "v": 1.0,
+                "interpolation": "decelerate"
+              }
+            ]
+          },
+          "blend": {
+            "keys": [
+              {
+                "t": 0.0,
+                "v": "alpha"
+              },
+              {
+                "t": 1.0,
+                "v": "additive"
+              }
+            ]
+          },
+          "layering": {
+            "keys": [
+              {
+                "t": 0.0,
+                "v": "all_layers"
+              },
+              {
+                "t": 1.0,
+                "v": "nearest_layer"
+              }
+            ]
+          },
+          "visible": {
+            "keys": [
+              {
+                "t": 0.0,
+                "v": true
+              },
+              {
+                "t": 1.0,
+                "v": false
+              }
+            ]
+          },
+          "rotation": {
+            "keys": [
+              {
+                "t": 0.0,
+                "v": {
+                  "x": 0.0,
+                  "y": 0.0,
+                  "z": 0.0
+                }
+              },
+              {
+                "t": 1.0,
+                "v": {
+                  "x": 0.0,
+                  "y": 90.0,
+                  "z": 0.0
+                },
+                "interpolation": "ease"
+              }
+            ]
+          },
+          "dissolve_amount": {
+            "interpolation": "accelerate",
+            "scale_by": "s1",
+            "min": 0.0,
+            "max": 2.0,
+            "keys": [
+              {
+                "t": 0.0,
+                "v": 0.5
+              },
+              {
+                "t": 1.0,
+                "v": 1.0,
+                "interpolation": "decelerate"
+              }
+            ]
+          },
+          "dissolve_edge_color": {
+            "keys": [
+              {
+                "t": 0.0,
+                "v": [
+                  1.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              {
+                "t": 1.0,
+                "v": [
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "interpolation": "ease"
+              }
+            ]
+          },
+          "dissolve_edge_width": {
+            "interpolation": "accelerate",
+            "scale_by": "s1",
+            "min": 0.0,
+            "max": 2.0,
+            "keys": [
+              {
+                "t": 0.0,
+                "v": 0.5
+              },
+              {
+                "t": 1.0,
+                "v": 1.0,
+                "interpolation": "decelerate"
+              }
+            ]
+          },
+          "position": {
+            "keys": [
+              {
+                "t": 0.0,
+                "v": {
+                  "x": 0.0,
+                  "y": 0.0,
+                  "z": 0.0
+                }
+              },
+              {
+                "t": 1.0,
+                "v": {
+                  "x": 1.0,
+                  "y": 1.0,
+                  "z": 1.0
+                },
+                "interpolation": "ease"
+              }
+            ]
+          },
+          "uv_offset": {
+            "keys": [
+              {
+                "t": 0.0,
+                "v": {
+                  "x": 0.0,
+                  "y": 0.0
+                }
+              },
+              {
+                "t": 1.0,
+                "v": {
+                  "x": 1.0,
+                  "y": 1.0
+                },
+                "interpolation": "ease"
+              }
+            ]
+          },
+          "path_progress": {
+            "interpolation": "accelerate",
+            "scale_by": "s1",
+            "min": 0.0,
+            "max": 2.0,
+            "keys": [
+              {
+                "t": 0.0,
+                "v": 0.5
+              },
+              {
+                "t": 1.0,
+                "v": 1.0,
+                "interpolation": "decelerate"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "particles",
+        "name": "Particles",
+        "particle": "9362ae40-4662-4088-b112-b986ad9fa1c9",
+        "camera_offset_parameter": "s1",
+        "anchor": {
+          "camera": {
+            "distance": 3.0,
+            "unit": "view"
+          }
+        },
+        "end_anchor": {
+          "target": "Actor"
+        },
+        "path": {
+          "at_arrival": "end"
+        },
+        "velocity_frame": {
+          "target": "Actor",
+          "child_path": "Body",
+          "bone": "Hand",
+          "follow": false
+        }
+      },
+      {
+        "type": "bound_meshes",
+        "name": "Bound",
+        "target": "Actor",
+        "child_path": "Body",
+        "component_filter": "Cape",
+        "keep_at_end": true,
+        "dissolve_noise_cells": 32.0
+      },
+      {
+        "type": "trail",
+        "name": "Trail",
+        "anchor": {
+          "target": "Actor",
+          "child_path": "Body/Hand",
+          "bone": "Hand",
+          "bone_pose_sample": "step_start"
+        },
+        "base": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "tip": {
+          "x": 0.0,
+          "y": 1.0,
+          "z": 0.0
+        },
+        "texture": "9362ae40-4662-4088-b112-b986ad9fa1c9",
+        "uv_rect": {
+          "u0": 0.1,
+          "v0": 0.2,
+          "u1": 0.9,
+          "v1": 0.8
+        },
+        "texture_mode": "repeat_per_segment",
+        "segment_lifetime_seconds": 0.3,
+        "max_samples": 32,
+        "age_color": {
+          "start": {
+            "r": 1.0,
+            "g": 0.0,
+            "b": 0.0,
+            "a": 1.0
+          },
+          "end": {
+            "r": 0.0,
+            "g": 0.0,
+            "b": 1.0,
+            "a": 0.0
+          }
+        }
+      },
+      {
+        "type": "group_tint",
+        "name": "Tint",
+        "group": "Enemies"
+      },
+      {
+        "type": "screen_veil",
+        "name": "Veil",
+        "blend": "additive",
+        "layer": "above_ui",
+        "sort_order": 7
+      }
+    ]
+  },
+  {
+    "id": "9362ae40-4662-4088-b112-b986ad9fa1c9",
+    "name": "Plain",
+    "type": "VisualEffectAsset",
+    "version": 5,
+    "schema_version": 5,
+    "duration_seconds": 2.0,
+    "elements": [
+      {
+        "type": "mesh",
+        "model": "9362ae40-4662-4088-b112-b986ad9fa1c9"
+      },
+      {
+        "type": "trail",
+        "base": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "tip": {
+          "x": 0.0,
+          "y": 1.0,
+          "z": 0.0
+        },
+        "segment_lifetime_seconds": 0.5
+      }
+    ]
+  }
+]

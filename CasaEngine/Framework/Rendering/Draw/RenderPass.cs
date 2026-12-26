@@ -83,6 +83,11 @@ public abstract class RenderPass
         var depth = transparent ? DepthStencilState.DepthRead : DepthStencilState.Default;
         var rasterizer = pass.GetRasterizer(item.CompiledMaterial?.RasterizerState
             ?? item.Material.RasterizerState ?? RasterizerState.CullCounterClockwise);
+        if (context.Frame.DebugState is { Mode: DebugRenderMode.Wireframe } debug)
+        {
+            rasterizer = debug.Wireframe(rasterizer);
+        }
+
         DrawItem(in item, in context, stateCache, shaderCache, shaderSelector, context.Stats, depth, rasterizer);
     }
 
@@ -96,12 +101,32 @@ public abstract class RenderPass
         DepthStencilState depth,
         RasterizerState rasterizer)
     {
+        if (context.Frame.DebugState is { ReplacesShaders: true } view)
+        {
+            if (view.ViewShader != null && DebugViewDraw.CanReplace(item.Material))
+            {
+                DebugViewDraw.DrawStatic(in item, in context, view, stateCache, stats, depth, rasterizer);
+                return;
+            }
+
+            // Drawn as it is, and counted (render.view_skipped).
+            view.SkippedItems++;
+        }
+
         var resolvedShader = shaderSelector.Resolve(in item);
         var shader = resolvedShader.Shader;
+        if (!CameraOcclusionShaderBinder.CanDraw(shader, item.CameraOcclusion))
+        {
+            // A fading mesh whose shader has no dither is shown hidden (ADR-0394).
+            item.CameraOccluder?.NoteMissingDither(item.Material);
+            return;
+        }
+
         var device = context.Device;
         device.SetVertexBuffer(item.Mesh.VertexBuffer);
         device.Indices = item.Mesh.IndexBuffer;
 
+        stateCache.DebugState = context.Frame.DebugState;
         stateCache.Apply(device, in item, depth, rasterizer, stats);
         if (item.Material.RequiresMaterialTechniqueSelection(
             resolvedShader.TechniqueSelectedBySelector,
@@ -122,6 +147,15 @@ public abstract class RenderPass
             shader.SetParameter(ShaderParameterNames.ActiveShadowLightCount, 0f);
             shader.SetTextureParameter(ShaderParameterNames.ShadowMapTexture, null, context.Stats);
         }
+
+        if (context.Frame.DebugState is { UsesWhiteTextures: true } white
+            && !DebugViewDraw.Whiten(shader, in item, white, device, context.Stats))
+        {
+            white.SkippedItems++;
+        }
+
+        bool dithered = CameraOcclusionShaderBinder.Begin(shader, item.CameraOcclusion, device);
+        bool tinted = GroupTintShaderBinder.Begin(shader, in item.GroupTint, item.Material);
 
         if (item.SubMesh is { } sub)
         {
@@ -150,6 +184,16 @@ public abstract class RenderPass
                 }
                 device.DrawIndexedPrimitives(item.Mesh.PrimitiveType, 0, 0, primCount);
             }
+        }
+
+        if (dithered)
+        {
+            CameraOcclusionShaderBinder.End(shader);
+        }
+
+        if (tinted)
+        {
+            GroupTintShaderBinder.End(shader);
         }
 
         if (stats is not null)

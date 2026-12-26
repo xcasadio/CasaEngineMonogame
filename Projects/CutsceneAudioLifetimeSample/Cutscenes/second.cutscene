@@ -2,8 +2,8 @@
   "id": "9c08fea9-338a-440e-b965-766279dfd156",
   "name": "Second",
   "type": "CutsceneAsset",
-  "version": 1,
-  "schema_version": 1,
+  "version": 2,
+  "schema_version": 2,
   "root_action": {
     "type": "Sequence",
     "actions": [
@@ -13,6 +13,26 @@
       },
       {
         "type": "StopMusic",
+        "fade_out_seconds": 1
+      },
+      {
+        "type": "Wait",
+        "seconds": 2
+      },
+      {
+        "type": "PlaySound",
+        "sound_asset_id": "c1b7a5d2-3e64-4f0b-8a57-91d3e6f2084c",
+        "volume": 1,
+        "bus_name": "",
+        "name": "charge"
+      },
+      {
+        "type": "Wait",
+        "seconds": 4
+      },
+      {
+        "type": "StopSound",
+        "name": "charge",
         "fade_out_seconds": 1
       },
       {

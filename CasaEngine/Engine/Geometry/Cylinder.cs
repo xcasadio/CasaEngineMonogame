@@ -6,8 +6,6 @@ namespace CasaEngine.Engine.Geometry;
 
 public class Cylinder : Shape3d, IEquatable<Cylinder>
 {
-    private float _length;
-
     public float Radius { get; set; }
     public float Length { get; set; }
 
@@ -72,7 +70,7 @@ public class Cylinder : Shape3d, IEquatable<Cylinder>
     {
         base.Load(element);
         Radius = element["radius"].GetSingle();
-        _length = element["length"].GetSingle();
+        Length = element["length"].GetSingle();
     }
 
 }

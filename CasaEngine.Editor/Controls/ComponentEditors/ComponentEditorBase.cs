@@ -33,6 +33,12 @@ public abstract class ComponentEditorBase
     protected Action RefreshRequested { get; }
     public EditorHistoryContext HistoryContext { get; set; } = DefaultHistoryContext;
 
+    /// <summary>
+    /// True when the rows no longer match what they show, for instance after a point was added: the details panel then builds them
+    /// again. Read at every update, so it must be cheap.
+    /// </summary>
+    public virtual bool NeedsRebuild => false;
+
     protected ComponentEditorBase(MGWindow window, EntityComponent component, Action refreshRequested = null)
     {
         Window = window;
@@ -41,7 +47,7 @@ public abstract class ComponentEditorBase
     }
 
     /// <summary>The sections of the component, one category each, for the inspector of the details panel.</summary>
-    public InspectorTree BuildTree()
+    public virtual InspectorTree BuildTree()
     {
         var builder = new InspectorBuilder();
         BuildInspector(builder);
@@ -49,6 +55,9 @@ public abstract class ComponentEditorBase
     }
 
     protected abstract void BuildInspector(InspectorBuilder builder);
+
+    /// <summary>The command to record for a property written through delegates.</summary>
+    protected virtual IEditorCommand PrepareCommand(IEditorCommand command) => command;
 
     /// <summary>Called after a property written by a generic section is applied, undone or redone.</summary>
     protected virtual void OnPropertyApplied(string propertyName)
@@ -105,6 +114,49 @@ public abstract class ComponentEditorBase
             }
 
             ApplyValueChange(description, getter, setter, value, afterApply);
+            return true;
+        });
+    }
+
+    /// <summary>A choice of model that the component can refuse (ADR-0533): recorded only when it was taken.</summary>
+    protected InspectorProperty<Guid> CreateAssetChoiceProperty(string subject, Func<Guid> getter, Action<Guid> setter, Action afterApply)
+    {
+        string description = BuildComponentCommandDescription(subject);
+        return new InspectorProperty<Guid>(getter, value =>
+        {
+            if (EditorHistoryService.Current.RefuseWhileSuspended(description))
+            {
+                return false;
+            }
+
+            Guid previous = getter();
+            if (previous == value)
+            {
+                return true;
+            }
+
+            setter(value);
+            if (getter() != value)
+            {
+                return false;
+            }
+
+            afterApply?.Invoke();
+            EditorHistoryService.Current.Execute(
+                EffectiveHistoryContext,
+                PrepareCommand(EditorAssetChoice.Applied(
+                    description,
+                    Component,
+                    () =>
+                    {
+                        setter(value);
+                        afterApply?.Invoke();
+                    },
+                    () =>
+                    {
+                        setter(previous);
+                        afterApply?.Invoke();
+                    })));
             return true;
         });
     }
@@ -231,6 +283,6 @@ public abstract class ComponentEditorBase
     {
         EditorHistoryService.Current.Execute(
             EffectiveHistoryContext,
-            new EditorDelegateCommand(description, execute, undo));
+            PrepareCommand(new EditorDelegateCommand(description, execute, undo)));
     }
 }

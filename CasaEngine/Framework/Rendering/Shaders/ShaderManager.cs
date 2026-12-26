@@ -24,6 +24,14 @@ public sealed class ShaderManager : IDisposable
     private readonly Dictionary<Guid, AssetHandle<Effect>> _handles = new();
     private bool _disposed;
 
+    // The last AssetContentManager.ReplacementCount seen, and the list reused to take the replaced effects up.
+    private int _seenReplacements;
+    private readonly List<Guid> _replacedIds = new();
+
+    // Ids whose load failed, with whether the catalog had them then: not searched again at each draw, until an effect is
+    // stored under the id (a recompiled project effect is Replaced), the id gets catalogued, or Invalidate or Clear.
+    private readonly Dictionary<Guid, bool> _failed = new();
+
     // -----------------------------------------------------------------------
     //  Constructor
     // -----------------------------------------------------------------------
@@ -50,9 +58,22 @@ public sealed class ShaderManager : IDisposable
             return null;
         }
 
+        TakeUpReplacedEffects();
+
         if (_cache.TryGetValue(shaderAssetId, out var cached))
         {
             return cached;
+        }
+
+        if (_failed.TryGetValue(shaderAssetId, out var wasCatalogued))
+        {
+            if (!_assetContentManager.IsCached<Effect>(shaderAssetId)
+                && (wasCatalogued || !_assetContentManager.IsCatalogued(shaderAssetId)))
+            {
+                return null;
+            }
+
+            _failed.Remove(shaderAssetId);
         }
 
         AssetHandle<Effect> handle;
@@ -62,6 +83,7 @@ public sealed class ShaderManager : IDisposable
         }
         catch (Exception ex)
         {
+            _failed[shaderAssetId] = _assetContentManager.IsCatalogued(shaderAssetId);
             Logs.WriteException(ex);
             return null;
         }
@@ -70,6 +92,51 @@ public sealed class ShaderManager : IDisposable
         _cache[shaderAssetId] = wrapper;
         _handles[shaderAssetId] = handle;
         return wrapper;
+    }
+
+    /// <summary>
+    /// Gives the wrappers of the effects replaced since the last call (a recompiled project effect) their new instance, moving
+    /// the hold to it (ADR-0512). The wrapper stays the same object, so whoever kept it draws with the new code. Nothing is
+    /// freed here: giving a hold back only marks the old instance (ADR-0036). Costs one comparison while nothing was replaced.
+    /// </summary>
+    internal void TakeUpReplacedEffects()
+    {
+        var replacements = _assetContentManager.ReplacementCount;
+        if (replacements == _seenReplacements)
+        {
+            return;
+        }
+
+        _seenReplacements = replacements;
+        foreach (var pair in _handles)
+        {
+            if (!ReferenceEquals(_assetContentManager.GetCached(pair.Key), pair.Value.Asset))
+            {
+                _replacedIds.Add(pair.Key);
+            }
+        }
+
+        for (var i = 0; i < _replacedIds.Count; i++)
+        {
+            var id = _replacedIds[i];
+            AssetHandle<Effect> handle;
+            try
+            {
+                handle = _assetContentManager.Acquire<Effect>(id);
+            }
+            catch (Exception ex)
+            {
+                // The previous instance stays in use.
+                Logs.WriteException(ex);
+                continue;
+            }
+
+            _cache[id].ReplaceSharedEffect(handle.Asset);
+            _handles[id].Dispose();
+            _handles[id] = handle;
+        }
+
+        _replacedIds.Clear();
     }
 
     /// <summary>
@@ -102,6 +169,7 @@ public sealed class ShaderManager : IDisposable
     public void Invalidate(Guid shaderAssetId)
     {
         _cache.Remove(shaderAssetId);
+        _failed.Remove(shaderAssetId);
 
         if (_handles.Remove(shaderAssetId, out var handle))
         {
@@ -116,6 +184,7 @@ public sealed class ShaderManager : IDisposable
     public void Clear()
     {
         _cache.Clear();
+        _failed.Clear();
 
         foreach (var handle in _handles.Values)
         {

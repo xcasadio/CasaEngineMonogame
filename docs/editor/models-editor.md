@@ -50,7 +50,7 @@ An empty document shows "No static model asset loaded.".
 | Panel | What it shows for this document |
 | --- | --- |
 | Document tab (file name) | The preview world in the standard viewport (`WorldViewportPanel` with the preview world of `ModelPreviewViewport`). A click on the model selects it (`EnablePreviewSelection`); the model cannot be moved (`EnablePreviewGizmo` is off). The model is framed when the document opens. The lights of the preview have no icon and no helper. |
-| Inspector | The header, the status line, **Save**, **Reload**, the search box and the "Meshes" category. |
+| Inspector | The header, the status line, **Save**, **Reload**, the search box and the "Meshes" category. A mesh with morph targets shows their number (**Morph shapes**), and a model with morph clips has a "Morph clips" category that lists them with their duration; both are read-only, and the preview shows the base shape. |
 | Hierarchy | Empty, with a message (see above). |
 
 The model is scaled and centred so that its largest side is 2 units long. A mesh that has no material asset is drawn with a neutral grey material called "Preview Neutral" (diffuse colour 205, 205, 212), under a fixed neutral lighting rig.
@@ -80,7 +80,7 @@ A mesh that has sub-meshes also has one group per sub-mesh, named `Sub-mesh <ind
 
 The search box filters the property list. Setting a material never changes the geometry. If the material cannot be set (the asset cannot be applied), the status line reads `Cannot set the material: <reason>`.
 
-In the world editor, the `Static Model` component of an entity has its own inspector: the category **Model** (the property **Model Asset**), and the category **Materials** (collapsed by default) with one group per slot, an **Override** picker (limited to material assets; a cleared picker removes the override) and a **Material** summary (`Default: <material>` or `Override: <material> | Default: <material>`). Overrides stored for slots that no longer exist are listed under the groups ("Stored overrides without a matching slot are kept for reimport compatibility: ..."). A `Sub Mesh` component shows **Mesh**, **Material**, **Texture**, **Material Index** and, when the mesh has sub-meshes, **Sub Material Count**, all read-only. A `Skinned Mesh` component has no dedicated inspector: it uses the transform editor (the transform, then a generic "Properties" section). These component inspectors belong to the world editor guide ([world-and-entities-editor.md](world-and-entities-editor.md)); they are cited here because they edit the same slots.
+In the world editor, the `Static Model` component of an entity has its own inspector: the category **Model** (the property **Model Asset**), and the category **Materials** (collapsed by default) with one group per slot, an **Override** picker (limited to material assets; a cleared picker removes the override) and a **Material** summary (`Default: <material>` or `Override: <material> | Default: <material>`). Overrides stored for slots that no longer exist are listed under the groups ("Stored overrides without a matching slot are kept for reimport compatibility: ..."). A `Sub Mesh` component shows **Mesh**, **Material**, **Texture**, **Material Index** and, when the mesh has sub-meshes, **Sub Material Count**, all read-only, and no setting: the materials of a model are set on its `Static Model` component. A `Skinned Mesh` component has no dedicated inspector: it uses the transform editor (the transform, then a generic "Properties" section). These component inspectors belong to the world editor guide ([world-and-entities-editor.md](world-and-entities-editor.md)); they are cited here because they edit the same slots.
 
 ## Workflow
 
@@ -119,7 +119,7 @@ The remote command `history.undo` does not take a static model context (its cont
 ## Limitations
 
 - Only the material of a mesh or sub-mesh is editable. The geometry, the nodes, the tangents and the vertex colours are not.
-- There is no way to create, rename or import a model from the document; see [the assets editor guide](assets-editor.md) for the import.
+- There is no way to create, rename, import or reimport a model from the document; see [the assets editor guide](assets-editor.md). A model is reimported from the Content Browser; an open model document shows the new geometry unless it has unsaved changes.
 - A `.model` file (a skinned mesh) has no document: double-clicking it opens no editing panel. A `.glb` or `.gltf` file opens in a read-only preview that draws the model as the game does ([ADR-0290](../decisions/0290-the-gltf-preview-draws-the-model-the-runtime-loads.md)). That preview inherits the limits of the skinned renderer: the base colour factor and the maps of a glTF material are not drawn (D10, see [the review](../audits/retrodoc-review-models.md)).
 - The vertex and index buffers of the model are not released by `StaticModel.Dispose`; the panel releases them itself when the document closes (D5, see [the review](../audits/retrodoc-review-models.md)).
 - Two start-up options of the editor reach this document (see Automation): `--set-static-model-material` and `--document-undo-smoke`. They exist in the code and were not launched for this document. The material picker and the close question have no automation. All of these were read from the code. `manual check missing`.

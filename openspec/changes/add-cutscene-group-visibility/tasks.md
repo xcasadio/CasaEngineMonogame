@@ -1,0 +1,12 @@
+# Tasks
+
+Statuts : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done, ⚠️ Blocked. Branche `feat/cutscene-group-visibility`, base `8741947ee`. Un commit par tâche, qui met ce fichier à jour. Tests ciblés ; la suite complète revient au relecteur. Accord du coordinateur du 2026-12-25.
+
+- [x] ✅ 1. Attacher à l'horloge du directeur l'entité visée par `SetVisible`. Validation : directeur à 15 pas, 60 images par seconde, sol sans horloge, chaque image contrôlée ; entité déjà sur une autre horloge ; détachement après la lecture. Commit : `fix(cutscenes): draw SetVisible with the step it changes at`
+- [x] ✅ 2. Cacher un groupe de rendu : `RenderGroupSystem.Hide` et `Show`, dessin, ombres, lumières. Validation : les scénarios de `render-group-visibility`, zéro allocation. Commit : `feat(rendering): hide and show a render group`
+- [x] ✅ 3. `SetVisible` sur un groupe : données, fichier, validation, exécution, fin, éditeur, documentation. Validation : les scénarios de `cutscene-actions`, éditeur, les deux builds. Commit : `feat(cutscenes): show and hide a render group with SetVisible`
+- [x] ✅ 4. Réserves de la relecture : visibilité attachée seule, cible vide lue comme absente. Validation : entité déplacée par le jeu à chaque image, avec et sans pas après la lecture ; bascule des deux cibles dans l'éditeur, enregistrée et relue ; lens flare, film de fond et occulteur de caméra d'un groupe caché. Commits : `fix(cutscenes): attach only the visibility of what SetVisible changes`, `fix(cutscenes): read an empty target of SetVisible as absent`, `test(rendering): cover the flare, the film and the occluder of a hidden group`
+
+## Suite
+
+- Recette de l'auteur, puis ADR-0463 à `Accepted` et archivage après `add-render-group-tint`.

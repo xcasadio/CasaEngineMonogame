@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Assets;
 using Newtonsoft.Json.Linq;
@@ -164,11 +165,12 @@ internal sealed class MaterialDependencyIndex
 
         try
         {
-            var document = JObject.Parse(File.ReadAllText(fullPath));
+            var document = JsonHelper.ParseObject(File.ReadAllText(fullPath));
             return document["parent_material_asset_id"]?.GetGuid() ?? Guid.Empty;
         }
-        catch
+        catch (Exception exception)
         {
+            Logs.WriteWarning($"Material '{fullPath}': its parent cannot be read: {exception.Message}");
             return Guid.Empty;
         }
     }

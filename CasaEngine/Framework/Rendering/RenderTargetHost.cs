@@ -16,10 +16,11 @@ public sealed class RenderTargetHost : IViewHost
     public ViewId ViewId { get; }
 
     /// <inheritdoc/>
-    public int Width  => _surface.ViewportRect.Width;
+    /// <remarks>The size asked for, without the resolution scale of the view: the texture may differ from it.</remarks>
+    public int Width  => _surface.RequestedWidth;
 
     /// <inheritdoc/>
-    public int Height => _surface.ViewportRect.Height;
+    public int Height => _surface.RequestedHeight;
 
     /// <inheritdoc/>
     public bool IsVisible { get; set; } = true;

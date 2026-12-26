@@ -1,7 +1,7 @@
 # Sprites editor
 
 > **Status:** Implemented
-> **Verified against:** `be615027a`
+> **Verified against:** `be615027a`; the circle of the collision overlay against `e0d2a88a6` + this change; the warning for an unreadable sprite against `4f1365fd7` with the change that adds it; the release of the preview sprite against `b971e6064` with the change that adds it
 > **Verification:** code, build, editor, manual check missing
 > **Summary:** The document of a `.sprite` asset: a preview of the sprite with its hotspot and collision shapes drawn over it, and an Inspector to edit the texture rectangle, the origin, the sockets and the collision shapes, with undo, redo and save.
 > **Code:** `CasaEngine.Editor/Controls/SpriteAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/SpritePreviewViewport.cs`, `CasaEngine.Editor/Runtime/EditorSpritePreviewComponent.cs`, `CasaEngine.Editor/Runtime/Overlays/EditorSpriteOverlayRenderer.cs`, `CasaEngine.Editor/ContentBrowser/Services/SpriteSceneThumbnailRenderer.cs`, `CasaEngine.Editor/Inspector/DocumentInspectorHistory.cs`, `CasaEngine.Editor/GameEditor.cs` (`TryOpenSpriteAsset`, `SaveDirtySpriteInspectors`, `TrySaveSpriteDocument`)
@@ -47,7 +47,7 @@ The preview is a 2D front view of a small preview world that holds one entity wi
 Over the preview, the editor draws (`EditorSpriteOverlayRenderer`):
 
 - **Hotspot**: a yellow cross at the position of the sprite entity. Its arm length grows with the sprite size, between 4 and 12 sprite units.
-- **Collisions**: the outline of each rectangle and each circle shape, in the colour given by `SpriteCollisionHelper.GetDebugColor`.
+- **Collisions**: the outline of each rectangle and each circle shape, in the colour given by `SpriteCollisionHelper.GetDebugColor`. The position of a circle is the top-left corner of the square that holds it, as for the physics body.
 
 Unticking a box hides that overlay. Both boxes start ticked; the choice lasts as long as the tab (`SpritePreviewViewport`).
 
@@ -90,7 +90,7 @@ Numbers, whole or decimal, are brought back into their range when typed. The col
 | | Height (rectangle) | Collision Height | float, 0.01 to 32768 |
 | | Radius (circle) | Collision Radius | float, 0.01 to 32768 |
 | | Shape | none | read-only: `Rectangle` or `Circle` |
-| | Rotation | Collision Rotation | float, -360 to 360; saved, but not used (see "Limitations") |
+| | Rotation | Collision Rotation | float, -360 to 360; degrees, clockwise on the image, turns a rectangle around its centre |
 
 The name, the profile, the tag and the rotation have a reset button, shown when the value differs from its default, which writes an empty text (name, profile, tag) or 0 (rotation) back; it is the reset button of the Inspector control, see [editor-inspector.md](editor-inspector.md). It is not the value of a new entry: **Add Socket** names the socket `Socket<n>`. The category folding and the width of the label column are remembered under the key `sprite`; this is also described in that document.
 
@@ -153,12 +153,10 @@ Each change made outside a Play session is one entry of the editor history, in t
 
 ## Limitations
 
-- **D1.** The circle of a collision is drawn at a wrong place. The overlay takes the position of the shape as the centre of the circle, while the physics takes it as the top-left corner of the square that holds the circle (`EditorSpriteOverlayRenderer.DrawCircle`, `SpriteCollisionHelper.UpdateBodyTransformation`). The drawn circle is one radius off on X and on Y from the physics body. The rectangle matches. See [the review](../audits/retrodoc-review-sprites.md).
-- **D7.** A `.sprite` that cannot be read does not open and nothing says why: `SpriteAssetInspectorPanel.TryLoadAsset` catches every exception and returns `false`. A double-click in the Content Browser ignores the result; only the startup option `--open-asset` logs a warning. The same method loads the thumbnails, so such a file gets no thumbnail. See [the review](../audits/retrodoc-review-sprites.md).
+- **Unreadable sprite.** A `.sprite` that is malformed or lacks one of the three keys does not open and gets no thumbnail; the log gets a warning that names the file and the cause. A double-click in the Content Browser shows nothing else.
 - **D21.** The Inspector shows only four categories. The sprite sheet (`sprite_sheet_asset_id`) and the PSX semi-transparency mode cannot be changed in this tool. Both are kept when the sprite is saved. See [the review](../audits/retrodoc-review-sprites.md).
 - **D17.** The thumbnail renderer and the panel both replace the asset instance held by the editor asset manager (`CacheSpriteAsset`, `CacheLoadedSpriteAsset`), the renderer with a copy read from disk. A thumbnail made while a sprite holds unsaved changes may replace the edited instance by the saved version for the entities that resolve the sprite. This is a question in the review, not a confirmed result. See [the review](../audits/retrodoc-review-sprites.md).
-- **D2.** The preview component never disposes its previous sprite when it rebuilds it (`EditorSpritePreviewComponent.RebuildSprite`), once per edit and once per thumbnail. The review expects the texture hold counts to grow during a session. See [the review](../audits/retrodoc-review-sprites.md).
-- **Rotation of a collision has no effect.** It is saved (`orientation`, `Collision2d.Load`, `EditorEntityJsonSerializer.SaveCollision2d`) and edited by the Inspector, but `EditorSpriteOverlayRenderer` does not draw it and `SpriteCollisionHelper.UpdateBodyTransformation` places the body with the rotation of the entity, not with `Collision2d.Rotation`. The only references to the field are `Load`, `SaveCollision2d`, the Inspector row and two tests. See [the review](../audits/retrodoc-review-sprites.md) (D25).
+- **Rotation of a collision.** It turns a rectangle volume around its centre, in degrees, clockwise on the image, in the overlay and in the game ([ADR-0443](../decisions/0443-a-rectangle-collision-volume-turns-around-its-centre.md)). It has no effect on a circle. Under a sprite scale which is not uniform, the body of a rectangle turned by an angle which is not a multiple of 90 degrees only approximates what is drawn.
 - The class comment of `SpritePreviewViewport` says "pan, zoom, F"; the view has the wheel zoom only (see "Actions"). See [the review](../audits/retrodoc-review-sprites.md) (D35).
 - Not checked: the effect of a click on **Add Socket**, **Add Rectangle**, **Add Circle**, **Remove** and of a typed value, which were read in the code but not driven. A sprite with a socket or a collision was not captured: the sample that has collisions (`Projects/RPGDemo`) did not finish an automated launch, and no other sample outside `Projects/SampleProject` holds a collision.
 - `manual check missing`: a manual session should confirm the overlays against a sprite with collisions, and the undo and redo entries after a click on each button.

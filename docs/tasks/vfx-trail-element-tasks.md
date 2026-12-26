@@ -150,7 +150,7 @@ Un ruban relie chaque échantillon au précédent : un échantillon faux ne donn
 - `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur, pas d'avertissement nouveau dans les fichiers touchés.
 - `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : tous les tests verts, dont les tests de base inchangés `VisualEffectLegacyBaselineTests`, `VisualEffectRenderClockBaselineTests`, `ParticleRenderClockBaselineTests`, `SkinnedMaterialRenderClockBaselineTests`.
 - **Défaut bit pour bit** : chaque `.vfx` de `Projects/` (`fd -e vfx .`, huit fichiers de `Projects/SkinnedAnimationSample/Effects/` au 2026-12-21) relu puis réécrit donne les mêmes octets ; les paquets des particules existantes sont identiques champ par champ.
-- `bash Tools/check-docs.sh --strict` : 0 erreur.
+- `python -I Tools/check_docs.py --strict` : 0 erreur.
 - Smoke : `EffectAssetDemo` avec l'échantillon de traînée (T4.1), et l'éditeur sur le `.vfx` d'exemple avec un clip d'aperçu (T3.3) ; ce qu'il faut regarder est écrit dans la tâche.
 
 ---

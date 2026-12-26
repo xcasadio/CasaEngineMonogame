@@ -2,7 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using CasaEngine.Editor.History;
+using CasaEngine.Editor.ViewportHandles;
 using CasaEngine.Editor.Workspaces;
+using CasaEngine.Framework.Application;
+using CasaEngine.Remote;
 using CasaEngine.Framework.Assets;
 using System.IO;
 using CasaEngine.Core.Logging;
@@ -14,6 +17,7 @@ using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.PlayMode;
+using CasaEngine.EditorServices.ViewportHandles;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -88,6 +92,7 @@ public partial class GameEditor
                 SaveDesktopAsPng(request.Path, FileMode.CreateNew, out width, out height);
             }
 
+            CaptureCard.Write(request.Path, GraphicsDevice);
             request.Result = new RemoteCaptureResult { Succeeded = true, Width = width, Height = height };
         }
         catch (Exception ex)
@@ -186,6 +191,71 @@ public partial class GameEditor
         return false;
     }
 
+    /// <summary>
+    /// The handles of the world viewport for the remote commands (ADR-0398). The viewport is created after the remote control,
+    /// and may not be there yet.
+    /// </summary>
+    private sealed class GameEditorRemoteHandleHost(GameEditor editor) : IEditorRemoteHandleHost
+    {
+        private const string NoViewport = "The world viewport is not open.";
+
+        private ViewportHandleController Handles => editor._worldViewportPanel?.ComponentHandles;
+
+        public bool IsRemoteHandleDragOpen => Handles?.IsRemoteHandleDragOpen == true;
+
+        public Vector3 HandleDragStart => Handles?.HandleDragStart ?? Vector3.Zero;
+
+        public bool TryDescribeHandles(
+            EntityComponent component,
+            List<EditorRemoteHandle> handles,
+            List<EditorRemoteHandleAction> actions,
+            out ViewportHandleId? selected,
+            out string error)
+        {
+            selected = null;
+            error = NoViewport;
+            return Handles?.TryDescribeHandles(component, handles, actions, out selected, out error) == true;
+        }
+
+        public bool TrySelectHandle(EntityComponent component, ViewportHandleId? handle, out string error)
+        {
+            error = NoViewport;
+            return Handles?.TrySelectHandle(component, handle, out error) == true;
+        }
+
+        public bool TryBeginHandleDrag(EntityComponent component, ViewportHandleId handle, out Vector3 start, out string error)
+        {
+            start = default;
+            error = NoViewport;
+            return Handles?.TryBeginHandleDrag(component, handle, out start, out error) == true;
+        }
+
+        public bool TryMoveHandleDrag(Vector3 totalDelta, out Vector3 reached, out string error)
+        {
+            reached = default;
+            error = NoViewport;
+            return Handles?.TryMoveHandleDrag(totalDelta, out reached, out error) == true;
+        }
+
+        public bool EndHandleDrag(bool commit, out string description)
+        {
+            description = string.Empty;
+            return Handles?.EndHandleDrag(commit, out description) == true;
+        }
+
+        public bool TryExecuteHandleAction(
+            EntityComponent component,
+            string actionId,
+            ViewportHandleId? handle,
+            out ViewportHandleId? newSelection,
+            out string error)
+        {
+            newSelection = null;
+            error = NoViewport;
+            return Handles?.TryExecuteHandleAction(component, actionId, handle, out newSelection, out error) == true;
+        }
+    }
+
     private sealed class GameEditorRemoteHost : IEditorRemoteHost
     {
         private readonly GameEditor _editor;
@@ -196,6 +266,10 @@ public partial class GameEditor
         }
 
         public string EditorVersion => typeof(GameEditor).Assembly.GetName().Version?.ToString() ?? "0.0.0.0";
+
+        public CasaEngine.Framework.DebugTools.DebugToolRegistry DebugTools => _editor._editorRuntime?.DebugTools;
+
+        public CasaEngineGame Game => _editor._editorRuntime;
 
         public string ProjectFilePath => EditorProjectSession.CurrentProjectFilePath;
 
@@ -263,8 +337,12 @@ public partial class GameEditor
 
         public bool CreateWorld(string worldName, string fileName, out string error)
         {
+            string fullPath = Path.Combine(EngineEnvironment.ProjectPath, fileName);
+            bool reserved = false;
             try
             {
+                EditorRemoteAssetCreation.Reserve(fullPath);
+                reserved = true;
                 var world = new World
                 {
                     Name = worldName,
@@ -278,6 +356,12 @@ public partial class GameEditor
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
+                // Only the file this creation reserved: one that was already there is not its own.
+                if (reserved)
+                {
+                    File.Delete(fullPath);
+                }
+
                 error = $"'{fileName}' could not be written: {ex.Message}";
                 return false;
             }
@@ -301,7 +385,7 @@ public partial class GameEditor
                     panels.Add(new RemotePanelInfo
                     {
                         Id = panel.Id,
-                        Title = EditorRemoteWorldModel.Truncate(panel.Title),
+                        Title = RemoteWorldModel.Truncate(panel.Title),
                         Kind = kind ?? "other",
                         Active = string.Equals(group.ActivePanelId, panel.Id, StringComparison.Ordinal),
                         Modified = modified,
@@ -536,6 +620,12 @@ public partial class GameEditor
             return panel.TryApplyRenderStates(states, out error);
         }
 
+        public ModelReimportHost ModelReimportHost => _editor._contentBrowserPanel?.ReimportHost;
+
+        public void AddReimportToHistory(AppliedModelReimport applied) => _editor._contentBrowserPanel.AddReimportToHistory(applied);
+
+        public (bool Done, string Error)? TakeReimportStepResult() => _editor._contentBrowserPanel?.TakeReimportStepResult();
+
         public void SaveAssetCatalog() => EditorAssetCatalogService.Save();
 
         /// <summary>The particle creation of the content browser, at a file the command reserved first (ADR-0093 P4).</summary>
@@ -558,7 +648,8 @@ public partial class GameEditor
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                EditorAssetCatalogService.Remove(particleAsset.Id);
+                // In memory only: nothing was saved, and the save that failed would fail again.
+                EditorAssetCatalogService.TryRemoveEntry(particleAsset.Id, out _);
                 File.Delete(file.FullPath);
                 error = $"'{file.RelativeFile}' could not be written: {ex.Message}";
                 return false;
@@ -629,7 +720,8 @@ public partial class GameEditor
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                EditorAssetCatalogService.Remove(soundAsset.Id);
+                // In memory only: nothing was saved, and the save that failed would fail again.
+                EditorAssetCatalogService.TryRemoveEntry(soundAsset.Id, out _);
                 File.Delete(file.FullPath);
                 error = $"'{file.RelativeFile}' could not be written: {ex.Message}";
                 return false;
@@ -854,7 +946,9 @@ public partial class GameEditor
 
         public string PlayState => (_editor._playModeService?.State ?? EditorPlayModeState.Editing).ToString().ToLowerInvariant();
 
-        public void StartPlay() => _editor.StartPlayMode();
+        public GameStartMode? PlayMode => _editor._playSessionController?.Mode;
+
+        public void StartPlay(EditorPlayOptions options) => _editor.StartPlayMode(options);
 
         public void StopPlay() => _editor.StopPlayMode();
 

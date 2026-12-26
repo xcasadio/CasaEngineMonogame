@@ -1,6 +1,6 @@
 # ADR-0044: The runtime owns a generic save-game service for the player's game saves
 
-- **Status**: Accepted
+- **Status**: Accepted (the save game is one of the six runtime writes named by ADR-0527)
 - **Date**: 2026-09-28 (decisions D1-D5 and the answer to O1 taken with the author on 2026-09-27; plan approved on 2026-09-28)
 - **Source**: this chantier: `docs/tasks/save-game-service-tasks.md` (decisions D1-D5, technical
   choices approved with the plan, open point O1), branch `chantier/save-game-service`. Consumer: the
@@ -37,7 +37,7 @@
 - **D3** — **Two formats**, chosen by the caller: readable JSON (debugging) and compact binary
   (shipping).
 - **D4** — Files live in a **per-user folder**: `LocalApplicationData/<ProjectName>/SaveGames`,
-  resolved at the first I/O call. An invalid or default `ProjectName` is a developer error, never
+  resolved at the first I/O call (a session of a host, such as Play in the editor, uses another folder, ADR-0454). An invalid or default `ProjectName` is a developer error, never
   silently sanitized.
   Amended on 2026-11-14 (author's answer "Oui, rends-le public", plan `demos-onboarding`, O3): the
   per-user folder stays the default of `GameSettings.SaveGames`, and `SaveGameService(string folderPath)`

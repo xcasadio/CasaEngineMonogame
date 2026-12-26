@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Cutscenes.Serialization;
 using Microsoft.Xna.Framework;
@@ -43,7 +44,7 @@ public sealed class FollowPathCutsceneActionTests
         Assert.True(asset.Validate().IsValid);
 
         var saved = new JObject();
-        CutsceneAssetJsonSerializer.Save(asset, saved);
+        CutsceneAssetJsonWriter.Save(asset, saved);
         var root = (JObject)saved["root_action"]!;
         Assert.Equal(["type", "entity", "points"], root.Properties().Select(property => property.Name).ToArray());
         var points = Assert.IsType<JArray>(root["points"]);
@@ -58,7 +59,7 @@ public sealed class FollowPathCutsceneActionTests
         var again = new CutsceneAsset();
         CutsceneAssetJsonSerializer.Load(again, saved);
         var savedAgain = new JObject();
-        CutsceneAssetJsonSerializer.Save(again, savedAgain);
+        CutsceneAssetJsonWriter.Save(again, savedAgain);
         Assert.True(JToken.DeepEquals(saved["root_action"], savedAgain["root_action"]));
     }
 
@@ -79,7 +80,7 @@ public sealed class FollowPathCutsceneActionTests
         Assert.Null(action.Points[0].Event!.Payload);
 
         var node = new JObject();
-        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { RootAction = action }, node);
+        CutsceneAssetJsonWriter.Save(new CutsceneAsset { RootAction = action }, node);
         var root = (JObject)node["root_action"]!;
         Assert.Equal(3f, root["seconds"]!.Value<float>());
         Assert.Equal("Path", root["orient"]!.ToString());

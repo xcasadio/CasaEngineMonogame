@@ -6,7 +6,7 @@ The architecture references written before 2026-12-22 stay in [../engine/README.
 
 ## Documents
 
-- [overview.md](overview.md) — Implemented. Entry page of the architecture documents: the two solutions and the git submodules, how the projects reference each other, the runtime and editor boundary, and the 34 systems with their documents.
+- [overview.md](overview.md) — Implemented. Entry page of the architecture documents: the two solutions and the git submodules, how the projects reference each other, the runtime and editor boundary, and the 35 systems with their documents.
 - [sprites.md](sprites.md) — Implemented. How a `.sprite` asset becomes pixels: asset types, the sprite renderer queue and its sort and draw order, the three sprite shaders, GPU states, ownership, serialization, the editor tooling and the defects found by the review.
 - [application-and-game-loop.md](application-and-game-loop.md) — Implemented. How `CasaEngineGame` and `GameManager` are built: projects, ownership, start sequence, update and draw order, deferred world change, execution policy, load-time discard, gameplay assembly loading, the journal and the defects found by the review.
 - [input.md](input.md) — Implemented. How input reaches gameplay and the UI: window sources and the per-frame snapshot, `InputComponent`, `InputRouter` and view contexts, UI capture, `PlayerInput` and button mappings, `.buttonsMapping` loading, frame order, and the defects found by the review.
@@ -18,6 +18,7 @@ The architecture references written before 2026-12-22 stay in [../engine/README.
 - [render-pipeline.md](render-pipeline.md) — Implemented. How the 3D render pipeline works inside: the multi-view loop, the ordered passes, render item sort, render targets, GPU states, frame order and the boundary with the view system.
 - [scripting-and-coroutines.md](scripting-and-coroutines.md): script creation and lifecycle, the coroutine manager, assembly loading and the editor reload chain.
 - [assets.md](assets.md) — Implemented. How the asset system is built: the static catalog, the content manager with its counted holds, the loader registry, the JSON readers of the runtime, the editor-side writers and importer, the events between them, and where the runtime and the editor meet.
+- [splines.md](splines.md) — Implemented. How a curve is stored, evaluated, measured, edited, shared between components and written without losing a bit.
 - [skeletal-animation.md](skeletal-animation.md) — Implemented. How the animation runtime is built: AnimationController modes and update order, pose data and dirty tracking, blending, layers, inertialization, root motion, events, the SkinnedMeshAnimationRuntime pose refresh and palette, serialization, ownership and the review defects.
 - [animation2d.md](animation2d.md) — Implemented. How a `.anim2d` asset becomes a drawn animation: data, composition snapshot, sampler, `AnimatedSpriteComponent`, collision timeline, serializers and review defects.
 - [backdrop-layers-and-screen-effects.md](backdrop-layers-and-screen-effects.md) — Implemented. Services and components, update and render order, GPU states and render targets of the 2D backdrop layers and screen effects.
@@ -27,12 +28,14 @@ The architecture references written before 2026-12-22 stay in [../engine/README.
 - [video-guide.md](video-guide.md) — Implemented. Video architecture: container, two-stage decoder, player and its clock, memory, threads, world and UI hosts.
 - [particles.md](particles.md) — Implemented. Particles internals: runtime pools, packet extraction and sort, `ParticleRendererComponent`, serialization and versions.
 - [audio.md](audio.md) — Implemented. How the audio runtime is built: service and voices, backends, lock-free software mixer, OpenAL output, streaming worker, decoders, bus graph, SPU emulation and threads.
+- [debug-tools.md](debug-tools.md) — Partial. The debug tool registry of a game: ownership, the single write path, the session scope, the free camera, the in-game menu and the build without tools.
 - [dialogue-and-fonts.md](dialogue-and-fonts.md) — Partial. How the dialogue pipeline (service, presenter, screen, Yarn runner, `.dialogue` asset, compiler) and the bitmap font path (loader, `BitmapFont`, `UIFontRegistry`) are built, owned and connected.
 - [cutscenes.md](cutscenes.md) — Implemented. Cutscene action data and format, director and states, coroutine factory, validation and save, role binding, runtime and editor boundary.
-- [ai-navigation.md](ai-navigation.md) — Partial. How the grid, steering and older graph code of the AI folders are built and how little links them: who moves an agent, update order, neighbour index cost, what the components save.
+- [ai-navigation.md](ai-navigation.md) — Partial. How the grid and steering code of the AI folder are built and how little links them: who moves an agent, update order, neighbour index cost, what the components save.
 - [ui-screens.md](ui-screens.md) — Implemented. Internals of UIRoot, ScreenStack, DataDrivenScreen, the update and draw order and the MonoGame backend, with ownership and known defects.
 - [play-in-editor-guide.md](play-in-editor-guide.md) — Implemented. How a play session is built: state machine, controller, copy, sleep and restore of the edit world, camera relay, suspended history, lifecycle and failure cases.
 - [editor-shell.md](editor-shell.md) — Implemented. How the editor application starts and runs: projects, GameEditor, panel registry and dock layout, open documents, shared history and modified state, close questions, project save, log, preferences, update and draw order, shell input, generic timeline control, and the review defects.
 - [world-editing.md](world-editing.md) — Implemented. How the editor edits a world: shared selection, the history-backed write path, Hierarchy, Inspector, viewport, gizmo, asset drops and what the world file receives.
+- [viewport-component-handles.md](viewport-component-handles.md) — Implemented. Provider contract of the component handles, edit session, picking and drawing, shared assets, and a complete provider example for a plugin.
 - [remote-control-and-automation.md](remote-control-and-automation.md) — Implemented. Named pipe server, game-thread dispatcher, discovery files, CLI and MCP clients, start-up automation and its exit code.
 - [test-resource-safety.md](test-resource-safety.md) — Implemented. How the test projects keep their native resources bounded: the GPU test host and its window, lazy device creation, graphics test categories, watchdog tools.

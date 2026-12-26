@@ -1,4 +1,5 @@
 using CasaEngine.Engine.Physics;
+using CasaEngine.Framework.DebugTools;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Application.Components.Physics;
@@ -28,6 +29,8 @@ public class PhysicsSystemComponent : GameComponent
         context = new PhysicsWorld(
             world.ExecutionPolicy?.UseExternalViewManagement == true,
             ResolveSpacePolicy(world));
+        // ADR-0499: the frame that is drawn shows the bodies where the step left them, in the game and in a preview.
+        context.Stepped = world.ApplySteppedBodyPoses;
         _physicsWorldContexts.Add(world, context);
         return context;
     }
@@ -69,6 +72,11 @@ public class PhysicsSystemComponent : GameComponent
             return;
         }
 
+        // A step is one step of the simulation: its duration, in ticks, would fall just short of one for the accumulator. A time
+        // scale other than 1 keeps the accumulator (ADR-0486).
+        bool isSingleStep = timeScale == 1f && _casaEngineGame?.SimulationClock.IsStepFrame == true;
+
+        FrameProfiler.Begin("physics");
         _worldsToUpdate.Clear();
 
         if (_casaEngineGame != null)
@@ -97,8 +105,18 @@ public class PhysicsSystemComponent : GameComponent
                 continue;
             }
 
-            GetOrCreateContext(world).Update(elapsedTime);
+            var context = GetOrCreateContext(world);
+            if (isSingleStep)
+            {
+                context.Step(elapsedTime);
+            }
+            else
+            {
+                context.Update(elapsedTime);
+            }
         }
+
+        FrameProfiler.End();
     }
 
     private void AddWorldToUpdate(Scene.World.World world)

@@ -1,3 +1,6 @@
+using CasaEngine.EditorServices.Animations;
+using CasaEngine.Framework.Assets.Loaders;
+using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Animations;
@@ -97,17 +100,17 @@ public class RetargetProfileAssetLoaderTests
             });
 
             JObject sourceSkeletonDocument = new();
-            SkeletonAssetJsonSerializer.Save(sourceSkeletonAsset, sourceSkeletonDocument);
+            SkeletonAssetJsonWriter.Save(sourceSkeletonAsset, sourceSkeletonDocument);
             sourceSkeletonDocument["id"] = sourceSkeletonAssetId.ToString();
             sourceSkeletonDocument["name"] = sourceSkeletonAsset.Name;
 
             JObject targetSkeletonDocument = new();
-            SkeletonAssetJsonSerializer.Save(targetSkeletonAsset, targetSkeletonDocument);
+            SkeletonAssetJsonWriter.Save(targetSkeletonAsset, targetSkeletonDocument);
             targetSkeletonDocument["id"] = targetSkeletonAssetId.ToString();
             targetSkeletonDocument["name"] = targetSkeletonAsset.Name;
 
             JObject retargetProfileDocument = new();
-            RetargetProfileAssetJsonSerializer.Save(retargetProfileAsset, retargetProfileDocument);
+            RetargetProfileAssetJsonWriter.Save(retargetProfileAsset, retargetProfileDocument);
             retargetProfileDocument["id"] = retargetProfileAssetId.ToString();
             retargetProfileDocument["name"] = retargetProfileAsset.Name;
 
@@ -164,6 +167,62 @@ public class RetargetProfileAssetLoaderTests
             EngineEnvironment.ProjectPath = previousProjectPath;
             Directory.Delete(projectDirectory, recursive: true);
         }
+    }
+
+    [Fact]
+    public void AnUnknownAxisName_KeepsTheDefault_WithOneWarning()
+    {
+        var document = new JObject();
+        RetargetProfileAssetJsonWriter.Save(new RetargetProfileAsset { Name = "Retarget" }, document);
+        document["source_up_axis"] = "Upwards";
+        document["reference_pose_mode"] = "Sideways";
+        var asset = new RetargetProfileAsset { FileName = "Hero.retargetProfile" };
+
+        var warnings = CaptureWarnings(() => asset.Load(document));
+
+        Assert.Equal(RetargetAxis.PositiveY, asset.SourceUpAxis);
+        var warning = Assert.Single(warnings);
+        Assert.Contains("Hero.retargetProfile", warning);
+        Assert.Contains("source_up_axis", warning);
+        Assert.Contains("Upwards", warning);
+        Assert.Contains("reference_pose_mode", warning);
+    }
+
+    [Fact]
+    public void ACompleteProfile_IsReadWithoutAWarning()
+    {
+        var document = new JObject();
+        RetargetProfileAssetJsonWriter.Save(new RetargetProfileAsset { Name = "Retarget" }, document);
+
+        Assert.Empty(CaptureWarnings(() => new RetargetProfileAsset().Load(document)));
+    }
+
+    private static List<string> CaptureWarnings(Action action)
+    {
+        var logger = new WarningLogger();
+        Logs.AddLogger(logger);
+        try
+        {
+            action();
+        }
+        finally
+        {
+            Logs.Close();
+        }
+
+        return logger.Warnings;
+    }
+
+    private sealed class WarningLogger : ILogger
+    {
+        public List<string> Warnings { get; } = new();
+
+        public void Close() { }
+        public void WriteTrace(string msg) { }
+        public void WriteDebug(string msg) { }
+        public void WriteInfo(string msg) { }
+        public void WriteWarning(string msg) => Warnings.Add(msg);
+        public void WriteError(string msg) { }
     }
 
     private static string CreateTempDirectory()

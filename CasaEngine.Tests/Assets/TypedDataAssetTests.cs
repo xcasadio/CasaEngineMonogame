@@ -172,7 +172,7 @@ public sealed class TypedDataAssetTests : IDisposable
 
         try
         {
-            Assert.Contains(AssetId.ToString(), Assert.Throws<ArgumentException>(() => AssetCatalog.Load(path)).Message);
+            Assert.Contains(AssetId.ToString(), Assert.Throws<InvalidDataException>(() => AssetCatalog.Load(path)).Message);
             Assert.False(AssetCatalog.IsLoaded);
         }
         finally

@@ -1,0 +1,47 @@
+[
+  {
+    "id": "<id>",
+    "name": "hero",
+    "skeleton_asset_id": "11111111-2222-3333-4444-555555555555",
+    "geometry_asset_id": "11111111-2222-3333-4444-555555555555",
+    "default_animation_clip_asset_id": "11111111-2222-3333-4444-555555555555",
+    "animation_clip_asset_ids": [
+      "11111111-2222-3333-4444-555555555555"
+    ],
+    "animation_events": {
+      "walk": [
+        {
+          "time_seconds": 0.25,
+          "event_name": "full",
+          "sprite_asset_id": "11111111-2222-3333-4444-555555555555",
+          "target_part_id": "arm",
+          "sound": {
+            "sound_asset_id": "11111111-2222-3333-4444-555555555555",
+            "volume": 0.5,
+            "bone": "hand",
+            "follow": true,
+            "group": "steps"
+          }
+        },
+        {
+          "time_seconds": 0.5,
+          "event_name": "bare sound",
+          "sound": {
+            "sound_asset_id": "11111111-2222-3333-4444-555555555555"
+          }
+        },
+        {
+          "time_seconds": 0.75,
+          "event_name": "bare"
+        }
+      ]
+    }
+  },
+  {
+    "id": "<bare id>",
+    "name": "bare",
+    "skeleton_asset_id": "00000000-0000-0000-0000-000000000000",
+    "geometry_asset_id": "00000000-0000-0000-0000-000000000000",
+    "animation_clip_asset_ids": []
+  }
+]

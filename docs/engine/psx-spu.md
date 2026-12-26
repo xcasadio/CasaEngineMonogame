@@ -117,6 +117,25 @@ The captures fix these limits:
 The hardware origin of the captures rests on their comments. The default cubic interpolation is not what they show,
 and the voice volume sweeps and the reverb have no capture.
 
+**Noise clock.** A period is `20000h >> shift` frames, and the level moves `4 + step` times in it, spread evenly, once
+per frame at most. The position in the period runs freely: `SetNoiseClock` acts at the next frame, whatever clock ran
+before.
+
+- Source of the rate: psx-spx, "SPU Noise Generator". At a fixed clock the level is the one of its timer, frame for
+  frame; a test checks the 64 clocks.
+- The immediate change departs from psx-spx on purpose. Its pseudo-code, followed to the letter, keeps the timer loaded
+  with the period of the old clock, as the engine did before: the level could stay still for 8000h frames (0.74 s) after
+  the slowest clock.
+- The emulator `pcsx-redux` (`src/spu/noise.cc`, commit `3ab302228`; read, nothing copied) also applies the new clock at
+  the next sample. This is how its code behaves, not a measure it announces: what it announces as measured on SCPH-1000
+  and SCPH-1001 is the place of the moves in the period.
+- Its position is reduced to the period of the current clock at each sample; the engine's is not, and counts the frames
+  modulo the longest period. The two differ after a change from a fast clock to a slow one.
+- Limits: this project has measured no console, and the tests of that emulator cover fixed clocks, not a change while the
+  generator runs. The place in the period just after a change is a choice (frames since the start, modulo the
+  period). That emulator also places the moves on eighths of the period when `step` is not 0; the engine keeps the even
+  spread of psx-spx, with the same number of moves per period.
+
 The other points psx-spx leaves open (noise generator start, reverb resampling layout, and others) stay marked
 `AMBIGUOUS (psx-spx)` in the code and listed in open question O19 of `docs/tasks/audio-modern-tasks.md`. For them, the
 tests recompute the psx-spx formulas with synthetic tables, so a misreading would be reproduced by them. Known

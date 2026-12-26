@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -38,6 +39,7 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
 
     private MaterialAsset _materialAsset;
     private string _loadedRelativePath;
+    private Guid _loadedCatalogId;
     private string _historyContextId;
     private string _savedSnapshot;
     private bool _isDirty;
@@ -138,6 +140,7 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
         _inspector?.CommitPendingEdit();
         _materialAsset = materialAsset;
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
+        _loadedCatalogId = OpenAssetFile.CatalogIdOf(_loadedRelativePath);
         _savedSnapshot = SerializeMaterialAsset(materialAsset);
         _resolvedParentMaterials.Clear();
         _materialPreview?.SetMaterialAsset(materialAsset);
@@ -194,6 +197,11 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
     {
         _materialPreview?.Dispose();
     }
+
+    internal Guid LoadedCatalogId => _loadedCatalogId;
+
+    /// <summary>Applies the text being typed in the inspector, which makes it an unsaved change.</summary>
+    internal void CommitPendingEdit() => _inspector?.CommitPendingEdit();
 
     public bool ReloadFromDisk()
     {
@@ -628,7 +636,7 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
 
         try
         {
-            var document = JObject.Parse(File.ReadAllText(fullPath));
+            var document = JsonHelper.ParseObject(File.ReadAllText(fullPath));
             if (document["definition_id"] == null && document["type"] == null)
             {
                 _resolvedParentMaterials[assetId] = null;
@@ -712,10 +720,15 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
             return true;
         }
 
+        if (!OpenAssetFile.TryFollow(_loadedCatalogId, ref _loadedRelativePath, out errorMessage))
+        {
+            return false;
+        }
+
         try
         {
             var document = new JObject();
-            MaterialAssetJsonSerializer.Save(_materialAsset, document);
+            MaterialAssetJsonWriter.Save(_materialAsset, document);
             EditorAssetWriterService.SaveDocument(_loadedRelativePath, document, EditorAssetSaveSource.MaterialInspectorPanel);
             _savedSnapshot = document.ToString(Formatting.None);
             SetDirty(false);
@@ -834,7 +847,7 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
     private static string SerializeMaterialAsset(MaterialAsset materialAsset)
     {
         var document = new JObject();
-        MaterialAssetJsonSerializer.Save(materialAsset, document);
+        MaterialAssetJsonWriter.Save(materialAsset, document);
         return document.ToString(Formatting.None);
     }
 
@@ -926,7 +939,7 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
         return TryParseTextValue(propertyDefinition, trimmed, out value);
     }
 
-    private static bool TryLoadMaterialAsset(string fullPath, out MaterialAsset materialAsset)
+    internal static bool TryLoadMaterialAsset(string fullPath, out MaterialAsset materialAsset)
     {
         materialAsset = new MaterialAsset();
 
@@ -937,7 +950,7 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
 
         try
         {
-            var document = JObject.Parse(File.ReadAllText(fullPath));
+            var document = JsonHelper.ParseObject(File.ReadAllText(fullPath));
             if (document["definition_id"] == null && document["type"] == null)
             {
                 return false;
@@ -961,8 +974,9 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
 
             return true;
         }
-        catch
+        catch (Exception exception)
         {
+            Logs.WriteWarning($"Material '{fullPath}' cannot be loaded: {exception.Message}");
             return false;
         }
     }

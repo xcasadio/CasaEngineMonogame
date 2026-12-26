@@ -35,6 +35,8 @@ public class ShapeLoader
             Shape3dType.Capsule => new Capsule(),
             Shape3dType.Cylinder => new Cylinder(),
             Shape3dType.Sphere => new Sphere(),
+            Shape3dType.Cone => throw new InvalidDataException(
+                "A cone shape cannot be a collision shape: it cannot be read from a file (ADR-0534)."),
             _ => throw new InvalidOperationException($"{Enum.GetName(shapeType)} is not supported")
         };
 

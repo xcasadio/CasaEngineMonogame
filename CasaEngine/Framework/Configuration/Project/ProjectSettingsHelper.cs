@@ -12,12 +12,16 @@ public static class ProjectSettingsHelper
 {
     public static void Load(string fileName, EngineRuntimeContext runtimeContext = null)
     {
+        // The code of the previous project stops before anything of the next one is read.
+        GameSettings.AssemblyManager.ReleaseRegistrations();
+        GameSettings.PluginManager.Unload();
+
         var context = runtimeContext ?? GameSettings.CreateRuntimeContext();
         var projectSettings = context.ProjectSettings;
         context.ProjectPath = Path.GetDirectoryName(fileName) ?? EngineEnvironment.ResolveProjectPath(null);
         EngineEnvironment.ProjectPath = context.ProjectPath;
 
-        var rootElement = JObject.Parse(File.ReadAllText(fileName));
+        var rootElement = JsonHelper.ParseObject(File.ReadAllText(fileName));
 
         projectSettings.WindowTitle = rootElement["WindowTitle"].GetString();
         projectSettings.ProjectName = rootElement["ProjectName"].GetString();
@@ -33,6 +37,13 @@ public static class ProjectSettingsHelper
         projectSettings.FirstWorldLoaded = rootElement["FirstWorldLoaded"].GetString();
         projectSettings.GameplayDllName = rootElement["GameplayDllName"].GetString();
         projectSettings.GameplayCsprojName = rootElement["GameplayCsprojName"]?.GetString() ?? string.Empty;
+
+        // Absent means no game instance, never the previous project's.
+        projectSettings.GameInstanceClass = rootElement["GameInstanceClass"]?.GetString() ?? string.Empty;
+
+        // Absent means no plugin, never the previous project's list.
+        ReadPlugins(rootElement["Plugins"], projectSettings.Plugins);
+
         projectSettings.DialogueScreenAsset = rootElement["DialogueScreenAsset"]?.GetString() ?? string.Empty;
         projectSettings.UIInputMapping = rootElement["UIInputMapping"]?.GetString() ?? string.Empty;
         projectSettings.ExternalToolsDirectory = rootElement["ExternalToolsDirectory"]?.GetString() ?? projectSettings.ExternalToolsDirectory;
@@ -60,7 +71,12 @@ public static class ProjectSettingsHelper
         projectSettings.VSyncEnabled = rootElement["VSyncEnabled"]?.GetBoolean() ?? projectSettings.VSyncEnabled;
 #endif
 
-        if (!string.IsNullOrWhiteSpace(projectSettings.GameplayDllName))
+        if (PluginManager.HasEnabledPlugin(projectSettings))
+        {
+            GameSettings.AssemblyManager.UnregisterScriptAssembly();
+            GameSettings.PluginManager.Load(projectSettings, context.ProjectPath, context.LaunchArguments);
+        }
+        else if (!string.IsNullOrWhiteSpace(projectSettings.GameplayDllName))
         {
             GameSettings.AssemblyManager.Load(
                 projectSettings.GameplayDllName,
@@ -74,6 +90,37 @@ public static class ProjectSettingsHelper
         }
 
         AssetCatalog.Load(assetInfoFileName);
+    }
+
+    private static void ReadPlugins(JToken token, List<ProjectPluginReference> plugins)
+    {
+        plugins.Clear();
+        if (token == null || token.Type == JTokenType.Null)
+        {
+            return;
+        }
+
+        if (token is not JArray entries)
+        {
+            throw new InvalidDataException("Project setting 'Plugins' must be an array of objects with Path and an optional Enabled.");
+        }
+
+        for (var i = 0; i < entries.Count; i++)
+        {
+            var path = (entries[i] as JObject)?["Path"];
+            if (path?.Type != JTokenType.String || string.IsNullOrWhiteSpace((string)path))
+            {
+                throw new InvalidDataException($"Project setting 'Plugins[{i}].Path' must be the path of a plugin manifest.");
+            }
+
+            var enabled = entries[i]["Enabled"];
+            if (enabled != null && enabled.Type != JTokenType.Boolean)
+            {
+                throw new InvalidDataException($"Project setting 'Plugins[{i}].Enabled' must be a boolean.");
+            }
+
+            plugins.Add(new ProjectPluginReference { Path = (string)path, Enabled = enabled?.Value<bool>() ?? true });
+        }
     }
 
     private static VirtualResolutionSettings ReadVirtualResolution(JToken token)
@@ -138,101 +185,6 @@ public static class ProjectSettingsHelper
         }
 
         return (int)value.Value;
-    }
-
-    public static void Save(string fileName, ProjectSettings projectSettings = null)
-    {
-        var settings = projectSettings ?? GameSettings.ProjectSettings;
-        string directoryName = Path.GetDirectoryName(fileName);
-        if (!string.IsNullOrWhiteSpace(directoryName))
-        {
-            Directory.CreateDirectory(directoryName);
-        }
-
-        var rootElement = new JObject
-        {
-            ["WindowTitle"] = settings.WindowTitle,
-            ["ProjectName"] = settings.ProjectName,
-            ["FirstScreenName"] = settings.FirstScreenName,
-            ["AllowUserResizing"] = settings.AllowUserResizing,
-            ["IsFixedTimeStep"] = settings.IsFixedTimeStep,
-            ["IsMouseVisible"] = settings.IsMouseVisible,
-            ["FirstWorldLoaded"] = settings.FirstWorldLoaded,
-            ["GameplayDllName"] = settings.GameplayDllName,
-            ["ExternalToolsDirectory"] = settings.ExternalToolsDirectory,
-        };
-
-        // Written only when they differ from the default, so that a project that never set them keeps the same file.
-        if (settings.FixedStepsPerSecond != DisplayRateSettings.DefaultFixedStepsPerSecond)
-        {
-            rootElement["FixedStepsPerSecond"] = settings.FixedStepsPerSecond;
-        }
-
-        if (settings.MaxFramesPerSecond != 0d)
-        {
-            rootElement["MaxFramesPerSecond"] = settings.MaxFramesPerSecond;
-        }
-
-        if (!string.IsNullOrWhiteSpace(settings.GameplayCsprojName))
-        {
-            rootElement["GameplayCsprojName"] = settings.GameplayCsprojName;
-        }
-
-        if (!string.IsNullOrWhiteSpace(settings.DialogueScreenAsset))
-        {
-            rootElement["DialogueScreenAsset"] = settings.DialogueScreenAsset;
-        }
-
-        if (!string.IsNullOrWhiteSpace(settings.UIInputMapping))
-        {
-            rootElement["UIInputMapping"] = settings.UIInputMapping;
-        }
-
-        if (settings.IsAudioMuted)
-        {
-            rootElement["IsAudioMuted"] = true;
-        }
-
-        if (settings.IsMasterLimiterEnabled.HasValue)
-        {
-            rootElement["IsMasterLimiterEnabled"] = settings.IsMasterLimiterEnabled.Value;
-        }
-
-        if (!string.IsNullOrWhiteSpace(settings.AudioMixerAsset))
-        {
-            rootElement["AudioMixerAsset"] = settings.AudioMixerAsset;
-        }
-
-        if (settings.AudioBackend.HasValue)
-        {
-            rootElement["AudioBackend"] = settings.AudioBackend.Value.ToString();
-        }
-
-        if (settings.VirtualResolution != null)
-        {
-            var virtualResolution = new JObject
-            {
-                ["Width"] = settings.VirtualResolution.Width,
-                ["Height"] = settings.VirtualResolution.Height,
-                ["Mode"] = settings.VirtualResolution.Mode.ToString(),
-            };
-
-            if (settings.VirtualResolution.ScaleUI)
-            {
-                virtualResolution["ScaleUI"] = true;
-            }
-
-            rootElement["VirtualResolution"] = virtualResolution;
-        }
-
-#if !FINAL
-        rootElement["DebugIsFullScreen"] = settings.DebugIsFullScreen;
-        rootElement["DebugHeight"] = settings.DebugHeight;
-        rootElement["DebugWidth"] = settings.DebugWidth;
-        rootElement["VSyncEnabled"] = settings.VSyncEnabled;
-#endif
-
-        File.WriteAllText(fileName, rootElement.ToString());
     }
 
     private static AudioBackendKind? ReadAudioBackend(JToken token)

@@ -1,6 +1,7 @@
+using CasaEngine.EditorServices.Materials;
 using CasaEngine.Framework.Assets;
-using CasaEngine.EditorServices;
 using CasaEngine.Framework.Rendering.Shaders;
+using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 using Xunit;
 
@@ -52,72 +53,11 @@ public class LitDiffuseDetailTextureTests
     }
 
     [Fact]
-    public void Load_ReadsTheDetailTextureAssetIdAndTheTiling()
+    public void AnInvalidTilingIsReadAsOne()
     {
-        var detailTextureId = Guid.NewGuid();
-        var material = new LitDiffuseMaterial();
-
-        material.Load(JObject.Parse($$"""
-            {
-              "texture_detail_asset_id": "{{detailTextureId}}",
-              "detail_tiling": 24.0
-            }
-            """));
-
-        Assert.Equal(detailTextureId, material.DetailTextureAssetId);
-        Assert.Equal(24.0f, material.DetailTiling);
-    }
-
-    [Fact]
-    public void Load_AssetWithoutTheDetailKeys_KeepsTheDefaults()
-    {
-        var normalMapId = Guid.NewGuid();
-        var material = new LitDiffuseMaterial();
-
-        material.Load(JObject.Parse($$"""
-            {
-              "normal_map_asset_id": "{{normalMapId}}",
-              "specular_power": 8.0
-            }
-            """));
-
-        Assert.Equal(normalMapId, material.NormalMapAssetId);
-        Assert.Equal(Guid.Empty, material.DetailTextureAssetId);
-        Assert.Null(material.DetailTexture);
-        Assert.Equal(1.0f, material.DetailTiling);
-    }
-
-    [Fact]
-    public void Load_AnInvalidTilingIsReadAsOne()
-    {
-        var material = new LitDiffuseMaterial();
-
-        material.Load(JObject.Parse("""{ "detail_tiling": -2.0 }"""));
+        var material = new LitDiffuseMaterial { DetailTiling = -2.0f };
 
         Assert.Equal(1.0f, material.DetailTiling);
-    }
-
-    [Fact]
-    public void EditorSerializer_WritesTheDetailKeysAndLoadReadsThemBack()
-    {
-        var detailTextureId = Guid.NewGuid();
-        var saved = new LitDiffuseMaterial
-        {
-            Name = "Detailed",
-            DetailTextureAssetId = detailTextureId,
-            DetailTiling = 6.0f,
-        };
-
-        Assert.True(EditorAssetJsonSerializer.TrySerialize(saved, out var document));
-
-        Assert.Equal(detailTextureId.ToString(), document["texture_detail_asset_id"]!.Value<string>());
-        Assert.Equal(6.0f, document["detail_tiling"]!.Value<float>());
-
-        var loaded = new LitDiffuseMaterial();
-        loaded.Load(document);
-
-        Assert.Equal(detailTextureId, loaded.DetailTextureAssetId);
-        Assert.Equal(6.0f, loaded.DetailTiling);
     }
 
     [Fact]
@@ -129,7 +69,7 @@ public class LitDiffuseDetailTextureTests
         materialAsset.SetPropertyValue("detail_tiling", MaterialValue.FromFloat(24.0f));
 
         var document = new JObject();
-        MaterialAssetJsonSerializer.Save(materialAsset, document);
+        MaterialAssetJsonWriter.Save(materialAsset, document);
         var propertiesNode = Assert.IsType<JObject>(document["properties"]);
         Assert.NotNull(propertiesNode["detail_texture"]);
         Assert.NotNull(propertiesNode["detail_tiling"]);
@@ -163,7 +103,7 @@ public class LitDiffuseDetailTextureTests
         materialAsset.SetPropertyValue("specular_power", MaterialValue.FromFloat(12.0f));
 
         var document = new JObject();
-        MaterialAssetJsonSerializer.Save(materialAsset, document);
+        MaterialAssetJsonWriter.Save(materialAsset, document);
         var propertiesNode = Assert.IsType<JObject>(document["properties"]);
         Assert.Null(propertiesNode["detail_texture"]);
         Assert.Null(propertiesNode["detail_tiling"]);

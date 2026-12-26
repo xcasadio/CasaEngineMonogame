@@ -1,20 +1,15 @@
-using System;
-using System.Collections.Generic;
 using CasaEngine.Framework.Scene.Entities.Components;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Inspector;
 
 namespace CasaEngine.Editor.Controls.ComponentEditors;
 
-/// <summary>The Inspector of a static model sub-mesh component: the mesh it renders, as read-only properties.</summary>
-public sealed class StaticModelSubMeshComponentEditor : TransformComponentEditor
+/// <summary>
+/// The Inspector of a static model sub-mesh component: the mesh it renders, as read-only properties. Its settings are not
+/// shown: those of a generated sub-mesh are built again from the model at each load.
+/// </summary>
+public sealed class StaticModelSubMeshComponentEditor : ComponentEditorBase
 {
-    private static readonly HashSet<string> StaticModelSubMeshExcludedPropertyNames = new(TransformExcludedPropertyNames, StringComparer.OrdinalIgnoreCase)
-    {
-        nameof(StaticModelSubMeshComponent.ModelMesh),
-        nameof(StaticModelSubMeshComponent.PropertyOverrides),
-    };
-
     private StaticModelSubMeshComponent StaticModelSubMeshComponent => (StaticModelSubMeshComponent)Component;
 
     public StaticModelSubMeshComponentEditor(MGWindow window, StaticModelSubMeshComponent component)
@@ -22,10 +17,9 @@ public sealed class StaticModelSubMeshComponentEditor : TransformComponentEditor
     {
     }
 
-    protected override void AddAdditionalSections(InspectorBuilder builder)
+    protected override void BuildInspector(InspectorBuilder builder)
     {
         AddMeshCategory(builder);
-        AddGenericSection(builder, StaticModelSubMeshComponent, "Properties", StaticModelSubMeshExcludedPropertyNames);
     }
 
     private void AddMeshCategory(InspectorBuilder builder)

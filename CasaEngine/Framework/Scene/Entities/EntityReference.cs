@@ -18,15 +18,16 @@ public class EntityReference
 
     public void Load(JObject element)
     {
-        AssetId = element["asset_id"].GetGuid();
+        AssetId = element.ReadRequired("asset_id", "entity reference", JsonHelper.GetGuid);
 
         if (AssetId == Guid.Empty)
         {
-            _nodeToLoad = (JObject)element["entity"];
+            _nodeToLoad = element.ReadRequired("entity", "entity reference with an empty asset_id", static token => (JObject)token);
         }
         else
         {
-            Name = element["name"].GetString();
+            var owner = $"entity reference to the asset {AssetId}";
+            Name = element.ReadOptionalText("name", owner, string.Empty);
 
             var initialLocalTransformNodeName = "initial_local_transform";
             if (element.ContainsKey("initial_coordinates"))
@@ -34,7 +35,7 @@ public class EntityReference
                 initialLocalTransformNodeName = "initial_coordinates";
             }
 
-            InitialLocalTransform = element[initialLocalTransformNodeName].GetLocalTransform();
+            InitialLocalTransform = element.ReadOptional(initialLocalTransformNodeName, owner, JsonHelper.GetLocalTransform, InitialLocalTransform);
         }
     }
 

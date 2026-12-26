@@ -1,12 +1,39 @@
+using CasaEngine.EditorServices;
+using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Rendering.Environment;
+using CasaEngine.Tests.Serialization;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Xunit;
 
 namespace CasaEngine.Tests.Rendering;
 
+[Collection(ProjectEnvironmentCollection.Name)]
 public class PanoramaEnvironmentGeneratorTests
 {
+    [Fact]
+    public void GetOrCreateCubemap_AMissingPanoramaFile_WarnsOnce_WithItsPath()
+    {
+        var warnings = WarningCapture.Start();
+        var info = new AssetInfo(Guid.NewGuid()) { Name = "sky", FileName = $"sky-{Guid.NewGuid():N}.png" };
+        EditorAssetCatalogService.Add(info);
+        try
+        {
+            var manager = new AssetContentManager();
+
+            for (var index = 0; index < 3; index++)
+            {
+                Assert.Null(PanoramaEnvironmentGenerator.GetOrCreateCubemap(manager, info.Id, 64));
+            }
+
+            Assert.Contains(info.FileName, Assert.Single(warnings.Containing(info.FileName)));
+        }
+        finally
+        {
+            EditorAssetCatalogService.TryRemoveEntry(info.Id, out _);
+        }
+    }
+
     [Fact]
     public void GetPanoramaUv_MapsWorldForwardToPanoramaCenter()
     {

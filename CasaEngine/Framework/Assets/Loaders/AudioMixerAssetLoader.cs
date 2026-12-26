@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Audio.Mixing;
 using Newtonsoft.Json.Linq;
@@ -14,7 +15,7 @@ public sealed class AudioMixerAssetLoader : IAssetLoader
     {
         try
         {
-            var jsonDocument = JObject.Parse(File.ReadAllText(fileName));
+            var jsonDocument = JsonHelper.ParseObject(File.ReadAllText(fileName));
             var asset = new AudioMixerAsset();
             asset.Load(jsonDocument);
             return asset;
