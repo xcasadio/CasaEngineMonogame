@@ -59,3 +59,4 @@ This record supersedes ADR-0233 and completes ADR-0044.
 | `CasaEngine.Framework.Assets.Animations.SkinnedMeshAssetJsonSerializer.Save` | `CasaEngine.EditorServices.Animations.SkinnedMeshAssetJsonWriter.Save` |
 | `CasaEngine.Framework.Rendering.Models.StaticMorphJsonSerializer.SaveMesh`, `SaveNode`, `SaveClips` | `CasaEngine.EditorServices.StaticModels.StaticMorphJsonWriter.SaveMesh`, `SaveNode`, `SaveClips` |
 | `CasaEngine.Framework.Scene.Entities.Components.SkinnedMeshTextureFlipbookJsonSerializer.Save` | `CasaEngine.EditorServices.Animations.SkinnedMeshTextureFlipbookJsonWriter.Save` |
+| `CasaEngine.Framework.Effects.Serialization.VisualEffectAssetJsonSerializer.Save` | `CasaEngine.EditorServices.Effects.VisualEffectAssetJsonWriter.Save` |

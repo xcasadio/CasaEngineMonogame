@@ -10,138 +10,24 @@ using Newtonsoft.Json.Linq;
 namespace CasaEngine.Framework.Effects.Serialization;
 
 /// <summary>
-/// Reads and writes a <see cref="VisualEffectAsset"/> as JSON (ADR-0351). Each key is written only when it differs from its
-/// default, so a file is written back as it was read. The reader never throws on malformed data: it keeps the valid part and
+/// Reads a <see cref="VisualEffectAsset"/> from JSON (ADR-0351); the editor services write it (ADR-0527). The reader never throws on malformed data: it keeps the valid part and
 /// records each problem in <see cref="VisualEffectAsset.LoadErrors"/> under the path of the key, and the validator reports
 /// them.
 /// </summary>
 public static class VisualEffectAssetJsonSerializer
 {
-    private const string BonePoseSampleKey = "bone_pose_sample";
-    private const string DissolveNoiseCellsKey = "dissolve_noise_cells";
-    private const string TrailTypeName = "trail";
-    private const string GroupTintTypeName = "group_tint";
-    private const string ScreenVeilTypeName = "screen_veil";
-    private const string RenderLayerKey = "render_layer";
-    private const string BackgroundPriorityKey = "background_priority";
-    private const string MorphKey = "morph";
-    private const string FacingKey = "facing";
-    private const string CameraKey = "camera";
-    private const string EndAnchorKey = "end_anchor";
-    private const string PathKey = "path";
-
-    public static void Save(VisualEffectAsset asset, JObject node)
-    {
-        ArgumentNullException.ThrowIfNull(asset);
-        ArgumentNullException.ThrowIfNull(node);
-
-        node["id"] = asset.Id.ToString();
-        node["name"] = asset.Name;
-        node["type"] = nameof(VisualEffectAsset);
-        int version = asset.Elements.Exists(static element => element is VisualEffectParticlesElement { VelocityFrame: not null })
-            ? VisualEffectAsset.VelocityFrameVersion
-            : asset.Elements.Exists(UsesExtendedPlacement)
-                ? VisualEffectAsset.ExtendedAnchorVersion
-                : VisualEffectAsset.LegacyWriteVersion;
-        if (asset.Elements.Exists(static element => element is
-                VisualEffectMeshElement { Anchor.BonePoseSample: EffectBonePoseSample.StepStart }
-                or VisualEffectParticlesElement { Anchor.BonePoseSample: EffectBonePoseSample.StepStart }))
-        {
-            version = VisualEffectAsset.BonePoseSampleVersion;
-        }
-
-        if (asset.Elements.Exists(static element => element is VisualEffectTrailElement))
-        {
-            version = VisualEffectAsset.TrailVersion;
-        }
-
-        if (asset.Elements.Exists(UsesMeshMotion))
-        {
-            version = VisualEffectAsset.MeshMotionVersion;
-        }
-
-        if (asset.BoneWalks.Count > 0 || asset.Elements.Exists(UsesAnchorDraw))
-        {
-            version = VisualEffectAsset.AnchorDrawVersion;
-        }
-
-        if (asset.Elements.Exists(UsesDissolve))
-        {
-            version = VisualEffectAsset.DissolveVersion;
-        }
-
-        if (asset.Elements.Exists(UsesPlacement))
-        {
-            version = VisualEffectAsset.PlacementVersion;
-        }
-
-        if (asset.Elements.Exists(UsesParticleColor))
-        {
-            version = VisualEffectAsset.ParticleColorVersion;
-        }
-
-        if (asset.Elements.Exists(static element => element is VisualEffectGroupTintElement))
-        {
-            version = VisualEffectAsset.GroupTintVersion;
-        }
-
-        if (asset.Elements.Exists(static element => element is VisualEffectScreenVeilElement))
-        {
-            version = VisualEffectAsset.ScreenVeilVersion;
-        }
-
-        if (asset.Elements.Exists(static element => element.Tracks.Exists(static track => UsesKeyCurves(track.Track))))
-        {
-            version = VisualEffectAsset.KeyCurveVersion;
-        }
-
-        if (asset.Elements.Exists(UsesElementView))
-        {
-            version = VisualEffectAsset.ElementViewVersion;
-        }
-
-        node["version"] = version;
-        node["schema_version"] = version;
-        node["duration_seconds"] = asset.DurationSeconds;
-
-        if (asset.Seed != VisualEffectAsset.DefaultSeed)
-        {
-            node["seed"] = asset.Seed;
-        }
-
-        if (asset.Parameters.Count > 0)
-        {
-            var parameters = new JObject();
-            for (int index = 0; index < asset.Parameters.Count; index++)
-            {
-                parameters[asset.Parameters[index].Name] = asset.Parameters[index].DefaultValue;
-            }
-
-            node["parameters"] = parameters;
-        }
-
-        if (asset.BoneWalks.Count > 0)
-        {
-            var walks = new JObject();
-            for (int index = 0; index < asset.BoneWalks.Count; index++)
-            {
-                walks[asset.BoneWalks[index].Name] = SaveBoneWalk(asset.BoneWalks[index]);
-            }
-
-            node["bone_walks"] = walks;
-        }
-
-        if (asset.Elements.Count > 0)
-        {
-            var elements = new JArray();
-            for (int index = 0; index < asset.Elements.Count; index++)
-            {
-                elements.Add(SaveElement(asset.Elements[index]));
-            }
-
-            node["elements"] = elements;
-        }
-    }
+    internal const string BonePoseSampleKey = "bone_pose_sample";
+    internal const string DissolveNoiseCellsKey = "dissolve_noise_cells";
+    internal const string TrailTypeName = "trail";
+    internal const string GroupTintTypeName = "group_tint";
+    internal const string ScreenVeilTypeName = "screen_veil";
+    internal const string RenderLayerKey = "render_layer";
+    internal const string BackgroundPriorityKey = "background_priority";
+    internal const string MorphKey = "morph";
+    internal const string FacingKey = "facing";
+    internal const string CameraKey = "camera";
+    internal const string EndAnchorKey = "end_anchor";
+    internal const string PathKey = "path";
 
     public static void Load(VisualEffectAsset asset, JObject node)
     {
@@ -290,32 +176,9 @@ public static class VisualEffectAssetJsonSerializer
     public static bool CanMigrate(int version)
         => version > 0 && version <= VisualEffectAsset.CurrentVersion;
 
-    // ADR-0384: a rotation track (on any element, so that the validator reports it where it is not allowed) or a mesh flipbook.
-    private static bool UsesMeshMotion(VisualEffectElement element)
-        => element.FindTrack(VisualEffectProperty.Rotation) != null || element is VisualEffectMeshElement { Flipbook: not null };
-
-    // ADR-0385: an anchor on the rigid axes of the target root, or one that draws its bone from a bone walk.
-    private static bool UsesAnchorDraw(VisualEffectElement element)
-        => GetAnchor(element) is { } anchor && (anchor.BoneWalk != null || anchor.UsesRootAxes);
-
-    // ADR-0396: an anchor that takes its axes from another source than its bone, or a position track (on any element, so that the
-    // validator reports them where they are not allowed).
-    private static bool UsesPlacement(VisualEffectElement element)
-        => GetAnyAnchor(element) is { Axes: not EffectAnchorAxes.Bone } || element.FindTrack(VisualEffectProperty.Position) != null;
-
     // ADR-0397: the colour track of a particles element (a mesh and a trail have had theirs since version 1 and 5).
-    private static bool UsesParticleColor(VisualEffectElement element)
+    internal static bool UsesParticleColor(VisualEffectElement element)
         => element is VisualEffectParticlesElement && element.FindTrack(VisualEffectProperty.Color) != null;
-
-    // ADR-0415: a mesh in the background layer. ADR-0410: a mesh that plays a morph clip. ADR-0412: a mesh that faces the camera, an
-    // anchor in its frame. ADR-0411: a second anchor and its path. ADR-0414: a texture offset track (on any element, so that the validator reports it where it is not allowed).
-    private static bool UsesElementView(VisualEffectElement element)
-        => element is VisualEffectMeshElement mesh && (mesh.RenderLayer != MeshRenderLayer.Default || mesh.BackgroundPriority != 0 || mesh.Morph != null
-                || mesh.Facing != CameraFacingMode.None)
-            || GetAnyAnchor(element) is { Camera: not null }
-            || element is IVisualEffectPathElement { EndAnchor: not null } or IVisualEffectPathElement { Path: not null }
-            || element.FindTrack(VisualEffectProperty.UvOffset) != null
-            || element.FindTrack(VisualEffectProperty.PathProgress) != null;
 
     // The keys of version 12, read from the file: a key at its default value is refused in an older version too, and a key on an
     // element that does not take it is reported instead of being ignored.
@@ -362,20 +225,16 @@ public static class VisualEffectAssetJsonSerializer
         }
     }
 
-    private static EffectAnchorData? GetAnyAnchor(VisualEffectElement element)
+    internal static EffectAnchorData? GetAnyAnchor(VisualEffectElement element)
         => element is VisualEffectTrailElement trail ? trail.Anchor : GetAnchor(element);
 
-    private static EffectAnchorData? GetAnchor(VisualEffectElement element)
+    internal static EffectAnchorData? GetAnchor(VisualEffectElement element)
         => element switch
         {
             VisualEffectMeshElement mesh => mesh.Anchor,
             VisualEffectParticlesElement particles => particles.Anchor,
             _ => null,
         };
-
-    private static bool UsesDissolve(VisualEffectElement element)
-        => element is VisualEffectBoundMeshesElement { DissolveNoiseCells: not SkinnedDissolve.DefaultNoiseCells }
-            || element.Tracks.Exists(static track => VisualEffectProperties.IsDissolve(track.Property));
 
     private static void ValidateDissolveKeys(VisualEffectElement element, JObject elementNode, string path, int version, List<VisualEffectValidationMessage> errors)
     {
@@ -408,7 +267,7 @@ public static class VisualEffectAssetJsonSerializer
         }
     }
 
-    private static bool UsesExtendedPlacement(VisualEffectElement element)
+    internal static bool UsesExtendedPlacement(VisualEffectElement element)
         => element is VisualEffectMeshElement { Anchor.HasExtendedPlacement: true }
             or VisualEffectParticlesElement { Anchor.HasExtendedPlacement: true };
 
@@ -437,317 +296,6 @@ public static class VisualEffectAssetJsonSerializer
     }
 
     // ---------------------------------------------------------------- save
-
-    private static JObject SaveElement(VisualEffectElement element)
-    {
-        var node = new JObject { ["type"] = SaveElementType(element.Type) };
-        if (element.Name.Length > 0)
-        {
-            node["name"] = element.Name;
-        }
-
-        if (element.StartSeconds != 0.0)
-        {
-            node["start_seconds"] = element.StartSeconds;
-        }
-
-        if (element.EndSeconds is { } end)
-        {
-            node["end_seconds"] = end;
-        }
-
-        switch (element)
-        {
-            case VisualEffectMeshElement mesh:
-                if (mesh.ModelAssetId != Guid.Empty)
-                {
-                    node["model"] = mesh.ModelAssetId.ToString();
-                }
-
-                if (mesh.Blend != RiggedMaterialBlendMode.Alpha)
-                {
-                    node["blend"] = VisualEffectProperties.GetBlendName(mesh.Blend);
-                }
-
-                if (mesh.DoubleSided)
-                {
-                    node["double_sided"] = true;
-                }
-
-                if (mesh.RotationDegrees != Vector3.Zero)
-                {
-                    node["rotation_degrees"] = SaveVector3(mesh.RotationDegrees);
-                }
-
-                if (mesh.Anchor != null)
-                {
-                    node["anchor"] = SaveAnchor(mesh.Anchor);
-                }
-
-                SaveEndAnchorAndPath(node, mesh);
-
-                if (mesh.Flipbook != null)
-                {
-                    node["flipbook"] = SaveMeshFlipbook(mesh.Flipbook);
-                }
-
-                if (mesh.RenderLayer != MeshRenderLayer.Default)
-                {
-                    node[RenderLayerKey] = GetRenderLayerName(mesh.RenderLayer);
-                }
-
-                if (mesh.BackgroundPriority != 0)
-                {
-                    node[BackgroundPriorityKey] = mesh.BackgroundPriority;
-                }
-
-                if (mesh.Morph != null)
-                {
-                    node[MorphKey] = SaveMeshMorph(mesh.Morph);
-                }
-
-                if (mesh.Facing != CameraFacingMode.None)
-                {
-                    node[FacingKey] = GetFacingName(mesh.Facing);
-                }
-
-                break;
-            case VisualEffectParticlesElement particles:
-                if (particles.ParticleAssetId != Guid.Empty)
-                {
-                    node["particle"] = particles.ParticleAssetId.ToString();
-                }
-
-                if (particles.CameraOffsetParameter != null)
-                {
-                    node["camera_offset_parameter"] = particles.CameraOffsetParameter;
-                }
-
-                if (particles.Anchor != null)
-                {
-                    node["anchor"] = SaveAnchor(particles.Anchor);
-                }
-
-                SaveEndAnchorAndPath(node, particles);
-
-                if (particles.VelocityFrame is { } frame)
-                {
-                    var frameNode = new JObject { ["target"] = frame.Target };
-                    if (frame.ChildPath != null)
-                    {
-                        frameNode["child_path"] = frame.ChildPath;
-                    }
-
-                    if (frame.Bone != null)
-                    {
-                        frameNode["bone"] = frame.Bone;
-                    }
-
-                    if (!frame.Follow)
-                    {
-                        frameNode["follow"] = false;
-                    }
-
-                    node["velocity_frame"] = frameNode;
-                }
-
-                break;
-            case VisualEffectBoundMeshesElement bound:
-                if (bound.Target.Length > 0)
-                {
-                    node["target"] = bound.Target;
-                }
-
-                if (bound.ChildPath != null)
-                {
-                    node["child_path"] = bound.ChildPath;
-                }
-
-                if (bound.ComponentNameFilter != null)
-                {
-                    node["component_filter"] = bound.ComponentNameFilter;
-                }
-
-                if (bound.KeepAtEnd)
-                {
-                    node["keep_at_end"] = true;
-                }
-
-                if (bound.DissolveNoiseCells != SkinnedDissolve.DefaultNoiseCells)
-                {
-                    node[DissolveNoiseCellsKey] = bound.DissolveNoiseCells;
-                }
-
-                break;
-            case VisualEffectTrailElement trail:
-                SaveTrail(trail, node);
-                break;
-            case VisualEffectGroupTintElement groupTint:
-                if (groupTint.Group.Length > 0)
-                {
-                    node["group"] = groupTint.Group;
-                }
-
-                break;
-            case VisualEffectScreenVeilElement veil:
-                // An undefined value is written as the number the reader refuses, so the file shows what is wrong.
-                if (veil.Blend != SpriteBlendMode.AlphaBlend)
-                {
-                    node["blend"] = VisualEffectScreenVeilElement.GetBlendName(veil.Blend) is { } blend ? new JValue(blend) : new JValue((int)veil.Blend);
-                }
-
-                if (veil.Layer != ScreenEffectLayer.BelowUI)
-                {
-                    node["layer"] = VisualEffectScreenVeilElement.GetLayerName(veil.Layer) is { } layer ? new JValue(layer) : new JValue((int)veil.Layer);
-                }
-
-                if (veil.SortOrder is { } sortOrder)
-                {
-                    node["sort_order"] = sortOrder;
-                }
-
-                break;
-        }
-
-        if (element.Tracks.Count > 0)
-        {
-            var tracks = new JObject();
-            for (int index = 0; index < element.Tracks.Count; index++)
-            {
-                VisualEffectPropertyTrack entry = element.Tracks[index];
-                tracks[VisualEffectProperties.GetName(entry.Property)] = SaveTrack(entry.Property, entry.Track);
-            }
-
-            node["tracks"] = tracks;
-        }
-
-        return node;
-    }
-
-    private static string SaveElementType(VisualEffectElementType type)
-    {
-        return type switch
-        {
-            VisualEffectElementType.Mesh => "mesh",
-            VisualEffectElementType.Particles => "particles",
-            VisualEffectElementType.BoundMeshes => "bound_meshes",
-            VisualEffectElementType.Trail => TrailTypeName,
-            VisualEffectElementType.GroupTint => GroupTintTypeName,
-            VisualEffectElementType.ScreenVeil => ScreenVeilTypeName,
-            _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown element type."),
-        };
-    }
-
-    private static void SaveTrail(VisualEffectTrailElement trail, JObject node)
-    {
-        if (trail.Anchor != null)
-        {
-            node["anchor"] = SaveAnchor(trail.Anchor);
-        }
-
-        node["base"] = SaveVector3(trail.Base);
-        node["tip"] = SaveVector3(trail.Tip);
-        if (trail.TextureAssetId is { } texture)
-        {
-            node["texture"] = texture.ToString();
-        }
-
-        if (trail.UvRect != VisualEffectUvRect.Full)
-        {
-            node["uv_rect"] = new JObject
-            {
-                ["u0"] = trail.UvRect.U0,
-                ["v0"] = trail.UvRect.V0,
-                ["u1"] = trail.UvRect.U1,
-                ["v1"] = trail.UvRect.V1,
-            };
-        }
-
-        if (trail.TextureMode != VisualEffectTrailTextureMode.Stretch)
-        {
-            node["texture_mode"] = GetTextureModeName(trail.TextureMode);
-        }
-
-        node["segment_lifetime_seconds"] = trail.SegmentLifetimeSeconds;
-        if (trail.MaxSamples != VisualEffectTrailElement.DefaultMaxSamples)
-        {
-            node["max_samples"] = trail.MaxSamples;
-        }
-
-        if (trail.Blend != RiggedMaterialBlendMode.Alpha)
-        {
-            node["blend"] = VisualEffectProperties.GetBlendName(trail.Blend);
-        }
-
-        if (trail.AgeColorStart.HasValue || trail.AgeColorEnd.HasValue)
-        {
-            var ageColor = new JObject();
-            if (trail.AgeColorStart is { } start)
-            {
-                ageColor["start"] = SaveColor(start);
-            }
-
-            if (trail.AgeColorEnd is { } end)
-            {
-                ageColor["end"] = SaveColor(end);
-            }
-
-            node["age_color"] = ageColor;
-        }
-    }
-
-    private static JObject SaveMeshFlipbook(VisualEffectMeshFlipbook flipbook)
-    {
-        var node = new JObject();
-        if (flipbook.Columns != 1)
-        {
-            node["columns"] = flipbook.Columns;
-        }
-
-        if (flipbook.Rows != 1)
-        {
-            node["rows"] = flipbook.Rows;
-        }
-
-        if (flipbook.CellsPerPage is { } cells)
-        {
-            node["cells_per_page"] = cells;
-        }
-
-        if (flipbook.FramesPerPage is { } frames)
-        {
-            node["frames_per_page"] = frames;
-        }
-
-        node["frames_per_second"] = flipbook.FramesPerSecond;
-        if (flipbook.StartFrame != 0)
-        {
-            node["start_frame"] = flipbook.StartFrame;
-        }
-
-        return node;
-    }
-
-    private static JObject SaveMeshMorph(VisualEffectMeshMorph morph)
-    {
-        var node = new JObject { ["clip"] = morph.Clip };
-        if (morph.Speed != 1.0)
-        {
-            node["speed"] = morph.Speed;
-        }
-
-        if (morph.Loop)
-        {
-            node["loop"] = true;
-        }
-
-        if (morph.StartSeconds != 0.0)
-        {
-            node["start_seconds"] = morph.StartSeconds;
-        }
-
-        return node;
-    }
 
     /// <summary>The name of a render layer in a <c>.vfx</c> file, the one of the model components.</summary>
     public static string GetFacingName(CameraFacingMode facing)
@@ -794,233 +342,6 @@ public static class VisualEffectAssetJsonSerializer
         };
     }
 
-    private static JObject SaveColor(Vector4 color)
-    {
-        return new JObject
-        {
-            ["r"] = color.X,
-            ["g"] = color.Y,
-            ["b"] = color.Z,
-            ["a"] = color.W,
-        };
-    }
-
-    private static void SaveEndAnchorAndPath(JObject node, IVisualEffectPathElement element)
-    {
-        if (element.EndAnchor != null)
-        {
-            node[EndAnchorKey] = SaveAnchor(element.EndAnchor);
-        }
-
-        if (element.Path != null)
-        {
-            node[PathKey] = SavePath(element.Path);
-        }
-    }
-
-    private static JObject SavePath(EffectPathData way)
-    {
-        var node = new JObject();
-        if (way.Speed is { } speed)
-        {
-            node["speed"] = speed;
-        }
-
-        if (way.AtArrival != EffectPathArrival.Hold)
-        {
-            node["at_arrival"] = "end";
-        }
-
-        if (way.Orient != EffectPathOrientation.None)
-        {
-            node["orient"] = "along";
-        }
-
-        if (way.Arc is { } arc)
-        {
-            var arcNode = new JObject();
-            SaveUnlessZero(arcNode, "side", arc.Side);
-            SaveUnlessZero(arcNode, "up", arc.Up);
-            if (arc.ScaleByParameter != null)
-            {
-                arcNode["scale_by"] = arc.ScaleByParameter;
-            }
-
-            node["arc"] = arcNode;
-        }
-
-        if (way.Wave is { } wave)
-        {
-            var waveNode = new JObject();
-            SaveUnlessZero(waveNode, "side", wave.Side);
-            SaveUnlessZero(waveNode, "up", wave.Up);
-            waveNode["frequency_hz"] = wave.FrequencyHz;
-            SaveUnlessZero(waveNode, "phase_degrees", wave.PhaseDegrees);
-            if (wave.Taper)
-            {
-                waveNode["taper"] = true;
-            }
-
-            if (wave.ScaleByParameter != null)
-            {
-                waveNode["scale_by"] = wave.ScaleByParameter;
-            }
-
-            node["wave"] = waveNode;
-        }
-
-        return node;
-    }
-
-    private static void SaveUnlessZero(JObject node, string key, float value)
-    {
-        if (value != 0f)
-        {
-            node[key] = value;
-        }
-    }
-
-    private static JObject SaveCameraAnchor(EffectCameraAnchorData camera)
-    {
-        var node = new JObject { ["distance"] = camera.Distance };
-        if (camera.Unit != EffectCameraUnit.Meters)
-        {
-            node["unit"] = GetCameraUnitName(camera.Unit);
-        }
-
-        return node;
-    }
-
-    private static JObject SaveAnchor(EffectAnchorData anchor)
-    {
-        var node = new JObject();
-        if (anchor.Position is { } position)
-        {
-            node["position"] = SaveVector3(position);
-        }
-
-        if (anchor.Target != null)
-        {
-            node["target"] = anchor.Target;
-        }
-
-        if (anchor.ChildPath != null)
-        {
-            node["child_path"] = anchor.ChildPath;
-        }
-
-        if (anchor.Targets.Count > 0)
-        {
-            node["targets"] = new JArray(anchor.Targets);
-        }
-
-        if (anchor.Camera is { } camera)
-        {
-            node[CameraKey] = SaveCameraAnchor(camera);
-        }
-
-        if (anchor.Bone != null)
-        {
-            node["bone"] = anchor.Bone;
-        }
-
-        if (anchor.BoneWalk != null)
-        {
-            node["bone_walk"] = anchor.BoneWalk;
-        }
-
-        if (anchor.BonePoseSample != EffectBonePoseSample.CurrentLogicalPose)
-        {
-            node[BonePoseSampleKey] = anchor.BonePoseSample == EffectBonePoseSample.StepStart
-                ? "step_start"
-                : throw new ArgumentOutOfRangeException(nameof(anchor.BonePoseSample), anchor.BonePoseSample, "Unknown bone pose sample.");
-        }
-
-        if (anchor.InheritBoneRotation)
-        {
-            node["inherit_bone_rotation"] = true;
-        }
-
-        if (anchor.Axes != EffectAnchorAxes.Bone)
-        {
-            node["axes"] = anchor.Axes switch
-            {
-                EffectAnchorAxes.Root => "root",
-                EffectAnchorAxes.RootYaw => "root_yaw",
-                _ => throw new ArgumentOutOfRangeException(nameof(anchor.Axes), anchor.Axes, "Unknown anchor axes."),
-            };
-        }
-
-        if (anchor.OffsetInBoneSpace)
-        {
-            node["offset_in_bone_space"] = true;
-        }
-
-        if (anchor.GroundHeight is { } height)
-        {
-            node["ground_height"] = height;
-        }
-
-        if (anchor.Offset != Vector3.Zero)
-        {
-            node["offset"] = SaveVector3(anchor.Offset);
-        }
-
-        if (!anchor.Follow)
-        {
-            node["follow"] = false;
-        }
-
-        if (anchor.OffsetScaleParameters.Count > 0)
-        {
-            node["offset_scale"] = new JArray(anchor.OffsetScaleParameters);
-        }
-
-        if (anchor.OffsetTurnParameter != null)
-        {
-            node["offset_turn_degrees"] = anchor.OffsetTurnParameter;
-        }
-
-        if (anchor.OffsetAddParameters.Count > 0)
-        {
-            node["offset_add"] = new JArray(anchor.OffsetAddParameters);
-        }
-
-        return node;
-    }
-
-    private static JObject SaveBoneWalk(VisualEffectBoneWalk walk)
-    {
-        var node = new JObject { ["target"] = walk.Target };
-        if (walk.ChildPath != null)
-        {
-            node["child_path"] = walk.ChildPath;
-        }
-
-        node["law"] = GetBoneWalkLawName(walk.Law);
-        if (walk.StepMin != VisualEffectBoneWalk.DefaultStepMin)
-        {
-            node["step_min"] = walk.StepMin;
-        }
-
-        if (walk.StepMax is { } stepMax)
-        {
-            node["step_max"] = stepMax;
-        }
-
-        if (walk.Initial != 0)
-        {
-            node["initial"] = walk.Initial;
-        }
-
-        if (walk.Bones != null)
-        {
-            node["bones"] = new JArray(walk.Bones);
-        }
-
-        return node;
-    }
-
     public static string GetBoneWalkLawName(VisualEffectBoneWalkLaw law)
         => law switch
         {
@@ -1030,7 +351,7 @@ public static class VisualEffectAssetJsonSerializer
         };
 
     // A curve on a key, or a curve the versions before 11 do not know (ADR-0437 D3).
-    private static bool UsesKeyCurves(EffectTrack track)
+    internal static bool UsesKeyCurves(EffectTrack track)
     {
         if (track.Interpolation is EffectTrackInterpolation.Accelerate or EffectTrackInterpolation.Decelerate)
         {
@@ -1117,7 +438,7 @@ public static class VisualEffectAssetJsonSerializer
         }
     }
 
-    private static JObject SaveVector3(Vector3 value)
+    internal static JObject SaveVector3(Vector3 value)
     {
         return new JObject
         {

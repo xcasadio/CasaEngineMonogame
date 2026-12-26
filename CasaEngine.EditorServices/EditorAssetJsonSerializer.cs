@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Effects;
 using CasaEngine.EditorServices.StaticModels;
 using CasaEngine.EditorServices.Animations;
 using CasaEngine.EditorServices.Materials;
@@ -120,7 +121,7 @@ internal static class EditorAssetJsonSerializer
                 return true;
 
             case VisualEffectAsset visualEffectAsset:
-                VisualEffectAssetJsonSerializer.Save(visualEffectAsset, rootObject);
+                VisualEffectAssetJsonWriter.Save(visualEffectAsset, rootObject);
                 return true;
 
             case SplineAsset splineAsset:
