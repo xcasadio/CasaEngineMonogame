@@ -7,7 +7,6 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
-using CasaEngine.Framework.Scene.Transform;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Editor.Runtime;
@@ -39,6 +38,8 @@ public sealed class ViewportMaterialDrop
 
     private readonly List<BoundingBox> _bounds = new(1);
     private StaticModelPartHit _hit;
+    private Entity _refused;
+    private string _refusedName;
 
     public bool IsAccepted { get; private set; }
 
@@ -68,29 +69,51 @@ public sealed class ViewportMaterialDrop
             return;
         }
 
-        if (StaticModelPartPicker.TryPick(world, in ray, includeHiddenEntities, out StaticModelPartHit hit))
+        bool found = StaticModelPartPicker.TryPick(world, in ray, includeHiddenEntities, out StaticModelPartHit hit);
+
+        // What draws in front of the part, or where no part is, takes the pointer.
+        Entity blocker = StaticModelPartPicker.FindBlocker(world, in ray, includeHiddenEntities,
+            found ? hit.Distance : float.MaxValue);
+        if (blocker != null)
         {
-            // The same part as at the last move: its text and box are kept.
-            if (IsAccepted && ReferenceEquals(hit.SubMeshComponent, _hit.SubMeshComponent) && hit.SubMeshIndex == _hit.SubMeshIndex)
+            // Its text is kept while the pointer stays on it.
+            if (!ReferenceEquals(blocker, _refused) || !ReferenceEquals(blocker.Name, _refusedName))
             {
-                return;
+                Refuse($"'{blocker.Name}' does not take a material.");
+                _refused = blocker;
+                _refusedName = blocker.Name;
             }
 
-            _hit = hit;
-            var slot = hit.FindSlot();
-            if (slot != null)
-            {
-                string part = string.IsNullOrWhiteSpace(slot.SlotName) ? hit.SubMeshComponent.Name : slot.SlotName;
-                IsAccepted = true;
-                Text = $"{hit.Model.Owner?.Name}, {part}";
-                _bounds.Clear();
-                _bounds.Add(GetPartBounds(hit));
-                return;
-            }
+            return;
         }
 
-        Entity other = FindOtherEntity(world, in ray, includeHiddenEntities);
-        Refuse(other == null ? NoObjectReason : $"'{other.Name}' does not take a material.");
+        if (!found)
+        {
+            Refuse(NoObjectReason);
+            return;
+        }
+
+        // The same part as at the last move: its text and box are kept.
+        if (ReferenceEquals(hit.SubMeshComponent, _hit.SubMeshComponent) && hit.SubMeshIndex == _hit.SubMeshIndex)
+        {
+            return;
+        }
+
+        var slot = hit.FindSlot();
+        if (slot == null)
+        {
+            Refuse(NoObjectReason);
+            _hit = hit;
+            return;
+        }
+
+        string part = string.IsNullOrWhiteSpace(slot.SlotName) ? hit.SubMeshComponent.Name : slot.SlotName;
+        _hit = hit;
+        _refused = null;
+        IsAccepted = true;
+        Text = $"{hit.Model.Owner?.Name}, {part}";
+        _bounds.Clear();
+        _bounds.Add(GetPartBounds(hit));
     }
 
     public void Refuse(string reason)
@@ -104,14 +127,17 @@ public sealed class ViewportMaterialDrop
         IsAccepted = false;
         Text = string.Empty;
         _hit = default;
+        _refused = null;
+        _refusedName = null;
         _bounds.Clear();
     }
 
     /// <summary>
     /// Gives the material to the aimed part and selects its entity, in one entry of <paramref name="context"/>. False, with
-    /// no entry, without a target or when the part has that material already.
+    /// no entry, without a target or when the part has that material already. Undo calls
+    /// <paramref name="restoreSelection"/>.
     /// </summary>
-    public bool Apply(EditorHistoryContext context, Guid materialAssetId, Entity previousSelection, Action<Entity> select)
+    public bool Apply(EditorHistoryContext context, Guid materialAssetId, Action<Entity> select, Action restoreSelection)
     {
         ArgumentNullException.ThrowIfNull(select);
         if (!IsAccepted || _hit.FindSlot() is not { } slot)
@@ -121,7 +147,7 @@ public sealed class ViewportMaterialDrop
 
         StaticModelComponent model = _hit.Model;
         return EditorWorldOperations.SetMaterialOverride(context, model, slot, materialAssetId,
-            () => select(model.Owner), () => select(previousSelection));
+            () => select(model.Owner), restoreSelection);
     }
 
     /// <summary>
@@ -130,33 +156,9 @@ public sealed class ViewportMaterialDrop
     /// </summary>
     /// <exception cref="System.IO.IOException">The material or the catalog cannot be written; nothing changes.</exception>
     /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
-    public bool ApplyTexture(EditorHistoryContext context, AssetInfo texture, Entity previousSelection, Action<Entity> select)
-        => IsAccepted && Apply(context, TextureMaterialService.GetOrCreate(texture), previousSelection, select);
-
-    // An object without a static model, to name it in the refusal: by its box, as a click selects it.
-    private static Entity FindOtherEntity(World world, in Ray ray, bool includeHiddenEntities)
-    {
-        var selectables = new List<ITransformableObject>();
-        var entities = world.Entities;
-        for (int i = 0; i < entities.Count; i++)
-        {
-            EditorViewportGizmoController.AddSelectableRoots(entities[i], selectables, includeHiddenEntities);
-        }
-
-        Entity nearest = null;
-        float distance = float.MaxValue;
-        for (int i = 0; i < selectables.Count; i++)
-        {
-            if (selectables[i] is SceneComponent component && component is not StaticModelComponent
-                && ray.Intersects(component.BoundingBox) is { } met && met < distance)
-            {
-                nearest = component.Owner;
-                distance = met;
-            }
-        }
-
-        return nearest;
-    }
+    public bool ApplyTexture(EditorHistoryContext context, AssetInfo texture, Action<Entity> select, Action restoreSelection,
+        Func<Guid, bool> hasUnsavedChanges = null)
+        => IsAccepted && Apply(context, TextureMaterialService.GetOrCreate(texture, hasUnsavedChanges), select, restoreSelection);
 
     private static BoundingBox GetPartBounds(in StaticModelPartHit hit)
     {

@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using CasaEngine.Editor.Runtime;
+using CasaEngine.Engine.Primitives.ThreeD;
+using CasaEngine.Framework.Materials.Runtime;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -36,7 +38,8 @@ public sealed class StaticModelPartPickerTests
             }
 
             mesh.SubMeshes.Add(new SubMesh { IndexStart = indices.Count, PrimitiveCount = 2 });
-            indices.AddRange(new[] { first, first + 1, first + 2, first, first + 2, first + 3 });
+            // Clockwise seen from +Z: the face the renderer draws.
+            indices.AddRange(new[] { first, first + 2, first + 1, first, first + 3, first + 2 });
         }
 
         mesh.SetData(vertices.ToArray(), indices.ToArray());
@@ -62,6 +65,8 @@ public sealed class StaticModelPartPickerTests
     }
 
     private static Ray Down(float x, float y = 0f) => new(new Vector3(x, y, 10f), -Vector3.UnitZ);
+
+    private static Ray Up(float x) => new(new Vector3(x, 0f, -10f), Vector3.UnitZ);
 
     private StaticModelPartHit Pick(Ray ray, bool includeHidden = true)
     {
@@ -121,8 +126,63 @@ public sealed class StaticModelPartPickerTests
         var (_, model, _) = AddModel(Vector3.Zero, Quads(-2f, 2f));
         model.Scale = new Vector3(-1f, 1f, 1f);
 
-        Assert.Equal(1, Pick(Down(-2f)).SubMeshIndex);
-        Assert.Equal(0, Pick(Down(2f)).SubMeshIndex);
+        // Mirrored, the faces turn their back to the side they faced: the renderer draws them from the other one.
+        var above = Down(-2f);
+        Assert.False(StaticModelPartPicker.TryPick(_world, in above, true, out _));
+        Assert.Equal(1, Pick(Up(-2f)).SubMeshIndex);
+        Assert.Equal(0, Pick(Up(2f)).SubMeshIndex);
+    }
+
+    [Fact]
+    public void AFaceTheRendererCulls_LetsTheRayThrough()
+    {
+        var (_, wall, _) = AddModel(new Vector3(0f, 0f, 3f), Quads(0f));
+        wall.Orientation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathHelper.Pi);
+        var (_, crate, _) = AddModel(Vector3.Zero, Quads(0f));
+
+        Assert.Same(crate, Pick(Down(0f)).Model);
+    }
+
+    [Theory]
+    [InlineData("CullNone", true, true)]
+    [InlineData("CullClockwise", false, true)]
+    [InlineData("CullCounterClockwise", true, false)]
+    public void TheMaterialThePartIsDrawnWith_DecidesWhichFacesAreMet(string state, bool fromAbove, bool fromBelow)
+    {
+        var mesh = Quads(0f);
+        var (_, _, parts) = AddModel(Vector3.Zero, mesh);
+        var material = new LitDiffuseMaterial();
+        material.SetRasterizerStateByName(state);
+
+        // As the material of the mesh, then as the override of its slot.
+        mesh.SubMeshes[0].Material = material;
+        Check();
+        mesh.SubMeshes[0].Material = new LitDiffuseMaterial();
+        mesh.SubMeshes[0].MaterialSlotIndex = 0;
+        parts[0].MaterialOverridesBySlotIndex = new Dictionary<int, MaterialBase> { [0] = material };
+        Check();
+
+        void Check()
+        {
+            var above = Down(0f);
+            var below = Up(0f);
+            Assert.Equal(fromAbove, StaticModelPartPicker.TryPick(_world, in above, true, out _));
+            Assert.Equal(fromBelow, StaticModelPartPicker.TryPick(_world, in below, true, out _));
+        }
+    }
+
+    [Fact]
+    public void TheWindingOfTheEngineBox_IsMetOnItsNearSide()
+    {
+        var box = new BoxPrimitive();
+        var mesh = new StaticModelMesh();
+        mesh.SetData(box.Vertices.ToArray(), box.Indices.ToArray());
+        AddModel(Vector3.Zero, mesh);
+
+        foreach (var side in new[] { Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ, -Vector3.UnitX, -Vector3.UnitY, -Vector3.UnitZ })
+        {
+            Assert.Equal(9.5f, Pick(new Ray(side * 10f, -side)).Distance, 3);
+        }
     }
 
     [Fact]

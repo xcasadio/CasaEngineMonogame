@@ -1812,6 +1812,8 @@ public partial class GameEditor : Game, IObservableUpdate
             _worldViewportPanel.ShowsComponentHandles = true;
             _worldViewportPanel.AcceptsMaterialDrop = true;
             _worldViewportPanel.DropFailed += error => ShowWorldPersistenceError("Drop Texture", error);
+            _worldViewportPanel.HasUnsavedChanges = HasUnsavedMaterial;
+            _worldViewportPanel.SelectedComponentRestored += component => _editorSelection.SetSelectedComponent(component);
             _worldViewportPanel.SelectedEntityChanged += OnViewportSelectedEntityChanged;
             _worldViewportPanel.PlayRequested += StartPlayMode;
             _worldViewportPanel.StopRequested += StopPlayMode;
@@ -7164,6 +7166,7 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             entityAssetEditorPanel = new EntityAssetEditorPanel(_mainWindow, GraphicsDevice, _editorRuntime, _windowInputSource);
             entityAssetEditorPanel.DropFailed += error => ShowWorldPersistenceError("Drop Texture", error);
+            entityAssetEditorPanel.HasUnsavedChanges = HasUnsavedMaterial;
             _entityAssetEditorPanels.Add(panelId, entityAssetEditorPanel);
             createdPanel = true;
         }
@@ -8182,6 +8185,20 @@ public partial class GameEditor : Game, IObservableUpdate
     private bool IsMaterialDocumentModified(string panelId, MaterialAssetInspectorPanel inspectorPanel)
         => _editorDirtyState.IsDirty(new EditorHistoryContext(EditorHistoryContextKind.Material, panelId))
            || (inspectorPanel != null && inspectorPanel.IsDirty);
+
+    // A material open with changes its file does not have yet.
+    private bool HasUnsavedMaterial(Guid materialAssetId)
+    {
+        foreach (var pair in _materialInspectorPanels)
+        {
+            if (pair.Value.LoadedCatalogId == materialAssetId && IsMaterialDocumentModified(pair.Key, pair.Value))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     private bool IsSoundDocumentModified(string panelId, SoundAssetInspectorPanel inspectorPanel)
         => _editorDirtyState.IsDirty(new EditorHistoryContext(EditorHistoryContextKind.Sound, panelId))

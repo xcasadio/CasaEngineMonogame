@@ -309,6 +309,7 @@ public class WorldViewportPanel : IDisposable
     private int _dragMaterialCount;
     private Guid _dragMaterialId;
     private AssetInfo _dragTexture;
+    private string _shownDropText;
     private readonly EditorJointOverlayCollector _jointOverlayCollector = new();
     private readonly List<EditorJointHighlight> _highlightedJoints = [];
     private readonly List<EditorJointLine> _highlightedPath = [];
@@ -1759,19 +1760,36 @@ public class WorldViewportPanel : IDisposable
     {
         if (_dragTexture == null)
         {
-            _materialDrop.Apply(GetDropHistoryContext(), _dragMaterialId, _selectedEntity, ApplySelection);
+            _materialDrop.Apply(GetDropHistoryContext(), _dragMaterialId, ApplySelection, CaptureSelection());
             return;
         }
 
         try
         {
-            _materialDrop.ApplyTexture(GetDropHistoryContext(), _dragTexture, _selectedEntity, ApplySelection);
+            _materialDrop.ApplyTexture(GetDropHistoryContext(), _dragTexture, ApplySelection, CaptureSelection(),
+                HasUnsavedChanges);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             DropFailed?.Invoke(exception.Message);
         }
     }
+
+    private Action CaptureSelection()
+        => ViewportSelectionSnapshot.Capture(_selectedEntity, _selectedComponent, _gizmoController.Selection,
+            ApplySelection, RestoreSelectedComponent, _gizmoController.RestoreSelection);
+
+    private void RestoreSelectedComponent(EntityComponent component)
+    {
+        SetSelectedComponent(component);
+        SelectedComponentRestored?.Invoke(component);
+    }
+
+    /// <summary>Raised when the undo of a drop selects a component again, for the views that hold the selection.</summary>
+    public event Action<EntityComponent> SelectedComponentRestored;
+
+    /// <summary>True for an asset the editor holds with changes not saved yet: a texture drop does not reuse it.</summary>
+    public Func<Guid, bool> HasUnsavedChanges { get; set; }
 
     /// <summary>Raised with the reason when an accepted drop cannot write what it needs; nothing has changed then.</summary>
     public event Action<string> DropFailed;
@@ -1877,11 +1895,13 @@ public class WorldViewportPanel : IDisposable
 
     private void ShowDropTargetText(string text)
     {
-        if (_viewportOverlay == null)
+        // The same text at each move of the pointer: escaping it again would allocate.
+        if (_viewportOverlay == null || ReferenceEquals(text, _shownDropText))
         {
             return;
         }
 
+        _shownDropText = text;
         if (string.IsNullOrEmpty(text))
         {
             if (_dropTargetLabel != null)

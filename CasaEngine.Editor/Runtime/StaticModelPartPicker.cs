@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using CasaEngine.EditorServices;
+using CasaEngine.Framework.Materials.Runtime;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -35,7 +37,8 @@ public readonly record struct StaticModelPartHit(
 
 /// <summary>
 /// Finds the static model part under a ray, against the triangles of the meshes in their rest shape (a morph clip is not
-/// followed). Both faces of a triangle are met. A pick allocates nothing.
+/// followed). A face the renderer culls is not met: the rasterizer state of the material the part is drawn with decides, a
+/// mirroring scale reversing the faces. A pick allocates nothing.
 /// </summary>
 public static class StaticModelPartPicker
 {
@@ -55,6 +58,64 @@ public static class StaticModelPartPicker
         }
 
         return hit.Model != null;
+    }
+
+    /// <summary>
+    /// The entity of the nearest component that draws something else than a static model and whose box
+    /// <paramref name="ray"/> meets before <paramref name="maxDistance"/> (<see cref="EditorDrawnBounds"/>); else null.
+    /// </summary>
+    public static Entity FindBlocker(World world, in Ray ray, bool includeHiddenEntities, float maxDistance)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+
+        Entity blocker = null;
+        var entities = world.Entities;
+        for (int i = 0; i < entities.Count; i++)
+        {
+            FindBlocker(entities[i], in ray, includeHiddenEntities, ref maxDistance, ref blocker);
+        }
+
+        return blocker;
+    }
+
+    private static void FindBlocker(Entity entity, in Ray ray, bool includeHiddenEntities, ref float nearest, ref Entity blocker)
+    {
+        if (!includeHiddenEntities && !entity.IsVisible)
+        {
+            return;
+        }
+
+        if (entity.RootComponent != null)
+        {
+            FindBlocker(entity.RootComponent, false, in ray, ref nearest, ref blocker);
+        }
+
+        if (entity.Children is IReadOnlyList<Entity> children)
+        {
+            for (int i = 0; i < children.Count; i++)
+            {
+                FindBlocker(children[i], in ray, includeHiddenEntities, ref nearest, ref blocker);
+            }
+        }
+    }
+
+    private static void FindBlocker(SceneComponent component, bool underModel, in Ray ray, ref float nearest, ref Entity blocker)
+    {
+        underModel |= component is StaticModelComponent;
+
+        // The meshes of a model are met by their triangles.
+        if (!(underModel && component is StaticModelSubMeshComponent)
+            && EditorDrawnBounds.Intersect(component, in ray) is { } distance && distance < nearest)
+        {
+            nearest = distance;
+            blocker = component.Owner;
+        }
+
+        var children = component.Children;
+        for (int i = 0; i < children.Count; i++)
+        {
+            FindBlocker(children[i], underModel, in ray, ref nearest, ref blocker);
+        }
     }
 
     private static void PickEntity(Entity entity, in Ray ray, bool includeHiddenEntities, ref StaticModelPartHit hit)
@@ -119,11 +180,15 @@ public static class StaticModelPartPicker
             return;
         }
 
+        // A mirroring scale reverses the faces on screen.
+        float mirrored = component.WorldMatrixWithScale.Determinant() < 0f ? -1f : 1f;
+
         var subMeshes = mesh.SubMeshes;
         if (subMeshes.Count == 0)
         {
             int count = isStrip ? indices.Count - 2 : indices.Count / 3;
-            float distance = PickRange(vertices, indices, 0, count, 0, isStrip, in local, hit.Distance);
+            float facing = GetKeptFacing(component, mesh.MaterialSlotIndex, mesh.Material) * mirrored;
+            float distance = PickRange(vertices, indices, 0, count, 0, isStrip, facing, in local, hit.Distance);
             if (distance < hit.Distance)
             {
                 hit = new StaticModelPartHit(model, component, -1, distance);
@@ -135,8 +200,9 @@ public static class StaticModelPartPicker
         for (int i = 0; i < subMeshes.Count; i++)
         {
             SubMesh subMesh = subMeshes[i];
+            float facing = GetKeptFacing(component, subMesh.MaterialSlotIndex, subMesh.Material ?? mesh.Material) * mirrored;
             float distance = PickRange(vertices, indices, subMesh.IndexStart, subMesh.PrimitiveCount, subMesh.VertexOffset,
-                isStrip, in local, hit.Distance);
+                isStrip, facing, in local, hit.Distance);
             if (distance < hit.Distance)
             {
                 hit = new StaticModelPartHit(model, component, i, distance);
@@ -144,9 +210,26 @@ public static class StaticModelPartPicker
         }
     }
 
+    // The sign of the determinant of the faces drawn with the material of the part, as the renderer chooses it; 0 for both.
+    private static float GetKeptFacing(StaticModelSubMeshComponent component, int slot, MaterialBase material)
+    {
+        if (slot >= 0 && component.MaterialOverridesBySlotIndex is { } overrides
+            && overrides.TryGetValue(slot, out MaterialBase overridden) && overridden != null)
+        {
+            material = overridden;
+        }
+
+        return (material?.RasterizerState?.CullMode ?? CullMode.CullCounterClockwiseFace) switch
+        {
+            CullMode.CullCounterClockwiseFace => -1f,
+            CullMode.CullClockwiseFace => 1f,
+            _ => 0f,
+        };
+    }
+
     // The distance of the nearest triangle of the range closer than <paramref name="nearest"/>, else nearest.
     private static float PickRange(IReadOnlyList<VertexPositionNormalTexture> vertices, IReadOnlyList<uint> indices,
-        int indexStart, int primitiveCount, int vertexOffset, bool isStrip, in Ray ray, float nearest)
+        int indexStart, int primitiveCount, int vertexOffset, bool isStrip, float facing, in Ray ray, float nearest)
     {
         int step = isStrip ? 1 : 3;
         for (int primitive = 0; primitive < primitiveCount; primitive++)
@@ -165,7 +248,9 @@ public static class StaticModelPartPicker
                 continue;
             }
 
-            float distance = Intersect(in ray, vertices[a].Position, vertices[b].Position, vertices[c].Position);
+            // Every other triangle of a strip is wound the other way round.
+            float kept = isStrip && (primitive & 1) != 0 ? -facing : facing;
+            float distance = Intersect(in ray, vertices[a].Position, vertices[b].Position, vertices[c].Position, kept);
             if (distance < nearest)
             {
                 nearest = distance;
@@ -175,14 +260,15 @@ public static class StaticModelPartPicker
         return nearest;
     }
 
-    // Möller–Trumbore, both faces; float.MaxValue when the ray misses the triangle.
-    private static float Intersect(in Ray ray, Vector3 a, Vector3 b, Vector3 c)
+    // Möller–Trumbore; float.MaxValue when the ray misses the triangle or meets the face that is culled. The determinant is
+    // negative for a face seen clockwise, positive for one seen counter clockwise.
+    private static float Intersect(in Ray ray, Vector3 a, Vector3 b, Vector3 c, float facing)
     {
         Vector3 edge1 = b - a;
         Vector3 edge2 = c - a;
         Vector3 p = Vector3.Cross(ray.Direction, edge2);
         float determinant = Vector3.Dot(edge1, p);
-        if (determinant == 0f)
+        if (determinant == 0f || determinant * facing < 0f)
         {
             return float.MaxValue;
         }

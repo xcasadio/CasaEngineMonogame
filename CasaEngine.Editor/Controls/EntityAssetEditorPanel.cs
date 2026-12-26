@@ -77,6 +77,9 @@ public sealed class EntityAssetEditorPanel : IDisposable
     /// <summary>The <see cref="WorldViewportPanel.DropFailed"/> of the view of this asset.</summary>
     public event Action<string> DropFailed;
 
+    /// <summary>The <see cref="WorldViewportPanel.HasUnsavedChanges"/> of the view. Set before <see cref="CreateContent"/>.</summary>
+    public Func<Guid, bool> HasUnsavedChanges { get; set; }
+
     public MGElement CreateContent()
     {
         if (_viewportContent != null)
@@ -88,6 +91,8 @@ public sealed class EntityAssetEditorPanel : IDisposable
         _viewportPanel.EnablePreviewSelection = true;
         _viewportPanel.AcceptsMaterialDrop = true;
         _viewportPanel.DropFailed += reason => DropFailed?.Invoke(reason);
+        _viewportPanel.HasUnsavedChanges = HasUnsavedChanges;
+        _viewportPanel.SelectedComponentRestored += SetSelectedComponent;
         _viewportPanel.PreviewSubject = () => _entity;
         _viewportPanel.SelectedEntityChanged += OnViewportSelectedEntityChanged;
         _viewportContent = _viewportPanel.CreateContent();

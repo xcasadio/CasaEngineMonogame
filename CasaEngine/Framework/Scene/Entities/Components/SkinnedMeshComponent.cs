@@ -1098,6 +1098,42 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         return base.GetBoundingBox();
     }
 
+    /// <summary>
+    /// The distance at which <paramref name="ray"/> meets the mesh in its pose, by its joint boxes
+    /// (<see cref="SkinnedMeshBounds.Intersect"/>); null when it misses, or when no mesh is loaded.
+    /// </summary>
+    internal float? IntersectDrawnBounds(in Ray ray)
+    {
+        var riggedModel = SkinnedMesh?.RiggedModel;
+        if (riggedModel?.Meshes == null)
+        {
+            return null;
+        }
+
+        var poseProvider = GetPoseProvider(riggedModel);
+        var palette = poseProvider?.SkinningPalette;
+        float nearest = float.MaxValue;
+        for (var meshIndex = 0; meshIndex < riggedModel.Meshes.Length; meshIndex++)
+        {
+            var mesh = riggedModel.Meshes[meshIndex];
+            var meshWorld = WorldMatrixWithScale * (poseProvider?.GetMeshNodeTransform(mesh) ?? riggedModel.GetMeshNodeTransform(mesh));
+            var jointBoxes = riggedModel.GetSkinnedJointBoxes(meshIndex);
+            if (jointBoxes != null && jointBoxes.Length > 0)
+            {
+                SkinnedMeshBounds.Intersect(jointBoxes, palette, meshWorld, in ray, ref nearest);
+                continue;
+            }
+
+            var box = new BoundingBox(mesh.Min, mesh.Max).Transform(meshWorld);
+            if (box.Contains(ray.Position) == ContainmentType.Disjoint && ray.Intersects(box) is { } distance && distance < nearest)
+            {
+                nearest = distance;
+            }
+        }
+
+        return nearest < float.MaxValue ? nearest : null;
+    }
+
     public override void Load(JObject element)
     {
         base.Load(element);

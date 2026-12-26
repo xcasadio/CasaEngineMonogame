@@ -4,9 +4,11 @@ using CasaEngine.EditorServices;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Materials.Runtime;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
+using CasaEngine.Framework.Scene.Transform;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Xunit;
@@ -41,7 +43,7 @@ public sealed class ViewportMaterialDropTests : IDisposable
         var mesh = new StaticModelMesh { SlotName = "Lid" };
         var vertices = new[] { new Vector3(-1f, -1f, 0f), new Vector3(1f, -1f, 0f), new Vector3(0f, 1f, 0f) }
             .Select(position => new VertexPositionNormalTexture(position, Vector3.UnitZ, Vector2.Zero)).ToArray();
-        mesh.SetData(vertices, new uint[] { 0, 1, 2 });
+        mesh.SetData(vertices, new uint[] { 0, 2, 1 });
         var entity = new Entity { Name = name };
         var model = new StaticModelComponent { StaticModel = new StaticModel() };
         model.StaticModel.Meshes.Add(mesh);
@@ -59,7 +61,11 @@ public sealed class ViewportMaterialDropTests : IDisposable
         _drop.Update(_world, in ray, true, materials);
     }
 
-    private bool Apply(EditorHistoryContext context, Guid material) => _drop.Apply(context, material, _selected, entity => _selected = entity);
+    private bool Apply(EditorHistoryContext context, Guid material)
+    {
+        var previous = _selected;
+        return _drop.Apply(context, material, entity => _selected = entity, () => _selected = previous);
+    }
 
     private static Guid OverrideOf(StaticModelComponent model) => model.GetMaterialOverrideAssetId(model.GetMaterialSlots()[0]);
 
@@ -144,6 +150,139 @@ public sealed class ViewportMaterialDropTests : IDisposable
         Assert.Equal(Guid.Empty, OverrideOf(model));
     }
 
+    private Entity AddOther<T>(T component, float z) where T : SceneComponent
+    {
+        var entity = new Entity { Name = "Hero" };
+        component.Position = new Vector3(0f, 0f, z);
+        entity.RootComponent = component;
+        _world.Entities.Add(entity);
+        return entity;
+    }
+
+    [Fact]
+    public void WhatDrawsInFrontOfAPart_TakesThePointer()
+    {
+        var (_, model) = AddModel();
+        AddOther(new SceneComponentStub(), 3f);
+
+        Hover();
+
+        Assert.False(_drop.IsAccepted);
+        Assert.Equal("'Hero' does not take a material.", _drop.Text);
+        Assert.False(Apply(WorldContext, Guid.NewGuid()));
+        Assert.Equal(Guid.Empty, OverrideOf(model));
+    }
+
+    [Theory]
+    [InlineData("behind")]
+    [InlineData("holds the origin of the ray")]
+    [InlineData("light")]
+    [InlineData("camera")]
+    [InlineData("sound")]
+    [InlineData("volume")]
+    [InlineData("hidden")]
+    public void WhatIsNotSeenInFrontOfAPart_LeavesItThePointer(string other)
+    {
+        AddModel();
+        switch (other)
+        {
+            case "behind":
+                AddOther(new SceneComponentStub(), -3f);
+                break;
+            case "holds the origin of the ray":
+                AddOther(new SceneComponentStub(), 10f);
+                break;
+            case "light":
+                AddOther(new LightComponent(), 3f);
+                break;
+            case "camera":
+                AddOther(new PerspectiveCameraComponent(), 3f);
+                break;
+            case "sound":
+                AddOther(new SoundEmitterComponent(), 3f);
+                break;
+            case "volume":
+                AddOther(new CollisionComponent(), 3f);
+                break;
+            default:
+                AddOther(new SceneComponentStub(), 3f).IsVisible = false;
+                break;
+        }
+
+        var ray = Down();
+        _drop.Update(_world, in ray, includeHiddenEntities: false, materialCount: 1);
+
+        Assert.Equal("Crate, Lid", _drop.Text);
+    }
+
+    [Theory]
+    [InlineData("nothing")]
+    [InlineData("a part")]
+    [InlineData("an object in front")]
+    public void AWarmHoverOnTheSameTarget_AllocatesNothing(string under)
+    {
+        AddModel();
+        if (under == "an object in front")
+        {
+            AddOther(new SceneComponentStub(), 3f);
+        }
+
+        var ray = Down(under == "nothing" ? -8f : 0f);
+        _drop.Update(_world, in ray, true, 1);
+        _drop.Update(_world, in ray, true, 1);
+
+        long before = AllocationWindow.Start();
+        for (int i = 0; i < 100; i++)
+        {
+            _drop.Update(_world, in ray, true, 1);
+        }
+
+        Assert.Equal(0L, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    [Fact]
+    public void ASkinnedMesh_IsMetByItsJointBoxes_NotByTheirUnion()
+    {
+        var boxes = new[]
+        {
+            new SkinnedMeshBounds.JointBox(0, new BoundingBox(new Vector3(-3f, -1f, -1f), new Vector3(-2f, 1f, 1f))),
+            new SkinnedMeshBounds.JointBox(0, new BoundingBox(new Vector3(2f, -1f, -1f), new Vector3(3f, 1f, 1f))),
+        };
+        float between = float.MaxValue;
+        float arm = float.MaxValue;
+        float inside = float.MaxValue;
+        Matrix[] palette = [Matrix.Identity];
+
+        var middle = Down();
+        SkinnedMeshBounds.Intersect(boxes, palette, Matrix.Identity, in middle, ref between);
+        var left = Down(-2.5f);
+        SkinnedMeshBounds.Intersect(boxes, palette, Matrix.Identity, in left, ref arm);
+        var within = new Ray(new Vector3(2.5f, 0f, 0f), -Vector3.UnitZ);
+        SkinnedMeshBounds.Intersect(boxes, palette, Matrix.Identity, in within, ref inside);
+
+        Assert.Equal(float.MaxValue, between);
+        Assert.Equal(9f, arm, 3);
+        Assert.Equal(float.MaxValue, inside);
+    }
+
+    [Fact]
+    public void TheSelectionBeforeADrop_IsGivenBackWhole()
+    {
+        var entity = new Entity();
+        var component = new SceneComponentStub();
+        var items = new List<ITransformableObject> { component, new SceneComponentStub() };
+        var calls = new List<object?>();
+
+        var restore = ViewportSelectionSnapshot.Capture(entity, component, items,
+            calls.Add, calls.Add, all => calls.AddRange(all));
+        var captured = items.ToArray();
+        items.Clear();
+        restore();
+
+        // The list last: selecting the entity or the component leaves one item in the gizmo.
+        Assert.Equal(new object?[] { entity, component, captured[0], captured[1] }, calls);
+    }
+
     [Fact]
     public void ATextureDrop_IsUndone_AndKeepsTheMaterialFile()
     {
@@ -159,11 +298,11 @@ public sealed class ViewportMaterialDropTests : IDisposable
 
             // Without a target nothing is made.
             Hover(x: -8f);
-            Assert.False(_drop.ApplyTexture(WorldContext, AssetCatalog.Get(textureId)!, _selected, entity => _selected = entity));
+            Assert.False(_drop.ApplyTexture(WorldContext, AssetCatalog.Get(textureId)!, entity => _selected = entity, () => { }));
             Assert.Empty(root.GetFiles("*.material"));
 
             Hover();
-            Assert.True(_drop.ApplyTexture(WorldContext, AssetCatalog.Get(textureId)!, _selected, entity => _selected = entity));
+            Assert.True(_drop.ApplyTexture(WorldContext, AssetCatalog.Get(textureId)!, entity => _selected = entity, () => { }));
             Assert.NotEqual(Guid.Empty, OverrideOf(model));
 
             EditorHistoryService.Current.GetOrCreate(WorldContext).Undo();

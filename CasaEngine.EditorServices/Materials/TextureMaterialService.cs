@@ -15,11 +15,12 @@ public static class TextureMaterialService
 
     /// <summary>
     /// The id of a material beside <paramref name="texture"/>, named after it, whose base colour is that texture: an existing
-    /// one, else a new <c>lit-diffuse</c> one at the first free name. A file is never written over.
+    /// one, else a new <c>lit-diffuse</c> one at the first free name. A file is never written over. A material
+    /// <paramref name="hasUnsavedChanges"/> answers true for is not reused: its file no longer tells what it shows.
     /// </summary>
     /// <exception cref="IOException">The material or the catalog cannot be written; nothing is left behind.</exception>
     /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
-    public static Guid GetOrCreate(AssetInfo texture)
+    public static Guid GetOrCreate(AssetInfo texture, Func<Guid, bool>? hasUnsavedChanges = null)
     {
         ArgumentNullException.ThrowIfNull(texture);
 
@@ -36,7 +37,8 @@ public static class TextureMaterialService
                 return Create(name, fileName, fullPath, texture.Id);
             }
 
-            if (known != null && File.Exists(fullPath) && Shows(fullPath, texture.Id))
+            if (known != null && File.Exists(fullPath) && hasUnsavedChanges?.Invoke(known.Id) != true
+                && Shows(fullPath, texture.Id))
             {
                 return known.Id;
             }

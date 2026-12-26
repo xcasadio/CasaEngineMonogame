@@ -121,6 +121,27 @@ internal static class SkinnedMeshBounds
         }
     }
 
+    /// <summary>
+    /// Lowers <paramref name="nearest"/> to the distance at which <paramref name="ray"/> meets a box of one mesh in its pose,
+    /// moved as <see cref="Expand"/> moves them. A box that holds the origin of the ray is left out. Finer than the bounds of
+    /// the whole mesh, for a pick in an editor.
+    /// </summary>
+    internal static void Intersect(JointBox[] boxes, Matrix[] palette, Matrix meshWorld, in Ray ray, ref float nearest)
+    {
+        for (var boxIndex = 0; boxIndex < boxes.Length; boxIndex++)
+        {
+            var paletteIndex = boxes[boxIndex].PaletteIndex;
+            var transform = paletteIndex >= 0 && palette != null && paletteIndex < palette.Length
+                ? palette[paletteIndex] * meshWorld
+                : meshWorld;
+            var moved = boxes[boxIndex].Box.Transform(transform);
+            if (moved.Contains(ray.Position) == ContainmentType.Disjoint && ray.Intersects(moved) is { } distance && distance < nearest)
+            {
+                nearest = distance;
+            }
+        }
+    }
+
     private static bool AddToSlot(BoundingBox[] slotBoxes, bool[] slotUsed, int paletteLength, float index, float weight, Vector3 low, Vector3 high)
     {
         if (!(weight > 0f))

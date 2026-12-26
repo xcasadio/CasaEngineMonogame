@@ -76,6 +76,30 @@ public sealed class TextureMaterialServiceTests : IDisposable
     }
 
     [Fact]
+    public void AMaterialOfThatNameShowingAnotherTexture_IsNotReused()
+    {
+        Guid first = TextureMaterialService.GetOrCreate(_texture);
+        string path = PathOf("wood.material");
+        File.WriteAllText(path, File.ReadAllText(path).Replace(_texture.Id.ToString(), Guid.NewGuid().ToString()));
+
+        Guid second = TextureMaterialService.GetOrCreate(_texture);
+
+        Assert.NotEqual(first, second);
+        Assert.Equal("wood-2.material", AssetCatalog.Get(second)!.FileName);
+    }
+
+    [Fact]
+    public void AMaterialOpenWithUnsavedChanges_IsNotReused()
+    {
+        Guid first = TextureMaterialService.GetOrCreate(_texture);
+
+        Guid second = TextureMaterialService.GetOrCreate(_texture, id => id == first);
+
+        Assert.NotEqual(first, second);
+        Assert.Equal(first, TextureMaterialService.GetOrCreate(_texture, _ => false));
+    }
+
+    [Fact]
     public void ACatalogThatCannotBeWritten_LeavesNothing()
     {
         File.WriteAllText(PathOf("AssetInfos.json"), "old");
