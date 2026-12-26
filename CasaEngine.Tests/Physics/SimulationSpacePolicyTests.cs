@@ -273,6 +273,36 @@ public class SimulationSpacePolicyTests
     }
 
     [Fact]
+    public void RenderProjectionComponent_UnderTheRootOfAnEntityPlacedByATurnedBoneAttachment_PlacesItselfAtTheDerivedPosition()
+    {
+        // ADR-0432: the parent frame is read through the parent space of the entity, the bone attachment it names.
+        using var physicsWorldContext = new PhysicsWorld(true, new TopDownElevationSimulationSpacePolicy());
+        var world = CasaEngine.Tests.Application.EntityLeavesWorldDetachTests.CreateWorld();
+        SetProperty(world, nameof(World.PhysicsWorld), (IPhysicsWorld)physicsWorldContext);
+        var mesh = new SkinnedMeshComponent
+        {
+            SkinnedMesh = CasaEngine.Tests.Animation.BoneAttachmentTestRig.CreateSkinnedMesh(),
+            LocalPosition = new Vector3(1f, 0f, -4f),
+            LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, 0.6f),
+        };
+        mesh.AddChildComponent(new BoneAttachmentComponent { Name = "Grip", BoneName = CasaEngine.Tests.Animation.BoneAttachmentTestRig.HandBone });
+        var parent = new Entity { Name = "Actor", RootComponent = mesh };
+        var childRoot = new TestSceneComponent { LocalPosition = new Vector3(0f, 0.5f, 0f) };
+        var projection = new RenderProjectionComponent();
+        childRoot.AddChildComponent(projection);
+        parent.AddChild(new Entity { Name = "Held", RootComponent = childRoot, ParentAttachmentName = "Grip" });
+        world.AddEntity(parent);
+        world.Update(0f);
+        Assert.True(mesh.PlayAnimation(CasaEngine.Tests.Animation.BoneAttachmentTestRig.ClipName, false));
+        world.Update(1f);
+
+        projection.UpdateProjection();
+
+        var expected = physicsWorldContext.SpacePolicy.DeriveRenderPosition(childRoot.WorldMatrixNoScale.Translation);
+        AssertNear(expected, projection.WorldMatrixNoScale.Translation);
+    }
+
+    [Fact]
     public void RenderProjectionComponent_IsInertUnderAnIdentityPolicy()
     {
         using var physicsWorldContext = new PhysicsWorld(true, new Identity3dSimulationSpacePolicy());
@@ -453,6 +483,12 @@ public class SimulationSpacePolicyTests
         root.AddChildComponent(projection);
 
         return root;
+    }
+
+    private static void AssertNear(Vector3 expected, Vector3 actual)
+    {
+        Assert.True(MathF.Abs(expected.X - actual.X) <= 1e-5f && MathF.Abs(expected.Y - actual.Y) <= 1e-5f
+            && MathF.Abs(expected.Z - actual.Z) <= 1e-5f, $"expected {expected}, got {actual}");
     }
 
     private static World CreateWorld(IPhysicsWorld physicsWorldContext)

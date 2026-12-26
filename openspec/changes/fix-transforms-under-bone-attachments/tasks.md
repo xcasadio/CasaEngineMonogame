@@ -32,7 +32,8 @@ Chaque tâche de code commence par ses tests ; leur échec sur le code d'avant e
   - Fait : sur le code d'avant, le test échoue : une position dessinée est donnée malgré l'autre horloge. 33 tests verts. Deux solutions à 0 erreur, construites une fois avec 3.1 à 3.5 ensemble.
 - [x] ✅ 3.5 (Q4) `TransformGizmoComponent.FollowsASelectedAncestor` par le parent spatial. Test d'abord dans `CasaEngine.Tests/Editor/` : attache et entité tenue sélectionnées, un déplacement appliqué une fois. Commit `fix(editor): move an entity held by a selected bone attachment once`. Validation : tests `Gizmo`.
   - Fait : `SpatialParent` est interne au moteur et l'éditeur n'y a pas accès : il passe par `EditorSpatialParent`, interne à `CasaEngine.EditorServices`, comme `EditorDrawnBounds`. Aucun accès ni membre public ajouté. Sur le code d'avant, les 12 cas de disposition « attache » échouent : l'entité tenue est transformée une deuxième fois. 258 tests `Gizmo` verts. Deux solutions à 0 erreur, construites une fois avec 3.1 à 3.5 ensemble.
-- [ ] ⏳ 3.6 Garde de non-régression : projection de rendu sous une entité placée par une attache tournée, dans `SimulationSpacePolicyTests.cs`. Le test doit passer dès l'écriture. Commit `test(scene): cover a render projection under a bone attachment`. Validation : cette classe.
+- [x] ✅ 3.6 Garde de non-régression : projection de rendu sous une entité placée par une attache tournée, dans `SimulationSpacePolicyTests.cs`. Le test doit passer dès l'écriture. Commit `test(scene): cover a render projection under a bone attachment`. Validation : cette classe.
+  - Fait : le test passe dès l'écriture. Preuve qu'il peut échouer : avec un repère pris à la racine de l'entité parente, sans l'attache (changement temporaire de `RenderProjectionComponent`, annulé), il est le seul des 27 tests de la classe à échouer. Aucun code de moteur changé.
 
 ## 4. Documentation
 
