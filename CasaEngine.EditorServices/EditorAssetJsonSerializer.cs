@@ -62,6 +62,10 @@ internal static class EditorAssetJsonSerializer
                 SavePlayerStartupSettings(playerStartupSettings, rootObject);
                 return true;
 
+            case GameplayModeAsset gameplayModeAsset:
+                SaveGameplayModeAsset(gameplayModeAsset, rootObject);
+                return true;
+
             case MaterialAsset materialAsset:
                 SaveMaterialAsset(materialAsset, rootObject);
                 return true;
@@ -147,6 +151,12 @@ internal static class EditorAssetJsonSerializer
     private static void SaveObjectBase(ObjectBase objectBase, JObject node)
     {
         EditorJsonSaveHelper.SaveObjectBase(objectBase, node);
+    }
+
+    private static void SaveGameplayModeAsset(GameplayModeAsset gameplayModeAsset, JObject node)
+    {
+        SaveObjectBase(gameplayModeAsset, node);
+        node.Add("mode_class_name", gameplayModeAsset.ModeClassName ?? string.Empty);
     }
 
     // The keys PlayerStartupSettings.Load reads, under their current names: the legacy "hud_classClass" is read, never written (ADR-0077).

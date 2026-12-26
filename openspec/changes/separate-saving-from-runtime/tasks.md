@@ -72,7 +72,8 @@ Déplacements, chacun après 1.2.
 
 ## 8. Mode de jeu
 
-- [ ] ⏳ 8.1 Écriture de `GameplayModeAsset` (S, après 1.2), D6. Test : aller-retour ; classe vide. Docs : `docs/engine/assets.md`. Commit : `feat(gameplay): save a gameplay mode from the editor`
+- [x] ✅ 8.1 Écriture de `GameplayModeAsset` (S, après 1.2), D6. Test : aller-retour ; classe vide. Docs : `docs/engine/assets.md`. Commit : `feat(gameplay): save a gameplay mode from the editor`
+  - Fait (2026-12-26) : `EditorAssetJsonSerializer` écrit les clés de base et `mode_class_name` ; `GameplayModeAssetRoundTripTests` (classe renseignée et vide), rouges avant puis verts. La création dans le Content Browser reste 8.2.
 - [ ] ⏳ 8.2 Création dans le Content Browser et choix de la classe (M, après 8.1, 6.2 et la fusion de `fix/import-continues-after-failure`), Q6. Test : création, annulation, échec sans entrée de catalogue. Vérifier dans l'éditeur lancé ; 🧪 contrôle à l'écran par l'auteur. Docs : guide du monde, une capture. Commit : `feat(editor): create a gameplay mode`
 
 ## 9. Tests manquants
