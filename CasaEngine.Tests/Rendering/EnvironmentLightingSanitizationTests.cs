@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Rendering;
 using CasaEngine.Framework.Rendering.Environment;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
@@ -59,7 +60,7 @@ public class EnvironmentLightingSanitizationTests
         Assert.Equal(0.0f, settings.Shadows.MaxDistance);
 
         var saved = new JObject();
-        settings.Save(saved);
+        WorldEnvironmentJsonWriter.Save(settings, saved);
 
         var ambientNode = Assert.IsType<JObject>(saved["ambient_color"]);
         Assert.Equal(0.0f, (float?)ambientNode["x"]);

@@ -50,3 +50,8 @@ This record supersedes ADR-0233 and completes ADR-0044.
 |---|---|
 | `CasaEngine.Framework.Configuration.Project.ProjectSettingsHelper.Save` | `CasaEngine.EditorServices.Configuration.ProjectSettingsJsonWriter.Save` |
 | `CasaEngine.Framework.Dialogue.Serialization.DialogueAssetJsonSerializer.Save` | `CasaEngine.EditorServices.Dialogue.DialogueAssetJsonWriter.Save` |
+| `CasaEngine.Framework.Rendering.Environment.WorldEnvironmentSettings.Save` | `CasaEngine.EditorServices.Rendering.WorldEnvironmentJsonWriter.Save` |
+| `CasaEngine.Framework.Rendering.Environment.FogSettings.Save` | `CasaEngine.EditorServices.Rendering.WorldEnvironmentJsonWriter.Save` |
+| `CasaEngine.Framework.Rendering.Environment.DepthWarpSettings.Save` | `CasaEngine.EditorServices.Rendering.WorldEnvironmentJsonWriter.Save` |
+| `CasaEngine.Framework.Rendering.Environment.ColorPipelineSettings.Save` | `CasaEngine.EditorServices.Rendering.WorldEnvironmentJsonWriter.Save` |
+| `CasaEngine.Framework.Rendering.Shadows.ShadowSettings.Save` | `CasaEngine.EditorServices.Rendering.WorldEnvironmentJsonWriter.Save` |

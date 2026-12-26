@@ -1,4 +1,5 @@
-﻿using System.Reflection;
+﻿using CasaEngine.EditorServices.Rendering;
+using System.Reflection;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using CasaEngine.Engine.Physics;
@@ -122,7 +123,7 @@ internal static class EditorEntityJsonSerializer
         node.Add("gameplay_mode_asset_id", world.GameplayModeAssetId);
 
         var environmentNode = new JObject();
-        world.EnvironmentSettings.Save(environmentNode);
+        WorldEnvironmentJsonWriter.Save(world.EnvironmentSettings, environmentNode);
         node.Add("environment", environmentNode);
 
         // ADR-0088: written only when the world names a startup cutscene, so a world without one keeps its file unchanged.

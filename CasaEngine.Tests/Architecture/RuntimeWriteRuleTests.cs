@@ -124,24 +124,13 @@ public sealed class RuntimeWriteRuleTests
             "save CasaEngine.Framework.Assets.Animations.SkeletonAssetJsonSerializer.SaveJoint(SkeletonJointAsset)",
             "save CasaEngine.Framework.Assets.Animations.SkinnedMeshAssetJsonSerializer.Save(SkinnedMeshAsset, JObject)",
         ],
-        ["4.4"] =
+        ["4.5"] =
         [
-            "save CasaEngine.Framework.Rendering.Environment.ColorPipelineSettings.Save(JObject)",
-            "save CasaEngine.Framework.Rendering.Environment.DepthWarpSettings.Save(JObject)",
-            "save CasaEngine.Framework.Rendering.Environment.FogSettings.Save(JObject)",
             "save CasaEngine.Framework.Rendering.Environment.PhysicalAtmosphereSettingsJsonSerializer.Save(PhysicalAtmosphereSettings)",
             "save CasaEngine.Framework.Rendering.Environment.PhysicalAtmosphereSettingsJsonSerializer.SaveColor(Color)",
             "save CasaEngine.Framework.Rendering.Environment.PhysicalAtmosphereSettingsJsonSerializer.SaveVector3(Vector3)",
             "save CasaEngine.Framework.Rendering.Environment.ProceduralSkySettingsJsonSerializer.Save(ProceduralSkySettings)",
             "save CasaEngine.Framework.Rendering.Environment.ProceduralSkySettingsJsonSerializer.SaveColor(Color)",
-            "save CasaEngine.Framework.Rendering.Environment.WorldEnvironmentSettings.Save(JObject)",
-            "save CasaEngine.Framework.Rendering.Environment.WorldEnvironmentSettings.SaveColor(Color)",
-            "save CasaEngine.Framework.Rendering.Environment.WorldEnvironmentSettings.SaveVector3(Vector3)",
-            "save CasaEngine.Framework.Rendering.Shadows.ShadowSettings.Save(JObject)",
-            "save CasaEngine.Framework.Rendering.Shadows.ShadowSettings.SaveIfNotDefault(JObject, String, Single, Single)",
-        ],
-        ["4.5"] =
-        [
             "save CasaEngine.Framework.Assets.Animations.RetargetProfileAssetJsonSerializer.Save(RetargetProfileAsset, JObject)",
             "save CasaEngine.Framework.Assets.Animations.RetargetProfileAssetJsonSerializer.SaveMapping(RetargetJointMappingAsset)",
             "save CasaEngine.Framework.Rendering.Environment.EnvironmentAssetJsonSerializer.Save(EnvironmentAsset, JObject)",

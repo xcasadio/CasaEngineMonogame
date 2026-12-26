@@ -156,71 +156,6 @@ public sealed class WorldEnvironmentSettings
         DepthWarp.Load(SettingsBlock.ReadBlock(element, "block 'environment'", "depth_warp"));
     }
 
-    public void Save(JObject element)
-    {
-        ArgumentNullException.ThrowIfNull(element);
-
-        element["type"] = Type.ToString();
-        element["background_mode"] = BackgroundMode.ToString();
-        element["background_color"] = SaveColor(BackgroundColor);
-        element["environment_asset_id"] = EnvironmentAssetId.ToString();
-        element["procedural_sky"] = ProceduralSkySettingsJsonSerializer.Save(ProceduralSky);
-        element["physical_atmosphere"] = PhysicalAtmosphereSettingsJsonSerializer.Save(PhysicalAtmosphere);
-        element["panorama_asset_id"] = PanoramaAssetId.ToString();
-        element["panorama_cubemap_size"] = PanoramaCubemapSize;
-        element["background_cubemap_asset_id"] = BackgroundCubemapAssetId.ToString();
-        element["specular_cubemap_asset_id"] = SpecularEnvironmentCubemapAssetId.ToString();
-        element["ambient_color"] = SaveVector3(AmbientColor);
-        element["ambient_intensity"] = AmbientIntensity;
-        element["specular_intensity"] = SpecularIntensity;
-
-        if (AmbientSource != AmbientSource.Auto)
-        {
-            element["ambient_source"] = AmbientSource.ToString();
-        }
-        else
-        {
-            element.Remove("ambient_source");
-        }
-
-        var shadowsNode = new JObject();
-        Shadows.Save(shadowsNode);
-        element["shadows"] = shadowsNode;
-
-        if (!ColorPipeline.IsDefault)
-        {
-            var colorPipelineNode = new JObject();
-            ColorPipeline.Save(colorPipelineNode);
-            element["color_pipeline"] = colorPipelineNode;
-        }
-        else
-        {
-            element.Remove("color_pipeline");
-        }
-
-        if (!Fog.IsDefault)
-        {
-            var fogNode = new JObject();
-            Fog.Save(fogNode);
-            element["fog"] = fogNode;
-        }
-        else
-        {
-            element.Remove("fog");
-        }
-
-        if (!DepthWarp.IsDefault)
-        {
-            var depthWarpNode = new JObject();
-            DepthWarp.Save(depthWarpNode);
-            element["depth_warp"] = depthWarpNode;
-        }
-        else
-        {
-            element.Remove("depth_warp");
-        }
-    }
-
     public void MarkDirty()
     {
         IsDirty = true;
@@ -289,26 +224,5 @@ public sealed class WorldEnvironmentSettings
         // Whatever the content of the source, a copy is a change the resolved-environment cache has not seen (ADR-0321).
         _version++;
         IsDirty = other.IsDirty;
-    }
-
-    private static JObject SaveColor(Color value)
-    {
-        return new JObject
-        {
-            ["r"] = value.R,
-            ["g"] = value.G,
-            ["b"] = value.B,
-            ["a"] = value.A,
-        };
-    }
-
-    private static JObject SaveVector3(Vector3 value)
-    {
-        return new JObject
-        {
-            ["x"] = value.X,
-            ["y"] = value.Y,
-            ["z"] = value.Z,
-        };
     }
 }

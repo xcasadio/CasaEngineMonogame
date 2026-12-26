@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Rendering;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -65,7 +66,7 @@ public class ColorPipelineSettingsTests
     {
         var saved = new JObject();
 
-        new WorldEnvironmentSettings().Save(saved);
+        WorldEnvironmentJsonWriter.Save(new WorldEnvironmentSettings(), saved);
 
         Assert.False(saved.ContainsKey("color_pipeline"));
     }
@@ -74,7 +75,7 @@ public class ColorPipelineSettingsTests
     public void Save_WritesTheKeyWhenAFieldDiffers_AndLoadReadsItBack()
     {
         var saved = new JObject();
-        CreateNonDefault().Save(saved);
+        WorldEnvironmentJsonWriter.Save(CreateNonDefault(), saved);
 
         var node = Assert.IsType<JObject>(saved["color_pipeline"]);
         Assert.Equal("LinearHdr", (string?)node["mode"]);
@@ -96,7 +97,7 @@ public class ColorPipelineSettingsTests
         settings.ColorPipeline.Exposure = exposure;
         var saved = new JObject();
 
-        settings.Save(saved);
+        WorldEnvironmentJsonWriter.Save(settings, saved);
 
         Assert.True(saved.ContainsKey("color_pipeline"));
     }
@@ -106,7 +107,7 @@ public class ColorPipelineSettingsTests
     {
         var saved = new JObject { ["color_pipeline"] = new JObject { ["mode"] = "LinearHdr" } };
 
-        new WorldEnvironmentSettings().Save(saved);
+        WorldEnvironmentJsonWriter.Save(new WorldEnvironmentSettings(), saved);
 
         Assert.False(saved.ContainsKey("color_pipeline"));
     }
@@ -125,7 +126,7 @@ public class ColorPipelineSettingsTests
     public void Load_ExistingWorldWithoutTheKeyLoadsAsLegacy()
     {
         var saved = new JObject();
-        new WorldEnvironmentSettings().Save(saved);
+        WorldEnvironmentJsonWriter.Save(new WorldEnvironmentSettings(), saved);
         var loaded = new WorldEnvironmentSettings();
 
         loaded.Load(saved);
@@ -268,7 +269,7 @@ public class ColorPipelineSettingsTests
     public void Bloom_SaveWritesTheKeysAdditivelyAndLoadReadsThemBack()
     {
         var saved = new JObject();
-        CreateNonDefault().Save(saved);
+        WorldEnvironmentJsonWriter.Save(CreateNonDefault(), saved);
 
         var node = Assert.IsType<JObject>(saved["color_pipeline"]);
         Assert.True((bool?)node["bloom_enabled"]);
@@ -315,7 +316,7 @@ public class ColorPipelineSettingsTests
         }
 
         var saved = new JObject();
-        settings.Save(saved);
+        WorldEnvironmentJsonWriter.Save(settings, saved);
 
         Assert.True(saved.ContainsKey("color_pipeline"));
         Assert.False(settings.ColorPipeline.IsDefault);
@@ -425,7 +426,7 @@ public class ColorPipelineSettingsTests
     public void AntiAliasing_IsSavedByNameAndReadBackCaseInsensitively()
     {
         var saved = new JObject();
-        CreateNonDefault().Save(saved);
+        WorldEnvironmentJsonWriter.Save(CreateNonDefault(), saved);
 
         var node = Assert.IsType<JObject>(saved["color_pipeline"]);
         Assert.Equal("Fxaa", (string?)node["anti_aliasing"]);
@@ -457,11 +458,11 @@ public class ColorPipelineSettingsTests
         settings.ColorPipeline.AntiAliasing = AntiAliasingMode.Fxaa;
         var saved = new JObject();
 
-        settings.Save(saved);
+        WorldEnvironmentJsonWriter.Save(settings, saved);
         Assert.True(saved.ContainsKey("color_pipeline"));
 
         settings.ColorPipeline.AntiAliasing = AntiAliasingMode.None;
-        settings.Save(saved);
+        WorldEnvironmentJsonWriter.Save(settings, saved);
         Assert.False(saved.ContainsKey("color_pipeline"));
     }
 
@@ -507,7 +508,7 @@ public class ColorPipelineSettingsTests
     public void Ssao_IsSavedUnderItsKeysAndReadBackCaseInsensitively()
     {
         var saved = new JObject();
-        CreateNonDefault().Save(saved);
+        WorldEnvironmentJsonWriter.Save(CreateNonDefault(), saved);
 
         var node = Assert.IsType<JObject>(saved["color_pipeline"]);
         Assert.True((bool?)node["ssao_enabled"]);
@@ -552,11 +553,11 @@ public class ColorPipelineSettingsTests
         settings.ColorPipeline.SsaoEnabled = true;
         var saved = new JObject();
 
-        settings.Save(saved);
+        WorldEnvironmentJsonWriter.Save(settings, saved);
         Assert.True(saved.ContainsKey("color_pipeline"));
 
         settings.ColorPipeline.SsaoEnabled = false;
-        settings.Save(saved);
+        WorldEnvironmentJsonWriter.Save(settings, saved);
         Assert.False(saved.ContainsKey("color_pipeline"));
     }
 
@@ -640,7 +641,7 @@ public class ColorPipelineSettingsTests
         var saved = new JObject();
         var world = new WorldEnvironmentSettings();
         ApplyOne(world.ColorPipeline, field);
-        world.Save(saved);
+        WorldEnvironmentJsonWriter.Save(world, saved);
         Assert.True(saved.ContainsKey("color_pipeline"));
     }
 
@@ -651,7 +652,7 @@ public class ColorPipelineSettingsTests
         var world = new WorldEnvironmentSettings();
         world.ColorPipeline.Mode = ColorPipelineMode.LinearHdr;
         ApplyAdjustment(world.ColorPipeline);
-        world.Save(saved);
+        WorldEnvironmentJsonWriter.Save(world, saved);
 
         var node = Assert.IsType<JObject>(saved["color_pipeline"]);
         Assert.Equal(0.95f, (float?)node["brightness"]);
@@ -676,7 +677,7 @@ public class ColorPipelineSettingsTests
         world.ColorPipeline.Mode = ColorPipelineMode.LinearHdr;
         world.ColorPipeline.Exposure = 2.0f;
         world.ColorPipeline.BloomEnabled = true;
-        world.Save(saved);
+        WorldEnvironmentJsonWriter.Save(world, saved);
 
         var node = Assert.IsType<JObject>(saved["color_pipeline"]);
         Assert.False(node.ContainsKey("brightness"));
@@ -691,13 +692,13 @@ public class ColorPipelineSettingsTests
         var world = new WorldEnvironmentSettings();
         world.ColorPipeline.Mode = ColorPipelineMode.LinearHdr;
         ApplyAdjustment(world.ColorPipeline);
-        world.Save(saved);
+        WorldEnvironmentJsonWriter.Save(world, saved);
         Assert.True(((JObject)saved["color_pipeline"]!).ContainsKey("brightness"));
 
         world.ColorPipeline.Brightness = 1.0f;
         world.ColorPipeline.Contrast = 1.0f;
         world.ColorPipeline.ColorOffset = Vector3.Zero;
-        world.Save(saved);
+        WorldEnvironmentJsonWriter.Save(world, saved);
 
         var node = Assert.IsType<JObject>(saved["color_pipeline"]);
         Assert.False(node.ContainsKey("brightness"));

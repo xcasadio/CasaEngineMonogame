@@ -17,7 +17,7 @@ public sealed class ShadowSettings
     private float _maxDistance = 100.0f;
     private Vector3 _shadowColor = Vector3.Zero;
     private float _filterRadius;
-    private int _filterTaps = 12;
+    private int _filterTaps = DefaultFilterTaps;
     private float _fadeDistance;
     private float _depthRange;
     private float _lightDistance = DefaultPerspectiveExtent;
@@ -26,9 +26,10 @@ public sealed class ShadowSettings
     private float _nearPlane = DefaultNearPlane;
     private float _farPlane = DefaultFarPlane;
 
-    private const float DefaultPerspectiveExtent = 100.0f;
-    private const float DefaultNearPlane = 1.0f;
-    private const float DefaultFarPlane = 200.0f;
+    internal const float DefaultPerspectiveExtent = 100.0f;
+    internal const float DefaultNearPlane = 1.0f;
+    internal const float DefaultFarPlane = 200.0f;
+    internal const int DefaultFilterTaps = 12;
     private const float MinPerspectiveExtent = 1.0f;
     private const float MinNearPlane = 0.01f;
     private const float MaxPerspectiveValue = 100000.0f;
@@ -192,7 +193,7 @@ public sealed class ShadowSettings
         Mode = ShadowMode.OccludeDirectLight;
         ShadowColor = Vector3.Zero;
         FilterRadius = 0.0f;
-        FilterTaps = 12;
+        FilterTaps = DefaultFilterTaps;
         FadeDistance = 0.0f;
         DepthRange = 0.0f;
         Projection = ShadowProjection.Orthographic;
@@ -232,93 +233,6 @@ public sealed class ShadowSettings
         SettingsBlock.Read(element, "shadows", "far_plane", JsonHelper.GetSingle, value => FarPlane = value, () => FarPlane);
     }
 
-    public void Save(JObject element)
-    {
-        ArgumentNullException.ThrowIfNull(element);
-
-        element["enabled"] = Enabled;
-        element["resolution"] = Resolution;
-        element["depth_bias"] = DepthBias;
-        element["normal_bias"] = NormalBias;
-        element["max_distance"] = MaxDistance;
-
-        // The fields below are optional in the file: written only when they differ from the defaults, so existing worlds keep
-        // their format, and a stale key is removed.
-        if (Mode != ShadowMode.OccludeDirectLight)
-        {
-            element["mode"] = Mode.ToString();
-        }
-        else
-        {
-            element.Remove("mode");
-        }
-
-        if (ShadowColor != Vector3.Zero)
-        {
-            element["shadow_color"] = new JObject
-            {
-                ["x"] = ShadowColor.X,
-                ["y"] = ShadowColor.Y,
-                ["z"] = ShadowColor.Z,
-            };
-        }
-        else
-        {
-            element.Remove("shadow_color");
-        }
-
-        if (FilterRadius > 0.0f)
-        {
-            element["filter_radius"] = FilterRadius;
-        }
-        else
-        {
-            element.Remove("filter_radius");
-        }
-
-        if (FilterTaps != 12)
-        {
-            element["filter_taps"] = FilterTaps;
-        }
-        else
-        {
-            element.Remove("filter_taps");
-        }
-
-        if (FadeDistance > 0.0f)
-        {
-            element["fade_distance"] = FadeDistance;
-        }
-        else
-        {
-            element.Remove("fade_distance");
-        }
-
-        if (DepthRange > 0.0f)
-        {
-            element["depth_range"] = DepthRange;
-        }
-        else
-        {
-            element.Remove("depth_range");
-        }
-
-        if (Projection != ShadowProjection.Orthographic)
-        {
-            element["projection"] = Projection.ToString();
-        }
-        else
-        {
-            element.Remove("projection");
-        }
-
-        SaveIfNotDefault(element, "light_distance", LightDistance, DefaultPerspectiveExtent);
-        SaveIfNotDefault(element, "view_width", ViewWidth, DefaultPerspectiveExtent);
-        SaveIfNotDefault(element, "view_height", ViewHeight, DefaultPerspectiveExtent);
-        SaveIfNotDefault(element, "near_plane", NearPlane, DefaultNearPlane);
-        SaveIfNotDefault(element, "far_plane", FarPlane, DefaultFarPlane);
-    }
-
     public void CopyFrom(ShadowSettings other)
     {
         ArgumentNullException.ThrowIfNull(other);
@@ -341,18 +255,6 @@ public sealed class ShadowSettings
         NearPlane = other.NearPlane;
         FarPlane = other.FarPlane;
         FocusPosition = other.FocusPosition;
-    }
-
-    private static void SaveIfNotDefault(JObject element, string key, float value, float defaultValue)
-    {
-        if (value != defaultValue)
-        {
-            element[key] = value;
-        }
-        else
-        {
-            element.Remove(key);
-        }
     }
 
     private static float NormalizeRange(float value, float min, float max, float defaultValue)
