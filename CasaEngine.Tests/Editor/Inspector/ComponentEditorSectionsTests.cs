@@ -448,42 +448,4 @@ public sealed class ComponentEditorSectionsTests : IDisposable
         var message = Assert.IsType<MGTextBlock>(orphans.CustomElement);
         Assert.Contains("[b]Gone", string.Concat(message.Runs.OfType<MGUI.Core.UI.Text.MGTextRunText>().Select(run => run.Text)));
     }
-
-    [Fact]
-    public void SubMesh_Shows_Its_Mesh_As_Read_Only_Properties()
-    {
-        var mesh = new StaticModelMesh { Name = "Wheel", MaterialAssetId = MaterialA, MaterialIndex = 3 };
-        mesh.SubMeshes.Add(new SubMesh { SlotName = "Rubber" });
-        mesh.SubMeshes.Add(new SubMesh { SlotName = "Metal" });
-        var component = new StaticModelSubMeshComponent { ModelMesh = mesh };
-        var (_, content, inspector) = Select(component);
-
-        InspectorAdoptionAssert.SingleInspector(content);
-        InspectorAdoptionAssert.NoHandMadeRowsOutsideTheInspector(content, allowedTextBoxes: 1);
-        // The settings of a sub-mesh are not kept by the save: only what it draws is shown.
-        Assert.Equal(new[] { "Mesh" }, InspectorAdoptionAssert.CategoryIds(inspector));
-
-        Assert.Equal("Wheel", InspectorAdoptionAssert.Property<string>(inspector, "Mesh/Mesh").GetValue());
-        Assert.Equal("paint", InspectorAdoptionAssert.Property<string>(inspector, "Mesh/Material").GetValue());
-        Assert.Equal("<none>", InspectorAdoptionAssert.Property<string>(inspector, "Mesh/Texture").GetValue());
-        Assert.Equal(3, InspectorAdoptionAssert.Property<int>(inspector, "Mesh/MaterialIndex").GetValue());
-        Assert.Equal(2, InspectorAdoptionAssert.Property<int>(inspector, "Mesh/SubMaterialCount").GetValue());
-        foreach (string id in new[] { "Mesh/Mesh", "Mesh/Material", "Mesh/Texture", "Mesh/MaterialIndex", "Mesh/SubMaterialCount" })
-        {
-            Assert.True(inspector.Tree.TryFind(id, out InspectorNode node), id);
-            Assert.True(node.Property.IsReadOnly, id);
-        }
-    }
-
-    [Fact]
-    public void SubMesh_Without_A_Mesh_Says_So_And_Without_Sub_Meshes_Has_No_Count()
-    {
-        var (_, _, inspector) = Select(new StaticModelSubMeshComponent());
-        Assert.True(inspector.Tree.TryFind("Mesh/Message", out InspectorNode message));
-        Assert.Equal(InspectorNodeKind.CustomRow, message.Kind);
-
-        var (_, _, plain) = Select(new StaticModelSubMeshComponent { ModelMesh = new StaticModelMesh { Name = string.Empty } });
-        Assert.Equal("<unnamed>", InspectorAdoptionAssert.Property<string>(plain, "Mesh/Mesh").GetValue());
-        Assert.False(InspectorAdoptionAssert.HasNode(plain, "Mesh/SubMaterialCount"));
-    }
 }

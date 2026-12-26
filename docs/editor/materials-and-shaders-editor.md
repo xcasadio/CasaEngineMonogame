@@ -159,7 +159,7 @@ A material can also be set on a slot of a static model, in the world, without a 
 
 While the model is not loaded the category reads "Mesh and material metadata become available once the static model is loaded in the world."; a model without slot reads "This static model does not expose any material slot.". Overrides stored for a slot that no longer exists are kept and listed in a line that starts with "Stored overrides without a matching slot are kept for reimport compatibility:" (`StaticModelComponentEditor`).
 
-Each change is one entry of the world history, labelled `Edit <component name> <slot label>`. The remote command `component.material_override` does the same for slot `slot` (from 0); it was replayed on the player entity of the copy, where it answered `changed: true`, refused slot 5 ("Slot 5 does not exist: the model has 1 material slot(s)."), answered `changed: false` for a repeated value, and its undo was labelled `Edit Static Model Material`.
+The same rows appear on each generated `Sub Mesh` component, for the slots of its mesh, and write the same overrides ([models-editor.md](models-editor.md)). Each change is one entry of the world history, labelled `Edit <component name> <slot label>`. The remote command `component.material_override` does the same for slot `slot` (from 0); it was replayed on the player entity of the copy, where it answered `changed: true`, refused slot 5 ("Slot 5 does not exist: the model has 1 material slot(s)."), answered `changed: false` for a repeated value, and its undo was labelled `Edit Static Model Material`.
 
 ![The Static Model component of the player entity selected: Transform, Model, the folded Materials category and Properties](../images/editor/materials-and-shaders-static-model-materials.png)
 
