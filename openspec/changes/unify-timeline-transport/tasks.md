@@ -36,7 +36,7 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 
 ## 3. Cohérence
 
-- [ ] ⏳ 3.1 Espace dans le viewport des cinq documents, et garde contre un nouveau double (S ; D5). Test rouge : `DocumentViewportPlaybackKeyTests`, Espace avec timeline fermée, champ de texte actif, dialogue ouvert, mode Play ; `TimelineTransportGuardTests`, aucun des cinq documents ne crée un bouton de lecture hors de la barre. Docs : `timeline-playback.md`. Commit : `feat(editor): play a preview with Space from its viewport`
+- [x] ✅ 3.1 Espace dans le viewport des cinq documents, et garde contre un nouveau double (S ; D5). Test rouge : `DocumentViewportPlaybackKeyTests`, Espace avec timeline fermée, champ de texte actif, dialogue ouvert, mode Play ; `TimelineTransportGuardTests`, aucun des cinq documents ne crée un bouton de lecture hors de la barre. Docs : `timeline-playback.md`. Commit : `feat(editor): play a preview with Space from its viewport`
 
 ## 4. Validation
 

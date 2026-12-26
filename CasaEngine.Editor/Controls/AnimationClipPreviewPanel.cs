@@ -168,6 +168,7 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
             {
                 EnablePreviewSelection = true,
                 EnablePreviewGizmo = false,
+                PlayPauseKey = () => TimelineTransportCommands.PlayPauseFromKey(this),
                 PreviewSubject = () => _previewEntity,
                 FocusBoundsOverride = TryGetCharacterFocusBounds,
             };

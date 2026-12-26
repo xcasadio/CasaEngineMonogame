@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.ContentBrowser.Models;
+using CasaEngine.Editor.Controls.Timeline.Playback;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.Editor.Runtime.Overlays;
@@ -93,6 +94,9 @@ public class WorldViewportPanel : IDisposable
     internal Func<(ParticleForce Force, Matrix World)?> PreviewParticleForce { get; set; }
 
     public bool UseFront2dCamera { get; set; }
+
+    /// <summary>Plays or pauses the preview of a document when Space is pressed in the focused view; null for the world view.</summary>
+    public Action PlayPauseKey { get; set; }
 
     public bool ShowGizmoToolbar { get; set; }
 
@@ -678,6 +682,7 @@ public class WorldViewportPanel : IDisposable
             }
         };
         _viewportHost.MouseHandler.Scrolled += OnViewportScrolled;
+        TimelineViewportKey.Attach(_viewportHost, () => _isPlayModeActive ? null : PlayPauseKey);
         UpdateUiOverlaySubscription();
 
         _viewportImage = new MGImage(_window, new MGTextureData(EditorIcons.AsImage(_surface!.Texture!)!), Stretch: Stretch.Fill)

@@ -1,10 +1,10 @@
 # Playback bar of the timelines
 
-> **Status:** Partial
+> **Status:** Implemented
 > **Verified against:** `2a27c14d5` + this change
 > **Verification:** code, build, tests, manual check missing
-> **Summary:** The playback bar above a timeline and its keys (ADR-0550). Used by the 2D animation, the particles the visual effects, the cutscenes and the skeletal clips.
-> **Code:** `CasaEngine.Editor/Controls/Timeline/Playback/` (`ITimelineTransport`, `TimelineTransportBar`, `TimelineTransportCommands`), `CasaEngine.Editor/Controls/Timeline/TimelineControl.cs`
+> **Summary:** The playback bar above a timeline and its keys (ADR-0550). Used by the 2D animation, the particles, the visual effects, the cutscenes and the skeletal clips.
+> **Code:** `CasaEngine.Editor/Controls/Timeline/Playback/` (`ITimelineTransport`, `TimelineTransportBar`, `TimelineTransportCommands`, `TimelineViewportKey`), `CasaEngine.Editor/Controls/Timeline/TimelineControl.cs`, `CasaEngine.Editor/Controls/WorldViewportPanel.cs`
 
 ## What the bar holds
 
@@ -18,6 +18,8 @@ From left to right: **Start**, **Previous image**, **Play or Pause**, **Next ima
 ## Keys
 
 With the focus on the timeline: Space plays or pauses, Left and Right move one image, Home and End go to the bounds, Escape cancels a drag, then a move in progress. A text field keeps its keys. Clicking a button of the bar gives the focus back to the timeline, so Space does not press the button again.
+
+With the focus on the preview view of a document (click it), Space plays or pauses too, and starts an ended preview again. It works with the timeline closed. The other keys stay with the camera. A text field, a menu or a dialog keeps its keys, and in Play mode the keys of the game view stay with the game.
 
 ## Limits
 

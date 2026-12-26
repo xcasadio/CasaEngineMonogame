@@ -283,6 +283,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             EnablePreviewGizmo = false,
             ShowEditorOverlays = false,
             UseFront2dCamera = true,
+            PlayPauseKey = () => TimelineTransportCommands.PlayPauseFromKey(Transport),
         };
 
         _root = new MGDockPanel(_window)

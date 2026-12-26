@@ -388,6 +388,7 @@ internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDis
             {
                 EnablePreviewSelection = false,
                 EnablePreviewGizmo = false,
+                PlayPauseKey = () => TimelineTransportCommands.PlayPauseFromKey(this),
             };
             _previewWorldContent = _viewportPanel.CreateContent();
             root.TryAddChild(_previewWorldContent, Dock.Top);

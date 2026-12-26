@@ -1477,6 +1477,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             EnablePreviewGizmo = false,
             ShowEditorOverlays = false,
             UseFront2dCamera = true,
+            PlayPauseKey = () => TogglePreviewPlayback(),
         };
 
         if (_preview != null)

@@ -18,6 +18,15 @@ internal static class TimelineTransportCommands
         transport.TogglePlayPause();
     }
 
+    /// <summary><see cref="PlayPause"/> for a key: a preview that cannot play is asked nothing.</summary>
+    public static void PlayPauseFromKey(ITimelineTransport? transport)
+    {
+        if (transport is { UnavailableReason: null })
+        {
+            PlayPause(transport);
+        }
+    }
+
     public static void GoToEnd(ITimelineTransport transport)
     {
         if (transport.DurationSeconds is { } duration)
