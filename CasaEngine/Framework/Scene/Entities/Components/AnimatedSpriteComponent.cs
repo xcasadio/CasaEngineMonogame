@@ -872,8 +872,8 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         return MathF.Abs(scale.X) > NullBodyScale && MathF.Abs(scale.Y) > NullBodyScale && MathF.Abs(scale.Z) > NullBodyScale;
     }
 
-    // The volumes are mirrored as the image is, by the signs of the scale the parts are drawn with. Without a size there is no
-    // sign to read: the bodies stay as they are.
+    // The volumes are mirrored as the image is, by the signs of the scale the parts are drawn with. They are read without the
+    // size of the parents or of a bone, which may be zero. Without a size of its own, the bodies stay as they are.
     private int GetCollisionMirror()
     {
         if (!HasCollisionSize())
@@ -881,8 +881,8 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
             return _activeCollisionMirror;
         }
 
-        var scale = Scale;
-        return (scale.X < 0f ? 1 : 0) | (scale.Y < 0f ? 2 : 0);
+        var signs = SpriteCollisionHelper.GetMirrorSigns(LocalScale) * SpriteCollisionHelper.GetParentMirrorSigns(this);
+        return (signs.X < 0f ? 1 : 0) | (signs.Y < 0f ? 2 : 0);
     }
 
     /// <summary>The pooled bodies of a keyframe under a mirror; null while they cannot be built for lack of a size.</summary>

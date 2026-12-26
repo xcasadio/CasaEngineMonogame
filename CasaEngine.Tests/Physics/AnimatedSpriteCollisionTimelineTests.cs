@@ -1018,6 +1018,49 @@ public class AnimatedSpriteCollisionTimelineTests
         AssertFixtureCentre(sprite.Position + new Vector3(20f * side, 0f, 0f), Assert.Single(GetActiveCollisionBodies(sprite)));
     }
 
+    // The size of a bone changes the image, not the bodies (ADR-0544): a bone brought to no size, which hides what it holds,
+    // leaves the volume on its side.
+    [Theory]
+    [InlineData(-1f, 1f)]
+    [InlineData(1f, -1f)]
+    public void AMirroredAnimatedSpriteHeldByABoneThatLosesItsSize_KeepsItsVolumeOnItsSide(float meshScaleX, float spriteScaleX)
+    {
+        using var rig = new ActivityRig();
+        var animation = new Animation2dData();
+        animation.CollisionKeyframes.Add(BuildKeyframe(0f,
+            new ColliderFixture(new Box()) { LocalPosition = new Vector3(20f, 0f, 0f) }));
+        var sprite = new AnimatedSpriteComponent
+        {
+            CreatePhysicsForEachFrame = true,
+            LocalScale = new Vector3(spriteScaleX, 1f, 1f),
+        };
+        sprite.AddAnimation(new Animation2d(animation));
+        sprite.SetCurrentAnimation(0, true);
+        var mesh = new SkinnedMeshComponent
+        {
+            SkinnedMesh = CasaEngine.Tests.Animation.BoneAttachmentTestRig.CreateSkinnedMesh(Vector3.Zero),
+            LocalScale = new Vector3(meshScaleX, 1f, 1f),
+        };
+        mesh.AddChildComponent(new BoneAttachmentComponent
+        {
+            Name = "Grip",
+            BoneName = CasaEngine.Tests.Animation.BoneAttachmentTestRig.HandBone,
+        });
+        var actor = new Entity { RootComponent = mesh };
+        actor.AddChild(new Entity { RootComponent = sprite, ParentAttachmentName = "Grip" });
+        rig.World.AddEntity(actor);
+        rig.World.Update(0f);
+        rig.World.Update(0f);
+        var body = Assert.Single(GetActiveCollisionBodies(sprite));
+
+        Assert.True(mesh.PlayAnimation(CasaEngine.Tests.Animation.BoneAttachmentTestRig.ClipName, false));
+        rig.World.Update(1f);
+        rig.World.Update(0f);
+
+        Assert.Equal(0f, sprite.Scale.X);
+        Assert.Same(body, Assert.Single(GetActiveCollisionBodies(sprite)));
+    }
+
     // A sprite at the root of its entity, child of another entity.
     private static AnimatedSpriteComponent EnterAsChildEntity(ActivityRig rig, Animation2dData animation, out SceneComponent root)
     {
