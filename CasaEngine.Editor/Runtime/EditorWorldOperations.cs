@@ -540,6 +540,7 @@ internal static class EditorWorldOperations
             afterApply?.Invoke();
             EditorHistoryService.Current.Execute(context, EditorAssetChoice.Applied(
                 description,
+                target,
                 () =>
                 {
                     property.SetValue(target, newValue);

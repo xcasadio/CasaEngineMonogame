@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Framework.Scene.Entities.Components;
 
@@ -22,9 +23,16 @@ internal static class EditorAssetChoice
         _ => null,
     };
 
-    /// <summary>The entry of a choice already applied: executing it the first time does nothing, a redo applies it again.</summary>
-    public static IEditorCommand Applied(string description, Action redo, Action undo)
+    /// <summary>
+    /// The entry of a choice already applied: executing it the first time does nothing, a redo applies it again. Undo first
+    /// puts back the material overrides of a static model as they were: a material edited after the choice writes on them the
+    /// slot names of the chosen model, and the previous model would then show them on other parts.
+    /// </summary>
+    public static IEditorCommand Applied(string description, object target, Action redo, Action undo)
     {
+        // Taken now: a choice alone leaves the overrides as they were.
+        var model = target as StaticModelComponent;
+        var overrides = model?.MaterialOverrides.Select(materialOverride => materialOverride.Clone()).ToArray();
         bool applied = true;
         return new EditorDelegateCommand(
             description,
@@ -38,6 +46,15 @@ internal static class EditorAssetChoice
 
                 redo();
             },
-            undo);
+            () =>
+            {
+                if (model != null)
+                {
+                    model.MaterialOverrides.Clear();
+                    model.MaterialOverrides.AddRange(overrides.Select(materialOverride => materialOverride.Clone()));
+                }
+
+                undo();
+            });
     }
 }

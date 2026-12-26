@@ -146,6 +146,7 @@ public abstract class ComponentEditorBase
                 EffectiveHistoryContext,
                 PrepareCommand(EditorAssetChoice.Applied(
                     description,
+                    Component,
                     () =>
                     {
                         setter(value);

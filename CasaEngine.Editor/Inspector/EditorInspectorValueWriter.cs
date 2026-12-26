@@ -72,6 +72,7 @@ public sealed class EditorInspectorValueWriter : IInspectorValueWriter
                 _context,
                 EditorAssetChoice.Applied(
                     description,
+                    target,
                     () =>
                     {
                         apply(newValue);

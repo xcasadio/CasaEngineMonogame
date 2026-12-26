@@ -15,6 +15,7 @@
 - An asset whose catalog file is not a `.model` (skinned mesh) or a `.staticModel` (static model) is refused before it is loaded, so it is not left in the cache under another type.
 - Outside a world, the setter only keeps the id, as before.
 - A choice never rewrites the material slot overrides of a static model. The component keeps a copy matched to the chosen model, which is drawn and shown; going back to the previous model finds the overrides whole. Editing an override after a choice first writes the matched names and numbers on the overrides. Entering a world matches them as before.
+- The history entry of a choice keeps a copy of the overrides as they were and puts it back on undo, before the previous model is set. Without it, undoing a choice and then an edit would leave the slot names of the chosen model on the overrides, and the previous model would show materials on other parts. A script that changed the overrides after the choice, outside the history, loses that change on undo.
 - A skeleton with fewer joints than a constraint names disables that constraint, as a reload does (ADR-0515).
 
 ## Consequences

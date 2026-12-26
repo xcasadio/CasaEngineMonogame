@@ -154,6 +154,43 @@ public sealed class ComponentEditorSectionsTests : IDisposable
         Assert.Null(component.AssetRefusal);
     }
 
+    // Editing a material after a choice writes the matched slot names, so undoing the choice puts the slots back as they were.
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(1, true)]
+    [InlineData(1, false)]
+    public void ChoiceThenMaterialEdit_UndoneAndRedone_GivesEveryPartItsMaterialBack(int slotIndex, bool setsAMaterial)
+    {
+        var component = ModelChoiceKeepsSlotsTests.TwoSlots();
+        var saved = ModelChoiceKeepsSlotsTests.Saved(component);
+        var shown = ModelChoiceKeepsSlotsTests.Shown(component);
+        var (panel, _) = OpenPanel();
+        panel.SyncSelection(component.Owner, component);
+        Assert.True(InspectorAdoptionAssert.Property<Guid>(panel.ComponentInspector, "Model/ModelAsset")
+            .TrySetValue(ModelChoiceKeepsSlotsTests.ShiftedId));
+        Assert.True(EditorWorldOperations.SetMaterialOverride(Context, component, component.GetMaterialSlots()[slotIndex],
+            setsAMaterial ? Guid.Parse("b3333333-3333-3333-3333-333333333333") : Guid.Empty));
+        var edited = ModelChoiceKeepsSlotsTests.Saved(component);
+        var editedShown = ModelChoiceKeepsSlotsTests.Shown(component);
+
+        for (var round = 0; round < 2; round++)
+        {
+            Undo();
+            Undo();
+
+            Assert.Equal(ModelChoiceKeepsSlotsTests.TwoId, component.StaticModelAssetId);
+            Assert.Equal(saved, ModelChoiceKeepsSlotsTests.Saved(component));
+            Assert.Equal(shown, ModelChoiceKeepsSlotsTests.Shown(component));
+
+            Assert.True(EditorHistoryService.Current.Redo());
+            Assert.True(EditorHistoryService.Current.Redo());
+
+            Assert.Equal(ModelChoiceKeepsSlotsTests.ShiftedId, component.StaticModelAssetId);
+            Assert.Equal(edited, ModelChoiceKeepsSlotsTests.Saved(component));
+            Assert.Equal(editedShown, ModelChoiceKeepsSlotsTests.Shown(component));
+        }
+    }
+
     [Fact]
     public void SkinnedMeshPicker_ListsOnlyModels()
     {
