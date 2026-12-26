@@ -100,11 +100,14 @@ Steps 1 to 4 were checked in the code. In the running editor, only the opening o
 - It writes, in the project folder: `.casaeditor/script-build/<date-time>/` (the full build output) and, at the root, the file named by `GameplayDllName` and its `.pdb`, overwritten at each successful build, so that the next session and a game that runs without the editor use the new scripts. The editor loads a copy, not this file: a copy of the DLL, its `.pdb` and its `.deps.json` goes to a new folder under the temporary folder of the machine (`casaeditor-scripts/<guid>`), so the built file is never locked.
 - Neither the build folders nor the copies are deleted by the editor (D4).
 - The script chosen in the Script row is part of the world or entity and is written by `File` > `Save` with the rest of the world (`script_class_name`, and the `script` node when the script has state).
+- A key of the state that the script does not write in `Save` stays in the file, and the Logs panel names it once per session. A key inside a list element is not kept, and is named too ([what the editor saves](../engine/scripting-and-coroutines.md#what-the-editor-saves-of-the-state)).
+- When the `Save` of a script throws, the save is refused, the file does not change and the message names the script.
 - A reload serializes the world into memory and builds a new world from it, so changes not yet saved are kept in that new world. Whether the editor still shows that world as modified after a reload was not checked.
 
 ## Undo and redo
 
 - Build Scripts and the reload are not undoable. A successful reload empties the undo history of the world: earlier edits of the world cannot be undone afterwards.
+- Choosing another class drops the saved state of the previous one at the next save. Undo brings the state back, until the scripts are reloaded.
 - Choosing a script is undoable: the history entry is `Change Entity Script` for an entity and `Change World Script` for a world. Undo puts the previous name back and refreshes the row.
 
 ## Limitations

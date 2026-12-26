@@ -67,7 +67,7 @@ Une entité et ses copies partagent l'état chargé. Un script qui modifie le n�
 ## Risks / Trade-offs
 
 - [Les anciennes clés d'un script restent dans le fichier] → le journal les nomme ; elles se retirent à la main.
-- [Un jeu qui change la classe d'une entité chargée comptait sur l'ancien état] → changement de comportement écrit dans le guide et l'ADR ; aucun usage dans le dépôt.
+- [Un jeu qui change la classe d'une entité chargée comptait sur l'ancien état] → changement de comportement écrit dans le guide et l'ADR ; un projet d'exemple remplace la classe d'une entité (`ThrowableWeapon`), mais elle n'a pas d'état enregistré.
 - [Une copie du JSON à la création de chaque script qui a un état] → au chargement seulement, jamais par image.
 
 ## Migration Plan
