@@ -73,7 +73,7 @@ Names are in `CutsceneActionTypes`; each has a `<Name>CutsceneActionData` class.
 
 | Action | JSON fields | Waits | Behaviour |
 |---|---|---|---|
-| `Wait` | `seconds` | yes | `WaitForSeconds` (scaled game time); nothing if `seconds` is 0 or less; the validator refuses a negative value |
+| `Wait` | `seconds` | yes | `WaitForSeconds` (scaled game time); nothing if `seconds` is 0 or less; the validator refuses a negative value. To delay the next action, write `At` ([Writing delays](cutscenes.md#writing-delays)) |
 | `WaitSignal` | `name` (required), `timeout_seconds` (optional, above 0) | yes | waits until the game calls `CutsceneDirector.Signal(name)`, or until the delay ends; see "WaitSignal" |
 | `MoveTo` | `entity`, `destination` {x,y,z}, `stopping_distance` (default 0.1), `timeout_seconds` (default 0) | yes | see "MoveTo" |
 | `NavigateTo` | same four fields | yes | see "NavigateTo" |
