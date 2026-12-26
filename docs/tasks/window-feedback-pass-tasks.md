@@ -52,7 +52,7 @@ Hors périmètre : un effet sur plusieurs vues à la fois ; un effet sur une vue
 - `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur, aucun avertissement nouveau.
 - `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : tous les tests passent, dont les nouveaux.
 - Smoke : la démo `ScreenFeedbackDemo` en vue tamponnée (fenêtre d'un autre rapport que la résolution virtuelle, pour avoir des bandes) avec la portée `Window` montre l'effet sur toute la fenêtre, bandes comprises ; avec `View`, les bandes restent noires comme avant ; après l'arrêt de l'effet, les bandes reviennent.
-- `bash Tools/check-docs.sh --strict` passe.
+- `python -I Tools/check_docs.py --strict` passe.
 
 ---
 

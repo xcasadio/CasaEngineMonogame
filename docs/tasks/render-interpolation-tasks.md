@@ -109,7 +109,7 @@ Aucune modification préexistante dans l'arbre de travail.
 - `CutsceneManualClockDemo` : `arrived` 12, `hit` 23, `done` 35, comme avant.
 - Démo `RenderInterpolationDemo` (phase 2) : une entité et un modèle à squelette avancés à 15 pas par seconde, dessinés lissés, interrupteur pour comparer avec et sans interpolation ; recette de l'auteur.
 - `Projects/VideoCameraTrackSample` : la caméra suit la vidéo sans palier ; recette de l'auteur.
-- `bash Tools/check-docs.sh --strict` : sans erreur.
+- `python -I Tools/check_docs.py --strict` : sans erreur.
 
 ---
 

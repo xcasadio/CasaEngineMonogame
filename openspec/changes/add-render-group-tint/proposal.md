@@ -68,4 +68,4 @@ Aucun changement incompatible : sans marqueur ni contribution, l'image est ident
 - **ADR** : ADR-0436, `Proposed`, et l'index.
 - **Screenshots** : la démo avant, pendant et après la teinte.
 - **Examples** : la démo « Render group tint ».
-- **Documentation validation** : `bash Tools/check-docs.sh --strict` ; lignes S12, S13 et S22 de `docs/documentation-coverage.md`.
+- **Documentation validation** : `python -I Tools/check_docs.py --strict` ; lignes S12, S13 et S22 de `docs/documentation-coverage.md`.

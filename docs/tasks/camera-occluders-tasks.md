@@ -123,7 +123,7 @@ Vérification indépendante du plan (`5936bbed6`), verdict **APPROVE avec réser
 
 - `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur, pas d'avertissement nouveau dans les fichiers touchés.
 - `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : tous les tests passent, dont les nouveaux `CameraOccluder*Tests` et les tests d'allocation nulle.
-- `bash Tools/check-docs.sh --strict` : 0 erreur (ou les cinq contrôles repris hors dépôt si le script est trop lent, comme dans les plans voisins, avec le compte écrit).
+- `python -I Tools/check_docs.py --strict` : 0 erreur (ou les cinq contrôles repris hors dépôt si le script est trop lent, comme dans les plans voisins, avec le compte écrit).
 - Démo `CameraOccluderDemo` : la caméra traverse la poutre et passe au-dessus ; sans marqueur, l'image pleine de la face apparaît ; avec le marqueur, la poutre cède sur toute la fenêtre, son ombre reste ; la poutre voisine, non coupée, reste dessinée.
 - Recette de l'auteur sur captures (T4.1) et vérification indépendante (T4.2).
 

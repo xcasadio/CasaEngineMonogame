@@ -70,4 +70,4 @@ Aucune.
 - **ADR** : [ADR-0408](../../../docs/decisions/0408-mesh-particles-rotate-on-three-axes.md), `Proposed`.
 - **Screenshots** : une capture de la démo.
 - **Examples** : `ParticleModulesDemo`, `Projects/SampleProject/Particles`.
-- **Documentation validation** : `docs/documentation-coverage.md` (S19) et les contrôles de `Tools/check-docs.sh`.
+- **Documentation validation** : `docs/documentation-coverage.md` (S19) et les contrôles de `Tools/check_docs.py`.

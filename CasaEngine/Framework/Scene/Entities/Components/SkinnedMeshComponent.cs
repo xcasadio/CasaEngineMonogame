@@ -39,7 +39,9 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
     private readonly List<TwoBoneIkConstraint> _twoBoneIkConstraints = new();
     private readonly List<LookAtConstraint> _lookAtConstraints = new();
     private readonly List<BoneRotationConstraint> _boneRotationConstraints = new();
+    // The author's choice (saved), and the mode in force, which a root motion bridge can change while the world runs.
     private RootMotionMode _rootMotionMode = RootMotionMode.Observe;
+    private RootMotionMode _runningRootMotionMode = RootMotionMode.Observe;
     private SkinningModeSelection _skinningModeSelection = SkinningModeSelection.RiggedModelDefault;
     private FootLockController _footLockController;
     private FootLockContactsProvider _footLockContactsProvider;
@@ -99,22 +101,40 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         }
     }
 
+    /// <summary>
+    /// The author's choice of root motion mode: what the inspector shows and the world file keeps. It is not always the mode
+    /// in force, which a root motion bridge can change while the world runs: read that one with
+    /// <c>((IRootMotionDeltaSource)component).RootMotionMode</c> (<see cref="IRootMotionDeltaSource.RootMotionMode"/>).
+    /// Setting this property puts the value in force too (ADR-0524).
+    /// </summary>
     public RootMotionMode RootMotionMode
     {
-        get => _animationRuntime?.RootMotionMode ?? _rootMotionMode;
+        get => _rootMotionMode;
         set
         {
-            if (RootMotionMode != value)
-            {
-                InvalidateCameraAnchorPose();
-            }
-
             _rootMotionMode = value;
+            RunRootMotionMode(value);
+        }
+    }
 
-            if (_animationRuntime != null)
-            {
-                _animationRuntime.RootMotionMode = value;
-            }
+    RootMotionMode IRootMotionDeltaSource.RootMotionMode
+    {
+        get => _animationRuntime?.RootMotionMode ?? _runningRootMotionMode;
+        set => RunRootMotionMode(value);
+    }
+
+    private void RunRootMotionMode(RootMotionMode mode)
+    {
+        if ((_animationRuntime?.RootMotionMode ?? _runningRootMotionMode) != mode)
+        {
+            InvalidateCameraAnchorPose();
+        }
+
+        _runningRootMotionMode = mode;
+
+        if (_animationRuntime != null)
+        {
+            _animationRuntime.RootMotionMode = mode;
         }
     }
 
@@ -573,6 +593,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         RenderLayer = other.RenderLayer;
         BackgroundPriority = other.BackgroundPriority;
         _rootMotionMode = other._rootMotionMode;
+        _runningRootMotionMode = other._runningRootMotionMode;
         _skinningModeSelection = other._skinningModeSelection;
         Material = other.Material;
         PbrMaterial = other.PbrMaterial;
@@ -1014,7 +1035,30 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
             }
         }
 
+        if (element.ContainsKey("root_motion_mode"))
+        {
+            RootMotionMode = ReadRootMotionMode(element["root_motion_mode"]);
+        }
+
         SkinnedMeshTextureFlipbookJsonSerializer.Load(this, element);
+    }
+
+    private static RootMotionMode ReadRootMotionMode(JToken token)
+    {
+        if (token.Type == JTokenType.String)
+        {
+            var name = token.Value<string>();
+            foreach (var candidate in Enum.GetValues<RootMotionMode>())
+            {
+                if (string.Equals(candidate.ToString(), name, StringComparison.Ordinal))
+                {
+                    return candidate;
+                }
+            }
+        }
+
+        throw new InvalidDataException(
+            $"{nameof(SkinnedMeshComponent)}: 'root_motion_mode' must be one of {string.Join(", ", Enum.GetNames<RootMotionMode>())}, not '{token}'.");
     }
 
     /// <summary>
@@ -1744,7 +1788,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
 
         _animationRuntime = new SkinnedMeshAnimationRuntime(riggedModel, skeletonDefinition, SkinnedMesh.AnimationClips)
         {
-            RootMotionMode = _rootMotionMode,
+            RootMotionMode = _runningRootMotionMode,
         };
         _animationRuntime.AnimationEventTriggered += OnAnimationRuntimeAnimationEventTriggered;
         _animationRuntime.AnimationFinished += OnAnimationRuntimeAnimationFinished;

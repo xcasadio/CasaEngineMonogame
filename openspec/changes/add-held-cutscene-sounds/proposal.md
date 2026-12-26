@@ -83,4 +83,4 @@ CasaEngine a les deux moitiés du mécanisme, mais ne les relie pas : la région
 - **ADR** : ADR-0419, `Proposed`, qui amende les ADR 0074, 0161, 0293 et 0317 ; leur ligne de statut le dit, et l'index.
 - **Screenshots** : aucune nouvelle ; une capture existante de l'inspecteur du son se refait si la ligne ajoutée la rend fausse.
 - **Examples** : `Projects/CutsceneAudioLifetimeSample`.
-- **Documentation validation** : `bash Tools/check-docs.sh --strict` ; lignes « S20 — Audio » et « S22 — Cutscenes » de `docs/documentation-coverage.md`.
+- **Documentation validation** : `python -I Tools/check_docs.py --strict` ; lignes « S20 — Audio » et « S22 — Cutscenes » de `docs/documentation-coverage.md`.

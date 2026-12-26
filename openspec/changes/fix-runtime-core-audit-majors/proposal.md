@@ -98,4 +98,4 @@ Aucune.
 - ADR : trois nouveaux (erreur de dessin ; donnée fausse ; retrait de `BackBufferPresenter`) et une note datée dans ADR-0293.
 - Screenshots : aucune.
 - Examples : aucun nouveau ; lancer `SplitScreenDemo` et `MaterialDemo`.
-- Documentation validation : `openspec validate --all`, `bash Tools/check-docs.sh --strict`, lignes S01, S02, S03, S04, S05, S07, S09, S10 et S11 de `docs/documentation-coverage.md`.
+- Documentation validation : `openspec validate --all`, `python -I Tools/check_docs.py --strict`, lignes S01, S02, S03, S04, S05, S07, S09, S10 et S11 de `docs/documentation-coverage.md`.

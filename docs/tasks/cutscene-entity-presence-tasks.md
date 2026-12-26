@@ -75,7 +75,7 @@ Tout ce qui suit a été lu dans le code de `80c28a241`, rien n'est supposé.
 
 - `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur, aucun nouvel avertissement dans les fichiers touchés.
 - `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : suite complète verte (un test de minutage OpenAL connu pour être instable se relance seul).
-- `bash Tools/check-docs.sh --strict` sur les fichiers touchés.
+- `python -I Tools/check_docs.py --strict` sur les fichiers touchés.
 - Démo : une entité qui apparaît (`SetVisible`), s'efface puis revient (`FadeEntity`) ; construite, vue plus tard par l'auteur (🧪).
 
 ---
@@ -116,7 +116,7 @@ Tout ce qui suit a été lu dans le code de `80c28a241`, rien n'est supposé.
 
 - Objectif : une démo `CasaEngine.Demos` où une entité apparaît (`SetVisible`), s'efface puis revient (`FadeEntity`) ; docs `docs/editor/cutscene-editor.md` et `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md` ; l'ADR-0346 `Proposed` et sa ligne d'index.
 - Fichiers : `CasaEngine.Demos/…`, les deux docs, `docs/decisions/0346-….md`, `docs/decisions/README.md`, ce plan, `docs/tasks/README.md`.
-- Validation : build des démos ; `bash Tools/check-docs.sh --strict` ; la démo n'est pas lancée (fenêtre interactive) : recette de l'auteur, 🧪.
+- Validation : build des démos ; `python -I Tools/check_docs.py --strict` ; la démo n'est pas lancée (fenêtre interactive) : recette de l'auteur, 🧪.
 - Commit : `feat(demos): show an entity appearing and fading in a cutscene`
 - Fait (2026-12-13) : `CutsceneEntityPresenceDemo` (thème Cutscenes, enregistrée en dernier) : deux entités à squelette, cachées au départ, qui apparaissent par `SetVisible`, s'effacent par `FadeEntity` sur 2 s (la gauche avec les défauts `Alpha` et `NearestLayer`, la droite en `Additive` et `AllLayers`) puis reviennent, par un `Parallel` ; événements `appeared`, `faded out`, `faded in` en trace ; elle repart seule 1,5 s après la fin ; Espace ou R redémarre, S arrête. ADR-0346 `Proposed` et sa ligne d'index ; docs `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md` (tableau des actions, section « Presence of an entity », 34 actions) et `docs/editor/cutscene-editor.md` (catégorie `Entity`, champs, résumés, durée, timeline), notes de recette dans `docs/engine/demos-check-notes.md`. Build de `CasaEngine.MonoGame.sln` : 0 erreur. 🧪 : la démo n'a pas été lancée (fenêtre interactive) ; ce qu'il faut voir est écrit dans `demos-check-notes.md` : l'auteur la regarde.
 

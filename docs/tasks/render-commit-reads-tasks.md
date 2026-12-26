@@ -59,7 +59,7 @@ Pour un morceau caméra piloté et suivi, conserver la lecture du joint dessiné
 
 ## Validation globale
 
-- `dotnet build CasaEngine.MonoGame.sln`, `dotnet build CasaEngine.Editor.MonoGame.sln` et `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` sans régression ; distinguer un test GPU exécuté d'un test ignoré. `bash Tools/check-docs.sh --strict` pour les documents livrés.
+- `dotnet build CasaEngine.MonoGame.sln`, `dotnet build CasaEngine.Editor.MonoGame.sln` et `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` sans régression ; distinguer un test GPU exécuté d'un test ignoré. `python -I Tools/check_docs.py --strict` pour les documents livrés.
 - Mesurer séparément le chemin de commit caméra et le chemin de dessin opt-in de chaque ajout, du premier calcul à la soumission ou à la lecture par `RenderFrameFactory`. Préchauffer JIT, buffers et files, puis utiliser `CasaEngine.Tests/AllocationWindow.cs` et `GC.GetAllocatedBytesForCurrentThread` sur au moins 1 000 passages avec vraies nouvelles valeurs, commits rattrapés, portées et alphas variables. Pas d'assertion, de journal, de chargement ni d'allocation d'un autre système dans la fenêtre. Attendu : **0 octet** ; un résultat sur une relecture du seul cache ne suffit pas.
 - Pour chaque besoin, faire compiler une contre-épreuve en redirigeant le nouveau branchement vers le chemin existant et démontrer l'échec sur une valeur. Restaurer le chemin correct. Exiger l'identité des lectures et des états de logique avec/sans opt-in ou dessin ; tolérance `1e-5` pour les petites scènes de rendu hors valeurs exactes de la fixture.
 

@@ -173,7 +173,7 @@ public sealed class RefusedModelImportTests : IDisposable
     }
 
     [Fact]
-    public void Import_FailingOnAnotherFile_StillReportsTheRefusedGltf()
+    public void Import_WithAnotherFileThatFails_ReportsBothRefusals()
     {
         string refused = WriteGltf("hero.gltf", "hero.bin", binLength: null, citesImage: false);
         string failing = Path.Combine(_source, "level.tmx");
@@ -183,7 +183,7 @@ public sealed class RefusedModelImportTests : IDisposable
 
         string error = Assert.Single(_errors);
         Assert.Contains("'hero.bin' is missing", error);
-        Assert.Contains("Cannot import into", error);
+        Assert.Contains("'level.tmx' is not imported: ", error);
     }
 
     private static readonly byte[] WebP = Convert.FromBase64String(

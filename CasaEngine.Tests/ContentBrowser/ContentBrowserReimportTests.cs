@@ -272,6 +272,8 @@ public sealed class ContentBrowserReimportTests : IDisposable
         string copies = Assert.Single(Directory.GetDirectories(Path.Combine(_project, ".editor-trash", "reimport")));
         Assert.Contains(Path.GetRelativePath(_project, copies), message);
         Assert.NotEqual(before, File.ReadAllBytes(Full("crate.staticModel")));
+        // The message gave the author these copies: closing the editor leaves them.
+        FileReplacement.DeleteKeptCopies();
         Assert.True(applied!.TryUndo(Host(), out error), error);
         Assert.Equal(before, File.ReadAllBytes(Full("crate.staticModel")));
     }

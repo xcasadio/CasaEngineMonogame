@@ -62,7 +62,7 @@ Les voies A à G sont parallélisables : aucun fichier commun, sauf `tasks.md`, 
 
 ## 9. Validation finale unique
 
-- [ ] ⏳ 9.1 Une fois toutes les voies réunies : build des deux solutions ; suite complète par groupes sous le chien de garde (`Tools/test-resources/run-test-groups.sh`, un groupe par dossier de `CasaEngine.Tests`, graphiques en série, aucun autre `testhost` en cours) ; `Layers2dDemo`, `MaterialDemo`, `AnimationBlendDemo` et `ParticleSystemDemo` lancées une fois ; `openspec validate --all` ; `bash Tools/check-docs.sh --strict` ; relecture indépendante. Commit : `docs(openspec): record the validation of the content and runtime majors`
+- [ ] ⏳ 9.1 Une fois toutes les voies réunies : build des deux solutions ; suite complète par groupes sous le chien de garde (`Tools/test-resources/run-test-groups.sh`, un groupe par dossier de `CasaEngine.Tests`, graphiques en série, aucun autre `testhost` en cours) ; `Layers2dDemo`, `MaterialDemo`, `AnimationBlendDemo` et `ParticleSystemDemo` lancées une fois ; `openspec validate --all` ; `python -I Tools/check_docs.py --strict` ; relecture indépendante. Commit : `docs(openspec): record the validation of the content and runtime majors`
 
 ## Points ouverts
 

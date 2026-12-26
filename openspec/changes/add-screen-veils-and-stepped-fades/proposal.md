@@ -75,4 +75,4 @@ Aucune : l'exigence « Actions d'écran et de monde » de `cutscene-actions` res
 - **ADR** : ADR-0434, `Proposed`, et l'index. Il complète ADR-0304 P4.
 - **Screenshots** : la démo avec deux voiles sous l'interface.
 - **Examples** : l'éclair de `CutsceneManualClockDemo`, la démo « Screen veils ».
-- **Documentation validation** : `bash Tools/check-docs.sh --strict` ; lignes S18 et S22 de `docs/documentation-coverage.md`.
+- **Documentation validation** : `python -I Tools/check_docs.py --strict` ; lignes S18 et S22 de `docs/documentation-coverage.md`.

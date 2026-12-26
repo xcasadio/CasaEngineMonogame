@@ -76,4 +76,4 @@ Aucune.
 - ADR : un, pour la règle du code de sortie de l'automatisation (prolonge ADR-0232, P5).
 - Screenshots : aucune à refaire prévue ; à revérifier pour S15-D1 si une image montre le cercle.
 - Examples : aucun.
-- Documentation validation : `openspec validate --all`, `bash Tools/check-docs.sh --strict`, lignes S01, S03, S04, S05, S09, S11, S14, S15, S17, S28 et S32 de `docs/documentation-coverage.md`.
+- Documentation validation : `openspec validate --all`, `python -I Tools/check_docs.py --strict`, lignes S01, S03, S04, S05, S09, S11, S14, S15, S17, S28 et S32 de `docs/documentation-coverage.md`.

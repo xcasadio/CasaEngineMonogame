@@ -2,6 +2,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using CasaEngine.Engine.Physics;
+using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.AI.Navigation;
 using CasaEngine.Framework.Assets.Sprites;
 using CasaEngine.Framework.Audio.Mixing;
@@ -622,6 +623,11 @@ internal static class EditorEntityJsonSerializer
     {
         var spriteData = StaticSpriteDataField?.GetValue(component) as SpriteData;
         node.Add("spriteDataName", spriteData?.Name ?? component.PendingSpriteDataName ?? "null");
+        // Written only for a chosen asset (ADR-0524), whatever the catalog holds now: a file without a choice does not change.
+        if (component.ChosenSpriteAssetId != Guid.Empty)
+        {
+            node.Add("sprite_asset_id", component.ChosenSpriteAssetId);
+        }
         SaveSceneComponent(component, node);
 
         // Written only when they differ from the defaults, so a sprite saved before these fields existed keeps its file unchanged.
@@ -1080,6 +1086,11 @@ internal static class EditorEntityJsonSerializer
         if (component.SkinningModeSelection != SkinningModeSelection.RiggedModelDefault)
         {
             node.Add("skinning_mode_selection", component.SkinningModeSelection.ToString());
+        }
+
+        if (component.RootMotionMode != RootMotionMode.Observe)
+        {
+            node.Add("root_motion_mode", component.RootMotionMode.ToString());
         }
 
         // Written only when set (ADR-0425), so a component without flipbooks is saved as before.

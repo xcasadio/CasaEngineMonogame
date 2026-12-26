@@ -71,4 +71,4 @@ La relecture du 2026-12-25 sur `56f758009` a confirmé 26 défauts dans les cuts
 - ADR : un nouveau, pour la livraison des messages différés (règle E3 et E9 d'ADR-0245) ; une note datée dans ADR-0022.
 - Screenshots : aucune à refaire prévue.
 - Examples : `Projects/SandBoxGame`, code seulement.
-- Documentation validation : `openspec validate --all`, `bash Tools/check-docs.sh --strict`, lignes S22 à S26, S28, S29 et S33 de `docs/documentation-coverage.md`.
+- Documentation validation : `openspec validate --all`, `python -I Tools/check_docs.py --strict`, lignes S22 à S26, S28, S29 et S33 de `docs/documentation-coverage.md`.

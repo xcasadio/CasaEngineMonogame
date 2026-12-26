@@ -62,7 +62,7 @@ Aucune.
 - **ADR** : 0510 et 0511.
 - **Screenshots** : dessins d'un script, inspecteur d'entités, inspecteur d'interface, dans `docs/images/engine/`.
 - **Examples** : `DebugToolsDemo` ; l'extrait `DebugDraw` du guide en vient.
-- **Documentation validation** : `bash Tools/check-docs.sh --strict`, `doc-verifier`, lignes S02, S05, S14, S25, S32 et S37 de `docs/documentation-coverage.md`.
+- **Documentation validation** : `python -I Tools/check_docs.py --strict`, `doc-verifier`, lignes S02, S05, S14, S25, S32 et S37 de `docs/documentation-coverage.md`.
 
 ## Questions à l'auteur
 
