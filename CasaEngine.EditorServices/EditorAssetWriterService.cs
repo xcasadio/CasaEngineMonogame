@@ -1,5 +1,6 @@
 using CasaEngine.Core.Logging;
 using CasaEngine.Core.Serialization;
+using CasaEngine.Framework.Materials.Runtime;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -57,6 +58,12 @@ public static class EditorAssetWriterService
             SaveDocument(fileName, rootObject, saveSource);
             Logs.WriteInfo($"Save '{fileName}'");
             return;
+        }
+
+        if (asset is LitDiffuseMaterial or UnlitTextureMaterial)
+        {
+            throw new InvalidOperationException(
+                $"'{asset.GetType().Name}' is an old material document: the editor loads it but does not write it. Use a Material asset.");
         }
 
         throw new InvalidOperationException($"Asset type '{asset.GetType().FullName}' is not supported by the editor writer service.");

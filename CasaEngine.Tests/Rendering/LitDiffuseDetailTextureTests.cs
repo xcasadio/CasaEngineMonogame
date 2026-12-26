@@ -1,6 +1,6 @@
 using CasaEngine.Framework.Assets;
-using CasaEngine.EditorServices;
 using CasaEngine.Framework.Rendering.Shaders;
+using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 using Xunit;
 
@@ -97,27 +97,48 @@ public class LitDiffuseDetailTextureTests
         Assert.Equal(1.0f, material.DetailTiling);
     }
 
+    // The editor no longer writes this document type: this is a file as it was written.
     [Fact]
-    public void EditorSerializer_WritesTheDetailKeysAndLoadReadsThemBack()
+    public void Load_AnOldMaterialDocument_ReadsItsKeys()
     {
-        var detailTextureId = Guid.NewGuid();
-        var saved = new LitDiffuseMaterial
-        {
-            Name = "Detailed",
-            DetailTextureAssetId = detailTextureId,
-            DetailTiling = 6.0f,
-        };
+        var material = new LitDiffuseMaterial();
 
-        Assert.True(EditorAssetJsonSerializer.TrySerialize(saved, out var document));
+        material.Load(JObject.Parse("""
+            {
+              "id": "6a2d4c11-9e0b-4f2a-8f6d-0a1b2c3d4e5f", "name": "Detailed", "type": "LitDiffuseMaterial",
+              "blend_state": "AlphaBlend",
+              "BasColor_asset_id": "11111111-1111-1111-1111-111111111111",
+              "texture_detail_asset_id": "22222222-2222-2222-2222-222222222222", "detail_tiling": 6.0,
+              "diffuse_color": { "r": 10, "g": 20, "b": 30, "a": 40 }, "specular_power": 12.0
+            }
+            """));
 
-        Assert.Equal(detailTextureId.ToString(), document["texture_detail_asset_id"]!.Value<string>());
-        Assert.Equal(6.0f, document["detail_tiling"]!.Value<float>());
+        Assert.Equal("Detailed", material.Name);
+        Assert.Equal("AlphaBlend", material.GetBlendStateName());
+        Assert.Equal(Guid.Parse("11111111-1111-1111-1111-111111111111"), material.BasColorAssetId);
+        Assert.Equal(Guid.Parse("22222222-2222-2222-2222-222222222222"), material.DetailTextureAssetId);
+        Assert.Equal(6.0f, material.DetailTiling);
+        Assert.Equal(new Color(10, 20, 30, 40), material.DiffuseColor);
+        Assert.Equal(12.0f, material.SpecularPower);
+    }
 
-        var loaded = new LitDiffuseMaterial();
-        loaded.Load(document);
+    [Fact]
+    public void Load_AnOldUnlitMaterialDocument_ReadsItsKeys()
+    {
+        var material = new UnlitTextureMaterial();
 
-        Assert.Equal(detailTextureId, loaded.DetailTextureAssetId);
-        Assert.Equal(6.0f, loaded.DetailTiling);
+        material.Load(JObject.Parse("""
+            {
+              "id": "7b3e5d22-0f1c-4a3b-9a7e-1b2c3d4e5f60", "name": "Flat", "type": "UnlitTextureMaterial",
+              "BasColor_asset_id": "33333333-3333-3333-3333-333333333333",
+              "tint_color": { "r": 1, "g": 2, "b": 3, "a": 4 }, "alpha": 0.5
+            }
+            """));
+
+        Assert.Equal("Flat", material.Name);
+        Assert.Equal(Guid.Parse("33333333-3333-3333-3333-333333333333"), material.BasColorAssetId);
+        Assert.Equal(new Color(1, 2, 3, 4), material.Tint);
+        Assert.Equal(0.5f, material.Alpha);
     }
 
     [Fact]

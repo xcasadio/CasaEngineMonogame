@@ -1,5 +1,6 @@
 using CasaEngine.EditorServices;
 using CasaEngine.Engine.Environment;
+using CasaEngine.Framework.Materials.Runtime;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
@@ -13,6 +14,31 @@ namespace CasaEngine.Tests.EditorServices;
 [Collection(ProjectEnvironmentCollection.Name)]
 public class EditorAssetWriterServiceTests
 {
+    [Theory]
+    [InlineData(typeof(LitDiffuseMaterial))]
+    [InlineData(typeof(UnlitTextureMaterial))]
+    public void SaveAsset_RefusesAnOldMaterialDocument_AndSaysWhy(Type type)
+    {
+        string directory = CreateTempDirectory();
+        string? previous = EngineEnvironment.ProjectPath;
+        try
+        {
+            EngineEnvironment.ProjectPath = directory;
+            var material = Activator.CreateInstance(type)!;
+
+            var error = Assert.Throws<InvalidOperationException>(() => EditorAssetWriterService.SaveAsset("old.material", material));
+
+            Assert.Contains(type.Name, error.Message);
+            Assert.Contains("old material document", error.Message);
+            Assert.False(File.Exists(Path.Combine(directory, "old.material")));
+        }
+        finally
+        {
+            EngineEnvironment.ProjectPath = previous;
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     [Fact]
     public void EntityHierarchy_RoundTripsThroughTheEditorAssetPath()
     {

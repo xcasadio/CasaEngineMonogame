@@ -10,7 +10,7 @@ This document describes the material workflow of CasaEngineMonogame, from the au
 
 ## Principles
 
-- The authoring source of truth is `MaterialAsset` plus `MaterialDefinition`; the loader of the runtime reads only this format. An older reader for the previous `type`-based material format still exists in `MaterialBase.Load` and its subclasses, and the current loader does not call it (D7 and X2 of [the review of the system](../audits/retrodoc-review-materials-and-shaders.md)).
+- The authoring source of truth is `MaterialAsset` plus `MaterialDefinition`; the loader of the runtime reads only this format. An older reader for the previous `type`-based material format still exists in `MaterialBase.Load` and its subclasses, and the current loader does not call it; the editor no longer writes that format (ADR-0527), and `EditorAssetWriterService.SaveAsset` refuses `LitDiffuseMaterial` and `UnlitTextureMaterial` (D7 and X2 of [the review of the system](../audits/retrodoc-review-materials-and-shaders.md)).
 - `CompiledMaterial` is the compiled representation shared by the cache, the runtime inspection and the draw path (render states, features and effective shader through `RenderItem.CompiledMaterial`). The binding of parameters at draw time stays with `MaterialBase` (see [materials-sources-of-truth.md](materials-sources-of-truth.md)).
 - The CasaEngine runtime renderers do not instantiate `Microsoft.Xna.Framework.Graphics.BasicEffect` (no reference in the code); debug and tooling needs go through explicit CasaEngine effects.
 - The forward pipeline has a fixed ceiling of 8 directional lights, with `ActiveDirectionalLightCount` selecting the active ones, compatible with MonoGame and `mgfxc`.

@@ -38,6 +38,7 @@ This record supersedes ADR-0233 and completes ADR-0044.
 ## Removed public members
 
 - `EditorAssetWriterService.SaveSkeletonAnimationFromRiggedModel` (`CasaEngine.EditorServices`): nothing called it, and nothing loaded the document it wrote.
+- The writing of the old `LitDiffuseMaterial` and `UnlitTextureMaterial` documents: `EditorAssetWriterService.SaveAsset` refuses these two types with a message, and `TrySerializeAsset` returns `false`. Loading them is unchanged.
 
 ## Moved writers
 

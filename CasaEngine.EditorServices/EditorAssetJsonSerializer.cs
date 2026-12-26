@@ -60,14 +60,6 @@ internal static class EditorAssetJsonSerializer
                 SavePlayerStartupSettings(playerStartupSettings, rootObject);
                 return true;
 
-            case LitDiffuseMaterial litDiffuseMaterial:
-                SaveLitDiffuseMaterial(litDiffuseMaterial, rootObject);
-                return true;
-
-            case UnlitTextureMaterial unlitTextureMaterial:
-                SaveUnlitTextureMaterial(unlitTextureMaterial, rootObject);
-                return true;
-
             case MaterialAsset materialAsset:
                 SaveMaterialAsset(materialAsset, rootObject);
                 return true;
@@ -1333,70 +1325,4 @@ internal static class EditorAssetJsonSerializer
         node.Add("sampler_state", samplerStateNode);
     }
 
-    private static void SaveMaterialBase(MaterialBase materialBase, JObject node)
-    {
-        node["id"] = materialBase.Id.ToString();
-        node["name"] = materialBase.Name;
-        node["is_transparent"] = materialBase.IsTransparent;
-        node["queue"] = materialBase.Queue.ToString();
-        node["shader_asset_id"] = materialBase.ShaderAssetId.ToString();
-        node["cast_shadows"] = materialBase.CastShadows;
-        node["receive_shadows"] = materialBase.ReceiveShadows;
-        node["blend_state"] = materialBase.GetBlendStateName();
-        node["depth_stencil_state"] = materialBase.GetDepthStateName();
-        node["rasterizer_state"] = materialBase.GetRasterizerStateName();
-        node["sampler_state"] = materialBase.GetSamplerStateName();
-    }
-
-    private static void SaveLitDiffuseMaterial(LitDiffuseMaterial material, JObject node)
-    {
-        SaveMaterialBase(material, node);
-        node["type"] = nameof(LitDiffuseMaterial);
-        node["BasColor_asset_id"] = material.BasColorAssetId.ToString();
-        node["normal_map_asset_id"] = material.NormalMapAssetId.ToString();
-        node["texture_detail_asset_id"] = material.DetailTextureAssetId.ToString();
-        node["detail_tiling"] = material.DetailTiling;
-        node["diffuse_color"] = new JObject
-        {
-            ["r"] = material.DiffuseColor.R,
-            ["g"] = material.DiffuseColor.G,
-            ["b"] = material.DiffuseColor.B,
-            ["a"] = material.DiffuseColor.A,
-        };
-        node["emissive_color"] = new JObject
-        {
-            ["r"] = material.EmissiveColor.X,
-            ["g"] = material.EmissiveColor.Y,
-            ["b"] = material.EmissiveColor.Z,
-        };
-        node["ambient_color"] = new JObject
-        {
-            ["r"] = material.AmbientColor.X,
-            ["g"] = material.AmbientColor.Y,
-            ["b"] = material.AmbientColor.Z,
-        };
-        node["specular_color"] = new JObject
-        {
-            ["r"] = material.SpecularColor.X,
-            ["g"] = material.SpecularColor.Y,
-            ["b"] = material.SpecularColor.Z,
-        };
-        node["specular_power"] = material.SpecularPower;
-        node["texture_reflection_asset_id"] = material.ReflectionCubeAssetId.ToString();
-    }
-
-    private static void SaveUnlitTextureMaterial(UnlitTextureMaterial material, JObject node)
-    {
-        SaveMaterialBase(material, node);
-        node["type"] = nameof(UnlitTextureMaterial);
-        node["BasColor_asset_id"] = material.BasColorAssetId.ToString();
-        node["tint_color"] = new JObject
-        {
-            ["r"] = material.Tint.R,
-            ["g"] = material.Tint.G,
-            ["b"] = material.Tint.B,
-            ["a"] = material.Tint.A,
-        };
-        node["alpha"] = material.Alpha;
-    }
 }
