@@ -127,8 +127,9 @@ internal sealed class CutsceneRandomDraws
         => branch != null && branch.Weight > 0f && float.IsFinite(branch.Weight) ? branch.Weight : 0d;
 
     // The draw is in [0, 1): turned round, the extra time is never 0, so a delay that varies always takes at least one update.
+    // The sum stays finite, so that two very long times make a very long delay and not one that a clock cannot count.
     private static float AddExtra(float seconds, float randomExtraSeconds, float unit)
-        => seconds + ((1f - unit) * randomExtraSeconds);
+        => MathF.Min(seconds + ((1f - unit) * randomExtraSeconds), float.MaxValue);
 
     private float Draw(CutsceneActionData action, bool count)
     {

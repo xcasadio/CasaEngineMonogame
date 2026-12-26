@@ -162,6 +162,24 @@ public sealed class RandomCutsceneRuntimeTests
         Assert.InRange(seconds.Average(), 1.97f, 2.03f);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ADelayTooLongForAFloat_StaysFinite_AndLasts(bool manual)
+    {
+        var wait = new WaitCutsceneActionData { Seconds = float.MaxValue, RandomExtraSeconds = float.MaxValue };
+        var draws = CutsceneRandomDraws.Create(wait, 9);
+        var at = new AtCutsceneActionData { Seconds = float.MaxValue, RandomExtraSeconds = float.MaxValue, Actions = { Event("late") } };
+
+        var run = Run(new ParallelCutsceneActionData { Actions = { wait, at } }, 60, manual);
+
+        Assert.Equal(CutsceneRuntimeState.Playing, run.State);
+        Assert.Empty(run.Ends);
+        Assert.Empty(EventNames(run));
+        Assert.Equal(float.MaxValue, draws.FirstSeconds(wait, wait.Seconds, wait.RandomExtraSeconds));
+        Assert.Equal(float.MaxValue, draws.NextSeconds(wait, wait.Seconds, wait.RandomExtraSeconds));
+    }
+
     [Fact]
     public void AFirstDraw_IsReadWithoutCountingIt()
     {
