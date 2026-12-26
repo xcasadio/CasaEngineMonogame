@@ -48,4 +48,4 @@ This record supersedes ADR-0233 and completes ADR-0044.
 
 | Former name | New name |
 |---|---|
-| None yet | |
+| `CasaEngine.Framework.Configuration.Project.ProjectSettingsHelper.Save` | `CasaEngine.EditorServices.Configuration.ProjectSettingsJsonWriter.Save` |

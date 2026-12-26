@@ -1,4 +1,5 @@
 using CasaEngine.EditorServices;
+using CasaEngine.EditorServices.Configuration;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -30,7 +31,7 @@ public class EditorProjectAuthoringServiceTests
         try
         {
             ConfigureProjectSettings(projectFilePath);
-            ProjectSettingsHelper.Save(projectFilePath);
+            ProjectSettingsJsonWriter.Save(projectFilePath);
             EditorProjectAuthoringService.LoadProject(projectFilePath);
 
             var world = new World
@@ -101,7 +102,7 @@ public class EditorProjectAuthoringServiceTests
         {
             ConfigureProjectSettings(projectFilePath);
             GameSettings.ProjectSettings.FirstWorldLoaded = "FallbackWorld.world";
-            ProjectSettingsHelper.Save(projectFilePath);
+            ProjectSettingsJsonWriter.Save(projectFilePath);
             EditorProjectAuthoringService.LoadProject(projectFilePath);
 
             var world = new World
@@ -146,7 +147,7 @@ public class EditorProjectAuthoringServiceTests
         {
             ConfigureProjectSettings(projectFilePath);
             GameSettings.ProjectSettings.FirstWorldLoaded = string.Empty;
-            ProjectSettingsHelper.Save(projectFilePath);
+            ProjectSettingsJsonWriter.Save(projectFilePath);
             EditorProjectAuthoringService.LoadProject(projectFilePath);
 
             var world = new World
@@ -184,7 +185,7 @@ public class EditorProjectAuthoringServiceTests
         try
         {
             ConfigureProjectSettings(projectFilePath);
-            ProjectSettingsHelper.Save(projectFilePath);
+            ProjectSettingsJsonWriter.Save(projectFilePath);
             EditorProjectAuthoringService.LoadProject(projectFilePath);
 
             var world = new World
@@ -230,7 +231,7 @@ public class EditorProjectAuthoringServiceTests
         try
         {
             ConfigureProjectSettings(projectFilePath);
-            ProjectSettingsHelper.Save(projectFilePath);
+            ProjectSettingsJsonWriter.Save(projectFilePath);
             EditorProjectAuthoringService.LoadProject(projectFilePath);
 
             var world = new World
@@ -309,7 +310,7 @@ public class EditorProjectAuthoringServiceTests
         try
         {
             ConfigureProjectSettings(projectFilePath);
-            ProjectSettingsHelper.Save(projectFilePath);
+            ProjectSettingsJsonWriter.Save(projectFilePath);
             EditorProjectAuthoringService.LoadProject(projectFilePath);
 
             var world = new World
@@ -368,7 +369,7 @@ public class EditorProjectAuthoringServiceTests
         try
         {
             ConfigureProjectSettings(projectFilePath);
-            ProjectSettingsHelper.Save(projectFilePath);
+            ProjectSettingsJsonWriter.Save(projectFilePath);
             EditorProjectAuthoringService.LoadProject(projectFilePath);
 
             var world = new World
@@ -441,7 +442,7 @@ public class EditorProjectAuthoringServiceTests
         try
         {
             ConfigureProjectSettings(projectFilePath);
-            ProjectSettingsHelper.Save(projectFilePath);
+            ProjectSettingsJsonWriter.Save(projectFilePath);
             EditorProjectAuthoringService.LoadProject(projectFilePath);
 
             var world = new World
@@ -528,7 +529,7 @@ public class EditorProjectAuthoringServiceTests
         {
             string openProject = Path.Combine(openDirectory, "SampleProject.json");
             ConfigureProjectSettings(openProject);
-            ProjectSettingsHelper.Save(openProject);
+            ProjectSettingsJsonWriter.Save(openProject);
             EditorProjectAuthoringService.LoadProject(openProject);
             string? openedProject = EditorProjectSession.CurrentProjectFilePath;
 
@@ -818,7 +819,7 @@ public class EditorProjectAuthoringServiceTests
         {
             ConfigureProjectSettings(projectFilePath);
             GameSettings.ProjectSettings.GameplayCsprojName = string.Empty;
-            ProjectSettingsHelper.Save(projectFilePath);
+            ProjectSettingsJsonWriter.Save(projectFilePath);
 
             var exception = Record.Exception(() => EditorProjectAuthoringService.LoadProject(projectFilePath));
 

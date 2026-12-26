@@ -1,0 +1,15 @@
+{
+  "WindowTitle": "Game name undefined",
+  "ProjectName": "Project name undefined",
+  "FirstScreenName": "",
+  "AllowUserResizing": false,
+  "IsFixedTimeStep": false,
+  "IsMouseVisible": false,
+  "FirstWorldLoaded": "",
+  "GameplayDllName": "",
+  "ExternalToolsDirectory": "ExternalTools",
+  "DebugIsFullScreen": false,
+  "DebugHeight": 768,
+  "DebugWidth": 1024,
+  "VSyncEnabled": true
+}

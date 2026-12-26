@@ -27,7 +27,8 @@ Règles communes :
 
 ## 3. Fichier de projet
 
-- [ ] ⏳ 3.1 Déplacer `ProjectSettingsHelper.Save` dans `EditorServices` (M, après 1.2). 58 appels de tests dans 17 fichiers. Les clés `Debug*` et `VSyncEnabled`, aujourd'hui sous `#if !FINAL`, restent écrites. Test : texte de référence d'un projet qui remplit tous les réglages, et d'un projet par défaut. Docs : `docs/architecture/application-and-game-loop.md`, `docs/engine/application-and-game-loop.md`. Commit : `refactor(project): write the project file from the editor services`
+- [x] ✅ 3.1 Déplacer `ProjectSettingsHelper.Save` dans `EditorServices` (M, après 1.2). 58 appels de tests dans 17 fichiers. Les clés `Debug*` et `VSyncEnabled`, aujourd'hui sous `#if !FINAL`, restent écrites. Test : texte de référence d'un projet qui remplit tous les réglages, et d'un projet par défaut. Docs : `docs/architecture/application-and-game-loop.md`, `docs/engine/application-and-game-loop.md`. Commit : `refactor(project): write the project file from the editor services`
+  - Fait (2026-12-26) : le texte de référence (`ProjectSettingsJsonWriterTests`, deux fichiers de `EditorServices/Fixtures`) vert avant et après le déplacement, rouge avec la clé `ProjectName` retirée. L'écriture est `CasaEngine.EditorServices/Configuration/ProjectSettingsJsonWriter`. Les trois lignes de la liste des écarts sont retirées. Les outils externes qui appelaient `ProjectSettingsHelper.Save` ne compilent plus : rupture acceptée.
 
 ## 4. Petites fonctions d'écriture
 

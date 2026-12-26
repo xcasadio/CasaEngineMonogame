@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Configuration;
 using System.Runtime.CompilerServices;
 using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices;
@@ -206,7 +207,7 @@ public sealed class EditorPluginModuleLoaderTests : IDisposable
     private string SaveProject(string name, ProjectSettings settings, string folder = null)
     {
         string path = Path.Combine(folder ?? _project.Path, name);
-        ProjectSettingsHelper.Save(path, settings);
+        ProjectSettingsJsonWriter.Save(path, settings);
         return path;
     }
 
