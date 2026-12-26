@@ -1,8 +1,8 @@
 # Cutscene
 
 > **Status:** Implemented
-> **Verified against:** `eddd3b224`
-> **Verification:** code, build, tests, editor, manual check missing
+> **Verified against:** `512461fb2`
+> **Verification:** code, editor, manual check missing
 > **Summary:** Open an existing cutscene in the editor, read its action tree, change a wait, add an action, undo, play the preview, and save, on a copy of `Projects/SpriteCutsceneSample`. The steps that need typing or the mouse are written from the code and marked not replayed.
 > **Code:** `Projects/SpriteCutsceneSample/Cutscenes/stagger.cutscene`, `CasaEngine.Editor/GameEditor.cs` (`TryOpenCutsceneAsset`), `CasaEngine.Editor/Controls/CutsceneAssetInspectorPanel.cs`, `CutsceneOutlinerPanel.cs`, `CutsceneTimelinePanel.cs`, `CasaEngine.Editor/CutsceneEditOperation.cs`, `CasaEngine.EditorServices/Cutscenes/CutsceneSaveGuard.cs`
 
@@ -22,7 +22,7 @@ Beginner. About 15 minutes by hand (estimated: the tutorial was replayed by auto
 
 ## Starting project or scene
 
-`Projects/SpriteCutsceneSample`: a project with four sprite entities and cutscenes driven by data ([README](../../Projects/SpriteCutsceneSample/README.md)). The cutscene of this tutorial, `Cutscenes/stagger.cutscene` (asset name `SpriteStagger`), shows the four sprites, runs a `Parallel` of four `At` actions (0, 0.4, 0.8 and 1.2 s) that each move one sprite, then a `Wait` of 1 s. No world starts it: it is opened in the editor.
+`Projects/SpriteCutsceneSample`: a project with four sprite entities and cutscenes driven by data ([README](../../Projects/SpriteCutsceneSample/README.md)). The cutscene of this tutorial, `Cutscenes/stagger.cutscene` (asset name `SpriteStagger`), shows the four sprites, runs a `Parallel` of four `At` actions (0, 0.4, 0.8 and 1.2 s) that each move one sprite, then a `Wait` of 1 s. No world starts it or binds it: it is opened in the editor, and its preview world is chosen there (step 1).
 
 Copy the project outside the repository and work on the copy only. The editor writes in the folder it opens (settings, and the files of a save), so never open `Projects/SpriteCutsceneSample` itself:
 
@@ -34,8 +34,13 @@ cp -r Projects/SpriteCutsceneSample <copy>/SpriteCutsceneSample
 
 `<copy>` is the folder that holds the copy. In the commands below, `CasaEngine.Editor.exe` stands for the full path above. Most steps are replayed by a start-up switch of the editor or by the remote tool, because the automation cannot click or type: the replay line of a step says which. A step with no replay line is marked "Not replayed".
 
-1. **Start the editor on the copy and open the cutscene.** Start the editor and open the copy with `File > Open Project`, then in the Content Browser open the `Cutscenes` folder and double-click `stagger.cutscene`. A tab `SpriteStagger` opens in the centre, the Hierarchy shows the tree and the `Cutscene Timeline` tab comes to the front of the bottom group.
-   Replayed with: `CasaEngine.Editor.exe --remote --keep-open --project <copy>/SpriteCutsceneSample/SpriteCutsceneSample.json --open-asset Cutscenes/stagger.cutscene`. The double-click in the Content Browser was not replayed: `--open-asset` reaches the same route (`TryOpenCutsceneAsset`). `--remote` lets the `casa-editor` tool drive the editor (it is used in step 7) and `--keep-open` stops the editor from closing by itself.
+1. **Start the editor on the copy and open the cutscene.** Start the editor and open the copy with `File > Open Project`, then in the Content Browser open the `Cutscenes` folder and double-click `stagger.cutscene`. A tab `SpriteStagger` opens in the centre, the Hierarchy shows the tree and the `Cutscene Timeline` tab comes to the front of the bottom group. Then, in the `Preview world` list of the document, which reads `Automatic (neutral world)`, choose `SpriteWorld.world`: `stagger` is linked to no world, so its preview starts in an empty neutral world, without the sprites it moves. The editor remembers the choice for this cutscene, in `.casaeditor/cutscene-preview.editor.json` of the project.
+   Replayed with: `CasaEngine.Editor.exe --remote --keep-open --project <copy>/SpriteCutsceneSample/SpriteCutsceneSample.json --open-asset Cutscenes/stagger.cutscene`. The double-click in the Content Browser was not replayed: `--open-asset` reaches the same route (`TryOpenCutsceneAsset`). `--remote` lets the `casa-editor` tool drive the editor (it is used in step 7) and `--keep-open` stops the editor from closing by itself. No switch chooses the preview world, so the choice in the list was not replayed: before the first command, the replay wrote the file the choice writes (cutscene id, then the id of `SpriteWorld` in the asset catalog). The commands of the following steps rely on it.
+
+   ```bash
+   mkdir -p <copy>/SpriteCutsceneSample/.casaeditor
+   echo '{"worlds":{"7d2f4b1e-6a93-5c08-8e51-3b9d0f27a4c6":"b13d6927-7b17-5c79-b4b9-731f1fe43f8c"}}' > <copy>/SpriteCutsceneSample/.casaeditor/cutscene-preview.editor.json
+   ```
 
 2. **Read the action tree.** In the Hierarchy, the root `Sequence` holds six actions: four `ShowSprite`, a `Parallel` of four `At` (each holds one `MoveSprite`) and a `Wait 1 s`. Click `At 0.4 s`: the Inspector shows `At`, its path `root_action.actions[4].actions[1]` and a `Seconds` field (`0.4`); the `Messages` category reads `No validation message for this action.`. In the Cutscene Timeline, each sprite has its own row; `Wait 1 s` is on the `Flow` row.
    Replayed with the same command as step 1 plus `--cutscene-select-action "root_action.actions[4].actions[1]"` (the selection by a click was not replayed). The result is the capture below.
@@ -53,7 +58,7 @@ cp -r Projects/SpriteCutsceneSample <copy>/SpriteCutsceneSample
 5. **Undo, then redo.** Press Ctrl+Z, or `Edit > Undo`. The last change is the `FadeScreen` of step 4: it leaves the tree, which now ends with `Wait 2 s`, and the status line reads `Undid the last change.`. Then press Ctrl+Y (or Ctrl+Shift+Z), or `Edit > Redo`: the same `FadeScreen` is back after `Wait 2 s`, which the next steps need (redoing an insert puts the same action back: `InsertCutsceneActionCommand`).
    Remote replay: the suite `resize:2;undo` was replayed (command of step 1 plus `--cutscene-edit-ops "select:root_action.actions[5];resize:2;undo"`, no `add`): the undo reversed the resize, the tree read `Wait 1 s` again and the status line `Validation OK. Not modified.  |  Undid the last change.`. After the undo of the `FadeScreen` the sentence about the wait leaves the status line, and the redo brings it back (written from the code). The undo and the redo of the added `FadeScreen`, the tree after each of them and the keys were not replayed: they are written from the code. The remote command `history.undo` does not reach a cutscene document.
 
-6. **Play the preview.** In the bar of the Cutscene Timeline, press **Play**. The four sprites move in one after the other. Click in the ruler of the Cutscene Timeline to go to a time: the preview stays paused there, and the time field of the bar reads, for example, `2.50`. **Start** goes back to the start.
+6. **Play the preview.** In the bar of the Cutscene Timeline, press **Play**. The four sprites move in one after the other. Click in the ruler of the Cutscene Timeline to go to a time: the preview stays paused there, and the time field of the bar reads, for example, `2.500`. **Start** goes back to the start (not replayed).
    Replayed with the command of step 1 plus `--cutscene-edit-ops "select:root_action.actions[5];resize:2;add:FadeScreen" --cutscene-preview-play --cutscene-preview-seek 2.5`. The seek stands for the click in the ruler. The sprites at 2.5 s are in place (two orbs on the upper row, two rings on the lower row), the playhead is at 2.5 s, and the tab is still marked modified. The `FadeScreen` is at 3.2 s, after the capture.
 
    ![The preview paused at 2.5 s](../images/tutorials/cutscenes-preview.png)
@@ -97,8 +102,8 @@ All were taken with the commands of the steps on a copy of `Projects/SpriteCutsc
 |---|---|
 | [cutscenes-open.png](../images/tutorials/cutscenes-open.png) | The cutscene open, `At 0.4 s` selected: its `Seconds` field `0.4` in the Inspector, the rows of the timeline |
 | [cutscenes-edited.png](../images/tutorials/cutscenes-edited.png) | `Wait 2 s` and a `FadeScreen` added: the tab `SpriteStagger *`, the status `Validation OK. Modified. 1 wait delays an action: use Wrap in > At on that action instead.  |  Add FadeScreen`, the `Screen` row of the timeline |
-| [cutscenes-preview.png](../images/tutorials/cutscenes-preview.png) | The preview paused at 2.50 s (`150 frames`): two orbs and two rings in place, the playhead in the timeline (taken before the editor reported delaying waits: its status line has no sentence about them) |
-| [cutscenes-saved.png](../images/tutorials/cutscenes-saved.png) | After the save: no ` *`, the status `Not modified.  |  Saved Cutscenes\stagger.cutscene` (taken before the editor reported delaying waits: its status line has no sentence about them) |
+| [cutscenes-preview.png](../images/tutorials/cutscenes-preview.png) | The preview paused at 2.50 s (`150 frames`): two orbs and two rings in place, the playhead in the timeline, the time field `2.500` |
+| [cutscenes-saved.png](../images/tutorials/cutscenes-saved.png) | After the save: no ` *`, the status `Not modified.`, the sentence about the delaying wait, then `Saved Cutscenes\stagger.cutscene` |
 
 The `[b]X[/b]` labels of the Inspector on a `MoveSprite` (see the limitations of the editor guide) are not in these captures.
 
