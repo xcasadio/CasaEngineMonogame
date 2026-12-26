@@ -52,6 +52,69 @@ public sealed class GameRemoteEntityCommandsTests
     }
 
     [Fact]
+    public void APropertyThatThrows_IsReportedAlone_WithoutItsMessage()
+    {
+        var world = new World();
+        var entity = new Entity { Name = "Faulty", RootComponent = new FaultyComponent() };
+        world.AddEntity(entity);
+        world.EnterPendingEntities();
+
+        var read = Result(Call(Registry(() => world), "entity.get", new { entity_id = entity.Id }));
+
+        var properties = read.GetProperty("components")[0].GetProperty("properties").EnumerateArray().ToList();
+        var faulty = properties.Single(property => property.GetProperty("name").GetString() == nameof(FaultyComponent.FaultyRead));
+        Assert.Equal("It cannot be read (InvalidOperationException).", faulty.GetProperty("error").GetString());
+        Assert.DoesNotContain("secret", read.GetRawText());
+        var sound = properties.Single(property => property.GetProperty("name").GetString() == nameof(FaultyComponent.Sound));
+        Assert.Equal(2f, sound.GetProperty("value").GetSingle());
+        Assert.False(sound.TryGetProperty("error", out _));
+    }
+
+    [Theory]
+    [InlineData(nameof(FaultyComponent.FaultyWrite), "'FaultyWrite' refused the value (InvalidOperationException).")]
+    [InlineData(nameof(FaultyComponent.FaultyRead), null)]
+    public void APropertyThatThrows_WhenSet_AnswersWithoutItsMessage(string property, string? refusal)
+    {
+        var world = new World();
+        var entity = new Entity { Name = "Faulty", RootComponent = new FaultyComponent() };
+        world.AddEntity(entity);
+        world.EnterPendingEntities();
+
+        var call = Call(Registry(() => world), "entity.set_live",
+            new { entity_id = entity.Id, component_id = entity.RootComponent!.Id, property, value = 3f });
+
+        string answer = refusal == null ? Result(call).GetRawText() : Error(call);
+        Assert.DoesNotContain("secret", answer);
+        if (refusal != null)
+        {
+            Assert.Equal(refusal, answer);
+        }
+        else
+        {
+            Assert.Equal("It cannot be read (InvalidOperationException).", Result(call).GetProperty("error").GetString());
+        }
+    }
+
+    private sealed class FaultyComponent : SceneComponent
+    {
+        public float Sound { get; set; } = 2f;
+
+        public float FaultyRead
+        {
+            get => throw new InvalidOperationException(@"C:\secret\read");
+            set { }
+        }
+
+        public float FaultyWrite
+        {
+            get => 1f;
+            set => throw new InvalidOperationException(@"C:\secret\write");
+        }
+
+        public override EntityComponent Clone() => new FaultyComponent();
+    }
+
+    [Fact]
     public void AGame_ServesTheCommands_OverItsCurrentWorld()
     {
         var directory = Path.Combine(Path.GetTempPath(), "casa-remote-entities-" + Guid.NewGuid().ToString("N"));

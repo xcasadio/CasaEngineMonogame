@@ -86,8 +86,18 @@ internal static class RemoteEntityCommands
                 PropertyDescriptor property = InspectableProperties.FindEditableProperty(component, name)
                     ?? throw new RemoteArgumentException($"'{name}' is not an editable property of this component (see entity.get).");
                 object value = RemoteValueConversion.Convert(call.GetArgument("value"), property.PropertyType, name);
-                property.SetValue(component, value);
-                call.Succeed(new { value = RemoteWorldModel.ToJsonValue(property.GetValue(component)) });
+                try
+                {
+                    property.SetValue(component, value);
+                }
+                catch (Exception exception)
+                {
+                    throw new RemoteRefusedException(
+                        RemoteErrorReasons.Failed, $"'{name}' refused the value ({RemoteWorldModel.NameOf(exception)}).");
+                }
+
+                var read = RemoteWorldModel.ReadProperty(property, component);
+                call.Succeed(new { value = read.Value, error = read.Error });
             },
             refusesUnknownArguments: refusesUnknownArguments));
     }

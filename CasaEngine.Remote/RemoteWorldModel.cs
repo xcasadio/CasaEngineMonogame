@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Reflection;
+using System.Text.Json.Serialization;
+using CasaEngine.Editor.Remote.Protocol;
 using CasaEngine.Framework.DebugTools.Internal;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -128,12 +130,7 @@ internal static class RemoteWorldModel
             properties = new List<RemotePropertyValue>();
             foreach (PropertyDescriptor property in InspectableProperties.GetEditableProperties(component))
             {
-                properties.Add(new RemotePropertyValue
-                {
-                    Name = property.Name,
-                    Type = DescribeType(property.PropertyType),
-                    Value = ToJsonValue(property.GetValue(component)),
-                });
+                properties.Add(ReadProperty(property, component));
             }
         }
 
@@ -146,6 +143,36 @@ internal static class RemoteWorldModel
             Properties = properties,
         };
     }
+
+    /// <summary>One property; one that throws is reported alone, the others are still read.</summary>
+    public static RemotePropertyValue ReadProperty(PropertyDescriptor property, object component)
+    {
+        object value = null;
+        string error = null;
+        try
+        {
+            value = ToJsonValue(property.GetValue(component));
+            // A value of a game may also fail to be written, and would then take the whole answer with it.
+            RemoteMessageCodec.ToElement(value);
+        }
+        catch (Exception exception)
+        {
+            value = null;
+            error = $"It cannot be read ({NameOf(exception)}).";
+        }
+
+        return new RemotePropertyValue
+        {
+            Name = property.Name,
+            Type = DescribeType(property.PropertyType),
+            Value = value,
+            Error = error,
+        };
+    }
+
+    /// <summary>What a failure of the code of a game says to a client: its type, never its message, which may hold paths.</summary>
+    public static string NameOf(Exception exception)
+        => (exception is TargetInvocationException { InnerException: { } inner } ? inner : exception).GetType().Name;
 
     /// <summary>Type name a client sees: the primitive names, <c>vector3</c>, <c>color</c>, <c>guid</c>, or <c>enum:A|B|C</c>.</summary>
     public static string DescribeType(Type type)
@@ -248,4 +275,8 @@ internal sealed class RemotePropertyValue
     public string Type { get; init; }
 
     public object Value { get; init; }
+
+    /// <summary>Why there is no value; absent otherwise.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string Error { get; init; }
 }
