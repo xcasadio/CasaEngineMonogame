@@ -13,6 +13,7 @@ using CasaEngine.Editor.Workspaces;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Engine.Environment;
+using CasaEngine.Framework.Gameplay;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.Shadows;
@@ -813,6 +814,8 @@ public sealed class EntityDetailsPanel
     {
         InspectorEditorRegistry registry = EditorInspectorOptions.CreateEditorRegistry();
         registry.Register<string>(ScriptValueEditor.EditorKey, window => new ScriptValueEditor(window));
+        registry.Register<string>(ScriptValueEditor.GameplayModeEditorKey,
+            window => new ScriptValueEditor(window, typeof(GameplayMode), "mode_class_name"));
         registry.Register<CutsceneChoice>(CutsceneChoiceValueEditor.EditorKey, window => new CutsceneChoiceValueEditor(window));
         registry.Register<int>(ShadowResolutionEditorKey, window => new IntChoiceValueEditor(window, ShadowResolutions));
         registry.Register<int>(ShadowFilterTapsEditorKey, window => new IntChoiceValueEditor(window, ShadowFilterTaps));
@@ -1047,8 +1050,10 @@ public sealed class EntityDetailsPanel
                 "Change World Gameplay Mode",
                 value => world.GameplayModeAssetId = value,
                 null,
-                rebuildsTree: false),
+                // The class row below belongs to the chosen mode.
+                rebuildsTree: true),
             "Gameplay Mode");
+        AddGameplayModeClassRow(category, world);
 
         if (modeId != Guid.Empty)
         {
@@ -1058,6 +1063,69 @@ public sealed class EntityDetailsPanel
                 "defaultPawnNote",
                 CreateNote(_window, $"The default pawn belongs to the game mode '{EscapeMarkup(modeLabel)}': it applies to every world that uses this game mode, and is saved with the project."));
         }
+    }
+
+    /// <summary>
+    /// The class of the gameplay mode asset the world uses. Like the default pawn, it belongs to a shared asset: the command
+    /// edits the shared instance and records it first, and its file is written with the project save.
+    /// </summary>
+    private void AddGameplayModeClassRow(InspectorNodeBuilder category, World world)
+    {
+        var modeId = world.GameplayModeAssetId;
+        var assetContentManager = world.Game?.AssetContentManager;
+        var edits = GameModeEdits;
+        if (modeId == Guid.Empty || assetContentManager == null || edits == null)
+        {
+            return;
+        }
+
+        GameplayModeAsset mode;
+        try
+        {
+            mode = PendingGameModeEdits.ReadGameplayMode(assetContentManager, modeId);
+        }
+        catch (Exception exception)
+        {
+            Logs.WriteWarning($"The gameplay mode {modeId} could not be loaded: {exception.Message}");
+            category.CustomRow("modeClassNote", CreateNote(_window, $"The gameplay mode could not be loaded: {EscapeMarkup(exception.Message)}"));
+            return;
+        }
+
+        const string description = "Change Gameplay Mode Class";
+        category.Property(
+            "modeClass",
+            new InspectorProperty<string>(
+                    () => mode.ModeClassName ?? string.Empty,
+                    value =>
+                    {
+                        if (EditorHistoryService.Current.RefuseWhileSuspended(description))
+                        {
+                            return false;
+                        }
+
+                        ApplyScriptChange(description,
+                            () => mode.ModeClassName,
+                            name =>
+                            {
+                                mode = edits.RecordGameplayMode(assetContentManager, modeId);
+                                mode.ModeClassName = name;
+                            },
+                            value);
+                        return true;
+                    })
+                .WithEditorKey(ScriptValueEditor.GameplayModeEditorKey),
+            "Mode Class");
+
+        if (TryGetScriptProblem(typeof(GameplayMode), "mode_class_name", mode.ModeClassName, out string message))
+        {
+            category.CustomRow("modeClassMessage", CreateNote(_window, EscapeMarkup(message)));
+        }
+
+        string assetName = AssetCatalog.Get(modeId)?.Name;
+        string assetLabel = string.IsNullOrWhiteSpace(assetName) ? modeId.ToString() : assetName;
+        category.CustomRow(
+            "modeClassOwnerNote",
+            CreateNote(_window, $"The class belongs to the gameplay mode '{EscapeMarkup(assetLabel)}': it applies to every world that uses this gameplay mode, and is saved with the project."));
     }
 
     /// <summary>
@@ -1384,6 +1452,9 @@ public sealed class EntityDetailsPanel
     /// message of the resolution (key, value, searched assemblies, hint).
     /// </summary>
     internal static bool TryGetScriptProblem(string scriptName, out string message)
+        => TryGetScriptProblem(typeof(GameplayProxy), "script_class_name", scriptName, out message);
+
+    internal static bool TryGetScriptProblem(Type baseType, string key, string scriptName, out string message)
     {
         message = string.Empty;
         if (string.IsNullOrWhiteSpace(scriptName))
@@ -1391,16 +1462,18 @@ public sealed class EntityDetailsPanel
             return false;
         }
 
-        return !ElementFactory.TryResolveScriptType(typeof(GameplayProxy), "script_class_name", scriptName, out _, out message);
+        return !ElementFactory.TryResolveScriptType(baseType, key, scriptName, out _, out message);
     }
 
     /// <summary>
     /// The entries of the Script list: the full names of the script classes of the registered assemblies, plus the
     /// current name when it is not among them. Never an empty entry.
     /// </summary>
-    internal static List<string> GetScriptChoices(string currentName)
+    internal static List<string> GetScriptChoices(string currentName) => GetScriptChoices(typeof(GameplayProxy), currentName);
+
+    internal static List<string> GetScriptChoices(Type baseType, string currentName)
     {
-        var names = ElementFactory.GetScriptTypeNames(typeof(GameplayProxy));
+        var names = ElementFactory.GetScriptTypeNames(baseType);
         if (!string.IsNullOrWhiteSpace(currentName) && !names.Contains(currentName, StringComparer.Ordinal))
         {
             names.Insert(0, currentName);

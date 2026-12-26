@@ -90,7 +90,8 @@ Déplacements, chacun après 1.2.
 
 - [x] ✅ 8.1 Écriture de `GameplayModeAsset` (S, après 1.2), D6. Test : aller-retour ; classe vide. Docs : `docs/engine/assets.md`. Commit : `feat(gameplay): save a gameplay mode from the editor`
   - Fait (2026-12-26) : `EditorAssetJsonSerializer` écrit les clés de base et `mode_class_name` ; `GameplayModeAssetRoundTripTests` (classe renseignée et vide), rouges avant puis verts. La création dans le Content Browser reste 8.2.
-- [ ] ⏳ 8.2 Création dans le Content Browser et choix de la classe (M, après 8.1, 6.2 et la fusion de `fix/import-continues-after-failure`), Q6. Test : création, annulation, échec sans entrée de catalogue. Vérifier dans l'éditeur lancé ; 🧪 contrôle à l'écran par l'auteur. Docs : guide du monde, une capture. Commit : `feat(editor): create a gameplay mode`
+- [ ] 🧪 8.2 Création dans le Content Browser et choix de la classe (M, après 8.1, 6.2 et la fusion de `fix/import-continues-after-failure`), Q6. Test : création, annulation, échec sans entrée de catalogue. Vérifier dans l'éditeur lancé ; 🧪 contrôle à l'écran par l'auteur. Docs : guide du monde, une capture. Commit : `feat(editor): create a gameplay mode`
+  - Fait (2026-12-26) : **Create Gameplay Mode** sur un dossier (chemin commun `SaveNewAssetFile`, historique du Content Browser), ligne `Mode Class` dans l'inspecteur du monde, écrite avec le projet comme le pion par défaut. `GameplayModeAuthoringTests` et `NewAssetFileCreationTests`, écrits après le code et vus rouges en neutralisant la création et la ligne. Essai dans un éditeur réel sur une copie de `PluginSample`, par un pilote temporaire non committé (la télécommande n'a ni cette création ni les propriétés du monde) : mode créé, classe choisie, projet enregistré, mode démarré en Play et dans le jeu seul. Reste : contrôle à l'écran par l'auteur, à la souris.
 
 ## 9. Tests manquants
 
