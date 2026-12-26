@@ -866,7 +866,7 @@ public sealed class VisualEffectPreviewOpeningGpuTests
         });
     }
 
-    private static void WithSample(Action<VisualEffectPreviewViewport, string, Guid> test)
+    internal static void WithSample(Action<VisualEffectPreviewViewport, string, Guid> test)
     {
         GpuDeviceHost.Instance.Invoke(() =>
         {
