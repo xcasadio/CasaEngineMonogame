@@ -39,6 +39,7 @@ Ordre : 1.1, 1.2, puis 2.1 et 2.2 l'une après l'autre. 3.1 à 3.3 attendent 1.2
 
 - [ ] 🧪 4.1 Valider l'ensemble (S). Les deux solutions, suite complète par groupes sous le chien de garde, `openspec validate restrict-cutscene-wait-to-endings --strict`, `python -I Tools/check_docs.py --strict`, revue indépendante du code et des documents. Essai de l'auteur ci-dessous ; 🧪 tant qu'il manque. Commit : `docs(openspec): record the validation of the cutscene wait change`
   Fait : les deux solutions compilent sans erreur ; tests ciblés qui lisent les fichiers touchés 3946/3946 en un seul testhost ; openspec validate --strict valide ; check_docs.py --strict sans violation ; relecture indépendante (opus) : aucun défaut dans le code, les .cutscene ni les démos, cinq défauts de documents et de test, corrigés (225/225 ensuite, sans seconde relecture). Manquent : la suite complète par groupes, faite par l'intégrateur après relecture, et l'essai de l'auteur, préparé dans E:\temp-ai\CasaEngineMonogame\essai-wait-20261226\.
+  Intégration du 2026-12-26 (branche `integration/cutscene-wait`, `47bdfa3f4`, MGUI `4e33c324`) : les deux solutions et le build sans outils réussis ; suite moteur par groupes 21509 réussis et 1 échec, `GpuFrameTimerGpuTests` (mesure de temps GPU, fichier non touché par le lot), réussi ensuite rejoué une fois seul ; suite MGUI 5647 sur 5647 ; `check_docs.py --strict` sans violation ; `openspec validate --all` 69/69. Reste : l'essai de l'auteur.
 
 ### Essai de l'auteur (5 minutes, sur une copie de `SpriteCutsceneSample`)
 
