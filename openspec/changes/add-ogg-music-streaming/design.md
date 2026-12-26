@@ -15,7 +15,7 @@ Ce qui existe, dans `CasaEngine/Framework/Audio/` :
 - Les sons d'animation selon le sol (ADR-0545, ADR-0546) jouent des `.sound` de bruitage. Ils ne sont pas touchés.
 - Les sauvegardes de partie ne contiennent rien sur la musique.
 
-L'Ogg en flux avait été refusé parce que NVorbis 0.10.4 alloue à chaque lecture : 470 Ko par seconde de musique dans notre essai. Les règles du moteur l'interdisent.
+L'Ogg en flux avait été refusé parce que NVorbis 0.10.4 alloue à chaque lecture : environ 500 Ko par seconde de musique dans nos essais. Les règles du moteur l'interdisent.
 
 ## Goals / Non-Goals
 
@@ -29,7 +29,7 @@ L'Ogg en flux avait été refusé parce que NVorbis 0.10.4 alloue à chaque lect
 
 - Réduire la mémoire d'une musique WAV : elle est déjà petite.
 - Changer la façon de charger les bruitages.
-- Convertir les musiques des jeux.
+- Convertir les musiques des jeux, ou fournir un encodeur.
 
 ## Decisions
 
@@ -39,8 +39,8 @@ L'Ogg en flux avait été refusé parce que NVorbis 0.10.4 alloue à chaque lect
 
 | Choix | Pour | Contre |
 |---|---|---|
-| **VorbisPizza 1.4.2** | aucune allocation ; 0 erreur sur 8 000 retours arrière ; code géré ; MIT | peu connu ; dernier envoi en janvier 2025 |
-| NVorbis 0.10.4 | déjà là | 470 Ko alloués par seconde ; retour faux dans la dernière page du fichier |
+| **VorbisPizza 1.4.2** | aucune allocation ; 0 erreur sur tous les retours arrière essayés, jusqu'à la qualité 10 ; code géré ; MIT | peu connu ; dernier envoi en janvier 2025 |
+| NVorbis 0.10.4 | déjà là | 470 à 540 Ko alloués par seconde ; retour faux dans la dernière page du fichier |
 | NVorbis 1.0.0-rc.3 | aucune allocation ; projet actif | version d'essai ; environ 0,5 % des retours décalés de 3 à 10 ms |
 | StbVorbisSharp 1.22.4 | code géré | veut tout le fichier en mémoire |
 | libvorbisfile | décodeur de référence, [recherche à l'échantillon](https://www.xiph.org/vorbis/doc/vorbisfile/ov_pcm_seek.html) | code natif à livrer pour chaque plateforme |
@@ -61,9 +61,10 @@ Rejeté : un second lecteur de musique pour l'Ogg. Il copierait les fondus, la p
 
 ### D3. Qui décode, et quand
 
-- Le fil de fond décode, au moment où il lit le disque. Le décodage va environ 770 fois plus vite que la musique.
-- Au démarrage, `Play` remplit la première file sur le fil du jeu, comme pour un WAV. L'ouverture et ces 2,2 s de son demandent environ 6 ms au décodeur seul. La tâche 1.3 le mesure dans le moteur. Au-delà de 8 ms, on s'arrête et on demande à l'auteur.
-- Le décodeur alloue environ 1 Mo à l'ouverture, puis rien.
+- Le fil de fond décode, au moment où il lit le disque. Il va plus de 700 fois plus vite que la musique. La qualité 10 coûte environ 10 % de plus que la qualité 5.
+- Les tampons gardent la même taille, environ 1,2 Mo par musique : ils contiennent du son déjà décodé. En qualité 10, le disque fournit au plus 65 Ko par seconde et par musique, contre 176 pour un WAV.
+- Au démarrage, `Play` remplit la première file sur le fil du jeu, comme pour un WAV. L'ouverture et ces 2,2 s de son demandent de 3 à 6 ms au décodeur seul. La tâche 1.3 le mesure dans le moteur. Au-delà de 8 ms, on s'arrête et on demande à l'auteur.
+- Le décodeur alloue environ 1 Mo à l'ouverture et dans les trois premières lectures, puis rien.
 - Un test lit de longues musiques, revient à des milliers d'endroits et compare avec la lecture dans l'ordre. C'est lui qui garde la boucle exacte si le décodeur change.
 
 ### D4. Ce que l'on entend si le disque est lent
@@ -79,9 +80,9 @@ Toutes les musiques partagent le même fil : un fichier bloqué peut retarder le
 - Fichier absent, illisible, ou avec plus de deux canaux : une erreur, et la musique ne démarre pas.
 - Erreur pendant la lecture : une erreur, et la musique s'arrête, comme pour un WAV.
 - Fichier abîmé au milieu : VorbisPizza saute le passage sans rien dire. Le lecteur compare donc les trames lues avec le nombre annoncé, et avertit une fois si elles manquent.
-- Fichier coupé : il paraît seulement plus court. Le moteur ne peut pas toujours le voir ; l'outil de D8 le vérifie à l'encodage.
+- Fichier coupé : il paraît seulement plus court. Le moteur ne peut pas toujours le voir ; le convertisseur vérifie le nombre de trames (D8).
 
-### D6. Format : une seule clé ajoutée
+### D6. Format : une seule clé ajoutée (reporté avec le groupe 2)
 
 « En flux » se dit déjà `is_streaming: true`. L'extension du fichier ne décide de rien.
 
@@ -98,29 +99,46 @@ Rejeté : lire les points de boucle dans les commentaires de l'Ogg. Il y aurait 
 - La forme d'onde se calcule par morceaux avec le lecteur en flux, sans garder le son entier.
 - Le bouton Play utilise le même `MusicPlayer`.
 
-### D8. Encodage : un outil, pas l'éditeur
+### D8. Encodage : le convertisseur de chaque jeu
 
-Un script `Tools/encode-music-ogg.py` prend un WAV, écrit un Ogg à côté et ne touche pas au WAV. Il appelle `ffmpeg`, trouvé dans le `PATH`, dans le cache de MonoGame ou donné en option. Il refuse le résultat si le nombre de trames change. Qualité 5 par défaut.
+Décision de l'auteur, 2026-12-26 : « c'est les convertisseurs qui doivent le faire et non l'éditeur ». Le moteur n'a ni outil, ni bouton, ni encodeur. Le convertisseur écrit directement l'Ogg et son `.sound`.
 
-ffmpeg n'est ni copié dans le dépôt ni livré avec un jeu : celui de MonoGame est sous licence GPL 2.
+Le guide `audio-system.md` reçoit une courte section pour leurs auteurs, dans la tâche 1.3 :
 
-Rejetés pour l'instant : un bouton dans l'éditeur, qui demande une dépendance de plus ; OggVorbisEncoder, qui a perdu 1 024 trames dans notre essai.
+- **Fichier** : Ogg Vorbis, un seul flux, mono ou stéréo. Garder la fréquence du WAV ; entre 8 000 et 48 000 Hz, il marche avec les deux backends.
+- **Durée** : exactement le même nombre de trames que le WAV. Sinon la boucle tombe à côté.
+- **`.sound`** : `is_streaming: true`, et `loop_start_sample` en trames, le même que pour le WAV.
+- **Qualité** : 10, la meilleure (décision de l'auteur, 2026-12-26 : « meilleure qualité pour Ogg »).
+- **Commande** : `ffmpeg -i musique.wav -map_metadata -1 -c:a libvorbis -q:a 10 musique.ogg`
+- **Vérifier** : décoder avec `ffmpeg -i musique.ogg -c:a pcm_s16le verif.wav`, comparer le nombre de trames avec celui du WAV, puis écouter la boucle.
+
+**ffmpeg ou un encodeur C# ?** ffmpeg, avec `libvorbis`. Un encodeur C# serait plus simple à appeler, et OggVorbisEncoder 1.2.2 est léger et sous licence MIT. Mais dans nos essais il décale le son de 512 ou 1 024 trames, et le son se dégrade à partir de la qualité 8. Il ne convient donc pas à la qualité 10. Le convertisseur lance ffmpeg comme un programme à part ; il n'est pas livré avec le jeu.
 
 ### D9. Ce que les convertisseurs des jeux auraient à faire
 
 Pour mémoire ; aucune tâche ici.
 
-1. Fabriquer le WAV comme aujourd'hui, puis l'encoder.
+1. Fabriquer le son comme aujourd'hui, puis l'encoder en qualité 10.
 2. Vérifier que le nombre de trames n'a pas changé.
-3. Mettre l'Ogg dans le `.sound`. Garder `is_streaming` et `loop_start_sample` tels quels.
+3. Écrire le `.sound` vers l'Ogg. Garder `is_streaming` et `loop_start_sample` tels quels.
 4. Écouter quelques boucles.
 
-Le projet dont les musiques gardent deux tours exprès n'a rien à couper. Il passe d'environ 1 349 à 153 Mo. Un seul tour ne gagnerait que 52 Mo de plus, et sept pistes ont un second tour différent : l'Ogg enlève la raison de couper.
+Le projet dont les musiques gardent deux tours exprès n'a rien à couper. Il passe d'environ 1 349 Mo à une taille entre 300 et 490 Mo. Garder un seul tour enlèverait encore environ un tiers, mais sept pistes ont un second tour différent, et l'auteur a choisi de garder les deux.
+
+### D10. Rien de propre à Windows
+
+L'auteur pense à Linux, Mac, Android et iOS. Le lecteur Ogg n'utilise donc que du code géré : pas d'appel natif, pas d'API Windows, pas de chemin écrit à la façon de Windows. Il lit un `Stream` donné par `ClipProvider.OpenStream` et n'ouvre aucun fichier lui-même. Si ce `Stream` ne permet pas le retour arrière, la musique est refusée avec un message.
+
+Lu dans le code de VorbisPizza 1.4.2 : aucun appel natif, aucune génération de code. Les calculs rapides pour x86 et ARM sont choisis par des tests `IsSupported`. NVorbis 1.0.0-rc.2 [plantait sur Android](https://github.com/NVorbis/NVorbis/issues/87) ; la partie en cause est écrite autrement dans VorbisPizza.
+
+**Non vérifié** : VorbisPizza n'a été essayé que sous Windows. Le reste du moteur n'est pas jugé ici.
 
 ## Risks / Trade-offs
 
+- **VorbisPizza pas essayé hors de Windows** → D10 ; à essayer sur chaque plateforme quand le moteur y tournera. Le repli reste possible.
+
 - **VorbisPizza est peu suivi** → version fixée, une seule classe l'utilise, repli prêt.
-- **L'Ogg perd un peu de qualité, et la jointure d'une boucle peut s'entendre** → écoute de l'auteur en 3.2 ; une musique gênante reste en WAV.
+- **L'Ogg perd un peu de qualité, et la jointure d'une boucle peut s'entendre** → qualité 10, puis écoute de l'auteur en 3.1 ; une musique gênante reste en WAV.
 - **Une tâche casse les WAV** → 1.1 ne change aucun comportement, et les tests actuels doivent rester verts sans être modifiés.
 - **Noms en double avec NVorbis** → vérifié en 1.2 par la compilation des deux solutions.
 - **Peu utile pour un petit projet** → le WAV reste permis partout.
@@ -131,4 +149,4 @@ Rien à migrer. Un jeu qui veut l'Ogg doit d'abord prendre cette version du mote
 
 ## Open Questions
 
-Elles sont dans [tasks.md](tasks.md), « Points ouverts ».
+Aucune. Les réponses de l'auteur sont dans [tasks.md](tasks.md).

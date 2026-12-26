@@ -2,7 +2,7 @@
 
 ## Why
 
-Les musiques des jeux sont en WAV : environ 10 Mo par minute. Un des projets de l'auteur en a 1 349 Mo ; en Ogg, il en aurait environ 153 ([mesures](../../../docs/audits/ogg-music-measures.md)).
+Les musiques des jeux sont en WAV : environ 10 Mo par minute. Un des projets de l'auteur en a 1 349 Mo ; en Ogg de la meilleure qualité, il en aurait entre 300 et 490 ([mesures](../../../docs/audits/ogg-music-measures.md)).
 
 Le moteur lit déjà un Ogg, mais seulement chargé en entier. Une musique de cinq minutes prend alors environ 50 Mo de mémoire. Un Ogg marqué « en flux » est refusé (`CasaEngine/Framework/Audio/Streaming/MusicPlayer.cs`, `OpenReader`).
 
@@ -11,15 +11,18 @@ Le moteur lit déjà un Ogg, mais seulement chargé en entier. Une musique de ci
 ## What Changes
 
 - Un `.sound` avec `is_streaming: true` accepte un fichier Ogg Vorbis, décodé au fur et à mesure.
-- La boucle revient à la trame exacte. Une fin de boucle devient possible, avec une clé facultative : `loop_end_sample`.
+- La boucle revient à la trame exacte. Plus tard, une fin de boucle facultative : `loop_end_sample`.
 - Une musique qui manque de données est signalée une fois, et comptée dans le panneau Audio.
-- L'éditeur joue l'aperçu d'un `.ogg`, ce qui échoue aujourd'hui, et dessine la forme d'onde d'un long Ogg sans le charger en entier.
-- Un petit outil hors du moteur encode un WAV en Ogg et vérifie le nombre de trames.
-- Nouvelle dépendance du moteur, à approuver : **VorbisPizza 1.4.2** (MIT, code géré).
+- L'éditeur joue l'aperçu d'un `.ogg`, ce qui échoue aujourd'hui, et, plus tard, dessine la forme d'onde d'un long Ogg sans le charger en entier.
+- Le guide du moteur dit aux auteurs de convertisseurs quel Ogg et quel `.sound` écrire.
+- Nouvelle dépendance du moteur, approuvée : **VorbisPizza 1.4.2** (MIT, code géré).
+- Le lecteur Ogg n'a rien de propre à Windows.
 
-Ne change pas : les WAV, les bruitages chargés en entier, les fichiers `.sound` existants. Aucun fichier n'est converti sans demande.
+« Plus tard » : reporté par l'auteur le 2026-12-26 (groupe 2 de [tasks.md](tasks.md)).
 
-**Hors périmètre** : les convertisseurs des jeux ([design.md](design.md) dit ce qu'ils auraient à faire), les vidéos, MP3, FLAC et Opus, la lecture d'une musique depuis une position donnée, la reprise d'une musique dans une sauvegarde de partie.
+Ne change pas : les WAV, les bruitages chargés en entier, les fichiers `.sound` existants. Ni le moteur ni l'éditeur n'encode de l'Ogg : c'est le travail du convertisseur de chaque jeu (décision de l'auteur, 2026-12-26).
+
+**Hors périmètre** : les convertisseurs des jeux ([design.md](design.md) D9 dit ce qu'ils auraient à faire), les vidéos, MP3, FLAC et Opus, la lecture d'une musique depuis une position donnée, la reprise d'une musique dans une sauvegarde de partie.
 
 ## Capabilities
 

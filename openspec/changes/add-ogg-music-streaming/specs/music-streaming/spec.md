@@ -20,9 +20,18 @@ Le moteur SHALL jouer un `.sound` dont `is_streaming` est vrai et dont le fichie
 - **WHEN** une musique Ogg remplace une musique WAV avec un fondu enchaîné
 - **THEN** les deux se mélangent pendant la durée demandée, puis la première s'arrête et ferme son fichier
 
+### Requirement: Lecture indépendante du système
+
+Le lecteur Ogg MUST NOT utiliser d'appel natif ni d'API propre à un système d'exploitation. Il SHALL lire le flux que le moteur lui donne.
+
+#### Scenario: Musique donnée par un flux en mémoire
+
+- **WHEN** le fournisseur de fichiers donne un Ogg depuis la mémoire et non depuis un fichier
+- **THEN** la musique se joue et boucle de la même façon
+
 ### Requirement: Fichiers existants inchangés
 
-Le moteur SHALL jouer les musiques WAV et les sons chargés en entier comme avant. L'éditeur MUST NOT convertir un fichier audio sans demande, ni ajouter une clé à un `.sound` qui n'en a pas besoin.
+Le moteur SHALL jouer les musiques WAV et les sons chargés en entier comme avant. L'éditeur MUST NOT convertir un fichier audio, ni ajouter une clé à un `.sound` qui n'en a pas besoin.
 
 #### Scenario: Ancien fichier
 
