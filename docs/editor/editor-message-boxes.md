@@ -1,7 +1,7 @@
 # Editor message boxes
 
 > **Status:** Implemented
-> **Verified against:** `354bcf49c`
+> **Verified against:** `354bcf49c`; the `Save failed` box against `109f31013` + this change (tests, not tried in the editor)
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** Every question and message of the editor is an MGUI message box shown one at a time over the editor desktop, and every modified document asks to save before its changes are lost.
 > **Code:** `CasaEngine.Editor/Controls/EditorMessageBoxes.cs`, `EditorMessageBoxQueue`, `CasaEngine.Editor/History/ModifiedScreenCloseCoordinator.cs`, `ModifiedScreensExitCoordinator`, `ModifiedDocumentsGate`
@@ -71,8 +71,10 @@ window stops at its first modified document and retries after each document it c
 the chain.
 
 On quit and on project switch, Save writes each modified document one by one, then the world through the project
-save. The action goes on only if nothing of the list is still modified; otherwise it is cancelled and the reason is in
-the log. If a play session is running when Save is answered on quit, it is stopped first (the project save is refused
+save. The action goes on only if nothing of the list is still modified; otherwise it is cancelled, the reason is in
+the log, and a `Save failed` box says that the editor stays open (or that the other project was not opened), lists the
+documents still modified as `- <Kind>: <title>` and says what to do: restore a deleted asset or close its tab without
+saving, release a locked or read-only file (`ModifiedDocuments.TrySaveAllOrReport`). Under automation no box is shown. If a play session is running when Save is answered on quit, it is stopped first (the project save is refused
 during a session). Closing a tab during a session saves that document directly.
 
 When another project is loaded, every open document of the previous project is closed by code first (saved or

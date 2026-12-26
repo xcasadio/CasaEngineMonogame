@@ -33,6 +33,57 @@ public class ModifiedDocumentsTests
         }
     }
 
+    private static (bool Saved, List<string> Warnings, List<(string Title, string Message)> Boxes) SaveOrReport(
+        bool canShowMessage, params Doc[] docs)
+    {
+        var warnings = new List<string>();
+        var boxes = new List<(string, string)>();
+        bool saved = ModifiedDocuments.TrySaveAllOrReport(All(docs), "Exit cancelled.", "The editor stays open.",
+            canShowMessage, warnings.Add, (title, message) => boxes.Add((title, message)));
+        return (saved, warnings, boxes);
+    }
+
+    [Fact]
+    public void TrySaveAllOrReport_WithADocumentThatStaysModified_LogsAndShowsABoxThatNamesThem()
+    {
+        var saved = new Doc("World", "Level", modified: true);
+        var material = new Doc("Material", "Stone", modified: true) { SaveSucceeds = false };
+        var particle = new Doc("Particle", "Fire", modified: true) { SaveSucceeds = false };
+
+        var result = SaveOrReport(canShowMessage: true, saved, material, particle);
+
+        Assert.False(result.Saved);
+        Assert.Equal("Exit cancelled.", Assert.Single(result.Warnings));
+        var box = Assert.Single(result.Boxes);
+        Assert.Equal("Save failed", box.Title);
+        Assert.StartsWith("The editor stays open.", box.Message);
+        Assert.Contains("- Material: Stone\n- Particle: Fire", box.Message);
+        Assert.DoesNotContain("Level", box.Message);
+        Assert.Contains("restore it", box.Message);
+        Assert.Contains("close its tab without saving", box.Message);
+        Assert.Contains("read-only", box.Message);
+    }
+
+    [Fact]
+    public void TrySaveAllOrReport_UnderAutomation_OnlyLogs()
+    {
+        var result = SaveOrReport(canShowMessage: false, new Doc("Material", "Stone", modified: true) { SaveSucceeds = false });
+
+        Assert.False(result.Saved);
+        Assert.Single(result.Warnings);
+        Assert.Empty(result.Boxes);
+    }
+
+    [Fact]
+    public void TrySaveAllOrReport_WithEverythingSaved_SaysNothing()
+    {
+        var result = SaveOrReport(canShowMessage: true, new Doc("Material", "Stone", modified: true));
+
+        Assert.True(result.Saved);
+        Assert.Empty(result.Warnings);
+        Assert.Empty(result.Boxes);
+    }
+
     private static EditorSavableDocument[] All(params Doc[] docs)
     {
         List<EditorSavableDocument> list = new();
