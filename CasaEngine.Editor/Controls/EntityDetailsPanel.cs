@@ -114,6 +114,9 @@ public sealed class EntityDetailsPanel
     /// </summary>
     public PendingGameModeEdits GameModeEdits { get; set; }
 
+    /// <summary>Where the panel asks its questions; without it a refused add is only logged.</summary>
+    internal EditorMessageBoxes MessageBoxes { get; set; }
+
     /// <summary>The inspector of the panel (ADR-0308): the categories of the selected component, or the ones of the selected entity or world when no component is selected; its tree is empty when nothing is selected.</summary>
     internal MGInspector ComponentInspector => _componentInspector;
 
@@ -1678,6 +1681,12 @@ public sealed class EntityDetailsPanel
             : attachAsRoot ? ComponentPlacement.Root
             : ComponentPlacement.List;
 
+        if (attachAsChild && EditorSavedComponents.IsRefusedParent(selectedSceneComponent, out var savedParent, out string reason))
+        {
+            OfferToAddUnderSavedParent(entity, (SceneComponent)component, savedParent, reason);
+            return;
+        }
+
         EditorWorldOperations.AddComponent(
             HistoryContext.IsEmpty ? DefaultHistoryContext : HistoryContext,
             entity,
@@ -1686,6 +1695,39 @@ public sealed class EntityDetailsPanel
             selectedSceneComponent,
             _selectedComponent,
             ApplyComponentMutationSelection);
+    }
+
+    private void OfferToAddUnderSavedParent(Entity entity, SceneComponent component, SceneComponent savedParent, string reason)
+    {
+        const string title = "Component not added";
+        if (MessageBoxes == null)
+        {
+            Logs.WriteWarning($"{title}: {reason}");
+            return;
+        }
+
+        if (savedParent == null)
+        {
+            MessageBoxes.ShowMessage(title, reason);
+            return;
+        }
+
+        var context = HistoryContext.IsEmpty ? DefaultHistoryContext : HistoryContext;
+        string addLabel = savedParent is StaticModelComponent ? "Add to Static Model" : "Add to parent";
+        MessageBoxes.Show(title, $"{reason}\n\nAdd it to {EditorSavedComponents.Describe(savedParent)} instead?",
+            [addLabel, "Cancel"], 0, 1, answer =>
+            {
+                // The answer comes frames later: the selection or the parent may be gone.
+                if (answer != 0 || !ReferenceEquals(_selectedEntity, entity)
+                    || !EditorWorldOperations.TryGetPlacement(entity, savedParent, out _, out _))
+                {
+                    return;
+                }
+
+                component.Name = EditorComponentNames.CreateUniqueName(entity, component);
+                EditorWorldOperations.AddComponent(context, entity, component, ComponentPlacement.Child, savedParent,
+                    _selectedComponent, ApplyComponentMutationSelection);
+            });
     }
 
     private void ExecuteHistoryCommand(string description, Action execute, Action undo)

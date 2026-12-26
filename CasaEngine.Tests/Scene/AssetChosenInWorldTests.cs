@@ -78,17 +78,22 @@ public class AssetChosenInWorldTests
 
     internal static T Enter<T>(AssetContentManager assets, T component) where T : SceneComponent
     {
-        var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
-        var componentsField = typeof(Microsoft.Xna.Framework.Game).GetField("_components", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        componentsField.SetValue(game, new Microsoft.Xna.Framework.GameComponentCollection());
-        SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), assets);
-
         var world = new World();
-        SetBackingField(world, nameof(World.Game), game);
+        GiveGame(world, assets);
 
         var entity = new Entity { RootComponent = component };
         entity.InitializeWithWorld(world);
         return component;
+    }
+
+    /// <summary>A game with no game component, enough for the components that look for one when they enter the world.</summary>
+    internal static void GiveGame(World world, AssetContentManager assets)
+    {
+        var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
+        var componentsField = typeof(Microsoft.Xna.Framework.Game).GetField("_components", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        componentsField.SetValue(game, new Microsoft.Xna.Framework.GameComponentCollection());
+        SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), assets);
+        SetBackingField(world, nameof(World.Game), game);
     }
 
     private static void SetBackingField(object instance, string propertyName, object value)

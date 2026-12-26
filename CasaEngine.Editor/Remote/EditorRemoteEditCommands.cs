@@ -4,6 +4,7 @@ using System.IO;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Remote.Protocol;
 using CasaEngine.Editor.Runtime;
+using CasaEngine.EditorServices;
 using CasaEngine.Editor.Workspaces;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Framework.Scene.Entities;
@@ -245,6 +246,7 @@ internal static class EditorRemoteEditCommands
                     placement = component is SceneComponent
                         ? ComponentPlacement.Child
                         : throw new RemoteArgumentException($"'{typeName}' is not a SceneComponent and cannot have a parent component.");
+                    RequireSavedParent(parent);
                 }
                 else if (component is SceneComponent)
                 {
@@ -364,6 +366,14 @@ internal static class EditorRemoteEditCommands
         if (host.HasUnsavedWorldChanges)
         {
             throw new RemoteRefusedException(RemoteErrorReasons.UnsavedChanges, "The current world has unsaved changes: call project.save first.");
+        }
+    }
+
+    private static void RequireSavedParent(SceneComponent parent)
+    {
+        if (EditorSavedComponents.IsRefusedParent(parent, out SceneComponent savedParent, out string reason))
+        {
+            throw new RemoteArgumentException(savedParent == null ? reason : $"{reason} Give parent_component_id {savedParent.Id} instead.");
         }
     }
 

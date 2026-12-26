@@ -1,7 +1,7 @@
 # Entity asset editor
 
 > **Status:** Implemented
-> **Verified against:** `766750000`; the load error of an entity against `e249e3dc2` + this change
+> **Verified against:** `766750000`; the load error of an entity against `e249e3dc2` + this change; the refusal of a component under a generated Sub Mesh against `96cb93a06` + this change (tests, not tried in the editor)
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** The document tab that opens a `.entity` asset: a preview viewport, a one-entity Hierarchy, the Inspector with its Add Component dialog, saving, undo, and the remote commands that edit the same panel.
 > **Code:** `CasaEngine.Editor/Controls/EntityAssetEditorPanel.cs`, `CasaEngine.Editor/Controls/EntityAssetHierarchyPanel.cs`, `CasaEngine.Editor/Controls/EntityDetailsPanel.cs`, `CasaEngine.Editor/GameEditor.cs` (`TryOpenEntityAsset`, `SaveDirtyEntityAssetEditors`, `TrySaveEntityDocument`), `CasaEngine.Editor/Remote/EditorRemoteEntityAssetCommands.cs`, `CasaEngine.Editor/Runtime/EditorWorldOperations.cs`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`
@@ -55,6 +55,8 @@ The title of the tab is the entity name, followed by ` *` while the document is 
   - a `SceneComponent` while the entity has no root becomes the root;
   - any other case, including a `SceneComponent` when a root exists and no scene component is selected, goes into the component list of the entity.
   The history entry is `Add Component`, and the new component is selected.
+
+  A Sub Mesh that a Static Model builds from its model is not saved. With one selected (or anything under one), a `SceneComponent` is not added: the box `Component not added` names the Static Model and offers `Add to Static Model` (one history entry, undoable) or `Cancel`.
 - **Remove a component.** No button, menu or key does it in the editor: the only caller of the removal for an entity asset in the editor code is the remote command `entity_asset.remove_component`. The removal is refused for a `SceneComponent` that still has children. The history entry is `Remove Component`.
 - **Edit a property.** Change the value of a row in the Inspector; see [Editable properties](#editable-properties).
 - **Change the script.** The `Script` row of the Inspector sets the script class name of the entity (history `Change Entity Script`). A name that does not resolve shows a message under the row.

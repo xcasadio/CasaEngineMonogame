@@ -1,7 +1,7 @@
 # Editor message boxes
 
 > **Status:** Implemented
-> **Verified against:** `354bcf49c`; the Dialogs section against `109f31013` + this change; the `Save failed` box against `109f31013` + this change (tests, not tried in the editor)
+> **Verified against:** `354bcf49c`; the Dialogs section against `109f31013` + this change; the `Save failed` box against `109f31013` + this change (tests, not tried in the editor); the refusal of a component under a generated Sub Mesh against `96cb93a06` + this change (tests, not tried in the editor)
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** Every question and message of the editor is an MGUI message box shown one at a time over the editor desktop, and every modified document asks to save before its changes are lost.
 > **Code:** `CasaEngine.Editor/Controls/EditorMessageBoxes.cs`, `EditorMessageBoxQueue`, `CasaEngine.Editor/History/ModifiedScreenCloseCoordinator.cs`, `ModifiedScreensExitCoordinator`, `ModifiedDocumentsGate`, `CasaEngine.Editor/Controls/EditorDialog.cs`
@@ -103,6 +103,10 @@ abandoned according to the answer), so none stays open with the paths of the old
 
 Under editor automation, nothing is asked on any of the three paths: the exit logs `[Automation] Exiting with N modified
 document(s) abandoned`. "Under automation" is `EditorAutomationOptions.HasAutomation`: an editor started with only `--project`, `--open-asset` or `--remote` still asks.
+
+## The box about a component that would not be saved
+
+In the Inspector of a world entity or of an `.entity` asset, adding a scene component under a Sub Mesh built by a model shows `Component not added`: the text names the Static Model, `Add to Static Model` adds the component there as one history entry, `Cancel` (Escape) adds nothing. The rule is `EditorSavedComponents` (`CasaEngine.EditorServices/EditorSavedComponents.cs`), the one the save uses.
 
 ## The question about a screen changed on disk
 

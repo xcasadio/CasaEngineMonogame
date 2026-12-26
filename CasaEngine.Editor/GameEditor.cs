@@ -2280,7 +2280,7 @@ public partial class GameEditor : Game, IObservableUpdate
     {
         if (_entityAssetInspectorPanel == null)
         {
-            _entityAssetInspectorPanel = new EntityDetailsPanel(_mainWindow);
+            _entityAssetInspectorPanel = new EntityDetailsPanel(_mainWindow) { MessageBoxes = _messageBoxes };
             _entityAssetInspectorPanel.SelectedComponentChanged += OnEntityAssetInspectorSelectedComponentChanged;
         }
 
@@ -2913,6 +2913,7 @@ public partial class GameEditor : Game, IObservableUpdate
             _entityDetailsPanel = new EntityDetailsPanel(_mainWindow)
             {
                 GameModeEdits = _pendingGameModeEdits,
+                MessageBoxes = _messageBoxes,
             };
             _entityDetailsPanel.SelectedComponentChanged += OnEntityDetailsSelectedComponentChanged;
             _entityDetailsPanel.EntityVisibilityChanged += _ =>

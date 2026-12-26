@@ -580,6 +580,8 @@ internal static class EditorWorldOperations
         {
             case ComponentPlacement.Child when component is not SceneComponent || parent == null:
                 throw new ArgumentException("A child component must be a SceneComponent with a parent SceneComponent.", nameof(placement));
+            case ComponentPlacement.Child when EditorSavedComponents.IsRefusedParent(parent, out _, out string reason):
+                throw new ArgumentException(reason, nameof(parent));
             case ComponentPlacement.Root when component is not SceneComponent || entity.RootComponent != null:
                 throw new ArgumentException("A root component must be a SceneComponent, on an entity without a root.", nameof(placement));
         }

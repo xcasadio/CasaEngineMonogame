@@ -144,6 +144,7 @@ internal static class EditorRemoteEntityAssetCommands
                     placement = component is SceneComponent
                         ? ComponentPlacement.Child
                         : throw new RemoteArgumentException($"'{typeName}' is not a SceneComponent and cannot have a parent component.");
+                    RequireSavedParent(parent);
                 }
                 else if (component is SceneComponent)
                 {
@@ -255,6 +256,14 @@ internal static class EditorRemoteEntityAssetCommands
         }
 
         return new OpenedEntityAsset(asset, entity, context);
+    }
+
+    private static void RequireSavedParent(SceneComponent parent)
+    {
+        if (EditorSavedComponents.IsRefusedParent(parent, out SceneComponent savedParent, out string reason))
+        {
+            throw new RemoteArgumentException(savedParent == null ? reason : $"{reason} Give parent_component_id {savedParent.Id} instead.");
+        }
     }
 
     private static EntityComponent RequireComponent(Entity entity, Guid id)
