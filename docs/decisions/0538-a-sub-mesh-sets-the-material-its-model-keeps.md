@@ -24,4 +24,4 @@ generated sub-mesh is rebuilt at each load and never saved; the chosen materials
 - Two nodes of a model that draw the same mesh share its material slots: choosing on one changes both.
 - A sub-mesh that no model generated has no material to set.
 - Undo of a material choice goes through `StaticModelComponent.RestoreMaterialOverrides`, a public method that puts the whole
-  list back, the settings of each entry included.
+  list back, the settings of each entry included. `HasMaterialOverride` says whether clearing a slot would remove anything.

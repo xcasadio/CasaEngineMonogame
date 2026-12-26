@@ -16,7 +16,7 @@ public class ModelChoiceKeepsSlotsTests
     internal static readonly Guid TwoId = Guid.Parse("a1111111-1111-1111-1111-111111111111");
     internal static readonly Guid ShiftedId = Guid.Parse("a2222222-2222-2222-2222-222222222222");
     private static readonly Guid FewerId = Guid.Parse("a3333333-3333-3333-3333-333333333333");
-    private static readonly Guid MoreId = Guid.Parse("a4444444-4444-4444-4444-444444444444");
+    internal static readonly Guid MoreId = Guid.Parse("a4444444-4444-4444-4444-444444444444");
     private static readonly Guid BrokenId = Guid.Parse("a5555555-5555-5555-5555-555555555555");
     internal static readonly Guid MaterialA = Guid.Parse("b1111111-1111-1111-1111-111111111111");
     internal static readonly Guid MaterialB = Guid.Parse("b2222222-2222-2222-2222-222222222222");

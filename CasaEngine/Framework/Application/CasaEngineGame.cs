@@ -6,6 +6,7 @@ using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.DebugTools;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Environment;
+using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Rendering.Shaders;
 using CasaEngine.Framework.UI;
 using CasaEngine.Framework.UI.Backend.MonoGame;
@@ -1573,19 +1574,7 @@ public partial class CasaEngineGame : Game, IObservableUpdate
     {
         ArgumentNullException.ThrowIfNull(assetIds);
 
-        var worlds = new List<CasaEngine.Framework.Scene.World.World>();
-        if (GameManager.CurrentWorld is { } currentWorld)
-        {
-            worlds.Add(currentWorld);
-        }
-
-        foreach (var view in GameManager.ViewManager.Views)
-        {
-            if (view.World is { } world && !worlds.Contains(world))
-            {
-                worlds.Add(world);
-            }
-        }
+        var worlds = GetShownWorlds();
 
         // A changed material also changes those that inherit from it.
         var changedIds = new HashSet<Guid>(assetIds);
@@ -1803,12 +1792,81 @@ public partial class CasaEngineGame : Game, IObservableUpdate
         return hotReloadMetrics;
     }
 
+    // The current world, then those of the views, each once: what a reload reaches.
+    private List<CasaEngine.Framework.Scene.World.World> GetShownWorlds()
+    {
+        var worlds = new List<CasaEngine.Framework.Scene.World.World>();
+        if (GameManager.CurrentWorld is { } currentWorld)
+        {
+            worlds.Add(currentWorld);
+        }
+
+        foreach (var view in GameManager.ViewManager.Views)
+        {
+            if (view.World is { } world && !worlds.Contains(world))
+            {
+                worlds.Add(world);
+            }
+        }
+
+        return worlds;
+    }
+
+    // A world that sleeps is reached by no reload: it takes, when it comes back, the materials reloaded since it went to sleep.
+    internal long MaterialReloadStamp { get; private set; }
+
+    private Dictionary<Guid, long> _materialReloadStamps;
+
+    private void NoteReloadedMaterials(ISet<Guid> materialAssetIds)
+    {
+        _materialReloadStamps ??= new Dictionary<Guid, long>();
+        MaterialReloadStamp++;
+        foreach (Guid id in materialAssetIds)
+        {
+            _materialReloadStamps[id] = MaterialReloadStamp;
+        }
+    }
+
+    /// <summary>Gives a world that comes back the materials reloaded while it slept, before it is drawn.</summary>
+    internal void RefreshMaterialsReloadedWhileAsleep(CasaEngine.Framework.Scene.World.World world)
+    {
+        if (world.MaterialReloadStampAtSleep is not { } stampAtSleep)
+        {
+            return;
+        }
+
+        world.MaterialReloadStampAtSleep = null;
+        if (stampAtSleep == MaterialReloadStamp)
+        {
+            return;
+        }
+
+        var materialAssetIds = new HashSet<Guid>();
+        foreach (var (id, stamp) in _materialReloadStamps)
+        {
+            if (stamp > stampAtSleep)
+            {
+                materialAssetIds.Add(id);
+            }
+        }
+
+        foreach (var staticModelComponent in EnumerateStaticModels(world))
+        {
+            staticModelComponent.RefreshResolvedMaterialsDetailed(AssetContentManager, materialAssetIds);
+        }
+    }
+
     private StaticModelHotReloadMetrics RefreshLoadedStaticModelMaterials(ISet<Guid> affectedMaterialAssetIds)
     {
-        var world = GameManager.CurrentWorld;
-        if (world == null)
+        NoteReloadedMaterials(affectedMaterialAssetIds);
+
+        // The cached models first: one that no world shows yet would keep the old material when it is placed.
+        foreach (var asset in AssetContentManager.CachedAssets.Values.ToArray())
         {
-            return default;
+            if (asset is StaticModel { IsInitialized: true } model)
+            {
+                model.RefreshResolvedMaterials(AssetContentManager, affectedMaterialAssetIds);
+            }
         }
 
         int refreshedStaticModelComponentCount = 0;
@@ -1816,7 +1874,7 @@ public partial class CasaEngineGame : Game, IObservableUpdate
         int authoringMaterialCacheHitCount = 0;
         int authoringMaterialCacheMissCount = 0;
 
-        foreach (var staticModelComponent in EnumerateStaticModels(world))
+        foreach (var staticModelComponent in GetShownWorlds().SelectMany(EnumerateStaticModels))
         {
             var refreshMetrics = staticModelComponent.RefreshResolvedMaterialsDetailed(AssetContentManager, affectedMaterialAssetIds);
             if (!refreshMetrics.RefreshedAny)

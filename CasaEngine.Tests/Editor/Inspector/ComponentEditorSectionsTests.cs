@@ -498,6 +498,23 @@ public sealed class ComponentEditorSectionsTests : IDisposable
         Assert.Equal(saved, ModelChoiceKeepsSlotsTests.Saved(component));
     }
 
+    // The slot shown is judged, not the names the author's list still has from the model before.
+    [Fact]
+    public void Clearing_A_Slot_Without_An_Override_After_A_Model_Choice_Adds_No_History_Entry()
+    {
+        var component = ModelChoiceKeepsSlotsTests.TwoSlots();
+        // Only Roof, number 1, settings only. The chosen model shows it on Window, number 1: its Roof slot has nothing.
+        component.MaterialOverrides.RemoveAt(0);
+        component.MaterialOverrides[0].MaterialAssetId = Guid.Empty;
+        component.MaterialOverrides[0].MaterialInstanceData.SetPropertyOverride("roughness", MaterialPropertyType.Float, 0.25f);
+        component.StaticModelAssetId = ModelChoiceKeepsSlotsTests.MoreId;
+        var roof = component.GetMaterialSlots()[3];
+        var window = component.GetMaterialSlots()[1];
+
+        Assert.False(EditorWorldOperations.SetMaterialOverride(Context, component, roof, Guid.Empty));
+        Assert.True(EditorWorldOperations.SetMaterialOverride(Context, component, window, Guid.Empty));
+    }
+
     [Fact]
     public void An_Override_Without_A_Slot_Is_Kept_And_Told_In_A_Message_Row()
     {

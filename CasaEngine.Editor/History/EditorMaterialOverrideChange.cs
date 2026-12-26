@@ -17,11 +17,7 @@ internal static class EditorMaterialOverrideChange
     /// </summary>
     public static bool Changes(StaticModelComponent model, StaticModelMaterialSlot slot, Guid materialAssetId)
         => model.GetMaterialOverrideAssetId(slot) != materialAssetId
-           || (materialAssetId == Guid.Empty && model.MaterialOverrides.Any(materialOverride =>
-               !materialOverride.MaterialInstanceData.IsEmpty
-               && (materialOverride.SlotIndex == slot.SlotIndex
-                   || (!string.IsNullOrWhiteSpace(materialOverride.SlotName)
-                       && string.Equals(materialOverride.SlotName, slot.SlotName, StringComparison.OrdinalIgnoreCase)))));
+           || (materialAssetId == Guid.Empty && model.HasMaterialOverride(slot));
 
     /// <summary>Taken before the change is applied: the overrides as they are now are what restore gives back.</summary>
     public static (Action Apply, Action Restore) Of(StaticModelComponent model, StaticModelMaterialSlot slot, Guid materialAssetId)

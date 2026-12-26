@@ -191,6 +191,23 @@ public class StaticModelComponent : PrimitiveComponent
         return StaticModelMaterialSlots.Create(StaticModel);
     }
 
+    /// <summary>True when <see cref="ClearMaterialOverride"/> would remove something from <paramref name="slot"/>, settings only included.</summary>
+    public bool HasMaterialOverride(StaticModelMaterialSlot slot)
+    {
+        ArgumentNullException.ThrowIfNull(slot);
+
+        var shown = ShownOverrides;
+        for (int i = 0; i < shown.Count; i++)
+        {
+            if (IsMatchingSlot(shown[i], slot))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public Guid GetMaterialOverrideAssetId(StaticModelMaterialSlot slot)
     {
         ArgumentNullException.ThrowIfNull(slot);
