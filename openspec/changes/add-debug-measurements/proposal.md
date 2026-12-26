@@ -65,7 +65,7 @@ Aucune. `debug-tools` n'est pas encore archivée ; rien n'y change.
 - **ADR** : 0506 et, si l'essai réussit ou échoue, 0507.
 - **Screenshots** : la courbe en jeu, dans `docs/images/engine/`.
 - **Examples** : `DebugToolsDemo`.
-- **Documentation validation** : `bash Tools/check-docs.sh --strict`, relecture par `doc-verifier`, lignes S10 et S37 de `docs/documentation-coverage.md`.
+- **Documentation validation** : `python -I Tools/check_docs.py --strict`, relecture par `doc-verifier`, lignes S10 et S37 de `docs/documentation-coverage.md`.
 
 ## Questions à l'auteur
 

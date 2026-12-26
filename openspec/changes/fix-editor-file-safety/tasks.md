@@ -28,7 +28,7 @@ Les voies A, B et C sont parallélisables : aucun fichier commun, sauf `tasks.md
 
 ## 4. Validation finale unique
 
-- [ ] ⏳ 4.1 Une fois toutes les voies réunies : build des deux solutions ; suite complète par groupes sous le chien de garde (`Tools/test-resources/run-test-groups.sh`, un groupe par dossier de `CasaEngine.Tests`, graphiques en série, aucun autre `testhost` en cours) ; `openspec validate --all` ; `bash Tools/check-docs.sh --strict` ; relecture indépendante. Commit : `docs(openspec): record the validation of the editor file safety`
+- [ ] ⏳ 4.1 Une fois toutes les voies réunies : build des deux solutions ; suite complète par groupes sous le chien de garde (`Tools/test-resources/run-test-groups.sh`, un groupe par dossier de `CasaEngine.Tests`, graphiques en série, aucun autre `testhost` en cours) ; `openspec validate --all` ; `python -I Tools/check_docs.py --strict` ; relecture indépendante. Commit : `docs(openspec): record the validation of the editor file safety`
 
 ## Points ouverts
 

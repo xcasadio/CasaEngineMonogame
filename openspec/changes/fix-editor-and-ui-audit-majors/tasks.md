@@ -48,7 +48,7 @@ Les voies A à H sont parallélisables : aucun fichier commun, sauf `tasks.md` e
 
 ## 9. Validation finale unique
 
-- [ ] ⏳ 9.1 Une fois toutes les voies réunies : build des deux solutions ; suite complète par groupes sous le chien de garde (`Tools/test-resources/run-test-groups.sh`, graphiques en série, aucun autre `testhost` en cours) ; `openspec validate --all` ; `bash Tools/check-docs.sh --strict` ; relecture indépendante. Commit : `docs(openspec): record the validation of the editor and UI majors`
+- [ ] ⏳ 9.1 Une fois toutes les voies réunies : build des deux solutions ; suite complète par groupes sous le chien de garde (`Tools/test-resources/run-test-groups.sh`, graphiques en série, aucun autre `testhost` en cours) ; `openspec validate --all` ; `python -I Tools/check_docs.py --strict` ; relecture indépendante. Commit : `docs(openspec): record the validation of the editor and UI majors`
 
 ## Points ouverts
 

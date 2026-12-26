@@ -4,7 +4,7 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 
 Plan approuvé par l'auteur le 2026-12-23. Ordre des chantiers : en dernier, après `fix-editor-data-loss` et `fix-shadow-casters-and-content`.
 
-Validation commune, non répétée : les deux builds (`dotnet build CasaEngine.MonoGame.sln`, `dotnet build CasaEngine.Editor.MonoGame.sln`), les tests ciblés cités, et `bash Tools/check-docs.sh --strict`. Chaque test nouveau est lancé une fois **avant** le correctif, et son échec est noté sous la tâche. Un test existant qui change de valeur attendue est cité avec sa raison ; tout autre échec arrête la tâche.
+Validation commune, non répétée : les deux builds (`dotnet build CasaEngine.MonoGame.sln`, `dotnet build CasaEngine.Editor.MonoGame.sln`), les tests ciblés cités, et `python -I Tools/check_docs.py --strict`. Chaque test nouveau est lancé une fois **avant** le correctif, et son échec est noté sous la tâche. Un test existant qui change de valeur attendue est cité avec sa raison ; tout autre échec arrête la tâche.
 
 L'ordre est imposé : 1.1, 1.2, 1.3, puis 2.1.
 

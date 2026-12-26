@@ -83,4 +83,4 @@ Aucune.
 - **ADR** : [ADR-0409](../../../docs/decisions/0409-particle-ribbons-and-stretched-billboards.md), `Proposed`, qui amende l'ADR-0380.
 - **Screenshots** : panneau étiré, ruban de particule, ruban d'élément.
 - **Examples** : `ParticleModulesDemo`, `EffectAssetDemo`, `Projects/SampleProject/Particles`, `Projects/SkinnedAnimationSample/Effects`.
-- **Documentation validation** : `docs/documentation-coverage.md` (S19 et la ligne des effets visuels) et les contrôles de `Tools/check-docs.sh`.
+- **Documentation validation** : `docs/documentation-coverage.md` (S19 et la ligne des effets visuels) et les contrôles de `Tools/check_docs.py`.

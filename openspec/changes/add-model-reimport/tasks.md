@@ -42,7 +42,7 @@ Rapport : `revue-model-reimport-20261225.md`. Un commit par ligne.
 
 ## 5. Validation
 
-- [ ] ⏳ 5.1 À la fin de la première livraison, puis de la suite : build des deux solutions ; suite complète par groupes sous le chien de garde, sans autre `testhost` ; `openspec validate --all` ; `bash Tools/check-docs.sh --strict` ; relecture indépendante du code et des documents. Commit : `docs(openspec): record the validation of the model reimport`
+- [ ] ⏳ 5.1 À la fin de la première livraison, puis de la suite : build des deux solutions ; suite complète par groupes sous le chien de garde, sans autre `testhost` ; `openspec validate --all` ; `python -I Tools/check_docs.py --strict` ; relecture indépendante du code et des documents. Commit : `docs(openspec): record the validation of the model reimport`
   - Première livraison, validation technique le 2026-12-26 à `40cf619ee` (MGUI `68e40592`) : build des deux solutions, de `CasaEngine.Tests` et de `MGUI.Tests` sans erreur ; suite complète du moteur par groupes sous le chien de garde, 20807 tests sur 20807, `Diagnostics` vide ; tests MGUI non relancés, MGUI identique au lot `5809d9e02` (5601 sur 5601) ; `openspec validate --all` 61 sur 61 ; `bash Tools/check-docs.sh --strict` 0 violation. La relecture indépendante n'est pas attestée ici. Restent les contrôles à l'écran de 3.2 et 3.3, puis la suite (4.1 à 4.3), d'où la case non cochée.
 
 ## Points ouverts

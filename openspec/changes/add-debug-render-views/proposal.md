@@ -57,7 +57,7 @@ Aucune.
 - **ADR** : 0508 et 0509.
 - **Screenshots** : une planche des vues, dans `docs/images/engine/`.
 - **Examples** : `DebugToolsDemo`.
-- **Documentation validation** : `bash Tools/check-docs.sh --strict`, `doc-verifier`, lignes S10, S12 et S37 de `docs/documentation-coverage.md`.
+- **Documentation validation** : `python -I Tools/check_docs.py --strict`, `doc-verifier`, lignes S10, S12 et S37 de `docs/documentation-coverage.md`.
 
 ## Questions à l'auteur
 

@@ -68,4 +68,4 @@ Aucune.
 - **ADR** : [ADR-0439](../../../docs/decisions/0439-particle-forces.md), `Proposed`.
 - **Screenshots** : une capture par type de force.
 - **Examples** : `ParticleModulesDemo`, `Projects/SampleProject/Particles`.
-- **Documentation validation** : `docs/documentation-coverage.md` (S19) et les contrôles de `Tools/check-docs.sh`.
+- **Documentation validation** : `docs/documentation-coverage.md` (S19) et les contrôles de `Tools/check_docs.py`.

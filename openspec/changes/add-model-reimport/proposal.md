@@ -82,4 +82,4 @@ Aucune. `asset-import`, ajoutée par des changements non archivés, garde ses r�
 - ADR : 0513 (suivi des sources), 0514 (ce qui suit la source, ce qui est gardé), 0515 (rechargement d'un modèle en place).
 - Screenshots : le menu et la question du glisser, à prendre par l'auteur.
 - Examples : `Projects/SkinnedAnimationSample`, utilisé en copie pour l'essai ; le projet n'est pas modifié.
-- Documentation validation : `openspec validate --all`, `bash Tools/check-docs.sh --strict`, lignes S09, S13, S14 et S31 de `docs/documentation-coverage.md`, relecture par `doc-verifier`.
+- Documentation validation : `openspec validate --all`, `python -I Tools/check_docs.py --strict`, lignes S09, S13, S14 et S31 de `docs/documentation-coverage.md`, relecture par `doc-verifier`.

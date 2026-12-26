@@ -91,7 +91,7 @@ Arbitrages proposés par l'agent. En mode `AUTO` ils sont appliqués tels quels 
 ## Validation globale
 
 - `python -I Tools/check_docs.py --strict` rend 0 : aucun dossier sans `README.md`, aucun fichier absent de son index, aucun lien relatif cassé, et **chaque chemin `docs/(engine|editor)/….md` cité hors de `docs/` existe**.
-- Hors de `docs/`, `ai-agent/`, `Tools/check-docs.sh`, `AGENTS.md`, `.claude/` et `.github/`, `git diff main` ne contient que des lignes où un chemin de document est remplacé (D12) ; `rg -c 'ai-agent/' -g '!docs/**' -g '!MGUI/**' -g '!NvgSharp/**'` ne rend rien et le dossier `ai-agent/` n'existe plus.
+- Hors de `docs/`, `ai-agent/`, `Tools/check_docs.py`, `AGENTS.md`, `.claude/` et `.github/`, `git diff main` ne contient que des lignes où un chemin de document est remplacé (D12) ; `rg -c 'ai-agent/' -g '!docs/**' -g '!MGUI/**' -g '!NvgSharp/**'` ne rend rien et le dossier `ai-agent/` n'existe plus.
 - Restes à faire : pour chaque ligne du tableau de `ai-agent/README.md` à `98ac0f57`, le texte de sa cellule « Reste à faire » se retrouve par `rg -F` (recherche littérale) dans le rapport de tri de T1.1.
 - Essai de lecture par un `scout` neuf : cinq questions tirées de domaines différents, chacune résolue avec l'index du dossier et un seul fichier.
 

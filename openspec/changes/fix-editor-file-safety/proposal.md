@@ -68,4 +68,4 @@ Aucune.
 - ADR : un, pour les clés des composants de déplacement (prolonge ADR-0118).
 - Screenshots : aucune prévue ; à revoir après 3.3, qui ajoute des champs à l'inspecteur.
 - Examples : aucun.
-- Documentation validation : `openspec validate --all`, `bash Tools/check-docs.sh --strict`, lignes S09, S13, S25 et S31 de `docs/documentation-coverage.md`.
+- Documentation validation : `openspec validate --all`, `python -I Tools/check_docs.py --strict`, lignes S09, S13, S25 et S31 de `docs/documentation-coverage.md`.

@@ -60,7 +60,7 @@ Aucune. `debug-tools`, non archivée, garde ses quatre commandes telles quelles.
 - **ADR** : 0504 et 0505.
 - **Screenshots** : une image de différence, dans `docs/images/engine/`.
 - **Examples** : une séance complète d'un agent sur `DebugToolsDemo` ou un projet d'exemple, dans le guide.
-- **Documentation validation** : `bash Tools/check-docs.sh --strict`, `doc-verifier`, lignes S01, S32 et S37 de `docs/documentation-coverage.md`.
+- **Documentation validation** : `python -I Tools/check_docs.py --strict`, `doc-verifier`, lignes S01, S32 et S37 de `docs/documentation-coverage.md`.
 
 ## Questions à l'auteur
 

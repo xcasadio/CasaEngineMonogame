@@ -27,7 +27,7 @@ Mêmes règles et builds que `add-subtractive-particle-blend`. **Quatrième** ch
 ## 4. Démos et documentation
 
 - [ ] 🧪 4.1 Ajouter pluie étirée, traits convergents à dégradé, comètes et ruban vertical en orbite à `ParticleModulesDemo`, et un projectile suivi d'un ruban à gigue à `EffectAssetDemo`, avec leurs assets. Validation : démos lancées et capturées. Reste 🧪 jusqu'à la recette de l'auteur. États 5 (pluie, traits) et 6 (comètes, ruban en orbite) lancés et capturés, avec leurs quatre assets. Restent le projectile d’`EffectAssetDemo`, qui attend la partie 3, et la recette de l’auteur.
-- [ ] ⏳ 4.2 Mettre à jour les documents de « Documentation Impact ». Validation : contrôles de `Tools/check-docs.sh` et `openspec validate add-particle-ribbons-and-stretch --strict`. Faite pour les particules (moteur, architecture, éditeur, démos) ; `visual-effects.md` et sa ligne de couverture suivent la partie 3.
+- [ ] ⏳ 4.2 Mettre à jour les documents de « Documentation Impact ». Validation : contrôles de `Tools/check_docs.py` et `openspec validate add-particle-ribbons-and-stretch --strict`. Faite pour les particules (moteur, architecture, éditeur, démos) ; `visual-effects.md` et sa ligne de couverture suivent la partie 3.
 
 ## Workflow follow-up
 

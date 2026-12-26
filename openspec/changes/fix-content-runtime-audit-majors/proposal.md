@@ -130,4 +130,4 @@ Trois défauts confirmés dont le correctif coûte plus qu'il ne rapporte. L'aut
 
 ### Documentation validation
 
-- `bash Tools/check-docs.sh --strict`, puis une relecture indépendante des documents modifiés.
+- `python -I Tools/check_docs.py --strict`, puis une relecture indépendante des documents modifiés.
