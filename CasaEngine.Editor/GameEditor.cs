@@ -8740,53 +8740,38 @@ public partial class GameEditor : Game, IObservableUpdate
 
         // ── Keyboard shortcuts ────────────────────────────────────────
         var kb = _windowInputSource.GetKeyboardState();
-        bool editorShellCapturesKeyboard = IsEditorShellCapturingKeyboard();
-        bool editorShellBlocksViewportPointer = IsEditorShellBlockingViewportPointer(_desktop);
-        if (TryGetPlayShortcut(_desktop, _worldViewportPanel?.PlayArgumentsBox, kb, _previousShortcutKeyboardState, out bool stopsPlaying))
+        bool editorShellCapturesKeyboard;
+        bool editorShellBlocksViewportPointer;
+        switch (ReadEditorShortcut(_desktop, _worldViewportPanel?.PlayArgumentsBox, kb, _previousShortcutKeyboardState))
         {
-            if (stopsPlaying)
-            {
-                StopPlayMode();
-            }
-            else
-            {
+            case EditorShortcut.Play:
                 StartPlayMode();
-            }
-        }
-        else if (TryGetHistoryShortcut(_desktop, kb, _previousShortcutKeyboardState, out bool redo))
-        {
-            if (redo)
-            {
-                ExecuteRedo();
-            }
-            else
-            {
+                break;
+            case EditorShortcut.StopPlay:
+                StopPlayMode();
+                break;
+            case EditorShortcut.Undo:
                 ExecuteUndo();
-            }
-        }
-        else if (!editorShellCapturesKeyboard && (kb.IsKeyDown(Keys.LeftControl) || kb.IsKeyDown(Keys.RightControl)))
-        {
-            if (IsShortcutJustPressed(kb, _previousShortcutKeyboardState, Keys.D))
-            {
+                break;
+            case EditorShortcut.Redo:
+                ExecuteRedo();
+                break;
+            case EditorShortcut.Duplicate:
                 ExecuteDuplicate();
-            }
-            else if (IsShortcutJustPressed(kb, _previousShortcutKeyboardState, Keys.C))
-            {
+                break;
+            case EditorShortcut.Copy:
                 ExecuteCopy();
-            }
-            else if (IsShortcutJustPressed(kb, _previousShortcutKeyboardState, Keys.X))
-            {
+                break;
+            case EditorShortcut.Cut:
                 ExecuteCut();
-            }
-            else if (IsShortcutJustPressed(kb, _previousShortcutKeyboardState, Keys.V))
-            {
+                break;
+            case EditorShortcut.Paste:
                 ExecutePaste();
-            }
-            else if (IsShortcutJustPressed(kb, _previousShortcutKeyboardState, Keys.S))
-            {
+                break;
+            case EditorShortcut.Save:
                 // D18: the same save as File > Save, guards included (play mode, no project).
                 RequestSaveProject();
-            }
+                break;
         }
 
         _previousShortcutKeyboardState = kb;
@@ -9073,6 +9058,36 @@ public partial class GameEditor : Game, IObservableUpdate
     private static bool IsEditorShellBlockingViewportPointer(MGDesktop? desktop)
         => desktop?.ActiveContextMenu != null
             || (desktop?.OverlayHost?.IsModal == true && desktop.OverlayHost.ActiveOverlay != null);
+
+    /// <summary>
+    /// The one place where the editor reads its own keys. A text box, a menu or a message box keeps the keys as each
+    /// shortcut states; a modal window keeps them all, whatever has the focus in it.
+    /// </summary>
+    internal static EditorShortcut ReadEditorShortcut(MGDesktop? desktop, MGElement? argumentsBox, KeyboardState current, KeyboardState previous)
+    {
+        var shortcut = EditorShortcut.None;
+        if (TryGetPlayShortcut(desktop, argumentsBox, current, previous, out bool stopsPlaying))
+        {
+            shortcut = stopsPlaying ? EditorShortcut.StopPlay : EditorShortcut.Play;
+        }
+        else if (TryGetHistoryShortcut(desktop, current, previous, out bool redo))
+        {
+            shortcut = redo ? EditorShortcut.Redo : EditorShortcut.Undo;
+        }
+        else if ((current.IsKeyDown(Keys.LeftControl) || current.IsKeyDown(Keys.RightControl))
+                 && desktop?.ShouldCaptureGameplayInput() != true)
+        {
+            shortcut = IsShortcutJustPressed(current, previous, Keys.D) ? EditorShortcut.Duplicate
+                : IsShortcutJustPressed(current, previous, Keys.C) ? EditorShortcut.Copy
+                : IsShortcutJustPressed(current, previous, Keys.X) ? EditorShortcut.Cut
+                : IsShortcutJustPressed(current, previous, Keys.V) ? EditorShortcut.Paste
+                : IsShortcutJustPressed(current, previous, Keys.S) ? EditorShortcut.Save
+                : EditorShortcut.None;
+        }
+
+        // Read only once a shortcut is asked: the list of the modal windows is built at each read.
+        return shortcut != EditorShortcut.None && desktop?.ActiveModalWindows.Count > 0 ? EditorShortcut.None : shortcut;
+    }
 
     /// <summary>
     /// F5, or Shift+F5 for <paramref name="stop"/>. A text box keeps the key, except the one of the launch arguments

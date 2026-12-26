@@ -20,6 +20,8 @@ close button itself, whatever its template.
   that its cross, Escape and the cancel button close without changing anything, whose main action Enter runs unless a
   button has the focus, and whose first field has the focus. Nothing is applied before the main action.
 - A click outside a dialog does not close it.
+- No shortcut of the editor acts while a modal window is open: `GameEditor.ReadEditorShortcut`, the one place that reads
+  them, tests the modal windows of the desktop. MGUI and games are not concerned.
 - `EditorDialogGuardTests` refuses a window built elsewhere in `CasaEngine.Editor`, outside a list that gives a reason
   for each file: `EditorDialog.cs`, `GameEditor.cs` (the main window) and `InlineRenameOverlay.cs`.
 - The cross is wired by MGUI (ADR-0058); `EditorDialog` adds nothing of its own to it.

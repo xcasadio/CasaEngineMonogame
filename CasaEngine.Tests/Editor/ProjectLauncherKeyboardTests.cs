@@ -81,6 +81,22 @@ public sealed class ProjectLauncherKeyboardTests : IDisposable
         Assert.Empty(_harness.Window.ModalWindows);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void ADoubleClickOnARecentProject_OpensIt(int index)
+    {
+        var launcher = Show(3);
+        var row = List(launcher).TraverseVisualTree<MGTextBlock>().Single(text => text.Text.Contains($"p{index:000}.json\n"));
+        var center = Center(row);
+
+        Click(center);
+        Click(center);
+
+        Assert.Equal(_projects[index], _openedProject);
+        Assert.Empty(_harness.Window.ModalWindows);
+    }
+
     private MGWindow Show(int count)
     {
         for (int i = 0; i < count; i++)
