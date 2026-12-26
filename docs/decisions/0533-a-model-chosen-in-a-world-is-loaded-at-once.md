@@ -14,6 +14,7 @@
 - An asset that cannot be used is logged with its file name, and the component keeps the asset and the id it had. The setter throws nothing for it. This covers an asset that cannot be loaded, a model whose parts cannot be built, and a skinned mesh that lacks the texture of one of the texture flipbooks of the component: entering a world refuses the whole entity for that last one, so the component must not be left holding such a mesh.
 - An asset whose catalog file is not a `.model` (skinned mesh) or a `.staticModel` (static model) is refused before it is loaded, so it is not left in the cache under another type.
 - Outside a world, the setter only keeps the id, as before.
+- A choice never rewrites the material slot overrides of a static model. The component keeps a copy matched to the chosen model, which is drawn and shown; going back to the previous model finds the overrides whole. Editing an override after a choice first writes the matched names and numbers on the overrides. Entering a world matches them as before.
 - A skeleton with fewer joints than a constraint names disables that constraint, as a reload does (ADR-0515).
 
 ## Consequences
