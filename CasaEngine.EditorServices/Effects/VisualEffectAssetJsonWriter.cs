@@ -695,4 +695,83 @@ public static class VisualEffectAssetJsonWriter
 
         return node;
     }
+
+    /// <summary>A keyed track as a file holds it, shared with the cutscene actions that have tracks (ADR-0437).</summary>
+    internal static JObject SaveTrack(VisualEffectProperty property, EffectTrack track)
+    {
+        var node = new JObject();
+        bool continuous = track.Kind is EffectTrackKind.Number or EffectTrackKind.Vector2 or EffectTrackKind.Vector3 or EffectTrackKind.Color;
+        if (continuous && track.Interpolation != EffectTrackInterpolation.Linear)
+        {
+            node[TrackInterpolationKey] = EffectTrackInterpolations.GetName(track.Interpolation);
+        }
+
+        if (track.ScaleByParameter != null)
+        {
+            node[TrackScaleByKey] = track.ScaleByParameter;
+        }
+
+        if (track.Min is { } min)
+        {
+            node[TrackMinKey] = min;
+        }
+
+        if (track.Max is { } max)
+        {
+            node[TrackMaxKey] = max;
+        }
+
+        var keys = new JArray();
+        for (int index = 0; index < track.KeyCount; index++)
+        {
+            EffectTrackKey key = track.Keys[index];
+            var keyNode = new JObject
+            {
+                [TrackKeyTimeKey] = key.Time,
+                [TrackKeyValueKey] = SaveKeyValue(property, track.Kind, key.Value),
+            };
+            if (key.Interpolation is { } curve)
+            {
+                keyNode[TrackInterpolationKey] = EffectTrackInterpolations.GetName(curve);
+            }
+
+            keys.Add(keyNode);
+        }
+
+        node[TrackKeysKey] = keys;
+        return node;
+    }
+
+    private static JToken SaveKeyValue(VisualEffectProperty property, EffectTrackKind kind, Vector4 value)
+    {
+        switch (kind)
+        {
+            case EffectTrackKind.Vector2:
+                return new JObject { ["x"] = value.X, ["y"] = value.Y };
+            case EffectTrackKind.Vector3:
+                return SaveVector3(new Vector3(value.X, value.Y, value.Z));
+            case EffectTrackKind.Color:
+                return new JArray(value.X, value.Y, value.Z);
+            case EffectTrackKind.Boolean:
+                return new JValue(value.X >= 0.5f);
+            case EffectTrackKind.Enum:
+                // An undefined value is written as the number the reader refuses, so the file shows what is wrong.
+                int integer = (int)MathF.Round(value.X);
+                return VisualEffectProperties.IsEnumValueDefined(property, integer)
+                    ? new JValue(VisualEffectProperties.GetEnumValueName(property, integer))
+                    : new JValue(integer);
+            default:
+                return new JValue(value.X);
+        }
+    }
+
+    private static JObject SaveVector3(Vector3 value)
+    {
+        return new JObject
+        {
+            ["x"] = value.X,
+            ["y"] = value.Y,
+            ["z"] = value.Z,
+        };
+    }
 }

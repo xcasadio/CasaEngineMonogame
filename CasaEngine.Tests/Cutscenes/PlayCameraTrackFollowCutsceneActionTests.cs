@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Cutscenes.Serialization;
 using Newtonsoft.Json.Linq;
@@ -18,7 +19,7 @@ public sealed class PlayCameraTrackFollowCutsceneActionTests
         };
         var node = new JObject();
 
-        CutsceneAssetJsonSerializer.Save(asset, node);
+        CutsceneAssetJsonWriter.Save(asset, node);
         var loaded = new CutsceneAsset();
         CutsceneAssetJsonSerializer.Load(loaded, node);
 
@@ -33,7 +34,7 @@ public sealed class PlayCameraTrackFollowCutsceneActionTests
         Assert.Empty(back.FormatErrors);
 
         var saveAgain = new JObject();
-        CutsceneAssetJsonSerializer.Save(loaded, saveAgain);
+        CutsceneAssetJsonWriter.Save(loaded, saveAgain);
         Assert.True(JToken.DeepEquals(node["root_action"], saveAgain["root_action"]));
     }
 
@@ -43,7 +44,7 @@ public sealed class PlayCameraTrackFollowCutsceneActionTests
         var asset = new CutsceneAsset { RootAction = new PlayCameraTrackCutsceneActionData { EntityName = "Camera" } };
         var node = new JObject();
 
-        CutsceneAssetJsonSerializer.Save(asset, node);
+        CutsceneAssetJsonWriter.Save(asset, node);
         var loaded = new CutsceneAsset();
         CutsceneAssetJsonSerializer.Load(loaded, node);
 
@@ -56,7 +57,7 @@ public sealed class PlayCameraTrackFollowCutsceneActionTests
         Assert.Empty(back.FormatErrors);
 
         var saveAgain = new JObject();
-        CutsceneAssetJsonSerializer.Save(loaded, saveAgain);
+        CutsceneAssetJsonWriter.Save(loaded, saveAgain);
         Assert.True(JToken.DeepEquals(node["root_action"], saveAgain["root_action"]));
     }
 
@@ -65,7 +66,7 @@ public sealed class PlayCameraTrackFollowCutsceneActionTests
     {
         var node = new JObject();
 
-        CutsceneAssetJsonSerializer.Save(
+        CutsceneAssetJsonWriter.Save(
             new CutsceneAsset { RootAction = new PlayCameraTrackCutsceneActionData { EntityName = "Camera", FollowName = "", Bone = "" } },
             node);
 

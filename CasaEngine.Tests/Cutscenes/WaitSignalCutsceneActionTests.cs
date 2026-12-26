@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.Core.Time;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Cutscenes.Serialization;
@@ -32,7 +33,7 @@ public sealed class WaitSignalCutsceneActionTests
     public void Save_WithoutATimeout_WritesNoTimeoutKey()
     {
         var node = new JObject();
-        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { RootAction = new WaitSignalCutsceneActionData { Name = "go" } }, node);
+        CutsceneAssetJsonWriter.Save(new CutsceneAsset { RootAction = new WaitSignalCutsceneActionData { Name = "go" } }, node);
 
         Assert.Null(node["root_action"]!["timeout_seconds"]);
     }
@@ -358,7 +359,7 @@ public sealed class WaitSignalCutsceneActionTests
     private static CutsceneActionData RoundTrip(CutsceneActionData action)
     {
         var node = new JObject();
-        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { RootAction = action }, node);
+        CutsceneAssetJsonWriter.Save(new CutsceneAsset { RootAction = action }, node);
         var loaded = new CutsceneAsset();
         CutsceneAssetJsonSerializer.Load(loaded, node);
         return loaded.RootAction!;

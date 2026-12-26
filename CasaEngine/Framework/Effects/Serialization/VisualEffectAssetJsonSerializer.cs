@@ -28,6 +28,14 @@ public static class VisualEffectAssetJsonSerializer
     internal const string CameraKey = "camera";
     internal const string EndAnchorKey = "end_anchor";
     internal const string PathKey = "path";
+    // The fields of a keyed track, read here and written by the editor services (effects and cutscene actions).
+    internal const string TrackInterpolationKey = "interpolation";
+    internal const string TrackScaleByKey = "scale_by";
+    internal const string TrackMinKey = "min";
+    internal const string TrackMaxKey = "max";
+    internal const string TrackKeysKey = "keys";
+    internal const string TrackKeyTimeKey = "t";
+    internal const string TrackKeyValueKey = "v";
 
     public static void Load(VisualEffectAsset asset, JObject node)
     {
@@ -367,85 +375,6 @@ public static class VisualEffectAssetJsonSerializer
         }
 
         return false;
-    }
-
-    /// <summary>A keyed track as a file holds it, shared with the cutscene actions that have tracks (ADR-0437).</summary>
-    internal static JObject SaveTrack(VisualEffectProperty property, EffectTrack track)
-    {
-        var node = new JObject();
-        bool continuous = track.Kind is EffectTrackKind.Number or EffectTrackKind.Vector2 or EffectTrackKind.Vector3 or EffectTrackKind.Color;
-        if (continuous && track.Interpolation != EffectTrackInterpolation.Linear)
-        {
-            node["interpolation"] = EffectTrackInterpolations.GetName(track.Interpolation);
-        }
-
-        if (track.ScaleByParameter != null)
-        {
-            node["scale_by"] = track.ScaleByParameter;
-        }
-
-        if (track.Min is { } min)
-        {
-            node["min"] = min;
-        }
-
-        if (track.Max is { } max)
-        {
-            node["max"] = max;
-        }
-
-        var keys = new JArray();
-        for (int index = 0; index < track.KeyCount; index++)
-        {
-            EffectTrackKey key = track.Keys[index];
-            var keyNode = new JObject
-            {
-                ["t"] = key.Time,
-                ["v"] = SaveKeyValue(property, track.Kind, key.Value),
-            };
-            if (key.Interpolation is { } curve)
-            {
-                keyNode["interpolation"] = EffectTrackInterpolations.GetName(curve);
-            }
-
-            keys.Add(keyNode);
-        }
-
-        node["keys"] = keys;
-        return node;
-    }
-
-    private static JToken SaveKeyValue(VisualEffectProperty property, EffectTrackKind kind, Vector4 value)
-    {
-        switch (kind)
-        {
-            case EffectTrackKind.Vector2:
-                return new JObject { ["x"] = value.X, ["y"] = value.Y };
-            case EffectTrackKind.Vector3:
-                return SaveVector3(new Vector3(value.X, value.Y, value.Z));
-            case EffectTrackKind.Color:
-                return new JArray(value.X, value.Y, value.Z);
-            case EffectTrackKind.Boolean:
-                return new JValue(value.X >= 0.5f);
-            case EffectTrackKind.Enum:
-                // An undefined value is written as the number the reader refuses, so the file shows what is wrong.
-                int integer = (int)MathF.Round(value.X);
-                return VisualEffectProperties.IsEnumValueDefined(property, integer)
-                    ? new JValue(VisualEffectProperties.GetEnumValueName(property, integer))
-                    : new JValue(integer);
-            default:
-                return new JValue(value.X);
-        }
-    }
-
-    internal static JObject SaveVector3(Vector3 value)
-    {
-        return new JObject
-        {
-            ["x"] = value.X,
-            ["y"] = value.Y,
-            ["z"] = value.Z,
-        };
     }
 
     // ---------------------------------------------------------------- load
@@ -1229,11 +1158,11 @@ public static class VisualEffectAssetJsonSerializer
         }
     }
 
-    /// <summary>Reads what <see cref="SaveTrack"/> writes; what is malformed is added to <paramref name="errors"/> under <paramref name="path"/>.</summary>
+    /// <summary>Reads a keyed track as a file holds it, the one the editor services write; what is malformed is added to <paramref name="errors"/> under <paramref name="path"/>.</summary>
     internal static EffectTrack LoadTrack(VisualEffectProperty property, JObject node, string path, List<VisualEffectValidationMessage> errors)
     {
         JArray? keysNode = null;
-        if (node["keys"] is { } keysToken)
+        if (node[TrackKeysKey] is { } keysToken)
         {
             if (keysToken is JArray array)
             {
@@ -1241,7 +1170,7 @@ public static class VisualEffectAssetJsonSerializer
             }
             else
             {
-                AddError(errors, Join(path, "keys"), $"must be an array, but is {Describe(keysToken)}.");
+                AddError(errors, Join(path, TrackKeysKey), $"must be an array, but is {Describe(keysToken)}.");
             }
         }
 
@@ -1250,9 +1179,9 @@ public static class VisualEffectAssetJsonSerializer
         EffectTrackInterpolation interpolation = ReadInterpolation(node, path, alwaysStep, errors);
         var track = new EffectTrack(kind, interpolation);
 
-        track.ScaleByParameter = ReadString(node, "scale_by", path, errors);
-        track.Min = ReadFloat(node, "min", path, errors);
-        track.Max = ReadFloat(node, "max", path, errors);
+        track.ScaleByParameter = ReadString(node, TrackScaleByKey, path, errors);
+        track.Min = ReadFloat(node, TrackMinKey, path, errors);
+        track.Max = ReadFloat(node, TrackMaxKey, path, errors);
 
         if (keysNode == null)
         {
@@ -1261,17 +1190,17 @@ public static class VisualEffectAssetJsonSerializer
 
         for (int index = 0; index < keysNode.Count; index++)
         {
-            string keyPath = $"{Join(path, "keys")}[{index}]";
+            string keyPath = $"{Join(path, TrackKeysKey)}[{index}]";
             if (keysNode[index] is not JObject keyNode)
             {
                 AddError(errors, keyPath, $"must be an object with t and v, but is {Describe(keysNode[index])}.");
                 continue;
             }
 
-            double? time = ReadNumber(keyNode, "t", keyPath, errors);
-            if (time == null && keyNode["t"] == null)
+            double? time = ReadNumber(keyNode, TrackKeyTimeKey, keyPath, errors);
+            if (time == null && keyNode[TrackKeyTimeKey] == null)
             {
-                AddError(errors, Join(keyPath, "t"), "is missing.");
+                AddError(errors, Join(keyPath, TrackKeyTimeKey), "is missing.");
             }
 
             EffectTrackInterpolation? curve = ReadKeyInterpolation(keyNode, keyPath, alwaysStep, errors);
@@ -1282,7 +1211,7 @@ public static class VisualEffectAssetJsonSerializer
 
             if (HasKeyAt(track, time.Value))
             {
-                AddError(errors, Join(keyPath, "t"), $"{time.Value} is already the time of another key of this track.");
+                AddError(errors, Join(keyPath, TrackKeyTimeKey), $"{time.Value} is already the time of another key of this track.");
                 continue;
             }
 
@@ -1298,7 +1227,7 @@ public static class VisualEffectAssetJsonSerializer
         {
             for (int index = 0; index < keysNode.Count; index++)
             {
-                if (keysNode[index] is JObject keyNode && keyNode["v"] is { } value)
+                if (keysNode[index] is JObject keyNode && keyNode[TrackKeyValueKey] is { } value)
                 {
                     return value is JObject ? EffectTrackKind.Vector3 : EffectTrackKind.Number;
                 }
@@ -1311,12 +1240,12 @@ public static class VisualEffectAssetJsonSerializer
     private static EffectTrackInterpolation ReadInterpolation(JObject node, string path, bool alwaysStep, List<VisualEffectValidationMessage> errors)
     {
         EffectTrackInterpolation interpolation = alwaysStep ? EffectTrackInterpolation.Step : EffectTrackInterpolation.Linear;
-        if (node["interpolation"] is not { } token)
+        if (node[TrackInterpolationKey] is not { } token)
         {
             return interpolation;
         }
 
-        string interpolationPath = Join(path, "interpolation");
+        string interpolationPath = Join(path, TrackInterpolationKey);
         if (!TryReadInterpolationName(token, interpolationPath, errors, out EffectTrackInterpolation read))
         {
             return interpolation;
@@ -1334,12 +1263,12 @@ public static class VisualEffectAssetJsonSerializer
     /// <summary>The curve of a key (ADR-0437 D3), or null when the key has none. A track always read as steps refuses one.</summary>
     private static EffectTrackInterpolation? ReadKeyInterpolation(JObject keyNode, string keyPath, bool alwaysStep, List<VisualEffectValidationMessage> errors)
     {
-        if (keyNode["interpolation"] is not { } token)
+        if (keyNode[TrackInterpolationKey] is not { } token)
         {
             return null;
         }
 
-        string path = Join(keyPath, "interpolation");
+        string path = Join(keyPath, TrackInterpolationKey);
         if (alwaysStep)
         {
             AddError(errors, path, "does not apply: this track is always read as steps.");
@@ -1376,8 +1305,8 @@ public static class VisualEffectAssetJsonSerializer
     private static bool TryReadKeyValue(VisualEffectProperty property, EffectTrackKind kind, JObject keyNode, string keyPath, List<VisualEffectValidationMessage> errors, out Vector4 value)
     {
         value = default;
-        string valuePath = Join(keyPath, "v");
-        if (keyNode["v"] is not { } token)
+        string valuePath = Join(keyPath, TrackKeyValueKey);
+        if (keyNode[TrackKeyValueKey] is not { } token)
         {
             AddError(errors, valuePath, "is missing.");
             return false;

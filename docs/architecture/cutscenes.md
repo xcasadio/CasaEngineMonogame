@@ -24,9 +24,9 @@ The usage is in [../engine/cutscenes.md](../engine/cutscenes.md); the editor too
 
 - `CasaEngine/Framework/Cutscenes` has no reference to an editor type (the review searched for `Editor`: no result).
 - The runtime gives the editor three hooks: `ICutsceneEffectHost` (the audio and screen services of a play, and a veto on the actions that address the game), the notifications (`ActionStarted`, `ActionEnded`, `EventRaised`, `Ended`) and `CutsceneDebugSnapshot`. `CutscenePreviewEffectHost` in `CasaEngine.EditorServices` implements the host.
-- Writing the JSON is in the runtime: `CutsceneAssetJsonSerializer.Save` is public in `CasaEngine`, and its callers are in the editor projects (D14). The reading and the writing of the format stay side by side in one class.
+- The runtime only reads the JSON (`CutsceneAssetJsonSerializer.Load`); `CutsceneAssetJsonWriter.Save`, in `CasaEngine.EditorServices/Cutscenes`, writes it ([ADR-0527](../decisions/0527-the-runtime-loads-and-the-editor-saves.md)).
 - `CutsceneBindingComponent` is editor data and a runtime component: it lives in `CasaEngine`, is loaded with any world that holds it, and is never read to play anything ([ADR-0313](../decisions/0313-cutscenes-are-previewed-in-demo-worlds-that-bind-their-roles.md)); its saving is in `CasaEngine.EditorServices`. Whether that fits the runtime and editor separation of `AGENTS.md` section 9.9 is open (D11).
-- The editor refuses to save what would lose data (`CutsceneSaveGuard`, unknown action types, format errors, load losses), because the runtime serializer would otherwise drop it (D10).
+- The editor refuses to save what would lose data (`CutsceneSaveGuard`, unknown action types, format errors, load losses), because the writer would otherwise drop it (D10).
 
 ## Dependencies
 
@@ -47,7 +47,8 @@ Depended on by: `World` (startup cutscene, director member), `WorldRuntimeSystem
 | `UnknownCutsceneActionData` | Holds the unrecognised type name; the validator refuses it |
 | `CutsceneActionTypes` | The 32 type names (constants) |
 | `CutsceneAsset` | `Version`, `RootAction`, `Roles`, `RolesFormatError`; `Load` calls the serializer, `Validate` the validator |
-| `CutsceneAssetJsonSerializer` | `Save`, `Load`, `CanMigrate`; one `LoadX` and one `SaveAction` branch per type |
+| `CutsceneAssetJsonSerializer` | `Load`, `CanMigrate`; one `LoadX` per type |
+| `CutsceneAssetJsonWriter` (`CasaEngine.EditorServices`) | `Save`; one `SaveAction` branch per type |
 | `CutsceneValidator` | Static; walks the tree and returns a `CutsceneValidationResult` (messages with a severity and a path such as `root_action.actions[2]`) |
 | `CutsceneDirector` | Plays one asset: play identity (`_playToken`), state, role bindings, parameters, recorded start poses, notifications, debug state |
 | `CutsceneActionCoroutineFactory` (internal, static) | `ExecuteAction`: a coroutine per action, with one `switch` over the data types; the waiting instructions of the actions |
@@ -173,7 +174,7 @@ Subscribers in this repository: the demos (`CutsceneGesturesDemo`, `CutsceneManu
 
 ## Extension points
 
-- **A new action:** a `<Name>CutsceneActionData` class, a constant in `CutsceneActionTypes`, a branch in `CutsceneAssetJsonSerializer.LoadAction` and `SaveAction`, validator rules, a `case` in `ExecuteAction`, and the editor catalogue (`CutsceneActionCatalog`, not read for this document). Three methods repeat the list of container types (`ReportMissingParameters`, `ReportWorldTimeActions`, `CutsceneLoadFidelity.GetChildren`): a new container must be added to each (X1, see the duplicates below).
+- **A new action:** a `<Name>CutsceneActionData` class, a constant in `CutsceneActionTypes`, a branch in `CutsceneAssetJsonSerializer.LoadAction` and in `CutsceneAssetJsonWriter.SaveAction`, its place in the reference cutscene of `CutsceneJsonWriterTests`, validator rules, a `case` in `ExecuteAction`, and the editor catalogue (`CutsceneActionCatalog`, not read for this document). Three methods repeat the list of container types (`ReportMissingParameters`, `ReportWorldTimeActions`, `CutsceneLoadFidelity.GetChildren`): a new container must be added to each (X1, see the duplicates below).
 - **Effect host:** implement `ICutsceneEffectHost` and set `CutsceneDirector.EffectHost`.
 - **Game-driven clock:** `CreateCutsceneDirector(int)` and `Step()`.
 - **`GetWorldTimeReason`:** one `switch` that lists the actions a game-driven director refuses.

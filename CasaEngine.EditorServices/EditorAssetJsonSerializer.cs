@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.EditorServices.Effects;
 using CasaEngine.EditorServices.StaticModels;
 using CasaEngine.EditorServices.Animations;
@@ -117,7 +118,7 @@ internal static class EditorAssetJsonSerializer
                 return true;
 
             case CutsceneAsset cutsceneAsset:
-                CutsceneAssetJsonSerializer.Save(cutsceneAsset, rootObject);
+                CutsceneAssetJsonWriter.Save(cutsceneAsset, rootObject);
                 return true;
 
             case VisualEffectAsset visualEffectAsset:
