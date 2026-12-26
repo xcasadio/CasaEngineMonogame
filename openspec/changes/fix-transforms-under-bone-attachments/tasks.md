@@ -1,0 +1,33 @@
+# Tasks
+
+Changement proposé le 2026-12-26, **en attente de l'approbation de l'auteur** : aucun code avant elle. Branche `chantier/bone-attachment-scale`, créée depuis `origin/main` = `c0790fec7`. Une tâche = un commit qui inclut la mise à jour de ce fichier. Icônes : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt).
+
+Chaque tâche de code commence par ses tests ; leur échec sur le code d'avant est noté sous la tâche, puis tests et correction entrent dans le même commit. Validation commune des tâches de code : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` à 0 erreur, puis les tests ciblés de la tâche. Pas de suite complète avant 5.1.
+
+## 1. Base et décision
+
+- [ ] ⏳ 1.1 Noter les réponses à Q1 à Q5 dans `design.md`, ajuster les specs et retirer les tâches refusées. Si Q5 est acceptée, vérifier que `chantier/attachment-drawn-pose` est dans `main` et fusionner `main` ici ; sinon, s'arrêter et demander. Relire les lignes citées. Commit `docs(openspec): record the author answers for the bone attachment transforms`. Validation : `openspec validate fix-transforms-under-bone-attachments --strict`.
+- [ ] ⏳ 1.2 Écrire l'ADR (décisions 1 à 4 et réponses de l'auteur) avec le skill `adr`. Le numéro est pris à ce moment, le premier libre sur `main` et les branches ouvertes ; 0542 et 0543 sont réservés. Index, et mention dans ADR-0432 et ADR-0402. Commit `docs(decisions): record the scale and position under a bone attachment`. Validation : `python -I Tools/check_docs.py --strict`.
+
+## 2. Position et échelle
+
+- [ ] ⏳ 2.1 (F) Écriture de `Position` d'une attache par le repère du parent, os compris. Tests d'abord dans `BoneAttachmentComponentTests.cs` : os déplacé et tourné, règle du monde, os d'échelle nulle, aucune allocation. `BoneAttachmentTestRig` reçoit l'échelle de main facultative. Commit `fix(scene): write the position of a bone attachment through its bone`. Validation : tests de l'attache, `EntityParentAttachmentTests`, `SceneComponentWorldPoseTests`.
+- [ ] ⏳ 2.2 (A) `Scale` sous une attache, selon la décision 2. Tests d'abord dans `SceneComponentWorldScaleTests.cs` : os suivi ou non ; attache `AbsoluteScale` sous un modèle 0,01, lue et écrite ; son enfant et la racine d'une entité enfant ; miroir au-dessus ; `AbsoluteRotation` seule (longueur, et signe selon Q1) ; os négatif (selon Q2) ; os aplati ; modèle nul ; aucune allocation ; chaîne sans attache au bit près. Un test de dessin d'un sprite animé vérifie sa taille. Mettre à jour le commentaire de `AnimatedSpriteCollisionTimelineTests.cs:983-984`. Noter le coût d'une lecture. Commit `fix(scene): read and write the scale under a bone attachment as it is drawn`. Validation : ces tests, `AnimatedSprite`, `VideoSprite`, `MirroredParentCollisionComponentTests`, `StaticSpriteWorldTransformTests`, `Gizmo`.
+- [ ] ⏳ 2.3 Si la branche voisine est fusionnée : test que `Scale`, dans la portée de rendu, suit l'échelle de l'os dessiné, et l'os logique hors d'elle. C'est une garde, sans code attendu : elle doit passer dès l'écriture. Commit `test(scene): cover the scale under a bone attachment in the render scope`. Validation : ce test et `BoneAttachmentRenderInterpolationTests`.
+
+## 3. Parcours de la hiérarchie
+
+- [ ] ⏳ 3.1 (B) `ScreenTexelGrid` sous une attache, selon la décision 3. Tests d'abord dans `ScreenTexelGridTests.cs`, par `TryCompute` : os déplacé et tourné, règle du monde, chaîne sans attache inchangée. Commit `fix(rendering): compute the texel grid of a sprite through its bone attachment`. Validation : `ScreenTexelGridTests`, puis `ScreenTexelSnapGpuTests` en série.
+- [ ] ⏳ 3.2 (C) `IsDrawnJointSpatialParent` par le parent spatial. Test d'abord dans `RenderInterpolationDrawPathTests.cs` : refus, et liaison antérieure dessinée par la matrice ordinaire. Commit `fix(rendering): refuse a drawn joint binding through a bone attachment`. Validation : cette classe, puis `SkinnedMeshBlendOverrideGpuTests` en série.
+- [ ] ⏳ 3.3 (D) `FindRenderClock` par le parent spatial. Test d'abord dans `VisualEffectRenderClockTests.cs` : horloge portée par l'attache. Commit `fix(effects): find the render clock of an anchor through its bone attachment`. Validation : `VisualEffectRenderClockTests`.
+- [ ] ⏳ 3.4 (E, si Q3 = oui) `SharesRenderClock` par le parent spatial. Test d'abord dans `CameraTrackComponentFollowTests.cs`, entité enfant listée à la main. Commit `fix(cutscenes): compare render clocks through the bone attachment of a followed entity`. Validation : `CameraTrackComponentFollowTests`.
+- [ ] ⏳ 3.5 (si Q4 = oui) `TransformGizmoComponent.FollowsASelectedAncestor` par le parent spatial. Test d'abord dans `CasaEngine.Tests/Editor/` : attache et entité tenue sélectionnées, un déplacement appliqué une fois. Ajouter le scénario aux specs. Commit `fix(editor): move an entity held by a selected bone attachment once`. Validation : tests `Gizmo`.
+- [ ] ⏳ 3.6 Garde de non-régression : projection de rendu sous une entité placée par une attache tournée, dans `SimulationSpacePolicyTests.cs`. Le test doit passer dès l'écriture. Commit `test(scene): cover a render projection under a bone attachment`. Validation : cette classe.
+
+## 4. Documentation
+
+- [ ] ⏳ 4.1 Corriger `docs/engine/skinned-mesh-animation.md` (`:182`, `:204`, `:216`), `docs/engine/world-and-entities.md` (`:38`, `:276`), `docs/architecture/world-and-entities.md` (`:188`) et le commentaire périmé de `TextureFlipbookBoneAttachmentDemo.cs:174-176`. Écrire les limites retenues. Mettre à jour `Verified against`, les index et `docs/documentation-coverage.md` si une ligne change. Chercher les tutoriels et les images touchés. Commit `docs(engine): describe the scale and position under a bone attachment`. Validation : `python -I Tools/check_docs.py --strict`, build de `CasaEngine.MonoGame.sln`.
+
+## 5. Validation finale
+
+- [ ] ⏳ 5.1 Builds des deux solutions, suite complète par groupes sous le chien de garde (`Tools/test-resources/run-test-groups.sh`, aucun autre `testhost` en cours), `openspec validate --all`, contrôle des documents, `TextureFlipbookBoneAttachmentDemo` lancée une fois, revue indépendante. Reste 🧪 si la recette visuelle de l'auteur manque. Commit `docs(openspec): record the validation of the bone attachment transforms`. Validation : résultats notés sous la tâche.
