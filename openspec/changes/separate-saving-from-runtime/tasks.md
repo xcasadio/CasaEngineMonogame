@@ -126,7 +126,7 @@ Plan approuvé par l'auteur le 2026-12-26, avec les neuf conseils suivis sans ch
 
 ## Points ouverts
 
-Les tâches 9.1 et 9.2 sont faites ; ces deux écarts attendent l'auteur. Rien n'est corrigé.
+Les tâches 9.1 et 9.2 sont faites ; l'auteur a accepté les deux conseils le 2026-12-26 ; la correction se fait à part, hors de ce plan (branche `fix/shapes-and-date-texts`).
 
 - **Q11. Formes de collision d'une tuile autres que rectangle et cercle** (9.1). En cause : `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs:274` (`SaveShape2d`), qui n'écrit que `shape_type` pour une ligne, un polygone ou une forme composée ; appelée pour les tuiles (`EditorAssetJsonSerializer.cs:1128`) et les sprites (`EditorAssetJsonSerializer.cs:535`). Au rechargement (`CasaEngine/Engine/Geometry/ShapeLoader.cs:8`), la ligne (`ShapeLine.cs:60`) et le polygone (`ShapePolygone.cs:88`) échouent ; la forme composée revient vide (`Shape2dCompound.cs:6`, sans `Load`). Rien dans l'éditeur ne crée ces formes (l'import Tiled ne fait que des rectangles) : seul un fichier écrit à la main ou du code les produit. Conseil : dans une tâche à part, écrire la ligne et le polygone avec les clés que le moteur lit déjà, et refuser d'enregistrer une forme composée avec un message clair.
 - **Q12. Texte en forme de date** (9.1). Une valeur comme `2026-12-26T10:00:00` dans `custom_properties` revient `26/12/2026 10:00:00` (le format dépend du code qui lit la valeur, et ici de la machine). En cause : `CasaEngine/Framework/Assets/AssetLoader.cs:13`, `JObject.Parse`, qui transforme ce texte en date. Chemins de lecture, lus dans le code (seul le cas d'une carte a été exécuté) :
