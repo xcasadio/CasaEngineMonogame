@@ -469,10 +469,20 @@ by its extension. Both play through the same code: loop, loop start, fades, cros
 The stream the clip provider gives must be seekable. The samples are decoded on the streaming thread; `Play` opens the file
 and decodes the first queue on the calling thread.
 
-Cost of `Play` for an Ogg file of quality 10, measured in Release on one Windows machine with the demo music (22 050 Hz and
-resampled to 44 100 Hz): 2.4 to 2.8 ms once the code is warm, but about 40 ms for the first Ogg `Play` of a process and about
-10 ms for the next few dozen, the time the .NET runtime takes to compile the decoder. A WAV takes 2 ms on its first call.
-A damaged Ogg file plays up to the damaged passage and logs one warning; a truncated one only looks shorter.
+**Warm-up.** The first use of the decoder is slow while the .NET runtime compiles it. When a game has sound (a real backend
+with a device, project not muted), `AudioSystemComponent` starts, once per process, a background thread that decodes a
+tiny Ogg file embedded in the engine. It takes about 0.7 s, blocks nothing and nothing waits for it; a music started before
+it ends plays as usual, only later to start. A game unmuted after startup is not warmed up.
+
+Cost of `Play` for an Ogg file of quality 10, measured in Release on one Windows machine, each in a new process, with the
+demo music (22 050 Hz and resampled to 44 100 Hz), through the test backend:
+
+| | first `Play` | next calls |
+|---|---|---|
+| without the warm-up | about 40 ms | about 10 ms |
+| after the warm-up | 6.0 to 8.8 ms (16 runs, 2 above 8 ms) | 2.6 to 3.8 ms |
+
+A WAV takes 2 ms on its first call. A damaged Ogg file plays up to the damaged passage and logs one warning; a truncated one only looks shorter.
 
 ### Encoding music as Ogg (for converter authors)
 
