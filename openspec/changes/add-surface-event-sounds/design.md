@@ -111,7 +111,7 @@ Les `.sound` des entrées sont acquis par le `.skeletonAnim` (ou par le `Skinned
 
 - Monde à politique `IsEditorPreview` : rien n'est joué, comme aujourd'hui (ADR-0444 D11) ; aucune lecture de sol n'est faite.
 - Aperçu de cinématique avec hôte d'effets (ADR-0142, ADR-0444) : même règle que le jeu ; le monde d'aperçu a le champ et les contrôleurs qu'il a, sinon le défaut part.
-- Document `.skeletonAnim` : `DescribeEventSound` ajoute, en lecture seule, la liste `surface → nom du .sound` (ou l'id) après le défaut. Pas d'édition, pas d'écoute.
+- Document `.skeletonAnim` : une ligne en lecture seule par surface sous l'événement, `on <surface>` puis le nom du `.sound` (ou l'id) (décision de l'auteur du 2026-12-26 : dans le texte de l'événement, la liste était coupée à la largeur par défaut). Pas d'édition, pas d'écoute.
 
 ### D9. Compatibilité
 

@@ -184,7 +184,7 @@ public sealed class AnimationClipPreviewPanelTests : IDisposable
     }
 
     [Fact]
-    public void The_Sound_Of_An_Event_Lists_Its_Surfaces_After_The_Default_In_The_Order_Of_The_File()
+    public void Each_Surface_Of_An_Event_Has_Its_Own_Read_Only_Line_Under_The_Event_In_The_Order_Of_The_File()
     {
         var (panel, _) = OpenPanel();
         Guid defaultId = Guid.NewGuid();
@@ -204,7 +204,16 @@ public sealed class AnimationClipPreviewPanelTests : IDisposable
 
         var footstep = InspectorAdoptionAssert.Property<string>(panel.Inspector, "events/event0");
         Assert.True(footstep.IsReadOnly);
-        Assert.Equal($"{defaultId:D}, bone LeftFoot, group feet; on wood {woodId:D}; on grass {grassId:D}", footstep.GetValue());
+        Assert.Equal($"{defaultId:D}, bone LeftFoot, group feet", footstep.GetValue());
+
+        Assert.True(panel.Inspector.Tree.TryFind("events/event0", out InspectorNode footstepNode));
+        Assert.Equal(new[] { "on wood", "on grass" }, footstepNode.Children.Select(node => node.DisplayName));
+        var wood = InspectorAdoptionAssert.Property<string>(panel.Inspector, "events/event0/surface0");
+        var grass = InspectorAdoptionAssert.Property<string>(panel.Inspector, "events/event0/surface1");
+        Assert.True(wood.IsReadOnly);
+        Assert.True(grass.IsReadOnly);
+        Assert.Equal(woodId.ToString("D"), wood.GetValue());
+        Assert.Equal(grassId.ToString("D"), grass.GetValue());
     }
 
     [Fact]

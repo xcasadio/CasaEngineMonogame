@@ -34,13 +34,15 @@ Préalable rempli le 2026-12-23 : l'auteur a retenu les onze recommandations de 
 
 ## 3. Éditeur, sample, documentation
 
-- [ ] 🧪 3.1 Éditeur : test en échec de `AnimationClipPreviewPanel.DescribeEventSound` (défaut puis `surface → nom` dans l'ordre du fichier, id si l'asset est absent du catalogue) ; puis code, en lecture seule (D8).
+- [x] ✅ 3.1 Éditeur : test en échec de `AnimationClipPreviewPanel.DescribeEventSound` (défaut puis `surface → nom` dans l'ordre du fichier, id si l'asset est absent du catalogue) ; puis code, en lecture seule (D8).
 
   Validation : test vert ; build `CasaEngine.Editor.MonoGame.sln` ; ouverture du `Soldier_Walk.skeletonAnim` du sample dans l'éditeur, vérification de la ligne (capture envoyée à l'auteur, non versionnée) ; sinon 🧪.
 
   Résultat : test `The_Sound_Of_An_Event_Lists_Its_Surfaces_After_The_Default_In_The_Order_Of_The_File` dans `CasaEngine.Tests/Editor/Inspector/AnimationClipPreviewPanelTests.cs`, en échec puis vert (5 tests de la classe verts) ; `DescribeEventSound` ajoute `; on <surface> <nom du .sound ou id>` pour chaque entrée, dans l'ordre du fichier, en lecture seule. Build `CasaEngine.Editor.MonoGame.sln` sans erreur. Reste 🧪 : la vérification dans l'éditeur ouvert et sa capture sont reportées (consigne du coordinateur : pas d'interface graphique pendant l'exécution).
 
-  Constat (2026-12-26, éditeur Release, fenêtre de 1600 × 900, capture non versionnée) : la ligne de l'événement s'affiche, mais son texte est coupé après « Footstep, bon » à la largeur par défaut de l'inspecteur ; les surfaces ne sont pas visibles. Reste 🧪 : rendre le texte lisible, puis refaire la capture.
+  Constat (2026-12-26, éditeur Release, fenêtre de 1600 × 900, capture non versionnée) : la ligne de l'événement s'affiche, mais son texte est coupé après « Footstep, bon » à la largeur par défaut de l'inspecteur ; les surfaces ne sont pas visibles. Corrigé par 7.1.
+
+  Vérification (2026-12-26) : capture refaite après 7.1 (éditeur Release, même fenêtre, copie du sample) : sous chaque événement, la ligne `on wood` et son son `FootstepWood` se lisent en entier à la largeur par défaut.
 
 - [x] ✅ 3.2 Sample `Projects/SkinnedAnimationSample` (Q11) : un `.collisionMesh` de sol à deux zones de tags différents (OBJ `usemtl`, importé par l'éditeur), installé par `CollisionMeshComponent` ; un second `.sound` de pas (fichier audio créé pour le sample, libre de droits) ; des `surfaces` sur les événements de `Soldier_Walk` ; deux soldats posés chacun sur une zone. Test de chargement du sample en échec d'abord (le `.skeletonAnim` lu porte les `surfaces`, le sol porte les deux tags) ; mise à jour du `README.md` du sample.
 
@@ -100,6 +102,12 @@ Décidé le 2026-12-24 par le coordinateur (l'auteur absent l'a laissé autonome
 - [x] ✅ 6.1 Fusionner `origin/main` (`79c51372d`) dans la branche, sans fusion vers `main`.
 
   Résultat (2026-12-26, fusion `c93faf046`) : l'écriture de `surfaces` passe dans `AnimationEventAssetJsonWriter` (`CasaEngine.EditorServices`, ADR-0527), le runtime ne garde que la lecture ; les deux ADR de ce changement deviennent ADR-0536 et ADR-0537, et les citations de la branche suivent les numéros d'`origin/main`. Deux tests lisaient les clips par `SkinnedMesh.RiggedModel` ; ils lisent `SkinnedMesh.AnimationClips` (ADR-0492). Builds Release de `CasaEngine.MonoGame.sln`, `CasaEngine.Editor.MonoGame.sln` et `CasaEngine.Tests` : 0 erreur. Tests Release par groupes sous le chien de garde : `Architecture` 2 sur 2, `Animation` 867 sur 867 (après la correction des deux tests), `Physics` 959 sur 959, `Editor.Inspector` 414 sur 414, `Particles` 935 sur 935, `EditorServices.Cutscenes` 1 329 sur 1 329, `Scene` 1 197 sur 1 198. L'échec, `RenderInterpolationWorldTests.OpenAndCloseRenderScopes_OpenEveryClockOfTheWorldAndCloseThemInBalance`, se reproduit seul : `TransformWriteGuard` ne compte les portées que sous `#if DEBUG` ; échec déjà connu en Release, hors de ce changement. Non lancés : la suite complète, le sample et l'écoute (3.1, 3.2, 4.1 et 5.1 restent 🧪).
+
+## 7. Décisions de l'auteur du 2026-12-26
+
+- [x] ✅ 7.1 Inspecteur : une ligne par surface sous l'événement, en lecture seule, lisible à la largeur par défaut.
+
+  Résultat : `AnimationClipPreviewPanel` ajoute sous la ligne de l'événement une propriété enfant par surface (`on <surface>`, puis le nom du `.sound` ou son id), avec les lignes existantes de l'inspecteur ; `DescribeEventSound` ne décrit plus que le son par défaut. Test `Each_Surface_Of_An_Event_Has_Its_Own_Read_Only_Line_Under_The_Event_In_The_Order_Of_The_File` (remplace `The_Sound_Of_An_Event_Lists_Its_Surfaces_After_The_Default_In_The_Order_Of_The_File`), en échec puis vert ; groupe `Editor.Inspector` en Release : 414 sur 414. Limite : la colonne des valeurs montre environ 13 caractères à la largeur par défaut ; un nom plus long, ou un id, y reste coupé, comme la suite du texte de l'événement (os, groupe).
 
 ## Points ouverts
 

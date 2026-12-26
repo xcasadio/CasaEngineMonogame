@@ -329,7 +329,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
 
     /// <summary>
     /// Shows <paramref name="events"/> in the Events category of the Inspector, read-only: one row per event, its time and
-    /// name as the label, its sound (asset, bone, follow, group) as the value. Called by <see cref="LoadAsset"/>.
+    /// name as the label, its sound (asset, bone, follow, group) as the value, then one row per surface under it. Called by <see cref="LoadAsset"/>.
     /// </summary>
     internal void ShowClipEvents(IReadOnlyList<AnimationEventAsset> events)
     {
@@ -354,13 +354,31 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
             AnimationEventAsset animationEvent = _clipEvents[index];
             string label = string.Create(CultureInfo.InvariantCulture, $"{animationEvent.TimeSeconds:F2} s  {animationEvent.EventName}");
             string value = DescribeEventSound(animationEvent.Sound);
-            events.Property($"event{index}", new InspectorProperty<string>(() => value), label);
+            InspectorNodeBuilder eventRow = events.Property($"event{index}", new InspectorProperty<string>(() => value), label);
+            AddSurfaceRows(eventRow, animationEvent.Sound?.Surfaces);
         }
     }
 
+    /// <summary>One row per surface under the event (ADR-0536), in the order of the file: "on &lt;surface&gt;" and its sound.</summary>
+    private static void AddSurfaceRows(InspectorNodeBuilder eventRow, IReadOnlyList<AnimationEventSurfaceSoundAsset> surfaces)
+    {
+        for (int index = 0; index < (surfaces?.Count ?? 0); index++)
+        {
+            string soundName = DescribeSoundAsset(surfaces[index].SoundAssetId);
+            eventRow.Property($"surface{index}", new InspectorProperty<string>(() => soundName), $"on {surfaces[index].Surface}");
+        }
+    }
+
+    /// <summary>The name of a <c>.sound</c> in the catalog, or its id when the catalog does not have it.</summary>
+    private static string DescribeSoundAsset(Guid soundAssetId)
+    {
+        string name = AssetCatalog.Get(soundAssetId)?.Name;
+        return string.IsNullOrWhiteSpace(name) ? soundAssetId.ToString("D") : name;
+    }
+
     /// <summary>
-    /// The sound of an event as the Inspector shows it: "No sound", or its asset, then bone, follow and group when set, then
-    /// "on &lt;surface&gt; &lt;asset&gt;" for each of its surfaces.
+    /// The sound of an event as the Inspector shows it: "No sound", or its asset, then bone, follow and group when set. Its
+    /// surfaces have their own rows.
     /// </summary>
     internal static string DescribeEventSound(AnimationEventSoundAsset sound)
     {
@@ -369,8 +387,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
             return "No sound";
         }
 
-        string assetName = AssetCatalog.Get(sound.SoundAssetId)?.Name;
-        string text = string.IsNullOrWhiteSpace(assetName) ? sound.SoundAssetId.ToString("D") : assetName;
+        string text = DescribeSoundAsset(sound.SoundAssetId);
         if (sound.Volume != 1f)
         {
             text += string.Create(CultureInfo.InvariantCulture, $", volume {sound.Volume:0.##}");
@@ -385,15 +402,6 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         if (!string.IsNullOrEmpty(sound.Group))
         {
             text += $", group {sound.Group}";
-        }
-
-        // ADR-0536: the sound of each surface, in the order of the file.
-        var surfaces = sound.Surfaces;
-        for (int index = 0; index < (surfaces?.Count ?? 0); index++)
-        {
-            AnimationEventSurfaceSoundAsset surface = surfaces[index];
-            string surfaceName = AssetCatalog.Get(surface.SoundAssetId)?.Name;
-            text += $"; on {surface.Surface} {(string.IsNullOrWhiteSpace(surfaceName) ? surface.SoundAssetId.ToString("D") : surfaceName)}";
         }
 
         return text;
