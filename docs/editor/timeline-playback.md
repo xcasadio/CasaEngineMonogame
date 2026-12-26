@@ -3,7 +3,7 @@
 > **Status:** Partial
 > **Verified against:** `2a27c14d5` + this change
 > **Verification:** code, build, tests, manual check missing
-> **Summary:** The playback bar above a timeline and its keys (ADR-0550). Used by the 2D animation, the particles the visual effects and the cutscenes; the other documents do not use it yet.
+> **Summary:** The playback bar above a timeline and its keys (ADR-0550). Used by the 2D animation, the particles the visual effects, the cutscenes and the skeletal clips.
 > **Code:** `CasaEngine.Editor/Controls/Timeline/Playback/` (`ITimelineTransport`, `TimelineTransportBar`, `TimelineTransportCommands`), `CasaEngine.Editor/Controls/Timeline/TimelineControl.cs`
 
 ## What the bar holds

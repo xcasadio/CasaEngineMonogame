@@ -235,6 +235,7 @@ public partial class GameEditor : Game, IObservableUpdate
     private MGElement _cutsceneTimelineContent;
     private VisualEffectTimelinePanel _visualEffectTimelinePanel;
     private ParticleTimelinePanel _particleTimelinePanel;
+    private AnimationClipTimelinePanel _animationClipTimelinePanel;
     private MGElement _tileMapHierarchyContent;
     private TileMapInspectorPanel _tileMapInspectorPanel;
     private MGElement _tileMapInspectorContent;
@@ -608,6 +609,7 @@ public partial class GameEditor : Game, IObservableUpdate
                 _particleHierarchyPanel?.SetSelection(null);
                 _visualEffectHierarchyPanel?.SetSelection(null);
                 _visualEffectTimelinePanel?.SetDocument(null);
+                _animationClipTimelinePanel?.SetDocument(null);
                 _particleTimelinePanel?.SetDocument(null);
             }
 
@@ -2024,6 +2026,13 @@ public partial class GameEditor : Game, IObservableUpdate
         return _visualEffectTimelinePanel.CreateContent();
     }
 
+    private MGElement GetOrCreateAnimationClipTimelineContent()
+    {
+        _animationClipTimelinePanel ??= new AnimationClipTimelinePanel(_mainWindow);
+        _animationClipTimelinePanel.SetDocument(_editorContext.ActiveDocument?.Payload as AnimationClipPreviewPanel);
+        return _animationClipTimelinePanel.CreateContent();
+    }
+
     private MGElement GetOrCreateParticleTimelineContent()
     {
         _particleTimelinePanel ??= new ParticleTimelinePanel(_mainWindow);
@@ -3147,6 +3156,13 @@ public partial class GameEditor : Game, IObservableUpdate
                 Title = "Particle Timeline",
                 Kind = EditorPanelKind.Tool,
                 ContentFactory = GetOrCreateParticleTimelineContent,
+            },
+            new EditorPanelDescriptor
+            {
+                Id = EditorPanelIds.AnimationClipTimeline,
+                Title = "Clip Timeline",
+                Kind = EditorPanelKind.Tool,
+                ContentFactory = GetOrCreateAnimationClipTimelineContent,
             },
         }, FindPluginPanelDescriptor);
     }
@@ -4324,6 +4340,11 @@ public partial class GameEditor : Game, IObservableUpdate
 
         if (TryGetAnimationClipPreviewPanel(panelId, out var animationClipPreviewPanel))
         {
+            if (ReferenceEquals(_animationClipTimelinePanel?.Document, animationClipPreviewPanel))
+            {
+                _animationClipTimelinePanel.SetDocument(null);
+            }
+
             if (ReferenceEquals(_activeAnimationClipPanel, animationClipPreviewPanel))
             {
                 _activeAnimationClipPanel = null;
@@ -4597,6 +4618,7 @@ public partial class GameEditor : Game, IObservableUpdate
             _contextualToolPanelRegistry.Register(EditorDocumentKind.Cutscene, EditorPanelIds.CutsceneTimeline);
             _contextualToolPanelRegistry.Register(EditorDocumentKind.VisualEffect, EditorPanelIds.VisualEffectTimeline);
             _contextualToolPanelRegistry.Register(EditorDocumentKind.Particle, EditorPanelIds.ParticleTimeline);
+            _contextualToolPanelRegistry.Register(EditorDocumentKind.AnimationClip, EditorPanelIds.AnimationClipTimeline);
         }
 
         return _contextualToolPanelRegistry;
@@ -4608,6 +4630,7 @@ public partial class GameEditor : Game, IObservableUpdate
         _visualEffectHierarchyPanel?.SetSelection((document?.Payload as VisualEffectAssetInspectorPanel)?.Selection);
         _visualEffectTimelinePanel?.SetDocument(document?.Payload as VisualEffectAssetInspectorPanel);
         _particleTimelinePanel?.SetDocument(document?.Payload as ParticleAssetInspectorPanel);
+        _animationClipTimelinePanel?.SetDocument(document?.Payload as AnimationClipPreviewPanel);
         SyncContextualToolPanels();
         SilenceInactiveCutscenePreviews(document);
     }
@@ -4704,6 +4727,7 @@ public partial class GameEditor : Game, IObservableUpdate
         var payload = _editorContext.ActiveDocument?.Payload;
         _visualEffectTimelinePanel?.SetDocument(payload as VisualEffectAssetInspectorPanel);
         _particleTimelinePanel?.SetDocument(payload as ParticleAssetInspectorPanel);
+        _animationClipTimelinePanel?.SetDocument(payload as AnimationClipPreviewPanel);
         if (payload is CutsceneAssetInspectorPanel)
         {
             _cutsceneTimelinePanel?.SetEditorPanel((CutsceneAssetInspectorPanel)payload);
@@ -4788,6 +4812,10 @@ public partial class GameEditor : Game, IObservableUpdate
         else if (string.Equals(panelId, EditorPanelIds.ParticleTimeline, StringComparison.Ordinal))
         {
             _particleTimelinePanel?.SetDocument(null);
+        }
+        else if (string.Equals(panelId, EditorPanelIds.AnimationClipTimeline, StringComparison.Ordinal))
+        {
+            _animationClipTimelinePanel?.SetDocument(null);
         }
     }
 
@@ -7383,6 +7411,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
         ActivateAnimationClipDocument(panelId, previewPanel);
         ActivateDockPanel(panelId);
+        ShowActiveDocumentTimeline();
         EditorDiagnosticsBuffer.Append(LogVerbosity.Info,
             $"[Editor] Opened animation clip asset='{animationClipAsset.Name}', viewport='{panelId}'");
         return true;
@@ -8883,6 +8912,8 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             animationClipPreviewPanel.Update(gameTime);
         }
+
+        _animationClipTimelinePanel?.Update();
 
         foreach (var visualEffectDocumentPanel in _visualEffectDocumentPanels.Values)
         {
@@ -10435,6 +10466,7 @@ public partial class GameEditor : Game, IObservableUpdate
             "cutscenetimeline" => EditorPanelIds.CutsceneTimeline,
             "effecttimeline" => EditorPanelIds.VisualEffectTimeline,
             "particletimeline" => EditorPanelIds.ParticleTimeline,
+            "animationcliptimeline" => EditorPanelIds.AnimationClipTimeline,
             _ => rawPanelId,
         };
     }
