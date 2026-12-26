@@ -491,13 +491,13 @@ public partial class GameEditor : Game, IObservableUpdate
             isAutomationActive: () => _automationOptions.HasAutomation,
             logAbandonedUnderAutomation: LogDocumentsAbandonedByAutomatedExit,
             ask: AskSaveBeforeQuitting,
-            trySaveAll: () => TrySaveAllModifiedDocuments("Exit cancelled: one or more modified documents could not be saved."),
+            trySaveAll: () => TrySaveAllModifiedDocuments("Exit cancelled: one or more modified documents could not be saved.", "The editor stays open."),
             requestExit: Exit);
         _projectSwitchGate = new ModifiedDocumentsGate(
             modifiedTitles: GetModifiedDocumentTitles,
             isAutomationActive: () => _automationOptions.HasAutomation,
             ask: AskSaveBeforeOpeningProject,
-            trySaveAll: () => TrySaveAllModifiedDocuments("Project switch cancelled: one or more modified documents could not be saved."));
+            trySaveAll: () => TrySaveAllModifiedDocuments("Project switch cancelled: one or more modified documents could not be saved.", "The other project was not opened."));
 
         // Register editor logger
         _loggerEditor = new LoggerEditor();
@@ -3967,7 +3967,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
     /// <summary>Saves every modified document and the world; false, with <paramref name="failureWarning"/> logged, when one is
     /// still modified afterwards. A running game session is stopped first: saving the project is refused during a session (P6).</summary>
-    private bool TrySaveAllModifiedDocuments(string failureWarning)
+    private bool TrySaveAllModifiedDocuments(string failureWarning, string outcome)
     {
         if (_playModeService?.IsPlaySessionActive == true)
         {
@@ -3976,13 +3976,9 @@ public partial class GameEditor : Game, IObservableUpdate
 
         var documents = new List<EditorSavableDocument>();
         CollectSavableDocuments(documents, includeWorld: true);
-        if (ModifiedDocuments.TrySaveAll(documents))
-        {
-            return true;
-        }
-
-        Logs.WriteWarning(failureWarning);
-        return false;
+        return ModifiedDocuments.TrySaveAllOrReport(documents, failureWarning, outcome,
+            canShowMessage: !_automationOptions.HasAutomation,
+            Logs.WriteWarning, (title, message) => _messageBoxes.ShowMessage(title, message));
     }
 
     private void AskSaveBeforeOpeningProject(IReadOnlyList<string> titles, Action<ModifiedScreenCloseDecision.Answer> answered)
