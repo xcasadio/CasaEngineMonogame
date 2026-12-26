@@ -50,7 +50,8 @@ Déplacements, chacun après 1.2.
 ## 5. Grosses fonctions d'écriture
 
 - [ ] ⏳ 5.1 Particules (L, après 1.2). Garder l'écriture avec les identifiants d'éditeur, utilisée par l'historique. Tests `Particles` et `EditorServices`. Commit : `refactor(particles): write particle effects from the editor services`
-- [ ] ⏳ 5.2 `EffectAssetDemo` lit des fichiers fournis au lieu de les écrire (M). Test : les fichiers se chargent et sont valides ; lancer la démo, comparer une capture avant et après. Commit : `refactor(demos): ship the effects of the effect asset demo`
+- [x] ✅ 5.2 `EffectAssetDemo` lit des fichiers fournis au lieu de les écrire (M). Test : les fichiers se chargent et sont valides ; lancer la démo, comparer une capture avant et après. Commit : `refactor(demos): ship the effects of the effect asset demo`
+  - Fait (2026-12-26) : les trois `.vfx`, écrits par la démo avant le changement, sont dans `CasaEngine.Demos/Content/Effects/` (ligne retirée de `.gitignore`) ; test `DemoEffectFilesTests`. Capture à l'étape 7 avant et après : journal identique ; les seuls pixels différents sont dans la zone des deux personnages animés, comme entre deux captures du même code.
 - [ ] ⏳ 5.3 Effets visuels (L, après 5.2). La correspondance des pistes reste partagée avec les cutscenes. Tests `Effects`. Commit : `refactor(effects): write visual effects from the editor services`
 - [ ] ⏳ 5.4 Cutscenes (L, après 5.3, car elles écrivent des pistes d'effet). 113 appels de tests dans 52 fichiers. Test : une cutscene avec tous les types d'action du catalogue. Commit : `refactor(cutscenes): write cutscenes from the editor services`
 
