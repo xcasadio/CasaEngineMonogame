@@ -544,6 +544,15 @@ public class ContentBrowserPanel
         return $"cbView={activeView} cbItems={_currentFolder?.Children.Count ?? 0} cbTreeFolders={_itemToFolder.Count} cbSearchLength={_searchFilter.Length} cbThumbs={_thumbnailCache.EntryCount}";
     }
 
+    /// <summary>Records in the history an asset file just created with its catalog entry, and selects it.</summary>
+    public void RecordCreatedAsset(string description, string filePath, Guid assetId)
+    {
+        var undoViewState = CaptureViewState();
+        var operation = _fileOperationService.CreateAssetOperation(filePath, assetId);
+        var executeViewState = CreateViewState(Path.GetDirectoryName(filePath), operation.SelectionAfterExecute);
+        ExecuteHistoryOperation(description, operation, executeViewState, undoViewState);
+    }
+
     public void RegisterContextMenuExtension(ContentItemType type, string label, Action<ContentItem> action)
     {
         if (string.IsNullOrWhiteSpace(label))

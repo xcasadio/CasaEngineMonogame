@@ -1,6 +1,7 @@
 ﻿using CasaEngine.Core.Serialization;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Remote;
+using CasaEngine.Framework.Gameplay;
 using CasaEngine.Framework.Common;
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.Controls.ContextualPanels;
@@ -1790,6 +1791,7 @@ public partial class GameEditor : Game, IObservableUpdate
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Particle Effect", CreateParticleAssetInFolder);
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Sound", CreateSoundAssetInFolder);
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Audio Mixer", CreateAudioMixerAssetInFolder);
+            _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Gameplay Mode", CreateGameplayModeAssetInFolder);
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Particle Preset - Fire Loop", item => CreateParticleAssetInFolder(item, ParticleEffectPresetKind.FireLoop));
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Particle Preset - Smoke Puff", item => CreateParticleAssetInFolder(item, ParticleEffectPresetKind.SmokePuff));
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Particle Preset - Spark Burst", item => CreateParticleAssetInFolder(item, ParticleEffectPresetKind.SparkBurst));
@@ -5741,6 +5743,92 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             candidate = Path.Combine(folderPath, $"{baseName}_{suffix}{Constants.FileNameExtensions.AudioMixer}");
             suffix++;
+        }
+
+        return candidate;
+    }
+
+    private void CreateGameplayModeAssetInFolder(ContentItem folderItem)
+    {
+        if (folderItem == null || !folderItem.IsDirectory || EditorHistoryService.Current.RefuseWhileSuspended("Create Gameplay Mode"))
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(EngineEnvironment.ProjectPath))
+        {
+            Logs.WriteWarning("Cannot create gameplay mode because no project path is configured.");
+            return;
+        }
+
+        if (TryCreateGameplayModeAssetInFolder(folderItem.FullPath, out var fullPath, out var relativePath, out var errorMessage))
+        {
+            _contentBrowserPanel?.RecordCreatedAsset("Create Gameplay Mode", fullPath, AssetCatalog.GetByFileName(relativePath).Id);
+            Logs.WriteInfo($"Gameplay mode created: {relativePath}");
+            return;
+        }
+
+        // The panel rebuilt itself on the entry that the failed creation took back without an event.
+        _contentBrowserPanel?.Refresh();
+
+        if (!string.IsNullOrWhiteSpace(errorMessage))
+        {
+            Logs.WriteWarning(errorMessage);
+        }
+    }
+
+    internal static bool TryCreateGameplayModeAssetInFolder(
+        string folderPath,
+        out string fullPath,
+        out string relativePath,
+        out string errorMessage)
+    {
+        fullPath = string.Empty;
+        relativePath = string.Empty;
+        errorMessage = null;
+
+        if (string.IsNullOrWhiteSpace(folderPath) || !Directory.Exists(folderPath))
+        {
+            errorMessage = $"Cannot create gameplay mode because folder '{folderPath}' does not exist.";
+            return false;
+        }
+
+        try
+        {
+            fullPath = CreateUniqueGameplayModeAssetPath(folderPath);
+            relativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
+
+            var mode = new GameplayModeAsset
+            {
+                Name = Path.GetFileNameWithoutExtension(fullPath),
+                FileName = relativePath,
+            };
+
+            SaveNewAssetFile(fullPath, relativePath, mode, EditorAssetSaveSource.WorldInspector);
+
+            return true;
+        }
+        catch (Exception exception)
+        {
+            Logs.WriteException(exception);
+            errorMessage = exception.Message;
+            return false;
+        }
+    }
+
+    // A name is taken by a file, or by a catalog entry of any folder and type: a world refers to a mode by what the pickers show.
+    private static string CreateUniqueGameplayModeAssetPath(string folderPath)
+    {
+        const string baseName = "NewGameplayMode";
+
+        string name = baseName;
+        string candidate = Path.Combine(folderPath, name + Constants.FileNameExtensions.GameplayMode);
+        for (int suffix = 2;
+             File.Exists(candidate) || AssetCatalog.AssetInfos.Any(info => string.Equals(info.Name, name, StringComparison.OrdinalIgnoreCase));
+             suffix++)
+        {
+            name = $"{baseName}_{suffix}";
+            candidate = Path.Combine(folderPath, name + Constants.FileNameExtensions.GameplayMode);
         }
 
         return candidate;

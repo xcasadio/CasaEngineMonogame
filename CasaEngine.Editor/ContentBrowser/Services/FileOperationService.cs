@@ -701,6 +701,14 @@ public sealed class FileOperationService : IDisposable
     }
 
     // The first undo moves what was created to the trash; redo and the next undos move those same entries.
+    /// <summary>The reversible operation of an asset file just created with its catalog entry: undo takes both back.</summary>
+    public ReversibleFileOperation CreateAssetOperation(string filePath, Guid assetId)
+    {
+        var entry = AssetCatalog.Get(assetId) ?? throw new InvalidOperationException($"The created asset {assetId} has no catalog entry.");
+        RefreshRootModel();
+        return CreateCopyLikeOperation(new[] { filePath }, new[] { entry }, selectionAfterUndo: Array.Empty<string>());
+    }
+
     private static ReversibleFileOperation CreateCopyLikeOperation(
         IReadOnlyList<string> createdPaths,
         IReadOnlyList<AssetInfo> addedAssetEntries,
