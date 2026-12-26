@@ -3,7 +3,7 @@
 > **Status:** Partial
 > **Verified against:** `2a27c14d5` + this change
 > **Verification:** code, build, tests, manual check missing
-> **Summary:** The playback bar above a timeline and its keys (ADR-0550). Used by the 2D animation, the particles and the visual effects; the other documents do not use it yet.
+> **Summary:** The playback bar above a timeline and its keys (ADR-0550). Used by the 2D animation, the particles the visual effects and the cutscenes; the other documents do not use it yet.
 > **Code:** `CasaEngine.Editor/Controls/Timeline/Playback/` (`ITimelineTransport`, `TimelineTransportBar`, `TimelineTransportCommands`), `CasaEngine.Editor/Controls/Timeline/TimelineControl.cs`
 
 ## What the bar holds
@@ -21,4 +21,4 @@ With the focus on the timeline: Space plays or pauses, Left and Right move one i
 
 ## Limits
 
-- The cutscene timeline still has its own keys and Alt with an arrow moves the selected action: see [cutscene-editor.md](cutscene-editor.md).
+- In the cutscene timeline, Alt with an arrow also moves the selected action, and **Loop** starts again a play that completes: see [cutscene-editor.md](cutscene-editor.md). **Play** on a paused cutscene never starts again from 0, since a play may go on past the duration the timeline knows.

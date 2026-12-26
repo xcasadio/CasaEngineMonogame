@@ -162,6 +162,7 @@ Subscribers in this repository: the demos (`CutsceneGesturesDemo`, `CutsceneManu
 - Games and the world get cutscene assets by id: the world through `StartupCutsceneAssetId`, `ExitOnInput` through `GameManager.FindCutsceneAsset` (name or id, case-insensitive type check) then `LoadCopy`.
 - `ShowSprite` checks the catalogue type of its sprite (`"sprite"`) before loading; `OpenScreen`, `PlayVideo`, `ChangeWorld` and `ExitOnInput` check their targets through `GameManager` and fail the play when they are not registered.
 - Editor side: `CasaEngine.Editor` opens the `.cutscene` from the content browser and saves through `EditorAssetWriterService.SaveAsset` after the save guard (`CutsceneAssetInspectorPanel`).
+- Editor preview controls: `CutsceneTimelinePanel` implements `ITimelineTransport` for the shared playback bar ([timeline-playback.md](../editor/timeline-playback.md), ADR-0550) and forwards to `CutsceneAssetInspectorPanel`, which owns the preview, its speed and its loop. The document starts a looping play again from its `Update` when it completes while playing, so the loop and the `--cutscene-preview-*` options work with the timeline closed.
 
 ## Errors
 

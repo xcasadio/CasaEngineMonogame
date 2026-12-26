@@ -10,8 +10,7 @@ internal static class TimelineTransportCommands
     /// <summary>Plays or pauses; a paused preview that reached its end starts again from 0.</summary>
     public static void PlayPause(ITimelineTransport transport)
     {
-        if (transport.Status == TimelineTransportStatus.Paused && transport.DurationSeconds is { } duration && duration > 0
-            && transport.TimeSeconds >= duration - (transport.FrameSeconds / 2))
+        if (transport.Status == TimelineTransportStatus.Paused && transport.IsAtEnd)
         {
             transport.GoToStart();
         }

@@ -31,6 +31,9 @@ internal interface ITimelineTransport
     /// <summary>From 0 to 1 while <see cref="Status"/> is <see cref="TimelineTransportStatus.Seeking"/>.</summary>
     float SeekProgress { get; }
 
+    /// <summary>Whether playing from here has nothing left to show, so that the play command starts again from 0.</summary>
+    bool IsAtEnd => DurationSeconds is { } duration && duration > 0 && TimeSeconds >= duration - (FrameSeconds / 2);
+
     bool Loop { get; }
 
     float Speed { get; }
