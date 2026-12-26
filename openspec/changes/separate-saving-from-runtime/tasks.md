@@ -103,7 +103,10 @@ Un écart trouvé par ces tests devient une question, pas une correction silenci
 
 ## 10. Validation finale
 
-- [ ] ⏳ 10.1 Liste des écarts restants vide ; builds des deux solutions ; suite complète par groupes sous le chien de garde, sans autre `testhost` ; `EffectAssetDemo` lancée ; monde, matériau, particule, effet, cutscene et écran enregistrés dans l'éditeur ; `openspec validate --all` ; `python Tools/check_docs.py --strict` ; relecture indépendante ; recherche des tutoriels touchés. Commit : `docs(openspec): record the validation of the saving separation`
+- [ ] 🧪 10.1 Liste des écarts restants vide ; builds des deux solutions ; suite complète par groupes sous le chien de garde, sans autre `testhost` ; `EffectAssetDemo` lancée ; monde, matériau, particule, effet, cutscene et écran enregistrés dans l'éditeur ; `openspec validate --all` ; `python Tools/check_docs.py --strict` ; relecture indépendante ; recherche des tutoriels touchés. Commit : `docs(openspec): record the validation of the saving separation`
+  - Fait (2026-12-26), sur `3fce19174` : liste `Remaining` du garde-fou vide ; builds des deux solutions et de `CasaEngine.Tests` sans erreur ; lanceur publié sans les outils de débogage (`Tools/publish-launcher.sh`), ses preuves passent ; suite complète du moteur par groupes sous le chien de garde, 21318 réussis, 0 échec (`Diagnostics` vide, connu) ; `EffectAssetDemo` lancée, ses trois fichiers d'effet sont lus et le journal ne contient ni erreur ni avertissement ; `openspec validate --all` 66/66 ; `python -I Tools/check_docs.py --strict` 0 violation ; numéros d'ADR uniques ; relectures indépendantes faites et leurs corrections fusionnées.
+  - Tutoriels (2026-12-26) : aucun à modifier ; aucun n'appelle une fonction d'écriture retirée, `sprites.md` dit déjà le retrait de `view_distance`, `save-game.md` porte sur la sauvegarde de partie, inchangée.
+  - 🧪 À voir par l'auteur : monde, matériau, particule, effet, cutscene et écran enregistrés dans l'éditeur (essai préparé par une autre session) ; `EffectAssetDemo` à l'œil, une seule capture a été faite.
 
 ## Ordre et parallèle
 
