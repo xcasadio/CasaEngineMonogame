@@ -16,6 +16,7 @@ using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Gameplay;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Rendering.Environment;
+using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Rendering.Shadows;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -61,6 +62,9 @@ public sealed class EntityDetailsPanel
     private readonly bool _includeComponentTree;
     private readonly Dictionary<MGTreeViewItem, EntityComponent> _itemToComponent = new();
     private readonly Dictionary<EntityComponent, MGTreeViewItem> _componentToItem = new();
+    // The models of the tree, with the instance of the model each had when the tree was built.
+    private readonly List<(StaticModelComponent Component, StaticModel Model)> _shownModels = new();
+    private ComponentSelectionMemo _selectionMemo;
 
     private MGDockPanel _root;
     private MGTextBox _entityNameTextBox;
@@ -238,6 +242,11 @@ public sealed class EntityDetailsPanel
         if (worldChanged || entityChanged)
         {
             RefreshEntityHeader();
+        }
+
+        // A child component added to the same entity raises no entity event: the tree does not have it yet.
+        if (worldChanged || entityChanged || (component != null && !_componentToItem.ContainsKey(component)))
+        {
             RebuildComponentTree();
         }
 
@@ -247,6 +256,42 @@ public sealed class EntityDetailsPanel
     public void SyncSelection(Entity entity, EntityComponent component)
     {
         SyncSelection(entity?.World, entity, component);
+    }
+
+    /// <summary>
+    /// Rebuilds the tree and the Inspector when a model of the shown entity was read again, which rebuilds its sub meshes
+    /// (ADR-0515). The selection goes to the sub mesh of the same name, else to the Static Model. Nothing when no shown model changed.
+    /// </summary>
+    public void RefreshAfterModelReload()
+    {
+        if (!HasShownModelChanged())
+        {
+            return;
+        }
+
+        _componentInspector?.CommitPendingEdit();
+        var previous = _selectedComponent;
+        SetSelectedComponentInternal(_selectionMemo.Resolve(previous));
+        RebuildComponentTree();
+        RebuildPropertyEditors();
+
+        if (!ReferenceEquals(previous, _selectedComponent))
+        {
+            SelectedComponentChanged?.Invoke(_selectedComponent);
+        }
+    }
+
+    private bool HasShownModelChanged()
+    {
+        for (int i = 0; i < _shownModels.Count; i++)
+        {
+            if (!ReferenceEquals(_shownModels[i].Component.StaticModel, _shownModels[i].Model))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public void Update()
@@ -482,6 +527,7 @@ public sealed class EntityDetailsPanel
 
         _itemToComponent.Clear();
         _componentToItem.Clear();
+        _shownModels.Clear();
         _componentTree.ClearItems();
 
         if (_selectedEntity == null)
@@ -513,6 +559,11 @@ public sealed class EntityDetailsPanel
         item.Header = BuildComponentHeader(component, item);
         _itemToComponent[item] = component;
         _componentToItem[component] = item;
+
+        if (component is StaticModelComponent model)
+        {
+            _shownModels.Add((model, model.StaticModel));
+        }
 
         if (component is SceneComponent sceneComponent)
         {
@@ -768,6 +819,7 @@ public sealed class EntityDetailsPanel
         _componentInspector?.CommitPendingEdit();
         DetachSelectedComponentObservers();
         _selectedComponent = component;
+        _selectionMemo = ComponentSelectionMemo.Capture(component);
         _activeComponentEditor = null;
         AttachSelectedComponentObservers();
     }

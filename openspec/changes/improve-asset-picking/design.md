@@ -81,7 +81,7 @@ Limite : un plugin de l'éditeur peut encore créer sa fenêtre. Le guide le dit
 
 - Le Sub Mesh ne garde rien : ses lignes lisent et écrivent les parties du `StaticModelComponent` qui l'a créé, celles dont `slot.Mesh` est son mesh. Une ligne par partie.
 - Même éditeur (`asset:material`), même historique et même bouton de remise que la catégorie « Materials ». Le code de la ligne est partagé entre les deux éditeurs.
-- Le parent se trouve en remontant l'arbre, comme le fait déjà `StaticModelSubMeshComponent.FindOwningModel()`, à rendre `internal`.
+- Le parent se trouve en remontant l'arbre, comme le fait `StaticModelSubMeshComponent.FindOwningModel()`. Écart à l’exécution (2.3) : la méthode reste privée, le runtime ne montrant pas ses membres `internal` à `CasaEngine.Editor` ; l’éditeur remonte lui-même `Parent` pour un Sub Mesh généré.
 - Restent en lecture seule : Mesh, et le résumé du material par défaut. Un résumé « (generated LitDiffuseMaterial) » dit quand la texture de secours sert. Texture, Material Index et Sub Material Count sont retirés ; les données restent dans le `.staticModel`.
 - ADR-0239 (E4) voulait un Sub Mesh en lecture seule. Le lieu de stockage qu'elle fixe ne change pas ; ADR-0538 change seulement où l'on peut agir.
 
