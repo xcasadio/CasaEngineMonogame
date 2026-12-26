@@ -121,8 +121,9 @@ Steps 1 to 4 were checked in the code. In the running editor, only the opening o
 - A project that cannot be created shows the message `Failed to create project:` with the cause and reopens the launcher, in every configuration. A failed first build only logs a warning.
 - Only the C# file `Scripts/SampleProxy.cs` is generated (besides `GamePlugin.cs`). There is no command in the editor to create another script class, and no command to open the C# project in an IDE.
 - `File` > `Build Scripts` is listed even when the project has no gameplay C# project; it only logs the warning above.
-- The projects of `Projects/` build their scripts from sources of the repository that need the engine projects (`ProjectReference`), so a copy of such a sample made outside the repository cannot run Build Scripts: no sample copy could be used to run the command in this verification, and the build itself is exercised only by the tests.
-- Not verified in the editor: the File menu itself (opened), Build Scripts, New Project, the choice of a class in the list, the warning element, the Logs lines of a build.
+- The projects of `Projects/` build their scripts from sources of the repository that need the engine projects (`ProjectReference`), so a copy of such a sample made outside the repository cannot run Build Scripts as it is: its C# project must first reference the engine assemblies by path.
+- Checked in the open editor on 2026-12-26, by remote control, on a copy of `Projects/WalkMeshSample` whose scripts read a key without writing it: the world, an entity, its copy and an entity asset keep the key when saved, a second save gives the same file, and Play after a change of the script rebuilds, reloads and starts with the same state. The two warnings of the kept keys appear once.
+- Not verified in the editor: the File menu itself (opened), Build Scripts from the menu, the refusal shown when a `Save` throws, New Project, the choice of a class in the list, the warning element.
 
 ## Screenshots
 
