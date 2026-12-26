@@ -43,7 +43,7 @@ Régler par émetteur la vitesse normale sous laquelle un rebond se termine en a
 
 ## Validation globale
 
-- `dotnet build CasaEngine.MonoGame.sln`, `dotnet build CasaEngine.Editor.MonoGame.sln`, `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` et `bash Tools/check-docs.sh --strict`.
+- `dotnet build CasaEngine.MonoGame.sln`, `dotnet build CasaEngine.Editor.MonoGame.sln`, `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` et `python -I Tools/check_docs.py --strict`.
 - Dans l'éditeur et la démo, jouer puis rejouer le cas témoin et le cas réglé : un contact puis appui contre deux contacts avec une salve à chacun et disparition de la douille au second. Compter les salves et vérifier leurs points au pas-à-pas ; ne pas déduire les contacts du seul rendu.
 
 ## Phase 1 — Contrat, édition et recette

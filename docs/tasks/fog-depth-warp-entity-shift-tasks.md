@@ -110,7 +110,7 @@ Les chemins de shaders sont relatifs à `CasaEngine/Content/Shaders/`.
 - **Ne jamais laisser une tâche en 🚧** à la fin d'une session.
 - **Ne jamais indexer** les modifications préexistantes de l'auteur : `git add` fichier par fichier, jamais `git add -A` ni `git add .`.
 - **Langue** : ce plan en français ; code, messages de commit, docs de `docs/` et ADR en anglais.
-- **Documentation.** Toute tâche qui crée ou modifie un document de `docs/` met à jour l'index du dossier et lance `bash Tools/check-docs.sh --strict`. Un document de `docs/engine/` n'est créé qu'une fois le code présent, avec son en-tête complet.
+- **Documentation.** Toute tâche qui crée ou modifie un document de `docs/` met à jour l'index du dossier et lance `python -I Tools/check_docs.py --strict`. Un document de `docs/engine/` n'est créé qu'une fois le code présent, avec son en-tête complet.
 - **ADR.** Créées avec le skill `adr`, au statut `Proposed`. Elles citent les décisions D5 → D11.
 - Rappel moteur :
   - pas d'allocation, de LINQ ni de closure dans les chemins chauds ; restaurer tout état GPU modifié ;
@@ -130,7 +130,7 @@ Les chemins de shaders sont relatifs à `CasaEngine/Content/Shaders/`.
 
 - `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur.
 - `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : tous les tests passent, y compris les nouveaux (sérialisation, résolution, liaison des constantes par shader et par passe, utilitaire de déformation, décalage d'entités).
-- `bash Tools/check-docs.sh --strict` : aucun constat.
+- `python -I Tools/check_docs.py --strict` : aucun constat.
 - Smoke manuel :
   - démo « Fog » : les quatre modes et la hauteur, en éclairé, PBR (opaque et transparent), skinné et non éclairé, avec le ciel ;
   - démo « Depth warp » : un terrain et un personnage skinné ; leurs ombres restent posées sur le sol déformé, et la prépasse et le SSAO sont cohérents, y compris avec deux vues de caméras différentes ;
@@ -282,7 +282,7 @@ Les chemins de shaders sont relatifs à `CasaEngine/Content/Shaders/`.
   - `docs/engine/demos-main-menu.md` (ligne de la démo) ;
   - `docs/engine/fog.md` (nouveau, statut `Implemented`), `docs/engine/README.md` (section rendu), `docs/engine/environment-system-v1.md`.
 - Étapes : refaire la vérification à l'écran de T1.2 → T1.4 restées en 🧪, et mettre à jour leur statut dans le même commit.
-- Validation : build des deux solutions ; démo lancée, avec les quatre modes et la hauteur vus à l'écran ; dans l'éditeur, modifier, annuler et enregistrer, puis vérifier le JSON ; `check-docs.sh --strict` vert.
+- Validation : build des deux solutions ; démo lancée, avec les quatre modes et la hauteur vus à l'écran ; dans l'éditeur, modifier, annuler et enregistrer, puis vérifier le JSON ; `check_docs.py --strict` vert.
 - Note de validation (2026-12-08) :
   - **Livré.** Éditeur : section « Fog » de `EntityDetailsPanel.BuildWorldPropertyEditors` (mode, couleur, début, fin, densité, atténuation en hauteur, hauteur, atténuation, opacité maximale), chaque champ passant par `ApplyWorldEnvironmentChange` (historique, annuler/rétablir, `MarkDirty`), placée entre la grille de l'environnement et celle des ombres. Démo « Fog » : tous les champs se règlent en direct (`M` mode, `H` hauteur, `F` champ suivant, `Page Haut`/`Page Bas` ou pavé numérique `+`/`-` pour changer le champ choisi, la couleur parcourt quatre teintes et le fond la suit), quatre nouvelles actions `Fog.*` dans `demos-input.buttonsMapping`, texte des valeurs courantes dans le coin, surcharges `Controls`, `Highlights`, `DocumentationPath`. Documentation : `docs/engine/fog.md` (nouveau, `Implemented`), lignes ajoutées à `docs/engine/README.md` et `docs/engine/environment-system-v1.md`. La ligne de la démo dans `docs/engine/demos-main-menu.md` citait déjà « Fog » et n'a pas changé.
   - **Statut des tâches précédentes.** T1.2 et T1.3 étaient déjà ✅, aucune n'était restée en 🧪 : rien à rejouer. T1.4 est bloquée sur O1 (pas de ciel à vérifier).
@@ -374,7 +374,7 @@ Les chemins de shaders sont relatifs à `CasaEngine/Content/Shaders/`.
 - Objectif : bloc « Depth warp » dans l'éditeur ; démo complète ; documentation.
 - Fichiers : `EntityDetailsPanel.cs` ; `DepthWarpDemo.cs` (réglages en direct et surcharges de fiche) ; `docs/engine/demos-main-menu.md` ; `docs/engine/depth-warp.md` (nouveau, statut `Implemented`, avec la liste des exclusions : particules, sprites, tilemaps, lignes 3D, ciel, `RiggedModel.DrawImmediateMesh`, chemin instancié, normales non corrigées) ; `docs/engine/README.md`.
 - Étapes : refaire la vérification à l'écran de T2.2 → T2.4 restées en 🧪, et mettre à jour leur statut dans le même commit.
-- Validation : smoke de la validation globale pour cette phase ; `check-docs.sh --strict` vert.
+- Validation : smoke de la validation globale pour cette phase ; `check_docs.py --strict` vert.
 - Note de validation (2026-12-08) :
   - **Livré.** Éditeur : section « Depth Warp » de `EntityDetailsPanel.BuildWorldPropertyEditors` (case activée, hauteur du pivot, force), placée après la section « Fog », chaque champ passant par `ApplyWorldEnvironmentChange` (historique, annuler/rétablir, `MarkDirty`). Démo « Depth warp » : la hauteur du pivot et la force se règlent en direct (`F` champ suivant, `Page Haut`/`Page Bas` ou pavé numérique `+`/`-` pour changer le champ choisi, `M` active ou coupe la déformation), trois actions `DepthWarp.*` ajoutées à `demos-input.buttonsMapping`, texte du coin avec le champ choisi, surcharges `Controls`, `Highlights` et `DocumentationPath` (`docs/engine/depth-warp.md`). Documentation : `docs/engine/depth-warp.md` (nouveau, `Implemented`, avec la liste des exclusions : particules, sprites, tilemaps, lignes 3D, ciel, `RiggedModel.DrawImmediateMesh`, chemin instancié, techniques de débogage de `skinEffect`, normales non corrigées), lignes ajoutées à `docs/engine/README.md` et `docs/engine/environment-system-v1.md`. La ligne de la démo dans `docs/engine/demos-main-menu.md` citait déjà « Depth warp » et n'a pas changé.
   - **Statut des tâches précédentes.** T2.2, T2.3 et T2.4 étaient déjà ✅, aucune n'était restée en 🧪 : rien à rejouer.
@@ -477,7 +477,7 @@ Les chemins de shaders sont relatifs à `CasaEngine/Content/Shaders/`.
 - Objectif : les particules vivantes d'un émetteur en espace monde du groupe sont translatées ; `SkinnedMeshComponent` appelle `FootLockController.TranslateLockedPositions` ; démo complète et documentation.
 - Fichiers : `CasaEngine/Framework/Particles/Runtime/ParticleEmitterRuntime.cs`, `CasaEngine/Framework/Scene/Entities/Components/SkinnedMeshComponent.cs`, `EntityShiftDemo.cs` (surcharges de fiche), `docs/engine/demos-main-menu.md`, `docs/engine/entity-shift.md` (nouveau, statut `Implemented`), `docs/engine/README.md`.
 - Étapes : refaire la vérification à l'écran de T3.1 → T3.4 restées en 🧪, et mettre à jour leur statut dans le même commit.
-- Validation : smoke de la validation globale ; build, tests et `check-docs.sh --strict` verts.
+- Validation : smoke de la validation globale ; build, tests et `check_docs.py --strict` verts.
 - Note de validation (2026-12-08) :
   - **Statut des tâches précédentes.** T3.1 → T3.4 étaient déjà ✅, aucune n'était restée en 🧪 : rien à rejouer.
   - **Livré.**
