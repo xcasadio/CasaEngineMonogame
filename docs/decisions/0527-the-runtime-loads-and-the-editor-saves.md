@@ -49,3 +49,4 @@ This record supersedes ADR-0233 and completes ADR-0044.
 | Former name | New name |
 |---|---|
 | `CasaEngine.Framework.Configuration.Project.ProjectSettingsHelper.Save` | `CasaEngine.EditorServices.Configuration.ProjectSettingsJsonWriter.Save` |
+| `CasaEngine.Framework.Dialogue.Serialization.DialogueAssetJsonSerializer.Save` | `CasaEngine.EditorServices.Dialogue.DialogueAssetJsonWriter.Save` |

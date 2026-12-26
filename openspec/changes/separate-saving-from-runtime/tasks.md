@@ -34,7 +34,8 @@ Règles communes :
 
 Déplacements, chacun après 1.2.
 
-- [ ] ⏳ 4.1 Dialogues (S). Tests `Dialogue`. Commit : `refactor(dialogue): write dialogues from the editor services`
+- [x] ✅ 4.1 Dialogues (S). Tests `Dialogue`. Commit : `refactor(dialogue): write dialogues from the editor services`
+  - Fait (2026-12-26) : texte de référence (`DialogueAssetJsonWriterTests`) vert avant et après le déplacement, rouge avec la clé `start_node` retirée. L'écriture est `CasaEngine.EditorServices/Dialogue/DialogueAssetJsonWriter` ; la ligne de la liste des écarts est retirée.
 - [ ] ⏳ 4.2 Matériaux : asset, valeurs, instance, remplacement par partie (M, après la fusion de `fix/component-settings-leftovers`). Appelants : sérialiseurs de l'éditeur, `MaterialAssetInspectorPanel`, `EditorRemoteMaterialCommands`. Tests `Rendering` et `EditorServices`. Commit : `refactor(materials): write materials from the editor services`
 - [ ] ⏳ 4.3 Animation : clips, squelettes, modèles animés, événements et fonctions communes (M). Le réimport les écrit par `EditorAssetJsonSerializer` : ses tests restent verts sans changement. Tests ciblés en plus : `RiggedModelReimportTests`. Tests `Animation` et `Assets`. Commit : `refactor(animation): write animation assets from the editor services`
 - [ ] ⏳ 4.4 Environnement du monde : brouillard, profondeur, couleurs, ombres, ciel, atmosphère (M). Les `Save` d'instance deviennent des fonctions de l'éditeur. Test : texte de référence d'un monde complet. Commit : `refactor(environment): write the world environment from the editor services`
