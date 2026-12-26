@@ -1233,7 +1233,9 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
             blendOverride = BlendState.Additive;
             depthOverride = DepthStencilState.DepthRead;
         }
-        else if (replaced && !depthOnly)
+        bool blendedSurface = replaced && DebugViewDraw.IsBlended(blendOverride ?? material.BlendState);
+        if (replaced && debugView.Mode != DebugRenderMode.Overdraw && !depthOnly
+            && !(blendedSurface && debugView.Mode == DebugRenderMode.Unlit))
         {
             blendOverride = BlendState.Opaque;
         }
@@ -1361,7 +1363,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
 
         if (replaced)
         {
-            DebugViewDraw.SelectSkinned(_shader, debugView, skinningMode, diffuseMaterial, in context);
+            DebugViewDraw.SelectSkinned(_shader, debugView, skinningMode, diffuseMaterial, blendedSurface, in context);
         }
         else if (!depthOnly && context.Frame.DebugState is { UsesWhiteTextures: true } white)
         {

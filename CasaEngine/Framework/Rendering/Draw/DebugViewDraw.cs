@@ -1,3 +1,4 @@
+using System;
 using CasaEngine.Framework.Materials.Runtime;
 using CasaEngine.Framework.Rendering.Shaders;
 using Microsoft.Xna.Framework;
@@ -17,6 +18,12 @@ internal static class DebugViewDraw
         "RiggedModelDebugDepth", "RiggedModelDebugDepthDualQuaternion",
         "RiggedModelDebugOverdraw", "RiggedModelDebugOverdrawDualQuaternion",
     ];
+
+    /// <summary>Coverage under which a blended pixel holds nothing: the smallest alpha an 8-bit texture can tell from none.</summary>
+    private const float EmptyCoverage = 1f / 255f;
+
+    /// <summary>True when what is behind the surface shows in the result of the blend.</summary>
+    public static bool IsBlended(BlendState blend) => blend != null && blend.ColorDestinationBlend != Blend.Zero;
 
     /// <summary>True for the materials of the engine: a shader of the project may move its vertices, so it is kept.</summary>
     public static bool CanReplace(MaterialBase material)
@@ -44,8 +51,16 @@ internal static class DebugViewDraw
             depth = DepthStencilState.DepthRead;
         }
 
-        stateCache.ApplyDebugView(device, in item, overdraw ? BlendState.Additive : BlendState.Opaque,
+        // A see-through surface stays see-through in Unlit. Normals and depth are values, never blended: only what is empty
+        // is cut out of them.
+        var ownBlend = item.CompiledMaterial?.BlendState ?? item.Material.BlendState;
+        bool blended = IsBlended(ownBlend);
+        bool showsThrough = blended && view.Mode == DebugRenderMode.Unlit;
+        stateCache.ApplyDebugView(device, in item,
+            overdraw ? BlendState.Additive : showsThrough ? ownBlend : BlendState.Opaque,
             overdraw ? DepthStencilState.DepthRead : depth, rasterizer, stats);
+        // LitPbr is the one static shader that multiplies by the alpha under a blend that adds the colour as it is.
+        float alphaOutput = !showsThrough ? 0f : item.Material is LitPbrMaterial && IsPremultiplied(ownBlend) ? 2f : 1f;
 
         var baseColor = Vector4.One;
         Texture2D texture = null;
@@ -92,8 +107,14 @@ internal static class DebugViewDraw
         shader.SetParameter(ShaderParameterNames.BaseColor, baseColor);
         shader.SetParameter(ShaderParameterNames.HasBaseColorTexture, texture != null ? 1f : 0f);
         shader.SetTextureParameter(ShaderParameterNames.BasColorTexture, texture, context.Stats);
-        shader.SetParameter(ShaderParameterNames.AlphaCutoff,
-            item.Material.Queue == RenderQueue.AlphaTest ? item.Material.AlphaCutoff : 0f);
+        float cutoff = item.Material.Queue == RenderQueue.AlphaTest ? item.Material.AlphaCutoff : 0f;
+        if (blended && view.Mode is DebugRenderMode.Normals or DebugRenderMode.Depth)
+        {
+            cutoff = Math.Max(cutoff, EmptyCoverage);
+        }
+
+        shader.SetParameter(ShaderParameterNames.AlphaCutoff, cutoff);
+        shader.SetParameter(ShaderParameterNames.DebugAlphaOutput, alphaOutput);
         shader.SetParameter(ShaderParameterNames.DebugDepthRange, view.DepthRange);
         if (mapped)
         {
@@ -250,12 +271,17 @@ internal static class DebugViewDraw
         RenderDebugState view,
         SkinningMode skinningMode,
         LitDiffuseMaterial diffuse,
+        bool blended,
         in RenderContext context)
     {
         int technique = (view.Mode - DebugRenderMode.Unlit) * 2 + (skinningMode == SkinningMode.DualQuaternion ? 1 : 0);
         shader.SelectTechnique(SkinnedTechniques[technique]);
         shader.SetParameter(ShaderParameterNames.EyePosition, context.Frame.CameraPosition);
         shader.SetParameter(ShaderParameterNames.DebugDepthRange, view.DepthRange);
+        shader.SetParameter(ShaderParameterNames.DebugAlphaOutput,
+            blended && view.Mode == DebugRenderMode.Unlit ? 1f : 0f);
+        shader.SetParameter(ShaderParameterNames.DebugMinimumCoverage,
+            blended && view.Mode is DebugRenderMode.Normals or DebugRenderMode.Depth ? EmptyCoverage : 0f);
         // A lit-pbr material has bound its base colour; a lit one keeps it apart from its technique.
         shader.SetParameter(ShaderParameterNames.DebugBaseColorAlphaCut, diffuse is null ? 1f : 0f);
         if (diffuse is not null)
