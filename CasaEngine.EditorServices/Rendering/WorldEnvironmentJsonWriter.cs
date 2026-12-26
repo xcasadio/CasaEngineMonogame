@@ -20,8 +20,8 @@ public static class WorldEnvironmentJsonWriter
         element["background_mode"] = settings.BackgroundMode.ToString();
         element["background_color"] = SaveColor(settings.BackgroundColor);
         element["environment_asset_id"] = settings.EnvironmentAssetId.ToString();
-        element["procedural_sky"] = ProceduralSkySettingsJsonSerializer.Save(settings.ProceduralSky);
-        element["physical_atmosphere"] = PhysicalAtmosphereSettingsJsonSerializer.Save(settings.PhysicalAtmosphere);
+        element["procedural_sky"] = ProceduralSkySettingsJsonWriter.Save(settings.ProceduralSky);
+        element["physical_atmosphere"] = PhysicalAtmosphereSettingsJsonWriter.Save(settings.PhysicalAtmosphere);
         element["panorama_asset_id"] = settings.PanoramaAssetId.ToString();
         element["panorama_cubemap_size"] = settings.PanoramaCubemapSize;
         element["background_cubemap_asset_id"] = settings.BackgroundCubemapAssetId.ToString();

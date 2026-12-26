@@ -55,3 +55,7 @@ This record supersedes ADR-0233 and completes ADR-0044.
 | `CasaEngine.Framework.Rendering.Environment.DepthWarpSettings.Save` | `CasaEngine.EditorServices.Rendering.WorldEnvironmentJsonWriter.Save` |
 | `CasaEngine.Framework.Rendering.Environment.ColorPipelineSettings.Save` | `CasaEngine.EditorServices.Rendering.WorldEnvironmentJsonWriter.Save` |
 | `CasaEngine.Framework.Rendering.Shadows.ShadowSettings.Save` | `CasaEngine.EditorServices.Rendering.WorldEnvironmentJsonWriter.Save` |
+| `CasaEngine.Framework.Rendering.Environment.ProceduralSkySettingsJsonSerializer.Save` | `CasaEngine.EditorServices.Rendering.ProceduralSkySettingsJsonWriter.Save` |
+| `CasaEngine.Framework.Rendering.Environment.PhysicalAtmosphereSettingsJsonSerializer.Save` | `CasaEngine.EditorServices.Rendering.PhysicalAtmosphereSettingsJsonWriter.Save` |
+| `CasaEngine.Framework.Rendering.Environment.EnvironmentAssetJsonSerializer.Save` | `CasaEngine.EditorServices.Rendering.EnvironmentAssetJsonWriter.Save` |
+| `CasaEngine.Framework.Assets.Animations.RetargetProfileAssetJsonSerializer.Save` | `CasaEngine.EditorServices.Animations.RetargetProfileAssetJsonWriter.Save` |

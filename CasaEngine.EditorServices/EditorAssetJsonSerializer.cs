@@ -1,3 +1,6 @@
+using CasaEngine.EditorServices.Animations;
+using CasaEngine.EditorServices.Rendering;
+using CasaEngine.Framework.Rendering.Environment;
 using System.Reflection;
 using CasaEngine.Engine.Input;
 using CasaEngine.EditorServices.Audio;
@@ -122,6 +125,14 @@ internal static class EditorAssetJsonSerializer
 
             case SplineAsset splineAsset:
                 EditorSplineAssetJsonWriter.Save(splineAsset, rootObject);
+                return true;
+
+            case EnvironmentAsset environmentAsset:
+                EnvironmentAssetJsonWriter.Save(environmentAsset, rootObject);
+                return true;
+
+            case RetargetProfileAsset retargetProfileAsset:
+                RetargetProfileAssetJsonWriter.Save(retargetProfileAsset, rootObject);
                 return true;
 
             case TypedDataAsset typedDataAsset:

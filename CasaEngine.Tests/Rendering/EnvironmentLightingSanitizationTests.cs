@@ -108,7 +108,7 @@ public class EnvironmentLightingSanitizationTests
         Assert.Equal(0.0f, asset.SpecularIntensity);
 
         var saved = new JObject();
-        EnvironmentAssetJsonSerializer.Save(asset, saved);
+        EnvironmentAssetJsonWriter.Save(asset, saved);
 
         var ambientNode = Assert.IsType<JObject>(saved["ambient_color"]);
         Assert.Equal(0.0f, (float?)ambientNode["x"]);
