@@ -949,7 +949,7 @@ internal static class EditorEntityJsonSerializer
 
     private static bool ShouldSaveComponent(EntityComponent component)
     {
-        return component.GetType().GetCustomAttribute<BrowsableAttribute>()?.Browsable != false;
+        return EditorSavedComponents.IsSaved(component);
     }
 
     private static void SaveCollisionComponent(CollisionComponent component, JObject node)
@@ -1075,11 +1075,6 @@ internal static class EditorEntityJsonSerializer
         var childrenArray = new JArray();
         foreach (var child in component.Children)
         {
-            if (child is StaticModelSubMeshComponent { IsGeneratedFromModel: true })
-            {
-                continue;
-            }
-
             if (!ShouldSaveComponent(child))
             {
                 continue;

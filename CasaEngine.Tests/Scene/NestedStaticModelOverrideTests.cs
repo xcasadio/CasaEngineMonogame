@@ -12,7 +12,7 @@ public class NestedStaticModelOverrideTests
     private static readonly Guid Material = Guid.Parse("c1111111-1111-1111-1111-111111111111");
 
     // Two generated parts, the second under the first.
-    private static StaticModelComponent NewModel()
+    internal static StaticModelComponent NewModel()
     {
         var model = new StaticModel { RootNode = new StaticModelNode { Name = "root", MeshIndex = 0 } };
         model.RootNode.Children.Add(new StaticModelNode { Name = "child", MeshIndex = 0 });
