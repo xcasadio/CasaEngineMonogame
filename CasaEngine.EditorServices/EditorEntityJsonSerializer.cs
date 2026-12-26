@@ -23,8 +23,6 @@ namespace CasaEngine.EditorServices;
 
 internal static class EditorEntityJsonSerializer
 {
-    private static readonly FieldInfo? WorldEntityReferencesField = typeof(World).GetField("_entityReferences", BindingFlags.Instance | BindingFlags.NonPublic);
-    private static readonly FieldInfo? StaticSpriteDataField = typeof(StaticSpriteComponent).GetField("_spriteData", BindingFlags.Instance | BindingFlags.NonPublic);
     private static readonly ConditionalWeakTable<EntityReference, JObject> LoadedReferenceSnapshots = new();
 
     internal static void CaptureLoadedReferences(World world)
@@ -320,7 +318,7 @@ internal static class EditorEntityJsonSerializer
 
     public static IReadOnlyList<EntityReference> GetEntityReferences(World world)
     {
-        return WorldEntityReferencesField?.GetValue(world) as IReadOnlyList<EntityReference> ?? Array.Empty<EntityReference>();
+        return world.EntityReferences;
     }
 
     private static void SaveEntityReference(EntityReference entityReference, JObject node)
@@ -622,7 +620,7 @@ internal static class EditorEntityJsonSerializer
 
     private static void SaveStaticSpriteComponent(StaticSpriteComponent component, JObject node)
     {
-        var spriteData = StaticSpriteDataField?.GetValue(component) as SpriteData;
+        var spriteData = component.LoadedSpriteData;
         node.Add("spriteDataName", spriteData?.Name ?? component.PendingSpriteDataName ?? "null");
         // Written only for a chosen asset (ADR-0524), whatever the catalog holds now: a file without a choice does not change.
         if (component.ChosenSpriteAssetId != Guid.Empty)

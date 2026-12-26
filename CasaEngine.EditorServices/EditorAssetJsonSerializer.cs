@@ -2,7 +2,6 @@ using CasaEngine.EditorServices.Animations;
 using CasaEngine.EditorServices.Particles;
 using CasaEngine.EditorServices.Rendering;
 using CasaEngine.Framework.Rendering.Environment;
-using System.Reflection;
 using CasaEngine.Engine.Input;
 using CasaEngine.EditorServices.Audio;
 using CasaEngine.EditorServices.Splines;
@@ -36,7 +35,6 @@ namespace CasaEngine.EditorServices;
 
 internal static class EditorAssetJsonSerializer
 {
-    private static readonly FieldInfo? TextureAssetIdField = typeof(Texture).GetField("_texture2dAssetId", BindingFlags.Instance | BindingFlags.NonPublic);
 
     public static bool TrySerialize(object asset, out JObject rootObject)
     {
@@ -1325,7 +1323,7 @@ internal static class EditorAssetJsonSerializer
     private static void SaveTexture(Texture texture, JObject node)
     {
         SaveObjectBase(texture, node);
-        node.Add("texture_asset_id", TextureAssetIdField?.GetValue(texture) as Guid? ?? Guid.Empty);
+        node.Add("texture_asset_id", texture.ImageAssetId);
 
         if (texture.GenerateMipmaps)
         {

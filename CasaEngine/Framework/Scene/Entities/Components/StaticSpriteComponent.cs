@@ -145,6 +145,9 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         }
     }
 
+    /// <summary>The data of the sprite shown; null while none is resolved.</summary>
+    internal SpriteData LoadedSpriteData => _spriteData;
+
     /// <summary>Name of the sprite read from the data, until the sprite itself is resolved in <see cref="InitializeWithWorld"/>.</summary>
     internal string PendingSpriteDataName => _spriteDataName;
 
