@@ -5,21 +5,6 @@ namespace CasaEngine.Framework.Rendering.Environment;
 
 internal static class ProceduralSkySettingsJsonSerializer
 {
-    public static JObject Save(ProceduralSkySettings settings)
-    {
-        ArgumentNullException.ThrowIfNull(settings);
-
-        return new JObject
-        {
-            ["zenith_color"] = SaveColor(settings.ZenithColor),
-            ["horizon_color"] = SaveColor(settings.HorizonColor),
-            ["ground_color"] = SaveColor(settings.GroundColor),
-            ["sky_exponent"] = settings.SkyExponent,
-            ["ground_exponent"] = settings.GroundExponent,
-            ["cubemap_size"] = settings.CubemapSize,
-        };
-    }
-
     public static ProceduralSkySettings Load(JObject element)
     {
         var settings = new ProceduralSkySettings();
@@ -37,16 +22,5 @@ internal static class ProceduralSkySettingsJsonSerializer
             value => settings.CubemapSize = ProceduralSkyEnvironmentGenerator.NormalizeCubemapSize(value), () => settings.CubemapSize);
 
         return settings;
-    }
-
-    private static JObject SaveColor(Color value)
-    {
-        return new JObject
-        {
-            ["r"] = value.R,
-            ["g"] = value.G,
-            ["b"] = value.B,
-            ["a"] = value.A,
-        };
     }
 }

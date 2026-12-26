@@ -1,8 +1,11 @@
+using CasaEngine.EditorServices.Animations;
 using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.EditorServices.Effects;
-using CasaEngine.EditorServices.StaticModels;
-using CasaEngine.EditorServices.Animations;
 using CasaEngine.EditorServices.Materials;
+using CasaEngine.EditorServices.Particles;
+using CasaEngine.EditorServices.Rendering;
+using CasaEngine.EditorServices.StaticModels;
+using CasaEngine.Framework.Rendering.Environment;
 using System.Reflection;
 using CasaEngine.Engine.Input;
 using CasaEngine.EditorServices.Audio;
@@ -37,7 +40,6 @@ namespace CasaEngine.EditorServices;
 
 internal static class EditorAssetJsonSerializer
 {
-    private static readonly FieldInfo? TextureAssetIdField = typeof(Texture).GetField("_texture2dAssetId", BindingFlags.Instance | BindingFlags.NonPublic);
 
     public static bool TrySerialize(object asset, out JObject rootObject)
     {
@@ -63,6 +65,10 @@ internal static class EditorAssetJsonSerializer
 
             case PlayerStartupSettings playerStartupSettings:
                 SavePlayerStartupSettings(playerStartupSettings, rootObject);
+                return true;
+
+            case GameplayModeAsset gameplayModeAsset:
+                SaveGameplayModeAsset(gameplayModeAsset, rootObject);
                 return true;
 
             case MaterialAsset materialAsset:
@@ -129,6 +135,14 @@ internal static class EditorAssetJsonSerializer
                 EditorSplineAssetJsonWriter.Save(splineAsset, rootObject);
                 return true;
 
+            case EnvironmentAsset environmentAsset:
+                EnvironmentAssetJsonWriter.Save(environmentAsset, rootObject);
+                return true;
+
+            case RetargetProfileAsset retargetProfileAsset:
+                RetargetProfileAssetJsonWriter.Save(retargetProfileAsset, rootObject);
+                return true;
+
             case TypedDataAsset typedDataAsset:
                 rootObject = typedDataAsset.CopyDocument();
                 return true;
@@ -142,6 +156,12 @@ internal static class EditorAssetJsonSerializer
     private static void SaveObjectBase(ObjectBase objectBase, JObject node)
     {
         EditorJsonSaveHelper.SaveObjectBase(objectBase, node);
+    }
+
+    private static void SaveGameplayModeAsset(GameplayModeAsset gameplayModeAsset, JObject node)
+    {
+        SaveObjectBase(gameplayModeAsset, node);
+        node.Add("mode_class_name", gameplayModeAsset.ModeClassName ?? string.Empty);
     }
 
     // The keys PlayerStartupSettings.Load reads, under their current names: the legacy "hud_classClass" is read, never written (ADR-0077).
@@ -940,7 +960,7 @@ internal static class EditorAssetJsonSerializer
 
     private static void SaveParticleEffectAsset(ParticleEffectAsset particleEffectAsset, JObject node)
     {
-        ParticleEffectAssetJsonSerializer.Save(particleEffectAsset, node);
+        ParticleEffectAssetJsonWriter.Save(particleEffectAsset, node);
     }
 
     private static void SaveTileMapLayerData(TileMapLayerData layer, JObject node)
@@ -1318,7 +1338,7 @@ internal static class EditorAssetJsonSerializer
     private static void SaveTexture(Texture texture, JObject node)
     {
         SaveObjectBase(texture, node);
-        node.Add("texture_asset_id", TextureAssetIdField?.GetValue(texture) as Guid? ?? Guid.Empty);
+        node.Add("texture_asset_id", texture.ImageAssetId);
 
         if (texture.GenerateMipmaps)
         {

@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Animations;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.Framework.Animations;
@@ -477,7 +478,7 @@ public sealed class ModelReloadGpuTests
             var id = Guid.NewGuid();
             var profile = new RetargetProfileAsset { SourceSkeletonAssetId = skeletonId, TargetSkeletonAssetId = skeletonId };
             var json = new JObject();
-            RetargetProfileAssetJsonSerializer.Save(profile, json);
+            RetargetProfileAssetJsonWriter.Save(profile, json);
             File.WriteAllText(Path.Combine(Root, "Models", "Soldier.retarget"), json.ToString());
             _infos[id] = new AssetInfo(id) { Name = "Soldier_Retarget", FileName = "Models\\Soldier.retarget" };
             return id;

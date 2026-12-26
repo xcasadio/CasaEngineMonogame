@@ -13,7 +13,7 @@ The usage of the system is in [the engine guide](../engine/skeletal-animation.md
 | Project | Solution | What it holds for this system |
 |---|---|---|
 | `CasaEngine` | `CasaEngine.MonoGame.sln` and `CasaEngine.Editor.MonoGame.sln` | All the runtime types: `CasaEngine/Framework/Animations/` (55 files, no sub-folder), the 3D part of `CasaEngine/Framework/Assets/Animations/`, the three loaders, `SkinnedMeshComponent`, `SkinnedMesh`, `RiggedModel`, `SkinnedMeshRendererComponent` |
-| `CasaEngine.EditorServices` | `CasaEngine.Editor.MonoGame.sln` | The import that writes `.model`, `.skeleton` and `.skeletonAnim` (`EditorAssetImportService`), the list of engine asset extensions that includes `.model`, `.skeleton`, `.skeletonAnim` and `.retargetProfile` (`AssetPreviewClassifier`) |
+| `CasaEngine.EditorServices` | `CasaEngine.Editor.MonoGame.sln` | The import that writes `.model`, `.skeleton` and `.skeletonAnim` (`EditorAssetImportService`), the list of engine asset extensions that includes `.model`, `.skeleton`, `.skeletonAnim` and `.retargetProfile` (`AssetPreviewClassifier`), the writer of `.retargetProfile` files (`RetargetProfileAssetJsonWriter`, called by `EditorAssetWriterService.SaveAsset`) |
 | `CasaEngine.Editor` | `CasaEngine.Editor.MonoGame.sln` | The clip preview, `Controls/AnimationClipPreviewPanel.cs`, and its route in `GameEditor.cs` |
 | `CasaEngine.Demos` | `CasaEngine.MonoGame.sln` | `AnimationBlendDemo`, `AnimationIkDemo`, `SkeletalAnimationBlendingDemo`, `SkinnedMeshDemo`, `RigidCharacterDemo` |
 | `CasaEngine.Tests` | none: the project is in neither solution; run it by its `.csproj` | `CasaEngine.Tests/Animation/`, namespace `CasaEngine.Tests.Animation` (38 files, which include the 2D animation tests) |

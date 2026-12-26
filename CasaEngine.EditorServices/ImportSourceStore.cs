@@ -511,18 +511,6 @@ public static class ImportSourceStore
         return true;
     }
 
-    // Written beside the file, then exchanged with it: a file of the project is never half written.
     private static void Write(string path, JObject root)
-    {
-        string temporaryPath = path + ".tmp";
-        try
-        {
-            File.WriteAllText(temporaryPath, root.ToString(Formatting.Indented));
-            File.Move(temporaryPath, path, true);
-        }
-        finally
-        {
-            File.Delete(temporaryPath);
-        }
-    }
+        => SafeFileWrite.Write(path, Encoding.UTF8.GetBytes(root.ToString(Formatting.Indented)));
 }

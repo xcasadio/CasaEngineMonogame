@@ -110,7 +110,7 @@ public class RetargetProfileAssetLoaderTests
             targetSkeletonDocument["name"] = targetSkeletonAsset.Name;
 
             JObject retargetProfileDocument = new();
-            RetargetProfileAssetJsonSerializer.Save(retargetProfileAsset, retargetProfileDocument);
+            RetargetProfileAssetJsonWriter.Save(retargetProfileAsset, retargetProfileDocument);
             retargetProfileDocument["id"] = retargetProfileAssetId.ToString();
             retargetProfileDocument["name"] = retargetProfileAsset.Name;
 
@@ -173,7 +173,7 @@ public class RetargetProfileAssetLoaderTests
     public void AnUnknownAxisName_KeepsTheDefault_WithOneWarning()
     {
         var document = new JObject();
-        RetargetProfileAssetJsonSerializer.Save(new RetargetProfileAsset { Name = "Retarget" }, document);
+        RetargetProfileAssetJsonWriter.Save(new RetargetProfileAsset { Name = "Retarget" }, document);
         document["source_up_axis"] = "Upwards";
         document["reference_pose_mode"] = "Sideways";
         var asset = new RetargetProfileAsset { FileName = "Hero.retargetProfile" };
@@ -192,7 +192,7 @@ public class RetargetProfileAssetLoaderTests
     public void ACompleteProfile_IsReadWithoutAWarning()
     {
         var document = new JObject();
-        RetargetProfileAssetJsonSerializer.Save(new RetargetProfileAsset { Name = "Retarget" }, document);
+        RetargetProfileAssetJsonWriter.Save(new RetargetProfileAsset { Name = "Retarget" }, document);
 
         Assert.Empty(CaptureWarnings(() => new RetargetProfileAsset().Load(document)));
     }

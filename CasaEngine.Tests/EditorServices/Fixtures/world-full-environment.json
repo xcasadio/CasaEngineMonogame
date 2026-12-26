@@ -1,0 +1,165 @@
+{
+  "id": "<id>",
+  "name": "Reference",
+  "entity_references": [],
+  "script_class_name": null,
+  "space_policy": "",
+  "player_startup_settings_asset_id": "00000000-0000-0000-0000-000000000000",
+  "gameplay_mode_asset_id": "00000000-0000-0000-0000-000000000000",
+  "environment": {
+    "type": "PhysicalAtmosphere",
+    "background_mode": "Environment",
+    "background_color": {
+      "r": 1,
+      "g": 2,
+      "b": 3,
+      "a": 4
+    },
+    "environment_asset_id": "11111111-1111-1111-1111-111111111111",
+    "procedural_sky": {
+      "zenith_color": {
+        "r": 5,
+        "g": 6,
+        "b": 7,
+        "a": 8
+      },
+      "horizon_color": {
+        "r": 9,
+        "g": 10,
+        "b": 11,
+        "a": 12
+      },
+      "ground_color": {
+        "r": 13,
+        "g": 14,
+        "b": 15,
+        "a": 16
+      },
+      "sky_exponent": 2.5,
+      "ground_exponent": 3.5,
+      "cubemap_size": 64
+    },
+    "physical_atmosphere": {
+      "sun_direction": {
+        "x": 0.25,
+        "y": 0.5,
+        "z": 0.75
+      },
+      "space_color": {
+        "r": 17,
+        "g": 18,
+        "b": 19,
+        "a": 20
+      },
+      "rayleigh_color": {
+        "r": 21,
+        "g": 22,
+        "b": 23,
+        "a": 24
+      },
+      "mie_color": {
+        "r": 25,
+        "g": 26,
+        "b": 27,
+        "a": 28
+      },
+      "sunset_color": {
+        "r": 29,
+        "g": 30,
+        "b": 31,
+        "a": 32
+      },
+      "ground_color": {
+        "r": 33,
+        "g": 34,
+        "b": 35,
+        "a": 36
+      },
+      "atmosphere_density": 1.5,
+      "rayleigh_density": 1.25,
+      "mie_density": 0.5,
+      "mie_anisotropy": 0.25,
+      "sun_intensity": 8.0,
+      "sun_disc_size": 0.125,
+      "ground_falloff": 2.0,
+      "space_falloff": 3.0,
+      "cubemap_size": 32
+    },
+    "panorama_asset_id": "22222222-2222-2222-2222-222222222222",
+    "panorama_cubemap_size": 256,
+    "background_cubemap_asset_id": "33333333-3333-3333-3333-333333333333",
+    "specular_cubemap_asset_id": "44444444-4444-4444-4444-444444444444",
+    "ambient_color": {
+      "x": 0.125,
+      "y": 0.25,
+      "z": 0.5
+    },
+    "ambient_intensity": 2.0,
+    "specular_intensity": 3.0,
+    "ambient_source": "Flat",
+    "shadows": {
+      "enabled": true,
+      "resolution": 2048,
+      "depth_bias": 0.5,
+      "normal_bias": 0.25,
+      "max_distance": 50.0,
+      "mode": "MultiplyLitColor",
+      "shadow_color": {
+        "x": 0.25,
+        "y": 0.5,
+        "z": 0.75
+      },
+      "filter_radius": 1.5,
+      "filter_taps": 32,
+      "fade_distance": 5.0,
+      "depth_range": 60.0,
+      "projection": "Perspective",
+      "light_distance": 70.0,
+      "view_width": 80.0,
+      "view_height": 90.0,
+      "near_plane": 2.0,
+      "far_plane": 300.0
+    },
+    "color_pipeline": {
+      "mode": "LinearHdr",
+      "tonemapper": "Reinhard",
+      "anti_aliasing": "Fxaa",
+      "exposure": 2.0,
+      "bloom_enabled": true,
+      "bloom_threshold": 1.5,
+      "bloom_intensity": 0.75,
+      "bloom_radius": 2.0,
+      "ssao_enabled": true,
+      "ssao_radius": 0.25,
+      "ssao_intensity": 1.5,
+      "ssao_bias": 0.125,
+      "brightness": 1.25,
+      "contrast": 1.5,
+      "color_offset": {
+        "x": 0.25,
+        "y": -0.25,
+        "z": 0.5
+      }
+    },
+    "fog": {
+      "mode": "Exponential",
+      "color": {
+        "x": 0.25,
+        "y": 0.5,
+        "z": 0.75
+      },
+      "start": 5.0,
+      "end": 50.0,
+      "density": 0.125,
+      "height_falloff_enabled": true,
+      "height": 3.0,
+      "height_falloff": 0.5,
+      "max_opacity": 0.75
+    },
+    "depth_warp": {
+      "enabled": true,
+      "pivot_height": 4.0,
+      "strength": 0.5
+    }
+  }
+}

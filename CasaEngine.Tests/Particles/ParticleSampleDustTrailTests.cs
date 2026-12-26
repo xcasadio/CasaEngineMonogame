@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Particles;
 using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Runtime;
@@ -33,12 +34,12 @@ public class ParticleSampleDustTrailTests
     {
         ParticleEffectAsset asset = LoadSample();
         var rewritten = new JObject();
-        ParticleEffectAssetJsonSerializer.Save(asset, rewritten);
+        ParticleEffectAssetJsonWriter.Save(asset, rewritten);
 
         var reloaded = new ParticleEffectAsset();
         reloaded.Load(rewritten);
         var again = new JObject();
-        ParticleEffectAssetJsonSerializer.Save(reloaded, again);
+        ParticleEffectAssetJsonWriter.Save(reloaded, again);
 
         Assert.True(JToken.DeepEquals(rewritten, again));
         Assert.Equal(asset.Emitters[0].Shape.ArcDegrees, reloaded.Emitters[0].Shape.ArcDegrees);

@@ -23,7 +23,7 @@ Usage is in the engine guide [../engine/dialogue-and-fonts.md](../engine/dialogu
 - **Runtime:** everything in `CasaEngine/Framework/Dialogue/`, the font loader and `BitmapFont`, and `UIFontRegistry`. The runtime never compiles Yarn.
 - **Tooling:** `CasaEngine.Compiler/Dialogue/`. No code of `CasaEngine.Editor` or `CasaEngine.EditorServices` calls it. The Alundra converter, another repository, calls `YarnDialogueCompiler` (`Writers/YarnDialogueWriter.cs`).
 - **Editor:** only a preview. `AssetPreviewClassifier` lists `.dialogue` as an engine asset extension and maps `.fnt` to `AssetPreviewKind.BitmapFont`; `AssetPreviewPanel.BuildBitmapFontPreview` builds that preview.
-- **Gap.** `DialogueAssetJsonSerializer.Save` (an asset write) is in the runtime project; AGENTS.md section 9.9 puts asset saving in the editor and tooling projects. Its only callers are tests (review D4).
+- **Writer.** `DialogueAssetJsonWriter.Save` is in `CasaEngine.EditorServices/Dialogue/` ([ADR-0527](../decisions/0527-the-runtime-loads-and-the-editor-saves.md)). In this repository its only callers are tests (review D4).
 
 ## Dependencies
 
@@ -56,7 +56,7 @@ Depends on this system: `UIOverlayDemo` (`CasaEngine.Demos/Demos/UIOverlayDemo.c
 | `DialogueLine`, `DialogueMarkupAttribute` | Immutable line data. |
 | `DialogueScreen` (`UI/`) | Draws the presenter's current line and choices; reports choices and close requests. Loads project replacement markup. |
 | `DialogueAsset` | Data of a compiled dialogue: program bytes, start node, line texts. |
-| `DialogueAssetJsonSerializer` | `Load` and `Save` of the JSON form; `CanMigrate` for the version check. |
+| `DialogueAssetJsonSerializer` | `Load` of the JSON form; `CanMigrate` for the version check. The writer is `DialogueAssetJsonWriter` of `CasaEngine.EditorServices`. |
 | `DialogueAssetLoader` | Reads a `.dialogue` file into a `DialogueAsset`. |
 | `YarnDialogueRunner` (`Yarn/`) | Runs a Yarn program; owns the `Yarn.Dialogue`, the command handlers, the function table, the variable storage and the locale. |
 | `YarnLineTextParser`, `YarnCommandLine` | Parse a line's markup, and split a command's text into tokens. |
@@ -128,7 +128,7 @@ No threading found in `Dialogue/`, `Fonts/`, `BitmapFontLoader` or `UIFontRegist
 
 ## Serialization
 
-JSON by `DialogueAssetJsonSerializer`: `id`, `name`, `type`, `version`, `schema_version`, `start_node`, `program_base64`, `line_texts`. `version` is checked by `CanMigrate` (1 to the current version) and stored as the current version on load; `schema_version` is written and never read. A missing `version`, `start_node`, `program_base64` or `line_texts` takes a default without a message, and `Load` does not guard a `null` text (D5). The program is the Yarn Spinner protobuf `Program`, base64 encoded. Sample: `CasaEngine.Demos/Content/Dialogues/greeting.dialogue`. Field meanings: [the engine guide](../engine/dialogue-and-fonts.md#the-dialogue-file). No spec covers this format.
+JSON, written by `DialogueAssetJsonWriter` and read by `DialogueAssetJsonSerializer`: `id`, `name`, `type`, `version`, `schema_version`, `start_node`, `program_base64`, `line_texts`. `version` is checked by `CanMigrate` (1 to the current version) and stored as the current version on load; `schema_version` is written and never read. A missing `version`, `start_node`, `program_base64` or `line_texts` takes a default without a message, and `Load` does not guard a `null` text (D5). The program is the Yarn Spinner protobuf `Program`, base64 encoded. Sample: `CasaEngine.Demos/Content/Dialogues/greeting.dialogue`. Field meanings: [the engine guide](../engine/dialogue-and-fonts.md#the-dialogue-file). No spec covers this format.
 
 The `.fnt` file is read as BMFont text, not through JSON.
 

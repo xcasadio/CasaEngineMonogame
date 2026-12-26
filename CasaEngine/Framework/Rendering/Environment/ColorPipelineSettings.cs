@@ -6,7 +6,7 @@ namespace CasaEngine.Framework.Rendering.Environment;
 
 /// <summary>
 /// Per-world colour pipeline settings. The defaults (<see cref="ColorPipelineMode.Legacy"/>) keep every existing scene
-/// unchanged. Serialized by <see cref="WorldEnvironmentSettings"/> under <c>color_pipeline</c>.
+/// unchanged. Kept in the <see cref="WorldEnvironmentSettings"/> block of a world, under <c>color_pipeline</c>.
 /// </summary>
 public sealed class ColorPipelineSettings
 {
@@ -223,58 +223,6 @@ public sealed class ColorPipelineSettings
         SettingsBlock.Read(element, "color_pipeline", "brightness", JsonHelper.GetSingle, value => Brightness = value, () => Brightness);
         SettingsBlock.Read(element, "color_pipeline", "contrast", JsonHelper.GetSingle, value => Contrast = value, () => Contrast);
         SettingsBlock.Read(element, "color_pipeline", "color_offset", ReadColorOffset, value => ColorOffset = value, () => ColorOffset);
-    }
-
-    public void Save(JObject element)
-    {
-        ArgumentNullException.ThrowIfNull(element);
-
-        element["mode"] = Mode.ToString();
-        element["tonemapper"] = Tonemapper.ToString();
-        element["anti_aliasing"] = AntiAliasing.ToString();
-        element["exposure"] = Exposure;
-        element["bloom_enabled"] = BloomEnabled;
-        element["bloom_threshold"] = BloomThreshold;
-        element["bloom_intensity"] = BloomIntensity;
-        element["bloom_radius"] = BloomRadius;
-        element["ssao_enabled"] = SsaoEnabled;
-        element["ssao_radius"] = SsaoRadius;
-        element["ssao_intensity"] = SsaoIntensity;
-        element["ssao_bias"] = SsaoBias;
-
-        // The three image settings are written only when they differ from their default and removed otherwise, so a world
-        // that already has a color_pipeline object for another reason does not gain a key (ADR-0156).
-        if (_brightness != DefaultBrightness)
-        {
-            element["brightness"] = _brightness;
-        }
-        else
-        {
-            element.Remove("brightness");
-        }
-
-        if (_contrast != DefaultContrast)
-        {
-            element["contrast"] = _contrast;
-        }
-        else
-        {
-            element.Remove("contrast");
-        }
-
-        if (_colorOffset != Vector3.Zero)
-        {
-            element["color_offset"] = new JObject
-            {
-                ["x"] = _colorOffset.X,
-                ["y"] = _colorOffset.Y,
-                ["z"] = _colorOffset.Z,
-            };
-        }
-        else
-        {
-            element.Remove("color_offset");
-        }
     }
 
     public void CopyFrom(ColorPipelineSettings other)

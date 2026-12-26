@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Rendering;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.Shadows;
@@ -34,7 +35,7 @@ public class EnvironmentSettingsWarningTests
         source.Fog.Mode = FogMode.Linear;
         source.DepthWarp.Enabled = true;
         var node = new JObject();
-        source.Save(node);
+        WorldEnvironmentJsonWriter.Save(source, node);
         int before = _warnings.Containing("The block '").Count();
 
         Load(node.ToString());

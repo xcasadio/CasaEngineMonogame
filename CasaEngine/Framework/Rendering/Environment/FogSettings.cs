@@ -6,7 +6,7 @@ namespace CasaEngine.Framework.Rendering.Environment;
 
 /// <summary>
 /// Per-world fog settings (ADR-0321). The defaults (<see cref="FogMode.Off"/>) keep every existing scene unchanged.
-/// Serialized by <see cref="WorldEnvironmentSettings"/> under <c>fog</c>, omitted while every field has its default value.
+/// Kept in the <see cref="WorldEnvironmentSettings"/> block of a world, under <c>fog</c>, omitted while every field has its default value.
 /// </summary>
 public sealed class FogSettings
 {
@@ -143,26 +143,6 @@ public sealed class FogSettings
         SettingsBlock.Read(element, "fog", "height", JsonHelper.GetSingle, value => Height = value, () => Height);
         SettingsBlock.Read(element, "fog", "height_falloff", JsonHelper.GetSingle, value => HeightFalloff = value, () => HeightFalloff);
         SettingsBlock.Read(element, "fog", "max_opacity", JsonHelper.GetSingle, value => MaxOpacity = value, () => MaxOpacity);
-    }
-
-    public void Save(JObject element)
-    {
-        ArgumentNullException.ThrowIfNull(element);
-
-        element["mode"] = Mode.ToString();
-        element["color"] = new JObject
-        {
-            ["x"] = _color.X,
-            ["y"] = _color.Y,
-            ["z"] = _color.Z,
-        };
-        element["start"] = _start;
-        element["end"] = _end;
-        element["density"] = _density;
-        element["height_falloff_enabled"] = HeightFalloffEnabled;
-        element["height"] = _height;
-        element["height_falloff"] = _heightFalloff;
-        element["max_opacity"] = _maxOpacity;
     }
 
     public void CopyFrom(FogSettings other)

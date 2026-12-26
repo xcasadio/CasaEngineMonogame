@@ -34,7 +34,7 @@ This record supersedes ADR-0233 and completes ADR-0044.
 - A published game built on the runtime alone cannot write project data through the engine.
 - Moving a writer or removing a member breaks the tools that call it. The author accepts it; the tools concerned already reference `CasaEngine.EditorServices`.
 - A write to disk is seen when it goes through `File`, `Directory`, a `StreamWriter`, a `FileStream`, an XML writer given a path or `ZipFile`; a memory mapped file, or another library that writes to a path by itself, is not seen. A writer given a stream that is already open, and a serializer that only returns text, are not seen either.
-- A second write of the same kind in a listed method is not a new finding: `EffectLoader` and `Texture2DLoader` open their file without a `FileAccess`, so they are listed as writes although they only read.
+- A second write of the same kind in a listed method is not a new finding. A method that only reads asks for `FileAccess.Read`, so a write added to it is seen.
 - The test reads the runtime as the test build compiles it: a write compiled only in another configuration is not seen.
 - The deviations that exist at this date are removed by the tasks of the change named above.
 
@@ -61,3 +61,14 @@ This record supersedes ADR-0233 and completes ADR-0044.
 | `CasaEngine.Framework.Scene.Entities.Components.SkinnedMeshTextureFlipbookJsonSerializer.Save` | `CasaEngine.EditorServices.Animations.SkinnedMeshTextureFlipbookJsonWriter.Save` |
 | `CasaEngine.Framework.Effects.Serialization.VisualEffectAssetJsonSerializer.Save` | `CasaEngine.EditorServices.Effects.VisualEffectAssetJsonWriter.Save` |
 | `CasaEngine.Framework.Cutscenes.Serialization.CutsceneAssetJsonSerializer.Save` | `CasaEngine.EditorServices.Cutscenes.CutsceneAssetJsonWriter.Save` |
+| `CasaEngine.Framework.Dialogue.Serialization.DialogueAssetJsonSerializer.Save` | `CasaEngine.EditorServices.Dialogue.DialogueAssetJsonWriter.Save` |
+| `CasaEngine.Framework.Rendering.Environment.WorldEnvironmentSettings.Save` | `CasaEngine.EditorServices.Rendering.WorldEnvironmentJsonWriter.Save` |
+| `CasaEngine.Framework.Rendering.Environment.FogSettings.Save` | `CasaEngine.EditorServices.Rendering.WorldEnvironmentJsonWriter.Save` |
+| `CasaEngine.Framework.Rendering.Environment.DepthWarpSettings.Save` | `CasaEngine.EditorServices.Rendering.WorldEnvironmentJsonWriter.Save` |
+| `CasaEngine.Framework.Rendering.Environment.ColorPipelineSettings.Save` | `CasaEngine.EditorServices.Rendering.WorldEnvironmentJsonWriter.Save` |
+| `CasaEngine.Framework.Rendering.Shadows.ShadowSettings.Save` | `CasaEngine.EditorServices.Rendering.WorldEnvironmentJsonWriter.Save` |
+| `CasaEngine.Framework.Rendering.Environment.ProceduralSkySettingsJsonSerializer.Save` | `CasaEngine.EditorServices.Rendering.ProceduralSkySettingsJsonWriter.Save` |
+| `CasaEngine.Framework.Rendering.Environment.PhysicalAtmosphereSettingsJsonSerializer.Save` | `CasaEngine.EditorServices.Rendering.PhysicalAtmosphereSettingsJsonWriter.Save` |
+| `CasaEngine.Framework.Rendering.Environment.EnvironmentAssetJsonSerializer.Save` | `CasaEngine.EditorServices.Rendering.EnvironmentAssetJsonWriter.Save` |
+| `CasaEngine.Framework.Assets.Animations.RetargetProfileAssetJsonSerializer.Save` | `CasaEngine.EditorServices.Animations.RetargetProfileAssetJsonWriter.Save` |
+| `CasaEngine.Framework.Particles.Serialization.ParticleEffectAssetJsonSerializer.Save` | `CasaEngine.EditorServices.Particles.ParticleEffectAssetJsonWriter.Save` |
