@@ -47,7 +47,7 @@ This page is the entry point. The detailed pages are listed in [Links](#links): 
 
 ### The `.material` file
 
-Written by `MaterialAssetJsonSerializer.Save`, read by `Load`. A real file: `CasaEngine.Demos/Content/Materials/pbr-sample.material`.
+Written by the editor (`MaterialAssetJsonWriter.Save`, `CasaEngine.EditorServices`), read by `MaterialAssetJsonSerializer.Load`. A real file: `CasaEngine.Demos/Content/Materials/pbr-sample.material`.
 
 | Key | Meaning | Default when absent |
 |---|---|---|

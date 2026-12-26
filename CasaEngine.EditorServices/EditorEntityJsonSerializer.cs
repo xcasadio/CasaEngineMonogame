@@ -1,4 +1,5 @@
-﻿using System.Reflection;
+﻿using CasaEngine.EditorServices.Materials;
+using System.Reflection;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using CasaEngine.Engine.Physics;
@@ -1064,7 +1065,7 @@ internal static class EditorEntityJsonSerializer
                 }
 
                 var overrideNode = new JObject();
-                MaterialSlotOverrideJsonSerializer.Save(materialOverride, overrideNode);
+                MaterialSlotOverrideJsonWriter.Save(materialOverride, overrideNode);
                 materialOverridesArray.Add(overrideNode);
             }
 

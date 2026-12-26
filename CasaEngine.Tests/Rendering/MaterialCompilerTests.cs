@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Materials;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor;
 using CasaEngine.Editor.Controls;
@@ -280,7 +281,7 @@ public class MaterialCompilerTests
         Assert.Equal(0.75f, material.ReflectionMultiplyFactor);
 
         var saved = new Newtonsoft.Json.Linq.JObject();
-        CasaEngine.Framework.Materials.Serialization.MaterialAssetJsonSerializer.Save(materialAsset, saved);
+        MaterialAssetJsonWriter.Save(materialAsset, saved);
         Assert.Equal(0.85f, saved["properties"]!["reflection_multiply_base"]!.Value<float>());
         Assert.True(saved["properties"]!["use_scene_reflection_cube"]!.Value<bool>());
     }

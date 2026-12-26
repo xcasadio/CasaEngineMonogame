@@ -49,3 +49,7 @@ This record supersedes ADR-0233 and completes ADR-0044.
 | Former name | New name |
 |---|---|
 | `CasaEngine.Framework.Configuration.Project.ProjectSettingsHelper.Save` | `CasaEngine.EditorServices.Configuration.ProjectSettingsJsonWriter.Save` |
+| `CasaEngine.Framework.Materials.Serialization.MaterialAssetJsonSerializer.Save` | `CasaEngine.EditorServices.Materials.MaterialAssetJsonWriter.Save` |
+| `CasaEngine.Framework.Materials.Serialization.MaterialInstanceDataJsonSerializer.Save` | `CasaEngine.EditorServices.Materials.MaterialInstanceDataJsonWriter.Save` |
+| `CasaEngine.Framework.Materials.Serialization.MaterialSlotOverrideJsonSerializer.Save` | `CasaEngine.EditorServices.Materials.MaterialSlotOverrideJsonWriter.Save` |
+| `CasaEngine.Framework.Materials.Serialization.MaterialValueJsonSerializer.Save`, `SaveTyped` | `CasaEngine.EditorServices.Materials.MaterialValueJsonWriter.Save`, `SaveTyped` |

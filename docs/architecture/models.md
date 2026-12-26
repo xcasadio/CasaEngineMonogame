@@ -38,7 +38,7 @@ This page describes what the code contains. The usage is in [the engine guide](.
 | `StaticModelMaterialSlots`, `StaticModelMaterialSlot` | Naming and indexing of the material slots, the match between an override and a slot (`FindMatchingOverride`), the orphan overrides (`FindOrphanOverrides`). |
 | `StaticModelMaterialResolver` | The material of a mesh or sub-mesh: material asset, then fallback texture, then magenta "[Missing Material]". |
 | `StaticModelMaterialOverrideResolver` (internal) | The materials and property blocks of the overrides of a component, per slot index. |
-| `MaterialSlotOverride`, `MaterialSlotOverrideJsonSerializer` | An override and its JSON. |
+| `MaterialSlotOverride`, `MaterialSlotOverrideJsonSerializer` | An override and the reading of its JSON; the editor writes it with `MaterialSlotOverrideJsonWriter` (`CasaEngine.EditorServices`). |
 | `StaticModelComponent`, `StaticModelSubMeshComponent` | The component that owns the model asset id and the overrides and generates one sub-mesh child per node; the child that submits a mesh to the renderer. |
 | `ArrowComponent` | A `StaticModelComponent` that builds its own `StaticModel`. |
 | `SkinnedMeshAsset`, `SkinnedMesh` | The data of a `.model` and its runtime, with the handles on the rigged model, the skeleton and the clips. |

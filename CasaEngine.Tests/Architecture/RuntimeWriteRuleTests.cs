@@ -98,18 +98,6 @@ public sealed class RuntimeWriteRuleTests
         [
             "save CasaEngine.Framework.Dialogue.Serialization.DialogueAssetJsonSerializer.Save(DialogueAsset, JObject)",
         ],
-        ["4.2"] =
-        [
-            "save CasaEngine.Framework.Materials.Serialization.MaterialAssetJsonSerializer.Save(MaterialAsset, JObject)",
-            "save CasaEngine.Framework.Materials.Serialization.MaterialInstanceDataJsonSerializer.Save(MaterialInstanceData, JObject)",
-            "save CasaEngine.Framework.Materials.Serialization.MaterialSlotOverrideJsonSerializer.Save(MaterialSlotOverride, JObject)",
-            "save CasaEngine.Framework.Materials.Serialization.MaterialValueJsonSerializer.Save(MaterialPropertyType, MaterialValue)",
-            "save CasaEngine.Framework.Materials.Serialization.MaterialValueJsonSerializer.SaveColor(Color)",
-            "save CasaEngine.Framework.Materials.Serialization.MaterialValueJsonSerializer.SaveTyped(MaterialValue)",
-            "save CasaEngine.Framework.Materials.Serialization.MaterialValueJsonSerializer.SaveVector2(Vector2)",
-            "save CasaEngine.Framework.Materials.Serialization.MaterialValueJsonSerializer.SaveVector3(Vector3)",
-            "save CasaEngine.Framework.Materials.Serialization.MaterialValueJsonSerializer.SaveVector4(Vector4)",
-        ],
         ["4.3"] =
         [
             "save CasaEngine.Framework.Assets.Animations.AnimationAuthoringJsonSerialization.SaveBoneTransform(BoneTransform)",

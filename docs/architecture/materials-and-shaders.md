@@ -54,7 +54,7 @@ flowchart LR
 | `MaterialDefinition`, `MaterialPropertyDefinition` | Schema of a material type: key, type, default, bounds, aliases, flags, shader capabilities. |
 | `MaterialDefinitionRegistry` | Process-wide registry of definitions, runtime factories and override mappers. `Register` adds the three in one call and returns an `IDisposable` that removes them. `BuiltInMaterialDefinitions` registers `lit-diffuse`, `unlit-texture`, `lit-pbr`. |
 | `MaterialAsset` | Authored data of a `.material`: values, parent, queue, states (names validated on assignment), shader id. Resolves a value by local, then parent chain (visited set), then default. |
-| `MaterialAssetJsonSerializer`, `MaterialValueJsonSerializer` | Read and write; unknown definition id, key or state name throws. `MaterialAssetLoader` wraps the read: log and null on failure. |
+| `MaterialAssetJsonSerializer`, `MaterialValueJsonSerializer` | Read; unknown definition id, key or state name throws. `MaterialAssetLoader` wraps the read: log and null on failure. Writing is `MaterialAssetJsonWriter` and `MaterialValueJsonWriter` in `CasaEngine.EditorServices/Materials/`. |
 | `MaterialCompiler` | Resolves every value, acquires textures, picks the features and the effective shader, builds the runtime material and the `CompiledMaterial`. `CompileBoth` (internal) returns the texture holds; the public `Compile` and `CompileRuntimeMaterial` drop them. |
 | `MaterialRenderStateResolver` | Queue, transparency, blend and depth names from an asset and its values. |
 | `CompiledMaterial` | Immutable snapshot used by the renderer: values, textures, states, features, effective shader id. |

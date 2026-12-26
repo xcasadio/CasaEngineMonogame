@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Materials;
 using System.Reflection;
 using CasaEngine.Engine.Input;
 using CasaEngine.EditorServices.Audio;
@@ -930,7 +931,7 @@ internal static class EditorAssetJsonSerializer
 
     private static void SaveMaterialAsset(MaterialAsset materialAsset, JObject node)
     {
-        MaterialAssetJsonSerializer.Save(materialAsset, node);
+        MaterialAssetJsonWriter.Save(materialAsset, node);
     }
 
     private static void SaveParticleEffectAsset(ParticleEffectAsset particleEffectAsset, JObject node)

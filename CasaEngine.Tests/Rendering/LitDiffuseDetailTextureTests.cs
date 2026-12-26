@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Materials;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Rendering.Shaders;
 using Microsoft.Xna.Framework;
@@ -150,7 +151,7 @@ public class LitDiffuseDetailTextureTests
         materialAsset.SetPropertyValue("detail_tiling", MaterialValue.FromFloat(24.0f));
 
         var document = new JObject();
-        MaterialAssetJsonSerializer.Save(materialAsset, document);
+        MaterialAssetJsonWriter.Save(materialAsset, document);
         var propertiesNode = Assert.IsType<JObject>(document["properties"]);
         Assert.NotNull(propertiesNode["detail_texture"]);
         Assert.NotNull(propertiesNode["detail_tiling"]);
@@ -184,7 +185,7 @@ public class LitDiffuseDetailTextureTests
         materialAsset.SetPropertyValue("specular_power", MaterialValue.FromFloat(12.0f));
 
         var document = new JObject();
-        MaterialAssetJsonSerializer.Save(materialAsset, document);
+        MaterialAssetJsonWriter.Save(materialAsset, document);
         var propertiesNode = Assert.IsType<JObject>(document["properties"]);
         Assert.Null(propertiesNode["detail_texture"]);
         Assert.Null(propertiesNode["detail_tiling"]);

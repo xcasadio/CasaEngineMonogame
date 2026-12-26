@@ -1,5 +1,6 @@
 #nullable enable
 
+using CasaEngine.EditorServices.Materials;
 using System.Collections;
 using System.Reflection;
 using CasaEngine.Editor.Controls;
@@ -103,7 +104,7 @@ public sealed class ModelReimportPanelTests : IDisposable
         var material = new MaterialAsset("lit-diffuse") { Name = "Brick" };
         material.SetPropertyValue("alpha_cutoff", MaterialValue.FromFloat(alphaCutoff));
         var document = new JObject();
-        MaterialAssetJsonSerializer.Save(material, document);
+        MaterialAssetJsonWriter.Save(material, document);
         File.WriteAllText(Path.Combine(_projectDirectory, "Brick.material"), document.ToString());
     }
 
