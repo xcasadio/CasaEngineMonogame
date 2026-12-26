@@ -1,6 +1,8 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.EditorServices;
+using CasaEngine.EditorServices.PlayMode;
+using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Sprites;
@@ -43,6 +45,43 @@ public sealed class EditedWorldSaveStabilityTests : IDisposable
             AssetCatalog.RemoveInternal(id, out _);
         }
 
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ARootMotionBridge_DoesNotChangeWhatIsSaved(bool referenced)
+    {
+        var entity = Open(Rig(RootMotionMode.Observe), referenced);
+        var before = Save();
+
+        RunOneFrame();
+        var first = Save();
+        var second = Save();
+
+        Assert.DoesNotContain("\"root_motion_mode\"", first.ToString());
+        Assert.Equal(before.ToString(), first.ToString());
+        Assert.Equal(first.ToString(), second.ToString());
+
+        // What the bridge asks for still drives the animation.
+        var mesh = (SkinnedMeshComponent)entity.RootComponent!;
+        Assert.Equal(RootMotionMode.Apply, ((IRootMotionDeltaSource)mesh).RootMotionMode);
+        Assert.Equal(RootMotionMode.Observe, mesh.RootMotionMode);
+    }
+
+    [Fact]
+    public void AnAuthoredRootMotionMode_IsSaved_BridgeOrNot_AndAChoiceOfTheAuthorDrivesTheScreen()
+    {
+        var entity = Open(Rig(RootMotionMode.Apply), referenced: false);
+        var mesh = (SkinnedMeshComponent)entity.RootComponent!;
+
+        RunOneFrame();
+        Assert.Contains("\"root_motion_mode\": \"Apply\"", Save().ToString());
+
+        mesh.RootMotionMode = RootMotionMode.Observe;
+
+        Assert.Equal(RootMotionMode.Observe, ((IRootMotionDeltaSource)mesh).RootMotionMode);
+        Assert.DoesNotContain("\"root_motion_mode\"", Save().ToString());
     }
 
     [Theory]
@@ -106,6 +145,20 @@ public sealed class EditedWorldSaveStabilityTests : IDisposable
         Assert.Equal(before.ToString(), Save().ToString());
     }
 
+    [Fact]
+    public void PlayAfterOpening_TakesTheFileAsItWasOpened()
+    {
+        var hero = AddSprite("hero");
+        Open(Rig(RootMotionMode.Observe), referenced: true);
+        Open(SpriteEntity(hero.Id), referenced: true);
+        var before = EditorWorldPlaySnapshot.Capture(_world);
+
+        RunOneFrame();
+        ChangeCatalog("homonym", hero.Id);
+
+        Assert.Equal(before.ToString(), EditorWorldPlaySnapshot.Capture(_world).ToString());
+    }
+
     private void RunOneFrame() => _world.Update(1f / 60f);
 
     private JObject Save()
@@ -122,6 +175,19 @@ public sealed class EditedWorldSaveStabilityTests : IDisposable
         EditorWorldEditingService.AddEntityReference(_world,
             new EntityReference { AssetId = referenced ? Guid.NewGuid() : Guid.Empty, Name = entity.Name, Entity = entity });
         return entity;
+    }
+
+    private static JObject Rig(RootMotionMode mode)
+    {
+        var entity = new Entity { Name = "Rig", RootComponent = new SkinnedMeshComponent { RootMotionMode = mode } };
+        // No gravity: a controller falls in the edited world too, which would move the entity.
+        var controller = new CharacterControllerComponent();
+        var settings = controller.Settings;
+        settings.Gravity = 0f;
+        controller.Settings = settings;
+        entity.AddComponent(controller);
+        entity.AddComponent(new CharacterControllerRootMotionBridgeComponent());
+        return Write(entity);
     }
 
     private static JObject SpriteEntity(Guid spriteId)
