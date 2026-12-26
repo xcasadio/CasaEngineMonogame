@@ -39,9 +39,9 @@ Branche `refactor/remove-psx-audio` depuis `main` à jour. Ne commencer qu'aprè
 
 ## 5. Essai final
 
-- [ ] 🧪 5.1 Essai court (S, après 4.2). Lancer la démo audio : une musique en boucle, un bruitage, la réverbération, le filtre, puis quitter. Ouvrir le panneau Audio de l'éditeur : cinq lignes de texte, aucune erreur au journal. L'auteur écoute la démo deux minutes. Relecture indépendante du code et des documents. Commit : `docs(openspec): record the validation of the sound chip removal`
-  Partie faite le 2026-12-26 : l'auteur a écouté la démo (commit `b556c0d36`) et répondu « son ok » ; relecture indépendante de `2742130c9..87a2aac82` : CONFIRMED, ses six points mineurs corrigés dans `b556c0d36`. Panneau Audio : cinq lignes vues à la capture de la 4.1, l'éditeur n'a pas été relancé après la 4.2.
-  **Reste ouvert** : la suite de tests complète.
+- [x] ✅ 5.1 Essai court (S, après 4.2). Lancer la démo audio : une musique en boucle, un bruitage, la réverbération, le filtre, puis quitter. Ouvrir le panneau Audio de l'éditeur : cinq lignes de texte, aucune erreur au journal. L'auteur écoute la démo deux minutes. Relecture indépendante du code et des documents. Commit : `docs(openspec): record the validation of the sound chip removal`
+  Partie faite le 2026-12-26 : l'auteur a écouté la démo (commit `b556c0d36`) et répondu « son ok » ; relecture indépendante de `2742130c9..87a2aac82` : CONFIRMED, ses six points mineurs corrigés dans `b556c0d36`. Panneau Audio : cinq lignes vues à la capture de la 4.1, l'éditeur n'avait alors pas été relancé après la 4.2.
+  Complété le 2026-12-26 sur la branche d'intégration (`3094d1a4d`) : suite complète du moteur par groupes, 21407 réussis, 0 échec (122 de moins qu'au lot précédent, tous dans le groupe Audio) ; suite MGUI 5629 sur 5629 ; panneau Audio relu dans l'éditeur construit après la 4.2 : cinq lignes, aucune erreur au journal lu.
 
 ## Réponses de l'auteur (2026-12-26)
 
