@@ -18,6 +18,8 @@
 
 Rejected: a second brick independent of `FileReplacement`, which would make two rules for one need; `File.Replace`, which needs a file that already exists; `FileReplacement` for every save, which would keep copies that pile up.
 
+`File.Replace` was studied: on NTFS it keeps the creation date, the file's own permissions and its attributes, but not a hard link. It was refused because Windows documents a failure (1176, without a backup file) that leaves no file under its name, and the guarantee "old content or new, never nothing" comes before the date and the permissions.
+
 ## Consequences
 
 - An editor stopped during a write can leave a `.tmp` file beside the file; the old content is whole. Nothing deletes it. Exactly `<name>.<32 hexadecimal digits>.tmp` is recognised as such a rest: it is never catalogued, and a folder copy or import leaves it behind. Any other `.tmp` file is the author's and is treated as any file.
