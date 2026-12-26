@@ -1,7 +1,7 @@
 # Sprites
 
 > **Status:** Implemented
-> **Verified against:** `be615027a`; the unknown profile of a sprite volume against `f70755045` + this change; the warnings of the depth sort keys against `8abdf5613` with the change that adds them; the named required fields of a sprite (D6) against `cc9ce1045` + this change
+> **Verified against:** `be615027a`; the unknown profile of a sprite volume against `f70755045` + this change; the warnings of the depth sort keys against `8abdf5613` with the change that adds them; the named required fields of a sprite (D6) against `cc9ce1045` + this change; the saved collision shapes (ADR-0534) against `0b85ce53d` + this change
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** Entry point of the sprite system: the `.sprite` asset, the `StaticSpriteComponent` that draws it in the world, the shared `SpriteRendererComponent` queue, draw ordering (z, draw order, translucent, sort key), blend modes, colour scale, screen texel snap, collision volumes, PSX semi-transparency and free quads; it links the detailed pages instead of repeating them.
 > **Code:** `CasaEngine/Framework/Assets/Sprites/`, `CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs`, `SpriteCollisionHelper.cs`, `DepthSortable2DComponent.cs`, `CasaEngine/Framework/Application/Components/SpriteRendererComponent.cs`, `CasaEngine/Framework/Rendering/Depth/`, `CasaEngine/Content/Shaders/SpriteBatch.fx`, `PsxQuad.fx`, `ScreenTexelSprite.fx`
@@ -124,7 +124,7 @@ A volume of `collisions` (from `octopus_0.sprite`):
 }
 ```
 
-`location` and `orientation` are required. `collision_profile` and `tag` are optional strings (empty by default; an empty profile name means the reserved Trigger profile). A circle has `"shape_type": "Circle"` and a `radius` key instead of `w` and `h` (`ShapeCircle.Load`, `EditorEntityJsonSerializer.SaveShape2d`).
+`location` and `orientation` are required. `collision_profile` and `tag` are optional strings (empty by default; an empty profile name means the reserved Trigger profile). A circle has `"shape_type": "Circle"` and a `radius` key instead of `w` and `h` (`ShapeCircle.Load`, `EditorEntityJsonSerializer.SaveShape2d`). A `"Line"` has `start` and `end` (`{x, y}`); a `"Polygone"` has `isABox` and `points` (an array of `{x, y}`). A compound shape has no file format: the save is refused and the file is left as it is, and a file that holds one, or a line or a polygon without its data, does not load ([ADR-0534](../decisions/0534-every-collision-shape-is-saved-or-refused.md)). Only rectangles and circles become bodies.
 
 ### `StaticSpriteComponent`
 
@@ -204,7 +204,7 @@ A `.sprite` opens in a sprite document (`GameEditor`, route `TryOpenSpriteAsset`
 Defects of [the review](../audits/retrodoc-review-sprites.md) that touch the behaviour described here:
 
 - **Loading.** `DepthSortable2DComponent.Load` replaces a value it cannot read (an unknown `render_pass` or `sort_mode`, a number that is not one or is outside the range) by the default and logs a warning with the key and the value; an absent key is silent. `StaticSpriteComponent` refuses its invalid values with an `InvalidDataException`.
-- **Loading, D6 (corrected).** A `.sprite` without `sprite_sheet_asset_id`, `location` or `hotspot`, a volume without `location`, `orientation` or `shape_type`, or a socket without `name` or `position`, fails the load with an `InvalidDataException` that names the sprite and the field. A wrong value inside `location` or `hotspot` is reported under that field. The keys that only one shape reads (`w`, `h`, `radius`) are not named.
+- **Loading, D6 (corrected).** A `.sprite` without `sprite_sheet_asset_id`, `location` or `hotspot`, a volume without `location`, `orientation` or `shape_type`, or a socket without `name` or `position`, fails the load with an `InvalidDataException` that names the sprite and the field. A wrong value inside `location` or `hotspot` is reported under that field. The keys of a rectangle or a circle (`w`, `h`, `radius`) are not named; `start`, `end` and `points` are ([ADR-0534](../decisions/0534-every-collision-shape-is-saved-or-refused.md)).
 - **PSX mode, D16.** `psx_semi_transparency` is documented by name, but the reader (`Enum.TryParse`) also accepts a number written as a string: `"2"` is read as `Mode1` without a log.
 - **Child components.** `StaticSpriteComponent.Draw` does not call `SceneComponent.Draw`, which is the method that draws the children. A component that is a child of a sprite is therefore not drawn through it; `Update` still reaches the children, and the bounds of the entity count its drawable children (`SceneComponent.ExpandByDrawableDescendants`). See [the review](../audits/retrodoc-review-sprites.md) (D26).
 - **Static sprite and PSX, D11 (open question).** `StaticSpriteComponent.Submit` does not pass `SpriteData.PsxSemiTransparency` to the renderer: a sprite that carries the field is drawn with the `blend_mode` of the component. Whether this is intended is not decided.

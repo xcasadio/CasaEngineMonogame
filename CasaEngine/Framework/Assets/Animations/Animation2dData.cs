@@ -280,7 +280,14 @@ public class Animation2dData : ObjectBase
             {
                 if (collisionKeyframeNode is JObject collisionKeyframeObject)
                 {
-                    CollisionKeyframes.Add(Animation2dCollisionKeyframeData.Load(collisionKeyframeObject));
+                    try
+                    {
+                        CollisionKeyframes.Add(Animation2dCollisionKeyframeData.Load(collisionKeyframeObject));
+                    }
+                    catch (InvalidDataException exception)
+                    {
+                        throw new InvalidDataException($"Animation '{Name}': {exception.Message}", exception);
+                    }
                 }
             }
 

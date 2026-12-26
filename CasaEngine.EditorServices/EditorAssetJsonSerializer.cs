@@ -309,20 +309,20 @@ internal static class EditorAssetJsonSerializer
             var collisionKeyframesArrayNode = new JArray();
             foreach (var collisionKeyframe in animation2dData.CollisionKeyframes)
             {
-                collisionKeyframesArrayNode.Add(SaveAnimation2dCollisionKeyframeData(collisionKeyframe));
+                collisionKeyframesArrayNode.Add(SaveAnimation2dCollisionKeyframeData(collisionKeyframe, $"Animation '{animation2dData.Name}'"));
             }
 
             node.Add("collision_keyframes", collisionKeyframesArrayNode);
         }
     }
 
-    private static JObject SaveAnimation2dCollisionKeyframeData(Animation2dCollisionKeyframeData collisionKeyframe)
+    private static JObject SaveAnimation2dCollisionKeyframeData(Animation2dCollisionKeyframeData collisionKeyframe, string owner)
     {
         var fixturesArrayNode = new JArray();
         foreach (var fixture in collisionKeyframe.Fixtures)
         {
             var fixtureNode = new JObject();
-            EditorEntityJsonSerializer.SaveColliderFixture(fixture, fixtureNode);
+            EditorEntityJsonSerializer.SaveColliderFixture(fixture, fixtureNode, owner);
             fixturesArrayNode.Add(fixtureNode);
         }
 
@@ -540,7 +540,7 @@ internal static class EditorAssetJsonSerializer
         foreach (var collisionShape in spriteData.CollisionShapes)
         {
             var collisionNode = new JObject();
-            EditorEntityJsonSerializer.SaveCollision2d(collisionShape, collisionNode);
+            EditorEntityJsonSerializer.SaveCollision2d(collisionShape, collisionNode, $"Sprite '{spriteData.Name}'");
             collisionsArray.Add(collisionNode);
         }
 
@@ -617,7 +617,7 @@ internal static class EditorAssetJsonSerializer
         foreach (var tile in tileSetData.Tiles)
         {
             var tileNode = new JObject();
-            SaveTileData(tile, tileNode);
+            SaveTileData(tile, tileNode, $"Tile set '{tileSetData.Name}', tile {tile.Id}");
             tilesArray.Add(tileNode);
         }
 
@@ -1118,7 +1118,7 @@ internal static class EditorAssetJsonSerializer
         SkinnedMeshAssetJsonSerializer.Save(skinnedMeshAsset, node);
     }
 
-    private static void SaveTileData(TileData tile, JObject node)
+    private static void SaveTileData(TileData tile, JObject node, string owner)
     {
         node.Add("type", tile.Type.ConvertToString());
         node.Add("id", tile.Id);
@@ -1133,7 +1133,7 @@ internal static class EditorAssetJsonSerializer
         else
         {
             var collisionNode = new JObject();
-            EditorEntityJsonSerializer.SaveCollision2d(tile.CollisionShape, collisionNode);
+            EditorEntityJsonSerializer.SaveCollision2d(tile.CollisionShape, collisionNode, owner);
             node.Add("collision", collisionNode);
         }
 

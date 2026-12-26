@@ -258,7 +258,7 @@ internal static class EditorEntityJsonSerializer
         }
     }
 
-    internal static void SaveCollision2d(Collision2d collision2d, JObject node)
+    internal static void SaveCollision2d(Collision2d collision2d, JObject node, string owner)
     {
         node.Add("collision_profile", collision2d.ProfileName ?? string.Empty);
         node.Add("tag", collision2d.Tag ?? string.Empty);
@@ -268,11 +268,16 @@ internal static class EditorEntityJsonSerializer
         node.Add("location", locationNode);
         node.Add("orientation", collision2d.Rotation);
 
-        SaveShape2d(collision2d.Shape, node);
+        SaveShape2d(collision2d.Shape, node, owner);
     }
 
-    internal static void SaveShape2d(Shape2d shape, JObject node)
+    internal static void SaveShape2d(Shape2d shape, JObject node, string owner)
     {
+        if (shape is Shape2dCompound)
+        {
+            throw CompoundShapeRefused(owner);
+        }
+
         node.Add("shape_type", shape.Type.ConvertToString());
 
         switch (shape)
@@ -285,11 +290,42 @@ internal static class EditorEntityJsonSerializer
                 node.Add("w", rectangle.Width);
                 node.Add("h", rectangle.Height);
                 break;
+
+            case ShapeLine line:
+                var startNode = new JObject();
+                line.Start.Save(startNode);
+                node.Add("start", startNode);
+                var endNode = new JObject();
+                line.End.Save(endNode);
+                node.Add("end", endNode);
+                break;
+
+            case ShapePolygone polygon:
+                node.Add("isABox", polygon.IsABox);
+                var points = new JArray();
+                foreach (var point in polygon.Points)
+                {
+                    var pointNode = new JObject();
+                    point.Save(pointNode);
+                    points.Add(pointNode);
+                }
+
+                node.Add("points", points);
+                break;
         }
     }
 
-    internal static void SaveShape3d(Shape3d shape, JObject node)
+    // A compound shape has no file format: writing only its type would lose its shapes (ADR-0534).
+    private static InvalidOperationException CompoundShapeRefused(string owner)
+        => new($"{owner} cannot be saved: a compound shape has no file format. Use separate shapes instead.");
+
+    internal static void SaveShape3d(Shape3d shape, JObject node, string owner)
     {
+        if (shape is Shape3dCompound)
+        {
+            throw CompoundShapeRefused(owner);
+        }
+
         EditorJsonSaveHelper.SaveObjectBase(shape, node);
         node.Add("shape_type", shape.Type.ConvertToString());
 
@@ -914,7 +950,8 @@ internal static class EditorEntityJsonSerializer
     private static void SaveCollisionComponent(CollisionComponent component, JObject node)
     {
         SavePhysicsBaseComponent(component, node);
-        node.AddArray("fixtures", component.Fixtures, SaveColliderFixture);
+        string owner = $"Entity '{component.Owner?.Name}'";
+        node.AddArray("fixtures", component.Fixtures, (ColliderFixture fixture, JObject fixtureNode) => SaveColliderFixture(fixture, fixtureNode, owner));
     }
 
     /// <summary>
@@ -1004,10 +1041,10 @@ internal static class EditorEntityJsonSerializer
         node.Add("stable_id", component.StableId);
     }
 
-    internal static void SaveColliderFixture(ColliderFixture fixture, JObject node)
+    internal static void SaveColliderFixture(ColliderFixture fixture, JObject node, string owner)
     {
         var shapeNode = new JObject();
-        SaveShape3d(fixture.Shape, shapeNode);
+        SaveShape3d(fixture.Shape, shapeNode, owner);
         node.Add("shape", shapeNode);
 
         var localPositionNode = new JObject();
