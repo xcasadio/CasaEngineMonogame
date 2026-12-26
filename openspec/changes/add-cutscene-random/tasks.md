@@ -23,7 +23,7 @@ Ordre : 1.1 à 1.3, puis 2.1 à 2.3, puis 3.1 et 3.2.
 
 ## 3. Exemple et fin
 
-- [ ] ⏳ 3.1 Ajouter l'exemple (S). `Projects/SpriteCutsceneSample` : `Cutscenes/random.cutscene` et `RandomWorld.world`, un disque lumineux qui clignote et un anneau qui passe à des moments variables. Tests de données ; exemple joué dans l'aperçu ; README. Commit : `feat(samples): add a cutscene with random branches and delays`
+- [x] ✅ 3.1 Ajouter l'exemple (S). `Projects/SpriteCutsceneSample` : `Cutscenes/random.cutscene` et `RandomWorld.world`, un disque lumineux qui clignote et un anneau qui passe à des moments variables. Tests de données ; exemple joué dans l'aperçu ; README. Commit : `feat(samples): add a cutscene with random branches and delays`
 - [ ] ⏳ 3.2 Valider l'ensemble (S). Deux solutions, suite complète par groupes sous le chien de garde, `openspec validate add-cutscene-random --strict`, `python -I Tools/check_docs.py --strict`, relecture indépendante. 🧪 tant que l'essai de l'auteur manque. Commit : `docs(openspec): record the validation of the random cutscenes`
 
 ### Essai de l'auteur

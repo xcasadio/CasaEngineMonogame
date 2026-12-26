@@ -1,0 +1,136 @@
+{
+  "id": "96c57e83-3fd2-5f9b-81e0-86209b1e401f",
+  "name": "Sprite Random",
+  "type": "CutsceneAsset",
+  "version": 2,
+  "schema_version": 2,
+  "root_action": {
+    "type": "Sequence",
+    "actions": [
+      {
+        "type": "ShowSprite",
+        "entity": "lamp",
+        "color": [
+          150,
+          120,
+          60
+        ],
+        "blend_mode": "Additive"
+      },
+      {
+        "type": "Parallel",
+        "actions": [
+          {
+            "type": "Repeat",
+            "count": 0,
+            "actions": [
+              {
+                "type": "RandomChoice",
+                "actions": [
+                  {
+                    "type": "Sequence",
+                    "actions": [
+                      {
+                        "type": "TintSprite",
+                        "entity": "lamp",
+                        "color": [
+                          24,
+                          16,
+                          8
+                        ],
+                        "duration": 0.05
+                      },
+                      {
+                        "type": "Wait",
+                        "seconds": 0.05,
+                        "random_extra_seconds": 0.15
+                      }
+                    ]
+                  },
+                  {
+                    "type": "Sequence",
+                    "weight": 2,
+                    "actions": [
+                      {
+                        "type": "TintSprite",
+                        "entity": "lamp",
+                        "color": [
+                          110,
+                          80,
+                          35
+                        ],
+                        "duration": 0.05
+                      },
+                      {
+                        "type": "Wait",
+                        "seconds": 0.2,
+                        "random_extra_seconds": 0.4
+                      }
+                    ]
+                  },
+                  {
+                    "type": "Sequence",
+                    "weight": 3,
+                    "actions": [
+                      {
+                        "type": "TintSprite",
+                        "entity": "lamp",
+                        "color": [
+                          255,
+                          205,
+                          110
+                        ],
+                        "duration": 0.05
+                      },
+                      {
+                        "type": "Wait",
+                        "seconds": 0.4,
+                        "random_extra_seconds": 0.8
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "Repeat",
+            "count": 0,
+            "actions": [
+              {
+                "type": "At",
+                "seconds": 0.5,
+                "random_extra_seconds": 2.5,
+                "actions": [
+                  {
+                    "type": "ShowSprite",
+                    "entity": "puff",
+                    "x": -190,
+                    "y": -40,
+                    "color": [
+                      70,
+                      95,
+                      130
+                    ],
+                    "blend_mode": "Additive"
+                  },
+                  {
+                    "type": "MoveSprite",
+                    "entity": "puff",
+                    "x": 190,
+                    "y": -40,
+                    "speed": 190
+                  }
+                ]
+              },
+              {
+                "type": "Wait",
+                "seconds": 2
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
