@@ -63,7 +63,7 @@ The global context does not replace the local services of each editor. It is a c
 | `Sound` | none | settings of the `.sound` | none |
 | `Cutscene` | cutscene outliner | cutscene details | none |
 
-`AudioMixer` exists in `EditorDocumentKind` with no contextual panel registration. `ContextualToolPanelRegistry` also declares tool panels bound to a document: `panel_animation2d_timeline` for `Animation2d` and `panel_cutscene_timeline` for `Cutscene`.
+`AudioMixer` exists in `EditorDocumentKind` with no contextual panel registration. `ContextualToolPanelRegistry` also declares tool panels bound to a document: `panel_animation2d_timeline` for `Animation2d`, `panel_cutscene_timeline` for `Cutscene`, `panel_visual_effect_timeline` for `VisualEffect` and `panel_particle_timeline` for `Particle`. Opening the asset shows its timeline in front; switching back to the document keeps the tab you had chosen; `Windows > Timeline` shows it again after it was closed. A timeline detached into a floating window stays there and is not added a second time ([ADR-0551](../decisions/0551-a-document-shows-its-timeline-and-leaves-a-detached-one-alone.md)).
 
 ### World
 

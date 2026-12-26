@@ -160,6 +160,7 @@ public partial class GameEditor : Game, IObservableUpdate
     private EditorPanelRegistry _panelRegistry;
     private ContextualToolPanelRegistry _contextualToolPanelRegistry;
     private bool _isSyncingContextualToolPanels;
+    private readonly ContextualPanelTabs _contextualPanelTabs = new();
 
     // ── Editor panels ──────────────────────────────────────────────────
     private LoggerEditor _loggerEditor;
@@ -713,6 +714,11 @@ public partial class GameEditor : Game, IObservableUpdate
         menu.AddButton("Audio", _ => OpenAudioProfilerPanel());
         menu.AddButton("Debug Tools", _ => OpenDebugToolsPanel());
         menu.AddButton("Editor Preferences", _ => OpenEditorPreferencesPanel());
+        if (GetActiveTimelinePanelId() != null)
+        {
+            menu.AddButton("Timeline", _ => ShowActiveDocumentTimeline());
+        }
+
         AddPluginPanelItems(menu);
         menu.AddSeparator();
         menu.AddButton("Save Layout", _ => SaveDockLayout());
@@ -4639,16 +4645,35 @@ public partial class GameEditor : Game, IObservableUpdate
             var registry = GetContextualToolPanelRegistry();
             var documentKind = _editorContext.ActiveDocument?.Kind ?? EditorDocumentKind.None;
 
+            // Before anything moves: which of the panels that leave were in front.
+            foreach (var panelId in registry.ManagedPanelIds)
+            {
+                if (!registry.IsPanelRelevant(documentKind, panelId))
+                {
+                    _contextualPanelTabs.Remember(_dockHost.LayoutModel, panelId);
+                }
+            }
+
+            string addedPanelId = null;
             foreach (var panelId in registry.ManagedPanelIds)
             {
                 if (registry.IsPanelRelevant(documentKind, panelId))
                 {
-                    EnsureContextualToolPanelPresent(panelId);
+                    if (EnsureContextualToolPanelPresent(panelId))
+                    {
+                        addedPanelId = panelId;
+                    }
                 }
                 else
                 {
                     EnsureContextualToolPanelAbsent(panelId);
                 }
+            }
+
+            if (addedPanelId != null)
+            {
+                _contextualPanelTabs.Restore(_dockHost.LayoutModel, addedPanelId);
+                _dockHost.RebuildVisualTree();
             }
         }
         finally
@@ -4657,19 +4682,53 @@ public partial class GameEditor : Game, IObservableUpdate
         }
     }
 
-    private void EnsureContextualToolPanelPresent(string panelId)
+    private string GetActiveTimelinePanelId()
+        => GetContextualToolPanelRegistry().GetPanelId(_editorContext.ActiveDocument?.Kind ?? EditorDocumentKind.None);
+
+    /// <summary>Brings the timeline of the active document to the front, adding it again if it was closed (ADR-0551).</summary>
+    private void ShowActiveDocumentTimeline()
     {
-        if (_dockHost?.LayoutModel == null
-            || _dockHost.LayoutModel.FindPanelById(panelId) != null)
+        string panelId = GetActiveTimelinePanelId();
+        if (panelId == null || _dockHost?.LayoutModel == null)
         {
             return;
+        }
+
+        EnsureContextualToolPanelPresent(panelId);
+        ContextualPanelTabs.ShowInFront(_dockHost.LayoutModel, panelId);
+        BindActiveDocumentTimeline();
+    }
+
+    private void BindActiveDocumentTimeline()
+    {
+        var payload = _editorContext.ActiveDocument?.Payload;
+        _visualEffectTimelinePanel?.SetDocument(payload as VisualEffectAssetInspectorPanel);
+        _particleTimelinePanel?.SetDocument(payload as ParticleAssetInspectorPanel);
+        if (payload is CutsceneAssetInspectorPanel)
+        {
+            _cutsceneTimelinePanel?.SetEditorPanel((CutsceneAssetInspectorPanel)payload);
+        }
+
+        if (payload is Animation2dAssetInspectorPanel)
+        {
+            _animation2dTimelinePanel?.SetInspectorPanel((Animation2dAssetInspectorPanel)payload);
+        }
+    }
+
+    /// <summary>True when the panel was added; a panel already docked or floating is left where it is.</summary>
+    private bool EnsureContextualToolPanelPresent(string panelId)
+    {
+        if (_dockHost?.LayoutModel == null
+            || ContextualPanelTabs.IsPresent(_dockHost.LayoutModel, panelId))
+        {
+            return false;
         }
 
         _panelRegistry ??= CreatePanelRegistry();
         var panelNode = CreateRegisteredToolPanelNode(panelId);
         if (panelNode == null)
         {
-            return;
+            return false;
         }
 
         var targetGroup = _dockHost.LayoutModel.GetAllTabGroups()
@@ -4679,7 +4738,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
         if (targetGroup == null)
         {
-            return;
+            return false;
         }
 
         // Add the panel without stealing focus: keep whichever tab was active in the target group.
@@ -4692,6 +4751,7 @@ public partial class GameEditor : Game, IObservableUpdate
         }
 
         _dockHost.RebuildVisualTree();
+        return true;
     }
 
     private void EnsureContextualToolPanelAbsent(string panelId)
@@ -6711,6 +6771,7 @@ public partial class GameEditor : Game, IObservableUpdate
         }
 
         ActivateDockPanel(panelId);
+        ShowActiveDocumentTimeline();
         EditorDiagnosticsBuffer.Append(LogVerbosity.Info,
             $"[Editor] Opened visual effect asset='{Path.GetFileName(fullPath)}', panel='{panelId}'");
         return true;
@@ -6971,6 +7032,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
         ActivateParticleDocument(panelId, inspectorPanel);
         ActivateDockPanel(panelId);
+        ShowActiveDocumentTimeline();
         EditorDiagnosticsBuffer.Append(LogVerbosity.Info,
             $"[Editor] Opened particle asset='{particleAsset.Name}', panel='{panelId}'");
         return true;
@@ -7092,8 +7154,8 @@ public partial class GameEditor : Game, IObservableUpdate
 
         ActivateCutsceneDocument(panelId, inspectorPanel);
         ActivateDockPanel(panelId);
-        // The timeline tab, added by the document change above, comes to the front of the bottom group (ADR-0137).
-        ActivateDockPanel(EditorPanelIds.CutsceneTimeline);
+        // The timeline tab, added by the document change above, comes to the front of the bottom group (ADR-0551).
+        ShowActiveDocumentTimeline();
         EditorDiagnosticsBuffer.Append(LogVerbosity.Info,
             $"[Editor] Opened cutscene asset='{cutsceneAsset.Name}', panel='{panelId}'");
         return true;
@@ -7150,6 +7212,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
         ActivateAnimation2dDocument(panelId, inspectorPanel);
         ActivateDockPanel(panelId);
+        ShowActiveDocumentTimeline();
         EditorDiagnosticsBuffer.Append(LogVerbosity.Info,
             $"[Editor] Opened animation2d asset='{animationData.Name}', panel='{panelId}'");
         return true;
@@ -10104,8 +10167,7 @@ public partial class GameEditor : Game, IObservableUpdate
             return false;
         }
 
-        if (string.Equals(panelId, EditorPanelIds.Animation2dTimeline, StringComparison.Ordinal)
-            || string.Equals(panelId, EditorPanelIds.CutsceneTimeline, StringComparison.Ordinal))
+        if (GetContextualToolPanelRegistry().ManagedPanelIds.Contains(panelId))
         {
             EnsureContextualToolPanelPresent(panelId);
         }
@@ -10357,7 +10419,7 @@ public partial class GameEditor : Game, IObservableUpdate
         return true;
     }
 
-    private string ResolveAutomationPanelId(string rawPanelId)
+    internal static string ResolveAutomationPanelId(string rawPanelId)
     {
         string normalizedPanelId = NormalizeAutomationToken(rawPanelId);
         return normalizedPanelId switch
@@ -10371,6 +10433,8 @@ public partial class GameEditor : Game, IObservableUpdate
             "animation2dtimeline" => EditorPanelIds.Animation2dTimeline,
             "timeline" => EditorPanelIds.Animation2dTimeline,
             "cutscenetimeline" => EditorPanelIds.CutsceneTimeline,
+            "effecttimeline" => EditorPanelIds.VisualEffectTimeline,
+            "particletimeline" => EditorPanelIds.ParticleTimeline,
             _ => rawPanelId,
         };
     }

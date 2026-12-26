@@ -236,7 +236,7 @@ Run order and timing are fixed by the editor, not by the order of the options. O
 | `--remote` | Starts the remote control server (the same switch as `Tools > Remote Control`); not an automation run. |
 | `--entity <name>`, `--entity-index <n>`, `--component <name>` | Selects an entity (and a component) through `selection.set`. |
 | `--open-asset <path>` | Opens an asset in its panel (material, particle, UI screen and sound through `asset.open`; the other types by the editor's own route). |
-| `--activate-panel <panel id>` | Brings a panel to the front, through `panel.activate`. |
+| `--activate-panel <panel id>` | Brings a panel to the front, through `panel.activate`. The timelines also answer to `animation2dtimeline` (or `timeline`), `cutscenetimeline`, `effecttimeline` and `particletimeline`. |
 | `--logs-filter <All or a verbosity name>` | Sets the filter of the Logs panel. |
 | `--content-folder <folder>`, `--content-scroll bottom` | Selects a Content Browser folder; scrolls its list to the bottom (any other value writes `[Automation] Unknown content scroll target`). |
 | `--dock-resize <bottom or left>`, `--dock-input-drag <bottom or left>` | Resizes the bottom or left dock area (`--dock-input-drag` through an input drag of the window). |
