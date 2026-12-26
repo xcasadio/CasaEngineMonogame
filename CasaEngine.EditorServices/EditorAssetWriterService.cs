@@ -63,7 +63,7 @@ public static class EditorAssetWriterService
         if (asset is LitDiffuseMaterial or UnlitTextureMaterial)
         {
             throw new InvalidOperationException(
-                $"'{asset.GetType().Name}' is an old material document: the editor loads it but does not write it. Use a Material asset.");
+                $"'{asset.GetType().Name}' is an old material document: the editor does not open it and no longer writes it. Use a Material asset.");
         }
 
         throw new InvalidOperationException($"Asset type '{asset.GetType().FullName}' is not supported by the editor writer service.");

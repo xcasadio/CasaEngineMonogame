@@ -30,6 +30,7 @@ public class EditorAssetWriterServiceTests
 
             Assert.Contains(type.Name, error.Message);
             Assert.Contains("old material document", error.Message);
+            Assert.Contains("does not open", error.Message);
             Assert.False(File.Exists(Path.Combine(directory, "old.material")));
         }
         finally
