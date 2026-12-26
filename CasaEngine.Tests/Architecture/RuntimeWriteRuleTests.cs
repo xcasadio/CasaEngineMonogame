@@ -20,6 +20,8 @@ public sealed class RuntimeWriteRuleTests
             "read CasaEngine.Engine.Physics.CollisionTriangleMeshFormat.Load(String) -> new FileStream",
             "read CasaEngine.Framework.Assets.Loaders.CompiledEffectCacheFile.HashFile(String) -> new FileStream",
             "read CasaEngine.Framework.Assets.Loaders.CompiledEffectCacheFile.ReadByteCode(String, String, UInt16) -> new FileStream",
+            "read CasaEngine.Framework.Assets.Loaders.EffectLoader.LoadAsset(String, AssetContentManager) -> new FileStream",
+            "read CasaEngine.Framework.Assets.Loaders.Texture2DLoader.LoadAsset(String, AssetContentManager) -> new FileStream",
             "read CasaEngine.Framework.Audio.AssetContentManagerAudioClipProvider.OpenStream(Guid) -> new FileStream",
             "read CasaEngine.Framework.Video.MdecVideoAsset.Load(String) -> new FileStream",
             "read CasaEngine.Framework.Video.MdecVideoPlayer..ctor(GraphicsDevice, MdecVideoAsset, Action<MdecVideoPlayer>, AudioService, String, Object) -> new FileStream",
@@ -76,11 +78,6 @@ public sealed class RuntimeWriteRuleTests
             "write CasaEngine.Framework.Application.DisplaySettingsPersistence.Save(String, DisplaySettings) -> Directory.CreateDirectory",
             "write CasaEngine.Framework.Application.DisplaySettingsPersistence.Save(String, DisplaySettings) -> File.WriteAllText",
             "fills CasaEngine.Framework.Application.DisplaySettingsPersistence.Save(String, DisplaySettings)",
-        ],
-        ["Only reads: the FileStream is opened without a FileAccess"] =
-        [
-            "write CasaEngine.Framework.Assets.Loaders.EffectLoader.LoadAsset(String, AssetContentManager) -> new FileStream",
-            "write CasaEngine.Framework.Assets.Loaders.Texture2DLoader.LoadAsset(String, AssetContentManager) -> new FileStream",
         ],
 #if CASAENGINE_DEBUG_TOOLS
         ["Debug export: diagnostic data only, outside the project, absent without the debug tools"] =

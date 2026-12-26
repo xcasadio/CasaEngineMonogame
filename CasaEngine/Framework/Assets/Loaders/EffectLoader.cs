@@ -23,7 +23,7 @@ public class EffectLoader : IAssetLoader
             return new Effect(assetContentManager.GraphicsDevice, byteCode);
         }
 
-        using var fileStream = new FileStream(fileName, FileMode.Open);
+        using var fileStream = new FileStream(fileName, FileMode.Open, FileAccess.Read, FileShare.Read);
         using var binaryReader = new BinaryReader(fileStream);
 
         return new Effect(assetContentManager.GraphicsDevice, binaryReader.ReadBytes((int)fileStream.Length));

@@ -34,7 +34,7 @@ This record supersedes ADR-0233 and completes ADR-0044.
 - A published game built on the runtime alone cannot write project data through the engine.
 - Moving a writer or removing a member breaks the tools that call it. The author accepts it; the tools concerned already reference `CasaEngine.EditorServices`.
 - A write to disk is seen when it goes through `File`, `Directory`, a `StreamWriter`, a `FileStream`, an XML writer given a path or `ZipFile`; a memory mapped file, or another library that writes to a path by itself, is not seen. A writer given a stream that is already open, and a serializer that only returns text, are not seen either.
-- A second write of the same kind in a listed method is not a new finding: `EffectLoader` and `Texture2DLoader` open their file without a `FileAccess`, so they are listed as writes although they only read.
+- A second write of the same kind in a listed method is not a new finding. A method that only reads asks for `FileAccess.Read`, so a write added to it is seen.
 - The test reads the runtime as the test build compiles it: a write compiled only in another configuration is not seen.
 - The deviations that exist at this date are removed by the tasks of the change named above.
 
