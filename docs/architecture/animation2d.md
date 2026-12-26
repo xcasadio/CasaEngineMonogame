@@ -1,7 +1,7 @@
 # Animation 2D architecture
 
 > **Status:** Implemented
-> **Verified against:** `3488c77ec`; the unknown collision profile against `7eaf7931f` with the change that adds the fallback; the warning for an unreadable animation against `c83ab91bc` with the change that adds it; the report of a missing part sprite against `3103c90a1` with the change that limits it; the sort of the track keyframes at load against `d91ee5848` with the change that adds it; the end of a `Once` clip on its exact duration against `89e086104` with the change that fixes it; the saved component settings against `221e27347` + this change
+> **Verified against:** `3488c77ec`; the unknown collision profile against `7eaf7931f` with the change that adds the fallback; the warning for an unreadable animation against `c83ab91bc` with the change that adds it; the report of a missing part sprite against `3103c90a1` with the change that limits it; the sort of the track keyframes at load against `d91ee5848` with the change that adds it; the end of a `Once` clip on its exact duration against `89e086104` with the change that fixes it; the saved component settings against `221e27347` + this change; the lane of a track in the asset save against `7f6b0ec3e` + this change (tests)
 > **Verification:** code, build, tests
 > **Summary:** How a `.anim2d` asset becomes a drawn, event-raising, collision-driving animation: the data types, the immutable composition snapshot, the sampler, `AnimatedSpriteComponent` and its two clocks, the collision timeline, the serializers and the defects the review found.
 > **Code:** `CasaEngine/Framework/Assets/Animations/Animation2d*.cs`, `AnimationType.cs`, `AnimationData.cs`, `AnimationClipAsset.cs`, `AnimationEventAssetJsonSerializer.cs`, `CasaEngine/Framework/Scene/Entities/Components/AnimatedSpriteComponent.cs`, `CasaEngine/Framework/Assets/AssetLoader.cs`, `AssetLoaderRegistry.cs`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs` (`SaveAnimation2dData`), `EditorEntityJsonSerializer.cs` (`SaveAnimatedSpriteComponent`), `CasaEngine.Editor/Controls/Animation2dAssetInspectorPanel.cs`
@@ -21,7 +21,7 @@ This document describes the 2D animation system (S16 of the retrodocumentation a
 
 ## Runtime and editor boundary
 
-The runtime reads `.anim2d` (`Animation2dData.Load`) and has no save method for it. The editor tooling writes it (`EditorAssetJsonSerializer.SaveAnimation2dData`). The editor panel also holds a second serializer of the same data for its undo snapshots (`Animation2dAssetInspectorPanel.SerializeAnimationData`). The two write the same keys with two differences: the snapshot writes `lane_id` and no `collision_keyframes`; the asset save writes `collision_keyframes` and no `lane_id` (X2). The panel reloads its data from its own snapshot after every history step, which is the cause of D1 (the snapshot has no `collision_keyframes`). D12 comes from the asset save, which does not write `lane_id` (the snapshot keeps it). The runtime does not depend on the editor.
+The runtime reads `.anim2d` (`Animation2dData.Load`) and has no save method for it. The editor tooling writes it (`EditorAssetJsonSerializer.SaveAnimation2dData`), and the undo snapshots of the editor panel use the same serializer (`Animation2dAssetInspectorPanel.SerializeAnimationData`). `lane_id` is written only when it differs from the part of its track ([ADR-0529](../decisions/0529-old-keys-of-the-project-files.md)). The runtime does not depend on the editor.
 
 ## Dependencies
 
@@ -135,7 +135,7 @@ An event fires when its time is greater than the start of the step and not great
 Clip keys and rules: [animation2d-composed-format-v1.md](../engine/animation2d-composed-format-v1.md); requirements: the spec. Facts about the code:
 
 - Reading: `Animation2dData.Load`, `Animation2dPartData.Load`, `Animation2dTrackData.Load` (one `Load*Keyframes` per keyframe type), `Animation2dCollisionKeyframeData.Load` (builds a `ColliderFixture` and calls its `Load`, which reads `shape`, `local_position`, `local_rotation`, `collision_profile`, `tag`), `AnimationEventAssetJsonSerializer.Load`.
-- Writing: `EditorAssetJsonSerializer.SaveAnimation2dData`. Collision keyframes are written only when there is at least one; each keyframe array is written only when not empty; `lane_id` is not written (D12).
+- Writing: `EditorAssetJsonSerializer.SaveAnimation2dData`. Collision keyframes are written only when there is at least one; each keyframe array is written only when not empty; `lane_id` is written only when it is not blank and differs from `target_part_id`.
 - Component: `AnimatedSpriteComponent.Load` reads `color`, `sprite_effect`, `animations`; `SaveAnimatedSpriteComponent` writes those three. `CreatePhysicsForEachFrame` is saved as `create_physics_for_each_frame` through `[SerializedProperty]`.
 - A numeric `property` or `interpolation` value loads and fails later, at sampler construction (D13).
 - Versioning: there is no version field. The first version of `Animation2dData` in the history (commit `c33c2ab17`) was `Animation2dData : AnimationData` with a `Frames` list of `FrameData`; the current `Load` does not read frames, and no `.anim2d` file of the repository holds a `"frames"` key (search by `rg`).
@@ -177,7 +177,7 @@ Rules of AGENTS.md section 9.3 (hot paths) against the code:
 - Pooled collision bodies keyed by sampler and keyframe.
 - Counted handles for shared assets.
 - Step (hold) sampling for tracks and for collision keyframes.
-- Duplicates stated by the review: the editor preview repeats the `Once`/`Loop` advance with another end rule (X1); two serializers of the same data diverge (X2); two editor hosts have the same body (X3); collision keyframes are sorted twice (X4); six copies of step evaluation and of last-time reading (X5); the fixture grouping by profile is shared in form with `PhysicsBaseComponent` (C1). Details in [the review](../audits/retrodoc-review-animation2d.md).
+- Duplicates stated by the review: the editor preview repeats the `Once`/`Loop` advance with another end rule (X1); two serializers of the same data diverged (X2, one serializer since ADR-0529); two editor hosts have the same body (X3); collision keyframes are sorted twice (X4); six copies of step evaluation and of last-time reading (X5); the fixture grouping by profile is shared in form with `PhysicsBaseComponent` (C1). Details in [the review](../audits/retrodoc-review-animation2d.md).
 - A `Once` clip finishes when the time is greater or equal to the duration, in `Update` and in `Seek`; the editor preview keeps its own advance rule (X1).
 
 ## Related ADRs

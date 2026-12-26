@@ -257,7 +257,6 @@ public abstract class CameraComponent : SceneComponent
     public override void Load(JObject element)
     {
         base.Load(element);
-        _viewDistance = element.ReadOptional("view_distance", MessageOwner, JsonHelper.GetSingle, _viewDistance);
         _viewport = element.ReadOptional("viewport", MessageOwner, JsonHelper.GetViewPort, _viewport);
         _viewDistance = _viewport.MaxDepth - _viewport.MinDepth;
     }

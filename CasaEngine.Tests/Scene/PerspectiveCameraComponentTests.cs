@@ -204,7 +204,7 @@ public sealed class PerspectiveCameraComponentTests
     }
 
     private static readonly string[] ExpectedCameraKeys =
-        ["id", "name", "type", "local_transform", "children_component", "view_distance", "viewport", "fieldOfView", "picture_offset", "picture_scale"];
+        ["id", "name", "type", "local_transform", "children_component", "viewport", "fieldOfView", "picture_offset", "picture_scale"];
 
     [Fact]
     public void TheCamera2d_OverridesTheViewRefreshHook_SinceItIsPosedByItsTransform()

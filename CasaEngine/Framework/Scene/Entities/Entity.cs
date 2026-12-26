@@ -1606,6 +1606,7 @@ public class Entity : ObjectBase
         if (element.ContainsKey("updates_enabled"))
         {
             UpdatesEnabled = element["updates_enabled"]!.GetBoolean();
+            Logs.WriteWarning($"Entity '{Name}' has the old key 'updates_enabled'. It is applied, but the editor does not write it back: set 'tick_policy' with 'policy_source' to 'Explicit' instead.");
         }
 
         if (element.TryGetValue("is_visible", out var isVisibleNode))

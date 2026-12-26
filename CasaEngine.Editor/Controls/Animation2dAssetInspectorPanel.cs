@@ -3389,15 +3389,6 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             throw new InvalidOperationException("The Animation2D asset cannot be serialized for editor history.");
         }
 
-        // The disk writer omits lane_id, but history must preserve explicit lane identities.
-        if (node["tracks"] is JArray tracks)
-        {
-            for (var trackIndex = 0; trackIndex < tracks.Count; trackIndex++)
-            {
-                tracks[trackIndex]["lane_id"] = animationData.Tracks[trackIndex].LaneId;
-            }
-        }
-
         return node;
     }
 

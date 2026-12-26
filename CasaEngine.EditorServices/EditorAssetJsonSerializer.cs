@@ -379,6 +379,12 @@ internal static class EditorAssetJsonSerializer
             ["interpolation"] = track.Interpolation.ToString(),
         };
 
+        // Written only when it is not the lane of the part, which the runtime reads an absent lane as (ADR-0529).
+        if (!string.IsNullOrWhiteSpace(track.LaneId) && !string.Equals(track.LaneId, track.TargetPartId, StringComparison.Ordinal))
+        {
+            node.Add("lane_id", track.LaneId);
+        }
+
         AddGuidKeyframes(node, "sprite_keyframes", track.SpriteKeyframes);
         AddVector2Keyframes(node, "position_keyframes", track.PositionKeyframes);
         AddBoolKeyframes(node, "visible_keyframes", track.VisibleKeyframes);

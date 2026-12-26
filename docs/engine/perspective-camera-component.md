@@ -1,7 +1,7 @@
 # PerspectiveCameraComponent
 
 > **Status:** Implemented
-> **Verified against:** `766750000`
+> **Verified against:** `766750000`; the removal of the `view_distance` key against `a49813c42` + this change (tests)
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** `PerspectiveCameraComponent` is the engine's 3D camera, posed by its component transform, with a vertical field of view and an optional picture offset and picture scale; the document covers view, projection, data keys, limits and migration from removed cameras.
 > **Code:** `CasaEngine/Framework/Scene/Entities/Components/PerspectiveCameraComponent.cs`, `CameraComponent`
@@ -40,7 +40,6 @@ It is the 3d camera of the engine (ADR-0149); there is no arc ball, look-at, tar
     "rotation": { "x": 0, "y": 0, "z": 0, "w": 1 }
   },
   "children_component": [],
-  "view_distance": 999,
   "viewport": { "x": 0, "y": 0, "w": 960, "h": 720, "min_depth": 1, "max_depth": 1000 },
   "fieldOfView": 0.7853982,
   "picture_offset": { "x": 0, "y": 0 },
@@ -49,7 +48,7 @@ It is the 3d camera of the engine (ADR-0149); there is no arc ball, look-at, tar
 ```
 
 - `picture_offset` is optional: a missing key means (0, 0). `picture_scale` is optional: a missing key means (1, 1). Both are read and written through `[SerializedProperty]` (ADR-0118).
-- `view_distance` and `viewport` are required, as for every camera. When the camera joins a world, the size of the viewport becomes the size of the screen, whatever the file says. The depths of the file, `min_depth` and `max_depth`, are kept when they are valid (the near plane above 0, the far plane above the near plane); otherwise the camera gets 1 and 1000, with a warning in the log unless both are 0 (ADR-0153). A scene must fit between the two planes; a large ratio between them lowers the precision of the depth buffer.
+- `viewport` is expected, as for every camera: without it the default is used, with a warning. When the camera joins a world, the size of the viewport becomes the size of the screen, whatever the file says. The depths of the file, `min_depth` and `max_depth`, are kept when they are valid (the near plane above 0, the far plane above the near plane); otherwise the camera gets 1 and 1000, with a warning in the log unless both are 0 (ADR-0153). A scene must fit between the two planes; a large ratio between them lowers the precision of the depth buffer.
 - The editor offers the class in the Add Component dialog as "Perspective Camera", and its inspector shows the field of view and the two depths.
 
 ## Limits
@@ -60,8 +59,8 @@ It is the 3d camera of the engine (ADR-0149); there is no arc ball, look-at, tar
 - A negative scale (a mirrored picture) is refused: it would reverse the winding of the triangles.
 - `KeptTarget` (read-only) is the last target posed by `SetPositionAndTarget` or by a `CameraShot` (ADR-0355); a camera track that poses the camera clears it. A direct write of `LocalOrientation` by the game does not clear it: the next shot starts its focus from the old target. See "CameraShot" in [the cutscene document](cutscene_commandes_sequentielles_async_coroutine.md#camerashot-adr-0355). `KeptTarget` is also the aimed point of the camera occluders: marked scenery between the eye and it gives way ([camera-occluders.md](camera-occluders.md)).
 - The offset shifts the whole picture: it is not a per-layer parallax.
-- **Loading, D5.** `PerspectiveCameraComponent.Load` reads `fieldOfView` into the field, so the clamp of the setter does not apply: a value above pi - 0.1 is kept, and a value of 0 or less becomes 45 degrees at world entry without a log. A missing `fieldOfView`, `view_distance` or `viewport` key fails the load with an exception that names no component, entity or key. See [the review](../audits/retrodoc-review-cameras-and-views.md).
-- **`view_distance`, D15 and D32.** The key must be present, but its value is discarded: `CameraComponent.Load` recomputes the distance as `max_depth - min_depth`. The viewport size and `view_distance` are rewritten when an editor save writes the world. See [the review](../audits/retrodoc-review-cameras-and-views.md) and [the sprite review](../audits/retrodoc-review-sprites.md) (D32).
+- **Loading, D5.** `PerspectiveCameraComponent.Load` reads `fieldOfView` into the field, so the clamp of the setter does not apply: a value above pi - 0.1 is kept, and a value of 0 or less becomes 45 degrees at world entry without a log. A missing `fieldOfView` or `viewport` key takes the default, with a warning that names the camera, its entity and the key. See [the review](../audits/retrodoc-review-cameras-and-views.md).
+- **View distance, D15 and D32.** It is not stored: `CameraComponent.Load` computes it as `max_depth - min_depth`. The `view_distance` key of older files is not read, and an editor save drops it ([ADR-0529](../decisions/0529-old-keys-of-the-project-files.md)). The viewport size is rewritten when an editor save writes the world. See [the review](../audits/retrodoc-review-cameras-and-views.md) and [the sprite review](../audits/retrodoc-review-sprites.md) (D32).
 - Not checked in the 2026-12-23 pass: the editor statement (the "Perspective Camera" entry of the Add Component dialog; the absence of the offset and the scale in the inspector was read in the code only) and the measured figures of "Projection" (the tests named in "Tests" ran and passed; their values were not compared with the figures). The rest of the page was read against `PerspectiveCameraComponent` and `CameraComponent`.
 
 ## Sample

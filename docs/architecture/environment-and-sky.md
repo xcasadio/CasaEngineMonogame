@@ -1,7 +1,7 @@
 # Environment and sky architecture
 
 > **Status:** Implemented
-> **Verified against:** `82f80707d`; the linear flags of the environment cubemaps against `df701394f` + this change; the missing panorama warning against `ccf3a9964` + this change; the settings loading warnings against `679b60b7f` + this change; the device states after the sky gradient against `0eaf560ef` + this change
+> **Verified against:** `82f80707d`; the linear flags of the environment cubemaps against `df701394f` + this change; the missing panorama warning against `ccf3a9964` + this change; the settings loading warnings against `679b60b7f` + this change; the device states after the sky gradient against `0eaf560ef` + this change; the names of the moved writers against `b265840c3` (code)
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How the environment block of a world becomes per-view resolved data, sky cubes, image-based-lighting textures and a background draw: the types that own each step, the cache, the order inside a frame, the GPU states, and the boundary with the render pipeline and the shaders.
 > **Code:** `CasaEngine/Framework/Rendering/Environment/` (`EnvironmentResolver`, `ResolvedEnvironmentCache`, `WorldEnvironmentSettings`, `EnvironmentAsset`, `EnvironmentAssetLookup`, `AcquiredAssetHandleCache`, `GeneratedAssetHandleCache`, `PanoramaEnvironmentGenerator`, `ProceduralSkyEnvironmentGenerator`, `PhysicalAtmosphereEnvironmentGenerator`, `ReflectionProbeResolver`, `ReflectionProbeSelector`, `IblCache`, `IblCubeGenerator`, `BrdfLookupTable`, `EnvironmentShaderBinder`, `SkyCubemapRenderer`), `CasaEngine/Framework/Rendering/` (`SkyBackgroundViewPipeline`, `SkySettings`, `ProceduralSkyCubeFactory`, `OpenGlSeamlessCubeMaps`, `LensFlareLayout`, `LensFlareOcclusion`, `RenderPipeline`, `ForwardRenderPipeline`, `DefaultViewPipeline`), `CasaEngine/Framework/Rendering/Draw/SkyPass.cs`, `CasaEngine/Framework/Application/Components/` (`LensFlareRendererComponent`, `StaticMeshRendererComponent`), `CasaEngine/Content/Shaders/` (`SkyCubemap.fx`, `IblConvolution.fx`, `LegacySkyCube.fx`)
@@ -18,7 +18,7 @@ This page describes the internals. What a game sets is in [the engine guide](../
 
 ## Runtime and editor boundary
 
-The environment, its resolution, the cubes, the IBL and the sky drawing are all in the runtime project (`CasaEngine`). The editor only edits `WorldEnvironmentSettings` through the inspector (each edit: setter, then `MarkDirty()`, as one history entry in `ApplyWorldEnvironmentChange`) and gives preview views an override built in the editor project. The world is written by the editor services, not by the runtime: `WorldEnvironmentSettings.Save` is a runtime method, called from `EditorEntityJsonSerializer`. There is no runtime save of an environment.
+The environment, its resolution, the cubes, the IBL and the sky drawing are all in the runtime project (`CasaEngine`). The editor only edits `WorldEnvironmentSettings` through the inspector (each edit: setter, then `MarkDirty()`, as one history entry in `ApplyWorldEnvironmentChange`) and gives preview views an override built in the editor project. The world is written by the editor services, not by the runtime: `EditorEntityJsonSerializer` calls `WorldEnvironmentJsonWriter.Save` of `CasaEngine.EditorServices` for the environment block. There is no runtime save of an environment.
 
 ## Dependencies
 
@@ -47,7 +47,7 @@ flowchart LR
 
 | Type | Duty |
 |---|---|
-| `WorldEnvironmentSettings` | The world's mutable settings; JSON `Load`/`Save`; a version counter and a dirty flag that only `MarkDirty()` changes. |
+| `WorldEnvironmentSettings` | The world's mutable settings; JSON `Load` (written by `WorldEnvironmentJsonWriter` of the editor services); a version counter and a dirty flag that only `MarkDirty()` changes. |
 | `EnvironmentAsset`, `EnvironmentAssetJsonSerializer`, `EnvironmentAssetLoader` | The reusable `.environment` asset and its loader (`CasaEngine/Framework/Assets/Loaders/EnvironmentAssetLoader.cs`). |
 | `ProceduralSkySettings`, `PhysicalAtmosphereSettings` and their `...JsonSerializer` (internal) | Sky parameters and their keys. |
 | `EnvironmentResolver` | Merges override or world, asset and legacy fallbacks into a `ResolvedEnvironmentSettings`; asks the generators for cubes; stores the result in the view cache. |
