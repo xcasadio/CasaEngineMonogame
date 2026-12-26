@@ -168,6 +168,28 @@ public sealed class RenderInterpolationDrawPathTests
         void CheckOrdinary() => Assert.Equal(child.WorldMatrixWithScale, SubmitAndRead(child, renderer));
     }
 
+    [Fact]
+    public void ARootMeshOfAnEntityPlacedByABoneAttachmentOfTheSource_IsRefused_AndABindingMadeBeforeFallsBack()
+    {
+        // ADR-0544: the direct spatial parent of a root mesh is the parent space of its entity; an attachment of the source
+        // is not the model space of the source, in which the joint is read.
+        var source = CreatePlacementSource();
+        source.AddChildComponent(new BoneAttachmentComponent { Name = "Grip", BoneName = "Child" });
+        var child = CreatePlacementSource();
+        source.Owner.AddChild(child.Owner);
+        child.LocalPosition = new Vector3(0f, 0.25f, 2f);
+        using var renderer = CreateSubmissionRenderer();
+        SetSubmissionRenderer(child, renderer);
+        var clock = StartPlacementSource(source);
+        child.BindDrawnJointXZ(source, 1);
+
+        child.Owner.ParentAttachmentName = "Grip";
+        typeof(Entity).GetMethod("ResolveParentAttachment", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(child.Owner, null);
+
+        Assert.Throws<ArgumentException>(() => child.BindDrawnJointXZ(source, 1));
+        Drawn(clock, () => Assert.Equal(child.WorldMatrixWithScale, SubmitAndRead(child, renderer)));
+    }
+
     internal static SkinnedMeshComponent CreatePlacementSource() =>
         SkinnedMeshRenderPoseTests.CreateRotatingJointActor(new Vector3(2f, 3f, 0f), Vector3.UnitY, -MathHelper.PiOver2);
 
