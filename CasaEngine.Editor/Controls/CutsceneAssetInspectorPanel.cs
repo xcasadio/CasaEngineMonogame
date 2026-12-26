@@ -1646,7 +1646,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         _playPauseText = playPauseButton.Content as MGTextBlock;
         row.TryAddChild(playPauseButton);
         row.TryAddChild(CreateTransportButton("Stop", () => StopPreview()));
-        row.TryAddChild(CreateTransportButton("Restart", PlayPreview));
+        row.TryAddChild(CreateTransportButton("Restart", RestartPreview));
         row.TryAddChild(CreateTransportButton("-1 frame", () => StepPreviewBack()));
         row.TryAddChild(CreateTransportButton("+1 frame", () => StepPreviewFrames(1)));
 
@@ -2163,14 +2163,27 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         return text;
     }
 
-    private void PlayPreview()
+    private void PlayPreview() => PlayPreview(nextSeed: false);
+
+    // The Restart button draws the random branches and delays again (ADR-0544); every other play keeps them.
+    private void RestartPreview() => PlayPreview(nextSeed: true);
+
+    private void PlayPreview(bool nextSeed)
     {
         if (_preview == null || _session == null)
         {
             return;
         }
 
-        _preview.Play(_session.Asset);
+        if (nextSeed)
+        {
+            _preview.Restart(_session.Asset);
+        }
+        else
+        {
+            _preview.Play(_session.Asset);
+        }
+
         ApplyPreviewWorldToViewport();
         RefreshPreviewStatus();
         RefreshTimeText();
