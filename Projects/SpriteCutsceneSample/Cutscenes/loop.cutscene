@@ -98,112 +98,118 @@
             "speed": 120
           },
           {
-            "type": "Wait",
-            "seconds": 1.3
+            "type": "At",
+            "seconds": 1.3,
+            "actions": [
+              {
+                "type": "TintSprite",
+                "entity": "orb-left",
+                "color": [
+                  255,
+                  200,
+                  70
+                ],
+                "duration": 0.8
+              },
+              {
+                "type": "TintSprite",
+                "entity": "orb-right",
+                "color": [
+                  70,
+                  160,
+                  255
+                ],
+                "duration": 0.8
+              },
+              {
+                "type": "TintSprite",
+                "entity": "ring-left",
+                "color": [
+                  255,
+                  110,
+                  30
+                ],
+                "duration": 0.8
+              },
+              {
+                "type": "TintSprite",
+                "entity": "ring-right",
+                "color": [
+                  30,
+                  200,
+                  110
+                ],
+                "duration": 0.8
+              }
+            ]
           },
           {
-            "type": "TintSprite",
-            "entity": "orb-left",
-            "color": [
-              255,
-              200,
-              70
-            ],
-            "duration": 0.8
+            "type": "At",
+            "seconds": 2.5,
+            "actions": [
+              {
+                "type": "TintSprite",
+                "entity": "orb-left",
+                "color": [
+                  0,
+                  0,
+                  0
+                ],
+                "duration": 1
+              },
+              {
+                "type": "TintSprite",
+                "entity": "orb-right",
+                "color": [
+                  0,
+                  0,
+                  0
+                ],
+                "duration": 1
+              },
+              {
+                "type": "TintSprite",
+                "entity": "ring-left",
+                "color": [
+                  0,
+                  0,
+                  0
+                ],
+                "duration": 1
+              },
+              {
+                "type": "TintSprite",
+                "entity": "ring-right",
+                "color": [
+                  0,
+                  0,
+                  0
+                ],
+                "duration": 1
+              }
+            ]
           },
           {
-            "type": "TintSprite",
-            "entity": "orb-right",
-            "color": [
-              70,
-              160,
-              255
-            ],
-            "duration": 0.8
-          },
-          {
-            "type": "TintSprite",
-            "entity": "ring-left",
-            "color": [
-              255,
-              110,
-              30
-            ],
-            "duration": 0.8
-          },
-          {
-            "type": "TintSprite",
-            "entity": "ring-right",
-            "color": [
-              30,
-              200,
-              110
-            ],
-            "duration": 0.8
-          },
-          {
-            "type": "Wait",
-            "seconds": 2.5
-          },
-          {
-            "type": "TintSprite",
-            "entity": "orb-left",
-            "color": [
-              0,
-              0,
-              0
-            ],
-            "duration": 1
-          },
-          {
-            "type": "TintSprite",
-            "entity": "orb-right",
-            "color": [
-              0,
-              0,
-              0
-            ],
-            "duration": 1
-          },
-          {
-            "type": "TintSprite",
-            "entity": "ring-left",
-            "color": [
-              0,
-              0,
-              0
-            ],
-            "duration": 1
-          },
-          {
-            "type": "TintSprite",
-            "entity": "ring-right",
-            "color": [
-              0,
-              0,
-              0
-            ],
-            "duration": 1
-          },
-          {
-            "type": "Wait",
-            "seconds": 1.2
-          },
-          {
-            "type": "HideSprite",
-            "entity": "orb-left"
-          },
-          {
-            "type": "HideSprite",
-            "entity": "orb-right"
-          },
-          {
-            "type": "HideSprite",
-            "entity": "ring-left"
-          },
-          {
-            "type": "HideSprite",
-            "entity": "ring-right"
+            "type": "At",
+            "seconds": 1.2,
+            "actions": [
+              {
+                "type": "HideSprite",
+                "entity": "orb-left"
+              },
+              {
+                "type": "HideSprite",
+                "entity": "orb-right"
+              },
+              {
+                "type": "HideSprite",
+                "entity": "ring-left"
+              },
+              {
+                "type": "HideSprite",
+                "entity": "ring-right"
+              }
+            ]
           },
           {
             "type": "Wait",

@@ -252,54 +252,81 @@ public sealed class CameraShakeDemo : Demo
         [
             Follow(new Vector3(1f, 2f, 6f)),
             Event("no shake"),
-            new WaitCutsceneActionData { Seconds = 1f },
-
-            Event("impact: a damped noise"),
-            new CameraShakeCutsceneActionData
+            new AtCutsceneActionData
             {
-                EntityName = CameraName,
-                Seconds = 0.9f,
-                PositionAmplitude = new Vector3(0.2f, 0.45f, 0f),
-                RotationAmplitudeDegrees = new Vector3(0f, 0f, 3f),
-                Frequency = 12f,
-                Seed = 1,
-                HalfLifeSeconds = 0.15f,
-                FadeOutSeconds = 0.2f,
+                Seconds = 1f,
+                Actions =
+                {
+                    Event("impact: a damped noise"),
+                    new CameraShakeCutsceneActionData
+                    {
+                        EntityName = CameraName,
+                        Seconds = 0.9f,
+                        PositionAmplitude = new Vector3(0.2f, 0.45f, 0f),
+                        RotationAmplitudeDegrees = new Vector3(0f, 0f, 3f),
+                        Frequency = 12f,
+                        Seed = 1,
+                        HalfLifeSeconds = 0.15f,
+                        FadeOutSeconds = 0.2f,
+                    },
+                    Event("no shake"),
+                },
             },
-            Event("no shake"),
-            new WaitCutsceneActionData { Seconds = 0.6f },
-
-            // It lasts three seconds and the sequence goes on at once: the cut comes in its middle.
-            Event("tremor: a noise that fades in and out"),
-            new CameraShakeCutsceneActionData
+            new AtCutsceneActionData
             {
-                EntityName = CameraName,
-                Seconds = 3f,
-                PositionAmplitude = new Vector3(0.12f, 0.12f, 0f),
-                RotationAmplitudeDegrees = new Vector3(0.6f, 0f, 1.2f),
-                Frequency = 8f,
-                Seed = 2,
-                FadeInSeconds = 0.8f,
-                FadeOutSeconds = 1f,
-                Wait = false,
+                Seconds = 0.6f,
+                Actions =
+                {
+                    // It lasts three seconds and the sequence goes on at once: the cut comes in its middle.
+                    Event("tremor: a noise that fades in and out"),
+                    new CameraShakeCutsceneActionData
+                    {
+                        EntityName = CameraName,
+                        Seconds = 3f,
+                        PositionAmplitude = new Vector3(0.12f, 0.12f, 0f),
+                        RotationAmplitudeDegrees = new Vector3(0.6f, 0f, 1.2f),
+                        Frequency = 8f,
+                        Seed = 2,
+                        FadeInSeconds = 0.8f,
+                        FadeOutSeconds = 1f,
+                        Wait = false,
+                    },
+                },
             },
-            new WaitCutsceneActionData { Seconds = 1.5f },
-            Follow(new Vector3(-3f, 1.2f, 4f)),
-            new WaitCutsceneActionData { Seconds = 1.5f },
-            Event("no shake"),
-            new WaitCutsceneActionData { Seconds = 0.5f },
-
-            Event("swing: a regular vertical oscillation"),
-            new CameraShakeCutsceneActionData
+            new AtCutsceneActionData
             {
-                EntityName = CameraName,
                 Seconds = 1.5f,
-                PositionAmplitude = new Vector3(0f, 0.3f, 0f),
-                Frequency = 2f,
-                Waveform = CameraShakeWaveform.Sine,
-                FadeOutSeconds = 0.5f,
+                Actions =
+                {
+                    Follow(new Vector3(-3f, 1.2f, 4f)),
+                },
             },
-            Event("no shake"),
+            new AtCutsceneActionData
+            {
+                Seconds = 1.5f,
+                Actions =
+                {
+                    Event("no shake"),
+                },
+            },
+            new AtCutsceneActionData
+            {
+                Seconds = 0.5f,
+                Actions =
+                {
+                    Event("swing: a regular vertical oscillation"),
+                    new CameraShakeCutsceneActionData
+                    {
+                        EntityName = CameraName,
+                        Seconds = 1.5f,
+                        PositionAmplitude = new Vector3(0f, 0.3f, 0f),
+                        Frequency = 2f,
+                        Waveform = CameraShakeWaveform.Sine,
+                        FadeOutSeconds = 0.5f,
+                    },
+                    Event("no shake"),
+                },
+            },
         ]);
 
         var root = new ParallelCutsceneActionData();

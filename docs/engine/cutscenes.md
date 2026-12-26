@@ -67,10 +67,10 @@ A cutscene file is JSON. Every action is an object with a `type` and snake_case 
     "root_action": {
         "type": "Sequence",
         "actions": [
-            { "type": "Wait", "seconds": 0.5 },
-            { "type": "Parallel", "actions": [
-                { "type": "Wait", "seconds": 1.0 },
-                { "type": "Wait", "seconds": 0.25 } ] }
+            { "type": "At", "seconds": 0.5, "actions": [
+                { "type": "Parallel", "actions": [
+                    { "type": "Wait", "seconds": 1.0 },
+                    { "type": "Wait", "seconds": 0.25 } ] } ] }
         ]
     }
 }
@@ -137,6 +137,40 @@ director.Step();
 - Demo `CutsceneGesturesDemo` (title "Cutscene gestures demo", `CasaEngine.Demos/Demos/CutsceneGesturesDemo.cs`): launched from a copy of the build output of `CasaEngine.Demos` with the environment variable `CASAENGINE_START_DEMO="Cutscene gestures demo"` and `CASAENGINE_CAPTURE_SCREENSHOT_PATH` set, current directory = the copy. The log of that run shows both plays (world director and extra director) raising `arrived`, `hit` and `done` at the same times (0.94 s, 1.65 s, 2.45 s on the first lap) and starting again. The sound was not checked, and the screenshot was not kept.
 - Tests: `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --no-build --filter "FullyQualifiedName~Cutscene"`: 2158 passed, 0 failed, 0 skipped.
 - Not run for this page: `CutsceneMoveToDemo`, `CutsceneNavigateToDemo`, `CutsceneRolesDemo`, `CutsceneManualClockDemo` and the sample projects of the reference page. A run of `CutsceneNavigateToDemo` is described in "Verified examples" of [ai-navigation.md](ai-navigation.md).
+
+## Writing delays
+
+Write a delay with `At`, and keep `Wait` to make an end last: a lap of a `Repeat`, a block, the whole cutscene ([ADR-0542](../decisions/0542-cutscene-delays-are-written-with-at.md)). This is the rule for a hand-written file and for a converter that generates one. In the list of a `Sequence`, an `At` or a `Repeat`, an `At` of `s` seconds plays its actions exactly as the same actions written after a `Wait` of `s` seconds: same updates, on the world's director and on a game-driven one. The table applies to such a list. A `Wait` that is a direct child of a `Parallel` delays nothing: it makes the block last, and stays a `Wait`.
+
+| With `Wait` | Write |
+|---|---|
+| `Wait 1, A, B, Wait 2, C, Wait 3` | `At 1 [A, B], At 2 [C], Wait 3` |
+| `Wait 1, Wait 2, A` | `At 1 [At 2 [A]]` |
+| `At 1 [Wait 2, A]` | `At 1 [At 2 [A]]` |
+| `A, Wait 1, At 2 [B], C` | `A, At 1 [At 2 [B], C]` |
+
+- **One `At` per instant of a list, with all its actions**: the `At` takes the actions up to the next `Wait` of the list; an `At` already in the list is taken like any other action.
+- **The delay starts when the `At` starts**: at the end of the previous action in a `Sequence`, at the start of the block in a `Parallel` (one update after the `Parallel` itself on the world's director).
+- **The actions of an `At` play one after the other.** Actions that last and must start together go in a `Parallel` inside the `At`. For the same reason, two parallel tracks at the same instant stay two `At` when one of them holds an action that lasts.
+- **Do not add delays that follow one another.** Each wait ends on a whole update: at 60 updates per second, two waits of 0.025 s take 4 updates and one of 0.05 s takes 3. Nest the `At`. Write one delay of the sum only when a test shows that it gives the same update.
+
+The first row of the table, as JSON:
+
+```json
+{
+    "type": "Sequence",
+    "actions": [
+        { "type": "At", "seconds": 1, "actions": [
+            { "type": "Event", "name": "a" },
+            { "type": "Event", "name": "b" } ] },
+        { "type": "At", "seconds": 2, "actions": [
+            { "type": "Event", "name": "c" } ] },
+        { "type": "Wait", "seconds": 3 }
+    ]
+}
+```
+
+**Test advice for a converter.** For a sample of its cutscenes, play both the form with `Wait` and the generated form, on the clock and the rate it targets, and compare the update number of every `ActionStarted` and `ActionEnded` other than `Wait` and `At`, and of `Ended`, with no tolerance. `CasaEngine.Tests/Cutscenes/CutsceneWaitAtEquivalenceTests.cs` does so for the engine.
 
 ## Editor integration
 

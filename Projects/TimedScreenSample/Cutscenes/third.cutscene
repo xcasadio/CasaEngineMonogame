@@ -52,30 +52,32 @@
         "mask_softness": 0.15
       },
       {
-        "type": "Wait",
-        "seconds": 1.5
-      },
-      {
-        "type": "FadeScreen",
-        "duration_seconds": 0.5,
-        "blend_mode": "AlphaBlend",
-        "from": [
-          0,
-          0,
-          0,
-          0
-        ],
-        "to": [
-          0,
-          0,
-          0,
-          255
-        ],
-        "layer": "AboveUI"
-      },
-      {
-        "type": "ChangeWorld",
-        "target": "FirstWorld.world"
+        "type": "At",
+        "seconds": 1.5,
+        "actions": [
+          {
+            "type": "FadeScreen",
+            "duration_seconds": 0.5,
+            "blend_mode": "AlphaBlend",
+            "from": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "to": [
+              0,
+              0,
+              0,
+              255
+            ],
+            "layer": "AboveUI"
+          },
+          {
+            "type": "ChangeWorld",
+            "target": "FirstWorld.world"
+          }
+        ]
       }
     ]
   }

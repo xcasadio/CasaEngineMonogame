@@ -21,12 +21,14 @@
         "bus_name": ""
       },
       {
-        "type": "Wait",
-        "seconds": 5
-      },
-      {
-        "type": "ChangeWorld",
-        "target": "SecondWorld.world"
+        "type": "At",
+        "seconds": 5,
+        "actions": [
+          {
+            "type": "ChangeWorld",
+            "target": "SecondWorld.world"
+          }
+        ]
       }
     ]
   }

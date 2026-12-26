@@ -216,9 +216,16 @@ public class TimedScreenSampleDataTests
     {
         yield return action;
 
-        if (action is SequenceCutsceneActionData sequence)
+        var children = action switch
         {
-            foreach (var child in sequence.Actions)
+            SequenceCutsceneActionData sequence => sequence.Actions,
+            AtCutsceneActionData at => at.Actions,
+            _ => null,
+        };
+
+        if (children != null)
+        {
+            foreach (var child in children)
             {
                 foreach (var nested in Flatten(child))
                 {
