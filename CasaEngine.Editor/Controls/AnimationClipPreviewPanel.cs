@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -1121,7 +1122,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         skinnedMeshAsset = new SkinnedMeshAsset();
         try
         {
-            var document = JObject.Parse(File.ReadAllText(fullPath));
+            var document = JsonHelper.ParseObject(File.ReadAllText(fullPath));
             if (document["skeleton_asset_id"] == null && document["geometry_asset_id"] == null && document["rigged_model_asset_id"] == null)
             {
                 return false;

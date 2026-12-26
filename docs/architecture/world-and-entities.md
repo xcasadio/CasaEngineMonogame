@@ -172,7 +172,7 @@ The update order of the entities that have scene components is parent before chi
 
 ```mermaid
 flowchart LR
-    F[".world file"] --> L1["AssetLoader&lt;World&gt;: JObject.Parse, World.Load"]
+    F[".world file"] --> L1["AssetLoader&lt;World&gt;: JsonHelper.ParseObject, World.Load"]
     L1 --> R["EntityReference.Load per item"]
     R -->|"asset_id empty"| E1["new Entity, Entity.Load(inline node)"]
     R -->|"asset_id set"| E2["LoadCopy of the .entity, Clone, name and initial transform"]
@@ -242,7 +242,7 @@ Format and keys of `.world`, `.entity` and component nodes are in the engine gui
 ## Asset pipeline
 
 - Catalog: `AssetCatalog` gives `AssetInfo` (id, name, file name) for each `.world` and `.entity`.
-- Load: `AssetContentManager.LoadCopy<T>(id)` calls `LoadNew<T>`, which resolves the path, calls the `AssetLoader<T>` (`File.ReadAllText`, `JObject.Parse`, `new T()`, `Load`) and sets `AssetId`, `Name` and `FileName`. Entities and worlds are read as copies that the caller owns (ADR-0037); `Acquire<T>` gives a counted handle on a shared instance, used for the player startup settings and the gameplay mode asset.
+- Load: `AssetContentManager.LoadCopy<T>(id)` calls `LoadNew<T>`, which resolves the path, calls the `AssetLoader<T>` (`File.ReadAllText`, `JsonHelper.ParseObject`, `new T()`, `Load`) and sets `AssetId`, `Name` and `FileName`. Entities and worlds are read as copies that the caller owns (ADR-0037); `Acquire<T>` gives a counted handle on a shared instance, used for the player startup settings and the gameplay mode asset.
 - Resolution of the content of a component (models, sprites, materials) is the work of each component, not of this system.
 
 ## Errors

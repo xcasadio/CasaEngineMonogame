@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -428,7 +429,7 @@ internal sealed class TileMapEditorPanel : IDisposable
 
         try
         {
-            var document = JObject.Parse(File.ReadAllText(fullPath));
+            var document = JsonHelper.ParseObject(File.ReadAllText(fullPath));
             if (document["map_size"] == null || document["layers"] == null)
             {
                 return false;

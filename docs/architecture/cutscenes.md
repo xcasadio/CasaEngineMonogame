@@ -119,7 +119,7 @@ flowchart LR
     D -->|notifications| H[Handlers]
 ```
 
-- **Load.** `CutsceneAssetLoader.LoadAsset` parses the file with `JObject.Parse` and calls `CutsceneAsset.Load`, which calls `CutsceneAssetJsonSerializer.Load`. Any exception is logged with the file name and the loader returns null; `AssetContentManager` turns null into an `InvalidOperationException`.
+- **Load.** `CutsceneAssetLoader.LoadAsset` parses the file with `JsonHelper.ParseObject` and calls `CutsceneAsset.Load`, which calls `CutsceneAssetJsonSerializer.Load`. Any exception is logged with the file name and the loader returns null; `AssetContentManager` turns null into an `InvalidOperationException`.
 - **Interpretation.** `ExecuteAction` raises `ActionStarted`, runs the `switch` for the action, and raises `ActionEnded` at the end of the switch (not for a failing action, nor for a stopped, failed or replaced play).
 - **Containers.** `Sequence` yields each child's `ExecuteAction` enumerator and checks `IsPlayAborted` after each. `At` is a `WaitFor` then the same loop. `Parallel` starts each child as a coroutine of the director (name `Cutscene.Parallel[i]`) and waits for the handles in order. `Repeat` drives each child by hand, to see whether a frame passed, and fails an endless lap with none.
 - **Roles.** `CutsceneRoles.IsRoleReference` tests the `$` prefix; the factory resolves the name through `CutsceneDirector.GetBoundEntity` when the action starts and checks, by reference, that the entity is still in the world. The ten actions that had an `entity` field, the gestures, `toward` and `PlaySound` accept a role.

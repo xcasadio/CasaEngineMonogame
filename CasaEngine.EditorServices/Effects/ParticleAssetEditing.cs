@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using CasaEngine.EditorServices.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Serialization;
@@ -20,7 +21,7 @@ internal static class ParticleAssetEditing
     internal static ParticleEffectAsset Restore(string snapshot)
     {
         var asset = new ParticleEffectAsset();
-        asset.Load(JObject.Parse(snapshot), allowIncompleteConfiguration: true);
+        asset.Load(JsonHelper.ParseObject(snapshot), allowIncompleteConfiguration: true);
         return asset;
     }
 }

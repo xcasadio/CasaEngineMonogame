@@ -21,7 +21,7 @@ public static class ProjectSettingsHelper
         context.ProjectPath = Path.GetDirectoryName(fileName) ?? EngineEnvironment.ResolveProjectPath(null);
         EngineEnvironment.ProjectPath = context.ProjectPath;
 
-        var rootElement = JObject.Parse(File.ReadAllText(fileName));
+        var rootElement = JsonHelper.ParseObject(File.ReadAllText(fileName));
 
         projectSettings.WindowTitle = rootElement["WindowTitle"].GetString();
         projectSettings.ProjectName = rootElement["ProjectName"].GetString();

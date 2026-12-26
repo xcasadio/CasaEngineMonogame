@@ -60,8 +60,8 @@ public class ShapeLine : Shape2d, IEquatable<ShapeLine>
     public override void Load(JObject element)
     {
         base.Load(element);
-        Start = element["start"].GetPoint();
-        End = element["end"].GetPoint();
+        Start = element.ReadRequired("start", "line shape", JsonHelper.GetPoint);
+        End = element.ReadRequired("end", "line shape", JsonHelper.GetPoint);
     }
 
 }

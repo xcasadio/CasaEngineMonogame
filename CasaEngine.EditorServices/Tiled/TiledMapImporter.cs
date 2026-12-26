@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using System.Globalization;
 using System.Xml.Linq;
 using CasaEngine.Framework.Assets.TileMap;
@@ -166,7 +167,7 @@ public sealed class TiledMapImporter
         ArgumentException.ThrowIfNullOrWhiteSpace(mapFilePath);
         ArgumentNullException.ThrowIfNull(resolveExternalTileset);
 
-        var mapObject = JObject.Parse(mapJsonText);
+        var mapObject = JsonHelper.ParseObject(mapJsonText);
 
         var orientation = ReadRequiredString(mapObject, "orientation", "map");
         if (!string.Equals(orientation, "orthogonal", StringComparison.OrdinalIgnoreCase))
@@ -430,7 +431,7 @@ public sealed class TiledMapImporter
         ArgumentNullException.ThrowIfNull(tilesetJsonText);
         ArgumentException.ThrowIfNullOrWhiteSpace(tilesetFilePath);
 
-        return ReadTilesetJsonObject(JObject.Parse(tilesetJsonText), tilesetFilePath, firstGid, mapTileWidth, mapTileHeight);
+        return ReadTilesetJsonObject(JsonHelper.ParseObject(tilesetJsonText), tilesetFilePath, firstGid, mapTileWidth, mapTileHeight);
     }
 
     private static TiledTilesetReference ReadTilesetJsonObject(

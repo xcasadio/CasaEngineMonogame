@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using System.Security.Cryptography;
 using System.Text;
 using CasaEngine.Framework.Assets;
@@ -458,21 +459,9 @@ public static class ImportSourceStore
         }
     }
 
-    // Like JObject.Parse, but a text stays a text even when it looks like a date, and a key given twice is refused.
+    // A key given twice is refused.
     private static JObject Parse(string text)
-    {
-        using var reader = new JsonTextReader(new StringReader(text)) { DateParseHandling = DateParseHandling.None };
-        var root = JObject.Load(reader, new JsonLoadSettings { DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error });
-        while (reader.Read())
-        {
-            if (reader.TokenType != JsonToken.Comment)
-            {
-                throw new JsonReaderException("Text follows the end of the document.");
-            }
-        }
-
-        return root;
-    }
+        => JsonHelper.ParseObject(text, new JsonLoadSettings { DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error });
 
     // The lines and line ending of an existing .gitignore are kept. False when it is not UTF-8 text: it is left alone.
     private static bool TryEnsureIgnored(string directory)

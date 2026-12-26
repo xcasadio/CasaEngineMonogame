@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using CasaEngine.EditorServices.ScreenEditor.DocumentModel;
 using CasaEngine.EditorServices.ScreenEditor.Preview;
 using CasaEngine.EditorServices.ScreenEditor.Xaml;
@@ -187,7 +188,7 @@ public sealed class UIScreenEditorSession
 
     private static UIScreenAsset ReadAssetFromFile(string assetFilePath)
     {
-        var document = JObject.Parse(File.ReadAllText(assetFilePath));
+        var document = JsonHelper.ParseObject(File.ReadAllText(assetFilePath));
         var asset = new UIScreenAsset();
         asset.Load(document);
         asset.FileName = Path.GetRelativePath(EngineEnvironment.ResolveProjectPath(EngineEnvironment.ProjectPath), assetFilePath);

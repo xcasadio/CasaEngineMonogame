@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using System.Text.RegularExpressions;
 using CasaEngine.Core.Logging;
 using Newtonsoft.Json;
@@ -54,7 +55,7 @@ public static partial class PluginManifestReader
 
         try
         {
-            return JObject.Parse(File.ReadAllText(fullPath), new JsonLoadSettings { DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error });
+            return JsonHelper.ParseObject(File.ReadAllText(fullPath), new JsonLoadSettings { DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error });
         }
         catch (JsonException exception)
         {

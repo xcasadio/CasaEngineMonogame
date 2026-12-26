@@ -87,7 +87,7 @@ public class SimulationSpaceLoweringTests
         };
 
         var node = new JObject();
-        EditorEntityJsonSerializer.SaveCollision2d(collision2d, node);
+        EditorEntityJsonSerializer.SaveCollision2d(collision2d, node, "Sprite 'test'");
 
         //The pose keys stay flat on the collision node, exactly where they used to be written.
         Assert.Equal("AttackVolume", (string?)node["collision_profile"]);

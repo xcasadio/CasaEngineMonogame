@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -93,7 +94,7 @@ public class StaticModelVertexColorsDemo : Demo
     private static void AddModel(CasaEngineGame game, string name, Vector3 position, MaterialBase material)
     {
         var model = new StaticModel();
-        model.Load(JObject.Parse(File.ReadAllText(Path.Combine(EngineEnvironment.ProjectPath, ModelFileName))));
+        model.Load(JsonHelper.ParseObject(File.ReadAllText(Path.Combine(EngineEnvironment.ProjectPath, ModelFileName))));
         foreach (var mesh in model.Meshes)
         {
             // The demo chooses the material: the imported material asset is not part of the demo content.
