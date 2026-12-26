@@ -76,7 +76,7 @@ public sealed class PendingGameModeEditsTests : IDisposable
     private sealed class FreshSettingsLoader : IAssetLoader
     {
         public object LoadAsset(string fileName, AssetContentManager assetContentManager)
-            => new PlayerStartupSettings { DefaultPawnAssetId = PawnA };
+            => new PlayerStartupSettings { DefaultPawnAssetId = PawnA, Name = Path.GetFileNameWithoutExtension(fileName) };
 
         public bool IsFileSupported(string fileName) => true;
     }
@@ -85,10 +85,12 @@ public sealed class PendingGameModeEditsTests : IDisposable
     {
         public List<string> Warnings { get; } = new();
 
+        public List<string> Infos { get; } = new();
+
         public void Close() { }
         public void WriteTrace(string msg) { }
         public void WriteDebug(string msg) { }
-        public void WriteInfo(string msg) { }
+        public void WriteInfo(string msg) => Infos.Add(msg);
         public void WriteWarning(string msg) => Warnings.Add(msg);
         public void WriteError(string msg) { }
     }
@@ -259,12 +261,25 @@ public sealed class PendingGameModeEditsTests : IDisposable
         var edits = new PendingGameModeEdits();
         Edit(edits, ModeA, PawnB);
         AssetCatalog.ClearInternal();
+        var logger = new CapturingLogger();
+        Logs.AddLogger(logger);
+        string message;
+        try
+        {
+            Assert.True(edits.TrySaveAll(out message), message);
+        }
+        finally
+        {
+            Logs.Close();
+        }
 
-        Assert.True(edits.TrySaveAll(out var message), message);
+        Assert.Single(logger.Infos, line => line.Contains("mode_a"));
         Assert.True(edits.IsPending(ModeA));
         Assert.False(File.Exists(ModeAPath));
+        Assert.False(edits.HasUnsavedChanges);
 
         AssetCatalog.AddInternal(new AssetInfo(ModeA) { Name = "mode_a", FileName = ModeAFile });
+        Assert.True(edits.HasUnsavedChanges);
         Assert.True(edits.TrySaveAll(out message), message);
         Assert.Equal(PawnB, WrittenPawn());
         Assert.Equal(0, edits.Count);

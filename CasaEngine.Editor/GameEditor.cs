@@ -6082,7 +6082,7 @@ public partial class GameEditor : Game, IObservableUpdate
         }
 
         var worldHistoryContext = new EditorHistoryContext(EditorHistoryContextKind.World, EditorPanelIds.WorldViewport);
-        if (!unsavedChangesHandled && _editorDirtyState.IsDirty(worldHistoryContext))
+        if (!unsavedChangesHandled && IsWorldModified(worldHistoryContext))
         {
             AskSaveBeforeOpeningWorld(fullPath, worldHistoryContext, Path.GetFileNameWithoutExtension(assetInfo.FileName));
             return false;
@@ -6165,6 +6165,13 @@ public partial class GameEditor : Game, IObservableUpdate
                 }
             }));
     }
+
+    // The history alone misses one case: a save made while an edited asset was out of the project leaves the world clean, and
+    // the asset can come back, with its change still to write.
+    private bool IsWorldModified(EditorHistoryContext worldHistoryContext)
+        => _editorDirtyState.IsDirty(worldHistoryContext)
+           || _pendingGameModeEdits.HasUnsavedChanges
+           || PendingSharedAssetEdits.Current.HasUnsavedChanges;
 
     /// <summary>Saves the project and the world, for the Save answer of the questions that would otherwise lose the world's
     /// changes. False, with a diagnostic already reported, when the world is still modified afterwards.</summary>
@@ -7980,7 +7987,7 @@ public partial class GameEditor : Game, IObservableUpdate
             EditorPanelIds.WorldViewport,
             "World",
             string.IsNullOrWhiteSpace(worldName) ? "World" : worldName,
-            () => _editorDirtyState.IsDirty(worldHistoryContext),
+            () => IsWorldModified(worldHistoryContext),
             () => TrySaveProjectAndWorld(worldHistoryContext));
     }
 

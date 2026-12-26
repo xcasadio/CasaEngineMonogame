@@ -277,7 +277,7 @@ public partial class GameEditor
 
         public bool IsPlaySessionActive => _editor._playModeService?.IsPlaySessionActive == true;
 
-        public bool HasUnsavedWorldChanges => _editor._editorDirtyState.IsDirty(EditorRemoteEditCommands.WorldContext);
+        public bool HasUnsavedWorldChanges => _editor.IsWorldModified(EditorRemoteEditCommands.WorldContext);
 
         public World CurrentWorld => _editor._editorRuntime?.GameManager.CurrentWorld;
 
