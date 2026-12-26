@@ -250,7 +250,7 @@ internal static class EditorEntityJsonSerializer
         return name;
     }
 
-    // ADR-0536: the state belongs to the class that saved it. It is what Save writes, completed by the loaded keys it did not write.
+    // ADR-0542: the state belongs to the class that saved it. It is what Save writes, completed by the loaded keys it did not write.
     private static void AddGameplayProxyState(
         IGameplayProxy? proxy, string? className, JObject? loadedState, string? stateClassName, string owner, JObject node)
     {

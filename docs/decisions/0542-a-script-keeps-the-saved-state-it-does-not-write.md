@@ -1,4 +1,4 @@
-# ADR-0536: A script keeps the saved state it does not write
+# ADR-0542: A script keeps the saved state it does not write
 
 - **Status**: Proposed
 - **Date**: 2026-12-26

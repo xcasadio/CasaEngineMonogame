@@ -516,7 +516,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0533](0533-a-model-chosen-in-a-world-is-loaded-at-once.md) | A mesh or model asset chosen on a component in a world is loaded at once | Accepted | 2026-12-26 |
 | [ADR-0534](0534-every-collision-shape-is-saved-or-refused.md) | A collision shape is saved with its data, or the save is refused | Accepted | 2026-12-26 |
 | [ADR-0535](0535-a-text-that-looks-like-a-date-is-read-as-a-text.md) | A text that looks like a date is read as a text | Accepted | 2026-12-26 |
-| [ADR-0536](0536-a-script-keeps-the-saved-state-it-does-not-write.md) | A script keeps the saved state it does not write | Proposed | 2026-12-26 |
+| [ADR-0542](0542-a-script-keeps-the-saved-state-it-does-not-write.md) | A script keeps the saved state it does not write | Proposed | 2026-12-26 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

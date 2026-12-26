@@ -193,7 +193,7 @@ public class Entity : ObjectBase
     internal JObject GameplayProxyState => _gameplayProxyState;
     private JObject _gameplayProxyState;
 
-    /// <summary>The script class that saved <see cref="GameplayProxyState"/>. No other class is given that state (ADR-0536).</summary>
+    /// <summary>The script class that saved <see cref="GameplayProxyState"/>. No other class is given that state (ADR-0542).</summary>
     internal string GameplayProxyStateClassName { get; private set; }
 
     public bool IsEnabled
@@ -467,7 +467,7 @@ public class Entity : ObjectBase
             if (GameplayProxy != null && _gameplayProxyState != null
                 && string.Equals(GameplayProxyStateClassName, GameplayProxyClassName, StringComparison.Ordinal))
             {
-                // A copy: the copies of this entity and the next save use the loaded state as it is (ADR-0536).
+                // A copy: the copies of this entity and the next save use the loaded state as it is (ADR-0542).
                 GameplayProxy.Load((JObject)_gameplayProxyState.DeepClone());
             }
         }

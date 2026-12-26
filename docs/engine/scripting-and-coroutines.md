@@ -153,7 +153,7 @@ public override IGameplayProxy Clone() => new StatefulEntityScriptStub(this);
 
 ### What the editor saves of the state
 
-The editor writes the output of `Save`, then adds each key of the loaded state that `Save` did not write, nested objects included ([ADR-0536](../decisions/0536-a-script-keeps-the-saved-state-it-does-not-write.md)). A script that only reads its data therefore needs no `Save`. The copy of an entity, the Play copy and a code reload follow the same rule. Tests: `ScriptStateKeptOnSaveTests`.
+The editor writes the output of `Save`, then adds each key of the loaded state that `Save` did not write, nested objects included ([ADR-0542](../decisions/0542-a-script-keeps-the-saved-state-it-does-not-write.md)). A script that only reads its data therefore needs no `Save`. The copy of an entity, the Play copy and a code reload follow the same rule. Tests: `ScriptStateKeptOnSaveTests`.
 
 | Case | Result |
 |---|---|
