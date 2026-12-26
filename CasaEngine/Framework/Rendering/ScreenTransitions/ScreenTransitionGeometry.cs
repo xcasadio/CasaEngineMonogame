@@ -1,3 +1,4 @@
+using CasaEngine.Core.Randomization;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Rendering.ScreenTransitions;
@@ -33,7 +34,7 @@ internal static class ScreenTransitionGeometry
         var distance = longest > 0f ? MathF.Sqrt(x * x + y * y) / longest : 0f;
 
         var rank = transition.Order == BlockOrder.CentreFirst ? distance * distance : 1f - distance;
-        return rank * transition.StartSpreadSeconds + Draw(seed, block, JitterDraw) * transition.StartJitterSeconds;
+        return rank * transition.StartSpreadSeconds + SeededDraw.Unit(seed, block, JitterDraw) * transition.StartJitterSeconds;
     }
 
     /// <summary>
@@ -53,7 +54,7 @@ internal static class ScreenTransitionGeometry
         switch (transition.Motion)
         {
             case GatherMotion gather:
-                var flight = MathHelper.Lerp(gather.MinSeconds, gather.MaxSeconds, Draw(seed, block, FirstMotionDraw));
+                var flight = MathHelper.Lerp(gather.MinSeconds, gather.MaxSeconds, SeededDraw.Unit(seed, block, FirstMotionDraw));
                 var left = 1f - time / flight;
                 if (!(left > 0f))
                 {
@@ -62,7 +63,7 @@ internal static class ScreenTransitionGeometry
 
                 var view = new Vector2(width, height);
                 var target = gather.Target * view;
-                var bend = Vector2.Lerp(gather.Target, new Vector2(Draw(seed, block, SecondMotionDraw), Draw(seed, block, ThirdMotionDraw)), gather.Scatter) * view;
+                var bend = Vector2.Lerp(gather.Target, new Vector2(SeededDraw.Unit(seed, block, SecondMotionDraw), SeededDraw.Unit(seed, block, ThirdMotionDraw)), gather.Scatter) * view;
                 var home = new Vector2(source.X + source.Width / 2f, source.Y + source.Height / 2f);
                 var centre = Vector2.Lerp(Vector2.Lerp(target, bend, left), home, left);
 
@@ -73,8 +74,8 @@ internal static class ScreenTransitionGeometry
                 return pieceWidth > 0 && pieceHeight > 0;
 
             case FallMotion fall:
-                var side = (2f * Draw(seed, block, FirstMotionDraw) - 1f) * fall.MaxSideSpeed * time;
-                var jump = MathHelper.Lerp(fall.MinJumpSpeed, fall.MaxJumpSpeed, Draw(seed, block, SecondMotionDraw));
+                var side = (2f * SeededDraw.Unit(seed, block, FirstMotionDraw) - 1f) * fall.MaxSideSpeed * time;
+                var jump = MathHelper.Lerp(fall.MinJumpSpeed, fall.MaxJumpSpeed, SeededDraw.Unit(seed, block, SecondMotionDraw));
                 var drop = (fall.Gravity * time / 2f - jump) * time;
                 destination.Offset((int)MathF.Round(side * width), (int)MathF.Round(drop * height));
                 return destination.Intersects(new Rectangle(0, 0, width, height));
@@ -97,7 +98,7 @@ internal static class ScreenTransitionGeometry
         // The elapsed time is a sum of steps: a hair under a whole number of shakes counts as that number.
         var shake = (int)MathF.Floor(elapsedSeconds * transition.ShakesPerSecond + 0.001f);
         var reach = transition.MaxShift * transition.GetProgress(elapsedSeconds) * width;
-        return (int)MathF.Round((2f * Draw(seed, line, shake) - 1f) * reach);
+        return (int)MathF.Round((2f * SeededDraw.Unit(seed, line, shake) - 1f) * reach);
     }
 
     /// <summary>The rectangle through which the live view is seen at a moment.</summary>
@@ -107,17 +108,6 @@ internal static class ScreenTransitionGeometry
         var marginX = (int)MathF.Round(width * (1f - size) / 2f);
         var marginY = (int)MathF.Round(height * (1f - size) / 2f);
         return new Rectangle(marginX, marginY, width - 2 * marginX, height - 2 * marginY);
-    }
-
-    /// <summary>A number from 0 (included) to 1 (excluded) for each piece and each draw of a seed.</summary>
-    internal static float Draw(int seed, int piece, int draw)
-    {
-        // The finalizer of SplitMix64: neighbouring pieces get unrelated numbers without any state.
-        var value = unchecked((ulong)(uint)seed * 0x9E3779B97F4A7C15UL + (((ulong)(uint)piece << 32) | (uint)draw) + 0x9E3779B97F4A7C15UL);
-        value = unchecked((value ^ (value >> 30)) * 0xBF58476D1CE4E5B9UL);
-        value = unchecked((value ^ (value >> 27)) * 0x94D049BB133111EBUL);
-        value ^= value >> 31;
-        return (value >> 40) / (float)(1 << 24);
     }
 
     private static int Edge(int index, int count, int size) => (int)((long)index * size / count);
