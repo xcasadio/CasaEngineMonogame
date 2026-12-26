@@ -42,7 +42,6 @@ public sealed class ComponentSettingsRoundTripTests
         ["StaticModelSubMeshComponent.CastShadows"] = "audit S7",
         ["StaticModelSubMeshComponent.ReceiveShadows"] = "audit S7",
         ["StaticSpriteComponent.SpriteEffect"] = "neither drawn nor saved (audit D4)",
-        ["TileMapComponent.ChunkTileSize"] = "defects D13 and D19 of the tile maps review come first",
     };
 
     [Fact]
