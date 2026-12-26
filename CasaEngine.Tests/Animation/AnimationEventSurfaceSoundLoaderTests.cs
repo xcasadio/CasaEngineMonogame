@@ -103,7 +103,7 @@ public sealed class AnimationEventSurfaceSoundLoaderTests : IDisposable
         skinnedMesh.SetRiggedModel(AnimationEventSoundPlaybackTests.CreateSkinnedMesh(Array.Empty<AnimationEventKeyframe>()).RiggedModel);
         skinnedMesh.Initialize(manager);
 
-        var reach = skinnedMesh.RiggedModel.AnimationClips.Single(clip => clip.Name == "Reach");
+        var reach = skinnedMesh.AnimationClips.Single(clip => clip.Name == "Reach");
         Assert.Same(_woodSound, Assert.Single(reach.EventTrack!.GetKeyframe(0).Sound!.Surfaces).SoundAsset);
         Assert.Equal(0, manager.CollectUnreferenced());
 

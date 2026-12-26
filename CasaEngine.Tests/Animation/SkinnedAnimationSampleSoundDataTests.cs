@@ -82,7 +82,7 @@ public sealed class SkinnedAnimationSampleSoundDataTests
 
         var skinnedMesh = manager.LoadCopy<SkinnedMesh>(GltfClipsModelId);
         skinnedMesh.Initialize(manager);
-        var walk = skinnedMesh.RiggedModel.AnimationClips.Single(clip => clip.Name == "Walk");
+        var walk = skinnedMesh.AnimationClips.Single(clip => clip.Name == "Walk");
         AssertWoodStep(walk.EventTrack!.Keyframes[0]);
         AssertWoodStep(walk.EventTrack.Keyframes[1]);
         skinnedMesh.Dispose();
