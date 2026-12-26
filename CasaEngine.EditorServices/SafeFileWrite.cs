@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace CasaEngine.EditorServices;
 
 /// <summary>
@@ -27,7 +29,28 @@ internal static class SafeFileWrite
 
     internal static void Write(string path, byte[] content) => Write(path, stream => stream.Write(content));
 
+    /// <summary>
+    /// A failure is an <see cref="IOException"/> or an <see cref="UnauthorizedAccessException"/> whose message names
+    /// <paramref name="path"/>: the editor shows it to the author, who has no use for the temporary name.
+    /// </summary>
     internal static void Write(string path, Action<Stream> writeContent)
+    {
+        try
+        {
+            StageAndExchange(path, writeContent);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            if (NameTheFile(exception, path) is { } named)
+            {
+                throw named;
+            }
+
+            throw;
+        }
+    }
+
+    private static void StageAndExchange(string path, Action<Stream> writeContent)
     {
         string staged = Stage(path, writeContent);
         try
@@ -46,6 +69,31 @@ internal static class SafeFileWrite
             TryDelete(staged);
             throw;
         }
+    }
+
+    // Null when the message already names the file and not the temporary one. The system names the temporary file, or,
+    // when a move is refused, none at all.
+    private static Exception? NameTheFile(Exception exception, string path)
+    {
+        string fullPath = Path.GetFullPath(path);
+        string message = Regex.Replace(exception.Message, Regex.Escape(fullPath) + @"\.[0-9a-f]{32}\.tmp", _ => fullPath);
+        if (message == exception.Message)
+        {
+            if (message.Contains(fullPath, StringComparison.OrdinalIgnoreCase) || message.Contains(path, StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+
+            message = $"'{fullPath}': {message}";
+        }
+
+        return exception switch
+        {
+            UnauthorizedAccessException => new UnauthorizedAccessException(message, exception),
+            DirectoryNotFoundException => new DirectoryNotFoundException(message, exception),
+            // The code tells a full disk from another failure.
+            _ => new IOException(message, exception) { HResult = exception.HResult },
+        };
     }
 
     private static bool IsWritable(string path) => File.Exists(path) && (File.GetAttributes(path) & FileAttributes.ReadOnly) == 0;
