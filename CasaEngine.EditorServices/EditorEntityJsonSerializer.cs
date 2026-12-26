@@ -1,4 +1,5 @@
-﻿using CasaEngine.EditorServices.Materials;
+﻿using CasaEngine.EditorServices.Animations;
+using CasaEngine.EditorServices.Materials;
 using System.Reflection;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
@@ -1095,7 +1096,7 @@ internal static class EditorEntityJsonSerializer
         }
 
         // Written only when set (ADR-0425), so a component without flipbooks is saved as before.
-        SkinnedMeshTextureFlipbookJsonSerializer.Save(component, node);
+        SkinnedMeshTextureFlipbookJsonWriter.Save(component, node);
     }
 
     private static void SaveMeshRenderLayer(MeshRenderLayer layer, int priority, JObject node)

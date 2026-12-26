@@ -121,15 +121,6 @@ public sealed class RuntimeWriteRuleTests
             "save CasaEngine.Framework.Rendering.Environment.EnvironmentAssetJsonSerializer.Save(EnvironmentAsset, JObject)",
             "save CasaEngine.Framework.Rendering.Environment.EnvironmentAssetJsonSerializer.SaveVector3(Vector3)",
         ],
-        ["4.6"] =
-        [
-            "save CasaEngine.Framework.Rendering.Models.StaticMorphJsonSerializer.SaveClips(StaticModel, JObject)",
-            "save CasaEngine.Framework.Rendering.Models.StaticMorphJsonSerializer.SaveMesh(StaticModelMesh, JObject)",
-            "save CasaEngine.Framework.Rendering.Models.StaticMorphJsonSerializer.SaveNode(StaticModelNode, JObject)",
-            "save CasaEngine.Framework.Rendering.Models.StaticMorphJsonSerializer.SaveWeights(StaticMorphWeights)",
-            "save CasaEngine.Framework.Scene.Entities.Components.SkinnedMeshTextureFlipbookJsonSerializer.Save(SkinnedMeshComponent, JObject)",
-            "save CasaEngine.Framework.Scene.Entities.Components.SkinnedMeshTextureFlipbookJsonSerializer.Write(SkinnedMeshTextureFlipbook)",
-        ],
         ["5.1"] =
         [
             "save CasaEngine.Framework.Particles.Serialization.ParticleEffectAssetJsonSerializer.Save(ParticleEffectAsset, JObject)",

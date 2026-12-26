@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.StaticModels;
 using CasaEngine.EditorServices.Animations;
 using CasaEngine.EditorServices.Materials;
 using System.Reflection;
@@ -1016,7 +1017,7 @@ internal static class EditorAssetJsonSerializer
         }
 
         node.AddArray("meshes", staticModel.Meshes, SaveStaticModelMesh);
-        StaticMorphJsonSerializer.SaveClips(staticModel, node);
+        StaticMorphJsonWriter.SaveClips(staticModel, node);
     }
 
     private static void SaveStaticModelNode(StaticModelNode staticModelNode, JObject node)
@@ -1035,7 +1036,7 @@ internal static class EditorAssetJsonSerializer
         var scaleNode = new JObject();
         staticModelNode.Scale.Save(scaleNode);
         node.Add("scale", scaleNode);
-        StaticMorphJsonSerializer.SaveNode(staticModelNode, node);
+        StaticMorphJsonWriter.SaveNode(staticModelNode, node);
 
         node.AddArray("children", staticModelNode.Children, SaveStaticModelNode);
     }
@@ -1080,7 +1081,7 @@ internal static class EditorAssetJsonSerializer
         }
 
         node.AddArray("indices", staticModelMesh.GetIndices());
-        StaticMorphJsonSerializer.SaveMesh(staticModelMesh, node);
+        StaticMorphJsonWriter.SaveMesh(staticModelMesh, node);
     }
 
     private static void SaveSubMesh(SubMesh subMesh, JObject node)

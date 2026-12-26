@@ -44,7 +44,8 @@ Déplacements, chacun après 1.2.
   - Fait (2026-12-26) : texte de référence (`AnimationJsonWriterTests`) vert avant et après. Les écritures sont dans `CasaEngine.EditorServices/Animations/` ; les clés partagées restent dans le moteur, en `internal`. Les quinze lignes de la liste des écarts sont retirées.
 - [ ] ⏳ 4.4 Environnement du monde : brouillard, profondeur, couleurs, ombres, ciel, atmosphère (M). Les `Save` d'instance deviennent des fonctions de l'éditeur. Test : texte de référence d'un monde complet. Commit : `refactor(environment): write the world environment from the editor services`
 - [ ] ⏳ 4.5 `EnvironmentAsset` et profils de retarget (S, après 4.4). Tests aller-retour par `SaveAsset`. Commit : `refactor(assets): write environment and retarget assets from the editor services`
-- [ ] ⏳ 4.6 Morphs de modèle et flipbook de texture (S, après 4.2, pour `EditorEntityJsonSerializer`). Tests des modèles statiques et du flipbook. Commit : `refactor(models): write morphs and texture flipbooks from the editor services`
+- [x] ✅ 4.6 Morphs de modèle et flipbook de texture (S, après 4.2, pour `EditorEntityJsonSerializer`). Tests des modèles statiques et du flipbook. Commit : `refactor(models): write morphs and texture flipbooks from the editor services`
+  - Fait (2026-12-26) : texte de référence (`ModelJsonWriterTests`) vert avant et après. Les écritures sont `StaticMorphJsonWriter` (`EditorServices/StaticModels/`) et `SkinnedMeshTextureFlipbookJsonWriter` (`EditorServices/Animations/`). Les six lignes de la liste des écarts sont retirées.
 
 ## 5. Grosses fonctions d'écriture
 

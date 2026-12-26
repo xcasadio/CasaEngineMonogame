@@ -34,7 +34,7 @@ This page describes what the code contains. The usage is in [the engine guide](.
 | Type | Duty |
 | --- | --- |
 | `StaticModel`, `StaticModelNode`, `StaticModelMesh`, `SubMesh` (`Rendering/Models/`) | The data of a `.staticModel`, its load from JSON, the creation of GPU buffers (`StaticModelMesh.Initialize`), the once-only initialisation (`StaticModel.Initialize`). |
-| `StaticMorphTarget`, `StaticMorphClip`, `StaticMorphJsonSerializer`, `StaticMorphSampler`, `StaticMorphBlender`, `StaticMorphMeshInstance` | The morph targets and clips of a `.staticModel`, their JSON, the weights at a time, the blend on the CPU, and the vertex buffer of one mesh for one effect element ([ADR-0410](../decisions/0410-effect-meshes-play-morph-targets-read-from-gltf.md)). |
+| `StaticMorphTarget`, `StaticMorphClip`, `StaticMorphJsonSerializer`, `StaticMorphSampler`, `StaticMorphBlender`, `StaticMorphMeshInstance` | The morph targets and clips of a `.staticModel`, the reading of their JSON (written by `StaticMorphJsonWriter`, `CasaEngine.EditorServices`), the weights at a time, the blend on the CPU, and the vertex buffer of one mesh for one effect element ([ADR-0410](../decisions/0410-effect-meshes-play-morph-targets-read-from-gltf.md)). |
 | `StaticModelMaterialSlots`, `StaticModelMaterialSlot` | Naming and indexing of the material slots, the match between an override and a slot (`FindMatchingOverride`), the orphan overrides (`FindOrphanOverrides`). |
 | `StaticModelMaterialResolver` | The material of a mesh or sub-mesh: material asset, then fallback texture, then magenta "[Missing Material]". |
 | `StaticModelMaterialOverrideResolver` (internal) | The materials and property blocks of the overrides of a component, per slot index. |
