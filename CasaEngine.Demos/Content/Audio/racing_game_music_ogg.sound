@@ -1,0 +1,10 @@
+{
+  "id": "9aca7c1d-1d1a-446e-80fa-8d22094473c1",
+  "name": "racing_game_music_ogg",
+  "audio_file_asset_id": "bc8661c9-e432-4846-9602-31346359692d",
+  "volume": 0.8,
+  "pitch": 0.0,
+  "is_looped": true,
+  "bus_name": "Music",
+  "is_streaming": true
+}

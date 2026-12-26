@@ -927,6 +927,7 @@ PSX module) are in [audio-system-design-notes.md](audio-system-design-notes.md).
 | `B` | mono beep on a software stereo voice: left only, then right only, then both (one step per press) |
 | `P` | starts the music (fade in 1 s) / fades it out (2 s) |
 | `C` | crossfade to the other track (2 s) |
+| `F` | plays the music and the loop point from their WAV or their Ogg Vorbis file (same frames, quality 10); a playing music crossfades to the other file, a playing loop point restarts. The panel shows `Files: WAV` or `Files: Ogg Vorbis` |
 | `Q` | loop point (E19.L-a): plays / stops `loop_point_demo.sound`, a 3 s stream at 44.1 kHz whose loop restarts at 1 s (`loop_start_sample` 44 100). To hear: a 440 Hz tone once, then 660 Hz beeps every 0.5 s without end, with no gap or click at the seam; the displayed position goes back from about 3 s to 1 s (it is ahead of the sound by about 2 s, the depth of the queue). The WAV (`CasaEngine.Demos/Content/Audio/loop_point_demo.wav`, 529,260 bytes) is versioned with the demo |
 | `PageUp` / `PageDown` | volume of the `Music` bus |
 | `Up` / `Down` | volume of the `Master` bus |

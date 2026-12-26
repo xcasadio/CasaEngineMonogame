@@ -42,6 +42,8 @@ namespace CasaEngine.Demos.Demos;
 /// Music keys (streamed from disk, never fully loaded):
 ///   P          start the music with a one second fade in, or fade it out over two seconds
 ///   C          crossfade to the other music track over two seconds
+///   F          play the music and the loop point from their WAV or their Ogg Vorbis file (quality 10, same frames);
+///              a playing music crossfades to the other file, a playing loop point restarts
 ///   Q          loop point (E19.L-a): play or stop loop_point_demo.sound, a 3 second 44.1 kHz stream whose loop
 ///              starts at 1 second. Expected sound: a 440 Hz tone once, then 660 Hz beeps every half second
 ///              for ever, with no gap or click at the seam. The position jumps back from about 3 s to 1 s
@@ -86,6 +88,9 @@ public partial class AudioDemo : Demo
     private static readonly Guid MusicAssetId = new("7c9e5d31-4b62-4a08-8e17-2f6ba0c4d5e9");
     private static readonly Guid PitchedMusicAssetId = new("2e60f8a4-9c13-4d75-b3ea-58c7d1904f26");
     private static readonly Guid LoopPointAssetId = new("f138a08a-bb02-4c28-b186-72e9caea112a");
+
+    private static readonly Guid OggMusicAssetId = new("9aca7c1d-1d1a-446e-80fa-8d22094473c1");
+    private static readonly Guid OggLoopPointAssetId = new("0e9324cd-13b8-40e6-82c0-717107f08c38");
 
     private const float VolumeStep = 0.1f;
     private const float MusicFadeInSeconds = 1f;
@@ -141,6 +146,11 @@ public partial class AudioDemo : Demo
     private SoundAsset? _music;
     private SoundAsset? _pitchedMusic;
     private SoundAsset? _loopPoint;
+    private AssetHandle<SoundAsset>? _oggMusicHandle;
+    private AssetHandle<SoundAsset>? _oggLoopPointHandle;
+    private SoundAsset? _oggMusic;
+    private SoundAsset? _oggLoopPoint;
+    private bool _useOgg;
     private PcmAudioClip? _stereoBeep;
     private int _stereoBeepStep;
     private AudioVoiceHandle _loopingVoice = AudioVoiceHandle.None;
@@ -194,6 +204,7 @@ public partial class AudioDemo : Demo
         DemoControl.ForActions("stop every sound", "Audio.StopAll"),
         DemoControl.ForActions("start or stop the music", "Audio.Music"),
         DemoControl.ForActions("crossfade to the other track", "Audio.Crossfade"),
+        DemoControl.ForActions("WAV or Ogg files for the music and the loop point", "Audio.Format"),
         DemoControl.ForActions("Master volume up or down", "Audio.MasterUp", "Audio.MasterDown"),
         DemoControl.ForActions("Sfx volume down or up", "Audio.SfxDown", "Audio.SfxUp"),
         DemoControl.ForActions("Music volume up or down", "Audio.MusicUp", "Audio.MusicDown"),
@@ -225,6 +236,10 @@ public partial class AudioDemo : Demo
         _pitchedMusic = _pitchedMusicHandle?.Asset;
         _loopPointHandle = TryAcquire(game, LoopPointAssetId);
         _loopPoint = _loopPointHandle?.Asset;
+        _oggMusicHandle = TryAcquire(game, OggMusicAssetId);
+        _oggMusic = _oggMusicHandle?.Asset;
+        _oggLoopPointHandle = TryAcquire(game, OggLoopPointAssetId);
+        _oggLoopPoint = _oggLoopPointHandle?.Asset;
         _stereoBeep = CreateStereoBeep();
 
         var service = game.AudioSystemComponent?.Service;
@@ -441,6 +456,11 @@ public partial class AudioDemo : Demo
             CrossfadeMusic(service);
         }
 
+        if (DemoInput.WasPressed(_game, "Audio.Format"))
+        {
+            ToggleFormat(service);
+        }
+
         var mixer = service.Mixer;
 
         if (DemoInput.WasPressed(_game, "Audio.LoopPoint"))
@@ -558,6 +578,13 @@ public partial class AudioDemo : Demo
         _pitchedMusicHandle = null;
         _loopPointHandle?.Dispose();
         _loopPointHandle = null;
+        _oggMusic = null;
+        _oggLoopPoint = null;
+        _oggMusicHandle?.Dispose();
+        _oggMusicHandle = null;
+        _oggLoopPointHandle?.Dispose();
+        _oggLoopPointHandle = null;
+        _useOgg = false;
         _stereoBeep?.Dispose();
         _stereoBeep = null;
         _stereoBeepStep = 0;
@@ -832,13 +859,13 @@ public partial class AudioDemo : Demo
             return;
         }
 
-        if (_music == null)
+        if (CurrentMusic == null)
         {
             _lastAction = "music asset is missing";
             return;
         }
 
-        _musicTrack = service.Music.Play(_music, MusicFadeInSeconds, _game?.GameManager.CurrentWorld);
+        _musicTrack = service.Music.Play(CurrentMusic, MusicFadeInSeconds, _game?.GameManager.CurrentWorld);
         _pitchedMusicPlaying = false;
         _lastAction = _musicTrack.IsValid ? "music fading in" : "music refused";
     }
@@ -853,14 +880,41 @@ public partial class AudioDemo : Demo
             return;
         }
 
-        if (_loopPoint == null)
+        if (CurrentLoopPoint == null)
         {
             _lastAction = "loop point asset is missing";
             return;
         }
 
-        _loopPointTrack = service.Music.Play(_loopPoint, 0f, _game?.GameManager.CurrentWorld);
+        _loopPointTrack = service.Music.Play(CurrentLoopPoint, 0f, _game?.GameManager.CurrentWorld);
         _lastAction = _loopPointTrack.IsValid ? "loop point music playing" : "loop point music refused";
+    }
+
+    private SoundAsset? CurrentMusic => _useOgg ? _oggMusic : _music;
+
+    private SoundAsset? CurrentLoopPoint => _useOgg ? _oggLoopPoint : _loopPoint;
+
+    private void ToggleFormat(AudioService service)
+    {
+        _useOgg = !_useOgg;
+        _lastAction = _useOgg ? "Ogg files" : "WAV files";
+
+        // The pitched track exists as a WAV only: it keeps playing.
+        if (service.Music.IsAlive(_musicTrack) && !_pitchedMusicPlaying && CurrentMusic != null)
+        {
+            var next = service.Music.Crossfade(_musicTrack, CurrentMusic, CrossfadeSeconds, _game?.GameManager.CurrentWorld);
+            if (next.IsValid)
+            {
+                _musicTrack = next;
+                _lastAction = $"crossfading to {CurrentMusic.Name} over {CrossfadeSeconds:0}s";
+            }
+        }
+
+        if (service.Music.IsAlive(_loopPointTrack) && CurrentLoopPoint != null)
+        {
+            service.Music.Stop(_loopPointTrack);
+            _loopPointTrack = service.Music.Play(CurrentLoopPoint, 0f, _game?.GameManager.CurrentWorld);
+        }
     }
 
     private void CrossfadeMusic(AudioService service)
@@ -871,7 +925,7 @@ public partial class AudioDemo : Demo
             return;
         }
 
-        var next = _pitchedMusicPlaying ? _music : _pitchedMusic;
+        var next = _pitchedMusicPlaying ? CurrentMusic : _pitchedMusic;
         if (next == null)
         {
             _lastAction = "the other music asset is missing";
