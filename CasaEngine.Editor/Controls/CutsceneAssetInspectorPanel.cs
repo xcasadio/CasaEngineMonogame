@@ -2724,6 +2724,14 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             text = $"{text} {upgradeNotice}";
         }
 
+        // ADR-0542. This runs when the document is loaded, changed or given a message, never each frame.
+        var waits = _session?.Asset.RootAction is { } root ? CutsceneWaitPlacement.CountBeforeAction(root) : 0;
+        if (waits > 0)
+        {
+            var delaying = waits == 1 ? "wait delays" : "waits delay";
+            text = $"{text} {waits.ToString(CultureInfo.InvariantCulture)} {delaying} an action: use Wrap in > At on that action instead.";
+        }
+
         _statusText.Text = _message.Length == 0 ? text : $"{text}  |  {FTTokenizer.EscapeMarkdown(_message)}";
     }
 

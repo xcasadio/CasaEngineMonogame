@@ -162,6 +162,17 @@ The clipboard is an object of the editor, shared by every cutscene document: cop
 - A load loss records the path of its action as read from the file. That path is not updated when an action changes place, is inserted or is deleted: the path shown in a save refusal can be out of date.
 - The keys themselves are checked only by hand; the automation reaches the same methods without the keyboard (see `shortcut:` below).
 
+### Delays: At, and Wait for an end
+
+Write a delay with `At`, and keep `Wait` to make an end last ([Writing delays](../engine/cutscenes.md#writing-delays), [ADR-0542](../decisions/0542-cutscene-delays-are-written-with-at.md)). The editor reports the `Wait` actions that are before an action, meaning that, in the same list of a `Sequence`, an `At` or a `Repeat`, something other than a `Wait` comes after them.
+
+- **Status line.** `1 wait delays an action: use Wrap in > At on that action instead.`, with the number of such waits; nothing when there is none. It is recounted when the document is opened or changed.
+- **Inspector.** The selected `Wait` that delays an action says so: `This Wait delays an action. Use Wrap in > At on the next action, give the At the Seconds of this Wait, then remove this Wait.`
+- **No conversion.** The editor never rewrites a `Wait`, on opening, on saving or by a command: it is not a validation message either, the file is valid. A version 1 file, whose frame waits become `Wait` when it is opened, is reported the same way.
+- **To correct one by hand:** right-click the next action and `Wrap in > At`, type the duration of the `Wait` in the `Seconds` of the `At`, then delete the `Wait`. Each gesture is one undo step.
+
+![A Wait that delays an action: the status line and the Inspector](../images/editor/cutscenes-editor-waits.png)
+
 ### Roles
 
 A role lets one asset be played by different entities (see the roles section of [cutscene_commandes_sequentielles_async_coroutine.md](../engine/cutscene_commandes_sequentielles_async_coroutine.md)). The editor edits the role list of the asset and the actions that target a role.
