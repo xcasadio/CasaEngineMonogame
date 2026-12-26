@@ -22,14 +22,20 @@ public sealed class CutscenePreviewRandomSeedTests
 
     private static CutscenePreviewSession OpenSession()
     {
+        var session = new CutscenePreviewSession(CreateRuntime());
+        Assert.True(session.SetNeutralWorld(), session.Error);
+        return session;
+    }
+
+    /// <summary>What a preview needs of the runtime of the editor, without a graphics device.</summary>
+    internal static HostedEditorGameAdapter CreateRuntime()
+    {
         var runtime = (HostedEditorGameAdapter)RuntimeHelpers.GetUninitializedObject(typeof(HostedEditorGameAdapter));
         typeof(Game).GetField("_components", BindingFlags.Instance | BindingFlags.NonPublic)!
             .SetValue(runtime, new GameComponentCollection());
         SetProperty(runtime, nameof(CasaEngineGame.PhysicsSystemComponent), new PhysicsSystemComponent(runtime));
         SetProperty(runtime, nameof(CasaEngineGame.AssetContentManager), new AssetContentManager { RuntimeContext = new EngineRuntimeContext(null, Path.GetTempPath(), _ => null) });
-        var session = new CutscenePreviewSession(runtime);
-        Assert.True(session.SetNeutralWorld(), session.Error);
-        return session;
+        return runtime;
     }
 
     private static void SetProperty(HostedEditorGameAdapter runtime, string name, object value)
