@@ -157,6 +157,53 @@ public sealed class EntityInspectorPanelTests
         Assert.Equal(1f, row.GetValue());
     }
 
+    // A reloaded model replaces the parts of a component, its entity staying: the rows of the old parts hold what was freed.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void APartReplaced_LeavesTheInspector_ShownOrNot(bool shown)
+    {
+        _world = WorldWith(out var parent, out _);
+        var old = AddPartAndChoose(parent);
+        var replacement = new FaultyComponent { Name = "New part" };
+        RemovePart(parent);
+        ((SceneComponent)parent.RootComponent!).AddChildComponent(replacement);
+
+        if (shown)
+        {
+            _panel.Update();
+        }
+        else
+        {
+            _panel.Follow();
+        }
+
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+
+        Assert.False(old.TryGetTarget(out _));
+        Assert.Equal(parent.Id, _panel.SelectedId);
+        Assert.Contains(_panel.Inspector.Tree.Roots, node => node.DisplayName == nameof(FaultyComponent));
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private WeakReference<SceneComponent> AddPartAndChoose(Entity entity)
+    {
+        var part = new StaticModelComponent { Name = "Old part" };
+        ((SceneComponent)entity.RootComponent!).AddChildComponent(part);
+        _panel.Update();
+        _panel.Select(entity.Id);
+        return new WeakReference<SceneComponent>(part);
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static void RemovePart(Entity entity)
+    {
+        var root = (SceneComponent)entity.RootComponent!;
+        root.RemoveChildComponent(root.Children.Single());
+    }
+
     private IInspectorProperty<T> Row<T>(string name)
         => Assert.IsAssignableFrom<IInspectorProperty<T>>(
             _panel.Inspector.Tree.Roots.SelectMany(node => node.Children).Single(node => node.Name == name).Property);

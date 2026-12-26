@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Scene.Entities;
 using MGUI.Core.UI;
@@ -38,6 +39,8 @@ internal sealed class EntityInspectorPanel
     private bool _isRebuildNeeded = true;
     private bool _isFillingTree;
     private bool _isLive;
+    // The components the rows were made from: a reloaded model replaces its parts, its entity staying.
+    private int _parts;
 
     public EntityInspectorPanel(
         MGWindow window, Func<GameWorld> world, Func<double> seconds = null, Action<Entity> chosen = null)
@@ -149,6 +152,11 @@ internal sealed class EntityInspectorPanel
         {
             Release();
         }
+        else if (Parts(entity) != _parts)
+        {
+            // The rows of the parts gone would hold what was freed with them.
+            Show(entity);
+        }
     }
 
     /// <summary>Each frame while the panel is shown, and only then.</summary>
@@ -162,8 +170,10 @@ internal sealed class EntityInspectorPanel
             Select(Guid.Empty);
         }
 
-        // Play started or stopped in the editor: the rows of the chosen entity change between read only and editable.
-        if (_selected.TryGetTarget(out var chosen) && _selectedId != Guid.Empty && IsLive(chosen) != _isLive)
+        // Play started or stopped in the editor: the rows of the chosen entity change between read only and editable. Or its
+        // components changed.
+        if (_selected.TryGetTarget(out var chosen) && _selectedId != Guid.Empty
+            && (IsLive(chosen) != _isLive || Parts(chosen) != _parts))
         {
             Show(chosen);
         }
@@ -317,6 +327,7 @@ internal sealed class EntityInspectorPanel
         var builder = new InspectorBuilder();
         if (entity != null)
         {
+            _parts = Parts(entity);
             _isLive = IsLive(entity);
             var components = entity.ComponentList;
             int index = 0;
@@ -332,6 +343,32 @@ internal sealed class EntityInspectorPanel
         }
 
         Inspector.Tree = builder.Build();
+    }
+
+    private static int Parts(Entity entity)
+    {
+        int parts = entity.RootComponent is { } root ? Parts(root, 17) : 17;
+        var components = entity.ComponentList;
+        for (int i = 0; i < components.Count; i++)
+        {
+            parts = Parts(components[i], parts);
+        }
+
+        return parts;
+    }
+
+    private static int Parts(object component, int seed)
+    {
+        seed = HashCode.Combine(seed, RuntimeHelpers.GetHashCode(component));
+        if (component is Scene.Entities.Components.SceneComponent scene)
+        {
+            for (int i = 0; i < scene.Children.Count; i++)
+            {
+                seed = Parts(scene.Children[i], HashCode.Combine(seed, 1));
+            }
+        }
+
+        return seed;
     }
 
     private static void Add(InspectorBuilder builder, object component, ref int index, bool isLive)
