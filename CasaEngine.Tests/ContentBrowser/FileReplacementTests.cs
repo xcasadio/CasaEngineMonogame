@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
@@ -232,6 +233,151 @@ public sealed class FileReplacementTests : IDisposable
         Assert.Empty(Directory.GetFiles(_project, "*.reimport-tmp", SearchOption.AllDirectories));
     }
 
+    [Fact]
+    public void DeleteKeptCopies_RemovesTheCopiesOfThisEditor_AndNothingElseOfTheTrash()
+    {
+        Assert.True(Apply(out var replacement, out var error, Record(Guid.NewGuid())), error);
+        string mine = Assert.Single(KeptFolders());
+        // Another editor open on the same project, or one that stopped before it closed.
+        string other = Path.Combine(_project, ".editor-trash", "reimport", "other");
+        string deleted = Path.Combine(_project, ".editor-trash", "content-browser", "item");
+        Directory.CreateDirectory(other);
+        Directory.CreateDirectory(deleted);
+        File.WriteAllText(Path.Combine(other, "0.old"), "theirs");
+        File.WriteAllText(Path.Combine(deleted, "gone.material"), "deleted");
+
+        FileReplacement.DeleteKeptCopies();
+
+        Assert.False(Directory.Exists(mine));
+        Assert.True(File.Exists(Path.Combine(other, "0.old")));
+        Assert.True(File.Exists(Path.Combine(deleted, "gone.material")));
+        Assert.True(File.Exists(Path.Combine(_project, ".editor-trash", "reimport", ".gitignore")));
+        Assert.False(replacement!.TryUndo(out _));
+    }
+
+    [Fact]
+    public void DeleteKeptCopies_WithAHeldCopy_DeletesTheOthersAndWarns()
+    {
+        Assert.True(Apply(out _, out var error, Record(Guid.NewGuid())), error);
+        string copy = Path.Combine(Assert.Single(KeptFolders()), "0.old");
+        List<string> warnings;
+        using (new FileStream(copy, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            warnings = WarningsOfDeletion();
+        }
+
+        Assert.Equal(copy, Assert.Single(Directory.GetFiles(Path.GetDirectoryName(copy)!)));
+        Assert.Contains(warnings, warning => warning.Contains(copy));
+    }
+
+    [Fact]
+    public void DeleteKeptCopies_LeavesACopyThatWasChanged_AndSaysSo()
+    {
+        Assert.True(Apply(out _, out var error, Record(Guid.NewGuid())), error);
+        string copy = Path.Combine(Assert.Single(KeptFolders()), "0.old");
+        File.WriteAllText(copy, "edited by the author");
+
+        var warnings = WarningsOfDeletion();
+
+        Assert.Equal("edited by the author", File.ReadAllText(Assert.Single(Directory.GetFiles(Path.GetDirectoryName(copy)!))));
+        Assert.Contains(warnings, warning => warning.Contains(copy));
+    }
+
+    [Fact]
+    public void DeleteKeptCopies_AfterAnExchangeThatDidNotEnd_KeepsEveryCopy()
+    {
+        Assert.True(Apply(out var replacement, out var error, Record(Guid.NewGuid())), error);
+        string mine = Assert.Single(KeptFolders());
+        int kept = Directory.GetFiles(mine).Length;
+        FileReplacement.BeforeExchange = path =>
+        {
+            if (Path.GetFileName(path) == "b.material")
+            {
+                throw new InvalidOperationException("not an error of the disk");
+            }
+        };
+        try
+        {
+            Assert.Throws<InvalidOperationException>(() => replacement!.TryUndo(out _));
+        }
+        finally
+        {
+            FileReplacement.BeforeExchange = null;
+        }
+
+        FileReplacement.DeleteKeptCopies();
+
+        Assert.Equal(kept, Directory.GetFiles(mine).Length);
+    }
+
+    [Theory]
+    [InlineData("copies")]
+    [InlineData("reimport")]
+    [InlineData(".editor-trash")]
+    public void DeleteKeptCopies_ThroughALinkToAnotherFolder_DeletesNothingThere(string linked)
+    {
+        Assert.True(Apply(out _, out var error, Record(Guid.NewGuid())), error);
+        string mine = Assert.Single(KeptFolders());
+        string link = linked switch
+        {
+            "copies" => mine,
+            "reimport" => Path.GetDirectoryName(mine)!,
+            _ => Path.Combine(_project, ".editor-trash"),
+        };
+        string target = Path.Combine(_project, "elsewhere");
+        Directory.Move(link, target);
+        using (var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{target}\"")
+        {
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+        })!)
+        {
+            process.WaitForExit();
+            Assert.Equal(0, process.ExitCode);
+        }
+
+        int before = Directory.GetFiles(target, "*", SearchOption.AllDirectories).Length;
+        try
+        {
+            FileReplacement.DeleteKeptCopies();
+
+            Assert.Equal(before, Directory.GetFiles(target, "*", SearchOption.AllDirectories).Length);
+        }
+        finally
+        {
+            Directory.Delete(link);
+        }
+    }
+
+    [Fact]
+    public void DeleteKeptCopies_KeepsTheOnlyCopyOfAFileThatCouldNotBePutBack()
+    {
+        Assert.True(Apply(out var replacement, out var error, Record(Guid.NewGuid())), error);
+        var held = new List<FileStream>();
+        FileReplacement.BeforeExchange = path =>
+        {
+            if (Path.GetFileName(path) == "b.material")
+            {
+                held.Add(new FileStream(Full("a.material"), FileMode.Open, FileAccess.Read, FileShare.Read));
+                held.Add(new FileStream(Full("b.material"), FileMode.Open, FileAccess.Read, FileShare.Read));
+            }
+        };
+        try
+        {
+            Assert.False(replacement!.TryUndo(out error));
+            Assert.Contains("could not be put back", error);
+        }
+        finally
+        {
+            FileReplacement.BeforeExchange = null;
+            held.ForEach(stream => stream.Dispose());
+        }
+
+        FileReplacement.DeleteKeptCopies();
+
+        Assert.True(File.Exists(Path.Combine(Assert.Single(KeptFolders()), "0.old")));
+    }
+
     // Changed or gone for good: the step can only be forgotten. A file another program holds is not.
     [Theory]
     [InlineData("changed", false, true)]
@@ -287,6 +433,34 @@ public sealed class FileReplacementTests : IDisposable
 
         return FileReplacement.TryApply(_project, files,
             added == null ? Array.Empty<AssetInfo>() : new[] { added }, record, out replacement, out error);
+    }
+
+    private static List<string> WarningsOfDeletion()
+    {
+        var logger = new WarningLogger();
+        Logs.AddLogger(logger);
+        try
+        {
+            FileReplacement.DeleteKeptCopies();
+        }
+        finally
+        {
+            Logs.RemoveLogger(logger);
+        }
+
+        return logger.Warnings;
+    }
+
+    private sealed class WarningLogger : ILogger
+    {
+        public List<string> Warnings { get; } = new();
+
+        public void Close() { }
+        public void WriteTrace(string msg) { }
+        public void WriteDebug(string msg) { }
+        public void WriteInfo(string msg) { }
+        public void WriteWarning(string msg) => Warnings.Add(msg);
+        public void WriteError(string msg) { }
     }
 
     private string[] KeptFolders()

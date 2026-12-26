@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Assets;
 
 namespace CasaEngine.EditorServices;
@@ -11,14 +12,18 @@ public sealed record FileContent(string Path, byte[] Content);
 /// reads the source again. Each file is written beside the final one, then exchanged with it. The catalog and
 /// <c>ImportSources.json</c> go last; when something else changed them since, only the entries of this replacement are
 /// taken out of them or put back.
-/// The folder of the kept copies ignores itself in git.
+/// The folder of the kept copies ignores itself in git. <see cref="DeleteKeptCopies"/> deletes them once no history can use them.
 /// </summary>
 public sealed class FileReplacement
 {
     private const string CatalogFileName = "AssetInfos.json";
     private const string ListFileName = "files.txt";
 
+    // The replacements this editor made. Another editor open on the same project has its own, in its own memory.
+    private static readonly List<FileReplacement> Applied = new();
+
     private readonly string _projectDirectory;
+    private readonly string _trashDirectory;
     private readonly string _keepDirectory;
     private readonly List<Item> _files = new();
     private readonly List<AssetInfo> _addedEntries;
@@ -30,6 +35,10 @@ public sealed class FileReplacement
     private bool _isApplied;
     // Set once a file of the project may hold a new content that only the copies can take back.
     private bool _copiesNeeded;
+    // Set for good once a message gave the author the copies as the only way back.
+    private bool _copiesLeftToTheAuthor;
+    // Set from the first exchange until the files are all switched or all put back: an exception may leave some of each.
+    private bool _isExchangeUnfinished;
 
     // Called with the path of each file before it is exchanged; a test throws there to stop as a killed editor would.
     [ThreadStatic] internal static Action<string>? BeforeExchange;
@@ -37,7 +46,8 @@ public sealed class FileReplacement
     private FileReplacement(string projectDirectory, IReadOnlyList<AssetInfo> addedEntries)
     {
         _projectDirectory = Path.GetFullPath(projectDirectory);
-        _keepDirectory = Path.Combine(_projectDirectory, ".editor-trash", "reimport", Guid.NewGuid().ToString("N"));
+        _trashDirectory = Path.Combine(_projectDirectory, ".editor-trash");
+        _keepDirectory = Path.Combine(_trashDirectory, "reimport", Guid.NewGuid().ToString("N"));
         _addedEntries = addedEntries.ToList();
     }
 
@@ -80,6 +90,7 @@ public sealed class FileReplacement
         }
 
         replacement = candidate;
+        Applied.Add(candidate);
         return true;
     }
 
@@ -88,6 +99,101 @@ public sealed class FileReplacement
 
     /// <summary>Writes the new contents again, from the copies kept; refused when a file changed since.</summary>
     public bool TryRedo(out string? error) => TrySwitch(forward: true, out error);
+
+    /// <summary>
+    /// Deletes the copies of the replacements of this editor, to call once its history is lost (ADR-0525). The copies of another
+    /// editor, of an editor that stopped, and those an error message gave the author are left. What cannot be deleted is logged and
+    /// left; nothing is deleted through a link.
+    /// </summary>
+    internal static void DeleteKeptCopies()
+    {
+        foreach (var replacement in Applied)
+        {
+            replacement.DeleteCopies();
+        }
+
+        Applied.Clear();
+    }
+
+    /// <summary>The copies hold what the author has to take back by hand: they are never deleted.</summary>
+    internal void LeaveCopiesToTheAuthor() => _copiesLeftToTheAuthor = true;
+
+    // File by file, and only the files written here: what else is in the folder is not of this replacement.
+    private void DeleteCopies()
+    {
+        if (_copiesLeftToTheAuthor || _isExchangeUnfinished)
+        {
+            return;
+        }
+
+        try
+        {
+            if (!Directory.Exists(_keepDirectory))
+            {
+                return;
+            }
+
+            for (var folder = _keepDirectory; !string.Equals(folder, Path.GetDirectoryName(_trashDirectory), StringComparison.OrdinalIgnoreCase);
+                 folder = Path.GetDirectoryName(folder)!)
+            {
+                if ((File.GetAttributes(folder) & FileAttributes.ReparsePoint) != 0)
+                {
+                    Logs.WriteWarning($"[Reimport] '{folder}' is a link: the kept copies are left.");
+                    return;
+                }
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Logs.WriteWarning($"[Reimport] The kept copies of '{_keepDirectory}' are left: {exception.Message}");
+            return;
+        }
+
+        // With each copy, the hash of what was written in it; the list of the copies has none.
+        var copies = _files.Append(_records).Append(_catalog).OfType<Item>()
+            .SelectMany(item => new (string? Path, string? Hash)[] { (item.Before, item.BeforeHash), (item.After, item.AfterHash) })
+            .Append((Path.Combine(_keepDirectory, ListFileName), null));
+        bool isComplete = true;
+        foreach (var (copy, hash) in copies)
+        {
+            if (copy == null)
+            {
+                continue;
+            }
+
+            try
+            {
+                if (hash != null && File.Exists(copy) && Hash(File.ReadAllBytes(copy)) != hash)
+                {
+                    isComplete = false;
+                    Logs.WriteWarning($"[Reimport] The kept copy '{copy}' was changed: it is left.");
+                    continue;
+                }
+
+                File.Delete(copy);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                isComplete = false;
+                Logs.WriteWarning($"[Reimport] The kept copy '{copy}' is left: {exception.Message}");
+            }
+        }
+
+        if (!isComplete)
+        {
+            return;
+        }
+
+        try
+        {
+            // Not recursive: a folder that holds something else stays.
+            Directory.Delete(_keepDirectory);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Logs.WriteWarning($"[Reimport] The folder '{_keepDirectory}' is left: {exception.Message}");
+        }
+    }
 
     // Keeps every old and new content on the disk of the project before anything is touched.
     private bool TryPrepare(IReadOnlyList<FileContent> files, ImportSourceRecord? record, out string? error)
@@ -234,6 +340,7 @@ public sealed class FileReplacement
 
         int done = 0;
         _copiesNeeded = true;
+        _isExchangeUnfinished = true;
         try
         {
             for (; done < writes.Count; done++)
@@ -246,6 +353,8 @@ public sealed class FileReplacement
         {
             var stuck = Restore(writes, done);
             _copiesNeeded = stuck.Count > 0;
+            _copiesLeftToTheAuthor |= stuck.Count > 0;
+            _isExchangeUnfinished = stuck.Count > 0;
             error = $"Cannot write '{writes[done].Path}': {exception.Message}"
                     + (stuck.Count == 0 ? " Nothing was changed." : " These files could not be put back:\n" + string.Join("\n", stuck));
             return false;
@@ -275,6 +384,7 @@ public sealed class FileReplacement
         }
 
         _isApplied = forward;
+        _isExchangeUnfinished = false;
         error = null;
         return true;
     }

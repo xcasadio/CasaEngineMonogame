@@ -85,7 +85,7 @@ Lu dans `fix/gltf-missing-buffer` (`4a3001491`), en relecture. L'import copie le
 1. **Refuser tôt** : Play en cours, document touché non enregistré, source absente ou illisible, passage de statique à animé.
 2. **Calculer** les nouveaux contenus en mémoire. `EditorAssetImportService` est découpé en « lire et construire » puis « écrire » ; un import simple donne les mêmes fichiers qu'avant.
 3. **Vérifier** l'ensemble : squelette, géométrie et clips se chargent ensemble.
-4. **Sauvegarder** les fichiers à remplacer dans `.editor-trash`, dans le projet, donc sur le même disque, avec `files.txt` qui dit quel fichier est chaque copie. Le dossier des copies porte un `.gitignore` contenant `*` ; les copies ne sont pas vidées (décision laissée à l'auteur). Aucune remise en état n'est automatique. Les copies d'un remplacement refusé sont effacées, sauf si un fichier n'a pas pu être remis.
+4. **Sauvegarder** les fichiers à remplacer dans `.editor-trash`, dans le projet, donc sur le même disque, avec `files.txt` qui dit quel fichier est chaque copie. Le dossier des copies porte un `.gitignore` contenant `*` ; les copies sont effacées quand l'historique qui les lit est perdu (ADR-0525). Aucune remise en état n'est automatique. Les copies d'un remplacement refusé sont effacées, sauf si un fichier n'a pas pu être remis.
 5. **Écrire** chaque fichier sous un nom provisoire à côté du final, puis l'échanger. Le catalogue et le suivi passent en dernier, de la même façon.
 6. **En cas d'échec**, remettre les sauvegardes dans l'ordre inverse, retirer les ajouts, remettre le catalogue en mémoire. Ce qui ne peut pas être remis est nommé avec sa sauvegarde.
 

@@ -202,6 +202,7 @@ public static class ModelReimport
     {
         if (!replacement.TryUndo(out var error))
         {
+            replacement.LeaveCopiesToTheAuthor();
             // What the replacement says of its own attempt is not true of the reimport, which did write.
             message = $"The new model cannot be loaded ({reason}), and the former files could not be put back: "
                       + $"{error!.Replace("Nothing was changed: ", string.Empty).Replace("Nothing was changed. ", string.Empty).Replace("Nothing was changed, ", string.Empty).Replace(" Nothing was changed.", string.Empty)}"
