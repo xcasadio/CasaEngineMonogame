@@ -72,6 +72,8 @@ public static class ShaderParameterNames
     // --- Debug views (ADR-0509) ---
     public const string DebugDepthRange = "DebugDepthRange";
     public const string DebugBaseColorAlphaCut = "DebugBaseColorAlphaCut";
+    public const string DebugAlphaOutput = "DebugAlphaOutput";
+    public const string DebugMinimumCoverage = "DebugMinimumCoverage";
     public const string HasMetallicRoughnessTexture = "HasMetallicRoughnessTexture";
     public const string HasOcclusionTexture = "HasOcclusionTexture";
     public const string HasEmissiveTexture = "HasEmissiveTexture";

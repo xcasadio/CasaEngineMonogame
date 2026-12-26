@@ -169,27 +169,6 @@ public class RenderDebugTexturesGpuTests
 
     private static void AssertViewAsWhite(string family, string blend, DebugRenderMode mode, Color texel, Color colour)
     {
-        BlendState state = blend switch
-        {
-            "AlphaBlend" => BlendState.AlphaBlend,
-            "NonPremultiplied" => BlendState.NonPremultiplied,
-            "Additive" => BlendState.Additive,
-            _ => BlendState.Opaque,
-        };
-        MaterialBase Surface(Texture2D texture, Color tint)
-        {
-            MaterialBase material = family switch
-            {
-                "LitPbr" => new LitPbrMaterial { BaseColor = tint, BaseColorTexture = texture },
-                "Unlit" => new UnlitTextureMaterial { Tint = tint, BasColor = texture },
-                _ => new LitDiffuseMaterial { DiffuseColor = tint, AmbientColor = Vector3.One, BasColor = texture },
-            };
-            material.Queue = blend == "Opaque" ? RenderQueue.Opaque : RenderQueue.Transparent;
-            material.BlendState = state;
-            material.RasterizerState = RasterizerState.CullNone;
-            return material;
-        }
-
         // The skinned mesh takes no unlit material: that family is looked at on the static square only.
         bool skinned = family != "Unlit";
         // The static LitForward and UnlitTexture shaders write the colour as they read it, so their white is a premultiplied one
@@ -202,10 +181,10 @@ public class RenderDebugTexturesGpuTests
                 => !isWhite ? source
                     : premultiplied ? new Color(source.A, source.A, source.A, source.A) : new Color((byte)255, (byte)255, (byte)255, source.A);
 
-            using var white = new Scene(texel: White(texel, true), surface: Surface,
+            using var white = new Scene(texel: White(texel, true), surface: Surface(family, blend),
                 colour: White(colour, mode == DebugRenderMode.LightingOnly));
             Color[] expected = white.Draw();
-            using var scene = new Scene(texel: texel, surface: Surface, colour: colour);
+            using var scene = new Scene(texel: texel, surface: Surface(family, blend), colour: colour);
             scene.View.DebugState = new RenderDebugState { Mode = mode };
             scene.Draw();
             Color[] actual = scene.Draw();
@@ -219,6 +198,106 @@ public class RenderDebugTexturesGpuTests
             scene.View.DebugState.Clear();
         }
     }
+
+    // Unlit, normals and depth replace the shader, not the shape of a surface: what is empty stays empty, the background shows
+    // through a half transparent one in Unlit, and normals and depth, which are values, are written without blending.
+    [GpuTheory]
+    [InlineData("LitForward", "AlphaTest")]
+    [InlineData("LitForward", "AlphaBlend")]
+    [InlineData("LitForward", "NonPremultiplied")]
+    [InlineData("LitPbr", "AlphaTest")]
+    [InlineData("LitPbr", "AlphaBlend")]
+    [InlineData("LitPbr", "NonPremultiplied")]
+    [InlineData("Unlit", "AlphaTest")]
+    [InlineData("Unlit", "AlphaBlend")]
+    [InlineData("Unlit", "NonPremultiplied")]
+    public void AReplacedView_KeepsTheShapeOfASurface(string family, string blend)
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            // The skinned mesh takes no unlit material: that family is looked at on the static square only.
+            var sides = family == "Unlit" ? new[] { false } : new[] { false, true };
+            foreach (var mode in new[] { DebugRenderMode.Unlit, DebugRenderMode.Normals, DebugRenderMode.Depth })
+            {
+                using var holed = new Scene(cutOut: true, premultiplied: blend == "AlphaBlend", surface: Surface(family, blend));
+                Color[] ordinary = holed.Draw();
+                holed.View.DebugState = new RenderDebugState { Mode = mode, DepthRange = 10f };
+                Color[] view = holed.Draw();
+
+                Assert.Equal(0, holed.View.DebugState.SkippedItems);
+                var spilled = Enumerable.Range(0, ordinary.Length)
+                    .Count(index => ordinary[index] == ordinary[0] && view[index] != view[0]);
+                Assert.True(spilled == 0, $"{mode}: {spilled} empty pixels painted");
+                foreach (bool right in sides)
+                {
+                    Assert.Contains(view[0], view.Skip(Size / 2 * Size + (right ? Size / 2 : 0)).Take(Size / 2).Skip(10).Take(44));
+                }
+
+                holed.View.DebugState.Clear();
+                if (blend == "AlphaTest")
+                {
+                    continue;
+                }
+
+                Color[] solid = Render(family, "Opaque", mode, byte.MaxValue);
+                Color[] half = Render(family, blend, mode, 128);
+                foreach (bool right in sides)
+                {
+                    int pixel = Size / 2 * Size + (right ? 89 : 38);
+                    Vector3 want = solid[pixel].ToVector3();
+                    if (mode == DebugRenderMode.Unlit)
+                    {
+                        // Only the static LitForward and UnlitTexture shaders read a premultiplied colour under AlphaBlend.
+                        bool asRead = !right && blend == "AlphaBlend" && family != "LitPbr";
+                        float alpha = 128 / 255f;
+                        want = Vector3.Clamp(want * (asRead ? 1f : alpha) + half[0].ToVector3() * (1f - alpha), Vector3.Zero, Vector3.One);
+                    }
+
+                    var expected = new Color(want);
+                    Color got = half[pixel];
+                    Assert.True(Math.Abs(expected.R - got.R) <= 3 && Math.Abs(expected.G - got.G) <= 3 && Math.Abs(expected.B - got.B) <= 3,
+                        $"{(right ? "skinned" : "static")} {mode}: {got} instead of {expected}");
+                }
+            }
+        });
+    }
+
+    private static Color[] Render(string family, string blend, DebugRenderMode mode, byte alpha)
+    {
+        using var scene = new Scene(texel: new Color((byte)90, (byte)160, (byte)220, alpha), colour: Color.White,
+            surface: Surface(family, blend));
+        scene.View.DebugState = new RenderDebugState { Mode = mode, DepthRange = 10f };
+        Color[] pixels = scene.Draw();
+        scene.View.DebugState.Clear();
+        return pixels;
+    }
+
+    private static Func<Texture2D, Color, MaterialBase> Surface(string family, string blend)
+        => (texture, tint) =>
+        {
+            MaterialBase material = family switch
+            {
+                "LitPbr" => new LitPbrMaterial { BaseColor = tint, BaseColorTexture = texture },
+                "Unlit" => new UnlitTextureMaterial { Tint = tint, BasColor = texture },
+                _ => new LitDiffuseMaterial { DiffuseColor = tint, AmbientColor = Vector3.One, BasColor = texture },
+            };
+            material.Queue = blend switch
+            {
+                "Opaque" => RenderQueue.Opaque,
+                "AlphaTest" => RenderQueue.AlphaTest,
+                _ => RenderQueue.Transparent,
+            };
+            material.BlendState = blend switch
+            {
+                "AlphaBlend" => BlendState.AlphaBlend,
+                "NonPremultiplied" => BlendState.NonPremultiplied,
+                "Additive" => BlendState.Additive,
+                _ => BlendState.Opaque,
+            };
+            material.AlphaCutoff = 0.5f;
+            material.RasterizerState = RasterizerState.CullNone;
+            return material;
+        };
 
     [GpuFact]
     public void MakingACopy_LeavesTheStateOfTheDeviceAsItWas()

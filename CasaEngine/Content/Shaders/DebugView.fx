@@ -23,6 +23,9 @@ float4 BaseColor;
 float HasBaseColorTexture;
 float AlphaCutoff;
 float DebugDepthRange;
+// What Unlit writes for a blended surface: 0 opaque (colour, 1), 1 (colour, alpha), 2 (colour * alpha, alpha) for a material
+// whose own shader multiplies by the alpha under a blend that does not.
+float DebugAlphaOutput;
 
 // The depth warp constants: see DepthWarp.fxh.
 float4 WarpEyeStrength;
@@ -141,7 +144,12 @@ float4 SampleSurface(VS_OUTPUT input)
 float4 PS_Unlit(VS_OUTPUT input) : SV_TARGET
 {
     float4 color = SampleSurface(input);
-    return float4(color.rgb, 1.0f);
+    if (DebugAlphaOutput > 1.5f)
+    {
+        return float4(color.rgb * color.a, color.a);
+    }
+
+    return float4(color.rgb, DebugAlphaOutput > 0.5f ? color.a : 1.0f);
 }
 
 float4 PS_Normals(VS_OUTPUT input) : SV_TARGET

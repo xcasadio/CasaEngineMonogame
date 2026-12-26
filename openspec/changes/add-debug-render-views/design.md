@@ -68,7 +68,9 @@ Texture blanche (décidé le 2026-12-25) : les shaders des jeux ne changent pas,
 
 - `DebugView.fx` a une technique par vue, pour les sommets statiques ; `skinEffect.fx` gagne les mêmes pour les os, dans ses deux modes de déformation. Les deux techniques sans appelant y sont supprimées.
 - La substitution se fait à un seul endroit par chemin : résolution du shader pour les statiques, choix de la technique pour les skinnés. Le matériau n'est jamais écrit.
-- `DebugView` reçoit la texture de base et le seuil de découpe : les feuillages gardent leurs trous. Il applique la déformation de profondeur du monde comme les autres shaders.
+- `DebugView` reçoit la texture de base et le seuil de découpe : les feuillages gardent leurs trous.
+- Une surface transparente (mélange autre qu'opaque) garde sa forme dans les vues de remplacement (ajouté le 2026-12-26, défaut vu dans la démo) : `Unlit` la mélange comme son matériau ; `Normals` et `Depth`, des valeurs, l'écrivent sans mélange et ne retirent que les pixels d'alpha nul ; `Overdraw` compte tous les pixels calculés.
+- `DebugView` applique la déformation de profondeur du monde comme les autres shaders.
 - `Depth` écrit la distance à la caméra, de 0 à `render.depth_range`. Il ne dépend pas de la prépasse, absente la plupart du temps.
 - `Overdraw` ajoute une valeur fixe par pixel peint, sans écrire la profondeur mais en la testant.
 - Ces quatre vues passent par le mode de couleur `Legacy`, sans effet après la scène, pour que la couleur lue soit la valeur écrite.

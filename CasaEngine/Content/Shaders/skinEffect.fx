@@ -170,6 +170,10 @@ BEGIN_CONSTANTS
     float DebugDepthRange;
     // 1 for a PBR material: its colour pass cuts on the base colour alpha too (ADR-0509).
     float DebugBaseColorAlphaCut;
+    // The debug views of a blended surface: Unlit writes its coverage when DebugAlphaOutput is 1, and normals and depth cut what
+    // covers less than DebugMinimumCoverage. Only the debug techniques read them.
+    float DebugAlphaOutput;
+    float DebugMinimumCoverage;
 
     // Material constants of the PBR techniques (RiggedModelDrawPbr*), written by LitPbrMaterial.Bind. The Blinn-Phong
     // techniques never read them. No slot is pinned: the compiler places them. The base colour is a display colour.
@@ -865,6 +869,7 @@ TECHNIQUE(RiggedModelSceneDepthDualQuaternion, VertexShaderRiggedModelSceneDepth
 
 static const float4 SkinnedOverdrawStep = float4(0.12f, 0.06f, 0.02f, 1.0f);
 
+// The colour of the surface, its coverage in the alpha channel.
 float4 SampleSkinnedDebugSurface(VsOutputSkinnedQuad input)
 {
     ClipCameraOcclusion(input.OcclusionClip);
@@ -876,15 +881,25 @@ float4 SampleSkinnedDebugSurface(VsOutputSkinnedQuad input)
         primaryAlpha *= BaseColor.a;
     }
 
-    ComputeSkinnedCoverage(primaryAlpha, input.Color.a, input.TexureCoordinateA);
+    float coverage = ComputeSkinnedCoverage(primaryAlpha, input.Color.a, input.TexureCoordinateA);
     ClipSkinnedDissolveDepth(input.BindPosition);
-    return BaseColor * texel * input.Color;
+    if (DebugMinimumCoverage > 0.0f)
+    {
+        clip(coverage - DebugMinimumCoverage);
+    }
+
+    return float4(BaseColor.rgb * texel.rgb * input.Color.rgb, coverage);
 }
 
 float4 PixelShaderRiggedModelDebugUnlit(VsOutputSkinnedQuad input) : COLOR0
 {
     float4 color = SampleSkinnedDebugSurface(input);
-    return float4(color.rgb, 1.0f);
+    if (DebugAlphaOutput < 0.5f)
+    {
+        return float4(color.rgb, 1.0f);
+    }
+
+    return float4(SkinnedPremultiplyOutput > 0.5f ? color.rgb * color.a : color.rgb, color.a);
 }
 
 float4 PixelShaderRiggedModelDebugNormals(VsOutputSkinnedQuad input) : COLOR0

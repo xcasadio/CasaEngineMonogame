@@ -63,12 +63,17 @@ La vue en fil de fer SHALL montrer les triangles des maillages statiques et skin
 
 ### Requirement: Vues de contrôle
 
-L'utilisateur SHALL pouvoir choisir une vue : sans éclairage, éclairage seul, sans texture, normales, profondeur ou surdessin. Les trous d'une texture découpée SHALL rester des trous. Un maillage que la vue ne sait pas remplacer SHALL être dessiné normalement et compté.
+L'utilisateur SHALL pouvoir choisir une vue : sans éclairage, éclairage seul, sans texture, normales, profondeur ou surdessin. Les trous d'une texture découpée SHALL rester des trous. Une surface transparente SHALL garder sa forme : sans éclairage, elle laisse voir ce qui est derrière ; les vues de normales et de profondeur ne peignent pas ce qui est vide. Un maillage que la vue ne sait pas remplacer SHALL être dessiné normalement et compté.
 
 #### Scenario: Normales
 
 - **WHEN** la vue des normales est choisie
 - **THEN** une face tournée vers le haut a la même couleur, statique ou skinnée
+
+#### Scenario: Surface transparente sans éclairage
+
+- **WHEN** la vue sans éclairage montre une vitre à demi transparente et un feuillage mélangé
+- **THEN** ce qui est derrière se voit à travers la vitre et entre les feuilles
 
 #### Scenario: Surdessin
 

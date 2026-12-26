@@ -29,6 +29,9 @@ lighting) and `SkinedDebugModelDraw`.
 - A view cuts the pixels the ordinary shader cuts (alpha test, camera occlusion dither, and for skinned meshes coverage and
   dissolve) and applies the depth warp and the texture coordinate transform. The colour pass of a PBR skinned material also
   cuts on the base colour alpha: the caller of a skinned view writes `DebugBaseColorAlphaCut` = 1 for such a material.
+- A surface whose blend is not opaque stays see-through (added 2026-12-26): `Unlit` draws it with the blend of its material,
+  multiplying by the alpha when the ordinary shader does it itself. `Normals` and `Depth` are values and are never blended: they
+  cut the pixels of zero alpha and write the others. `Overdraw` counts every computed pixel.
 - The views write display values: no colour decoding, so what is read back is what the shader computed.
 - The two techniques with no caller are removed, without `[Obsolete]`.
 
