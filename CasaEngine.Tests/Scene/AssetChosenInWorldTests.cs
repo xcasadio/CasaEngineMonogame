@@ -22,6 +22,7 @@ public class AssetChosenInWorldTests
     internal static readonly Guid FirstModelId = Guid.Parse("44444444-4444-4444-4444-444444444444");
     private static readonly Guid SecondModelId = Guid.Parse("55555555-5555-5555-5555-555555555555");
     private static readonly Guid BrokenModelId = Guid.Parse("66666666-6666-6666-6666-666666666666");
+    private static readonly Guid NamelessId = Guid.Parse("77777777-7777-7777-7777-777777777777");
     private static readonly Guid UnknownId = Guid.Parse("33333333-3333-3333-3333-333333333333");
 
     private sealed class SkinnedMeshLoader : IAssetLoader
@@ -61,6 +62,8 @@ public class AssetChosenInWorldTests
             [FirstModelId] = new AssetInfo(FirstModelId) { Name = "car", FileName = "first.staticModel" },
             [SecondModelId] = new AssetInfo(SecondModelId) { Name = "van", FileName = "second.staticModel" },
             [BrokenModelId] = new AssetInfo(BrokenModelId) { Name = "wreck", FileName = "broken.staticModel" },
+            // A catalog entry that states a null file name.
+            [NamelessId] = new AssetInfo(NamelessId) { Name = "nameless", FileName = null },
         };
 
         var manager = new AssetContentManager
@@ -232,6 +235,20 @@ public class AssetChosenInWorldTests
         Assert.Equal(FirstModelId, component.StaticModelAssetId);
         Assert.Same(first, component.StaticModel);
         Assert.Single(Assert.Single(component.Children).Children);
+    }
+
+    [Fact]
+    public void AnAssetWithoutAFileName_IsRefused()
+    {
+        var assets = NewManager();
+        var mesh = Enter(assets, new SkinnedMeshComponent());
+        var model = Enter(assets, new StaticModelComponent());
+
+        mesh.SkinnedMeshAssetId = NamelessId;
+        model.StaticModelAssetId = NamelessId;
+
+        Assert.Equal(Guid.Empty, mesh.SkinnedMeshAssetId);
+        Assert.Equal(Guid.Empty, model.StaticModelAssetId);
     }
 
     [Fact]

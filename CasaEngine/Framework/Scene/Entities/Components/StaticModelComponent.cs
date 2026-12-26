@@ -388,7 +388,7 @@ public class StaticModelComponent : PrimitiveComponent
         var assetContentManager = world.Game.AssetContentManager;
         // Refused before it is loaded: an asset read as another type would stay in the cache under that type.
         var assetInfo = assetContentManager.FindAssetInfo(staticModelAssetId);
-        if (assetInfo != null && !assetInfo.FileName.EndsWith(Constants.FileNameExtensions.StaticModel, StringComparison.OrdinalIgnoreCase))
+        if (assetInfo != null && assetInfo.FileName?.EndsWith(Constants.FileNameExtensions.StaticModel, StringComparison.OrdinalIgnoreCase) != true)
         {
             Logs.WriteError($"[StaticModelComponent] '{Name}': '{assetInfo.FileName}' is not a {Constants.FileNameExtensions.StaticModel} asset, the current model is kept.");
             return;

@@ -786,7 +786,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         var assetContentManager = world.Game.AssetContentManager;
         // Refused before it is loaded: an asset read as another type would stay in the cache under that type.
         var assetInfo = assetContentManager.FindAssetInfo(skinnedMeshAssetId);
-        if (assetInfo != null && !assetInfo.FileName.EndsWith(Constants.FileNameExtensions.Model, StringComparison.OrdinalIgnoreCase))
+        if (assetInfo != null && assetInfo.FileName?.EndsWith(Constants.FileNameExtensions.Model, StringComparison.OrdinalIgnoreCase) != true)
         {
             Logs.WriteError($"[SkinnedMeshComponent] '{Name}': '{assetInfo.FileName}' is not a {Constants.FileNameExtensions.Model} asset, the current skinned mesh is kept.");
             return;
