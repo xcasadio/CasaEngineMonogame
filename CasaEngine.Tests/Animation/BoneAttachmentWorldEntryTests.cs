@@ -19,6 +19,7 @@ namespace CasaEngine.Tests.Animation;
 public class BoneAttachmentWorldEntryTests
 {
     private static readonly Guid SkinnedMeshId = Guid.Parse("b0a7c4e1-5d2f-4c3a-9e8b-7f6a5d4c3b2a");
+    private static readonly Guid OtherSkinnedMeshId = Guid.Parse("c1b8d5f2-6e30-4d4b-8f9c-806b5e4d3c2b");
 
     private sealed class RigLoader : IAssetLoader
     {
@@ -44,11 +45,46 @@ public class BoneAttachmentWorldEntryTests
         Assert.Equal(BoneAttachmentStatus.FollowingBone, attachment.Status);
     }
 
+    [Fact]
+    public void AnotherAssetChosenInTheWorld_DoesNotMakeTheChildrenEnterAgain()
+    {
+        var mesh = new SkinnedMeshComponent { SkinnedMeshAssetId = SkinnedMeshId };
+        var attachment = new BoneAttachmentComponent { Name = "Grip", BoneName = HandBone };
+        var held = new EntryCountingComponent();
+        attachment.AddChildComponent(held);
+        mesh.AddChildComponent(attachment);
+        var entity = new Entity { Name = "Actor", RootComponent = mesh };
+        entity.InitializeWithWorld(CreateWorld());
+        entity.CompleteEntry();
+        var firstModel = mesh.SkinnedMesh;
+
+        mesh.SkinnedMeshAssetId = OtherSkinnedMeshId;
+
+        Assert.NotSame(firstModel, mesh.SkinnedMesh);
+        Assert.Equal(1, held.EntryCount);
+        _ = attachment.WorldMatrixWithScale;
+        Assert.Equal(BoneAttachmentStatus.FollowingBone, attachment.Status);
+    }
+
+    private sealed class EntryCountingComponent : SceneComponent
+    {
+        public int EntryCount { get; private set; }
+
+        public override EntityComponent Clone() => new EntryCountingComponent();
+
+        public override void InitializeWithWorld(World world)
+        {
+            EntryCount++;
+            base.InitializeWithWorld(world);
+        }
+    }
+
     private static World CreateWorld()
     {
         var infos = new Dictionary<Guid, AssetInfo>
         {
             [SkinnedMeshId] = new AssetInfo(SkinnedMeshId) { Name = "rig", FileName = "rig.model" },
+            [OtherSkinnedMeshId] = new AssetInfo(OtherSkinnedMeshId) { Name = "other rig", FileName = "other-rig.model" },
         };
         var manager = new AssetContentManager
         {

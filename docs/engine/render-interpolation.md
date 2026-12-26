@@ -1,7 +1,7 @@
 # Render interpolation (ADR-0350)
 
 > **Status:** Partial
-> **Verified against:** `1a7eb76cf`; the position a drawn camera track is read at (ADR-0393) against `5a4351c74`; bone attachments against `55d17dfa4`
+> **Verified against:** `1a7eb76cf`; the position a drawn camera track is read at (ADR-0393) against `5a4351c74`; bone attachments against `10e1c82d7`
 > **Verification:** manual check missing
 > **Summary:** `RenderInterpolationClock` draws entities between their two last steps. The render scope exposes drawn joints, supports draw-only skinned child placement and can sample a camera track at the presented time.
 > **Code:** `CasaEngine/Framework/Scene/Interpolation/RenderInterpolationClock.cs`, `CasaEngine/Core/Math/LocalTransform.cs` (`LocalTransformRenderState`), `CasaEngine/Core/Math/IRenderScope.cs`, `CasaEngine/Core/Math/TransformWriteGuard.cs`, `SceneComponent.AttachRenderInterpolation`, `WorldRuntimeSystems` (clocks of a world), `CasaEngineGame.Draw` (scope)
