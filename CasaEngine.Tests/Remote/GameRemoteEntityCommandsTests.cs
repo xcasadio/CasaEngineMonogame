@@ -135,6 +135,25 @@ public sealed class GameRemoteEntityCommandsTests
         }
     }
 
+    [Theory]
+    [InlineData(nameof(FaultyComponent.Sound), "1e39")]
+    [InlineData(nameof(SceneComponent.LocalPosition), "[0, -1e39, 0]")]
+    public void ANumberTooLargeForTheProperty_IsRefused(string property, string json)
+    {
+        var world = new World();
+        var component = new FaultyComponent();
+        var entity = new Entity { Name = "Faulty", RootComponent = component };
+        world.AddEntity(entity);
+        world.EnterPendingEntities();
+
+        var call = Call(Registry(() => world), "entity.set_live",
+            new { entity_id = entity.Id, component_id = component.Id, property, value = JsonDocument.Parse(json).RootElement });
+
+        Assert.Contains("in the float range", Error(call));
+        Assert.Equal(2f, component.Sound);
+        Assert.Equal(0f, component.LocalPosition.Y);
+    }
+
     private sealed class FaultyComponent : SceneComponent
     {
         public float Sound { get; set; } = 2f;

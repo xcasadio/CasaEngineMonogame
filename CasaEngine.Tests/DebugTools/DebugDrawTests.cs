@@ -76,6 +76,16 @@ public sealed class DebugDrawTests
     }
 
     [Fact]
+    public void AViewThatIsNotOfTheGame_ShowsNoDrawing()
+    {
+        var preview = HeadlessGameRig.NewView("Preview");
+        Draw.Line(Vector3.Zero, Vector3.One, Color.Red);
+
+        Assert.Equal(0, Rendered(preview));
+        Assert.Equal(1, Rendered(View));
+    }
+
+    [Fact]
     public void Shapes_AreMadeOfLines()
     {
         Draw.Sphere(Vector3.Zero, 1f, Color.Red);

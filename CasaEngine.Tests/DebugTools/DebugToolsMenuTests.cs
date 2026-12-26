@@ -267,6 +267,35 @@ public class DebugToolsMenuTests
         Assert.Equal(listed, panel.Tree.Items.Count);
     }
 
+    [Fact]
+    public void AClickOnTheMenu_DoesNotChooseWhatIsBehindIt()
+    {
+        var scene = new Scene(GameplayExecutionPolicies.Runtime);
+        var panel = ChooseAnEntity(scene);
+        var chosen = panel.SelectedId;
+        var window = scene.Host!.Desktop.Windows[0];
+
+        // Behind the title bar there is nothing: a click that went through would choose none.
+        scene.Input(x: window.Left + 100, y: window.Top + 5, pressed: true);
+        scene.Input(x: window.Left + 100, y: window.Top + 5);
+
+        Assert.Equal(chosen, panel.SelectedId);
+    }
+
+    [Fact]
+    public void TurningTheToolsOff_TurnsOffTheStateAboveTheEntity()
+    {
+        var scene = new Scene();
+        var tools = scene.Game.DebugTools;
+        Assert.True(tools.TryFind("inspect.overlay", out var overlay));
+        Assert.True(tools.TrySet(overlay, DebugToolValue.Toggle(true)).Succeeded);
+
+        tools.IsEnabled = false;
+        tools.IsEnabled = true;
+
+        Assert.False(tools.Read(overlay).AsBool());
+    }
+
     private static EntityInspectorPanel ChooseAnEntity(Scene scene)
     {
         scene.Rig.Manager.SetWorldToLoad(HeadlessGameRig.NewWorld("First", "Camera"));

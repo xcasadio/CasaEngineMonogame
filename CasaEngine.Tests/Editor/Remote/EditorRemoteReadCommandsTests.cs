@@ -121,6 +121,22 @@ public sealed class EditorRemoteReadCommandsTests : IDisposable
     }
 
     [Fact]
+    public void SetLive_IsRefusedOutsidePlay_AndServedDuringIt()
+    {
+        var (_, child, component) = CreateWorld();
+        var parameters = new { entity_id = child.Id, component_id = component.Id, property = "Speed", value = 4f };
+
+        var refused = Call("entity.set_live", parameters);
+
+        Assert.Equal("Only during Play: change the edited world with property.set.", refused.Error!.Message);
+        Assert.Equal(2.5f, component.Speed);
+
+        _host.IsPlaySessionActive = true;
+        Ok(Call("entity.set_live", parameters));
+        Assert.Equal(4f, component.Speed);
+    }
+
+    [Fact]
     public void ComponentTypes_AndSelection()
     {
         var (_, child, component) = CreateWorld();

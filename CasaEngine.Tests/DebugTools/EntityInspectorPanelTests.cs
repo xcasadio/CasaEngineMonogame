@@ -129,6 +129,67 @@ public sealed class EntityInspectorPanelTests
         Assert.Equal(Guid.Empty, _panel.SelectedId);
     }
 
+    [Fact]
+    public void APropertyThatThrows_WhenRead_ShowsItsError_AndTheOthersTheirValues()
+    {
+        var (world, entity, _) = FaultyWorld();
+        _world = world;
+        _panel.Update();
+
+        _panel.Select(entity.Id);
+
+        Assert.Contains("Exception: ", Row<string>(nameof(FaultyComponent.FaultyRead)).GetValue());
+        Assert.Equal(2f, Row<float>(nameof(FaultyComponent.Sound)).GetValue());
+    }
+
+    [Fact]
+    public void APropertyThatThrows_WhenWritten_KeepsItsValue_AndThePanelGoesOn()
+    {
+        var (world, entity, _) = FaultyWorld();
+        _world = world;
+        _panel.Update();
+        _panel.Select(entity.Id);
+        var row = Row<float>(nameof(FaultyComponent.FaultyWrite));
+
+        Assert.False(row.TrySetValue(3f));
+
+        _panel.Update();
+        Assert.Equal(1f, row.GetValue());
+    }
+
+    private IInspectorProperty<T> Row<T>(string name)
+        => Assert.IsAssignableFrom<IInspectorProperty<T>>(
+            _panel.Inspector.Tree.Roots.SelectMany(node => node.Children).Single(node => node.Name == name).Property);
+
+    private static (World World, Entity Entity, FaultyComponent Component) FaultyWorld()
+    {
+        var world = new World { Name = "Faulty" };
+        var component = new FaultyComponent();
+        var entity = new Entity { Name = "Faulty", RootComponent = component };
+        world.AddEntity(entity);
+        world.EnterPendingEntities();
+        return (world, entity, component);
+    }
+
+    private sealed class FaultyComponent : SceneComponent
+    {
+        public float Sound { get; set; } = 2f;
+
+        public float FaultyRead
+        {
+            get => throw new InvalidOperationException("read");
+            set { }
+        }
+
+        public float FaultyWrite
+        {
+            get => 1f;
+            set => throw new InvalidOperationException("write");
+        }
+
+        public override EntityComponent Clone() => new FaultyComponent();
+    }
+
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     private WeakReference<World> ShowAWorldAndChooseAnEntity()
     {
