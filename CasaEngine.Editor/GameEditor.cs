@@ -1544,6 +1544,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
         // The empty world shown for one that did not open has nothing to keep.
         _reloadedWorld.Capture(gameManager.CurrentWorld);
+        _debugToolsPanel?.ReleaseSelection();
         if (IsWorldWaiting)
         {
             // It stays the one that stands for the waiting world, but may hold objects of the old code.
