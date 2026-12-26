@@ -102,6 +102,27 @@ public sealed class ComponentEditorSectionsTests : IDisposable
         Assert.Null(component.SkinnedMesh);
     }
 
+    // The refused choice is in the history but changes nothing, so undoing it and then the choice before it stays right.
+    [Fact]
+    public void SkinnedMeshAsset_RefusedInTheInspector_KeepsTheMesh_AndUndoStaysRight()
+    {
+        var component = AssetChosenInWorldTests.Enter(AssetChosenInWorldTests.NewManager(), new SkinnedMeshComponent());
+        var (panel, _) = OpenPanel();
+        panel.SyncSelection(component.Owner, component);
+        Assert.True(InspectorAdoptionAssert.Property<Guid>(panel.ComponentInspector, "Properties/SkinnedMeshAssetId")
+            .TrySetValue(AssetChosenInWorldTests.FirstId));
+        var mesh = component.SkinnedMesh;
+
+        InspectorAdoptionAssert.Property<Guid>(panel.ComponentInspector, "Properties/SkinnedMeshAssetId")
+            .TrySetValue(AssetChosenInWorldTests.FirstModelId);
+
+        Assert.Same(mesh, component.SkinnedMesh);
+        Undo();
+        Assert.Same(mesh, component.SkinnedMesh);
+        Undo();
+        Assert.Null(component.SkinnedMesh);
+    }
+
     private static void Undo()
     {
         EditorHistoryService.Current.SetActiveContext(Context);

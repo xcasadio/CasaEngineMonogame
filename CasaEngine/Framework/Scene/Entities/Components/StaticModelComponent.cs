@@ -374,24 +374,39 @@ public class StaticModelComponent : PrimitiveComponent
 
         var world = Owner.World;
         var assetContentManager = world.Game.AssetContentManager;
+        // Refused before it is loaded: an asset read as another type would stay in the cache under that type.
+        var assetInfo = assetContentManager.FindAssetInfo(staticModelAssetId);
+        if (assetInfo != null && !assetInfo.FileName.EndsWith(Constants.FileNameExtensions.StaticModel, StringComparison.OrdinalIgnoreCase))
+        {
+            Logs.WriteError($"[StaticModelComponent] '{Name}': '{assetInfo.FileName}' is not a {Constants.FileNameExtensions.StaticModel} asset, the current model is kept.");
+            return;
+        }
+
+        var previousId = _staticModelAssetId;
+        var previousModel = StaticModel;
+        var previous = _staticModelHandle;
         AssetHandle<StaticModel> handle = null;
         try
         {
             handle = assetContentManager.Acquire<StaticModel>(staticModelAssetId);
             handle.Asset.Initialize(assetContentManager);
+            _staticModelAssetId = staticModelAssetId;
+            _staticModelHandle = handle;
+            StaticModel = handle.Asset;
+            BuildModelParts(world);
         }
         catch (Exception exception)
         {
+            Logs.WriteError($"[StaticModelComponent] '{Name}': the model '{assetInfo?.FileName}' ({staticModelAssetId}) cannot be used, the current one is kept: {exception.Message}");
+            _staticModelAssetId = previousId;
+            _staticModelHandle = previous;
+            StaticModel = previousModel;
+            // The parts may be half built: those of the model kept replace them.
+            BuildModelParts(world);
             handle?.Dispose();
-            Logs.WriteError($"[StaticModelComponent] '{Name}': the model {staticModelAssetId} cannot be loaded, the current one is kept: {exception.Message}");
             return;
         }
 
-        _staticModelAssetId = staticModelAssetId;
-        var previous = _staticModelHandle;
-        _staticModelHandle = handle;
-        StaticModel = handle.Asset;
-        BuildModelParts(world);
         previous?.Dispose();
         IsBoundingBoxDirty = true;
     }

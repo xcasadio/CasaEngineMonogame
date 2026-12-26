@@ -11,13 +11,15 @@
 ## Decision
 
 - On a component that is in a world (between `InitializeWithWorld` and `Detach`), setting the asset id loads the asset at once; the static model also rebuilds its generated parts. `Guid.Empty` removes what was shown. This follows ADR-0524 for the static sprite.
-- An asset that cannot be loaded is logged, and the component keeps the asset and the id it had.
+- An asset that cannot be used is logged with its file name, and the component keeps the asset and the id it had. The setter throws nothing for it. This covers an asset that cannot be loaded, a model whose parts cannot be built, and a skinned mesh that lacks the texture of one of the texture flipbooks of the component: entering a world refuses the whole entity for that last one, so the component must not be left holding such a mesh.
+- An asset whose catalog file is not a `.model` (skinned mesh) or a `.staticModel` (static model) is refused before it is loaded, so it is not left in the cache under another type.
 - Outside a world, the setter only keeps the id, as before.
 - A skeleton with fewer joints than a constraint names disables that constraint, as a reload does (ADR-0515).
 
 ## Consequences
 
 - The editor, undo and redo, and game scripts need no other call after setting the id.
+- A refused choice made in the editor or by remote control still leaves a history entry that changes nothing, and the remote command answers that the value changed.
 - Choosing the same id again returns at once and allocates nothing.
 - A constraint disabled by a smaller skeleton stays disabled, also after undo.
 - The current animation of the previous mesh is not carried over to the new one.

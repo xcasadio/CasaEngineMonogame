@@ -784,16 +784,30 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
 
         var world = Owner.World;
         var assetContentManager = world.Game.AssetContentManager;
+        // Refused before it is loaded: an asset read as another type would stay in the cache under that type.
+        var assetInfo = assetContentManager.FindAssetInfo(skinnedMeshAssetId);
+        if (assetInfo != null && !assetInfo.FileName.EndsWith(Constants.FileNameExtensions.Model, StringComparison.OrdinalIgnoreCase))
+        {
+            Logs.WriteError($"[SkinnedMeshComponent] '{Name}': '{assetInfo.FileName}' is not a {Constants.FileNameExtensions.Model} asset, the current skinned mesh is kept.");
+            return;
+        }
+
         AssetHandle<SkinnedMesh> handle = null;
         try
         {
             handle = assetContentManager.Acquire<SkinnedMesh>(skinnedMeshAssetId);
             handle.Asset.Initialize(assetContentManager);
+            // Entering a world refuses such a model, so a component cannot be left holding it.
+            var missingTexture = FindMissingFlipbookTexture(handle.Asset.RiggedModel);
+            if (missingTexture != null)
+            {
+                throw new InvalidDataException($"the texture flipbook of texture '{missingTexture}' names no mesh of the model");
+            }
         }
         catch (Exception exception)
         {
             handle?.Dispose();
-            Logs.WriteError($"[SkinnedMeshComponent] '{Name}': the skinned mesh {skinnedMeshAssetId} cannot be loaded, the current one is kept: {exception.Message}");
+            Logs.WriteError($"[SkinnedMeshComponent] '{Name}': the skinned mesh '{assetInfo?.FileName}' ({skinnedMeshAssetId}) cannot be used, the current one is kept: {exception.Message}");
             return;
         }
 
@@ -1269,6 +1283,27 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
             throw new InvalidDataException(
                 $"Skinned mesh component '{Name}' of entity '{Owner?.Name}': the texture flipbook of texture '{missingTexture}' names no mesh of the model (a mesh's TextureName is its material name, or its mesh name when the material has none).");
         }
+    }
+
+    // The texture of the first flipbook that no mesh of the model has, or null.
+    private string FindMissingFlipbookTexture(RiggedModel riggedModel)
+    {
+        if (riggedModel == null)
+        {
+            return null;
+        }
+
+        var meshes = riggedModel.Meshes ?? Array.Empty<RiggedModel.RiggedModelMesh>();
+        for (int index = 0; index < _textureFlipbooks.Count; index++)
+        {
+            var textureName = _textureFlipbooks[index].TextureName;
+            if (!Array.Exists(meshes, mesh => string.Equals(mesh.TextureName, textureName, StringComparison.Ordinal)))
+            {
+                return textureName;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>
