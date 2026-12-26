@@ -26,7 +26,7 @@ Concrètement :
 - `Scale` se lit et s'écrit selon la taille dessinée sous une attache, pour l'attache et pour tout ce qui est dessous.
 - Écrire `Position` d'une attache tient compte de l'os.
 - La grille de texels, l'articulation dessinée et la recherche d'horloge passent par le parent spatial réel.
-- E est inclus dans la proposition, comme tâche séparée que l'auteur peut retirer (Q3 de `design.md`).
+- La comparaison des horloges d'une entité suivie (E) et le parcours du gizmo de l'éditeur sont corrigés de la même façon (Q3 et Q4 de `design.md`).
 
 **BREAKING** (valeurs, pas signatures) : `Scale` change sous une attache, donc la taille des sprites animés et vidéo tenus par un os, et leur miroir sous `AbsoluteScale`. `BindDrawnJointXZ` refuse un cas accepté à tort. Une chaîne sans attache garde ses valeurs au bit près.
 
@@ -36,13 +36,12 @@ Concrètement :
 - Une règle « monde » sur tous les composants.
 - Assouplir `IsDrawnJointSpatialParent` pour un modèle imbriqué dans une entité enfant, refusé aujourd'hui.
 - La pose dessinée de l'attache, traitée par `chantier/attachment-drawn-pose`.
-- Le parcours du gizmo (`CasaEngine.Editor/Runtime/DebugTools/TransformGizmoComponent.cs:200`), qui ignore aussi l'attache : question Q4.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `attached-entity-hierarchy`: parcours de la hiérarchie d'une entité placée par une attache (horloge de rendu, articulation dessinée).
+- `attached-entity-hierarchy`: parcours de la hiérarchie d'une entité placée par une attache (horloge de rendu, articulation dessinée, gizmo).
 
 ### Modified Capabilities
 
@@ -54,14 +53,14 @@ Concrètement :
 
 - **Runtime** : `SceneComponent.cs`, `BoneAttachmentComponent.cs`, `ScreenTexelGrid.cs`, `SkinnedMeshComponent.cs`, `VisualEffectRuntime.cs`, `CutsceneActionCoroutineFactory.cs`.
 - **Démo** : un commentaire périmé de `TextureFlipbookBoneAttachmentDemo.cs:174-176`.
-- **Éditeur** : aucun fichier, sauf réponse positive à Q4. Le gizmo lit et écrit `Position` et `Scale` : ses valeurs sous une attache changent.
+- **Éditeur** : `TransformGizmoComponent.cs`. Le gizmo lit et écrit `Position` et `Scale` : ses valeurs sous une attache changent.
 - **Formats et API publique** : aucun changement.
 - **Ordre de fusion** : `chantier/attachment-drawn-pose` d'abord (`design.md`, « Branche voisine »).
 
 ## Documentation Impact
 
 - **Engine** : `skinned-mesh-animation.md:182` (échelle de l'os), `:204` (`Position` d'un enfant, périmé depuis ADR-0432), `:216` (espace parent appliqué deux fois, périmé depuis ADR-0432) ; `world-and-entities.md:38` (l'attache nommée manque) et `:276` (échelle sous une attache).
-- **Editor** : None, sauf réponse positive à Q4.
+- **Editor** : à confirmer par une recherche en 4.1 ; aucun document lu ne décrit la sélection d'une attache et de ce qu'elle tient.
 - **Architecture** : `world-and-entities.md:188` (l'attache nommée manque dans la description de `SpatialParent`).
 - **Tutorials** : None, aucun comportement décrit ne change ; à confirmer par une recherche en 4.1.
 - **ADR** : un nouveau, au premier numéro libre au moment de la tâche ; mention dans ADR-0432 et ADR-0402.

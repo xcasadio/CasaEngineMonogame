@@ -37,6 +37,29 @@ Le signe de `Scale` sous une attache SHALL rester, axe par axe, le produit des s
 - **WHEN** on écrit (5, -6, 7) dans `Scale` d'un enfant sous une attache qui suit un os d'échelle (2, 1, 3)
 - **THEN** `Scale` relit (5, -6, 7) et sa matrice monde a des axes de longueur 5, 6 et 7
 
+### Requirement: Miroirs sous une rotation du monde seule
+
+Quand une attache prend sa rotation, mais pas son échelle, dans le repère du monde, `Scale` de ce qu'elle porte SHALL ne compter ni le signe de l'attache ni ceux de ce qui est au-dessus. `Scale` de l'attache elle-même SHALL garder le signe de son échelle locale seule.
+
+#### Scenario: Modèle en miroir sous une rotation du monde
+
+- **WHEN** un modèle d'échelle (-1, 1, 1) porte une attache de rotation du monde seule, qui porte un enfant d'échelle 1
+- **THEN** `Scale` de l'enfant est positive sur les trois axes
+
+#### Scenario: Signe de l'attache
+
+- **WHEN** l'échelle locale de cette attache est (-2, 1, 1)
+- **THEN** `Scale` de l'attache est négative sur x, et celle de l'enfant reste positive
+
+### Requirement: Os en miroir
+
+Une échelle négative de l'os SHALL compter pour la taille et ne pas changer le signe de `Scale`.
+
+#### Scenario: Os négatif
+
+- **WHEN** l'os suivi a l'échelle (-2, 1, 1) et que tout le reste est à l'échelle 1
+- **THEN** `Scale` de l'enfant est (2, 1, 1)
+
 ### Requirement: Échelle du monde étendue à ce qui est sous l'attache
 
 Quand une attache prend son échelle dans le repère du monde, son `Scale` SHALL être son échelle locale, lue et écrite exactement, et rien de ce qui est au-dessus d'elle SHALL ne changer la taille ni le signe de `Scale` de ce qu'elle porte.

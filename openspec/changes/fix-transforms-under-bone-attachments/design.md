@@ -2,7 +2,7 @@
 
 ## Context
 
-Lecture à `c0790fec7`. Convention du code : vecteurs lignes, matrice monde = matrice locale × repère du parent.
+Lecture à `c0790fec7` ; lignes citées de cette base. Sur la base de travail (`551a0447a`), le code cité est le même, décalé de 2 lignes dans `BoneAttachmentComponent.cs` et de 3 dans la fin de `SkinnedMeshComponent.cs`, et `GetBoneMatrix` lit en plus l'os dessiné dans la portée de rendu (ADR-0413). Convention du code : vecteurs lignes, matrice monde = matrice locale × repère du parent.
 
 - Sans règle du monde, l'attache a pour matrice `C = L × B × M` : `L` sa matrice locale, `B` l'os réduit aux canaux suivis, `M` la matrice monde du modèle (`BoneAttachmentComponent.cs:180-181`, `:213-267`).
 - Sous une règle, la matrice est `échelle × rotation`, à la translation de `C` (`:102-124`). L'échelle est `LocalScale` sous `AbsoluteScale`, sinon celle décomposée de `C`.
@@ -122,7 +122,21 @@ Une décision : la pose et l'échelle sous une attache suivent sa matrice monde.
 
 Aucun format ne change. Retour arrière : annuler les commits du changement.
 
+## Réponses de l'auteur
+
+Le 2026-12-26, l'auteur a approuvé et lancé le changement en acceptant chaque recommandation :
+
+- **Q1 : (b).** Sous `AbsoluteRotation` seule, aucun miroir n'est transmis à ce qui est dessous. L'attache garde son propre signe, et ne compte pas ceux de ses parents.
+- **Q2 : non.** La taille de l'os compte, pas son signe.
+- **Q3 : oui.** E est corrigé.
+- **Q4 : oui.** Le gizmo est corrigé, dans sa propre tâche.
+- **Q5 : oui.** La pose dessinée est fusionnée d'abord.
+
+Un sprite statique face à la caméra garde sa règle actuelle sous `AbsoluteRotation` seule (Q1).
+
 ## Open Questions
+
+Aucune ne reste ouverte ; les questions posées sont gardées ici.
 
 - **Q1. Signe sous `AbsoluteRotation` seule.** Un personnage est retourné comme dans un miroir ; il tient une image par une attache qui garde sa propre rotation, mais pas sa propre échelle. L'image doit-elle être retournée elle aussi ?
   - (a) Oui : la règle de signe s'applique telle quelle. L'image reste retournée, comme aujourd'hui, mais sa matrice monde ne l'est pas.
