@@ -1,0 +1,126 @@
+# Tasks
+
+Plan approuvé par l'auteur le 2026-12-26. Écrit sur `bc04140d8`, relu sur `d58f1fe2b`. Branche : `refactor/separate-saving`. Avant le code, y fusionner `main` avec les trois corrections citées dans [design.md](design.md), « Chantiers voisins ». Si les lignes citées ont bougé, les relire d'abord.
+
+Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked
+
+Règles communes :
+
+- Une tâche = un commit, avec ses tests, ses documents et ce fichier.
+- Builder `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln`, puis lancer les tests ciblés du dossier cité et `RuntimeWriteRuleTests`.
+- **Déplacement** (lots 3 à 5) : suivre D2. Écrire d'abord le texte de référence, le voir vert ; déplacer sans autre changement ; le voir vert ; retirer les lignes de la liste des écarts ; compléter la table des noms de l'ADR de 1.1.
+- **Autre tâche** : écrire le test, le voir rouge, coder, le voir vert.
+- ADR réservés : 0527 (1.1, complété par 2.2, 2.3 et chaque déplacement), 0528 (6.1, complété par 6.2 et 6.3), 0529 (7.1, complété par 7.2, 7.3 et 7.4). Les autres tâches n'en écrivent pas. Un besoin nouveau prend 0530.
+- Tailles : S = quelques fichiers, M = plusieurs fichiers, L = une grosse part de travail.
+
+## 1. Règle écrite et garde-fou
+
+- [ ] ⏳ 1.1 Écrire la règle (S). ADR-0527 (D5) : les six exceptions, dont les instantanés du contrôleur de personnage, et les trois conditions des exports de débogage ; ADR-0233 remplacé, ADR-0044 complété ; `AGENTS.md` §9.9 ; `docs/architecture/overview.md`. Validation : `bash Tools/check-docs.sh --strict`. Commit : `docs(decisions): the runtime loads and the editor saves`
+- [ ] ⏳ 1.2 Test garde-fou (M, après 1.1), D1. Test : `CasaEngine.Tests/Architecture/RuntimeWriteRuleTests.cs` ; le voir rouge avec une fonction `Save(JObject)` d'essai, puis avec une exception sans code. `perf.export` est déjà dans `main` : `MeasurementTools.Export` et `DebugOutputFolder.NewFile` entrent dans les exceptions, attendues seulement si `CASAENGINE_DEBUG_TOOLS` est défini. Les écarts restants sont inscrits avec leur numéro de tâche. Commit : `test(architecture): refuse a new save function in the runtime`
+
+## 2. Code mort
+
+- [ ] ⏳ 2.1 Retirer `MaterialBase.SaveRenderStates` et `EditorAssetWriterService.SaveSkeletonAnimationFromRiggedModel` (S, après 1.2). Refaire la recherche d'appelants. Test : garde-fou et tests `Rendering` et `EditorServices`. Commit : `refactor(assets): remove two save functions nobody calls`
+- [ ] ⏳ 2.2 Retirer l'écriture des anciens matériaux `LitDiffuseMaterial` et `UnlitTextureMaterial` (S). Leur chargement reste. Test : un ancien fichier se charge toujours ; `SaveAsset` refuse ces types avec un message clair. Commit : `refactor(materials): stop writing the old material documents`
+- [ ] ⏳ 2.3 Retirer `StaticSpriteComponent.SpriteEffect` (S, après la fusion de `fix/component-settings-leftovers`). Test : l'inspecteur ne montre plus ce réglage ; retirer sa ligne de `NotSaved` dans `ComponentSettingsRoundTripTests`, qui échoue sinon. Docs : `docs/engine/sprites.md`, `docs/architecture/sprites.md`. Commit : `refactor(sprites): remove a setting that did nothing`
+
+## 3. Fichier de projet
+
+- [ ] ⏳ 3.1 Déplacer `ProjectSettingsHelper.Save` dans `EditorServices` (M, après 1.2). 58 appels de tests dans 17 fichiers. Les clés `Debug*` et `VSyncEnabled`, aujourd'hui sous `#if !FINAL`, restent écrites. Test : texte de référence d'un projet qui remplit tous les réglages, et d'un projet par défaut. Docs : `docs/architecture/application-and-game-loop.md`, `docs/engine/application-and-game-loop.md`. Commit : `refactor(project): write the project file from the editor services`
+
+## 4. Petites fonctions d'écriture
+
+Déplacements, chacun après 1.2.
+
+- [ ] ⏳ 4.1 Dialogues (S). Tests `Dialogue`. Commit : `refactor(dialogue): write dialogues from the editor services`
+- [ ] ⏳ 4.2 Matériaux : asset, valeurs, instance, remplacement par partie (M, après la fusion de `fix/component-settings-leftovers`). Appelants : sérialiseurs de l'éditeur, `MaterialAssetInspectorPanel`, `EditorRemoteMaterialCommands`. Tests `Rendering` et `EditorServices`. Commit : `refactor(materials): write materials from the editor services`
+- [ ] ⏳ 4.3 Animation : clips, squelettes, modèles animés, événements et fonctions communes (M). Le réimport les écrit par `EditorAssetJsonSerializer` : ses tests restent verts sans changement. Tests ciblés en plus : `RiggedModelReimportTests`. Tests `Animation` et `Assets`. Commit : `refactor(animation): write animation assets from the editor services`
+- [ ] ⏳ 4.4 Environnement du monde : brouillard, profondeur, couleurs, ombres, ciel, atmosphère (M). Les `Save` d'instance deviennent des fonctions de l'éditeur. Test : texte de référence d'un monde complet. Commit : `refactor(environment): write the world environment from the editor services`
+- [ ] ⏳ 4.5 `EnvironmentAsset` et profils de retarget (S, après 4.4). Tests aller-retour par `SaveAsset`. Commit : `refactor(assets): write environment and retarget assets from the editor services`
+- [ ] ⏳ 4.6 Morphs de modèle et flipbook de texture (S, après 4.2, pour `EditorEntityJsonSerializer`). Tests des modèles statiques et du flipbook. Commit : `refactor(models): write morphs and texture flipbooks from the editor services`
+
+## 5. Grosses fonctions d'écriture
+
+- [ ] ⏳ 5.1 Particules (L, après 1.2). Garder l'écriture avec les identifiants d'éditeur, utilisée par l'historique. Tests `Particles` et `EditorServices`. Commit : `refactor(particles): write particle effects from the editor services`
+- [ ] ⏳ 5.2 `EffectAssetDemo` lit des fichiers fournis au lieu de les écrire (M). Test : les fichiers se chargent et sont valides ; lancer la démo, comparer une capture avant et après. Commit : `refactor(demos): ship the effects of the effect asset demo`
+- [ ] ⏳ 5.3 Effets visuels (L, après 5.2). La correspondance des pistes reste partagée avec les cutscenes. Tests `Effects`. Commit : `refactor(effects): write visual effects from the editor services`
+- [ ] ⏳ 5.4 Cutscenes (L, après 5.3, car elles écrivent des pistes d'effet). 113 appels de tests dans 52 fichiers. Test : une cutscene avec tous les types d'action du catalogue. Commit : `refactor(cutscenes): write cutscenes from the editor services`
+
+## 6. Écriture sûre et chemin unique
+
+- [ ] ⏳ 6.1 Brique « écrire à côté, puis échanger », tirée de `FileReplacement` qui l'utilise aussitôt (M, après 1.2 et la fusion de `fix/reimport-backup-cleanup`), D3. `ImportSourceStore.Write`, qui a sa propre copie de cette règle, l'utilise aussi. Le suffixe provisoire finit par `.tmp`, que le Content Browser ignore déjà ; `.reimport-tmp` n'y est pas ignoré. Test : `SafeFileWriteTests`, échec pendant l'écriture, fichier tenu ouvert, fichier en lecture seule, nouveau fichier : ancien contenu intact et aucun reste ; `FileReplacementTests` et `ImportSourceStoreTests` verts, avec le nouveau suffixe dans les deux recherches de restes de `FileReplacementTests`, sans quoi elles ne prouvent plus rien. Docs : ADR-0528, `docs/architecture/assets.md`. Commit : `feat(assets): write a file beside the old one then exchange them`
+- [ ] ⏳ 6.2 L'utiliser pour `SaveAsset`, `SaveDocument`, le catalogue, le fichier de projet, les maillages de collision et le XAML des écrans (M, après 3.1, 6.1 et la fusion de `fix/import-continues-after-failure`). Test : arrêt simulé sur chacun ; annulation d'un import, complet ou partiel, toujours juste ; Content Browser et écran ouverts sans faux signal ; fichier provisoire invisible. Docs : `docs/editor/assets-editor.md`. Commit : `fix(assets): keep the old file when a save is interrupted`
+- [ ] ⏳ 6.3 Entrée commune pour un contenu prêt ; pistes de caméra, écrans et restauration de la corbeille y passent (M, après 6.2), D4, E1 et E2. Le réimport garde son écriture groupée, mais prend ici ses octets (`EditorAssetImportService.Reimport.cs`, `Serialize`, copie de `SaveDocument`). Test : contenu inchangé à l'octet près, annonce reçue une fois, aucune en cas d'échec. Commit : `refactor(editor): write camera tracks and screens through the asset writer`
+- [ ] ⏳ 6.4 Matériaux par le même chemin : inspecteur et création à distance (S, après 4.2 et 6.3), E3. Test : création à distance annoncée ; refus si le fichier existe ; catalogue inchangé en cas d'échec. Commit : `refactor(materials): save every material through the asset writer`
+- [ ] ⏳ 6.5 Remplacer la lecture par nom de champs privés par des membres `internal` (S, après la fusion de `fix/component-settings-leftovers`), E5 : `Texture`, `World`, `StaticSpriteComponent`. Garder la règle de `sprite_asset_id` (ADR-0524). Test : aller-retour des trois ; le sprite en attente de chargement garde son nom et son identifiant. Commit : `refactor(assets): read what is saved without reflection`
+- [ ] ⏳ 6.6 Un seul document `.texture` pour l'import, le réimport et le panneau (S, après 6.2 et la fusion de `fix/import-continues-after-failure`), E6. `CreateTextureWrapperDocument` a deux appelants : l'import et le réimport. Test : le fichier importé et le fichier réimporté sont identiques avant et après ; `StaticModelReimportTests` verts. Coordonner avec 4.1 d'`add-model-reimport` (réimport d'une image), si elle est ouverte. Commit : `refactor(textures): build the texture document in one place`
+
+## 7. Anciennes clés
+
+- [ ] ⏳ 7.1 `lane_id` (S). ADR-0529. L'historique du panneau (`Animation2dAssetInspectorPanel.cs:3391`) ajoute la clé à la main : ce contournement disparaît. Test : aller-retour d'une piste dont la voie diffère de la partie ; un fichier courant ne change pas. Docs : `docs/architecture/animation2d.md`, `docs/editor/animation2d_editor_casaengine.md`, `docs/engine/animation2d.md`, `docs/engine/animation2d-composed-format-v1.md`. Commit : `fix(animation2d): keep the lane of a track when saving`
+- [ ] ⏳ 7.2 `updates_enabled` (S, après 7.1). Test : un avertissement par entité au chargement, valeur appliquée comme avant. Docs : `docs/architecture/world-and-entities.md`, `docs/engine/world-and-entities.md`. Commit : `fix(scene): warn about the old updates_enabled key`
+- [ ] ⏳ 7.3 `view_distance` (S, après 7.1). Ne plus lire la clé non plus : `CameraComponent.Load` avertit quand elle manque, et chaque nouveau fichier donnerait un avertissement. Test : clé absente du nouveau fichier ; nouveau fichier chargé sans avertissement ; ancien fichier chargé avec la même distance. `CameraLoadWarningTests` et `PerspectiveCameraComponentTests` changent. Docs : `cameras-and-views.md` (engine et architecture), `docs/engine/perspective-camera-component.md`, `docs/tutorials/sprites.md`. Commit : `refactor(cameras): stop saving a value that is always recomputed`
+- [ ] ⏳ 7.4 `schema_version` des particules, effets et dialogues (S, après 4.1, 5.1 et 5.3). Documenter que seule `version` est lue ; continuer à écrire la clé, pour ne pas changer les fichiers. Commit : `docs(assets): say which version key is read`
+
+## 8. Mode de jeu
+
+- [ ] ⏳ 8.1 Écriture de `GameplayModeAsset` (S, après 1.2), D6. Test : aller-retour ; classe vide. Docs : `docs/engine/assets.md`. Commit : `feat(gameplay): save a gameplay mode from the editor`
+- [ ] ⏳ 8.2 Création dans le Content Browser et choix de la classe (M, après 8.1, 6.2 et la fusion de `fix/import-continues-after-failure`), Q6. Test : création, annulation, échec sans entrée de catalogue. Vérifier dans l'éditeur lancé ; 🧪 contrôle à l'écran par l'auteur. Docs : guide du monde, une capture. Commit : `feat(editor): create a gameplay mode`
+
+## 9. Tests manquants
+
+- [ ] ⏳ 9.1 Aller-retour des cartes et jeux de tuiles, tous champs remplis (S, après 1.2), T1. Commit : `test(tilemap): save and reload every field of maps and tile sets`
+- [x] ✅ 9.2 Aller-retour des lumières, systèmes de particules, départs de joueur et ponts du contrôleur, T2. Rien à faire : `ComponentSettingsRoundTripTests` (`cee2308f7`, dans `main`) enregistre et relit chaque réglage modifiable de chaque composant, et tous les champs écrits de ces composants sont modifiables.
+
+Un écart trouvé par ces tests devient une question, pas une correction silencieuse.
+
+## 10. Validation finale
+
+- [ ] ⏳ 10.1 Liste des écarts restants vide ; builds des deux solutions ; suite complète par groupes sous le chien de garde, sans autre `testhost` ; `EffectAssetDemo` lancée ; monde, matériau, particule, effet, cutscene et écran enregistrés dans l'éditeur ; `openspec validate --all` ; `bash Tools/check-docs.sh --strict` ; relecture indépendante ; recherche des tutoriels touchés. Commit : `docs(openspec): record the validation of the saving separation`
+
+## Ordre et parallèle
+
+| Étape | Tâches | En parallèle |
+|---|---|---|
+| 0 | Fusion dans `main` des trois corrections en cours, puis de `main` ici | |
+| 1 | 1.1, puis 1.2 | non : tout le reste s'appuie sur le garde-fou |
+| 2 | 2.1, 2.2, 2.3 | non : petites, à la suite |
+| 3 | 3.1 | oui, avec 9.1 |
+| 4 | Voie A : 4.1, 4.4, 4.5 · Voie B : 4.2, 4.3, 4.6 | oui, deux voies |
+| 5 | Voie A : 5.1 · Voie B : 5.2, 5.3, 5.4 | oui, deux voies |
+| 6 | 6.1, 6.2, 6.3, 6.4, puis 6.6 | à la suite ; 6.5 et 8.1 peuvent se faire à côté |
+| 7 | 7.1, 7.2, 7.3, 7.4 | oui, avec 8.2 |
+| 8 | 10.1 | non |
+
+- Fichiers partagés par les deux voies :
+
+  | Fichier | Voie A | Voie B |
+  |---|---|---|
+  | `CasaEngine.Tests/Architecture/RuntimeWriteRuleTests.cs`, table d'ADR-0527, ce fichier | toutes | toutes |
+  | `docs/architecture/assets.md`, `docs/architecture/overview.md` (liste des `Save` du runtime), `docs/documentation-coverage.md` | toutes | toutes |
+  | `EditorAssetJsonSerializer.cs` | 4.5, 5.1 | 4.2, 4.3, 4.6, 5.3, 5.4 |
+  | `EditorEntityJsonSerializer.cs` | 4.4 | 4.2, 4.6 |
+
+  Les conflits y sont de quelques lignes ; fusionner une voie à la fois. Aucune écriture d'une voie n'en appelle une de l'autre.
+- 6.1 peut avancer dès 1.2 et la fusion de `fix/reimport-backup-cleanup`, sans attendre les lots 4 et 5.
+- Chemin le plus long probable : 1.1, 1.2, 5.2, 5.3, 5.4, puis 10.1.
+
+## Réponses de l'auteur (2026-12-26)
+
+Plan approuvé par l'auteur le 2026-12-26, avec les neuf conseils suivis sans changement.
+
+| Question | Réponse | Tâche |
+|---|---|---|
+| Q1. Voie d'une piste d'animation 2D (`lane_id`) | L'enregistrer seulement quand elle diffère de la partie animée. | 7.1 |
+| Q2. Ancien réglage `updates_enabled` | Continuer à le lire, et avertir en nommant le réglage actuel. | 7.2 |
+| Q3. Enregistrement des deux anciens matériaux (D3) | Le retirer ; les anciens fichiers se chargent toujours. | 2.2 |
+| Q4. Réglage `SpriteEffect` du sprite fixe (D4) | Le retirer. Celui du sprite animé reste. | 2.3 |
+| Q5. Distance de vue de la caméra (`view_distance`, D5) | Ne plus l'enregistrer. | 7.3 |
+| Q6. Mode de jeu | Création par clic droit dans un dossier, classe choisie dans l'inspecteur du monde, comme le pion par défaut. Pas de nouveau panneau. | 8.2 |
+| Q7. Démo des effets | Fournir les fichiers tout prêts. | 5.2 |
+| Q8. Assets d'environnement et de retarget | Garder leur écriture, branchée sur l'enregistrement commun, sans nouvel écran. | 4.5 |
+| Q9. `Save` des instantanés du contrôleur de personnage (R10) | Le garder : sixième exception nommée. | 1.1, 1.2 |
+
+## Points ouverts
+
+- **Q10. Un réimport de modèle doit-il aussi envoyer l'annonce « fichier enregistré » ?** Il est arrivé dans `main` après l'écriture du plan. Il prévient déjà l'éditeur d'une autre façon : il recharge en une fois les modèles, matériaux et images changés (`GameEditor.ReloadModelAssets`). Conseil : non, garder ce rechargement ; une annonce par fichier rechargerait tout plusieurs fois, au milieu du remplacement. La spec le note comme une exception en attendant la réponse. Seule la tâche 6.3 en dépend.
