@@ -508,6 +508,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0525](0525-the-copies-of-a-reimport-live-as-long-as-the-history.md) | The copies of a reimport live as long as the history | Accepted | 2026-12-26 |
 | [ADR-0526](0526-an-import-keeps-the-files-that-can-be-imported.md) | An import of several files keeps those that can be imported | Accepted | 2026-12-26 |
 | [ADR-0527](0527-the-runtime-loads-and-the-editor-saves.md) | The runtime loads project data and the editor saves it | Accepted | 2026-12-26 |
+| [ADR-0528](0528-a-project-file-is-written-beside-the-old-one.md) | A project file is written beside the old one, then exchanged with it | Accepted | 2026-12-26 |
 | [ADR-0530](0530-the-documentation-check-is-a-python-script.md) | The documentation check is a Python script | Accepted | 2026-12-26 |
 | [ADR-0531](0531-the-edited-world-moves-no-character.md) | The edited world moves no character | Accepted | 2026-12-26 |
 | [ADR-0532](0532-an-import-never-rewrites-a-texture.md) | An import never rewrites a .texture that is there | Accepted | 2026-12-26 |

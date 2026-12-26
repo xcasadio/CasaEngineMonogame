@@ -1,0 +1,72 @@
+namespace CasaEngine.EditorServices;
+
+/// <summary>
+/// Writes a file of the project beside the old one, then exchanges them (ADR-0528): a write that fails or is stopped leaves
+/// the old content whole. The folder of the file must exist.
+/// </summary>
+internal static class SafeFileWrite
+{
+    // The Content Browser hides this extension (ContentBrowserConfig.ExcludedExtensions).
+    private const string TemporaryExtension = ".tmp";
+
+    internal static void Write(string path, byte[] content) => Write(path, stream => stream.Write(content));
+
+    internal static void Write(string path, Action<Stream> writeContent)
+    {
+        string staged = Stage(path, writeContent);
+        try
+        {
+            Exchange(staged, path);
+        }
+        catch
+        {
+            TryDelete(staged);
+            throw;
+        }
+    }
+
+    internal static string Stage(string path, byte[] content) => Stage(path, stream => stream.Write(content));
+
+    /// <summary>
+    /// The new content, forced to the disk in a temporary file beside <paramref name="path"/>, whose path is returned. Nothing
+    /// is left when it cannot be written.
+    /// </summary>
+    internal static string Stage(string path, Action<Stream> writeContent)
+    {
+        string staged = $"{path}.{Guid.NewGuid():N}{TemporaryExtension}";
+        bool isCreated = false;
+        try
+        {
+            using var stream = new FileStream(staged, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            isCreated = true;
+            writeContent(stream);
+            stream.Flush(flushToDisk: true);
+        }
+        catch
+        {
+            if (isCreated)
+            {
+                TryDelete(staged);
+            }
+
+            throw;
+        }
+
+        return staged;
+    }
+
+    /// <summary>Puts a staged content in the place of the file, which may not exist yet.</summary>
+    internal static void Exchange(string staged, string path) => File.Move(staged, path, true);
+
+    internal static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Left behind: the failure that led here is the one that matters.
+        }
+    }
+}

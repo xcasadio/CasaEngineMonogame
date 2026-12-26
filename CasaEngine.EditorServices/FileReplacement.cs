@@ -519,8 +519,7 @@ public sealed class FileReplacement
                 }
 
                 Directory.CreateDirectory(Path.GetDirectoryName(write.Path)!);
-                write.Staged = $"{write.Path}.{Guid.NewGuid():N}.reimport-tmp";
-                File.WriteAllBytes(write.Staged, write.Content);
+                write.Staged = SafeFileWrite.Stage(write.Path, write.Content);
             }
         }
         catch
@@ -545,7 +544,7 @@ public sealed class FileReplacement
         }
         else
         {
-            File.Move(write.Staged, write.Path, true);
+            SafeFileWrite.Exchange(write.Staged, write.Path);
         }
     }
 
@@ -565,9 +564,8 @@ public sealed class FileReplacement
                 }
                 else
                 {
-                    staged = $"{write.Path}.{Guid.NewGuid():N}.reimport-tmp";
-                    File.WriteAllBytes(staged, write.Previous);
-                    File.Move(staged, write.Path, true);
+                    staged = SafeFileWrite.Stage(write.Path, write.Previous);
+                    SafeFileWrite.Exchange(staged, write.Path);
                 }
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -578,24 +576,12 @@ public sealed class FileReplacement
                 // What could not take its place is not left beside the file: the kept copy holds it.
                 if (staged != null)
                 {
-                    TryDelete(staged);
+                    SafeFileWrite.TryDelete(staged);
                 }
             }
         }
 
         return stuck;
-    }
-
-    private static void TryDelete(string path)
-    {
-        try
-        {
-            File.Delete(path);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            // Left behind: the refusal already names the file.
-        }
     }
 
     private static byte[]? ReadKept(Item item, bool forward)
