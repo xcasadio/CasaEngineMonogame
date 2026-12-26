@@ -46,8 +46,9 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     /// </summary>
     internal SceneComponent SpatialParent => Parent ?? Owner?.ParentSpaceComponent;
 
-    // The three world matrices and the Position getter are virtual for BoneAttachmentComponent only (ADR-0426), which puts the
-    // transform of a bone between its local matrix and its parent; every other component uses these bodies.
+    // The three world matrices, the Position getter and the parent frame are virtual for BoneAttachmentComponent only
+    // (ADR-0426), which puts the transform of a bone between its local matrix and its parent; every other component uses these
+    // bodies.
     public virtual Matrix WorldMatrixWithScale => ComposeWorldMatrixWithScale(GetLocalMatrixWithScale());
 
     /// <summary>
@@ -139,9 +140,15 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     }
 
     /// <summary>
+    /// What the local matrix with scale is multiplied by to place this component, which has a spatial parent: the world matrix
+    /// with scale of that parent, after the bone for a <see cref="BoneAttachmentComponent"/> (ADR-0544).
+    /// </summary>
+    private protected virtual Matrix ParentFrameWithScale => SpatialParent.WorldMatrixWithScale;
+
+    /// <summary>
     /// Where the component is drawn: with a spatial parent, the translation of <see cref="WorldMatrixWithScale"/>, the scale of
-    /// the parents included (ADR-0432). A write under a parent of zero scale, or almost zero (matrix determinant below the
-    /// threshold of 1e-12), changes nothing.
+    /// the parents included (ADR-0432). A write under a parent or a bone of zero scale, or almost zero (matrix
+    /// determinant below the threshold of 1e-12), changes nothing.
     /// </summary>
     public virtual Vector3 Position
     {
@@ -156,13 +163,13 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         }
         set
         {
-            if (SpatialParent is not { } parent)
+            if (SpatialParent == null)
             {
                 LocalPosition = value;
                 return;
             }
 
-            var parentWorld = parent.WorldMatrixWithScale;
+            var parentWorld = ParentFrameWithScale;
             if (MathF.Abs(parentWorld.Determinant()) < MinimumInvertibleDeterminant)
             {
                 return;

@@ -9,7 +9,7 @@ namespace CasaEngine.Tests.Animation;
 /// <summary>
 /// A CPU-only skinned mesh (as in <c>PlaySoundAtEntityCutsceneActionTests</c>) with two joints, "Root" and "Hand" under it,
 /// both on the root at bind. Its clip "Reach" moves the hand from the root to (4, 0, 0) and turns it from no rotation to a
-/// quarter turn about Y, in one second.
+/// quarter turn about Y, in one second; with a hand scale, it also takes the hand from the scale one to that scale.
 /// </summary>
 internal static class BoneAttachmentTestRig
 {
@@ -20,7 +20,7 @@ internal static class BoneAttachmentTestRig
 
     public static readonly Quaternion QuarterTurn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2f);
 
-    public static SkinnedMesh CreateSkinnedMesh()
+    public static SkinnedMesh CreateSkinnedMesh(Vector3? handScale = null)
     {
         var skeleton = new SkeletonDefinition(
             new[]
@@ -84,7 +84,14 @@ internal static class BoneAttachmentTestRig
                                     new AnimationKeyframe<Quaternion>(0f, Quaternion.Identity),
                                     new AnimationKeyframe<Quaternion>(1f, QuarterTurn),
                                 }),
-                            null),
+                            handScale is { } scale
+                                ? new Vector3AnimationTrack(
+                                    new[]
+                                    {
+                                        new AnimationKeyframe<Vector3>(0f, Vector3.One),
+                                        new AnimationKeyframe<Vector3>(1f, scale),
+                                    })
+                                : null),
                     },
                     1f),
             });
