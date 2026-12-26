@@ -13,6 +13,7 @@ using MGUI.Core.UI;
 using MGUI.Core.UI.Inspector;
 using Microsoft.Xna.Framework;
 using CasaEngine.Tests.Scene;
+using CasaEngine.Editor.Runtime;
 using Xunit;
 
 namespace CasaEngine.Tests.Editor.Inspector;
@@ -102,9 +103,9 @@ public sealed class ComponentEditorSectionsTests : IDisposable
         Assert.Null(component.SkinnedMesh);
     }
 
-    // The refused choice is in the history but changes nothing, so undoing it and then the choice before it stays right.
+    // ADR-0533: a refused choice records nothing, so the next undo takes back the choice before it.
     [Fact]
-    public void SkinnedMeshAsset_RefusedInTheInspector_KeepsTheMesh_AndUndoStaysRight()
+    public void SkinnedMeshAsset_RefusedInTheInspector_KeepsTheMesh_AndAddsNoHistoryEntry()
     {
         var component = AssetChosenInWorldTests.Enter(AssetChosenInWorldTests.NewManager(), new SkinnedMeshComponent());
         var (panel, _) = OpenPanel();
@@ -113,14 +114,44 @@ public sealed class ComponentEditorSectionsTests : IDisposable
             .TrySetValue(AssetChosenInWorldTests.FirstId));
         var mesh = component.SkinnedMesh;
 
-        InspectorAdoptionAssert.Property<Guid>(panel.ComponentInspector, "Properties/SkinnedMeshAssetId")
-            .TrySetValue(AssetChosenInWorldTests.FirstModelId);
+        Assert.False(InspectorAdoptionAssert.Property<Guid>(panel.ComponentInspector, "Properties/SkinnedMeshAssetId")
+            .TrySetValue(AssetChosenInWorldTests.FirstModelId));
 
         Assert.Same(mesh, component.SkinnedMesh);
         Undo();
-        Assert.Same(mesh, component.SkinnedMesh);
-        Undo();
         Assert.Null(component.SkinnedMesh);
+        Assert.False(EditorHistoryService.Current.Undo());
+    }
+
+    [Fact]
+    public void StaticModelAsset_RefusedInTheInspector_AddsNoHistoryEntry()
+    {
+        var component = AssetChosenInWorldTests.Enter(AssetChosenInWorldTests.NewManager(), new StaticModelComponent());
+        var (panel, _) = OpenPanel();
+        panel.SyncSelection(component.Owner, component);
+
+        Assert.False(InspectorAdoptionAssert.Property<Guid>(panel.ComponentInspector, "Model/ModelAsset")
+            .TrySetValue(AssetChosenInWorldTests.FirstId));
+
+        Assert.Equal(Guid.Empty, component.StaticModelAssetId);
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.False(EditorHistoryService.Current.Undo());
+    }
+
+    // The remote commands write through this operation.
+    [Fact]
+    public void SetProperty_OnARefusedAsset_ReturnsFalse_SaysWhy_AndAddsNoHistoryEntry()
+    {
+        var component = AssetChosenInWorldTests.Enter(AssetChosenInWorldTests.NewManager(), new SkinnedMeshComponent());
+        var property = System.ComponentModel.TypeDescriptor.GetProperties(component)[nameof(SkinnedMeshComponent.SkinnedMeshAssetId)];
+
+        Assert.False(EditorWorldOperations.SetProperty(Context, "Edit", component, property, AssetChosenInWorldTests.FirstModelId));
+
+        Assert.Contains(".model", component.AssetRefusal);
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.False(EditorHistoryService.Current.Undo());
+        Assert.True(EditorWorldOperations.SetProperty(Context, "Edit", component, property, AssetChosenInWorldTests.FirstId));
+        Assert.Null(component.AssetRefusal);
     }
 
     [Fact]

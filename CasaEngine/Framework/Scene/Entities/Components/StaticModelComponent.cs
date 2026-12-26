@@ -360,12 +360,18 @@ public class StaticModelComponent : PrimitiveComponent
         BuildModelParts(world);
     }
 
+    /// <summary>Why the last asset set on a component in a world was not taken (ADR-0533), or null when it was.</summary>
+    [Browsable(false)]
+    public string AssetRefusal { get; private set; }
+
     private void SelectStaticModelAsset(Guid staticModelAssetId)
     {
         if (staticModelAssetId == _staticModelAssetId)
         {
             return;
         }
+
+        AssetRefusal = null;
 
         if (!_isInWorld)
         {
@@ -390,7 +396,8 @@ public class StaticModelComponent : PrimitiveComponent
         var assetInfo = assetContentManager.FindAssetInfo(staticModelAssetId);
         if (assetInfo != null && assetInfo.FileName?.EndsWith(Constants.FileNameExtensions.StaticModel, StringComparison.OrdinalIgnoreCase) != true)
         {
-            Logs.WriteError($"[StaticModelComponent] '{Name}': '{assetInfo.FileName}' is not a {Constants.FileNameExtensions.StaticModel} asset, the current model is kept.");
+            AssetRefusal = $"'{assetInfo.FileName}' is not a {Constants.FileNameExtensions.StaticModel} asset";
+            Logs.WriteError($"[StaticModelComponent] '{Name}': {AssetRefusal}, the current model is kept.");
             return;
         }
 
@@ -411,7 +418,8 @@ public class StaticModelComponent : PrimitiveComponent
         }
         catch (Exception exception)
         {
-            Logs.WriteError($"[StaticModelComponent] '{Name}': the model '{assetInfo?.FileName}' ({staticModelAssetId}) cannot be used, the current one is kept: {exception.Message}");
+            AssetRefusal = $"the model '{assetInfo?.FileName}' ({staticModelAssetId}) cannot be used: {exception.Message}";
+            Logs.WriteError($"[StaticModelComponent] '{Name}': {AssetRefusal}. The current one is kept.");
             _staticModelAssetId = previousId;
             _staticModelHandle = previous;
             StaticModel = previousModel;

@@ -20,8 +20,9 @@
 ## Consequences
 
 - The editor, undo and redo, and game scripts need no other call after setting the id.
-- A refused choice made in the editor or by remote control still leaves a history entry that changes nothing, and the remote command answers that the value changed.
+- A refused choice adds no history entry, in the Inspector and by remote control. `property.set` and `entity_asset.set_property` answer with an error that gives the reason, which the component keeps in `AssetRefusal`. The editor reads the value back for these two settings only; every other setting is recorded as before.
+- The Inspector lists only `.model` assets for a skinned mesh and only `.staticModel` assets for a static model.
+- The skinned mesh has no saved setting that a choice rewrites. A constraint disabled by a smaller skeleton stays disabled in memory (constraints are not saved).
 - Choosing the same id again returns at once and allocates nothing.
-- A constraint disabled by a smaller skeleton stays disabled, also after undo.
 - The current animation of the previous mesh is not carried over to the new one.
 - A script that sets an id that cannot be loaded on every frame tries the load and logs on every frame.

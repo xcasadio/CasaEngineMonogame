@@ -761,12 +761,18 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         BindTextureFlipbooks();
     }
 
+    /// <summary>Why the last asset set on a component in a world was not taken (ADR-0533), or null when it was.</summary>
+    [Browsable(false)]
+    public string AssetRefusal { get; private set; }
+
     private void SelectSkinnedMeshAsset(Guid skinnedMeshAssetId)
     {
         if (skinnedMeshAssetId == _skinnedMeshAssetId)
         {
             return;
         }
+
+        AssetRefusal = null;
 
         if (!_isInWorld)
         {
@@ -788,7 +794,8 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         var assetInfo = assetContentManager.FindAssetInfo(skinnedMeshAssetId);
         if (assetInfo != null && assetInfo.FileName?.EndsWith(Constants.FileNameExtensions.Model, StringComparison.OrdinalIgnoreCase) != true)
         {
-            Logs.WriteError($"[SkinnedMeshComponent] '{Name}': '{assetInfo.FileName}' is not a {Constants.FileNameExtensions.Model} asset, the current skinned mesh is kept.");
+            AssetRefusal = $"'{assetInfo.FileName}' is not a {Constants.FileNameExtensions.Model} asset";
+            Logs.WriteError($"[SkinnedMeshComponent] '{Name}': {AssetRefusal}, the current skinned mesh is kept.");
             return;
         }
 
@@ -807,7 +814,8 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         catch (Exception exception)
         {
             handle?.Dispose();
-            Logs.WriteError($"[SkinnedMeshComponent] '{Name}': the skinned mesh '{assetInfo?.FileName}' ({skinnedMeshAssetId}) cannot be used, the current one is kept: {exception.Message}");
+            AssetRefusal = $"the skinned mesh '{assetInfo?.FileName}' ({skinnedMeshAssetId}) cannot be used: {exception.Message}";
+            Logs.WriteError($"[SkinnedMeshComponent] '{Name}': {AssetRefusal}. The current one is kept.");
             return;
         }
 

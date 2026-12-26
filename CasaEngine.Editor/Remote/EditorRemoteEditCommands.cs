@@ -302,6 +302,11 @@ internal static class EditorRemoteEditCommands
                     component,
                     property,
                     value);
+                if (!changed && EditorAssetChoice.IsRefusable(component, property.Name) && !Equals(property.GetValue(component), value))
+                {
+                    throw new RemoteArgumentException($"The choice is refused, {EditorAssetChoice.Refusal(component)}.");
+                }
+
                 Completed(call, host, new { changed });
             }));
 
