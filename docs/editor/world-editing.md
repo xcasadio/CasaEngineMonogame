@@ -1,7 +1,7 @@
 # World editing
 
 > **Status:** Implemented
-> **Verified against:** `93c158860`; the gameplay mode and its class against `c981ecd8a` + this change
+> **Verified against:** `93c158860`; the gameplay mode and its class against `c981ecd8a` + this change; the Add Component dialog against `fdb89c8ca` + this change
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** How to edit the world that is open in the editor: the World Viewport with its toolbar and gizmo, the Hierarchy, the Inspector of the world, of an entity and of a component, undo and redo, dropping assets, saving, and the remote commands that do the same edits.
 > **Code:** `CasaEngine.Editor/Controls/WorldViewportPanel.cs`, `CasaEngine.Editor/Controls/EntitiesPanel.cs`, `CasaEngine.Editor/Controls/EntityDetailsPanel.cs`, `CasaEngine.Editor/Controls/ComponentEditors/`, `CasaEngine.Editor/Runtime/EditorViewportGizmoController.cs`, `CasaEngine.Editor/Runtime/EditorViewportGizmoInput.cs`, `CasaEngine.Editor/Runtime/EditorWorldOperations.cs`, `CasaEngine.Editor/GameEditor.cs` (`SaveCurrentProject`, `ExecuteUndo`), `GizmoTool/Gizmo.cs`
@@ -104,7 +104,7 @@ The three mode buttons and the two space buttons behave as radio buttons: clicki
 ### In the Inspector
 
 - **Rename the entity.** Type in the name box. Each change of the text is one history entry `Rename Entity` (D10); an empty name is ignored.
-- **Add Component.** The button to the right of the name box opens the dialog `Add Component`: the line `Choose the type of component to add.`, a list of type names sorted by name, and the buttons `Add` and `Cancel`. The first name is selected. Enter does `Add`; the cross, Escape and `Cancel` close the dialog and add nothing ([editor-message-boxes.md](editor-message-boxes.md)). The new component gets a unique name and is selected. A scene component becomes a child of the selected scene component; with no root it becomes the root; any other case puts it in the component list of the entity. History entry: `Add Component`. The dialog does not open when the entity is not selected.
+- **Add Component.** The button to the right of the name box opens the dialog `Add Component`: the line `Choose the type of component to add.`, a filter that has the focus, a list of type names sorted by name, and the buttons `Add` and `Cancel`. A name stays listed when it contains every word typed, whatever the case; when nothing matches, the dialog says `No result` and `Add` is disabled. The first name listed is selected; Up and Down move the selection while the filter keeps the focus; Enter, a double-click or `Add` add it. The cross, Escape and `Cancel` close the dialog and add nothing ([editor-message-boxes.md](editor-message-boxes.md)). The new component gets a unique name and is selected. A scene component becomes a child of the selected scene component; with no root it becomes the root; any other case puts it in the component list of the entity. History entry: `Add Component`. The dialog does not open when the entity is not selected.
 - **Select a component.** Click it in the component tree. Selecting an entity or the world shows the categories of that entity or world again.
 - **Remove a component, move an entity under another one.** Not possible with the pointer (D15): use the remote commands `component.remove` and `entity.reparent`.
 
@@ -253,8 +253,9 @@ The editor-wide keys are ignored while a text box that can be edited, a context 
 | [world-editing-component-transform.png](../images/editor/world-editing-component-transform.png) | The `Arrow` component selected after its position was set to 3, 0, 1: the Transform and Model categories. `Rotation` reads 0, 0, 0. |
 | [world-gameplay-mode.png](../images/editor/world-gameplay-mode.png) | A gameplay mode created in `Modes`, and the world Inspector with `Gameplay Mode` and `Mode Class`. |
 | [world-editing-camera-preview.png](../images/editor/world-editing-camera-preview.png) | A selected perspective camera: its yellow frustum and the corner preview labelled `Cam`. See [world-viewport-cameras.md](world-viewport-cameras.md). |
+| [world-editing-add-component.png](../images/editor/world-editing-add-component.png) | The `Add Component` window filtered on `mesh`. |
 
-The first and the camera pictures were taken on a temporary copy of `Projects/EmptyProject` and the gameplay mode picture on a copy of `Projects/PluginSample`; replaying the rows of [../images/README.md](../images/README.md) takes them again. Manual captures to take: the `Add Component` dialog, the context menu of the Hierarchy, the `Rename Entity` dialog, and the gizmo in rotate and scale modes.
+The first and the camera pictures were taken on a temporary copy of `Projects/EmptyProject` and the gameplay mode picture on a copy of `Projects/PluginSample`; replaying the rows of [../images/README.md](../images/README.md) takes them again. Manual captures to take: the context menu of the Hierarchy, the `Rename Entity` dialog, and the gizmo in rotate and scale modes.
 
 ## Links
 

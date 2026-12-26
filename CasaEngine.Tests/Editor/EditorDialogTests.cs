@@ -10,7 +10,6 @@ using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Tests.ContentBrowser;
 using MGUI.Core.UI;
-using MGUI.Core.UI.Containers;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using Xunit;
@@ -155,11 +154,8 @@ public sealed class EditorDialogTests : IDisposable
     [Fact]
     public void Enter_DoesTheMainButtonOfTheAddComponentDialog()
     {
-        var opened = Open("component");
+        Open("component");
         int before = _entity!.Components.Count();
-        var list = opened.TraverseVisualTree<MGListBox<string>>().Single();
-        list.SelectedValue = list.ItemsSource.First();
-        Frames(1);
 
         Press(Keys.Enter);
 
