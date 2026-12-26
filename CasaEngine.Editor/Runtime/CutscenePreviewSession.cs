@@ -953,7 +953,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
     private static CutsceneAsset CopyAsset(CutsceneAsset asset)
     {
         var node = new JObject();
-        CutsceneAssetJsonSerializer.Save(asset, node);
+        CutsceneAssetJsonWriter.Save(asset, node);
 
         var copy = new CutsceneAsset
         {

@@ -640,7 +640,7 @@ public class CasaDrawTransaction : IMonoGameDrawContext, IClipSlotRestorer
             throw new NotImplementedException(ErrorMessage);
         }
 
-        using (SetDrawSettingsTemporary(CurrentSettings with { SamplerType = SamplerType.LinearClamp }))
+        using (SetDrawSettingsTemporary(WithLinearClamp(CurrentSettings)))
         {
             BeginDraw(DrawContext.Primitives);
 
@@ -653,6 +653,35 @@ public class CasaDrawTransaction : IMonoGameDrawContext, IClipSlotRestorer
             PrimitiveBatch.AddVertex(v0 + Origin, c0, PrimitiveType.TriangleList);
         }
     }
+
+    /// <summary>The settings <see cref="WithLinearClamp"/> derived, kept so that a gradient drawn again under equal settings creates none. A new one replaces the oldest.</summary>
+    private readonly (DrawSettings Source, DrawSettings Derived)[] _LinearClampSettings = new (DrawSettings, DrawSettings)[8];
+    private int _NextLinearClampSettings;
+
+    private DrawSettings WithLinearClamp(DrawSettings Source)
+    {
+        if (Source.SamplerType == SamplerType.LinearClamp)
+        {
+            return Source;
+        }
+
+        foreach ((DrawSettings Source, DrawSettings Derived) entry in _LinearClampSettings)
+        {
+            if (entry.Source != null && entry.Source.Equals(Source))
+            {
+                return entry.Derived;
+            }
+        }
+
+        DrawSettings derived = Source with { SamplerType = SamplerType.LinearClamp };
+        _LinearClampSettings[_NextLinearClampSettings] = (Source, derived);
+        _NextLinearClampSettings = (_NextLinearClampSettings + 1) % _LinearClampSettings.Length;
+        return derived;
+    }
+
+    /// <summary>The current settings with another blend and depth and stencil test, created once per combination (<see cref="DerivedDrawSettingsCache"/>).</summary>
+    internal DrawSettings DeriveSettings(BlendType BlendType, DepthStencilType DepthStencilType)
+        => _DerivedSettings.WithStencil(CurrentSettings, BlendType, DepthStencilType, CurrentSettings.StencilReference);
 
     /*
     #if DEBUG

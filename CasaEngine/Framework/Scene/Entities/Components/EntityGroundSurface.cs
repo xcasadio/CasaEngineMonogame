@@ -5,7 +5,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Framework.Scene.Entities.Components;
 
 /// <summary>
-/// The surface tag of the ground under an entity (ADR-0419): the tag of the ground of its
+/// The surface tag of the ground under an entity (ADR-0537): the tag of the ground of its
 /// <see cref="CharacterControllerComponent"/> when it has one (none when that controller is not grounded), otherwise the tag
 /// of the <see cref="GroundSample"/> the collision field of its world gives under its root. Allocation-free.
 /// </summary>

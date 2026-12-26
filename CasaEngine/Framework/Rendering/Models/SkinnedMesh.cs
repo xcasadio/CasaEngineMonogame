@@ -19,9 +19,13 @@ public class SkinnedMesh : ObjectBase, IDisposable
     private AssetHandle<SkeletonDefinition> _skeletonHandle;
     private readonly List<AssetHandle<AnimationClip>> _animationClipHandles = new();
 
-    // ADR-0409: the events the .model adds to its clips, and the .sound assets they play, held like the clips.
+    // ADR-0445: the events the .model adds to its clips, and the .sound assets they play, held like the clips.
     private readonly List<SkinnedMeshClipEventsAsset> _animationEvents = new();
     private readonly List<AssetHandle<SoundAsset>> _eventSoundHandles = new();
+
+    // ADR-0492: set together, only for a model with its own clips. The geometry is shared and is never rewritten.
+    private SkeletonDefinition _ownSkeletonDefinition;
+    private List<AnimationClip> _ownAnimationClips;
 
     public RiggedModel RiggedModel { get; private set; }
     public Guid RiggedModelAssetId { get; set; } = Guid.Empty;
@@ -29,8 +33,17 @@ public class SkinnedMesh : ObjectBase, IDisposable
     public Guid DefaultAnimationClipAssetId { get; private set; } = Guid.Empty;
     public IReadOnlyList<Guid> AnimationClipAssetIds => _animationClipAssetIds;
 
-    /// <summary>The <c>animation_events</c> of the <c>.model</c>: events added to its clips by name (ADR-0409).</summary>
+    /// <summary>The <c>animation_events</c> of the <c>.model</c>: events added to its clips by name (ADR-0445).</summary>
     public IReadOnlyList<SkinnedMeshClipEventsAsset> AnimationEvents => _animationEvents;
+
+    /// <summary>
+    /// The skeleton of this model: its own when the <c>.model</c> declares separated clips or adds events (ADR-0492),
+    /// else the one of <see cref="RiggedModel"/>.
+    /// </summary>
+    public SkeletonDefinition SkeletonDefinition => _ownSkeletonDefinition ?? RiggedModel?.SkeletonDefinition;
+
+    /// <summary>The clips of this model, with the same rule as <see cref="SkeletonDefinition"/>.</summary>
+    public IReadOnlyList<AnimationClip> AnimationClips => _ownAnimationClips ?? RiggedModel?.AnimationClips ?? Array.Empty<AnimationClip>();
 
     public void Initialize(AssetContentManager assetContentManager)
     {
@@ -103,6 +116,12 @@ public class SkinnedMesh : ObjectBase, IDisposable
 
     public void SetRiggedModel(RiggedModel riggedModel)
     {
+        if (!ReferenceEquals(RiggedModel, riggedModel))
+        {
+            _ownSkeletonDefinition = null;
+            _ownAnimationClips = null;
+        }
+
         RiggedModel = riggedModel;
     }
 
@@ -132,29 +151,26 @@ public class SkinnedMesh : ObjectBase, IDisposable
 
         if (animationClips.Count > 0)
         {
-            RiggedModel.OverrideRuntimeAnimationAssets(skeletonDefinition, animationClips);
+            RiggedModel.CheckRuntimeAnimationAssets(skeletonDefinition, animationClips);
+            _ownSkeletonDefinition = skeletonDefinition;
+            _ownAnimationClips = animationClips;
         }
     }
 
     /// <summary>
-    /// ADR-0409: adds the <c>animation_events</c> of the model to its clips, glTF or separated, by name. The added events
+    /// ADR-0445: adds the <c>animation_events</c> of the model to its clips, glTF or separated, by name. The added events
     /// follow the own events of the clip at the same time. A clip name the model lacks, or an invalid event sound, is
-    /// logged with the model and the clip, and the other clips still get their events. The clips are shared by every
-    /// model of the same geometry (<see cref="RiggedModel"/>): a clip keeps the events of the last model only.
+    /// logged with the model and the clip, and the other clips still get their events. The clips that get events are
+    /// copies held by this model (ADR-0492): the other models of the same geometry do not see them.
     /// </summary>
     private void ApplyModelAnimationEvents(AssetContentManager assetContentManager)
     {
-        if (_animationEvents.Count == 0 || RiggedModel?.SkeletonDefinition == null)
+        if (_animationEvents.Count == 0 || SkeletonDefinition == null)
         {
             return;
         }
 
-        var clips = new List<AnimationClip>(RiggedModel.AnimationClips.Count);
-        for (var clipIndex = 0; clipIndex < RiggedModel.AnimationClips.Count; clipIndex++)
-        {
-            var clip = RiggedModel.AnimationClips[clipIndex];
-            clips.Add(clip.ModelEventsSource ?? clip);
-        }
+        var clips = new List<AnimationClip>(AnimationClips);
 
         var soundAssets = new Dictionary<Guid, SoundAsset>();
         var changed = false;
@@ -172,7 +188,7 @@ public class SkinnedMesh : ObjectBase, IDisposable
             {
                 var source = clips[clipIndex];
                 var eventTrack = MergeEvents(source, clipEvents, id => ResolveEventSound(assetContentManager, soundAssets, id, clipEvents.ClipName));
-                clips[clipIndex] = source.WithModelEvents(eventTrack, source);
+                clips[clipIndex] = source.WithModelEvents(eventTrack);
                 changed = true;
             }
             catch (Exception exception) when (exception is InvalidOperationException or ArgumentException)
@@ -184,7 +200,8 @@ public class SkinnedMesh : ObjectBase, IDisposable
 
         if (changed)
         {
-            RiggedModel.OverrideRuntimeAnimationAssets(RiggedModel.SkeletonDefinition, clips);
+            _ownSkeletonDefinition = SkeletonDefinition;
+            _ownAnimationClips = clips;
         }
     }
 

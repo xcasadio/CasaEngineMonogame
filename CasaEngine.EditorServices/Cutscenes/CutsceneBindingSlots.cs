@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Cutscenes.Serialization;
 using CasaEngine.Framework.Scene.Entities;
@@ -50,7 +51,7 @@ public static class CutsceneBindingSlots
         try
         {
             var asset = new CutsceneAsset();
-            CutsceneAssetJsonSerializer.Load(asset, JObject.Parse(File.ReadAllText(path)));
+            CutsceneAssetJsonSerializer.Load(asset, JsonHelper.ParseObject(File.ReadAllText(path)));
             error = string.Empty;
             return asset;
         }
@@ -67,6 +68,14 @@ public static class CutsceneBindingSlots
         if (name != null && !names.Contains(name, StringComparer.Ordinal))
         {
             names.Add(name);
+        }
+
+        foreach (string trackParameter in CutscenePlayParameters.GetTrackParameterReferences(action))
+        {
+            if (!names.Contains(trackParameter, StringComparer.Ordinal))
+            {
+                names.Add(trackParameter);
+            }
         }
 
         foreach (var child in CutsceneActionCatalog.GetChildren(action))

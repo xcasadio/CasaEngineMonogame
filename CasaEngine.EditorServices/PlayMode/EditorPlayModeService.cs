@@ -8,6 +8,9 @@ public sealed class EditorPlayModeService
 {
     private readonly IEditorPlaySessionController _controller;
 
+    // What the controller said last: a game may pause as it starts.
+    private bool _isSessionPaused;
+
     public EditorPlayModeState State { get; private set; } = EditorPlayModeState.Editing;
 
     public event EventHandler<EditorPlayModeStateChangedEventArgs>? StateChanged;
@@ -18,21 +21,29 @@ public sealed class EditorPlayModeService
     {
         ArgumentNullException.ThrowIfNull(controller);
         _controller = controller;
+        _controller.PausedChanged += OnSessionPausedChanged;
     }
 
-    public bool TryStartPlay()
+    /// <summary>Plays the open world, without arguments.</summary>
+    public bool TryStartPlay() => TryStartPlay(EditorPlayOptions.Default);
+
+    /// <summary>Plays with <paramref name="options"/>.</summary>
+    public bool TryStartPlay(EditorPlayOptions options)
     {
+        ArgumentNullException.ThrowIfNull(options);
+
         if (State != EditorPlayModeState.Editing)
         {
             return false;
         }
 
+        _isSessionPaused = false;
         SetState(EditorPlayModeState.Starting);
 
         bool started;
         try
         {
-            started = _controller.StartSession();
+            started = _controller.StartSession(options);
         }
         catch
         {
@@ -47,6 +58,11 @@ public sealed class EditorPlayModeService
         }
 
         SetState(EditorPlayModeState.Playing);
+        if (_isSessionPaused)
+        {
+            SetState(EditorPlayModeState.Paused);
+        }
+
         return true;
     }
 
@@ -96,6 +112,19 @@ public sealed class EditorPlayModeService
         return true;
     }
 
+    /// <summary>Pauses the session, then runs one frame of it; refused outside a session.</summary>
+    public bool TryStep()
+    {
+        if (State is not (EditorPlayModeState.Playing or EditorPlayModeState.Paused))
+        {
+            return false;
+        }
+
+        // The controller says it paused, which changes the state.
+        _controller.Step();
+        return true;
+    }
+
     public bool TogglePlayStop()
     {
         return State == EditorPlayModeState.Editing ? TryStartPlay() : TryStopPlay();
@@ -109,6 +138,17 @@ public sealed class EditorPlayModeService
             EditorPlayModeState.Paused => TryResume(),
             _ => false,
         };
+    }
+
+    private void OnSessionPausedChanged(bool paused)
+    {
+        _isSessionPaused = paused;
+
+        // While a session starts or stops, its own transitions rule.
+        if (State is EditorPlayModeState.Playing or EditorPlayModeState.Paused)
+        {
+            SetState(paused ? EditorPlayModeState.Paused : EditorPlayModeState.Playing);
+        }
     }
 
     private void SetState(EditorPlayModeState newState)

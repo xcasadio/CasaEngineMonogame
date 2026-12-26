@@ -14,6 +14,7 @@ public static class EditorPanelIds
     internal const string ParticleTimeline = "panel_particle_timeline";
     public const string AudioProfiler = "panel_audio_profiler";
     public const string EditorPreferences = "panel_editor_preferences";
+    public const string DebugTools = "panel_debug_tools";
     public const string UIScreenDocumentPrefix = "panel_ui_screen_";
     public const string MaterialAssetDocumentPrefix = "panel_material_asset_";
     public const string EntityAssetDocumentPrefix = "panel_entity_asset_";

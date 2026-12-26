@@ -1,9 +1,11 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.Editor;
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.History;
 using CasaEngine.Engine.Environment;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Engine.Geometry;
+using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Sprites;
 using CasaEngine.Tests.ContentBrowser;
 using MGUI.Core.UI;
@@ -107,6 +109,64 @@ public sealed class SpriteAssetInspectorPanelTests : IDisposable
     {
         Assert.True(EditorHistoryService.Current.TryGet(Context, out var stack));
         return stack;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_Sprite_Restored_Under_A_Free_Name_Is_Saved_There_And_The_New_File_Is_Left_Alone(bool reload)
+    {
+        var id = Guid.NewGuid();
+        AssetCatalog.ClearInternal();
+        try
+        {
+            AssetCatalog.AddInternal(id, "hero", "hero.sprite");
+            var rig = Open();
+
+            // Delete, a new sprite takes the name, undo: the old one comes back as hero_2 with its id.
+            AssetCatalog.RemoveInternal(id, out _);
+            AssetCatalog.AddInternal(Guid.NewGuid(), "hero new", "hero.sprite");
+            AssetCatalog.AddInternal(id, "hero", "hero_2.sprite");
+            string newFile = Path.Combine(_projectDirectory, "hero.sprite");
+            File.WriteAllText(newFile, "the new sprite");
+            if (reload)
+            {
+                File.WriteAllText(Path.Combine(_projectDirectory, "hero_2.sprite"), "not a sprite: nothing to reload");
+                rig.Panel.ReloadFromDisk(discardChanges: true);
+            }
+
+            Assert.True(rig.Panel.TrySaveLoadedAsset(out string? error, force: true), error);
+
+            Assert.Equal("the new sprite", File.ReadAllText(newFile));
+            Assert.Contains("location", File.ReadAllText(Path.Combine(_projectDirectory, "hero_2.sprite")));
+            Assert.Equal("hero_2.sprite", rig.Panel.LoadedRelativePath);
+        }
+        finally
+        {
+            AssetCatalog.ClearInternal();
+        }
+    }
+
+    [Fact]
+    public void A_Deleted_Sprite_Is_Not_Written_Back_To_Its_Old_Path()
+    {
+        var id = Guid.NewGuid();
+        AssetCatalog.ClearInternal();
+        try
+        {
+            AssetCatalog.AddInternal(id, "hero", "hero.sprite");
+            var rig = Open();
+            AssetCatalog.RemoveInternal(id, out _);
+
+            Assert.False(rig.Panel.TrySaveLoadedAsset(out string? error, force: true));
+
+            Assert.Contains("hero.sprite", error);
+            Assert.False(File.Exists(Path.Combine(_projectDirectory, "hero.sprite")));
+        }
+        finally
+        {
+            AssetCatalog.ClearInternal();
+        }
     }
 
     [Fact]
@@ -311,5 +371,43 @@ public sealed class SpriteAssetInspectorPanelTests : IDisposable
     {
         Assert.True(rig.Panel.Inspector!.Tree.TryFind(id, out InspectorNode node), $"No node '{id}'.");
         return node;
+    }
+
+    [Theory]
+    [InlineData("{ not json", "parsing")]
+    [InlineData("{ \"location\": {}, \"hotspot\": {} }", "sprite_sheet_asset_id")]
+    public void A_Sprite_That_Cannot_Be_Read_Gives_False_And_One_Warning_With_The_File_And_The_Cause(string content, string cause)
+    {
+        string directory = Path.Combine(Path.GetTempPath(), "CasaEngineTests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        string path = Path.Combine(directory, "broken.sprite");
+        File.WriteAllText(path, content);
+        var logger = new WarningLogger();
+        Logs.AddLogger(logger);
+        try
+        {
+            Assert.False(SpriteAssetInspectorPanel.TryLoadAsset(path, out _));
+
+            string warning = Assert.Single(logger.Warnings);
+            Assert.Contains(path, warning);
+            Assert.Contains(cause, warning, StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            Logs.Close();
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    private sealed class WarningLogger : ILogger
+    {
+        public List<string> Warnings { get; } = new();
+
+        public void Close() { }
+        public void WriteTrace(string msg) { }
+        public void WriteDebug(string msg) { }
+        public void WriteInfo(string msg) { }
+        public void WriteWarning(string msg) => Warnings.Add(msg);
+        public void WriteError(string msg) { }
     }
 }

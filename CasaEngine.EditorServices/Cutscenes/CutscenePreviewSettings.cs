@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using CasaEngine.Core.Logging;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -77,7 +78,7 @@ public sealed class CutscenePreviewSettings
 
         try
         {
-            var root = JObject.Parse(File.ReadAllText(path));
+            var root = JsonHelper.ParseObject(File.ReadAllText(path));
             if (root[WorldsKey] is JObject worlds)
             {
                 foreach (JProperty property in worlds.Properties())

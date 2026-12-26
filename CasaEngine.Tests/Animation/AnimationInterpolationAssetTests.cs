@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Animations;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Assets.Animations;
@@ -223,7 +224,7 @@ public class AnimationInterpolationAssetTests
         var asset = AnimationAssetDataConverter.CreateAnimationClipAsset(clip, Guid.NewGuid());
         asset.Name = clip.Name;
         var document = new JObject();
-        AnimationClipAssetJsonSerializer.Save(asset, document);
+        AnimationClipAssetJsonWriter.Save(asset, document);
         return document;
     }
 

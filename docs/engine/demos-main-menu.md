@@ -27,7 +27,7 @@ demo, Esc or the gamepad Select (Back) button returns to the main screen. Every 
 | Main screen | Right / Left, D-pad | Expands a theme or goes down to its first demo / collapses a theme or goes up to it. |
 | Main screen | Enter, A, double click on a demo, Launch | Launches the selected demo ("Loading ..." shows for one frame). |
 | Main screen | Quit, closing the window | Quits. Esc and Back do not quit from the main screen. |
-| Demo | Esc, Select (Back) | Returns to the main screen. |
+| Demo | Esc, Select (Back) | Returns to the main screen. Esc does nothing while the debug menu (`F10`) is open; Select still returns. |
 | Demo | F1, Start | Hides or shows the help panel. |
 
 The keys and buttons of a demo are on its sheet and in its help panel; both are written from the input configuration
@@ -52,12 +52,12 @@ registered last (for example Skinned tint and blend) appears in its own theme, n
 | Theme | Demos (by `Title`) |
 | --- | --- |
 | Getting started | Hello world, Moving an entity, Loading a model, World made in the editor: the minimal, commented demos to read first. |
-| Rendering | Static model demo, Material system demo, Particle system demo, Lens flare demo, Environment showcase, Fog, Depth warp, UV scroll, Depth offset, Mesh blend modes, Static model vertex colours, Skinned tint and blend |
+| Rendering | Static model demo, Material system demo, Particle system demo, Lens flare demo, Environment showcase, Fog, Depth warp, UV scroll, Depth offset, Mesh blend modes, Static model vertex colours, Skinned tint and blend, Render group tint, Screen veils |
 | Animation | Skinned mesh demo, Rigid-part character, Animation blend demo, Animation IK demo, Skeletal animation blending |
 | Physics | Collision 3d basic demo, Collision 2d basic demo, Top down elevation demo, Triangle collision field demo, Stacked floors |
 | Gameplay | Player input and possession demo, Coroutine demo, Save game demo |
-| Scene and views | Scene management demo, Split-screen demo (2 views), Render-to-texture demo, Entity shift, World resume demo |
-| Cutscenes | Cutscene MoveTo demo, Cutscene NavigateTo demo, Cutscene roles demo, Cutscene gestures demo, Cutscene manual clock demo |
+| Scene and views | Scene management demo, Split-screen demo (2 views), Render-to-texture demo, Entity shift, World resume demo, Spline demo |
+| Cutscenes | Cutscene MoveTo demo, Cutscene NavigateTo demo, Cutscene roles demo, Cutscene gestures demo, Cutscene manual clock demo, Entity transform track, Camera shake |
 | 2D and tile maps | Tile map demo, Tile map 3d demo, Tile map surface screen demo, 2D layers demo |
 | UI | MGUI UI Overlay Demo (HUD + Modal Screens), World-space UI demo, World-Anchored Dialogue Demo |
 | Audio | Audio demo |
@@ -136,7 +136,7 @@ public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
   `UIInputMapping` in `Content/DemosGame.json` (ADR-0080). It binds what MGUI reads on its own without one: Enter, Space and
   A submit; Escape, B and Back cancel; the arrows, the D-pad and the left stick move; Apps and X open a context menu; the
   shoulders and the triggers. The modal dialogue bubble of the World-Anchored Dialogue Demo goes on with its `Submit`
-  (ADR-0410), so that demo reads no device for it.
+  (ADR-0446), so that demo reads no device for it.
 - A key in the file is a key position on a US QWERTY keyboard, read on the active layout (ADR-0096): `W` is the key
   above `S` whatever it types, `Z` on AZERTY. The sheets, the help panel and the text overlays of the Audio, Animation
   blend and Animation IK demos name the key of the active layout.
@@ -170,6 +170,15 @@ public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
   positions of world A), `result=PASS` or `FAIL`, sets the exit code (0 when every check holds) and closes. Start it with
   `CASAENGINE_START_DEMO="World resume demo"` from the `CasaEngine.Demos` folder. Without the variable the demo waits for
   its two keys. Inside `CASAENGINE_DEMO_CYCLE` the demo plays world A only.
+- `CASAENGINE_SCREEN_EFFECT_COVERAGE=<camera>:<effect>` starts the Screen effect coverage demo in that state. Cameras: `front`,
+  `turned` (looking along +x), `behind` (behind the plane z = 0, looking away), `far` (2500 units away), `ortho2d` (a 2D camera),
+  `split` (two views, the active one on the left), `buffered` (a buffered virtual resolution of 640 x 480). Effects: `none`,
+  `fade` (black, alpha 128), `flash` (additive white), `wipe` (opaque black, left half), `mask` (the tint through a horizontal grey ramp
+  mask at half advance, left half), `tint` (128, 64, 192, opaque) below the interface, `tintabove` (the same above it), `tintover2d` (the same tint at the explicit order 300, above the 2D layer of `Renderer2DComponent`, ADR-0391), `tint2dbelow` (the same tint at its default order, with the 2D layer moved to the order 50, under it). With `CASAENGINE_DEMO_PIXELS_PATH` the demo reads the back buffer at its 60th
+  image and writes a report (share of a 16 x 12 grid of the active view that carries the overlay colour, landmarks: a particle,
+  3D lines, a sprite queued in `Renderer2DComponent`, a sprite drawn after the render pipeline, an interface window, the centre
+  of the second view, SHA-256 of the pixels) and a PNG, counts the bytes the game thread allocates over 120 more images, then
+  closes with exit code 0.
 - `CASAENGINE_SKINNED_TINT_STATE=<0 to 5>` starts the Skinned tint and blend demo in that state (six states: no effect, tint 0.5, tint 1,
   additive with a fading tint, alpha at opacity 0.5 over a blue copy, hidden), for a capture. Without it the demo starts in state 0 and the
   Space key (gamepad A) goes to the next one. `CASAENGINE_SKINNED_TINT_BASE=1` starts it with the red tint driving the base colour tint

@@ -92,7 +92,7 @@ public class TransformGizmoComponent : DrawableGameComponent
             Gizmo.UpdateCameraProperties(
                 camera.ViewMatrix,
                 camera.ProjectionMatrix,
-                camera.Position);
+                camera.WorldMatrixNoScale.Translation);
         }
 
         if (ActiveSurface != null)
@@ -189,9 +189,30 @@ public class TransformGizmoComponent : DrawableGameComponent
         CopyTriggered?.Invoke(this, UnwrapSelection(selection));
     }
 
+    // A component placed under another selected one already follows it: transforming it too would apply the drag twice.
+    // Called for each selected object on each move of a drag: no allocation.
+    private bool FollowsASelectedAncestor(GizmoTransformableAdapter adapter)
+    {
+        var ancestor = adapter.Transformable as SceneComponent;
+        while (ancestor != null)
+        {
+            // The component it is placed under: its parent component, else the root of the parent entity (ADR-0432).
+            ancestor = ancestor.Parent ?? ancestor.Owner?.Parent?.RootComponent;
+            for (int index = 0; ancestor != null && index < Gizmo.Selection.Count; index++)
+            {
+                if (Gizmo.Selection[index] is GizmoTransformableAdapter selected && ReferenceEquals(selected.Transformable, ancestor))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     private void GizmoTranslateEvent(ITransformable transformable, TransformationEventArgs e)
     {
-        if (transformable is GizmoTransformableAdapter adapter)
+        if (transformable is GizmoTransformableAdapter adapter && !FollowsASelectedAncestor(adapter))
         {
             adapter.Transformable.Position += (Vector3)e.Value;
         }
@@ -199,12 +220,15 @@ public class TransformGizmoComponent : DrawableGameComponent
 
     private void GizmoRotateEvent(ITransformable transformable, TransformationEventArgs e)
     {
-        Gizmo.RotationHelper(transformable, e);
+        if (transformable is GizmoTransformableAdapter adapter && !FollowsASelectedAncestor(adapter))
+        {
+            Gizmo.RotationHelper(transformable, e);
+        }
     }
 
     private void GizmoScaleEvent(ITransformable transformable, TransformationEventArgs e)
     {
-        if (transformable is not GizmoTransformableAdapter adapter)
+        if (transformable is not GizmoTransformableAdapter adapter || FollowsASelectedAncestor(adapter))
         {
             return;
         }

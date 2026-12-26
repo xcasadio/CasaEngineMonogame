@@ -1,5 +1,6 @@
 #nullable enable
 
+using CasaEngine.Core.Serialization;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -111,6 +112,7 @@ public sealed class AudioMixerPanel : IDisposable
     private AudioMixerAssetApplier? _liveApplier;
     private string? _loadedRelativePath;
     private string? _loadedFullPath;
+    private Guid _loadedCatalogId;
     private string? _historyContextId;
     private string? _selectedBus;
     private IReadOnlyList<string> _shownProblems = Array.Empty<string>();
@@ -179,7 +181,7 @@ public sealed class AudioMixerPanel : IDisposable
 
         try
         {
-            asset.Load(JObject.Parse(File.ReadAllText(fullPath)));
+            asset.Load(JsonHelper.ParseObject(File.ReadAllText(fullPath)));
         }
         catch (Exception exception)
         {
@@ -223,6 +225,7 @@ public sealed class AudioMixerPanel : IDisposable
         _isPlayLocked = EditorHistoryService.Current.IsSuspended;
         _loadedFullPath = fullPath;
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
+        _loadedCatalogId = OpenAssetFile.CatalogIdOf(_loadedRelativePath);
         _liveApplier = liveApplier;
 
         if (TryGetHistoryContext(out var historyContext))
@@ -274,6 +277,12 @@ public sealed class AudioMixerPanel : IDisposable
             return false;
         }
 
+        if (!TryFollowAssetFile(out string? followError))
+        {
+            SetStatus(followError!);
+            return false;
+        }
+
         if (!TryLoadAsset(_loadedFullPath, out var asset, out string error))
         {
             SetStatus(error);
@@ -303,6 +312,13 @@ public sealed class AudioMixerPanel : IDisposable
         }
 
         _detailView.FlushPending();
+        if (!TryFollowAssetFile(out errorMessage))
+        {
+            SetStatus(errorMessage!);
+            return false;
+        }
+
+        _document.MoveTo(_loadedRelativePath);
         if (!_document.TrySave(out string error))
         {
             errorMessage = error;
@@ -316,6 +332,26 @@ public sealed class AudioMixerPanel : IDisposable
         }
 
         SetStatus($"Saved {_loadedRelativePath}");
+        return true;
+    }
+
+    // The content browser can move the asset while it is open (see OpenAssetFile).
+    private bool TryFollowAssetFile(out string? errorMessage)
+    {
+        string relativePath = _loadedRelativePath!;
+        if (!OpenAssetFile.TryFollow(_loadedCatalogId, ref relativePath, out string followError))
+        {
+            errorMessage = followError;
+            return false;
+        }
+
+        errorMessage = null;
+        if (relativePath != _loadedRelativePath)
+        {
+            _loadedRelativePath = relativePath;
+            _loadedFullPath = Path.Combine(EngineEnvironment.ProjectPath, relativePath);
+        }
+
         return true;
     }
 

@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Configuration;
 using CasaEngine.Engine;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Configuration.Project;
@@ -28,7 +29,7 @@ public class ProjectSettingsDialogueScreenTests
         {
             GameSettings.ProjectSettings.DialogueScreenAsset = value;
             GameSettings.ProjectSettings.GameplayDllName = string.Empty;
-            ProjectSettingsHelper.Save(fileName);
+            ProjectSettingsJsonWriter.Save(fileName);
 
             var document = JObject.Parse(File.ReadAllText(fileName));
             Assert.Equal(value.Length == 0 ? null : value, (string)document["DialogueScreenAsset"]);

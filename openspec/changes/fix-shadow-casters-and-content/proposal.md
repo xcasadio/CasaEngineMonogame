@@ -54,4 +54,4 @@ Aucune.
 - **ADR** : un, pour la liste de casters séparée (architecture de rendu).
 - **Screenshots** : captures des préréglages de particules, si elles montrent un effet vide.
 - **Examples** : `ParticleSystemDemo` corrigée ; une démo d'ombres existante reçoit le caster hors champ.
-- **Documentation validation** : `bash Tools/check-docs.sh --strict` à chaque tâche, `doc-verifier` à la fin.
+- **Documentation validation** : `python -I Tools/check_docs.py --strict` à chaque tâche, `doc-verifier` à la fin.

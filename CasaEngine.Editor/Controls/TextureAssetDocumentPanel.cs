@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Inspector;
@@ -57,6 +59,7 @@ internal sealed class TextureAssetDocumentPanel : IDisposable
 
     private TextureAssetDocument _document;
     private string _loadedRelativePath;
+    private Guid _loadedCatalogId;
     private bool _isDirty;
     private bool _disposed;
     private readonly DocumentInspectorHistory _history;
@@ -245,10 +248,23 @@ internal sealed class TextureAssetDocumentPanel : IDisposable
         _inspector?.CommitPendingEdit();
         _document = document;
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
+        _loadedCatalogId = OpenAssetFile.CatalogIdOf(_loadedRelativePath);
         SetDirty(false);
         _history.MarkSaved();
         RefreshInspector();
         RefreshImage();
+    }
+
+    /// <summary>Applies the text being typed in the inspector, which makes it an unsaved change.</summary>
+    internal void CommitPendingEdit() => _inspector?.CommitPendingEdit();
+
+    /// <summary>Decodes the image again when it is one of <paramref name="assetIds"/> (ADR-0515); the sampler is left as it is.</summary>
+    internal void ReloadImage(IReadOnlyCollection<Guid> assetIds)
+    {
+        if (GetImageInfo() is { } image && assetIds.Contains(image.Id))
+        {
+            RefreshImage();
+        }
     }
 
     public bool ReloadFromDisk()
@@ -310,6 +326,12 @@ internal sealed class TextureAssetDocumentPanel : IDisposable
         if (_document == null || string.IsNullOrWhiteSpace(_loadedRelativePath))
         {
             errorMessage = "No texture asset is loaded.";
+            return false;
+        }
+
+        if (!OpenAssetFile.TryFollow(_loadedCatalogId, ref _loadedRelativePath, out errorMessage))
+        {
+            SetStatus(errorMessage);
             return false;
         }
 

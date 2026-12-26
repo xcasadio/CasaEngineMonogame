@@ -1,0 +1,10 @@
+<Window xmlns="clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core"
+        Left="8" Top="400" Width="48" Height="24"
+        IsTitleBarVisible="False"
+        IsUserResizable="False"
+        Padding="0">
+
+  <!-- The interface landmark of the screen effect coverage demo: a small solid magenta window. The demo reads its colour
+       back to tell whether the screen veil is drawn under the interface. -->
+  <Border Width="48" Height="24" BorderThickness="0" Background="rgba(255,0,255,255)" />
+</Window>

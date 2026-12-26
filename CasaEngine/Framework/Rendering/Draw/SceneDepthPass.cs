@@ -10,7 +10,7 @@ namespace CasaEngine.Framework.Rendering.Draw;
 /// pre-pass of the view is active (<see cref="SceneDepthPrepass.IsActive"/>); does nothing otherwise.
 /// <para>
 /// The list is walked like <see cref="OpaquePass"/> walks it, so that the pre-pass draws exactly what the colour pass draws as
-/// opaque: items of a queue below <see cref="RenderQueue.Transparent"/>, with vertex and index buffers, instanced items skipped.
+/// opaque: items of a queue below <see cref="RenderQueue.Transparent"/>, with vertex and index buffers.
 /// It deliberately does not use the shadow filter (<c>EffectiveCastShadows</c>): an object that casts no shadow still occludes.
 /// Each item is counted in <see cref="RenderStats.SceneDepthStaticDraws"/>, which therefore equals <see cref="RenderStats.OpaqueItems"/>
 /// of the same flush.
@@ -64,9 +64,16 @@ public sealed class SceneDepthPass : RenderPass
                     break;
                 }
 
-                if ((item.Features & ShaderFeature.Instanced) != 0
+                if (item.IsCameraOccluded
                     || item.Mesh.VertexBuffer is null
                     || item.Mesh.IndexBuffer is null)
+                {
+                    continue;
+                }
+
+                // A fading mesh whose colour shader has no dither is shown hidden: its depth goes with it (ADR-0394 D11).
+                if (item.CameraOcclusion > 0f && shaderSelector is not null
+                    && !CameraOcclusionShaderBinder.CanDraw(shaderSelector.Resolve(in item).Shader, item.CameraOcclusion))
                 {
                     continue;
                 }
@@ -84,6 +91,11 @@ public sealed class SceneDepthPass : RenderPass
     {
         var device = context.Device;
         var shader = SceneDepthShader!;
+
+        if (!CameraOcclusionShaderBinder.CanDraw(shader, item.CameraOcclusion))
+        {
+            return;
+        }
 
         device.SetVertexBuffer(item.Mesh.VertexBuffer);
         device.Indices = item.Mesh.IndexBuffer;
@@ -110,6 +122,7 @@ public sealed class SceneDepthPass : RenderPass
         shader.SetParameter(ShaderParameterNames.World, item.World);
         DepthWarpShaderBinder.Bind(shader, in context);
         UvTransformShaderBinder.Bind(shader, in item.UvTransform);
+        bool dithered = CameraOcclusionShaderBinder.Begin(shader, item.CameraOcclusion, device);
 
         if (item.SubMesh is { } subMesh)
         {
@@ -127,6 +140,11 @@ public sealed class SceneDepthPass : RenderPass
                 shader.ApplyPass(passIndex);
                 device.DrawIndexedPrimitives(item.Mesh.PrimitiveType, 0, 0, primitiveCount);
             }
+        }
+
+        if (dithered)
+        {
+            CameraOcclusionShaderBinder.End(shader);
         }
 
         if (context.Stats is not null)

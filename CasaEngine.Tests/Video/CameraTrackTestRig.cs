@@ -15,6 +15,17 @@ namespace CasaEngine.Tests.Video;
 /// that join the world as an entity of a loaded world does. The asset catalogue is global state: the tests that use this rig
 /// run in a serial collection.
 /// </summary>
+/// <summary>The pose of a version 1 test track at a frame, read in seconds since the keys are seconds (ADR-0393).</summary>
+internal static class CameraTrackFrames
+{
+    /// <summary>The pose at <paramref name="frame"/>, at the time frame × d / n of the display rate n / d of the track.</summary>
+    public static bool TrySampleFrame(this CameraTrackAsset asset, double frame, out CameraTrackPose pose)
+    {
+        CameraTrackFrameRate rate = asset.DisplayFrameRate!.Value;
+        return asset.TrySampleAt(frame * rate.Denominator / rate.Numerator, out pose);
+    }
+}
+
 internal sealed class CameraTrackTestRig : IDisposable
 {
     public const string TrackName = "unit-track";

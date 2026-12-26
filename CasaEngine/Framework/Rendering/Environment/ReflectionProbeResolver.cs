@@ -14,7 +14,7 @@ internal static class ReflectionProbeResolver
         }
 
         Span<ResolvedReflectionProbe> selectedProbes = stackalloc ResolvedReflectionProbe[ReflectionProbeSelector.MaxSelectedProbes];
-        int selectedCount = ReflectionProbeSelector.Select(view.Camera.Position, view.World.ReflectionProbes, selectedProbes, out float localInfluence);
+        int selectedCount = ReflectionProbeSelector.Select(view.RenderEye, view.World.ReflectionProbes, selectedProbes, out float localInfluence);
         if (selectedCount == 0 || localInfluence <= 0.0f)
         {
             return default;

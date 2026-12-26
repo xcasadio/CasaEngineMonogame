@@ -1,7 +1,7 @@
 # Animation 2D
 
 > **Status:** Implemented
-> **Verified against:** `bbb01da66`
+> **Verified against:** `bbb01da66`; the unknown collision profile against `7eaf7931f` with the change that adds the fallback; the report of a missing part sprite against `3103c90a1` with the change that limits it; the sort of the track keyframes at load against `d91ee5848` with the change that adds it; the end of a `Once` clip on its exact duration against `89e086104` with the change that fixes it; the saved component settings against `221e27347` + this change; the lane of a track in the asset save against `7f6b0ec3e` + this change (tests)
 > **Verification:** code, manual check missing
 > **Summary:** How to play composed 2D animations in a game: the `.anim2d` asset (parts, tracks, events, collision keyframes), the `AnimatedSpriteComponent` that plays it, `Once` and `Loop` playback, the events and notifications it raises, the collision volumes driven by the animation, the free-quad corner track and the logical clock of animation ends. The file format keys are in the linked format reference.
 > **Code:** `CasaEngine/Framework/Assets/Animations/Animation2d*.cs`, `AnimationType.cs`, `AnimationClipAsset.cs` (`AnimationEventAsset`), `CasaEngine/Framework/Scene/Entities/Components/AnimatedSpriteComponent.cs`, `CasaEngine/Framework/Configuration/Constants.cs` (`Animation2d`)
@@ -32,7 +32,7 @@ Each sample starts from the default values of every part, then applies every tra
 
 ### Playback: `Once` and `Loop`
 
-`Once` is the default. A `Once` clip stops at its duration and is declared finished; a clip of duration 0 or less is finished at once. A `Loop` clip wraps its time modulo the duration and is never finished. `AnimationType` also declares `PingPong`, which the runtime plays like `Once` (see [Limitations](#limitations)).
+`Once` is the default. A `Once` clip stops at its duration and is declared finished on the update that reaches it; a clip of duration 0 or less is finished at once. A `Loop` clip wraps its time modulo the duration and is never finished. `AnimationType` also declares `PingPong`, which the runtime plays like `Once` (see [Limitations](#limitations)).
 
 An old file without `animation_type` that holds an event named `restart` loads as `Loop`, and the event is dropped (details in the format reference).
 
@@ -50,7 +50,7 @@ Events of one update fire in the order of the clip's event list, which is sorted
 
 ### Collision keyframes
 
-When the clip has collision keyframes, the component keeps the ghost bodies of the active keyframe in the physics world, and swaps them when the time passes the next keyframe. The bodies are built once per keyframe and reused. The volumes are placed on the logical pose of the entity root, not on the rendered pose. A fixture that names no collision profile is a trigger. `CreatePhysicsForEachFrame` (default `true`) turns the feature off when set to `false`. See [physics-and-collision.md](physics-and-collision.md) for the profiles and the physics world.
+When the clip has collision keyframes, the component keeps the ghost bodies of the active keyframe in the physics world, and swaps them when the time passes the next keyframe. The bodies are built once per keyframe and reused. The volumes are in the logical space, not in the rendered one: a component that is not the root has them where it is drawn, without any rotation and without the pixel snap of a `RenderProjectionComponent`; under a projection that renders in another space (`TopDownElevation`) they stay on the entity root. Their size and the offset of their centres follow the `LocalScale` of the root without its sign, not the scale of the component. A component whose drawn scale is negative on X or Y has its volumes mirrored as its image, and under a mirroring parent the volumes of the root turn as the drawn matrix does; no volume has a body while the root scale is zero on an axis ([ADR-0458](../decisions/0458-bodies-and-images-under-a-mirror-or-no-size.md)). A body keeps the size it was built at. The image of an animated sprite does not turn with its component, but the volumes of a turned root sprite do ([ADR-0432](../decisions/0432-world-pose-follows-the-matrices.md)). A fixture that names no collision profile is a trigger. `CreatePhysicsForEachFrame` (default `true`) turns the feature off when set to `false`. See [physics-and-collision.md](physics-and-collision.md) for the profiles and the physics world.
 
 ### Corner track and PSX quads
 
@@ -84,7 +84,7 @@ By default the end of an animation is raised by the real-time update. A game tha
 
 ## Configuration
 
-`AnimatedSpriteComponent` is serialized with three keys of its own, next to the scene component keys (`Load`): `color`, `sprite_effect` and `animations`, a list of animation asset ids. `CreatePhysicsForEachFrame`, the logical tick rate and the pause flag are not serialized.
+`AnimatedSpriteComponent` is serialized with three keys of its own, next to the scene component keys (`Load`): `color`, `sprite_effect` and `animations`, a list of animation asset ids, plus `create_physics_for_each_frame` (a missing key keeps `true`). The logical tick rate and the pause flag are not serialized.
 
 Excerpt of the root component of `Projects/RPGDemo/Entities/animation2d_composed_sample.entity`:
 
@@ -151,10 +151,10 @@ The demo run and the test run below were made at `3488c77ec`, before the merge o
 ## Constraints
 
 - Times are in seconds, as floats; the clip duration is the largest keyframe, event or collision time.
-- Keyframes of a track must be in ascending time order in the file. The loader does not sort them (only events and collision keyframes are sorted).
+- Keyframes of a track are expected in ascending time order. A track that is out of order is sorted at load (equal times keep their order), with one warning for the file.
 - Part ids are strings, unique per clip; tracks and events refer to them by `target_part_id`. The loader does not reject an unknown target.
 - Only `Step` interpolation exists.
-- Positions of parts are in pixels, y up, scaled by the entity scale. The draw reads the `Position` and `Scale` of the component only.
+- Positions of parts are in pixels, y up, scaled by the entity scale. The draw reads the `Position` and `Scale` of the component only. Under a single mirror the angle of a turned part is reversed, so the image is the mirror of the ordinary one.
 - Sprite ids of parts and sprite tracks must exist in the catalog (`Guid.Empty` means no sprite).
 - The component must be in a world before it plays: samplers and sprites are built in `InitializeWithWorld`.
 
@@ -162,23 +162,19 @@ The demo run and the test run below were made at `3488c77ec`, before the merge o
 
 The defects below come from the [review](../audits/retrodoc-review-animation2d.md); this page corrects none of them.
 
-- **D2.** A `Once` clip whose time lands exactly on its duration is not finished yet: `Animation2dCompositionSampler.Update` tests `CurrentTime > DurationSeconds`, so the end comes on the next update with a positive step. `Seek` tests `>=`.
-- **D3.** `DrawComposedAnimation` writes an error to the log on every frame for each visible part whose sprite is not resolved, including a part with no sprite (`Guid.Empty`).
-- **D5.** A collision keyframe with a fixture without a shape, or naming an unknown collision profile, throws from `Update` the first time the time reaches that keyframe. The keyframe then stays without volume while it remains the active one; when the time comes back to it (a loop, a seek, a reset), the bodies are built again and it throws again.
-- **D6.** Track keyframes out of order give a wrong duration (the last keyframe of the list, not the largest) and a wrong sampled value, with no message.
+- **D5.** A collision keyframe with a fixture without a shape throws from `Update` the first time the time reaches that keyframe. The keyframe then stays without volume while it remains the active one; when the time comes back to it (a loop, a seek, a reset), the bodies are built again and it throws again. An unknown collision profile name no longer throws: the volume is a trigger and one warning names the animation and the profile.
 - **D7.** An animation asset id that cannot be acquired makes `InitializeWithWorld` throw, whereas a missing sprite is logged and skipped.
 - **D8.** `Update` reads `World.ExecutionPolicy` without a null check, which other members of the component have.
 - **D9.** `SetCurrentAnimation(Animation2d, bool)` compares animations by `Name`: two different animations with the same name cannot replace each other, and a null argument raises a `NullReferenceException`.
 - **D10.** `AnimationType.PingPong` is accepted and saved, but played as `Once`.
 - **D11.** `AnimatedSpriteComponent.Load` throws a `NullReferenceException` when `animations` or `color` is missing, and a second `Load` appends the ids again.
-- **D12.** `lane_id` is read but not written by the asset save, so a distinct `lane_id` does not survive an editor save (see the format reference). The undo snapshot of the editor panel keeps it; the disk writer does not.
+- **D12.** Fixed: `lane_id` is written when it differs from the part of its track ([ADR-0529](../decisions/0529-old-keys-of-the-project-files.md)).
 - **D13.** A numeric value for `property` or `interpolation` loads, then throws at the registration of the animation, not at the load of the asset.
 - **D14.** An event placed at 0 s never fires: the interval is start-exclusive.
 - **D15.** `Seek(Duration)` on a `Loop` clip shows the state of the last key until the next update; a test fixes that behaviour. The spec text may say the opposite; this is a question for the author.
 - **D16.** `AnimatedSpriteComponent.Draw` does not call `base.Draw`: a child component of an animated sprite is not drawn.
 - **D17.** Events of one step fire in list order (part, then time), not global time order.
 - **D19.** `Animation2d.Initialize` and `Animation2d.Reset` have empty bodies, and the class `AnimationData` has no user.
-- **D21.** `CreatePhysicsForEachFrame` is public but not saved or loaded; the value is not persisted (neither saved nor loaded).
 - **D22.** `AnimatedSpriteComponent.Update` returns before `base.Update` when the world execution policy sets `UpdateAnimatedSprites` to false: the child components of the animated sprite are not updated and its world matrix cache is not refreshed. The pause (`IsPlaybackPaused`) does not have this effect. See [the review](../audits/retrodoc-review-animation2d.md), D22.
 - A sprite with a PSX semi-transparency mode is drawn opaque by a part when the entity has no `DepthSortable2DComponent` (see [Corner track and PSX quads](#corner-track-and-psx-quads)); whether this is intended is a question for the author.
 - The `Corners` track has no editor in the timeline: it exists only in imported files.
@@ -188,15 +184,15 @@ The defects below come from the [review](../audits/retrodoc-review-animation2d.m
 ## Performance
 
 - The update and draw paths follow the engine hot-path rules in most places: the sampler reuses its runtime state, the collision bodies are built once per keyframe and swapped, and `AdvanceLogicalTicks` allocates nothing (field-only state, a loop over ticks).
-- `DrawComposedAnimation` formats a log string on each frame for each unresolved part (D3) and allocates nothing otherwise on the code read.
+- `DrawComposedAnimation` allocates nothing on the code read, except the error string the first time a named sprite is missing.
 - The part draw order is sorted with a cached comparer on each sample.
 - No measure was taken for this page.
 
 ## Common errors
 
-- Keyframes not in ascending time order: no message, wrong result (D6).
-- A part with no sprite, or a sprite missing from the catalog: an error line in the log every frame (D3); a missing sprite at load time is logged once (`can't resolve sprite`).
-- A collision fixture without a shape or with an unknown profile name: exception during `Update` (D5).
+- Keyframes not in ascending time order: sorted at load, with one warning for the file.
+- A part with no sprite: not drawn, without a message. A named sprite that cannot be found: one error in the log for each animation; a missing sprite at load time is also logged once (`can't resolve sprite`).
+- A collision fixture without a shape: exception during `Update` (D5). An unknown profile name: trigger volume and one warning.
 - `AdvanceLogicalTicks` before `SetLogicalTickRate`: `InvalidOperationException`.
 - A negative tick count or tick rate: `ArgumentOutOfRangeException`.
 - An asset file that cannot be parsed: `AssetLoader<T>` logs `Can't load asset <file>` and returns null, and `AssetContentManager` then throws `InvalidOperationException` (`IAssetLoader can't load <file>`), which comes out of `InitializeWithWorld` (D7).

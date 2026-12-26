@@ -9,6 +9,7 @@ using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Tests.ContentBrowser;
 using CasaEngine.Tests.UI;
 using MGUI.Core.UI;
+using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Inspector;
 using MGUI.Shared.Rendering;
 using Microsoft.Xna.Framework;
@@ -236,6 +237,84 @@ public sealed class InspectorHistoryShortcutTests : IDisposable
         PressEnter(mode);
         Assert.Equal(3f, property.GetValue());
         Assert.Same(field, _desktop.FocusedKeyboardHandler);
+    }
+
+    [Theory]
+    [InlineData("arguments", true)]
+    [InlineData("other", false)]
+    [InlineData("menu", false)]
+    [InlineData("none", true)]
+    public void F5_IsReadFromTheArgumentsBoxOfPlay_AndFromNoOtherTextBox(string focus, bool isRead)
+    {
+        var arguments = new MGTextBox(_window) { MinWidth = 100 };
+        var other = new MGTextBox(_window) { MinWidth = 100 };
+        var panel = new MGStackPanel(_window, Orientation.Vertical);
+        panel.TryAddChild(arguments);
+        panel.TryAddChild(other);
+        _window.SetContent(panel);
+        Frame();
+        if (focus != "none")
+        {
+            Focus(focus == "other" ? other : arguments);
+        }
+
+        Press(Keys.D2);
+        Assert.Equal(focus is "arguments" or "menu" ? "2" : string.Empty, arguments.Text);
+        if (focus == "menu")
+        {
+            var menu = new MGContextMenu(_window);
+            menu.AddButton("One", _ => { });
+            Assert.True(_desktop.TryOpenContextMenu(menu, new Point(20, 20)));
+        }
+
+        Assert.Equal(isRead, GameEditor.TryGetPlayShortcut(_desktop, arguments, new KeyboardState(Keys.F5), default, out bool stop));
+        Assert.False(stop);
+        Assert.Equal(isRead, GameEditor.TryGetPlayShortcut(_desktop, arguments, new KeyboardState(Keys.F5, Keys.LeftShift), default, out stop));
+        Assert.True(stop);
+        Assert.False(GameEditor.TryGetPlayShortcut(_desktop, arguments, new KeyboardState(Keys.F5), new KeyboardState(Keys.F5), out _));
+
+        // The start of the game disables the box: the keyboard goes to the game.
+        arguments.IsEnabled = false;
+        if (focus == "arguments")
+        {
+            Frame();
+            Assert.Null(_desktop.FocusedKeyboardHandler);
+        }
+    }
+
+    [Fact]
+    public void WhileTheGameHasTheKeyboard_ItsKeysDoNotNavigateInTheEditor()
+    {
+        int presses = 0;
+        var button = new MGButton(_window, _ => presses++) { MinWidth = 100, MinHeight = 20 };
+        var search = new MGTextBox(_window) { MinWidth = 100 };
+        var panel = new MGStackPanel(_window, Orientation.Vertical);
+        panel.TryAddChild(button);
+        panel.TryAddChild(search);
+        _window.SetContent(panel);
+        Focus(button);
+        presses = 0;
+
+        GameEditor.LeaveNavigationToGame(_desktop, isPlaying: true, isGameViewFocused: true);
+        Press(Keys.Tab);
+        Assert.Same(button, _desktop.FocusedKeyboardHandler);
+        Press(Keys.Enter);
+        Assert.Equal(0, presses);
+
+        // The author clicked in a panel, or the session is over.
+        GameEditor.LeaveNavigationToGame(_desktop, isPlaying: true, isGameViewFocused: false);
+        Press(Keys.Enter);
+        Assert.Equal(1, presses);
+        GameEditor.LeaveNavigationToGame(_desktop, isPlaying: true, isGameViewFocused: true);
+        GameEditor.LeaveNavigationToGame(_desktop, isPlaying: false, isGameViewFocused: true);
+        Press(Keys.Tab);
+        Assert.Same(search, _desktop.FocusedKeyboardHandler);
+
+        // A menu of the editor open over the game keeps its keys.
+        var menu = MGContextMenu.CreateSimpleMenu(_window, "Actions", null, new MGSimpleContextMenuItem("open", "Open"));
+        Assert.True(_desktop.TryOpenContextMenu(menu, Point.Zero));
+        GameEditor.LeaveNavigationToGame(_desktop, isPlaying: true, isGameViewFocused: true);
+        Assert.False(_desktop.IsNavigationInputSuspended);
     }
 
     private void PressEnter(string mode)

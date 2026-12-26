@@ -1,7 +1,9 @@
+using CasaEngine.Core.Serialization;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.History;
@@ -95,7 +97,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
     private float _lastRootMotionMagnitude;
     private string _lastEventName = string.Empty;
 
-    // ADR-0408: the events of the clip, listed read-only in the Inspector (the file is the place to edit them).
+    // ADR-0444: the events of the clip, listed read-only in the Inspector (the file is the place to edit them).
     private IReadOnlyList<AnimationEventAsset> _clipEvents = Array.Empty<AnimationEventAsset>();
     private int _shownDurationCentiseconds = int.MinValue;
     private int _shownTimeCentiseconds;
@@ -338,7 +340,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         }
     }
 
-    /// <summary>The Events category, present when the clip has events (ADR-0408, D12).</summary>
+    /// <summary>The Events category, present when the clip has events (ADR-0444, D12).</summary>
     private void AddEventsCategory(InspectorBuilder builder)
     {
         if (_clipEvents.Count == 0)
@@ -385,7 +387,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
             text += $", group {sound.Group}";
         }
 
-        // ADR-0418: the sound of each surface, in the order of the file.
+        // ADR-0536: the sound of each surface, in the order of the file.
         var surfaces = sound.Surfaces;
         for (int index = 0; index < (surfaces?.Count ?? 0); index++)
         {
@@ -567,6 +569,56 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         FrameCharacter();
     }
 
+    /// <summary>
+    /// Takes the current instances of the previewed mesh and clips again when one of <paramref name="assetIds"/> is part of
+    /// them (ADR-0515); the edited clip asset and its history stay.
+    /// </summary>
+    public void ReloadModel(IReadOnlyCollection<Guid> assetIds)
+    {
+        if (_animationClipAsset == null || _resolvedPreviewMeshAssetInfo == null || _previewWorldDriver.World == null
+            || !IsPreviewMadeOf(assetIds))
+        {
+            return;
+        }
+
+        ClearPreviewMesh();
+        ReleaseClipHandles();
+        _selectedClipNode = null;
+        _blendReferenceClipNode = null;
+        _linearBlendNode = null;
+        _playingGraphRoot = null;
+
+        try
+        {
+            Guid clipAssetId = _animationClipAsset.AssetId != Guid.Empty ? _animationClipAsset.AssetId : _animationClipAsset.Id;
+            _selectedClipHandle = _editorRuntime.AssetContentManager.Acquire<AnimationClip>(clipAssetId);
+            _selectedClip = _selectedClipHandle.Asset;
+            LoadCompatibleSkinnedMesh(_resolvedPreviewMeshAssetInfo);
+            _blendReferenceClip = ResolveBlendReferenceClip(clipAssetId);
+        }
+        catch (Exception exception)
+        {
+            Logs.WriteException(exception);
+            ReleaseClipHandles();
+            SetStatusMessage($"Preview reload failed: {exception.Message}");
+        }
+
+        ApplyPreviewPlaybackConfiguration(resetTime: true);
+    }
+
+    private bool IsPreviewMadeOf(IReadOnlyCollection<Guid> assetIds)
+    {
+        if (assetIds.Contains(_resolvedPreviewMeshAssetInfo.Id)
+            || assetIds.Contains(_animationClipAsset.AssetId != Guid.Empty ? _animationClipAsset.AssetId : _animationClipAsset.Id))
+        {
+            return true;
+        }
+
+        return _skinnedMeshComponent?.SkinnedMesh is { } mesh
+            && (assetIds.Contains(mesh.RiggedModelAssetId) || assetIds.Contains(mesh.SkeletonAssetId)
+                || assetIds.Contains(mesh.DefaultAnimationClipAssetId) || mesh.AnimationClipAssetIds.Any(assetIds.Contains));
+    }
+
     public void Update(GameTime gameTime)
     {
         if (_previewWorldDriver.World == null || _skinnedMeshComponent == null)
@@ -574,17 +626,69 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
             return;
         }
 
+        float previousClipTime = _selectedClipNode?.TimeSeconds ?? 0f;
         _previewWorldDriver.Tick(gameTime);
+        RecordCrossedEvent(previousClipTime);
 
         var rootMotionDelta = _skinnedMeshComponent.ConsumeRootMotionDelta();
         _lastRootMotionMagnitude = rootMotionDelta.Translation.Length();
         if (_applyRootMotion)
         {
-            _skinnedMeshComponent.LocalPosition += rootMotionDelta.Translation * _skinnedMeshComponent.LocalScale;
-            _skinnedMeshComponent.LocalOrientation = Quaternion.Normalize(_skinnedMeshComponent.LocalOrientation * rootMotionDelta.Rotation);
+            Quaternion orientation = _skinnedMeshComponent.LocalOrientation;
+            _skinnedMeshComponent.LocalPosition += GetRootMotionTranslation(rootMotionDelta.Translation, _skinnedMeshComponent.LocalScale, orientation);
+            _skinnedMeshComponent.LocalOrientation = Quaternion.Normalize(orientation * rootMotionDelta.Rotation);
         }
 
         RefreshMetricsText();
+    }
+
+    /// <summary>The move of the character for a root motion translation: scaled, then turned the way the character faces.</summary>
+    internal static Vector3 GetRootMotionTranslation(Vector3 translation, Vector3 scale, Quaternion orientation)
+    {
+        return Vector3.Transform(translation * scale, orientation);
+    }
+
+    internal static string FindLastCrossedEvent(AnimationEventTrack events, float previousTimeSeconds, float currentTimeSeconds)
+    {
+        if (events == null)
+        {
+            return null;
+        }
+
+        // Same interval as the controller: open at the previous time, closed at the current one. A current time lower
+        // than the previous one means the loop started again. The keyframes are sorted by time.
+        bool wrapped = currentTimeSeconds < previousTimeSeconds;
+        string beforeWrap = null;
+        string afterWrap = null;
+        for (int index = 0; index < events.Count; index++)
+        {
+            AnimationEventKeyframe keyframe = events.GetKeyframe(index);
+            if (wrapped && keyframe.TimeSeconds > 0f && keyframe.TimeSeconds <= currentTimeSeconds)
+            {
+                afterWrap = keyframe.EventName;
+            }
+            else if (keyframe.TimeSeconds > previousTimeSeconds && (wrapped || keyframe.TimeSeconds <= currentTimeSeconds))
+            {
+                beforeWrap = keyframe.EventName;
+            }
+        }
+
+        return afterWrap ?? beforeWrap;
+    }
+
+    /// <summary>The last event the step of the clip node crossed. A graph raises no event (ADR-0444), so the preview finds it itself.</summary>
+    private void RecordCrossedEvent(float previousTimeSeconds)
+    {
+        if (_selectedClipNode == null)
+        {
+            return;
+        }
+
+        string eventName = FindLastCrossedEvent(_selectedClip?.EventTrack, previousTimeSeconds, _selectedClipNode.TimeSeconds);
+        if (eventName != null)
+        {
+            _lastEventName = eventName;
+        }
     }
 
     public void Dispose()
@@ -599,11 +703,6 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         // The viewport goes first: it stops showing the preview world before the world is released.
         _viewportPanel?.Dispose();
         _viewportPanel = null;
-
-        if (_skinnedMeshComponent != null)
-        {
-            _skinnedMeshComponent.AnimationEventTriggered -= OnAnimationEventTriggered;
-        }
 
         ReleaseSkinnedMeshHandle();
         ReleaseClipHandles();
@@ -644,7 +743,6 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
             };
 
             _skinnedMeshComponent = new SkinnedMeshComponent();
-            _skinnedMeshComponent.AnimationEventTriggered += OnAnimationEventTriggered;
             _previewEntity.RootComponent = _skinnedMeshComponent;
             world.AddEntity(_previewEntity);
         });
@@ -700,7 +798,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         _previewSkinnedMeshHandle = null;
     }
 
-    private AssetInfo ResolvePreviewMeshAsset(AnimationClipAsset animationClipAsset)
+    internal AssetInfo ResolvePreviewMeshAsset(AnimationClipAsset animationClipAsset)
     {
         AssetInfo bestMatch = null;
         Guid currentClipId = animationClipAsset.AssetId != Guid.Empty ? animationClipAsset.AssetId : animationClipAsset.Id;
@@ -1022,12 +1120,6 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         _inspector?.RefreshValues();
     }
 
-    private void OnAnimationEventTriggered(AnimationEventKeyframe eventKeyframe)
-    {
-        _lastEventName = eventKeyframe.EventName;
-        RefreshMetricsText();
-    }
-
     private void SetStatusMessage(string message)
     {
         _statusMessage = message;
@@ -1040,14 +1132,9 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
     private static bool TryLoadSkinnedMeshAsset(string fullPath, out SkinnedMeshAsset skinnedMeshAsset)
     {
         skinnedMeshAsset = new SkinnedMeshAsset();
-        if (!File.Exists(fullPath))
-        {
-            return false;
-        }
-
         try
         {
-            var document = JObject.Parse(File.ReadAllText(fullPath));
+            var document = JsonHelper.ParseObject(File.ReadAllText(fullPath));
             if (document["skeleton_asset_id"] == null && document["geometry_asset_id"] == null && document["rigged_model_asset_id"] == null)
             {
                 return false;
@@ -1056,8 +1143,10 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
             skinnedMeshAsset.Load(document);
             return true;
         }
-        catch
+        catch (Exception exception)
         {
+            // Each load of a clip reads each model once, so a bad model is named once per opening.
+            Logs.WriteWarning($"Animation clip preview: the model '{fullPath}' cannot be read and is skipped. {exception.Message}");
             return false;
         }
     }

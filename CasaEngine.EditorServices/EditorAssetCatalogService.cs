@@ -1,3 +1,4 @@
+using System.Text;
 using CasaEngine.Framework.Assets;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -31,6 +32,28 @@ public static class EditorAssetCatalogService
         AssetCatalog.AddInternal(id, name, fileName);
         var assetInfo = AssetCatalog.Get(id)!;
         AssetAdded?.Invoke(null, assetInfo);
+    }
+
+    /// <summary>
+    /// Adds the entry of a new asset and saves the catalog. When the save fails (AssetInfos.json held by another program,
+    /// for one) the entry is removed again and the exception goes to the caller.
+    /// </summary>
+    public static void AddAndSave(ObjectBase objectBase)
+    {
+        Add(objectBase);
+        try
+        {
+            Save();
+        }
+        catch
+        {
+            if (AssetCatalog.RemoveInternal(objectBase.Id, out var assetInfo))
+            {
+                AssetRemoved?.Invoke(null, assetInfo!);
+            }
+
+            throw;
+        }
     }
 
     public static bool TryRemoveEntry(Guid id, out AssetInfo? assetInfo)
@@ -78,10 +101,26 @@ public static class EditorAssetCatalogService
     public static void Save()
     {
         string fileName = Path.Combine(EngineEnvironment.ProjectPath, "AssetInfos.json");
+        SafeFileWrite.Write(fileName, Serialize([], new HashSet<Guid>()));
+    }
+
+    /// <summary>
+    /// The bytes <see cref="Save"/> would write with <paramref name="added"/> in the catalog and without
+    /// <paramref name="removed"/>, for a caller that writes the file itself; the catalog is not touched.
+    /// </summary>
+    public static byte[] Serialize(IReadOnlyList<AssetInfo> added, IReadOnlySet<Guid> removed)
+    {
+        using var text = new StringWriter();
+        Write(text, AssetCatalog.AssetInfos.Where(info => !removed.Contains(info.Id)).Concat(added));
+        return Encoding.UTF8.GetBytes(text.ToString());
+    }
+
+    private static void Write(TextWriter output, IEnumerable<AssetInfo> assetInfos)
+    {
         JObject root = new();
         var assetInfoJArray = new JArray();
 
-        foreach (var assetInfo in AssetCatalog.AssetInfos)
+        foreach (var assetInfo in assetInfos)
         {
             var entityObject = new JObject();
             EditorJsonSaveHelper.SaveAssetInfo(assetInfo, entityObject);
@@ -90,8 +129,7 @@ public static class EditorAssetCatalogService
 
         root.Add("asset_infos", assetInfoJArray);
 
-        using StreamWriter file = File.CreateText(fileName);
-        using JsonTextWriter writer = new(file) { Formatting = Formatting.Indented };
+        using JsonTextWriter writer = new(output) { Formatting = Formatting.Indented, CloseOutput = false };
         root.WriteTo(writer);
     }
 

@@ -100,4 +100,23 @@ public class ModifiedDocumentsTests
         Assert.Throws<ArgumentNullException>(() => new EditorSavableDocument("p", "k", "t", null, () => true));
         Assert.Throws<ArgumentNullException>(() => new EditorSavableDocument("p", "k", "t", () => false, null));
     }
+
+    [Fact]
+    public void DescribeProjectSave_WithNothingLeftModified_SaysTheProjectIsSaved()
+    {
+        var report = ModifiedDocuments.DescribeProjectSave("game.json", []);
+
+        Assert.True(report.Complete);
+        Assert.Equal("Project saved: game.json", report.Message);
+    }
+
+    [Fact]
+    public void DescribeProjectSave_WithADocumentLeftModified_NamesItInsteadOfSayingSaved()
+    {
+        var report = ModifiedDocuments.DescribeProjectSave("game.json", ["Screen: Menu", "World: Town"]);
+
+        Assert.False(report.Complete);
+        Assert.DoesNotContain("Project saved:", report.Message);
+        Assert.Contains("Screen: Menu, World: Town", report.Message);
+    }
 }

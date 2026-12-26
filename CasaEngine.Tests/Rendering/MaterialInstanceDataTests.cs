@@ -1,4 +1,5 @@
 
+using CasaEngine.EditorServices.Materials;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 using Xunit;
@@ -20,7 +21,7 @@ public class MaterialInstanceDataTests
         materialInstanceData.SetPropertyOverride("use_detail", MaterialValue.FromBoolean(true));
 
         var document = new JObject();
-        MaterialInstanceDataJsonSerializer.Save(materialInstanceData, document);
+        MaterialInstanceDataJsonWriter.Save(materialInstanceData, document);
 
         var propertyOverridesNode = Assert.IsType<JObject>(document["property_overrides"]);
         Assert.Equal("Color", propertyOverridesNode["diffuse_color"]!["type"]!.Value<string>());

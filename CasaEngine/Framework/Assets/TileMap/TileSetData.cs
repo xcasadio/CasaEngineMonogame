@@ -72,7 +72,14 @@ public class TileSetData : ObjectBase
                 default: throw new Exception($"TileSetData.Load() : TileSetData, tile type {type} not supported");
             }
 
-            tileData.Load((JObject)tileNode);
+            try
+            {
+                tileData.Load((JObject)tileNode);
+            }
+            catch (InvalidDataException exception)
+            {
+                throw new InvalidDataException($"Tile set '{Name}', tile {tileData.Id}: {exception.Message}", exception);
+            }
 
             AddTile(tileData);
         }

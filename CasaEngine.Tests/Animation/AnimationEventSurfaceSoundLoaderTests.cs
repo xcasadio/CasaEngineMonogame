@@ -1,4 +1,5 @@
 using CasaEngine.Core.Logging;
+using CasaEngine.EditorServices.Animations;
 using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
@@ -14,7 +15,7 @@ namespace CasaEngine.Tests.Animation;
 
 /// <summary>
 /// A <c>.skeletonAnim</c>, and a <c>.model</c> through its <c>animation_events</c>, hold the <c>.sound</c> assets of the
-/// <c>surfaces</c> of their events and give them back with themselves, as they do for the default sound (ADR-0418).
+/// <c>surfaces</c> of their events and give them back with themselves, as they do for the default sound (ADR-0536).
 /// </summary>
 public sealed class AnimationEventSurfaceSoundLoaderTests : IDisposable
 {
@@ -156,7 +157,7 @@ public sealed class AnimationEventSurfaceSoundLoaderTests : IDisposable
         }
 
         var clipDocument = new JObject();
-        AnimationClipAssetJsonSerializer.Save(clipAsset, clipDocument);
+        AnimationClipAssetJsonWriter.Save(clipAsset, clipDocument);
         clipDocument["id"] = ClipId.ToString();
         File.WriteAllText(Path.Combine(_directory, "Walk.skeletonAnim"), clipDocument.ToString());
 

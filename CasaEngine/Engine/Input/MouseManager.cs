@@ -68,6 +68,14 @@ public class MouseManager
         };
     }
 
+    /// <summary>The next update with <paramref name="mouseState"/> gives no movement and no wheel turn.</summary>
+    internal void Rebase(MouseState mouseState)
+    {
+        _positionX = mouseState.X;
+        _positionY = mouseState.Y;
+        _wheelValue = mouseState.ScrollWheelValue;
+    }
+
     internal void Update(MouseState mouseState)
     {
         _previousState = _currentState;

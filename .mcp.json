@@ -24,6 +24,11 @@
       "type": "stdio",
       "command": "Tools/CasaEngine.Editor.Mcp/bin/Debug/net9.0/casa-editor-mcp.exe",
       "args": []
+    },
+    "casa-game": {
+      "type": "stdio",
+      "command": "Tools/CasaEngine.Editor.Mcp/bin/Debug/net9.0/casa-editor-mcp.exe",
+      "args": ["--target", "game"]
     }
   }
 }

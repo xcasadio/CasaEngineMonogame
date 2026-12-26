@@ -2,8 +2,8 @@
   "id": "a23e6cf4-f4e6-423e-b5b7-c57d641c073d",
   "name": "Exit Film Loop",
   "type": "CutsceneAsset",
-  "version": 1,
-  "schema_version": 1,
+  "version": 2,
+  "schema_version": 2,
   "root_action": {
     "type": "Sequence",
     "actions": [

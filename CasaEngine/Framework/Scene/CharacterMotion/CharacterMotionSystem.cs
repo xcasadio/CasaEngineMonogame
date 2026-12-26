@@ -197,6 +197,13 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
 
     public void Update(FrameTime frameTime)
     {
+        // ADR-0531: a world whose physics components are not updated (the one edited in the editor) moves no character:
+        // gravity would otherwise move what is being authored, and be saved.
+        if (_world.ExecutionPolicy is { UpdatePhysicsComponents: false })
+        {
+            return;
+        }
+
         float elapsedTime = frameTime.DeltaTime;
         if (elapsedTime <= 0f)
         {

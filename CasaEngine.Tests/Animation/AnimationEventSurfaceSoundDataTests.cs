@@ -1,4 +1,5 @@
 using CasaEngine.EditorServices;
+using CasaEngine.EditorServices.Animations;
 using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Assets.Animations;
 using Microsoft.Xna.Framework;
@@ -7,7 +8,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Animation;
 
-/// <summary>Format, validation and copies of the <c>surfaces</c> of the sound of an animation event (ADR-0418).</summary>
+/// <summary>Format, validation and copies of the <c>surfaces</c> of the sound of an animation event (ADR-0536).</summary>
 public sealed class AnimationEventSurfaceSoundDataTests
 {
     private static readonly Guid DefaultId = new("6f3c2a10-94b1-4d7e-8a55-1b2c3d4e5f60");
@@ -25,7 +26,7 @@ public sealed class AnimationEventSurfaceSoundDataTests
             Sound = SoundWithSurfaces(new AnimationEventSurfaceSoundAsset("wood", WoodId), new AnimationEventSurfaceSoundAsset("grass", GrassId)),
         };
 
-        var node = AnimationEventAssetJsonSerializer.Save(animationEvent);
+        var node = AnimationEventAssetJsonWriter.Save(animationEvent);
         var surfaces = Assert.IsType<JArray>(node["sound"]!["surfaces"]);
 
         Assert.Equal(2, surfaces.Count);
@@ -43,7 +44,7 @@ public sealed class AnimationEventSurfaceSoundDataTests
     {
         var animationEvent = new AnimationEventAsset(0.25f, "Footstep") { Sound = SoundWithSurfaces() };
 
-        var node = AnimationEventAssetJsonSerializer.Save(animationEvent);
+        var node = AnimationEventAssetJsonWriter.Save(animationEvent);
 
         Assert.Null(node["sound"]!["surfaces"]);
         Assert.Empty(AnimationEventAssetJsonSerializer.Load(node).Sound.Surfaces);
@@ -69,7 +70,7 @@ public sealed class AnimationEventSurfaceSoundDataTests
         clipAsset.Load(document);
 
         var rewritten = new JObject();
-        AnimationClipAssetJsonSerializer.Save(clipAsset, rewritten);
+        AnimationClipAssetJsonWriter.Save(clipAsset, rewritten);
 
         Assert.True(JToken.DeepEquals(document["events"], rewritten["events"]), rewritten["events"]!.ToString());
         Assert.Empty(clipAsset.Events[0].Sound.Surfaces);
@@ -84,7 +85,7 @@ public sealed class AnimationEventSurfaceSoundDataTests
         asset.AnimationEvents.Add(clipEvents);
 
         var document = new JObject();
-        SkinnedMeshAssetJsonSerializer.Save(asset, document);
+        SkinnedMeshAssetJsonWriter.Save(asset, document);
         var loaded = new SkinnedMeshAsset();
         loaded.Load(JObject.Parse(document.ToString()));
 
@@ -109,7 +110,7 @@ public sealed class AnimationEventSurfaceSoundDataTests
         asset.Load(document);
 
         var rewritten = new JObject();
-        SkinnedMeshAssetJsonSerializer.Save(asset, rewritten);
+        SkinnedMeshAssetJsonWriter.Save(asset, rewritten);
 
         Assert.True(JToken.DeepEquals(document["animation_events"], rewritten["animation_events"]), rewritten["animation_events"]!.ToString());
         Assert.Empty(Assert.Single(Assert.Single(asset.AnimationEvents).Events).Sound.Surfaces);

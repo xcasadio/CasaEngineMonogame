@@ -84,7 +84,10 @@ public static class FileSystemScanner
                 PopulateChildren(child);
             }
         }
-        catch (UnauthorizedAccessException) { /* skip protected folders */ }
+        catch (UnauthorizedAccessException exception)
+        {
+            ContentBrowserWarnings.WarnOnce(parent.FullPath, "Cannot read the folder", exception);
+        }
 
         // Files (sorted alphabetically)
         try
@@ -102,6 +105,9 @@ public static class FileSystemScanner
                 parent.Children.Add(child);
             }
         }
-        catch (UnauthorizedAccessException) { /* skip protected files */ }
+        catch (UnauthorizedAccessException exception)
+        {
+            ContentBrowserWarnings.WarnOnce(parent.FullPath, "Cannot read the folder", exception);
+        }
     }
 }

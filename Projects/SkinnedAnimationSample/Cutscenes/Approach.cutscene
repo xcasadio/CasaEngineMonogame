@@ -2,8 +2,8 @@
   "id": "7ba387d1-2e79-4f2a-849d-ab04f4df9a81",
   "name": "Approach",
   "type": "CutsceneAsset",
-  "version": 1,
-  "schema_version": 1,
+  "version": 2,
+  "schema_version": 2,
   "roles": [ "self", "target" ],
   "root_action": {
     "type": "Sequence",

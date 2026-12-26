@@ -173,4 +173,14 @@ public sealed class RemoteProtocolTests : IDisposable
         Directory.CreateDirectory(_directory);
         File.WriteAllBytes(RemoteDiscovery.GetFilePath(_directory, fileProcessId), JsonSerializer.SerializeToUtf8Bytes(record, RemoteProtocol.JsonOptions));
     }
+
+    [Fact]
+    public void ARecordWithoutAKind_IsAnEditors_AndAGamePipeHasItsOwnPrefix()
+    {
+        var record = System.Text.Json.JsonSerializer.Deserialize<RemoteDiscoveryRecord>("{\"process_id\":1}", RemoteProtocol.JsonOptions)!;
+        Assert.Equal(RemoteDiscovery.EditorKind, record.Kind);
+        string game = RemoteDiscovery.CreatePipeName(RemoteDiscovery.GameKind);
+        Assert.StartsWith("casaengine-game-", game);
+        Assert.True(RemoteDiscovery.IsValidPipeName(game));
+    }
 }

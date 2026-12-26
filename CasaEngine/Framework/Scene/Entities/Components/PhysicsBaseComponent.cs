@@ -1,3 +1,5 @@
+using CasaEngine.Core.Serialization;
+using CasaEngine.Core.Logging;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Application.Components.Physics;
@@ -12,6 +14,32 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
     protected IPhysicsWorld PhysicsWorld;
     private BoundingBox _boundingBox;
     private bool _lock;
+    private bool _disabledWhileRebuilding;
+
+    // A dynamic body without mass is reported once, whatever the number of times its bodies are built.
+    private bool _reportedNoMass;
+
+    // True while bodies are wanted but the component has no size on an axis: Update builds them once it has one.
+    private bool _awaitsSize;
+
+    // The mirrors the bodies were built with: those of the spatial parents, and their product with those of the component's
+    // own scale, which the fixtures of the bodies carry.
+    private Vector3 _parentMirrorSigns = Vector3.One;
+    private Vector3 _bodyMirrorSigns = Vector3.One;
+
+    // A size under this is zero.
+    private const float NullBodyScale = 1e-6f;
+
+    // The last write of a dynamic body to the scene: the pose of the body, where that left this component, and the mirrors
+    // it was written under. While none of them changes there is nothing to write (ADR-0499).
+    private Matrix _writtenBodyPose;
+    private Matrix _writtenScenePose;
+    private Vector3 _writtenMirrorSigns;
+
+    // The number of spatial ancestors, so that a parent is written before what hangs under it.
+    internal int PoseDepth { get; set; }
+    // The update of the world this component was last queued in: once per update, however often it is updated.
+    private int _queuedPoseWrite;
 
     //dynamic object
     private Vector3 _velocity;
@@ -32,6 +60,7 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
     public PhysicsType PhysicsType => PhysicsDefinition.PhysicsType;
     public PhysicsDefinition PhysicsDefinition { get; }
 
+    [SerializedProperty("simulate_physics")]
     public bool SimulatePhysics { get; set; } = true;
 
     /// <summary>
@@ -96,6 +125,7 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
         _maxForce = other._maxForce;
         _maxTurnRate = other._maxTurnRate;
         PhysicsDefinition = new(other.PhysicsDefinition);
+        SimulatePhysics = other.SimulatePhysics;
     }
 
     public override void InitializeWithWorld(CasaEngine.Framework.Scene.World.World world)
@@ -177,6 +207,22 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
     {
         base.Update(elapsedTime);
 
+        if (_awaitsSize && HasSize())
+        {
+            CreatePhysicsObject();
+        }
+
+        if (_bodies.Count > 0 && PhysicsType != PhysicsType.Dynamic)
+        {
+            FollowParentMirrors();
+
+            // Rebuilding ends the contacts, and a script told so may remove this component.
+            if (Owner?.World == null)
+            {
+                return;
+            }
+        }
+
         if (!Owner.World.ExecutionPolicy.UpdatePhysicsComponents)
         {
             if (Owner.World.ExecutionPolicy.UseExternalViewManagement && IsBoundingBoxDirty)
@@ -198,17 +244,178 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
 
         if (dynamicBody != null && Parent != null)
         {
-            dynamicBody.WorldTransform.Decompose(out var scale, out var rotation, out var position);
-            //Set only the owner
-            //Test how to set all the hierarchy, but how we do with several physic component ?
-            //TODO bug : use localMatrix + Actor matrix to calculated the right position of the root component
-            Parent.LocalTransform.Position = position;
-            Parent.LocalTransform.Orientation = rotation;
+            // Here for what the scripts of this update read, and after the step for what is drawn (ADR-0499).
+            WriteBodyPoseIfChanged(dynamicBody.WorldTransform);
+            var world = Owner.World;
+            if (_queuedPoseWrite != world.UpdateSequence)
+            {
+                _queuedPoseWrite = world.UpdateSequence;
+                world.QueueDynamicPoseWrite(this);
+            }
         }
     }
 
+    // A kinetic volume carried by a moved entity goes with it, so that it is not left a step behind what is drawn.
+    internal override void OnMovedByPhysics()
+    {
+        base.OnMovedByPhysics();
+
+        if (PhysicsType == PhysicsType.Kinetic && _bodies.Count > 0 && Owner.World.ExecutionPolicy.UpdatePhysicsComponents)
+        {
+            SyncTransformFromScene();
+        }
+    }
+
+    /// <summary>
+    /// Writes the pose of the dynamic body to the scene after a step of the physics (ADR-0499). False when there is nothing
+    /// to write: no dynamic body any more, or neither the body nor this component moved since the last write.
+    /// </summary>
+    internal bool WriteSteppedBodyPose()
+    {
+        var dynamicBody = DynamicBody;
+        if (dynamicBody == null || Parent == null)
+        {
+            return false;
+        }
+
+        return WriteBodyPoseIfChanged(dynamicBody.WorldTransform);
+    }
+
+    // The scene pose is part of the key: an ancestor written since (a dynamic parent), or a script, moved this component
+    // though its body stayed.
+    private bool WriteBodyPoseIfChanged(Matrix pose)
+    {
+        var mirrorSigns = SpriteCollisionHelper.GetParentMirrorSigns(this);
+        if (pose == _writtenBodyPose && mirrorSigns == _writtenMirrorSigns && PhysicsWorldMatrix == _writtenScenePose)
+        {
+            return false;
+        }
+
+        if (SpriteCollisionHelper.HasMirroringParent(this))
+        {
+            WriteBodyPoseToMirroredParent(pose);
+        }
+        else
+        {
+            WriteBodyPoseToParent(pose);
+        }
+
+        _writtenBodyPose = pose;
+        _writtenMirrorSigns = mirrorSigns;
+        _writtenScenePose = PhysicsWorldMatrix;
+        return true;
+    }
+
+    // A parent mirrored in play: a static or kinetic body is built again with its fixtures on the side of the image. Where
+    // the mirror moves no fixture, the body and its contacts are kept and only turned. A dynamic body keeps its bodies, and
+    // with them its motion.
+    private void FollowParentMirrors()
+    {
+        var parentSigns = SpriteCollisionHelper.GetParentMirrorSigns(this);
+        if (parentSigns == _parentMirrorSigns)
+        {
+            return;
+        }
+
+        for (int groupIndex = 0; groupIndex < _fixtureGroups.Count; groupIndex++)
+        {
+            var fixtures = _fixtureGroups[groupIndex].Fixtures;
+            for (int i = 0; i < fixtures.Count; i++)
+            {
+                if (!fixtures[i].HasIdentityPose)
+                {
+                    ReCreatePhysicsObject();
+                    return;
+                }
+            }
+        }
+
+        // A sign is its own inverse: the mirror of the component's own scale stays in the product.
+        _bodyMirrorSigns *= _parentMirrorSigns * parentSigns;
+        _parentMirrorSigns = parentSigns;
+        ApplyPhysicsWorldTransform();
+    }
+
+    /// <summary>
+    /// Gives the parent component the local pose that puts this component where the body is (ADR-0431). The target is the
+    /// absolute pose of the body, so a body at rest does not drift. The scales are not written.
+    /// </summary>
+    private void WriteBodyPoseToParent(Matrix body)
+    {
+        body.Decompose(out _, out var rotation, out var position);
+
+        //A component without an offset whose parent has nothing above it: the pose of the body is the local pose, to the bit.
+        if (Parent.SpatialParent == null && LocalPosition == Vector3.Zero && LocalOrientation == Quaternion.Identity)
+        {
+            Parent.LocalTransform.Position = position;
+            Parent.LocalTransform.Orientation = rotation;
+            return;
+        }
+
+        //The rotation first: it moves the offset this component stands at, which the translation then measures.
+        Parent.Orientation = rotation * Quaternion.Inverse(LocalOrientation);
+        Parent.Position += position - Position;
+    }
+
+    /// <summary>
+    /// <see cref="WriteBodyPoseToParent"/> under a mirroring parent (ADR-0461): the exact inverse of the turn a dynamic body
+    /// is built with, <see cref="SpriteCollisionHelper.GetMirroredOrientation"/>, so that a body at rest does not turn its
+    /// parent, under parents scaled unevenly too.
+    /// </summary>
+    private void WriteBodyPoseToMirroredParent(Matrix body)
+    {
+        body.Decompose(out _, out var rotation, out var position);
+
+        var own = SpriteCollisionHelper.Conjugate(Matrix.CreateFromQuaternion(LocalOrientation),
+            SpriteCollisionHelper.GetParentMirrorSigns(this));
+        var parentTurn = Matrix.Transpose(own) * Matrix.CreateFromQuaternion(rotation);
+        var frame = SpriteCollisionHelper.GetMirroredFrame(Parent, out var signs);
+        var local = SpriteCollisionHelper.Conjugate(parentTurn * Matrix.Transpose(frame), signs);
+
+        Parent.LocalOrientation = Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(local));
+        Parent.Position += position - Position;
+    }
+
+    /// <summary>
+    /// The matrix the bodies are placed with: <see cref="SceneComponent.PhysicsWorldMatrix"/>, and under a mirroring parent
+    /// its place with another turn (ADR-0461). A static or kinetic body takes the axes of the drawn matrix, the mirrors its
+    /// fixtures carry taken back; a dynamic one, which drives the scene, takes a turn that can be written back.
+    /// </summary>
+    private Matrix GetBodyWorldMatrix()
+    {
+        var world = PhysicsWorldMatrix;
+        if (!SpriteCollisionHelper.HasMirroringParent(this))
+        {
+            return world;
+        }
+
+        Matrix orientation;
+        if (PhysicsType == PhysicsType.Dynamic)
+        {
+            orientation = SpriteCollisionHelper.GetMirroredOrientation(this);
+        }
+        else
+        {
+            var drawnWorld = WorldMatrixWithScale;
+            if (!SpriteCollisionHelper.TryGetDrawnOrientation(in drawnWorld, _bodyMirrorSigns.X, _bodyMirrorSigns.Y,
+                    out orientation))
+            {
+                return world;
+            }
+        }
+
+        orientation.Translation = world.Translation;
+        return orientation;
+    }
+
+    /// <summary>The mirrors the fixtures of the bodies of this component carry, or would carry if they were built now.</summary>
+    internal Vector3 BodyMirrorSigns => _bodies.Count > 0
+        ? _bodyMirrorSigns
+        : SpriteCollisionHelper.GetMirrorSigns(LocalScale) * SpriteCollisionHelper.GetParentMirrorSigns(this);
+
     public void DisablePhysics()
     {
+        _disabledWhileRebuilding = true;
         DestroyPhysicsObject();
     }
 
@@ -226,6 +433,13 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
             return;
         }
 
+        //A shape cannot take a zero scale (ADR-0458).
+        _awaitsSize = !HasSize();
+        if (_awaitsSize)
+        {
+            return;
+        }
+
         BuildFixtureGroups(fixtures);
 
         if (PhysicsType == PhysicsType.Dynamic && _fixtureGroups.Count > 1)
@@ -233,15 +447,36 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
             int profileCount = _fixtureGroups.Count;
             _fixtureGroups.Clear();
             throw new InvalidOperationException(
-                $"A dynamic collision component must use a single collision profile, this one uses {profileCount} of them.");
+                $"Entity '{Owner?.Name}': the dynamic collision component '{Name}' must use a single collision profile, it uses {profileCount} of them.");
         }
 
-        var worldMatrix = WorldMatrixNoScale;
+        //A shape takes the size of the scale; a negative axis, of the component or of a parent, mirrors the poses of the
+        //fixtures (ADR-0458, ADR-0461).
+        var scale = LocalScale;
+        var bodyScale = new Vector3(MathF.Abs(scale.X), MathF.Abs(scale.Y), MathF.Abs(scale.Z));
+        _parentMirrorSigns = SpriteCollisionHelper.GetParentMirrorSigns(this);
+        var signs = SpriteCollisionHelper.GetMirrorSigns(scale) * _parentMirrorSigns;
+        _bodyMirrorSigns = signs;
+        var worldMatrix = GetBodyWorldMatrix();
 
         for (int i = 0; i < _fixtureGroups.Count; i++)
         {
             var group = _fixtureGroups[i];
-            _bodies.Add(CreateBody(group, ref worldMatrix));
+            if (signs != Vector3.One)
+            {
+                for (int fixtureIndex = 0; fixtureIndex < group.Fixtures.Count; fixtureIndex++)
+                {
+                    group.Fixtures[fixtureIndex] = group.Fixtures[fixtureIndex].Mirrored(signs.X, signs.Y, signs.Z);
+                }
+            }
+
+            _bodies.Add(CreateBody(group, bodyScale, ref worldMatrix));
+        }
+
+        if (PhysicsType == PhysicsType.Dynamic && PhysicsDefinition.Mass == 0f && !_reportedNoMass)
+        {
+            _reportedNoMass = true;
+            Logs.WriteWarning($"Entity '{Owner?.Name}': the dynamic collision component '{Name}' has no mass, so it does not move.");
         }
 
         if (_pendingDynamicVelocity != Vector3.Zero && DynamicBody is { } dynamicBody)
@@ -252,7 +487,13 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
         _pendingDynamicVelocity = Vector3.Zero;
     }
 
-    private PhysicsBody CreateBody(FixtureGroup group, ref Matrix worldMatrix)
+    private bool HasSize()
+    {
+        var scale = LocalScale;
+        return MathF.Abs(scale.X) > NullBodyScale && MathF.Abs(scale.Y) > NullBodyScale && MathF.Abs(scale.Z) > NullBodyScale;
+    }
+
+    private PhysicsBody CreateBody(FixtureGroup group, Vector3 bodyScale, ref Matrix worldMatrix)
     {
         var fixtures = group.Fixtures;
         var singleFixture = fixtures.Count == 1 && fixtures[0].HasIdentityPose ? fixtures[0] : null;
@@ -261,18 +502,18 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
         {
             case PhysicsType.Static:
                 return singleFixture != null
-                    ? PhysicsWorld.AddStaticObject(singleFixture.Shape, LocalScale, ref worldMatrix, this, PhysicsDefinition, group.ProfileId, singleFixture.Tag)
-                    : PhysicsWorld.AddStaticObject(fixtures, LocalScale, ref worldMatrix, this, PhysicsDefinition, group.ProfileId);
+                    ? PhysicsWorld.AddStaticObject(singleFixture.Shape, bodyScale, ref worldMatrix, this, PhysicsDefinition, group.ProfileId, singleFixture.Tag)
+                    : PhysicsWorld.AddStaticObject(fixtures, bodyScale, ref worldMatrix, this, PhysicsDefinition, group.ProfileId);
 
             case PhysicsType.Kinetic:
                 return singleFixture != null
-                    ? PhysicsWorld.AddGhostObject(singleFixture.Shape, LocalScale, ref worldMatrix, this, group.ProfileId, singleFixture.Tag)
-                    : PhysicsWorld.AddGhostObject(fixtures, LocalScale, ref worldMatrix, this, group.ProfileId);
+                    ? PhysicsWorld.AddGhostObject(singleFixture.Shape, bodyScale, ref worldMatrix, this, group.ProfileId, singleFixture.Tag)
+                    : PhysicsWorld.AddGhostObject(fixtures, bodyScale, ref worldMatrix, this, group.ProfileId);
 
             default:
                 return singleFixture != null
-                    ? PhysicsWorld.AddRigidBody(singleFixture.Shape, LocalScale, ref worldMatrix, this, PhysicsDefinition, group.ProfileId, singleFixture.Tag)
-                    : PhysicsWorld.AddRigidBody(fixtures, LocalScale, ref worldMatrix, this, PhysicsDefinition, group.ProfileId);
+                    ? PhysicsWorld.AddRigidBody(singleFixture.Shape, bodyScale, ref worldMatrix, this, PhysicsDefinition, group.ProfileId, singleFixture.Tag)
+                    : PhysicsWorld.AddRigidBody(fixtures, bodyScale, ref worldMatrix, this, PhysicsDefinition, group.ProfileId);
         }
     }
 
@@ -291,7 +532,8 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
             var fixture = fixtures[i];
             if (fixture.Shape == null)
             {
-                throw new InvalidOperationException($"Collider fixture {i} of this collision component has no shape.");
+                throw new InvalidOperationException(
+                    $"Entity '{Owner?.Name}': collider fixture {i} of the collision component '{Name}' has no shape.");
             }
 
             int profileId = string.IsNullOrEmpty(fixture.ProfileName)
@@ -322,6 +564,10 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
 
     private void DestroyPhysicsObject()
     {
+        _awaitsSize = false;
+        _writtenBodyPose = default;
+        _queuedPoseWrite = 0;
+
         if (PhysicsWorld == null)
         {
             return;
@@ -379,7 +625,13 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
     public override void Load(JObject element)
     {
         base.Load(element);
-        PhysicsDefinition.Load((JObject)element["physics_definition"]);
+
+        if (element["physics_definition"] is not JObject definition)
+        {
+            throw new InvalidDataException($"Collision component '{Name}' has no 'physics_definition'.");
+        }
+
+        PhysicsDefinition.Load(definition);
     }
 
     protected void ReCreatePhysicsObject()
@@ -390,11 +642,28 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
         }
 
         _lock = true;
+        _disabledWhileRebuilding = false;
 
-        DestroyPhysicsObject();
-        CreatePhysicsObject();
-
-        _lock = false;
+        try
+        {
+            try
+            {
+                DestroyPhysicsObject();
+            }
+            finally
+            {
+                // A script told that a contact ended may have disabled the physics. One that throws leaves the bodies
+                // destroyed: they are built before its exception goes up.
+                if (!_disabledWhileRebuilding)
+                {
+                    CreatePhysicsObject();
+                }
+            }
+        }
+        finally
+        {
+            _lock = false;
+        }
     }
 
     private void UnsubscribeTransformHandlers()
@@ -444,6 +713,12 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
         }
     }
 
+    internal override void OnAncestorMoved()
+    {
+        base.OnAncestorMoved();
+        ApplyPhysicsWorldTransform();
+    }
+
     private void ApplyPhysicsWorldTransform()
     {
         if (_bodies.Count == 0)
@@ -451,7 +726,7 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
             return;
         }
 
-        Matrix worldTransform = WorldMatrixNoScale;
+        Matrix worldTransform = GetBodyWorldMatrix();
 
         for (int i = 0; i < _bodies.Count; i++)
         {

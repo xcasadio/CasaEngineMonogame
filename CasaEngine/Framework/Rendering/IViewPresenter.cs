@@ -11,7 +11,7 @@ namespace CasaEngine.Framework.Rendering;
 ///
 /// Built-in implementations:
 /// <list type="bullet">
-///   <item><see cref="BackBufferPresenter"/> — blits an RT to a backbuffer rectangle with scale/fit modes.</item>
+///   <item><see cref="VirtualResolutionPresenter"/> — shows the RT in the window at the virtual resolution.</item>
 ///   <item><see cref="TexturePresenter"/> — exposes the RT as a <see cref="Texture2D"/> for UI consumption.</item>
 /// </list>
 /// </summary>

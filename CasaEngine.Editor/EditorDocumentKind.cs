@@ -19,4 +19,5 @@ public enum EditorDocumentKind
     Texture,
     Sound,
     VisualEffect,
+    PluginAsset,
 }

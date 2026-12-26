@@ -17,10 +17,16 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 //This includes spring arms, cameras, physical forces and constraints (but not physical objects), and even audio.
 public abstract class SceneComponent : EntityComponent, IBoundingBoxable, IComponentDrawable, ITransformableObject
 {
+    private const float MinimumInvertibleDeterminant = 1e-12f;
+
+    // A stretch this small next to the largest one of the component is a crushed axis, left over by rounding.
+    private const float CrushedStretchRatio = 1e-6f;
+
     private Matrix _lastWorldMatrix;
     private Matrix _lastWorldInvertTransposeMatrix;
     private LocalTransform _localTransform = null!;
     private EntityVisibilityRenderState _visibilityRenderState;
+    private RenderInterpolationClock _visibilityOnlyClock;
     private bool _placementCapturePending;
 
     public LocalTransform LocalTransform
@@ -33,35 +39,65 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     public SceneComponent Parent { get; set; }
     public List<SceneComponent> Children { get; } = new();
 
-    // The three world matrices and the Position getter are virtual for BoneAttachmentComponent only (ADR-0399), which puts the
+    /// <summary>
+    /// The one component this one is placed under: its parent component, else what places its entity in the parent entity,
+    /// the bone attachment the entity names (ADR-0427) or the root of the parent entity. Every world value composes through it
+    /// and nothing else, so the parent entity is applied once (ADR-0432).
+    /// </summary>
+    internal SceneComponent SpatialParent => Parent ?? Owner?.ParentSpaceComponent;
+
+    // The three world matrices and the Position getter are virtual for BoneAttachmentComponent only (ADR-0426), which puts the
     // transform of a bone between its local matrix and its parent; every other component uses these bodies.
     public virtual Matrix WorldMatrixWithScale => ComposeWorldMatrixWithScale(GetLocalMatrixWithScale());
+
+    /// <summary>
+    /// The matrix the physics bodies of this component are placed with: the rotation of <see cref="WorldMatrixNoScale"/> at
+    /// <see cref="Position"/>, so a body is where its object is drawn and keeps its own size (ADR-0432).
+    /// </summary>
+    internal Matrix PhysicsWorldMatrix
+    {
+        get
+        {
+            var world = WorldMatrixNoScale;
+            if (SpatialParent != null)
+            {
+                world.Translation = WorldMatrixWithScale.Translation;
+            }
+
+            return world;
+        }
+    }
 
     internal Matrix GetLocalMatrixWithScale() => TryGetPresentedLocalMatrix(out var presented)
         ? Matrix.CreateScale(LocalScale) * presented
         : LocalTransform.LocalMatrixWithScale;
 
-    /// <summary>
-    /// <paramref name="local"/>, a matrix in the space of this component's parent, times the world matrix with scale of the
-    /// parent, then of what places this entity in its parent entity: the root of the parent entity, or the bone attachment the
-    /// entity names (ADR-0400).
-    /// </summary>
     internal Matrix ComposeWorldMatrixWithScale(Matrix local)
     {
-        if (Parent != null)
+        if (SpatialParent is { } parent)
         {
-            local *= Parent.WorldMatrixWithScale;
-        }
-
-        if (Owner?.ParentSpaceComponent != null)
-        {
-            local *= Owner.ParentSpaceComponent.WorldMatrixWithScale;
+            local *= parent.WorldMatrixWithScale;
         }
 
         return local;
     }
 
-    public virtual Matrix WorldMatrixNoParentScale => ComposeWorldMatrixNoScale(GetLocalMatrixWithScale());
+    public virtual Matrix WorldMatrixNoParentScale
+    {
+        get
+        {
+            var result = TryGetPresentedLocalMatrix(out var presented)
+                ? Matrix.CreateScale(LocalScale) * presented
+                : LocalTransform.LocalMatrixWithScale;
+
+            if (SpatialParent is { } parent)
+            {
+                result *= parent.WorldMatrixNoScale;
+            }
+
+            return result;
+        }
+    }
 
     public virtual Matrix WorldMatrixNoScale => ComposeWorldMatrixNoScale(
         TryGetPresentedLocalMatrix(out var presented) ? presented : LocalTransform.LocalMatrixNoScale);
@@ -72,17 +108,11 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         return false;
     }
 
-    /// <summary>Same as <see cref="ComposeWorldMatrixWithScale"/> with the world matrices without scale of the parent and the parent entity root.</summary>
     internal Matrix ComposeWorldMatrixNoScale(Matrix local)
     {
-        if (Parent != null)
+        if (SpatialParent is { } parent)
         {
-            local *= Parent.WorldMatrixNoScale;
-        }
-
-        if (Owner?.ParentSpaceComponent != null)
-        {
-            local *= Owner.ParentSpaceComponent.WorldMatrixNoScale;
+            local *= parent.WorldMatrixNoScale;
         }
 
         return local;
@@ -108,50 +138,44 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         set => LocalTransform.Scale = value;
     }
 
+    /// <summary>
+    /// Where the component is drawn: with a spatial parent, the translation of <see cref="WorldMatrixWithScale"/>, the scale of
+    /// the parents included (ADR-0432). A write under a parent of zero scale, or almost zero (matrix determinant below the
+    /// threshold of 1e-12), changes nothing.
+    /// </summary>
     public virtual Vector3 Position
     {
         get
         {
-            if (TryGetPresentedLocalMatrix(out var presented))
+            if (SpatialParent != null)
             {
-                return ComposeWorldMatrixNoScale(presented).Translation;
+                return WorldMatrixWithScale.Translation;
             }
 
-            var position = LocalPosition;
-
-            if (Parent != null)
-            {
-                position += Parent.Position;
-            }
-
-            if (Owner?.ParentSpaceComponent != null)
-            {
-                position += Owner.ParentSpaceComponent.Position;
-            }
-
-            return position;
+            return TryGetPresentedLocalMatrix(out var presented) ? presented.Translation : LocalPosition;
         }
         set
         {
-            var position = Vector3.Zero;
-
-            if (Parent != null)
+            if (SpatialParent is not { } parent)
             {
-                position += Parent.Position;
+                LocalPosition = value;
+                return;
             }
 
-            if (Owner?.ParentSpaceComponent != null)
+            var parentWorld = parent.WorldMatrixWithScale;
+            if (MathF.Abs(parentWorld.Determinant()) < MinimumInvertibleDeterminant)
             {
-                position += Owner.ParentSpaceComponent.Position;
+                return;
             }
 
-            LocalPosition = value - position;
+            Matrix.Invert(ref parentWorld, out var toLocal);
+            LocalPosition = Vector3.Transform(value, toLocal);
         }
     }
 
     /// <summary>
-    /// The world orientation (ADR-0404). Without a parent and without a parent entity space it is <see cref="LocalOrientation"/>,
-    /// read and written exactly. Otherwise it is the rotation of <see cref="WorldMatrixNoScale"/>, normalized, the bone of a
+    /// The world orientation (ADR-0428, ADR-0432). Without a spatial parent it is <see cref="LocalOrientation"/>, read and
+    /// written exactly. Otherwise it is the rotation of <see cref="WorldMatrixNoScale"/>, normalized, the bone of a
     /// <see cref="BoneAttachmentComponent"/> included; writing it sets the local orientation so that it reads back the written
     /// value, normalized, to single precision rounding (Q or -Q), and keeps the local position and scale. While a render-time pose
     /// is presented (<see cref="TryGetPresentedLocalMatrix"/>), the getter reads the rotation of that pose composed with the parents,
@@ -167,7 +191,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
                 return Quaternion.CreateFromRotationMatrix(ComposeWorldMatrixNoScale(presented));
             }
 
-            if (!HasParentFrame)
+            if (SpatialParent == null)
             {
                 return LocalOrientation;
             }
@@ -176,13 +200,13 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         }
         set
         {
-            if (!HasParentFrame)
+            if (SpatialParent == null)
             {
                 LocalOrientation = value;
                 return;
             }
 
-            // The frame the local matrix is multiplied by: the parents, the parent entity space, and the bone of an attachment.
+            // The frame the local matrix is multiplied by: the spatial parent, and the bone of an attachment.
             // The local matrix is the presented one while a render-time pose is shown, as in WorldMatrixNoScale.
             var local = TryGetPresentedLocalMatrix(out var presented) ? presented : LocalTransform.LocalMatrixNoScale;
             var frame = Matrix.Invert(local) * WorldMatrixNoScale;
@@ -191,42 +215,110 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         }
     }
 
-    private bool HasParentFrame => Parent != null || Owner?.ParentSpaceComponent != null;
-
+    /// <summary>
+    /// The world scale: the size the component is drawn with (ADR-0432). Without a spatial parent it is
+    /// <see cref="LocalScale"/>. Otherwise each axis is the local scale times the stretch of that axis of the component by
+    /// its parents, with the sign of the product of the parent scales on the axis of the same name. The sign does not change
+    /// when a component turns, and the parity of the mirrors is right; under a turned child of a mirror, the axis that carries
+    /// the minus is not always the one that looks flipped. Writing it divides by the same stretch, so it reads back the
+    /// written value; an axis the parents crush to nothing is left unchanged. Allocation free.
+    /// </summary>
     public Vector3 Scale
     {
-        get
-        {
-            var scale = LocalScale;
-
-            if (Parent != null)
-            {
-                scale *= Parent.Scale;
-            }
-
-            if (Owner?.ParentSpaceComponent != null)
-            {
-                scale *= Owner.ParentSpaceComponent.Scale;
-            }
-
-            return scale;
-        }
+        get => SpatialParent is { } parent ? LocalScale * GetParentStretch(parent) : LocalScale;
         set
         {
-            var scale = Vector3.One;
-
-            if (Parent != null)
+            if (SpatialParent is not { } parent)
             {
-                scale *= Parent.Scale;
+                LocalScale = value;
+                return;
             }
 
-            if (Owner?.ParentSpaceComponent != null)
-            {
-                scale *= Owner.ParentSpaceComponent.Scale;
-            }
-
-            LocalScale = value / scale;
+            var stretch = GetParentStretch(parent);
+            var smallest = CrushedStretchRatio
+                * MathF.Max(MathF.Abs(stretch.X), MathF.Max(MathF.Abs(stretch.Y), MathF.Abs(stretch.Z)));
+            var local = LocalScale;
+            local.X = DivideAxis(value.X, stretch.X, smallest, local.X);
+            local.Y = DivideAxis(value.Y, stretch.Y, smallest, local.Y);
+            local.Z = DivideAxis(value.Z, stretch.Z, smallest, local.Z);
+            LocalScale = local;
         }
+    }
+
+    // The size of the stretch comes from how the axes of this component are drawn; its sign, on each axis, from the product
+    // of the parent scales on that axis, so that it stays the same while a component turns.
+    // Parents that all scale the three axes alike stretch every axis by the product of those numbers, whatever the rotations.
+    // So do parents of any scale when nothing under the top one is turned. Any other chain is measured.
+    private Vector3 GetParentStretch(SceneComponent parent)
+    {
+        var product = 1f;
+        var alike = true;
+        for (var ancestor = parent; ancestor != null; ancestor = ancestor.SpatialParent)
+        {
+            var scale = ancestor.LocalScale;
+            alike &= scale.X == scale.Y && scale.Y == scale.Z;
+            product *= scale.X;
+        }
+
+        if (alike)
+        {
+            return new Vector3(product);
+        }
+
+        return TryMultiplyUnturnedScales(parent, out var scales) ? scales : MeasureParentStretch(parent);
+    }
+
+    // The rotation of the top component turns what the scales have already made, so it is not looked at. A presented pose may
+    // differ from the local orientation: such a chain is measured.
+    private bool TryMultiplyUnturnedScales(SceneComponent parent, out Vector3 product)
+    {
+        product = Vector3.One;
+        for (var child = this; parent != null; child = parent, parent = parent.SpatialParent)
+        {
+            if (child.LocalOrientation != Quaternion.Identity || child.TryGetPresentedLocalMatrix(out _))
+            {
+                return false;
+            }
+
+            product *= parent.LocalScale;
+        }
+
+        return true;
+    }
+
+    // Follows the three axes of this component up the chain with the scales of the parents, which gives how long they are
+    // drawn. The local matrices are the cached ones.
+    private Vector3 MeasureParentStretch(SceneComponent parent)
+    {
+        var local = TryGetPresentedLocalMatrix(out var presented) ? presented : LocalTransform.LocalMatrixNoScale;
+        Vector3 x = local.Right, y = local.Up, z = local.Backward;
+        var signs = Vector3.One;
+
+        for (var ancestor = parent; ancestor != null; ancestor = ancestor.SpatialParent)
+        {
+            var scale = ancestor.LocalScale;
+            signs.X = scale.X < 0f ? -signs.X : signs.X;
+            signs.Y = scale.Y < 0f ? -signs.Y : signs.Y;
+            signs.Z = scale.Z < 0f ? -signs.Z : signs.Z;
+
+            var scaled = ancestor.GetLocalMatrixWithScale();
+            Vector3.TransformNormal(ref x, ref scaled, out x);
+            Vector3.TransformNormal(ref y, ref scaled, out y);
+            Vector3.TransformNormal(ref z, ref scaled, out z);
+        }
+
+        return signs * new Vector3(x.Length(), y.Length(), z.Length());
+    }
+
+    private static float DivideAxis(float value, float stretch, float smallest, float unchanged)
+    {
+        if (!(MathF.Abs(stretch) > smallest))
+        {
+            return unchanged;
+        }
+
+        var local = value / stretch;
+        return float.IsFinite(local) ? local : unchanged;
     }
 
     public Vector3 Forward => Vector3.Transform(Vector3.Forward, Orientation);
@@ -403,7 +495,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         ArgumentNullException.ThrowIfNull(clock);
         if (ReferenceEquals(RenderInterpolationClock, clock))
         {
-            ResetInterpolation();
+            ResetInterpolationState();
             return;
         }
 
@@ -454,16 +546,58 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     private void AttachRenderInterpolationCore(RenderInterpolationClock clock)
     {
         // The visibility of the entity is captured with the transform of its root, by the same target of the clock (ADR-0378);
-        // built once, kept across attachments.
+        // built once, kept across attachments. A visibility already drawn on this clock goes on with its two steps (ADR-0463).
         _visibilityRenderState ??= new EntityVisibilityRenderState(this);
+        bool keepsVisibility = ReferenceEquals(_visibilityOnlyClock, clock);
+        if (!keepsVisibility)
+        {
+            DetachVisibilityRendering(_visibilityOnlyClock);
+            _visibilityRenderState.Reset();
+        }
+
+        _visibilityOnlyClock = null;
         _visibilityRenderState.Transform = _localTransform.AttachRenderScope(clock);
-        _visibilityRenderState.Reset();
         clock.Attach(_visibilityRenderState);
         RenderInterpolationClock = clock;
         OnRenderInterpolationClockChanged(null);
         if (clock.CaptureSkinnedPosesSynchronously)
         {
             RefreshSkinnedRenderPoses(detach: false);
+        }
+    }
+
+    /// <summary>
+    /// The clock the visibility of the owner is drawn on: the clock of this root, else the one of
+    /// <see cref="TryAttachVisibilityRendering"/>; null when the logic visibility is drawn.
+    /// </summary>
+    internal RenderInterpolationClock DrawnVisibilityClock => RenderInterpolationClock ?? _visibilityOnlyClock;
+
+    /// <summary>
+    /// Draws the visibility of the owner of this root with the steps of <paramref name="clock"/>, and nothing else (ADR-0463): the
+    /// transform and the poses stay drawn at their logic state. Returns false, and changes nothing, when the visibility is
+    /// already drawn on a clock. A later <see cref="AttachRenderInterpolation"/> takes the visibility over.
+    /// </summary>
+    internal bool TryAttachVisibilityRendering(RenderInterpolationClock clock)
+    {
+        if (DrawnVisibilityClock != null)
+        {
+            return false;
+        }
+
+        _visibilityRenderState ??= new EntityVisibilityRenderState(this);
+        _visibilityRenderState.Reset();
+        clock.Attach(_visibilityRenderState);
+        _visibilityOnlyClock = clock;
+        return true;
+    }
+
+    /// <summary>Ends <see cref="TryAttachVisibilityRendering"/> on <paramref name="clock"/>; ignored when it is not, or no longer, the case.</summary>
+    internal void DetachVisibilityRendering(RenderInterpolationClock clock)
+    {
+        if (clock != null && ReferenceEquals(_visibilityOnlyClock, clock))
+        {
+            clock.Detach(_visibilityRenderState);
+            _visibilityOnlyClock = null;
         }
     }
 
@@ -563,12 +697,58 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     /// <summary>
     /// Draws this component at its current logic state until the next step, without interpolating from the state before:
     /// for a teleport or an entry in the world (ADR-0350). On the root of an entity, the skeletons of its components are reset
-    /// too, since their render pose follows the root's clock. Does nothing for a component without a clock.
+    /// too, since their render pose follows the root's clock; without a clock nothing is reset. The call is also a cut of the
+    /// cameras it moves, this component when it is a camera and, on the root of an entity, the cameras of the entity (its
+    /// component list and the scene children of its components; not those of its child entities), with or without a clock: the scenery that gives way to them takes its final visibility at once (ADR-0394 D11).
     /// </summary>
     public void ResetInterpolation()
     {
+        NoteCameraCuts();
+        ResetInterpolationState();
+    }
+
+    /// <summary><see cref="ResetInterpolation"/> without the cut of the cameras: for a reset that is not a jump.</summary>
+    internal void ResetInterpolationState()
+    {
         ResetTransformInterpolation();
         RefreshSkinnedRenderPoses(detach: false);
+    }
+
+    private void NoteCameraCuts()
+    {
+        (this as CameraComponent)?.NoteCut();
+        var owner = Owner;
+        if (owner == null || !ReferenceEquals(owner.RootComponent, this))
+        {
+            return;
+        }
+
+        NoteSceneChildCameraCuts(this);
+        var components = owner.ComponentList;
+        for (int index = 0; index < components.Count; index++)
+        {
+            if (components[index] is CameraComponent camera && !ReferenceEquals(camera, this))
+            {
+                camera.NoteCut();
+            }
+
+            if (components[index] is SceneComponent sceneComponent && !ReferenceEquals(sceneComponent, this))
+            {
+                NoteSceneChildCameraCuts(sceneComponent);
+            }
+        }
+    }
+
+    // The cameras under a component of the entity, its scene children and theirs, as for the skinned meshes below. A camera of
+    // a child entity is not one of them: it is cut by a reset of its own root.
+    private static void NoteSceneChildCameraCuts(SceneComponent component)
+    {
+        var children = component.Children;
+        for (int index = 0; index < children.Count; index++)
+        {
+            (children[index] as CameraComponent)?.NoteCut();
+            NoteSceneChildCameraCuts(children[index]);
+        }
     }
 
     private void RefreshSkinnedRenderPoses(bool detach)
@@ -678,12 +858,12 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     }
 
     /// <summary>
-    /// The visibility of the owner of this root at the drawn step, inside the render scope of its clock (ADR-0378); false
+    /// The visibility of the owner of this root at the drawn step, inside the render scope of <see cref="DrawnVisibilityClock"/> (ADR-0378); false
     /// without a clock or outside the scope, where the logic visibility is drawn.
     /// </summary>
     internal bool TryGetDrawnVisibility(out bool visible)
     {
-        RenderInterpolationClock clock = RenderInterpolationClock;
+        RenderInterpolationClock clock = DrawnVisibilityClock;
         if (clock == null || _visibilityRenderState == null || !clock.IsRenderScopeOpen)
         {
             visible = false;
@@ -755,6 +935,51 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     private void OnLocalTransformChanged(object sender, EventArgs e)
     {
         IsBoundingBoxDirty = true;
+
+        // The editor preview updates no physics component, so what this component places is told here (ADR-0442). Nowhere
+        // else: a running world keeps its bodies up to date itself.
+        if (Owner?.World?.ExecutionPolicy is { UseExternalViewManagement: true, UpdatePhysicsComponents: false })
+        {
+            NotifyDescendantsMoved();
+        }
+    }
+
+    /// <summary>A component this one is placed under moved: its own local transform did not change.</summary>
+    internal virtual void OnAncestorMoved()
+    {
+        IsBoundingBoxDirty = true;
+        NotifyDescendantsMoved();
+    }
+
+    // Those whose SpatialParent is this component: the child components, and for the root of an entity the roots and the
+    // entity components of its child entities. Allocation free: it runs on each move of a drag.
+    private void NotifyDescendantsMoved()
+    {
+        for (int index = 0; index < Children.Count; index++)
+        {
+            Children[index].OnAncestorMoved();
+        }
+
+        if (Owner is not { } owner || !ReferenceEquals(owner.RootComponent, this))
+        {
+            return;
+        }
+
+        var entities = owner.ChildList;
+        for (int index = 0; index < entities.Count; index++)
+        {
+            var child = entities[index];
+            child.RootComponent?.OnAncestorMoved();
+
+            var components = child.ComponentList;
+            for (int componentIndex = 0; componentIndex < components.Count; componentIndex++)
+            {
+                if (components[componentIndex] is SceneComponent { Parent: null } component)
+                {
+                    component.OnAncestorMoved();
+                }
+            }
+        }
     }
 
     protected SceneComponent(SceneComponent other) : base(other)
@@ -785,6 +1010,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     {
         // An entity that leaves its world leaves the clock of that world: the clock no longer keeps it nor captures it.
         DetachRenderInterpolation();
+        DetachVisibilityRendering(_visibilityOnlyClock);
         base.Detach();
         IsBoundingBoxDirty = true;
 
@@ -887,16 +1113,29 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         }
     }
 
-    public override void Update(float elapsedTime)
-    {
-        base.Update(elapsedTime);
+    /// <summary>The number of the pass of <c>World.ApplySteppedBodyPoses</c> that last moved this component (ADR-0499).</summary>
+    internal int PhysicsPoseStamp { get; set; }
 
+    /// <summary>
+    /// The write of a dynamic body moved this component after the update of the world: what it derived from its place in
+    /// <see cref="Update"/> is derived again (ADR-0499). Called before the children.
+    /// </summary>
+    internal virtual void OnMovedByPhysics() => RefreshWorldMatrixCache();
+
+    private void RefreshWorldMatrixCache()
+    {
         if (_lastWorldMatrix != WorldMatrixWithScale)
         {
             _lastWorldMatrix = WorldMatrixWithScale;
             _lastWorldInvertTransposeMatrix = _lastWorldMatrix.Invert().Transpose();
             IsBoundingBoxDirty = true;
         }
+    }
+
+    public override void Update(float elapsedTime)
+    {
+        base.Update(elapsedTime);
+        RefreshWorldMatrixCache();
 
         for (int i = 0; i < Children.Count; i++)
         {
@@ -909,6 +1148,24 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         for (int i = 0; i < Children.Count; i++)
         {
             Children[i].Draw(elapsedTime);
+        }
+    }
+
+    /// <summary>
+    /// Submits what this component and its children add to the shadow map, and nothing else: the walk of an entity that the
+    /// camera does not see. Only the mesh components submit something. An engine component whose <see cref="Draw"/> override
+    /// does not draw the children overrides this too.
+    /// </summary>
+    /// <remarks>
+    /// The method is internal, so a game component cannot override it: what its <see cref="Draw"/> override decides does not
+    /// apply to this walk. A game component that skips <c>base.Draw</c> under a condition draws nothing while the camera sees
+    /// its entity, but the meshes it holds still cast their shadow once the entity leaves the view.
+    /// </remarks>
+    internal virtual void SubmitShadowCasters()
+    {
+        for (int i = 0; i < Children.Count; i++)
+        {
+            Children[i].SubmitShadowCasters();
         }
     }
 
@@ -957,21 +1214,19 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
             localTransformNodeName = "coordinates";
         }
 
-        var localTransformNode = element[localTransformNodeName];
+        var owner = $"{GetType().Name} '{Name}' of entity '{Entity.LoadingEntity}'";
 
-        if (localTransformNode != null || !AllowsMissingSceneData)
+        if (element[localTransformNodeName] != null || !AllowsMissingSceneData)
         {
-            LocalTransform = localTransformNode.GetLocalTransform();
+            LocalTransform = element.ReadOptional(localTransformNodeName, owner, JsonHelper.GetLocalTransform, LocalTransform);
         }
 
-        var childrenNode = element["children_component"];
-
-        if (childrenNode == null && AllowsMissingSceneData)
+        if (element["children_component"] == null && AllowsMissingSceneData)
         {
             return;
         }
 
-        foreach (var childComponentNode in childrenNode)
+        foreach (var childComponentNode in element.ReadOptionalList("children_component", owner))
         {
             AddChildComponent(ElementFactory.LoadComponent<SceneComponent>((JObject)childComponentNode));
         }

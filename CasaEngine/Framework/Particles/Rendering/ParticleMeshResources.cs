@@ -18,6 +18,9 @@ internal sealed class ParticleMeshResources : IDisposable
 
     public Part[] Parts { get; }
     public BoundingBox ModelBounds { get; }
+
+    /// <summary>The distance from the origin of the model to the farthest corner of its bounds.</summary>
+    public float ModelRadius { get; }
     public StaticModelEffectDraw EffectDraw { get; }
 
     public ParticleMeshResources(ParticleEmitterDefinition emitter, AssetContentManager assets)
@@ -37,9 +40,12 @@ internal sealed class ParticleMeshResources : IDisposable
             BoundingBox bounds = BoundingBoxHelper.Create();
             EffectDraw = new StaticModelEffectDraw
             {
-                BlendMode = emitter.Renderer.BlendMode == ParticleBlendMode.Additive
-                    ? RiggedMaterialBlendMode.Additive
-                    : RiggedMaterialBlendMode.Alpha,
+                BlendMode = emitter.Renderer.BlendMode switch
+                {
+                    ParticleBlendMode.Additive => RiggedMaterialBlendMode.Additive,
+                    ParticleBlendMode.Subtractive => RiggedMaterialBlendMode.Subtractive,
+                    _ => RiggedMaterialBlendMode.Alpha,
+                },
             };
             if (model.RootNode != null)
             {
@@ -52,6 +58,8 @@ internal sealed class ParticleMeshResources : IDisposable
 
             Parts = parts.ToArray();
             ModelBounds = bounds;
+            ModelRadius = Vector3.Max(new Vector3(MathF.Abs(bounds.Min.X), MathF.Abs(bounds.Min.Y), MathF.Abs(bounds.Min.Z)),
+                new Vector3(MathF.Abs(bounds.Max.X), MathF.Abs(bounds.Max.Y), MathF.Abs(bounds.Max.Z))).Length();
         }
         catch (Exception exception)
         {
@@ -75,6 +83,11 @@ internal sealed class ParticleMeshResources : IDisposable
                 || mesh.IndexBuffer is not { IsDisposed: false } || mesh.IndexBuffer.IndexCount < 3)
             {
                 throw new InvalidOperationException($"Mesh '{mesh.Name}' has no usable triangle-list buffers.");
+            }
+
+            if (!mesh.HasValidRanges)
+            {
+                throw new InvalidOperationException($"Mesh '{mesh.Name}' has an index or a range that leaves its buffers.");
             }
 
             bounds.ExpandBy(new BoundingBox(mesh.Min, mesh.Max).Transform(transform));

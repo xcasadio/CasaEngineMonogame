@@ -1,0 +1,40 @@
+{
+  "WindowTitle": "Title",
+  "ProjectName": "Name",
+  "FirstScreenName": "Screen",
+  "AllowUserResizing": true,
+  "IsFixedTimeStep": true,
+  "IsMouseVisible": true,
+  "FirstWorldLoaded": "Worlds/First.world",
+  "GameplayDllName": "Game.dll",
+  "ExternalToolsDirectory": "Tools",
+  "FixedStepsPerSecond": 30.0,
+  "MaxFramesPerSecond": 144.0,
+  "GameplayCsprojName": "Game/Game.csproj",
+  "GameInstanceClass": "Game.Instance",
+  "Plugins": [
+    {
+      "Path": "Plugins/A/A.casaplugin"
+    },
+    {
+      "Path": "Plugins/B/B.casaplugin",
+      "Enabled": false
+    }
+  ],
+  "DialogueScreenAsset": "Dialogue",
+  "UIInputMapping": "Mapping",
+  "IsAudioMuted": true,
+  "IsMasterLimiterEnabled": false,
+  "AudioMixerAsset": "Mixer",
+  "AudioBackend": "Software",
+  "VirtualResolution": {
+    "Width": 320,
+    "Height": 240,
+    "Mode": "IntegerFit",
+    "ScaleUI": true
+  },
+  "DebugIsFullScreen": true,
+  "DebugHeight": 600,
+  "DebugWidth": 800,
+  "VSyncEnabled": false
+}

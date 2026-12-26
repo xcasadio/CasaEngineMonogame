@@ -136,6 +136,9 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
     /// <summary>Number of pictures of the film; 0 without a player.</summary>
     internal int FrameCount => _player?.FrameCount ?? 0;
 
+    /// <summary>The time of picture <paramref name="frame"/> from the start of the film, in seconds; 0 without a player.</summary>
+    internal double FrameTimeSeconds(int frame) => _player?.FrameTimeSeconds(frame) ?? 0.0;
+
     /// <summary>
     /// Raised by each <see cref="Update"/> that advances the time of the film, after <see cref="FrameChanged"/> when the
     /// picture changes, so a subscriber reads the time a frame is drawn with in the same update.
@@ -211,7 +214,7 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
     /// </summary>
     internal bool TrySubmitBackground(ViewBackgroundRendererComponent renderer)
     {
-        if (Owner is not { IsDrawnVisibleInHierarchy: true })
+        if (Owner is not { IsDrawnVisible: true })
         {
             return false;
         }
@@ -435,6 +438,11 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
         }
     }
 
+    // Draw does not draw the children, so the shadow walk does not visit them either.
+    internal override void SubmitShadowCasters()
+    {
+    }
+
     public override void Draw(float elapsedTime)
     {
         if (Placement == VideoPlacement.ViewBackground || _player == null || _spriteRendererComponent == null)
@@ -450,17 +458,26 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
 
         var position = Position;
         var scale = Scale;
-        if (DrawOrder != 0)
+        // A scale negative on one axis reverses the winding of the quad (ADR-0457).
+        _spriteRendererComponent.SubmissionTwoSided = scale.X * scale.Y < 0f;
+        try
         {
+            if (DrawOrder != 0)
+            {
+                _spriteRendererComponent.DrawSprite(texture, texture.Bounds, new Point(texture.Width / 2, texture.Height / 2),
+                    new Vector2(position.X, position.Y), 0.0f, new Vector2(scale.X, scale.Y), Color, position.Z,
+                    SpriteEffects.None, ignoresDepth: true, DrawOrder);
+                return;
+            }
+
             _spriteRendererComponent.DrawSprite(texture, texture.Bounds, new Point(texture.Width / 2, texture.Height / 2),
                 new Vector2(position.X, position.Y), 0.0f, new Vector2(scale.X, scale.Y), Color, position.Z,
-                SpriteEffects.None, ignoresDepth: true, DrawOrder);
-            return;
+                SpriteEffects.None, ignoresDepth: true);
         }
-
-        _spriteRendererComponent.DrawSprite(texture, texture.Bounds, new Point(texture.Width / 2, texture.Height / 2),
-            new Vector2(position.X, position.Y), 0.0f, new Vector2(scale.X, scale.Y), Color, position.Z,
-            SpriteEffects.None, ignoresDepth: true);
+        finally
+        {
+            _spriteRendererComponent.SubmissionTwoSided = false;
+        }
     }
 
     public override BoundingBox GetBoundingBox()

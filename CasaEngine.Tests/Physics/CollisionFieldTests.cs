@@ -306,6 +306,25 @@ public class CollisionFieldTests
     }
 
     [Fact]
+    public void HeightGrid_WithANegativeUpAxis_PutsItsSurfaceAndNormalOnTheNegativeSide()
+    {
+        // Up is -Y: the elevation of a position is -Y. The origin is at Y = 5 (elevation -5), the cell 2 above it, so the
+        // surface is at Y = 3 (elevation -3).
+        var field = new HeightGridCollisionField(
+            new Vector3(0f, 5f, 0f),
+            1f,
+            width: 1,
+            depth: 1,
+            heights: new[] { 2f },
+            up: -Vector3.UnitY);
+
+        Assert.True(field.TrySampleGround(new Vector3(0.5f, 2f, 0.5f), 4f, out var sample));
+        Assert.Equal(-3f, sample.GroundHeight, precision: 4);
+        Assert.Equal(-Vector3.UnitY, sample.Normal);
+        Assert.False(field.TrySampleGround(new Vector3(0.5f, 4f, 0.5f), 4f, out _));
+    }
+
+    [Fact]
     public void HeightGrid_WithInvalidUpAxis_Throws()
     {
         Assert.Throws<ArgumentException>(

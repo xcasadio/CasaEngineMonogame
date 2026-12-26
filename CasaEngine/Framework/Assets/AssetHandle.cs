@@ -13,11 +13,15 @@ public sealed class AssetHandle<T> : IDisposable where T : class
     private AssetContentManager _owner;
     private readonly T _asset;
 
-    internal AssetHandle(AssetContentManager owner, Guid id, T asset)
+    // The lease it counts in, not only the id: an asset withdrawn from the cache and loaded again has another lease.
+    private readonly AssetLease _lease;
+
+    internal AssetHandle(Guid id, T asset, AssetContentManager owner, AssetLease lease)
     {
         _owner = owner;
         Id = id;
         _asset = asset;
+        _lease = lease;
     }
 
     /// <summary>The id of the held asset.</summary>
@@ -39,13 +43,12 @@ public sealed class AssetHandle<T> : IDisposable where T : class
     /// <summary>Gives the hold back. Idempotent: only the first call counts.</summary>
     public void Dispose()
     {
-        var owner = _owner;
-        if (owner == null)
+        if (_owner == null)
         {
             return;
         }
 
         _owner = null;
-        owner.Release(Id);
+        AssetContentManager.Release(_lease);
     }
 }

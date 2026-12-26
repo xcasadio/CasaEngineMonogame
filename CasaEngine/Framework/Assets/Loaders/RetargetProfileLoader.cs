@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Assets.Animations;
@@ -14,8 +15,8 @@ public sealed class RetargetProfileLoader : IAssetLoader
     {
         try
         {
-            var jsonDocument = JObject.Parse(File.ReadAllText(fileName));
-            var retargetProfileAsset = new RetargetProfileAsset();
+            var jsonDocument = JsonHelper.ParseObject(File.ReadAllText(fileName));
+            var retargetProfileAsset = new RetargetProfileAsset { FileName = fileName };
             retargetProfileAsset.Load(jsonDocument);
 
             if (retargetProfileAsset.SourceSkeletonAssetId == Guid.Empty)

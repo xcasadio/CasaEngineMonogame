@@ -1248,16 +1248,6 @@ public class CharacterControllerComponentTests
             throw new NotSupportedException();
         }
 
-        public bool WorldRayCast(ref Vector3 start, ref Vector3 end, Vector3 dir)
-        {
-            throw new NotSupportedException();
-        }
-
-        public bool NearBodyWorldRayCast(ref Vector3 position, ref Vector3 feelers, out Vector3 contactPoint, out Vector3 contactNormal)
-        {
-            throw new NotSupportedException();
-        }
-
         public void RefreshBodyAabb(PhysicsBody body)
         {
             throw new NotSupportedException();

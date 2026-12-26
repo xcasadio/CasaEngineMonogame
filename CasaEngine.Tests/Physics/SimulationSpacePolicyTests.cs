@@ -420,6 +420,28 @@ public class SimulationSpacePolicyTests
         return root;
     }
 
+    [Fact]
+    public void RenderProjectionComponent_InAChildEntity_GetsTheParentEntityOnce()
+    {
+        using var physicsWorldContext = new PhysicsWorld(true, new TopDownElevationSimulationSpacePolicy());
+        var projection = new RenderProjectionComponent();
+        var root = CreateEntityWithProjection(physicsWorldContext, projection);
+        var parentRoot = new TestSceneComponent();
+        var parent = new Entity { RootComponent = parentRoot };
+        parent.AddChild(root.Owner);
+        parentRoot.LocalPosition = new Vector3(100f, 0f, 0f);
+        root.LocalPosition = new Vector3(10f, 36f, 16f);
+
+        root.Update(0f);
+
+        // Under the root, the local position is the render position minus the root: the parent entity is in the root already.
+        var expected = physicsWorldContext.SpacePolicy.DeriveRenderPosition(root.WorldMatrixNoScale.Translation);
+        Assert.Equal(expected.X - root.WorldMatrixNoScale.Translation.X, projection.LocalPosition.X, precision: 4);
+        Assert.Equal(expected.Y - root.WorldMatrixNoScale.Translation.Y, projection.LocalPosition.Y, precision: 4);
+        Assert.Equal(expected.X, projection.WorldMatrixNoScale.Translation.X, precision: 4);
+        Assert.Equal(expected.Y, projection.WorldMatrixNoScale.Translation.Y, precision: 4);
+    }
+
     private static SceneComponent CreateEntityWithProjection(IPhysicsWorld physicsWorldContext, RenderProjectionComponent projection)
     {
         var world = CreateWorld(physicsWorldContext);

@@ -1,6 +1,15 @@
+using CasaEngine.EditorServices.Animations;
+using CasaEngine.EditorServices.Cutscenes;
+using CasaEngine.EditorServices.Effects;
+using CasaEngine.EditorServices.Materials;
+using CasaEngine.EditorServices.Particles;
+using CasaEngine.EditorServices.Rendering;
+using CasaEngine.EditorServices.StaticModels;
+using CasaEngine.Framework.Rendering.Environment;
 using System.Reflection;
 using CasaEngine.Engine.Input;
 using CasaEngine.EditorServices.Audio;
+using CasaEngine.EditorServices.Splines;
 using CasaEngine.Framework.Assets.Animations;
 using CasaEngine.Framework.Assets.Data;
 using CasaEngine.Framework.Assets.Sprites;
@@ -18,10 +27,13 @@ using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Serialization;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Splines;
+using CasaEngine.Framework.UI;
 using CasaEngine.Framework.UI.MGUI;
 using CasaEngine.Framework.Input;
 
 using Microsoft.Xna.Framework;
+using SamplerState = Microsoft.Xna.Framework.Graphics.SamplerState;
 using Newtonsoft.Json.Linq;
 using World = CasaEngine.Framework.Scene.World.World;
 
@@ -29,7 +41,6 @@ namespace CasaEngine.EditorServices;
 
 internal static class EditorAssetJsonSerializer
 {
-    private static readonly FieldInfo? TextureAssetIdField = typeof(Texture).GetField("_texture2dAssetId", BindingFlags.Instance | BindingFlags.NonPublic);
 
     public static bool TrySerialize(object asset, out JObject rootObject)
     {
@@ -57,12 +68,8 @@ internal static class EditorAssetJsonSerializer
                 SavePlayerStartupSettings(playerStartupSettings, rootObject);
                 return true;
 
-            case LitDiffuseMaterial litDiffuseMaterial:
-                SaveLitDiffuseMaterial(litDiffuseMaterial, rootObject);
-                return true;
-
-            case UnlitTextureMaterial unlitTextureMaterial:
-                SaveUnlitTextureMaterial(unlitTextureMaterial, rootObject);
+            case GameplayModeAsset gameplayModeAsset:
+                SaveGameplayModeAsset(gameplayModeAsset, rootObject);
                 return true;
 
             case MaterialAsset materialAsset:
@@ -118,11 +125,23 @@ internal static class EditorAssetJsonSerializer
                 return true;
 
             case CutsceneAsset cutsceneAsset:
-                CutsceneAssetJsonSerializer.Save(cutsceneAsset, rootObject);
+                CutsceneAssetJsonWriter.Save(cutsceneAsset, rootObject);
                 return true;
 
             case VisualEffectAsset visualEffectAsset:
-                VisualEffectAssetJsonSerializer.Save(visualEffectAsset, rootObject);
+                VisualEffectAssetJsonWriter.Save(visualEffectAsset, rootObject);
+                return true;
+
+            case SplineAsset splineAsset:
+                EditorSplineAssetJsonWriter.Save(splineAsset, rootObject);
+                return true;
+
+            case EnvironmentAsset environmentAsset:
+                EnvironmentAssetJsonWriter.Save(environmentAsset, rootObject);
+                return true;
+
+            case RetargetProfileAsset retargetProfileAsset:
+                RetargetProfileAssetJsonWriter.Save(retargetProfileAsset, rootObject);
                 return true;
 
             case TypedDataAsset typedDataAsset:
@@ -138,6 +157,12 @@ internal static class EditorAssetJsonSerializer
     private static void SaveObjectBase(ObjectBase objectBase, JObject node)
     {
         EditorJsonSaveHelper.SaveObjectBase(objectBase, node);
+    }
+
+    private static void SaveGameplayModeAsset(GameplayModeAsset gameplayModeAsset, JObject node)
+    {
+        SaveObjectBase(gameplayModeAsset, node);
+        node.Add("mode_class_name", gameplayModeAsset.ModeClassName ?? string.Empty);
     }
 
     // The keys PlayerStartupSettings.Load reads, under their current names: the legacy "hud_classClass" is read, never written (ADR-0077).
@@ -289,7 +314,7 @@ internal static class EditorAssetJsonSerializer
                 continue;
             }
 
-            persistedEvents.Add(AnimationEventAssetJsonSerializer.Save(animationEvent));
+            persistedEvents.Add(AnimationEventAssetJsonWriter.Save(animationEvent));
         }
 
         if (persistedEvents.Count > 0)
@@ -302,20 +327,20 @@ internal static class EditorAssetJsonSerializer
             var collisionKeyframesArrayNode = new JArray();
             foreach (var collisionKeyframe in animation2dData.CollisionKeyframes)
             {
-                collisionKeyframesArrayNode.Add(SaveAnimation2dCollisionKeyframeData(collisionKeyframe));
+                collisionKeyframesArrayNode.Add(SaveAnimation2dCollisionKeyframeData(collisionKeyframe, $"Animation '{animation2dData.Name}'"));
             }
 
             node.Add("collision_keyframes", collisionKeyframesArrayNode);
         }
     }
 
-    private static JObject SaveAnimation2dCollisionKeyframeData(Animation2dCollisionKeyframeData collisionKeyframe)
+    private static JObject SaveAnimation2dCollisionKeyframeData(Animation2dCollisionKeyframeData collisionKeyframe, string owner)
     {
         var fixturesArrayNode = new JArray();
         foreach (var fixture in collisionKeyframe.Fixtures)
         {
             var fixtureNode = new JObject();
-            EditorEntityJsonSerializer.SaveColliderFixture(fixture, fixtureNode);
+            EditorEntityJsonSerializer.SaveColliderFixture(fixture, fixtureNode, owner);
             fixturesArrayNode.Add(fixtureNode);
         }
 
@@ -354,6 +379,12 @@ internal static class EditorAssetJsonSerializer
             ["property"] = track.Property.ToString(),
             ["interpolation"] = track.Interpolation.ToString(),
         };
+
+        // Written only when it is not the lane of the part, which the runtime reads an absent lane as (ADR-0529).
+        if (!string.IsNullOrWhiteSpace(track.LaneId) && !string.Equals(track.LaneId, track.TargetPartId, StringComparison.Ordinal))
+        {
+            node.Add("lane_id", track.LaneId);
+        }
 
         AddGuidKeyframes(node, "sprite_keyframes", track.SpriteKeyframes);
         AddVector2Keyframes(node, "position_keyframes", track.PositionKeyframes);
@@ -533,7 +564,7 @@ internal static class EditorAssetJsonSerializer
         foreach (var collisionShape in spriteData.CollisionShapes)
         {
             var collisionNode = new JObject();
-            EditorEntityJsonSerializer.SaveCollision2d(collisionShape, collisionNode);
+            EditorEntityJsonSerializer.SaveCollision2d(collisionShape, collisionNode, $"Sprite '{spriteData.Name}'");
             collisionsArray.Add(collisionNode);
         }
 
@@ -610,7 +641,7 @@ internal static class EditorAssetJsonSerializer
         foreach (var tile in tileSetData.Tiles)
         {
             var tileNode = new JObject();
-            SaveTileData(tile, tileNode);
+            SaveTileData(tile, tileNode, $"Tile set '{tileSetData.Name}', tile {tile.Id}");
             tilesArray.Add(tileNode);
         }
 
@@ -738,6 +769,72 @@ internal static class EditorAssetJsonSerializer
 
             node.Add("input_commands", inputCommandsNode);
         }
+
+        if (uiScreenAsset.WorldAttachments.Count > 0)
+        {
+            node.Add("world_attachments", SaveUIScreenWorldAttachments(uiScreenAsset.WorldAttachments));
+        }
+    }
+
+    /// <summary>The <c>world_attachments</c> of a screen envelope (ADR-0435). A value that is the default of its field is left out.</summary>
+    internal static JArray SaveUIScreenWorldAttachments(IReadOnlyList<UIScreenWorldAttachmentData> attachments)
+    {
+        var node = new JArray();
+        foreach (var attachment in attachments)
+        {
+            node.Add(SaveUIScreenWorldAttachment(attachment));
+        }
+
+        return node;
+    }
+
+    private static JObject SaveUIScreenWorldAttachment(UIScreenWorldAttachmentData attachment)
+    {
+        var node = new JObject { ["element"] = attachment.Element };
+        var settings = attachment.Settings;
+        var defaults = UIWorldAttachmentSettings.Default;
+
+        if (settings.Pivot != defaults.Pivot)
+        {
+            node.Add("pivot", new JArray(settings.Pivot.X, settings.Pivot.Y));
+        }
+
+        if (settings.Offset != defaults.Offset)
+        {
+            node.Add("offset", new JArray(settings.Offset.X, settings.Offset.Y));
+        }
+
+        // The margins are kept with the mode 'none', which does not use them: an author who tries the modes does not lose them.
+        var margins = settings.Margins;
+        if (settings.BoundsMode != defaults.BoundsMode || margins != defaults.Margins)
+        {
+            var bounds = new JObject { ["mode"] = UIScreenWorldAttachmentNames.ToName(settings.BoundsMode) };
+            AddMargin(bounds, "left", margins.Left);
+            AddMargin(bounds, "top", margins.Top);
+            AddMargin(bounds, "right", margins.Right);
+            AddMargin(bounds, "bottom", margins.Bottom);
+            node.Add("bounds", bounds);
+        }
+
+        if (settings.WhenTargetLost != defaults.WhenTargetLost)
+        {
+            node.Add("when_target_lost", UIScreenWorldAttachmentNames.ToName(settings.WhenTargetLost));
+        }
+
+        if (attachment.PreviewPoint != UIScreenWorldAttachmentData.DefaultPreviewPoint)
+        {
+            node.Add("preview_point", new JArray(attachment.PreviewPoint.X, attachment.PreviewPoint.Y));
+        }
+
+        return node;
+
+        static void AddMargin(JObject bounds, string name, float value)
+        {
+            if (value != 0f)
+            {
+                bounds.Add(name, value);
+            }
+        }
     }
 
     private static JObject SaveUIScreenCommand(UIScreenCommandData command)
@@ -777,6 +874,11 @@ internal static class EditorAssetJsonSerializer
         if (action.Layer is { } layer)
         {
             node.Add("layer", layer.ToString());
+        }
+
+        if (action.SortOrder is { } sortOrder)
+        {
+            node.Add("sort_order", sortOrder);
         }
 
         if (action.BlendMode is { } blendMode)
@@ -860,12 +962,12 @@ internal static class EditorAssetJsonSerializer
 
     private static void SaveMaterialAsset(MaterialAsset materialAsset, JObject node)
     {
-        MaterialAssetJsonSerializer.Save(materialAsset, node);
+        MaterialAssetJsonWriter.Save(materialAsset, node);
     }
 
     private static void SaveParticleEffectAsset(ParticleEffectAsset particleEffectAsset, JObject node)
     {
-        ParticleEffectAssetJsonSerializer.Save(particleEffectAsset, node);
+        ParticleEffectAssetJsonWriter.Save(particleEffectAsset, node);
     }
 
     private static void SaveTileMapLayerData(TileMapLayerData layer, JObject node)
@@ -944,6 +1046,7 @@ internal static class EditorAssetJsonSerializer
         }
 
         node.AddArray("meshes", staticModel.Meshes, SaveStaticModelMesh);
+        StaticMorphJsonWriter.SaveClips(staticModel, node);
     }
 
     private static void SaveStaticModelNode(StaticModelNode staticModelNode, JObject node)
@@ -962,6 +1065,7 @@ internal static class EditorAssetJsonSerializer
         var scaleNode = new JObject();
         staticModelNode.Scale.Save(scaleNode);
         node.Add("scale", scaleNode);
+        StaticMorphJsonWriter.SaveNode(staticModelNode, node);
 
         node.AddArray("children", staticModelNode.Children, SaveStaticModelNode);
     }
@@ -1006,6 +1110,7 @@ internal static class EditorAssetJsonSerializer
         }
 
         node.AddArray("indices", staticModelMesh.GetIndices());
+        StaticMorphJsonWriter.SaveMesh(staticModelMesh, node);
     }
 
     private static void SaveSubMesh(SubMesh subMesh, JObject node)
@@ -1024,20 +1129,20 @@ internal static class EditorAssetJsonSerializer
 
     private static void SaveSkeletonAsset(SkeletonAsset skeletonAsset, JObject node)
     {
-        SkeletonAssetJsonSerializer.Save(skeletonAsset, node);
+        SkeletonAssetJsonWriter.Save(skeletonAsset, node);
     }
 
     private static void SaveAnimationClipAsset(AnimationClipAsset animationClipAsset, JObject node)
     {
-        AnimationClipAssetJsonSerializer.Save(animationClipAsset, node);
+        AnimationClipAssetJsonWriter.Save(animationClipAsset, node);
     }
 
     private static void SaveSkinnedMeshAsset(SkinnedMeshAsset skinnedMeshAsset, JObject node)
     {
-        SkinnedMeshAssetJsonSerializer.Save(skinnedMeshAsset, node);
+        SkinnedMeshAssetJsonWriter.Save(skinnedMeshAsset, node);
     }
 
-    private static void SaveTileData(TileData tile, JObject node)
+    private static void SaveTileData(TileData tile, JObject node, string owner)
     {
         node.Add("type", tile.Type.ConvertToString());
         node.Add("id", tile.Id);
@@ -1052,7 +1157,7 @@ internal static class EditorAssetJsonSerializer
         else
         {
             var collisionNode = new JObject();
-            EditorEntityJsonSerializer.SaveCollision2d(tile.CollisionShape, collisionNode);
+            EditorEntityJsonSerializer.SaveCollision2d(tile.CollisionShape, collisionNode, owner);
             node.Add("collision", collisionNode);
         }
 
@@ -1240,82 +1345,22 @@ internal static class EditorAssetJsonSerializer
     private static void SaveTexture(Texture texture, JObject node)
     {
         SaveObjectBase(texture, node);
-        node.Add("texture_asset_id", TextureAssetIdField?.GetValue(texture) as Guid? ?? Guid.Empty);
+        SaveTextureContent(node, texture.ImageAssetId, texture.GenerateMipmaps, texture.PreferredSamplerState);
+    }
 
-        if (texture.GenerateMipmaps)
+    /// <summary>What follows the id and the name in a <c>.texture</c> document; an import writes it without a loaded texture.</summary>
+    internal static void SaveTextureContent(JObject node, Guid imageAssetId, bool generateMipmaps, SamplerState samplerState)
+    {
+        node.Add("texture_asset_id", imageAssetId.ToString());
+
+        if (generateMipmaps)
         {
             node.Add("generate_mipmaps", true);
         }
 
         var samplerStateNode = new JObject();
-        texture.PreferredSamplerState.Save(samplerStateNode);
+        samplerState.Save(samplerStateNode);
         node.Add("sampler_state", samplerStateNode);
     }
 
-    private static void SaveMaterialBase(MaterialBase materialBase, JObject node)
-    {
-        node["id"] = materialBase.Id.ToString();
-        node["name"] = materialBase.Name;
-        node["is_transparent"] = materialBase.IsTransparent;
-        node["queue"] = materialBase.Queue.ToString();
-        node["shader_asset_id"] = materialBase.ShaderAssetId.ToString();
-        node["cast_shadows"] = materialBase.CastShadows;
-        node["receive_shadows"] = materialBase.ReceiveShadows;
-        node["blend_state"] = materialBase.GetBlendStateName();
-        node["depth_stencil_state"] = materialBase.GetDepthStateName();
-        node["rasterizer_state"] = materialBase.GetRasterizerStateName();
-        node["sampler_state"] = materialBase.GetSamplerStateName();
-    }
-
-    private static void SaveLitDiffuseMaterial(LitDiffuseMaterial material, JObject node)
-    {
-        SaveMaterialBase(material, node);
-        node["type"] = nameof(LitDiffuseMaterial);
-        node["BasColor_asset_id"] = material.BasColorAssetId.ToString();
-        node["normal_map_asset_id"] = material.NormalMapAssetId.ToString();
-        node["texture_detail_asset_id"] = material.DetailTextureAssetId.ToString();
-        node["detail_tiling"] = material.DetailTiling;
-        node["diffuse_color"] = new JObject
-        {
-            ["r"] = material.DiffuseColor.R,
-            ["g"] = material.DiffuseColor.G,
-            ["b"] = material.DiffuseColor.B,
-            ["a"] = material.DiffuseColor.A,
-        };
-        node["emissive_color"] = new JObject
-        {
-            ["r"] = material.EmissiveColor.X,
-            ["g"] = material.EmissiveColor.Y,
-            ["b"] = material.EmissiveColor.Z,
-        };
-        node["ambient_color"] = new JObject
-        {
-            ["r"] = material.AmbientColor.X,
-            ["g"] = material.AmbientColor.Y,
-            ["b"] = material.AmbientColor.Z,
-        };
-        node["specular_color"] = new JObject
-        {
-            ["r"] = material.SpecularColor.X,
-            ["g"] = material.SpecularColor.Y,
-            ["b"] = material.SpecularColor.Z,
-        };
-        node["specular_power"] = material.SpecularPower;
-        node["texture_reflection_asset_id"] = material.ReflectionCubeAssetId.ToString();
-    }
-
-    private static void SaveUnlitTextureMaterial(UnlitTextureMaterial material, JObject node)
-    {
-        SaveMaterialBase(material, node);
-        node["type"] = nameof(UnlitTextureMaterial);
-        node["BasColor_asset_id"] = material.BasColorAssetId.ToString();
-        node["tint_color"] = new JObject
-        {
-            ["r"] = material.Tint.R,
-            ["g"] = material.Tint.G,
-            ["b"] = material.Tint.B,
-            ["a"] = material.Tint.A,
-        };
-        node["alpha"] = material.Alpha;
-    }
 }

@@ -62,7 +62,7 @@ Hors périmètre : voir la section en fin de plan.
 - Fixture unique : le projet d'exemple `Projects/SourceEffectSample/` (créé en T1.0), dont le catalogue `AssetInfos.json` a une entrée `"fx"` (`Effects/Ripple.fx`, un effet plein écran court écrit pour le sample) et un `Effects/Ripple.fxh` inclus.
 - Smoke éditeur sur `Projects/SourceEffectSample/SourceEffectSample.json`. À l'ouverture, `.cache/effects/Effects/Ripple.fx.cfx` apparaît, avec un message par effet dans les diagnostics. Une modification de `Ripple.fx`, puis de `Ripple.fxh`, réécrit le `.cfx`, ce qu'on voit à son horodatage et au message. Une erreur de syntaxe s'affiche dans les diagnostics avec la ligne. L'ancien `.cfx` n'est pas réécrit, et la poignée de D6b garde le dernier effet bon. Ce cas est prouvé par le test de T3.1, car un sample sans DLL de jeu n'affiche pas l'effet.
 - Preuve runtime, au lieu d'un lancement par `CasaEngine.Launcher`, qui ne peut pas acquérir l'effet sans DLL de jeu : le test d'intégration GPU de T2.1. Il copie `Projects/SourceEffectSample/` dans un dossier temporaire, compile par `ProjectEffectCache`, puis `Acquire<Effect>` par l'id du catalogue réussit et l'effet déclare ses paramètres. Après une modification du `.fx`, `CollectUnreferenced` puis `Acquire` lève l'exception de D4 avec le message attendu.
-- `bash Tools/check-docs.sh --strict` passe.
+- `python -I Tools/check_docs.py --strict` passe.
 
 ---
 

@@ -24,7 +24,7 @@ public static class CutsceneSaveGuard
         }
 
         var saved = new JObject();
-        CutsceneAssetJsonSerializer.Save(session.Asset, saved);
+        CutsceneAssetJsonWriter.Save(session.Asset, saved);
         var reloaded = CutsceneEditSession.Load(saved);
         if (TryFindProblem(reloaded.Asset, reloaded.LoadLosses, out string reloadProblem))
         {

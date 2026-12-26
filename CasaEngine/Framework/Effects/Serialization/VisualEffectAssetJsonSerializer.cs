@@ -1,5 +1,8 @@
 using CasaEngine.Core.Serialization;
+using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Rendering.ScreenEffects;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -7,109 +10,32 @@ using Newtonsoft.Json.Linq;
 namespace CasaEngine.Framework.Effects.Serialization;
 
 /// <summary>
-/// Reads and writes a <see cref="VisualEffectAsset"/> as JSON (ADR-0351). Each key is written only when it differs from its
-/// default, so a file is written back as it was read. The reader never throws on malformed data: it keeps the valid part and
+/// Reads a <see cref="VisualEffectAsset"/> from JSON (ADR-0351); the editor services write it (ADR-0527). The reader never throws on malformed data: it keeps the valid part and
 /// records each problem in <see cref="VisualEffectAsset.LoadErrors"/> under the path of the key, and the validator reports
 /// them.
 /// </summary>
 public static class VisualEffectAssetJsonSerializer
 {
-    private const string BonePoseSampleKey = "bone_pose_sample";
-    private const string DissolveNoiseCellsKey = "dissolve_noise_cells";
-    private const string TrailTypeName = "trail";
-
-    public static void Save(VisualEffectAsset asset, JObject node)
-    {
-        ArgumentNullException.ThrowIfNull(asset);
-        ArgumentNullException.ThrowIfNull(node);
-
-        node["id"] = asset.Id.ToString();
-        node["name"] = asset.Name;
-        node["type"] = nameof(VisualEffectAsset);
-        int version = asset.Elements.Exists(static element => element is VisualEffectParticlesElement { VelocityFrame: not null })
-            ? VisualEffectAsset.VelocityFrameVersion
-            : asset.Elements.Exists(UsesExtendedPlacement)
-                ? VisualEffectAsset.ExtendedAnchorVersion
-                : VisualEffectAsset.LegacyWriteVersion;
-        if (asset.Elements.Exists(static element => element is
-                VisualEffectMeshElement { Anchor.BonePoseSample: EffectBonePoseSample.StepStart }
-                or VisualEffectParticlesElement { Anchor.BonePoseSample: EffectBonePoseSample.StepStart }))
-        {
-            version = VisualEffectAsset.BonePoseSampleVersion;
-        }
-
-        if (asset.Elements.Exists(static element => element is VisualEffectTrailElement))
-        {
-            version = VisualEffectAsset.TrailVersion;
-        }
-
-        if (asset.Elements.Exists(UsesMeshMotion))
-        {
-            version = VisualEffectAsset.MeshMotionVersion;
-        }
-
-        if (asset.BoneWalks.Count > 0 || asset.Elements.Exists(UsesAnchorDraw))
-        {
-            version = VisualEffectAsset.AnchorDrawVersion;
-        }
-
-        if (asset.Elements.Exists(UsesDissolve))
-        {
-            version = VisualEffectAsset.DissolveVersion;
-        }
-
-        if (asset.Elements.Exists(UsesPlacement))
-        {
-            version = VisualEffectAsset.PlacementVersion;
-        }
-
-        if (asset.Elements.Exists(UsesParticleColor))
-        {
-            version = VisualEffectAsset.ParticleColorVersion;
-        }
-
-        node["version"] = version;
-        node["schema_version"] = version;
-        node["duration_seconds"] = asset.DurationSeconds;
-
-        if (asset.Seed != VisualEffectAsset.DefaultSeed)
-        {
-            node["seed"] = asset.Seed;
-        }
-
-        if (asset.Parameters.Count > 0)
-        {
-            var parameters = new JObject();
-            for (int index = 0; index < asset.Parameters.Count; index++)
-            {
-                parameters[asset.Parameters[index].Name] = asset.Parameters[index].DefaultValue;
-            }
-
-            node["parameters"] = parameters;
-        }
-
-        if (asset.BoneWalks.Count > 0)
-        {
-            var walks = new JObject();
-            for (int index = 0; index < asset.BoneWalks.Count; index++)
-            {
-                walks[asset.BoneWalks[index].Name] = SaveBoneWalk(asset.BoneWalks[index]);
-            }
-
-            node["bone_walks"] = walks;
-        }
-
-        if (asset.Elements.Count > 0)
-        {
-            var elements = new JArray();
-            for (int index = 0; index < asset.Elements.Count; index++)
-            {
-                elements.Add(SaveElement(asset.Elements[index]));
-            }
-
-            node["elements"] = elements;
-        }
-    }
+    internal const string BonePoseSampleKey = "bone_pose_sample";
+    internal const string DissolveNoiseCellsKey = "dissolve_noise_cells";
+    internal const string TrailTypeName = "trail";
+    internal const string GroupTintTypeName = "group_tint";
+    internal const string ScreenVeilTypeName = "screen_veil";
+    internal const string RenderLayerKey = "render_layer";
+    internal const string BackgroundPriorityKey = "background_priority";
+    internal const string MorphKey = "morph";
+    internal const string FacingKey = "facing";
+    internal const string CameraKey = "camera";
+    internal const string EndAnchorKey = "end_anchor";
+    internal const string PathKey = "path";
+    // The fields of a keyed track, read here and written by the editor services (effects and cutscene actions).
+    internal const string TrackInterpolationKey = "interpolation";
+    internal const string TrackScaleByKey = "scale_by";
+    internal const string TrackMinKey = "min";
+    internal const string TrackMaxKey = "max";
+    internal const string TrackKeysKey = "keys";
+    internal const string TrackKeyTimeKey = "t";
+    internal const string TrackKeyValueKey = "v";
 
     public static void Load(VisualEffectAsset asset, JObject node)
     {
@@ -221,8 +147,30 @@ public static class VisualEffectAssetJsonSerializer
                 AddError(errors, Join(path, "tracks.color"), "on a particles element requires visual effect version 10.");
             }
 
+            if (element is VisualEffectGroupTintElement && version < VisualEffectAsset.GroupTintVersion)
+            {
+                AddError(errors, Join(path, "type"), "group_tint requires visual effect version 11.");
+            }
+
+            if (element is VisualEffectScreenVeilElement && version < VisualEffectAsset.ScreenVeilVersion)
+            {
+                AddError(errors, Join(path, "type"), "screen_veil requires visual effect version 11.");
+            }
+
+            if (element != null && version < VisualEffectAsset.KeyCurveVersion)
+            {
+                foreach (VisualEffectPropertyTrack track in element.Tracks)
+                {
+                    if (UsesKeyCurves(track.Track))
+                    {
+                        AddError(errors, Join(path, $"tracks.{VisualEffectProperties.GetName(track.Property)}"), "an interpolation on a key, accelerate and decelerate require visual effect version 11.");
+                    }
+                }
+            }
+
             if (element != null)
             {
+                ValidateElementViewKeys(element, elementNode, path, version, errors);
                 if (version < VisualEffectAsset.ExtendedAnchorVersion && UsesExtendedPlacement(element))
                 {
                     AddError(errors, Join(path, "anchor"), "bone rotation, bone-space offsets and ground projection require visual effect version 2.");
@@ -236,37 +184,65 @@ public static class VisualEffectAssetJsonSerializer
     public static bool CanMigrate(int version)
         => version > 0 && version <= VisualEffectAsset.CurrentVersion;
 
-    // ADR-0384: a rotation track (on any element, so that the validator reports it where it is not allowed) or a mesh flipbook.
-    private static bool UsesMeshMotion(VisualEffectElement element)
-        => element.FindTrack(VisualEffectProperty.Rotation) != null || element is VisualEffectMeshElement { Flipbook: not null };
-
-    // ADR-0385: an anchor on the rigid axes of the target root, or one that draws its bone from a bone walk.
-    private static bool UsesAnchorDraw(VisualEffectElement element)
-        => GetAnchor(element) is { } anchor && (anchor.BoneWalk != null || anchor.UsesRootAxes);
-
-    // ADR-0396: an anchor that takes its axes from another source than its bone, or a position track (on any element, so that the
-    // validator reports them where they are not allowed).
-    private static bool UsesPlacement(VisualEffectElement element)
-        => GetAnyAnchor(element) is { Axes: not EffectAnchorAxes.Bone } || element.FindTrack(VisualEffectProperty.Position) != null;
-
     // ADR-0397: the colour track of a particles element (a mesh and a trail have had theirs since version 1 and 5).
-    private static bool UsesParticleColor(VisualEffectElement element)
+    internal static bool UsesParticleColor(VisualEffectElement element)
         => element is VisualEffectParticlesElement && element.FindTrack(VisualEffectProperty.Color) != null;
 
-    private static EffectAnchorData? GetAnyAnchor(VisualEffectElement element)
+    // The keys of version 12, read from the file: a key at its default value is refused in an older version too, and a key on an
+    // element that does not take it is reported instead of being ignored.
+    private static void ValidateElementViewKeys(VisualEffectElement element, JObject elementNode, string path, int version, List<VisualEffectValidationMessage> errors)
+    {
+        ValidateElementViewKey(elementNode, RenderLayerKey, path, version, errors, element is VisualEffectMeshElement, "mesh");
+        ValidateElementViewKey(elementNode, BackgroundPriorityKey, path, version, errors, element is VisualEffectMeshElement, "mesh");
+        ValidateElementViewKey(elementNode, MorphKey, path, version, errors, element is VisualEffectMeshElement, "mesh");
+        ValidateElementViewKey(elementNode, FacingKey, path, version, errors, element is VisualEffectMeshElement, "mesh");
+        ValidateElementViewKey(elementNode, EndAnchorKey, path, version, errors, element is IVisualEffectPathElement, "mesh and particles");
+        ValidateElementViewKey(elementNode, PathKey, path, version, errors, element is IVisualEffectPathElement, "mesh and particles");
+        if (elementNode["anchor"] is JObject anchorNode)
+        {
+            ValidateElementViewKey(anchorNode, CameraKey, Join(path, "anchor"), version, errors,
+                element is VisualEffectMeshElement or VisualEffectParticlesElement, "mesh and particles");
+        }
+
+        if (version < VisualEffectAsset.ElementViewVersion && element.FindTrack(VisualEffectProperty.UvOffset) != null)
+        {
+            AddError(errors, Join(path, "tracks.uv_offset"), "requires visual effect version 12.");
+        }
+
+        if (version < VisualEffectAsset.ElementViewVersion && element.FindTrack(VisualEffectProperty.PathProgress) != null)
+        {
+            AddError(errors, Join(path, "tracks.path_progress"), "requires visual effect version 12.");
+        }
+    }
+
+    private static void ValidateElementViewKey(JObject node, string key, string path, int version, List<VisualEffectValidationMessage> errors, bool allowed, string allowedOn)
+    {
+        if (node[key] == null)
+        {
+            return;
+        }
+
+        if (!allowed)
+        {
+            AddError(errors, Join(path, key), $"is only supported on {allowedOn} elements.");
+        }
+
+        if (version < VisualEffectAsset.ElementViewVersion)
+        {
+            AddError(errors, Join(path, key), "requires visual effect version 12.");
+        }
+    }
+
+    internal static EffectAnchorData? GetAnyAnchor(VisualEffectElement element)
         => element is VisualEffectTrailElement trail ? trail.Anchor : GetAnchor(element);
 
-    private static EffectAnchorData? GetAnchor(VisualEffectElement element)
+    internal static EffectAnchorData? GetAnchor(VisualEffectElement element)
         => element switch
         {
             VisualEffectMeshElement mesh => mesh.Anchor,
             VisualEffectParticlesElement particles => particles.Anchor,
             _ => null,
         };
-
-    private static bool UsesDissolve(VisualEffectElement element)
-        => element is VisualEffectBoundMeshesElement { DissolveNoiseCells: not SkinnedDissolve.DefaultNoiseCells }
-            || element.Tracks.Exists(static track => VisualEffectProperties.IsDissolve(track.Property));
 
     private static void ValidateDissolveKeys(VisualEffectElement element, JObject elementNode, string path, int version, List<VisualEffectValidationMessage> errors)
     {
@@ -299,7 +275,7 @@ public static class VisualEffectAssetJsonSerializer
         }
     }
 
-    private static bool UsesExtendedPlacement(VisualEffectElement element)
+    internal static bool UsesExtendedPlacement(VisualEffectElement element)
         => element is VisualEffectMeshElement { Anchor.HasExtendedPlacement: true }
             or VisualEffectParticlesElement { Anchor.HasExtendedPlacement: true };
 
@@ -314,7 +290,7 @@ public static class VisualEffectAssetJsonSerializer
                 continue;
             }
 
-            if (property.Parent?.Parent is not JProperty { Name: "anchor", Parent: JObject element }
+            if (property.Parent?.Parent is not JProperty { Name: "anchor" or EndAnchorKey, Parent: JObject element }
                 || elements is not JArray || !ReferenceEquals(element.Parent, elements)
                 || element["type"] is not JValue { Value: "mesh" or "particles" or TrailTypeName })
             {
@@ -329,243 +305,38 @@ public static class VisualEffectAssetJsonSerializer
 
     // ---------------------------------------------------------------- save
 
-    private static JObject SaveElement(VisualEffectElement element)
+    /// <summary>The name of a render layer in a <c>.vfx</c> file, the one of the model components.</summary>
+    public static string GetFacingName(CameraFacingMode facing)
     {
-        var node = new JObject { ["type"] = SaveElementType(element.Type) };
-        if (element.Name.Length > 0)
+        return facing switch
         {
-            node["name"] = element.Name;
-        }
-
-        if (element.StartSeconds != 0.0)
-        {
-            node["start_seconds"] = element.StartSeconds;
-        }
-
-        if (element.EndSeconds is { } end)
-        {
-            node["end_seconds"] = end;
-        }
-
-        switch (element)
-        {
-            case VisualEffectMeshElement mesh:
-                if (mesh.ModelAssetId != Guid.Empty)
-                {
-                    node["model"] = mesh.ModelAssetId.ToString();
-                }
-
-                if (mesh.Blend != RiggedMaterialBlendMode.Alpha)
-                {
-                    node["blend"] = VisualEffectProperties.GetBlendName(mesh.Blend);
-                }
-
-                if (mesh.DoubleSided)
-                {
-                    node["double_sided"] = true;
-                }
-
-                if (mesh.RotationDegrees != Vector3.Zero)
-                {
-                    node["rotation_degrees"] = SaveVector3(mesh.RotationDegrees);
-                }
-
-                if (mesh.Anchor != null)
-                {
-                    node["anchor"] = SaveAnchor(mesh.Anchor);
-                }
-
-                if (mesh.Flipbook != null)
-                {
-                    node["flipbook"] = SaveMeshFlipbook(mesh.Flipbook);
-                }
-
-                break;
-            case VisualEffectParticlesElement particles:
-                if (particles.ParticleAssetId != Guid.Empty)
-                {
-                    node["particle"] = particles.ParticleAssetId.ToString();
-                }
-
-                if (particles.CameraOffsetParameter != null)
-                {
-                    node["camera_offset_parameter"] = particles.CameraOffsetParameter;
-                }
-
-                if (particles.Anchor != null)
-                {
-                    node["anchor"] = SaveAnchor(particles.Anchor);
-                }
-
-                if (particles.VelocityFrame is { } frame)
-                {
-                    var frameNode = new JObject { ["target"] = frame.Target };
-                    if (frame.ChildPath != null)
-                    {
-                        frameNode["child_path"] = frame.ChildPath;
-                    }
-
-                    if (frame.Bone != null)
-                    {
-                        frameNode["bone"] = frame.Bone;
-                    }
-
-                    if (!frame.Follow)
-                    {
-                        frameNode["follow"] = false;
-                    }
-
-                    node["velocity_frame"] = frameNode;
-                }
-
-                break;
-            case VisualEffectBoundMeshesElement bound:
-                if (bound.Target.Length > 0)
-                {
-                    node["target"] = bound.Target;
-                }
-
-                if (bound.ChildPath != null)
-                {
-                    node["child_path"] = bound.ChildPath;
-                }
-
-                if (bound.ComponentNameFilter != null)
-                {
-                    node["component_filter"] = bound.ComponentNameFilter;
-                }
-
-                if (bound.KeepAtEnd)
-                {
-                    node["keep_at_end"] = true;
-                }
-
-                if (bound.DissolveNoiseCells != SkinnedDissolve.DefaultNoiseCells)
-                {
-                    node[DissolveNoiseCellsKey] = bound.DissolveNoiseCells;
-                }
-
-                break;
-            case VisualEffectTrailElement trail:
-                SaveTrail(trail, node);
-                break;
-        }
-
-        if (element.Tracks.Count > 0)
-        {
-            var tracks = new JObject();
-            for (int index = 0; index < element.Tracks.Count; index++)
-            {
-                VisualEffectPropertyTrack entry = element.Tracks[index];
-                tracks[VisualEffectProperties.GetName(entry.Property)] = SaveTrack(entry.Property, entry.Track);
-            }
-
-            node["tracks"] = tracks;
-        }
-
-        return node;
-    }
-
-    private static string SaveElementType(VisualEffectElementType type)
-    {
-        return type switch
-        {
-            VisualEffectElementType.Mesh => "mesh",
-            VisualEffectElementType.Particles => "particles",
-            VisualEffectElementType.BoundMeshes => "bound_meshes",
-            VisualEffectElementType.Trail => TrailTypeName,
-            _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown element type."),
+            CameraFacingMode.None => "none",
+            CameraFacingMode.CameraPlane => "camera_plane",
+            CameraFacingMode.CameraPosition => "camera_position",
+            CameraFacingMode.CameraYaw => "camera_yaw",
+            _ => throw new ArgumentOutOfRangeException(nameof(facing), facing, "Unknown facing."),
         };
     }
 
-    private static void SaveTrail(VisualEffectTrailElement trail, JObject node)
+    public static string GetCameraUnitName(EffectCameraUnit unit)
     {
-        if (trail.Anchor != null)
+        return unit switch
         {
-            node["anchor"] = SaveAnchor(trail.Anchor);
-        }
-
-        node["base"] = SaveVector3(trail.Base);
-        node["tip"] = SaveVector3(trail.Tip);
-        if (trail.TextureAssetId is { } texture)
-        {
-            node["texture"] = texture.ToString();
-        }
-
-        if (trail.UvRect != VisualEffectUvRect.Full)
-        {
-            node["uv_rect"] = new JObject
-            {
-                ["u0"] = trail.UvRect.U0,
-                ["v0"] = trail.UvRect.V0,
-                ["u1"] = trail.UvRect.U1,
-                ["v1"] = trail.UvRect.V1,
-            };
-        }
-
-        if (trail.TextureMode != VisualEffectTrailTextureMode.Stretch)
-        {
-            node["texture_mode"] = GetTextureModeName(trail.TextureMode);
-        }
-
-        node["segment_lifetime_seconds"] = trail.SegmentLifetimeSeconds;
-        if (trail.MaxSamples != VisualEffectTrailElement.DefaultMaxSamples)
-        {
-            node["max_samples"] = trail.MaxSamples;
-        }
-
-        if (trail.Blend != RiggedMaterialBlendMode.Alpha)
-        {
-            node["blend"] = VisualEffectProperties.GetBlendName(trail.Blend);
-        }
-
-        if (trail.AgeColorStart.HasValue || trail.AgeColorEnd.HasValue)
-        {
-            var ageColor = new JObject();
-            if (trail.AgeColorStart is { } start)
-            {
-                ageColor["start"] = SaveColor(start);
-            }
-
-            if (trail.AgeColorEnd is { } end)
-            {
-                ageColor["end"] = SaveColor(end);
-            }
-
-            node["age_color"] = ageColor;
-        }
+            EffectCameraUnit.Meters => "meters",
+            EffectCameraUnit.ViewHeight => "view_height",
+            EffectCameraUnit.View => "view",
+            _ => throw new ArgumentOutOfRangeException(nameof(unit), unit, "Unknown camera unit."),
+        };
     }
 
-    private static JObject SaveMeshFlipbook(VisualEffectMeshFlipbook flipbook)
+    public static string GetRenderLayerName(MeshRenderLayer layer)
     {
-        var node = new JObject();
-        if (flipbook.Columns != 1)
+        return layer switch
         {
-            node["columns"] = flipbook.Columns;
-        }
-
-        if (flipbook.Rows != 1)
-        {
-            node["rows"] = flipbook.Rows;
-        }
-
-        if (flipbook.CellsPerPage is { } cells)
-        {
-            node["cells_per_page"] = cells;
-        }
-
-        if (flipbook.FramesPerPage is { } frames)
-        {
-            node["frames_per_page"] = frames;
-        }
-
-        node["frames_per_second"] = flipbook.FramesPerSecond;
-        if (flipbook.StartFrame != 0)
-        {
-            node["start_frame"] = flipbook.StartFrame;
-        }
-
-        return node;
+            MeshRenderLayer.Default => "default",
+            MeshRenderLayer.Background => "background",
+            _ => throw new ArgumentOutOfRangeException(nameof(layer), layer, "Unknown render layer."),
+        };
     }
 
     /// <summary>The name of a texture mode in a <c>.vfx</c> file.</summary>
@@ -579,142 +350,6 @@ public static class VisualEffectAssetJsonSerializer
         };
     }
 
-    private static JObject SaveColor(Vector4 color)
-    {
-        return new JObject
-        {
-            ["r"] = color.X,
-            ["g"] = color.Y,
-            ["b"] = color.Z,
-            ["a"] = color.W,
-        };
-    }
-
-    private static JObject SaveAnchor(EffectAnchorData anchor)
-    {
-        var node = new JObject();
-        if (anchor.Position is { } position)
-        {
-            node["position"] = SaveVector3(position);
-        }
-
-        if (anchor.Target != null)
-        {
-            node["target"] = anchor.Target;
-        }
-
-        if (anchor.ChildPath != null)
-        {
-            node["child_path"] = anchor.ChildPath;
-        }
-
-        if (anchor.Targets.Count > 0)
-        {
-            node["targets"] = new JArray(anchor.Targets);
-        }
-
-        if (anchor.Bone != null)
-        {
-            node["bone"] = anchor.Bone;
-        }
-
-        if (anchor.BoneWalk != null)
-        {
-            node["bone_walk"] = anchor.BoneWalk;
-        }
-
-        if (anchor.BonePoseSample != EffectBonePoseSample.CurrentLogicalPose)
-        {
-            node[BonePoseSampleKey] = anchor.BonePoseSample == EffectBonePoseSample.StepStart
-                ? "step_start"
-                : throw new ArgumentOutOfRangeException(nameof(anchor.BonePoseSample), anchor.BonePoseSample, "Unknown bone pose sample.");
-        }
-
-        if (anchor.InheritBoneRotation)
-        {
-            node["inherit_bone_rotation"] = true;
-        }
-
-        if (anchor.Axes != EffectAnchorAxes.Bone)
-        {
-            node["axes"] = anchor.Axes switch
-            {
-                EffectAnchorAxes.Root => "root",
-                EffectAnchorAxes.RootYaw => "root_yaw",
-                _ => throw new ArgumentOutOfRangeException(nameof(anchor.Axes), anchor.Axes, "Unknown anchor axes."),
-            };
-        }
-
-        if (anchor.OffsetInBoneSpace)
-        {
-            node["offset_in_bone_space"] = true;
-        }
-
-        if (anchor.GroundHeight is { } height)
-        {
-            node["ground_height"] = height;
-        }
-
-        if (anchor.Offset != Vector3.Zero)
-        {
-            node["offset"] = SaveVector3(anchor.Offset);
-        }
-
-        if (!anchor.Follow)
-        {
-            node["follow"] = false;
-        }
-
-        if (anchor.OffsetScaleParameters.Count > 0)
-        {
-            node["offset_scale"] = new JArray(anchor.OffsetScaleParameters);
-        }
-
-        if (anchor.OffsetTurnParameter != null)
-        {
-            node["offset_turn_degrees"] = anchor.OffsetTurnParameter;
-        }
-
-        if (anchor.OffsetAddParameters.Count > 0)
-        {
-            node["offset_add"] = new JArray(anchor.OffsetAddParameters);
-        }
-
-        return node;
-    }
-
-    private static JObject SaveBoneWalk(VisualEffectBoneWalk walk)
-    {
-        var node = new JObject { ["target"] = walk.Target };
-        if (walk.ChildPath != null)
-        {
-            node["child_path"] = walk.ChildPath;
-        }
-
-        node["law"] = GetBoneWalkLawName(walk.Law);
-        if (walk.StepMin != VisualEffectBoneWalk.DefaultStepMin)
-        {
-            node["step_min"] = walk.StepMin;
-        }
-
-        if (walk.StepMax is { } stepMax)
-        {
-            node["step_max"] = stepMax;
-        }
-
-        if (walk.Initial != 0)
-        {
-            node["initial"] = walk.Initial;
-        }
-
-        if (walk.Bones != null)
-        {
-            node["bones"] = new JArray(walk.Bones);
-        }
-
-        return node;
-    }
-
     public static string GetBoneWalkLawName(VisualEffectBoneWalkLaw law)
         => law switch
         {
@@ -723,74 +358,23 @@ public static class VisualEffectAssetJsonSerializer
             _ => throw new ArgumentOutOfRangeException(nameof(law), law, "Unknown bone walk law."),
         };
 
-    private static JObject SaveTrack(VisualEffectProperty property, EffectTrack track)
+    // A curve on a key, or a curve the versions before 11 do not know (ADR-0437 D3).
+    internal static bool UsesKeyCurves(EffectTrack track)
     {
-        var node = new JObject();
-        bool continuous = track.Kind is EffectTrackKind.Number or EffectTrackKind.Vector3 or EffectTrackKind.Color;
-        if (continuous && track.Interpolation != EffectTrackInterpolation.Linear)
+        if (track.Interpolation is EffectTrackInterpolation.Accelerate or EffectTrackInterpolation.Decelerate)
         {
-            node["interpolation"] = track.Interpolation == EffectTrackInterpolation.Step ? "step" : "ease";
+            return true;
         }
 
-        if (track.ScaleByParameter != null)
-        {
-            node["scale_by"] = track.ScaleByParameter;
-        }
-
-        if (track.Min is { } min)
-        {
-            node["min"] = min;
-        }
-
-        if (track.Max is { } max)
-        {
-            node["max"] = max;
-        }
-
-        var keys = new JArray();
         for (int index = 0; index < track.KeyCount; index++)
         {
-            EffectTrackKey key = track.Keys[index];
-            keys.Add(new JObject
+            if (track.Keys[index].Interpolation.HasValue)
             {
-                ["t"] = key.Time,
-                ["v"] = SaveKeyValue(property, track.Kind, key.Value),
-            });
+                return true;
+            }
         }
 
-        node["keys"] = keys;
-        return node;
-    }
-
-    private static JToken SaveKeyValue(VisualEffectProperty property, EffectTrackKind kind, Vector4 value)
-    {
-        switch (kind)
-        {
-            case EffectTrackKind.Vector3:
-                return SaveVector3(new Vector3(value.X, value.Y, value.Z));
-            case EffectTrackKind.Color:
-                return new JArray(value.X, value.Y, value.Z);
-            case EffectTrackKind.Boolean:
-                return new JValue(value.X >= 0.5f);
-            case EffectTrackKind.Enum:
-                // An undefined value is written as the number the reader refuses, so the file shows what is wrong.
-                int integer = (int)MathF.Round(value.X);
-                return VisualEffectProperties.IsEnumValueDefined(property, integer)
-                    ? new JValue(VisualEffectProperties.GetEnumValueName(property, integer))
-                    : new JValue(integer);
-            default:
-                return new JValue(value.X);
-        }
-    }
-
-    private static JObject SaveVector3(Vector3 value)
-    {
-        return new JObject
-        {
-            ["x"] = value.X,
-            ["y"] = value.Y,
-            ["z"] = value.Z,
-        };
+        return false;
     }
 
     // ---------------------------------------------------------------- load
@@ -909,14 +493,20 @@ public static class VisualEffectAssetJsonSerializer
             case TrailTypeName:
                 element = LoadTrail(node, path, errors);
                 break;
+            case GroupTintTypeName:
+                element = new VisualEffectGroupTintElement { Group = ReadString(node, "group", path, errors) ?? string.Empty };
+                break;
+            case ScreenVeilTypeName:
+                element = LoadScreenVeil(node, path, errors);
+                break;
             default:
                 if (typeName != null)
                 {
-                    AddError(errors, Join(path, "type"), $"must be one of mesh, particles, bound_meshes, trail, but is \"{typeName}\".");
+                    AddError(errors, Join(path, "type"), $"must be one of mesh, particles, bound_meshes, trail, group_tint, screen_veil, but is \"{typeName}\".");
                 }
                 else if (node["type"] == null)
                 {
-                    AddError(errors, Join(path, "type"), "is missing: use mesh, particles, bound_meshes or trail.");
+                    AddError(errors, Join(path, "type"), "is missing: use mesh, particles, bound_meshes, trail, group_tint or screen_veil.");
                 }
 
                 return null;
@@ -929,6 +519,42 @@ public static class VisualEffectAssetJsonSerializer
         return element;
     }
 
+    private static VisualEffectScreenVeilElement LoadScreenVeil(JObject node, string path, List<VisualEffectValidationMessage> errors)
+    {
+        var veil = new VisualEffectScreenVeilElement { SortOrder = ReadInteger(node, "sort_order", path, errors) };
+        if (ReadString(node, "blend", path, errors) is { } blendName)
+        {
+            bool found = false;
+            foreach (SpriteBlendMode blend in VisualEffectScreenVeilElement.Blends)
+            {
+                if (string.Equals(VisualEffectScreenVeilElement.GetBlendName(blend), blendName, StringComparison.Ordinal))
+                {
+                    veil.Blend = blend;
+                    found = true;
+                }
+            }
+
+            if (!found)
+            {
+                AddError(errors, Join(path, "blend"), $"must be one of alpha, additive, subtractive, but is \"{blendName}\".");
+            }
+        }
+
+        switch (ReadString(node, "layer", path, errors))
+        {
+            case null or "below_ui":
+                break;
+            case "above_ui":
+                veil.Layer = ScreenEffectLayer.AboveUI;
+                break;
+            case var layerName:
+                AddError(errors, Join(path, "layer"), $"must be below_ui or above_ui, but is \"{layerName}\".");
+                break;
+        }
+
+        return veil;
+    }
+
     private static VisualEffectMeshElement LoadMesh(JObject node, string path, List<VisualEffectValidationMessage> errors)
     {
         var mesh = new VisualEffectMeshElement
@@ -937,8 +563,44 @@ public static class VisualEffectAssetJsonSerializer
             DoubleSided = ReadBoolean(node, "double_sided", path, errors) ?? false,
             RotationDegrees = ReadVector3(node, "rotation_degrees", path, errors) ?? Vector3.Zero,
             Anchor = ReadAnchor(node, "anchor", path, errors),
+            EndAnchor = ReadAnchor(node, EndAnchorKey, path, errors),
+            Path = ReadPath(node, path, errors),
             Flipbook = ReadMeshFlipbook(node, path, errors),
+            BackgroundPriority = ReadInteger(node, BackgroundPriorityKey, path, errors) ?? 0,
+            Morph = ReadMeshMorph(node, path, errors),
         };
+
+        switch (ReadString(node, FacingKey, path, errors))
+        {
+            case null:
+            case "none":
+                break;
+            case "camera_plane":
+                mesh.Facing = CameraFacingMode.CameraPlane;
+                break;
+            case "camera_position":
+                mesh.Facing = CameraFacingMode.CameraPosition;
+                break;
+            case "camera_yaw":
+                mesh.Facing = CameraFacingMode.CameraYaw;
+                break;
+            case { } facingName:
+                AddError(errors, Join(path, FacingKey), $"must be one of none, camera_plane, camera_position, camera_yaw, but is \"{facingName}\".");
+                break;
+        }
+
+        switch (ReadString(node, RenderLayerKey, path, errors))
+        {
+            case null:
+            case "default":
+                break;
+            case "background":
+                mesh.RenderLayer = MeshRenderLayer.Background;
+                break;
+            case { } layerName:
+                AddError(errors, Join(path, RenderLayerKey), $"must be one of default, background, but is \"{layerName}\".");
+                break;
+        }
 
         string? blendName = ReadString(node, "blend", path, errors);
         if (blendName != null)
@@ -996,6 +658,36 @@ public static class VisualEffectAssetJsonSerializer
         return flipbook;
     }
 
+    private static VisualEffectMeshMorph? ReadMeshMorph(JObject node, string path, List<VisualEffectValidationMessage> errors)
+    {
+        if (node[MorphKey] is not { } token)
+        {
+            return null;
+        }
+
+        string morphPath = Join(path, MorphKey);
+        var morph = new VisualEffectMeshMorph();
+        if (token is not JObject morphNode)
+        {
+            AddError(errors, morphPath, $"must be an object, but is {Describe(token)}.");
+            return morph;
+        }
+
+        foreach (JProperty property in morphNode.Properties())
+        {
+            if (property.Name is not ("clip" or "speed" or "loop" or "start_seconds"))
+            {
+                AddError(errors, Join(morphPath, property.Name), "is not supported in a morph: use clip, speed, loop and start_seconds.");
+            }
+        }
+
+        morph.Clip = ReadString(morphNode, "clip", morphPath, errors) ?? string.Empty;
+        morph.Speed = ReadNumber(morphNode, "speed", morphPath, errors) ?? 1.0;
+        morph.Loop = ReadBoolean(morphNode, "loop", morphPath, errors) ?? false;
+        morph.StartSeconds = ReadNumber(morphNode, "start_seconds", morphPath, errors) ?? 0.0;
+        return morph;
+    }
+
     private static VisualEffectParticlesElement LoadParticles(JObject node, string path, List<VisualEffectValidationMessage> errors)
     {
         return new VisualEffectParticlesElement
@@ -1003,6 +695,8 @@ public static class VisualEffectAssetJsonSerializer
             ParticleAssetId = ReadGuid(node, "particle", path, errors) ?? Guid.Empty,
             CameraOffsetParameter = ReadString(node, "camera_offset_parameter", path, errors),
             Anchor = ReadAnchor(node, "anchor", path, errors),
+            EndAnchor = ReadAnchor(node, EndAnchorKey, path, errors),
+            Path = ReadPath(node, path, errors),
             VelocityFrame = ReadVelocityFrame(node, path, errors),
         };
     }
@@ -1282,12 +976,153 @@ public static class VisualEffectAssetJsonSerializer
         ReadAxes(anchorNode, anchorPath, errors, anchor);
         anchor.GroundHeight = ReadFloat(anchorNode, "ground_height", anchorPath, errors);
         ReadStringList(anchorNode, "targets", anchorPath, errors, anchor.Targets);
+        anchor.Camera = ReadCameraAnchor(anchorNode, anchorPath, errors);
         anchor.Offset = ReadVector3(anchorNode, "offset", anchorPath, errors) ?? Vector3.Zero;
         anchor.Follow = ReadBoolean(anchorNode, "follow", anchorPath, errors) ?? true;
         ReadStringList(anchorNode, "offset_scale", anchorPath, errors, anchor.OffsetScaleParameters);
         anchor.OffsetTurnParameter = ReadString(anchorNode, "offset_turn_degrees", anchorPath, errors);
         ReadStringList(anchorNode, "offset_add", anchorPath, errors, anchor.OffsetAddParameters);
         return anchor;
+    }
+
+    private static EffectPathData? ReadPath(JObject node, string path, List<VisualEffectValidationMessage> errors)
+    {
+        if (node[PathKey] is not { } token)
+        {
+            return null;
+        }
+
+        string wayPath = Join(path, PathKey);
+        var way = new EffectPathData();
+        if (ReadSettings(token, wayPath, errors, "a path", "speed", "at_arrival", "orient", "arc", "wave") is not { } wayNode)
+        {
+            return way;
+        }
+
+        way.Speed = ReadFloat(wayNode, "speed", wayPath, errors);
+        switch (ReadString(wayNode, "at_arrival", wayPath, errors))
+        {
+            case null:
+            case "hold":
+                break;
+            case "end":
+                way.AtArrival = EffectPathArrival.End;
+                break;
+            case { } arrival:
+                AddError(errors, Join(wayPath, "at_arrival"), $"must be one of hold, end, but is \"{arrival}\".");
+                break;
+        }
+
+        switch (ReadString(wayNode, "orient", wayPath, errors))
+        {
+            case null:
+            case "none":
+                break;
+            case "along":
+                way.Orient = EffectPathOrientation.Along;
+                break;
+            case { } orient:
+                AddError(errors, Join(wayPath, "orient"), $"must be one of none, along, but is \"{orient}\".");
+                break;
+        }
+
+        if (wayNode["arc"] is { } arcToken)
+        {
+            string arcPath = Join(wayPath, "arc");
+            way.Arc = new EffectPathArcData();
+            if (ReadSettings(arcToken, arcPath, errors, "an arc", "side", "up", "scale_by") is { } arcNode)
+            {
+                way.Arc.Side = ReadFloat(arcNode, "side", arcPath, errors) ?? 0f;
+                way.Arc.Up = ReadFloat(arcNode, "up", arcPath, errors) ?? 0f;
+                way.Arc.ScaleByParameter = ReadString(arcNode, "scale_by", arcPath, errors);
+            }
+        }
+
+        if (wayNode["wave"] is { } waveToken)
+        {
+            string wavePath = Join(wayPath, "wave");
+            way.Wave = new EffectPathWaveData();
+            if (ReadSettings(waveToken, wavePath, errors, "a wave", "side", "up", "frequency_hz", "phase_degrees", "taper", "scale_by") is { } waveNode)
+            {
+                way.Wave.Side = ReadFloat(waveNode, "side", wavePath, errors) ?? 0f;
+                way.Wave.Up = ReadFloat(waveNode, "up", wavePath, errors) ?? 0f;
+                way.Wave.FrequencyHz = ReadFloat(waveNode, "frequency_hz", wavePath, errors) ?? 0f;
+                way.Wave.PhaseDegrees = ReadFloat(waveNode, "phase_degrees", wavePath, errors) ?? 0f;
+                way.Wave.Taper = ReadBoolean(waveNode, "taper", wavePath, errors) ?? false;
+                way.Wave.ScaleByParameter = ReadString(waveNode, "scale_by", wavePath, errors);
+            }
+        }
+
+        return way;
+    }
+
+    // The object of a group of settings, a key that is none of them being reported; null, reported too, when it is no object.
+    private static JObject? ReadSettings(JToken token, string path, List<VisualEffectValidationMessage> errors, string owner, params string[] keys)
+    {
+        if (token is not JObject node)
+        {
+            AddError(errors, path, $"must be an object, but is {Describe(token)}.");
+            return null;
+        }
+
+        foreach (JProperty property in node.Properties())
+        {
+            if (Array.IndexOf(keys, property.Name) < 0)
+            {
+                AddError(errors, Join(path, property.Name), $"is not supported in {owner}: use {string.Join(", ", keys)}.");
+            }
+        }
+
+        return node;
+    }
+
+    private static EffectCameraAnchorData? ReadCameraAnchor(JObject anchorNode, string anchorPath, List<VisualEffectValidationMessage> errors)
+    {
+        if (anchorNode[CameraKey] is not { } token)
+        {
+            return null;
+        }
+
+        string cameraPath = Join(anchorPath, CameraKey);
+        var camera = new EffectCameraAnchorData();
+        if (token is not JObject cameraNode)
+        {
+            AddError(errors, cameraPath, $"must be an object, but is {Describe(token)}.");
+            return camera;
+        }
+
+        foreach (JProperty property in cameraNode.Properties())
+        {
+            if (property.Name is not ("distance" or "unit"))
+            {
+                AddError(errors, Join(cameraPath, property.Name), "is not supported in a camera anchor: use distance and unit.");
+            }
+        }
+
+        // The validator reports the values that change something; the same key at its default is reported here.
+        if (anchorNode["follow"] is JValue { Value: true })
+        {
+            AddError(errors, Join(anchorPath, "follow"), "is not supported with a camera anchor.");
+        }
+
+        camera.Distance = ReadFloat(cameraNode, "distance", cameraPath, errors) ?? 0f;
+        switch (ReadString(cameraNode, "unit", cameraPath, errors))
+        {
+            case null:
+            case "meters":
+                break;
+            case "view_height":
+                camera.Unit = EffectCameraUnit.ViewHeight;
+                break;
+            case "view":
+                camera.Unit = EffectCameraUnit.View;
+                break;
+            case { } unitName:
+                AddError(errors, Join(cameraPath, "unit"), $"must be one of meters, view_height, view, but is \"{unitName}\".");
+                break;
+        }
+
+        return camera;
     }
 
     private static void LoadTracks(VisualEffectElement element, JObject node, string path, List<VisualEffectValidationMessage> errors)
@@ -1323,10 +1158,11 @@ public static class VisualEffectAssetJsonSerializer
         }
     }
 
-    private static EffectTrack LoadTrack(VisualEffectProperty property, JObject node, string path, List<VisualEffectValidationMessage> errors)
+    /// <summary>Reads a keyed track as a file holds it, the one the editor services write; what is malformed is added to <paramref name="errors"/> under <paramref name="path"/>.</summary>
+    internal static EffectTrack LoadTrack(VisualEffectProperty property, JObject node, string path, List<VisualEffectValidationMessage> errors)
     {
         JArray? keysNode = null;
-        if (node["keys"] is { } keysToken)
+        if (node[TrackKeysKey] is { } keysToken)
         {
             if (keysToken is JArray array)
             {
@@ -1334,7 +1170,7 @@ public static class VisualEffectAssetJsonSerializer
             }
             else
             {
-                AddError(errors, Join(path, "keys"), $"must be an array, but is {Describe(keysToken)}.");
+                AddError(errors, Join(path, TrackKeysKey), $"must be an array, but is {Describe(keysToken)}.");
             }
         }
 
@@ -1343,9 +1179,9 @@ public static class VisualEffectAssetJsonSerializer
         EffectTrackInterpolation interpolation = ReadInterpolation(node, path, alwaysStep, errors);
         var track = new EffectTrack(kind, interpolation);
 
-        track.ScaleByParameter = ReadString(node, "scale_by", path, errors);
-        track.Min = ReadFloat(node, "min", path, errors);
-        track.Max = ReadFloat(node, "max", path, errors);
+        track.ScaleByParameter = ReadString(node, TrackScaleByKey, path, errors);
+        track.Min = ReadFloat(node, TrackMinKey, path, errors);
+        track.Max = ReadFloat(node, TrackMaxKey, path, errors);
 
         if (keysNode == null)
         {
@@ -1354,19 +1190,20 @@ public static class VisualEffectAssetJsonSerializer
 
         for (int index = 0; index < keysNode.Count; index++)
         {
-            string keyPath = $"{Join(path, "keys")}[{index}]";
+            string keyPath = $"{Join(path, TrackKeysKey)}[{index}]";
             if (keysNode[index] is not JObject keyNode)
             {
                 AddError(errors, keyPath, $"must be an object with t and v, but is {Describe(keysNode[index])}.");
                 continue;
             }
 
-            double? time = ReadNumber(keyNode, "t", keyPath, errors);
-            if (time == null && keyNode["t"] == null)
+            double? time = ReadNumber(keyNode, TrackKeyTimeKey, keyPath, errors);
+            if (time == null && keyNode[TrackKeyTimeKey] == null)
             {
-                AddError(errors, Join(keyPath, "t"), "is missing.");
+                AddError(errors, Join(keyPath, TrackKeyTimeKey), "is missing.");
             }
 
+            EffectTrackInterpolation? curve = ReadKeyInterpolation(keyNode, keyPath, alwaysStep, errors);
             if (!TryReadKeyValue(property, kind, keyNode, keyPath, errors, out Vector4 value) || time == null)
             {
                 continue;
@@ -1374,11 +1211,11 @@ public static class VisualEffectAssetJsonSerializer
 
             if (HasKeyAt(track, time.Value))
             {
-                AddError(errors, Join(keyPath, "t"), $"{time.Value} is already the time of another key of this track.");
+                AddError(errors, Join(keyPath, TrackKeyTimeKey), $"{time.Value} is already the time of another key of this track.");
                 continue;
             }
 
-            track.AddKey(time.Value, value);
+            track.AddKey(time.Value, value, curve);
         }
 
         return track;
@@ -1390,7 +1227,7 @@ public static class VisualEffectAssetJsonSerializer
         {
             for (int index = 0; index < keysNode.Count; index++)
             {
-                if (keysNode[index] is JObject keyNode && keyNode["v"] is { } value)
+                if (keysNode[index] is JObject keyNode && keyNode[TrackKeyValueKey] is { } value)
                 {
                     return value is JObject ? EffectTrackKind.Vector3 : EffectTrackKind.Number;
                 }
@@ -1403,28 +1240,53 @@ public static class VisualEffectAssetJsonSerializer
     private static EffectTrackInterpolation ReadInterpolation(JObject node, string path, bool alwaysStep, List<VisualEffectValidationMessage> errors)
     {
         EffectTrackInterpolation interpolation = alwaysStep ? EffectTrackInterpolation.Step : EffectTrackInterpolation.Linear;
-        if (node["interpolation"] is not { } token)
+        if (node[TrackInterpolationKey] is not { } token)
         {
             return interpolation;
         }
 
-        string interpolationPath = Join(path, "interpolation");
-        string? name = token.Type == JTokenType.String ? token.GetString() : null;
-        switch (name)
+        string interpolationPath = Join(path, TrackInterpolationKey);
+        if (!TryReadInterpolationName(token, interpolationPath, errors, out EffectTrackInterpolation read))
         {
-            case "step":
-                return EffectTrackInterpolation.Step;
-            case "linear" when !alwaysStep:
-                return EffectTrackInterpolation.Linear;
-            case "ease" when !alwaysStep:
-                return EffectTrackInterpolation.Ease;
-            case "linear" or "ease":
-                AddError(errors, interpolationPath, $"\"{name}\" does not apply: this track is always read as steps.");
-                return interpolation;
-            default:
-                AddError(errors, interpolationPath, $"must be one of step, linear, ease, but is {Describe(token)}.");
-                return interpolation;
+            return interpolation;
         }
+
+        if (alwaysStep && read != EffectTrackInterpolation.Step)
+        {
+            AddError(errors, interpolationPath, $"\"{EffectTrackInterpolations.GetName(read)}\" does not apply: this track is always read as steps.");
+            return interpolation;
+        }
+
+        return read;
+    }
+
+    /// <summary>The curve of a key (ADR-0437 D3), or null when the key has none. A track always read as steps refuses one.</summary>
+    private static EffectTrackInterpolation? ReadKeyInterpolation(JObject keyNode, string keyPath, bool alwaysStep, List<VisualEffectValidationMessage> errors)
+    {
+        if (keyNode[TrackInterpolationKey] is not { } token)
+        {
+            return null;
+        }
+
+        string path = Join(keyPath, TrackInterpolationKey);
+        if (alwaysStep)
+        {
+            AddError(errors, path, "does not apply: this track is always read as steps.");
+            return null;
+        }
+
+        return TryReadInterpolationName(token, path, errors, out EffectTrackInterpolation interpolation) ? interpolation : null;
+    }
+
+    private static bool TryReadInterpolationName(JToken token, string path, List<VisualEffectValidationMessage> errors, out EffectTrackInterpolation interpolation)
+    {
+        if (EffectTrackInterpolations.TryParse(token.Type == JTokenType.String ? token.GetString() : null, out interpolation))
+        {
+            return true;
+        }
+
+        AddError(errors, path, $"must be one of {EffectTrackInterpolations.NamesText}, but is {Describe(token)}.");
+        return false;
     }
 
     private static bool HasKeyAt(EffectTrack track, double time)
@@ -1443,8 +1305,8 @@ public static class VisualEffectAssetJsonSerializer
     private static bool TryReadKeyValue(VisualEffectProperty property, EffectTrackKind kind, JObject keyNode, string keyPath, List<VisualEffectValidationMessage> errors, out Vector4 value)
     {
         value = default;
-        string valuePath = Join(keyPath, "v");
-        if (keyNode["v"] is not { } token)
+        string valuePath = Join(keyPath, TrackKeyValueKey);
+        if (keyNode[TrackKeyValueKey] is not { } token)
         {
             AddError(errors, valuePath, "is missing.");
             return false;
@@ -1462,6 +1324,17 @@ public static class VisualEffectAssetJsonSerializer
                 AddError(errors, valuePath, property == VisualEffectProperty.Scale && token is JObject
                     ? $"must be a number, the same kind as the other keys of the track (a scale track holds numbers or vectors, not both), but is {Describe(token)}."
                     : NumberMessage(token));
+                return false;
+            case EffectTrackKind.Vector2:
+                if (token is JObject pairNode
+                    && TryGetNumber(pairNode["x"], out double pairX)
+                    && TryGetNumber(pairNode["y"], out double pairY))
+                {
+                    value = new Vector4((float)pairX, (float)pairY, 0f, 0f);
+                    return true;
+                }
+
+                AddError(errors, valuePath, $"must be {{ \"x\", \"y\" }}, two finite numbers, but is {Describe(token)}.");
                 return false;
             case EffectTrackKind.Vector3:
                 if (token is JObject vectorNode

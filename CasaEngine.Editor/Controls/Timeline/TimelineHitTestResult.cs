@@ -14,7 +14,7 @@ public enum TimelineHitTestArea
     Playhead
 }
 
-public sealed class TimelineHitTestResult
+public readonly struct TimelineHitTestResult
 {
     public TimelineTrack? Track { get; init; }
 

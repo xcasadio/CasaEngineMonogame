@@ -7,14 +7,14 @@ using GameWorld = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Framework.Scene.Entities.Components;
 
 /// <summary>
-/// Plays the sounds of the animation events a <see cref="SkinnedMeshComponent"/> crosses (ADR-0408). The component queues
+/// Plays the sounds of the animation events a <see cref="SkinnedMeshComponent"/> crosses (ADR-0444). The component queues
 /// the sound of each crossed event (<see cref="Enqueue"/>) and calls <see cref="Flush"/> once the pose of the update is
 /// refreshed, so that a sound on a bone starts where that update put the bone.
 /// <para/>
 /// In one flush an event plays at most once and, within a group, only the last queued sound starts; starting a sound of a
 /// group stops the voice the previous sound of that group started on this player. Followed voices are moved at each flush.
 /// A sound with surfaces plays the entry of the surface tag under the entity, read once per flush, or its default sound
-/// (ADR-0418, ADR-0419).
+/// (ADR-0536, ADR-0537).
 /// The buffers are sized from the clips of the runtime when the player is made, and only grow if a clip outside them plays.
 /// </summary>
 internal sealed class AnimationEventSoundPlayer
@@ -150,7 +150,7 @@ internal sealed class AnimationEventSoundPlayer
             return;
         }
 
-        // ADR-0419: the ground is read once per flush, and only when a queued sound depends on it.
+        // ADR-0537: the ground is read once per flush, and only when a queued sound depends on it.
         var surfaceRead = false;
         string surfaceTag = null;
         for (var index = 0; index < _pendingCount; index++)
@@ -169,7 +169,7 @@ internal sealed class AnimationEventSoundPlayer
         MoveFollowedVoices(component, audioService);
     }
 
-    /// <summary>Loads the audio files of every sound of the clips once per audio service (ADR-0408).</summary>
+    /// <summary>Loads the audio files of every sound of the clips once per audio service (ADR-0444).</summary>
     public void Preload(AudioService audioService)
     {
         if (audioService == null || ReferenceEquals(audioService, _preloadedService))
@@ -275,7 +275,7 @@ internal sealed class AnimationEventSoundPlayer
     }
 
     /// <summary>
-    /// The <c>.sound</c> to play (ADR-0418): the one of the entry whose surface equals <paramref name="surfaceTag"/> without
+    /// The <c>.sound</c> to play (ADR-0536): the one of the entry whose surface equals <paramref name="surfaceTag"/> without
     /// case, which may be null when it was not loaded, otherwise the default sound.
     /// </summary>
     private static SoundAsset SelectSoundAsset(AnimationEventSound sound, string surfaceTag)

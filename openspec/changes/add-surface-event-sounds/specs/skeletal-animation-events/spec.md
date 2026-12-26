@@ -4,7 +4,7 @@
 
 Le moteur SHALL lire la clé optionnelle `surfaces` du `sound` d'un événement de clip à squelette : un tableau d'objets `{ surface, sound_asset_id }`, tous deux requis. Le `sound_asset_id` du `sound` SHALL rester requis et servir de son par défaut ; `volume`, `bone`, `follow` et `group` SHALL s'appliquer au son choisi.
 
-Source : `CasaEngine/Framework/Assets/Animations/AnimationEventAssetJsonSerializer.cs:8-13`
+Source : `CasaEngine/Framework/Assets/Animations/AnimationEventAssetJsonSerializer.cs`
 
 #### Scenario: Entrée de surface
 
@@ -15,12 +15,14 @@ Source : `CasaEngine/Framework/Assets/Animations/AnimationEventAssetJsonSerializ
 
 Un `surfaces` vide ne SHALL pas être écrit ; l'ordre des entrées SHALL être conservé. La clé SHALL être lue aussi dans `animation_events` d'un `.model` et conservée à l'aller-retour d'un `.anim2d`, sans y être jouée.
 
+Source : `CasaEngine.EditorServices/Animations/AnimationEventAssetJsonWriter.cs`
+
 #### Scenario: Aller-retour avec surfaces
 
 - **WHEN** un `.skeletonAnim` dont un `sound` porte deux entrées `wood` puis `grass` est chargé puis sauvegardé
 - **THEN** le fichier réécrit porte les deux entrées dans le même ordre
 
-#### Scenario: Événement d'ADR-0408 inchangé
+#### Scenario: Événement d'ADR-0444 inchangé
 
 - **WHEN** un `.skeletonAnim` dont les `sound` n'ont pas de `surfaces` est chargé puis sauvegardé
 - **THEN** le fichier réécrit est identique à celui d'avant ce changement
@@ -64,7 +66,7 @@ Source : `CasaEngine/Framework/Scene/Entities/Components/AnimationEventSoundPlay
 - **WHEN** l'entité n'a pas de contrôleur au sol et que le monde n'a pas de champ de collision
 - **THEN** le son par défaut est joué
 
-### Requirement: Règles d'ADR-0408 conservées par le choix
+### Requirement: Règles d'ADR-0444 conservées par le choix
 
 Le choix de surface ne SHALL changer ni la file, ni le dédoublonnage par événement et par groupe, ni la position, le suivi et le groupe par composant. Dans un monde dont la politique est `IsEditorPreview`, rien ne SHALL être joué et aucun sol ne SHALL être lu.
 

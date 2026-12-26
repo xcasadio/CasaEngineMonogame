@@ -3,7 +3,7 @@ using CasaEngine.Framework.Audio;
 namespace CasaEngine.Framework.Animations;
 
 /// <summary>
-/// Sound an animation event plays when it is crossed (ADR-0408). The engine plays it on the skinned mesh
+/// Sound an animation event plays when it is crossed (ADR-0444). The engine plays it on the skinned mesh
 /// component that crosses the event, at the origin of <see cref="BoneName"/> or at the entity root.
 /// </summary>
 /// <param name="SoundAssetId">Id of the <c>.sound</c> asset to play.</param>
@@ -28,7 +28,7 @@ public sealed record AnimationEventSound(
     public SoundAsset SoundAsset { get; init; }
 
     /// <summary>
-    /// Sounds played instead of this one on a ground of their surface tag (ADR-0418), in the order of the file. Empty by
+    /// Sounds played instead of this one on a ground of their surface tag (ADR-0536), in the order of the file. Empty by
     /// default; never null. The tags of two entries never differ only by case.
     /// </summary>
     public IReadOnlyList<AnimationEventSurfaceSound> Surfaces { get; init; } = Array.Empty<AnimationEventSurfaceSound>();
@@ -80,7 +80,7 @@ public sealed record AnimationEventSound(
 
 /// <summary>
 /// Sound an <see cref="AnimationEventSound"/> plays on a ground whose surface tag equals <see cref="Surface"/>, compared
-/// without case (ADR-0418). The volume, bone, follow and group are the ones of the event sound.
+/// without case (ADR-0536). The volume, bone, follow and group are the ones of the event sound.
 /// </summary>
 /// <param name="Surface">Surface tag of the ground, not empty.</param>
 /// <param name="SoundAssetId">Id of the <c>.sound</c> asset to play on that surface.</param>

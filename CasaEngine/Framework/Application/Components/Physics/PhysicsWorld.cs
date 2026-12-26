@@ -30,6 +30,9 @@ public sealed class PhysicsWorld : IPhysicsWorld, IDisposable
     /// </summary>
     internal bool IsStepping { get; private set; }
 
+    /// <summary>Called after each <see cref="Update"/> and <see cref="Step"/>, once the contact callbacks ran (ADR-0499).</summary>
+    internal Action Stepped { get; set; }
+
     public void Update(float elapsedTime)
     {
         IsStepping = true;
@@ -43,6 +46,26 @@ public sealed class PhysicsWorld : IPhysicsWorld, IDisposable
         {
             IsStepping = false;
         }
+
+        Stepped?.Invoke();
+    }
+
+    /// <summary>Like <see cref="Update"/> with exactly one step of the simulation, whatever the accumulator holds.</summary>
+    internal void Step(float elapsedTime)
+    {
+        IsStepping = true;
+        try
+        {
+            _physicsEngine.Step(elapsedTime);
+            _physicsEngine.UpdateContacts();
+            _physicsEngine.SendEvents();
+        }
+        finally
+        {
+            IsStepping = false;
+        }
+
+        Stepped?.Invoke();
     }
 
     public PhysicsBody AddGhostObject(Shape3d shape, Vector3 localScale, ref Matrix worldMatrix, ICollideableComponent collideableComponent, int collisionProfileId, string fixtureTag = null, Color? color = null)
@@ -150,16 +173,6 @@ public sealed class PhysicsWorld : IPhysicsWorld, IDisposable
     public void ShapeSweepPenetrating(Shape3d shape, Vector3 localScale, Matrix from, Matrix to, ICollection<HitResult> resultsOutput, uint channelMask = ChannelMask.All, bool hitTriggers = false, ICollideableComponent ignoredComponent = null)
     {
         _physicsEngine.ShapeSweepPenetrating(shape, localScale, from, to, resultsOutput, channelMask, hitTriggers, ignoredComponent);
-    }
-
-    public bool WorldRayCast(ref Vector3 start, ref Vector3 end, Vector3 dir)
-    {
-        return _physicsEngine.WorldRayCast(ref start, ref end, dir);
-    }
-
-    public bool NearBodyWorldRayCast(ref Vector3 position, ref Vector3 feelers, out Vector3 contactPoint, out Vector3 contactNormal)
-    {
-        return _physicsEngine.NearBodyWorldRayCast(ref position, ref feelers, out contactPoint, out contactNormal);
     }
 
     public void RefreshBodyAabb(PhysicsBody body)

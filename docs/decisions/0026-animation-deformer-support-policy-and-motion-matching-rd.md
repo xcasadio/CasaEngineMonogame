@@ -1,8 +1,9 @@
 # ADR-0026: Animation deformer support policy and motion matching as a separate R&D stream
 
-- **Status**: Accepted
+- **Status**: Accepted, amended by ADR-0410
 - **Date**: 2026-09-06 (backfill)
 - **Source**: `docs/engine/animation-deformer-support-policy.md:1-40`; `docs/engine/animation-motion-matching.md:118-125`
+- Amended by [ADR-0410](0410-effect-meshes-play-morph-targets-read-from-gltf.md) (Proposed) on 2026-12-24: a `mesh` element of a visual effect plays morph targets and weight clips read from a glTF without a skeleton, sequences of baked shapes included. The rest of the policy, for skinned models, stands.
 
 ## Context
 

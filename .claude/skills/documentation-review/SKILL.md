@@ -114,7 +114,7 @@ Rapport au coordinateur, par document :
 - pour un guide de l'éditeur ou un tutoriel : la table « libellé, raccourci, clé ou valeur → `chemin:ligne` » de ce qui a été contrôlé ;
 - hors périmètre : contradiction avec le code vue dans un document voisin que la passe ne contrôle pas ;
 - questions pour l'auteur ;
-- à lancer par le coordinateur : ce qui demande une commande que l'agent ne peut pas lancer (existence du commit de `Verified against`, `bash Tools/check-docs.sh --strict`, relance d'un test), avec la commande exacte ;
+- à lancer par le coordinateur : ce qui demande une commande que l'agent ne peut pas lancer (existence du commit de `Verified against`, `python -I Tools/check_docs.py --strict`, relance d'un test), avec la commande exacte ;
 - trace de la passe : ce qui a été contrôlé, ce qui ne l'a pas été et pourquoi.
 
 ## Limites

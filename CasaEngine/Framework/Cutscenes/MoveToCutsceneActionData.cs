@@ -13,4 +13,7 @@ public sealed class MoveToCutsceneActionData : CutsceneActionData
     public float StoppingDistance { get; set; } = 0.1f;
 
     public float TimeoutSeconds { get; set; }
+
+    /// <summary>What the loader found malformed, by JSON key. The validator reports these.</summary>
+    public Dictionary<string, string> FormatErrors { get; } = new();
 }

@@ -50,7 +50,7 @@ public class SceneDepthShaderCoverageTests
         Assert.Contains($"TECHNIQUE({SceneDepthPrepass.SkinnedTechniqueName}, VertexShaderRiggedModelSceneDepth, PixelShaderRiggedModelSceneDepth)", source, StringComparison.Ordinal);
         Assert.Contains($"TECHNIQUE({SceneDepthPrepass.SkinnedDualQuaternionTechniqueName}, VertexShaderRiggedModelSceneDepthDualQuaternion, PixelShaderRiggedModelSceneDepth)", source, StringComparison.Ordinal);
         // The vertex colour alpha enters the test like the colour pass's (texture alpha x vertex alpha).
-        // The cut reads the texture through the texture flipbook redirection (ADR-0415); the opacity texture keeps the coordinate.
+        // The cut reads the texture through the texture flipbook redirection (ADR-0450); the mask reads it in the coverage function (ADR-0462).
         Assert.Contains("ComputeSkinnedCoverage(SAMPLE_TEXTURE(Texture, ApplySkinnedFlipbook(input.TexureCoordinateA)).a, input.VertexAlpha, input.TexureCoordinateA);", source, StringComparison.Ordinal);
 
         // Both vertex shaders write the clip-space w, with the skinning of the colour techniques.
@@ -258,7 +258,6 @@ public class SceneDepthShaderCoverageTests
         string pass = ReadSource("Framework", "Rendering", "Draw", "SceneDepthPass.cs");
 
         Assert.Contains("item.Queue >= RenderQueue.Transparent", pass, StringComparison.Ordinal);
-        Assert.Contains("(item.Features & ShaderFeature.Instanced) != 0", pass, StringComparison.Ordinal);
         Assert.Contains("item.Mesh.VertexBuffer is null", pass, StringComparison.Ordinal);
         Assert.Contains("item.Mesh.IndexBuffer is null", pass, StringComparison.Ordinal);
         Assert.DoesNotContain("EffectiveCastShadows", pass.Replace("<c>EffectiveCastShadows</c>", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);

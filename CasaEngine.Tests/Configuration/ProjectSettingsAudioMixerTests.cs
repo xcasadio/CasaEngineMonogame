@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Configuration;
 using CasaEngine.Engine;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Configuration.Project;
@@ -29,7 +30,7 @@ public class ProjectSettingsAudioMixerTests
         {
             GameSettings.ProjectSettings.AudioMixerAsset = value;
             GameSettings.ProjectSettings.GameplayDllName = string.Empty;
-            ProjectSettingsHelper.Save(fileName);
+            ProjectSettingsJsonWriter.Save(fileName);
 
             var document = JObject.Parse(File.ReadAllText(fileName));
             Assert.Equal(string.IsNullOrWhiteSpace(value) ? null : value, (string)document["AudioMixerAsset"]);
@@ -61,14 +62,14 @@ public class ProjectSettingsAudioMixerTests
         {
             GameSettings.ProjectSettings.AudioMixerAsset = string.Empty;
             GameSettings.ProjectSettings.GameplayDllName = string.Empty;
-            ProjectSettingsHelper.Save(fileName);
+            ProjectSettingsJsonWriter.Save(fileName);
             Assert.DoesNotContain("AudioMixerAsset", File.ReadAllText(fileName));
 
             GameSettings.ProjectSettings.AudioMixerAsset = "previous project's mixer";
             ProjectSettingsHelper.Load(fileName);
             Assert.Equal(string.Empty, GameSettings.ProjectSettings.AudioMixerAsset);
 
-            ProjectSettingsHelper.Save(resavedFileName);
+            ProjectSettingsJsonWriter.Save(resavedFileName);
             Assert.Equal(File.ReadAllText(fileName), File.ReadAllText(resavedFileName));
         }
         finally

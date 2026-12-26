@@ -43,6 +43,20 @@ Each spawned pawn has its own `Entity.Id`: `World.SpawnEntity<T>(Guid)` loads a 
 
 The view and UI assignment per player (`GameManager.SyncPlayerViewAssignments`, `PlayerController.AssignedViewId`/`UIView`) works for N players: `LocalPlayer.ControllerId` (the `PlayerIndex`) is the key shared by the spawn described here and the view and input routing.
 
+## Controllers made by the game
+
+`World.AddPlayerController`, `RemovePlayerController` and `ClearPlayerControllers` are public. A game that spawns its pawn in code uses them, usually from `GameInstance.OnWorldLoaded` ([game-instance.md](game-instance.md)):
+
+```csharp
+_controller = new PlayerController { Player = new LocalPlayer { ControllerId = PlayerIndex.One } };
+world.AddPlayerController(_controller);
+```
+
+- Set `Player` before the call: it gives the player whose input the controller receives. The same controller added twice throws an `InvalidOperationException`.
+- In the current world the controller also receives a view of the game. Added before the world loads, it is connected when the world loads.
+- The pawn is up to the caller (`Possess`). The controllers of the default pawn are created all the same.
+- `RemovePlayerController` releases the pawn, which stays in the world, the input and the view; it returns false for a controller that is not in the world. `ClearPlayerControllers` does the same for all.
+
 ## Serialization
 
 `PlayerStartComponent.PlayerIndex` is read from the JSON key `player_index` if present (`element.ContainsKey("player_index")`); otherwise the default value `PlayerIndex.One` applies. The value is cast to `PlayerIndex` without a range check (D5, see [Limitations](#limitations)). `PlayerStartupSettings.DefaultPawnAssetId` uses the key `default_pawn_asset_id`; the collision profile `"Pawn"` (`CollisionProfiles.Pawn`) is independent of possession.
@@ -54,11 +68,11 @@ The view and UI assignment per player (`GameManager.SyncPlayerViewAssignments`, 
 
 ## Limitations
 
-- No hot join or leave: the `PlayerController`s are created once when the world loads, and there is no API to add or remove a player during a game.
+- No automatic join or leave: the engine creates the `PlayerController`s once, when the world loads. A game adds and removes players itself (see [Controllers made by the game](#controllers-made-by-the-game)).
 - No device to player pairing: `PlayerIndex` is set by `PlayerStartComponent`/`LocalPlayer`, and nothing dynamically links a detected gamepad or keyboard to a player index.
 - No `ControlRotation`: unlike the original Unreal model, nothing separates the aim from the orientation of the possessed body.
 - `AIController` stays minimal: it applies `CharacterControlMode.AI` on possession but still has no decision logic (no AI brain); navigation and steering stay in dedicated components (`CharacterControllerNavigationDriverComponent`, `CharacterControllerSteeringBridgeComponent`).
-- **Player controllers are not emptied (D13).** `World.Clear` does not empty `World.PlayerControllers` (the only write is the `Add` in `CreateLocalPlayerController`) and does not call `UnPossess`. After a `Clear`, the list keeps controllers whose pawn is destroyed, and a second `LoadContent` on the same object adds new ones. `GameManager` loads a new copy of each world, so the case arises only when a world is reused after `Clear`. See [the review](../audits/retrodoc-review-world-and-entities.md), D13.
+- **Player controllers are not emptied (D13).** `World.Clear` does not empty `World.PlayerControllers` and does not call `UnPossess`; `World.ClearPlayerControllers` does both, and the game calls it. After a `Clear`, the list keeps controllers whose pawn is destroyed, and a second `LoadContent` on the same object adds new ones. `GameManager` loads a new copy of each world, so the case arises only when a world is reused after `Clear`. See [the review](../audits/retrodoc-review-world-and-entities.md), D13.
 - **Unchecked `player_index` (D5).** `PlayerStartComponent.Load` casts the integer to `PlayerIndex` without a range check, so a corrupted value gives an index that is not a member of the enum. See [the review](../audits/retrodoc-review-world-and-entities.md), D5.
 
 Origin: [docs/audits/analysis-possession-gameplay-framework.md](../audits/analysis-possession-gameplay-framework.md), points 2, 4, 5 and 6 of the recommendations.

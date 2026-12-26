@@ -46,10 +46,7 @@ public sealed class PhysicsComponentEditor : TransformComponentEditor
             "SimulatePhysics",
             CreateProperty("Simulate Physics", () => PhysicsComponent.SimulatePhysics, value => PhysicsComponent.SimulatePhysics = value),
             "Simulate Physics");
-        category.Property(
-            "PhysicsType",
-            CreateProperty("Physics Type", () => PhysicsComponent.PhysicsDefinition.PhysicsType, value => PhysicsComponent.PhysicsDefinition.PhysicsType = value),
-            "Physics Type");
+        category.Property("PhysicsType", CreatePhysicsTypeProperty(), "Physics Type");
         category.Property(
             "Mass",
             CreateProperty("Mass", () => PhysicsComponent.PhysicsDefinition.Mass, value => PhysicsComponent.PhysicsDefinition.Mass = value)
@@ -93,6 +90,35 @@ public sealed class PhysicsComponentEditor : TransformComponentEditor
                     return true;
                 }),
             "Debug Color");
+    }
+
+    // A body switched to dynamic without a mass would not move: it gets a mass of 1 in the same history entry.
+    private InspectorProperty<PhysicsType> CreatePhysicsTypeProperty()
+    {
+        string description = BuildComponentCommandDescription("Physics Type");
+        PhysicsDefinition definition = PhysicsComponent.PhysicsDefinition;
+        return new InspectorProperty<PhysicsType>(
+            () => definition.PhysicsType,
+            value =>
+            {
+                if (EditorHistoryService.Current.RefuseWhileSuspended(description))
+                {
+                    return false;
+                }
+
+                if (value == definition.PhysicsType)
+                {
+                    return true;
+                }
+
+                float mass = value == PhysicsType.Dynamic && definition.Mass == 0f ? 1f : definition.Mass;
+                ApplyValueChange(
+                    description,
+                    () => (definition.PhysicsType, definition.Mass),
+                    state => (definition.PhysicsType, definition.Mass) = state,
+                    (value, mass));
+                return true;
+            });
     }
 
     private void AddFixturesCategory(InspectorBuilder builder)

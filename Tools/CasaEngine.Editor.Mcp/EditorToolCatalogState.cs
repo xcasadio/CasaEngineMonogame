@@ -28,6 +28,9 @@ public sealed class EditorToolCatalogState
     /// <summary>Status of the last refresh.</summary>
     public EditorCallStatus LastStatus { get; private set; } = EditorCallStatus.NoEditor;
 
+    /// <summary>Why the last refresh reached nothing; null when it did.</summary>
+    public string? LastError { get; private set; }
+
     /// <summary>True while the list holds the editor's commands (connected, or busy since).</summary>
     public bool HasEditorTools { get; private set; }
 
@@ -43,6 +46,7 @@ public sealed class EditorToolCatalogState
     public async Task<bool> RefreshAsync(EditorConnection connection, CancellationToken cancellationToken)
     {
         var (commands, call) = await connection.ListCommandsAsync(cancellationToken);
+        LastError = call.Error;
         return Apply(commands, call.Status);
     }
 

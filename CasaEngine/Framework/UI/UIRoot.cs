@@ -27,10 +27,11 @@ namespace CasaEngine.Framework.UI;
 public sealed class UIRoot : IUIViewRuntime
 {
     private bool _disposed;
+    private readonly ViewRenderHost _host;
     private readonly UIFontRegistry _fonts;
     private readonly FontStashSharpTextEngine _textEngine;
 
-    // Read every frame for the design resolution of the screens (ADR-0411): the virtual resolution in force may change.
+    // Read every frame for the design resolution of the screens (ADR-0447): the virtual resolution in force may change.
     private readonly CasaEngineGame _game;
 
     // Null when the project names no UI input mapping: MGUI then reads the keyboard and the gamepad itself.
@@ -48,7 +49,7 @@ public sealed class UIRoot : IUIViewRuntime
     /// <summary>
     /// The render view this root is the UI of, set by the game when it creates the root of a view; null for a root built
     /// elsewhere. Its <see cref="RenderView.Camera"/> is the camera a screen projects world points with by default
-    /// (<see cref="UIWorldProjection"/>, ADR-0392); read it when needed, the view may change camera.
+    /// (<see cref="UIWorldProjection"/>, ADR-0422); read it when needed, the view may change camera.
     /// </summary>
     public RenderView View { get; internal set; }
 
@@ -65,7 +66,11 @@ public sealed class UIRoot : IUIViewRuntime
     public bool IsPointerCaptured => Desktop.Windows.Any(w => w.PressedElement != null)
         || Desktop.ActiveContextMenu?.PressedElement != null;
 
-    public bool IsKeyboardCaptured => Desktop.FocusedKeyboardHandler != null;
+    public bool IsKeyboardCaptured => IsKeyboardCapturedBy(Desktop);
+
+    /// <summary>A focus the scrolling took out of view leaves the keyboard to the game (MGUI ADR-0056). Apart so that a test reads this
+    /// very rule without a <see cref="UIRoot"/>.</summary>
+    internal static bool IsKeyboardCapturedBy(MGDesktop desktop) => desktop.IsKeyboardFocusCapturingInput;
 
     public UIViewInputState InputState => new(IsPointerOverUI, IsPointerCaptured, IsKeyboardCaptured, HasModalInput);
 
@@ -90,8 +95,8 @@ public sealed class UIRoot : IUIViewRuntime
     /// </summary>
     public UIRoot(CasaEngineGame game, IRenderSurface surface, EngineRuntimeContext runtimeContext = null)
     {
-        var host    = new ViewRenderHost(game, surface, runtimeContext?.WindowInputSource);
-        var backend = CasaMonoGameBackendBootstrap.Create(host, surface: new CasaRenderSurfaceAdapter(surface),
+        _host       = new ViewRenderHost(game, surface, runtimeContext?.WindowInputSource);
+        var backend = CasaMonoGameBackendBootstrap.Create(_host, surface: new CasaRenderSurfaceAdapter(surface),
             options: new CasaMonoGameBackendOptions { AssetContentManager = game.AssetContentManager, AudioService = game.AudioSystemComponent?.Service });
         Runtime     = backend.Runtime;
         Desktop     = new MGDesktop(Runtime);
@@ -133,7 +138,7 @@ public sealed class UIRoot : IUIViewRuntime
     /// <summary>
     /// What <see cref="UINavigationInput.SubmitOrCancelActionPressed"/> does here: the screen at the top skips its videos
     /// (<see cref="SkipVideosOfTopScreen(ScreenStack)"/>), then, for <see cref="InputAction.Submit"/>, the screen at the top of
-    /// the highest layer acts on it when it is an <see cref="IUIScreenSubmitHandler"/> (ADR-0410). Apart from the instance so
+    /// the highest layer acts on it when it is an <see cref="IUIScreenSubmitHandler"/> (ADR-0446). Apart from the instance so
     /// that a test runs this very code.
     /// </summary>
     /// <returns>True when the press is consumed.</returns>
@@ -295,7 +300,36 @@ public sealed class UIRoot : IUIViewRuntime
         }
 
         LayOutBeforeDraw(Desktop);
+        ScreenStack.HideWorldAttachments();
         Desktop.Draw();
+    }
+
+    /// <summary>
+    /// Draws the UI overlay as <see cref="Draw()"/> does, with the elements attached to the world at their place, seen by the
+    /// camera of <paramref name="frame"/> (ADR-0435). <see cref="Draw()"/> has no camera and hides them.
+    /// </summary>
+    public void Draw(in RenderFrame frame)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        PrepareDraw(Desktop, ScreenStack, in frame);
+        Desktop.Draw();
+    }
+
+    /// <summary>
+    /// What precedes the draw of a view: the layout, then the elements attached to the world, which need it. Apart from
+    /// <see cref="Draw(in RenderFrame)"/> so that a test runs it without a graphics device.
+    /// </summary>
+    /// <param name="desktop">The view's desktop.</param>
+    /// <param name="screenStack">The view's screens.</param>
+    /// <param name="frame">The camera the view is drawn with, inside the render scopes of the frame (ADR-0350).</param>
+    internal static void PrepareDraw(MGDesktop desktop, ScreenStack screenStack, in RenderFrame frame)
+    {
+        LayOutBeforeDraw(desktop);
+        screenStack.PlaceWorldAttachments(frame.ViewProjection, desktop.ValidScreenBounds);
     }
 
     // ---- Screen convenience helpers ----
@@ -330,5 +364,7 @@ public sealed class UIRoot : IUIViewRuntime
         {
             disposableAssetProvider.Dispose();
         }
+
+        _host.Dispose();
     }
 }

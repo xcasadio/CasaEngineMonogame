@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -68,6 +69,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
     private Animation2dData _animationData;
     private string _loadedRelativePath;
+    private Guid _loadedCatalogId;
     private string _historyContextId;
     private float _previewDurationSeconds;
     private float _previewTimeSeconds;
@@ -125,7 +127,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
         public Guid SpriteAssetId { get; init; }
 
-        /// <summary>The <c>sound</c> of a copied event, kept by the paste (ADR-0408).</summary>
+        /// <summary>The <c>sound</c> of a copied event, kept by the paste (ADR-0444).</summary>
         public AnimationEventSoundAsset Sound { get; init; }
 
         public Vector2 Vector2Value { get; init; }
@@ -377,6 +379,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         _inspector?.CommitPendingEdit();
         _animationData = animationData;
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
+        _loadedCatalogId = OpenAssetFile.CatalogIdOf(_loadedRelativePath);
         RebuildTimelineDisplayEvents();
         ClampSelectedEventIndex();
         SetDirty(false);
@@ -434,6 +437,12 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         {
             SetStatus($"Already saved {_loadedRelativePath}");
             return true;
+        }
+
+        if (!OpenAssetFile.TryFollow(_loadedCatalogId, ref _loadedRelativePath, out errorMessage))
+        {
+            SetStatus(errorMessage);
+            return false;
         }
 
         try
@@ -588,7 +597,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
         try
         {
-            var document = JObject.Parse(File.ReadAllText(fullPath));
+            var document = JsonHelper.ParseObject(File.ReadAllText(fullPath));
             animationData.Load(document);
             animationData.FileName = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
 
@@ -607,8 +616,9 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
             return true;
         }
-        catch
+        catch (Exception exception)
         {
+            Logs.WriteWarning($"Animation 2D '{fullPath}' cannot be opened: {exception.Message}");
             return false;
         }
     }
@@ -3377,15 +3387,6 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         if (!EditorAssetWriterService.TrySerializeAsset(animationData, out JObject node))
         {
             throw new InvalidOperationException("The Animation2D asset cannot be serialized for editor history.");
-        }
-
-        // The disk writer omits lane_id, but history must preserve explicit lane identities.
-        if (node["tracks"] is JArray tracks)
-        {
-            for (var trackIndex = 0; trackIndex < tracks.Count; trackIndex++)
-            {
-                tracks[trackIndex]["lane_id"] = animationData.Tracks[trackIndex].LaneId;
-            }
         }
 
         return node;

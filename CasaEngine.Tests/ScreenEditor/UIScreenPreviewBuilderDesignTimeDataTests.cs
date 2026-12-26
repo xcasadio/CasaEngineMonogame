@@ -11,6 +11,8 @@ namespace CasaEngine.Tests.ScreenEditor;
 public sealed class TestViewModel
 {
     public string WeaponName { get; set; } = string.Empty;
+
+    public object? Stamp { get; set; }
 }
 
 /// <summary>
@@ -213,6 +215,26 @@ public sealed class UIScreenPreviewBuilderDesignTimeDataTests
             Assert.Contains(expectedMessagePart, error);
             Assert.NotNull(window);
             Assert.Null(window.WindowDataContext);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Load_KeepsADateLikeTextAsAText()
+    {
+        var directory = CreateTempDirectory();
+        try
+        {
+            File.WriteAllText(Path.Combine(directory, "screen.designtime.json"),
+                $$"""{ "view_model_type": "{{typeof(TestViewModel).FullName}}", "values": { "Stamp": "2026-12-26T10:00:00Z" } }""");
+
+            var result = UIScreenDesignTimeDataLoader.Load(NewAsset("screen.designtime.json"), Path.Combine(directory, "screen.uiscreen"));
+
+            Assert.Null(result.ErrorMessage);
+            Assert.Equal("2026-12-26T10:00:00Z", Assert.IsType<TestViewModel>(result.DataContext).Stamp);
         }
         finally
         {
