@@ -254,16 +254,20 @@ public sealed class PendingGameModeEditsTests : IDisposable
     }
 
     [Fact]
-    public void TrySaveAll_WithAModeMissingFromTheCatalog_FailsWithAMessageAndKeepsTheEntry()
+    public void TrySaveAll_WithAModeRemovedFromTheProject_HasNothingToWrite_AndKeepsTheEntryForItsReturn()
     {
         var edits = new PendingGameModeEdits();
         Edit(edits, ModeA, PawnB);
         AssetCatalog.ClearInternal();
 
-        Assert.False(edits.TrySaveAll(out var message));
-
-        Assert.Contains(ModeA.ToString(), message);
+        Assert.True(edits.TrySaveAll(out var message), message);
         Assert.True(edits.IsPending(ModeA));
+        Assert.False(File.Exists(ModeAPath));
+
+        AssetCatalog.AddInternal(new AssetInfo(ModeA) { Name = "mode_a", FileName = ModeAFile });
+        Assert.True(edits.TrySaveAll(out message), message);
+        Assert.Equal(PawnB, WrittenPawn());
+        Assert.Equal(0, edits.Count);
     }
 
     [Fact]

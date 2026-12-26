@@ -700,7 +700,6 @@ public sealed class FileOperationService : IDisposable
         WarningOccurred?.Invoke(message.ToString());
     }
 
-    // The first undo moves what was created to the trash; redo and the next undos move those same entries.
     /// <summary>The reversible operation of an asset file just created with its catalog entry: undo takes both back.</summary>
     public ReversibleFileOperation CreateAssetOperation(string filePath, Guid assetId)
     {
@@ -709,6 +708,7 @@ public sealed class FileOperationService : IDisposable
         return CreateCopyLikeOperation(new[] { filePath }, new[] { entry }, selectionAfterUndo: Array.Empty<string>());
     }
 
+    // The first undo moves what was created to the trash; redo and the next undos move those same entries.
     private static ReversibleFileOperation CreateCopyLikeOperation(
         IReadOnlyList<string> createdPaths,
         IReadOnlyList<AssetInfo> addedAssetEntries,

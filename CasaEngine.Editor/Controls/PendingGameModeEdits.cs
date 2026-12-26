@@ -82,7 +82,8 @@ public sealed class PendingGameModeEdits
 
     /// <summary>
     /// Writes every mode whose pawn differs from its original one, then releases the written and the unchanged entries.
-    /// A failed write is logged and keeps its entry (handle and original pawn); the method then returns false.
+    /// A failed write is logged and keeps its entry (handle and original pawn); the method then returns false. An asset that
+    /// left the project is not written and keeps its entry, without failing.
     /// </summary>
     public bool TrySaveAll(out string errorMessage)
     {
@@ -91,7 +92,8 @@ public sealed class PendingGameModeEdits
         foreach (var (modeId, entry) in _entries.ToArray())
         {
             var settings = entry.Handle.Asset;
-            if (settings.DefaultPawnAssetId != entry.OriginalPawn && !TrySave(modeId, settings, errors))
+            bool changed = settings.DefaultPawnAssetId != entry.OriginalPawn;
+            if (changed && HasLeftTheProject(modeId) || changed && !TrySave(modeId, settings, errors))
             {
                 continue;
             }
@@ -103,7 +105,8 @@ public sealed class PendingGameModeEdits
         foreach (var (modeId, entry) in _gameplayModes.ToArray())
         {
             var mode = entry.Handle.Asset;
-            if (mode.ModeClassName != entry.OriginalClass && !TrySave(modeId, mode, errors))
+            bool changed = mode.ModeClassName != entry.OriginalClass;
+            if (changed && HasLeftTheProject(modeId) || changed && !TrySave(modeId, mode, errors))
             {
                 continue;
             }
@@ -135,6 +138,9 @@ public sealed class PendingGameModeEdits
 
         _gameplayModes.Clear();
     }
+
+    // Removed from the project (deleted, or its creation undone): nothing to write, and the entry waits for its return.
+    private static bool HasLeftTheProject(Guid modeId) => AssetCatalog.Get(modeId) == null;
 
     private static bool TrySave(Guid modeId, object asset, List<string> errors)
     {
