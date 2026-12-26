@@ -97,7 +97,7 @@ All were taken with the commands of the steps on a copy of `Projects/SpriteCutsc
 |---|---|
 | [cutscenes-open.png](../images/tutorials/cutscenes-open.png) | The cutscene open, `At 0.4 s` selected: its `Seconds` field `0.4` in the Inspector, the rows of the timeline |
 | [cutscenes-edited.png](../images/tutorials/cutscenes-edited.png) | `Wait 2 s` and a `FadeScreen` added: the tab `SpriteStagger *`, the status `Validation OK. Modified. 1 wait delays an action: use Wrap in > At on that action instead.  |  Add FadeScreen`, the `Screen` row of the timeline |
-| [cutscenes-preview.png](../images/tutorials/cutscenes-preview.png) | The preview paused at 2.50 s (`150 frames`): two orbs and two rings in place, the playhead in the timeline |
+| [cutscenes-preview.png](../images/tutorials/cutscenes-preview.png) | The preview paused at 2.50 s (`150 frames`): two orbs and two rings in place, the playhead in the timeline (taken before the editor reported delaying waits: its status line has no sentence about them) |
 | [cutscenes-saved.png](../images/tutorials/cutscenes-saved.png) | After the save: no ` *`, the status `Not modified.  |  Saved Cutscenes\stagger.cutscene` (taken before the editor reported delaying waits: its status line has no sentence about them) |
 
 The `[b]X[/b]` labels of the Inspector on a `MoveSprite` (see the limitations of the editor guide) are not in these captures.

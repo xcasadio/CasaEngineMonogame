@@ -21,7 +21,7 @@ public sealed class RepositoryCutsceneWaitTests
             foreach (var path in Directory.EnumerateFiles(root, "*.cutscene", SearchOption.AllDirectories).OrderBy(path => path, StringComparer.Ordinal))
             {
                 var relative = Path.GetRelativePath(root, path).Replace('\\', '/');
-                if (!relative.Split('/').Any(segment => segment is "bin" or "obj" or ".git"))
+                if (!relative.Split('/').Any(segment => segment is "bin" or "obj" or ".git" or ".claude"))
                 {
                     data.Add(relative);
                 }
