@@ -504,6 +504,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0521](0521-the-comparison-of-two-periods-gives-no-verdict.md) | The comparison of two measured periods gives no verdict | Accepted | 2026-12-25 |
 | [ADR-0522](0522-the-embedded-shader-compiler-is-mgfxc-3-8-5-1.md) | The embedded shader compiler is mgfxc 3.8.5.1, the version of MonoGame | Accepted | 2026-12-25 |
 | [ADR-0523](0523-a-refused-history-step-stays-in-the-history.md) | A refused history step stays in the history | Accepted | 2026-12-26 |
+| [ADR-0525](0525-the-copies-of-a-reimport-live-as-long-as-the-history.md) | The copies of a reimport live as long as the history | Accepted | 2026-12-26 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

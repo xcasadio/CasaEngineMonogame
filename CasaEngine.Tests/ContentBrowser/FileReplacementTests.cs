@@ -232,6 +232,109 @@ public sealed class FileReplacementTests : IDisposable
         Assert.Empty(Directory.GetFiles(_project, "*.reimport-tmp", SearchOption.AllDirectories));
     }
 
+    [Fact]
+    public void DeleteKeptCopies_RemovesTheCopiesOfThisEditor_AndNothingElseOfTheTrash()
+    {
+        Assert.True(Apply(out var replacement, out var error, Record(Guid.NewGuid())), error);
+        string mine = Assert.Single(KeptFolders());
+        // Another editor open on the same project, or one that stopped before it closed.
+        string other = Path.Combine(_project, ".editor-trash", "reimport", "other");
+        string deleted = Path.Combine(_project, ".editor-trash", "content-browser", "item");
+        Directory.CreateDirectory(other);
+        Directory.CreateDirectory(deleted);
+        File.WriteAllText(Path.Combine(other, "0.old"), "theirs");
+        File.WriteAllText(Path.Combine(deleted, "gone.material"), "deleted");
+
+        FileReplacement.DeleteKeptCopies();
+
+        Assert.False(Directory.Exists(mine));
+        Assert.True(File.Exists(Path.Combine(other, "0.old")));
+        Assert.True(File.Exists(Path.Combine(deleted, "gone.material")));
+        Assert.True(File.Exists(Path.Combine(_project, ".editor-trash", "reimport", ".gitignore")));
+        Assert.False(replacement!.TryUndo(out _));
+    }
+
+    [Fact]
+    public void DeleteKeptCopies_WithAHeldCopy_DeletesTheOthersAndDoesNotThrow()
+    {
+        Assert.True(Apply(out _, out var error, Record(Guid.NewGuid())), error);
+        string mine = Assert.Single(KeptFolders());
+        using (new FileStream(Path.Combine(mine, "0.old"), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            FileReplacement.DeleteKeptCopies();
+        }
+
+        Assert.Equal(Path.Combine(mine, "0.old"), Assert.Single(Directory.GetFiles(mine)));
+    }
+
+    [Theory]
+    [InlineData("copies")]
+    [InlineData("reimport")]
+    [InlineData(".editor-trash")]
+    public void DeleteKeptCopies_ThroughALinkToAnotherFolder_DeletesNothingThere(string linked)
+    {
+        Assert.True(Apply(out _, out var error, Record(Guid.NewGuid())), error);
+        string mine = Assert.Single(KeptFolders());
+        string link = linked switch
+        {
+            "copies" => mine,
+            "reimport" => Path.GetDirectoryName(mine)!,
+            _ => Path.Combine(_project, ".editor-trash"),
+        };
+        string target = Path.Combine(_project, "elsewhere");
+        Directory.Move(link, target);
+        using (var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{target}\"")
+        {
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+        })!)
+        {
+            process.WaitForExit();
+            Assert.Equal(0, process.ExitCode);
+        }
+
+        int before = Directory.GetFiles(target, "*", SearchOption.AllDirectories).Length;
+        try
+        {
+            FileReplacement.DeleteKeptCopies();
+
+            Assert.Equal(before, Directory.GetFiles(target, "*", SearchOption.AllDirectories).Length);
+        }
+        finally
+        {
+            Directory.Delete(link);
+        }
+    }
+
+    [Fact]
+    public void DeleteKeptCopies_KeepsTheOnlyCopyOfAFileThatCouldNotBePutBack()
+    {
+        Assert.True(Apply(out var replacement, out var error, Record(Guid.NewGuid())), error);
+        var held = new List<FileStream>();
+        FileReplacement.BeforeExchange = path =>
+        {
+            if (Path.GetFileName(path) == "b.material")
+            {
+                held.Add(new FileStream(Full("a.material"), FileMode.Open, FileAccess.Read, FileShare.Read));
+                held.Add(new FileStream(Full("b.material"), FileMode.Open, FileAccess.Read, FileShare.Read));
+            }
+        };
+        try
+        {
+            Assert.False(replacement!.TryUndo(out error));
+            Assert.Contains("could not be put back", error);
+        }
+        finally
+        {
+            FileReplacement.BeforeExchange = null;
+            held.ForEach(stream => stream.Dispose());
+        }
+
+        FileReplacement.DeleteKeptCopies();
+
+        Assert.True(File.Exists(Path.Combine(Assert.Single(KeptFolders()), "0.old")));
+    }
+
     // Changed or gone for good: the step can only be forgotten. A file another program holds is not.
     [Theory]
     [InlineData("changed", false, true)]

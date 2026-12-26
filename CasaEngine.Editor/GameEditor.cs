@@ -758,6 +758,8 @@ public partial class GameEditor : Game, IObservableUpdate
     private void OnProjectLoaded(object sender, EventArgs e)
     {
         _editorHistory.ClearAll();
+        // With the history gone, nothing can read the copies the reimports kept.
+        FileReplacement.DeleteKeptCopies();
         _contentBrowserPanel?.ForgetHistoryState();
         _editorDirtyState.ClearAll();
         SynchronizeEditorRuntimeContext();
@@ -3930,6 +3932,8 @@ public partial class GameEditor : Game, IObservableUpdate
         _editorRuntime?.Preferences?.Flush();
         EntityDetailsPanel.SaveSharedInspectorSettings();
         _remoteControl?.Stop();
+        // Only here, past the question that may cancel the exit: the history ends with the editor.
+        FileReplacement.DeleteKeptCopies();
         base.OnExiting(sender, args);
     }
 
