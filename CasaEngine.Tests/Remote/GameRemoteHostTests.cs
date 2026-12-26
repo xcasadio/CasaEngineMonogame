@@ -202,6 +202,20 @@ public sealed class GameRemoteHostTests : IDisposable
     }
 
     [Fact]
+    public void APictureStillWaiting_IsForgottenWhenTheToolsAreOff_NotTaken()
+    {
+        using var host = Open("1")!;
+        var picture = host.RequestCapture(withTools: false);
+        _game.DebugTools.IsEnabled = false;
+
+        _game.RemoteFrameDrawn!(false);
+        _game.DebugTools.IsEnabled = true;
+        _game.RemoteFrameDrawn!(false);
+
+        Assert.False(picture.IsDone);
+    }
+
+    [Fact]
     public void Closing_RemovesTheDiscoveryRecord_AndLeavesTheGameAlone()
     {
         var host = Open("1")!;
