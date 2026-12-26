@@ -1,0 +1,208 @@
+using System;
+using System.Collections.Generic;
+using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.World;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+
+namespace CasaEngine.Editor.Runtime;
+
+/// <summary>A part of a static model met by a ray: one sub mesh of one mesh, under one component.</summary>
+public readonly record struct StaticModelPartHit(
+    StaticModelComponent Model,
+    StaticModelSubMeshComponent SubMeshComponent,
+    int SubMeshIndex,
+    float Distance)
+{
+    /// <summary>The material slot of the part, the one a material override is set on; null when the model lists none for it.
+    /// It builds the slot list: ask for it when the target changes, not at every frame.</summary>
+    public StaticModelMaterialSlot FindSlot()
+    {
+        var slots = Model.GetMaterialSlots();
+        for (int i = 0; i < slots.Count; i++)
+        {
+            if (ReferenceEquals(slots[i].Mesh, SubMeshComponent.ModelMesh) && slots[i].SubMeshIndex == SubMeshIndex)
+            {
+                return slots[i];
+            }
+        }
+
+        return null;
+    }
+}
+
+/// <summary>
+/// Finds the static model part under a ray, against the triangles of the meshes in their rest shape (a morph clip is not
+/// followed). Both faces of a triangle are met. A pick allocates nothing.
+/// </summary>
+public static class StaticModelPartPicker
+{
+    /// <summary>
+    /// The nearest part of the world met by <paramref name="ray"/>. With <paramref name="includeHiddenEntities"/> false, a
+    /// hidden entity and everything under it are left out, as a viewport that does not show them leaves them unselectable.
+    /// </summary>
+    public static bool TryPick(World world, in Ray ray, bool includeHiddenEntities, out StaticModelPartHit hit)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+
+        hit = new StaticModelPartHit(null, null, -1, float.MaxValue);
+        var entities = world.Entities;
+        for (int i = 0; i < entities.Count; i++)
+        {
+            PickEntity(entities[i], in ray, includeHiddenEntities, ref hit);
+        }
+
+        return hit.Model != null;
+    }
+
+    private static void PickEntity(Entity entity, in Ray ray, bool includeHiddenEntities, ref StaticModelPartHit hit)
+    {
+        if (!includeHiddenEntities && !entity.IsVisible)
+        {
+            return;
+        }
+
+        if (entity.RootComponent != null)
+        {
+            PickComponent(entity.RootComponent, null, in ray, ref hit);
+        }
+
+        // The list behind the enumerable, walked by index: enumerating it would allocate.
+        if (entity.Children is IReadOnlyList<Entity> children)
+        {
+            for (int i = 0; i < children.Count; i++)
+            {
+                PickEntity(children[i], in ray, includeHiddenEntities, ref hit);
+            }
+        }
+    }
+
+    private static void PickComponent(SceneComponent component, StaticModelComponent owningModel, in Ray ray, ref StaticModelPartHit hit)
+    {
+        if (component is StaticModelComponent model)
+        {
+            owningModel = model;
+        }
+        else if (owningModel != null && component is StaticModelSubMeshComponent { ModelMesh: { } mesh } subMeshComponent)
+        {
+            PickMesh(owningModel, subMeshComponent, mesh, in ray, ref hit);
+        }
+
+        var children = component.Children;
+        for (int i = 0; i < children.Count; i++)
+        {
+            PickComponent(children[i], owningModel, in ray, ref hit);
+        }
+    }
+
+    private static void PickMesh(StaticModelComponent model, StaticModelSubMeshComponent component, StaticModelMesh mesh,
+        in Ray ray, ref StaticModelPartHit hit)
+    {
+        // The ray goes to the space of the mesh, its direction not normalised: a distance along it stays a distance along
+        // the ray of the world, so meshes of any scale compare.
+        Matrix inverseWorld = Matrix.Invert(component.WorldMatrixWithScale);
+        var local = new Ray(Vector3.Transform(ray.Position, inverseWorld), Vector3.TransformNormal(ray.Direction, inverseWorld));
+
+        float? box = local.Intersects(new BoundingBox(mesh.Min, mesh.Max));
+        if (box == null || box.Value >= hit.Distance)
+        {
+            return;
+        }
+
+        var vertices = mesh.GetVertices();
+        var indices = mesh.GetIndices();
+        bool isStrip = mesh.PrimitiveType == PrimitiveType.TriangleStrip;
+        if (!isStrip && mesh.PrimitiveType != PrimitiveType.TriangleList)
+        {
+            return;
+        }
+
+        var subMeshes = mesh.SubMeshes;
+        if (subMeshes.Count == 0)
+        {
+            int count = isStrip ? indices.Count - 2 : indices.Count / 3;
+            float distance = PickRange(vertices, indices, 0, count, 0, isStrip, in local, hit.Distance);
+            if (distance < hit.Distance)
+            {
+                hit = new StaticModelPartHit(model, component, -1, distance);
+            }
+
+            return;
+        }
+
+        for (int i = 0; i < subMeshes.Count; i++)
+        {
+            SubMesh subMesh = subMeshes[i];
+            float distance = PickRange(vertices, indices, subMesh.IndexStart, subMesh.PrimitiveCount, subMesh.VertexOffset,
+                isStrip, in local, hit.Distance);
+            if (distance < hit.Distance)
+            {
+                hit = new StaticModelPartHit(model, component, i, distance);
+            }
+        }
+    }
+
+    // The distance of the nearest triangle of the range closer than <paramref name="nearest"/>, else nearest.
+    private static float PickRange(IReadOnlyList<VertexPositionNormalTexture> vertices, IReadOnlyList<uint> indices,
+        int indexStart, int primitiveCount, int vertexOffset, bool isStrip, in Ray ray, float nearest)
+    {
+        int step = isStrip ? 1 : 3;
+        for (int primitive = 0; primitive < primitiveCount; primitive++)
+        {
+            int first = indexStart + primitive * step;
+            if (first < 0 || first + 2 >= indices.Count)
+            {
+                break;
+            }
+
+            int a = (int)indices[first] + vertexOffset;
+            int b = (int)indices[first + 1] + vertexOffset;
+            int c = (int)indices[first + 2] + vertexOffset;
+            if ((uint)a >= (uint)vertices.Count || (uint)b >= (uint)vertices.Count || (uint)c >= (uint)vertices.Count)
+            {
+                continue;
+            }
+
+            float distance = Intersect(in ray, vertices[a].Position, vertices[b].Position, vertices[c].Position);
+            if (distance < nearest)
+            {
+                nearest = distance;
+            }
+        }
+
+        return nearest;
+    }
+
+    // Möller–Trumbore, both faces; float.MaxValue when the ray misses the triangle.
+    private static float Intersect(in Ray ray, Vector3 a, Vector3 b, Vector3 c)
+    {
+        Vector3 edge1 = b - a;
+        Vector3 edge2 = c - a;
+        Vector3 p = Vector3.Cross(ray.Direction, edge2);
+        float determinant = Vector3.Dot(edge1, p);
+        if (determinant == 0f)
+        {
+            return float.MaxValue;
+        }
+
+        float inverse = 1f / determinant;
+        Vector3 toOrigin = ray.Position - a;
+        float u = Vector3.Dot(toOrigin, p) * inverse;
+        if (u < 0f || u > 1f)
+        {
+            return float.MaxValue;
+        }
+
+        Vector3 q = Vector3.Cross(toOrigin, edge1);
+        float v = Vector3.Dot(ray.Direction, q) * inverse;
+        if (v < 0f || u + v > 1f)
+        {
+            return float.MaxValue;
+        }
+
+        float distance = Vector3.Dot(edge2, q) * inverse;
+        return distance >= 0f ? distance : float.MaxValue;
+    }
+}

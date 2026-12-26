@@ -31,7 +31,8 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 
 ## 3. Dépôt d'un material
 
-- [ ] ⏳ 3.1 Ajouter `StaticModelPartPicker` (M ; D5). Test rouge : `StaticModelPartPickerTests`, deux parties d'un mesh, deux meshes, objet devant un autre, objet tourné, à échelle négative, trou dans la boîte, vue orthographique, entité cachée, aucun octet alloué une fois chaud. Validation : temps d'une recherche sur le plus gros modèle des démos, écrit ici ; au-delà de 4 ms, passer en ⚠️. Docs : aucune, rien n'est encore visible. Commit : `feat(editor): find the model part under the pointer`
+- [x] ✅ 3.1 Ajouter `StaticModelPartPicker` (M ; D5). Test rouge : `StaticModelPartPickerTests`, deux parties d'un mesh, deux meshes, objet devant un autre, objet tourné, à échelle négative, trou dans la boîte, vue orthographique, entité cachée, aucun octet alloué une fois chaud. Validation : temps d'une recherche sur le plus gros modèle des démos, écrit ici ; au-delà de 4 ms, passer en ⚠️. Docs : aucune, rien n'est encore visible. Commit : `feat(editor): find the model part under the pointer`
+  - Fait (2026-12-26) : `StaticModelPartPickerTests`, 12 tests. Temps d'une recherche (Debug, ce poste) : `Halo.staticModel`, le plus gros `.staticModel` des démos, 120 triangles, 0,008 ms ; `waving-grid.staticModel` des projets d'exemple, 1152 triangles, 0,076 ms. Limite de 4 ms tenue.
 - [ ] ⏳ 3.2 Accepter un material dans la vue du monde et celle d'une entité (M ; D6). Fichiers : `WorldViewportPanel.cs`, `EntityAssetEditorPanel.cs`, `EditorHiddenEntityWireOverlayRenderer.cs`. Test rouge : `ViewportMaterialDropTests`, une seule entrée, annulation avec la sélection, même material, chaque raison de refus, Play, historique de l'entité ouverte, autre aperçu refusé, modèle, entité et particule comme avant. Docs : ADR-0539, `world-editing.md`, `content-browser.md`, capture. Commit : `feat(editor): drop a material on a model part`
 
 ## 4. Dépôt d'une texture
