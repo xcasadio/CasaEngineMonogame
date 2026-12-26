@@ -106,7 +106,7 @@ Every missing key falls back to the default of the matching property, silently.
 
 #### Versions
 
-`ParticleEffectAsset.CurrentVersion` is 8 (the motion and drawing modules of 2026-12: see the key table). Saving writes the lowest version that holds the content, from 2 to 8; which keys need which version is listed in [particle-system-features.md](particle-system-features.md#serialization). Loading:
+`ParticleEffectAsset.CurrentVersion` is 8 (the motion and drawing modules of 2026-12: see the key table). Saving writes the lowest version that holds the content, from 2 to 8; which keys need which version is listed in [particle-system-features.md](particle-system-features.md#serialization). Only `version` is read; `schema_version` is written with the same value and never read. Loading:
 
 - a file with `version` from 1 to 8 loads. A version 1 file is converted by nothing: `version` and `schema_version` are rewritten to 2 in memory, and it gets the default flipbook (1 by 1, one frame), which is the same as having none. A key that needs a higher version than the file declares is refused;
 - a file with no `version` key is read as version 2 (`ParticleEffectAsset.LegacyWriteVersion`);

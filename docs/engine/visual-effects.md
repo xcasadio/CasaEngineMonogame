@@ -27,7 +27,7 @@ The asset holds no live state; several plays can share one asset. The runtime bu
 
 | JSON key | Meaning | Default (not written when equal) |
 |---|---|---|
-| `id`, `name`, `type` (`VisualEffectAsset`), `version`, `schema_version` | identity | |
+| `id`, `name`, `type` (`VisualEffectAsset`), `version`, `schema_version` | identity; only `version` is read, `schema_version` is written with the same value and never read | |
 | `duration_seconds` | length of the effect; it must cover the life of the particles it plays | 1 |
 | `seed` | seed of the random draws (unsigned integer) | 1 |
 | `parameters` | object: play parameter name to default value (a number); the names the effect reads | none |

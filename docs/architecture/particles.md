@@ -136,7 +136,7 @@ No C# event declared in the system. Hot reload is a direct call: `CasaEngineGame
 
 Writer: `ParticleEffectAssetJsonWriter.Save`; reader: `ParticleEffectAssetJsonSerializer.Load`. The key tables are in [../engine/particle-system-features.md](../engine/particle-system-features.md#serialization) and [../engine/particles.md](../engine/particles.md#the-particle-file). Facts about versions:
 
-- `Save` writes `version` and `schema_version` with the lowest version that holds the content, from 2 to 8, whatever `asset.Version` is.
+- `Save` writes `version` and `schema_version` with the lowest version that holds the content, from 2 to 8, whatever `asset.Version` is. `schema_version` is never read.
 - `Load` reads `version` (absent: `LegacyWriteVersion`, 2), asks `CanMigrate` (`0 < version <= CurrentVersion`, 8), throws `InvalidOperationException` naming the version, not the file, when it refuses, rewrites both headers of the `JObject` it is given to `max(version, 2)` (the caller's node is modified in place) and sets `asset.Version` to 8.
 - There is no transformation between versions. A key that needs a higher version than the file declares throws `JsonSerializationException` with its path. The public `MigrateToCurrent` rewrites the headers to 8 and is not called by `Load`.
 - Effect on files (silent version 1, absent version read as 2, default flipbook, D12): [../engine/particles.md#versions](../engine/particles.md#versions). The serializer tests (`ParticleEffectAssetJsonSerializerTests`) have changed since the review and were not reread.
