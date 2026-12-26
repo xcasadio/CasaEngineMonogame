@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using CasaEngine.Core.Math.Geometry;
 using CasaEngine.Editor.History;
+using CasaEngine.EditorServices.Materials;
+using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
@@ -33,7 +35,7 @@ public sealed class ViewportMaterialDrop
 {
     public const string PlayingReason = "Stop the game to drop assets.";
     public const string NoObjectReason = "No object under the pointer.";
-    public const string SeveralReason = "Drop one material at a time.";
+    public const string SeveralReason = "Drop one material or texture at a time.";
 
     private readonly List<BoundingBox> _bounds = new(1);
     private StaticModelPartHit _hit;
@@ -121,6 +123,15 @@ public sealed class ViewportMaterialDrop
         return EditorWorldOperations.SetMaterialOverride(context, model, slot, materialAssetId,
             () => select(model.Owner), () => select(previousSelection));
     }
+
+    /// <summary>
+    /// As <see cref="Apply"/>, for a texture: the material that shows it is found beside it, or made. The file stays when the
+    /// drop is undone, another object may use it. Nothing is made without a target.
+    /// </summary>
+    /// <exception cref="System.IO.IOException">The material or the catalog cannot be written; nothing changes.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    public bool ApplyTexture(EditorHistoryContext context, AssetInfo texture, Entity previousSelection, Action<Entity> select)
+        => IsAccepted && Apply(context, TextureMaterialService.GetOrCreate(texture), previousSelection, select);
 
     // An object without a static model, to name it in the refusal: by its box, as a click selects it.
     private static Entity FindOtherEntity(World world, in Ray ray, bool includeHiddenEntities)

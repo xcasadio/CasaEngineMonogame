@@ -38,7 +38,7 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 
 ## 4. Dépôt d'une texture
 
-- [ ] ⏳ 4.1 Créer et appliquer un material pour une texture déposée (M ; D7 ; Q1). Si l'auteur préfère un refus, la tâche devient le seul message de refus, ajouté en 3.2. Test rouge : `TextureMaterialServiceTests`, création, réutilisation, nom déjà pris par un autre material, échec d'écriture sans changement ; `ViewportMaterialDropTests`, annulation qui garde le fichier. Docs : ADR-0539, `world-editing.md`, `materials-and-shaders-editor.md`. Commit : `feat(editor): drop a texture on a model part`
+- [ ] 🧪 4.1 Créer et appliquer un material pour une texture déposée (M ; D7 ; Q1). Si l'auteur préfère un refus, la tâche devient le seul message de refus, ajouté en 3.2. Test rouge : `TextureMaterialServiceTests`, création, réutilisation, nom déjà pris par un autre material, échec d'écriture sans changement ; `ViewportMaterialDropTests`, annulation qui garde le fichier. Docs : ADR-0539, `world-editing.md`, `materials-and-shaders-editor.md`. Commit : `feat(editor): drop a texture on a model part` Fait : `TextureMaterialService`, dépôt d'une `.texture`, tests ciblés verts (5571, hors graphiques). Reste : essai manuel du dépôt d'une texture dans l'éditeur (aucune automation ne sait glisser un asset).
 
 ## 5. Validation
 

@@ -176,7 +176,7 @@ The grid cards, the tooltips and nothing else use thumbnails (the list shows typ
 Dragging a card or a row picks up the selection (or the item under the pointer when it is not selected), offered for copy and for move.
 
 - Onto a folder of the panel (a node of the tree, a folder card of Grid view, the list background for the current folder): the items move; with Ctrl held, they are copied. History entries **Move Items** and **Copy Items**. A folder is refused as a target when it is the item itself, the item's own parent, or one of the item's descendants. The breadcrumb segments and the rows of Details view take only files dropped from Windows Explorer, not items dragged inside the panel.
-- A `.material` onto a part of a Static Model, in the World Viewport or the view of an entity asset (see [world-editing.md](world-editing.md)).
+- A `.material` or a `.texture` onto a part of a Static Model, in the World Viewport or the view of an entity asset (see [world-editing.md](world-editing.md)).
 - Onto the **World Viewport** and onto the name of an entity in the **Hierarchy**: the receivers read the dragged items themselves. What they accept and create is in [world-editing.md](world-editing.md) (viewport) and [particles-editor.md](particles-editor.md) (particle onto an entity).
 
 The drops were not driven in the editor (see "Limitations").

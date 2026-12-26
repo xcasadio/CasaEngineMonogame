@@ -1,8 +1,8 @@
-# ADR-0539: A material dropped in a viewport goes to the model part under the pointer
+# ADR-0539: A material or a texture dropped in a viewport goes to the model part under the pointer
 
 - **Status**: Accepted
 - **Date**: 2026-12-26
-- **Source**: this chantier: `openspec/changes/improve-asset-picking/design.md` (D5, D6), approved by the author on 2026-12-26
+- **Source**: this chantier: `openspec/changes/improve-asset-picking/design.md` (D5, D6, D7), approved by the author on 2026-12-26
 
 ## Context
 
@@ -15,6 +15,8 @@ The viewport accepted models, entities and particles only. Giving a material to 
 - While the material is dragged the view boxes the part and names the object and the part, or says why nothing can be dropped.
 - While a game plays, no asset is dropped, and the view says so during the drag.
 - Dragged with a model, an entity or a particle, a material is ignored; several materials alone are refused.
+- A dropped `.texture` goes the same way. The override holds a material, so one is made beside the texture and named after it: `lit-diffuse`, with the texture as its base colour (`TextureMaterialService`). A material of that name that already shows the texture is reused; a file is never written over, the next free name (`-2`, `-3`) is taken. Changing the texture of the material in place was rejected: it would change every object that uses it.
+- A material that cannot be written is reported and nothing is applied. Undoing the drop gives the previous material back and keeps the file. Image files (`.png` and others) are not accepted, only the `.texture` asset.
 
 ## Consequences
 

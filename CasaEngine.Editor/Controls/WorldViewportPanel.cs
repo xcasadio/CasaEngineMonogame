@@ -308,6 +308,7 @@ public class WorldViewportPanel : IDisposable
     private bool _dragHasPlaceable;
     private int _dragMaterialCount;
     private Guid _dragMaterialId;
+    private AssetInfo _dragTexture;
     private readonly EditorJointOverlayCollector _jointOverlayCollector = new();
     private readonly List<EditorJointHighlight> _highlightedJoints = [];
     private readonly List<EditorJointLine> _highlightedPath = [];
@@ -1748,11 +1749,32 @@ public class WorldViewportPanel : IDisposable
         }
         else if (kind == ViewportDropKind.Material && _materialDrop.IsAccepted)
         {
-            _materialDrop.Apply(GetDropHistoryContext(), _dragMaterialId, _selectedEntity, ApplySelection);
+            ApplySurfaceDrop();
         }
 
         EndDropHover();
     }
+
+    private void ApplySurfaceDrop()
+    {
+        if (_dragTexture == null)
+        {
+            _materialDrop.Apply(GetDropHistoryContext(), _dragMaterialId, _selectedEntity, ApplySelection);
+            return;
+        }
+
+        try
+        {
+            _materialDrop.ApplyTexture(GetDropHistoryContext(), _dragTexture, _selectedEntity, ApplySelection);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            DropFailed?.Invoke(exception.Message);
+        }
+    }
+
+    /// <summary>Raised with the reason when an accepted drop cannot write what it needs; nothing has changed then.</summary>
+    public event Action<string> DropFailed;
 
     private bool IsDropAllowed(ViewportDropKind kind)
         => kind == ViewportDropKind.Place || (kind == ViewportDropKind.Material && _materialDrop.IsAccepted);
@@ -1798,6 +1820,7 @@ public class WorldViewportPanel : IDisposable
         _dragHasPlaceable = false;
         _dragMaterialCount = 0;
         _dragMaterialId = Guid.Empty;
+        _dragTexture = null;
         if (draggedItems == null || !AssetCatalog.IsLoaded)
         {
             return;
@@ -1816,6 +1839,14 @@ public class WorldViewportPanel : IDisposable
             {
                 _dragMaterialCount++;
                 _dragMaterialId = material.Id;
+            }
+            else if (!item.IsDirectory
+                && string.Equals(item.Extension, Constants.FileNameExtensions.Texture, StringComparison.OrdinalIgnoreCase)
+                && TryResolveCatalogAsset(item, out AssetInfo texture))
+            {
+                // Counted with the materials: one surface is dropped at a time.
+                _dragMaterialCount++;
+                _dragTexture = texture;
             }
         }
     }

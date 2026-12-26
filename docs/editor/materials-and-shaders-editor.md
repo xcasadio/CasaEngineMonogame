@@ -15,7 +15,7 @@ Edit one material asset without leaving the editor. A material is a [definition]
 - A project is open in the editor.
 - A `.material` file of the project. The file must hold `definition_id` and every key of its `properties` object must be a property of that definition; otherwise the editor does not open it (see "Limitations").
 - Saving needs a loaded project and no running Play session (`GameEditor.SaveCurrentProject`).
-- There is no "New Material" command in the Content Browser menus (`ContentContextMenu` offers New Folder, Import File, Open, Rename, Duplicate and the others, no asset creation). A `.material` comes from the import of a model (`EditorAssetImportService` writes one per imported material), from a copy of an existing file, or from the remote command `material.create` (see "Actions").
+- There is no "New Material" command in the Content Browser menus (`ContentContextMenu` offers New Folder, Import File, Open, Rename, Duplicate and the others, no asset creation). A `.material` comes from the import of a model (`EditorAssetImportService` writes one per imported material), from a texture dropped on a model part (see [world-editing.md](world-editing.md)), from a copy of an existing file, or from the remote command `material.create` (see "Actions").
 
 ## Access
 

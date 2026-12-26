@@ -1,5 +1,8 @@
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Runtime;
+using CasaEngine.EditorServices;
+using CasaEngine.Engine.Environment;
+using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -139,6 +142,41 @@ public sealed class ViewportMaterialDropTests : IDisposable
         Assert.Empty(_drop.Bounds);
         Assert.False(Apply(WorldContext, Guid.NewGuid()));
         Assert.Equal(Guid.Empty, OverrideOf(model));
+    }
+
+    [Fact]
+    public void ATextureDrop_IsUndone_AndKeepsTheMaterialFile()
+    {
+        var root = Directory.CreateTempSubdirectory("casa-texture-drop-");
+        string? previousProjectPath = EngineEnvironment.ProjectPath;
+        try
+        {
+            EngineEnvironment.ProjectPath = root.FullName;
+            EditorAssetCatalogService.Clear();
+            var textureId = Guid.NewGuid();
+            EditorAssetCatalogService.Add(textureId, "wood", "wood.texture");
+            var (_, model) = AddModel();
+
+            // Without a target nothing is made.
+            Hover(x: -8f);
+            Assert.False(_drop.ApplyTexture(WorldContext, AssetCatalog.Get(textureId)!, _selected, entity => _selected = entity));
+            Assert.Empty(root.GetFiles("*.material"));
+
+            Hover();
+            Assert.True(_drop.ApplyTexture(WorldContext, AssetCatalog.Get(textureId)!, _selected, entity => _selected = entity));
+            Assert.NotEqual(Guid.Empty, OverrideOf(model));
+
+            EditorHistoryService.Current.GetOrCreate(WorldContext).Undo();
+
+            Assert.Equal(Guid.Empty, OverrideOf(model));
+            Assert.True(File.Exists(Path.Combine(root.FullName, "wood.material")));
+        }
+        finally
+        {
+            EditorAssetCatalogService.Clear();
+            EngineEnvironment.ProjectPath = previousProjectPath;
+            root.Delete(recursive: true);
+        }
     }
 
     [Theory]

@@ -1811,6 +1811,7 @@ public partial class GameEditor : Game, IObservableUpdate
             _worldViewportPanel.AllowsHiddenEntities = true;
             _worldViewportPanel.ShowsComponentHandles = true;
             _worldViewportPanel.AcceptsMaterialDrop = true;
+            _worldViewportPanel.DropFailed += error => ShowWorldPersistenceError("Drop Texture", error);
             _worldViewportPanel.SelectedEntityChanged += OnViewportSelectedEntityChanged;
             _worldViewportPanel.PlayRequested += StartPlayMode;
             _worldViewportPanel.StopRequested += StopPlayMode;
@@ -7162,6 +7163,7 @@ public partial class GameEditor : Game, IObservableUpdate
         if (!_entityAssetEditorPanels.TryGetValue(panelId, out var entityAssetEditorPanel))
         {
             entityAssetEditorPanel = new EntityAssetEditorPanel(_mainWindow, GraphicsDevice, _editorRuntime, _windowInputSource);
+            entityAssetEditorPanel.DropFailed += error => ShowWorldPersistenceError("Drop Texture", error);
             _entityAssetEditorPanels.Add(panelId, entityAssetEditorPanel);
             createdPanel = true;
         }

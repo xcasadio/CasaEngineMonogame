@@ -74,6 +74,9 @@ public sealed class EntityAssetEditorPanel : IDisposable
 
     public event Action<EntityComponent> SelectedComponentChanged;
 
+    /// <summary>The <see cref="WorldViewportPanel.DropFailed"/> of the view of this asset.</summary>
+    public event Action<string> DropFailed;
+
     public MGElement CreateContent()
     {
         if (_viewportContent != null)
@@ -84,6 +87,7 @@ public sealed class EntityAssetEditorPanel : IDisposable
         _viewportPanel = new WorldViewportPanel(_window, _graphicsDevice, _editorRuntime, _windowInputSource);
         _viewportPanel.EnablePreviewSelection = true;
         _viewportPanel.AcceptsMaterialDrop = true;
+        _viewportPanel.DropFailed += reason => DropFailed?.Invoke(reason);
         _viewportPanel.PreviewSubject = () => _entity;
         _viewportPanel.SelectedEntityChanged += OnViewportSelectedEntityChanged;
         _viewportContent = _viewportPanel.CreateContent();
