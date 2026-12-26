@@ -40,7 +40,10 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 
 ## 4. Validation
 
-- [ ] ⏳ 4.1 Validation finale : builds des deux solutions ; suite complète par groupes sous le chien de garde, aucun autre `testhost` ; `openspec validate --all` ; `python -I Tools/check_docs.py --strict` ; relecture du code par un agent indépendant et des documents par `doc-verifier`. Commit : `docs(openspec): record the validation of the timeline playback bar`
+- [ ] 🧪 4.1 Validation finale : builds des deux solutions ; suite complète par groupes sous le chien de garde, aucun autre `testhost` ; `openspec validate --all` ; `python -I Tools/check_docs.py --strict` ; relecture du code par un agent indépendant et des documents par `doc-verifier`. Commit : `docs(openspec): record the validation of the timeline playback bar`
+  - Fait le 2026-12-26 : builds des deux solutions (0 erreur), 4206 tests ciblés, `openspec validate --all`, `check_docs.py --strict`, relecture indépendante par un sous-agent opus (code et documents, 14 constats, corrigés en `772175c25` sauf la relance d'un aperçu bloqué, notée dans ADR-0550).
+  - Suite complète non lancée ici, sur consigne : l'intégrateur la fera.
+  - Reste : l'essai à l'écran de l'auteur, E1 à E7.
 
 ## Essai à l'écran de l'auteur, en une fois
 
