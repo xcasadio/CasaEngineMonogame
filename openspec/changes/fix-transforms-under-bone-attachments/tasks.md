@@ -8,7 +8,8 @@ Chaque tâche de code commence par ses tests ; leur échec sur le code d'avant e
 
 - [x] ✅ 1.1 Noter les réponses à Q1 à Q5 dans `design.md`, ajuster les specs et retirer les tâches refusées. Si Q5 est acceptée, vérifier que `chantier/attachment-drawn-pose` est dans `main` et fusionner `main` ici ; sinon, s'arrêter et demander. Relire les lignes citées. Commit `docs(openspec): record the author answers for the bone attachment transforms`. Validation : `openspec validate fix-transforms-under-bone-attachments --strict`.
   - Fait : base = commit de fusion `551a0447a` (branche `chantier/drawn-pose-and-surface-sounds` : `c0790fec7`, la pose dessinée et les sons par surface), pris avant que `main` y soit avancé, sur consigne du coordinateur. Fusion sans conflit. Le code cité par `design.md` est inchangé, à quelques lignes de décalage. Aucune tâche retirée.
-- [ ] ⏳ 1.2 Écrire l'ADR (décisions 1 à 4 et réponses de l'auteur) avec le skill `adr`. Le numéro est pris à ce moment, le premier libre sur `main` et les branches ouvertes ; 0420 est réservé. Index, et mention dans ADR-0432 et ADR-0402. Commit `docs(decisions): record the scale and position under a bone attachment`. Validation : `python -I Tools/check_docs.py --strict`.
+- [x] ✅ 1.2 Écrire l'ADR (décisions 1 à 4 et réponses de l'auteur) avec le skill `adr`. Le numéro est pris à ce moment, le premier libre sur `main` et les branches ouvertes ; 0420 est réservé. Index, et mention dans ADR-0432 et ADR-0402. Commit `docs(decisions): record the scale and position under a bone attachment`. Validation : `python -I Tools/check_docs.py --strict`.
+  - Fait : ADR-0544, premier numéro libre sur toutes les branches locales et distantes ; index, et mention dans ADR-0432 et ADR-0402. Contrôle des documents : aucune violation.
 
 ## 2. Position et échelle
 

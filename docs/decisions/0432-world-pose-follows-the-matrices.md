@@ -1,8 +1,9 @@
 # ADR-0432: World pose follows the matrices
 
-- **Status**: Accepted
+- **Status**: Accepted, amended by ADR-0544
 - **Date**: 2026-12-24
 - **Source**: this chantier: `openspec/changes/fix-child-entity-world-pose/design.md`, decisions 1 to 4 (findings D1 to D3 of `docs/audits/retrodoc-review-world-and-entities.md`). Replaces the open point O33 of ADR-0064 and its lines about `SceneComponent.Position` and `Orientation`.
+- Amended by [ADR-0544](0544-position-and-scale-under-a-bone-attachment-follow-its-world-matrix.md) on 2026-12-26: `Scale`, and the write of `Position`, count the bone and the world rules of a bone attachment in the chain.
 
 ## Context
 
