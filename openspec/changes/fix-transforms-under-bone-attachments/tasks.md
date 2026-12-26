@@ -37,7 +37,8 @@ Chaque tâche de code commence par ses tests ; leur échec sur le code d'avant e
 
 ## 4. Documentation
 
-- [ ] ⏳ 4.1 Corriger `docs/engine/skinned-mesh-animation.md` (`:200`, `:222`, `:234`), `docs/engine/world-and-entities.md` (`:38`, `:276`), `docs/architecture/world-and-entities.md` (`:188`) et le commentaire périmé de `TextureFlipbookBoneAttachmentDemo.cs:174-176`. Écrire les limites retenues. Mettre à jour `Verified against`, les index et `docs/documentation-coverage.md` si une ligne change. Chercher les tutoriels et les images touchés. Commit `docs(engine): describe the scale and position under a bone attachment`. Validation : `python -I Tools/check_docs.py --strict`, build de `CasaEngine.MonoGame.sln`.
+- [x] ✅ 4.1 Corriger `docs/engine/skinned-mesh-animation.md` (`:200`, `:222`, `:234`), `docs/engine/world-and-entities.md` (`:38`, `:276`), `docs/architecture/world-and-entities.md` (`:188`) et le commentaire périmé de `TextureFlipbookBoneAttachmentDemo.cs:174-176`. Écrire les limites retenues. Mettre à jour `Verified against`, les index et `docs/documentation-coverage.md` si une ligne change. Chercher les tutoriels et les images touchés. Commit `docs(engine): describe the scale and position under a bone attachment`. Validation : `python -I Tools/check_docs.py --strict`, build de `CasaEngine.MonoGame.sln`.
+  - Fait : les pages prévues, et trois autres qui décrivaient le même parcours : `docs/engine/render-interpolation.md`, `docs/engine/rendering-2d-3d-spaces.md`, `docs/architecture/world-editing.md`. Aucun tutoriel ni image touchés ; les index et `documentation-coverage.md` n'avaient aucune ligne à changer. Contrôle des documents : aucune violation ; `CasaEngine.MonoGame.sln` à 0 erreur.
 
 ## 5. Validation finale
 

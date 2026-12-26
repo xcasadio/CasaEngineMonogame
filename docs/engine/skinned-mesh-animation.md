@@ -1,12 +1,12 @@
 # Skinned mesh: vertex colours, meshes without texture, declared attach points, step animation, playback control, texture flipbooks and bone attachments
 
 > **Status:** Implemented
-> **Verified against:** `097131b4e`; texture flipbooks and bone attachments against `c1facfcb9`; world-space rotation and scale of bone attachments against `9b0266fb2`; the per-model skeleton and clips against `f66aefe72` with the change that adds them; the lighting of double-sided meshes against `67727dfe6` with the change of ADR-0518; drawn bone with render interpolation against `10e1c82d7`; sounds per surface against `05448a848`
+> **Verified against:** `097131b4e`; texture flipbooks and bone attachments against `c1facfcb9`; world-space rotation and scale of bone attachments against `9b0266fb2`; the per-model skeleton and clips against `f66aefe72` with the change that adds them; the lighting of double-sided meshes against `67727dfe6` with the change of ADR-0518; drawn bone with render interpolation against `10e1c82d7`; sounds per surface against `05448a848`; position and scale under a bone attachment against `551a0447a` with the change of ADR-0544 (tests)
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How `SkinnedMeshComponent` draws rigid-part characters (vertex colour, meshes without texture), which joints are declared attach points, how its animation is played (step interpolation, playback control and the sounds of its events), how a texture region plays a flipbook, how a component or an entity follows a bone, and how its bounds follow the pose.
 > **Code:** `SkinnedMeshComponent`, `SkinnedMeshRendererComponent`, `SkinnedMeshBounds`, `GltfRiggedModelReader`, `skinEffect.fx`, `AnimationClipAsset`, `AnimationInterpolationMode`, `SkeletonJointDefinition`, `AnimationEventSound`, `AnimationEventSoundPlayer`, `EntityGroundSurface`, `SkinnedMeshTextureFlipbook`, `SkinnedMeshTextureFlipbookJsonSerializer`, `SkinnedTextureFlipbookShaderBinder`, `BoneAttachmentComponent`, `Entity.ParentAttachmentName`
 
-How a `SkinnedMeshComponent` draws a character made of rigid parts (every vertex follows one bone, most meshes without a texture, the colour coming from the vertices) and how its animation is played. Decisions: ADR-0157 (colour and texture), ADR-0158 (step tracks and `.skeletonAnim`), ADR-0159 (playback control and signals), ADR-0450, ADR-0451, ADR-0425 and ADR-0462 (texture flipbooks), ADR-0426, ADR-0427 and ADR-0402 (bone attachments), ADR-0444 (animation event sounds), ADR-0445 (events added by a `.model`), ADR-0542 and ADR-0543 (sounds per surface).
+How a `SkinnedMeshComponent` draws a character made of rigid parts (every vertex follows one bone, most meshes without a texture, the colour coming from the vertices) and how its animation is played. Decisions: ADR-0157 (colour and texture), ADR-0158 (step tracks and `.skeletonAnim`), ADR-0159 (playback control and signals), ADR-0450, ADR-0451, ADR-0425 and ADR-0462 (texture flipbooks), ADR-0426, ADR-0427, ADR-0402 and ADR-0544 (bone attachments), ADR-0444 (animation event sounds), ADR-0445 (events added by a `.model`), ADR-0542 and ADR-0543 (sounds per surface).
 
 ## Vertex colour and meshes without texture
 
@@ -197,7 +197,10 @@ A `BoneAttachmentComponent` ("Bone Attachment" in the editor) placed under a `Sk
 - A bone that is not in the skeleton writes one error per skeleton and the attachment follows the mesh alone. A mesh without an animated pose (no clip) writes one warning and the attachment follows the mesh alone. `Status` tells what the last matrix read followed (`FollowingBone`, `NoPose`, `UnknownBone`, `NotUnderSkinnedMesh`).
 - The bone is found again when the skeleton of the pose changes (another model set on the mesh).
 - `SkinnedMeshComponent.Draw` draws its child components, so a model under an attachment is drawn.
-- `Position` and the three world matrices include the bone. `Orientation` is the rotation of `WorldMatrixNoScale` ([ADR-0428](../decisions/0428-the-world-orientation-of-a-scene-component-is-the-rotation-of-its-world-matrix.md)), so it includes the bone rotation when `follow_rotation` is true. `Scale` keeps the generic `SceneComponent` getter, which does not include the bone: read the world matrices for the bone scale.
+- `Position` and the three world matrices include the bone. `Orientation` is the rotation of `WorldMatrixNoScale` ([ADR-0428](../decisions/0428-the-world-orientation-of-a-scene-component-is-the-rotation-of-its-world-matrix.md)), so it includes the bone rotation when `follow_rotation` is true. `Scale`, of the attachment and of what is under it, is the length each axis is drawn with, so it includes the bone scale when `follow_scale` is true ([ADR-0544](../decisions/0544-position-and-scale-under-a-bone-attachment-follow-its-world-matrix.md)). `Position`, `Orientation` and `Scale` can be written and read back: a write goes through the bone. A write of `Position` changes nothing when the bone or the mesh has a zero scale, and a write of `Scale` leaves an axis they crush.
+- The sign of `Scale` is, on each axis, the product of the signs of the local scale and of the parent scales. The bone counts for its size only: a clip that gives a bone a negative scale mirrors the matrix, not `Scale`, so an animated sprite under it is not flipped.
+- `Position` and `Scale` depend on the pose at the time of the read: read before the mesh updates, they give the bone of the previous frame. The physics bodies keep the size set on their own component, whatever the scale of the bone.
+- Reading `Scale` under an attachment computes a world matrix, so it costs more than elsewhere (about 70 ns against 13 to 28 ns on one PC, up to 210 ns under a world rule): keep the value in a variable when a loop needs it several times.
 
 ### Rotation and scale in world space
 
@@ -213,13 +216,14 @@ A `BoneAttachmentComponent` ("Bone Attachment" in the editor) placed under a `Sk
 }
 ```
 
-- With `absolute_rotation`, the world rotation of the attachment is its `LocalOrientation`: neither the bone, the mesh nor any parent of the mesh or of its entity turns it. With `absolute_scale`, its world scale is its `LocalScale`: a mesh scaled to 0.01 does not shrink what is under the attachment.
+- With `absolute_rotation`, the world rotation of the attachment is its `LocalOrientation`: neither the bone, the mesh nor any parent of the mesh or of its entity turns it. With `absolute_scale`, its world scale is its `LocalScale`, and `Scale` reads and writes it exactly: a mesh scaled to 0.01 does not shrink what is under the attachment, an animated sprite included, and a mirrored mesh does not flip it.
 - The position does not change: it is the one the attachment has without the rule, the bone in the current pose placed by the mesh, in all three world matrices (also `WorldMatrixNoScale`, which without the rule takes the translation of the chain without scale).
 - Priority over `follow_*`: a channel in world space ignores its `follow_rotation` or `follow_scale` for the rotation or the scale of the attachment; that setting still chooses the frame of the local offset (`LocalPosition`), which is applied in the frame of the bone or of the mesh before the rule.
 - A channel that is not in world space keeps the value of the chain: the rotation comes from the chain without scale, the scale from the decomposition of the chain with scale.
 - What is under the attachment follows it as usual: a child component, or the root of a child entity that names it with `parent_attachment`, is placed in its frame, so its offset is in world axes and its rotation is a world rotation.
+- With `absolute_rotation` alone, the size of the chain is kept but no mirror is passed on: a negative scale of the mesh or of the attachment does not flip an animated sprite under it. The `Scale` of the attachment itself keeps the sign of its `LocalScale`. A static sprite that faces the camera keeps its own rule and is still flipped by a mirror of the mesh ([ADR-0452](../decisions/0452-a-static-sprite-can-face-the-camera-of-each-view.md)).
 - Without either key the matrices are computed as before. The editor writes both keys with the other serialized properties; a file without them loads without the rule. Reading the matrices allocates nothing.
-- Limits: the additive `Position` getter of `SceneComponent` does not compose rotations, so a component under an attachment whose world rotation is not the identity reads a wrong `Position` (its world matrices, used to draw, are right). The decomposed scale of a chain that mixes rotation and non-uniform scale is not exact (shear); it is used only for a scale that is not in world space.
+- Limits: the decomposed scale of a chain that mixes rotation and non-uniform scale is not exact (shear); it is used only for a scale that is not in world space.
 
 An entity follows an attachment of its parent entity with the optional key `parent_attachment` (`Entity.ParentAttachmentName` in code):
 
@@ -231,7 +235,8 @@ An entity follows an attachment of its parent entity with the optional key `pare
 - The components of the entity are then placed by the attachment instead of the root of the parent; every other rule of the parent space is unchanged. Without the key, nothing changes. Changing the parent drops the resolved attachment.
 - The editor writes the key only when it is set; the Inspector does not show it.
 - The attachment is resolved at entry only. Setting `ParentAttachmentName` after the entity entered, or removing the attachment from the parent, is not checked: the entity falls back to the root of its parent, or keeps the removed component, until its next entry.
-- Known limit, not changed here: a component nested under the root component of any child entity is placed by the parent space twice (`SceneComponent.ComposeWorldMatrixWithScale` multiplies by the world matrix of its parent component, which already includes the parent space, then by the parent space again). Put what the child entity draws on its root component.
+- What the child entity holds under its root component follows too: the attachment enters its chain once, through the root ([ADR-0432](../decisions/0432-world-pose-follows-the-matrices.md)).
+- What goes up the hierarchy goes through the attachment ([ADR-0544](../decisions/0544-position-and-scale-under-a-bone-attachment-follow-its-world-matrix.md)): the texel grid of `screen_texel_snap`, the render clock of an effect anchor or of an entity followed by a camera track, the gizmo of the editor. `BindDrawnJointXZ` refuses a mesh at the root of an entity placed by an attachment of the source.
 
 ### Drawn bone with render interpolation
 
