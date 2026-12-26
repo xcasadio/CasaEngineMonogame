@@ -36,10 +36,10 @@ CutsceneAsset (.cutscene)  ->  World.CutsceneDirector  ->  World.CoroutineManage
     "root_action": {
         "type": "Sequence",
         "actions": [
-            { "type": "Wait", "seconds": 0.5 },
-            { "type": "Parallel", "actions": [
-                { "type": "Wait", "seconds": 1.0 },
-                { "type": "Wait", "seconds": 0.25 } ] }
+            { "type": "At", "seconds": 0.5, "actions": [
+                { "type": "Parallel", "actions": [
+                    { "type": "Wait", "seconds": 1.0 },
+                    { "type": "Wait", "seconds": 0.25 } ] } ] }
         ]
     }
 }
@@ -73,7 +73,7 @@ Names are in `CutsceneActionTypes`; each has a `<Name>CutsceneActionData` class.
 
 | Action | JSON fields | Waits | Behaviour |
 |---|---|---|---|
-| `Wait` | `seconds` | yes | `WaitForSeconds` (scaled game time); nothing if `seconds` is 0 or less; the validator refuses a negative value |
+| `Wait` | `seconds` | yes | `WaitForSeconds` (scaled game time); nothing if `seconds` is 0 or less; the validator refuses a negative value. To delay the next action, write `At` ([Writing delays](cutscenes.md#writing-delays)) |
 | `WaitSignal` | `name` (required), `timeout_seconds` (optional, above 0) | yes | waits until the game calls `CutsceneDirector.Signal(name)`, or until the delay ends; see "WaitSignal" |
 | `MoveTo` | `entity`, `destination` {x,y,z}, `stopping_distance` (default 0.1), `timeout_seconds` (default 0) | yes | see "MoveTo" |
 | `NavigateTo` | same four fields | yes | see "NavigateTo" |
@@ -374,10 +374,10 @@ Two actions show, hide and fade an entity. Like the gestures, they name an entit
 ```json
 { "type": "Sequence", "actions": [
     { "type": "SetVisible", "entity": "$actor", "visible": false },
-    { "type": "Wait", "seconds": 1 },
-    { "type": "SetVisible", "entity": "$actor", "visible": true },
-    { "type": "FadeEntity", "entity": "$actor", "opacity": 0, "seconds": 2 },
-    { "type": "FadeEntity", "entity": "$actor", "opacity": 1, "seconds": 2, "blend": "Additive", "layering": "AllLayers" } ] }
+    { "type": "At", "seconds": 1, "actions": [
+        { "type": "SetVisible", "entity": "$actor", "visible": true },
+        { "type": "FadeEntity", "entity": "$actor", "opacity": 0, "seconds": 2 },
+        { "type": "FadeEntity", "entity": "$actor", "opacity": 1, "seconds": 2, "blend": "Additive", "layering": "AllLayers" } ] } ] }
 ```
 
 - **Blending during a fade.** While a fade is in progress, and after one that ends below 1, the component is blended: `BlendModeOverride` is `blend` and `BlendLayering` is `layering` (ADR-0295, ADR-0316). `Opacity` has no effect on an opaque primitive without a blend mode, which is why the action sets one. `NearestLayer` keeps one intensity where the model covers itself; `AllLayers` stacks the layers, which an additive fade shows as a glow. A blended component casts no shadow and leaves the depth prepass (ADR-0295): the shadow of the entity goes when its first fade starts, not progressively.
@@ -402,8 +402,8 @@ Two actions show, hide and fade an entity. Like the gestures, they name an entit
 ```json
 { "type": "Sequence", "actions": [
     { "type": "TintGroup", "group": "scenery", "color": [ 0, 0, 0 ], "amount": 0.8, "seconds": 0.5 },
-    { "type": "Wait", "seconds": 2 },
-    { "type": "TintGroup", "group": "scenery", "amount": 0, "seconds": 0.5 } ] }
+    { "type": "At", "seconds": 2, "actions": [
+        { "type": "TintGroup", "group": "scenery", "amount": 0, "seconds": 0.5 } ] } ] }
 ```
 
 - **One tint per group and per play.** An action starts from the value the play reached, so a new target in the middle of a ramp does not jump. It takes over only the properties it gives: a new colour does not stop a ramp of the amount.
@@ -485,8 +485,8 @@ Example, the sprite actions of one lap:
   { "type": "ShowSprite", "entity": "orb-left", "sprite": "orb", "x": -200, "y": 35, "color": [128, 128, 128], "blend_mode": "Additive" },
   { "type": "MoveSprite", "entity": "orb-left", "x": -60, "y": 35, "speed": 120 },
   { "type": "TintSprite", "entity": "orb-left", "color": [255, 255, 255], "duration": 1 },
-  { "type": "Wait", "seconds": 1.2 },
-  { "type": "HideSprite", "entity": "orb-left" }
+  { "type": "At", "seconds": 1.2, "actions": [
+    { "type": "HideSprite", "entity": "orb-left" } ] }
 ] }
 ```
 

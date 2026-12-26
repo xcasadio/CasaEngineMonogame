@@ -226,7 +226,7 @@ public sealed class CutsceneAssetInspectorPanelTests : IDisposable
         var texts = rig.Content.TraverseVisualTree().OfType<MGTextBlock>().Select(text => text.Text).ToList();
         Assert.Contains("[b]Intro", texts);
         Assert.Contains(RelativeFile, texts);
-        Assert.Contains("Validation OK. Not modified.", texts);
+        Assert.Contains("Validation OK. Not modified. 1 wait delays an action: use Wrap in > At on that action instead.", texts);
     }
 
     [Fact]

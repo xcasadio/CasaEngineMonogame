@@ -10,7 +10,7 @@ using Xunit;
 namespace CasaEngine.Tests.Animation;
 
 /// <summary>
-/// The sound of an animation event chosen by the surface tag of the ground under the entity (ADR-0542, ADR-0543). The rig
+/// The sound of an animation event chosen by the surface tag of the ground under the entity (ADR-0545, ADR-0546). The rig
 /// and the audio are the ones of <see cref="AnimationEventSoundPlaybackTests"/>: the actor stands at (0, 0, -4). The ground
 /// is a Y-up square from (-10, -10) to (10, 10) in (x, z) split along the line z = x: the actor is on triangle 0 (z below x),
 /// <see cref="OtherTrianglePosition"/> on triangle 1. Each sound plays a fake clip named after it.

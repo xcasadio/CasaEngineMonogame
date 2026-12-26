@@ -217,7 +217,7 @@ public static class AnimationAssetDataConverter
     }
 
     /// <summary>
-    /// Validates and converts the <c>surfaces</c> of an event sound (ADR-0542): a surface that is not blank, a
+    /// Validates and converts the <c>surfaces</c> of an event sound (ADR-0545): a surface that is not blank, a
     /// <c>sound_asset_id</c> that is not empty, no two surfaces equal without case.
     /// </summary>
     private static IReadOnlyList<AnimationEventSurfaceSound> CreateSurfaceSounds(

@@ -335,8 +335,14 @@ public sealed class CameraOccluderDemo : Demo
                 {
                     new PlayClipCutsceneActionData { EntityName = TargetName, Clip = "Idle", Loop = true, Wait = PlayClipWait.None },
                     new CameraShotCutsceneActionData { EntityName = CameraName, Eye = startEye, Focus = focus },
-                    new WaitCutsceneActionData { Seconds = StartHoldSeconds },
-                    new CameraShotCutsceneActionData { EntityName = CameraName, Eye = endEye },
+                    new AtCutsceneActionData
+                    {
+                        Seconds = StartHoldSeconds,
+                        Actions =
+                        {
+                            new CameraShotCutsceneActionData { EntityName = CameraName, Eye = endEye },
+                        },
+                    },
                     new WaitCutsceneActionData { Seconds = EndHoldSeconds },
                 },
             },

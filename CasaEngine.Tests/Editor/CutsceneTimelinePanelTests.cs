@@ -148,13 +148,14 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
 
         Assert.Equal(expectedTracks, model.Tracks.Count);
         Assert.Equal(layout.Items.Count, model.Items.Count);
-        Assert.Equal((float)layout.DurationSeconds, model.DurationSeconds);
+        // The first action of each At of the loop can be dragged, so the timeline keeps room after its end.
+        Assert.Equal((float)CutsceneTimelinePanel.GetDisplayedDuration(layout.DurationSeconds, true), model.DurationSeconds);
+        Assert.Equal(3, model.Items.Count(item => item.CanMove));
         Assert.All(model.Tracks, track => Assert.False(track.IsEditable));
         Assert.All(model.Items, item =>
         {
             var source = ((CutsceneTimelineItemInfo)item.Source!).Item;
             Assert.Equal(source.IsPrimary, item.IsEditable);
-            Assert.False(item.CanMove);
             Assert.False(item.CanResizeStart);
             Assert.Equal(
                 source.Role == CutsceneTimelineItemRole.Action
@@ -757,10 +758,10 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
 
         float width = timeline.VisibleTimeAreaWidth;
         Assert.True(width > 0f);
-        float expected = Math.Clamp(width / ((float)panel.Layout.DurationSeconds * 1.04f), timeline.MinimumPixelsPerSecond, timeline.MaximumPixelsPerSecond);
+        float expected = Math.Clamp(width / (timeline.Model!.DurationSeconds * 1.04f), timeline.MinimumPixelsPerSecond, timeline.MaximumPixelsPerSecond);
         Assert.Equal(expected, timeline.PixelsPerSecond, 0.5f);
-        Assert.True(panel.Layout.DurationSeconds * timeline.PixelsPerSecond <= width + 0.5f);
-        Assert.True(panel.Layout.DurationSeconds * timeline.PixelsPerSecond >= width * 0.9f);
+        Assert.True(timeline.Model!.DurationSeconds * timeline.PixelsPerSecond <= width + 0.5f);
+        Assert.True(timeline.Model!.DurationSeconds * timeline.PixelsPerSecond >= width * 0.9f);
         Assert.Equal(0f, timeline.ViewState.ScrollX);
     }
 
@@ -785,7 +786,7 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
         panel.SetEditorPanel(null);
         panel.SetEditorPanel(document);
         Settle(harness, panel);
-        float expected = Math.Clamp(timeline.VisibleTimeAreaWidth / ((float)panel.Layout.DurationSeconds * 1.04f), timeline.MinimumPixelsPerSecond, timeline.MaximumPixelsPerSecond);
+        float expected = Math.Clamp(timeline.VisibleTimeAreaWidth / (timeline.Model!.DurationSeconds * 1.04f), timeline.MinimumPixelsPerSecond, timeline.MaximumPixelsPerSecond);
         Assert.Equal(expected, timeline.PixelsPerSecond, 0.5f);
     }
 
@@ -1459,7 +1460,7 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
     [Fact]
     public void TheSample_HasNoRoomAfterItsEnd_AndItsContentFitsTheVisibleWidthAfterTheFit()
     {
-        var (harness, panel, _, _) = OpenSample();
+        var (harness, panel, _, _) = Open(Path.Combine(Path.GetDirectoryName(FindSampleCutscene())!, "exit.cutscene"));
         Settle(harness, panel);
         var timeline = panel.Timeline!;
 
@@ -1469,7 +1470,7 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
         Assert.True(timeline.ViewTransform.GetContentWidth(timeline.GetTimelineEndSeconds()) <= timeline.VisibleTimeAreaWidth + 0.5f);
         Assert.False(timeline.IsVerticalScrollBarVisible);
 
-        // No item of loop.cutscene can be dragged: the model shows the real duration.
+        // No item of exit.cutscene can be dragged: the model shows the real duration.
         Assert.All(timeline.Model!.Items, item => Assert.False(item.CanMove));
         Assert.Equal((float)panel.Layout.DurationSeconds, timeline.Model.DurationSeconds);
     }

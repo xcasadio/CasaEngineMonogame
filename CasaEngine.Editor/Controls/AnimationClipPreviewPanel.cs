@@ -360,7 +360,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         }
     }
 
-    /// <summary>One row per surface under the event (ADR-0542), in the order of the file: "on &lt;surface&gt;" and its sound.</summary>
+    /// <summary>One row per surface under the event (ADR-0545), in the order of the file: "on &lt;surface&gt;" and its sound.</summary>
     private static void AddSurfaceRows(InspectorNodeBuilder eventRow, IReadOnlyList<AnimationEventSurfaceSoundAsset> surfaces)
     {
         for (int index = 0; index < (surfaces?.Count ?? 0); index++)

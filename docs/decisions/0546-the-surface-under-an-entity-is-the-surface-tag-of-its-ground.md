@@ -1,4 +1,4 @@
-# ADR-0543: The surface under an entity is the surface tag of its ground
+# ADR-0546: The surface under an entity is the surface tag of its ground
 
 - **Status**: Accepted
 - **Date**: 2026-12-23
@@ -9,7 +9,7 @@
 - A triangle of a `.collisionMesh` carries a free `SurfaceTag` (a string of the string table of the file, filled from `usemtl` by the OBJ importer) and free `Flags` the engine gives no meaning (ADR-0166, ADR-0282). A cell of a height grid carries a tag too. `ICollisionField.TrySampleGround` returns the tag of the ground under a point, allocation-free.
 - `CharacterControllerComponent.LastContact.GroundSurfaceTag` is the tag of the ground of the controller: the current triangle in the heading mode, the footprint corner on the field path, and always null on the sweep path, since a physics body (`PhysicsDefinition`) carries no surface.
 - The character motion system moves the controllers in `WorldRuntimeSystems.Update`, before the loop of the entity updates of `World.Update`: a component of an entity reads, in its own update, the ground the controller found in the same world update (pinned by `EntityGroundSurfaceTests`).
-- An animation event sound may now depend on the surface (ADR-0542).
+- An animation event sound may now depend on the surface (ADR-0545).
 
 ## Decision
 
@@ -27,4 +27,4 @@
 - A controller that did not step in an update reports the ground of its last step.
 - Deferred: a surface tag on `PhysicsDefinition` and its report by the sweep path, as the Physical Material of other engines; a setting of the sample margin and drop; a sample under the bone of the sound.
 
-See also: ADR-0166, ADR-0282, ADR-0444, ADR-0542.
+See also: ADR-0166, ADR-0282, ADR-0444, ADR-0545.

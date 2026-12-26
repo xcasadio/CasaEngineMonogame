@@ -38,7 +38,7 @@ public class CutsceneAudioLifetimeSampleDataTests
     [Fact]
     public void TheFirstCutscene_PlaysTheMusicForTheGameAndTheSoundForTheWorld_ThenChangesWorld()
     {
-        var actions = Assert.IsType<SequenceCutsceneActionData>(LoadCutscene("first.cutscene").RootAction).Actions;
+        var actions = Flatten(LoadCutscene("first.cutscene").RootAction).ToList();
         var catalog = Catalog();
 
         var music = Assert.Single(actions.OfType<PlayMusicCutsceneActionData>());
@@ -57,7 +57,7 @@ public class CutsceneAudioLifetimeSampleDataTests
     [Fact]
     public void TheSecondCutscene_StopsTheGameMusicItselfThenChangesBackToTheFirstWorld()
     {
-        var actions = Assert.IsType<SequenceCutsceneActionData>(LoadCutscene("second.cutscene").RootAction).Actions;
+        var actions = Flatten(LoadCutscene("second.cutscene").RootAction).ToList();
 
         var stop = Assert.Single(actions.OfType<StopMusicCutsceneActionData>());
         var change = Assert.Single(actions.OfType<ChangeWorldCutsceneActionData>());
@@ -70,7 +70,7 @@ public class CutsceneAudioLifetimeSampleDataTests
     [Fact]
     public void TheSecondCutscene_HoldsTheChargeAndStopsItWithAFade_AndTheChargeLoopsAfterItsAttack()
     {
-        var actions = Assert.IsType<SequenceCutsceneActionData>(LoadCutscene("second.cutscene").RootAction).Actions;
+        var actions = Flatten(LoadCutscene("second.cutscene").RootAction).ToList();
 
         var charge = Assert.Single(actions.OfType<PlaySoundCutsceneActionData>());
         var stop = Assert.Single(actions.OfType<StopSoundCutsceneActionData>());
@@ -78,7 +78,8 @@ public class CutsceneAudioLifetimeSampleDataTests
         Assert.Equal("charge", charge.Name);
         Assert.Equal(charge.Name, stop.Name);
         Assert.Equal(1f, stop.FadeOutSeconds);
-        var held = Assert.IsType<WaitCutsceneActionData>(Assert.Single(actions.Skip(actions.IndexOf(charge) + 1).Take(actions.IndexOf(stop) - actions.IndexOf(charge) - 1)));
+        var held = Assert.Single(actions.OfType<AtCutsceneActionData>(), at => at.Actions.Contains(stop));
+        Assert.True(actions.IndexOf(charge) < actions.IndexOf(held));
         Assert.True(held.Seconds > 2f, "The attack lasts one second: the loop must be heard several times.");
 
         var sound = JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), "Audio", "charge.sound")));
@@ -117,7 +118,7 @@ public class CutsceneAudioLifetimeSampleDataTests
 
         foreach (var file in new[] { "first.cutscene", "second.cutscene" })
         {
-            var change = Assert.Single(((SequenceCutsceneActionData)LoadCutscene(file).RootAction).Actions.OfType<ChangeWorldCutsceneActionData>());
+            var change = Assert.Single(Flatten(LoadCutscene(file).RootAction).OfType<ChangeWorldCutsceneActionData>());
 
             Assert.Contains(catalog, info => (string?)info["file_name"] == change.Target && (string?)info["asset_type"] == "world");
         }
@@ -154,6 +155,32 @@ public class CutsceneAudioLifetimeSampleDataTests
         var sound = root["actions"]!.Single(action => (string?)action["type"] == "PlaySound");
 
         return sound["lifetime"] == null ? CutsceneAudioLifetime.World : CutsceneAudioLifetime.Game;
+    }
+
+    // The actions in the order they play: a Sequence or an At gives its own after itself.
+    private static IEnumerable<CutsceneActionData> Flatten(CutsceneActionData action)
+    {
+        yield return action;
+
+        var children = action switch
+        {
+            SequenceCutsceneActionData sequence => sequence.Actions,
+            AtCutsceneActionData at => at.Actions,
+            _ => null,
+        };
+
+        if (children == null)
+        {
+            yield break;
+        }
+
+        foreach (var child in children)
+        {
+            foreach (var nested in Flatten(child))
+            {
+                yield return nested;
+            }
+        }
     }
 
     private static string? NameOf(JToken catalog, Guid id)

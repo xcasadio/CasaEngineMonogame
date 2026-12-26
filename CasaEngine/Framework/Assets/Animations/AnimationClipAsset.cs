@@ -58,7 +58,7 @@ public readonly record struct AnimationEventAsset(float TimeSeconds, string Even
 
 /// <summary>
 /// <c>sound</c> object of an animation event, as written in the file (ADR-0444): keys <c>sound_asset_id</c>,
-/// <c>volume</c>, <c>bone</c>, <c>follow</c>, <c>group</c> and <c>surfaces</c> (ADR-0542). Validated when a skeletal clip
+/// <c>volume</c>, <c>bone</c>, <c>follow</c>, <c>group</c> and <c>surfaces</c> (ADR-0545). Validated when a skeletal clip
 /// is built from it.
 /// </summary>
 public sealed record AnimationEventSoundAsset(
@@ -69,7 +69,7 @@ public sealed record AnimationEventSoundAsset(
     string Group = "")
 {
     /// <summary>
-    /// Entries of the <c>surfaces</c> key (ADR-0542), in the order of the file: the sound played instead of
+    /// Entries of the <c>surfaces</c> key (ADR-0545), in the order of the file: the sound played instead of
     /// <see cref="SoundAssetId"/> on a ground of that surface tag. Empty by default; never null.
     /// </summary>
     public IReadOnlyList<AnimationEventSurfaceSoundAsset> Surfaces { get; init; } = Array.Empty<AnimationEventSurfaceSoundAsset>();
@@ -115,7 +115,7 @@ public sealed record AnimationEventSoundAsset(
 }
 
 /// <summary>
-/// One entry of the <c>surfaces</c> of an event sound, as written in the file (ADR-0542): keys <c>surface</c> (a surface tag
+/// One entry of the <c>surfaces</c> of an event sound, as written in the file (ADR-0545): keys <c>surface</c> (a surface tag
 /// of the ground) and <c>sound_asset_id</c> (the <c>.sound</c> played on that surface).
 /// </summary>
 public sealed record AnimationEventSurfaceSoundAsset(string Surface, Guid SoundAssetId);

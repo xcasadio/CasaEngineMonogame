@@ -176,7 +176,7 @@ Nothing draws or flushes outside this order for this system.
 ## Data flows
 
 - **Name to object.** A `.world` or `.entity` file gives `script_class_name`; `ElementFactory.GetScriptTypeIndex` indexes the public, top-level, concrete, non-generic classes with a parameterless constructor of the registered script assemblies by `FullName`; a name present twice is recorded as ambiguous; `TryResolveScriptTypeCore` checks the base type; `CreateScriptObject` calls `Activator.CreateInstance`. A failed resolution produces a `ScriptTypeResolutionException`, which is thrown or, with the tolerance open, logged with the world's file name and returns null.
-- **State.** Read: `Entity.Load`/`World.Load` keep `element["script"]`; `GameplayProxy.Load` receives it after the creation. Written: `EditorEntityJsonSerializer.AddGameplayProxyState` calls `proxy.Save(node)` when the proxy exists, otherwise copies the pending node.
+- **State.** Read: `Entity.Load`/`World.Load` keep `element["script"]` with the class name read beside it (`GameplayProxyStateClassName`); after the creation, `GameplayProxy.Load` receives a deep copy when the class is still that one. The loaded node is never changed, so an entity and its copies share it. Written: `EditorEntityJsonSerializer.AddGameplayProxyState` calls `proxy.Save` when the proxy is of the chosen class, then adds the loaded keys that are missing; without such a proxy it copies the loaded node. A state loaded for another class is neither given nor written ([ADR-0543](../decisions/0543-a-script-keeps-the-saved-state-it-does-not-write.md)).
 - **Time to coroutine.** `GameManager` builds a `FrameTime` (delta, unscaled delta, time scale, frame index); `World.Update(FrameTime)` passes it to `WorldRuntimeSystems.Update`, which builds a `CoroutineUpdateContext` from it. `World.Update(float)` builds a `FrameTime` with scale 1 and the world's own update counter as the frame index.
 - **Build to scripts.** csproj, to `dotnet build`, to a timestamped folder, to the canonical DLL and to a shadow copy, to a collectible context, to the registry of `ElementFactory`.
 
@@ -206,7 +206,7 @@ Coroutines, proxies, the editor reload and the build call all run on the thread 
 | What | Format | Writer | Reader |
 |---|---|---|---|
 | Script name | `script_class_name`, string or null, in the `.world` root and in each entity node | `EditorEntityJsonSerializer.SaveWorld`, `SaveEntity` | `World.Load`, `Entity.Load` |
-| Script state | `script`, a JSON object, same places; `id` and `name` from `GameplayProxy.Save`, then the keys of the script | `AddGameplayProxyState` | `GameplayProxy.Load` (base: reads `id` and `name` only when both exist, D8) |
+| Script state | `script`, a JSON object, same places; `id` and `name` from `GameplayProxy.Save`, then the keys of the script, then the loaded keys it did not write | `AddGameplayProxyState` | `GameplayProxy.Load` (base: reads `id` and `name` only when both exist, D8) |
 | Project settings | `GameplayDllName`, `GameplayCsprojName` | `ProjectSettingsHelper` | `ProjectSettingsHelper.Load` |
 | Engine path | `CasaEngine.EnginePath.props` (MSBuild), property `CasaEnginePath`, overridden by the environment variable `CASAENGINE_PATH` | `EditorGameplayProjectScaffolder.EnsureEnginePathProps` | MSBuild; `ExtractHardCodedEnginePath` re-reads it to check the folder |
 

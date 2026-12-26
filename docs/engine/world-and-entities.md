@@ -116,7 +116,7 @@ Read by `World.Load`; written by `EditorEntityJsonSerializer.SaveWorld` (`CasaEn
 | `id`, `name` | Guid, string | `ObjectBase.Load`. |
 | `entity_references` | array | Absent: no entity, with a warning; another shape than a list is refused. Each item: `asset_id`; when it is the empty Guid, an inline `entity` object; otherwise `name` and `initial_local_transform` (the older key `initial_coordinates` is also read). |
 | `script_class_name` | string or null | Full name of the world script class; null: none. Absent: none, with a warning. |
-| `script` | object | Optional. State handed to the world script. |
+| `script` | object | Optional. State of the world script: the script receives a copy, and the editor keeps the keys it does not write ([scripts](scripting-and-coroutines.md#what-the-editor-saves-of-the-state)). |
 | `space_policy` | string | Optional. Name of the simulation space policy; empty means the project default. |
 | `character_motion_fixed_step` | float | Optional. Written only when positive; negative values are clamped to 0. |
 | `player_startup_settings_asset_id` | Guid | Optional. The `.gameMode` asset. The older key `game_mode_asset_id` is also read; the new key wins when both exist. The editor writes only the new one. |
