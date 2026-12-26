@@ -153,8 +153,9 @@ internal static class DebugViewDraw
             _ => null,
         };
         var blend = item.CompiledMaterial?.BlendState ?? material.BlendState;
-        // These shaders write the colour as they read it: a blend that adds it as it is needs it black where nothing shows.
-        bool premultiplied = IsPremultiplied(blend);
+        // LitForward and UnlitTexture write the colour as they read it: a blend that adds it as it is needs it black where
+        // nothing shows. LitPbr multiplies its diffuse terms by the alpha itself, which would then count twice.
+        bool premultiplied = material is not LitPbrMaterial && IsPremultiplied(blend);
         if (texture != null)
         {
             var white = premultiplied

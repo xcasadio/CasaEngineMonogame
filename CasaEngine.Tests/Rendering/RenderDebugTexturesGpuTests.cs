@@ -138,6 +138,88 @@ public class RenderDebugTexturesGpuTests
         });
     }
 
+    // Every shader family with every blend: a half transparent surface must look as with a white texel, or a white colour, in the
+    // convention its own draw reads. Only the unmultiplied shaders of the static meshes read a premultiplied colour, under AlphaBlend.
+    [GpuTheory]
+    [InlineData("LitForward", "Opaque")]
+    [InlineData("LitForward", "AlphaBlend")]
+    [InlineData("LitForward", "NonPremultiplied")]
+    [InlineData("LitForward", "Additive")]
+    [InlineData("LitPbr", "Opaque")]
+    [InlineData("LitPbr", "AlphaBlend")]
+    [InlineData("LitPbr", "NonPremultiplied")]
+    [InlineData("LitPbr", "Additive")]
+    [InlineData("Unlit", "Opaque")]
+    [InlineData("Unlit", "AlphaBlend")]
+    [InlineData("Unlit", "NonPremultiplied")]
+    [InlineData("Unlit", "Additive")]
+    public void AHalfTransparentSurface_LooksAsWithAWhiteOne(string family, string blend)
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            byte alpha = blend == "Opaque" ? byte.MaxValue : (byte)128;
+            var halfTexel = new Color((byte)90, (byte)160, (byte)220, alpha);
+            var halfColour = new Color(Painted.R, Painted.G, Painted.B, alpha);
+
+            AssertViewAsWhite(family, blend, DebugRenderMode.NoTexture, halfTexel, Painted);
+            AssertViewAsWhite(family, blend, DebugRenderMode.LightingOnly, halfTexel, Painted);
+            AssertViewAsWhite(family, blend, DebugRenderMode.LightingOnly, new Color(90, 160, 220), halfColour);
+        });
+    }
+
+    private static void AssertViewAsWhite(string family, string blend, DebugRenderMode mode, Color texel, Color colour)
+    {
+        BlendState state = blend switch
+        {
+            "AlphaBlend" => BlendState.AlphaBlend,
+            "NonPremultiplied" => BlendState.NonPremultiplied,
+            "Additive" => BlendState.Additive,
+            _ => BlendState.Opaque,
+        };
+        MaterialBase Surface(Texture2D texture, Color tint)
+        {
+            MaterialBase material = family switch
+            {
+                "LitPbr" => new LitPbrMaterial { BaseColor = tint, BaseColorTexture = texture },
+                "Unlit" => new UnlitTextureMaterial { Tint = tint, BasColor = texture },
+                _ => new LitDiffuseMaterial { DiffuseColor = tint, AmbientColor = Vector3.One, BasColor = texture },
+            };
+            material.Queue = blend == "Opaque" ? RenderQueue.Opaque : RenderQueue.Transparent;
+            material.BlendState = state;
+            material.RasterizerState = RasterizerState.CullNone;
+            return material;
+        }
+
+        // The skinned mesh takes no unlit material: that family is looked at on the static square only.
+        bool skinned = family != "Unlit";
+        // The static LitForward and UnlitTexture shaders write the colour as they read it, so their white is a premultiplied one
+        // under AlphaBlend. LitPbr and the skinning effect multiply by the alpha themselves.
+        bool staticPremultiplied = blend == "AlphaBlend" && family != "LitPbr";
+        foreach (bool right in skinned ? new[] { false, true } : new[] { false })
+        {
+            bool premultiplied = !right && staticPremultiplied;
+            Color White(Color source, bool isWhite)
+                => !isWhite ? source
+                    : premultiplied ? new Color(source.A, source.A, source.A, source.A) : new Color((byte)255, (byte)255, (byte)255, source.A);
+
+            using var white = new Scene(texel: White(texel, true), surface: Surface,
+                colour: White(colour, mode == DebugRenderMode.LightingOnly));
+            Color[] expected = white.Draw();
+            using var scene = new Scene(texel: texel, surface: Surface, colour: colour);
+            scene.View.DebugState = new RenderDebugState { Mode = mode };
+            scene.Draw();
+            Color[] actual = scene.Draw();
+            Assert.Equal(0, scene.View.DebugState.SkippedItems);
+
+            int pixel = Size / 2 * Size + (right ? 89 : 38);
+            Color want = expected[pixel], got = actual[pixel];
+            Assert.NotEqual(expected[0], want);
+            Assert.True(Math.Abs(want.R - got.R) <= 2 && Math.Abs(want.G - got.G) <= 2 && Math.Abs(want.B - got.B) <= 2,
+                $"{(right ? "skinned" : "static")} {mode}, texel {texel}, colour {colour}: {got} instead of {want}");
+            scene.View.DebugState.Clear();
+        }
+    }
+
     [GpuFact]
     public void MakingACopy_LeavesTheStateOfTheDeviceAsItWas()
     {
@@ -306,9 +388,10 @@ public class RenderDebugTexturesGpuTests
         private readonly RiggedModel _rig;
         private readonly SkinnedGpuScene.Pose _pose = new(0f);
         private readonly RenderTargetSurface _surface;
+        private readonly MaterialBase? _surfaceMaterial;
 
         public Scene(Color? texel = null, Color? colour = null, bool cutOut = false, float distance = 5f, bool premultiplied = false,
-            bool textured = true)
+            bool textured = true, Func<Texture2D, Color, MaterialBase>? surface = null)
         {
             GraphicsDevice device = _game.GraphicsDevice;
             _pool = new RenderTargetPool(device);
@@ -345,7 +428,8 @@ public class RenderDebugTexturesGpuTests
                     material.BlendState = BlendState.AlphaBlend;
                 }
             }
-            _quad = new StaticModelMesh { Name = "Quad", Material = StaticMaterial };
+            _surfaceMaterial = surface?.Invoke(Texture, colour ?? Painted);
+            _quad = new StaticModelMesh { Name = "Quad", Material = _surfaceMaterial ?? StaticMaterial };
             _quad.SetData(
                 new VertexPositionNormalTexture[]
                 {
@@ -389,7 +473,7 @@ public class RenderDebugTexturesGpuTests
             {
                 _static.AddMesh(_quad, Matrix.CreateTranslation(-1.1f, 0f, -i * depthStep), Matrix.Identity);
                 _skinned.AddMesh(_rig, Matrix.CreateTranslation(1.1f, 0f, -i * depthStep), _pose, SkinningModeSelection.LinearBlend, false,
-                    false, SkinnedMaterial);
+                    false, _surfaceMaterial as LitDiffuseMaterial ?? SkinnedMaterial, _surfaceMaterial as LitPbrMaterial);
             }
 
             return DrawNothing();
