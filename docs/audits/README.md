@@ -47,6 +47,7 @@ Les audits sont en lecture seule. Ceux marqués « historique » décrivent un �
 - [analysis-audio-system.md](analysis-audio-system.md) — analyse du système audio et décisions D1 → D13 (bus, streaming, asset `.sound`, éditeur), reprises dans ADR-0001 et ADR-0002.
 - [psx-audio-audit.md](psx-audio-audit.md) — audit du 2026-12-26 à `79c51372d` du dossier `Audio/Psx` (puce sonore PlayStation simulée) : pourquoi il existe, qui s'en sert (deux convertisseurs hors ligne, aucun jeu en direct), équivalents modernes, bibliothèques, retrait conseillé en six étapes et cinq questions à l'auteur.
 - [psx-audio-removal-inventory.md](psx-audio-removal-inventory.md) — inventaire du 2026-12-26 pour le retrait de cette puce : projets, branches et copies de travail qui la citent, ses deux versions en service, sessions à prévenir.
+- [ogg-music-measures.md](ogg-music-measures.md) — mesures du 2026-12-26 pour les musiques en Ogg lues en flux : taille des musiques des projets, mémoire, décodeurs et encodeurs essayés.
 
 ## Rendu et materials
 
