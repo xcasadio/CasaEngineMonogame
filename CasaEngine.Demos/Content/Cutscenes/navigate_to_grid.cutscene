@@ -8,19 +8,21 @@
     "type": "Sequence",
     "actions": [
       {
-        "type": "Wait",
-        "seconds": 0.15
-      },
-      {
-        "type": "NavigateTo",
-        "entity": "CutsceneNavHero",
-        "destination": {
-          "x": 3.5,
-          "y": 0.5,
-          "z": 0.5
-        },
-        "stopping_distance": 0.12,
-        "timeout_seconds": 8.0
+        "type": "At",
+        "seconds": 0.15,
+        "actions": [
+          {
+            "type": "NavigateTo",
+            "entity": "CutsceneNavHero",
+            "destination": {
+              "x": 3.5,
+              "y": 0.5,
+              "z": 0.5
+            },
+            "stopping_distance": 0.12,
+            "timeout_seconds": 8.0
+          }
+        ]
       }
     ]
   }

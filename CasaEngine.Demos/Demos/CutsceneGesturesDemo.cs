@@ -246,9 +246,15 @@ public sealed class CutsceneGesturesDemo : Demo
                             {
                                 Actions =
                                 {
-                                    new WaitCutsceneActionData { Seconds = AttackHitSeconds },
-                                    new EventCutsceneActionData { Name = "hit" },
-                                    new PlaySoundCutsceneActionData { SoundAssetId = HitSoundAssetId, EntityName = target, Bone = HitBone, Follow = true },
+                                    new AtCutsceneActionData
+                                    {
+                                        Seconds = AttackHitSeconds,
+                                        Actions =
+                                        {
+                                            new EventCutsceneActionData { Name = "hit" },
+                                            new PlaySoundCutsceneActionData { SoundAssetId = HitSoundAssetId, EntityName = target, Bone = HitBone, Follow = true },
+                                        },
+                                    },
                                 },
                             },
                         },

@@ -63,6 +63,7 @@ internal sealed class CutsceneDetailsPanel
     private string _builtRolesKey = string.Empty;
     private string _builtTracksKey = string.Empty;
     private string _builtJointsKey = string.Empty;
+    private bool _builtWaitDelays;
     private CasaEngine.Framework.Scene.World.World? _builtJointsWorld;
     private CutscenePreviewBinding? _builtJointsBinding;
     private RoleRow? _newRoleRow;
@@ -219,7 +220,8 @@ internal sealed class CutsceneDetailsPanel
             && ReferenceEquals(selected, _builtFor)
             && string.Equals(GetRolesKey(document), _builtRolesKey, StringComparison.Ordinal)
             && string.Equals(GetJointsKey(document, selected), _builtJointsKey, StringComparison.Ordinal)
-            && string.Equals(GetTracksKey(selected), _builtTracksKey, StringComparison.Ordinal))
+            && string.Equals(GetTracksKey(selected), _builtTracksKey, StringComparison.Ordinal)
+            && IsDelayingWait(document.Session, selected) == _builtWaitDelays)
         {
             RefreshValues(selected);
             return;
@@ -464,6 +466,10 @@ internal sealed class CutsceneDetailsPanel
         category.CustomRow("newrole", _newRoleRow.Element, spansRow: true);
     }
 
+    // A neighbour added or removed changes it without changing the Wait itself, so it is one of the keys of the view.
+    private static bool IsDelayingWait(CutsceneEditSession? session, CutsceneActionData action)
+        => session?.Asset.RootAction is { } root && CutsceneWaitPlacement.IsBeforeAction(root, action);
+
     private void BuildActionView(CutsceneEditSession session, CutsceneActionData action, InspectorBuilder builder)
     {
         _builtFor = action;
@@ -471,6 +477,11 @@ internal sealed class CutsceneDetailsPanel
 
         AddTitle(action.Type);
         _pathText = AddSecondary(GetPathText(session, action));
+        _builtWaitDelays = IsDelayingWait(session, action);
+        if (_builtWaitDelays)
+        {
+            AddNote("This Wait delays an action. Use Wrap in > At on the next action,\ngive the At the Seconds of this Wait, then remove this Wait.");
+        }
 
         if (action is UnknownCutsceneActionData)
         {
