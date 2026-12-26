@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
@@ -255,16 +256,58 @@ public sealed class FileReplacementTests : IDisposable
     }
 
     [Fact]
-    public void DeleteKeptCopies_WithAHeldCopy_DeletesTheOthersAndDoesNotThrow()
+    public void DeleteKeptCopies_WithAHeldCopy_DeletesTheOthersAndWarns()
     {
         Assert.True(Apply(out _, out var error, Record(Guid.NewGuid())), error);
-        string mine = Assert.Single(KeptFolders());
-        using (new FileStream(Path.Combine(mine, "0.old"), FileMode.Open, FileAccess.Read, FileShare.Read))
+        string copy = Path.Combine(Assert.Single(KeptFolders()), "0.old");
+        List<string> warnings;
+        using (new FileStream(copy, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
-            FileReplacement.DeleteKeptCopies();
+            warnings = WarningsOfDeletion();
         }
 
-        Assert.Equal(Path.Combine(mine, "0.old"), Assert.Single(Directory.GetFiles(mine)));
+        Assert.Equal(copy, Assert.Single(Directory.GetFiles(Path.GetDirectoryName(copy)!)));
+        Assert.Contains(warnings, warning => warning.Contains(copy));
+    }
+
+    [Fact]
+    public void DeleteKeptCopies_LeavesACopyThatWasChanged_AndSaysSo()
+    {
+        Assert.True(Apply(out _, out var error, Record(Guid.NewGuid())), error);
+        string copy = Path.Combine(Assert.Single(KeptFolders()), "0.old");
+        File.WriteAllText(copy, "edited by the author");
+
+        var warnings = WarningsOfDeletion();
+
+        Assert.Equal("edited by the author", File.ReadAllText(Assert.Single(Directory.GetFiles(Path.GetDirectoryName(copy)!))));
+        Assert.Contains(warnings, warning => warning.Contains(copy));
+    }
+
+    [Fact]
+    public void DeleteKeptCopies_AfterAnExchangeThatDidNotEnd_KeepsEveryCopy()
+    {
+        Assert.True(Apply(out var replacement, out var error, Record(Guid.NewGuid())), error);
+        string mine = Assert.Single(KeptFolders());
+        int kept = Directory.GetFiles(mine).Length;
+        FileReplacement.BeforeExchange = path =>
+        {
+            if (Path.GetFileName(path) == "b.material")
+            {
+                throw new InvalidOperationException("not an error of the disk");
+            }
+        };
+        try
+        {
+            Assert.Throws<InvalidOperationException>(() => replacement!.TryUndo(out _));
+        }
+        finally
+        {
+            FileReplacement.BeforeExchange = null;
+        }
+
+        FileReplacement.DeleteKeptCopies();
+
+        Assert.Equal(kept, Directory.GetFiles(mine).Length);
     }
 
     [Theory]
@@ -390,6 +433,34 @@ public sealed class FileReplacementTests : IDisposable
 
         return FileReplacement.TryApply(_project, files,
             added == null ? Array.Empty<AssetInfo>() : new[] { added }, record, out replacement, out error);
+    }
+
+    private static List<string> WarningsOfDeletion()
+    {
+        var logger = new WarningLogger();
+        Logs.AddLogger(logger);
+        try
+        {
+            FileReplacement.DeleteKeptCopies();
+        }
+        finally
+        {
+            Logs.RemoveLogger(logger);
+        }
+
+        return logger.Warnings;
+    }
+
+    private sealed class WarningLogger : ILogger
+    {
+        public List<string> Warnings { get; } = new();
+
+        public void Close() { }
+        public void WriteTrace(string msg) { }
+        public void WriteDebug(string msg) { }
+        public void WriteInfo(string msg) { }
+        public void WriteWarning(string msg) => Warnings.Add(msg);
+        public void WriteError(string msg) { }
     }
 
     private string[] KeptFolders()

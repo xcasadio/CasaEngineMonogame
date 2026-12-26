@@ -14,7 +14,8 @@ A reimport keeps the former and new content of every file it changes in `.editor
 - An editor deletes only the copies of the replacements it made, which it knows in memory. Those of another editor open on the same project, and those left by an earlier one, stay.
 - Copies that a message gave the author as the way back (a file that could not be put back, former files that could not be restored) are never deleted.
 - Only `.editor-trash/reimport/<id>/` folders are touched: the files written there, then the folder when it is empty. A link on the way from `.editor-trash` to the folder stops the deletion. A file that cannot be deleted is logged and left; the exit goes on.
-- A project whose loading fails does not clear the history, so its copies wait for the next load or the exit.
+- A copy whose content changed since it was written is left, and so is every copy of a replacement whose exchange of files started and did not end.
+- A project whose loading fails deletes nothing: the copies wait for the next load or the exit. When the former project had plugins, its history is already cleared as it closes, before the load that fails.
 
 ## Consequences
 

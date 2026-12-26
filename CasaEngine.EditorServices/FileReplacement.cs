@@ -37,6 +37,8 @@ public sealed class FileReplacement
     private bool _copiesNeeded;
     // Set for good once a message gave the author the copies as the only way back.
     private bool _copiesLeftToTheAuthor;
+    // Set from the first exchange until the files are all switched or all put back: an exception may leave some of each.
+    private bool _isExchangeUnfinished;
 
     // Called with the path of each file before it is exchanged; a test throws there to stop as a killed editor would.
     [ThreadStatic] internal static Action<string>? BeforeExchange;
@@ -119,7 +121,7 @@ public sealed class FileReplacement
     // File by file, and only the files written here: what else is in the folder is not of this replacement.
     private void DeleteCopies()
     {
-        if (_copiesLeftToTheAuthor)
+        if (_copiesLeftToTheAuthor || _isExchangeUnfinished)
         {
             return;
         }
@@ -147,15 +149,27 @@ public sealed class FileReplacement
             return;
         }
 
+        // With each copy, the hash of what was written in it; the list of the copies has none.
         var copies = _files.Append(_records).Append(_catalog).OfType<Item>()
-            .SelectMany(item => new[] { item.Before, item.After })
-            .OfType<string>()
-            .Append(Path.Combine(_keepDirectory, ListFileName));
+            .SelectMany(item => new (string? Path, string? Hash)[] { (item.Before, item.BeforeHash), (item.After, item.AfterHash) })
+            .Append((Path.Combine(_keepDirectory, ListFileName), null));
         bool isComplete = true;
-        foreach (string copy in copies)
+        foreach (var (copy, hash) in copies)
         {
+            if (copy == null)
+            {
+                continue;
+            }
+
             try
             {
+                if (hash != null && File.Exists(copy) && Hash(File.ReadAllBytes(copy)) != hash)
+                {
+                    isComplete = false;
+                    Logs.WriteWarning($"[Reimport] The kept copy '{copy}' was changed: it is left.");
+                    continue;
+                }
+
                 File.Delete(copy);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -326,6 +340,7 @@ public sealed class FileReplacement
 
         int done = 0;
         _copiesNeeded = true;
+        _isExchangeUnfinished = true;
         try
         {
             for (; done < writes.Count; done++)
@@ -339,6 +354,7 @@ public sealed class FileReplacement
             var stuck = Restore(writes, done);
             _copiesNeeded = stuck.Count > 0;
             _copiesLeftToTheAuthor |= stuck.Count > 0;
+            _isExchangeUnfinished = stuck.Count > 0;
             error = $"Cannot write '{writes[done].Path}': {exception.Message}"
                     + (stuck.Count == 0 ? " Nothing was changed." : " These files could not be put back:\n" + string.Join("\n", stuck));
             return false;
@@ -368,6 +384,7 @@ public sealed class FileReplacement
         }
 
         _isApplied = forward;
+        _isExchangeUnfinished = false;
         error = null;
         return true;
     }
