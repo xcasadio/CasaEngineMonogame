@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace CasaEngine.Editor.ContentBrowser.Services;
 
@@ -49,8 +50,17 @@ public sealed class ReversibleFileOperation
 
     private bool Apply(FileOperationService service, Func<FileOperationService, bool> action, Func<IEnumerable<string>> sources)
     {
-        if (service.RefusesTakenPaths(sources(), _appliedAt) || !action(service))
+        service.IsRefusedForGood = false;
+        var needed = sources().ToList();
+        if (service.RefusesTakenPaths(needed, _appliedAt))
         {
+            return false;
+        }
+
+        if (!action(service))
+        {
+            // An item the step works on is gone, removed or renamed outside this history.
+            service.IsRefusedForGood |= FileOperationService.AnyMissing(needed);
             return false;
         }
 

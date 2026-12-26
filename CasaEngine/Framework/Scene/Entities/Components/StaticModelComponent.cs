@@ -299,6 +299,35 @@ public class StaticModelComponent : PrimitiveComponent
         RefreshGeneratedMaterialOverrides();
     }
 
+    /// <summary>Takes the current instance of the model again and rebuilds its parts (ADR-0515); the placement and the chosen materials stay.</summary>
+    internal void ReloadStaticModel()
+    {
+        StaticModel = null;
+        InitializeWithWorld(Owner.World);
+    }
+
+    /// <summary>Forgets the model and its parts, when it could not take a reloaded one (ADR-0515).</summary>
+    internal void DropStaticModel()
+    {
+        ReleaseMorphInstances();
+        RemoveGeneratedChildren();
+        StaticModel = null;
+        ReleaseStaticModelHandle();
+    }
+
+    // Remove any previously generated children (e.g. re-initialize, or a model that lost its root node).
+    private void RemoveGeneratedChildren()
+    {
+        var old = Children
+            .OfType<StaticModelSubMeshComponent>()
+            .Where(c => c.IsGeneratedFromModel)
+            .ToList();
+        foreach (var c in old)
+        {
+            RemoveChildComponent(c);
+        }
+    }
+
     public override void InitializeWithWorld(CasaEngine.Framework.Scene.World.World world)
     {
         base.InitializeWithWorld(world);
@@ -322,18 +351,9 @@ public class StaticModelComponent : PrimitiveComponent
         ReleaseMorphInstances();
         Dictionary<StaticModelNode, StaticMorphChannel> morphChannels = FindMorphChannels();
 
+        RemoveGeneratedChildren();
         if (StaticModel?.RootNode != null)
         {
-            // Remove any previously generated children (e.g. re-initialize).
-            var old = Children
-                .OfType<StaticModelSubMeshComponent>()
-                .Where(c => c.IsGeneratedFromModel)
-                .ToList();
-            foreach (var c in old)
-            {
-                RemoveChildComponent(c);
-            }
-
             // Build the component hierarchy from the model node tree.
             BuildHierarchy(StaticModel.RootNode, this, world, morphChannels);
         }

@@ -242,6 +242,34 @@ public sealed class FileOperationServiceTests : IDisposable
         });
     }
 
+    // A refused entry is not skipped: asking again must not undo the operation before it.
+    [Fact]
+    public void ARefusedUndo_KeepsItsEntry_AndUndoingAgainChangesNothingElse()
+    {
+        WithProject(() =>
+        {
+            Assert.True(_service.TryCreateDirectoryOperation(_rootPath, "older", out var create));
+            var history = new EditorHistoryStack();
+            history.Execute(new ContentBrowserPanel.ExecutedContentBrowserCommand("Create", _service, create, () => { }, () => { }));
+            Assert.True(_service.TryRenameOperation(CreateItem("c.txt", false, "old"), "a.txt", out var rename));
+            history.Execute(new ContentBrowserPanel.ExecutedContentBrowserCommand("Rename", _service, rename, () => { }, () => { }));
+            string path = Path.Combine(_rootPath, "a.txt");
+            Assert.True(_service.TryDeleteOperation([path], out var delete));
+            history.Execute(new ContentBrowserPanel.ExecutedContentBrowserCommand("Delete", _service, delete, () => { }, () => { }));
+            // Another file takes the name, so the deleted one comes back under another: the rename now names a stranger.
+            CreateItem("a.txt", false, "new");
+            Assert.True(history.TryUndo(out _));
+
+            Assert.False(history.TryUndo(out string? refusal));
+            Assert.False(history.TryUndo(out refusal));
+
+            Assert.NotNull(refusal);
+            Assert.Equal("Rename", history.UndoDescription);
+            Assert.True(Directory.Exists(Path.Combine(_rootPath, "older")));
+            Assert.Equal("new", File.ReadAllText(path));
+        });
+    }
+
     // The user renames the new file in the Content Browser before asking for the deleted one back.
     [Fact]
     public void UndoDelete_AfterRenamingTheNewFileInTheEditor_StillRestoresTheOldOne()

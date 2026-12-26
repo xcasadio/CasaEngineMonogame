@@ -59,9 +59,10 @@ public static class AssimpToGltfConverter
 
     /// <summary>
     /// As <see cref="Convert(string, string)"/>, and says what was left out of the <c>.glb</c>: <paramref name="warning"/> is null
-    /// when nothing was.
+    /// when nothing was. The textures that were not found, and took a white placeholder, are added to <paramref name="missing"/>.
     /// </summary>
-    internal static string Convert(string sourceFilePath, string destinationGlbPath, out string? warning)
+    internal static string Convert(string sourceFilePath, string destinationGlbPath, out string? warning,
+        ICollection<string>? missing = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceFilePath);
         ArgumentException.ThrowIfNullOrWhiteSpace(destinationGlbPath);
@@ -127,6 +128,7 @@ public static class AssimpToGltfConverter
         for (int i = 0; i < missingTextureNames.Count; i++)
         {
             Logs.WriteWarning($"Model '{sourceFilePath}': texture '{missingTextureNames[i]}' was not found; a white placeholder was embedded in its place.");
+            missing?.Add(missingTextureNames[i]);
         }
 
         warning = null;

@@ -124,6 +124,15 @@ internal interface IEditorRemoteHost : IDebugRemoteHost
     /// <summary>Sets a particle property through its open panel's history; <paramref name="validate"/> gets the normalised key and the text.</summary>
     bool TrySetParticleProperty(Guid assetId, string property, string rawValue, Func<string, string, string> validate, out string error);
 
+    /// <summary>What a model reimport needs from the editor; null when the Content Browser is not there.</summary>
+    CasaEngine.EditorServices.ModelReimportHost ModelReimportHost { get; }
+
+    /// <summary>Puts a reimport in the Content Browser history, as the menu of the browser does.</summary>
+    void AddReimportToHistory(CasaEngine.EditorServices.AppliedModelReimport applied);
+
+    /// <summary>What the last undo or redo of a reimport did, then forgotten; null when the step was none.</summary>
+    (bool Done, string Error)? TakeReimportStepResult();
+
     /// <summary>Writes the asset catalog of the project (AssetInfos.json), as the content browser does after a creation.</summary>
     void SaveAssetCatalog();
 

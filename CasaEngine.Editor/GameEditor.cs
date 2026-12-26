@@ -1009,16 +1009,22 @@ public partial class GameEditor : Game, IObservableUpdate
                 continue;
             }
 
-            if (materialInspectorPanel.ReloadFromDisk()
-                && TryGetMaterialInspectorPanelId(materialInspectorPanel, out var panelId))
-            {
-                var historyContext = new EditorHistoryContext(EditorHistoryContextKind.Material, panelId);
-                _editorHistory.Clear(historyContext);
-                _editorDirtyState.MarkSaved(historyContext);
-            }
-
-            UpdateDockPanelTitleForMaterialInspector(materialInspectorPanel);
+            ReadMaterialInspectorPanelAgain(materialInspectorPanel);
         }
+    }
+
+    // A panel with unsaved changes keeps its copy; the history of one read again no longer applies to it.
+    private void ReadMaterialInspectorPanelAgain(MaterialAssetInspectorPanel materialInspectorPanel)
+    {
+        if (materialInspectorPanel.ReloadFromDisk()
+            && TryGetMaterialInspectorPanelId(materialInspectorPanel, out var panelId))
+        {
+            var historyContext = new EditorHistoryContext(EditorHistoryContextKind.Material, panelId);
+            _editorHistory.Clear(historyContext);
+            _editorDirtyState.MarkSaved(historyContext);
+        }
+
+        UpdateDockPanelTitleForMaterialInspector(materialInspectorPanel);
     }
 
     private void RefreshSavedSpriteInspectorPanels(EditorAssetSavedEventArgs e)
@@ -1777,6 +1783,7 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             _contentBrowserPanel = new ContentBrowserPanel(_mainWindow, _editorRuntime, _messageBoxes);
             _contentBrowserPanel.FileOpened += OnContentBrowserFileOpened;
+            _contentBrowserPanel.ReimportHost = CreateModelReimportHost();
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Particle Effect", CreateParticleAssetInFolder);
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Sound", CreateSoundAssetInFolder);
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Audio Mixer", CreateAudioMixerAssetInFolder);
@@ -2669,6 +2676,7 @@ public partial class GameEditor : Game, IObservableUpdate
         var historyContext = _editorHistory.ActiveContext;
         if (!_editorHistory.Undo())
         {
+            OfferToForgetRefusedStep(historyContext, undo: true);
             return false;
         }
 
@@ -2681,11 +2689,21 @@ public partial class GameEditor : Game, IObservableUpdate
         var historyContext = _editorHistory.ActiveContext;
         if (!_editorHistory.Redo())
         {
+            OfferToForgetRefusedStep(historyContext, undo: false);
             return false;
         }
 
         RefreshViewsAfterHistoryCommand(historyContext);
         return true;
+    }
+
+    // Only the file steps of the Content Browser can be refused. A suspended history ran none.
+    private void OfferToForgetRefusedStep(EditorHistoryContext context, bool undo)
+    {
+        if (context.Equals(EditorHistoryContext.ContentBrowser) && !_editorHistory.IsSuspended)
+        {
+            _contentBrowserPanel?.OfferToForgetRefusedStep(undo);
+        }
     }
 
     // ADR-0140, P10: with a cutscene document active, the clipboard shortcuts act on that document and on nothing else.
@@ -4770,6 +4788,102 @@ public partial class GameEditor : Game, IObservableUpdate
         }
 
         return _textureDocumentPanels.TryGetValue(panelId, out texturePanel);
+    }
+
+    private ModelReimportHost CreateModelReimportHost() => new()
+    {
+        IsPlaySessionActive = () => _playModeService?.IsPlaySessionActive == true || _playSessionController?.Host != null,
+        ModifiedDocuments = ModifiedModelDocuments,
+        ReloadAssets = ReloadModelAssets,
+    };
+
+    // The open documents with unsaved changes that save a file a model can be made of.
+    private IEnumerable<(string Title, string FullPath)> ModifiedModelDocuments()
+    {
+        // Text typed but not committed yet is an unsaved change too: a panel read again after the files changed would commit
+        // it over them.
+        foreach (var panel in _materialInspectorPanels.Values)
+        {
+            panel.CommitPendingEdit();
+        }
+
+        foreach (var panel in _textureDocumentPanels.Values)
+        {
+            panel.CommitPendingEdit();
+        }
+
+        foreach (var panel in _staticModelDocumentPanels.Values)
+        {
+            panel.CommitPendingEdit();
+        }
+
+        string projectDirectory = EngineEnvironment.ProjectPath ?? string.Empty;
+        foreach (var pair in _materialInspectorPanels)
+        {
+            if (IsMaterialDocumentModified(pair.Key, pair.Value) && !string.IsNullOrEmpty(pair.Value.LoadedRelativePath))
+            {
+                yield return (CreateMaterialSavableDocument(pair.Key, pair.Value).Title, Path.Combine(projectDirectory, pair.Value.LoadedRelativePath));
+            }
+        }
+
+        foreach (var pair in _textureDocumentPanels)
+        {
+            if (IsTextureDocumentModified(pair.Key, pair.Value) && !string.IsNullOrEmpty(pair.Value.LoadedRelativePath))
+            {
+                yield return (CreateTextureSavableDocument(pair.Key, pair.Value).Title, Path.Combine(projectDirectory, pair.Value.LoadedRelativePath));
+            }
+        }
+
+        foreach (var pair in _staticModelDocumentPanels)
+        {
+            if (IsStaticModelDocumentModified(pair.Key, pair.Value) && !string.IsNullOrEmpty(pair.Value.LoadedRelativePath))
+            {
+                yield return (CreateStaticModelSavableDocument(pair.Key, pair.Value).Title, Path.Combine(projectDirectory, pair.Value.LoadedRelativePath));
+            }
+        }
+
+        foreach (var document in PluginDocumentFiles())
+        {
+            yield return document;
+        }
+    }
+
+    /// <summary>
+    /// Shows the changed model files in the worlds and in the open documents (ADR-0515). Only the documents that depend on
+    /// one of them are read again, and a static model document with unsaved changes keeps its own copy. Not during Play.
+    /// </summary>
+    internal void ReloadModelAssets(IReadOnlyCollection<Guid> assetIds)
+    {
+        _editorRuntime.ReloadModelAssets(assetIds);
+
+        foreach (var pair in _materialInspectorPanels)
+        {
+            if (assetIds.Contains(pair.Value.LoadedCatalogId) && !IsMaterialDocumentModified(pair.Key, pair.Value))
+            {
+                ReadMaterialInspectorPanelAgain(pair.Value);
+            }
+        }
+
+        foreach (var texturePanel in _textureDocumentPanels.Values)
+        {
+            texturePanel.ReloadImage(assetIds);
+        }
+
+        foreach (var staticModelPanel in _staticModelDocumentPanels.Values)
+        {
+            staticModelPanel.ApplyModelReload(assetIds, _editorRuntime.AssetContentManager);
+        }
+
+        foreach (var animationClipPreviewPanel in _animationClipPreviewPanels.Values)
+        {
+            animationClipPreviewPanel.ReloadModel(assetIds);
+        }
+
+        foreach (var assetPreviewPanel in _assetPreviewPanels.Values)
+        {
+            assetPreviewPanel.ReloadModel(assetIds);
+            assetPreviewPanel.ReloadImage(assetIds);
+        }
     }
 
     private bool TryGetStaticModelDocumentPanel(string panelId, out StaticModelAssetDocumentPanel staticModelPanel)

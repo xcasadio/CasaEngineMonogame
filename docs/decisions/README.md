@@ -493,6 +493,9 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0510](0510-debug-draw-is-a-public-api-that-does-nothing-without-the-tools.md) | Debug draw is a public API that does nothing without the tools | Accepted | 2026-12-25 |
 | [ADR-0511](0511-one-rule-for-the-properties-that-can-be-inspected.md) | One rule for the properties that can be inspected | Accepted | 2026-12-25 |
 | [ADR-0512](0512-a-recompiled-project-effect-is-drawn-without-a-restart.md) | A recompiled project effect is drawn without a restart | Accepted | 2026-12-25 |
+| [ADR-0513](0513-an-imported-model-remembers-its-source-in-two-files.md) | An imported model remembers its source in two files | Accepted | 2026-12-25 |
+| [ADR-0514](0514-a-reimport-follows-the-source-and-keeps-what-the-author-changed.md) | A model reimport follows the source and keeps what the author changed | Accepted | 2026-12-25 |
+| [ADR-0515](0515-a-model-is-reloaded-in-place-by-evicting-its-cached-instances.md) | A model is reloaded in place by evicting its cached instances | Accepted | 2026-12-25 |
 | [ADR-0516](0516-a-script-that-fails-to-draw-is-put-aside-while-the-world-is-edited.md) | A script that fails to draw is put aside while the world is edited | Accepted | 2026-12-25 |
 | [ADR-0517](0517-a-gltf-that-cites-other-files-gives-a-rig-one-packed-glb.md) | A glTF that cites other files gives a rigged model one packed .glb | Accepted | 2026-12-25 |
 | [ADR-0518](0518-the-seen-side-of-a-double-sided-skinned-face-comes-from-geometry.md) | The seen side of a double-sided skinned face comes from its geometry | Accepted | 2026-12-25 |
@@ -500,6 +503,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0520](0520-the-unused-dynamic-script-compiler-is-removed.md) | The unused dynamic script compiler is removed | Accepted | 2026-12-25 |
 | [ADR-0521](0521-the-comparison-of-two-periods-gives-no-verdict.md) | The comparison of two measured periods gives no verdict | Accepted | 2026-12-25 |
 | [ADR-0522](0522-the-embedded-shader-compiler-is-mgfxc-3-8-5-1.md) | The embedded shader compiler is mgfxc 3.8.5.1, the version of MonoGame | Accepted | 2026-12-25 |
+| [ADR-0523](0523-a-refused-history-step-stays-in-the-history.md) | A refused history step stays in the history | Accepted | 2026-12-26 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

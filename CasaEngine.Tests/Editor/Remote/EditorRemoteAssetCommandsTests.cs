@@ -12,7 +12,7 @@ namespace CasaEngine.Tests.Editor.Remote;
 
 /// <summary>ADR-0093, task T2.1: asset references, asset.list, asset.open, panels and the undo context.</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
-public sealed class EditorRemoteAssetCommandsTests : IDisposable
+public sealed partial class EditorRemoteAssetCommandsTests : IDisposable
 {
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "casa-remote-assets-" + Guid.NewGuid().ToString("N"));
     private readonly RemoteTestHost _host;

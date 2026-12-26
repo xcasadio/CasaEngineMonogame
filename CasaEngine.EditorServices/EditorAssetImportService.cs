@@ -19,7 +19,7 @@ using Size = CasaEngine.Core.Math.Size;
 
 namespace CasaEngine.EditorServices;
 
-public static class EditorAssetImportService
+public static partial class EditorAssetImportService
 {
     private const string InvalidImageReason = "an image of the file is empty or is not an image";
 
@@ -34,8 +34,19 @@ public static class EditorAssetImportService
     /// </summary>
     public static string? LastModelImportRefusal { get; private set; }
 
+    /// <summary>
+    /// What the last <see cref="ImportFile(string, string, ILegacyMaterialImportProfile?, EditorAssetImportOptions)"/> produced or
+    /// reused, for <see cref="ImportSourceStore"/> (ADR-0513); empty for a file that is not a model.
+    /// </summary>
+    public static IReadOnlyList<ImportedProduct> LastImportProducts => Products;
+
+    private static readonly List<ImportedProduct> Products = new();
+
     /// <summary>What the last model import left out of its source, for the author to read; null when nothing was.</summary>
     public static string? LastModelImportWarning { get; private set; }
+
+    // What the recording of the caller had created before this import: none of it is created by this one.
+    private static readonly HashSet<string> CreatedBefore = new(StringComparer.OrdinalIgnoreCase);
 
     public static bool ImportFile(
         string sourceFilePath,
@@ -60,7 +71,13 @@ public static class EditorAssetImportService
         bool catalogChanged = EnsureFileAssetRegistered(destinationFilePath);
         LastTiledMapImportResult = null;
         LastModelImportRefusal = null;
+        Products.Clear();
         LastModelImportWarning = null;
+
+        // Tells which products this import created; the recording of the caller, when there is one, goes on.
+        using var ownRecording = EditorCreatedPaths.Current == null ? EditorCreatedPaths.Record() : null;
+        CreatedBefore.Clear();
+        CreatedBefore.UnionWith(EditorCreatedPaths.Current!.Files);
 
         if (TiledMapImporter.IsMapFileSupported(sourceFilePath))
         {
@@ -88,16 +105,7 @@ public static class EditorAssetImportService
         {
             if (riggedModel == null)
             {
-                // Whatever the reader's reason. It names the file it read, which is the temporary .glb of a converted source.
-                string reason = ReadReason(readErrors).Replace(readFilePath, sourceFilePath);
-                List<string> images = reason == InvalidImageReason ? GltfExternalFiles.FindNotImages(sourceFilePath) : [];
-                if (images.Count == 0 && IsTextureReason(reason))
-                {
-                    images = GltfExternalFiles.FindUnsupported(sourceFilePath);
-                }
-
-                RefuseModelImport(sourceFilePath, images.Count > 0 ? images : [reason]);
-
+                RefuseUnreadModel(sourceFilePath, readFilePath, readErrors);
                 return catalogChanged;
             }
 
@@ -114,20 +122,8 @@ public static class EditorAssetImportService
                 return true;
             }
 
-            var conversionErrors = new List<string>();
-            StaticModelImportResult? result;
-            using (Logs.CaptureErrors(conversionErrors))
-            {
-                result = RiggedModelToStaticModelConverter.Convert(riggedModel, readFilePath, legacyMaterialImportProfile);
-            }
-
-            if (result == null)
-            {
-                RefuseModelImport(sourceFilePath, [ReadReason(conversionErrors).Replace(readFilePath, sourceFilePath)]);
-                return catalogChanged;
-            }
-
-            return WriteStaticModel(result, destinationFilePath, options) || catalogChanged;
+            StaticModelImportResult? result = ConvertOrRefuse(riggedModel, sourceFilePath, readFilePath, legacyMaterialImportProfile);
+            return result == null ? catalogChanged : WriteStaticModel(result, destinationFilePath, options) || catalogChanged;
         }
         finally
         {
@@ -137,6 +133,37 @@ public static class EditorAssetImportService
                 TryDeleteFile(temporaryGlbPath);
             }
         }
+    }
+
+    // Whatever the reader's reason. It names the file it read, which is the temporary .glb of a converted source.
+    private static void RefuseUnreadModel(string sourceFilePath, string readFilePath, List<string> readErrors)
+    {
+        string reason = ReadReason(readErrors).Replace(readFilePath, sourceFilePath);
+        List<string> images = reason == InvalidImageReason ? GltfExternalFiles.FindNotImages(sourceFilePath) : [];
+        if (images.Count == 0 && IsTextureReason(reason))
+        {
+            images = GltfExternalFiles.FindUnsupported(sourceFilePath);
+        }
+
+        RefuseModelImport(sourceFilePath, images.Count > 0 ? images : [reason]);
+    }
+
+    private static StaticModelImportResult? ConvertOrRefuse(RiggedModel riggedModel, string sourceFilePath, string readFilePath,
+        ILegacyMaterialImportProfile? legacyMaterialImportProfile)
+    {
+        var conversionErrors = new List<string>();
+        StaticModelImportResult? result;
+        using (Logs.CaptureErrors(conversionErrors))
+        {
+            result = RiggedModelToStaticModelConverter.Convert(riggedModel, readFilePath, legacyMaterialImportProfile);
+        }
+
+        if (result == null)
+        {
+            RefuseModelImport(sourceFilePath, [ReadReason(conversionErrors).Replace(readFilePath, sourceFilePath)]);
+        }
+
+        return result;
     }
 
     // Whether the reader refuses for a texture, so that an image it does not support is the cause and is named instead of the
@@ -215,12 +242,18 @@ public static class EditorAssetImportService
 
         string staticModelDirectory = Path.GetDirectoryName(staticModelFullPath)!;
         EditorCreatedPaths.CreateDirectory(staticModelDirectory);
-        SaveImportedDocument(
+        var staticModelAsset = SaveImportedDocument(
             staticModelDirectory,
             Path.GetFileName(staticModelFullPath),
             staticModelName,
             SerializeAsset(model, Guid.Empty, staticModelName),
             new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+        NoteProduct(staticModelAsset.Id, ImportedProductRole.StaticModel, staticModelName);
+        foreach (var mesh in model.Meshes)
+        {
+            NoteProduct(mesh.MaterialAssetId, ImportedProductRole.Part, mesh.SlotName);
+        }
+
         return true;
     }
 
@@ -528,7 +561,7 @@ public static class EditorAssetImportService
         return $"{mapBaseName}_{sanitizedTilesetName}";
     }
 
-    private static bool IsModelSource(string sourceFilePath)
+    internal static bool IsModelSource(string sourceFilePath)
     {
         return new GltfRiggedModelReader(null, null).IsFileSupported(sourceFilePath) || AssimpToGltfConverter.RequiresConversion(sourceFilePath);
     }
@@ -548,7 +581,7 @@ public static class EditorAssetImportService
     /// materials no primitive uses, which the static model keeps. Returns null, after logging why, when the reader refuses the file.
     /// </summary>
     private static RiggedModel? ReadModelForImport(string sourceFilePath, out string? temporaryGlbPath, out string readFilePath,
-        List<string>? readErrors = null)
+        List<string>? readErrors = null, ICollection<string>? missingTextures = null)
     {
         var reader = new GltfRiggedModelReader(null, null)
         {
@@ -562,7 +595,7 @@ public static class EditorAssetImportService
         if (!reader.IsFileSupported(sourceFilePath))
         {
             temporaryGlbPath = CreateTemporaryGlbPath();
-            AssimpToGltfConverter.Convert(sourceFilePath, temporaryGlbPath, out string? warning);
+            AssimpToGltfConverter.Convert(sourceFilePath, temporaryGlbPath, out string? warning, missingTextures);
             LastModelImportWarning = warning;
             readFilePath = temporaryGlbPath;
         }
@@ -660,6 +693,10 @@ public static class EditorAssetImportService
         string geometryRelativePath = GetRelativeProjectPath(geometryFullPath);
         var geometryAssetInfo = AssetCatalog.GetByFileName(geometryRelativePath)
             ?? EnsureAssetInfo(geometryRelativePath, modelBaseName);
+        if (convertedGlbPath != null)
+        {
+            NoteProduct(geometryAssetInfo.Id, ImportedProductRole.Geometry, Path.GetFileName(geometryFullPath));
+        }
 
         Guid skeletonAssetId = Guid.Empty;
         string animationDirectory = Path.GetDirectoryName(destinationFilePath)!;
@@ -678,6 +715,7 @@ public static class EditorAssetImportService
                 SerializeAsset(skeletonAsset, Guid.Empty, modelBaseName),
                 usedAnimationFileNames,
                 ownAnimationIds.Contains).Id;
+            NoteProduct(skeletonAssetId, ImportedProductRole.Skeleton, modelBaseName);
         }
 
         var clipAssetIds = new List<Guid>(riggedModel.AnimationClips.Count);
@@ -696,6 +734,7 @@ public static class EditorAssetImportService
                 SerializeAsset(clipAsset, Guid.Empty, clipBaseName),
                 usedAnimationFileNames,
                 ownAnimationIds.Contains).Id);
+            NoteProduct(clipAssetIds[^1], ImportedProductRole.Clip, animationClip.Name ?? string.Empty);
         }
 
         string modelAssetName = Path.GetFileNameWithoutExtension(modelFullPath);
@@ -712,12 +751,35 @@ public static class EditorAssetImportService
         }
 
         // A model with events the author added has another content: it is left as it is (ADR-0445).
-        SaveImportedDocument(
+        var modelAsset = SaveImportedDocument(
             animationDirectory,
             Path.GetFileName(modelFullPath),
             modelAssetName,
             SerializeAsset(skinnedMeshAsset, Guid.Empty, modelAssetName),
             new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+        NoteProduct(modelAsset.Id, ImportedProductRole.Model, modelAssetName);
+    }
+
+    private static void NoteProduct(Guid assetId, string role, string sourceName)
+    {
+        if (assetId != Guid.Empty)
+        {
+            // A part names a material, noted with its own product.
+            bool created = false;
+            if (role != ImportedProductRole.Part && AssetCatalog.Get(assetId) is { } entry)
+            {
+                string path = Path.GetFullPath(Path.Combine(EngineEnvironment.ProjectPath, entry.FileName));
+                created = EditorCreatedPaths.Current?.Created(path) == true && !CreatedBefore.Contains(path);
+            }
+
+            Products.Add(new ImportedProduct(assetId, role, sourceName, created));
+        }
+    }
+
+    private static void NoteTexture(Guid imageId, Guid wrapperId, string sourceTexturePath)
+    {
+        NoteProduct(imageId, ImportedProductRole.Image, Path.GetFileName(sourceTexturePath));
+        NoteProduct(wrapperId, ImportedProductRole.Texture, Path.GetFileName(sourceTexturePath));
     }
 
     // The converted geometry goes to the file of that name, or of a numbered copy of it, that holds the same bytes, else
@@ -942,6 +1004,7 @@ public static class EditorAssetImportService
                 usedMaterialFileNames,
                 reusableMaterialIds.Contains);
             materialAssetIdsByMaterialIndex[importedMaterial.MaterialIndex] = materialAsset.Id;
+            NoteProduct(materialAsset.Id, ImportedProductRole.Material, importedMaterial.DisplayName);
         }
 
         foreach (var mesh in model.Meshes)
@@ -1174,6 +1237,7 @@ public static class EditorAssetImportService
             if (existingWrapper != null)
             {
                 importedTexturesBySourcePath[sourceTexturePath] = existingWrapper.Id;
+                NoteTexture(rawTextureAssetInfo.Id, existingWrapper.Id, sourceTexturePath);
                 return existingWrapper.Id;
             }
 
@@ -1190,6 +1254,7 @@ public static class EditorAssetImportService
         EditorAssetWriterService.SaveDocument(wrapperRelativePath, wrapperDocument);
 
         importedTexturesBySourcePath[sourceTexturePath] = wrapperAssetInfo.Id;
+        NoteTexture(rawTextureAssetInfo.Id, wrapperAssetInfo.Id, sourceTexturePath);
         return wrapperAssetInfo.Id;
     }
 
@@ -1227,6 +1292,7 @@ public static class EditorAssetImportService
         var assetInfo = EnsureAssetInfo(copiedTextureRelativePath, assetName);
 
         importedTexturesBySourcePath[sourceTexturePath] = assetInfo.Id;
+        NoteProduct(assetInfo.Id, ImportedProductRole.Image, Path.GetFileName(sourceTexturePath));
         return assetInfo.Id;
     }
 

@@ -328,7 +328,7 @@ internal static class EditorRemoteEditCommands
 
         registry.Register(new RemoteCommand(
             "history.undo",
-            "Undoes the last change of a history, whatever panel has the focus: the world (default) or the open panel of a material, particle, UI screen or entity asset (context = its asset id).",
+            "Undoes the last change of a history, whatever panel has the focus: the world (default), the open panel of a material, particle, UI screen or entity asset (context = its asset id), or the Content Browser (context content_browser: its file operations and reimports).",
             HistorySchema,
             readOnly: false,
             destructive: false,
@@ -336,7 +336,7 @@ internal static class EditorRemoteEditCommands
 
         registry.Register(new RemoteCommand(
             "history.redo",
-            "Redoes the last undone change of a history: the world (default) or the open panel of a material, particle, UI screen or entity asset (context = its asset id).",
+            "Redoes the last undone change of a history: the world (default), the open panel of a material, particle, UI screen or entity asset (context = its asset id), or the Content Browser (context content_browser).",
             HistorySchema,
             readOnly: false,
             destructive: false,
@@ -373,7 +373,7 @@ internal static class EditorRemoteEditCommands
     }
 
     private const string HistorySchema =
-        "{\"type\":\"object\",\"properties\":{\"context\":{\"type\":\"string\",\"description\":\"'world' (default) or the asset id of an open material, particle, UI screen or entity asset panel.\"}},\"additionalProperties\":false}";
+        "{\"type\":\"object\",\"properties\":{\"context\":{\"type\":\"string\",\"description\":\"'world' (default), 'content_browser', or the asset id of an open material, particle, UI screen or entity asset panel.\"}},\"additionalProperties\":false}";
 
     private static void StepHistory(RemoteCall call, IEditorRemoteHost host, bool undo)
     {
@@ -384,9 +384,13 @@ internal static class EditorRemoteEditCommands
         {
             context = WorldContext;
         }
+        else if (string.Equals(contextArgument, "content_browser", StringComparison.Ordinal))
+        {
+            context = EditorHistoryContext.ContentBrowser;
+        }
         else if (!Guid.TryParse(contextArgument, out Guid assetId))
         {
-            throw new RemoteArgumentException("Argument 'context' must be 'world' or an asset id.");
+            throw new RemoteArgumentException("Argument 'context' must be 'world', 'content_browser' or an asset id.");
         }
         else if (!host.TryGetAssetHistoryContext(assetId, out context))
         {
@@ -408,13 +412,20 @@ internal static class EditorRemoteEditCommands
         }
 
         string description = undo ? stack.UndoDescription : stack.RedoDescription;
-        if (undo)
+        host.TakeReimportStepResult();
+        if (!(undo ? stack.TryUndo(out string refusal) : stack.TryRedo(out refusal)))
         {
-            stack.Undo();
-        }
-        else
-        {
-            stack.Redo();
+            // The entry stays where it was.
+            refusal ??= host.TakeReimportStepResult()?.Error;
+            string reason = refusal == null ? null : EditorRemoteReimportCommands.HidePaths(refusal, host.ProjectDirectory, null);
+            if ((undo ? stack.UndoRefusedForGood : stack.RedoRefusedForGood) != null)
+            {
+                // Forgetting an entry is a choice of the author: the editor asks, a remote caller cannot.
+                reason += $"\nThis step cannot be done as the files are now. Use the editor: Edit > {(undo ? "Undo" : "Redo")} offers to forget it.";
+            }
+
+            call.Succeed(new { done = false, description, reason });
+            return;
         }
 
         if (context.Equals(WorldContext))
@@ -424,6 +435,15 @@ internal static class EditorRemoteEditCommands
         }
 
         host.RefreshAfterHistory(context);
+        if (host.TakeReimportStepResult() is { } step)
+        {
+            // A step that was done may still say that the model cannot be loaded.
+            string error = step.Error == null ? null : EditorRemoteReimportCommands.HidePaths(step.Error, host.ProjectDirectory, null);
+
+            call.Succeed(new { done = true, description, warning = error });
+            return;
+        }
+
         call.Succeed(new { done = true, description });
     }
 

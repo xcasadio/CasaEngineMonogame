@@ -1,3 +1,4 @@
+using System.Text;
 using CasaEngine.Framework.Assets;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -100,10 +101,27 @@ public static class EditorAssetCatalogService
     public static void Save()
     {
         string fileName = Path.Combine(EngineEnvironment.ProjectPath, "AssetInfos.json");
+        using StreamWriter file = File.CreateText(fileName);
+        Write(file, AssetCatalog.AssetInfos);
+    }
+
+    /// <summary>
+    /// The bytes <see cref="Save"/> would write with <paramref name="added"/> in the catalog and without
+    /// <paramref name="removed"/>, for a caller that writes the file itself; the catalog is not touched.
+    /// </summary>
+    public static byte[] Serialize(IReadOnlyList<AssetInfo> added, IReadOnlySet<Guid> removed)
+    {
+        using var text = new StringWriter();
+        Write(text, AssetCatalog.AssetInfos.Where(info => !removed.Contains(info.Id)).Concat(added));
+        return Encoding.UTF8.GetBytes(text.ToString());
+    }
+
+    private static void Write(TextWriter output, IEnumerable<AssetInfo> assetInfos)
+    {
         JObject root = new();
         var assetInfoJArray = new JArray();
 
-        foreach (var assetInfo in AssetCatalog.AssetInfos)
+        foreach (var assetInfo in assetInfos)
         {
             var entityObject = new JObject();
             EditorJsonSaveHelper.SaveAssetInfo(assetInfo, entityObject);
@@ -112,8 +130,7 @@ public static class EditorAssetCatalogService
 
         root.Add("asset_infos", assetInfoJArray);
 
-        using StreamWriter file = File.CreateText(fileName);
-        using JsonTextWriter writer = new(file) { Formatting = Formatting.Indented };
+        using JsonTextWriter writer = new(output) { Formatting = Formatting.Indented, CloseOutput = false };
         root.WriteTo(writer);
     }
 

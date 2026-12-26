@@ -1,7 +1,7 @@
 # Static and skinned 3D models
 
 > **Status:** Implemented
-> **Verified against:** `e249e3dc2`; the per-model skeleton and clips against `f66aefe72` and the mesh range check against `7b6521bca` with the changes that add them; the reuse of the static mesh queue entries against `882fea7c9` with the change that adds it; the removal of instanced rendering against `f98e3e462` + this change
+> **Verified against:** `e249e3dc2`; the per-model skeleton and clips against `f66aefe72` and the mesh range check against `7b6521bca` with the changes that add them; the reuse of the static mesh queue entries against `882fea7c9` with the change that adds it; what a reimport keeps of a rigged model against `8f08858df` with the change that adds it; the removal of instanced rendering against `f98e3e462` + this change
 > **Verification:** code, build, tests, demo, editor, manual check missing
 > **Summary:** Entry point of the 3D model system: the `.staticModel` asset and its `StaticModelComponent` (a generated hierarchy of sub-mesh components, material slots and slot overrides), the `.model` asset and its `SkinnedMeshComponent` (a glTF rigged model, a skeleton and clips), how glTF files are read, the skinning modes, and how the two mesh renderers draw them.
 > **Code:** `CasaEngine/Framework/Rendering/Models/`, `CasaEngine/Framework/Scene/Entities/Components/` (`StaticModelComponent.cs`, `StaticModelSubMeshComponent.cs`, `SkinnedMeshComponent.cs`, `ArrowComponent.cs`), `CasaEngine/Framework/Assets/Animations/` (`GltfRiggedModelReader.cs`, `GltfRiggedMaterialReader.cs`, `SkinnedMeshAsset.cs`), `CasaEngine/Framework/Assets/Loaders/ModelLoader.cs`, `CasaEngine/Framework/Materials/Runtime/MaterialSlotOverride.cs`, `CasaEngine/Framework/Rendering/` (`SkinningMode.cs`, `SkinningModeSelection.cs`, `SkinningModeSelectionResolver.cs`), `CasaEngine/Framework/Application/Components/` (`StaticMeshRendererComponent.cs`, `SkinnedMeshRendererComponent.cs`), `CasaEngine/Content/Shaders/skinEffect.fx`
@@ -207,6 +207,7 @@ Defects found by [the review of the models system](../audits/retrodoc-review-mod
 - A sub-mesh component does not save its own `cast_shadows` and `receive_shadows`; they come from the parent `StaticModelComponent`. See [the review of the assets system](../audits/retrodoc-review-assets.md) (D6).
 - The clips and the animation runtime of a skinned mesh are in [skinned-mesh-animation.md](skinned-mesh-animation.md); the root motion mode of a `SkinnedMeshComponent` is neither read nor written in a world file (no `root_motion` key exists in the loader or the serializer), so a reloaded component starts in `Observe`. Whether this setting should be saved with the world is an open question. See [the review](../audits/retrodoc-review-models.md) (D17).
 - A skinned mesh drawn by code with a material (`Material`, `PbrMaterial`, tint, opacity) loses that state when the world is saved: these properties are not serialized.
+- A rigged model can be computed again from its source (the Content Browser command **Reimport**, [assets editor guide](../editor/assets-editor.md)). Clips keep their name and id, so what names them still finds them. A clip renamed in the 3D software is seen as one gone and one new, and a renamed bone the same way: a clip that animated it and is no longer in the source leaves the `.model`, its file stays.
 
 ## Performance
 

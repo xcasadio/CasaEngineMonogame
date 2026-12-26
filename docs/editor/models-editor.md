@@ -119,7 +119,7 @@ The remote command `history.undo` does not take a static model context (its cont
 ## Limitations
 
 - Only the material of a mesh or sub-mesh is editable. The geometry, the nodes, the tangents and the vertex colours are not.
-- There is no way to create, rename or import a model from the document; see [the assets editor guide](assets-editor.md) for the import.
+- There is no way to create, rename, import or reimport a model from the document; see [the assets editor guide](assets-editor.md). A model is reimported from the Content Browser; an open model document shows the new geometry unless it has unsaved changes.
 - A `.model` file (a skinned mesh) has no document: double-clicking it opens no editing panel. A `.glb` or `.gltf` file opens in a read-only preview that draws the model as the game does ([ADR-0290](../decisions/0290-the-gltf-preview-draws-the-model-the-runtime-loads.md)). That preview inherits the limits of the skinned renderer: the base colour factor and the maps of a glTF material are not drawn (D10, see [the review](../audits/retrodoc-review-models.md)).
 - The vertex and index buffers of the model are not released by `StaticModel.Dispose`; the panel releases them itself when the document closes (D5, see [the review](../audits/retrodoc-review-models.md)).
 - Two start-up options of the editor reach this document (see Automation): `--set-static-model-material` and `--document-undo-smoke`. They exist in the code and were not launched for this document. The material picker and the close question have no automation. All of these were read from the code. `manual check missing`.

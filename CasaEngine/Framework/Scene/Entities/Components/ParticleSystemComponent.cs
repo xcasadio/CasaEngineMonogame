@@ -577,6 +577,26 @@ public class ParticleSystemComponent : SceneComponent
         }
     }
 
+    /// <summary>
+    /// Builds the new mesh resources of the emitters that draw one of <paramref name="modelAssetIds"/> (ADR-0515), without
+    /// swapping them: <paramref name="swaps"/> receives them for <see cref="ParticleMeshSwap.Apply"/>.
+    /// </summary>
+    internal void PrepareMeshModelReload(HashSet<Guid> modelAssetIds, AssetContentManager assets, List<ParticleMeshSwap> swaps)
+    {
+        if (RuntimeInstance is not { } instance)
+        {
+            return;
+        }
+
+        foreach (var emitter in instance.Emitters)
+        {
+            if (emitter.MeshResources != null && modelAssetIds.Contains(emitter.Definition.Renderer.ModelAssetId))
+            {
+                swaps.Add(new ParticleMeshSwap(emitter, new ParticleMeshResources(emitter.Definition, assets)));
+            }
+        }
+    }
+
     private void ReleaseRendering(ParticleRuntimeInstance instance)
     {
         if (instance != null)

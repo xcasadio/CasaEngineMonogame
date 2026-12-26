@@ -18,6 +18,7 @@ using CasaEngine.Editor.Extensibility.Registries;
 using CasaEngine.Editor.Styling;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.History;
+using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Input;
 using CasaEngine.Framework.UI.Backend.MonoGame;
@@ -133,14 +134,14 @@ public class ContentBrowserPanel
         public string RegisteredDimensionPath { get; set; }
     }
 
-    internal sealed class ExecutedContentBrowserCommand : IEditorCommand
+    internal sealed class ExecutedContentBrowserCommand : IRefusableEditorCommand
     {
         private readonly FileOperationService _fileOperationService;
         private readonly ReversibleFileOperation _operation;
         private readonly Action _applyExecuteViewState;
         private readonly Action _applyUndoViewState;
         private bool _isInitialized;
-        // The history moves the entry even when the operation failed: a redo after a refused undo must not touch any file.
+        // A composite or a transaction runs Undo without reading the answer: a redo after a refused undo must not touch any file.
         private bool _isApplied = true;
 
         public ExecutedContentBrowserCommand(
@@ -165,6 +166,8 @@ public class ContentBrowserPanel
 
         public string Description { get; }
 
+        public string PermanentRefusal { get; private set; }
+
         public void Execute()
         {
             if (!_isInitialized)
@@ -174,19 +177,65 @@ public class ContentBrowserPanel
                 return;
             }
 
-            if (!_isApplied && _operation.Redo(_fileOperationService))
-            {
-                _isApplied = true;
-                _applyExecuteViewState();
-            }
+            TryRedo(out _);
         }
 
-        public void Undo()
+        public void Undo() => TryUndo(out _);
+
+        public bool TryRedo(out string refusal)
         {
-            if (_isApplied && _operation.Undo(_fileOperationService))
+            refusal = null;
+            PermanentRefusal = null;
+            if (_isApplied)
             {
-                _isApplied = false;
-                _applyUndoViewState();
+                return true;
+            }
+
+            if (!Run(_operation.Redo, out refusal))
+            {
+                return false;
+            }
+
+            _isApplied = true;
+            _applyExecuteViewState();
+            return true;
+        }
+
+        public bool TryUndo(out string refusal)
+        {
+            refusal = null;
+            PermanentRefusal = null;
+            if (!_isApplied)
+            {
+                return true;
+            }
+
+            if (!Run(_operation.Undo, out refusal))
+            {
+                return false;
+            }
+
+            _isApplied = false;
+            _applyUndoViewState();
+            return true;
+        }
+
+        // What the operation reports while it runs is the reason of its refusal.
+        private bool Run(Func<FileOperationService, bool> step, out string refusal)
+        {
+            string reported = null;
+            void Keep(string message) => reported = message;
+            _fileOperationService.ErrorOccurred += Keep;
+            try
+            {
+                bool done = step(_fileOperationService);
+                refusal = done ? null : reported;
+                PermanentRefusal = !done && _fileOperationService.IsRefusedForGood ? reported : null;
+                return done;
+            }
+            finally
+            {
+                _fileOperationService.ErrorOccurred -= Keep;
             }
         }
     }
@@ -986,6 +1035,10 @@ public class ContentBrowserPanel
         //  The grid view selects its card itself; the details view has to select the row under the pointer
         var selected = _activeContentView == _detailView ? _detailView.SelectRowAt(e.Position) : GetSelectedItem();
 
+        var reimport = selected == null || selected.IsDirectory || ReimportHost == null
+            ? null
+            : ModelReimportTarget.Find(selected.FullPath);
+
         var menu = _contextMenu.CreateContentMenu(
             selected,
             HasClipboardItems,
@@ -1001,7 +1054,9 @@ public class ContentBrowserPanel
             selected == null ? null : () => OnCopyPathRequested(selected),
             selected == null ? null : () => OnShowInExplorer(selected),
             selected == null ? null : () => OnPropertiesRequested(selected),
-            selected == null ? null : () => OnDeleteItemRequested(selected));
+            selected == null ? null : () => OnDeleteItemRequested(selected),
+            reimport == null ? null : () => OnReimportRequested(reimport, chooseFile: false),
+            reimport == null ? null : () => OnReimportRequested(reimport, chooseFile: true));
 
         if (selected != null)
         {
@@ -1194,12 +1249,182 @@ public class ContentBrowserPanel
             return;
         }
 
+        ImportFiles(dialog.FileNames, _currentFolder.FullPath);
+    }
+
+    // « Import File... » and the drop: a model that is already there is asked about first.
+    private void ImportFiles(string[] paths, string folderPath)
+        => ModelImportConflicts.Import(paths, folderPath, ReimportHost, _messageBoxes,
+            files => ImportNow(files, folderPath),
+            (target, path) => Reimport(target, path, confirmed: false));
+
+    private void ImportNow(string[] paths, string folderPath)
+    {
         var undoViewState = CaptureViewState();
-        if (_fileOperationService.TryImportOperation(dialog.FileNames, _currentFolder.FullPath, out var operation))
+        if (_fileOperationService.TryImportOperation(paths, folderPath, out var operation))
         {
-            var executeViewState = CreateViewState(_currentFolder.FullPath, operation.SelectionAfterExecute);
+            var executeViewState = CreateViewState(folderPath, operation.SelectionAfterExecute);
             ExecuteHistoryOperation("Import", operation, executeViewState, undoViewState);
         }
+    }
+
+    /// <summary>What the reimport of a model needs from the editor; without it the entries are not shown.</summary>
+    public ModelReimportHost ReimportHost { get; set; }
+
+    private void OnReimportRequested(ModelReimportTarget target, bool chooseFile)
+    {
+        string refusal = target.Refusal ?? ModelReimport.Refusal(ReimportHost, []);
+        if (refusal != null)
+        {
+            _messageBoxes.ShowMessage("Reimport", refusal);
+            return;
+        }
+
+        string originalPath = chooseFile ? null : ImportSourceStore.FindOriginalPath(EngineEnvironment.ProjectPath, target.SourceId);
+        if (originalPath == null || !File.Exists(originalPath))
+        {
+            originalPath = AskOriginalPath(target, originalPath);
+        }
+
+        if (originalPath != null)
+        {
+            Reimport(target, originalPath, confirmed: false);
+        }
+    }
+
+    private static string AskOriginalPath(ModelReimportTarget target, string knownPath)
+    {
+        string name = Path.GetFileName(AssetCatalog.Get(target.SourceId)!.FileName);
+        string extension = Path.GetExtension(name);
+        using var dialog = new FormsOpenFileDialog
+        {
+            Title = $"Reimport '{name}' from",
+            CheckFileExists = true,
+            Filter = $"{extension} files (*{extension})|*{extension}",
+            InitialDirectory = knownPath == null ? string.Empty : Path.GetDirectoryName(knownPath),
+        };
+
+        return dialog.ShowDialog() == FormsDialogResult.OK ? dialog.FileName : null;
+    }
+
+    /// <summary>
+    /// Computes and writes in one go. The question about a new model comes first, then the reimport is computed again.
+    /// </summary>
+    internal void Reimport(ModelReimportTarget target, string originalPath, bool confirmed)
+    {
+        var plan = ModelReimport.Plan(target, originalPath, out string error);
+        if (plan == null)
+        {
+            _messageBoxes.ShowMessage("Reimport", error);
+            return;
+        }
+
+        if (!confirmed && ModelReimport.NewModel(target, plan) is { } newModel)
+        {
+            _messageBoxes.AskYesNo("Reimport",
+                $"The import did not make '{AssetCatalog.Get(target.ModelId)?.FileName}': a new model '{newModel.FileName}' is made, and the worlds keep showing the old one. Reimport?",
+                yes =>
+                {
+                    if (yes)
+                    {
+                        Reimport(target, originalPath, confirmed: true);
+                    }
+                });
+            return;
+        }
+
+        if (!ModelReimport.TryApply(ReimportHost, target, plan, originalPath, out var applied, out string message))
+        {
+            _messageBoxes.ShowMessage("Reimport", message);
+            return;
+        }
+
+        if (applied != null)
+        {
+            AddReimportToHistory(applied);
+        }
+
+        _messageBoxes.ShowMessage("Reimport", message);
+    }
+
+    private (bool Done, string Error)? _reimportStep;
+
+    /// <summary>The history entry of a reimport just written, for the menu and for <c>asset.reimport</c>.</summary>
+    internal void AddReimportToHistory(AppliedModelReimport applied)
+    {
+        // The reimport moved nothing in the view: it is still as it was before it.
+        var undoViewState = CaptureViewState();
+        var operation = new ReversibleFileOperation(
+            _ => ShowReimportSwitch(applied, applied.TryRedo(ReimportHost, out string redoError), redoError),
+            _ => ShowReimportSwitch(applied, applied.TryUndo(ReimportHost, out string undoError), undoError));
+        ExecuteHistoryOperation("Reimport", operation, CreateViewState(_currentFolder?.FullPath, []), undoViewState);
+        RefreshReimported(applied);
+    }
+
+    /// <summary>What the last undo or redo of a reimport did, then forgotten.</summary>
+    internal (bool Done, string Error)? TakeReimportStepResult()
+    {
+        var step = _reimportStep;
+        _reimportStep = null;
+        return step;
+    }
+
+    private bool ShowReimportSwitch(AppliedModelReimport applied, bool done, string error)
+    {
+        _reimportStep = (done, error);
+        if (done)
+        {
+            RefreshReimported(applied);
+        }
+
+        if (!done)
+        {
+            _fileOperationService.ReportRefusal(error, applied.IsRefusedForGood);
+        }
+        else if (error != null)
+        {
+            _messageBoxes.ShowMessage("Reimport", error);
+        }
+
+        return done;
+    }
+
+    /// <summary>
+    /// After an undo or a redo of the editor that did nothing: when the entry can never run as the files are, offers to
+    /// forget it, in place of the message of the refusal. Enter and Escape keep it.
+    /// </summary>
+    internal void OfferToForgetRefusedStep(bool undo)
+    {
+        var stack = EditorHistoryService.Current.GetOrCreate(EditorHistoryContext.ContentBrowser);
+        var command = undo ? stack.UndoRefusedForGood : stack.RedoRefusedForGood;
+        if (command == null)
+        {
+            return;
+        }
+
+        _pendingOperationError = string.Empty;
+        string done = undo ? "undone" : "redone";
+        string next = undo ? "the step before it can be undone" : "the step after it can be redone";
+        _messageBoxes.Show("Content Browser",
+            $"{command.PermanentRefusal}\n\n'{command.Description}' cannot be {done} as the files are now. If you forget this step, "
+            + $"it can no longer be {done}: no file is touched, the files stay as they are, and {next}.",
+            ["OK", "Forget this step"], 0, 0, answer =>
+            {
+                if (answer == 1)
+                {
+                    stack.Forget(command);
+                }
+            });
+    }
+
+    private void RefreshReimported(AppliedModelReimport applied)
+    {
+        foreach (string path in applied.Paths)
+        {
+            InvalidateThumbnail(path);
+        }
+
+        Refresh();
     }
 
     private void OnRuntimeEndUpdate(object sender, EventArgs e)
@@ -1276,12 +1501,7 @@ public class ContentBrowserPanel
             paths[index] = externalPaths[index];
         }
 
-        var undoViewState = CaptureViewState();
-        if (_fileOperationService.TryImportOperation(paths, targetFolder.FullPath, out var operation))
-        {
-            var executeViewState = CreateViewState(targetFolder.FullPath, operation.SelectionAfterExecute);
-            ExecuteHistoryOperation("Import", operation, executeViewState, undoViewState);
-        }
+        ImportFiles(paths, targetFolder.FullPath);
     }
 
     private void RegisterExternalDropTarget(ContentItem item, MGElement element)
