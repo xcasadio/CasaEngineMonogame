@@ -22,4 +22,5 @@ Rejected: a second brick independent of `FileReplacement`, which would make two 
 
 - An editor stopped during a write can leave a `.tmp` file beside the file; the old content is whole.
 - The exchange fails on a read-only file or on a file another program holds; the save fails instead of writing part of it.
-- The writes of assets, of the catalog and of the project file do not use this class at this date; tasks 6.2 and 6.3 of the change move them to it and complete this record.
+- The writes of asset documents (`SaveAsset`, `SaveDocument`), of the catalog, of the project file, of collision meshes and of screen XAML use this class (task 6.2); task 6.3 moves the remaining writers to it and completes this record.
+- A file another program holds is reported as an `IOException`, as a write in place reported it: the move itself says "access denied". A read-only file is still an `UnauthorizedAccessException`.

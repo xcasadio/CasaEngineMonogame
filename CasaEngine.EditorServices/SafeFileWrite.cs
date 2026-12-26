@@ -18,12 +18,21 @@ internal static class SafeFileWrite
         {
             Exchange(staged, path);
         }
+        catch (UnauthorizedAccessException exception) when (IsWritable(path))
+        {
+            // The move says "access denied" for a file another program holds, where a write in place said IOException:
+            // the callers of a save expect the latter.
+            TryDelete(staged);
+            throw new IOException($"'{path}' is held by another program.", exception);
+        }
         catch
         {
             TryDelete(staged);
             throw;
         }
     }
+
+    private static bool IsWritable(string path) => File.Exists(path) && (File.GetAttributes(path) & FileAttributes.ReadOnly) == 0;
 
     internal static string Stage(string path, byte[] content) => Stage(path, stream => stream.Write(content));
 

@@ -1,4 +1,5 @@
-﻿using CasaEngine.Framework.Application;
+﻿using System.Text;
+using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Configuration.Project;
 using Newtonsoft.Json.Linq;
 
@@ -121,6 +122,6 @@ public static class ProjectSettingsJsonWriter
         rootElement["VSyncEnabled"] = settings.VSyncEnabled;
 #endif
 
-        File.WriteAllText(fileName, rootElement.ToString());
+        SafeFileWrite.Write(fileName, Encoding.UTF8.GetBytes(rootElement.ToString()));
     }
 }

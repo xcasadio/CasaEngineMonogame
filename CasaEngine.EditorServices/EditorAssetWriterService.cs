@@ -75,9 +75,12 @@ public static class EditorAssetWriterService
         var fullFileName = Path.Combine(EngineEnvironment.ProjectPath, fileName);
         EditorCreatedPaths.Write(fullFileName, () =>
         {
-            using StreamWriter file = File.CreateText(fullFileName);
-            using JsonTextWriter writer = new JsonTextWriter(file) { Formatting = Formatting.Indented };
-            rootObject.WriteTo(writer);
+            SafeFileWrite.Write(fullFileName, stream =>
+            {
+                using var file = new StreamWriter(stream, leaveOpen: true);
+                using var writer = new JsonTextWriter(file) { Formatting = Formatting.Indented };
+                rootObject.WriteTo(writer);
+            });
         });
 
         AssetSaved?.Invoke(null, new EditorAssetSavedEventArgs(fileName, fullFileName, rootObject["id"]?.GetGuid() ?? Guid.Empty, saveSource));

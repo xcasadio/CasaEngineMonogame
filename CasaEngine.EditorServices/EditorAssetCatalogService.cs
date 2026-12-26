@@ -101,8 +101,7 @@ public static class EditorAssetCatalogService
     public static void Save()
     {
         string fileName = Path.Combine(EngineEnvironment.ProjectPath, "AssetInfos.json");
-        using StreamWriter file = File.CreateText(fileName);
-        Write(file, AssetCatalog.AssetInfos);
+        SafeFileWrite.Write(fileName, Serialize([], new HashSet<Guid>()));
     }
 
     /// <summary>
