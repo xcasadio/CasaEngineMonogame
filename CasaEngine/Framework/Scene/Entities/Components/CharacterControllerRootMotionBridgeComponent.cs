@@ -123,6 +123,8 @@ public sealed class CharacterControllerRootMotionBridgeComponent : EntityCompone
         {
             ForceApplyRootMotionMode = ForceApplyRootMotionMode,
             ApplyRotation = ApplyRotation,
+            // A copy made while the bridge forces holds the forced mode: it has to know so, to give the chosen one back.
+            _isForcing = _isForcing,
         };
     }
 

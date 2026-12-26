@@ -90,6 +90,23 @@ public sealed class EditedWorldSaveStabilityTests : IDisposable
         Assert.DoesNotContain("\"root_motion_mode\"", Save().ToString());
     }
 
+    [Fact]
+    public void ACopyMadeWhileTheBridgeForces_GetsTheChosenModeBack_WhenForcingStops()
+    {
+        var entity = Open(Rig(RootMotionMode.Observe), referenced: false);
+        Play();
+        RunOneFrame();
+
+        var copy = entity.Clone();
+        var bridge = copy.Components.OfType<CharacterControllerRootMotionBridgeComponent>().Single();
+        bridge.ForceApplyRootMotionMode = false;
+        bridge.Update(1f / 60f);
+
+        var mesh = (SkinnedMeshComponent)copy.RootComponent!;
+        Assert.Equal(RootMotionMode.Observe, mesh.RootMotionMode);
+        Assert.Equal(RootMotionMode.Observe, ((IRootMotionDeltaSource)mesh).RootMotionMode);
+    }
+
     [Theory]
     [InlineData(RootMotionMode.Observe)]
     [InlineData(RootMotionMode.Apply)]
