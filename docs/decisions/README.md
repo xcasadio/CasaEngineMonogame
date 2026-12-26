@@ -520,6 +520,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0537](0537-every-editor-dialog-goes-through-editor-dialog.md) | Every editor dialog goes through EditorDialog | Accepted | 2026-12-26 |
 | [ADR-0538](0538-a-sub-mesh-sets-the-material-its-model-keeps.md) | A sub-mesh sets the material its model keeps | Accepted | 2026-12-26 |
 | [ADR-0539](0539-a-material-dropped-in-a-viewport-goes-to-the-aimed-part.md) | A material or a texture dropped in a viewport goes to the model part under the pointer | Accepted | 2026-12-26 |
+| [ADR-0541](0541-material-overrides-find-their-part-by-name-before-number.md) | Material overrides find their part by name before number | Accepted | 2026-12-26 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

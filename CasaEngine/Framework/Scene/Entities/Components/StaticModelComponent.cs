@@ -286,16 +286,8 @@ public class StaticModelComponent : PrimitiveComponent
 
         AdoptShownOverrides();
 
-        MaterialSlotOverride existingOverride = null;
-        for (int i = 0; i < MaterialOverrides.Count; i++)
-        {
-            if (IsMatchingSlot(MaterialOverrides[i], slot))
-            {
-                existingOverride = MaterialOverrides[i];
-                break;
-            }
-        }
-
+        // By name before number: an override stored for another part may carry the number of this one (ADR-0541).
+        var existingOverride = StaticModelMaterialSlots.FindMatchingOverride(MaterialOverrides, slot);
         if (existingOverride == null)
         {
             existingOverride = new MaterialSlotOverride();
@@ -904,17 +896,16 @@ public class StaticModelComponent : PrimitiveComponent
         }
 
         var slots = StaticModelMaterialSlots.Create(StaticModel);
+        var matched = StaticModelMaterialSlots.Match(slots, overrides);
         for (int i = 0; i < slots.Count; i++)
         {
-            var slot = slots[i];
-            var slotOverride = StaticModelMaterialSlots.FindMatchingOverride(overrides, slot);
-            if (slotOverride == null)
+            if (matched[i] == null)
             {
                 continue;
             }
 
-            slotOverride.SlotName = slot.SlotName;
-            slotOverride.SlotIndex = slot.SlotIndex;
+            matched[i].SlotName = slots[i].SlotName;
+            matched[i].SlotIndex = slots[i].SlotIndex;
         }
     }
 
@@ -928,7 +919,9 @@ public class StaticModelComponent : PrimitiveComponent
                 continue;
             }
 
-            if (IsMatchingSlot(existingOverride, slot))
+            // An override stored for another part, under its name, stays.
+            if (StaticModelMaterialSlots.HasNameOf(existingOverride, slot)
+                || (string.IsNullOrWhiteSpace(existingOverride.SlotName) && existingOverride.SlotIndex == slot.SlotIndex))
             {
                 MaterialOverrides.RemoveAt(i);
             }
