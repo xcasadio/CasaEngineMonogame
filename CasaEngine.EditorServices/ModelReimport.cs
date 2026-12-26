@@ -35,6 +35,9 @@ public sealed class AppliedModelReimport
     /// <summary>The files written or added, full paths.</summary>
     public IReadOnlyList<string> Paths => _paths;
 
+    /// <summary>Whether the last refused undo or redo cannot succeed as the files are now.</summary>
+    public bool IsRefusedForGood { get; private set; }
+
     public bool TryUndo(ModelReimportHost host, out string? error) => TrySwitch(host, _replacement.TryUndo, out error);
 
     public bool TryRedo(ModelReimportHost host, out string? error) => TrySwitch(host, _replacement.TryRedo, out error);
@@ -43,8 +46,15 @@ public sealed class AppliedModelReimport
 
     private bool TrySwitch(ModelReimportHost host, Switch apply, out string? error)
     {
-        if ((error = ModelReimport.Refusal(host, _paths)) != null || !apply(out error))
+        IsRefusedForGood = false;
+        if ((error = ModelReimport.Refusal(host, _paths)) != null)
         {
+            return false;
+        }
+
+        if (!apply(out error))
+        {
+            IsRefusedForGood = _replacement.IsRefusedForGood;
             return false;
         }
 

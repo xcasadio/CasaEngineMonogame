@@ -417,6 +417,12 @@ internal static class EditorRemoteEditCommands
             // The entry stays where it was.
             refusal ??= host.TakeReimportStepResult()?.Error;
             string reason = refusal == null ? null : EditorRemoteReimportCommands.HidePaths(refusal, host.ProjectDirectory, null);
+            if ((undo ? stack.UndoRefusedForGood : stack.RedoRefusedForGood) != null)
+            {
+                // Forgetting an entry is a choice of the author: the editor asks, a remote caller cannot.
+                reason += $"\nThis step cannot be done as the files are now. Use the editor: Edit > {(undo ? "Undo" : "Redo")} offers to forget it.";
+            }
+
             call.Succeed(new { done = false, description, reason });
             return;
         }

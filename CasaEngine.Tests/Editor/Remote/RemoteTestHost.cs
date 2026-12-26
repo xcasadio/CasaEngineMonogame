@@ -45,16 +45,22 @@ internal sealed class RemoteTestHost : IEditorRemoteHost
     {
         ReimportEntry = applied;
         // The command of the Content Browser, so that a refused step behaves here as it does in the editor.
+        var service = new FileOperationService();
         var operation = new ReversibleFileOperation(
-            _ => Step(applied.TryRedo(ModelReimportHost, out string redoError), redoError),
-            _ => Step(applied.TryUndo(ModelReimportHost, out string undoError), undoError));
+            _ => Step(service, applied, applied.TryRedo(ModelReimportHost, out string redoError), redoError),
+            _ => Step(service, applied, applied.TryUndo(ModelReimportHost, out string undoError), undoError));
         EditorHistoryService.Current.Execute(EditorHistoryContext.ContentBrowser,
-            new ContentBrowserPanel.ExecutedContentBrowserCommand("Reimport", new FileOperationService(), operation, () => { }, () => { }));
+            new ContentBrowserPanel.ExecutedContentBrowserCommand("Reimport", service, operation, () => { }, () => { }));
     }
 
-    private bool Step(bool done, string error)
+    private bool Step(FileOperationService service, AppliedModelReimport applied, bool done, string error)
     {
         _reimportStep = (done, error);
+        if (!done)
+        {
+            service.ReportRefusal(error, applied.IsRefusedForGood);
+        }
+
         return done;
     }
 

@@ -2675,6 +2675,7 @@ public partial class GameEditor : Game, IObservableUpdate
         var historyContext = _editorHistory.ActiveContext;
         if (!_editorHistory.Undo())
         {
+            OfferToForgetRefusedStep(historyContext, undo: true);
             return false;
         }
 
@@ -2687,11 +2688,21 @@ public partial class GameEditor : Game, IObservableUpdate
         var historyContext = _editorHistory.ActiveContext;
         if (!_editorHistory.Redo())
         {
+            OfferToForgetRefusedStep(historyContext, undo: false);
             return false;
         }
 
         RefreshViewsAfterHistoryCommand(historyContext);
         return true;
+    }
+
+    // Only the file steps of the Content Browser can be refused. A suspended history ran none.
+    private void OfferToForgetRefusedStep(EditorHistoryContext context, bool undo)
+    {
+        if (context.Equals(EditorHistoryContext.ContentBrowser) && !_editorHistory.IsSuspended)
+        {
+            _contentBrowserPanel?.OfferToForgetRefusedStep(undo);
+        }
     }
 
     // ADR-0140, P10: with a cutscene document active, the clipboard shortcuts act on that document and on nothing else.

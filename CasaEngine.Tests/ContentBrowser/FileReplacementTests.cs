@@ -232,6 +232,48 @@ public sealed class FileReplacementTests : IDisposable
         Assert.Empty(Directory.GetFiles(_project, "*.reimport-tmp", SearchOption.AllDirectories));
     }
 
+    // Changed or gone for good: the step can only be forgotten. A file another program holds is not.
+    [Theory]
+    [InlineData("changed", false, true)]
+    [InlineData("deleted", false, true)]
+    [InlineData("renamed", false, true)]
+    [InlineData("changed", true, true)]
+    [InlineData("deleted", true, true)]
+    [InlineData("held", false, false)]
+    [InlineData("held", true, false)]
+    public void ARefusedSwitch_SaysWhetherItCanEverSucceed(string change, bool redo, bool forGood)
+    {
+        Assert.True(Apply(out var replacement, out var error, Record(Guid.NewGuid())), error);
+        if (redo)
+        {
+            Assert.True(replacement!.TryUndo(out error), error);
+        }
+
+        FileStream? held = null;
+        switch (change)
+        {
+            case "changed":
+                File.WriteAllText(Full("a.material"), "saved by the author since");
+                break;
+            case "deleted":
+                File.Delete(Full("a.material"));
+                break;
+            case "renamed":
+                File.Move(Full("a.material"), Full("d.material"));
+                break;
+            default:
+                held = new FileStream(Full("a.material"), FileMode.Open, FileAccess.Read, FileShare.None);
+                break;
+        }
+
+        using (held)
+        {
+            Assert.False(redo ? replacement!.TryRedo(out error) : replacement!.TryUndo(out error));
+        }
+
+        Assert.Equal(forGood, replacement.IsRefusedForGood);
+    }
+
     private bool Apply(out FileReplacement? replacement, out string? error, ImportSourceRecord record, AssetInfo? added = null)
     {
         var files = new List<FileContent>

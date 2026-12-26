@@ -41,6 +41,9 @@ public sealed class FileReplacement
         _addedEntries = addedEntries.ToList();
     }
 
+    /// <summary>Whether the last refused switch cannot succeed as the files are now: one changed or disappeared since.</summary>
+    internal bool IsRefusedForGood { get; private set; }
+
     /// <summary>The folder of the kept contents, relative to the project.</summary>
     internal string KeptCopies => Path.GetRelativePath(_projectDirectory, _keepDirectory);
 
@@ -206,6 +209,7 @@ public sealed class FileReplacement
 
     private bool TrySwitch(bool forward, out string? error)
     {
+        IsRefusedForGood = false;
         if (forward == _isApplied)
         {
             error = "Nothing was changed: the replacement is already in that state.";
@@ -280,6 +284,17 @@ public sealed class FileReplacement
     {
         writes = new List<Write>();
         var changed = new List<string>();
+        var lost = _files.Append(_records).Append(_catalog).OfType<Item>()
+            .Where(item => (forward ? item.After : item.Before) is { } copy && !File.Exists(copy))
+            .Select(item => $"'{item.Path}'")
+            .ToList();
+        if (lost.Count > 0)
+        {
+            IsRefusedForGood = true;
+            error = $"Nothing was changed, the kept copy is gone of: {string.Join(", ", lost)}.";
+            return false;
+        }
+
         foreach (var item in _files)
         {
             byte[]? current = Read(item.Path);
@@ -339,6 +354,7 @@ public sealed class FileReplacement
 
         if (changed.Count > 0)
         {
+            IsRefusedForGood = true;
             error = $"Nothing was changed, changed since: {string.Join(", ", changed)}.";
             return false;
         }

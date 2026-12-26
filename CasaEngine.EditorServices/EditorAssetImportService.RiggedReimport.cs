@@ -494,6 +494,11 @@ public static partial class EditorAssetImportService
                 byte[] wanted = keep ? File.ReadAllBytes(path) : ReadGlb();
                 if (mayWrite || SameContent(path, wanted))
                 {
+                    if (exists && !SameContent(path, wanted))
+                    {
+                        NoteReplacedGeometry(own);
+                    }
+
                     Write(path, wanted);
                     if (left != null)
                     {
@@ -521,6 +526,20 @@ public static partial class EditorAssetImportService
 
             AddGeometry(target, ImportSourceStore.ComputeHash(freePath, content), true);
             return target.Id;
+        }
+
+        // The conversion of the source wins over a .glb retouched by hand: the author is told.
+        private void NoteReplacedGeometry(AssetInfo entry)
+        {
+            var recorded = _record?.Products.FirstOrDefault(product => product.AssetId == entry.Id);
+            if (recorded == null)
+            {
+                _report.Notes.Add($"'{entry.FileName}' is replaced by the conversion of the source.");
+            }
+            else if (ImportSourceStore.ComputeHash(FullPath(entry), File.ReadAllBytes(FullPath(entry))) != recorded.Hash)
+            {
+                _report.Notes.Add($"'{entry.FileName}' was changed by hand since the last import: it is now the conversion of the source.");
+            }
         }
 
         private void AddGeometry(AssetInfo target, string hash, bool created)

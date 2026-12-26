@@ -816,6 +816,26 @@ public sealed class RiggedModelReimportTests : IDisposable
         Assert.Equal(before, files.Select(file => File.ReadAllBytes(Full(file))).ToArray());
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AConvertedGlbRetouchedByHand_IsNotedWhenTheChangedSourceWritesItAgain(bool retouched)
+    {
+        string original = Import(externalBuffer: true);
+        if (retouched)
+        {
+            var converted = SharpGLTF.Schema2.ModelRoot.Load(Full("hero.glb"));
+            converted.Asset.Copyright = "retouched";
+            converted.SaveGLB(Full("hero.glb"));
+        }
+
+        Write(original, externalBuffer: true, clips: [("walk", 3f)]);
+
+        var plan = Plan(original);
+
+        Assert.Equal(retouched, plan.Report.Notes.Any(note => note.Contains("'hero.glb' was changed by hand")));
+    }
+
     // One node that holds a triangle and moves along x.
     private static void WriteCollada(string path, float distance, string? image = null)
     {

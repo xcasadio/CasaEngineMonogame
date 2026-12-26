@@ -277,6 +277,27 @@ public sealed class ContentBrowserReimportTests : IDisposable
     }
 
     [Fact]
+    public void OnlyAChangedFile_RefusesAReimportStepForGood()
+    {
+        WriteSource(3);
+        Assert.True(TryReimport(out var applied, out _));
+        _playing = true;
+        Assert.False(applied!.TryUndo(Host(), out _));
+        Assert.False(applied.IsRefusedForGood);
+        _playing = false;
+        _unsaved.Add(("Crate", Full("crate.staticModel")));
+        Assert.False(applied.TryUndo(Host(), out _));
+        Assert.False(applied.IsRefusedForGood);
+        _unsaved.Clear();
+
+        // Saved by the author after the reimport.
+        File.AppendAllText(Full("crate.staticModel"), " ");
+
+        Assert.False(applied.TryUndo(Host(), out _));
+        Assert.True(applied.IsRefusedForGood);
+    }
+
+    [Fact]
     public void AnUnchangedSource_LeavesNoHistory()
     {
         Assert.True(TryReimport(out var applied, out string message), message);

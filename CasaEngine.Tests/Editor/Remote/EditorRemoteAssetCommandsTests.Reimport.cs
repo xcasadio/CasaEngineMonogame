@@ -78,6 +78,25 @@ public sealed partial class EditorRemoteAssetCommandsTests
         Assert.Equal(after, project.Model());
     }
 
+    [Fact]
+    public void Reimport_UndoneOverAFileChangedSince_StaysAndSaysToUseTheEditor()
+    {
+        using var project = new ImportedProject(this);
+        project.WriteSource(3);
+        Ok(Call("asset.reimport", new { asset = "crate.staticModel" }));
+        File.AppendAllText(project.Full("crate.staticModel"), " ");
+        byte[] saved = project.Model();
+
+        JsonElement result = Ok(Call("history.undo", new { context = "content_browser" }));
+
+        Assert.False(result.GetProperty("done").GetBoolean());
+        string reason = result.GetProperty("reason").GetString()!;
+        Assert.Contains("Use the editor", reason);
+        project.AssertNoPersonalPath(reason);
+        Assert.Equal(saved, project.Model());
+        Assert.Equal("Reimport", EditorHistoryService.Current.GetOrCreate(EditorHistoryContext.ContentBrowser).UndoDescription);
+    }
+
     // The step over an unsaved document is not done, says why without a path, and can be asked again once it is saved.
     private void AssertRefusedStep(string command, ImportedProject project, byte[] model)
     {

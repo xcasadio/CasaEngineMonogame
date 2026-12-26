@@ -166,6 +166,8 @@ public class ContentBrowserPanel
 
         public string Description { get; }
 
+        public string PermanentRefusal { get; private set; }
+
         public void Execute()
         {
             if (!_isInitialized)
@@ -183,6 +185,7 @@ public class ContentBrowserPanel
         public bool TryRedo(out string refusal)
         {
             refusal = null;
+            PermanentRefusal = null;
             if (_isApplied)
             {
                 return true;
@@ -201,6 +204,7 @@ public class ContentBrowserPanel
         public bool TryUndo(out string refusal)
         {
             refusal = null;
+            PermanentRefusal = null;
             if (!_isApplied)
             {
                 return true;
@@ -226,6 +230,7 @@ public class ContentBrowserPanel
             {
                 bool done = step(_fileOperationService);
                 refusal = done ? null : reported;
+                PermanentRefusal = !done && _fileOperationService.IsRefusedForGood ? reported : null;
                 return done;
             }
             finally
@@ -1372,12 +1377,44 @@ public class ContentBrowserPanel
             RefreshReimported(applied);
         }
 
-        if (error != null)
+        if (!done)
+        {
+            _fileOperationService.ReportRefusal(error, applied.IsRefusedForGood);
+        }
+        else if (error != null)
         {
             _messageBoxes.ShowMessage("Reimport", error);
         }
 
         return done;
+    }
+
+    /// <summary>
+    /// After an undo or a redo of the editor that did nothing: when the entry can never run as the files are, offers to
+    /// forget it, in place of the message of the refusal. Enter and Escape keep it.
+    /// </summary>
+    internal void OfferToForgetRefusedStep(bool undo)
+    {
+        var stack = EditorHistoryService.Current.GetOrCreate(EditorHistoryContext.ContentBrowser);
+        var command = undo ? stack.UndoRefusedForGood : stack.RedoRefusedForGood;
+        if (command == null)
+        {
+            return;
+        }
+
+        _pendingOperationError = string.Empty;
+        string done = undo ? "undone" : "redone";
+        string next = undo ? "the step before it can be undone" : "the step after it can be redone";
+        _messageBoxes.Show("Content Browser",
+            $"{command.PermanentRefusal}\n\n'{command.Description}' cannot be {done} as the files are now. If you forget this step, "
+            + $"it can no longer be {done}: no file is touched, the files stay as they are, and {next}.",
+            ["OK", "Forget this step"], 0, 0, answer =>
+            {
+                if (answer == 1)
+                {
+                    stack.Forget(command);
+                }
+            });
     }
 
     private void RefreshReimported(AppliedModelReimport applied)

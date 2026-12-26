@@ -55,6 +55,8 @@ Aucun.
 - ✅ B3. La boîte de message défile quand les notes sont nombreuses ; toutes les notes vont dans les logs.
 - ✅ B4. Un fichier déposé sous une autre casse pose la question.
 - ✅ 5 à 9. Remise en échec, chemins masqués, homonymes déposés ensemble, copie du projet déposée, `geometry_asset_id` anormal.
+- ✅ 10. Une étape d'historique refusée pour de bon peut être oubliée depuis l'éditeur (ADR-0523).
+- ✅ 11. Un `.glb` converti retouché puis réécrit est nommé dans les notes.
 
 ## Réponses de l'auteur (2026-12-25)
 

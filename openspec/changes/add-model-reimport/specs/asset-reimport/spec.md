@@ -98,6 +98,22 @@ Un réimport SHALL être une seule entrée d'historique. L'annuler SHALL remettr
 - **WHEN** une annulation ou un rétablissement est refusé, puis redemandé
 - **THEN** l'entrée reste à sa place, l'opération d'avant n'est pas annulée, et la commande à distance répond `done: false` avec la raison
 
+#### Scenario: Étape refusée pour de bon
+- **WHEN** une annulation ou un rétablissement est refusé dans l'éditeur parce qu'un fichier a changé ou disparu
+- **THEN** le message propose « Forget this step », qui n'est pas le bouton par défaut ; Entrée et Échap laissent tout en place, et oublier l'étape ne touche aucun fichier et rend accessible l'étape d'avant
+
+#### Scenario: Refus passager
+- **WHEN** l'étape est refusée pendant le Play, pour un document non enregistré ou pour un fichier verrouillé
+- **THEN** rien n'est proposé et l'étape reste
+
+#### Scenario: Refus pour de bon à distance
+- **WHEN** la commande à distance rencontre un refus pour de bon
+- **THEN** l'entrée reste et la réponse dit de passer par l'éditeur
+
+#### Scenario: Glb retouché
+- **WHEN** un `.glb` converti retouché par l'auteur est réécrit parce que la source a changé
+- **THEN** une note le dit
+
 #### Scenario: Matière ouverte
 - **WHEN** une matière ouverte et non modifiée est changée par un réimport, son annulation ou son rétablissement
 - **THEN** le panneau la relit et vide son historique, et l'enregistrer ne remet pas l'ancienne

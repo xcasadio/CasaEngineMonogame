@@ -147,6 +147,50 @@ public sealed class EditorHistoryStack
         return true;
     }
 
+    /// <summary>The entry <see cref="TryUndo"/> would run, when its last refusal is permanent; null otherwise.</summary>
+    public IRefusableEditorCommand? UndoRefusedForGood
+        => _undoStack.Last?.Value.Command is IRefusableEditorCommand { PermanentRefusal: not null } command ? command : null;
+
+    /// <summary>Same as <see cref="UndoRefusedForGood"/>, for <see cref="TryRedo"/>.</summary>
+    public IRefusableEditorCommand? RedoRefusedForGood
+        => _redoStack.Last?.Value.Command is IRefusableEditorCommand { PermanentRefusal: not null } command ? command : null;
+
+    /// <summary>
+    /// Drops the entry <paramref name="command"/> without running it, so that the one behind it can be reached. Only the
+    /// next entry to undo or to redo, and only one refused for good; false otherwise.
+    /// </summary>
+    public bool Forget(IRefusableEditorCommand command)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        if (IsTransactionOpen)
+        {
+            return false;
+        }
+
+        if (ReferenceEquals(UndoRefusedForGood, command))
+        {
+            var revision = _undoStack.Last!.Value.Revision;
+            _undoStack.RemoveLast();
+            // The files keep what the entry did: with nothing left to undo, the document is still in the state it left.
+            if (_undoStack.Count == 0)
+            {
+                _evictedRevision = revision;
+            }
+        }
+        else if (ReferenceEquals(RedoRefusedForGood, command))
+        {
+            _redoStack.RemoveLast();
+        }
+        else
+        {
+            return false;
+        }
+
+        (command as IDisposable)?.Dispose();
+        OnStackChanged(EditorHistoryStackChangeKind.Forgotten);
+        return true;
+    }
+
     public void CommitTransaction(string? description = null)
     {
         if (!IsTransactionOpen)

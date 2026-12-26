@@ -275,6 +275,21 @@ public sealed class FileOperationService : IDisposable
     /// <summary>Forgets the paths found taken: the history entries they protect against are gone.</summary>
     public void ForgetTakenPaths() => _takenPaths.Clear();
 
+    /// <summary>
+    /// Set by the step of a history entry that was refused and cannot succeed as the files are now; a locked file and any
+    /// other passing refusal leave it false.
+    /// </summary>
+    internal bool IsRefusedForGood { get; set; }
+
+    /// <summary>Reports the refusal of a history step that has its own reason.</summary>
+    internal void ReportRefusal(string message, bool forGood)
+    {
+        IsRefusedForGood = forGood;
+        ReportError(message, null);
+    }
+
+    internal static bool AnyMissing(IEnumerable<string> paths) => paths.Any(path => !PathExists(path));
+
     internal static long NextTick() => Interlocked.Increment(ref _clock);
 
     // A history entry that last ran before a path was taken would act on the item that took it, not on its own. An item
@@ -292,6 +307,7 @@ public sealed class FileOperationService : IDisposable
             return false;
         }
 
+        IsRefusedForGood = true;
         ReportError($"Nothing was changed, another item took the place of the one this history entry worked on:\n{string.Join("\n", refused)}", null);
         return true;
     }
@@ -1241,6 +1257,7 @@ public sealed class FileOperationService : IDisposable
                         : entry.OriginalPath;
                     if (!_trashService.TryRestore(entry, destinationPath))
                     {
+                        IsRefusedForGood |= !PathExists(entry.StoragePath);
                         throw new IOException($"Failed to restore '{entry.OriginalPath}' from trash.");
                     }
 
@@ -1515,6 +1532,9 @@ public sealed class FileOperationService : IDisposable
                 }
                 catch (Exception ex)
                 {
+                    // Gone, or its place taken by another item; a locked file is neither.
+                    IsRefusedForGood |= !PathExists(from)
+                        || PathExists(to) && !string.Equals(from, to, StringComparison.OrdinalIgnoreCase);
                     var stuck = MoveBack(moved);
                     ReportError(DescribeRollback($"{failure} '{from}'.", stuck), ex);
                     if (stuck.Count > 0)
