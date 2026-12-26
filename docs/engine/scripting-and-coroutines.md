@@ -158,9 +158,9 @@ The editor writes the output of `Save`, then adds each key of the loaded state t
 | Case | Result |
 |---|---|
 | `Save` writes a key | The value of the script is saved. |
-| `Save` does not write a key it was given | The loaded value stays in the file. A warning names the class and the key, once per session. |
+| `Save` does not write a key it was given | The loaded value stays in the file, even when the script leaves the key out on purpose. Always write an optional key, with its default value when there is nothing to save. A warning names the class and the key, once per session. |
 | The script removes an entry from a dictionary saved as an object | The entry comes back with the loaded value: nothing tells it from a key that is not written. Save a list when entries can be removed. |
-| `Save` writes a list whose elements lack a key they had | The key is not kept: a list belongs to the script. A warning names the key, for example `slots[].note`. |
+| `Save` writes a list whose elements lack a key they had | The key is not kept: a list belongs to the script. A warning names it, for example `slots[].note`, only when none of the written elements has it: a key lost in some of the elements is not reported. |
 | The key has a new name in the code | Both names stay in the file. Read the new name first, then remove the old key from the file. |
 | Another class is chosen | The new script gets no state, and the old state is not saved. |
 | The class is not found | The whole state is kept. |

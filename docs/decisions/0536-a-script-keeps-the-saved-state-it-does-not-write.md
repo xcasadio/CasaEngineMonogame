@@ -13,7 +13,7 @@
 ## Decision
 
 - **The saved state of a script is what `Save` writes, completed by the keys of the loaded state it did not write**, nested objects included. What the script writes wins. The log names each such key once per session.
-- **A list the script writes is not completed.** A key that no element has any more is not kept, and the log names it.
+- **A list the script writes is not completed.** A key that no element has any more is not kept, and the log names it. A key lost in some of the elements is not named.
 - **A state belongs to the class that saved it.** Another class neither receives it nor saves it. A class that cannot be found keeps its whole state, as before.
 - **A script is given its own copy of the state**, so nothing it does to the node reaches the file or a copy of the entity.
 - **An exception in the `Save` of a script refuses the save** with an error that names the script.
@@ -27,6 +27,7 @@ Rejected:
 
 - A script without a `Save` loses nothing.
 - An entry that a script removes from a dictionary it saves as an object comes back with the loaded value: nothing tells it from a key the script does not write. A script that needs to remove entries saves a list.
+- An optional key that `Save` leaves out comes back too. A script always writes such a key, with its default value when there is nothing to save.
 - After a key is renamed, both names stay in the file. The script reads the new name first, and someone removes the old key from the file; the log names it.
 - A script class renamed in the code, then chosen again in the Inspector, starts without its state. Renaming `script_class_name` in the file keeps it.
 - A game that replaces the script class of a loaded entity no longer gives the old state to the new script.

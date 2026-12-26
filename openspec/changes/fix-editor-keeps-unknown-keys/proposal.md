@@ -25,7 +25,7 @@ Un monde qui contient une référence d'entité avec un tel script s'enregistre 
 ## What Changes
 
 1. **Scripts de monde et d'entité.** Une clé de l'état chargé que `Save` n'écrit pas est gardée dans le fichier, objets imbriqués compris. Le journal le dit une fois par session, avec le nom du script et de la clé.
-2. **Listes.** Une liste que le script écrit est à lui. Une clé d'un élément qu'il n'écrit pas n'est pas gardée ; le journal la nomme.
+2. **Listes.** Une liste que le script écrit est à lui. Une clé d'un élément qu'il n'écrit pas n'est pas gardée ; le journal la nomme si aucun élément écrit ne l'a.
 3. **Classe changée.** L'état appartient à la classe qui l'a enregistré. Une autre classe ne le reçoit pas et ne l'écrit pas.
 4. **État protégé.** Le script reçoit sa propre copie de l'état. Ce qu'il en fait ne change ni le fichier, ni les copies de l'entité.
 5. **Erreur dans `Save`.** L'enregistrement est refusé avec un message qui nomme le script, et l'éditeur reste ouvert.

@@ -33,15 +33,16 @@ Limites, écrites dans le guide et l'ADR :
 | Cas | Résultat |
 |---|---|
 | Le script retire une entrée d'un dictionnaire | Elle revient avec la valeur du fichier. Rien ne la distingue d'une clé non écrite. |
-| Une clé d'un élément de liste n'est pas écrite | Elle n'est pas gardée ; le journal la nomme (décision 2). |
+| Le script n'écrit une clé facultative que dans certains cas | Elle revient avec la valeur du fichier. Le script l'écrit toujours, avec sa valeur par défaut au besoin. |
+| Une clé d'un élément de liste n'est pas écrite | Elle n'est pas gardée ; le journal la nomme si aucun élément écrit ne l'a (décision 2). |
 | Une clé change de nom | Les deux noms restent dans le fichier. Le script lit le nouveau d'abord ; l'ancienne clé se retire du fichier à la main. |
 
-Les deux premiers cas demandent que le code du script change son état pendant que le monde est ouvert dans l'éditeur, ou qu'il ne sache pas tout écrire. Aucun projet d'exemple n'a de script avec un état : le retour d'une entrée n'y gêne personne.
+Les trois premiers cas demandent que le code du script change son état pendant que le monde est ouvert dans l'éditeur, ou qu'il ne sache pas tout écrire. Aucun projet d'exemple n'a de script avec un état : le retour d'une entrée n'y gêne personne.
 
 ### 2. Ce que dit le journal
 
 - Une clé gardée : un avertissement qui nomme la classe du script et la clé.
-- Une clé d'un élément de liste, absente de tous les éléments que le script écrit : un avertissement qui dit qu'elle n'est pas gardée. Une liste que le script vide est son choix : rien n'est dit.
+- Une clé d'un élément de liste, absente de tous les éléments que le script écrit : un avertissement qui dit qu'elle n'est pas gardée. Une clé perdue dans une partie seulement des éléments n'est pas signalée. Une liste que le script vide est son choix : rien n'est dit.
 
 Chaque avertissement sort une seule fois par session pour une même classe et une même clé.
 
