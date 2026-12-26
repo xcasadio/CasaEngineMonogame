@@ -1,4 +1,5 @@
-﻿using CasaEngine.Core.Logging;
+﻿using CasaEngine.Core.Serialization;
+using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Remote;
 using CasaEngine.Framework.Common;
 using CasaEngine.Editor.Controls;
@@ -3736,7 +3737,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
         try
         {
-            var json = JObject.Parse(File.ReadAllText(statePath));
+            var json = JsonHelper.ParseObject(File.ReadAllText(statePath));
             if (!EditorViewportViewStateSerializer.TryLoad(json, out var viewState))
             {
                 return;
@@ -8221,7 +8222,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
         try
         {
-            var document = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(fullPath));
+            var document = JsonHelper.ParseObject(File.ReadAllText(fullPath));
             if (document["source_xaml_file"] == null)
             {
                 Logs.WriteWarning($"'{fullPath}' is not a UI screen: it has no 'source_xaml_file'.");
@@ -8260,7 +8261,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
         try
         {
-            var document = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(fullPath));
+            var document = JsonHelper.ParseObject(File.ReadAllText(fullPath));
             if (document["definition_id"] == null && document["type"] == null)
             {
                 return false;
@@ -8302,7 +8303,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
         try
         {
-            var document = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(fullPath));
+            var document = JsonHelper.ParseObject(File.ReadAllText(fullPath));
             string missingKey = document["skeleton_asset_id"] == null ? "skeleton_asset_id"
                 : document["joint_tracks"] == null ? "joint_tracks"
                 : null;

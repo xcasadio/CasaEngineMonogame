@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -136,7 +137,7 @@ public sealed class SoundAssetInspectorPanel : IDisposable
 
         try
         {
-            var document = JObject.Parse(File.ReadAllText(fullPath));
+            var document = JsonHelper.ParseObject(File.ReadAllText(fullPath));
             soundAsset.Load(document);
             soundAsset.FileName = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
 
@@ -508,7 +509,7 @@ public sealed class SoundAssetInspectorPanel : IDisposable
     /// <summary>Replaces the sound by a snapshot of itself, keeping what the file does not hold (its catalog id and file name).</summary>
     private void RestoreSnapshot(string snapshot)
     {
-        JObject document = JObject.Parse(snapshot);
+        JObject document = JsonHelper.ParseObject(snapshot);
         JToken variations = document[VariationSnapshotKey];
         document.Remove(VariationSnapshotKey);
 

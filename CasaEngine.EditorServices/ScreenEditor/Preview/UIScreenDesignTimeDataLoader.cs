@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using CasaEngine.Core.Logging;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
@@ -77,7 +78,7 @@ public static class UIScreenDesignTimeDataLoader
         JObject root;
         try
         {
-            root = JObject.Parse(File.ReadAllText(dataFilePath));
+            root = JsonHelper.ParseObject(File.ReadAllText(dataFilePath));
         }
         catch (Exception ex)
         {

@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -1073,7 +1074,7 @@ public sealed class EffectAssetDemo : Demo
         File.WriteAllText(path, node.ToString(Formatting.Indented));
 
         var loaded = new VisualEffectAsset();
-        loaded.Load(JObject.Parse(File.ReadAllText(path)));
+        loaded.Load(JsonHelper.ParseObject(File.ReadAllText(path)));
         VisualEffectValidationResult validation = loaded.Validate();
         foreach (VisualEffectValidationMessage error in validation.Errors)
         {
@@ -1474,7 +1475,7 @@ public sealed class EffectAssetDemo : Demo
     private VisualEffectAsset LoadSample(string directory, string effectName, string standInName = "SoldierHierarchy")
     {
         var assets = _game.AssetContentManager;
-        var entries = (JArray)JObject.Parse(File.ReadAllText(Path.Combine(directory, "AssetInfos.json")))["asset_infos"];
+        var entries = (JArray)JsonHelper.ParseObject(File.ReadAllText(Path.Combine(directory, "AssetInfos.json")))["asset_infos"];
         var sample = new Dictionary<Guid, AssetInfo>();
         Guid standIn = Guid.Empty;
         Guid effect = Guid.Empty;

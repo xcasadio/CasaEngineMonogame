@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using System.Text;
 using CasaEngine.Framework.Scene.Cameras;
 using Newtonsoft.Json;
@@ -31,7 +32,7 @@ public static class CameraTrackAssetJsonWriter
         var asset = CameraTrackAsset.Parse(json, name);
         upgraded = asset.UpgradedFrom != null;
 
-        var root = JObject.Parse(json);
+        var root = JsonHelper.ParseObject(json);
         if (upgraded)
         {
             root = CameraTrackAssetUpgrader.Upgrade(root, name);

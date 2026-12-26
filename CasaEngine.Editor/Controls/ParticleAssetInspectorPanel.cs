@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -363,7 +364,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         try
         {
             // Do not write a draft the strict asset reader would refuse on reopening.
-            new ParticleEffectAsset().Load(JObject.Parse(SerializeParticleAsset(_particleAsset)));
+            new ParticleEffectAsset().Load(JsonHelper.ParseObject(SerializeParticleAsset(_particleAsset)));
             EditorAssetWriterService.SaveAsset(_loadedRelativePath, _particleAsset, EditorAssetSaveSource.ParticleEffectEditorPanel);
             _savedSnapshot = SerializeParticleAsset(_particleAsset);
             SetDirty(false);
@@ -489,7 +490,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
 
         try
         {
-            var document = JObject.Parse(File.ReadAllText(fullPath));
+            var document = JsonHelper.ParseObject(File.ReadAllText(fullPath));
             if (document["emitters"] is not JArray)
             {
                 Logs.WriteWarning($"The particle effect '{fullPath}' does not open: it has no 'emitters' list.");

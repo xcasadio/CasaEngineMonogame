@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -596,7 +597,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
         try
         {
-            var document = JObject.Parse(File.ReadAllText(fullPath));
+            var document = JsonHelper.ParseObject(File.ReadAllText(fullPath));
             animationData.Load(document);
             animationData.FileName = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
 

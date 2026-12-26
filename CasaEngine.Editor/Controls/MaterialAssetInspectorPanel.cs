@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -635,7 +636,7 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
 
         try
         {
-            var document = JObject.Parse(File.ReadAllText(fullPath));
+            var document = JsonHelper.ParseObject(File.ReadAllText(fullPath));
             if (document["definition_id"] == null && document["type"] == null)
             {
                 _resolvedParentMaterials[assetId] = null;
@@ -949,7 +950,7 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
 
         try
         {
-            var document = JObject.Parse(File.ReadAllText(fullPath));
+            var document = JsonHelper.ParseObject(File.ReadAllText(fullPath));
             if (document["definition_id"] == null && document["type"] == null)
             {
                 return false;

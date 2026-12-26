@@ -174,7 +174,7 @@ the next keyframe, and no set is active before the first keyframe".
    not match any `Parts[i].Id` — calling these is the caller's
    responsibility; `Load` does not call them itself.
 
-`AssetLoader<T>.LoadAsset` reads the whole file with `JObject.Parse`, constructs a new
+`AssetLoader<T>.LoadAsset` reads the whole file with `JsonHelper.ParseObject`, constructs a new
 instance, and calls `Load`; any exception is caught and logged via `Logs.WriteException`, and
 `null` is returned on failure. It reports `IsFileSupported` as always
 `false`.

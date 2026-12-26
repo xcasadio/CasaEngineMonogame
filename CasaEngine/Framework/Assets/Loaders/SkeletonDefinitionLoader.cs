@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Assets.Animations;
 using Newtonsoft.Json.Linq;
@@ -13,7 +14,7 @@ public sealed class SkeletonDefinitionLoader : IAssetLoader
     {
         try
         {
-            var jsonDocument = JObject.Parse(File.ReadAllText(fileName));
+            var jsonDocument = JsonHelper.ParseObject(File.ReadAllText(fileName));
             var skeletonAsset = new SkeletonAsset { FileName = fileName };
             skeletonAsset.Load(jsonDocument);
             return AnimationAssetDataConverter.CreateSkeletonDefinition(skeletonAsset);

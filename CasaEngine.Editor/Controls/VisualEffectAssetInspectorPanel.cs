@@ -1,5 +1,6 @@
 #nullable enable
 
+using CasaEngine.Core.Serialization;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -240,7 +241,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         try
         {
             var loaded = new VisualEffectAsset();
-            loaded.Load(JObject.Parse(File.ReadAllText(fullPath)));
+            loaded.Load(JsonHelper.ParseObject(File.ReadAllText(fullPath)));
             loaded.FileName = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
 
             AssetInfo? info = AssetCatalog.GetByFileName(loaded.FileName)

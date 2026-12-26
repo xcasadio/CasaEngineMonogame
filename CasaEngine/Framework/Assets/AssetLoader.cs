@@ -10,7 +10,7 @@ public class AssetLoader<T> : IAssetLoader where T : ISerializable, new()
     {
         try
         {
-            JObject jsonDocument = JObject.Parse(File.ReadAllText(fileName));
+            JObject jsonDocument = JsonHelper.ParseObject(File.ReadAllText(fileName));
             var asset = new T();
             asset.Load(jsonDocument);
             return asset;
