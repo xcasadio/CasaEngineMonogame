@@ -1,7 +1,7 @@
 # Cutscenes architecture
 
 > **Status:** Implemented
-> **Verified against:** `0d8e0c04b`; the version 2 format, the upgrade of version 1 files and the end step of a driven duration (ADR-0392) against `5a4351c74`; the reading of the action values against `099cc7688`
+> **Verified against:** `0d8e0c04b`; the version 2 format, the upgrade of version 1 files and the end step of a driven duration (ADR-0392) against `5a4351c74`; the reading of the action values against `099cc7688`; the random branches and delays (ADR-0544) against `a533e0905`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How a `.cutscene` asset becomes a play: the action data and their format, the director and its states, the coroutine factory that executes each action, validation and save, role bindings, the integration with coroutines, audio and video, and the line between runtime and editor.
 > **Code:** `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneActionCoroutineFactory`, `CutsceneActionData` and its subclasses, `CutsceneAsset`, `CutsceneValidator`, `CutsceneRoles`, `CutscenePlayParameters`, `CutsceneInputWatch`, `ICutsceneEffectHost`, `CutsceneDebugSnapshot`, `Serialization/CutsceneAssetJsonSerializer`), `CasaEngine/Framework/Assets/Loaders/CutsceneAssetLoader.cs`, `CasaEngine/Framework/Scene/World/WorldRuntimeSystems.cs`, `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine/Framework/Scene/Entities/Components/CutsceneBindingComponent.cs`, `CasaEngine.EditorServices/Cutscenes/`, `CasaEngine.Editor/Runtime/CutscenePreviewSession.cs`

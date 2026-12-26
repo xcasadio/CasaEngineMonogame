@@ -1,7 +1,7 @@
 # Cutscene editor
 
 > **Status:** Implemented
-> **Verified against:** `738f78376`; durations in seconds, the removed frame actions and the gap between a play and a seek (ADR-0392) against `5a4351c74`; the `FollowPath` action against `6d3ac4676`; the format errors of a malformed value against `e249e3dc2 + this change`
+> **Verified against:** `738f78376`; durations in seconds, the removed frame actions and the gap between a play and a seek (ADR-0392) against `5a4351c74`; the `FollowPath` action against `6d3ac4676`; the format errors of a malformed value against `e249e3dc2 + this change`; the random branches and delays (ADR-0544) against `a533e0905`
 > **Verification:** manual check missing
 > **Summary:** The editor for `.cutscene` assets: an action outliner, typed Inspector fields, structure editing, a timeline projection with a row per role, placement in time, row change, multiple selection, the roles, the `Event` and `WaitSignal` actions, the entity gestures, the presence actions and the `FollowPath` action of a cutscene, and a transport-driven preview in an isolated world.
 > **Code:** `CasaEngine.EditorServices/Cutscenes/`, `CasaEngine.Editor/Controls/CutsceneAssetInspectorPanel.cs`, `CutsceneOutlinerPanel*.cs`, `CutsceneDetailsPanel.cs`, `CutsceneTimelinePanel.cs`, `Controls/Cutscenes/`, `CasaEngine.Editor/Runtime/CutscenePreviewSession.cs`, `CasaEngine.Editor/Controls/ComponentEditors/CutsceneBindingComponentEditor.cs`, `CasaEngine.Editor/GameEditor.cs` (`TryOpenCutsceneAsset`, `TrySaveCutsceneDocument`), `CutsceneSaveGuard`, `WorldViewportPanel.SetLookThroughCamera`, `CutsceneDirector`

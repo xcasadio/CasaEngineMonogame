@@ -26,7 +26,8 @@ Ordre : 1.1 à 1.3, puis 2.1 à 2.3, puis 3.1 et 3.2.
 - [x] ✅ 3.1 Ajouter l'exemple (S). `Projects/SpriteCutsceneSample` : `Cutscenes/random.cutscene` et `RandomWorld.world`, un disque lumineux qui clignote et un anneau qui passe à des moments variables. Tests de données ; exemple joué dans l'aperçu ; README. Commit : `feat(samples): add a cutscene with random branches and delays`
 - [ ] 🧪 3.2 Valider l'ensemble (S). Deux solutions, suite complète par groupes sous le chien de garde, `openspec validate add-cutscene-random --strict`, `python -I Tools/check_docs.py --strict`, relecture indépendante. 🧪 tant que l'essai de l'auteur manque. Commit : `docs(openspec): record the validation of the random cutscenes`
   - Fait le 2026-12-26 : deux solutions sans erreur ; suite complète au commit `031af0589`, 21721 tests réussis, 0 échec, 42 groupes ; `openspec validate --strict` et `check_docs.py --strict` sans erreur ; relecture indépendante, quatre défauts mineurs corrigés dans `031af0589` ; `origin/main` n'avait pas avancé.
-  - Manque : l'essai de l'auteur ci-dessous. Le bouton `Restart` n'a pas été cliqué : la session d'aperçu est testée, pas le clic.
+  - Seconde relecture indépendante, approuvée avec quatre réserves, traitées : tests du câblage de l'éditeur (bouton `Restart`, modification pendant la lecture, étirement d'un `Wait` variable, ligne d'état après le premier tour), chacun vu en échec sur le code cassé ; somme d'un délai variable bornée ; en-têtes des quatre documents. Suite complète non relancée après ces corrections, seulement les tests ciblés.
+  - Manque : l'essai de l'auteur ci-dessous. Aucun clic réel à la souris : les tests appellent la commande du bouton `Restart`.
 
 ### Essai de l'auteur
 
