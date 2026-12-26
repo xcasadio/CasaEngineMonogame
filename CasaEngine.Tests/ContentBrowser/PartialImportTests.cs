@@ -125,6 +125,7 @@ public sealed class PartialImportTests : IDisposable
         Assert.DoesNotContain(AssetCatalog.AssetInfos, entry => entry.FileName.StartsWith("bad"));
         string error = Assert.Single(_errors);
         Assert.Contains("'bad.tmx' is not imported: ", error);
+        Assert.Contains("missing.png", error);
 
         var history = new EditorHistoryStack();
         history.Execute(new ContentBrowserPanel.ExecutedContentBrowserCommand("Import", _service, operation, () => { }, () => { }));

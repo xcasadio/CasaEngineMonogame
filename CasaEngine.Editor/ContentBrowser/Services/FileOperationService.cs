@@ -479,6 +479,19 @@ public sealed class FileOperationService : IDisposable
         return Import(externalPaths, targetDirectory, created);
     }
 
+    /// <summary>The reason shown for a file that is refused; names the missing file when the message does not.</summary>
+    private static string DescribeImportFailure(Exception exception)
+    {
+        string reason = exception.Message.TrimEnd('.');
+        if (exception is not FileNotFoundException { FileName: { Length: > 0 } missingPath })
+        {
+            return reason;
+        }
+
+        string missingName = Path.GetFileName(missingPath);
+        return reason.Contains(missingName, StringComparison.OrdinalIgnoreCase) ? reason : $"{reason} ({missingName})";
+    }
+
     // A failed import takes back the files it recorded in <paramref name="created"/>, and the catalog entries added since
     // the snapshot taken here.
     private bool Import(string[] externalPaths, ContentItem targetDirectory, EditorCreatedPaths created)
@@ -559,7 +572,7 @@ public sealed class FileOperationService : IDisposable
                     }
                     catch (Exception ex)
                     {
-                        refusal = $"'{Path.GetFileName(externalPath)}' is not imported: {ex.Message.TrimEnd('.')}.";
+                        refusal = $"'{Path.GetFileName(externalPath)}' is not imported: {DescribeImportFailure(ex)}.";
                         Logs.WriteError($"{refusal}\n{ex}");
                     }
 
