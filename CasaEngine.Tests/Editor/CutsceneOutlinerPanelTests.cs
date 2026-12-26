@@ -374,7 +374,7 @@ public sealed class CutsceneOutlinerPanelTests : IDisposable
         // A change of the first document, and its selection, no longer reach the tree.
         outliner.SelectType(CutsceneActionTypes.Wait);
         first.SelectAction(((SequenceCutsceneActionData)firstSession.Asset.RootAction!).Actions[0]);
-        Assert.Null(first.AddAction(CutsceneActionTypes.Wait));
+        Assert.Null(first.AddAction(CutsceneActionTypes.FadeScreen));
         Assert.Equal(CountActions(secondSession.Asset.RootAction!), CountItems(outliner));
         Assert.Null(outliner.TreeView!.SelectedItem);
 
@@ -613,7 +613,7 @@ public sealed class CutsceneOutlinerPanelTests : IDisposable
 
         // A rebuild of the tree does not expand it either.
         document.SelectAction(root.Actions[0]);
-        Assert.Null(document.AddAction(CutsceneActionTypes.Wait));
+        Assert.Null(document.AddAction(CutsceneActionTypes.FadeScreen));
         Assert.False(outliner.GetItem(inner)!.IsExpanded);
     }
 

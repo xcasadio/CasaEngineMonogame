@@ -419,6 +419,8 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         return null;
     }
 
+    private const string WaitBeforeActionRefusal = "A Wait only holds an end. To delay the next action, select it and use Wrap in > At.";
+
     /// <summary>Adds an action of a catalogue type where the insertion rule says (ADR-0136), and selects it.</summary>
     public string? AddAction(string type)
     {
@@ -436,6 +438,11 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
 
         var action = CutsceneActionCatalog.Create(type);
+        if (action is WaitCutsceneActionData && CutsceneWaitPlacement.HasActionFrom(parent, index))
+        {
+            return WaitBeforeActionRefusal;
+        }
+
         ExecuteCommand(historyContext, new InsertCutsceneActionCommand(_session, parent, index, action));
         SetSelection(action);
         return null;
@@ -453,6 +460,24 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         return CutsceneActionTree.TryGetInsertionTarget(_session!.Asset.RootAction, _selectedAction, out _, out _, out string error)
             ? null
             : error;
+    }
+
+    /// <summary>
+    /// The message that refuses <see cref="AddAction"/> for this type, or null when it is allowed: the refusals of every
+    /// type, and a Wait that would come before an action (ADR-0542). Changes nothing.
+    /// </summary>
+    public string? GetAddRefusal(string type)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(type);
+
+        string? refusal = GetAddRefusal();
+        if (refusal != null || !string.Equals(type, CutsceneActionTypes.Wait, StringComparison.Ordinal))
+        {
+            return refusal;
+        }
+
+        CutsceneActionTree.TryGetInsertionTarget(_session!.Asset.RootAction, _selectedAction, out var parent, out int index, out _);
+        return CutsceneWaitPlacement.HasActionFrom(parent, index) ? WaitBeforeActionRefusal : null;
     }
 
     /// <summary>The message that refuses <see cref="DuplicateSelectedAction"/>, or null when it is allowed. Changes nothing.</summary>

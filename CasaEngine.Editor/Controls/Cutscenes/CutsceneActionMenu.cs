@@ -115,7 +115,10 @@ internal static class CutsceneActionMenu
     private static void AddAddSubmenu(MGContextMenu menu, CutsceneAssetInspectorPanel document, Action<string?>? onResult)
     {
         var addButton = menu.AddButton("Add", _ => { });
-        addButton.Submenu = CreateCatalogueMenu(menu, type => Report(onResult, document.AddAction(type)));
+        addButton.Submenu = CreateCatalogueMenu(
+            menu,
+            type => Report(onResult, document.AddAction(type)),
+            type => document.GetAddRefusal(type) == null);
     }
 
     /// <summary>
@@ -141,8 +144,8 @@ internal static class CutsceneActionMenu
         return menu;
     }
 
-    // The catalogue by category, then by type; choosing a type calls onType with it.
-    private static MGContextMenu CreateCatalogueMenu(MGContextMenu parent, Action<string> onType)
+    // The catalogue by category, then by type; choosing a type calls onType with it. A type that offers refuses is left out.
+    private static MGContextMenu CreateCatalogueMenu(MGContextMenu parent, Action<string> onType, Func<string, bool>? offers = null)
     {
         var catalogueMenu = new MGContextMenu(parent);
 
@@ -152,6 +155,11 @@ internal static class CutsceneActionMenu
         for (int index = 0; index < kinds.Count; index++)
         {
             var kind = kinds[index];
+            if (offers != null && !offers(kind.Type))
+            {
+                continue;
+            }
+
             if (categoryMenu == null || !string.Equals(category, kind.Category, StringComparison.Ordinal))
             {
                 category = kind.Category;

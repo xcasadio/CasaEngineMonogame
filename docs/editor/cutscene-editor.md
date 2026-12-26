@@ -83,7 +83,7 @@ The document shows, from top to bottom: the transport row (`Preview world` list,
 ### Action tree
 
 - **Hierarchy bar.** A flat drop-down lists the creatable action types (`CutsceneActionCatalog.Kinds`; every duration is in seconds, and `WaitFrames` and `FadeScreenFrames` are removed, [ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)), each prefixed by its category (`Sprites / MoveSprite`); the categories are Flow, Timing, Movement, Animation, Entity, Sprites, Camera, Audio, Screen and World and input. The list starts on `Flow / Sequence`. Buttons: `Add`, `Duplicate`, `Delete`; `Add` is enabled when a cutscene is shown, `Duplicate` and `Delete` only when an action other than the root is selected. A right click on a row opens the structure menu (see "Structure editing"). The status line under the tree shows `1 action` or `N actions` (`No cutscene loaded.` without a document); a refusal message replaces it until the tree is next rebuilt.
-- **Add.** If the selected action is a `Sequence`, `Parallel`, `Repeat` or `At`, the new action becomes its last child. Otherwise it is inserted right after the selection, in the same parent. With no selection it is appended to the root when the root is a container. The new action is selected.
+- **Add.** If the selected action is a `Sequence`, `Parallel`, `Repeat` or `At`, the new action becomes its last child. Otherwise it is inserted right after the selection, in the same parent. With no selection it is appended to the root when the root is a container. The new action is selected. A `Wait` that would be followed there by an action other than a `Wait`, in a `Sequence`, a `Repeat` or an `At`, is not added: `A Wait only holds an end. To delay the next action, select it and use Wrap in > At.` (see "Delays").
 - **Defaults.** A created action has the default values of its class, except `Repeat.count` = 1. It can therefore be invalid until its required fields are filled: the Inspector lists the validator messages. A save is still allowed, as for any cutscene the validator criticises (only the cases of "Save" below refuse it).
 - **Duplicate.** Inserts a deep copy right after the source and selects it. The copy goes through the serializer, so it is refused, with a message, for a subtree that holds a format error, a load loss or an unknown action type: the copy would lose those marks.
 - **Delete.** Removes the action and its children. A load loss that belongs to the removed subtree is removed with it and comes back at its original place on undo. The root action can be neither deleted nor duplicated.
@@ -127,7 +127,7 @@ A right click on a row of the Hierarchy tree selects it and opens the menu; a ri
 
 | Entry | Effect |
 |---|---|
-| `Add` | Sub-menu per category, then per type; inserts with the rule of the `Add` button |
+| `Add` | Sub-menu per category, then per type; inserts with the rule of the `Add` button; `Wait` is not offered where it would come before an action |
 | `Wrap in` | `Sequence`, `Parallel`, `Repeat` or `At`: the action is replaced by a new container that holds it. The root can be wrapped: the container becomes the root. A new `Repeat` runs once; a new `At` waits 0 s |
 | `Ungroup` | Replaces a container that is not the root by its children, in order, at its place; an empty container is simply removed. The count of a `Repeat` and the delay of an `At` are lost, and come back on undo |
 | `Move up`, `Move down` | Swap the action with its neighbour in the same container; an action never leaves its container this way. Absent for the first child (up) and the last child (down) |
@@ -169,6 +169,7 @@ Write a delay with `At`, and keep `Wait` to make an end last ([Writing delays](.
 - **Status line.** `1 wait delays an action: use Wrap in > At on that action instead.`, with the number of such waits; nothing when there is none. It is recounted when the document is opened or changed.
 - **Inspector.** The selected `Wait` that delays an action says so: `This Wait delays an action. Use Wrap in > At on the next action, give the At the Seconds of this Wait, then remove this Wait.`
 - **No conversion.** The editor never rewrites a `Wait`, on opening, on saving or by a command: it is not a validation message either, the file is valid. A version 1 file, whose frame waits become `Wait` when it is opened, is reported the same way.
+- **Adding.** A `Wait` is added only where it holds an end: the `Add` button refuses it before an action and the context menu does not offer it there. Inside a `Parallel` it is always offered, and `Add here` puts it in its own `At`, where it is an end. Adding another action after an ending `Wait` is accepted, and that `Wait` is then reported. Paste, move, duplicate and drag refuse nothing: the report is enough.
 - **To correct one by hand:** right-click the next action and `Wrap in > At`, type the duration of the `Wait` in the `Seconds` of the `At`, then delete the `Wait`. Each gesture is one undo step.
 
 ![A Wait that delays an action: the status line and the Inspector](../images/editor/cutscenes-editor-waits.png)
