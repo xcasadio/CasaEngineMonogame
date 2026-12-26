@@ -14,7 +14,7 @@ internal sealed class EditorDialog
 {
     private readonly Func<bool> _isOnTop;
     private Func<bool> _accept;
-    private MGElement _initialFocus;
+    private MGElement _openingFocus;
 
     public EditorDialog(MGWindow owner, int width, int height, string title)
     {
@@ -54,14 +54,23 @@ internal sealed class EditorDialog
         ArgumentNullException.ThrowIfNull(accept);
 
         _accept = accept;
-        _initialFocus = initialFocus;
+        _openingFocus = initialFocus;
         Window.SetContent(content);
         // Read before the children, so that a focused text box does not keep the key.
         Window.PreviewKeyboardHandler.Pressed += OnKeyPressed;
+        Window.OnEndUpdate += OnWindowUpdated;
+
+        Focus(initialFocus);
+    }
+
+    /// <summary>Gives the keyboard focus to <paramref name="element"/>, at once or as soon as it is laid out.</summary>
+    public void Focus(MGElement element)
+    {
+        ArgumentNullException.ThrowIfNull(element);
 
         // The desktop drops the focus asked of an element that is not laid out yet: it is asked again after its first update.
-        initialFocus.Focus();
-        initialFocus.OnEndUpdate += OnInitialFocusUpdated;
+        element.Focus();
+        element.OnEndUpdate += OnFocusTargetUpdated;
     }
 
     /// <summary>Runs the main action and closes the window when it accepts. For the main button.</summary>
@@ -76,15 +85,29 @@ internal sealed class EditorDialog
     /// <summary>Closes the window without doing anything. For the cancel button.</summary>
     public void Cancel() => Window.TryCloseWindow();
 
-    private void OnInitialFocusUpdated(object sender, MGElement.ElementUpdateEventArgs e)
+    private void OnFocusTargetUpdated(object sender, MGElement.ElementUpdateEventArgs e)
     {
-        if (!((IKeyboardHandlerHost)_initialFocus).CanReceiveKeyboardInput())
+        var element = (MGElement)sender;
+        if (!((IKeyboardHandlerHost)element).CanReceiveKeyboardInput())
         {
             return;
         }
 
-        _initialFocus.OnEndUpdate -= OnInitialFocusUpdated;
-        _initialFocus.Focus();
+        element.OnEndUpdate -= OnFocusTargetUpdated;
+        element.Focus();
+    }
+
+    // A list takes Enter for itself once the arrows have moved in it, before the window reads its keys, and a handled key
+    // is not given to the window. The one given the focus at the opening still runs the main action.
+    private void OnWindowUpdated(object sender, MGElement.ElementUpdateEventArgs e)
+    {
+        var enter = Window.Desktop.InputTracker.Keyboard.CurrentKeyPressedEvents[Keys.Enter];
+        if (enter != null && ReferenceEquals(enter.HandledBy, _openingFocus)
+            && ReferenceEquals(Window.Desktop.FocusedKeyboardHandler, _openingFocus)
+            && _isOnTop() && Window.Desktop.OverlayHost.ActiveOverlay == null)
+        {
+            Accept();
+        }
     }
 
     private void OnKeyPressed(object sender, BaseKeyPressedEventArgs e)

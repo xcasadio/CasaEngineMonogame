@@ -29,7 +29,7 @@ Four windows of the editor ask for a choice or a text: `Select Asset`, `Add Comp
 - The cross, Escape (also while a text is being typed) and the `Cancel` button close the dialog. Nothing changes and no
   history entry is made. The project launcher has no `Cancel` button.
 - Enter does the main button, unless a button has the keyboard focus: Enter then does that button. A refused input, such
-  as an empty name, keeps the dialog open.
+  as an empty name, keeps the dialog open. In the project launcher the main button is `Open Selected`, and `Create` while the new project form is shown.
 - The first useful field has the focus when the dialog opens, without a click.
 - A click outside does nothing: the dialog stays and the editor behind it does not get the click.
 - With a message box over a dialog, Escape closes the message first.

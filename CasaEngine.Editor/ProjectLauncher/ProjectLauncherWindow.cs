@@ -30,6 +30,9 @@ public class ProjectLauncherWindow
     private readonly RecentProjectsStore _recentStore;
     private MGWindow _launcherWindow;
     private MGListBox<string> _recentList;
+    private EditorDialog _dialog;
+    private Action _createFromForm;
+    private MGTextBox _newProjectName;
     private List<string> _recentProjects;
 
     public ProjectLauncherWindow(
@@ -65,6 +68,8 @@ public class ProjectLauncherWindow
         const int Width = 700;
         const int Height = 480;
         var dialog = new EditorDialog(_parentWindow, Width, Height, "Open a project");
+        _dialog = dialog;
+        _createFromForm = null;
         _launcherWindow = dialog.Window;
 
         var outerStack = new MGStackPanel(_launcherWindow, Orientation.Vertical)
@@ -90,7 +95,7 @@ public class ProjectLauncherWindow
             HorizontalAlignment = HorizontalAlignment.Right
         };
 
-        var openButton = new MGButton(_launcherWindow, _ => dialog.Accept());
+        var openButton = new MGButton(_launcherWindow, _ => OpenSelectedProject());
         openButton.SetContent(new MGTextBlock(_launcherWindow, "Open Selected"));
         openButton.PreferredWidth = 120;
         buttonRow.TryAddChild(openButton);
@@ -108,8 +113,17 @@ public class ProjectLauncherWindow
         outerStack.TryAddChild(buttonRow);
         dialog.Open(outerStack, _recentList, () =>
         {
-            // Opening a project closes the launcher itself, and a missing one keeps it open.
-            OpenSelectedProject();
+            // The main button is Create while the new project form is shown, else Open Selected. Both close the launcher
+            // themselves, and keep it open when they refuse.
+            if (_createFromForm != null)
+            {
+                _createFromForm();
+            }
+            else
+            {
+                OpenSelectedProject();
+            }
+
             return false;
         });
 
@@ -124,7 +138,8 @@ public class ProjectLauncherWindow
 
     private void OpenSelectedProject()
     {
-        var selected = _recentList.SelectedValue;
+        // SelectedValue is empty for an item moved to out of view.
+        var selected = _recentList.SelectedDataItems.FirstOrDefault();
         if (selected == null)
         {
             return;
@@ -158,7 +173,7 @@ public class ProjectLauncherWindow
                 $"Project file not found:\n{fileName}\n\nIt will be removed from the recent list.");
 
             _recentProjects.Remove(fileName);
-            _recentList.SetItemsSource(_recentProjects.ToList());
+            ShowRecentProjects();
             _recentStore.Save(_recentProjects);
             return;
         }
@@ -172,6 +187,12 @@ public class ProjectLauncherWindow
 
     private void ShowNewProjectForm(MGStackPanel outerStack, MGStackPanel buttonRow)
     {
+        if (_createFromForm != null)
+        {
+            _dialog.Focus(_newProjectName);
+            return;
+        }
+
         var formStack = new MGStackPanel(_launcherWindow, Orientation.Vertical) { Spacing = 6 };
 
         formStack.TryAddChild(new MGTextBlock(_launcherWindow, "[b]New Project[/b]"));
@@ -208,12 +229,14 @@ public class ProjectLauncherWindow
         var cancelBtn = new MGButton(_launcherWindow, _ =>
         {
             outerStack.TryRemoveChild(formStack);
+            _createFromForm = null;
+            _dialog.Focus(_recentList);
         });
         cancelBtn.SetContent(new MGTextBlock(_launcherWindow, "Cancel"));
         cancelBtn.PreferredWidth = 80;
         createRow.TryAddChild(cancelBtn);
 
-        var createBtn = new MGButton(_launcherWindow, _ =>
+        void Create()
         {
             var name = nameBox.Text?.Trim();
             var path = pathBox.Text?.Trim();
@@ -249,19 +272,31 @@ public class ProjectLauncherWindow
             _recentStore.Save(_recentProjects);
             _launcherWindow.TryCloseWindow();
             _requestCreateProject(name, path);
-        });
+        }
+
+        var createBtn = new MGButton(_launcherWindow, _ => Create());
         createBtn.SetContent(new MGTextBlock(_launcherWindow, "Create"));
         createBtn.PreferredWidth = 80;
         createRow.TryAddChild(createBtn);
 
         formStack.TryAddChild(createRow);
         outerStack.TryAddChild(formStack);
+        _createFromForm = Create;
+        _newProjectName = nameBox;
+        _dialog.Focus(nameBox);
     }
 
     private void AddToRecent(string fileName)
     {
         _recentProjects.Remove(fileName);
         _recentProjects.Insert(0, fileName);
+        ShowRecentProjects();
+    }
+
+    private void ShowRecentProjects()
+    {
+        // The selection is kept by index: it must not move to another project.
+        _recentList.SelectedItems = null;
         _recentList.SetItemsSource(_recentProjects.ToList());
     }
 }

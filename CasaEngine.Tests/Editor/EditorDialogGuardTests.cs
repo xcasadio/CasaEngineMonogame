@@ -24,7 +24,7 @@ public sealed class EditorDialogGuardTests
         }
 
         Assert.NotNull(root);
-        var windowMade = new Regex(@"new MGWindow\(|PushModalWindow\(|\bModalWindow = |\bWindows\.Add\(");
+        var windowMade = new Regex(@"new MGWindow\(|\bMGWindow \w+ = new\(|AddNestedWindow\(|PushModalWindow\(|\bModalWindow = |\bWindows\.Add\(");
         var found = Directory.EnumerateFiles(Path.Combine(root.FullName, "CasaEngine.Editor"), "*.cs", SearchOption.AllDirectories)
             .Where(path => !path.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar)
                            && !path.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar))
