@@ -109,8 +109,8 @@ public sealed class MusicPlayer : IDisposable
             : targetParameters;
 
         var voice = _service.PlayStream(
-            reader.Format.SampleRate,
-            reader.Format.ChannelCount,
+            reader.SampleRate,
+            reader.ChannelCount,
             asset.BusName,
             startParameters,
             owner);
@@ -461,7 +461,7 @@ public sealed class MusicPlayer : IDisposable
     /// cannot starve, hands the reader to the worker when there is one, and starts the voice unless told not to.
     /// </summary>
     private MusicTrackHandle AttachTrack(
-        WavStreamReader reader,
+        IMusicStreamReader reader,
         AudioVoiceHandle voice,
         bool isLooped,
         long loopStartSample,
@@ -471,7 +471,7 @@ public sealed class MusicPlayer : IDisposable
         var index = TakeTrackSlot();
         var track = _tracks[index];
         track.Reader = reader;
-        track.BytesPerSecond = reader.Format.BytesPerSecond;
+        track.BytesPerSecond = reader.SampleRate * reader.ChannelCount * sizeof(short);
         track.HandedPosition = 0;
         track.Voice = voice;
         track.IsLooped = isLooped;
@@ -505,14 +505,14 @@ public sealed class MusicPlayer : IDisposable
     /// The frame a looped track goes back to, checked once here (never in <see cref="Update"/>): the loop start of the
     /// asset, or 0 with a warning when it is at or past the end of the data. Not looped: 0, the field is not read.
     /// </summary>
-    private long ResolveLoopStart(SoundAsset asset, WavStreamReader reader)
+    private long ResolveLoopStart(SoundAsset asset, IMusicStreamReader reader)
     {
         if (!asset.IsLooped || asset.LoopStartSample == 0)
         {
             return 0;
         }
 
-        var frameCount = reader.Format.SampleFrameCount;
+        var frameCount = reader.SampleFrameCount;
         if (asset.LoopStartSample < frameCount)
         {
             return asset.LoopStartSample;
@@ -523,7 +523,7 @@ public sealed class MusicPlayer : IDisposable
         return 0;
     }
 
-    private WavStreamReader OpenReader(SoundAsset asset)
+    private IMusicStreamReader OpenReader(SoundAsset asset)
     {
         var provider = _service.ClipProvider;
         if (provider == null)
@@ -636,7 +636,7 @@ public sealed class MusicPlayer : IDisposable
 
     private sealed class Track
     {
-        public WavStreamReader Reader;
+        public IMusicStreamReader Reader;
         public StreamingWorker.Channel Channel;
         public int BytesPerSecond;
         public long HandedPosition;
