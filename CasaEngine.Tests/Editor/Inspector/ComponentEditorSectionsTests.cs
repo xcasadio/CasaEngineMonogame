@@ -38,8 +38,8 @@ public sealed class ComponentEditorSectionsTests : IDisposable
         EngineEnvironment.ProjectPath = _projectDirectory;
         EditorHistoryService.Current.Remove(Context);
         AssetCatalog.ClearInternal();
-        AssetCatalog.AddInternal(new AssetInfo(MaterialA) { Name = "paint", FileName = "Materials/paint.material" });
-        AssetCatalog.AddInternal(new AssetInfo(ModelAsset) { Name = "car", FileName = "Models/car.staticModel" });
+        AssetCatalog.AddInternal(MaterialA, "paint", "Materials/paint.material");
+        AssetCatalog.AddInternal(ModelAsset, "car", "Models/car.staticModel");
     }
 
     public void Dispose()
@@ -121,6 +121,18 @@ public sealed class ComponentEditorSectionsTests : IDisposable
         Assert.Same(mesh, component.SkinnedMesh);
         Undo();
         Assert.Null(component.SkinnedMesh);
+    }
+
+    [Fact]
+    public void SkinnedMeshPicker_ListsOnlyModels()
+    {
+        var (_, _, inspector) = Select(new SkinnedMeshComponent());
+
+        var filter = InspectorAdoptionAssert.BindEditor<EditorAssetValueEditor>(inspector, "Properties/SkinnedMeshAssetId").Selector.Filter;
+
+        Assert.True(filter(new AssetInfo { FileName = "hero.model", AssetType = "model" }));
+        Assert.False(filter(new AssetInfo { FileName = "car.staticModel", AssetType = "staticmodel" }));
+        Assert.False(filter(AssetCatalog.Get(MaterialA)));
     }
 
     private static void Undo()
@@ -282,10 +294,12 @@ public sealed class ComponentEditorSectionsTests : IDisposable
         Assert.True(InspectorAdoptionAssert.Property<string>(inspector, "Materials/Slot0/Summary").IsReadOnly);
         Assert.StartsWith("Default: ", InspectorAdoptionAssert.Property<string>(inspector, "Materials/Slot0/Summary").GetValue());
 
-        // The material picker is narrowed to the materials; the model picker is not.
+        // Each picker is narrowed to the assets of its type (ADR-0533).
         var material = InspectorAdoptionAssert.BindEditor<EditorAssetValueEditor>(inspector, "Materials/Slot0/Material");
         Assert.NotNull(material.Selector.Filter);
-        Assert.Null(InspectorAdoptionAssert.BindEditor<EditorAssetValueEditor>(inspector, "Model/ModelAsset").Selector.Filter);
+        var model = InspectorAdoptionAssert.BindEditor<EditorAssetValueEditor>(inspector, "Model/ModelAsset").Selector.Filter;
+        Assert.True(model(AssetCatalog.Get(ModelAsset)));
+        Assert.False(model(AssetCatalog.Get(MaterialA)));
     }
 
     [Fact]

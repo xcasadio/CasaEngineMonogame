@@ -45,7 +45,7 @@ public sealed class StaticModelComponentEditor : TransformComponentEditor
                     () => StaticModelComponent.StaticModelAssetId,
                     nextValue => StaticModelComponent.StaticModelAssetId = nextValue,
                     RefreshRequested)
-                .WithEditorKey(EditorInspectorOptions.AssetEditorKey),
+                .WithEditorKey(EntityDetailsPanel.GetAssetEditorKey("staticmodel")),
             "Model Asset");
     }
 
