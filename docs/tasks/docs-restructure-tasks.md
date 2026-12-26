@@ -90,7 +90,7 @@ Arbitrages proposés par l'agent. En mode `AUTO` ils sont appliqués tels quels 
 
 ## Validation globale
 
-- `bash Tools/check-docs.sh --strict` rend 0 : aucun dossier sans `README.md`, aucun fichier absent de son index, aucun lien relatif cassé, et **chaque chemin `docs/(engine|editor)/….md` cité hors de `docs/` existe**.
+- `python -I Tools/check_docs.py --strict` rend 0 : aucun dossier sans `README.md`, aucun fichier absent de son index, aucun lien relatif cassé, et **chaque chemin `docs/(engine|editor)/….md` cité hors de `docs/` existe**.
 - Hors de `docs/`, `ai-agent/`, `Tools/check-docs.sh`, `AGENTS.md`, `.claude/` et `.github/`, `git diff main` ne contient que des lignes où un chemin de document est remplacé (D12) ; `rg -c 'ai-agent/' -g '!docs/**' -g '!MGUI/**' -g '!NvgSharp/**'` ne rend rien et le dossier `ai-agent/` n'existe plus.
 - Restes à faire : pour chaque ligne du tableau de `ai-agent/README.md` à `98ac0f57`, le texte de sa cellule « Reste à faire » se retrouve par `rg -F` (recherche littérale) dans le rapport de tri de T1.1.
 - Essai de lecture par un `scout` neuf : cinq questions tirées de domaines différents, chacune résolue avec l'index du dossier et un seul fichier.
@@ -187,7 +187,7 @@ Une tâche par domaine, indépendante des autres. Procédure commune, par l'agen
 
 Les fichiers d'une tâche sont ceux de sa section dans `docs/engine/README.md` ou `docs/editor/README.md` (T2.2) ; le tableau ci-dessous ne donne que le thème.
 
-Validation de chaque tâche : `bash Tools/check-docs.sh --strict --only <fichiers de la section et leurs nouveaux voisins>` rend 0 (liens, index et en-tête P3 contrôlés sur ces seuls fichiers) ; le relevé de l'étape 5 couvre chaque fichier de la section. En fin de phase, `--strict` complet rend 0 : un fichier resté hors de toute tâche est signalé par l'absence d'en-tête. Contrôle `verifier` après T4.1, sur le gabarit (règle « Points de contrôle et arrêts ») : les domaines suivants ne démarrent qu'après son verdict.
+Validation de chaque tâche : `python -I Tools/check_docs.py --strict --only <fichiers de la section et leurs nouveaux voisins>` rend 0 (liens, index et en-tête P3 contrôlés sur ces seuls fichiers) ; le relevé de l'étape 5 couvre chaque fichier de la section. En fin de phase, `--strict` complet rend 0 : un fichier resté hors de toute tâche est signalé par l'absence d'en-tête. Contrôle `verifier` après T4.1, sur le gabarit (règle « Points de contrôle et arrêts ») : les domaines suivants ne démarrent qu'après son verdict.
 
 | Tâche | Domaine | Agent |
 |---|---|---|

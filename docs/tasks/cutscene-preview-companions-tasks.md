@@ -104,7 +104,7 @@ Dans l'aperçu de l'éditeur, une cutscene ouverte peut être jouée avec d'autr
 
 - `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : sans erreur ni nouvel avertissement.
 - `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : tout passe, nouveaux tests compris.
-- `bash Tools/check-docs.sh --strict` : sans nouvelle erreur.
+- `python -I Tools/check_docs.py --strict` : sans nouvelle erreur.
 - Sample : `Projects/SkinnedAnimationSample`, monde `DemoWorld` ; l'aperçu de la nouvelle cutscene de caméra joue `Approach` en compagne : la caméra suit `Hero` pendant qu'il marche vers `Enemy`. Recette de l'auteur sur captures.
 
 ---

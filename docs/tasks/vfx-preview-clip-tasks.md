@@ -58,7 +58,7 @@ P1 à P6 sont approuvées avec le plan le 2026-12-20. Réponses de l'auteur du m
 
 ## Validation globale
 
-`dotnet build CasaEngine.Editor.MonoGame.sln`, `dotnet build CasaEngine.MonoGame.sln`, `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` et `bash Tools/check-docs.sh --strict` sans nouvelle erreur. Recette de l'auteur dans l'éditeur sur `AnchorStepPose.vfx`, comparée à la démo.
+`dotnet build CasaEngine.Editor.MonoGame.sln`, `dotnet build CasaEngine.MonoGame.sln`, `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` et `python -I Tools/check_docs.py --strict` sans nouvelle erreur. Recette de l'auteur dans l'éditeur sur `AnchorStepPose.vfx`, comparée à la démo.
 
 ## Phase 1 — Clip sur l'horloge de l'aperçu
 

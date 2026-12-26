@@ -103,7 +103,7 @@ Ce que le plan ne livre pas est dans « Hors périmètre ».
 
 - Les deux solutions : 0 erreur, aucun nouvel avertissement dans les fichiers touchés (référence mesurée en T0.1).
 - Suite de tests complète verte (un test d'allocation ou de minutage instable connu se relance seul).
-- `bash Tools/check-docs.sh --strict` sur les fichiers touchés.
+- `python -I Tools/check_docs.py --strict` sur les fichiers touchés.
 - **Gate de l'ajout 1 (mesuré en T3.2)** : sur un directeur à pas, un modèle animé déplacé par `MoveBy` et une caméra qui suit un de ses os ; à chaque pas, la position de la caméra égale la clé k de la piste plus la position de l'os **de ce même pas**, à 1e-5 près ; trois morceaux enchaînés sans pas perdu (clé 0 du morceau suivant au pas qui suit la dernière clé) ; témoin : la même scène jouée sur le directeur du monde montre l'os du pas précédent sur au moins une mise à jour.
 - **Gate de l'ajout 3** : une rotation de −90° en 0 s et une de 450° en 1 s arrivent exactes ; à mi-course la seconde a tourné de 225° dans le bon sens ; une rotation nulle n'écrit pas l'orientation.
 - Démo construite, à regarder par l'auteur (🧪).
