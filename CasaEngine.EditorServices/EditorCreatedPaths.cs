@@ -38,6 +38,16 @@ public sealed class EditorCreatedPaths : IDisposable
     /// <summary>Whether the file still holds what the operation wrote in it last.</summary>
     public bool IsUnchanged(string filePath) => _files.TryGetValue(Path.GetFullPath(filePath), out var stamp) && stamp == Stamp(filePath);
 
+    /// <summary>Forgets paths taken back before the end of the operation: they are no longer what it created.</summary>
+    public void Forget(IEnumerable<string> paths)
+    {
+        foreach (string path in paths)
+        {
+            _files.Remove(Path.GetFullPath(path));
+            _directories.Remove(Path.GetFullPath(path));
+        }
+    }
+
     public static void CreateDirectory(string directoryPath)
     {
         var missing = new List<string>();
