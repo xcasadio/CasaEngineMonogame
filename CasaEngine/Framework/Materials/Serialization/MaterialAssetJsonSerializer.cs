@@ -12,6 +12,12 @@ public static class MaterialAssetJsonSerializer
 
         if (node["definition_id"] is null)
         {
+            if (node["type"] is not null)
+            {
+                throw new InvalidOperationException(
+                    $"'{node["name"]}' is an old material document ('type' without 'definition_id'): it is no longer read. Create a Material asset.");
+            }
+
             throw new InvalidOperationException("Material asset is missing 'definition_id'.");
         }
 

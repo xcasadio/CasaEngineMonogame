@@ -10,7 +10,7 @@ This document describes the material workflow of CasaEngineMonogame, from the au
 
 ## Principles
 
-- The authoring source of truth is `MaterialAsset` plus `MaterialDefinition`; the loader of the runtime reads only this format. An older reader for the previous `type`-based material format still exists in `MaterialBase.Load` and its subclasses, and the current loader does not call it; the editor no longer writes that format (ADR-0527), and `EditorAssetWriterService.SaveAsset` refuses `LitDiffuseMaterial` and `UnlitTextureMaterial` (D7 and X2 of [the review of the system](../audits/retrodoc-review-materials-and-shaders.md)).
+- The authoring source of truth is `MaterialAsset` plus `MaterialDefinition`; the loader of the runtime reads only this format. The previous `type`-based material format is neither written nor read (ADR-0527): such a file is refused with a message that names it, and `EditorAssetWriterService.SaveAsset` refuses `LitDiffuseMaterial` and `UnlitTextureMaterial` (D7 and X2 of [the review of the system](../audits/retrodoc-review-materials-and-shaders.md)).
 - `CompiledMaterial` is the compiled representation shared by the cache, the runtime inspection and the draw path (render states, features and effective shader through `RenderItem.CompiledMaterial`). The binding of parameters at draw time stays with `MaterialBase` (see [materials-sources-of-truth.md](materials-sources-of-truth.md)).
 - The CasaEngine runtime renderers do not instantiate `Microsoft.Xna.Framework.Graphics.BasicEffect` (no reference in the code); debug and tooling needs go through explicit CasaEngine effects.
 - The forward pipeline has a fixed ceiling of 8 directional lights, with `ActiveDirectionalLightCount` selecting the active ones, compatible with MonoGame and `mgfxc`.
@@ -128,7 +128,7 @@ The step-by-step flow and its known limits are in [material-hot-reload-flow.md](
   - `LightingContext` exposes a fixed ceiling of 8 directional lights to stay compatible with MonoGame and `mgfxc`.
   - `ActiveDirectionalLightCount` drives the active subset without reconfiguring the shaders or the materials (`LightingContext.ClampActiveDirectionalLightCount`, `ForwardLightBinder`).
 - No legacy path:
-  - the runtime has no former `Material` type and no legacy compatibility adapter. The `.Load` methods of `MaterialBase`, `UnlitTextureMaterial` and `LitDiffuseMaterial` still read the previous `type`-based format; the current `MaterialAssetJsonSerializer.Load` does not use them (D7 and X2 of [the review of the system](../audits/retrodoc-review-materials-and-shaders.md)).
+  - the runtime has no former `Material` type and no legacy compatibility adapter. The previous `type`-based format is not read: `MaterialAssetJsonSerializer.Load` refuses it (D7 and X2 of [the review of the system](../audits/retrodoc-review-materials-and-shaders.md)).
   - the runtime and debug utilities do not use the MonoGame `BasicEffect`; they go through `DebugPrimitiveColor.fx`, `DebugSolidColor.fx`, `SpriteBatch.fx` or `TexturedPrimitive.fx` as needed.
   - `TexturedPrimitive.fx` covers the `VertexPositionColorTexture` case (position, vertex colour and texture) that the other utilities did not handle.
 

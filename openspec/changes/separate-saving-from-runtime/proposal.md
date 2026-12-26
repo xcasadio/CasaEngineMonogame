@@ -7,7 +7,7 @@ Le runtime doit charger les données du jeu ; seul l'éditeur doit les enregistr
 ## What Changes
 
 - **Règle écrite et gardée par un test.** Elle couvre l'écriture sur disque et les fonctions qui remplissent un `JObject`. Exceptions nommées : sauvegarde de partie, journal, réglages d'affichage du joueur, exports de débogage, `GameplayProxy.Save`, instantanés du contrôleur de personnage.
-- **Code mort retiré** : `MaterialBase.SaveRenderStates`, `EditorAssetWriterService.SaveSkeletonAnimationFromRiggedModel` et l'écriture des deux anciens matériaux.
+- **Code mort retiré** : `MaterialBase.SaveRenderStates`, `EditorAssetWriterService.SaveSkeletonAnimationFromRiggedModel` et l'écriture et la lecture des deux anciens matériaux.
 - **BREAKING** : `StaticSpriteComponent.SpriteEffect`, sans effet à l'écran, est retiré.
 - **BREAKING** : l'écriture du fichier de projet passe de `CasaEngine` à `CasaEngine.EditorServices`.
 - **BREAKING** : les écritures de dialogues, matériaux, animations, environnement, morphs, flipbooks, particules, effets et cutscenes font le même chemin. Les fichiers produits ne changent pas.

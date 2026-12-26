@@ -25,6 +25,9 @@ Règles communes :
 - [x] ✅ 2.2 Retirer l'écriture des anciens matériaux `LitDiffuseMaterial` et `UnlitTextureMaterial` (S). Leur chargement reste. Test : un ancien fichier se charge toujours ; `SaveAsset` refuse ces types avec un message clair. Commit : `refactor(materials): stop writing the old material documents`
 - [x] ✅ 2.3 Retirer `StaticSpriteComponent.SpriteEffect` (S, après la fusion de `fix/component-settings-leftovers`). Test : l'inspecteur ne montre plus ce réglage ; retirer sa ligne de `NotSaved` dans `ComponentSettingsRoundTripTests`, qui échoue sinon. Docs : `docs/engine/sprites.md`, `docs/architecture/sprites.md`. Commit : `refactor(sprites): remove a setting that did nothing`
 
+- [x] ✅ 2.4 Retirer aussi la lecture des anciens matériaux (S, après 4.2 ; réponse de l'auteur du 2026-12-26). Test : un ancien fichier est refusé par un message qui le nomme, dans le jeu et dans l'éditeur. Commit : `refactor(materials): stop reading the old material documents`
+  - Fait (2026-12-26) : les deux `Load`, `MaterialBase.Load` et son interface `ISerializable`, qui ne servaient qu'à eux, sont retirés ; les classes restent. Les tests de lecture de l'ancien format sont retirés ; la règle du carrelage de détail invalide est testée sur la propriété.
+
 ## 3. Fichier de projet
 
 - [x] ✅ 3.1 Déplacer `ProjectSettingsHelper.Save` dans `EditorServices` (M, après 1.2). 58 appels de tests dans 17 fichiers. Les clés `Debug*` et `VSyncEnabled`, aujourd'hui sous `#if !FINAL`, restent écrites. Test : texte de référence d'un projet qui remplit tous les réglages, et d'un projet par défaut. Docs : `docs/architecture/application-and-game-loop.md`, `docs/engine/application-and-game-loop.md`. Commit : `refactor(project): write the project file from the editor services`
@@ -118,7 +121,7 @@ Plan approuvé par l'auteur le 2026-12-26, avec les neuf conseils suivis sans ch
 |---|---|---|
 | Q1. Voie d'une piste d'animation 2D (`lane_id`) | L'enregistrer seulement quand elle diffère de la partie animée. | 7.1 |
 | Q2. Ancien réglage `updates_enabled` | Continuer à le lire, et avertir en nommant le réglage actuel. | 7.2 |
-| Q3. Enregistrement des deux anciens matériaux (D3) | Le retirer ; les anciens fichiers se chargent toujours. | 2.2 |
+| Q3. Les deux anciens matériaux (D3) | Ni écrits ni lus (réponse du 2026-12-26, qui remplace « les anciens fichiers se chargent toujours »). | 2.2 |
 | Q4. Réglage `SpriteEffect` du sprite fixe (D4) | Le retirer. Celui du sprite animé reste. | 2.3 |
 | Q5. Distance de vue de la caméra (`view_distance`, D5) | Ne plus l'enregistrer. | 7.3 |
 | Q6. Mode de jeu | Création par clic droit dans un dossier, classe choisie dans l'inspecteur du monde, comme le pion par défaut. Pas de nouveau panneau. | 8.2 |
@@ -140,5 +143,4 @@ Les tâches 9.1 et 9.2 sont faites ; l'auteur a accepté les deux conseils le 20
 
 En attente de l'auteur, posées par la relecture du 2026-12-26 (aucune ne bloque les tâches suivantes) :
 
-- **Anciens matériaux (2.2, Q3).** « Les anciens fichiers se chargent toujours » n'est vrai que des deux fonctions `Load` : aucun chargeur ne les appelle, l'éditeur et le jeu refusent un tel fichier, comme avant ce plan. Recherche du 2026-12-26 sous `D:/development/repo`, en lecture seule : aucun fichier de ces deux types (les 3678 `.material` ont tous un `definition_id`) et aucun appel de leur `Load` hors des tests. `Load` est gardé en attendant la réponse.
 - **`EffectLoader` et `Texture2DLoader` (1.2).** Ils ouvrent leur fichier sans `FileAccess`, donc en lecture et écriture : un fichier en lecture seule n'est pas chargé, et une écriture ajoutée dans ces deux méthodes ne serait pas vue par le garde-fou. Conseil de la relecture : ajouter `FileAccess.Read`. Non changé en attendant la réponse.

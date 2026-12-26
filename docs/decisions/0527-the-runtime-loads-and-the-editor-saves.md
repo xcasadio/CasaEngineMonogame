@@ -41,7 +41,7 @@ This record supersedes ADR-0233 and completes ADR-0044.
 ## Removed public members
 
 - `EditorAssetWriterService.SaveSkeletonAnimationFromRiggedModel` (`CasaEngine.EditorServices`): nothing called it, and nothing loaded the document it wrote.
-- The writing of the old `LitDiffuseMaterial` and `UnlitTextureMaterial` documents: `EditorAssetWriterService.SaveAsset` refuses these two types with a message, and `TrySerializeAsset` returns `false`. The `Load` method of the two classes is unchanged, but no loader calls it: the editor and the game both refuse to open such a file, as before this decision.
+- The writing and the reading of the old `LitDiffuseMaterial` and `UnlitTextureMaterial` documents (the author's answer of 2026-12-26): `EditorAssetWriterService.SaveAsset` refuses these two types with a message, `TrySerializeAsset` returns `false`, and the `Load` methods of the two classes are removed, with `MaterialBase.Load` and the `ISerializable` interface of `MaterialBase`, which only served them. A file of that format (`type`, no `definition_id`) is refused by the editor and the game with a message that names it. The two classes stay: code builds them.
 - `StaticSpriteComponent.SpriteEffect` (`CasaEngine`): it had no effect on screen and no file kept it. A script that sets it no longer compiles; a sprite is mirrored by a negative scale. The setting of the animated sprite component stays.
 
 ## Moved writers
