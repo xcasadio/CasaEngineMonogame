@@ -83,6 +83,8 @@ public sealed class PendingSharedAssetEditsTests : IDisposable
 
         public int Restores { get; set; }
 
+        public bool ThrowsOnRestore { get; set; }
+
         public State Capture() => new(this, Settings.DefaultPawnAssetId);
 
         /// <summary>One committed change, in the order of a gesture, of an undo and of a redo.</summary>
@@ -107,6 +109,11 @@ public sealed class PendingSharedAssetEditsTests : IDisposable
 
         public void Restore()
         {
+            if (asset.ThrowsOnRestore)
+            {
+                throw new InvalidOperationException("restore failed");
+            }
+
             asset.Restores++;
             asset.Settings.DefaultPawnAssetId = pawn;
         }
@@ -116,12 +123,16 @@ public sealed class PendingSharedAssetEditsTests : IDisposable
     {
         public List<string> Warnings { get; } = new();
 
+        public List<string> Infos { get; } = new();
+
+        public List<string> Errors { get; } = new();
+
         public void Close() { }
         public void WriteTrace(string msg) { }
         public void WriteDebug(string msg) { }
-        public void WriteInfo(string msg) { }
+        public void WriteInfo(string msg) => Infos.Add(msg);
         public void WriteWarning(string msg) => Warnings.Add(msg);
-        public void WriteError(string msg) { }
+        public void WriteError(string msg) => Errors.Add(msg);
     }
 
     private static Guid WrittenPawn(string path)
@@ -250,6 +261,52 @@ public sealed class PendingSharedAssetEditsTests : IDisposable
         Assert.False(File.Exists(FirstPath));
         Assert.Empty(_edits.GetModifiedAssets());
         Assert.False(_edits.HasUnsavedChanges);
+    }
+
+    [Fact]
+    public void TrySaveAll_SaysOncePerSaveWhichChangeItDidNotWrite()
+    {
+        _first.Change(PawnB);
+        AssetCatalog.ClearInternal();
+        var logger = new CapturingLogger();
+        Logs.AddLogger(logger);
+        try
+        {
+            Assert.True(_edits.TrySaveAll(out _));
+            Assert.True(_edits.TrySaveAll(out _));
+        }
+        finally
+        {
+            Logs.Close();
+        }
+
+        Assert.Equal(2, logger.Infos.Count(line => line.Contains("first")));
+        Assert.Empty(logger.Warnings);
+    }
+
+    [Fact]
+    public void ReleaseUnmodified_WithARestoreThatThrows_LogsTheAsset_AndStillHandlesTheOthers()
+    {
+        _first.Change(PawnB);
+        _second.Change(PawnB);
+        AssetCatalog.ClearInternal();
+        _first.ThrowsOnRestore = true;
+        var logger = new CapturingLogger();
+        Logs.AddLogger(logger);
+        try
+        {
+            _edits.ReleaseUnmodified();
+        }
+        finally
+        {
+            Logs.Close();
+        }
+
+        Assert.Equal(0, _edits.Count);
+        Assert.Equal(0, _first.Holds);
+        Assert.Equal(0, _second.Holds);
+        Assert.Equal(PawnA, _second.Settings.DefaultPawnAssetId);
+        Assert.Single(logger.Errors, line => line.Contains("first") && line.Contains("restore failed"));
     }
 
     [Fact]

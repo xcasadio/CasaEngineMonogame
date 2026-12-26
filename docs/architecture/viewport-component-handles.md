@@ -56,8 +56,10 @@ A target whose data is an asset used by several components returns a `ViewportSh
 | Committed edit | changed in memory, recorded | marked modified |
 | Project save | written when it differs from the original, then forgotten | written next |
 | Failed write | stays recorded | stays modified |
-| Project save while the asset is out of the project (deleted, or its creation undone) | not written, stays recorded, the save succeeds | written next |
-| The asset comes back | written by the next save | shown as modified again (`IsWorldModified`) |
+| Project save while the asset is out of the project (deleted, or its creation undone) | not written (an information line in the log), stays recorded, the save succeeds | written next |
+| The asset comes back | written by the next save | counted as modified by the save prompts and the remote control (`IsWorldModified`); the tab shows no ` *` |
+| Another world opened while the asset is out of the project, even after "Save" | the change is dropped | closed |
+| Plugin reload while the asset is out of the project (Play can trigger one) | the change is dropped without a message | reloaded |
 | Undo after a save | recorded again, the saved content being the original | modified again |
 | Another world opened without saving | the original content is put back | closed |
 

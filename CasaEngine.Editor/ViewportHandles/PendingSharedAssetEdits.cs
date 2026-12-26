@@ -136,6 +136,7 @@ public sealed class PendingSharedAssetEdits
         {
             if (entry.IsModified && HasLeftTheProject(entry.Asset.AssetId))
             {
+                LogNotWritten(entry.Asset.Name, entry.Asset.AssetId);
                 continue;
             }
 
@@ -169,7 +170,16 @@ public sealed class PendingSharedAssetEdits
             }
             else if (HasLeftTheProject(entry.Asset.AssetId))
             {
-                entry.Original.Restore();
+                // A state may come from a plugin: the reload that called this is past the point where it could be refused.
+                try
+                {
+                    entry.Original.Restore();
+                }
+                catch (Exception exception)
+                {
+                    Logs.WriteError($"The original content of asset {entry.Asset.Name} ({entry.Asset.AssetId}) could not be put back: {exception}");
+                }
+
                 Release(entry);
             }
         }
@@ -196,6 +206,10 @@ public sealed class PendingSharedAssetEdits
             }
         }
     }
+
+    /// <summary>Said at each save that leaves a change unwritten, for a pending change of an asset out of the project.</summary>
+    internal static void LogNotWritten(string name, Guid assetId)
+        => Logs.WriteInfo($"Asset {name} ({assetId}) is no longer in the project: its change was not written.");
 
     private static bool TryWrite(Entry entry, out string reason)
     {

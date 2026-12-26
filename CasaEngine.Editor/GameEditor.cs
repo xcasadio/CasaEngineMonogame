@@ -6166,8 +6166,6 @@ public partial class GameEditor : Game, IObservableUpdate
             }));
     }
 
-    /// <summary>Saves the project and the world, for the Save answer of the questions that would otherwise lose the world's
-    /// changes. False, with a diagnostic already reported, when the world is still modified afterwards.</summary>
     // The history alone misses one case: a save made while an edited asset was out of the project leaves the world clean, and
     // the asset can come back, with its change still to write.
     private bool IsWorldModified(EditorHistoryContext worldHistoryContext)
@@ -6175,6 +6173,8 @@ public partial class GameEditor : Game, IObservableUpdate
            || _pendingGameModeEdits.HasUnsavedChanges
            || PendingSharedAssetEdits.Current.HasUnsavedChanges;
 
+    /// <summary>Saves the project and the world, for the Save answer of the questions that would otherwise lose the world's
+    /// changes. False, with a diagnostic already reported, when the world is still modified afterwards.</summary>
     private bool TrySaveProjectAndWorld(EditorHistoryContext worldHistoryContext)
     {
         try

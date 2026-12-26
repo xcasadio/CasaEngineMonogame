@@ -119,7 +119,13 @@ public sealed class PendingGameModeEdits
         {
             var settings = entry.Handle.Asset;
             bool changed = settings.DefaultPawnAssetId != entry.OriginalPawn;
-            if (changed && PendingSharedAssetEdits.HasLeftTheProject(modeId) || changed && !TrySave(modeId, settings, errors))
+            if (changed && PendingSharedAssetEdits.HasLeftTheProject(modeId))
+            {
+                PendingSharedAssetEdits.LogNotWritten(settings.Name, modeId);
+                continue;
+            }
+
+            if (changed && !TrySave(modeId, settings, errors))
             {
                 continue;
             }
@@ -132,7 +138,13 @@ public sealed class PendingGameModeEdits
         {
             var mode = entry.Handle.Asset;
             bool changed = mode.ModeClassName != entry.OriginalClass;
-            if (changed && PendingSharedAssetEdits.HasLeftTheProject(modeId) || changed && !TrySave(modeId, mode, errors))
+            if (changed && PendingSharedAssetEdits.HasLeftTheProject(modeId))
+            {
+                PendingSharedAssetEdits.LogNotWritten(mode.Name, modeId);
+                continue;
+            }
+
+            if (changed && !TrySave(modeId, mode, errors))
             {
                 continue;
             }
