@@ -129,7 +129,7 @@ public class BoneAttachmentLogicPoseTests
     }
 
     /// <summary>Keeps the warnings and errors that name one attachment; other tests may log at the same time.</summary>
-    private sealed class AttachmentLogger : ILogger
+    internal sealed class AttachmentLogger : ILogger
     {
         private readonly string _marker;
         private readonly List<string> _entries = new();

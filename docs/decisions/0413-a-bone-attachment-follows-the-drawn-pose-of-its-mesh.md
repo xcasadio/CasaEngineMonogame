@@ -22,12 +22,13 @@ How modern engines do it: Unreal sockets are "dedicated attach points within the
 - Always on (Q1): no serialized setting, no format change.
 - Fallback (Q2): when the drawn joint cannot be read inside the scope, the attachment takes the logic bone, with no error and no warning; `Status` stays `FollowingBone`.
 - No explicit logic reader (Q3): the rule of ADR-0350 applies, the same getters give the drawn state inside the scope and the exact state outside it; code that needs the exact state reads it outside `Draw`.
-- The pose exists before the children enter (author decision of 2026-12-23): `SkinnedMeshComponent.InitializeWithWorld` acquires its model and creates its animation runtime before it calls its base, which initializes the child components; the event sounds preload, the synchronous render pose registration and the texture flipbooks binding stay after it. An attachment loaded with the world finds the pose at its entry and writes no warning, as a socket is resolved once its mesh is ready.
+- The pose exists before the children enter (author decision of 2026-12-23): `SkinnedMeshComponent.InitializeWithWorld` acquires its model and creates its animation runtime before it calls its base, which initializes the child components; creating the runtime also preloads its event sounds and registers the synchronous render pose. The preparation shared with a change of asset runs after the children entered: it repeats these steps and binds the texture flipbooks. An attachment loaded with the world finds the pose at its entry and writes no warning, as a socket is resolved once its mesh is ready.
 - Reading allocates nothing in steady state: the drawn hierarchy is computed once per scope version and alpha and shared with the palette of the mesh.
 
 ## Consequences
 
-- What a bone attachment holds (a component under it, a child entity, an effect element drawn on the clock of an anchor under it, a camera that follows such an entity at render time) is drawn on the bone as it is drawn, at every alpha.
+- What a bone attachment holds (a component under it, a child entity) is drawn on the bone as it is drawn, at every alpha. A camera that follows such an entity at render time targets the same place.
+- An effect element anchored to what an attachment holds does not read the drawn bone: it takes its place from its anchor in logic and is drawn between its places of the two last steps (ADR-0378). When the bone turns within a step, the element follows the chord and the held object the arc.
 - A project with a clock sees its held objects drawn at another place than before inside `Draw`; a project without a clock sees nothing change.
 - During the single frame before the first render pose of a synchronous clock, a child can be drawn on the logic bone; the mesh itself is not submitted in that frame.
 - In a hosted game with a clock, the editor gizmo reads the box of a component under an attachment at the drawn bone, like the image.

@@ -24,7 +24,7 @@ Voir `proposal.md`, « Why », pour le besoin, les faits vérifiés et les moteu
 - Interpoler une attache sans horloge, ou extrapoler : rien n'est prédit (ADR-0350).
 - Changer `CurrentModelPose`, la capture des poses, `TryGetDrawnJoint`, ou l'ordre de mise à jour.
 - Changer les lecteurs d'os qui ne passent pas par l'attache (sons d'événements d'animation, sons et caméras de cinématique, effets) : ils ont leur propre règle (ADR-0369, ADR-0444).
-- Corriger la limite connue de l'espace de l'entité parente appliqué deux fois à un composant imbriqué sous la racine d'une entité enfant (`docs/engine/skinned-mesh-animation.md`, « Bone attachments »).
+- Changer l'espace parent d'un composant imbriqué sous la racine d'une entité enfant. La limite connue à la rédaction (espace appliqué deux fois) a été supprimée depuis dans `main` (ADR-0432).
 
 ## Decisions
 
@@ -54,7 +54,7 @@ Dans la portée de rendu (changent, vers l'os dessiné) :
 - **Composants sous l'attache** : sprites (`StaticSpriteComponent.Submit` lit `WorldMatrixWithScale`, `StaticSpriteComponent.cs:426-428`), modèles statiques ou à squelette sous l'attache, et tout composant dessiné à partir de sa matrice du monde.
 - **Entité enfant attachée** (ADR-0427) : sa racine se place par `ParentSpaceComponent.WorldMatrixWithScale`, donc par l'os dessiné.
 - **Règle « monde »** (ADR-0402) : la position (translation de la chaîne) vient de l'os dessiné ; une rotation ou une échelle prise dans le repère du monde ne dépend pas de l'os et ne change pas ; un canal qui n'est pas du monde vient de la chaîne dessinée.
-- **Effets dessinés sur une horloge** (ADR-0378) : un élément `mesh` ou `particles` dont l'ancre est une entité attachée à une attache est dessiné à l'os dessiné. Les particules restent émises à la position logique.
+- **Effets dessinés sur une horloge** (ADR-0378) : un élément `mesh` ou `particles` dont l'ancre est une entité attachée à une attache ne lit pas l'os dessiné : sa racine prend la place de l'ancre en logique, puis est dessinée entre ses places des deux derniers pas. Si l'os tourne pendant le pas, l'élément suit la corde et l'objet tenu suit l'arc. Les particules restent émises à la position logique.
 - **Caméra de cinématique qui suit une entité au rendu** (`TryGetDrawnWorldPosition`, `CutsceneActionCoroutineFactory.cs:2120-2142`, sans modèle : `root.WorldMatrixWithScale`) : pour une entité attachée à une attache, la cible devient l'os dessiné, cohérent avec l'image. Le cas avec modèle lit déjà `TryGetDrawnJoint`.
 - **Code de jeu dans `Draw`** (`GameplayProxy.Draw`, composants de jeu dessinés, `AfterRenderPipeline`, UI de fenêtre, éditeur hébergé) : voit l'os dessiné, comme il voit déjà la racine dessinée.
 

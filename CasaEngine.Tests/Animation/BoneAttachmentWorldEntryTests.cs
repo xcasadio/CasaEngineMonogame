@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Rendering.Models;
@@ -32,11 +33,23 @@ public class BoneAttachmentWorldEntryTests
     public void AnAttachmentUnderAMeshLoadedAtEntry_FindsThePoseOfTheMeshWhenItEnters()
     {
         var mesh = new SkinnedMeshComponent { SkinnedMeshAssetId = SkinnedMeshId, LocalPosition = new Vector3(1f, 2f, -4f) };
-        var attachment = new BoneAttachmentComponent { Name = "Grip", BoneName = HandBone };
+        var attachment = new BoneAttachmentComponent { Name = $"Entry-{Guid.NewGuid():N}", BoneName = HandBone };
         mesh.AddChildComponent(attachment);
         var entity = new Entity { Name = "Actor", RootComponent = mesh };
 
-        entity.InitializeWithWorld(CreateWorld());
+        var logger = new BoneAttachmentLogicPoseTests.AttachmentLogger(attachment.Name);
+        Logs.AddLogger(logger);
+        try
+        {
+            entity.InitializeWithWorld(CreateWorld());
+        }
+        finally
+        {
+            Logs.Close();
+        }
+
+        // Status only tells the last read: an early read without a pose would leave a warning.
+        Assert.Empty(logger.Entries);
 
         // The entry of the attachment read its world matrix (SceneComponent.InitializeWithWorld): the pose was there.
         Assert.Equal(BoneAttachmentStatus.FollowingBone, attachment.Status);
