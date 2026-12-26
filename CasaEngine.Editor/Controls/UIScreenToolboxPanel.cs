@@ -4,6 +4,7 @@ using CasaEngine.EditorServices.ScreenEditor.Toolbox;
 using CasaEngine.Editor.Styling;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Text;
 using MonoGame.Extended;
 using HorizontalAlignment = MGUI.Core.UI.HorizontalAlignment;
 
@@ -74,7 +75,7 @@ public sealed class UIScreenToolboxPanel
         foreach (var (category, entries) in grouped)
         {
             // Category header
-            outerStack.TryAddChild(new MGTextBlock(_window, $"[b]{EscapeMarkup(category)}[/b]")
+            outerStack.TryAddChild(new MGTextBlock(_window, EditorMarkup.Bold(category))
             {
                 Margin = new Thickness(2, 6, 2, 2),
                 Opacity = EditorThemePalette.SectionHeaderOpacity,
@@ -89,7 +90,7 @@ public sealed class UIScreenToolboxPanel
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                     Padding = new Thickness(4, 2, 4, 2),
                 };
-                btn.SetContent(new MGTextBlock(_window, EscapeMarkup(entry.DisplayName))
+                btn.SetContent(new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(entry.DisplayName))
                 {
                     HorizontalAlignment = HorizontalAlignment.Left,
                 });
@@ -127,7 +128,4 @@ public sealed class UIScreenToolboxPanel
         // Enabled state for buttons is handled by checking _document != null in click handler.
         // A future enhancement could grey-out buttons when no document is open.
     }
-
-    private static string EscapeMarkup(string value)
-        => value.Replace("[", "\\[").Replace("]", "\\]");
 }

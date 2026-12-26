@@ -13,6 +13,7 @@ using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Containers.Grids;
 using MGUI.Core.UI.Inspector;
+using MGUI.Core.UI.Text;
 using MonoGame.Extended;
 
 namespace CasaEngine.Editor.Controls.ComponentEditors;
@@ -66,7 +67,7 @@ public abstract class ComponentEditorBase
 
     protected MGTextBlock CreateMessage(string text)
     {
-        return new MGTextBlock(Window, text)
+        return new MGTextBlock(Window, FTTokenizer.EscapeMarkdown(text))
         {
             WrapText = true,
         };
@@ -171,11 +172,11 @@ public abstract class ComponentEditorBase
         combo.DropdownItemTemplate = item =>
         {
             var button = combo.CreateDefaultDropdownButton();
-            button.SetContent(item);
+            button.SetContent(FTTokenizer.EscapeMarkdown(item));
             return button;
         };
 
-        combo.SelectedItemTemplate = item => new MGTextBlock(Window, item)
+        combo.SelectedItemTemplate = item => new MGTextBlock(Window, FTTokenizer.EscapeMarkdown(item))
         {
             Padding = new Thickness(4, 1, 4, 1),
             VerticalAlignment = VerticalAlignment.Center,

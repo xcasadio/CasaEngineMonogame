@@ -17,6 +17,7 @@ using CasaEngine.Framework.Scene.World;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.DragDrop;
+using MGUI.Core.UI.Text;
 using MGUI.Shared.Input.Mouse;
 using Microsoft.Xna.Framework.Graphics;
 using MonoGame.Extended;
@@ -502,7 +503,7 @@ public sealed class EntitiesPanel
             });
         }
 
-        header.TryAddChild(new MGTextBlock(_window, string.IsNullOrWhiteSpace(world.Name) ? "World" : world.Name)
+        header.TryAddChild(new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(string.IsNullOrWhiteSpace(world.Name) ? "World" : world.Name))
         {
             VerticalAlignment = VerticalAlignment.Center,
         });
@@ -565,7 +566,7 @@ public sealed class EntitiesPanel
             });
         }
 
-        var nameBlock = new MGTextBlock(_window, entity.Name)
+        var nameBlock = new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(entity.Name))
         {
             VerticalAlignment = VerticalAlignment.Center,
         };

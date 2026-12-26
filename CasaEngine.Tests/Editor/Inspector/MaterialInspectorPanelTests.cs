@@ -1,3 +1,4 @@
+using System.Reflection;
 using CasaEngine.EditorServices.Materials;
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.History;
@@ -76,6 +77,24 @@ public sealed class MaterialInspectorPanelTests : IDisposable
 
         Assert.Fail($"No row for '{key}'.");
         return null;
+    }
+
+    // The inspector shows a tooltip as plain text, without markup: an escaped name would show its backslash.
+    [Fact]
+    public void The_Tooltip_Of_An_Inherited_Value_Names_The_Parent_As_It_Is()
+    {
+        var (panel, material, _) = OpenMaterial();
+        var parent = new MaterialAsset("lit-diffuse") { Name = "Mur [v2]" };
+        parent.SetPropertyValue("detail_tiling", MaterialValue.FromFloat(2f));
+        material.ParentMaterialAssetId = Guid.NewGuid();
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var parents = (IDictionary<Guid, MaterialAsset>)typeof(MaterialAssetInspectorPanel).GetField("_resolvedParentMaterials", flags)!.GetValue(panel)!;
+        parents[material.ParentMaterialAssetId] = parent;
+
+        var definition = FindProperty<float>(panel, "detail_tiling").Definition;
+        var toolTip = (string)typeof(MaterialAssetInspectorPanel).GetMethod("BuildPropertyToolTip", flags)!.Invoke(panel, [definition])!;
+
+        Assert.Contains("Inherited from Mur [v2] unless overridden.", toolTip);
     }
 
     [Fact]

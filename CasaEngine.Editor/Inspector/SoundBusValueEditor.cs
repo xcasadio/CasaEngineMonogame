@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using CasaEngine.EditorServices.Audio;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Inspector;
+using MGUI.Core.UI.Text;
 using Microsoft.Xna.Framework;
 using Thickness = MonoGame.Extended.Thickness;
 
@@ -37,16 +38,16 @@ internal sealed class SoundBusValueEditor : InspectorValueEditor<SoundBusChoice>
             var button = _combo.CreateDefaultDropdownButton();
             if (choice.IsUnknown)
             {
-                button.SetContent(Describe(choice), UnknownBusColor);
+                button.SetContent(FTTokenizer.EscapeMarkdown(Describe(choice)), UnknownBusColor);
             }
             else
             {
-                button.SetContent(choice.Name);
+                button.SetContent(FTTokenizer.EscapeMarkdown(choice.Name));
             }
 
             return button;
         };
-        _combo.SelectedItemTemplate = choice => new MGTextBlock(window, Describe(choice), choice.IsUnknown ? UnknownBusColor : null)
+        _combo.SelectedItemTemplate = choice => new MGTextBlock(window, FTTokenizer.EscapeMarkdown(Describe(choice)), choice.IsUnknown ? UnknownBusColor : null)
         {
             Padding = new Thickness(4, 1, 4, 1),
             VerticalAlignment = VerticalAlignment.Center,

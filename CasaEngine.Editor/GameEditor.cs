@@ -67,6 +67,7 @@ using System.Linq;
 using System.Text;
 using CasaEngine.Editor.Runtime.Rendering.Environment;
 using CasaEngine.Editor.ViewportHandles;
+using MGUI.Core.UI.Text;
 using Newtonsoft.Json.Linq;
 using Thickness = MonoGame.Extended.Thickness;
 
@@ -744,7 +745,7 @@ public partial class GameEditor : Game, IObservableUpdate
     }
 
     private static string BuildHistoryMenuLabel(string prefix, string description)
-        => string.IsNullOrWhiteSpace(description) ? prefix : $"{prefix} {description}";
+        => string.IsNullOrWhiteSpace(description) ? prefix : $"{prefix} {FTTokenizer.EscapeMarkdown(description)}";
 
     private void SetupInitialDockLayout()
     {

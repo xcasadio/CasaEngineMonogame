@@ -6,6 +6,7 @@ using CasaEngine.Framework.Audio;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Containers.Grids;
+using MGUI.Core.UI.Text;
 using Thickness = MonoGame.Extended.Thickness;
 using HorizontalAlignment = MGUI.Core.UI.HorizontalAlignment;
 using VerticalAlignment = MGUI.Core.UI.VerticalAlignment;
@@ -181,7 +182,7 @@ public sealed class AudioProfilerPanel
     {
         grid.AddRow(GridLength.Auto);
 
-        grid.TryAddChild(rowIndex, 0, new MGTextBlock(_window, track.Name)
+        grid.TryAddChild(rowIndex, 0, new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(track.Name))
         {
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(track.Depth * 10, 0, 0, 0),

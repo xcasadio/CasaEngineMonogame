@@ -4,6 +4,7 @@ using System.Linq;
 using CasaEngine.Framework.Assets;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Text;
 using Thickness = MonoGame.Extended.Thickness;
 
 namespace CasaEngine.Editor.Controls;
@@ -104,7 +105,7 @@ public class AssetSelector : MGStackPanel
         {
             var info = AssetCatalog.Get(_assetId);
             // A Guid takes no width specifier: the short id is the first group of its "D" form.
-            _assetNameBlock.Text = info != null ? info.Name : $"[c=Orange]Unknown ({_assetId.ToString("D")[..8]}…)[/c]";
+            _assetNameBlock.Text = info != null ? FTTokenizer.EscapeMarkdown(info.Name) : $"[c=Orange]Unknown ({_assetId.ToString("D")[..8]}…)[/c]";
         }
     }
 
@@ -145,7 +146,7 @@ public class AssetSelector : MGStackPanel
 
         var listBox = new MGListBox<AssetInfo>(pickerWindow);
         listBox.SetItemsSource(assetList);
-        listBox.ItemTemplate = item => new MGTextBlock(pickerWindow, item.Name)
+        listBox.ItemTemplate = item => new MGTextBlock(pickerWindow, FTTokenizer.EscapeMarkdown(item.Name))
         {
             VerticalAlignment = VerticalAlignment.Center
         };

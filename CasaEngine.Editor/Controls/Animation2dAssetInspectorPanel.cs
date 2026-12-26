@@ -24,6 +24,7 @@ using MGUI.Core.UI.Brushes.BorderBrushes;
 using MGUI.Core.UI.Brushes.FillBrushes;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Inspector;
+using MGUI.Core.UI.Text;
 using MGUI.Shared.Input.Keyboard;
 using MonoGame.Extended;
 using Newtonsoft.Json.Linq;
@@ -707,7 +708,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
     {
         parent.CustomRow(
             name,
-            new MGTextBlock(_window, EscapeMarkup(text))
+            new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(text))
             {
                 Opacity = EditorThemePalette.SecondaryTextOpacity,
                 WrapText = true,
@@ -1083,7 +1084,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
     {
         if (_statusText != null)
         {
-            _statusText.Text = EscapeMarkup(message);
+            _statusText.Text = FTTokenizer.EscapeMarkdown(message);
         }
     }
 
@@ -1554,7 +1555,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
             _selectedEventIndex = -1;
             SetStatus(_selectedLaneIndex >= 0 && _selectedLaneIndex < _timelineDisplayLanes.Count
-                ? $"Lane {EscapeMarkup(_timelineDisplayLanes[_selectedLaneIndex].Label)} selected."
+                ? $"Lane {_timelineDisplayLanes[_selectedLaneIndex].Label} selected."
                 : "Timeline selection cleared.");
             RefreshTimelineText();
             RefreshTimelinePlaybackState();
@@ -1598,7 +1599,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             _selectedEventIndex = -1;
         }
 
-        SetStatus($"Selected lane {EscapeMarkup(_timelineDisplayLanes[laneIndex].Label)}.");
+        SetStatus($"Selected lane {_timelineDisplayLanes[laneIndex].Label}.");
         RefreshTimelineText();
         RefreshTimelinePlaybackState();
         RefreshInspector();
@@ -1988,7 +1989,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             SetDirty(true);
             SetStatus(string.IsNullOrWhiteSpace(normalizedName)
                 ? "Reset track name to default."
-                : $"Renamed track to {EscapeMarkup(normalizedName)}.");
+                : $"Renamed track to {normalizedName}.");
             RebuildPreviewState();
             RefreshInspector();
             return;
@@ -2006,7 +2007,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
             _animationData.EventTrackName = normalizedName;
             SetDirty(true);
-            SetStatus($"Renamed track to {EscapeMarkup(normalizedName)}.");
+            SetStatus($"Renamed track to {normalizedName}.");
             RefreshInspector();
         }
     }
@@ -2069,7 +2070,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         }
 
         _copiedTimelineItem = CreateClipboardItem(timelineEvent);
-        SetStatus($"Copied {EscapeMarkup(GetSelectedEventTitle(timelineEvent))}.");
+        SetStatus($"Copied {GetSelectedEventTitle(timelineEvent)}.");
     }
 
     private void OnTimelineEventPasted(int sourceEventIndex, int laneIndex, float timeSeconds)
@@ -2251,7 +2252,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
         UpdateDefaultLegacyEventTrackName(previousDefaultEventTrackName);
         SetDirty(true);
-        SetStatus($"Added track {EscapeMarkup(trackName)}.");
+        SetStatus($"Added track {trackName}.");
         RebuildPreviewState();
         _selectedLaneIndex = FindTimelineDisplayLaneIndexByTargetPartId(targetPartId);
         _selectedEventIndex = -1;
@@ -2317,7 +2318,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
         NormalizeTrackNamesAfterStructureChange(oldTrackCount, previousDefaultEventTrackName);
         SetDirty(true);
-        SetStatus($"Deleted track {EscapeMarkup(lane.Label)}.");
+        SetStatus($"Deleted track {lane.Label}.");
         RebuildPreviewState();
         _selectedLaneIndex = Math.Clamp(laneIndex - 1, 0, Math.Max(0, _timelineDisplayLanes.Count - 1));
         _selectedEventIndex = -1;
@@ -3148,42 +3149,6 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         return -1;
     }
 
-    private List<string> BuildValidationMessages()
-    {
-        var messages = new List<string>();
-        if (_animationData == null)
-        {
-            return messages;
-        }
-
-        if (_animationData.Parts.Count == 0)
-        {
-            messages.Add("Animation has no parts.");
-        }
-
-        if (_animationData.Tracks.Count == 0)
-        {
-            messages.Add("Animation has no tracks.");
-        }
-
-        if (!_animationData.AreEventsSortedByTime())
-        {
-            messages.Add("Events are not sorted by time.");
-        }
-
-        foreach (var invalidPartId in _animationData.GetInvalidTrackTargetPartIds())
-        {
-            messages.Add($"Track targets missing part: {EscapeMarkup(invalidPartId)}");
-        }
-
-        foreach (var invalidPartId in _animationData.GetInvalidEventTargetPartIds())
-        {
-            messages.Add($"Event targets missing part: {EscapeMarkup(invalidPartId)}");
-        }
-
-        return messages;
-    }
-
     private static string DescribeEvent(AnimationEventAsset animationEvent)
     {
         return $"{animationEvent.EventName} @ {FormatSeconds(animationEvent.TimeSeconds)}";
@@ -3947,11 +3912,4 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
     private static string FormatFloat(float value)
         => value.ToString("0.###", CultureInfo.InvariantCulture);
-
-    private static string EscapeMarkup(string value)
-    {
-        return string.IsNullOrEmpty(value)
-            ? string.Empty
-            : value.Replace("[", "[[]", StringComparison.Ordinal).Replace("]", "[]]", StringComparison.Ordinal);
-    }
 }
