@@ -24,9 +24,14 @@ public sealed class ScreenTransitionService
 
     /// <summary>Shows <paramref name="transition"/> at the moment <paramref name="elapsedSeconds"/>.</summary>
     /// <exception cref="ArgumentNullException"><paramref name="transition"/> is null.</exception>
+    /// <exception cref="ArgumentException">The delays of <paramref name="transition"/> do not fit in its length.</exception>
     public void Show(ScreenTransition transition, float elapsedSeconds, int seed = 0)
     {
         ArgumentNullException.ThrowIfNull(transition);
+        if (!ReferenceEquals(transition, Current))
+        {
+            transition.Validate();
+        }
 
         Current = transition;
         ElapsedSeconds = Math.Max(elapsedSeconds, 0f);

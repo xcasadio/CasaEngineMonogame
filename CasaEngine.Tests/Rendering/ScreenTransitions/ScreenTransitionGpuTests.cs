@@ -54,6 +54,37 @@ public sealed class ScreenTransitionGpuTests
     }
 
     [GpuFact]
+    public void ShrinkingBlocks_WaitForTheirTurn_AndUncoverTheBackdropAroundThem()
+    {
+        var shrink = Gather with { Seconds = 2f, StartDelaySeconds = 0.5f, Order = BlockOrder.AlternatingColumns, StartSpreadSeconds = 0.5f, Motion = new ShrinkMotion { Seconds = 1f } };
+
+        AssertAll(Draw(shrink, 0.5f), ImageColor);
+
+        // Half a second after the first departures: the bottom block of the first column is half as wide, the top one leaves now.
+        var middle = Draw(shrink, 1f);
+        Assert.Equal(ImageColor(2, 42), At(middle, 2, 42));
+        Assert.Equal(ImageColor(5, 45), At(middle, 5, 45));
+        Assert.Equal(Backdrop, At(middle, 1, 42));
+        Assert.Equal(Backdrop, At(middle, 6, 45));
+        Assert.Equal(ImageColor(0, 0), At(middle, 0, 0));
+        Assert.Equal(Backdrop, At(middle, 8, 0));
+
+        AssertAll(Draw(shrink, 2f), (_, _) => Backdrop);
+    }
+
+    [GpuFact]
+    public void AStretchedImage_RepeatsTheRowOfTheFrontDownwards()
+    {
+        var stretch = new LineStretchTransition { Seconds = 2f, Lines = Height, StretchSeconds = 1f };
+
+        AssertAll(Draw(stretch, 0f), ImageColor);
+        AssertAll(Draw(stretch, 0.5f), (x, y) => ImageColor(x, Math.Min(y, 24)));
+        AssertAll(Draw(stretch, 1f), (x, _) => ImageColor(x, 0));
+        AssertAll(Draw(stretch, 2f), (x, _) => ImageColor(x, 0));
+        AssertAll(Draw(stretch, 0.5f, withImage: false), (_, _) => Live);
+    }
+
+    [GpuFact]
     public void ATrail_IsBetweenTheImageAndTheBackdrop_AndDisappears()
     {
         var gather = Gather with { Seconds = 2f, Motion = new GatherMotion { MinSeconds = 0.2f, MaxSeconds = 0.2f }, BackdropFrom = Color.White, BackdropTo = Color.White };
@@ -109,6 +140,8 @@ public sealed class ScreenTransitionGpuTests
         var trail = Gather with { TrailSeconds = 0.6f };
         var shake = new LineShakeTransition { Seconds = 1f, Lines = Height, MaxShift = 0.25f, ShakesPerSecond = 10f };
         var window = new WindowTransition { Seconds = 1f, FromSize = 0f, ToSize = 1f, BackdropFrom = Backdrop, BackdropTo = Backdrop };
+        var shrink = Gather with { Order = BlockOrder.AlternatingColumns, Motion = new ShrinkMotion { Seconds = 1f } };
+        var stretch = new LineStretchTransition { Seconds = 1f, Lines = Height };
         long allocated = -1;
         GpuDeviceHost.Instance.Invoke(() =>
         {
@@ -125,6 +158,8 @@ public sealed class ScreenTransitionGpuTests
                 ScreenTransitionRenderer.Draw(spriteBatch, image, pixel, trail, 0.3f, 3, Width, Height);
                 ScreenTransitionRenderer.Draw(spriteBatch, image, pixel, shake, 0.5f, 3, Width, Height);
                 ScreenTransitionRenderer.Draw(spriteBatch, image, pixel, window, 0.5f, 3, Width, Height);
+                ScreenTransitionRenderer.Draw(spriteBatch, image, pixel, shrink, 0.5f, 3, Width, Height);
+                ScreenTransitionRenderer.Draw(spriteBatch, image, pixel, stretch, 0.5f, 3, Width, Height);
             }
 
             for (var i = 0; i < 100; i++)

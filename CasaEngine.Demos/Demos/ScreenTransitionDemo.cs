@@ -31,6 +31,12 @@ public class ScreenTransitionDemo : Demo
             Motion = new FallMotion { Gravity = 2.6f, MinJumpSpeed = 0.2f, MaxJumpSpeed = 1f, MaxSideSpeed = 0.6f },
         },
         new LineShakeTransition { Seconds = 1.2f, Lines = 120, MaxShift = 0.1f, ShakesPerSecond = 30f },
+        new BlockTransition
+        {
+            Seconds = 1.8f, Columns = 20, Rows = 15, Order = BlockOrder.AlternatingColumns, StartDelaySeconds = 0.3f, StartSpreadSeconds = 0.7f, ColumnSpreadSeconds = 0.3f,
+            Motion = new ShrinkMotion { Seconds = 0.5f },
+        },
+        new LineStretchTransition { Seconds = 1.5f, Lines = 240 },
         new WindowTransition { Seconds = 0.4f, FromSize = 1f, ToSize = 0f },
     };
 
@@ -45,12 +51,12 @@ public class ScreenTransitionDemo : Demo
     public override string Title => "Screen transition demo";
 
     public override string Description =>
-        "A screen transition is described by data: blocks that gather or fall, shaken lines, a window that opens. " +
+        "A screen transition is described by data: blocks that gather, fall or shrink, shaken or stretched lines, a window that opens. " +
         "The engine draws it over the image kept from the last frame; the demo pushes the time.";
 
     public override IReadOnlyList<string> Highlights { get; } = new[]
     {
-        "Four ways to leave the scene, then the next colours appear through a rectangle that opens.",
+        "Six ways to leave the scene, then the next colours appear through a rectangle that opens.",
         "There is nothing to press: the demo loops.",
     };
 

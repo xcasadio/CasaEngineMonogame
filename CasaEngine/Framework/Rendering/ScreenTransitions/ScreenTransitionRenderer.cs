@@ -32,6 +32,9 @@ internal static class ScreenTransitionRenderer
             case LineShakeTransition lines when image != null:
                 DrawLines(spriteBatch, image, lines, elapsedSeconds, seed, width, height);
                 break;
+            case LineStretchTransition stretch when image != null:
+                DrawStretched(spriteBatch, image, stretch, elapsedSeconds, width, height);
+                break;
             case WindowTransition window:
                 DrawAroundWindow(spriteBatch, pixel, window, elapsedSeconds, width, height);
                 break;
@@ -116,6 +119,19 @@ internal static class ScreenTransitionRenderer
             {
                 spriteBatch.Draw(image, new Rectangle(shift, top, width, lineHeight), ToImage(new Rectangle(0, top, width, lineHeight), image, width, height), Color.White);
             }
+        }
+
+        spriteBatch.End();
+    }
+
+    private static void DrawStretched(SpriteBatch spriteBatch, Texture2D image, LineStretchTransition transition, float elapsedSeconds, int width, int height)
+    {
+        var front = ScreenTransitionGeometry.GetStretchFront(transition, elapsedSeconds, height);
+        Begin(spriteBatch, BlendState.Opaque);
+        spriteBatch.Draw(image, new Rectangle(0, 0, width, height), Color.White);
+        if (front < height)
+        {
+            spriteBatch.Draw(image, new Rectangle(0, front, width, height - front), ToImage(new Rectangle(0, front - 1, width, 1), image, width, height), Color.White);
         }
 
         spriteBatch.End();

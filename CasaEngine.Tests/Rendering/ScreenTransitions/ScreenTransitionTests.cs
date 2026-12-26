@@ -31,6 +31,14 @@ public sealed class ScreenTransitionTests
 
     private static readonly LineShakeTransition Lines = new() { Seconds = 0.6f, Lines = 240, MaxShift = 0.05f, ShakesPerSecond = 50f };
 
+    private static readonly BlockTransition Shrink = new()
+    {
+        Seconds = 3f, Columns = 20, Rows = 15, Order = BlockOrder.AlternatingColumns, StartDelaySeconds = 1f, StartSpreadSeconds = 0.56f, ColumnSpreadSeconds = 0.18f,
+        Motion = new ShrinkMotion { Seconds = 0.4f },
+    };
+
+    private static readonly LineStretchTransition Stretch = new() { Seconds = 3f, Lines = 240, StretchSeconds = 2f };
+
     [Theory]
     [InlineData(320, 240)]
     [InlineData(1003, 701)]
@@ -69,6 +77,79 @@ public sealed class ScreenTransitionTests
     {
         Assert.Equal(0f, ScreenTransitionGeometry.GetBlockStart(Fall, 0, 0), 4);
         Assert.True(ScreenTransitionGeometry.GetBlockStart(Fall, 0, (7 * 20) + 10) > 0.55f);
+    }
+
+    [Fact]
+    public void AlternatingColumns_GoFromTheSidesToTheCentre_OneUpwardsAndTheNextDownwards()
+    {
+        float Start(int column, int row) => ScreenTransitionGeometry.GetBlockStart(Shrink, 0, (row * 20) + column);
+
+        // The delay, then the first column from its bottom and the second one from its top; the last column, an odd one, from its top.
+        Assert.Equal(1f, Start(0, 14), 4);
+        Assert.Equal(1.56f, Start(0, 0), 4);
+        Assert.Equal(1.02f, Start(1, 0), 4);
+        Assert.Equal(1.58f, Start(1, 14), 4);
+        Assert.Equal(1f, Start(19, 0), 4);
+        Assert.Equal(1.18f, Start(9, 0), 4);
+        Assert.Equal(1.18f, Start(10, 14), 4);
+        Assert.Equal(1.74f, Enumerable.Range(0, 300).Max(block => ScreenTransitionGeometry.GetBlockStart(Shrink, 0, block)), 4);
+    }
+
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(2, 1)]
+    [InlineData(3, 2)]
+    public void AlternatingColumns_WorkWithFewBlocks(int columns, int rows)
+    {
+        var few = Shrink with { Columns = columns, Rows = rows };
+        for (var block = 0; block < columns * rows; block++)
+        {
+            Assert.InRange(ScreenTransitionGeometry.GetBlockStart(few, 0, block), 1f, 1.7401f);
+        }
+    }
+
+    [Theory]
+    [InlineData(BlockOrder.CentreFirst)]
+    [InlineData(BlockOrder.EdgesFirst)]
+    public void TheStartDelay_ShiftsEveryBlockOfAnyOrder(BlockOrder order)
+    {
+        var plain = Gather with { Order = order };
+        for (var block = 0; block < 300; block++)
+        {
+            Assert.Equal(ScreenTransitionGeometry.GetBlockStart(plain, 5, block) + 0.2f, ScreenTransitionGeometry.GetBlockStart(plain with { StartDelaySeconds = 0.2f }, 5, block), 0.0001f);
+        }
+    }
+
+    [Fact]
+    public void AShrinkingBlock_KeepsItsCentre_ThenIsGone()
+    {
+        const int first = 14 * 20;
+
+        Assert.True(ScreenTransitionGeometry.TryGetBlockPiece(Shrink, 0, first, 1f, Width, Height, out _, out var whole));
+        Assert.Equal(new Rectangle(0, 224, 16, 16), whole);
+        Assert.True(ScreenTransitionGeometry.TryGetBlockPiece(Shrink, 0, first, 1.2f, Width, Height, out var source, out var destination));
+        Assert.Equal(new Rectangle(4, 228, 8, 8), destination);
+        Assert.Equal(source, destination);
+        Assert.False(ScreenTransitionGeometry.TryGetBlockPiece(Shrink, 0, first, 1.41f, Width, Height, out _, out _));
+        Assert.DoesNotContain(Enumerable.Range(0, 300), block => ScreenTransitionGeometry.TryGetBlockPiece(Shrink, 0, block, 2.15f, Width, Height, out _, out _));
+    }
+
+    [Theory]
+    [InlineData(-1f, 240)]
+    [InlineData(0f, 240)]
+    [InlineData(1f, 121)]
+    [InlineData(2f, 1)]
+    [InlineData(2.9f, 1)]
+    public void TheFrontOfAStretch_ClimbsAtASteadyPace_ThenStaysAtTheTop(float seconds, int bottom)
+    {
+        Assert.Equal(bottom, ScreenTransitionGeometry.GetStretchFront(Stretch, seconds, Height));
+    }
+
+    [Fact]
+    public void TheFrontOfAStretch_TakesTheWholeTransition_WhenNoTimeIsGiven_AndAlwaysLeavesARowToRepeat()
+    {
+        Assert.Equal(121, ScreenTransitionGeometry.GetStretchFront(Stretch with { StretchSeconds = null }, 1.5f, Height));
+        Assert.Equal(1, ScreenTransitionGeometry.GetStretchFront(Stretch, 2f, 100));
     }
 
     [Fact]
@@ -193,6 +274,28 @@ public sealed class ScreenTransitionTests
         Assert.Throws<ArgumentOutOfRangeException>(() => Lines with { Lines = 0 });
         Assert.Throws<ArgumentOutOfRangeException>(() => Gather with { Columns = 0 });
         Assert.Throws<ArgumentOutOfRangeException>(() => Gather with { Rows = -1 });
+        Assert.Throws<ArgumentOutOfRangeException>(() => Gather with { StartDelaySeconds = -0.1f });
+        Assert.Throws<ArgumentOutOfRangeException>(() => Shrink with { ColumnSpreadSeconds = float.NaN });
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ShrinkMotion { Seconds = 0f });
+        Assert.Throws<ArgumentOutOfRangeException>(() => Stretch with { Lines = 0 });
+        Assert.Throws<ArgumentOutOfRangeException>(() => Stretch with { StretchSeconds = -1f });
+    }
+
+    [Fact]
+    public void ATransitionThatIsTooShortForItsParts_IsRefusedWhenItIsShown()
+    {
+        var service = new ScreenTransitionService();
+
+        Assert.Throws<ArgumentException>(() => service.Show(Shrink with { Seconds = 2.1f }, 0f));
+        Assert.Throws<ArgumentException>(() => service.Show(Gather with { StartDelaySeconds = 1.5f }, 0f));
+        Assert.Throws<ArgumentException>(() => service.Show(Gather with { ColumnSpreadSeconds = 0.1f }, 0f));
+        Assert.Throws<ArgumentException>(() => service.Show(Stretch with { Seconds = 1f }, 0f));
+        Assert.Null(service.Current);
+
+        // Exactly long enough, and a flight that is cut at the end as before.
+        service.Show(Shrink with { Seconds = 2.14f }, 0f);
+        service.Show(Stretch with { Seconds = 2f }, 0f);
+        service.Show(Gather with { Seconds = 1f }, 0f);
     }
 
     /// <summary>The veil colours the pieces of the kept image, but not the frame around the live view.</summary>

@@ -23,7 +23,19 @@ internal static class ScreenTransitionGeometry
 
     /// <summary>The moment a block leaves its place.</summary>
     internal static float GetBlockStart(BlockTransition transition, int seed, int block)
+        => transition.StartDelaySeconds + GetBlockOrderDelay(transition, block) + Draw(seed, block, JitterDraw) * transition.StartJitterSeconds;
+
+    private static float GetBlockOrderDelay(BlockTransition transition, int block)
     {
+        if (transition.Order == BlockOrder.AlternatingColumns)
+        {
+            var column = block % transition.Columns;
+            var row = block / transition.Columns;
+            var fromSide = Rank(Math.Min(column, transition.Columns - 1 - column), (transition.Columns + 1) / 2);
+            var inColumn = Rank(column % 2 == 0 ? transition.Rows - 1 - row : row, transition.Rows);
+            return fromSide * transition.ColumnSpreadSeconds + inColumn * transition.StartSpreadSeconds;
+        }
+
         // The distance of the centre of the block to the centre of the view, as a part of the longest one.
         var x = Offset(block % transition.Columns, transition.Columns);
         var y = Offset(block / transition.Columns, transition.Rows);
@@ -33,7 +45,7 @@ internal static class ScreenTransitionGeometry
         var distance = longest > 0f ? MathF.Sqrt(x * x + y * y) / longest : 0f;
 
         var rank = transition.Order == BlockOrder.CentreFirst ? distance * distance : 1f - distance;
-        return rank * transition.StartSpreadSeconds + Draw(seed, block, JitterDraw) * transition.StartJitterSeconds;
+        return rank * transition.StartSpreadSeconds;
     }
 
     /// <summary>
@@ -72,6 +84,14 @@ internal static class ScreenTransitionGeometry
                 destination = new Rectangle((int)MathF.Round(centre.X - pieceWidth / 2f), (int)MathF.Round(centre.Y - pieceHeight / 2f), pieceWidth, pieceHeight);
                 return pieceWidth > 0 && pieceHeight > 0;
 
+            case ShrinkMotion shrink:
+                var kept = 1f - time / shrink.Seconds;
+                var keptWidth = (int)MathF.Round(source.Width * kept);
+                var keptHeight = (int)MathF.Round(source.Height * kept);
+                source = new Rectangle(source.X + (source.Width - keptWidth) / 2, source.Y + (source.Height - keptHeight) / 2, keptWidth, keptHeight);
+                destination = source;
+                return keptWidth > 0 && keptHeight > 0;
+
             case FallMotion fall:
                 var side = (2f * Draw(seed, block, FirstMotionDraw) - 1f) * fall.MaxSideSpeed * time;
                 var jump = MathHelper.Lerp(fall.MinJumpSpeed, fall.MaxJumpSpeed, Draw(seed, block, SecondMotionDraw));
@@ -100,6 +120,14 @@ internal static class ScreenTransitionGeometry
         return (int)MathF.Round((2f * Draw(seed, line, shake) - 1f) * reach);
     }
 
+    /// <summary>The bottom of the line of the front at a moment, in a view of <paramref name="height"/> pixels: everything from there on repeats the row of pixels just above.</summary>
+    internal static int GetStretchFront(LineStretchTransition transition, float elapsedSeconds, int height)
+    {
+        var climbed = Math.Clamp(elapsedSeconds / (transition.StretchSeconds ?? transition.Seconds), 0f, 1f);
+        var line = (int)MathF.Round((transition.Lines - 1) * (1f - climbed));
+        return Math.Max(Edge(line + 1, transition.Lines, height), 1);
+    }
+
     /// <summary>The rectangle through which the live view is seen at a moment.</summary>
     internal static Rectangle GetWindow(WindowTransition transition, float elapsedSeconds, int width, int height)
     {
@@ -121,6 +149,9 @@ internal static class ScreenTransitionGeometry
     }
 
     private static int Edge(int index, int count, int size) => (int)((long)index * size / count);
+
+    // The place of an item among the others, from 0 for the first one to 1 for the last one.
+    private static float Rank(int index, int count) => count > 1 ? index / (count - 1f) : 0f;
 
     private static float Offset(int index, int count) => (index + 0.5f) / count - 0.5f;
 
