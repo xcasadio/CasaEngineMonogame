@@ -519,6 +519,11 @@ passes the ready buffers to the voice. The fake backends of the tests keep inlin
 reading. In worker mode, `GetPosition` gives the position of the last buffer passed on. The mode is chosen by a test on the two concrete backend types
 (`AudioService` constructor); a third real backend would be read inline on the game thread (D8 of [the review](../audits/retrodoc-review-audio.md)).
 
+**Slow disk.** Up to about 6 s of delay nothing is heard (the queue and the ring of the worker are full). Beyond that the
+music goes silent without freezing the game, then resumes exactly where it stopped. `MusicPlayer.UnderrunCount` counts the
+silences (shown in the editor's Audio panel) and each track logs one warning. All musics share one reading thread, so a
+blocked file delays the others.
+
 **Played position of a streamed voice (ADR-0162).** `AudioService.GetStreamPlayedFrames(voice)` gives the cumulative number of frames (one per channel) that the backend has finished playing on a voice created by `PlayStream`. It is deduced from `GetPendingBufferCount`: the service keeps, per voice, a ring (allocated once, `StreamPositionHistoryCapacity` = 256 entries) of the total submitted after each buffer, and the position is the total at rank `submitted - pending`. It is 0 as long as no buffer is consumed (a voice not started included), never goes back, never exceeds what was submitted, stays frozen in pause or in starvation, and is 0 for a resident voice, a stale handle or `None`. Granularity: one submitted buffer; on the software backend a buffer counts as consumed about two output frames before it is audible; on MonoGame the latency of the backend is added. Fewer than 256 buffers queued per voice; a buffer dropped by the backend (logged) shifts the count. It is used by the video ([video.md §3.1](video.md)); `MusicPlayer.GetPosition` measures something else: how far the decoder has read in the file.
 
 **Exact played position of a streaming voice (ADR-0264, kept by ADR-0281).** The video player paces its picture on it when the backend has it, else on `GetStreamPlayedFrames` above.

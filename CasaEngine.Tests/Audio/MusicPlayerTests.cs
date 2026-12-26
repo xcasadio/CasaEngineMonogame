@@ -1,4 +1,6 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Audio;
+using CasaEngine.Framework.Audio.Streaming;
 using CasaEngine.Framework.Audio.Decoding;
 using CasaEngine.Framework.Audio.Mixing;
 using Xunit;
@@ -157,6 +159,156 @@ public class MusicPlayerTests
 
         Assert.False(service.Music.Play(asset).IsValid);
         Assert.Equal(0, backend.StreamingVoiceCount);
+    }
+
+    [Fact]
+    public void AMusicReadTooSlowly_GoesSilentResumesWhereItStoppedAndWarnsOnce()
+    {
+        const int headerLength = 46;
+        var wav = WavBuilder.CreatePcm16(sampleRate: 22050, channelCount: 2, sampleCount: 1_000_000, formatChunkSize: 18);
+        // The first queue, read by Play on the calling thread, then nothing more.
+        var stream = new GatedStream(wav, headerLength + 24 * 16384);
+        var backend = new FakeAudioBackend { RecordSubmittedBuffers = true };
+        var service = new AudioService(backend) { ClipProvider = new SingleStreamProvider(stream) };
+        var player = new MusicPlayer(service, useWorker: true);
+        var logger = new WarningLogger();
+        Logs.AddLogger(logger);
+        var voice = new AudioVoiceHandle(0, 0);
+
+        try
+        {
+            player.Play(new SoundAsset
+            {
+                Name = "slow-music", AudioFileAssetId = Guid.NewGuid(), BusName = AudioBusNames.Music, IsStreaming = true,
+            });
+
+            backend.ConsumeBuffers(voice, 100);
+            player.Update(0.016f);
+            player.Update(0.016f);
+            Assert.Equal(1, player.UnderrunCount);
+
+            var submittedBefore = backend.GetSubmittedBytes(voice);
+            stream.Limit = long.MaxValue;
+            Assert.True(SpinWait.SpinUntil(
+                () =>
+                {
+                    player.Update(0.016f);
+                    return backend.GetSubmittedBytes(voice) > submittedBefore;
+                },
+                TimeSpan.FromSeconds(5)));
+
+            stream.Limit = 0;
+            Assert.True(SpinWait.SpinUntil(
+                () =>
+                {
+                    backend.ConsumeBuffers(voice, 100);
+                    player.Update(0.016f);
+                    return player.UnderrunCount == 2;
+                },
+                TimeSpan.FromSeconds(5)));
+
+            // Nothing skipped, nothing played twice.
+            var submitted = backend.GetSubmittedBuffers(voice).SelectMany(buffer => buffer).ToArray();
+            Assert.Equal(wav.AsSpan(headerLength, submitted.Length).ToArray(), submitted);
+            Assert.Single(logger.Warnings, warning => warning.Contains("slow-music"));
+        }
+        finally
+        {
+            Logs.RemoveLogger(logger);
+            stream.Limit = long.MaxValue;
+            player.Dispose();
+        }
+    }
+
+    /// <summary>A stream whose reads wait while they would go past <see cref="Limit"/>: a slow disk.</summary>
+    private sealed class GatedStream : MemoryStream
+    {
+        private long _limit;
+
+        public GatedStream(byte[] content, long limit)
+            : base(content, writable: false)
+        {
+            _limit = limit;
+        }
+
+        public long Limit
+        {
+            set => Interlocked.Exchange(ref _limit, value);
+        }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            while (Position + count > Interlocked.Read(ref _limit))
+            {
+                Thread.Sleep(1);
+            }
+
+            return base.Read(buffer, offset, count);
+        }
+
+        public override int Read(Span<byte> buffer)
+        {
+            var copy = new byte[buffer.Length];
+            var read = Read(copy, 0, copy.Length);
+            copy.AsSpan(0, read).CopyTo(buffer);
+            return read;
+        }
+    }
+
+    private sealed class SingleStreamProvider : IAudioClipProvider
+    {
+        private readonly Stream _stream;
+
+        public SingleStreamProvider(Stream stream) => _stream = stream;
+
+        public IAudioClip GetClip(Guid audioFileAssetId) => null;
+
+        public Stream OpenStream(Guid audioFileAssetId) => _stream;
+    }
+
+    private sealed class WarningLogger : ILogger
+    {
+        private readonly object _gate = new();
+        private readonly List<string> _warnings = new();
+
+        public string[] Warnings
+        {
+            get
+            {
+                lock (_gate)
+                {
+                    return _warnings.ToArray();
+                }
+            }
+        }
+
+        public void WriteTrace(string msg)
+        {
+        }
+
+        public void WriteDebug(string msg)
+        {
+        }
+
+        public void WriteInfo(string msg)
+        {
+        }
+
+        public void WriteWarning(string msg)
+        {
+            lock (_gate)
+            {
+                _warnings.Add(msg);
+            }
+        }
+
+        public void WriteError(string msg)
+        {
+        }
+
+        public void Close()
+        {
+        }
     }
 
     private sealed class TrackedStreamProvider : IAudioClipProvider

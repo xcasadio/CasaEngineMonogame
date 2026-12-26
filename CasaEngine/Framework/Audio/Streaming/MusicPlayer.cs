@@ -1,3 +1,5 @@
+using CasaEngine.Core.Logging;
+
 namespace CasaEngine.Framework.Audio.Streaming;
 
 /// <summary>
@@ -76,6 +78,12 @@ public sealed class MusicPlayer : IDisposable
 
     /// <summary>Number of tracks currently loaded, playing or fading.</summary>
     public int ActiveTrackCount { get; private set; }
+
+    /// <summary>
+    /// How many times a track has fallen silent because its file was not read fast enough, since the player exists. The
+    /// music then resumes where it stopped. Only with the background reading of a real backend.
+    /// </summary>
+    public int UnderrunCount { get; private set; }
 
     /// <summary>
     /// Starts a streaming <see cref="SoundAsset"/>. Returns <see cref="MusicTrackHandle.None"/>
@@ -406,12 +414,17 @@ public sealed class MusicPlayer : IDisposable
                 {
                     track.IsFinishing = true;
                 }
+                else if (track.IsStarted && !track.IsStarved && _service.GetPendingBufferCount(track.Voice) == 0)
+                {
+                    ReportUnderrun(track);
+                }
 
                 break;
             }
 
             _service.SubmitStreamBuffer(track.Voice, buffer, offset, length);
             track.HandedPosition = endPosition;
+            track.IsStarved = false;
             channel.Pop();
             submitted++;
         }
@@ -419,6 +432,20 @@ public sealed class MusicPlayer : IDisposable
         if (submitted > 0)
         {
             _worker.NotifySpaceFreed();
+        }
+    }
+
+    /// <summary>Counts one silence per episode, and warns once per track.</summary>
+    private void ReportUnderrun(Track track)
+    {
+        track.IsStarved = true;
+        UnderrunCount++;
+
+        if (!track.HasWarnedUnderrun)
+        {
+            track.HasWarnedUnderrun = true;
+            Logs.WriteWarning(
+                $"Audio: music '{track.Name}' ran out of data, its file is read too slowly. It goes silent, then resumes where it stopped.");
         }
     }
 
@@ -471,6 +498,9 @@ public sealed class MusicPlayer : IDisposable
         var index = TakeTrackSlot();
         var track = _tracks[index];
         track.Reader = reader;
+        track.Name = name;
+        track.IsStarved = false;
+        track.HasWarnedUnderrun = false;
         track.BytesPerSecond = reader.SampleRate * reader.ChannelCount * sizeof(short);
         track.HandedPosition = 0;
         track.Voice = voice;
@@ -639,5 +669,8 @@ public sealed class MusicPlayer : IDisposable
         public bool IsStarted;
         public bool InUse;
         public int Generation;
+        public string Name;
+        public bool IsStarved;
+        public bool HasWarnedUnderrun;
     }
 }
