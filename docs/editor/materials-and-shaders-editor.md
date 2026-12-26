@@ -64,7 +64,7 @@ In the capture the bold label of a row that the material overrides reads `[b]Bas
 |---|---|---|
 | Edit a value | A row of the Inspector | Sets the value in the material asset; the row's label is the property's display name. One history entry. |
 | Reset button | End of a row whose value the material sets itself | Removes the value from the material. The row then shows the value of the parent material when a parent sets it, else the default of the definition. One history entry. |
-| Pick a texture | The browse button of a texture row | Opens the `Select Asset` window: a list of the catalogued assets of the kind the property asks for, with **Select** and **Cancel** (`AssetSelector`). |
+| Pick a texture | The browse button of a texture row | Opens the `Select Asset` window: the catalogued assets of the kind the property asks for, narrowed by a filter, with **Select** and **Cancel** (`AssetSelector`); see [editor-inspector.md](editor-inspector.md), "The asset picker". |
 | Search | The **Search** box | The search box of the Inspector control, described in [editor-inspector.md](editor-inspector.md). |
 | Collapse a section | The arrow of a section | The folding of the Inspector control, see the same document. |
 

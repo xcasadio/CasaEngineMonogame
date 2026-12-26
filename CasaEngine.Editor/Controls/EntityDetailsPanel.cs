@@ -1577,7 +1577,7 @@ public sealed class EntityDetailsPanel
             });
     }
 
-    private void ShowAddComponentDialog()
+    internal void ShowAddComponentDialog()
     {
         if (_selectedEntity == null || _window.Desktop == null)
         {
@@ -1592,75 +1592,23 @@ public sealed class EntityDetailsPanel
             return;
         }
 
-        const int width = 360;
-        const int height = 420;
-        var dialog = EditorModalDialogHelper.CreateCenteredModalWindow(_window, width, height, "Add Component");
-
-        var content = new MGGrid(dialog)
-        {
-            Padding = new Thickness(8),
-            RowSpacing = 8,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Stretch,
-        };
-        content.AddColumn(GridLength.CreateWeightedLength(1));
-        content.AddRow(GridLength.Auto);
-        content.AddRow(GridLength.CreateWeightedLength(1));
-        content.AddRow(GridLength.Auto);
-
-        var listBox = new MGListBox<string>(dialog)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Stretch,
-            ItemTemplate = item => new MGTextBlock(dialog, FTTokenizer.EscapeMarkdown(item))
+        _ = new EditorListDialog<string>(_window, 360, 420, "Add Component", "Choose the type of component to add.", "Add",
+            componentNames, name => name, null, name =>
             {
-                VerticalAlignment = VerticalAlignment.Center,
-            },
-        };
-        listBox.SetItemsSource(componentNames);
-        listBox.SelectedValue = componentNames[0];
+                if (!componentTypes.TryGetValue(name, out var componentType)
+                    || Activator.CreateInstance(componentType) is not EntityComponent component)
+                {
+                    return false;
+                }
 
-        var buttons = new MGStackPanel(dialog, Orientation.Horizontal)
-        {
-            Spacing = 8,
-            HorizontalAlignment = HorizontalAlignment.Right,
-        };
+                if (_selectedEntity != null)
+                {
+                    component.Name = EditorComponentNames.CreateUniqueName(_selectedEntity, component);
+                }
 
-        var addButton = new MGButton(dialog, _ =>
-        {
-            var selectedName = listBox.SelectedValue;
-            if (selectedName == null || !componentTypes.TryGetValue(selectedName, out var componentType))
-            {
-                return;
-            }
-
-            if (Activator.CreateInstance(componentType) is not EntityComponent component)
-            {
-                return;
-            }
-
-            if (_selectedEntity != null)
-            {
-                component.Name = EditorComponentNames.CreateUniqueName(_selectedEntity, component);
-            }
-
-            AddComponent(component);
-            dialog.TryCloseWindow();
-        });
-        addButton.SetContent(new MGTextBlock(dialog, "Add"));
-        addButton.PreferredWidth = 80;
-
-        var cancelButton = new MGButton(dialog, _ => dialog.TryCloseWindow());
-        cancelButton.SetContent(new MGTextBlock(dialog, "Cancel"));
-        cancelButton.PreferredWidth = 80;
-
-        buttons.TryAddChild(addButton);
-        buttons.TryAddChild(cancelButton);
-
-        content.TryAddChild(0, 0, new MGTextBlock(dialog, "Choose the type of component to add."));
-        content.TryAddChild(1, 0, listBox);
-        content.TryAddChild(2, 0, buttons);
-        dialog.SetContent(content);
+                AddComponent(component);
+                return true;
+            });
     }
 
     private void AddComponent(EntityComponent component)
