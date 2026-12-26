@@ -1,0 +1,40 @@
+# Tasks
+
+Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Statuts : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt). Taille : S petite, M moyenne.
+
+- **Approuvé par l'auteur le 2026-12-26** (voir `proposal.md`).
+- **Avant de commencer** : `integration/asset-picking` et `refactor/remove-psx-audio` fusionnées dans `main`. Branche `feat/cutscene-wait` créée depuis `main`.
+- **Builds** : `dotnet build CasaEngine.Editor.MonoGame.sln`, sans erreur ; aussi `CasaEngine.MonoGame.sln` pour 3.3.
+- **Test rouge d'abord**, sauf 1.1, qui décrit le comportement actuel.
+- **Tests ciblés** : `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --filter "FullyQualifiedName~<classe>"`. Suite complète en 4.1 seulement.
+- **Documentation** : dans le commit de la tâche, avec les `README.md` et la ligne S22 de `docs/documentation-coverage.md`.
+
+Ordre : 1.1, 1.2, puis 2.1 et 2.2 l'une après l'autre. 3.1 à 3.3 attendent 1.2, et 3.2 attend aussi 2.1. 4.1 en dernier.
+
+## 1. Preuve et règle
+
+- [ ] ⏳ 1.1 Prouver l'égalité entre `Wait` suivi d'actions et `At` (S). `CutsceneWaitAtEquivalenceTests` compare la trace complète des actions autres que `Wait` et `At` (début, fin, numéro de mise à jour) et la fin de la cutscene. Cas : tête de branche, milieu de séquence, après un `WaitSignal`, `Repeat` de trois tours et sans fin, plusieurs actions, `Wait` de suite, `Wait` de 0 s, dans un `At`. Horloges : monde à 1/60, 1/30 et pas irréguliers ; pilotée à 15 et 60 pas. Un cas montre aussi que 0,025 s + 0,025 s diffère de 0,05 s. Aucune tolérance. Au premier écart : ⚠️ et arrêt. Docs : aucune. Commit : `test(cutscenes): prove that At equals a wait before actions`
+- [ ] ⏳ 1.2 Écrire la règle pour les auteurs de convertisseurs (S ; D1 à D7). ADR-0542 et son index ; section « Writing delays » de `docs/engine/cutscenes.md` : tableau de D2, départ du délai, actions qui partent ensemble, durées de suite, exemple JSON, test conseillé à un convertisseur ; renvoi depuis `cutscene_commandes_sequentielles_async_coroutine.md` et `architecture/cutscenes.md`. Validation : relecture par `doc-verifier`, `check_docs.py --strict`. Commit : `docs(cutscenes): tell how to write the delays of a cutscene`
+
+## 2. Éditeur
+
+- [ ] ⏳ 2.1 Signaler les `Wait` devant une action (M ; D1, D4, D5). Fichiers : `CutsceneWaitPlacement.cs` (nouveau), `CutsceneAssetInspectorPanel.cs`, `CutsceneDetailsPanel.cs`. Test rouge : `CutsceneWaitPlacementTests` (fins, `Parallel`, blocs imbriqués, `Wait` de suite) et `CutsceneWaitSignalTests` : 0, 1 et 300 `Wait`, compte après remplacement à la main, annulation et rétablissement, phrase de l'Inspector qui apparaît puis disparaît quand une action voisine est ajoutée ou retirée, fichier de version 1 avec `WaitFrames`, aucun message de validation. Docs : `cutscene-editor.md`, étapes 4 et suivantes de `tutorials/cutscene.md`, deux captures. Commit : `feat(editor): tell how many cutscene waits delay an action`
+- [ ] ⏳ 2.2 Refuser l'ajout d'un `Wait` devant une action (S ; D6 ; Q3). Fichiers : `CutsceneAssetInspectorPanel.cs`, `CutsceneActionMenu.cs`. Test rouge : `CutsceneAddWaitTests`, milieu et fin de `Sequence`, `Repeat` et `At`, `Parallel`, `Add here`, autres types inchangés, action ajoutée après un `Wait` de fin acceptée et comptée. Docs : `cutscene-editor.md`. Commit : `feat(editor): add a cutscene wait only where it holds an end`
+
+## 3. Exemples et démos, à la main
+
+- [ ] ⏳ 3.1 Réécrire les exemples de sprites et de vidéo (S ; D2, D8) : `SpriteCutsceneSample` (`loop`, `live`, `end`), `VideoSpriteSample` (`loop`, `end`), `VideoSpriteExitSample` (`exit`, `end`), soit 7 fichiers et 10 `Wait`. Validation : contrôle inverse de D8, `SpriteCutsceneSampleDataTests`, `VideoSpriteSampleDataTests`, `VideoSpriteExitSampleDataTests`, `LiveWorldSampleDataTests` mis à jour, chaque exemple lancé une fois. Docs : README des trois exemples. Commit : `refactor(samples): place the sprite cutscene actions with At`
+- [ ] ⏳ 3.2 Réécrire les autres exemples et garder la règle (S ; D2, D8) : `TimedScreenSample` (3 fichiers), `CutsceneAudioLifetimeSample` (2), `UnboundPreview`, `move_to_direct`, `navigate_to_grid`, soit 8 fichiers et 11 `Wait`. Ajouter `RepositoryCutsceneWaitTests`, qui lit tous les `.cutscene` suivis avec `CutsceneWaitPlacement`. Validation : comme 3.1, avec `CutsceneAudioLifetimeSampleDataTests` et `TimedScreenSampleDataTests`. Docs : README touchés ; exemples JSON de `cutscenes.md`, `cutscene_commandes_sequentielles_async_coroutine.md` et `data-driven-screens.md`. Commit : `refactor(samples): place the remaining cutscene actions with At`
+- [ ] ⏳ 3.3 Réécrire les 23 `Wait` des 9 démos C# (M ; D2) : `CameraOccluderDemo`, `CameraShakeDemo`, `CutsceneCameraShotDemo`, `RenderGroupTintDemo`, `EntityTransformTrackDemo`, `CutsceneEntityPresenceDemo`, `CutsceneManualClockDemo.PlacementCut`, `CutsceneGesturesDemo`, `CutsceneRolesDemo`. Les 6 `Wait` de fin des démos restent. Validation : build des deux solutions, chaque démo lancée une fois, relecture du diff `Wait` par `Wait`. Docs : `demos-and-samples.md` et `demos-check-notes.md` si une ligne change. Commit : `refactor(demos): place the cutscene actions with At`
+
+## 4. Fin
+
+- [ ] ⏳ 4.1 Valider l'ensemble (S). Les deux solutions, suite complète par groupes sous le chien de garde, `openspec validate restrict-cutscene-wait-to-endings --strict`, `python -I Tools/check_docs.py --strict`, revue indépendante du code et des documents. Essai de l'auteur ci-dessous ; 🧪 tant qu'il manque. Commit : `docs(openspec): record the validation of the cutscene wait change`
+
+### Essai de l'auteur (5 minutes, sur une copie de `SpriteCutsceneSample`)
+
+1. Ouvrir `stagger.cutscene`, choisir le `Wait` de la fin et ajouter un `FadeScreen` : la ligne d'état annonce un `Wait` devant une action et dit quoi faire.
+2. Suivre la phrase : `Wrap in > At` sur le `FadeScreen`, la durée du `Wait` dans `Seconds`, retirer le `Wait`. L'annonce disparaît.
+3. Dans une `Sequence`, choisir une action suivie d'une autre et ajouter un `Wait` : lire le message de refus.
+
+À dire : la phrase est-elle claire, et assez visible sans gêner ?
