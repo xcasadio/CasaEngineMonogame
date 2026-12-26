@@ -70,8 +70,9 @@ Déplacements, chacun après 1.2.
 
 ## 9. Tests manquants
 
-- [ ] ⏳ 9.1 Aller-retour des cartes et jeux de tuiles, tous champs remplis (S, après 1.2), T1. Commit : `test(tilemap): save and reload every field of maps and tile sets`
-- [x] ✅ 9.2 Aller-retour des lumières, systèmes de particules, départs de joueur et ponts du contrôleur, T2. Rien à faire : `ComponentSettingsRoundTripTests` (`cee2308f7`, dans `main`) enregistre et relit chaque réglage modifiable de chaque composant, et tous les champs écrits de ces composants sont modifiables.
+- [ ] ⚠️ 9.1 Aller-retour des cartes et jeux de tuiles, tous champs remplis (S, après 1.2), T1. Commit : `test(tilemap): save and reload every field of maps and tile sets`
+  - Écrit (2026-12-26) : `CasaEngine.Tests/TileMap/TileAssetsRoundTripTests.cs`, par `EditorAssetWriterService.SaveAsset` et `AssetContentManager`, vert pour tous les champs des cartes et des jeux de tuiles avec des formes de collision rectangle et cercle. Deux écarts trouvés, non corrigés : voir Q11 et Q12 dans « Points ouverts ». Impact documentaire : aucun (tests seuls).
+- [x] ✅ 9.2 Aller-retour des lumières, systèmes de particules, départs de joueur et ponts du contrôleur, T2. Rien à faire : `ComponentSettingsRoundTripTests` (`cee2308f7`, dans `main`) enregistre et relit chaque réglage modifiable de chaque composant, et tous les champs écrits de ces composants sont modifiables. Vérifié à nouveau (2026-12-26) : lumière, système de particules, départ de joueur et les cinq ponts ; test vert.
 
 Un écart trouvé par ces tests devient une question, pas une correction silencieuse.
 
@@ -125,4 +126,5 @@ Plan approuvé par l'auteur le 2026-12-26, avec les neuf conseils suivis sans ch
 
 ## Points ouverts
 
-Aucun.
+- **Q11. Formes de collision d'une tuile autres que rectangle et cercle** (9.1). L'éditeur n'écrit que `shape_type` pour une ligne, un polygone ou une forme composée (`EditorEntityJsonSerializer.SaveShape2d`, utilisé aussi pour les sprites). Au rechargement, la ligne et le polygone échouent, la forme composée revient vide (`Shape2dCompound` n'a pas de `Load`). Rien dans l'éditeur ne crée ces formes (l'import Tiled ne fait que des rectangles) : seul un fichier écrit à la main ou du code les produit. Conseil : dans une tâche à part, écrire la ligne et le polygone avec les clés que le moteur lit déjà, et refuser d'enregistrer une forme composée avec un message clair.
+- **Q12. Texte en forme de date** (9.1). Une valeur de `custom_properties` comme `2026-12-26T10:00:00` revient `26/12/2026 10:00:00` (format qui dépend de la machine) : `AssetLoader` lit avec `JObject.Parse`, qui transforme ce texte en date. Cela vaut pour tout texte de tout asset lu par ce chargeur, pas seulement les cartes. Conseil : dans une correction à part, lire les assets sans conversion de date (`DateParseHandling.None`) par une fonction commune, avec son test.
