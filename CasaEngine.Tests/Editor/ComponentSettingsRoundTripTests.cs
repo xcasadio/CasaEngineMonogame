@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.EditorServices;
+using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
@@ -38,7 +39,6 @@ public sealed class ComponentSettingsRoundTripTests
         ["CharacterControllerMoveToDriverComponent.*"] = "never saved: the component is not browsable",
 
         // Open: authored values that are lost, to be decided (not part of this change).
-        ["SkinnedMeshComponent.RootMotionMode"] = "open question D17 of the models review; a bridge changes it in play",
         ["StaticModelSubMeshComponent.CastShadows"] = "audit S7",
         ["StaticModelSubMeshComponent.ReceiveShadows"] = "audit S7",
         ["StaticSpriteComponent.SpriteEffect"] = "neither drawn nor saved (audit D4)",
@@ -125,6 +125,24 @@ public sealed class ComponentSettingsRoundTripTests
 
             Assert.All(properties, property => Assert.Equal(property.GetValue(component), property.GetValue(clone)));
         }
+    }
+
+    [Fact]
+    public void ARootMotionMode_IsWrittenOnlyWhenItIsNotTheDefault_AndAnUnknownOneIsRefused()
+    {
+        var node = new JObject();
+        EditorEntityJsonSerializer.SaveEntity(Host(new SkinnedMeshComponent()), node);
+        Assert.DoesNotContain("root_motion_mode", node.ToString());
+        var loaded = new Entity();
+        loaded.Load(JObject.Parse(node.ToString()));
+        Assert.Equal(RootMotionMode.Observe, ((SkinnedMeshComponent)loaded.RootComponent!).RootMotionMode);
+
+        node = new JObject();
+        EditorEntityJsonSerializer.SaveEntity(Host(new SkinnedMeshComponent { RootMotionMode = RootMotionMode.Apply }), node);
+        var property = node.DescendantsAndSelf().OfType<JProperty>().Single(p => p.Name == "root_motion_mode");
+        property.Value = "Sideways";
+
+        Assert.Throws<InvalidDataException>(() => new Entity().Load(JObject.Parse(node.ToString())));
     }
 
     private static readonly Dictionary<string, string> Keys = new()

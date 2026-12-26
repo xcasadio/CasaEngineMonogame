@@ -94,7 +94,7 @@ The reader also accepts `rigged_model_asset_id` in place of `geometry_asset_id`.
 - The extensions are the constants `Skeleton`, `SkeletonAnimation`, `RetargetProfile` and `Model` of `Constants.FileNameExtensions`.
 - The loaders are registered in `AssetLoaderRegistry`: `SkeletonDefinitionLoader`, `AnimationClipLoader` and `RetargetProfileLoader` for the first three; `SkinnedMesh`, the runtime type of a `.model`, is registered with the generic `AssetLoader<SkinnedMesh>`.
 
-On the entity, `SkinnedMeshComponent` reads `skinned_mesh_id` (the `.model` id) and `skinning_mode_selection`. In the world file of the sample only `skinned_mesh_id` is present. The playback speed and the root motion mode are not read from the world file: set them from code.
+On the entity, `SkinnedMeshComponent` reads `skinned_mesh_id` (the `.model` id), `skinning_mode_selection` and `root_motion_mode` (absent: `Observe`). In the world file of the sample only `skinned_mesh_id` is present. The playback speed is not read from the world file: set it from code.
 
 ## Required components
 

@@ -2,6 +2,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using CasaEngine.Engine.Physics;
+using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.AI.Navigation;
 using CasaEngine.Framework.Assets.Sprites;
@@ -1088,6 +1089,11 @@ internal static class EditorEntityJsonSerializer
         if (component.SkinningModeSelection != SkinningModeSelection.RiggedModelDefault)
         {
             node.Add("skinning_mode_selection", component.SkinningModeSelection.ToString());
+        }
+
+        if (component.RootMotionMode != RootMotionMode.Observe)
+        {
+            node.Add("root_motion_mode", component.RootMotionMode.ToString());
         }
 
         // Written only when set (ADR-0425), so a component without flipbooks is saved as before.

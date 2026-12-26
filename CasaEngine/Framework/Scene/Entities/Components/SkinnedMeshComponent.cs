@@ -1014,7 +1014,30 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
             }
         }
 
+        if (element.ContainsKey("root_motion_mode"))
+        {
+            RootMotionMode = ReadRootMotionMode(element["root_motion_mode"]);
+        }
+
         SkinnedMeshTextureFlipbookJsonSerializer.Load(this, element);
+    }
+
+    private static RootMotionMode ReadRootMotionMode(JToken token)
+    {
+        if (token.Type == JTokenType.String)
+        {
+            var name = token.Value<string>();
+            foreach (var candidate in Enum.GetValues<RootMotionMode>())
+            {
+                if (string.Equals(candidate.ToString(), name, StringComparison.Ordinal))
+                {
+                    return candidate;
+                }
+            }
+        }
+
+        throw new InvalidDataException(
+            $"{nameof(SkinnedMeshComponent)}: 'root_motion_mode' must be one of {string.Join(", ", Enum.GetNames<RootMotionMode>())}, not '{token}'.");
     }
 
     /// <summary>

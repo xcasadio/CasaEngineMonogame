@@ -93,7 +93,7 @@ The skeleton and clip ids are applied only when the skeleton id and at least one
 | Component | Keys written | Keys read and not written |
 | --- | --- | --- |
 | `StaticModelComponent` | `static_model_asset_id`, `cast_shadows`, `receive_shadows`, `material_slot_overrides` (only when not empty) | none |
-| `SkinnedMeshComponent` | `skinned_mesh_id`, `cast_shadows`, `receive_shadows`, `skinning_mode_selection` (the name of the value, only when it is not `RiggedModelDefault`; an integer is read too) | none |
+| `SkinnedMeshComponent` | `skinned_mesh_id`, `cast_shadows`, `receive_shadows`, `skinning_mode_selection` (the name of the value, only when it is not `RiggedModelDefault`; an integer is read too), `root_motion_mode` (`Apply`, only when it is not `Observe`) | none |
 
 The sub-mesh children of a `StaticModelComponent` are not saved (`IsGeneratedFromModel`); they are rebuilt from the model at load. An override entry in `material_slot_overrides` is `{ "slot_name": "Mesh", "slot_index": 0, "material_asset_id": "<guid>" }` in `Projects/WalkMeshSample/WalkMeshWorld.world`, with an optional `material_instance` block for property overrides (the older key `property_overrides` is also read, `MaterialSlotOverrideJsonSerializer`).
 
@@ -205,7 +205,7 @@ Defects found by [the review of the models system](../audits/retrodoc-review-mod
 - **D15 (open question).** With several skins in one glTF file, the first inverse bind matrix of a joint is used for all skins. See [the review](../audits/retrodoc-review-models.md).
 - **X4.** The rule that links an override to a slot is written twice with a difference: the renderer looks for a name match first, then an index match, while `SetMaterialOverride` and `ClearMaterialOverride` take the first entry that matches by name or by index. See [the review](../audits/retrodoc-review-models.md).
 - A sub-mesh component does not save its own `cast_shadows` and `receive_shadows`; they come from the parent `StaticModelComponent`. See [the review of the assets system](../audits/retrodoc-review-assets.md) (D6).
-- The clips and the animation runtime of a skinned mesh are in [skinned-mesh-animation.md](skinned-mesh-animation.md); the root motion mode of a `SkinnedMeshComponent` is neither read nor written in a world file (no `root_motion` key exists in the loader or the serializer), so a reloaded component starts in `Observe`. Whether this setting should be saved with the world is an open question. See [the review](../audits/retrodoc-review-models.md) (D17).
+- The clips and the animation runtime of a skinned mesh are in [skinned-mesh-animation.md](skinned-mesh-animation.md); the root motion mode of a `SkinnedMeshComponent` is saved as `root_motion_mode` when it is not `Observe`; an absent key gives `Observe`, an unknown value is refused. A mode set by a `CharacterControllerRootMotionBridgeComponent` in the game that is then saved is saved too.
 - A skinned mesh drawn by code with a material (`Material`, `PbrMaterial`, tint, opacity) loses that state when the world is saved: these properties are not serialized.
 - A rigged model can be computed again from its source (the Content Browser command **Reimport**, [assets editor guide](../editor/assets-editor.md)). Clips keep their name and id, so what names them still finds them. A clip renamed in the 3D software is seen as one gone and one new, and a renamed bone the same way: a clip that animated it and is no longer in the source leaves the `.model`, its file stays.
 
