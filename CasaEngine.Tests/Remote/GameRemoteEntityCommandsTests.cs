@@ -40,6 +40,46 @@ public sealed class GameRemoteEntityCommandsTests
         Assert.NotEmpty(names);
     }
 
+    [Theory]
+    [InlineData(null, null, null, "Goblin 1,Goblin 2,Hero,Goblin 3", 4)]
+    [InlineData("goblin", null, null, "Goblin 1,Goblin 2,Goblin 3", 3)]
+    [InlineData("goblin", 1, 1, "Goblin 2", 3)]
+    [InlineData(null, 3, 10, "Goblin 3", 4)]
+    [InlineData(null, 9, null, "", 4)]
+    public void WorldEntities_KeepsTheAskedNames_AndTheAskedPage(string? name, int? start, int? count, string expected, int total)
+    {
+        var world = new World();
+        foreach (string entity in new[] { "Goblin 1", "Goblin 2", "Hero", "Goblin 3" })
+        {
+            world.AddEntity(new Entity { Name = entity });
+        }
+
+        world.EnterPendingEntities();
+        var parameters = new Dictionary<string, object>();
+        if (name != null) parameters["name"] = name;
+        if (start != null) parameters["start"] = start;
+        if (count != null) parameters["count"] = count;
+
+        var listed = Result(Call(Registry(() => world), "world.entities", parameters));
+
+        Assert.Equal(expected, string.Join(",", listed.GetProperty("entities").EnumerateArray()
+            .Select(entity => entity.GetProperty("name").GetString())));
+        Assert.Equal(total, listed.GetProperty("total").GetInt32());
+    }
+
+    [Theory]
+    [InlineData("start", -1)]
+    [InlineData("count", 0)]
+    [InlineData("page", 1)]
+    public void WorldEntities_RefusesAWrongArgument(string name, int value)
+    {
+        var world = new World();
+
+        var call = Call(Registry(() => world), "world.entities", new Dictionary<string, object> { [name] = value });
+
+        Assert.Equal(RemoteErrorCodes.InvalidParams, call.Completion.Result.Error!.Code);
+    }
+
     [Fact]
     public void WithoutAWorld_OrWithAnUnknownEntity_TheCommandIsRefused()
     {

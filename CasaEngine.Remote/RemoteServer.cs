@@ -284,7 +284,7 @@ internal sealed class RemoteServer : IDisposable
                 // The client refuses longer lines: say so instead of sending one (verifier finding A2).
                 encoded = RemoteMessageCodec.Encode(RemoteResponse.Failure(response.Id, RemoteError.Refused(
                     RemoteErrorReasons.MessageTooLong,
-                    $"The answer is longer than {RemoteProtocol.MaxMessageBytes} bytes: ask for less (for instance entity.get per entity).")));
+                    $"The answer is longer than {RemoteProtocol.MaxMessageBytes} bytes: ask for less (for instance world.entities with name, start and count, or entity.get per entity).")));
             }
 
             await pipe.WriteAsync(encoded, stop).ConfigureAwait(false);
