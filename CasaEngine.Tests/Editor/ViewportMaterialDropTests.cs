@@ -106,6 +106,22 @@ public sealed class ViewportMaterialDropTests : IDisposable
     }
 
     [Fact]
+    public void AnUndoneDrop_GivesBackTheSettingsOfThePart()
+    {
+        var (_, model) = AddModel();
+        var mine = Guid.NewGuid();
+        model.SetMaterialOverride(model.GetMaterialSlots()[0], mine);
+        model.MaterialOverrides[0].MaterialInstanceData.SetPropertyOverride("roughness", MaterialPropertyType.Float, 0.25f);
+        Hover();
+
+        Assert.True(Apply(WorldContext, Guid.NewGuid()));
+        EditorHistoryService.Current.GetOrCreate(WorldContext).Undo();
+
+        Assert.Equal(mine, OverrideOf(model));
+        Assert.True(Assert.Single(model.MaterialOverrides).MaterialInstanceData.TryGetPropertyOverride("roughness", out _));
+    }
+
+    [Fact]
     public void TheSameMaterial_ChangesNothing()
     {
         AddModel();
