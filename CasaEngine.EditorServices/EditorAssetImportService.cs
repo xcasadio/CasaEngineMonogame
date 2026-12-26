@@ -1301,18 +1301,15 @@ public static partial class EditorAssetImportService
         return assetInfo.Id;
     }
 
-    private static JObject CreateTextureWrapperDocument(Guid assetId, string assetName, Guid rawTextureAssetId)
+    internal static JObject CreateTextureWrapperDocument(Guid assetId, string assetName, Guid rawTextureAssetId)
     {
         var rootObject = new JObject
         {
             ["id"] = assetId.ToString(),
             ["name"] = assetName,
-            ["texture_asset_id"] = rawTextureAssetId.ToString(),
         };
 
-        var samplerStateObject = new JObject();
-        SamplerState.AnisotropicWrap.Save(samplerStateObject);
-        rootObject["sampler_state"] = samplerStateObject;
+        EditorAssetJsonSerializer.SaveTextureContent(rootObject, rawTextureAssetId, generateMipmaps: false, SamplerState.AnisotropicWrap);
         return rootObject;
     }
 

@@ -33,6 +33,7 @@ using CasaEngine.Framework.UI.MGUI;
 using CasaEngine.Framework.Input;
 
 using Microsoft.Xna.Framework;
+using SamplerState = Microsoft.Xna.Framework.Graphics.SamplerState;
 using Newtonsoft.Json.Linq;
 using World = CasaEngine.Framework.Scene.World.World;
 
@@ -1344,15 +1345,21 @@ internal static class EditorAssetJsonSerializer
     private static void SaveTexture(Texture texture, JObject node)
     {
         SaveObjectBase(texture, node);
-        node.Add("texture_asset_id", texture.ImageAssetId);
+        SaveTextureContent(node, texture.ImageAssetId, texture.GenerateMipmaps, texture.PreferredSamplerState);
+    }
 
-        if (texture.GenerateMipmaps)
+    /// <summary>What follows the id and the name in a <c>.texture</c> document; an import writes it without a loaded texture.</summary>
+    internal static void SaveTextureContent(JObject node, Guid imageAssetId, bool generateMipmaps, SamplerState samplerState)
+    {
+        node.Add("texture_asset_id", imageAssetId.ToString());
+
+        if (generateMipmaps)
         {
             node.Add("generate_mipmaps", true);
         }
 
         var samplerStateNode = new JObject();
-        texture.PreferredSamplerState.Save(samplerStateNode);
+        samplerState.Save(samplerStateNode);
         node.Add("sampler_state", samplerStateNode);
     }
 
