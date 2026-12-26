@@ -11,7 +11,7 @@ namespace CasaEngine.Framework.Audio.Streaming;
 /// Reads never split a block, so a submitted buffer always contains whole samples.
 /// The reader allocates nothing per read: the caller owns the buffer.
 /// </remarks>
-public sealed class WavStreamReader : IDisposable
+public sealed class WavStreamReader : IMusicStreamReader
 {
     public const int SupportedBitsPerSample = 16;
     private const int PcmFormatTag = 1;
@@ -46,6 +46,12 @@ public sealed class WavStreamReader : IDisposable
     }
 
     public WavFormatInfo Format { get; }
+
+    int IMusicStreamReader.SampleRate => Format.SampleRate;
+
+    int IMusicStreamReader.ChannelCount => Format.ChannelCount;
+
+    long IMusicStreamReader.SampleFrameCount => Format.SampleFrameCount;
 
     /// <summary>True once every audio byte has been read; <see cref="Rewind"/> or <see cref="SeekToSample"/> starts over.</summary>
     public bool IsEndOfStream => _dataBytesRead >= Format.DataLength;

@@ -33,7 +33,7 @@ Play short sounds, looped sounds and long music in a game, route them through na
 - Stereo voices with explicit left and right gains (`PlayClipStereo`). Section 5 bis.
 - Scene components `SoundEmitterComponent` and `AudioListenerComponent`; cutscene actions `PlaySound`, `StopSound`, `PlayMusic`, `StopMusic`, `FadeMusic`.
 - Project mute (`IsAudioMuted`) and a switch for the Master limiter.
-- Formats read: WAV (PCM 8, 16, 24, 32 bit, float 32 bit, Microsoft ADPCM, IMA ADPCM) and Ogg Vorbis as resident clips; streamed music is 16-bit PCM WAV only. See Limitations.
+- Formats read: WAV (PCM 8, 16, 24, 32 bit, float 32 bit, Microsoft ADPCM, IMA ADPCM) and Ogg Vorbis as resident clips; streamed music is 16-bit PCM WAV or Ogg Vorbis (ADR-0547).
 
 ## Prerequisites
 
@@ -166,7 +166,7 @@ Defects found by [the review](../audits/retrodoc-review-audio.md) that touch doc
 
 Other limits (from the code and from [audio-system.md](audio-system.md) section 9):
 
-- No MP3, FLAC or Opus. Ogg Vorbis plays as a resident clip only: a streaming `.sound` that is an Ogg file is refused (open question O11 in the code).
+- No MP3, FLAC or Opus. Ogg Vorbis plays as a resident clip or as streamed music; a damaged streamed Ogg is read only up to the damaged passage ([audio-system.md](audio-system.md) section 5).
 - The MonoGame backend streams between 8000 and 48000 Hz only.
 - No automatic recovery after a device is unplugged.
 - One listener at a time; no directional cone, no HRTF; music tracks and cutscene sounds are not spatialised.
@@ -188,7 +188,6 @@ Not checked: the sound itself (levels, clicks, balance, reverb tone, latency by 
 ## Common errors
 
 - Playing a streaming `.sound` with `PlaySound`, or a resident one with `MusicPlayer.Play`: the call returns an invalid handle and logs a warning that names the asset.
-- Playing an Ogg file as music: refused with a message naming the asset (`MusicPlayer`, "Ogg streaming is not supported yet").
 - Spatial sound with no listener: it plays unspatialised. A spatial asset played with `PlaySound` (no position) also plays unspatialised.
 - Waiting for effects on the MonoGame backend: effects, sends and ducking are absent and one throttled line says so; `MasterLimiter` logs that it is absent.
 - A speed of sound left at 343.3 in a world measured in pixels: Doppler saturates.
