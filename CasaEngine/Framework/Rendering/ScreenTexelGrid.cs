@@ -84,11 +84,24 @@ internal static class ScreenTexelGrid
     }
 
     /// <summary>Multiplies <paramref name="transform"/> by the world matrix of <paramref name="component"/>, in the order of
-    /// <see cref="SceneComponent.WorldMatrixWithScale"/>: the local matrix, then the world of
-    /// <see cref="SceneComponent.SpatialParent"/>.</summary>
+    /// <see cref="SceneComponent.WorldMatrixWithScale"/>: the local matrix, the bone of an attachment, then the world of
+    /// <see cref="SceneComponent.SpatialParent"/>. An attachment under a world rule enters as one block, its world matrix in
+    /// single precision, which holds all that is above it (ADR-0544).</summary>
     private static void AppendWorld(SceneComponent component, ref Matrix4d transform)
     {
+        var attachment = component as BoneAttachmentComponent;
+        if (attachment is { AbsoluteRotation: true } or { AbsoluteScale: true })
+        {
+            transform = Matrix4d.Multiply(in transform, Matrix4d.From(attachment.WorldMatrixWithScale));
+            return;
+        }
+
         transform = Matrix4d.Multiply(in transform, Matrix4d.From(component.LocalTransform.LocalMatrixWithScale));
+        if (attachment != null)
+        {
+            transform = Matrix4d.Multiply(in transform, Matrix4d.From(attachment.GetBoneMatrix(withScale: true)));
+        }
+
         if (component.SpatialParent is { } parent)
         {
             AppendWorld(parent, ref transform);
@@ -96,11 +109,23 @@ internal static class ScreenTexelGrid
     }
 
     /// <summary>Multiplies <paramref name="transform"/> by the world matrix without scale of <paramref name="component"/>, in the
-    /// order of <see cref="SceneComponent.WorldMatrixNoScale"/>.</summary>
+    /// order of <see cref="SceneComponent.WorldMatrixNoScale"/>, an attachment as in <see cref="AppendWorld"/>.</summary>
     private static void AppendWorldNoScale(SceneComponent component, ref Matrix4d transform)
     {
+        var attachment = component as BoneAttachmentComponent;
+        if (attachment is { AbsoluteRotation: true } or { AbsoluteScale: true })
+        {
+            transform = Matrix4d.Multiply(in transform, Matrix4d.From(attachment.WorldMatrixNoScale));
+            return;
+        }
+
         var local = component.TryGetPresentedLocalMatrix(out var presented) ? presented : component.LocalTransform.LocalMatrixNoScale;
         transform = Matrix4d.Multiply(in transform, Matrix4d.From(local));
+        if (attachment != null)
+        {
+            transform = Matrix4d.Multiply(in transform, Matrix4d.From(attachment.GetBoneMatrix(withScale: false)));
+        }
+
         if (component.SpatialParent is { } parent)
         {
             AppendWorldNoScale(parent, ref transform);

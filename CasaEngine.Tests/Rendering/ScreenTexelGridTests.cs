@@ -1,6 +1,8 @@
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Tests.Animation;
+using CasaEngine.Tests.Application;
 using Microsoft.Xna.Framework;
 using Xunit;
 
@@ -171,6 +173,102 @@ public sealed class ScreenTexelGridTests
 
         Assert.Equal(expectedOrigin, origin);
         Assert.Equal(expectedSize, size);
+    }
+
+    // A layer held by a bone gets the grid of the matrix that draws it (ADR-0544), whatever the attachment follows. It is turned
+    // back towards the camera, so that it has a grid.
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void ALayerHeldByABone_GetsTheGridOfItsMatrix(bool absoluteRotation, bool absoluteScale)
+    {
+        var (attachment, layer) = LayerHeldByABone(new BoneAttachmentComponent
+        {
+            AbsoluteRotation = absoluteRotation, AbsoluteScale = absoluteScale,
+        });
+        layer.LocalOrientation = Quaternion.Inverse(attachment.Orientation);
+
+        AssertGridOfItsMatrix(layer, Matrix.CreateLookAt(Vector3.Zero, -Vector3.UnitZ, Vector3.Up));
+    }
+
+    // The bone also enters the chain of a camera it holds. Far from the origin of the world, the view of the frame is given a
+    // small error, less than the agreement asked of the rebuilt one: the grid is the exact one only if the view is rebuilt from
+    // the chain. Nothing scales the chain, whose translation without scale would differ, so the layer is placed in the camera by
+    // its local matrix.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ALayerSeenByACameraHeldByABone_GetsTheGridOfItsMatrix(bool absoluteRotation)
+    {
+        var (attachment, layer) = LayerHeldByABone(new BoneAttachmentComponent { AbsoluteRotation = absoluteRotation },
+            new Vector3(1000f, 1100f, -1200f), scaled: false);
+        var camera = new PerspectiveCameraComponent { Parent = attachment };
+        layer.LocalOrientation = Quaternion.Identity;
+        layer.LocalPosition = new Vector3(0f, 0f, -10f);
+
+        var view = Matrix.Invert(camera.WorldMatrixNoScale);
+        view.Translation *= 1.00005f;
+        var projection = Matrix.CreatePerspectiveFieldOfView(FieldOfView, 4f / 3f, 0.1f, 1000f);
+        var quad = Matrix.CreateScale(SourceWidth, SourceHeight, 1f);
+        var inCamera = quad * layer.LocalTransform.LocalMatrixWithScale;
+
+        Assert.True(ScreenTexelGrid.TryCompute(in inCamera, in projection, 1440, 1080, SourceWidth, SourceHeight,
+            out var expectedOrigin, out var expectedSize));
+        Assert.True(ScreenTexelGrid.TryCompute(layer, in quad, camera, in view, in projection, 1440, 1080, SourceWidth, SourceHeight,
+            out var origin, out var size));
+        Assert.Equal(expectedOrigin, origin);
+        Assert.Equal(expectedSize, size);
+
+        ScreenTexelGrid.TryCompute(layer, in quad, null, in view, in projection, 1440, 1080, SourceWidth, SourceHeight,
+            out var givenViewOrigin, out _);
+        Assert.NotEqual(expectedOrigin, givenViewOrigin);
+    }
+
+    private static (BoneAttachmentComponent Attachment, TransformComponent Layer) LayerHeldByABone(BoneAttachmentComponent attachment,
+        Vector3? meshPosition = null, bool scaled = true)
+    {
+        var world = EntityLeavesWorldDetachTests.CreateWorld();
+        var mesh = new SkinnedMeshComponent
+        {
+            SkinnedMesh = BoneAttachmentTestRig.CreateSkinnedMesh(scaled ? new Vector3(2f) : null),
+            LocalPosition = meshPosition ?? new Vector3(-3f, 0.5f, -10f),
+            LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, 0.6f),
+            LocalScale = new Vector3(scaled ? 0.5f : 1f),
+        };
+        attachment.Name = "Grip";
+        attachment.BoneName = BoneAttachmentTestRig.HandBone;
+        mesh.AddChildComponent(attachment);
+        var actor = new Entity { Name = "Actor", RootComponent = mesh };
+        var layer = new TransformComponent { LocalPosition = new Vector3(0f, 0.25f, 0f), LocalScale = new Vector3(0.05f, 0.05f, 1f) };
+        actor.AddChild(new Entity { Name = "Held", RootComponent = layer, ParentAttachmentName = "Grip" });
+        world.AddEntity(actor);
+        world.Update(0f);
+        Assert.True(mesh.PlayAnimation(BoneAttachmentTestRig.ClipName, false));
+        world.Update(1f);
+        _ = attachment.WorldMatrixWithScale;
+        Assert.Equal(BoneAttachmentStatus.FollowingBone, attachment.Status);
+        return (attachment, layer);
+    }
+
+    private static void AssertGridOfItsMatrix(SceneComponent layer, Matrix view)
+    {
+        var projection = Matrix.CreatePerspectiveFieldOfView(FieldOfView, 4f / 3f, 0.1f, 1000f);
+        var viewProjection = view * projection;
+        var quad = Matrix.CreateScale(SourceWidth, SourceHeight, 1f);
+        var drawn = quad * layer.WorldMatrixWithScale;
+
+        Assert.True(ScreenTexelGrid.TryCompute(in drawn, in viewProjection, 1440, 1080, SourceWidth, SourceHeight,
+            out var expectedOrigin, out var expectedSize));
+        Assert.True(ScreenTexelGrid.TryCompute(layer, in quad, null, in view, in projection, 1440, 1080, SourceWidth, SourceHeight,
+            out var origin, out var size));
+
+        // One step of the grids: the expected values are computed in single precision.
+        Assert.Equal(expectedOrigin.X, origin.X, (float)ScreenTexelGrid.OriginStep);
+        Assert.Equal(expectedOrigin.Y, origin.Y, (float)ScreenTexelGrid.OriginStep);
+        Assert.Equal(expectedSize.X, size.X, (float)ScreenTexelGrid.TexelSizeStep);
+        Assert.Equal(expectedSize.Y, size.Y, (float)ScreenTexelGrid.TexelSizeStep);
     }
 
     private static Matrix ViewProjection(int width, int height)
