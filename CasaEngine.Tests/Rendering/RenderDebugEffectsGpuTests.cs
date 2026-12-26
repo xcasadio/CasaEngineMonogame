@@ -184,6 +184,8 @@ public class RenderDebugEffectsGpuTests
         public void Dispose()
         {
             _game.GraphicsDevice.SetRenderTarget(null);
+            // The effect is shared by every test: the fog of this scene must not stay on it.
+            _game.Content.Load<Effect>(BuiltInShaderCatalog.LitPbrContentName).Parameters["FogMode"].SetValue(0f);
             _pipeline.Dispose();
             _surface.Dispose();
             _spriteBatch.Dispose();
