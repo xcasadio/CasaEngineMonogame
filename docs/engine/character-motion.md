@@ -26,6 +26,7 @@ No OpenSpec spec covers this system (none in `openspec/specs/` is named after it
 
 - `CharacterControllerComponent` (`CasaEngine/Framework/Scene/Entities/Components/`) is an `EntityComponent`. It reads an **intent**, resolves it and writes the position of the root component of its entity.
 - `CharacterMotionSystem` (`CasaEngine/Framework/Scene/CharacterMotion/`) is the world system that updates every active controller, in a fixed order, once per **step**. Each world has one: `World.CharacterMotion`. A controller is driven by it only while the component is active; `Entity.Update` does not update it when the entity is in a world.
+- The system does nothing in a world whose execution policy does not update the physics components: the world edited in the editor. No gravity, `MoveTo`, navigation, bridge, trigger segment or ground region runs there; Play, a game and the cutscene preview run them ([ADR-0531](../decisions/0531-the-edited-world-moves-no-character.md)). A character saved too low by an earlier editor, after a fall in the edited world, has to be placed again.
 - A game gives intents directly (`SetMoveIntent`), or asks the system for a `MoveTo`, or hands the position to a jump or a ladder.
 
 ### Intent

@@ -8,7 +8,7 @@
 
 The Inspector writes `StaticSpriteComponent.SpriteAssetId`. The component did not load the sprite when the id changed, and the save writes the name of the loaded sprite (`spriteDataName`) only, so the chosen image was neither shown nor saved. The asset catalog does not enforce unique names. `SkinnedMeshComponent.RootMotionMode` was not saved.
 
-The world open in the editor is updated outside Play too: a `CharacterControllerRootMotionBridgeComponent` sets the root motion mode there. A world refuses to be saved, and to be played, when a referenced entity no longer writes what it wrote when it was loaded. A saved value that the running world or the state of the catalog can change breaks that rule.
+The world open in the editor is updated outside Play too: a `CharacterControllerRootMotionBridgeComponent` set the root motion mode there (no longer since [ADR-0531](0531-the-edited-world-moves-no-character.md)). A world refuses to be saved, and to be played, when a referenced entity no longer writes what it wrote when it was loaded. A saved value that the running world or the state of the catalog can change breaks that rule.
 
 ## Decision
 

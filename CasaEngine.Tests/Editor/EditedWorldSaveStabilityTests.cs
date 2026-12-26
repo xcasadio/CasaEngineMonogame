@@ -6,9 +6,11 @@ using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Sprites;
+using CasaEngine.Framework.Scene.CharacterMotion;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Tests.Animation;
+using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Newtonsoft.Json.Linq;
 using Xunit;
@@ -63,8 +65,11 @@ public sealed class EditedWorldSaveStabilityTests : IDisposable
         Assert.Equal(before.ToString(), first.ToString());
         Assert.Equal(first.ToString(), second.ToString());
 
-        // What the bridge asks for still drives the animation.
+        // The bridge is stopped in the edited world; played, what it asks for drives the animation and is not written.
         var mesh = (SkinnedMeshComponent)entity.RootComponent!;
+        Assert.Equal(RootMotionMode.Observe, ((IRootMotionDeltaSource)mesh).RootMotionMode);
+        Play();
+        RunOneFrame();
         Assert.Equal(RootMotionMode.Apply, ((IRootMotionDeltaSource)mesh).RootMotionMode);
         Assert.Equal(RootMotionMode.Observe, mesh.RootMotionMode);
     }
@@ -75,6 +80,7 @@ public sealed class EditedWorldSaveStabilityTests : IDisposable
         var entity = Open(Rig(RootMotionMode.Apply), referenced: false);
         var mesh = (SkinnedMeshComponent)entity.RootComponent!;
 
+        Play();
         RunOneFrame();
         Assert.Contains("\"root_motion_mode\": \"Apply\"", Save().ToString());
 
@@ -93,6 +99,7 @@ public sealed class EditedWorldSaveStabilityTests : IDisposable
         var mesh = (SkinnedMeshComponent)entity.RootComponent!;
         var source = (IRootMotionDeltaSource)mesh;
         var bridge = entity.Components.OfType<CharacterControllerRootMotionBridgeComponent>().Single();
+        Play();
         RunOneFrame();
         Assert.Equal(RootMotionMode.Apply, source.RootMotionMode);
 
@@ -184,6 +191,81 @@ public sealed class EditedWorldSaveStabilityTests : IDisposable
         Assert.Equal(before.ToString(), EditorWorldPlaySnapshot.Capture(_world).ToString());
     }
 
+    [Theory]
+    [InlineData("placed")]
+    [InlineData("root")]
+    [InlineData("child")]
+    public void ACharacterOverNothing_DoesNotFallInTheEditedWorld_AndFallsWhenPlayed(string where)
+    {
+        var entity = Open(Character(where), referenced: where != "placed");
+        var character = where == "child" ? entity.Children.Single() : entity;
+        var before = Save();
+
+        for (int frame = 0; frame < 10; frame++)
+        {
+            RunOneFrame();
+        }
+
+        Assert.Equal(1000f, character.RootComponent!.Position.Y);
+        Assert.Equal(before.ToString(), Save().ToString());
+
+        Play();
+        for (int frame = 0; frame < 10; frame++)
+        {
+            RunOneFrame();
+        }
+
+        Assert.True(character.RootComponent.Position.Y < 1000f);
+    }
+
+    [Fact]
+    public void AMoveAskedInTheEditedWorld_IsNotRunWhenPlayed()
+    {
+        var entity = Open(Character("placed"), referenced: false);
+        var request = _world.RuntimeSystems.CharacterMotion.MoveTo(entity, new Vector3(50f, 1000f, 0f),
+            new CharacterMoveToOptions { StoppingDistance = 0.1f }, this);
+
+        RunOneFrame();
+        var playWorld = EditorWorldPlaySnapshot.CreatePlayWorld(_world);
+
+        Assert.Equal(0f, entity.RootComponent!.Position.X);
+        Assert.True(request.IsActive);
+        Assert.False(playWorld.RuntimeSystems.CharacterMotion.HasRequestsFor(this));
+    }
+
+    [Fact]
+    public void ACharacterMovedInTheEditedWorld_IsPlayedFromWhereItWasPut()
+    {
+        var entity = Open(Character("placed"), referenced: false);
+        RunOneFrame();
+
+        entity.RootComponent!.LocalPosition = new Vector3(4f, 20f, -2f);
+        RunOneFrame();
+
+        Assert.Equal(new Vector3(4f, 20f, -2f), entity.RootComponent.Position);
+        var played = new Entity();
+        played.Load(Write(entity));
+        Assert.Equal(new Vector3(4f, 20f, -2f), played.RootComponent!.LocalPosition);
+    }
+
+    private void Play() => _world.Game.ExecutionPolicy = GameplayExecutionPolicies.EditorSimulation;
+
+    private static JObject Character(string where)
+    {
+        var holder = new Entity { Name = "character", RootComponent = new PlayerStartComponent() };
+        holder.AddComponent(new CharacterControllerComponent());
+        if (where != "child")
+        {
+            holder.RootComponent.LocalPosition = new Vector3(0f, 1000f, 0f);
+            return Write(holder);
+        }
+
+        holder.RootComponent.LocalPosition = new Vector3(0f, 1000f, 0f);
+        var group = new Entity { Name = "group", RootComponent = new PlayerStartComponent() };
+        group.AddChild(holder);
+        return Write(group);
+    }
+
     private void RunOneFrame() => _world.Update(1f / 60f);
 
     private JObject Save()
@@ -205,12 +287,7 @@ public sealed class EditedWorldSaveStabilityTests : IDisposable
     private static JObject Rig(RootMotionMode mode)
     {
         var entity = new Entity { Name = "Rig", RootComponent = new SkinnedMeshComponent { RootMotionMode = mode } };
-        // No gravity: a controller falls in the edited world too, which would move the entity.
-        var controller = new CharacterControllerComponent();
-        var settings = controller.Settings;
-        settings.Gravity = 0f;
-        controller.Settings = settings;
-        entity.AddComponent(controller);
+        entity.AddComponent(new CharacterControllerComponent());
         entity.AddComponent(new CharacterControllerRootMotionBridgeComponent());
         return Write(entity);
     }
