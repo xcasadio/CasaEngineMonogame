@@ -527,6 +527,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0543](0543-a-script-keeps-the-saved-state-it-does-not-write.md) | A script keeps the saved state it does not write | Accepted | 2026-12-26 |
 | [ADR-0545](0545-an-animation-event-sound-can-depend-on-the-surface-under-the-entity.md) | An animation event sound can depend on the surface under the entity | Accepted | 2026-12-23 |
 | [ADR-0546](0546-the-surface-under-an-entity-is-the-surface-tag-of-its-ground.md) | The surface under an entity is the surface tag of its ground | Accepted | 2026-12-23 |
+| [ADR-0550](0550-one-playback-bar-and-one-set-of-keys-for-every-timeline.md) | One playback bar and one set of keys for every timeline | Accepted | 2026-12-26 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

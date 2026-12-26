@@ -27,7 +27,7 @@ TimelineControl
 
 | Class | Role |
 |---|---|
-| `TimelineControl` | Root control: holds `Model`, `ViewState`, `ViewTransform`, the selection, the public events, the consumers (`Adapter`, `EditPolicy`, `ItemRenderer`, `PlaybackController`, `SnapSettings`); synchronises the ruler, the viewport and the scroll bar; keyboard routing (see `timeline-generic.md`). |
+| `TimelineControl` | Root control: holds `Model`, `ViewState`, `ViewTransform`, the selection, the public events, the consumers (`Adapter`, `EditPolicy`, `ItemRenderer`, `PlaybackController`, `SnapSettings`, `Transport`); synchronises the ruler, the viewport and the scroll bar; keyboard routing, including the keys of the transport ([timeline-playback.md](timeline-playback.md), ADR-0550) (see `timeline-generic.md`). |
 | `TimelineCornerHeader` | Top-left cell: a text (`Tracks` by default; property `CornerHeaderText`). |
 | `TimelineRuler` | Draws the major and minor ticks, the labels, the playhead; click (and, with the option, drag) to move the playhead; wheel zoom. |
 | `TimelineTrackHeaderPanel` | One row per track: label, selection, inline rename (event `TrackLabelEdited`). With no track, a row shows the text `TrackHeaderText`. |

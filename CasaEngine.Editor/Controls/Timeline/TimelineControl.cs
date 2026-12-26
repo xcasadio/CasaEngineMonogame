@@ -9,6 +9,7 @@ using MGUI.Core.UI;
 using MGUI.Core.UI.Brushes.FillBrushes;
 using MGUI.Core.UI.Containers.Grids;
 using MGUI.Shared.Input.Keyboard;
+using CasaEngine.Editor.Controls.Timeline.Playback;
 using CasaEngine.Editor.Controls.Timeline.Editing;
 using CasaEngine.Editor.Controls.Timeline.Rendering;
 using CasaEngine.Editor.Controls.Timeline.Menu;
@@ -90,6 +91,15 @@ internal class TimelineControl : MGGrid
     internal ITimelineContextMenuProvider? ContextMenuProvider { get; set; }
 
     public ITimelinePlaybackController? PlaybackController { get; set; }
+
+    /// <summary>The preview the keys of the timeline drive (ADR-0550): Space, Home, End, Left, Right, and Escape during a move.</summary>
+    internal ITimelineTransport? Transport { get; set; }
+
+    /// <summary>
+    /// Takes over the keys of the transport: it receives Space, Home, End, Left or Right and whether Alt is down, and returns
+    /// true when the key is taken. Without it, the keys go to <see cref="Transport"/>.
+    /// </summary>
+    internal Func<Keys, bool, bool>? TransportKeys { get; set; }
 
     public TimelineSnapSettings SnapSettings { get; } = new();
 
@@ -1450,12 +1460,63 @@ internal class TimelineControl : MGGrid
         }
 
         bool controlDown = KeyboardHandler.Tracker.IsControlDown;
-        if (!HandleShortcut(e.Key, controlDown))
+        bool transportKey = !controlDown && e.Key is Keys.Space or Keys.Home or Keys.End;
+        if (transportKey ? !HandleTransportKey(e.Key) : !HandleShortcut(e.Key, controlDown))
         {
             return;
         }
 
         e.SetHandledBy(this, false);
+    }
+
+    // The arrows reach an element as navigation actions that MGUI takes before any key event: they are treated here so that the
+    // focus stays on the timeline and does not go to a neighbour.
+    public override bool TryHandleNavigationAction(UINavigationAction action)
+    {
+        return action switch
+        {
+            UINavigationAction.MoveLeft => HandleTransportKey(Keys.Left),
+            UINavigationAction.MoveRight => HandleTransportKey(Keys.Right),
+            _ => false,
+        };
+    }
+
+    // A key of the transport is taken whether the preview accepts the request or not: the timeline keeps the focus.
+    private bool HandleTransportKey(Keys key)
+    {
+        if (TransportKeys is { } keys)
+        {
+            return keys(key, KeyboardHandler.Tracker.IsAltDown);
+        }
+
+        if (Transport is not { } transport)
+        {
+            return false;
+        }
+
+        if (transport.UnavailableReason == null)
+        {
+            switch (key)
+            {
+                case Keys.Space:
+                    TimelineTransportCommands.PlayPause(transport);
+                    break;
+                case Keys.Home:
+                    transport.GoToStart();
+                    break;
+                case Keys.End:
+                    TimelineTransportCommands.GoToEnd(transport);
+                    break;
+                case Keys.Left:
+                    transport.StepFrame(-1);
+                    break;
+                case Keys.Right:
+                    transport.StepFrame(1);
+                    break;
+            }
+        }
+
+        return true;
     }
 
     private bool HandleShortcut(Keys key, bool controlDown)
@@ -1487,6 +1548,12 @@ internal class TimelineControl : MGGrid
             case Keys.Escape:
                 if (CancelDragWithEscape && _viewport.CancelPointerEdit())
                 {
+                    return true;
+                }
+
+                if (Transport is { Status: TimelineTransportStatus.Seeking } seeking)
+                {
+                    seeking.CancelSeek();
                     return true;
                 }
 

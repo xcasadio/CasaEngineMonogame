@@ -1,0 +1,24 @@
+# Playback bar of the timelines
+
+> **Status:** Partial
+> **Verified against:** `2a27c14d5` + this change
+> **Verification:** code, build, tests, manual check missing
+> **Summary:** The playback bar above a timeline and its keys (ADR-0550). The control and the keys exist; the documents do not use them yet.
+> **Code:** `CasaEngine.Editor/Controls/Timeline/Playback/` (`ITimelineTransport`, `TimelineTransportBar`, `TimelineTransportCommands`), `CasaEngine.Editor/Controls/Timeline/TimelineControl.cs`
+
+## What the bar holds
+
+From left to right: **Start**, **Previous image**, **Play or Pause**, **Next image**, **End**, **Loop**, the current **time** (a field), its **unit** (`s` or `frames`, a button), the **duration**, the **speed** (x0.25, x0.5, x1, x2), then what one document adds, then the **state** and, during a long move, **Cancel seek**. When the panel is narrow the bar takes several lines.
+
+- The buttons are greyed, and the state says why, when there is no document or its preview cannot be driven.
+- A preview with no end shows no duration and greys **End**.
+- Type a time, or an image number when the unit is `frames`, and press Enter: the preview goes there, within 0 and the end, and pauses. An unreadable value moves nothing. Escape puts the shown time back. Playback does not replace what is being typed.
+- **Play** at the end starts again from 0.
+
+## Keys
+
+With the focus on the timeline: Space plays or pauses, Left and Right move one image, Home and End go to the bounds, Escape cancels a drag, then a move in progress. A text field keeps its keys. Clicking a button of the bar gives the focus back to the timeline, so Space does not press the button again.
+
+## Limits
+
+- The cutscene timeline still has its own keys and Alt with an arrow moves the selected action: see [cutscene-editor.md](cutscene-editor.md).

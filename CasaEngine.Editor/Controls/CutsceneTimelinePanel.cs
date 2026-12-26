@@ -176,8 +176,10 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
         _root.TryAddChild(_emptyText, Dock.Top);
 
         // ADR-0280 (P10, P13): the timeline takes the keyboard focus on a click, and its subclass hands the keys of the transport to this panel.
-        _timeline = new CutsceneTimelineControl(_window, CompactTrackRowHeight, HandleTimelineKey)
+        _timeline = new TimelineControl(_window, verticalScroll: true, preciseHitTest: true, trackRowHeight: CompactTrackRowHeight,
+            rulerDragScrub: true, keepGrabOffset: true, trackChange: true, multiSelect: true)
         {
+            TransportKeys = HandleTimelineKey,
             ItemRenderer = new CutsceneTimelineItemRenderer(),
             CornerHeaderText = "Rows",
             EditPolicy = new CutsceneTimelineEditPolicy { Owner = this },
