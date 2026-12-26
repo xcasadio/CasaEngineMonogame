@@ -182,50 +182,65 @@ public sealed class CutsceneEntityPresenceDemo : Demo
                     // 1. Hidden: they keep animating, nothing is drawn.
                     new SetVisibleCutsceneActionData { EntityName = LeftName, Visible = false },
                     new SetVisibleCutsceneActionData { EntityName = RightName, Visible = false },
-                    new WaitCutsceneActionData { Seconds = 0.8f },
-
-                    // 2. They appear at once.
-                    new SetVisibleCutsceneActionData { EntityName = LeftName, Visible = true },
-                    new SetVisibleCutsceneActionData { EntityName = RightName, Visible = true },
-                    new EventCutsceneActionData { Name = "appeared" },
-                    new WaitCutsceneActionData { Seconds = 1f },
-
-                    // 3. They fade out over two seconds, in two ways.
-                    new ParallelCutsceneActionData
+                    new AtCutsceneActionData
                     {
+                        Seconds = 0.8f,
                         Actions =
                         {
-                            new FadeEntityCutsceneActionData { EntityName = LeftName, Opacity = 0f, Seconds = 2f },
-                            new FadeEntityCutsceneActionData
-                            {
-                                EntityName = RightName,
-                                Opacity = 0f,
-                                Seconds = 2f,
-                                Blend = RiggedMaterialBlendMode.Additive,
-                                Layering = SkinnedBlendLayering.AllLayers,
-                            },
+                            // 2. They appear at once.
+                            new SetVisibleCutsceneActionData { EntityName = LeftName, Visible = true },
+                            new SetVisibleCutsceneActionData { EntityName = RightName, Visible = true },
+                            new EventCutsceneActionData { Name = "appeared" },
                         },
                     },
-                    new EventCutsceneActionData { Name = "faded out" },
-                    new WaitCutsceneActionData { Seconds = 0.5f },
-
-                    // 4. They come back, and the fade that ends at 1 gives back their normal drawing.
-                    new ParallelCutsceneActionData
+                    new AtCutsceneActionData
                     {
+                        Seconds = 1f,
                         Actions =
                         {
-                            new FadeEntityCutsceneActionData { EntityName = LeftName, Opacity = 1f, Seconds = 2f },
-                            new FadeEntityCutsceneActionData
+                            // 3. They fade out over two seconds, in two ways.
+                            new ParallelCutsceneActionData
                             {
-                                EntityName = RightName,
-                                Opacity = 1f,
-                                Seconds = 2f,
-                                Blend = RiggedMaterialBlendMode.Additive,
-                                Layering = SkinnedBlendLayering.AllLayers,
+                                Actions =
+                                {
+                                    new FadeEntityCutsceneActionData { EntityName = LeftName, Opacity = 0f, Seconds = 2f },
+                                    new FadeEntityCutsceneActionData
+                                    {
+                                        EntityName = RightName,
+                                        Opacity = 0f,
+                                        Seconds = 2f,
+                                        Blend = RiggedMaterialBlendMode.Additive,
+                                        Layering = SkinnedBlendLayering.AllLayers,
+                                    },
+                                },
                             },
+                            new EventCutsceneActionData { Name = "faded out" },
                         },
                     },
-                    new EventCutsceneActionData { Name = "faded in" },
+                    new AtCutsceneActionData
+                    {
+                        Seconds = 0.5f,
+                        Actions =
+                        {
+                            // 4. They come back, and the fade that ends at 1 gives back their normal drawing.
+                            new ParallelCutsceneActionData
+                            {
+                                Actions =
+                                {
+                                    new FadeEntityCutsceneActionData { EntityName = LeftName, Opacity = 1f, Seconds = 2f },
+                                    new FadeEntityCutsceneActionData
+                                    {
+                                        EntityName = RightName,
+                                        Opacity = 1f,
+                                        Seconds = 2f,
+                                        Blend = RiggedMaterialBlendMode.Additive,
+                                        Layering = SkinnedBlendLayering.AllLayers,
+                                    },
+                                },
+                            },
+                            new EventCutsceneActionData { Name = "faded in" },
+                        },
+                    },
                 },
             },
         };
