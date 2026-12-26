@@ -95,7 +95,7 @@ Limite : un plugin de l'éditeur peut encore créer sa fenêtre. Le guide le dit
 4. une face que le rendu élimine n'est pas touchée : le réglage du material dont la partie est dessinée décide, et une échelle qui met en miroir renverse les faces ;
 5. le triangle donne le `SubMesh`, donc la partie.
 
-Ce qui dessine sans être un Static Model (modèle animé, sprite, tile map, particules…) prend la souris quand sa boîte est rencontrée avant le triangle : refus qui nomme l'objet. Un modèle animé est testé par les boîtes de ses os. Ne prennent pas la souris : ce qui ne dessine rien en jeu (lumière, caméra, volume, son) et une boîte qui contient le point de départ du rayon. La boîte reste plus large que ce qui est dessiné ; écrit dans le guide.
+Ce qui dessine sans être un Static Model (modèle animé, sprite, tile map, particules…) prend la souris quand sa boîte est rencontrée avant le triangle : refus qui nomme l'objet. Un modèle animé est testé par les boîtes de ses os. Ne prennent pas la souris : ce qui ne dessine rien en jeu (lumière, caméra, volume, son, sprite, tile map ou particules sans asset, film en fond de vue), un lens flare, dont le halo ne cache rien, et une boîte qui contient le point de départ du rayon. La boîte reste plus large que ce qui est dessiné ; écrit dans le guide.
 
 Le calcul est refait seulement quand la souris a bougé, sans allocation. *Écarté* : un rendu d'identifiants par la carte graphique, plus lourd et inutile pour un geste.
 

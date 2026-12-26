@@ -310,6 +310,7 @@ public class WorldViewportPanel : IDisposable
     private Guid _dragMaterialId;
     private AssetInfo _dragTexture;
     private string _shownDropText;
+    private IReadOnlyList<ITransformableObject> _restoredSelection;
     private readonly EditorJointOverlayCollector _jointOverlayCollector = new();
     private readonly List<EditorJointHighlight> _highlightedJoints = [];
     private readonly List<EditorJointLine> _highlightedPath = [];
@@ -1777,7 +1778,26 @@ public class WorldViewportPanel : IDisposable
 
     private Action CaptureSelection()
         => ViewportSelectionSnapshot.Capture(_selectedEntity, _selectedComponent, _gizmoController.Selection,
-            ApplySelection, RestoreSelectedComponent, _gizmoController.RestoreSelection);
+            ApplySelection, RestoreSelectedComponent, RestoreGizmoSelection);
+
+    private void RestoreGizmoSelection(IReadOnlyList<ITransformableObject> items)
+    {
+        _gizmoController.RestoreSelection(items);
+        _restoredSelection = items;
+    }
+
+    /// <summary>
+    /// Selects again the several items the undo of a drop restored, once: the refresh of the views after a history command
+    /// leaves one item in the gizmo.
+    /// </summary>
+    public void ApplyRestoredSelection()
+    {
+        if (_restoredSelection != null)
+        {
+            _gizmoController.RestoreSelection(_restoredSelection);
+            _restoredSelection = null;
+        }
+    }
 
     private void RestoreSelectedComponent(EntityComponent component)
     {

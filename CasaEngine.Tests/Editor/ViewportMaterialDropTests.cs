@@ -5,6 +5,7 @@ using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Materials.Runtime;
+using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
@@ -173,6 +174,19 @@ public sealed class ViewportMaterialDropTests : IDisposable
         Assert.Equal(Guid.Empty, OverrideOf(model));
     }
 
+    [Fact]
+    public void ParticlesWithAnAsset_TakeThePointer()
+    {
+        AddModel();
+        var particles = new ParticleSystemComponent();
+        particles.SetParticleEffectAsset(new ParticleEffectAsset());
+        AddOther(particles, 3f);
+
+        Hover();
+
+        Assert.Equal("'Hero' does not take a material.", _drop.Text);
+    }
+
     [Theory]
     [InlineData("behind")]
     [InlineData("holds the origin of the ray")]
@@ -181,6 +195,12 @@ public sealed class ViewportMaterialDropTests : IDisposable
     [InlineData("sound")]
     [InlineData("volume")]
     [InlineData("hidden")]
+    [InlineData("sprite without a sprite")]
+    [InlineData("animated sprite without an animation")]
+    [InlineData("tile map without a map")]
+    [InlineData("particles without an asset")]
+    [InlineData("video without a video")]
+    [InlineData("lens flare")]
     public void WhatIsNotSeenInFrontOfAPart_LeavesItThePointer(string other)
     {
         AddModel();
@@ -200,6 +220,24 @@ public sealed class ViewportMaterialDropTests : IDisposable
                 break;
             case "sound":
                 AddOther(new SoundEmitterComponent(), 3f);
+                break;
+            case "sprite without a sprite":
+                AddOther(new StaticSpriteComponent(), 3f);
+                break;
+            case "animated sprite without an animation":
+                AddOther(new AnimatedSpriteComponent(), 3f);
+                break;
+            case "tile map without a map":
+                AddOther(new TileMapComponent(), 3f);
+                break;
+            case "particles without an asset":
+                AddOther(new ParticleSystemComponent(), 3f);
+                break;
+            case "video without a video":
+                AddOther(new VideoSpriteComponent(), 3f);
+                break;
+            case "lens flare":
+                AddOther(new LensFlareComponent(), 3f);
                 break;
             case "volume":
                 AddOther(new CollisionComponent(), 3f);

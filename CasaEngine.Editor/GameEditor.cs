@@ -2865,6 +2865,7 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             case EditorHistoryContextKind.World:
                 RefreshWorldSelectionViews();
+                _worldViewportPanel?.ApplyRestoredSelection();
                 break;
 
             case EditorHistoryContextKind.UIScreen:
