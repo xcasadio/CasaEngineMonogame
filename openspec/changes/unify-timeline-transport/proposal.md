@@ -94,6 +94,8 @@ Aucune : les specs actuelles ne décrivent pas ces boutons.
 
 ## Questions à l'auteur
 
+Réponses de l'auteur le 2026-12-26 (« d'accord partout », maquettes vues) : le plan est approuvé avec les six conseils, Q1 oui, Q2 non, Q3 non, Q4 oui en lecture seule, Q5 oui, Q6 oui.
+
 Le plan suit le conseil ; une autre réponse change les tâches citées.
 
 - **Q1 — La timeline doit-elle passer devant Content Browser à l'ouverture ?** Conseil : oui, comme la cutscene aujourd'hui ; sinon on ne voit aucun bouton de lecture. Si l'on revient ensuite sur Content Browser, l'éditeur respecte ce choix. Tâche 1.2.
