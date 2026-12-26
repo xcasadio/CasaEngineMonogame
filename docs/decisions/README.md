@@ -57,7 +57,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0041](0041-editor-message-boxes-are-mgui.md) | Editor message boxes are MGUI message boxes, answered asynchronously | Accepted | 2026-09-25 |
 | [ADR-0042](0042-yarn-runner-extension-points.md) | Yarn dialogue runner extension points | Accepted | 2026-09-27 |
 | [ADR-0043](0043-yarn-function-declarations-at-compile-time.md) | Yarn scripts compile with function declarations supplied by the game | Accepted | 2026-09-27 |
-| [ADR-0044](0044-runtime-save-games.md) | The runtime owns a generic save-game service for the player's game saves | Accepted | 2026-09-28 |
+| [ADR-0044](0044-runtime-save-games.md) | The runtime owns a generic save-game service for the player's game saves | Accepted (the save game is one of the six runtime writes named by ADR-0527) | 2026-09-28 |
 | [ADR-0045](0045-a-blocked-field-step-advances-to-contact.md) | A blocked step on the cell collision field advances to the contact | Accepted | 2026-09-29 |
 | [ADR-0046](0046-a-logical-tick-clock-for-2d-animation-ends.md) | A logical tick clock for the ends of 2D animations | Accepted | 2026-10-01 |
 | [ADR-0047](0047-dynamic-movement-obstacles-in-the-character-controller-field-stage.md) | Dynamic movement obstacles in the character controller field stage | Accepted | 2026-10-02 |
@@ -246,7 +246,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0230](0230-backfill-psx-spu-capture-conformance.md) | PSX SPU capture conformance, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0231](0231-backfill-remote-path-segments.md) | Editor remote control path segments check, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0232](0232-backfill-rgce-editor-project-engine.md) | Loading and editing a consuming project in the editor, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0233](0233-backfill-runtime-save-jobject-cleanup.md) | Runtime Save(JObject) cleanup, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
+| [ADR-0233](0233-backfill-runtime-save-jobject-cleanup.md) | Runtime Save(JObject) cleanup, decisions of the plan (backfill) | Superseded by ADR-0527 | 2026-11-30 (backfill) |
 | [ADR-0234](0234-backfill-screen-effect-above-ui.md) | Screen effect drawn above the UI, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0235](0235-backfill-shader-files.md) | Shader files analysis and cleanup, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0236](0236-backfill-skeletal-animation-blending-port.md) | Skeletal animation blending demo port, decisions of the plan (backfill) | Proposed (E14 superseded by ADR-0321) | 2026-11-30 (backfill) |
@@ -507,9 +507,14 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0524](0524-the-file-keeps-what-the-author-chose.md) | The world file keeps what the author chose | Accepted | 2026-12-26 |
 | [ADR-0525](0525-the-copies-of-a-reimport-live-as-long-as-the-history.md) | The copies of a reimport live as long as the history | Accepted | 2026-12-26 |
 | [ADR-0526](0526-an-import-keeps-the-files-that-can-be-imported.md) | An import of several files keeps those that can be imported | Accepted | 2026-12-26 |
+| [ADR-0527](0527-the-runtime-loads-and-the-editor-saves.md) | The runtime loads project data and the editor saves it | Accepted | 2026-12-26 |
+| [ADR-0528](0528-a-project-file-is-written-beside-the-old-one.md) | A project file is written beside the old one, then exchanged with it | Accepted | 2026-12-26 |
+| [ADR-0529](0529-old-keys-of-the-project-files.md) | What the editor does with old or redundant keys of the project files | Accepted | 2026-12-26 |
 | [ADR-0530](0530-the-documentation-check-is-a-python-script.md) | The documentation check is a Python script | Accepted | 2026-12-26 |
 | [ADR-0531](0531-the-edited-world-moves-no-character.md) | The edited world moves no character | Accepted | 2026-12-26 |
 | [ADR-0532](0532-an-import-never-rewrites-a-texture.md) | An import never rewrites a .texture that is there | Accepted | 2026-12-26 |
+| [ADR-0534](0534-every-collision-shape-is-saved-or-refused.md) | A collision shape is saved with its data, or the save is refused | Accepted | 2026-12-26 |
+| [ADR-0535](0535-a-text-that-looks-like-a-date-is-read-as-a-text.md) | A text that looks like a date is read as a text | Accepted | 2026-12-26 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

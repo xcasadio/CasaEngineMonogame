@@ -1,7 +1,7 @@
 # Animation2D composed format V1
 
 > **Status:** Implemented
-> **Verified against:** `3488c77ec`; the sort of the track keyframes at load against `d91ee5848` with the change that adds it
+> **Verified against:** `3488c77ec`; the sort of the track keyframes at load against `d91ee5848` with the change that adds it; the lane of a track in the asset save against `7f6b0ec3e` + this change (tests)
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** The `.anim2d` JSON format of composed (multi-part) 2D sprite animations, its load rules, the runtime sampler, the logical tick clock of `AnimatedSpriteComponent`, and the limits of the format.
 > **Code:** `CasaEngine/Framework/Assets/Animations/Animation2d*.cs`, `AnimatedSpriteComponent`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs`
@@ -52,7 +52,7 @@ confirmed from source, the passage is marked `Unverified`.
 
 | C# property | JSON field | Type | Default | Role |
 |---|---|---|---|---|
-| `LaneId` | `lane_id` | string | `""` | UI grouping key; loaded from JSON, but the editor serializer does **not** write it back out (see below). |
+| `LaneId` | `lane_id` | string | `""` | UI grouping key; blank is read as the part of the track. Written only when it differs from `target_part_id` (see below). |
 | `Name` | `name` | string | `""` | Track display name; falls back to `"Track N"` via `GetDefaultTrackName`. |
 | `TargetPartId` | `target_part_id` | string | `""` | The `Animation2dPartData.Id` this track drives. |
 | `Property` | `property` | enum `Animation2dTrackProperty` (string) | `Sprite` | Which part property this track animates. |
@@ -101,21 +101,16 @@ A disabled key is `{ "time_seconds": 0.3, "enabled": false }` (corners and offse
 Each keyframe record is a `readonly record struct` with `TimeSeconds` (float, JSON
 `time_seconds`) and a typed `Value` (JSON `value`), one struct type per property kind.
 
-**Editor-write asymmetry (observed):** `EditorAssetJsonSerializer.SaveAnimation2dTrackData`
-writes `target_part_id`, `property`, `interpolation`, `name` (via `Animation2dData.GetTrackName`)
-and the seven keyframe arrays (each one only when not empty), but does **not** write `lane_id`. `lane_id` is only read back
-on `Load` and defaulted from `TargetPartId` by
-`Animation2dData.EnsureTrackNames` when blank. So round-tripping
-through the editor serializer currently drops any distinct `lane_id` that was present in a
-hand-authored or externally produced file.
-
-> **Unverified:** whether dropping `lane_id` on write is intentional; the code does not say, and the question is left to the author. The asset save and the undo snapshot of the editor panel disagree: the snapshot writes `lane_id`, the save does not (review defect D12 and duplicate X2, see [the review](../audits/retrodoc-review-animation2d.md)).
+**Lane of a track.** `EditorAssetJsonSerializer.SaveAnimation2dTrackData` writes `lane_id` only when it is not blank
+and differs from `target_part_id` ([ADR-0529](../decisions/0529-old-keys-of-the-project-files.md)). A blank lane is
+defaulted from `TargetPartId` by `Animation2dData.EnsureTrackNames`. The undo snapshots of the editor panel use the same
+serializer.
 
 ### Events (`AnimationEventAsset`, a `readonly record struct`)
 
 Defined in `AnimationClipAsset.cs`:
 `AnimationEventAsset(float TimeSeconds, string EventName, Guid SpriteAssetId = default, string TargetPartId = "")`.
-Serialized by `AnimationEventAssetJsonSerializer`:
+Written by `AnimationEventAssetJsonWriter` (`CasaEngine.EditorServices`), read by `AnimationEventAssetJsonSerializer`:
 
 | C# property | JSON field | Type | Default | Role |
 |---|---|---|---|---|
@@ -174,7 +169,7 @@ the next keyframe, and no set is active before the first keyframe".
    not match any `Parts[i].Id` — calling these is the caller's
    responsibility; `Load` does not call them itself.
 
-`AssetLoader<T>.LoadAsset` reads the whole file with `JObject.Parse`, constructs a new
+`AssetLoader<T>.LoadAsset` reads the whole file with `JsonHelper.ParseObject`, constructs a new
 instance, and calls `Load`; any exception is caught and logged via `Logs.WriteException`, and
 `null` is returned on failure. It reports `IsFileSupported` as always
 `false`.
@@ -276,8 +271,7 @@ Rules of the logical clock:
 - `FlipX` and `FlipY` share one keyframe list (`FlipKeyframes`) per track; a track cannot
   independently step-key both axes without being duplicated as two tracks
   (`Property = FlipX` and `Property = FlipY`) each with their own `FlipKeyframes`.
-- `lane_id` is read but never written by the editor serializer, so it does not survive an
-  editor round-trip as a distinct value from `target_part_id`.
+- A `lane_id` equal to `target_part_id` is not written back: the two read the same.
 - No validation rejects a track or event whose `target_part_id` does not match any part id at
   load time; detection is opt-in via `GetInvalidTrackTargetPartIds` /
   `GetInvalidEventTargetPartIds`.
@@ -330,7 +324,7 @@ optional with a default:
 
 A minimal example reconstructed to show every field name the current editor serializer would
 emit for a clip with an event and a collision keyframe (field names taken directly from
-`EditorAssetJsonSerializer` / `AnimationEventAssetJsonSerializer`, not observed together in one
+`EditorAssetJsonSerializer` / `AnimationEventAssetJsonWriter`, not observed together in one
 real file):
 
 ```json

@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Materials;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Materials.Serialization;
 using CasaEngine.Framework.Rendering.Draw;
@@ -21,7 +22,7 @@ public class MaterialDepthBiasTests
         var asset = new MaterialAsset("lit-diffuse");
         var node = new JObject();
 
-        MaterialAssetJsonSerializer.Save(asset, node);
+        MaterialAssetJsonWriter.Save(asset, node);
 
         Assert.Null(node["depth_bias"]);
         Assert.Null(node["slope_scale_depth_bias"]);
@@ -33,7 +34,7 @@ public class MaterialDepthBiasTests
 
         // The serializer of the asset does not read the id and the name (the object base does): compare the rest.
         var second = new JObject();
-        MaterialAssetJsonSerializer.Save(reloaded, second);
+        MaterialAssetJsonWriter.Save(reloaded, second);
         node.Remove("id");
         second.Remove("id");
         node.Remove("name");
@@ -46,7 +47,7 @@ public class MaterialDepthBiasTests
     {
         var asset = new MaterialAsset("unlit-texture") { DepthBias = -1e-4f };
         var node = new JObject();
-        MaterialAssetJsonSerializer.Save(asset, node);
+        MaterialAssetJsonWriter.Save(asset, node);
 
         Assert.Equal(-1e-4f, node["depth_bias"]!.Value<float>());
         Assert.Null(node["slope_scale_depth_bias"]);
@@ -54,13 +55,13 @@ public class MaterialDepthBiasTests
         asset.DepthBias = 0f;
         asset.SlopeScaleDepthBias = -2f;
         node = new JObject();
-        MaterialAssetJsonSerializer.Save(asset, node);
+        MaterialAssetJsonWriter.Save(asset, node);
         Assert.Null(node["depth_bias"]);
         Assert.Equal(-2f, node["slope_scale_depth_bias"]!.Value<float>());
 
         asset.DepthBias = 3e-5f;
         node = new JObject();
-        MaterialAssetJsonSerializer.Save(asset, node);
+        MaterialAssetJsonWriter.Save(asset, node);
         var reloaded = new MaterialAsset();
         MaterialAssetJsonSerializer.Load(reloaded, node);
         Assert.Equal(3e-5f, reloaded.DepthBias);

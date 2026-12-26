@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Assets.Animations;
@@ -15,7 +16,7 @@ public sealed class AnimationClipLoader : IAssetLoader
     {
         try
         {
-            var jsonDocument = JObject.Parse(File.ReadAllText(fileName));
+            var jsonDocument = JsonHelper.ParseObject(File.ReadAllText(fileName));
             var animationClipAsset = new AnimationClipAsset { FileName = fileName };
             animationClipAsset.Load(jsonDocument);
 

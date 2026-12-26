@@ -1,5 +1,6 @@
 #nullable enable
 
+using CasaEngine.Core.Serialization;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -302,7 +303,7 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
 
         try
         {
-            var document = JObject.Parse(File.ReadAllText(fullPath));
+            var document = JsonHelper.ParseObject(File.ReadAllText(fullPath));
             foreach (string key in new[] { "sprite_sheet_asset_id", "location", "hotspot" })
             {
                 if (document[key] == null)
@@ -683,7 +684,7 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
         }
 
         var restored = new SpriteData();
-        restored.Load(JObject.Parse(snapshot));
+        restored.Load(JsonHelper.ParseObject(snapshot));
         restored.FileName = _spriteData.FileName;
         restored.AssetId = _spriteData.AssetId;
         restored.Name = _spriteData.Name;

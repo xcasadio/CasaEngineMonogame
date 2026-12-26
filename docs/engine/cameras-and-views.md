@@ -1,7 +1,7 @@
 # Cameras and views
 
 > **Status:** Implemented
-> **Verified against:** `766750000`; the four view limit of the automatic layout against `e1068fa70` + this change; the requested size of a scaled render target against `5a30348af` + this change; the camera loading messages against `93c5daebf` + this change; the removal of the back buffer presenter against `d71e1d9a5` + this change; the refresh of the debug overlay text against `9bea60fa0` + this change; the pose written after the physics step against `b2e46af06` + this change
+> **Verified against:** `766750000`; the four view limit of the automatic layout against `e1068fa70` + this change; the requested size of a scaled render target against `5a30348af` + this change; the camera loading messages against `93c5daebf` + this change; the removal of the back buffer presenter against `d71e1d9a5` + this change; the refresh of the debug overlay text against `9bea60fa0` + this change; the pose written after the physics step against `b2e46af06` + this change; the removal of the `view_distance` key against `a49813c42` + this change (tests)
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** Entry point of the camera and view system: the camera components, the camera behaviours and tracks, the `RenderView` and its `ViewManager`, split screen, render to a texture, the virtual resolution, the presenters and the debug overlay; it links the detailed pages instead of repeating them.
 > **Code:** `CasaEngine/Framework/Scene/Cameras/`, `CasaEngine/Framework/Scene/Entities/Components/CameraComponent.cs`, `Camera2dComponent.cs`, `PerspectiveCameraComponent.cs`, `OrbitCameraComponent.cs`, `Follow2dCameraComponent.cs`, `CameraTrackComponent.cs`, `CasaEngine/Framework/Rendering/RenderView.cs`, `ViewManager.cs`, `ViewDefinition.cs`, `SplitScreenLayout.cs`, `RenderTargetSurface.cs`, `RenderTargetPool.cs`, `VirtualResolutionLayout.cs`, `VirtualResolutionPresenter.cs`, `DebugOverlay.cs`, `PixelPerfectDiagnostics.cs`, `CasaEngine/Framework/Application/DefaultRuntimeViewBootstrapper.cs`, `VirtualResolutionRuntime.cs`
@@ -140,7 +140,7 @@ Keys read by the camera components (all in the world file, in the entity data):
 
 | Component | Keys | Detail |
 |---|---|---|
-| every camera | `view_distance`, `viewport` (`x`, `y`, `w`, `h`, `min_depth`, `max_depth`) | [perspective-camera-component.md](perspective-camera-component.md#data) |
+| every camera | `viewport` (`x`, `y`, `w`, `h`, `min_depth`, `max_depth`) | [perspective-camera-component.md](perspective-camera-component.md#data) |
 | `PerspectiveCameraComponent` | `fieldOfView`, `picture_offset`, `picture_scale` | same |
 | `Camera2dComponent` | `zoom`, `pixel_snap` | [rendering-2d-3d-spaces.md](rendering-2d-3d-spaces.md) |
 | `OrbitCameraComponent` | `target`, `distance`, `yaw`, `pitch` | [camera-behaviour-components.md](camera-behaviour-components.md#orbitcameracomponent) |
@@ -271,7 +271,7 @@ The system has no editor tool of its own. The editor hosts views of its own: the
 
 Loading a camera never stops on one value ([ADR-0500](../decisions/0500-a-bad-value-in-a-data-file-is-named-refused-only-when-it-has-no-meaning.md)). Each case logs a warning that names the camera, its entity and the key:
 
-- a missing or wrong `view_distance`, `viewport`, `zoom`, `pixel_snap`, `fieldOfView`, `target`, `distance`, `yaw` or `pitch` takes the default of the camera;
+- a missing or wrong `viewport`, `zoom`, `pixel_snap`, `fieldOfView`, `target`, `distance`, `yaw` or `pitch` takes the default of the camera;
 - a `zoom` below 0.0001 becomes 0.0001;
 - a `fieldOfView` of 0 or less is replaced by 45 degrees when the camera joins a world;
 - a `fieldOfView` of pi or more becomes pi - 0.1.
@@ -282,7 +282,7 @@ Defects of [the review](../audits/retrodoc-review-cameras-and-views.md) that tou
 
 - **Unused hosts, D8.** `RenderTargetHost`, `BackBufferHost` and `TexturePresenter` have no caller outside the tests. To show a view in the window, use `VirtualResolutionPresenter`.
 - **Loading.** A missing or wrong camera value takes its default and is warned about with the camera, its entity and the key; see [Messages of a camera file](#messages-of-a-camera-file).
-- **Camera data, D15 and D32.** `view_distance` must be present but its value is discarded: `CameraComponent.Load` recomputes it as `max_depth - min_depth`. The viewport size is replaced by the window size when the camera joins a world, so an editor save rewrites `viewport` and `view_distance` in the world file. See [the sprite review](../audits/retrodoc-review-sprites.md) (D32).
+- **Camera data, D15 and D32.** The view distance is not stored: `CameraComponent.Load` computes it as `max_depth - min_depth`, and the `view_distance` key of older files is not read ([ADR-0529](../decisions/0529-old-keys-of-the-project-files.md)). The viewport size is replaced by the window size when the camera joins a world, so an editor save rewrites `viewport` in the world file. See [the sprite review](../audits/retrodoc-review-sprites.md) (D32).
 - **Ray position, D13 (open question).** `ViewManager.ViewToWorldRay` takes a view-local point and `RayHelper` also subtracts the `x` and `y` of the camera viewport read from the file; with a non-zero `x` or `y` in the file the ray is shifted.
 - **Active view, D9.** `ViewManager.SetActive` does not check that the view was added.
 - **Pixel-perfect check, D12 (open question).** The diagnostic reads the zoom and the resolution scale only, so a `BufferedFit` view, shown at a non-integer factor with linear sampling, can report `PixelPerfect: OK`. After a warning it is never raised again for that view, even if its camera changes.

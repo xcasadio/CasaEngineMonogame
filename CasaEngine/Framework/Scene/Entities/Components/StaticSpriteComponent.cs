@@ -124,8 +124,6 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         }
     }
 
-    public SpriteEffects SpriteEffect { get; set; }
-
     /// <summary>
     /// How the sprite turns toward the camera when drawn (ADR-0452). <see cref="SpriteBillboardMode.None"/> (the default)
     /// draws it with its world transform; <see cref="SpriteBillboardMode.FaceCamera"/> draws it, in each view, with the
@@ -146,6 +144,9 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
             IsBoundingBoxDirty = true;
         }
     }
+
+    /// <summary>The data of the sprite shown; null while none is resolved.</summary>
+    internal SpriteData LoadedSpriteData => _spriteData;
 
     /// <summary>Name of the sprite read from the data, until the sprite itself is resolved in <see cref="InitializeWithWorld"/>.</summary>
     internal string PendingSpriteDataName => _spriteDataName;

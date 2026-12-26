@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Loaders;
@@ -64,7 +65,7 @@ public sealed class CutsceneAssetJsonSerializerTests
     private static CutsceneAsset LoadSingleAction(JObject action)
     {
         var node = new JObject();
-        CutsceneAssetJsonSerializer.Save(CreateAsset(), node);
+        CutsceneAssetJsonWriter.Save(CreateAsset(), node);
         var rootKey = node.Properties().Single(property => property.Value is JObject value && value["type"] != null).Name;
         node[rootKey] = action;
 
@@ -79,7 +80,7 @@ public sealed class CutsceneAssetJsonSerializerTests
         CutsceneAsset asset = CreateAsset();
         var node = new JObject();
 
-        CutsceneAssetJsonSerializer.Save(asset, node);
+        CutsceneAssetJsonWriter.Save(asset, node);
 
         var loaded = new CutsceneAsset();
         loaded.Load(node);
@@ -112,7 +113,7 @@ public sealed class CutsceneAssetJsonSerializerTests
         };
         var node = new JObject();
 
-        CutsceneAssetJsonSerializer.Save(asset, node);
+        CutsceneAssetJsonWriter.Save(asset, node);
 
         var loaded = new CutsceneAsset();
         loaded.Load(node);
@@ -140,7 +141,7 @@ public sealed class CutsceneAssetJsonSerializerTests
         };
         var node = new JObject();
 
-        CutsceneAssetJsonSerializer.Save(asset, node);
+        CutsceneAssetJsonWriter.Save(asset, node);
 
         var loaded = new CutsceneAsset();
         loaded.Load(node);
@@ -227,7 +228,7 @@ public sealed class CutsceneAssetJsonSerializerTests
         {
             CutsceneAsset asset = CreateAsset();
             var node = new JObject();
-            CutsceneAssetJsonSerializer.Save(asset, node);
+            CutsceneAssetJsonWriter.Save(asset, node);
             File.WriteAllText(fileName, node.ToString(Formatting.Indented));
 
             var loader = new CutsceneAssetLoader();
@@ -263,7 +264,7 @@ public sealed class CutsceneAssetJsonSerializerTests
 
             CutsceneAsset asset = CreateAsset();
             var assetNode = new JObject();
-            CutsceneAssetJsonSerializer.Save(asset, assetNode);
+            CutsceneAssetJsonWriter.Save(asset, assetNode);
             assetNode["id"] = assetId.ToString();
             File.WriteAllText(assetFullPath, assetNode.ToString(Formatting.Indented));
 

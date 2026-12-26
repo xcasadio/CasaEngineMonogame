@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Particles;
 using System.Reflection;
 using CasaEngine.Core.Math.Geometry;
 using CasaEngine.EditorServices.Effects;
@@ -34,7 +35,7 @@ public sealed class ParticleMeshTests
     {
         var source = new JObject();
         ParticleEffectAsset asset = CreateParticleAsset();
-        ParticleEffectAssetJsonSerializer.Save(asset, source);
+        ParticleEffectAssetJsonWriter.Save(asset, source);
         Assert.Equal(3, (int)source["version"]!);
         Assert.Equal(3, (int)source["schema_version"]!);
         var loaded = new ParticleEffectAsset();
@@ -48,7 +49,7 @@ public sealed class ParticleMeshTests
         loaded.Emitters.Clear();
         loaded.Emitters.Add(new ParticleEmitterDefinition());
         var legacy = new JObject();
-        ParticleEffectAssetJsonSerializer.Save(loaded, legacy);
+        ParticleEffectAssetJsonWriter.Save(loaded, legacy);
         Assert.Equal(2, (int)legacy["version"]!);
         Assert.Equal(2, (int)legacy["schema_version"]!);
         Assert.Null(legacy["emitters"]![0]!["renderer"]!["model_asset_id"]);
@@ -83,7 +84,7 @@ public sealed class ParticleMeshTests
         },
             Assert.Single(asset.Validate()), StringComparison.OrdinalIgnoreCase);
         var document = new JObject();
-        ParticleEffectAssetJsonSerializer.Save(asset, document);
+        ParticleEffectAssetJsonWriter.Save(asset, document);
         Assert.Contains("emitters[0].renderer", Assert.Throws<JsonSerializationException>(() => new ParticleEffectAsset().Load(document)).Message);
     }
 
@@ -112,7 +113,7 @@ public sealed class ParticleMeshTests
                 });
             }
             var document = new JObject();
-            VisualEffectAssetJsonSerializer.Save(effect, document);
+            VisualEffectAssetJsonWriter.Save(effect, document);
             var loaded = new VisualEffectAsset();
             loaded.Load(document);
 

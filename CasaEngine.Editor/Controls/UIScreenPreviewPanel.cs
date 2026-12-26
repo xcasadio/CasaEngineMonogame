@@ -1,9 +1,11 @@
+using CasaEngine.Core.Serialization;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Styling;
+using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.ScreenEditor;
 using CasaEngine.EditorServices.ScreenEditor.Selection;
 using CasaEngine.EditorServices.ScreenEditor.DocumentModel;
@@ -464,7 +466,7 @@ public sealed class UIScreenPreviewPanel
             if (newAsset != null)
             {
                 savedPath = _loadedAssetFilePath;
-                File.WriteAllBytes(_loadedAssetFilePath, newAsset);
+                EditorAssetWriterService.SaveContent(_loadedAssetFilePath, newAsset, _loadedCatalogId);
                 assetOnDisk = newAsset;
                 _loadedAssetBytes = newAsset;
                 if (_hasRepeatedAttachments)
@@ -568,7 +570,7 @@ public sealed class UIScreenPreviewPanel
         try
         {
             using var reader = new StreamReader(new MemoryStream(content));
-            var envelope = JObject.Parse(reader.ReadToEnd());
+            var envelope = JsonHelper.ParseObject(reader.ReadToEnd());
             hasRepeated = UIScreenWorldAttachmentFileWriter.RemoveRepeatedEntries(envelope);
             asset.Load(envelope);
         }
@@ -1415,7 +1417,7 @@ public sealed class UIScreenPreviewPanel
 
     private static UIScreenAsset ReadAssetFromFile(string assetFilePath)
     {
-        var document = JObject.Parse(File.ReadAllText(assetFilePath));
+        var document = JsonHelper.ParseObject(File.ReadAllText(assetFilePath));
         if (document["source_xaml_file"] == null)
         {
             throw new InvalidOperationException("UIScreen asset is missing 'source_xaml_file'.");

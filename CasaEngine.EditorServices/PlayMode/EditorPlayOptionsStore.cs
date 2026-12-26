@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using System.Text;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Application;
@@ -38,7 +39,7 @@ public static class EditorPlayOptionsStore
 
         try
         {
-            return Read(JObject.Parse(File.ReadAllText(path)));
+            return Read(JsonHelper.ParseObject(File.ReadAllText(path)));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
         {

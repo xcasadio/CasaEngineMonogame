@@ -216,7 +216,7 @@ public sealed class CutsceneActionCatalogTests
     private static CutsceneActionData RoundTrip(CutsceneActionData action)
     {
         var node = new JObject();
-        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { RootAction = action }, node);
+        CutsceneAssetJsonWriter.Save(new CutsceneAsset { RootAction = action }, node);
         var loaded = new CutsceneAsset();
         CutsceneAssetJsonSerializer.Load(loaded, node);
         return loaded.RootAction!;
@@ -225,7 +225,7 @@ public sealed class CutsceneActionCatalogTests
     private static string Serialize(CutsceneActionData action)
     {
         var node = new JObject();
-        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { RootAction = action }, node);
+        CutsceneAssetJsonWriter.Save(new CutsceneAsset { RootAction = action }, node);
         return node["root_action"]!.ToString();
     }
 }

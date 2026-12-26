@@ -158,7 +158,7 @@ Cutscenes are opened, edited and previewed in the editor; the guide is [../edito
 Defects found by [the review of the cutscenes system](../audits/retrodoc-review-cutscenes.md):
 
 - **A malformed value of an action does not stop the load.** The field takes its default and the validator reports a format error that names the action and the key; `blend_mode` takes an exact enumeration name, `Additive` when the key is absent.
-- **A rewritten file loses the fields of an unknown action (D10).** An action with an unknown `type` loads as `UnknownCutsceneActionData`, which the validator refuses, so the play is `Invalid`. `CutsceneAssetJsonSerializer.Save` writes only its `type` (an empty string if `type` was missing). The editor refuses to save such an asset.
+- **A rewritten file loses the fields of an unknown action (D10).** An action with an unknown `type` loads as `UnknownCutsceneActionData`, which the validator refuses, so the play is `Invalid`. `CutsceneAssetJsonWriter.Save` writes only its `type` (an empty string if `type` was missing). The editor refuses to save such an asset.
 - **`FadeMusic` stops under a time scale of 0 (D7).** It advances with the scaled delta, while its comment says the real delta.
 - **`NavigateTo` failures are not logged (D6).** The play is `Failed` with the reason in the debug snapshot, but the log has no line, unlike the other actions.
 - **Version messages (D3, fixed).** A `version` above 2 is refused as "newer than supported"; a `version` of 0 or less is refused as invalid ("the first version is 1"). `schema_version` is written, and read only when `version` is absent.

@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.Core.Time;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Cutscenes.Serialization;
@@ -439,7 +440,7 @@ public sealed class CameraShakeCutsceneActionTests : IDisposable
     private static JObject Save(CutsceneActionData action)
     {
         var node = new JObject();
-        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { Name = "shake", RootAction = action }, node);
+        CutsceneAssetJsonWriter.Save(new CutsceneAsset { Name = "shake", RootAction = action }, node);
         return (JObject)node["root_action"];
     }
 

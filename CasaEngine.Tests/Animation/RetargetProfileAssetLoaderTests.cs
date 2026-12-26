@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Animations;
 using CasaEngine.Framework.Assets.Loaders;
 using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices;
@@ -99,17 +100,17 @@ public class RetargetProfileAssetLoaderTests
             });
 
             JObject sourceSkeletonDocument = new();
-            SkeletonAssetJsonSerializer.Save(sourceSkeletonAsset, sourceSkeletonDocument);
+            SkeletonAssetJsonWriter.Save(sourceSkeletonAsset, sourceSkeletonDocument);
             sourceSkeletonDocument["id"] = sourceSkeletonAssetId.ToString();
             sourceSkeletonDocument["name"] = sourceSkeletonAsset.Name;
 
             JObject targetSkeletonDocument = new();
-            SkeletonAssetJsonSerializer.Save(targetSkeletonAsset, targetSkeletonDocument);
+            SkeletonAssetJsonWriter.Save(targetSkeletonAsset, targetSkeletonDocument);
             targetSkeletonDocument["id"] = targetSkeletonAssetId.ToString();
             targetSkeletonDocument["name"] = targetSkeletonAsset.Name;
 
             JObject retargetProfileDocument = new();
-            RetargetProfileAssetJsonSerializer.Save(retargetProfileAsset, retargetProfileDocument);
+            RetargetProfileAssetJsonWriter.Save(retargetProfileAsset, retargetProfileDocument);
             retargetProfileDocument["id"] = retargetProfileAssetId.ToString();
             retargetProfileDocument["name"] = retargetProfileAsset.Name;
 
@@ -172,7 +173,7 @@ public class RetargetProfileAssetLoaderTests
     public void AnUnknownAxisName_KeepsTheDefault_WithOneWarning()
     {
         var document = new JObject();
-        RetargetProfileAssetJsonSerializer.Save(new RetargetProfileAsset { Name = "Retarget" }, document);
+        RetargetProfileAssetJsonWriter.Save(new RetargetProfileAsset { Name = "Retarget" }, document);
         document["source_up_axis"] = "Upwards";
         document["reference_pose_mode"] = "Sideways";
         var asset = new RetargetProfileAsset { FileName = "Hero.retargetProfile" };
@@ -191,7 +192,7 @@ public class RetargetProfileAssetLoaderTests
     public void ACompleteProfile_IsReadWithoutAWarning()
     {
         var document = new JObject();
-        RetargetProfileAssetJsonSerializer.Save(new RetargetProfileAsset { Name = "Retarget" }, document);
+        RetargetProfileAssetJsonWriter.Save(new RetargetProfileAsset { Name = "Retarget" }, document);
 
         Assert.Empty(CaptureWarnings(() => new RetargetProfileAsset().Load(document)));
     }

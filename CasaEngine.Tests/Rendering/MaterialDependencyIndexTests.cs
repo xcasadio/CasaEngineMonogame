@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Materials;
 using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices;
 using CasaEngine.Engine.Environment;
@@ -116,7 +117,7 @@ public class MaterialDependencyIndexTests
             };
 
             var document = new JObject();
-            MaterialAssetJsonSerializer.Save(materialAsset, document);
+            MaterialAssetJsonWriter.Save(materialAsset, document);
             document["id"] = assetId.ToString();
             document["name"] = assetName;
 

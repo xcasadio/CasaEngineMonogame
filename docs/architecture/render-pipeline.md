@@ -1,7 +1,7 @@
 # Render pipeline architecture
 
 > **Status:** Implemented
-> **Verified against:** `19ac21338`; the off-screen shadow casters against `6f76fd28f`; a transparent mesh with a non-finite depth against `92650ce04` + this change; the warning of a refused shadow map against `cc174c6e2` + this change; the choice of the views without allocation against `9e10bd851` + this change; one scene target per view size against `626088161` + this change; the removal of instanced rendering against `f98e3e462` + this change
+> **Verified against:** `19ac21338`; the off-screen shadow casters against `6f76fd28f`; a transparent mesh with a non-finite depth against `92650ce04` + this change; the warning of a refused shadow map against `cc174c6e2` + this change; the choice of the views without allocation against `9e10bd851` + this change; one scene target per view size against `626088161` + this change; the removal of instanced rendering against `f98e3e462` + this change; the names of the moved writers against `b265840c3` (code)
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How the 3D render pipeline works inside: the multi-view loop of `RenderPipeline`, the ordered passes of `ForwardRenderPipeline`, how render items are collected, sorted and drawn, the render targets, the GPU states set and restored, the order of one frame, and the boundary with the camera and view system.
 > **Code:** `CasaEngine/Framework/Rendering/` (`RenderPipeline.cs`, `ForwardRenderPipeline.cs`, `IRenderPipeline3D.cs`, `ColorPipelinePlanner.cs`, `HdrTargetEviction.cs`, `LightingContext.cs`, `WorldLightCollector.cs`, `RenderContext.cs`, `RenderFrame.cs`, `RenderFrameFactory.cs`, `RenderStats.cs`, `GraphicsStateGuard.cs`, `GraphicsStateSnapshot.cs`, `IPostTonemapRenderer.cs`, `ISceneDepthQueryRenderer.cs`, `Draw/`, `PostProcess/`, `Shadows/`), `CasaEngine/Framework/Rendering/Environment/` (`ColorPipelineSettings.cs`, `ColorPipelineMode.cs`, `TonemapOperator.cs`, `AntiAliasingMode.cs`), `CasaEngine/Framework/Application/Components/` (`StaticMeshRendererComponent.cs`, `SkinnedMeshRendererComponent.cs`), `CasaEngine/Framework/Application/CasaEngineGame.cs`, `CasaEngine/Framework/Scene/Entities/Components/LightComponent.cs`, `CasaEngine/Content/Shaders/`
@@ -17,7 +17,7 @@ This page describes what the code contains. The usage is in [the engine guide](.
 
 ## Runtime and editor boundary
 
-- Runtime (`CasaEngine`): everything on this page, including the settings types (`ShadowSettings`, `ColorPipelineSettings`) and their `Load` and `Save`.
+- Runtime (`CasaEngine`): everything on this page, including the settings types (`ShadowSettings`, `ColorPipelineSettings`) and their `Load`. Their JSON is written by `WorldEnvironmentJsonWriter`, in `CasaEngine.EditorServices`.
 - Editor and tooling: `CasaEngine.Editor/Controls/EntityDetailsPanel.cs` builds the rows of the "Environment" and "Directional Shadows (V1)" categories; `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs` writes the `LightComponent` and the shadow flags of the mesh components; `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs` writes the shadow flags of a material.
 - The line: the runtime reads the settings and never depends on an editor type. An editor view that wants the scene and the interface in one pass (`OverlayViewPipeline`) implements `IViewRenderPipeline` only; it does not implement `IScenePhaseViewPipeline`, so the pipeline treats it as a view that renders its interface with the scene (see "Update and render order").
 
@@ -200,10 +200,10 @@ There are no .NET events. The hooks are delegates and interfaces:
 
 The pipeline writes nothing. It reads settings that live in the world:
 
-- `shadows` object (`ShadowSettings.Load` and `Save`), keys in [shadow-settings.md](../engine/shadow-settings.md).
-- `color_pipeline` object (`ColorPipelineSettings.Load` and `Save`), keys in [color-pipeline.md](../engine/color-pipeline.md).
+- `shadows` object (read by `ShadowSettings.Load`, written by `WorldEnvironmentJsonWriter`), keys in [shadow-settings.md](../engine/shadow-settings.md).
+- `color_pipeline` object (read by `ColorPipelineSettings.Load`, written by `WorldEnvironmentJsonWriter`), keys in [color-pipeline.md](../engine/color-pipeline.md).
 - The light component keys (`light_type`, `color`, `specular_color`, `intensity`, `range`, `inner_cone_angle_degrees`, `outer_cone_angle_degrees`, `cast_shadows`) read by `LightComponent.Load`, written by `EditorEntityJsonSerializer.SaveLightComponent`.
-- The mesh component flags `cast_shadows` and `receive_shadows` (`PrimitiveComponent.Load`) and the material keys `queue`, `cast_shadows`, `receive_shadows` (`MaterialBase.Load`).
+- The mesh component flags `cast_shadows` and `receive_shadows` (`PrimitiveComponent.Load`) and the material keys `queue`, `cast_shadows`, `receive_shadows` (`MaterialAssetJsonSerializer.Load`).
 
 Both settings types normalise on assignment (a negative or non-finite value is replaced); their `Load` keeps the default of a wrong value and warns about a wrong or corrected one with the block and key ([ADR-0500](../decisions/0500-a-bad-value-in-a-data-file-is-named-refused-only-when-it-has-no-meaning.md)).
 

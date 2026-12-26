@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -635,7 +636,7 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
 
         try
         {
-            var document = JObject.Parse(File.ReadAllText(fullPath));
+            var document = JsonHelper.ParseObject(File.ReadAllText(fullPath));
             if (document["definition_id"] == null && document["type"] == null)
             {
                 _resolvedParentMaterials[assetId] = null;
@@ -727,7 +728,7 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
         try
         {
             var document = new JObject();
-            MaterialAssetJsonSerializer.Save(_materialAsset, document);
+            MaterialAssetJsonWriter.Save(_materialAsset, document);
             EditorAssetWriterService.SaveDocument(_loadedRelativePath, document, EditorAssetSaveSource.MaterialInspectorPanel);
             _savedSnapshot = document.ToString(Formatting.None);
             SetDirty(false);
@@ -846,7 +847,7 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
     private static string SerializeMaterialAsset(MaterialAsset materialAsset)
     {
         var document = new JObject();
-        MaterialAssetJsonSerializer.Save(materialAsset, document);
+        MaterialAssetJsonWriter.Save(materialAsset, document);
         return document.ToString(Formatting.None);
     }
 
@@ -949,7 +950,7 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
 
         try
         {
-            var document = JObject.Parse(File.ReadAllText(fullPath));
+            var document = JsonHelper.ParseObject(File.ReadAllText(fullPath));
             if (document["definition_id"] == null && document["type"] == null)
             {
                 return false;

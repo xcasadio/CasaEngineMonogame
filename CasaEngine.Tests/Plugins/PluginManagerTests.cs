@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Configuration;
 using System.Runtime.CompilerServices;
 using CasaEngine.Core.Logging;
 using CasaEngine.Engine;
@@ -199,7 +200,7 @@ public sealed class PluginManagerTests : IDisposable
         {
             _project.AddPlugin("Routed", PluginTestProject.ReportingPlugin("Routed"));
             _project.AddGameplayAssembly("ManagerRoutedGameplay", PluginTestProject.ReportingPlugin("Game"));
-            ProjectSettingsHelper.Save(file, _project.Settings);
+            ProjectSettingsJsonWriter.Save(file, _project.Settings);
             GameSettings.PluginManager.IsCollectible = true;
             ProjectSettingsHelper.Load(file);
             Assert.Equal(new[] { "Routed start", "Game start" }, _project.Events);
@@ -207,7 +208,7 @@ public sealed class PluginManagerTests : IDisposable
 
             _project.Events.Clear();
             _project.Settings.Plugins[0].Enabled = false;
-            ProjectSettingsHelper.Save(file, _project.Settings);
+            ProjectSettingsJsonWriter.Save(file, _project.Settings);
             ProjectSettingsHelper.Load(file);
 
             Assert.Equal(new[] { "Game stop", "Game undo", "Routed stop", "Routed undo", "Game start" }, _project.Events);
@@ -215,7 +216,7 @@ public sealed class PluginManagerTests : IDisposable
         }
         finally
         {
-            ProjectSettingsHelper.Save(file, new ProjectSettings());
+            ProjectSettingsJsonWriter.Save(file, new ProjectSettings());
             ProjectSettingsHelper.Load(file);
             GameSettings.AssemblyManager.UnregisterScriptAssembly();
             GameSettings.PluginManager.IsCollectible = false;

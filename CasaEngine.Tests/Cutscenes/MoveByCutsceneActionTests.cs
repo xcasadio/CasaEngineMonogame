@@ -37,7 +37,7 @@ public sealed class MoveByCutsceneActionTests
         var asset = new CutsceneAsset { Roles = { "actor" }, RootAction = action };
         var node = new JObject();
 
-        CutsceneAssetJsonSerializer.Save(asset, node);
+        CutsceneAssetJsonWriter.Save(asset, node);
         var loaded = new CutsceneAsset();
         CutsceneAssetJsonSerializer.Load(loaded, node);
 
@@ -56,7 +56,7 @@ public sealed class MoveByCutsceneActionTests
         Assert.True(loaded.Validate().IsValid);
 
         var saveAgain = new JObject();
-        CutsceneAssetJsonSerializer.Save(loaded, saveAgain);
+        CutsceneAssetJsonWriter.Save(loaded, saveAgain);
         Assert.True(JToken.DeepEquals(node["root_action"], saveAgain["root_action"]));
     }
 
@@ -444,8 +444,8 @@ public sealed class MoveByCutsceneActionTests
         var turningNode = new JObject();
         var plainNode = new JObject();
 
-        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { RootAction = turning }, turningNode);
-        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { RootAction = plain }, plainNode);
+        CutsceneAssetJsonWriter.Save(new CutsceneAsset { RootAction = turning }, turningNode);
+        CutsceneAssetJsonWriter.Save(new CutsceneAsset { RootAction = plain }, plainNode);
 
         Assert.Equal(-450f, turningNode["root_action"]!["turn_degrees"]!.Value<float>());
         Assert.Null(((JObject)plainNode["root_action"]!).Property("turn_degrees"));
@@ -456,7 +456,7 @@ public sealed class MoveByCutsceneActionTests
         Assert.Empty(back.FormatErrors);
         Assert.True(loaded.Validate().IsValid);
         var again = new JObject();
-        CutsceneAssetJsonSerializer.Save(loaded, again);
+        CutsceneAssetJsonWriter.Save(loaded, again);
         Assert.True(JToken.DeepEquals(turningNode["root_action"], again["root_action"]));
         Assert.Equal(0f, Load("""{ "type": "MoveBy", "entity": "Actor", "seconds": 1 }""").TurnDegrees);
     }

@@ -1,7 +1,7 @@
 # Tile maps
 
 > **Status:** Implemented
-> **Verified against:** `3488c77ec`; the collision bodies of breakable tiles against `6f76fd28f`; the tileset of a breakable tile against `78332cc40` + this change; an auto tile in a dynamically sorted layer against `ccb9be537` + this change; the imported layer offsets against `e249e3dc2` + this change; the rollback of a failed import against `6e8019811 + this change`
+> **Verified against:** `3488c77ec`; the collision bodies of breakable tiles against `6f76fd28f`; the tileset of a breakable tile against `78332cc40` + this change; an auto tile in a dynamically sorted layer against `ccb9be537` + this change; the imported layer offsets against `e249e3dc2` + this change; the rollback of a failed import against `6e8019811 + this change`; the saved collision shapes (ADR-0534) against `0b85ce53d` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** Entry point of the tile map system for game makers: the `.tileMap` and `.tileset` assets, layers, static, animated and auto tiles, flip flags, collisions of tiles and the `TileCollisionManager`, the `TileMapComponent` (changing tiles at run time, sorted overlay), the offscreen `TileMapSurfaceComponent`, the data produced by the Tiled import, and the limits found by the review.
 > **Code:** `CasaEngine/Framework/Assets/TileMap/`, `CasaEngine/Framework/Scene/Entities/Components/TileMapComponent.cs`, `CasaEngine/Framework/Rendering/TileMapSurfaceComponent.cs`, `CasaEngine/Framework/Rendering/Depth/RenderPassDepthOffset.cs`, `CasaEngine.EditorServices/Tiled/TiledMapImporter.cs`, `CasaEngine.EditorServices/EditorAssetImportService.cs`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs`
@@ -88,7 +88,7 @@ An object layer has `name`, `z_offset`, `custom_properties` and `objects`; an ob
 | `tile_size` | `{ "w": 32, "h": 32 }` |
 | `tiles[]` | one entry per tile |
 
-A tile entry always has `type` (`Static`, `Animated`, `Auto`), `id`, `collision_type`, `is_breakable` and `collision` (the string `"null"` when there is no volume, otherwise a `Collision2d` object), and optionally `custom_properties`. Then, by type:
+A tile entry always has `type` (`Static`, `Animated`, `Auto`), `id`, `collision_type`, `is_breakable` and `collision` (the string `"null"` when there is no volume, otherwise a `Collision2d` object, with the shape keys of [a sprite volume](sprites.md); a compound shape is refused, [ADR-0534](../decisions/0534-every-collision-shape-is-saved-or-refused.md)), and optionally `custom_properties`. Then, by type:
 
 - `Static`: `location` (`x`, `y`, `w`, `h` in texels).
 - `Animated`: `location`, `animation_frames` (list of `{ "tile_id", "duration_ms" }`); `animation_2d_id` is read and saved but nothing uses it (D10).

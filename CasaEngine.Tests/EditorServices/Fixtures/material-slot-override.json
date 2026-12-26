@@ -1,0 +1,134 @@
+[
+  {
+    "slot_name": "body",
+    "slot_index": 2,
+    "material_asset_id": "11111111-2222-3333-4444-555555555555",
+    "material_instance": {
+      "property_overrides": {
+        "Float": {
+          "type": "Float",
+          "value": 0.75
+        },
+        "Integer": {
+          "type": "Integer",
+          "value": -7
+        },
+        "Boolean": {
+          "type": "Boolean",
+          "value": true
+        },
+        "Color": {
+          "type": "Color",
+          "value": {
+            "r": 10,
+            "g": 20,
+            "b": 30,
+            "a": 40
+          }
+        },
+        "Vector2": {
+          "type": "Vector2",
+          "value": {
+            "x": 1.5,
+            "y": -2.0
+          }
+        },
+        "Vector3": {
+          "type": "Vector3",
+          "value": {
+            "x": 1.0,
+            "y": 2.5,
+            "z": -3.0
+          }
+        },
+        "Vector4": {
+          "type": "Vector4",
+          "value": {
+            "x": 0.1,
+            "y": 0.2,
+            "z": 0.3,
+            "w": 0.4
+          }
+        },
+        "Texture": {
+          "type": "Texture",
+          "value": "11111111-2222-3333-4444-555555555555"
+        },
+        "Enum": {
+          "type": "Enum",
+          "value": "Choice"
+        },
+        "String": {
+          "type": "String",
+          "value": "text"
+        }
+      }
+    }
+  },
+  {
+    "property_overrides": {
+      "Float": {
+        "type": "Float",
+        "value": 0.75
+      },
+      "Integer": {
+        "type": "Integer",
+        "value": -7
+      },
+      "Boolean": {
+        "type": "Boolean",
+        "value": true
+      },
+      "Color": {
+        "type": "Color",
+        "value": {
+          "r": 10,
+          "g": 20,
+          "b": 30,
+          "a": 40
+        }
+      },
+      "Vector2": {
+        "type": "Vector2",
+        "value": {
+          "x": 1.5,
+          "y": -2.0
+        }
+      },
+      "Vector3": {
+        "type": "Vector3",
+        "value": {
+          "x": 1.0,
+          "y": 2.5,
+          "z": -3.0
+        }
+      },
+      "Vector4": {
+        "type": "Vector4",
+        "value": {
+          "x": 0.1,
+          "y": 0.2,
+          "z": 0.3,
+          "w": 0.4
+        }
+      },
+      "Texture": {
+        "type": "Texture",
+        "value": "11111111-2222-3333-4444-555555555555"
+      },
+      "Enum": {
+        "type": "Enum",
+        "value": "Choice"
+      },
+      "String": {
+        "type": "String",
+        "value": "text"
+      }
+    }
+  },
+  {
+    "slot_name": "",
+    "slot_index": -1,
+    "material_asset_id": "00000000-0000-0000-0000-000000000000"
+  }
+]

@@ -5,23 +5,6 @@ namespace CasaEngine.Framework.Materials.Serialization;
 
 public static class MaterialSlotOverrideJsonSerializer
 {
-    public static void Save(MaterialSlotOverride materialSlotOverride, JObject node)
-    {
-        ArgumentNullException.ThrowIfNull(materialSlotOverride);
-        ArgumentNullException.ThrowIfNull(node);
-
-        node["slot_name"] = materialSlotOverride.SlotName;
-        node["slot_index"] = materialSlotOverride.SlotIndex;
-        node["material_asset_id"] = materialSlotOverride.MaterialAssetId.ToString();
-
-        if (!materialSlotOverride.MaterialInstanceData.IsEmpty)
-        {
-            var materialInstanceNode = new JObject();
-            MaterialInstanceDataJsonSerializer.Save(materialSlotOverride.MaterialInstanceData, materialInstanceNode);
-            node["material_instance"] = materialInstanceNode;
-        }
-    }
-
     public static void Load(MaterialSlotOverride materialSlotOverride, JObject node)
     {
         ArgumentNullException.ThrowIfNull(materialSlotOverride);

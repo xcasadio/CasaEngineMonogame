@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Effects;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Effects.Serialization;
 using Microsoft.Xna.Framework;
@@ -53,7 +54,7 @@ public sealed class VisualEffectMeshUvOffsetFormatTests
         Assert.Equal(EffectTrackKind.Vector2, track.Kind);
         Assert.Equal(new Vector4(2f, -0.5f, 0f, 0f), track.Keys[1].Value);
         var saved = new JObject();
-        VisualEffectAssetJsonSerializer.Save(asset, saved);
+        VisualEffectAssetJsonWriter.Save(asset, saved);
         Assert.Equal(JObject.Parse(json).ToString(Formatting.None), saved.ToString(Formatting.None));
     }
 

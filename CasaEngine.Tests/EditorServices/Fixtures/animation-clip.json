@@ -1,0 +1,88 @@
+[
+  {
+    "id": "<id>",
+    "name": "walk",
+    "skeleton_asset_id": "11111111-2222-3333-4444-555555555555",
+    "duration_seconds": 1.5,
+    "loop_period_seconds": 1.25,
+    "joint_tracks": [
+      {
+        "joint_name": "root",
+        "translation_keyframes": [
+          {
+            "time_seconds": 0.5,
+            "value": {
+              "x": 1.0,
+              "y": 2.0,
+              "z": 3.0
+            }
+          }
+        ],
+        "rotation_keyframes": [
+          {
+            "time_seconds": 0.5,
+            "value": {
+              "x": 0.1,
+              "y": 0.2,
+              "z": 0.3,
+              "w": 0.4
+            }
+          }
+        ],
+        "scale_keyframes": [
+          {
+            "time_seconds": 0.5,
+            "value": {
+              "x": 2.0,
+              "y": 2.0,
+              "z": 2.0
+            }
+          }
+        ],
+        "translation_interpolation": "step",
+        "rotation_interpolation": "step",
+        "scale_interpolation": "step"
+      },
+      {
+        "joint_name": "linear",
+        "translation_keyframes": [],
+        "rotation_keyframes": [],
+        "scale_keyframes": []
+      }
+    ],
+    "events": [
+      {
+        "time_seconds": 0.25,
+        "event_name": "full",
+        "sprite_asset_id": "11111111-2222-3333-4444-555555555555",
+        "target_part_id": "arm",
+        "sound": {
+          "sound_asset_id": "11111111-2222-3333-4444-555555555555",
+          "volume": 0.5,
+          "bone": "hand",
+          "follow": true,
+          "group": "steps"
+        }
+      },
+      {
+        "time_seconds": 0.5,
+        "event_name": "bare sound",
+        "sound": {
+          "sound_asset_id": "11111111-2222-3333-4444-555555555555"
+        }
+      },
+      {
+        "time_seconds": 0.75,
+        "event_name": "bare"
+      }
+    ]
+  },
+  {
+    "id": "<bare id>",
+    "name": "bare",
+    "skeleton_asset_id": "00000000-0000-0000-0000-000000000000",
+    "duration_seconds": 0.0,
+    "joint_tracks": [],
+    "events": []
+  }
+]

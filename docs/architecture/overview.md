@@ -61,15 +61,15 @@ Three facts about unused or unreachable projects, seen in the project files:
 
 ## Runtime and editor boundary
 
-[AGENTS.md](../../AGENTS.md) section 9.9 sets the rule: the runtime does not depend on the editor UI, no editor feature leaks into the runtime, and saving or exporting assets belongs to the editor and the tooling (`CasaEngine.EditorServices`, `CasaEngine.Editor`). The player's save game is the one runtime write path added on purpose ([ADR-0044](../decisions/0044-runtime-save-games.md)).
+[AGENTS.md](../../AGENTS.md) section 9.9 sets the rule: the runtime does not depend on the editor UI, no editor feature leaks into the runtime, and saving or exporting assets belongs to the editor and the tooling (`CasaEngine.EditorServices`, `CasaEngine.Editor`). The runtime offers no function that saves project data, to disk or into a document; six writes are allowed, named by [ADR-0527](../decisions/0527-the-runtime-loads-and-the-editor-saves.md): the player's save game ([ADR-0044](../decisions/0044-runtime-save-games.md)), the log, the player's display settings, debug exports, the state a script gives to the editor, and the in-memory snapshots of the character controller. The code still holds deviations from this rule, listed below, which the change `separate-saving-from-runtime` removes.
 
 What the project files and the sources show:
 
 - The dependency points one way: `CasaEngine.Editor` references `CasaEngine.EditorServices` and `CasaEngine`, and `CasaEngine.EditorServices` references `CasaEngine`. `CasaEngine.csproj` references only `MGUI.FontStashSharp`, `MGUI.Core` and `MGUI.Shared`.
 - No `using` and no project reference of `CasaEngine` names the editor (the only mentions are the `InternalsVisibleTo` file below and a doc comment of `SerializedProperties`). `rg -n -i "EditorServices|CasaEngine\.Editor" CasaEngine --glob "*.csproj"` finds nothing, no `.cs` file of `CasaEngine` has a `using CasaEngine.Editor` or `using CasaEngine.EditorServices`, and no `#if EDITOR` directive is left in it.
 - The runtime loads assets: `AssetCatalog`, `AssetContentManager`, `AssetLoaderRegistry` and the `Load` readers are in `CasaEngine/Framework/Assets/` and `CasaEngine/Core/Serialization/`. The editor writes them: file writers, the catalog writer and the importer are in `CasaEngine.EditorServices/` ([assets architecture](assets.md)).
-- Runtime code that writes files, seen with `rg` on `File.Write*`, `StreamWriter` and `FileMode.Create*`: the log (`FileLogger`), `DisplaySettingsPersistence.Save`, `ProjectSettingsHelper.Save` (called by `EditorProjectAuthoringService` in production code) and the save-game storage (`SaveGameFileStorage`, `JsonSaveGameArchive`).
-- Some runtime types have `Save` methods that fill a `JObject`, for example `MaterialAssetJsonSerializer.Save` and `CutsceneAssetJsonSerializer.Save`: 16 files of `CasaEngine` declare a `static void Save(` or `static JObject Save(` method. Fourteen of them build the JSON, and writing the file stays in `CasaEngine.EditorServices`; the other two are `DisplaySettingsPersistence` and `ProjectSettingsHelper`, listed in the previous point, which call `File.WriteAllText` themselves. The doc comment of `SerializedProperties` says that writing belongs to the tooling.
+- Runtime code that writes files, seen with `rg` on `File.Write*`, `StreamWriter` and `FileMode.Create*`: the log (`FileLogger`), `DisplaySettingsPersistence.Save` and the save-game storage (`SaveGameFileStorage`, `JsonSaveGameArchive`).
+- `CasaEngine` saves no asset, world, entity or project file: that is in `CasaEngine.EditorServices` ([ADR-0527](../decisions/0527-the-runtime-loads-and-the-editor-saves.md)). The six writings the runtime keeps are named there, and `CasaEngine.Tests/Architecture/RuntimeWriteRuleTests.cs` refuses any other. The doc comment of `SerializedProperties` says that writing belongs to the tooling.
 
 ### InternalsVisibleTo
 
@@ -335,7 +335,8 @@ Not applicable: this page maps the projects, not one system; see the architectur
 
 - [ADR-0389](../decisions/0389-documentation-categories-verification-line-and-coverage-tracker.md): the four documentation categories, the `Verification` line and the coverage tracker.
 - [ADR-0173](../decisions/0173-documentation-layout.md): one index per folder, finished plans kept as summaries.
-- [ADR-0044](../decisions/0044-runtime-save-games.md): the save game, the runtime write path.
+- [ADR-0044](../decisions/0044-runtime-save-games.md): the save game, a runtime write path.
+- [ADR-0527](../decisions/0527-the-runtime-loads-and-the-editor-saves.md): the runtime loads and the editor saves; the allowed runtime writes.
 - [ADR-0092](../decisions/0092-editor-remote-control-for-tools-and-ai-agents.md): the remote control that the `casa-editor` and `casa-editor-mcp` projects serve.
 - [ADR-0178](../decisions/0178-backfill-architecture-editor-refacto.md) and [ADR-0181](../decisions/0181-backfill-audit-verify-editor-ingame-separation.md): backfilled decisions of the plans on separating the runtime from the editor authoring code.
 - [ADR-0293](../decisions/0293-a-world-can-sleep-while-another-plays-and-resume.md) and [ADR-0313](../decisions/0313-cutscenes-are-previewed-in-demo-worlds-that-bind-their-roles.md): two decisions cited in the known exceptions above.

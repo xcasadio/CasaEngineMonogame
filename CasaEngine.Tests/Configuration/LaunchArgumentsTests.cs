@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Configuration;
 using System.Reflection;
 using CasaEngine.Engine;
 using CasaEngine.Engine.Plugins;
@@ -141,7 +142,7 @@ public class LaunchArgumentsTests
             ScriptAssemblyCompiler.CompileScriptAssembly(directory, "LaunchArgumentsProject", version: 1, ReportingPluginSource(withContext: true));
             GameSettings.ProjectSettings.GameplayCsprojName = string.Empty;
             GameSettings.ProjectSettings.GameplayDllName = string.Empty;
-            ProjectSettingsHelper.Save(fileName);
+            ProjectSettingsJsonWriter.Save(fileName);
             string text = File.ReadAllText(fileName).Replace("\"GameplayDllName\": \"\"", "\"GameplayDllName\": \"LaunchArgumentsProject.dll\"");
             Assert.Contains("LaunchArgumentsProject.dll", text);
             File.WriteAllText(fileName, text);

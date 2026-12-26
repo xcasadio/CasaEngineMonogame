@@ -1,4 +1,5 @@
 using CasaEngine.Core.Logging;
+using CasaEngine.EditorServices.Configuration;
 using CasaEngine.EditorServices.Plugins;
 using CasaEngine.EditorServices.Scaffolding;
 using CasaEngine.EditorServices.Scripting;
@@ -217,6 +218,6 @@ public static class EditorProjectAuthoringService
             EditorWorldWriter.SaveWorld(world);
         }
 
-        ProjectSettingsHelper.Save(EditorProjectSession.CurrentProjectFilePath, GameSettings.ProjectSettings);
+        ProjectSettingsJsonWriter.Save(EditorProjectSession.CurrentProjectFilePath, GameSettings.ProjectSettings);
     }
 }

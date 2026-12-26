@@ -1,6 +1,7 @@
 using System.Text.Json;
 using CasaEngine.Editor.Remote;
 using CasaEngine.Editor.Remote.Protocol;
+using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.Cameras;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Scene.Cameras;
@@ -97,7 +98,14 @@ public sealed class EditorRemoteCameraTrackCommandsTests : IDisposable
         Catalog("Tracks/broken.cameratrack", Invalid);
         Catalog("Tracks/notes.txt", "not a track");
 
+        var announced = new List<string>();
+        EventHandler<EditorAssetSavedEventArgs> onSaved = (_, e) => announced.Add(Path.GetFileName(e.FullPath));
+        EditorAssetWriterService.AssetSaved += onSaved;
         var result = Ok(Call());
+        EditorAssetWriterService.AssetSaved -= onSaved;
+
+        // Announced once per file written, none for the others.
+        Assert.Equal(["a-old.cameratrack", "b-old.cameratrack"], announced.Order());
 
         // Sorted by file; every list is relative to the project.
         Assert.Equal(["Tracks/a-old.cameratrack", "Tracks/b-old.cameratrack"], Files(result, "written"));

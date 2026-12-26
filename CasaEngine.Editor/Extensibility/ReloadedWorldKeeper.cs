@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using System;
 using System.IO;
 using CasaEngine.Core.Logging;
@@ -84,7 +85,7 @@ internal sealed class ReloadedWorldKeeper
         try
         {
             var content = _content == null
-                ? JObject.Parse(File.ReadAllText(Path.Combine(EngineEnvironment.ProjectPath, _fileName)))
+                ? JsonHelper.ParseObject(File.ReadAllText(Path.Combine(EngineEnvironment.ProjectPath, _fileName)))
                 : (JObject)_content.DeepClone();
             open(EditorWorldPlaySnapshot.CreatePlayWorld(content, _fileName));
             Forget();

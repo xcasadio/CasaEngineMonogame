@@ -1,4 +1,5 @@
 
+using CasaEngine.EditorServices.Materials;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 using Xunit;
@@ -29,7 +30,7 @@ public class MaterialAssetJsonSerializerTests
         materialAsset.SetPropertyValue("diffuse_color", MaterialValue.FromColor(Color.Red));
 
         var document = new JObject();
-        MaterialAssetJsonSerializer.Save(materialAsset, document);
+        MaterialAssetJsonWriter.Save(materialAsset, document);
 
         var propertiesNode = Assert.IsType<JObject>(document["properties"]);
         Assert.Equal(2, propertiesNode.Count);

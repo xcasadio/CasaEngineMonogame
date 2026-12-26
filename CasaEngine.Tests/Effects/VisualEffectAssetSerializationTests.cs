@@ -1,3 +1,5 @@
+using CasaEngine.EditorServices.Effects;
+using CasaEngine.EditorServices.Particles;
 using CasaEngine.Engine.Environment;
 using CasaEngine.EditorServices;
 using CasaEngine.Framework.Assets;
@@ -127,7 +129,7 @@ public sealed class VisualEffectAssetSerializationTests
     private static JObject Save(VisualEffectAsset asset)
     {
         var node = new JObject();
-        VisualEffectAssetJsonSerializer.Save(asset, node);
+        VisualEffectAssetJsonWriter.Save(asset, node);
         return node;
     }
 
@@ -345,7 +347,7 @@ public sealed class VisualEffectAssetSerializationTests
         emitter.Initial.MeshYawDegrees = new DiscreteFloatRange(0, 90, 4);
         particleAsset.Emitters.Add(emitter);
         var particleJson = new JObject();
-        ParticleEffectAssetJsonSerializer.Save(particleAsset, particleJson);
+        ParticleEffectAssetJsonWriter.Save(particleAsset, particleJson);
         Assert.Equal(3, (int)particleJson["version"]!);
 
         var asset = new VisualEffectAsset();
@@ -582,7 +584,7 @@ public sealed class VisualEffectAssetSerializationTests
         VisualEffectAsset asset = LoadText($$"""{ "id": "{{Guid.NewGuid()}}", "name": "test", "version": 11, "duration_seconds": 1.0, "elements": [ {{element}} ] }""");
         Assert.True(asset.Validate().IsValid);
         var saved = new JObject();
-        VisualEffectAssetJsonSerializer.Save(asset, saved);
+        VisualEffectAssetJsonWriter.Save(asset, saved);
         Assert.Equal(11, saved["version"]!.Value<int>());
         Assert.Equal(JObject.Parse("{" + track + "}").ToString(), saved["elements"]![0]!["tracks"]!["opacity"]!.ToString());
 
@@ -598,7 +600,7 @@ public sealed class VisualEffectAssetSerializationTests
     {
         VisualEffectAsset asset = LoadOneElement($$"""{ "type": "mesh", "model": "{{ModelId}}", "tracks": { "opacity": { "interpolation": "ease", "keys": [ { "t": 0, "v": 1 }, { "t": 1, "v": 0 } ] } } }""");
         var saved = new JObject();
-        VisualEffectAssetJsonSerializer.Save(asset, saved);
+        VisualEffectAssetJsonWriter.Save(asset, saved);
 
         Assert.Equal(1, saved["version"]!.Value<int>());
         Assert.DoesNotContain("interpolation", saved["elements"]![0]!["tracks"]!["opacity"]!["keys"]!.ToString());

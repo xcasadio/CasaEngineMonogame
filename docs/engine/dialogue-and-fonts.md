@@ -61,7 +61,7 @@ The generic choice state and the font registration path are also described in th
 
 ### The `.dialogue` file
 
-`DialogueAssetJsonSerializer` reads and writes this JSON. The sample is `CasaEngine.Demos/Content/Dialogues/greeting.dialogue`:
+`DialogueAssetJsonSerializer` reads this JSON and `DialogueAssetJsonWriter.Save`, in `CasaEngine.EditorServices/Dialogue/`, writes it. The sample is `CasaEngine.Demos/Content/Dialogues/greeting.dialogue`:
 
 ```json
 {
@@ -176,7 +176,7 @@ YarnDialogueCompilationResult result = compiler.CompileFile(sourceFileName);
 DialogueAsset asset = DialogueAsset.FromCompiledProgram("Greeting", "Start", result.ProgramBytes, result.LineTexts);
 ```
 
-`result.Success` is false when `Diagnostics` holds errors. Saving the asset to a `.dialogue` file is `DialogueAssetJsonSerializer.Save`, which only the tests call.
+`result.Success` is false when `Diagnostics` holds errors. Saving the asset to a `.dialogue` file is `DialogueAssetJsonWriter.Save`, in `CasaEngine.EditorServices/Dialogue/`: a tool calls it, a game does not; in this repository only the tests do.
 
 ### Read a line outside a dialogue
 
@@ -223,7 +223,7 @@ These come from the [review of the system](../audits/retrodoc-review-dialogue-an
 1. **Yarn options are not supported (D1).** A script that reaches `->` options writes an error to the log, then the runner stops: the box closes, `IsRunning` is false, `Continue` returns false and another dialogue can start. The presenter has `ShowChoices` and `SelectChoice`, but the runner never calls them.
 2. **Nothing attaches the service to a world (D2).** `DialogueService` references neither `World` nor `GameManager`, and nothing closes a dialogue when the world changes. The game owns the service: it creates it and calls `Close` (or `YarnDialogueRunner.Stop`) when the world changes; attaching it to the world is left for later (dated note in ADR-0022). [ADR-0022](../decisions/0022-yarn-spinner-dialogue-integration.md) says it is attached to the world or the game context and that the first version blocks gameplay input during a dialogue: no code of the dialogue folder does either. The only trace is `DialogueScreen.IsModal`.
 3. **Invalid markup is only a warning (D3).** `YarnLineTextParser.Parse` does not throw: it writes a warning with the text of the line. An unhandled `<<command>>` writes a warning, once per name, and raises `UnhandledCommand`.
-4. **No chain from `.yarn` to `.dialogue` (D4).** In this repository `YarnDialogueCompiler` has no caller outside the tests (the Alundra converter, another repository, calls it), and `DialogueAssetJsonSerializer.Save` sits in the runtime project and is called only by tests. The only `.dialogue` in the repository is `CasaEngine.Demos/Content/Dialogues/greeting.dialogue`. To get a `.dialogue` you must call the compiler and the serializer yourself.
+4. **No chain from `.yarn` to `.dialogue` (D4).** In this repository `YarnDialogueCompiler` has no caller outside the tests (the Alundra converter, another repository, calls it), and `DialogueAssetJsonWriter.Save` is called only by tests. The only `.dialogue` in the repository is `CasaEngine.Demos/Content/Dialogues/greeting.dialogue`. To get a `.dialogue` you must call the compiler and the serializer yourself.
 5. **Loading is lenient (D5).** A missing `version`, `start_node`, `program_base64` or `line_texts` is accepted without a warning. A version of 0 or less is refused with the message "newer than supported". `Load` does not guard a `null` line text, which `FromCompiledProgram` does. `DialogueAssetLoader` logs the failure with the file name and returns `null`.
 6. **`Start` says nothing when it refuses (D6).** An asset with no program and a node that does not exist both return `false` with no log. A corrupted program throws the protobuf exception with no asset name.
 7. **A line with no text shows its id (D7).** `line:f9fb0874` is shown to the player, with no log.

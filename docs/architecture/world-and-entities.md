@@ -1,7 +1,7 @@
 # World, entities and components architecture
 
 > **Status:** Implemented
-> **Verified against:** `81ab6c5be`; the shadow caster query of the draw against `6f76fd28f`; the named reads of world files against `19c4742bc` + this change; the view frustum against `ace2470cd` + this change
+> **Verified against:** `81ab6c5be`; the shadow caster query of the draw against `6f76fd28f`; the named reads of world files against `19c4742bc` + this change; the view frustum against `ace2470cd` + this change; the writers reading private state through `internal` members against `161dcbefc` + this change (tests); the warning of the old `updates_enabled` key against `e0e2d1ec8` + this change (tests); the text of the `updates_enabled` warning against `5d37d7f79` + this change (tests)
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How a `World` holds, enters, updates, draws and releases its entities: the types and their duties, the entry and exit paths, the update and draw order, the spatial index and octree, the transform computation, the state machine of an entity and its components, ownership, the serialization of `.world` and `.entity`, and the defects and duplicates the review found.
 > **Code:** `CasaEngine/Framework/Scene/World/` (`World.cs`, `WorldSpatialServices.cs`, `IWorldSpatialIndex3D.cs`, `OctreeWorldSpatialIndex.cs`, `WorldRuntimeSystems.cs`, `IWorldSystem.cs`, `DemoWorldFlag.cs`, `WorldVirtualResolutionReader.cs`), `CasaEngine/Framework/Scene/Spatial/Octree/`, `CasaEngine/Framework/Scene/Entities/` (`Entity.cs`, `EntityPolicies.cs`, `EntityPolicyResolver.cs`, `EntityPolicyState.cs`, `EntityReference.cs`), `CasaEngine/Framework/Scene/Entities/Components/` (`EntityComponent.cs`, `SceneComponent.cs`, `TransformComponent.cs`, `UnresolvedComponent.cs`, `PlayerStartComponent.cs`, `ChildActorComponent.cs`, `IComponentDrawable.cs`, `IEntityExtentSource.cs`), `CasaEngine/Framework/Scene/Transform/ITransformableObject.cs`, `CasaEngine/Core/Math/LocalTransform.cs`, `CasaEngine/Framework/Gameplay/`, `CasaEngine/Framework/Assets/ElementFactory.cs`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`
@@ -35,7 +35,7 @@ The runtime loads, enters, updates, draws and releases entities. It never writes
 Crossings of the line, as the code has them:
 
 - `CasaEngine` exposes its internals to `CasaEngine.EditorServices`, `CasaEngine.Tests` and `CasaEngine.AposShapes` (`InternalsVisibleTo.*.cs`). `World.AddEntityReferenceImmediate` and `World.RemoveEntityImmediate` are `internal` and are called by `EditorWorldEditingService`.
-- `EditorEntityJsonSerializer` reads the private `_entityReferences` field of `World` by reflection (`WorldEntityReferencesField`) to write the entity list.
+- `EditorEntityJsonSerializer` reads the entity list through the `internal` property `World.EntityReferences`.
 - `SceneComponent` implements `ITransformableObject`, an interface the runtime owns so that the editor gizmo can adapt it without referring to the gizmo project.
 - Runtime code does not refer to editor types.
 
@@ -172,7 +172,7 @@ The update order of the entities that have scene components is parent before chi
 
 ```mermaid
 flowchart LR
-    F[".world file"] --> L1["AssetLoader&lt;World&gt;: JObject.Parse, World.Load"]
+    F[".world file"] --> L1["AssetLoader&lt;World&gt;: JsonHelper.ParseObject, World.Load"]
     L1 --> R["EntityReference.Load per item"]
     R -->|"asset_id empty"| E1["new Entity, Entity.Load(inline node)"]
     R -->|"asset_id set"| E2["LoadCopy of the .entity, Clone, name and initial transform"]
@@ -235,14 +235,14 @@ Format and keys of `.world`, `.entity` and component nodes are in the engine gui
 - Readers: `World.Load`, `EntityReference.Load`, `Entity.Load`, `SceneComponent.Load`, `PlayerStartComponent.Load`, `PlayerStartupSettings.Load`, `GameplayModeAsset.Load`. Writers: `EditorEntityJsonSerializer` and `EditorAssetJsonSerializer` (`CasaEngine.EditorServices`).
 - `ObjectBase.Load` reads `id` and `name`; after loading an asset, `AssetContentManager` overwrites `Name` with the catalog name and sets `AssetId` and `FileName`.
 - The writer picks a component writer by a `switch` on the runtime type of the component (`SaveComponentCore`), falling back to the scene component writer; it also writes `[SerializedProperty]` properties. `ShouldSaveComponent` skips a component whose type has `[Browsable(false)]`.
-- Compatibility keys that are read and no longer written: `coordinates`, `initial_coordinates`, `game_mode_asset_id`, `hud_classClass`, `updates_enabled`. The editor writes `root_component` as the string `"null"` for an entity without a root.
+- Compatibility keys that are read and no longer written: `coordinates`, `initial_coordinates`, `game_mode_asset_id`, `hud_classClass`, `updates_enabled`. The editor writes `root_component` as the string `"null"` for an entity without a root. Reading `updates_enabled` writes one warning per entity that has it, which gives the old value and the setting that keeps it ([ADR-0529](../decisions/0529-old-keys-of-the-project-files.md)).
 - Nothing is written for child entities or for `IsEnabled` (D18). No version number is written in a `.world` or `.entity`. See [the review](../audits/retrodoc-review-world-and-entities.md), D18.
 - A `.world` written by the editor does not contain the collision field, obstacle probe, segment triggers, ground regions, solids or execution policy override (not serialized, per the comments on the members).
 
 ## Asset pipeline
 
 - Catalog: `AssetCatalog` gives `AssetInfo` (id, name, file name) for each `.world` and `.entity`.
-- Load: `AssetContentManager.LoadCopy<T>(id)` calls `LoadNew<T>`, which resolves the path, calls the `AssetLoader<T>` (`File.ReadAllText`, `JObject.Parse`, `new T()`, `Load`) and sets `AssetId`, `Name` and `FileName`. Entities and worlds are read as copies that the caller owns (ADR-0037); `Acquire<T>` gives a counted handle on a shared instance, used for the player startup settings and the gameplay mode asset.
+- Load: `AssetContentManager.LoadCopy<T>(id)` calls `LoadNew<T>`, which resolves the path, calls the `AssetLoader<T>` (`File.ReadAllText`, `JsonHelper.ParseObject`, `new T()`, `Load`) and sets `AssetId`, `Name` and `FileName`. Entities and worlds are read as copies that the caller owns (ADR-0037); `Acquire<T>` gives a counted handle on a shared instance, used for the player startup settings and the gameplay mode asset.
 - Resolution of the content of a component (models, sprites, materials) is the work of each component, not of this system.
 
 ## Errors

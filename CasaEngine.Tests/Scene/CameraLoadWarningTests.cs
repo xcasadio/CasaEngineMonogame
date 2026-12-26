@@ -24,7 +24,6 @@ public class CameraLoadWarningTests
             ["rotation"] = new JObject { ["x"] = 0, ["y"] = 0, ["z"] = 0, ["w"] = 1 }
         },
         ["children_component"] = new JArray(),
-        ["view_distance"] = 999.9f,
         ["viewport"] = new JObject
         {
             ["x"] = 0, ["y"] = 0, ["w"] = 800, ["h"] = 600, ["min_depth"] = 0.1f, ["max_depth"] = 1000f
@@ -73,6 +72,25 @@ public class CameraLoadWarningTests
         Assert.Empty(_warnings.Containing(_name));
     }
 
+    // The key is no longer written nor read (ADR-0529): the distance is the depth range of the viewport.
+    [Theory]
+    [InlineData(null)]
+    [InlineData(999.9f)]
+    public void TheOldViewDistanceKey_PresentOrNot_WarnsNothing_AndTheViewportGivesTheDistance(float? oldValue)
+    {
+        var node = Camera2d(2f);
+        if (oldValue != null)
+        {
+            node["view_distance"] = oldValue.Value;
+        }
+
+        var camera = new Camera2dComponent();
+        camera.Load(node);
+
+        Assert.Equal(999.9f, camera.ViewDistance);
+        Assert.Empty(_warnings.Containing(_name));
+    }
+
     [Theory]
     [InlineData(0f)]
     [InlineData(-3f)]
@@ -89,7 +107,6 @@ public class CameraLoadWarningTests
     [Theory]
     [InlineData("zoom")]
     [InlineData("pixel_snap")]
-    [InlineData("view_distance")]
     [InlineData("viewport")]
     public void Camera2d_AMissingKey_TakesTheDefault_AndWarns(string key)
     {

@@ -333,7 +333,17 @@ internal sealed class RemoteTestHost : IEditorRemoteHost
         return true;
     }
 
-    public void SaveAssetCatalog() => CatalogSaves++;
+    public Exception CatalogSaveFailure { get; set; }
+
+    public void SaveAssetCatalog()
+    {
+        if (CatalogSaveFailure != null)
+        {
+            throw CatalogSaveFailure;
+        }
+
+        CatalogSaves++;
+    }
 
     public CasaEngine.EditorServices.ScreenEditor.DocumentModel.UIScreenDocument ScreenDocument { get; set; }
 

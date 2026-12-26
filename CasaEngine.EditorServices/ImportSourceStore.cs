@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using System.Security.Cryptography;
 using System.Text;
 using CasaEngine.Framework.Assets;
@@ -458,21 +459,9 @@ public static class ImportSourceStore
         }
     }
 
-    // Like JObject.Parse, but a text stays a text even when it looks like a date, and a key given twice is refused.
+    // A key given twice is refused.
     private static JObject Parse(string text)
-    {
-        using var reader = new JsonTextReader(new StringReader(text)) { DateParseHandling = DateParseHandling.None };
-        var root = JObject.Load(reader, new JsonLoadSettings { DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error });
-        while (reader.Read())
-        {
-            if (reader.TokenType != JsonToken.Comment)
-            {
-                throw new JsonReaderException("Text follows the end of the document.");
-            }
-        }
-
-        return root;
-    }
+        => JsonHelper.ParseObject(text, new JsonLoadSettings { DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error });
 
     // The lines and line ending of an existing .gitignore are kept. False when it is not UTF-8 text: it is left alone.
     private static bool TryEnsureIgnored(string directory)
@@ -511,18 +500,6 @@ public static class ImportSourceStore
         return true;
     }
 
-    // Written beside the file, then exchanged with it: a file of the project is never half written.
     private static void Write(string path, JObject root)
-    {
-        string temporaryPath = path + ".tmp";
-        try
-        {
-            File.WriteAllText(temporaryPath, root.ToString(Formatting.Indented));
-            File.Move(temporaryPath, path, true);
-        }
-        finally
-        {
-            File.Delete(temporaryPath);
-        }
-    }
+        => SafeFileWrite.Write(path, Encoding.UTF8.GetBytes(root.ToString(Formatting.Indented)));
 }

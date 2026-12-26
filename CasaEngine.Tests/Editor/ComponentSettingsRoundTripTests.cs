@@ -41,7 +41,6 @@ public sealed class ComponentSettingsRoundTripTests
         // Open: authored values that are lost, to be decided (not part of this change).
         ["StaticModelSubMeshComponent.CastShadows"] = "audit S7",
         ["StaticModelSubMeshComponent.ReceiveShadows"] = "audit S7",
-        ["StaticSpriteComponent.SpriteEffect"] = "neither drawn nor saved (audit D4)",
     };
 
     [Fact]
@@ -79,6 +78,14 @@ public sealed class ComponentSettingsRoundTripTests
         Assert.True(lost.Count == 0, "Lost settings:\n" + string.Join("\n", lost));
         // An exception that no longer applies has to leave the list.
         Assert.Empty(NotSaved.Keys.Except(used));
+    }
+
+    [Fact]
+    public void TheInspectorOfAStaticSprite_ShowsNoSpriteEffect()
+    {
+        var names = EditorPropertyRules.GetEditableProperties(new StaticSpriteComponent()).Select(property => property.Name);
+
+        Assert.DoesNotContain("SpriteEffect", names);
     }
 
     [Fact]

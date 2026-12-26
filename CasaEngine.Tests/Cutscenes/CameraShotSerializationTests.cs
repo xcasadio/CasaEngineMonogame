@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Cutscenes.Serialization;
 using Microsoft.Xna.Framework;
@@ -76,7 +77,7 @@ public sealed class CameraShotSerializationTests
         Assert.Equal(0.01f, loaded.Focus.Transition.Tolerance);
 
         var second = new JObject();
-        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { RootAction = loaded }, second);
+        CutsceneAssetJsonWriter.Save(new CutsceneAsset { RootAction = loaded }, second);
         Assert.Equal(first["root_action"]!.ToString(), second["root_action"]!.ToString());
 
         var asset = new CutsceneAsset { RootAction = loaded };
@@ -102,7 +103,7 @@ public sealed class CameraShotSerializationTests
         CutsceneAssetJsonSerializer.Load(asset, node);
 
         var saved = new JObject();
-        CutsceneAssetJsonSerializer.Save(asset, saved);
+        CutsceneAssetJsonWriter.Save(asset, saved);
 
         Assert.True(JToken.DeepEquals(JObject.Parse(text), saved["root_action"]));
     }
@@ -281,7 +282,7 @@ public sealed class CameraShotSerializationTests
     private static JObject Save(CameraShotCutsceneActionData shot)
     {
         var node = new JObject();
-        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { RootAction = shot }, node);
+        CutsceneAssetJsonWriter.Save(new CutsceneAsset { RootAction = shot }, node);
         return node;
     }
 

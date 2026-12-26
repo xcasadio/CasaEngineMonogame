@@ -40,7 +40,7 @@ public sealed class CutsceneEntityGestureFidelityTests
         Assert.Empty(session.LoadLosses);
         Assert.False(CutsceneSaveGuard.TryGetBlockingReason(session, out _));
         var saved = new JObject();
-        CutsceneAssetJsonSerializer.Save(session.Asset, saved);
+        CutsceneAssetJsonWriter.Save(session.Asset, saved);
         var actions = (JArray)saved["root_action"]!["actions"]!;
         Assert.Equal("none", (string?)actions[0]["wait"]);
         Assert.Equal("$target", (string?)actions[1]["toward"]);

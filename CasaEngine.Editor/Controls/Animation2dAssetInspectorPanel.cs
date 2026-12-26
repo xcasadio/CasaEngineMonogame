@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -596,7 +597,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
         try
         {
-            var document = JObject.Parse(File.ReadAllText(fullPath));
+            var document = JsonHelper.ParseObject(File.ReadAllText(fullPath));
             animationData.Load(document);
             animationData.FileName = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
 
@@ -3386,15 +3387,6 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         if (!EditorAssetWriterService.TrySerializeAsset(animationData, out JObject node))
         {
             throw new InvalidOperationException("The Animation2D asset cannot be serialized for editor history.");
-        }
-
-        // The disk writer omits lane_id, but history must preserve explicit lane identities.
-        if (node["tracks"] is JArray tracks)
-        {
-            for (var trackIndex = 0; trackIndex < tracks.Count; trackIndex++)
-            {
-                tracks[trackIndex]["lane_id"] = animationData.Tracks[trackIndex].LaneId;
-            }
         }
 
         return node;

@@ -1,3 +1,5 @@
+using CasaEngine.Core.Serialization;
+using CasaEngine.EditorServices.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Serialization;
 using Newtonsoft.Json;
@@ -12,14 +14,14 @@ internal static class ParticleAssetEditing
     internal static string Capture(ParticleEffectAsset asset)
     {
         var node = new JObject();
-        ParticleEffectAssetJsonSerializer.Save(asset, node, preserveEditorIds: true);
+        ParticleEffectAssetJsonWriter.Save(asset, node, preserveEditorIds: true);
         return node.ToString(Formatting.None);
     }
 
     internal static ParticleEffectAsset Restore(string snapshot)
     {
         var asset = new ParticleEffectAsset();
-        asset.Load(JObject.Parse(snapshot), allowIncompleteConfiguration: true);
+        asset.Load(JsonHelper.ParseObject(snapshot), allowIncompleteConfiguration: true);
         return asset;
     }
 }

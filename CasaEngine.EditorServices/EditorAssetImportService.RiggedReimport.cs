@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using CasaEngine.EditorServices.Import;
 using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Assets;
@@ -137,7 +138,7 @@ public static partial class EditorAssetImportService
         public ModelReimportPlan? Plan(string? warning, out string? error)
         {
             error = null;
-            var oldModel = JObject.Parse(File.ReadAllText(FullPath(_model)));
+            var oldModel = JsonHelper.ParseObject(File.ReadAllText(FullPath(_model)));
             var oldAsset = new SkinnedMeshAsset();
             SkinnedMeshAssetJsonSerializer.Load(oldAsset, oldModel);
             byte[]? newCopy = IsSameFullPath(_originalPath, _copyPath) ? null : File.ReadAllBytes(_originalPath);
@@ -215,7 +216,7 @@ public static partial class EditorAssetImportService
         private string? SkeletonFault(AssetInfo chosen, SkeletonDefinition source)
         {
             var asset = new SkeletonAsset();
-            asset.Load(JObject.Parse(File.ReadAllText(FullPath(chosen))));
+            asset.Load(JsonHelper.ParseObject(File.ReadAllText(FullPath(chosen))));
             var skeleton = AnimationAssetDataConverter.CreateSkeletonDefinition(asset);
             bool fits = skeleton.Count == source.Count && Enumerable.Range(0, skeleton.Count).All(index =>
                 skeleton.GetJoint(index).Name == source.GetJoint(index).Name
@@ -239,7 +240,7 @@ public static partial class EditorAssetImportService
             if (entry != null && File.Exists(FullPath(entry)))
             {
                 var old = new SkeletonAsset();
-                old.Load(JObject.Parse(File.ReadAllText(FullPath(entry))));
+                old.Load(JsonHelper.ParseObject(File.ReadAllText(FullPath(entry))));
                 var names = skeletonAsset.Joints.Select(joint => joint.Name).ToHashSet(StringComparer.Ordinal);
                 var gone = old.Joints.Select(joint => joint.Name).Where(name => !names.Contains(name)).ToList();
                 if (gone.Count > 0)
@@ -283,7 +284,7 @@ public static partial class EditorAssetImportService
                 var asset = AnimationAssetDataConverter.CreateAnimationClipAsset(
                     AnimationClipCompressor.Compress(animationClip, AnimationClipCompressionSettings.Default), skeletonId);
                 var oldDocument = entry != null && File.Exists(FullPath(entry))
-                    ? JObject.Parse(File.ReadAllText(FullPath(entry)))
+                    ? JsonHelper.ParseObject(File.ReadAllText(FullPath(entry)))
                     : null;
 
                 byte[] Build(AssetInfo clipEntry)
@@ -300,7 +301,7 @@ public static partial class EditorAssetImportService
                 Guid oldId = entry?.Id ?? Guid.Empty;
                 var (target, content, created) = PlanDocument(entry,
                     Path.Combine(_directory, baseName + Constants.FileNameExtensions.SkeletonAnimation), Build);
-                refusal = LoadFault(JObject.Parse(Encoding.UTF8.GetString(content)), skeleton);
+                refusal = LoadFault(JsonHelper.ParseObject(Encoding.UTF8.GetString(content)), skeleton);
                 if (refusal != null)
                 {
                     return clips;
@@ -313,7 +314,7 @@ public static partial class EditorAssetImportService
 
                 if (entry != null && target == entry && oldDocument != null)
                 {
-                    NoteReplacedMovement(entry, oldDocument, JObject.Parse(Encoding.UTF8.GetString(content)));
+                    NoteReplacedMovement(entry, oldDocument, JsonHelper.ParseObject(Encoding.UTF8.GetString(content)));
                 }
 
                 _products.Add(new ImportSourceProduct(target.Id, ImportedProductRole.Clip, sourceName,
@@ -426,7 +427,7 @@ public static partial class EditorAssetImportService
                     continue;
                 }
 
-                var document = JObject.Parse(File.ReadAllText(FullPath(entry)));
+                var document = JsonHelper.ParseObject(File.ReadAllText(FullPath(entry)));
                 string? fault = (string?)document["skeleton_asset_id"] == skeletonId.ToString()
                     ? LoadFault(document, skeleton)
                     : "it is on another skeleton";

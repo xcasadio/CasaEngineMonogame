@@ -33,6 +33,9 @@ namespace CasaEngine.Framework.Scene.World;
 public sealed class World : ObjectBase
 {
     private readonly List<EntityReference> _entityReferences = [];
+
+    /// <summary>The entities the world file lists, for the editor that writes it.</summary>
+    internal IReadOnlyList<EntityReference> EntityReferences => _entityReferences;
     private readonly List<Entity> _entities = [];
     private readonly List<Entity> _baseObjectsToAdd = [];
     private readonly List<WorldUIComponent> _worldUiComponents = [];

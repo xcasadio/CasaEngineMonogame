@@ -1,7 +1,7 @@
 # Assets: catalog, loading and serialization
 
 > **Status:** Implemented
-> **Verified against:** `14837dac0`; the name index after a removal or a rename against `e0d34a935` + this change; named reads against `1b2584c88` + this change
+> **Verified against:** `14837dac0`; the name index after a removal or a rename against `e0d34a935` + this change; named reads against `1b2584c88` + this change; the writing of a gameplay mode against `55aa51769` + this change (tests)
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** Entry point of the asset system: the catalog file `AssetInfos.json` and the `AssetCatalog` that reads it, the id and the name of an asset, loading by type through counted handles, the asset types and their file extensions, the JSON conventions and readers of the asset files, the `.texture` asset, and the errors a game meets when an asset does not load.
 > **Code:** `CasaEngine/Framework/Assets/` (`AssetCatalog`, `AssetInfo`, `AssetContentManager`, `AssetHandle<T>`, `AssetLoaderRegistry`, `AssetLoader<T>`, `IAssetLoader`, `IAssetable`, `ElementFactory`, `Loaders/`, `Textures/Texture.cs`), `CasaEngine/Core/Serialization/` (`JsonHelper`, `SerializedProperties`, `SerializedPropertyAttribute`, `ISerializable`), `CasaEngine/Framework/Configuration/Constants.cs`, `CasaEngine/Framework/Configuration/Project/ProjectSettingsHelper.cs`
@@ -221,7 +221,7 @@ Notes on the table:
 
 ## Editor integration
 
-Import of files, the Content Browser, the asset documents and the `.texture` document are described in the [editor guide](../editor/assets-editor.md); the Content Browser itself has its own page. The editor writes the catalog (`EditorAssetCatalogService.Save`, on File > Save and after each import) and the asset files (`EditorAssetWriterService`).
+Import of files, the Content Browser, the asset documents and the `.texture` document are described in the [editor guide](../editor/assets-editor.md); the Content Browser itself has its own page. The editor writes the catalog (`EditorAssetCatalogService.Save`, on File > Save and after each import) and the asset files (`EditorAssetWriterService`). A gameplay mode is written with the base keys and `mode_class_name`, the full name of the mode class, empty for no mode.
 
 ## Constraints
 

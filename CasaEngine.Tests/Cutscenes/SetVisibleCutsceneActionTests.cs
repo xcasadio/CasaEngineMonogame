@@ -29,7 +29,7 @@ public sealed class SetVisibleCutsceneActionTests
         };
         var node = new JObject();
 
-        CutsceneAssetJsonSerializer.Save(asset, node);
+        CutsceneAssetJsonWriter.Save(asset, node);
         var loaded = new CutsceneAsset();
         CutsceneAssetJsonSerializer.Load(loaded, node);
 
@@ -45,11 +45,11 @@ public sealed class SetVisibleCutsceneActionTests
         Assert.True(loaded.Validate().IsValid);
 
         var saveAgain = new JObject();
-        CutsceneAssetJsonSerializer.Save(loaded, saveAgain);
+        CutsceneAssetJsonWriter.Save(loaded, saveAgain);
         Assert.True(JToken.DeepEquals(node["root_action"], saveAgain["root_action"]));
 
         var bare = new JObject();
-        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { RootAction = new SetVisibleCutsceneActionData() }, bare);
+        CutsceneAssetJsonWriter.Save(new CutsceneAsset { RootAction = new SetVisibleCutsceneActionData() }, bare);
         Assert.Equal(["type"], ((JObject)bare["root_action"]!).Properties().Select(property => property.Name).ToArray());
     }
 
@@ -221,7 +221,7 @@ public sealed class SetVisibleCutsceneActionTests
         CutsceneAssetJsonSerializer.Load(asset, new JObject { ["version"] = 1, ["root_action"] = JObject.Parse(json) });
         Assert.True(asset.Validate().IsValid);
         var saved = new JObject();
-        CutsceneAssetJsonSerializer.Save(asset, saved);
+        CutsceneAssetJsonWriter.Save(asset, saved);
         Assert.Equal(json, saved["root_action"]!.ToString(Newtonsoft.Json.Formatting.None));
 
         CutsceneActionData action = asset.RootAction!;
@@ -269,7 +269,7 @@ public sealed class SetVisibleCutsceneActionTests
         Assert.Equal([to, "visible"], CutsceneReadOnlyDocumentBuilder.Build(asset).RootAction!.Properties.Select(property => property.Name).ToArray());
 
         var saved = new JObject();
-        CutsceneAssetJsonSerializer.Save(asset, saved);
+        CutsceneAssetJsonWriter.Save(asset, saved);
         Assert.Equal($$"""{"type":"SetVisible","{{to}}":"{{newTarget}}","visible":false}""", saved["root_action"]!.ToString(Newtonsoft.Json.Formatting.None));
         var loaded = new CutsceneAsset();
         CutsceneAssetJsonSerializer.Load(loaded, saved);

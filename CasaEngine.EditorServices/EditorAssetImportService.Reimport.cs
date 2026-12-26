@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices.Import;
 using CasaEngine.Engine.Environment;
@@ -180,7 +181,7 @@ public static partial class EditorAssetImportService
         }
 
         string modelPath = Path.Combine(context.ProjectDirectory, model.FileName);
-        var geometry = Guid.TryParse((string?)JObject.Parse(File.ReadAllText(modelPath))["geometry_asset_id"], out var geometryId)
+        var geometry = Guid.TryParse((string?)JsonHelper.ParseObject(File.ReadAllText(modelPath))["geometry_asset_id"], out var geometryId)
             ? AssetCatalog.Get(geometryId)
             : null;
         // The .glb geometry is left out only when it is proven to be the conversion of this source: it may be a source of the
@@ -230,7 +231,7 @@ public static partial class EditorAssetImportService
                 return false;
             }
 
-            return JObject.Parse(Encoding.UTF8.GetString(reader.ReadBytes(length)))["asset"] is JObject asset
+            return JsonHelper.ParseObject(Encoding.UTF8.GetString(reader.ReadBytes(length)))["asset"] is JObject asset
                 && ((string?)asset["generator"])?.StartsWith("Open Asset Import Library", StringComparison.Ordinal) == true;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
@@ -440,7 +441,7 @@ public static partial class EditorAssetImportService
             try
             {
                 return File.Exists(path) && AssetCatalog.GetByFileName(Path.GetRelativePath(_projectDirectory, path)) == null
-                       && Guid.TryParse((string?)JObject.Parse(File.ReadAllText(path))[key], out var id) && IsUnknownId(id)
+                       && Guid.TryParse((string?)JsonHelper.ParseObject(File.ReadAllText(path))[key], out var id) && IsUnknownId(id)
                     ? id
                     : null;
             }
@@ -512,16 +513,7 @@ public static partial class EditorAssetImportService
                && ImportSourceStore.ComputeHash(path, File.ReadAllBytes(path)) == ImportSourceStore.ComputeHash(path, content);
 
         // The bytes SaveDocument would write.
-        protected static byte[] Serialize(JObject document)
-        {
-            var text = new StringWriter();
-            using (var writer = new JsonTextWriter(text) { Formatting = Formatting.Indented })
-            {
-                document.WriteTo(writer);
-            }
-
-            return new UTF8Encoding(false).GetBytes(text.ToString());
-        }
+        protected static byte[] Serialize(JObject document) => EditorAssetWriterService.Serialize(document);
     }
 
     // One reimport of a static model.
@@ -549,7 +541,7 @@ public static partial class EditorAssetImportService
             bool isSameConvertedSource = newCopy != null && AssimpToGltfConverter.RequiresConversion(originalPath)
                 && SameContent(_copyPath, newCopy);
 
-            var oldModel = JObject.Parse(File.ReadAllText(FullPath(_model)));
+            var oldModel = JsonHelper.ParseObject(File.ReadAllText(FullPath(_model)));
             var oldSlots = ReadSlots(oldModel);
             if (_record == null)
             {
@@ -889,7 +881,7 @@ public static partial class EditorAssetImportService
             foreach (var materialId in oldSlots.Values.Select(slot => slot.MaterialId).Distinct())
             {
                 if (AssetCatalog.Get(materialId) is not { } entry || !File.Exists(FullPath(entry))
-                    || JObject.Parse(File.ReadAllText(FullPath(entry)))["properties"] is not JObject properties)
+                    || JsonHelper.ParseObject(File.ReadAllText(FullPath(entry)))["properties"] is not JObject properties)
                 {
                     continue;
                 }
@@ -937,7 +929,7 @@ public static partial class EditorAssetImportService
                 return Guid.Empty;
             }
 
-            return Guid.TryParse(JObject.Parse(File.ReadAllText(FullPath(wrapper)))["texture_asset_id"]?.Value<string>(), out var id)
+            return Guid.TryParse(JsonHelper.ParseObject(File.ReadAllText(FullPath(wrapper)))["texture_asset_id"]?.Value<string>(), out var id)
                 ? id
                 : Guid.Empty;
         }
@@ -1046,7 +1038,7 @@ public static partial class EditorAssetImportService
                 if (entry != null && File.Exists(FullPath(entry)))
                 {
                     byte[] content = File.ReadAllBytes(FullPath(entry));
-                    documents[material.MaterialIndex] = new OldMaterial(JObject.Parse(File.ReadAllText(FullPath(entry))),
+                    documents[material.MaterialIndex] = new OldMaterial(JsonHelper.ParseObject(File.ReadAllText(FullPath(entry))),
                         record == null || ImportSourceStore.ComputeHash(FullPath(entry), content) != record.Hash);
                 }
             }
@@ -1176,7 +1168,7 @@ public static partial class EditorAssetImportService
         // source gives now, the rest of the material stays. Null when there is no such id.
         private byte[]? RepairDeadLinks(byte[] current, byte[] computed)
         {
-            var document = JObject.Parse(Encoding.UTF8.GetString(current).TrimStart('\uFEFF'));
+            var document = JsonHelper.ParseObject(Encoding.UTF8.GetString(current).TrimStart('\uFEFF'));
             if (document["properties"] is not JObject properties)
             {
                 return null;
@@ -1190,7 +1182,7 @@ public static partial class EditorAssetImportService
                 return null;
             }
 
-            var wanted = JObject.Parse(Encoding.UTF8.GetString(computed))["properties"] as JObject;
+            var wanted = JsonHelper.ParseObject(Encoding.UTF8.GetString(computed))["properties"] as JObject;
             foreach (var property in dead)
             {
                 if (wanted?[property.Name] is { } value)

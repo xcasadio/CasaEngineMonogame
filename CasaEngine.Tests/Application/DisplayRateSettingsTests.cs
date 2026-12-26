@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Configuration;
 using CasaEngine.Engine;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Configuration.Project;
@@ -135,14 +136,14 @@ public class DisplayRateSettingsTests
         {
             settings.FixedStepsPerSecond = DisplayRateSettings.DefaultFixedStepsPerSecond;
             settings.MaxFramesPerSecond = 0d;
-            ProjectSettingsHelper.Save(fileName);
+            ProjectSettingsJsonWriter.Save(fileName);
             var document = JObject.Parse(File.ReadAllText(fileName));
             Assert.Null(document["FixedStepsPerSecond"]);
             Assert.Null(document["MaxFramesPerSecond"]);
 
             settings.FixedStepsPerSecond = 120d;
             settings.MaxFramesPerSecond = 75d;
-            ProjectSettingsHelper.Save(fileName);
+            ProjectSettingsJsonWriter.Save(fileName);
             settings.FixedStepsPerSecond = 1d;
             settings.MaxFramesPerSecond = 1d;
             ProjectSettingsHelper.Load(fileName);
@@ -169,10 +170,10 @@ public class DisplayRateSettingsTests
         {
             settings.FixedStepsPerSecond = DisplayRateSettings.DefaultFixedStepsPerSecond;
             settings.MaxFramesPerSecond = 0d;
-            ProjectSettingsHelper.Save(plain);
+            ProjectSettingsJsonWriter.Save(plain);
             settings.FixedStepsPerSecond = 30d;
             settings.MaxFramesPerSecond = 50d;
-            ProjectSettingsHelper.Save(withRate);
+            ProjectSettingsJsonWriter.Save(withRate);
 
             ProjectSettingsHelper.Load(withRate);
             ProjectSettingsHelper.Load(plain);

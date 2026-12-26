@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Rendering;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.Shadows;
 using Microsoft.Xna.Framework;
@@ -42,7 +43,7 @@ public class ShadowSettingsTests
     {
         var saved = new JObject();
 
-        new ShadowSettings().Save(saved);
+        WorldEnvironmentJsonWriter.Save(new ShadowSettings(), saved);
 
         Assert.False(saved.ContainsKey("mode"));
         Assert.False(saved.ContainsKey("shadow_color"));
@@ -62,7 +63,7 @@ public class ShadowSettingsTests
     {
         var saved = new JObject { ["mode"] = "MultiplyLitColor", ["shadow_color"] = new JObject { ["x"] = 1, ["y"] = 1, ["z"] = 1 } };
 
-        new ShadowSettings().Save(saved);
+        WorldEnvironmentJsonWriter.Save(new ShadowSettings(), saved);
 
         Assert.False(saved.ContainsKey("mode"));
         Assert.False(saved.ContainsKey("shadow_color"));
@@ -78,7 +79,7 @@ public class ShadowSettingsTests
             ShadowColor = new Vector3(0.25f, 0.26f, 0.27f),
         };
         var saved = new JObject();
-        original.Save(saved);
+        WorldEnvironmentJsonWriter.Save(original, saved);
 
         Assert.Equal("MultiplyLitColor", (string?)saved["mode"]);
 
@@ -145,7 +146,7 @@ public class ShadowSettingsTests
         world.Shadows.ShadowColor = new Vector3(0.25f, 0.26f, 0.27f);
 
         var saved = new JObject();
-        world.Save(saved);
+        WorldEnvironmentJsonWriter.Save(world, saved);
         var loaded = new WorldEnvironmentSettings();
         loaded.Load(saved);
 
@@ -174,11 +175,11 @@ public class ShadowSettingsTests
     public void FilterRadius_IsOptionalInTheFileAndRoundTrips()
     {
         var saved = new JObject();
-        new ShadowSettings().Save(saved);
+        WorldEnvironmentJsonWriter.Save(new ShadowSettings(), saved);
         Assert.False(saved.ContainsKey("filter_radius"));
 
         var customised = new ShadowSettings { FilterRadius = 3.0f };
-        customised.Save(saved);
+        WorldEnvironmentJsonWriter.Save(customised, saved);
         Assert.Equal(3.0f, (float?)saved["filter_radius"]);
 
         var loaded = new ShadowSettings();
@@ -188,7 +189,7 @@ public class ShadowSettingsTests
         loaded.Load(new JObject { ["enabled"] = true });
         Assert.Equal(0.0f, loaded.FilterRadius);
 
-        new ShadowSettings().Save(saved);
+        WorldEnvironmentJsonWriter.Save(new ShadowSettings(), saved);
         Assert.False(saved.ContainsKey("filter_radius"));
     }
 
@@ -232,10 +233,10 @@ public class ShadowSettingsTests
     public void FilterTaps_IsOptionalInTheFileAndRoundTrips(int taps)
     {
         var saved = new JObject();
-        new ShadowSettings().Save(saved);
+        WorldEnvironmentJsonWriter.Save(new ShadowSettings(), saved);
         Assert.False(saved.ContainsKey("filter_taps"));
 
-        new ShadowSettings { FilterTaps = taps }.Save(saved);
+        WorldEnvironmentJsonWriter.Save(new ShadowSettings { FilterTaps = taps }, saved);
         Assert.Equal(taps, (int?)saved["filter_taps"]);
 
         var loaded = new ShadowSettings();
@@ -246,7 +247,7 @@ public class ShadowSettingsTests
         loaded.Load(new JObject { ["enabled"] = true });
         Assert.Equal(12, loaded.FilterTaps);
 
-        new ShadowSettings().Save(saved);
+        WorldEnvironmentJsonWriter.Save(new ShadowSettings(), saved);
         Assert.False(saved.ContainsKey("filter_taps"));
     }
 
@@ -292,10 +293,10 @@ public class ShadowSettingsTests
     public void FadeDistance_IsOptionalInTheFileAndRoundTrips()
     {
         var saved = new JObject();
-        new ShadowSettings().Save(saved);
+        WorldEnvironmentJsonWriter.Save(new ShadowSettings(), saved);
         Assert.False(saved.ContainsKey("fade_distance"));
 
-        new ShadowSettings { MaxDistance = 50.0f, FadeDistance = 8.0f }.Save(saved);
+        WorldEnvironmentJsonWriter.Save(new ShadowSettings { MaxDistance = 50.0f, FadeDistance = 8.0f }, saved);
         Assert.Equal(8.0f, (float?)saved["fade_distance"]);
 
         var loaded = new ShadowSettings();
@@ -305,7 +306,7 @@ public class ShadowSettingsTests
         loaded.Load(new JObject { ["enabled"] = true });
         Assert.Equal(0.0f, loaded.FadeDistance);
 
-        new ShadowSettings().Save(saved);
+        WorldEnvironmentJsonWriter.Save(new ShadowSettings(), saved);
         Assert.False(saved.ContainsKey("fade_distance"));
     }
 
@@ -343,10 +344,10 @@ public class ShadowSettingsTests
     public void DepthRange_IsOptionalInTheFileAndRoundTrips()
     {
         var saved = new JObject();
-        new ShadowSettings().Save(saved);
+        WorldEnvironmentJsonWriter.Save(new ShadowSettings(), saved);
         Assert.False(saved.ContainsKey("depth_range"));
 
-        new ShadowSettings { DepthRange = 150.0f }.Save(saved);
+        WorldEnvironmentJsonWriter.Save(new ShadowSettings { DepthRange = 150.0f }, saved);
         Assert.Equal(150.0f, (float?)saved["depth_range"]);
 
         var loaded = new ShadowSettings();
@@ -356,7 +357,7 @@ public class ShadowSettingsTests
         loaded.Load(new JObject { ["enabled"] = true });
         Assert.Equal(0.0f, loaded.DepthRange);
 
-        new ShadowSettings().Save(saved);
+        WorldEnvironmentJsonWriter.Save(new ShadowSettings(), saved);
         Assert.False(saved.ContainsKey("depth_range"));
     }
 
@@ -456,7 +457,7 @@ public class ShadowSettingsTests
 
         // The order of the two planes is resolved when the matrix is built, not when the settings are posed.
         var saved = new JObject();
-        copy.Save(saved);
+        WorldEnvironmentJsonWriter.Save(copy, saved);
         Assert.Equal(500.0f, (float?)saved["near_plane"]);
         Assert.False(saved.ContainsKey("far_plane"));
     }
@@ -466,7 +467,7 @@ public class ShadowSettingsTests
     {
         var saved = new JObject();
 
-        new ShadowSettings().Save(saved);
+        WorldEnvironmentJsonWriter.Save(new ShadowSettings(), saved);
 
         foreach (string key in new[] { "projection", "light_distance", "view_width", "view_height", "near_plane", "far_plane" })
         {
@@ -493,7 +494,7 @@ public class ShadowSettingsTests
             FarPlane = 218.75f,
         };
         var saved = new JObject();
-        original.Save(saved);
+        WorldEnvironmentJsonWriter.Save(original, saved);
 
         Assert.Equal("Perspective", (string?)saved["projection"]);
         Assert.Equal(129.25f, (float?)saved["light_distance"]);
@@ -514,7 +515,7 @@ public class ShadowSettingsTests
 
         // Only the keys that differ from their default are written, and a stale key is removed.
         var partial = new JObject { ["light_distance"] = 7.0f, ["far_plane"] = 9.0f };
-        new ShadowSettings { Projection = ShadowProjection.Perspective, ViewWidth = 60.0f }.Save(partial);
+        WorldEnvironmentJsonWriter.Save(new ShadowSettings { Projection = ShadowProjection.Perspective, ViewWidth = 60.0f }, partial);
 
         Assert.Equal("Perspective", (string?)partial["projection"]);
         Assert.Equal(60.0f, (float?)partial["view_width"]);
@@ -525,7 +526,7 @@ public class ShadowSettingsTests
 
         // The parameters are kept when the projection is orthographic (they have no effect there); only `projection` is omitted.
         var orthographic = new JObject();
-        new ShadowSettings { LightDistance = 50.0f }.Save(orthographic);
+        WorldEnvironmentJsonWriter.Save(new ShadowSettings { LightDistance = 50.0f }, orthographic);
         Assert.False(orthographic.ContainsKey("projection"));
         Assert.Equal(50.0f, (float?)orthographic["light_distance"]);
     }
@@ -619,10 +620,10 @@ public class ShadowSettingsTests
     public void FocusPosition_IsNeverWritten()
     {
         var withoutFocus = new JObject();
-        new ShadowSettings { Enabled = true }.Save(withoutFocus);
+        WorldEnvironmentJsonWriter.Save(new ShadowSettings { Enabled = true }, withoutFocus);
 
         var withFocus = new JObject();
-        new ShadowSettings { Enabled = true, FocusPosition = new Vector3(4.0f, 5.0f, 6.0f) }.Save(withFocus);
+        WorldEnvironmentJsonWriter.Save(new ShadowSettings { Enabled = true, FocusPosition = new Vector3(4.0f, 5.0f, 6.0f) }, withFocus);
 
         Assert.True(JToken.DeepEquals(withoutFocus, withFocus));
         Assert.DoesNotContain("focus", withFocus.ToString(), StringComparison.OrdinalIgnoreCase);

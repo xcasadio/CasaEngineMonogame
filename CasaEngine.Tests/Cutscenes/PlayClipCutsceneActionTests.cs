@@ -40,7 +40,7 @@ public sealed class PlayClipCutsceneActionTests
         var asset = new CutsceneAsset { Roles = { "actor" }, RootAction = action };
         var node = new JObject();
 
-        CutsceneAssetJsonSerializer.Save(asset, node);
+        CutsceneAssetJsonWriter.Save(asset, node);
         var loaded = new CutsceneAsset();
         CutsceneAssetJsonSerializer.Load(loaded, node);
 

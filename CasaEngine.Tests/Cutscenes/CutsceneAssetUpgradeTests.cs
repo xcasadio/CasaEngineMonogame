@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Cutscenes.Serialization;
 using CasaEngine.Framework.Rendering.Depth;
@@ -437,7 +438,7 @@ public sealed class CutsceneAssetUpgradeTests
     private static string Save(CutsceneAsset asset)
     {
         var node = new JObject();
-        CutsceneAssetJsonSerializer.Save(asset, node);
+        CutsceneAssetJsonWriter.Save(asset, node);
         return node.ToString(Formatting.Indented);
     }
 }

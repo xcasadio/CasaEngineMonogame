@@ -165,7 +165,7 @@ internal sealed class MaterialDependencyIndex
 
         try
         {
-            var document = JObject.Parse(File.ReadAllText(fullPath));
+            var document = JsonHelper.ParseObject(File.ReadAllText(fullPath));
             return document["parent_material_asset_id"]?.GetGuid() ?? Guid.Empty;
         }
         catch (Exception exception)

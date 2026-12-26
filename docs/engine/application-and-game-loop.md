@@ -66,7 +66,7 @@ A world is one `.world` asset. The game has exactly one current world at a time 
 
 ### The project file
 
-The reader is `ProjectSettingsHelper.Load`. The writer is `ProjectSettingsHelper.Save` (used by the editor). A trimmed example, `Projects/BufferedResolutionSample/BufferedResolutionSample.json`:
+The reader is `ProjectSettingsHelper.Load`. The writer is `ProjectSettingsJsonWriter.Save`, in `CasaEngine.EditorServices/Configuration/`: a game reads the project file and does not write it ([ADR-0527](../decisions/0527-the-runtime-loads-and-the-editor-saves.md)). A trimmed example, `Projects/BufferedResolutionSample/BufferedResolutionSample.json`:
 
 ```json
 {

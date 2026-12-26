@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
 using Newtonsoft.Json;
@@ -132,7 +133,7 @@ public sealed record ModelReimportTarget(Guid SourceId, Guid ModelId, bool IsRig
         {
             // Only a text is read: the conversion of any other value would throw.
             return File.Exists(modelPath)
-                   && JObject.Parse(File.ReadAllText(modelPath))["geometry_asset_id"] is { Type: JTokenType.String } value
+                   && JsonHelper.ParseObject(File.ReadAllText(modelPath))["geometry_asset_id"] is { Type: JTokenType.String } value
                    && Guid.TryParse((string?)value, out var id)
                 ? AssetCatalog.Get(id)
                 : null;

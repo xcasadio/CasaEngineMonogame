@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -322,7 +323,7 @@ internal sealed class ParticleSceneThumbnailRenderer : IAssetThumbnailRenderer
     {
         try
         {
-            var node = JObject.Parse(File.ReadAllText(path));
+            var node = JsonHelper.ParseObject(File.ReadAllText(path));
             var asset = new ParticleEffectAsset();
             asset.Load(node);
             asset.FileName = path;

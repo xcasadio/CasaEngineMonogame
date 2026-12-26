@@ -9,78 +9,14 @@ namespace CasaEngine.Framework.Particles.Serialization;
 
 public static class ParticleEffectAssetJsonSerializer
 {
-    private const int DiscreteSamplingVersion = 3;
-    private const int MeshRenderingVersion = 3;
-    private const int GroundCollisionVersion = 3;
-    private const int SubEmitterVersion = 3;
-    private const int ExtendedModulesVersion = 3;
-    private const int RestSpeedVersion = 4;
-    private const int BillboardPivotVersion = 5;
-    private const int FlipbookRowVersion = 6;
-
-    public static void Save(ParticleEffectAsset asset, JObject node)
-        => Save(asset, node, preserveEditorIds: false);
-
-    internal static void Save(ParticleEffectAsset asset, JObject node, bool preserveEditorIds)
-    {
-        ArgumentNullException.ThrowIfNull(asset);
-        ArgumentNullException.ThrowIfNull(node);
-
-        node["id"] = asset.Id.ToString();
-        node["name"] = asset.Name;
-        node["type"] = nameof(ParticleEffectAsset);
-        var subEmitterTargets = GetSubEmitterTargets(asset);
-        int version = ParticleEffectAsset.LegacyWriteVersion;
-        if (asset.Emitters.Exists(UsesMotionModules))
-        {
-            version = ParticleEffectAsset.MotionModulesVersion;
-        }
-        else if (asset.Emitters.Exists(static emitter => emitter.Initial.StartColor.HasIntensity || emitter.Simulation.ColorOverLifetime.HasIntensity))
-        {
-            version = ParticleEffectAsset.HdrColorVersion;
-        }
-        else if (asset.Emitters.Exists(static emitter => emitter.Renderer.Flipbook is { UsesRowKeys: true }))
-        {
-            version = FlipbookRowVersion;
-        }
-        else if (asset.Emitters.Exists(static emitter => emitter.Renderer.BillboardPivot != Vector2.Zero))
-        {
-            version = BillboardPivotVersion;
-        }
-        else if (asset.Emitters.Exists(static emitter => emitter.Collision?.RestSpeed is not null))
-        {
-            version = RestSpeedVersion;
-        }
-        else if (subEmitterTargets != null || preserveEditorIds || asset.Emitters.Exists(static emitter => emitter.Initial.MeshYawDegrees != null
-            || emitter.Initial.HasVelocityAddGrid || emitter.Renderer.RenderMode == ParticleRenderMode.Mesh
-            || emitter.Renderer.ModelAssetId != Guid.Empty || emitter.Collision != null))
-        {
-            version = ExtendedModulesVersion;
-        }
-        WriteVersion(node, version);
-
-        // Additive keys (ADR-0351): written only when they differ from their default, so an effect that does not use them
-        // is written exactly as before.
-        if (asset.Seed != ParticleEffectAsset.DefaultSeed)
-        {
-            node["seed"] = asset.Seed;
-        }
-
-        var emittersNode = new JArray();
-        for (int emitterIndex = 0; emitterIndex < asset.Emitters.Count; emitterIndex++)
-        {
-            var emitterNode = new JObject();
-            ParticleEmitterDefinition emitter = asset.Emitters[emitterIndex];
-            SaveEmitter(emitter, emitterNode);
-            if (preserveEditorIds || (subEmitterTargets != null && (emitter.SubEmitters.Count > 0 || subEmitterTargets.Contains(emitter.EmitterId))))
-            {
-                SaveSubEmitters(emitter, emitterNode);
-            }
-            emittersNode.Add(emitterNode);
-        }
-
-        node["emitters"] = emittersNode;
-    }
+    internal const int DiscreteSamplingVersion = 3;
+    internal const int MeshRenderingVersion = 3;
+    internal const int GroundCollisionVersion = 3;
+    internal const int SubEmitterVersion = 3;
+    internal const int ExtendedModulesVersion = 3;
+    internal const int RestSpeedVersion = 4;
+    internal const int BillboardPivotVersion = 5;
+    internal const int FlipbookRowVersion = 6;
 
     public static void Load(ParticleEffectAsset asset, JObject node)
         => Load(asset, node, allowIncompleteConfiguration: false);
@@ -132,13 +68,6 @@ public static class ParticleEffectAssetJsonSerializer
         WriteVersion(node, ParticleEffectAsset.CurrentVersion);
     }
 
-    /// <summary>True when the emitter uses a value that only version 8 reads.</summary>
-    private static bool UsesMotionModules(ParticleEmitterDefinition emitter)
-        => emitter.Renderer.BlendMode == ParticleBlendMode.Subtractive || emitter.Simulation.Forces.Count > 0
-            || emitter.FirstMeshRotationKey != null
-            || emitter.Renderer.RenderMode == ParticleRenderMode.StretchedBillboard || emitter.Renderer.FirstStretchKey != null
-            || emitter.Trail != null;
-
     /// <summary>Refuses a key of version 8 in an older file, with its path.</summary>
     private static void RequireMotionModules(int version, string path)
     {
@@ -148,43 +77,10 @@ public static class ParticleEffectAssetJsonSerializer
         }
     }
 
-    private static void WriteVersion(JObject node, int version)
+    internal static void WriteVersion(JObject node, int version)
     {
         node["version"] = version;
         node["schema_version"] = version;
-    }
-
-    private static void SaveEmitter(ParticleEmitterDefinition emitter, JObject node)
-    {
-        node["name"] = emitter.Name;
-        node["enabled"] = emitter.Enabled;
-        node["duration"] = emitter.Duration;
-        node["looping"] = emitter.Looping;
-        node["start_delay"] = emitter.StartDelay;
-        node["max_particles"] = emitter.MaxParticles;
-
-        node["emission"] = SaveEmission(emitter.Emission);
-        node["shape"] = SaveShape(emitter.Shape);
-        node["initial"] = SaveInitial(emitter.Initial);
-        if (emitter.Flip != null && !emitter.Flip.IsDefault)
-        {
-            node["flip"] = new JObject
-            {
-                ["x_probability"] = emitter.Flip.XProbability,
-                ["y_probability"] = emitter.Flip.YProbability,
-            };
-        }
-
-        node["simulation"] = SaveSimulation(emitter.Simulation);
-        if (emitter.Collision is { } collision)
-        {
-            node["collision"] = SaveCollision(collision);
-        }
-        node["renderer"] = SaveRenderer(emitter.Renderer);
-        if (emitter.Trail is { } trail)
-        {
-            node["trail"] = SaveTrail(trail);
-        }
     }
 
     private static ParticleEmitterDefinition LoadEmitter(JObject node, int version, int emitterIndex, bool allowIncompleteConfiguration)
@@ -229,41 +125,6 @@ public static class ParticleEffectAssetJsonSerializer
         }
         LoadSubEmitters(emitter, node, version, emitterIndex);
         return emitter;
-    }
-
-    private static HashSet<Guid> GetSubEmitterTargets(ParticleEffectAsset asset)
-    {
-        HashSet<Guid> targets = null;
-        foreach (ParticleEmitterDefinition emitter in asset.Emitters)
-        {
-            foreach (ParticleSubEmitterRule rule in emitter.SubEmitters)
-            {
-                (targets ??= new HashSet<Guid>()).Add(rule.TargetEmitterId);
-            }
-        }
-        return targets;
-    }
-
-    private static void SaveSubEmitters(ParticleEmitterDefinition emitter, JObject node)
-    {
-        if (emitter.EmitterId != Guid.Empty)
-        {
-            node["emitter_id"] = emitter.EmitterId.ToString();
-        }
-        if (emitter.SubEmitters.Count > 0)
-        {
-            var rules = new JArray();
-            foreach (ParticleSubEmitterRule rule in emitter.SubEmitters)
-            {
-                rules.Add(new JObject
-                {
-                    ["event"] = rule.Event.ToString(),
-                    ["target_emitter_id"] = rule.TargetEmitterId.ToString(),
-                    ["count"] = rule.Count,
-                });
-            }
-            node["subemitters"] = rules;
-        }
     }
 
     private static void LoadSubEmitters(ParticleEmitterDefinition emitter, JObject node, int version, int emitterIndex)
@@ -320,29 +181,6 @@ public static class ParticleEffectAssetJsonSerializer
             ? id
             : throw new JsonSerializationException($"{path}: expected a non-empty emitter GUID.");
 
-    private static JObject SaveEmission(ParticleEmissionModule emission)
-    {
-        var node = new JObject
-        {
-            ["rate_over_time"] = emission.RateOverTime,
-        };
-
-        var burstsNode = new JArray();
-        for (int burstIndex = 0; burstIndex < emission.Bursts.Count; burstIndex++)
-        {
-            ParticleBurst burst = emission.Bursts[burstIndex];
-            burstsNode.Add(new JObject
-            {
-                ["time"] = burst.Time,
-                ["count_min"] = burst.CountMin,
-                ["count_max"] = burst.CountMax,
-            });
-        }
-
-        node["bursts"] = burstsNode;
-        return node;
-    }
-
     private static ParticleEmissionModule LoadEmission(JObject node)
     {
         var emission = new ParticleEmissionModule();
@@ -376,36 +214,6 @@ public static class ParticleEffectAssetJsonSerializer
         return emission;
     }
 
-    private static JObject SaveShape(ParticleShapeModule shape)
-    {
-        var node = new JObject
-        {
-            ["shape_type"] = shape.ShapeType.ToString(),
-            ["size"] = SaveVector3(shape.Size),
-            ["radius"] = shape.Radius,
-            ["angle_degrees"] = shape.AngleDegrees,
-            ["emit_from_shell"] = shape.EmitFromShell,
-        };
-
-        // Additive keys (ADR-0356): written only when they differ from their default.
-        if (shape.ArcDegrees != 360.0f)
-        {
-            node["arc_degrees"] = shape.ArcDegrees;
-        }
-
-        if (shape.RotationDegrees != Vector3.Zero)
-        {
-            node["rotation_degrees"] = SaveVector3(shape.RotationDegrees);
-        }
-
-        if (shape.DirectionFromAngle)
-        {
-            node["direction_from_angle"] = true;
-        }
-
-        return node;
-    }
-
     private static ParticleShapeModule LoadShape(JObject node)
     {
         var shape = new ParticleShapeModule();
@@ -423,69 +231,6 @@ public static class ParticleEffectAssetJsonSerializer
         shape.RotationDegrees = node["rotation_degrees"] is { } rotationToken ? rotationToken.GetVector3() : shape.RotationDegrees;
         shape.DirectionFromAngle = node["direction_from_angle"]?.GetBoolean() ?? shape.DirectionFromAngle;
         return shape;
-    }
-
-    private static JObject SaveInitial(ParticleInitialModule initial)
-    {
-        var node = new JObject
-        {
-            ["lifetime"] = SaveFloatRange(initial.Lifetime),
-            ["speed"] = SaveFloatRange(initial.Speed),
-            ["rotation"] = SaveFloatRange(initial.Rotation),
-            ["angular_velocity"] = SaveFloatRange(initial.AngularVelocity),
-            ["size"] = SaveVector2Range(initial.Size),
-            ["start_color"] = SaveColorGradient(initial.StartColor),
-        };
-
-        // Additive keys (ADR-0356): written only when they differ from their default.
-        if (!initial.VelocityAdd.IsZero)
-        {
-            node["velocity_add"] = SaveVector3Range(initial.VelocityAdd);
-        }
-
-        if (initial.UniformSize)
-        {
-            node["uniform_size"] = true;
-        }
-
-        if (initial.MeshYawDegrees is { } yaw)
-        {
-            node["mesh_yaw_degrees"] = SaveDiscreteRange(yaw);
-        }
-
-        // ADR-0408.
-        if (!initial.MeshRotationDegrees.IsZero)
-        {
-            node["mesh_rotation_degrees"] = SaveVector3Range(initial.MeshRotationDegrees);
-        }
-
-        if (!initial.MeshAngularVelocity.IsZero)
-        {
-            node["mesh_angular_velocity"] = SaveVector3Range(initial.MeshAngularVelocity);
-        }
-
-        if (initial.HasVelocityAddGrid)
-        {
-            var velocity = new JObject();
-            if (initial.VelocityAddXGrid is { } x)
-            {
-                velocity["x"] = SaveDiscreteRange(x);
-            }
-
-            if (initial.VelocityAddYGrid is { } y)
-            {
-                velocity["y"] = SaveDiscreteRange(y);
-            }
-
-            if (initial.VelocityAddZGrid is { } z)
-            {
-                velocity["z"] = SaveDiscreteRange(z);
-            }
-
-            node["velocity_add_grid"] = velocity;
-        }
-
-        return node;
     }
 
     private static ParticleInitialModule LoadInitial(JObject node, int version, int emitterIndex)
@@ -547,14 +292,6 @@ public static class ParticleEffectAssetJsonSerializer
         return initial;
     }
 
-    private static JObject SaveDiscreteRange(DiscreteFloatRange grid)
-        => new()
-        {
-            ["origin"] = grid.Origin,
-            ["step"] = grid.Step,
-            ["count"] = grid.Count,
-        };
-
     private static DiscreteFloatRange LoadDiscreteRange(JToken token, string path, int version)
     {
         if (version < DiscreteSamplingVersion)
@@ -610,73 +347,6 @@ public static class ParticleEffectAssetJsonSerializer
         return flip;
     }
 
-    private static JObject SaveSimulation(ParticleSimulationModule simulation)
-    {
-        var node = new JObject
-        {
-            ["simulation_space"] = simulation.SimulationSpace.ToString(),
-            ["gravity"] = SaveVector3(simulation.Gravity),
-            ["gravity_scale"] = simulation.GravityScale,
-            ["drag"] = simulation.Drag,
-            ["size_over_lifetime"] = SaveFloatCurve(simulation.SizeOverLifetime),
-            ["alpha_over_lifetime"] = SaveFloatCurve(simulation.AlphaOverLifetime),
-            ["velocity_over_lifetime"] = SaveFloatCurve(simulation.VelocityOverLifetime),
-            ["color_over_lifetime"] = SaveColorGradient(simulation.ColorOverLifetime),
-        };
-
-        // Additive key (ADR-0356): written only when it differs from its default.
-        if (simulation.Damping != Vector3.Zero)
-        {
-            node["damping"] = SaveVector3(simulation.Damping);
-        }
-
-        // ADR-0408.
-        if (simulation.MeshAngularDamping != 0f)
-        {
-            node["mesh_angular_damping"] = simulation.MeshAngularDamping;
-        }
-
-        if (!simulation.MeshAngularVelocityOverLifetime.IsOne)
-        {
-            node["mesh_angular_velocity_over_lifetime"] = SaveFloatCurve(simulation.MeshAngularVelocityOverLifetime);
-        }
-
-        if (simulation.Forces.Count > 0)
-        {
-            var forces = new JArray();
-            foreach (ParticleForce force in simulation.Forces)
-            {
-                forces.Add(SaveForce(force));
-            }
-            node["forces"] = forces;
-        }
-
-        return node;
-    }
-
-    private static JObject SaveForce(ParticleForce force)
-    {
-        var node = new JObject { ["type"] = force.Type.ToString().ToLowerInvariant() };
-        if (force.Center != Vector3.Zero)
-        {
-            node["center"] = SaveVector3(force.Center);
-        }
-        if (force.Axis != Vector3.Up)
-        {
-            node["axis"] = SaveVector3(force.Axis);
-        }
-        if (force.ReadsFrom && force.From != ParticleForceOrigin.Point)
-        {
-            node["from"] = force.From.ToString().ToLowerInvariant();
-        }
-        node["strength"] = SaveFloatRange(force.Strength);
-        if (!force.OverLifetime.IsOne)
-        {
-            node["over_lifetime"] = SaveFloatCurve(force.OverLifetime);
-        }
-        return node;
-    }
-
     private static void LoadForces(List<ParticleForce> forces, JToken token, int version, string path)
     {
         RequireMotionModules(version, path);
@@ -716,18 +386,18 @@ public static class ParticleEffectAssetJsonSerializer
         }
     }
 
-    private static readonly (string Name, ParticleForceType Value)[] ForceTypeNames =
+    internal static readonly (string Name, ParticleForceType Value)[] ForceTypeNames =
     {
         ("attraction", ParticleForceType.Attraction), ("vortex", ParticleForceType.Vortex),
         ("orbit", ParticleForceType.Orbit), ("radial", ParticleForceType.Radial),
     };
 
-    private static readonly (string Name, ParticleForceOrigin Value)[] ForceOriginNames =
+    internal static readonly (string Name, ParticleForceOrigin Value)[] ForceOriginNames =
     {
         ("point", ParticleForceOrigin.Point), ("axis", ParticleForceOrigin.Axis),
     };
 
-    private static readonly (string Name, ParticleMeshAlignment Value)[] MeshAlignmentNames =
+    internal static readonly (string Name, ParticleMeshAlignment Value)[] MeshAlignmentNames =
     {
         ("emitter", ParticleMeshAlignment.Emitter), ("velocity", ParticleMeshAlignment.Velocity), ("camera_plane", ParticleMeshAlignment.CameraPlane),
     };
@@ -850,49 +520,6 @@ public static class ParticleEffectAssetJsonSerializer
         return simulation;
     }
 
-    private static JObject SaveCollision(ParticleGroundCollisionModule collision)
-    {
-        var node = new JObject { ["ground_height"] = collision.GroundHeight };
-        if (collision.Restitution != 0f)
-        {
-            node["restitution"] = collision.Restitution;
-        }
-        if (collision.TangentialRetention != 1f)
-        {
-            node["tangential_retention"] = collision.TangentialRetention;
-        }
-        if (collision.AngularRetention != 1f)
-        {
-            node["angular_retention"] = collision.AngularRetention;
-        }
-        if (collision.ContactLimit != 0)
-        {
-            node["contact_limit"] = collision.ContactLimit;
-        }
-        if (collision.RestSpeed is { } restSpeed)
-        {
-            node["rest_speed"] = restSpeed;
-        }
-        if (collision.JitterX != null || collision.JitterY != null || collision.JitterZ != null)
-        {
-            var jitter = new JObject();
-            if (collision.JitterX is { } x)
-            {
-                jitter["x"] = SaveDiscreteRange(x);
-            }
-            if (collision.JitterY is { } y)
-            {
-                jitter["y"] = SaveDiscreteRange(y);
-            }
-            if (collision.JitterZ is { } z)
-            {
-                jitter["z"] = SaveDiscreteRange(z);
-            }
-            node["jitter"] = jitter;
-        }
-        return node;
-    }
-
     private static ParticleGroundCollisionModule LoadCollision(JToken token, int version, int emitterIndex)
     {
         string path = $"emitters[{emitterIndex}].collision";
@@ -951,58 +578,6 @@ public static class ParticleEffectAssetJsonSerializer
             collision.JitterZ = jitter["z"] is { } z ? LoadDiscreteRange(z, $"{path}.jitter.z", version) : null;
         }
         return collision;
-    }
-
-    private static JObject SaveRenderer(ParticleRendererModule renderer)
-    {
-        var node = new JObject
-        {
-            ["render_mode"] = renderer.RenderMode.ToString(),
-            ["texture_asset_id"] = renderer.TextureAssetId.ToString(),
-            ["flipbook"] = SaveFlipbook(renderer.Flipbook ?? new ParticleFlipbookModule()),
-            ["blend_mode"] = renderer.BlendMode.ToString(),
-            ["sort_mode"] = renderer.SortMode.ToString(),
-            ["depth_test"] = renderer.DepthTest,
-            ["depth_write"] = renderer.DepthWrite,
-            ["render_queue"] = renderer.RenderQueue,
-            ["layer"] = renderer.Layer,
-            ["always_visible"] = renderer.AlwaysVisible,
-        };
-
-        if (renderer.CameraOffset != 0.0f)
-        {
-            node["camera_offset"] = renderer.CameraOffset;
-        }
-        if (renderer.BillboardPivot != Vector2.Zero)
-        {
-            node["billboard_pivot"] = SaveVector2(renderer.BillboardPivot);
-        }
-        if (renderer.ModelAssetId != Guid.Empty)
-        {
-            node["model_asset_id"] = renderer.ModelAssetId.ToString();
-        }
-        if (renderer.MeshAlignment != ParticleMeshAlignment.Emitter)
-        {
-            node["mesh_alignment"] = Array.Find(MeshAlignmentNames, entry => entry.Value == renderer.MeshAlignment).Name;
-        }
-        if (renderer.LengthScale != 1f)
-        {
-            node["length_scale"] = renderer.LengthScale;
-        }
-        if (renderer.SpeedScale != 0f)
-        {
-            node["speed_scale"] = renderer.SpeedScale;
-        }
-        if (renderer.StretchFrontColor != Color.White)
-        {
-            node["stretch_front_color"] = SaveColor(renderer.StretchFrontColor);
-        }
-        if (renderer.StretchBackColor != Color.White)
-        {
-            node["stretch_back_color"] = SaveColor(renderer.StretchBackColor);
-        }
-
-        return node;
     }
 
     private static ParticleRendererModule LoadRenderer(JObject node, int version, int emitterIndex)
@@ -1085,54 +660,15 @@ public static class ParticleEffectAssetJsonSerializer
         }
     }
 
-    private static readonly (string Name, RibbonTextureMode Value)[] RibbonTextureModeNames =
+    internal static readonly (string Name, RibbonTextureMode Value)[] RibbonTextureModeNames =
     {
         ("stretch", RibbonTextureMode.Stretch), ("repeat_per_segment", RibbonTextureMode.RepeatPerSegment),
     };
 
-    private static readonly (string Name, RibbonAlignment Value)[] RibbonAlignmentNames =
+    internal static readonly (string Name, RibbonAlignment Value)[] RibbonAlignmentNames =
     {
         ("camera", RibbonAlignment.Camera), ("axis", RibbonAlignment.Axis),
     };
-
-    /// <summary>Writes the lifetime and the width, which have no default in a file, then what differs from its default.</summary>
-    private static JObject SaveTrail(ParticleTrailModule trail)
-    {
-        var defaults = new ParticleTrailModule();
-        var node = new JObject { ["lifetime_seconds"] = trail.LifetimeSeconds };
-        WriteUnless(trail.MinVertexDistance == defaults.MinVertexDistance, "min_vertex_distance", trail.MinVertexDistance);
-        WriteUnless(trail.MaxPoints == defaults.MaxPoints, "max_points", trail.MaxPoints);
-        node["width"] = trail.Width;
-        if (!trail.WidthOverTrail.IsOne)
-        {
-            node["width_over_trail"] = SaveFloatCurve(trail.WidthOverTrail);
-        }
-        if (!trail.ColorOverTrail.IsWhite)
-        {
-            node["color_over_trail"] = SaveColorGradient(trail.ColorOverTrail);
-        }
-        WriteUnless(trail.TextureAssetId == Guid.Empty, "texture_asset_id", trail.TextureAssetId.ToString());
-        WriteUnless(trail.TextureMode == defaults.TextureMode, "texture_mode", Array.Find(RibbonTextureModeNames, entry => entry.Value == trail.TextureMode).Name);
-        WriteUnless(trail.Alignment == defaults.Alignment, "alignment", Array.Find(RibbonAlignmentNames, entry => entry.Value == trail.Alignment).Name);
-        if (trail.WidthAxis != defaults.WidthAxis)
-        {
-            node["width_axis"] = SaveVector3(trail.WidthAxis);
-        }
-        WriteUnless(trail.Jitter == defaults.Jitter, "jitter", trail.Jitter);
-        WriteUnless(trail.JitterIntervalSeconds == defaults.JitterIntervalSeconds, "jitter_interval_seconds", trail.JitterIntervalSeconds);
-        WriteUnless(trail.InheritParticleColor, "inherit_particle_color", trail.InheritParticleColor);
-        WriteUnless(trail.DieWithParticle, "die_with_particle", trail.DieWithParticle);
-        WriteUnless(trail.DrawParticle, "draw_particle", trail.DrawParticle);
-        return node;
-
-        void WriteUnless(bool isDefault, string key, JToken value)
-        {
-            if (!isDefault)
-            {
-                node[key] = value;
-            }
-        }
-    }
 
     private static ParticleTrailModule LoadTrail(JToken token, int version, string path)
     {
@@ -1201,35 +737,6 @@ public static class ParticleEffectAssetJsonSerializer
     {
         value = token?.Type is JTokenType.Integer or JTokenType.Float ? token.GetSingle() : float.NaN;
         return float.IsFinite(value);
-    }
-
-    private static JObject SaveFlipbook(ParticleFlipbookModule flipbook)
-    {
-        var node = new JObject
-        {
-            ["columns"] = flipbook.Columns,
-            ["rows"] = flipbook.Rows,
-            ["frame_count"] = flipbook.FrameCount,
-            ["random_start_frame"] = flipbook.RandomStartFrame,
-            ["frames_per_second"] = flipbook.FramesPerSecond,
-            ["frame_over_lifetime"] = SaveFloatCurve(flipbook.FrameOverLifetime ?? FloatCurve.Constant(0.0f)),
-        };
-
-        // Version 6 keys (ADR-0384), written only when they differ from their default.
-        if (flipbook.Animation != ParticleFlipbookAnimation.WholeSheet)
-        {
-            node["animation"] = GetFlipbookAnimationName(flipbook.Animation);
-        }
-        if (flipbook.RowMode != ParticleFlipbookRowMode.Fixed)
-        {
-            node["row_mode"] = GetFlipbookRowModeName(flipbook.RowMode);
-        }
-        if (flipbook.Row != 0)
-        {
-            node["row"] = flipbook.Row;
-        }
-
-        return node;
     }
 
     /// <summary>The name of a flipbook animation in a <c>.particle</c> file (ADR-0384).</summary>
@@ -1308,13 +815,6 @@ public static class ParticleEffectAssetJsonSerializer
 
     private static readonly string[] FlipbookRowKeys = { "animation", "row_mode", "row" };
 
-    private static JObject SaveFloatRange(FloatRange range)
-        => new()
-        {
-            ["min"] = range.Min,
-            ["max"] = range.Max,
-        };
-
     private static FloatRange LoadFloatRange(JObject node, FloatRange fallback)
     {
         if (node == null)
@@ -1324,13 +824,6 @@ public static class ParticleEffectAssetJsonSerializer
 
         return new FloatRange(node["min"]?.GetSingle() ?? fallback.Min, node["max"]?.GetSingle() ?? fallback.Max);
     }
-
-    private static JObject SaveVector2Range(Vector2Range range)
-        => new()
-        {
-            ["min"] = SaveVector2(range.Min),
-            ["max"] = SaveVector2(range.Max),
-        };
 
     private static Vector2Range LoadVector2Range(JObject node, Vector2Range fallback)
     {
@@ -1344,13 +837,6 @@ public static class ParticleEffectAssetJsonSerializer
         return new Vector2Range(min, max);
     }
 
-    private static JObject SaveVector3Range(Vector3Range range)
-        => new()
-        {
-            ["min"] = SaveVector3(range.Min),
-            ["max"] = SaveVector3(range.Max),
-        };
-
     private static Vector3Range LoadVector3Range(JObject node, Vector3Range fallback)
     {
         if (node == null)
@@ -1361,24 +847,6 @@ public static class ParticleEffectAssetJsonSerializer
         Vector3 min = node["min"] is { } minToken ? minToken.GetVector3() : fallback.Min;
         Vector3 max = node["max"] is { } maxToken ? maxToken.GetVector3() : fallback.Max;
         return new Vector3Range(min, max);
-    }
-
-    private static JObject SaveFloatCurve(FloatCurve curve)
-    {
-        var node = new JObject();
-        var keysNode = new JArray();
-        for (int keyIndex = 0; keyIndex < curve.Keys.Count; keyIndex++)
-        {
-            FloatCurveKey key = curve.Keys[keyIndex];
-            keysNode.Add(new JObject
-            {
-                ["time"] = key.Time,
-                ["value"] = key.Value,
-            });
-        }
-
-        node["keys"] = keysNode;
-        return node;
     }
 
     private static FloatCurve LoadFloatCurve(JObject node, FloatCurve fallback)
@@ -1400,44 +868,6 @@ public static class ParticleEffectAssetJsonSerializer
         }
 
         return curve;
-    }
-
-    private static JObject SaveColorGradient(ColorGradient gradient)
-    {
-        var node = new JObject();
-        var colorKeysNode = new JArray();
-        for (int keyIndex = 0; keyIndex < gradient.ColorKeys.Count; keyIndex++)
-        {
-            ColorGradientKey key = gradient.ColorKeys[keyIndex];
-            var keyNode = new JObject
-            {
-                ["time"] = key.Time,
-                ["color"] = SaveColor(key.Color),
-            };
-
-            // ADR-0397: written only when it differs from 1, so a gradient without intensity is written exactly as before.
-            if (key.Intensity != 1.0f)
-            {
-                keyNode["intensity"] = key.Intensity;
-            }
-
-            colorKeysNode.Add(keyNode);
-        }
-
-        var alphaKeysNode = new JArray();
-        for (int keyIndex = 0; keyIndex < gradient.AlphaKeys.Count; keyIndex++)
-        {
-            AlphaGradientKey key = gradient.AlphaKeys[keyIndex];
-            alphaKeysNode.Add(new JObject
-            {
-                ["time"] = key.Time,
-                ["alpha"] = key.Alpha,
-            });
-        }
-
-        node["color_keys"] = colorKeysNode;
-        node["alpha_keys"] = alphaKeysNode;
-        return node;
     }
 
     private static ColorGradient LoadColorGradient(JObject node, ColorGradient fallback, int version, string path)
@@ -1492,28 +922,4 @@ public static class ParticleEffectAssetJsonSerializer
 
         return gradient.ColorKeys.Count == 0 && gradient.AlphaKeys.Count == 0 ? fallback : gradient;
     }
-
-    private static JObject SaveVector2(Vector2 value)
-        => new()
-        {
-            ["x"] = value.X,
-            ["y"] = value.Y,
-        };
-
-    private static JObject SaveVector3(Vector3 value)
-        => new()
-        {
-            ["x"] = value.X,
-            ["y"] = value.Y,
-            ["z"] = value.Z,
-        };
-
-    private static JObject SaveColor(Color color)
-        => new()
-        {
-            ["r"] = color.R,
-            ["g"] = color.G,
-            ["b"] = color.B,
-            ["a"] = color.A,
-        };
 }

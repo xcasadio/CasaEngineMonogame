@@ -1,4 +1,5 @@
 using CasaEngine.EditorServices;
+using CasaEngine.EditorServices.Configuration;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Audio.Mixing;
@@ -34,11 +35,11 @@ public class EditorProjectAudioMuteSyncTests
             {
                 ConfigureProjectSettings(mutedProjectFilePath);
                 GameSettings.ProjectSettings.IsAudioMuted = true;
-                ProjectSettingsHelper.Save(mutedProjectFilePath);
+                ProjectSettingsJsonWriter.Save(mutedProjectFilePath);
 
                 ConfigureProjectSettings(plainProjectFilePath);
                 GameSettings.ProjectSettings.IsAudioMuted = false;
-                ProjectSettingsHelper.Save(plainProjectFilePath);
+                ProjectSettingsJsonWriter.Save(plainProjectFilePath);
 
                 EditorProjectAuthoringService.LoadProject(mutedProjectFilePath);
                 Assert.True(mixer.GetBus(AudioBusNames.Master).IsMuted);

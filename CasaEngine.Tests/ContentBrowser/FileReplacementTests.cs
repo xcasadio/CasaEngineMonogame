@@ -45,7 +45,7 @@ public sealed class FileReplacementTests : IDisposable
         Assert.Equal("added", File.ReadAllText(Full("new.material")));
         Assert.Contains("new.material", File.ReadAllText(Full("AssetInfos.json")));
         Assert.Equal(added.Id, Assert.Single(ImportSourceStore.FindRecords(_project, added.Id)).Products.Single().AssetId);
-        Assert.Empty(Directory.GetFiles(_project, "*.reimport-tmp", SearchOption.AllDirectories));
+        Assert.Empty(Directory.GetFiles(_project, "*.tmp", SearchOption.AllDirectories));
     }
 
     [Theory]
@@ -230,7 +230,7 @@ public sealed class FileReplacementTests : IDisposable
             held.ForEach(stream => stream.Dispose());
         }
 
-        Assert.Empty(Directory.GetFiles(_project, "*.reimport-tmp", SearchOption.AllDirectories));
+        Assert.Empty(Directory.GetFiles(_project, "*.tmp", SearchOption.AllDirectories));
     }
 
     [Fact]

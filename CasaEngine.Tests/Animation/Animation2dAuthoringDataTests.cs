@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Animations;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Assets.Animations;
 using CasaEngine.Framework.Assets.Sprites;
@@ -413,7 +414,7 @@ public class Animation2dAuthoringDataTests
         var spriteId = Guid.NewGuid();
         var animationEvent = new AnimationEventAsset(0.25f, Animation2dEventNames.ChangeSprite, spriteId, "body");
 
-        var eventNode = AnimationEventAssetJsonSerializer.Save(animationEvent);
+        var eventNode = AnimationEventAssetJsonWriter.Save(animationEvent);
         var loadedEvent = AnimationEventAssetJsonSerializer.Load(eventNode);
 
         Assert.Equal(animationEvent, loadedEvent);

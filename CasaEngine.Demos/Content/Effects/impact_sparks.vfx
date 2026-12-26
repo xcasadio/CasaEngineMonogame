@@ -1,0 +1,58 @@
+{
+  "id": "e8d8a735-3e5d-4368-bf96-ce601eeb1240",
+  "name": "ImpactSparks",
+  "type": "VisualEffectAsset",
+  "version": 1,
+  "schema_version": 1,
+  "duration_seconds": 1.6,
+  "parameters": {
+    "impact_offset": 1.5
+  },
+  "elements": [
+    {
+      "type": "mesh",
+      "name": "Block",
+      "end_seconds": 0.9333333333333333,
+      "model": "6d6f9a30-1c5b-4d3e-9a37-5be0c1d22a02",
+      "tracks": {
+        "scale": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": 0.5
+            },
+            {
+              "t": 0.8666666666666667,
+              "v": 1.5
+            }
+          ]
+        },
+        "opacity": {
+          "interpolation": "ease",
+          "keys": [
+            {
+              "t": 0.0,
+              "v": 1.0
+            },
+            {
+              "t": 0.8666666666666667,
+              "v": 0.2
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "particles",
+      "name": "Impact",
+      "particle": "6d6f9a30-1c5b-4d3e-9a37-5be0c1d22a07",
+      "camera_offset_parameter": "impact_offset"
+    },
+    {
+      "type": "particles",
+      "name": "Sparks",
+      "start_seconds": 0.13333333333333333,
+      "particle": "6d6f9a30-1c5b-4d3e-9a37-5be0c1d22a08"
+    }
+  ]
+}

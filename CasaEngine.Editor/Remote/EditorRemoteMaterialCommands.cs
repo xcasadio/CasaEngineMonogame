@@ -16,7 +16,6 @@ using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
-using Newtonsoft.Json.Linq;
 using CasaEngine.Remote;
 
 namespace CasaEngine.Editor.Remote;
@@ -53,12 +52,11 @@ internal static class EditorRemoteMaterialCommands
                     FileName = file.RelativeFile,
                 };
                 material.AssetId = material.Id;
-                var document = new JObject();
-                MaterialAssetJsonSerializer.Save(material, document);
-                EditorRemoteAssetCreation.WriteNew(file.FullPath, document.ToString(Newtonsoft.Json.Formatting.Indented));
+                EditorRemoteAssetCreation.Reserve(file.FullPath);
                 try
                 {
                     EditorAssetCatalogService.Add(material);
+                    EditorAssetWriterService.SaveAsset(file.RelativeFile, material);
                     host.SaveAssetCatalog();
                 }
                 catch

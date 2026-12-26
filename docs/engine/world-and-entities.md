@@ -1,7 +1,7 @@
 # World, entities and components
 
 > **Status:** Implemented
-> **Verified against:** `81ab6c5be`; the named reads of world files against `19c4742bc` + this change; the `components` key against `2c0093922` + this change
+> **Verified against:** `81ab6c5be`; the named reads of world files against `19c4742bc` + this change; the `components` key against `2c0093922` + this change; the warning of the old `updates_enabled` key against `e0e2d1ec8` + this change (tests); the text of the `updates_enabled` warning against `5d37d7f79` + this change (tests)
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How a game is built from a `World`, its entities and their components: what each one is, how entities and components are placed in a hierarchy, the update and draw policies of an entity, the `.world` and `.entity` keys, the gameplay mode and player start, and the limits of the transform properties.
 > **Code:** `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine/Framework/Scene/Entities/Entity.cs`, `CasaEngine/Framework/Scene/Entities/EntityPolicies.cs`, `EntityPolicyResolver.cs`, `EntityPolicyState.cs`, `EntityReference.cs`, `CasaEngine/Framework/Scene/Entities/Components/EntityComponent.cs`, `SceneComponent.cs`, `TransformComponent.cs`, `UnresolvedComponent.cs`, `PlayerStartComponent.cs`, `ChildActorComponent.cs`, `CasaEngine/Core/Math/LocalTransform.cs`, `CasaEngine/Framework/Gameplay/`
@@ -69,7 +69,7 @@ The values computed this way are cached. The cache is invalidated when a policy,
 
 The consequence for a gameplay author: an entity whose root is a `StaticModelComponent` is, by default, never updated and never moved in the spatial index. A script that moves it every frame must declare explicit policies (see [C# usage](#c-usage)).
 
-A legacy key, `updates_enabled`, is still read: it replaces the `TickPolicy` of the resolved set by `EveryFrame` or `Never`. `Entity.UpdatesEnabled` is `[Obsolete]`.
+A legacy key, `updates_enabled`, is still read: it replaces the `TickPolicy` of the resolved set by `EveryFrame` or `Never`. `Entity.UpdatesEnabled` is `[Obsolete]`. An entity that has it writes one warning at load, with the old value. The editor drops the key at the next save and in the Play copy: to keep the value, set **Policy Source** to `Explicit` and **Tick Policy** to `Never` (for `false`) or `EveryFrame` (for `true`). `Explicit` also puts in force the stored Mobility, Spatial Policy and Render Policy of the entity instead of the engine defaults of its components. In the editor the old value keeps winning until the world is saved and loaded again ([ADR-0529](../decisions/0529-old-keys-of-the-project-files.md)).
 
 The world logs a warning once per entity for three suspect combinations (`EntityPolicyResolver.GetSuspectCombinationReason`): `Static` mobility with `DynamicIndex`, `Never` tick with `DynamicIndex`, `Never` tick with `GeometryAnimated`.
 

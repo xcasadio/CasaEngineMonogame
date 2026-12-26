@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using System.Globalization;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Animations;
@@ -812,7 +813,7 @@ public static partial class EditorAssetImportService
             var model = new SkinnedMeshAsset();
             try
             {
-                SkinnedMeshAssetJsonSerializer.Load(model, JObject.Parse(File.ReadAllText(path)));
+                SkinnedMeshAssetJsonSerializer.Load(model, JsonHelper.ParseObject(File.ReadAllText(path)));
             }
             catch (Exception exception) when (exception is Newtonsoft.Json.JsonException or FormatException or ArgumentException or InvalidOperationException)
             {
@@ -834,7 +835,7 @@ public static partial class EditorAssetImportService
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
 
         string relativeFilePath = GetRelativeProjectPath(filePath);
-        if (AssetCatalog.GetByFileName(relativeFilePath) != null)
+        if (SafeFileWrite.IsLeftover(filePath) || AssetCatalog.GetByFileName(relativeFilePath) != null)
         {
             return false;
         }
@@ -1300,18 +1301,15 @@ public static partial class EditorAssetImportService
         return assetInfo.Id;
     }
 
-    private static JObject CreateTextureWrapperDocument(Guid assetId, string assetName, Guid rawTextureAssetId)
+    internal static JObject CreateTextureWrapperDocument(Guid assetId, string assetName, Guid rawTextureAssetId)
     {
         var rootObject = new JObject
         {
             ["id"] = assetId.ToString(),
             ["name"] = assetName,
-            ["texture_asset_id"] = rawTextureAssetId.ToString(),
         };
 
-        var samplerStateObject = new JObject();
-        SamplerState.AnisotropicWrap.Save(samplerStateObject);
-        rootObject["sampler_state"] = samplerStateObject;
+        EditorAssetJsonSerializer.SaveTextureContent(rootObject, rawTextureAssetId, generateMipmaps: false, SamplerState.AnisotropicWrap);
         return rootObject;
     }
 
@@ -1384,7 +1382,7 @@ public static partial class EditorAssetImportService
             JObject existing;
             try
             {
-                existing = JObject.Parse(File.ReadAllText(path));
+                existing = JsonHelper.ParseObject(File.ReadAllText(path));
             }
             catch (Newtonsoft.Json.JsonException)
             {
@@ -1472,7 +1470,7 @@ public static partial class EditorAssetImportService
     // Parsed from its text, as a file is: numbers then compare alike.
     private static JObject ReadContent(string documentText)
     {
-        var content = JObject.Parse(documentText);
+        var content = JsonHelper.ParseObject(documentText);
         content.Remove("id");
         content.Remove("name");
         return content;
@@ -1561,7 +1559,7 @@ public static partial class EditorAssetImportService
     {
         try
         {
-            var imageId = JObject.Parse(File.ReadAllText(wrapperPath))["texture_asset_id"]?.ToString();
+            var imageId = JsonHelper.ParseObject(File.ReadAllText(wrapperPath))["texture_asset_id"]?.ToString();
             var image = Guid.TryParse(imageId, out Guid id) ? AssetCatalog.Get(id) : null;
             return image != null && IsSameFullPath(Path.Combine(EngineEnvironment.ProjectPath, image.FileName), imagePath);
         }
@@ -1599,7 +1597,7 @@ public static partial class EditorAssetImportService
             return null;
         }
 
-        var document = JObject.Parse(File.ReadAllText(wrapperPath));
+        var document = JsonHelper.ParseObject(File.ReadAllText(wrapperPath));
         if (!Guid.TryParse(document["id"]?.ToString(), out var id) || id == Guid.Empty || AssetCatalog.Get(id) != null)
         {
             return null;

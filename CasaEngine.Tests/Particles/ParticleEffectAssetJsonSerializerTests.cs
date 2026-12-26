@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Particles;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Loaders;
@@ -27,7 +28,7 @@ public class ParticleEffectAssetJsonSerializerTests
         var asset = CreateAsset(textureAssetId);
         var node = new JObject();
 
-        ParticleEffectAssetJsonSerializer.Save(asset, node);
+        ParticleEffectAssetJsonWriter.Save(asset, node);
 
         var loaded = new ParticleEffectAsset();
         loaded.Load(node);
@@ -74,7 +75,7 @@ public class ParticleEffectAssetJsonSerializerTests
         {
             var asset = CreateAsset(Guid.Empty);
             var node = new JObject();
-            ParticleEffectAssetJsonSerializer.Save(asset, node);
+            ParticleEffectAssetJsonWriter.Save(asset, node);
             File.WriteAllText(fileName, node.ToString(Formatting.Indented));
 
             var loader = new ParticleEffectAssetLoader();
@@ -103,7 +104,7 @@ public class ParticleEffectAssetJsonSerializerTests
             var asset = CreateAsset(Guid.Empty);
             asset.Emitters[0].MaxParticles = 0;
             var node = new JObject();
-            ParticleEffectAssetJsonSerializer.Save(asset, node);
+            ParticleEffectAssetJsonWriter.Save(asset, node);
             File.WriteAllText(fileName, node.ToString(Formatting.Indented));
             var warnings = WarningCapture.Start();
 
@@ -224,7 +225,7 @@ public class ParticleEffectAssetJsonSerializerTests
     private static JObject Save(ParticleEffectAsset asset)
     {
         var document = new JObject();
-        ParticleEffectAssetJsonSerializer.Save(asset, document);
+        ParticleEffectAssetJsonWriter.Save(asset, document);
         return document;
     }
 
@@ -262,7 +263,7 @@ public class ParticleEffectAssetJsonSerializerTests
         static JObject Save(ParticleEffectAsset value, bool preserveEditorIds = false)
         {
             var node = new JObject();
-            ParticleEffectAssetJsonSerializer.Save(value, node, preserveEditorIds);
+            ParticleEffectAssetJsonWriter.Save(value, node, preserveEditorIds);
             return node;
         }
     }
@@ -300,7 +301,7 @@ public class ParticleEffectAssetJsonSerializerTests
         SetGrid(emitter.Initial, grid);
 
         var node = new JObject();
-        ParticleEffectAssetJsonSerializer.Save(asset, node);
+        ParticleEffectAssetJsonWriter.Save(asset, node);
         Assert.Equal(3, (int)node["version"]!);
         Assert.Equal(3, (int)node["schema_version"]!);
         JToken initial = node["emitters"]![1]!["initial"]!;
@@ -310,11 +311,11 @@ public class ParticleEffectAssetJsonSerializerTests
         var reloaded = new ParticleEffectAsset();
         reloaded.Load(node);
         var rewritten = new JObject();
-        ParticleEffectAssetJsonSerializer.Save(reloaded, rewritten);
+        ParticleEffectAssetJsonWriter.Save(reloaded, rewritten);
         Assert.True(JToken.DeepEquals(node, rewritten));
 
         SetGrid(reloaded.Emitters[1].Initial, null);
-        ParticleEffectAssetJsonSerializer.Save(reloaded, rewritten);
+        ParticleEffectAssetJsonWriter.Save(reloaded, rewritten);
         Assert.Equal(2, (int)rewritten["version"]!);
         Assert.Equal(2, (int)rewritten["schema_version"]!);
         JToken cleared = rewritten["emitters"]![1]!["initial"]!;

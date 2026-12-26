@@ -27,7 +27,7 @@ The five keys are in the `Textures` group of the `lit-diffuse`, `unlit-texture` 
 }
 ```
 
-A `Vector2` is written `{ "x": ..., "y": ... }` (`MaterialValueJsonSerializer`). In code, the same values are `MaterialBase.UvOffset`, `UvScale`, `UvScrollVelocity`, `UvWrapRectMin` and `UvWrapRectMax`.
+A `Vector2` is written `{ "x": ..., "y": ... }` (`MaterialValueJsonWriter` of the editor services writes it, `MaterialValueJsonSerializer` reads it). In code, the same values are `MaterialBase.UvOffset`, `UvScale`, `UvScrollVelocity`, `UvWrapRectMin` and `UvWrapRectMax`.
 
 ## Formula and clock
 

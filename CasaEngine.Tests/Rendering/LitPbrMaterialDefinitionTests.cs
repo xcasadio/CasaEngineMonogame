@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Materials;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Shaders;
@@ -148,7 +149,7 @@ public class LitPbrMaterialDefinitionTests
         materialAsset.SetPropertyValue("alpha_cutoff", MaterialValue.FromFloat(0.3f));
 
         var document = new JObject();
-        MaterialAssetJsonSerializer.Save(materialAsset, document);
+        MaterialAssetJsonWriter.Save(materialAsset, document);
 
         var propertiesNode = Assert.IsType<JObject>(document["properties"]);
         Assert.Equal(9, propertiesNode.Count);
@@ -354,7 +355,7 @@ public class LitPbrMaterialDefinitionTests
         withCoat.SetPropertyValue("clear_coat_roughness", MaterialValue.FromFloat(0.25f));
 
         var document = new JObject();
-        MaterialAssetJsonSerializer.Save(withCoat, document);
+        MaterialAssetJsonWriter.Save(withCoat, document);
 
         var propertiesNode = Assert.IsType<JObject>(document["properties"]);
         Assert.Equal(2, propertiesNode.Count);
@@ -370,7 +371,7 @@ public class LitPbrMaterialDefinitionTests
 
         // A file written before the clear coat existed carries neither key: it reads the defaults and compiles to a bare coat.
         var legacyDocument = new JObject();
-        MaterialAssetJsonSerializer.Save(new MaterialAsset("lit-pbr") { Name = "Old file" }, legacyDocument);
+        MaterialAssetJsonWriter.Save(new MaterialAsset("lit-pbr") { Name = "Old file" }, legacyDocument);
         Assert.Null(((JObject)legacyDocument["properties"]!)["clear_coat"]);
 
         var legacy = new MaterialAsset();
@@ -411,7 +412,7 @@ public class LitPbrMaterialDefinitionTests
         withKey.SetPropertyValue("ambient_color", MaterialValue.FromVector3(new Vector3(0.5f, 0.25f, 0.125f)));
 
         var document = new JObject();
-        MaterialAssetJsonSerializer.Save(withKey, document);
+        MaterialAssetJsonWriter.Save(withKey, document);
 
         var propertiesNode = Assert.IsType<JObject>(document["properties"]);
         Assert.Equal(1, propertiesNode.Count);
@@ -428,7 +429,7 @@ public class LitPbrMaterialDefinitionTests
 
         // Without the key the file has no node for it: it reads zero and compiles to a material without a flat ambient.
         var legacyDocument = new JObject();
-        MaterialAssetJsonSerializer.Save(new MaterialAsset("lit-pbr") { Name = "Old file" }, legacyDocument);
+        MaterialAssetJsonWriter.Save(new MaterialAsset("lit-pbr") { Name = "Old file" }, legacyDocument);
         Assert.Null(((JObject)legacyDocument["properties"]!)["ambient_color"]);
 
         var legacy = new MaterialAsset();
@@ -445,7 +446,7 @@ public class LitPbrMaterialDefinitionTests
         var explicitZero = new MaterialAsset("lit-pbr") { Name = "Explicit zero" };
         explicitZero.SetPropertyValue("ambient_color", MaterialValue.FromVector3(Vector3.Zero));
         var zeroDocument = new JObject();
-        MaterialAssetJsonSerializer.Save(explicitZero, zeroDocument);
+        MaterialAssetJsonWriter.Save(explicitZero, zeroDocument);
         Assert.NotNull(((JObject)zeroDocument["properties"]!)["ambient_color"]);
 
         var zeroLoaded = new MaterialAsset();
@@ -463,7 +464,7 @@ public class LitPbrMaterialDefinitionTests
         withKey.SetPropertyValue("emissive_shadow_factor", MaterialValue.FromFloat(0.7f));
 
         var document = new JObject();
-        MaterialAssetJsonSerializer.Save(withKey, document);
+        MaterialAssetJsonWriter.Save(withKey, document);
 
         var propertiesNode = Assert.IsType<JObject>(document["properties"]);
         Assert.Equal(1, propertiesNode.Count);
@@ -479,7 +480,7 @@ public class LitPbrMaterialDefinitionTests
 
         // A file written before the key existed carries nothing for it: it reads 0 and compiles to an unshadowed emissive.
         var legacyDocument = new JObject();
-        MaterialAssetJsonSerializer.Save(new MaterialAsset("lit-pbr") { Name = "Old file" }, legacyDocument);
+        MaterialAssetJsonWriter.Save(new MaterialAsset("lit-pbr") { Name = "Old file" }, legacyDocument);
         Assert.Null(((JObject)legacyDocument["properties"]!)["emissive_shadow_factor"]);
 
         var legacy = new MaterialAsset();
@@ -503,7 +504,7 @@ public class LitPbrMaterialDefinitionTests
         withDetail.SetPropertyValue("detail_tiling", MaterialValue.FromFloat(24.0f));
 
         var document = new JObject();
-        MaterialAssetJsonSerializer.Save(withDetail, document);
+        MaterialAssetJsonWriter.Save(withDetail, document);
 
         var propertiesNode = Assert.IsType<JObject>(document["properties"]);
         Assert.Equal(2, propertiesNode.Count);
@@ -520,7 +521,7 @@ public class LitPbrMaterialDefinitionTests
         // A material that never set them writes neither key and reads the defaults, so a file written before the detail texture
         // existed loads and compiles as it did.
         var defaultDocument = new JObject();
-        MaterialAssetJsonSerializer.Save(new MaterialAsset("lit-pbr") { Name = "Old file" }, defaultDocument);
+        MaterialAssetJsonWriter.Save(new MaterialAsset("lit-pbr") { Name = "Old file" }, defaultDocument);
         var defaultProperties = Assert.IsType<JObject>(defaultDocument["properties"]);
         Assert.Null(defaultProperties["detail_texture"]);
         Assert.Null(defaultProperties["detail_tiling"]);

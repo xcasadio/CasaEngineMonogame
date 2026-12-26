@@ -1,7 +1,7 @@
 # Environment and sky architecture
 
 > **Status:** Implemented
-> **Verified against:** `82f80707d`; the linear flags of the environment cubemaps against `df701394f` + this change; the missing panorama warning against `ccf3a9964` + this change; the settings loading warnings against `679b60b7f` + this change; the device states after the sky gradient against `0eaf560ef` + this change
+> **Verified against:** `82f80707d`; the linear flags of the environment cubemaps against `df701394f` + this change; the missing panorama warning against `ccf3a9964` + this change; the settings loading warnings against `679b60b7f` + this change; the device states after the sky gradient against `0eaf560ef` + this change; the names of the moved writers against `b265840c3` (code)
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How the environment block of a world becomes per-view resolved data, sky cubes, image-based-lighting textures and a background draw: the types that own each step, the cache, the order inside a frame, the GPU states, and the boundary with the render pipeline and the shaders.
 > **Code:** `CasaEngine/Framework/Rendering/Environment/` (`EnvironmentResolver`, `ResolvedEnvironmentCache`, `WorldEnvironmentSettings`, `EnvironmentAsset`, `EnvironmentAssetLookup`, `AcquiredAssetHandleCache`, `GeneratedAssetHandleCache`, `PanoramaEnvironmentGenerator`, `ProceduralSkyEnvironmentGenerator`, `PhysicalAtmosphereEnvironmentGenerator`, `ReflectionProbeResolver`, `ReflectionProbeSelector`, `IblCache`, `IblCubeGenerator`, `BrdfLookupTable`, `EnvironmentShaderBinder`, `SkyCubemapRenderer`), `CasaEngine/Framework/Rendering/` (`SkyBackgroundViewPipeline`, `SkySettings`, `ProceduralSkyCubeFactory`, `OpenGlSeamlessCubeMaps`, `LensFlareLayout`, `LensFlareOcclusion`, `RenderPipeline`, `ForwardRenderPipeline`, `DefaultViewPipeline`), `CasaEngine/Framework/Rendering/Draw/SkyPass.cs`, `CasaEngine/Framework/Application/Components/` (`LensFlareRendererComponent`, `StaticMeshRendererComponent`), `CasaEngine/Content/Shaders/` (`SkyCubemap.fx`, `IblConvolution.fx`, `LegacySkyCube.fx`)
@@ -12,13 +12,13 @@ This page describes the internals. What a game sets is in [the engine guide](../
 
 - `CasaEngine` (runtime library, in `CasaEngine.MonoGame.sln` and `CasaEngine.Editor.MonoGame.sln`): everything in the Code line. The shaders are built with the engine content: `CasaEngine/Content/Content.mgcb` lists `SkyCubemap.fx`, `IblConvolution.fx` and `LegacySkyCube.fx`. `BuiltInShaderCatalog` (`CasaEngine/Framework/Rendering/Shaders/`) names `SkyCubemap`, `IblConvolution` and `DebugPrimitiveColor` as runtime shaders; `LegacySkyCube` is not in that catalog.
 - `CasaEngine.Editor`: the world inspector category (`Controls/EntityDetailsPanel.cs`, `AddWorldEnvironmentCategory`) and the preview override (`Runtime/Rendering/Environment/PreviewEnvironmentFactory.cs`).
-- `CasaEngine.EditorServices`: the world writer calls `world.EnvironmentSettings.Save` (`EditorEntityJsonSerializer.cs`) and writes the lens flare component (`SaveLensFlareComponent`).
+- `CasaEngine.EditorServices`: the world writer (`EditorEntityJsonSerializer.cs`) calls `WorldEnvironmentJsonWriter.Save` (`Rendering/WorldEnvironmentJsonWriter.cs`) and writes the lens flare component (`SaveLensFlareComponent`).
 - `CasaEngine.Demos`: `EnvironmentShowcaseDemo`, `LensFlareDemo`, `MaterialDemo`, `ColorPipelineDemo` use the system.
 - `CasaEngine.Tests`: the tests of the system are in `CasaEngine.Tests/Rendering/` and `CasaEngine.Tests/Graphics/OpenGlSeamlessCubeMapsGpuTests.cs`.
 
 ## Runtime and editor boundary
 
-The environment, its resolution, the cubes, the IBL and the sky drawing are all in the runtime project (`CasaEngine`). The editor only edits `WorldEnvironmentSettings` through the inspector (each edit: setter, then `MarkDirty()`, as one history entry in `ApplyWorldEnvironmentChange`) and gives preview views an override built in the editor project. The world is written by the editor services, not by the runtime: `WorldEnvironmentSettings.Save` is a runtime method, called from `EditorEntityJsonSerializer`. There is no runtime save of an environment.
+The environment, its resolution, the cubes, the IBL and the sky drawing are all in the runtime project (`CasaEngine`). The editor only edits `WorldEnvironmentSettings` through the inspector (each edit: setter, then `MarkDirty()`, as one history entry in `ApplyWorldEnvironmentChange`) and gives preview views an override built in the editor project. The world is written by the editor services, not by the runtime: `EditorEntityJsonSerializer` calls `WorldEnvironmentJsonWriter.Save` of `CasaEngine.EditorServices` for the environment block. There is no runtime save of an environment.
 
 ## Dependencies
 
@@ -47,7 +47,7 @@ flowchart LR
 
 | Type | Duty |
 |---|---|
-| `WorldEnvironmentSettings` | The world's mutable settings; JSON `Load`/`Save`; a version counter and a dirty flag that only `MarkDirty()` changes. |
+| `WorldEnvironmentSettings` | The world's mutable settings; JSON `Load` (written by `WorldEnvironmentJsonWriter` of the editor services); a version counter and a dirty flag that only `MarkDirty()` changes. |
 | `EnvironmentAsset`, `EnvironmentAssetJsonSerializer`, `EnvironmentAssetLoader` | The reusable `.environment` asset and its loader (`CasaEngine/Framework/Assets/Loaders/EnvironmentAssetLoader.cs`). |
 | `ProceduralSkySettings`, `PhysicalAtmosphereSettings` and their `...JsonSerializer` (internal) | Sky parameters and their keys. |
 | `EnvironmentResolver` | Merges override or world, asset and legacy fallbacks into a `ResolvedEnvironmentSettings`; asks the generators for cubes; stores the result in the view cache. |
@@ -155,9 +155,9 @@ No .NET event is declared by this system. Callbacks and registrations:
 
 ## Serialization
 
-- **World**: the `environment` object, written by `WorldEnvironmentSettings.Save` and read by `Load` (keys and defaults in the [engine guide](../engine/environment-and-sky.md#configuration)). `Load` starts with `ResetToDefaults()`. `ambient_source` and `color_pipeline` are removed from the node when they have their default. `shadows` is always written. `Save` writes `type` and `background_mode` as enumeration names, GUIDs as strings, colours as `r`, `g`, `b`, `a`, vectors as `x`, `y`, `z`. `Load` reads keys case-insensitively.
-- **`.environment` asset**: `EnvironmentAssetJsonSerializer.Save` and `Load` (case-sensitive indexer; defaults: type `Cubemap`). `EnvironmentAssetLoader` is registered in `AssetLoaderRegistry` for the type `EnvironmentAsset` and accepts the extension `.environment` (`Constants.FileNameExtensions.Environment`). Only tests call `Save`; no tool of the repository writes the file. D15 in [the review](../audits/retrodoc-review-environment-and-sky.md).
-- **Sky settings**: `ProceduralSkySettingsJsonSerializer` and `PhysicalAtmosphereSettingsJsonSerializer` (internal); each `Load` accepts `null` and returns defaults; the cube sizes are normalised on load.
+- **World**: the `environment` object, written by `WorldEnvironmentJsonWriter.Save` of `CasaEngine.EditorServices` and read by `WorldEnvironmentSettings.Load` (keys and defaults in the [engine guide](../engine/environment-and-sky.md#configuration)). `Load` starts with `ResetToDefaults()`. `ambient_source` and `color_pipeline` are removed from the node when they have their default. `shadows` is always written. The writer writes `type` and `background_mode` as enumeration names, GUIDs as strings, colours as `r`, `g`, `b`, `a`, vectors as `x`, `y`, `z`. `Load` reads keys case-insensitively.
+- **`.environment` asset**: `EnvironmentAssetJsonWriter.Save` of `CasaEngine.EditorServices` writes it and `EnvironmentAssetJsonSerializer.Load` reads it (case-sensitive indexer; defaults: type `Cubemap`). `EnvironmentAssetLoader` is registered in `AssetLoaderRegistry` for the type `EnvironmentAsset` and accepts the extension `.environment` (`Constants.FileNameExtensions.Environment`). `EditorAssetWriterService.SaveAsset` writes it; no screen of the editor calls it. D15 in [the review](../audits/retrodoc-review-environment-and-sky.md).
+- **Sky settings**: written by `ProceduralSkySettingsJsonWriter` and `PhysicalAtmosphereSettingsJsonWriter` of `CasaEngine.EditorServices`, read by `ProceduralSkySettingsJsonSerializer` and `PhysicalAtmosphereSettingsJsonSerializer` (all internal); each `Load` accepts `null` and returns defaults; the cube sizes are normalised on load.
 - `SkySettings` has no serializer. `ReflectionProbe` has none (D9).
 - `LensFlareComponent`: loaded by `LensFlareComponent.Load`, written by the editor serializer (keys in the lens flare guide).
 - No version field in these JSON objects; a missing key keeps its default. Duplicated writers: `SaveColor` and `SaveVector3` exist in four files (X6); the world and the asset read the same keys in two code paths (X5).

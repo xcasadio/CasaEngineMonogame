@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using CasaEngine.Core.Logging;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
@@ -77,7 +78,7 @@ public static class UIScreenDesignTimeDataLoader
         JObject root;
         try
         {
-            root = JObject.Parse(File.ReadAllText(dataFilePath));
+            root = JsonHelper.ParseObject(File.ReadAllText(dataFilePath));
         }
         catch (Exception ex)
         {
@@ -127,7 +128,9 @@ public static class UIScreenDesignTimeDataLoader
         {
             try
             {
-                JsonConvert.PopulateObject(values.ToString(), instance);
+                // A text that looks like a date stays a text, also in a property of type object (ADR-0535).
+                JsonConvert.PopulateObject(values.ToString(), instance,
+                    new JsonSerializerSettings { DateParseHandling = DateParseHandling.None });
             }
             catch (Exception ex)
             {

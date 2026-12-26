@@ -24,7 +24,7 @@ Both solutions contain the runtime project `CasaEngine/CasaEngine.csproj`. Every
 
 ## Runtime and editor boundary
 
-The runtime never references the editor. Loading (`ParticleEffectAssetLoader`, `ParticleEffectAssetJsonSerializer.Load`) and execution are in `CasaEngine`. The serializer is a runtime type with both `Save` and `Load`; asset saving from the editor goes through `EditorAssetWriterService` (see the editor guide). The editor Inspector (`ParticleAssetInspectorPanel.TryLoadAsset`) and the thumbnail renderer (`ParticleSceneThumbnailRenderer.TryLoadParticleAsset`) each read the same JSON themselves: with the runtime loader, three paths with three error treatments (X1 in the review).
+The runtime never references the editor. Loading (`ParticleEffectAssetLoader`, `ParticleEffectAssetJsonSerializer.Load`) and execution are in `CasaEngine`. The runtime serializer only loads; `ParticleEffectAssetJsonWriter`, in `CasaEngine.EditorServices/Particles/`, writes the file ([ADR-0527](../decisions/0527-the-runtime-loads-and-the-editor-saves.md)), and asset saving from the editor goes through `EditorAssetWriterService` (see the editor guide). The editor Inspector (`ParticleAssetInspectorPanel.TryLoadAsset`) and the thumbnail renderer (`ParticleSceneThumbnailRenderer.TryLoadParticleAsset`) each read the same JSON themselves: with the runtime loader, three paths with three error treatments (X1 in the review).
 
 ## Dependencies
 
@@ -46,7 +46,8 @@ The runtime never references the editor. Loading (`ParticleEffectAssetLoader`, `
 | `ParticleShapeSampler` | `Particles/Runtime/ParticleShapeSampler.cs` | Birth position and direction by shape |
 | `ParticleTrails` | `Particles/Runtime/ParticleTrails.cs` | Internal: the points of the ribbons of one emitter, and which ribbon belongs to which particle |
 | `ParticleRenderPacketExtractor`, `ParticleRenderPacket`, `ParticleRenderPacketSorter` | `Particles/Rendering/` | Living particles to packets; packet order. The folder also holds `ParticleMeshResources`, `ParticleRenderSnapshot`, `ParticleExplicitQuad`, `ParticleStretchedQuad` and `ParticleRibbonExtractor` |
-| `ParticleEffectAssetJsonSerializer` | `Particles/Serialization/` | JSON `Save` and `Load`, version check |
+| `ParticleEffectAssetJsonSerializer` | `Particles/Serialization/` | JSON `Load`, version check |
+| `ParticleEffectAssetJsonWriter` | `CasaEngine.EditorServices/Particles/` | JSON `Save` |
 | `ParticleSystemComponent` | `Scene/Entities/Components/` | Entity side: asset hold, runtime build, update, extraction, bounds |
 | `ParticleRendererComponent` | `Application/Components/` | Game side: collects packets, sorts, builds quads, draws, textures, counters |
 | `ParticleEffectAssetLoader` | `Assets/Loaders/` | `.particle` file to `ParticleEffectAsset` |
@@ -133,9 +134,9 @@ No C# event declared in the system. Hot reload is a direct call: `CasaEngineGame
 
 ## Serialization
 
-Writer and reader: `ParticleEffectAssetJsonSerializer` (`Save`, `Load`). The key tables are in [../engine/particle-system-features.md](../engine/particle-system-features.md#serialization) and [../engine/particles.md](../engine/particles.md#the-particle-file). Facts about versions:
+Writer: `ParticleEffectAssetJsonWriter.Save`; reader: `ParticleEffectAssetJsonSerializer.Load`. The key tables are in [../engine/particle-system-features.md](../engine/particle-system-features.md#serialization) and [../engine/particles.md](../engine/particles.md#the-particle-file). Facts about versions:
 
-- `Save` writes `version` and `schema_version` with the lowest version that holds the content, from 2 to 8, whatever `asset.Version` is.
+- `Save` writes `version` and `schema_version` with the lowest version that holds the content, from 2 to 8, whatever `asset.Version` is. `schema_version` is never read.
 - `Load` reads `version` (absent: `LegacyWriteVersion`, 2), asks `CanMigrate` (`0 < version <= CurrentVersion`, 8), throws `InvalidOperationException` naming the version, not the file, when it refuses, rewrites both headers of the `JObject` it is given to `max(version, 2)` (the caller's node is modified in place) and sets `asset.Version` to 8.
 - There is no transformation between versions. A key that needs a higher version than the file declares throws `JsonSerializationException` with its path. The public `MigrateToCurrent` rewrites the headers to 8 and is not called by `Load`.
 - Effect on files (silent version 1, absent version read as 2, default flipbook, D12): [../engine/particles.md#versions](../engine/particles.md#versions). The serializer tests (`ParticleEffectAssetJsonSerializerTests`) have changed since the review and were not reread.

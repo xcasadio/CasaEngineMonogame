@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -262,7 +263,7 @@ public sealed class EntityAssetEditorPanel : IDisposable
 
         try
         {
-            var document = JObject.Parse(File.ReadAllText(fullPath));
+            var document = JsonHelper.ParseObject(File.ReadAllText(fullPath));
             if (document["root_component"] == null && document["components"] == null)
             {
                 error = $"'{fullPath}' is not an entity: it has no 'root_component' nor 'components'.";
