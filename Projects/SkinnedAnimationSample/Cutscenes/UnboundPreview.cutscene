@@ -7,8 +7,8 @@
   "root_action": {
     "type": "Sequence",
     "actions": [
-      { "type": "Wait", "seconds": 0.5 },
-      { "type": "Event", "name": "midpoint" },
+      { "type": "At", "seconds": 0.5, "actions": [
+        { "type": "Event", "name": "midpoint" } ] },
       { "type": "Wait", "seconds": 0.5 }
     ]
   }

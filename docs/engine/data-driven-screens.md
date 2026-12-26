@@ -517,10 +517,9 @@ Two actions, `OpenScreen` and `ChangeWorld`, join `Wait`, the explicit `FadeScre
 > **Removed** ([ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)): `WaitFrames` and `FadeScreenFrames` counted frames, which have no fixed duration. A version 1 file that uses them is upgraded on load to a `Wait` and an explicit `FadeScreen` of N / 60 seconds, or N / `frames_per_second` when the file declares that rate ([screen-effects.md](screen-effects.md) §5.0.2); in a version 2 file they are unknown types. At 60 frames per second, the `WaitFrames` of 90 frames and the `FadeScreenFrames` of 30 frames that this section showed are:
 
 ```json
-{ "type": "Wait", "seconds": 1.5 }
 { "type": "FadeScreen", "from": [0, 0, 0, 255], "to": [0, 0, 0, 0], "duration_seconds": 0.5, "layer": "AboveUI", "blend_mode": "AlphaBlend" }
 { "type": "OpenScreen", "target": "FirstScreen" }
-{ "type": "ChangeWorld", "target": "SecondWorld.world" }
+{ "type": "At", "seconds": 1.5, "actions": [ { "type": "ChangeWorld", "target": "SecondWorld.world" } ] }
 ```
 
 | `type` | Fields | Fails validation when |

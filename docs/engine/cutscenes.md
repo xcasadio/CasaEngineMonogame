@@ -67,10 +67,10 @@ A cutscene file is JSON. Every action is an object with a `type` and snake_case 
     "root_action": {
         "type": "Sequence",
         "actions": [
-            { "type": "Wait", "seconds": 0.5 },
-            { "type": "Parallel", "actions": [
-                { "type": "Wait", "seconds": 1.0 },
-                { "type": "Wait", "seconds": 0.25 } ] }
+            { "type": "At", "seconds": 0.5, "actions": [
+                { "type": "Parallel", "actions": [
+                    { "type": "Wait", "seconds": 1.0 },
+                    { "type": "Wait", "seconds": 0.25 } ] } ] }
         ]
     }
 }

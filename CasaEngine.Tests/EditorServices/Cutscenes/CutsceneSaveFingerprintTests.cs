@@ -19,39 +19,24 @@ public sealed class CutsceneSaveFingerprintTests
 {
     public static IEnumerable<object[]> Fingerprints()
     {
-        yield return ["CasaEngine.Demos/Content/Cutscenes/move_to_direct.cutscene",
-            "f3bd1b0d3aad8d5558977b0ec53e24719fbed3e7daea9b01eddf34a1aced87aa"];
-        yield return ["CasaEngine.Demos/Content/Cutscenes/navigate_to_grid.cutscene",
-            "12e9f5edfae3ce2d97fc04f790d2845063934915cfe6549e131e591e1febed25"];
-        yield return ["Projects/SpriteCutsceneSample/Cutscenes/end.cutscene",
-            "a7f55fb66e3f18e92d5702966a13c6dec8d0a506573d46eeeb56f08d56d01900"];
         yield return ["Projects/SpriteCutsceneSample/Cutscenes/exit.cutscene",
             "a8d037dba44eb032af974d038ed6e5364cdc900e4c0c6a8c82ec071ab6d9143f"];
-        yield return ["Projects/SpriteCutsceneSample/Cutscenes/loop.cutscene",
-            "b7356095420d89dc0726d5c11e0b3b450de6c439e945a8fc6ca04a6f59fe9dc0"];
         yield return ["Projects/VideoSample/Cutscenes/play.cutscene",
             "e1b991a61326b760d558e29dc87431b5732dfbdd3b22d5aad6f7610adb5e6e87"];
-        yield return ["Projects/VideoSpriteExitSample/Cutscenes/end.cutscene",
-            "f875ca664f93aaf44d567eec3e02ba00722bca7d926c48640c54718e4087662a"];
-        yield return ["Projects/VideoSpriteExitSample/Cutscenes/exit.cutscene",
-            "4a387a3177fb637898625776ff3ca2aeea1ab6491d3eafc1e6dc2a036b7c529c"];
         yield return ["Projects/VideoSpriteExitSample/Cutscenes/loop.cutscene",
             "f696bd0f991c906218e3a77d4f348178207f71c16d0dfd4f02bfcbf79dbf66ef"];
-        yield return ["Projects/VideoSpriteSample/Cutscenes/end.cutscene",
-            "368f6889063e4898654bd6f590871b36023524f11f2b7c7a5912aa855b5e636d"];
         yield return ["Projects/VideoSpriteSample/Cutscenes/exit.cutscene",
             "933ea63d73694ba00fe30c58374bd6353e987c41d08fae80c9b37d46007b7b59"];
-        yield return ["Projects/VideoSpriteSample/Cutscenes/loop.cutscene",
-            "3a254a49314cbc44beb4c63cba118433182f8491220e4712d1c2cacf9e7759f1"];
     }
 
+    // The cutscenes whose delays were rewritten with At (ADR-0542) left the table in the same way.
     // The two cutscenes of Projects/TimedScreenSample left the table when their content was rewritten in seconds with the
     // explicit form of FadeScreen (ADR-0340): they are no longer files of before the At action. Their save is covered by
     // the round trips of SecondsFadeCutsceneActionTests and by TimedScreenSampleDataTests.
     [Fact]
-    public void TheTableHoldsTheTwelveFilesOfBeforeTheAtActionThatKeptTheirContent()
+    public void TheTableHoldsTheFourFilesOfBeforeTheAtActionThatKeptTheirContent()
     {
-        Assert.Equal(12, Fingerprints().Count());
+        Assert.Equal(4, Fingerprints().Count());
     }
 
     [Theory]
