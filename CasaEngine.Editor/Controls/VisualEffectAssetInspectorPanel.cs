@@ -1,5 +1,6 @@
 #nullable enable
 
+using CasaEngine.Editor.Controls.Timeline.Playback;
 using CasaEngine.Core.Serialization;
 using System;
 using System.Collections.Generic;
@@ -73,7 +74,7 @@ internal enum VisualEffectBoneSource
 /// that made it. The effect is saved through <see cref="EditorAssetWriterService"/>, also when the validator finds problems:
 /// they are shown in the Inspector and the preview refuses to play the effect until they are fixed.
 /// </remarks>
-internal sealed class VisualEffectAssetInspectorPanel : IDisposable
+internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDisposable
 {
     /// <summary>Key of the Inspector in <see cref="EditorInspectorSettings"/>: its folded groups and label column width.</summary>
     internal const string InspectorSettingsKey = "visualeffect";
@@ -120,8 +121,6 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private MGTextBlock? _playbackText;
     private MGTextBlock? _previewProblemsText;
     private MGTextBlock? _inspectorPreviewProblemsText;
-    private MGTextBlock? _playPauseLabel;
-    private MGButton? _stepButton;
     private MGInspector? _inspector;
     private VisualEffectPreviewViewport? _viewport;
     private WorldViewportPanel? _viewportPanel;
@@ -139,6 +138,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private double? _previewRefreshTime;
     private int _stepsPerSecond = VisualEffectPreviewPlayback.DefaultStepsPerSecond;
     private bool _loop = true;
+    private float _speed = 1f;
     // The path drawn for the selected element: its points at even progresses, both ends included.
     private const int PathPointCount = 33;
 
@@ -157,7 +157,6 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private bool _previewClipLoop;
     private bool _previewGroupFloor = true;
     private string _shownPlaybackText = string.Empty;
-    private string _previewClockText = FormatPreviewClock(VisualEffectPreviewPlayback.DefaultStepsPerSecond);
 
     /// <param name="windowInputSource">The window input of the editor, needed by the standard viewport; null shows no viewport.</param>
     public VisualEffectAssetInspectorPanel(MGWindow window, GraphicsDevice? graphicsDevice, HostedEditorGameAdapter? editorRuntime, IWindowInputSource? windowInputSource = null)
@@ -192,7 +191,6 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     internal bool IsPreviewPaused => _viewport?.Playback.IsPaused ?? true;
     internal bool IsPreviewSeeking => _viewport?.SeekTargetSeconds.HasValue == true || _previewRefreshTime.HasValue;
     internal double PreviewSeconds => _viewport?.PublishedSeconds ?? 0;
-    internal string PreviewTransportText => IsPreviewSeeking ? _playbackText?.Text ?? string.Empty : _previewClockText;
 
     public VisualEffectAsset? Asset => _asset;
 
@@ -367,12 +365,6 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                 Spacing = 4,
                 Margin = new Thickness(4, 4, 4, 4),
             };
-            var playPause = CreateButton("Play", TogglePlayback, preferredWidth: 60);
-            _playPauseLabel = playPause.Content as MGTextBlock;
-            toolbar.TryAddChild(playPause);
-            _stepButton = CreateButton("Step", StepPreview, preferredWidth: 52);
-            toolbar.TryAddChild(_stepButton);
-            toolbar.TryAddChild(CreateButton("Restart", () => RestartPreview(false), preferredWidth: 64));
             toolbar.TryAddChild(CreateButton("Frame effect", FramePreview));
             _playbackText = new MGTextBlock(_window, string.Empty)
             {
@@ -396,6 +388,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             {
                 EnablePreviewSelection = false,
                 EnablePreviewGizmo = false,
+                PlayPauseKey = () => TimelineTransportCommands.PlayPauseFromKey(this),
             };
             _previewWorldContent = _viewportPanel.CreateContent();
             root.TryAddChild(_previewWorldContent, Dock.Top);
@@ -597,7 +590,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         }
 
         var assessment = _viewport.Assessment;
-        _viewport.Update((float)gameTime.ElapsedGameTime.TotalSeconds);
+        _viewport.Update((float)gameTime.ElapsedGameTime.TotalSeconds * _speed);
         // A replay spawns the stand-in again: the highlighted joints are resolved on the new one before the frame is drawn.
         if (!ReferenceEquals(_highlightStandIn, CurrentStandIn) || !ReferenceEquals(_highlightEndStandIn, CurrentEndStandIn))
         {
@@ -1208,6 +1201,109 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         UpdatePlaybackText();
     }
 
+    // ---- The preview as the playback bar of the effect timeline sees it (ADR-0550) -----------------------------------
+
+    string? ITimelineTransport.UnavailableReason => _viewport == null ? "The preview needs the editor runtime."
+        : _asset == null ? "No document is open."
+        : _viewport.Playback.Failure.Length > 0 || _viewport.Assessment.State == VisualEffectPreviewState.Blocked
+            ? "Cannot play: see Problems." : null;
+
+    TimelineTransportStatus ITimelineTransport.Status => IsPreviewSeeking ? TimelineTransportStatus.Seeking
+        : IsPreviewPaused || HasPreviewEnded ? TimelineTransportStatus.Paused : TimelineTransportStatus.Playing;
+
+    double ITimelineTransport.TimeSeconds => PreviewSeconds;
+
+    double? ITimelineTransport.DurationSeconds => _asset?.DurationSeconds;
+
+    double ITimelineTransport.FrameSeconds => _stepsPerSecond > 0 ? 1.0 / _stepsPerSecond : 1.0 / 60;
+
+    float ITimelineTransport.SeekProgress => _viewport?.SeekTargetSeconds is { } target and > 0
+        ? (float)Math.Clamp(_viewport.Playback.ElapsedSeconds / target, 0, 1)
+        : 0f;
+
+    bool ITimelineTransport.Loop => _loop;
+
+    float ITimelineTransport.Speed => _speed;
+
+    // The effect stopped at its end and does not start again by itself.
+    private bool HasPreviewEnded => !_loop && _viewport?.Playback is { HasEnded: true };
+
+    void ITimelineTransport.TogglePlayPause()
+    {
+        if (IsPreviewSeeking)
+        {
+            CancelPreviewSeek();
+        }
+        else if (HasPreviewEnded && !IsPreviewPaused)
+        {
+            RestartPreview(false);
+        }
+        else
+        {
+            TogglePlayback();
+        }
+    }
+
+    // Step 0 at once, not a replay, so that Play can follow.
+    void ITimelineTransport.GoToStart()
+    {
+        if (_viewport == null)
+        {
+            return;
+        }
+
+        _viewport.Playback.Pause();
+        _viewport.ClearOpeningNote();
+        RestartPreview(false);
+    }
+
+    void ITimelineTransport.SeekTo(double seconds)
+    {
+        if (_viewport == null || _asset == null)
+        {
+            return;
+        }
+
+        if (seconds <= 0)
+        {
+            ((ITimelineTransport)this).GoToStart();
+            return;
+        }
+
+        _viewport.Playback.Pause();
+        SeekPreview((float)Math.Min(seconds, _asset.DurationSeconds));
+    }
+
+    void ITimelineTransport.StepFrame(int direction)
+    {
+        if (direction > 0)
+        {
+            CancelPreviewSeek();
+            StepPreview();
+            return;
+        }
+
+        double from = _viewport?.SeekTargetSeconds ?? PreviewSeconds;
+        ((ITimelineTransport)this).SeekTo(from - ((ITimelineTransport)this).FrameSeconds);
+    }
+
+    void ITimelineTransport.CancelSeek() => CancelPreviewSeek();
+
+    void ITimelineTransport.SetLoop(bool loop)
+    {
+        SetPreviewLoop(loop);
+        UpdatePlaybackText();
+    }
+
+    void ITimelineTransport.SetSpeed(float speed)
+    {
+        if (speed > 0f && float.IsFinite(speed))
+        {
+            _speed = speed;
+            UpdatePlaybackText();
+        }
+    }
+
     private void ApplyPreviewEntity()
     {
         if (_viewport == null)
@@ -1252,7 +1348,6 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private void SetPreviewCadence(int stepsPerSecond)
     {
         _stepsPerSecond = stepsPerSecond;
-        _previewClockText = FormatPreviewClock(stepsPerSecond);
         if (_viewport != null)
         {
             _viewport.Playback.StepsPerSecond = stepsPerSecond;
@@ -1268,10 +1363,6 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             _viewport.Playback.Loop = loop;
         }
     }
-
-    private static string FormatPreviewClock(int stepsPerSecond) => stepsPerSecond > 0
-        ? string.Create(CultureInfo.InvariantCulture, $"{stepsPerSecond} steps/s")
-        : "World time (60 Hz seek; approximate)";
 
     private void UpdatePlaybackText()
     {
@@ -1322,16 +1413,6 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             {
                 _playbackText.Text = FTTokenizer.EscapeMarkdown(text);
             }
-        }
-
-        if (_playPauseLabel != null)
-        {
-            _playPauseLabel.Text = playback.IsPaused ? "Play" : "Pause";
-        }
-
-        if (_stepButton != null)
-        {
-            _stepButton.IsEnabled = !IsPreviewSeeking;
         }
 
         if (_previewWorldContent != null)
@@ -2696,17 +2777,6 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                 .WithDefaultValue(VisualEffectPreviewPlayback.DefaultStepsPerSecond),
             "Steps per second",
             "The clock the effect is played on, in whole steps, as a game with a fixed rate plays it. 0: the time of the world.");
-        preview.Property(
-            "loop",
-            new InspectorProperty<bool>(
-                    () => _loop,
-                    value =>
-                    {
-                        SetPreviewLoop(value);
-                        return true;
-                    })
-                .WithDefaultValue(true),
-            "Loop");
         preview.Property(
             "entity",
             new InspectorProperty<Guid>(

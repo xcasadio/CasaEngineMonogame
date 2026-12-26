@@ -4,7 +4,7 @@
 > **Verified against:** `76fcbb6ca`
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** The generic timeline control (tracks, items with a duration and a kind, edit policy, adapter, renderer, playback hook) used by the Animation2D editor and the Cutscene Timeline panel; the unbuilt parts are in the design notes.
-> **Code:** `CasaEngine.Editor/Controls/Timeline/` (`TimelineControl`, `TimelineModel`), `Animation2dTimelineControl`, `CutsceneTimelinePanel`, `Controls/Cutscenes/CutsceneTimelineControl`
+> **Code:** `CasaEngine.Editor/Controls/Timeline/` (`TimelineControl`, `TimelineModel`), `Animation2dTimelineControl`, `CutsceneTimelinePanel`, `Controls/Cutscenes/CutsceneTimelineKeyRequest`
 
 What was planned and the code does not contain (track properties, per-domain adapters, cutscene playback controllers, `Markers` and `Items` snap modes, extraction to MGUI) is in [timeline-generic-design-notes.md](timeline-generic-design-notes.md). Decisions: see [ADR-0014](../decisions/0014-generic-timeline-base-for-the-editor.md) and [ADR-0135](../decisions/0135-the-cutscene-editor-previews-in-an-isolated-world-and-projects-the-tree-on-a-timeline.md) (which replaces decision 2 of ADR-0014). The place of the control in the shell is in [editor-shell.md](../architecture/editor-shell.md); the layout and hit-test internals are in [timeline_control_architecture.md](timeline_control_architecture.md).
 
@@ -19,12 +19,12 @@ Item  = an element placed on a track at a given time
 
 The model is not generic in C# (no `TimelineControl<T>`): each item can reference its business object through `object? Source` (tracks have no `Source`), which avoids spreading type parameters through the control.
 
-Two consumers exist:
+The consumers with editing or a specific renderer are below; the particle, visual effect and skeletal clip timelines also build a `TimelineControl`.
 
 | Consumer | File | Mode |
 |---|---|---|
 | Animation2D editor | `Animation2dTimelineControl.cs` (derives from `TimelineControl`), `Animation2dTimelinePanel.cs`, `Animation2dAssetInspectorPanel.cs` | Instant items, editing by events |
-| Cutscene Timeline panel | `CutsceneTimelinePanel.cs` builds a `CutsceneTimelineControl` (`Controls/Cutscenes/CutsceneTimelineControl.cs`, derives from `TimelineControl`, adds the navigation keys), with `Cutscenes/CutsceneTimelineItemRenderer.cs` and `Cutscenes/CutsceneTimelineEditPolicy.cs` | Projection of the action tree, no `Adapter` (see [cutscene-editor.md](cutscene-editor.md), ADR-0137) |
+| Cutscene Timeline panel | `CutsceneTimelinePanel.cs` builds a `TimelineControl` whose `TransportKeys` it handles (ADR-0550), with `Cutscenes/CutsceneTimelineItemRenderer.cs` and `Cutscenes/CutsceneTimelineEditPolicy.cs` | Projection of the action tree, no `Adapter` (see [cutscene-editor.md](cutscene-editor.md), ADR-0137) |
 
 There is no audio timeline and no gameplay timeline. The real cutscene model is a tree of actions (`CutsceneAsset.RootAction`), not a flat list: the cutscene timeline is a projection of it, never the source of truth.
 
@@ -66,7 +66,7 @@ Public auxiliary types: `TimelineTimeUnit`, `TimelineViewTransform` (`PixelsPerS
 
 ## Abstractions plugged into the control
 
-Properties of `TimelineControl`: `Adapter`, `EditPolicy`, `ItemRenderer` (default `DefaultTimelineItemRenderer`), `PlaybackController`, `SnapSettings` (read-only, `TimelineSnapSettings`), and `ContextMenuProvider` (`internal`).
+Properties of `TimelineControl`: `Adapter`, `EditPolicy`, `ItemRenderer` (default `DefaultTimelineItemRenderer`), `Transport` (`internal`, see [timeline-playback.md](timeline-playback.md)), `SnapSettings` (read-only, `TimelineSnapSettings`), and `ContextMenuProvider` (`internal`).
 
 ### `ITimelineAdapter` (`Editing/`)
 
@@ -105,9 +105,9 @@ When `Adapter` is not null, the control calls it for: move (`MoveItem`, with the
 - `DefaultTimelineItemRenderer`: a diamond for `Instant`, a block for `Duration`, a range for `Range`, a vertical line for `Marker`. Its `HitTest` tests the rectangle.
 - `CutsceneTimelineItemRenderer` (`Controls/Cutscenes/`) replaces the default renderer in the cutscene panel.
 
-### `ITimelinePlaybackController` (`Playback/`)
+### `ITimelineTransport` (`Playback/`)
 
-`IsPlaying`, `CurrentTime`, `Play()`, `Pause()`, `Stop()`, `Seek(float)`, `Update(float)`. `TimelineControl.UpdatePlayback(deltaTime)` calls `Update` then `SetCurrentTimeSeconds(CurrentTime, notify: true)` when the controller is playing; no code in the repository calls `UpdatePlayback`. Only the Animation2D editor plugs a controller (`Animation2dTimelinePlaybackController`, whose `Update` does nothing: the preview advances in `Animation2dAssetInspectorPanel`).
+The preview a timeline drives, read by the playback bar and by the keys: see [timeline-playback.md](timeline-playback.md) and [ADR-0550](../decisions/0550-one-playback-bar-and-one-set-of-keys-for-every-timeline.md).
 
 ### `ITimelineContextMenuProvider` (`Menu/`)
 
@@ -140,7 +140,7 @@ There is no `ItemEditCommitted` event and no `TimelineItemEdit` type (see the de
 - **Change track** (`trackChange`, `TrackChangeEnabled`, ADR-0314): while an item is moved, the track under the cursor is highlighted; on release over another track, the control raises `ItemTrackChangeCommitted(item, track, time)`, even at an unchanged time (or calls `Adapter.MoveItem` with the new track). Outside the tracks, or on the starting track, it is an ordinary move in time. The edit policy is checked on the target track. An item with `CanMove` false and `CanChangeTrack` true is dragged only from one track to another: its time does not follow the cursor, and only a release over another track raises the event, at its own time; Ctrl does not duplicate it, and an item of a selected group is not dragged this way.
 - **Multiple selection** (`multiSelect`, `MultiSelectEnabled`, ADR-0314): Ctrl+click adds an item to the selection or removes it on release; the last clicked stays `SelectedItemId` and raises `SelectedItemChanged`, and `SelectedItemsChanged` gives all the items. Pressing an item of a group keeps the group; a plain click goes back to one item. Dragging an item of the group raises `ItemsMoveCommitted(items, delta)` with all the selected items (no track change); during the drag, each selected item is drawn shifted by the same delta; Delete raises `ItemsDeleteRequested(items)`. With an adapter, each editable item is moved or deleted. The selection is kept across `SetModel` for the items still present; `SetSelectedItemIds(main, others)` restores it without an event. API: `IsItemSelected`, `GetSelectedItems`, `ToggleItemSelection`. The extra selected ids live in `TimelineViewState.ExtraSelectedItemIds`.
 
-The Cutscene Timeline panel builds its control with `verticalScroll`, `preciseHitTest`, `rulerDragScrub`, `keepGrabOffset`, `trackChange` and `multiSelect` all true and the compact row height. `CutsceneTimelineControl` also handles Left and Right (`MoveLeft` and `MoveRight`) through `TryHandleNavigationAction`, and Space, Home and End through its `KeyboardHandler.Pressed` handler.
+The Cutscene Timeline panel builds its control with `verticalScroll`, `preciseHitTest`, `rulerDragScrub`, `keepGrabOffset`, `trackChange` and `multiSelect` all true and the compact row height. `TimelineControl` hands Left and Right (`MoveLeft` and `MoveRight`), Space, Home and End to `TransportKeys`, or else to `Transport` ([timeline-playback.md](timeline-playback.md)); Escape also cancels a move in progress.
 
 ## Animation2D integration
 

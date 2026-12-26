@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using CasaEngine.Editor.Controls.Timeline.Playback;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.Editor.Runtime.Overlays;
 using CasaEngine.Editor.Runtime.Rendering.Environment;
@@ -31,28 +32,22 @@ namespace CasaEngine.Editor.Controls;
 /// <summary>
 /// The preview world of one particle effect, with its playback state and commands. A document that shows the world in the
 /// standard viewport (ADR-0307) reads <see cref="GetOrCreatePreviewWorld"/>, <see cref="PreviewEntity"/> and
-/// <see cref="EnvironmentOverride"/>, puts <see cref="CreatePlaybackToolbar"/> above the view and
-/// <see cref="CreateInspectorSection"/> in the Inspector.
+/// <see cref="EnvironmentOverride"/>, puts <see cref="CreateViewportToolbar"/> above the view and
+/// <see cref="CreateInspectorSection"/> in the Inspector. Playback is driven from the bar of the particle timeline (ADR-0550).
 /// </summary>
-internal sealed class ParticlePreviewViewport : IDisposable
+internal sealed class ParticlePreviewViewport : ITimelineTransport, IDisposable
 {
     internal const int Cadence = ParticlePreviewOpening.StepsPerSecond;
     internal const int MaxStepsPerUpdate = 8;
     private readonly MGWindow _window;
     private readonly PreviewWorldDriver _previewWorldDriver;
 
-    private MGElement _playbackToolbar;
+    private MGElement _viewportToolbar;
     private MGElement _inspectorSection;
     private MGTextBlock _statusText;
     private MGTextBlock _viewportStatusText;
     private MGTextBlock _problemsText;
     private MGTextBlock _metricsText;
-    private MGButton _playButton;
-    private MGButton _pauseButton;
-    private MGButton _stopButton;
-    private MGButton _restartButton;
-    private MGCheckBox _loopCheckBox;
-    private MGSlider _speedSlider;
 
     private Entity _previewEntity;
     private ParticleSystemComponent _particleComponent;
@@ -84,7 +79,6 @@ internal sealed class ParticlePreviewViewport : IDisposable
     private ParticlePlaybackState _shownPlaybackState;
     private float _shownSimulationSpeed;
     private bool _disposed;
-    private bool _suspendControlCallbacks;
     private IReadOnlyList<string> _problems = Array.Empty<string>();
 
     public ParticlePreviewViewport(MGWindow window, HostedEditorGameAdapter editorRuntime)
@@ -105,9 +99,52 @@ internal sealed class ParticlePreviewViewport : IDisposable
     internal bool IsSeeking => _seekTarget.HasValue;
     internal int PreviewStep => _previewStep;
     internal float PreviewSeconds => Math.Max(0, _previewStep) / (float)Cadence;
-    internal string TransportText => _seekTarget is int target
-        ? $"Seeking: step {Math.Max(0, _previewStep)} / {target} at {Cadence} Hz"
-        : string.Create(CultureInfo.InvariantCulture, $"{DescribePlaybackState()} · {PreviewSeconds:0.000} s · {(_previewStep < 0 ? "before step 0" : $"step {_previewStep}")} at {Cadence} Hz");
+
+    public string UnavailableReason => _particleAsset == null ? "No document is open."
+        : _particleAsset.Emitters.Count == 0 ? "This particle effect has no emitters to play."
+        : CanPlay ? null : "The preview is blocked: see the problems of the effect.";
+
+    public TimelineTransportStatus Status => IsSeeking ? TimelineTransportStatus.Seeking
+        : _isPlaying ? TimelineTransportStatus.Playing : TimelineTransportStatus.Paused;
+
+    public double TimeSeconds => Math.Max(0, _previewStep) / (double)Cadence;
+
+    /// <summary>A looping preview has no end; otherwise the end of the last emission cycle, as the timeline draws it.</summary>
+    public double? DurationSeconds
+    {
+        get
+        {
+            if (_isLooping || _particleAsset == null)
+            {
+                return null;
+            }
+
+            float end = 0f;
+            for (int index = 0; index < _particleAsset.Emitters.Count; index++)
+            {
+                var emitter = _particleAsset.Emitters[index];
+                float emitterEnd = emitter.StartDelay + emitter.Duration;
+                if (float.IsFinite(emitterEnd) && emitter.StartDelay >= 0f && emitter.Duration > 0f)
+                {
+                    end = Math.Max(end, emitterEnd);
+                }
+            }
+
+            return end;
+        }
+    }
+
+    public double FrameSeconds => 1.0 / Cadence;
+
+    /// <summary>The particles outlive the emission: play goes on from the tail, and starts again only once nothing is left.</summary>
+    public bool IsAtEnd => DurationSeconds is { } duration && duration > 0 && TimeSeconds >= duration - (FrameSeconds / 2)
+        && !HasRemainingSimulation();
+
+    public float SeekProgress => _seekTarget is int target and > 0 ? Math.Clamp(Math.Max(0, _previewStep) / (float)target, 0f, 1f) : 1f;
+
+    public bool Loop => _isLooping;
+
+    public float Speed => _simulationSpeed;
 
     /// <summary>The neutral lighting environment of the preview, for a standard viewport that shows the preview world.</summary>
     public WorldEnvironmentSettings EnvironmentOverride => Background.Environment;
@@ -115,42 +152,30 @@ internal sealed class ParticlePreviewViewport : IDisposable
     /// <summary>The background the user chose for this preview; the viewport takes <see cref="EnvironmentOverride"/> again when it changes.</summary>
     internal PreviewBackgroundPicker Background { get; } = new();
 
-    /// <summary>The Play, Pause, Stop and Restart buttons, for the toolbar above the standard viewport. Built on first call.</summary>
-    public MGElement CreatePlaybackToolbar(Action frameEffect)
+    /// <summary>Frame effect and the preview message, for the toolbar above the standard viewport. Built on first call.</summary>
+    public MGElement CreateViewportToolbar(Action frameEffect)
     {
-        if (_playbackToolbar != null)
+        if (_viewportToolbar != null)
         {
-            return _playbackToolbar;
+            return _viewportToolbar;
         }
-
-        _playButton = CreateButton("Play", PlayPreview);
-        _pauseButton = CreateButton("Pause", PausePreview);
-        _stopButton = CreateButton("Stop", StopPreview);
-        _restartButton = CreateButton("Restart", RestartPreview);
 
         var toolbar = new MGStackPanel(_window, Orientation.Horizontal)
         {
             Spacing = 4,
             Margin = new Thickness(4, 4, 4, 4),
         };
-        toolbar.TryAddChild(_playButton);
-        toolbar.TryAddChild(_pauseButton);
-        toolbar.TryAddChild(_stopButton);
-        toolbar.TryAddChild(_restartButton);
         toolbar.TryAddChild(CreateButton("Frame effect", frameEffect));
         _viewportStatusText = new MGTextBlock(_window, GetPreviewMessage()) { WrapText = true };
         var root = new MGStackPanel(_window, Orientation.Vertical);
         root.TryAddChild(toolbar);
         root.TryAddChild(_viewportStatusText);
-        _playbackToolbar = root;
-
-        UpdatePlaybackButtons();
-        return _playbackToolbar;
+        _viewportToolbar = root;
+        return _viewportToolbar;
     }
 
     /// <summary>
-    /// The playback details for the Inspector: the preview status, the metrics line, Loop and the simulation speed. Built on
-    /// first call.
+    /// The playback details for the Inspector: the preview status, the metrics line and the background. Built on first call.
     /// </summary>
     public MGElement CreateInspectorSection()
     {
@@ -182,25 +207,8 @@ internal sealed class ParticlePreviewViewport : IDisposable
             Spacing = 8,
             Margin = new Thickness(4, 0, 4, 0),
         };
-        _loopCheckBox = CreateCheckBox("Loop", _isLooping, isChecked =>
-        {
-            _loopOverride = _isLooping = isChecked == true;
-            ConfigurePlayback();
-        });
-        optionsRow.TryAddChild(_loopCheckBox);
         optionsRow.TryAddChild(new MGTextBlock(_window, "Background") { VerticalAlignment = VerticalAlignment.Center });
         optionsRow.TryAddChild(Background.CreateComboBox(_window));
-
-        var speedRow = CreateSliderRow("Sim Speed", 0.0f, 3.0f, _simulationSpeed, "F2", out _speedSlider, value =>
-        {
-            _simulationSpeed = value;
-            if (_particleComponent != null)
-            {
-                _particleComponent.SimulationSpeed = value;
-            }
-
-            RefreshMetricsText();
-        });
 
         var section = new MGStackPanel(_window, Orientation.Vertical)
         {
@@ -211,7 +219,6 @@ internal sealed class ParticlePreviewViewport : IDisposable
         section.TryAddChild(_metricsText);
         section.TryAddChild(_statusText);
         section.TryAddChild(optionsRow);
-        section.TryAddChild(speedRow);
         _inspectorSection = section;
 
         _shownAliveCount = int.MinValue;
@@ -264,7 +271,7 @@ internal sealed class ParticlePreviewViewport : IDisposable
         ConfigurePlayback();
         OpenOnRepresentativeFrame();
         _previewWorldDriver.RefreshNow();
-        SynchronizeControlsFromState();
+        NotifyTransportChanged();
         RefreshMetricsText();
     }
 
@@ -276,7 +283,7 @@ internal sealed class ParticlePreviewViewport : IDisposable
         _isLooping = _loopOverride ?? HasLoopingEmitter(asset);
         ParticlePreviewResources.BeginPreview(_previewWorldDriver.World?.Game);
         ConfigurePlayback();
-        SynchronizeControlsFromState();
+        NotifyTransportChanged();
         if (CanPlay)
         {
             if (step < 0 && !play)
@@ -312,7 +319,7 @@ internal sealed class ParticlePreviewViewport : IDisposable
                 if (_isPlaying)
                 {
                     SetStatusMessage("Preview playing.");
-                    UpdatePlaybackButtons();
+                    NotifyTransportChanged();
                 }
                 else
                 {
@@ -333,7 +340,7 @@ internal sealed class ParticlePreviewViewport : IDisposable
             {
                 _isPlaying = false;
                 SetStatusMessage("Preview finished.");
-                UpdatePlaybackButtons();
+                NotifyTransportChanged();
             }
         }
 
@@ -363,6 +370,101 @@ internal sealed class ParticlePreviewViewport : IDisposable
         }
     }
 
+    public void TogglePlayPause()
+    {
+        if (IsSeeking)
+        {
+            CancelSeek();
+        }
+        else if (_isPlaying)
+        {
+            PausePreview();
+        }
+        else
+        {
+            PlayPreview();
+        }
+    }
+
+    /// <summary>Shows step 0, at once, so that Play can follow.</summary>
+    public void GoToStart()
+    {
+        if (!CanPlay)
+        {
+            return;
+        }
+
+        _seekTarget = null;
+        ResetSimulation();
+        ResumeSimulation();
+        AdvanceStep();
+        PausePreview();
+        UpdateMetrics();
+    }
+
+    public void SeekTo(double seconds)
+    {
+        if (DurationSeconds is { } duration)
+        {
+            seconds = Math.Min(seconds, duration);
+        }
+
+        if (seconds <= 0d)
+        {
+            GoToStart();
+        }
+        else
+        {
+            Seek((float)seconds);
+        }
+    }
+
+    /// <summary>One image is one simulation step; going back replays the effect up to the previous step.</summary>
+    public void StepFrame(int direction)
+    {
+        if (direction > 0)
+        {
+            CancelSeek();
+            StepPreview();
+            return;
+        }
+
+        int step = (_seekTarget ?? _previewStep) - 1;
+        if (step <= 0)
+        {
+            GoToStart();
+        }
+        else if (CanPlay)
+        {
+            StartSeek(step, resumeAfterSeek: false);
+        }
+    }
+
+    public void SetLoop(bool loop)
+    {
+        _loopOverride = loop;
+        if (_particleAsset != null)
+        {
+            RefreshParticleAsset(_particleAsset);
+        }
+        else
+        {
+            _isLooping = loop;
+        }
+    }
+
+    public void SetSpeed(float speed)
+    {
+        if (speed > 0f && float.IsFinite(speed))
+        {
+            _simulationSpeed = speed;
+            RefreshMetricsText();
+            NotifyTransportChanged();
+        }
+    }
+
+    private void NotifyTransportChanged() => TransportChanged?.Invoke();
+
     private void StartSeek(int step, bool resumeAfterSeek)
     {
         if (_previewStep < 0 || step < _previewStep)
@@ -374,10 +476,10 @@ internal sealed class ParticlePreviewViewport : IDisposable
         _stepBudget = 0;
         _isPlaying = resumeAfterSeek;
         SetStatusMessage("Seeking particle preview.");
-        UpdatePlaybackButtons();
+        NotifyTransportChanged();
     }
 
-    internal void CancelSeek()
+    public void CancelSeek()
     {
         if (IsSeeking)
         {
@@ -510,69 +612,6 @@ internal sealed class ParticlePreviewViewport : IDisposable
         return button;
     }
 
-    private MGCheckBox CreateCheckBox(string label, bool isChecked, Action<bool?> onChanged)
-    {
-        var checkBox = new MGCheckBox(_window)
-        {
-            IsChecked = isChecked,
-        };
-        checkBox.SetContent(new MGTextBlock(_window, label)
-        {
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        checkBox.OnCheckStateChanged += (_, args) =>
-        {
-            if (_suspendControlCallbacks)
-            {
-                return;
-            }
-
-            onChanged(args.NewValue);
-        };
-        return checkBox;
-    }
-
-    private MGElement CreateSliderRow(
-        string label,
-        float minimum,
-        float maximum,
-        float currentValue,
-        string valueFormat,
-        out MGSlider slider,
-        Action<float> onValueChanged)
-    {
-        var row = new MGStackPanel(_window, Orientation.Horizontal)
-        {
-            Spacing = 8,
-            Margin = new Thickness(4, 0, 4, 0),
-        };
-
-        row.TryAddChild(new MGTextBlock(_window, label)
-        {
-            PreferredWidth = 92,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-
-        slider = new MGSlider(_window, minimum, maximum, currentValue)
-        {
-            MinWidth = 180,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            ShowValueLabel = true,
-            ValueLabelFormat = valueFormat,
-        };
-        slider.ValueChangedNonAlloc += (_, args) =>
-        {
-            if (_suspendControlCallbacks)
-            {
-                return;
-            }
-
-            onValueChanged(args.NewValue);
-        };
-        row.TryAddChild(slider);
-        return row;
-    }
-
     private void EnsurePreviewSceneCreated()
     {
         if (_previewWorldDriver.World != null)
@@ -595,7 +634,6 @@ internal sealed class ParticlePreviewViewport : IDisposable
                 OwnerDriven = true,
                 Looping = _isLooping,
                 SimulateInEditor = true,
-                SimulationSpeed = _simulationSpeed,
                 ColorTint = Color.White,
             };
             _previewEntity.RootComponent = _particleComponent;
@@ -616,7 +654,6 @@ internal sealed class ParticlePreviewViewport : IDisposable
         _previewStep = -1;
         _stepBudget = 0;
         _particleComponent.Looping = _isLooping;
-        _particleComponent.SimulationSpeed = _simulationSpeed;
 
         if (_particleAsset == null)
         {
@@ -647,14 +684,14 @@ internal sealed class ParticlePreviewViewport : IDisposable
             _isPlaying = false;
             SetStatusMessage("Particle preview blocked.");
             UpdateMetrics();
-            UpdatePlaybackButtons();
+            NotifyTransportChanged();
             return;
         }
 
         ResetSimulation();
         _isPlaying = true;
         SetStatusMessage(_particleAsset.Emitters.Count == 0 ? "This effect has no emitters." : "Preview playing.");
-        UpdatePlaybackButtons();
+        NotifyTransportChanged();
         RefreshMetricsText();
     }
 
@@ -683,7 +720,7 @@ internal sealed class ParticlePreviewViewport : IDisposable
         _isPlaying = true;
         ResumeSimulation();
         SetStatusMessage("Preview playing.");
-        UpdatePlaybackButtons();
+        NotifyTransportChanged();
     }
 
     internal void PausePreview()
@@ -693,7 +730,7 @@ internal sealed class ParticlePreviewViewport : IDisposable
         _stepBudget = 0;
         _particleComponent?.Pause();
         SetStatusMessage("Preview paused.");
-        UpdatePlaybackButtons();
+        NotifyTransportChanged();
     }
 
     private void StopPreview()
@@ -711,14 +748,8 @@ internal sealed class ParticlePreviewViewport : IDisposable
         _lastMaxReached = false;
         _lastTrailCut = false;
         SetStatusMessage("Preview stopped.");
-        UpdatePlaybackButtons();
+        NotifyTransportChanged();
         RefreshMetricsText();
-    }
-
-    private void RestartPreview()
-    {
-        ParticlePreviewResources.BeginPreview(_previewWorldDriver.World?.Game);
-        ConfigurePlayback();
     }
 
     private void ResetPreviewTransform()
@@ -770,54 +801,6 @@ internal sealed class ParticlePreviewViewport : IDisposable
             $"Alive: {_lastAliveCount}  Dead: {_lastDeadCount}  Emit/Kill: {_lastEmittedCount}/{_lastKilledCount}  Max: {_lastMaxAliveCountReached}{(_lastMaxReached ? "!" : string.Empty)}\n" +
             $"State: {DescribePlaybackState()}  Speed: {_simulationSpeed:0.##}x{(_lastTrailCut ? "\nTrails are shortened by their Max Points" : string.Empty)}";
         _metricsText.SetText(metricsText, MGTextInvalidationMode.ReflowLocal);
-    }
-
-    private void SynchronizeControlsFromState()
-    {
-        _suspendControlCallbacks = true;
-        try
-        {
-            if (_loopCheckBox != null)
-            {
-                _loopCheckBox.IsChecked = _isLooping;
-            }
-
-            if (_speedSlider != null)
-            {
-                _speedSlider.Value = _simulationSpeed;
-            }
-        }
-        finally
-        {
-            _suspendControlCallbacks = false;
-        }
-
-        UpdatePlaybackButtons();
-    }
-
-    private void UpdatePlaybackButtons()
-    {
-        bool hasAsset = _particleAsset != null;
-        if (_playButton != null)
-        {
-            _playButton.IsEnabled = CanPlay && !_isPlaying && !IsSeeking;
-        }
-
-        if (_pauseButton != null)
-        {
-            _pauseButton.IsEnabled = hasAsset && _isPlaying;
-        }
-
-        if (_stopButton != null)
-        {
-            _stopButton.IsEnabled = hasAsset;
-        }
-
-        if (_restartButton != null)
-        {
-            _restartButton.IsEnabled = hasAsset;
-        }
-        TransportChanged?.Invoke();
     }
 
     private string DescribePlaybackState()

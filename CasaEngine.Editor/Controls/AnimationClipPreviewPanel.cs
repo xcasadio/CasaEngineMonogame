@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 
 using CasaEngine.Core.Logging;
+using CasaEngine.Editor.Controls.Timeline.Playback;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Inspector;
 using CasaEngine.Editor.Runtime;
@@ -36,10 +37,11 @@ namespace CasaEngine.Editor.Controls;
 
 /// <summary>
 /// Document for a <c>.skeletonAnim</c> asset: the animated character in the standard viewport (ADR-0307), on the preview world
-/// this panel builds, with the Play, Pause, Mode and Reset commands in a toolbar above the view. The source, status, metrics
-/// and playback options are in the Inspector (<see cref="CreateInspectorContent"/>) while the tab is the active document.
+/// this panel builds, with the Mode command in a toolbar above the view. The source, status, metrics and playback options
+/// are in the Inspector (<see cref="CreateInspectorContent"/>) while the tab is the active document. Playback itself is driven
+/// by the shared bar of its timeline (<see cref="AnimationClipTimelinePanel"/>, ADR-0550).
 /// </summary>
-internal sealed class AnimationClipPreviewPanel : IDisposable
+internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposable
 {
     private enum PreviewMode
     {
@@ -49,11 +51,6 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
 
     /// <summary>Key of the Inspector in <see cref="EditorInspectorSettings"/>: its folded groups and label column width.</summary>
     internal const string InspectorSettingsKey = "animationclip";
-
-    /// <summary>The playback range of the Speed slider.</summary>
-    private const double MinimumPlaybackSpeed = 0.1;
-
-    private const double MaximumPlaybackSpeed = 2.5;
 
     private readonly MGWindow _window;
     private readonly GraphicsDevice _graphicsDevice;
@@ -69,7 +66,6 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
     private MGTextBlock _sourceText;
     private MGTextBlock _statusText;
     private MGTextBlock _metricsText;
-    private MGButton _playPauseButton;
     private MGButton _modeButton;
     private MGInspector _inspector;
     private readonly DocumentInspectorHistory _history;
@@ -131,7 +127,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
 
     /// <summary>
     /// Gives the panel the id of its history context (the id of its tab). From then on a playback setting validated in the
-    /// Inspector (Loop, Apply Root Motion, Speed, Blend Weight) is an entry of the editor history (ADR-0315, D7): Ctrl+Z puts the
+    /// Inspector (Apply Root Motion, Blend Weight) is an entry of the editor history (ADR-0315, D7): Ctrl+Z puts the
     /// previous value back and the preview follows. The settings are not data of the asset: nothing is saved.
     /// </summary>
     public void SetHistoryContextId(string historyContextId)
@@ -141,7 +137,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
     }
 
     /// <summary>
-    /// Builds the content of the tab on first call; returns the same element afterwards: the playback toolbar above the
+    /// Builds the content of the tab on first call; returns the same element afterwards: the Mode toolbar above the
     /// standard viewport.
     /// </summary>
     public MGElement CreateContent()
@@ -156,12 +152,8 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
             Spacing = 4,
             Margin = new Thickness(4, 4, 4, 4),
         };
-        _playPauseButton = CreateButton("Pause", TogglePlayback);
         _modeButton = CreateButton("Mode: Clip", TogglePreviewMode);
-        var resetButton = CreateButton("Reset", ResetPreviewPose);
-        toolbar.TryAddChild(_playPauseButton);
         toolbar.TryAddChild(_modeButton);
-        toolbar.TryAddChild(resetButton);
 
         var root = new MGDockPanel(_window);
         root.TryAddChild(toolbar, Dock.Top);
@@ -176,6 +168,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
             {
                 EnablePreviewSelection = true,
                 EnablePreviewGizmo = false,
+                PlayPauseKey = () => TimelineTransportCommands.PlayPauseFromKey(this),
                 PreviewSubject = () => _previewEntity,
                 FocusBoundsOverride = TryGetCharacterFocusBounds,
             };
@@ -191,13 +184,12 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
 
         _documentRoot = root;
         UpdateModeButton();
-        UpdatePlayPauseButton();
         return _documentRoot;
     }
 
     /// <summary>
-    /// The Inspector content of the tab: title, source, status, the metrics of the playback and its options (loop, root
-    /// motion, speed, blend weight). Shown by the editor's Inspector while the tab is the active document; built on first call.
+    /// The Inspector content of the tab: title, source, status, the metrics of the playback and its options (root
+    /// motion, blend weight). Shown by the editor's Inspector while the tab is the active document; built on first call.
     /// </summary>
     public MGElement CreateInspectorContent()
     {
@@ -287,32 +279,19 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         _viewportPanel?.DrawViewport(gameTime);
     }
 
-    /// <summary>The Playback category: Loop and Apply Root Motion, and the Speed and Blend Weight sliders. The values are read from
+    /// <summary>The Playback category: Apply Root Motion and the Blend Weight slider. The values are read from
     /// the panel state; a write is an entry of the editor history. Blend Weight is enabled in the blend mode only.</summary>
     private void BuildInspectorTree()
     {
-        var sliderRange = new InspectorPropertyMetadata { Minimum = MinimumPlaybackSpeed, Maximum = MaximumPlaybackSpeed, Step = 0.05 };
         var weightRange = new InspectorPropertyMetadata { Minimum = 0d, Maximum = 1d, Step = 0.05 };
 
         var builder = new InspectorBuilder();
         var playback = builder.Category("playback", "Playback");
         playback.Property(
-            "loop",
-            new InspectorProperty<bool>(() => _isLooping, value => SetPlaybackSetting("Loop", _isLooping, value, SetLoop))
-                .WithDefaultValue(true),
-            "Loop");
-        playback.Property(
             "rootmotion",
             new InspectorProperty<bool>(() => _applyRootMotion, value => SetPlaybackSetting("Apply Root Motion", _applyRootMotion, value, SetApplyRootMotion))
                 .WithDefaultValue(false),
             "Apply Root Motion");
-        playback.Property(
-            "speed",
-            new InspectorProperty<float>(() => _playbackSpeed, value => SetPlaybackSetting("Speed", _playbackSpeed, value, SetPlaybackSpeed))
-                .WithEditorKey(EditorInspectorOptions.SliderEditorKey)
-                .WithMetadata(sliderRange)
-                .WithDefaultValue(1f),
-            "Speed");
         playback.Property(
             "blendweight",
             new InspectorProperty<float>(() => _blendWeight, value => SetPlaybackSetting("Blend Weight", _blendWeight, value, SetBlendWeight))
@@ -415,23 +394,11 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         return true;
     }
 
-    private void SetLoop(bool value)
-    {
-        _isLooping = value;
-        ApplyPreviewPlaybackConfiguration(resetTime: false);
-    }
-
     private void SetApplyRootMotion(bool value)
     {
         _applyRootMotion = value;
         ApplyPreviewPlaybackConfiguration(resetTime: true);
         ResetPreviewTransform();
-    }
-
-    private void SetPlaybackSpeed(float value)
-    {
-        _playbackSpeed = value;
-        ApplyPreviewPlaybackConfiguration(resetTime: false);
     }
 
     private void SetBlendWeight(float value)
@@ -638,6 +605,12 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         float previousClipTime = _selectedClipNode?.TimeSeconds ?? 0f;
         _previewWorldDriver.Tick(gameTime);
         RecordCrossedEvent(previousClipTime);
+        if (_isPlaying && !_isLooping && _selectedClipNode != null && _selectedClip != null
+            && _selectedClipNode.TimeSeconds >= _selectedClip.DurationSeconds)
+        {
+            _isPlaying = false;
+            _skinnedMeshComponent.PauseAnimation();
+        }
 
         var rootMotionDelta = _skinnedMeshComponent.ConsumeRootMotionDelta();
         _lastRootMotionMagnitude = rootMotionDelta.Translation.Length();
@@ -878,16 +851,93 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         return null;
     }
 
-    private void TogglePlayback()
+    /// <summary>The clip the preview plays, or null.</summary>
+    internal AnimationClip PreviewClip => _selectedClip;
+
+    /// <summary>The events of the clip asset, as the Inspector and the timeline list them.</summary>
+    internal IReadOnlyList<AnimationEventAsset> ClipEvents => _clipEvents;
+
+    string ITimelineTransport.UnavailableReason
+        => _selectedClip != null && _selectedClipNode != null ? null : "No preview is available for this clip.";
+
+    TimelineTransportStatus ITimelineTransport.Status => _isPlaying ? TimelineTransportStatus.Playing : TimelineTransportStatus.Paused;
+
+    double ITimelineTransport.TimeSeconds => GetTransportTimeSeconds();
+
+    double? ITimelineTransport.DurationSeconds => _selectedClip?.DurationSeconds;
+
+    double ITimelineTransport.FrameSeconds => 1d / 60d;
+
+    float ITimelineTransport.SeekProgress => 0f;
+
+    bool ITimelineTransport.Loop => _isLooping;
+
+    float ITimelineTransport.Speed => _playbackSpeed;
+
+    void ITimelineTransport.TogglePlayPause() => SetPlaying(!_isPlaying);
+
+    void ITimelineTransport.GoToStart()
     {
-        _isPlaying = !_isPlaying;
-        if (_skinnedMeshComponent?.SkinnedMesh?.RiggedModel == null)
+        SetPlaying(false);
+        SetClipTime(0f);
+        ResetPreviewTransform();
+    }
+
+    void ITimelineTransport.SeekTo(double seconds)
+    {
+        SetPlaying(false);
+        SetClipTime((float)seconds);
+    }
+
+    void ITimelineTransport.StepFrame(int direction)
+    {
+        SetPlaying(false);
+        float time = GetTransportTimeSeconds() + (direction / 60f);
+        float period = _selectedClip?.LoopPeriodSeconds ?? 0f;
+        if (_isLooping && period > 0f)
         {
-            UpdatePlayPauseButton();
+            time = ((time % period) + period) % period;
+        }
+
+        SetClipTime(time);
+    }
+
+    void ITimelineTransport.CancelSeek()
+    {
+    }
+
+    // A view setting of the open document, like the speed: not saved and not in the history (ADR-0550).
+    void ITimelineTransport.SetLoop(bool loop)
+    {
+        _isLooping = loop;
+        ApplyPreviewPlaybackConfiguration(resetTime: false);
+    }
+
+    void ITimelineTransport.SetSpeed(float speed)
+    {
+        _playbackSpeed = speed;
+        ApplyPreviewPlaybackConfiguration(resetTime: false);
+    }
+
+    private float GetTransportTimeSeconds()
+    {
+        if (_selectedClipNode == null || _selectedClip == null)
+        {
+            return 0f;
+        }
+
+        return Math.Min(_selectedClipNode.TimeSeconds, _selectedClip.DurationSeconds);
+    }
+
+    private void SetPlaying(bool playing)
+    {
+        if (_selectedClipNode == null)
+        {
             return;
         }
 
-        if (_isPlaying)
+        _isPlaying = playing;
+        if (playing)
         {
             _skinnedMeshComponent.ResumeAnimation();
         }
@@ -895,8 +945,27 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         {
             _skinnedMeshComponent.PauseAnimation();
         }
+    }
 
-        UpdatePlayPauseButton();
+    /// <summary>Puts both clips of the graph at a time, the blend partner following the previewed clip, and poses the character.</summary>
+    private void SetClipTime(float seconds)
+    {
+        if (_selectedClipNode == null || _selectedClip == null)
+        {
+            return;
+        }
+
+        _selectedClipNode.TimeSeconds = Math.Clamp(seconds, 0f, Math.Max(_selectedClip.DurationSeconds, _selectedClip.LoopPeriodSeconds));
+        if (_blendReferenceClipNode != null)
+        {
+            _blendReferenceClipNode.TimeSeconds = _selectedClipNode.TimeSeconds;
+        }
+
+        _previewWorldDriver.RefreshNow();
+
+        // A jump in time is not a move of the character.
+        _skinnedMeshComponent.ConsumeRootMotionDelta();
+        RefreshMetricsText();
     }
 
     /// <summary>
@@ -941,7 +1010,6 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         if (_skinnedMeshComponent?.SkinnedMesh?.RiggedModel == null || _selectedClip == null)
         {
             UpdateModeButton();
-            UpdatePlayPauseButton();
             UpdateBlendControlsEnabledState();
             return;
         }
@@ -991,21 +1059,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         }
 
         UpdateModeButton();
-        UpdatePlayPauseButton();
         UpdateBlendControlsEnabledState();
-    }
-
-    private void ResetPreviewPose()
-    {
-        if (_skinnedMeshComponent == null)
-        {
-            return;
-        }
-
-        ApplyPreviewPlaybackConfiguration(resetTime: true);
-        ResetPreviewTransform();
-        _previewWorldDriver.RefreshNow();
-        RefreshMetricsText();
     }
 
     private void ResetPreviewTransform()
@@ -1107,21 +1161,6 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
             VerticalAlignment = VerticalAlignment.Center,
         });
         _modeButton.IsEnabled = _selectedClip != null && (_blendReferenceClip != null || _previewMode == PreviewMode.Blend);
-    }
-
-    private void UpdatePlayPauseButton()
-    {
-        if (_playPauseButton == null)
-        {
-            return;
-        }
-
-        _playPauseButton.SetContent(new MGTextBlock(_window, _isPlaying ? "Pause" : "Play")
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        _playPauseButton.IsEnabled = _selectedClip != null;
     }
 
     private void UpdateBlendControlsEnabledState()

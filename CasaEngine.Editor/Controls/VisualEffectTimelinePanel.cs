@@ -3,6 +3,7 @@
 using System;
 using CasaEngine.Editor.Controls.Timeline;
 using CasaEngine.Editor.Controls.Timeline.Menu;
+using CasaEngine.Editor.Controls.Timeline.Playback;
 using CasaEngine.Framework.Effects;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
@@ -15,27 +16,17 @@ internal sealed class VisualEffectTimelinePanel : ITimelineContextMenuProvider
 {
     private const string Instructions = "Scrub the ruler to seek. Drag lifetime edges or keys; right-click a track to add a key.";
     private readonly MGDockPanel _root;
-    private readonly MGTextBlock _message;
-    private readonly MGTextBlock _transportText;
-    private readonly MGTextBlock _playLabel;
-    private readonly MGButton _play;
-    private readonly MGButton _step;
-    private readonly MGButton _cancel;
+    private readonly TimelineTransportBar _bar;
     private VisualEffectAssetInspectorPanel? _document;
 
     public VisualEffectTimelinePanel(MGWindow window)
     {
         _root = new MGDockPanel(window);
-        var toolbar = new MGStackPanel(window, Orientation.Horizontal) { Spacing = 4, Margin = new Thickness(4) };
-        _playLabel = new MGTextBlock(window, "Play");
-        _play = AddButton(_playLabel, () => _document?.TogglePlayback(), 60);
-        _step = AddButton(new MGTextBlock(window, "Step"), () => _document?.StepPreview(), 52);
-        _cancel = AddButton(new MGTextBlock(window, "Cancel seek"), () => _document?.CancelPreviewSeek(), 94);
-        _root.TryAddChild(toolbar, Dock.Top);
-        _transportText = new MGTextBlock(window, string.Empty) { Margin = new Thickness(8, 0), WrapText = true };
-        _root.TryAddChild(_transportText, Dock.Top);
-        _message = new MGTextBlock(window, Instructions) { Margin = new Thickness(8, 4), WrapText = true };
-        _root.TryAddChild(_message, Dock.Top);
+        _bar = new TimelineTransportBar(window);
+        var help = new MGToolTip(window, _bar.Element, 0, 0);
+        help.SetContent(new MGTextBlock(help, Instructions) { WrapText = true, MaxWidth = 360 });
+        _bar.Element.ToolTip = help;
+        _root.TryAddChild(_bar.Element, Dock.Top);
 
         Timeline = new TimelineControl(window, verticalScroll: true, preciseHitTest: true, trackRowHeight: 25, rulerDragScrub: true)
         {
@@ -57,21 +48,14 @@ internal sealed class VisualEffectTimelinePanel : ITimelineContextMenuProvider
             SyncTransport();
         };
         _root.TryAddChild(Timeline, Dock.Left);
+        _bar.Timeline = Timeline;
         SyncTransport();
-
-        MGButton AddButton(MGTextBlock label, Action click, int width)
-        {
-            var button = new MGButton(window, _ => click()) { PreferredWidth = width };
-            label.HorizontalAlignment = HorizontalAlignment.Center;
-            button.SetContent(label);
-            toolbar.TryAddChild(button);
-            return button;
-        }
     }
 
     internal TimelineControl Timeline { get; }
     internal VisualEffectAssetInspectorPanel? Document => _document;
-    internal string Message => _message.Text;
+    internal string Message => _bar.Message;
+    internal TimelineTransportBar Bar => _bar;
 
     public MGElement CreateContent() => _root;
 
@@ -91,6 +75,9 @@ internal sealed class VisualEffectTimelinePanel : ITimelineContextMenuProvider
         }
 
         _document = document;
+        // Without a preview world there is nothing to drive.
+        Timeline.Transport = document is { HasPreview: true } ? document : null;
+        _bar.Transport = Timeline.Transport;
         if (_document != null)
         {
             _document.TimelineDataChanged += Rebuild;
@@ -105,25 +92,21 @@ internal sealed class VisualEffectTimelinePanel : ITimelineContextMenuProvider
     {
         Timeline.CancelPointerEdit();
         Timeline.SetModel(_document == null ? null : VisualEffectTimelineProjection.Build(_document));
-        ShowMessage(_document?.Asset?.Elements.Count > 0 ? Instructions : "This effect has no elements to show.");
+        ShowMessage(_document?.Asset?.Elements.Count > 0 ? string.Empty : "This effect has no elements to show.");
         SyncSelection();
         SyncTransport();
     }
 
     private void SyncTransport()
     {
-        bool available = _document?.HasPreview == true;
-        bool seeking = _document?.IsPreviewSeeking == true;
-        _play.IsEnabled = available;
-        _step.IsEnabled = available && !seeking;
-        _cancel.IsEnabled = seeking;
-        _playLabel.Text = _document?.IsPreviewPaused == false ? "Pause" : "Play";
-        string text = available ? _document!.PreviewTransportText : string.Empty;
-        if (_transportText.Text != text)
+        // The preview world is built with the content of the document, which may come after the timeline took it.
+        if (Timeline.Transport == null && _document is { HasPreview: true })
         {
-            _transportText.Text = text;
+            Timeline.Transport = _document;
+            _bar.Transport = _document;
         }
 
+        _bar.Update();
         Timeline.SetCurrentTimeSeconds((float)(_document?.PreviewSeconds ?? 0));
     }
 
@@ -261,7 +244,7 @@ internal sealed class VisualEffectTimelinePanel : ITimelineContextMenuProvider
     private static double ModelTime(float time, VisualEffectAsset asset)
         => time == (float)asset.DurationSeconds ? asset.DurationSeconds : Math.Round((double)time, 6);
 
-    private void Report(bool accepted) => ShowMessage(accepted ? Instructions : _document!.StatusMessage);
+    private void Report(bool accepted) => ShowMessage(accepted ? string.Empty : _document!.StatusMessage);
 
-    private void ShowMessage(string text) => _message.Text = FTTokenizer.EscapeMarkdown(text);
+    private void ShowMessage(string text) => _bar.Message = text;
 }

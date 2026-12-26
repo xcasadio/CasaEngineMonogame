@@ -51,7 +51,12 @@ $icons = @(
     ##"file-code-2",
     ##"package"
     "cuboid",
-    "globe"
+    "globe",
+    "skip-back",
+    "step-back",
+    "step-forward",
+    "skip-forward",
+    "repeat"
 )
 
 $baseDir = Join-Path $PSScriptRoot "CasaEngine.Editor\Content\icons"

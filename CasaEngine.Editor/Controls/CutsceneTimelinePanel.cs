@@ -1,5 +1,6 @@
 #nullable enable
 
+using CasaEngine.Editor.Controls.Timeline.Playback;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -13,6 +14,7 @@ using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.Framework.Cutscenes;
 using MGUI.Core.UI;
+using MGUI.Core.UI.Text;
 using MGUI.Core.UI.Containers;
 using Microsoft.Xna.Framework.Input;
 using MonoGame.Extended;
@@ -31,7 +33,7 @@ namespace CasaEngine.Editor.Controls;
 /// The timeline takes the keyboard focus when it is clicked: the delete key removes the selected action, and the space bar, Home, End
 /// and the arrows drive the preview transport, with Alt and an arrow moving the selected clip by one frame (ADR-0280).
 /// </summary>
-internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
+internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider, ITimelineTransport
 {
     private const string NoDocumentMessage = "No cutscene is open.";
     private const string NoPreviewMessage = "This document has no preview.";
@@ -60,6 +62,12 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
     private MGDockPanel? _root;
     private MGTextBlock? _emptyText;
     private TimelineControl? _timeline;
+    private TimelineTransportBar? _bar;
+    private MGTextBlock? _soundText;
+    private bool _shownSoundOn;
+    private CutsceneAssetInspectorPanel? _extrasDocument;
+    private int _lastArmedInputVersion = -1;
+    private int _lastSignalNamesVersion = -1;
     private CutsceneAssetInspectorPanel? _document;
     private CutsceneTimelineLayout _layout = CutsceneTimelineLayout.Empty;
     private int _lastTimingsVersion;
@@ -102,6 +110,9 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
 
     /// <summary>The generic timeline control, or null before <see cref="CreateContent"/>.</summary>
     internal TimelineControl? Timeline => _timeline;
+
+    /// <summary>The playback bar above the timeline, or null before <see cref="CreateContent"/>.</summary>
+    internal TimelineTransportBar? Bar => _bar;
 
     /// <summary>The playhead position last pushed to the control, in seconds.</summary>
     public float PlayheadSeconds => _playhead;
@@ -167,6 +178,9 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
             VerticalAlignment = VerticalAlignment.Stretch,
         };
 
+        _bar = new TimelineTransportBar(_window);
+        _root.TryAddChild(_bar.Element, Dock.Top);
+
         _emptyText = new MGTextBlock(_window, string.Empty)
         {
             Margin = new Thickness(8, 6, 8, 6),
@@ -176,8 +190,10 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
         _root.TryAddChild(_emptyText, Dock.Top);
 
         // ADR-0280 (P10, P13): the timeline takes the keyboard focus on a click, and its subclass hands the keys of the transport to this panel.
-        _timeline = new CutsceneTimelineControl(_window, CompactTrackRowHeight, HandleTimelineKey)
+        _timeline = new TimelineControl(_window, verticalScroll: true, preciseHitTest: true, trackRowHeight: CompactTrackRowHeight,
+            rulerDragScrub: true, keepGrabOffset: true, trackChange: true, multiSelect: true)
         {
+            TransportKeys = HandleTimelineKey,
             ItemRenderer = new CutsceneTimelineItemRenderer(),
             CornerHeaderText = "Rows",
             EditPolicy = new CutsceneTimelineEditPolicy { Owner = this },
@@ -201,6 +217,8 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
 
         // The last child of the dock panel fills what is left of the tab, so the control has a bounded height.
         _root.TryAddChild(_timeline, Dock.Left);
+        _bar.Timeline = _timeline;
+        BindTransport();
 
         Rebuild();
         return _root;
@@ -233,13 +251,21 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
         _trackRows.Clear();
         _fitPending = _document != null;
         _fitApplied = false;
+        BindTransport();
         Rebuild();
     }
 
     /// <summary>Called once per frame: moves the playhead, fits the zoom and reveals the selection once the layout is there; rebuilds only when a new measure arrived.</summary>
     public void Update()
     {
-        if (_timeline == null || _document == null)
+        if (_timeline == null)
+        {
+            return;
+        }
+
+        RefreshExtras();
+        _bar!.Update();
+        if (_document == null)
         {
             return;
         }
@@ -656,7 +682,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
                 _lastKeyRequest = RequestPlayPause();
                 return true;
             case Keys.Home:
-                _lastKeyRequest = RequestSeek(CutsceneTimelineKeyAction.GoToStart, 0d);
+                _lastKeyRequest = RequestGoToStart();
                 return true;
             case Keys.End:
                 _lastKeyRequest = RequestSeek(CutsceneTimelineKeyAction.GoToEnd, _layout.DurationSeconds);
@@ -697,7 +723,21 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
             : new CutsceneTimelineKeyRequest(kind, seconds, false, NoPreviewMessage);
     }
 
-    // Like the buttons "+1 frame" and "-1 frame": forward does nothing while no play exists, back moves the paused preview even after the play ended.
+    // The same request as the start button of the bar: the preview world goes back to its state before any play (ADR-0550).
+    private CutsceneTimelineKeyRequest RequestGoToStart()
+    {
+        const CutsceneTimelineKeyAction kind = CutsceneTimelineKeyAction.GoToStart;
+        if (_document == null)
+        {
+            return new CutsceneTimelineKeyRequest(kind, 0d, false, NoDocumentMessage);
+        }
+
+        return _document.StopPreview()
+            ? new CutsceneTimelineKeyRequest(kind, 0d, true, null)
+            : new CutsceneTimelineKeyRequest(kind, 0d, false, NoPreviewMessage);
+    }
+
+    // The same requests as the previous and next image buttons of the bar.
     private CutsceneTimelineKeyRequest RequestStep(int frames)
     {
         var kind = frames > 0 ? CutsceneTimelineKeyAction.StepForward : CutsceneTimelineKeyAction.StepBack;
@@ -707,8 +747,8 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
             return new CutsceneTimelineKeyRequest(kind, target, false, NoDocumentMessage);
         }
 
-        bool accepted = frames > 0 ? _document.StepPreviewFrames(1) : _document.StepPreviewBack();
-        string? refusal = accepted ? null : frames > 0 ? "No play is running: there is nothing to step." : NoPreviewMessage;
+        bool accepted = frames > 0 ? _document.StepPreviewForward() : _document.StepPreviewBack();
+        string? refusal = accepted ? null : NoPreviewMessage;
         return new CutsceneTimelineKeyRequest(kind, target, accepted, refusal);
     }
 
@@ -845,6 +885,140 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
         thresholdSeconds = CutsceneTimelineEditPolicy.SnapThresholdPixels / pixelsPerSecond;
         return true;
     }
+
+    // The playback bar (ADR-0550): the preview belongs to the document, the end of the cutscene to the projection shown here.
+    private void BindTransport()
+    {
+        if (_timeline == null)
+        {
+            return;
+        }
+
+        ITimelineTransport? transport = _document == null ? null : this;
+        _timeline.Transport = transport;
+        _bar!.Transport = transport;
+        RefreshExtras();
+    }
+
+    /// <summary>
+    /// What only a cutscene adds to the bar: its sound and the inputs the play waits for. The buttons are rebuilt when the
+    /// versions of the inputs change, never from a click: a button is not removed while its own click is handled.
+    /// </summary>
+    private void RefreshExtras()
+    {
+        if (_bar == null)
+        {
+            return;
+        }
+
+        var document = _document;
+        var preview = document?.Preview;
+        int version = preview?.ArmedInputVersion ?? -1;
+        int signalVersion = preview?.SignalNamesVersion ?? -1;
+        bool soundOn = document?.IsPreviewSoundOn ?? false;
+        if (!ReferenceEquals(document, _extrasDocument) || version != _lastArmedInputVersion || signalVersion != _lastSignalNamesVersion)
+        {
+            _extrasDocument = document;
+            _lastArmedInputVersion = version;
+            _lastSignalNamesVersion = signalVersion;
+            _soundText = null;
+            _bar.Extras.TryRemoveAll();
+            if (document == null || preview == null)
+            {
+                return;
+            }
+
+            _shownSoundOn = soundOn;
+            _soundText = AddExtraButton(
+                soundOn ? CutsceneAssetInspectorPanel.SoundOnLabel : CutsceneAssetInspectorPanel.SoundOffLabel,
+                () => document.SetPreviewSound(!document.IsPreviewSoundOn));
+            var names = preview.ArmedInputNames;
+            for (int index = 0; index < names.Count; index++)
+            {
+                string name = names[index];
+                AddExtraButton(string.Concat("Press \"", name, "\""), () => document.SimulatePreviewInput(name));
+            }
+
+            // One button per signal the cutscene waits for (ADR-0344), as the game would send it.
+            var signals = preview.SignalNames;
+            for (int index = 0; index < signals.Count; index++)
+            {
+                string signal = signals[index];
+                AddExtraButton(string.Concat("Signal \"", signal, "\""), () => document.SendPreviewSignal(signal));
+            }
+        }
+        else if (_soundText != null && soundOn != _shownSoundOn)
+        {
+            _shownSoundOn = soundOn;
+            _soundText.Text = soundOn ? CutsceneAssetInspectorPanel.SoundOnLabel : CutsceneAssetInspectorPanel.SoundOffLabel;
+        }
+    }
+
+    private MGTextBlock AddExtraButton(string label, Func<bool> onClick)
+    {
+        var text = new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(label));
+        var button = new MGButton(_window, _ =>
+        {
+            onClick();
+            _timeline?.Focus();
+        })
+        {
+            Padding = new Thickness(6, 2, 6, 2),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        button.SetContent(text);
+        _bar!.Extras.TryAddChild(button);
+        return text;
+    }
+
+    string? ITimelineTransport.UnavailableReason => _document is { HasPreview: true } ? null : NoPreviewMessage;
+
+    TimelineTransportStatus ITimelineTransport.Status => _document?.PreviewStatus switch
+    {
+        CutscenePreviewStatus.Playing => TimelineTransportStatus.Playing,
+        CutscenePreviewStatus.Seeking => TimelineTransportStatus.Seeking,
+        _ => TimelineTransportStatus.Paused,
+    };
+
+    double ITimelineTransport.TimeSeconds => _document?.Preview?.ElapsedSeconds ?? 0d;
+
+    double? ITimelineTransport.DurationSeconds => _layout.DurationSeconds > 0d ? _layout.DurationSeconds : null;
+
+    double ITimelineTransport.FrameSeconds => CutscenePreviewTransport.StepSeconds;
+
+    float ITimelineTransport.SeekProgress
+        => _document?.Preview is { SeekTargetSeconds: > 0d } preview ? (float)(preview.ElapsedSeconds / preview.SeekTargetSeconds) : 0f;
+
+    // A play that is over is started again by the document; a paused play goes on, even past the end the timeline knows.
+    bool ITimelineTransport.IsAtEnd => false;
+
+    bool ITimelineTransport.Loop => _document?.PreviewLoop ?? false;
+
+    float ITimelineTransport.Speed => _document?.PreviewSpeed ?? CutscenePreviewTransport.NormalSpeed;
+
+    void ITimelineTransport.TogglePlayPause() => _document?.TogglePreviewPlayback();
+
+    void ITimelineTransport.GoToStart() => _document?.StopPreview();
+
+    void ITimelineTransport.SeekTo(double seconds) => _document?.SeekPreview(seconds);
+
+    void ITimelineTransport.StepFrame(int direction)
+    {
+        if (direction > 0)
+        {
+            _document?.StepPreviewForward();
+        }
+        else
+        {
+            _document?.StepPreviewBack();
+        }
+    }
+
+    void ITimelineTransport.CancelSeek() => _document?.CancelPreviewSeek();
+
+    void ITimelineTransport.SetLoop(bool loop) => _document?.SetPreviewLoop(loop);
+
+    void ITimelineTransport.SetSpeed(float speed) => _document?.SetPreviewSpeed(speed);
 
     private void OnTimelineTimeScrubbed(float seconds)
     {

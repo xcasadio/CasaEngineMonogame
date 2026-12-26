@@ -16,7 +16,7 @@ This document describes the 2D animation system (S16 of the retrodocumentation a
 |---|---|
 | `CasaEngine` (runtime) | Data and sampler in `Framework/Assets/Animations/` (`Animation2d*.cs`, `AnimationType.cs`); `AnimatedSpriteComponent` in `Framework/Scene/Entities/Components/`; `AssetLoader<T>` and `AssetLoaderRegistry` in `Framework/Assets/`. |
 | `CasaEngine.EditorServices` | The writers: `EditorAssetJsonSerializer.SaveAnimation2dData` and its helpers, `EditorEntityJsonSerializer.SaveAnimatedSpriteComponent`. |
-| `CasaEngine.Editor` | The panels `Animation2dAssetInspectorPanel`, `Animation2dTimelineControl`, `Animation2dTimelinePanel`, `Animation2dInspectorView`, `Animation2dTimelineEditPolicy`, `Animation2dTimelinePlaybackController` (in `Controls/`), and the routing `GameEditor.TryOpenAnimation2dAsset`. |
+| `CasaEngine.Editor` | The panels `Animation2dAssetInspectorPanel`, `Animation2dTimelineControl`, `Animation2dTimelinePanel`, `Animation2dInspectorView`, `Animation2dTimelineEditPolicy`, `Animation2dPreviewTransport` (in `Controls/`), and the routing `GameEditor.TryOpenAnimation2dAsset`. |
 | `CasaEngine.Tests` | `Animation/Animation2d*Tests.cs`, `AnimatedSprite*Tests.cs`, `Physics/AnimatedSpriteCollisionTimelineTests.cs`, `Physics/RpgDemoCollisionKeyframesTests.cs`, `EditorServices/Animation2dCornerTrackSerializationTests.cs`. |
 
 ## Runtime and editor boundary

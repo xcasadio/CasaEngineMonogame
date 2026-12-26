@@ -12,6 +12,7 @@ public static class EditorPanelIds
     public const string CutsceneTimeline = "panel_cutscene_timeline";
     internal const string VisualEffectTimeline = "panel_visual_effect_timeline";
     internal const string ParticleTimeline = "panel_particle_timeline";
+    internal const string AnimationClipTimeline = "panel_animation_clip_timeline";
     public const string AudioProfiler = "panel_audio_profiler";
     public const string EditorPreferences = "panel_editor_preferences";
     public const string DebugTools = "panel_debug_tools";

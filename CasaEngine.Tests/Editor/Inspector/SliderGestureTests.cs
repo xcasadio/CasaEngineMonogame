@@ -183,7 +183,7 @@ public sealed class SliderGestureTests : IDisposable
     }
 
     [Fact]
-    public void A_Drag_Of_The_Clip_Speed_Is_One_Entry_Of_The_Clip_History()
+    public void A_Drag_Of_The_Clip_Blend_Weight_Is_One_Entry_Of_The_Clip_History()
     {
         var window = NewWindow();
         var runtime = (HostedEditorGameAdapter)RuntimeHelpers.GetUninitializedObject(typeof(HostedEditorGameAdapter));
@@ -191,20 +191,20 @@ public sealed class SliderGestureTests : IDisposable
         panel.SetHistoryContextId(ClipContext.Id);
         panel.CreateInspectorContent();
 
-        var property = InspectorAdoptionAssert.Property<float>(panel.Inspector, "playback/speed");
+        var property = InspectorAdoptionAssert.Property<float>(panel.Inspector, "playback/blendweight");
         var editor = Assert.IsType<EditorSliderValueEditor<float>>(panel.Inspector.EditorRegistry.Resolve(property)(window));
         editor.Bind(property);
         editor.Refresh(true);
 
         editor.BeginDrag();
-        editor.Slider.Value = 1.5f;
-        editor.Slider.Value = 2f;
+        editor.Slider.Value = 0.7f;
+        editor.Slider.Value = 0.8f;
         editor.EndDrag();
 
         Assert.True(EditorHistoryService.Current.TryGet(ClipContext, out var stack));
         Assert.Equal(1, UndoCount(stack));
         stack.Undo();
-        Assert.Equal(1f, property.GetValue(), 3);
+        Assert.Equal(0.5f, property.GetValue(), 3);
     }
 
     private static string FindId(MGInspector inspector, string name)

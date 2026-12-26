@@ -53,7 +53,7 @@ cp -r Projects/SpriteCutsceneSample <copy>/SpriteCutsceneSample
 5. **Undo, then redo.** Press Ctrl+Z, or `Edit > Undo`. The last change is the `FadeScreen` of step 4: it leaves the tree, which now ends with `Wait 2 s`, and the status line reads `Undid the last change.`. Then press Ctrl+Y (or Ctrl+Shift+Z), or `Edit > Redo`: the same `FadeScreen` is back after `Wait 2 s`, which the next steps need (redoing an insert puts the same action back: `InsertCutsceneActionCommand`).
    Remote replay: the suite `resize:2;undo` was replayed (command of step 1 plus `--cutscene-edit-ops "select:root_action.actions[5];resize:2;undo"`, no `add`): the undo reversed the resize, the tree read `Wait 1 s` again and the status line `Validation OK. Not modified.  |  Undid the last change.`. After the undo of the `FadeScreen` the sentence about the wait leaves the status line, and the redo brings it back (written from the code). The undo and the redo of the added `FadeScreen`, the tree after each of them and the keys were not replayed: they are written from the code. The remote command `history.undo` does not reach a cutscene document.
 
-6. **Play the preview.** In the document, press `Play`. The four sprites move in one after the other. Click in the ruler of the Cutscene Timeline to go to a time: the preview stays paused there, and the text under the buttons reads, for example, `Paused   2.50 s  ·  150 frames`. `Stop` goes back to the start.
+6. **Play the preview.** In the bar of the Cutscene Timeline, press **Play**. The four sprites move in one after the other. Click in the ruler of the Cutscene Timeline to go to a time: the preview stays paused there, and the time field of the bar reads, for example, `2.50`. **Start** goes back to the start.
    Replayed with the command of step 1 plus `--cutscene-edit-ops "select:root_action.actions[5];resize:2;add:FadeScreen" --cutscene-preview-play --cutscene-preview-seek 2.5`. The seek stands for the click in the ruler. The sprites at 2.5 s are in place (two orbs on the upper row, two rings on the lower row), the playhead is at 2.5 s, and the tab is still marked modified. The `FadeScreen` is at 3.2 s, after the capture.
 
    ![The preview paused at 2.5 s](../images/tutorials/cutscenes-preview.png)
@@ -72,7 +72,7 @@ cp -r Projects/SpriteCutsceneSample <copy>/SpriteCutsceneSample
 
 ## Editor actions
 
-Opening a cutscene from the Content Browser, selecting a row of the Hierarchy, the `Seconds` field and the other fields of the Inspector, the drop-down list and the `Add` button of the Hierarchy, the right edge of a bar in the Cutscene Timeline, `Edit > Undo`, `Play`, `Stop` and the ruler, `File > Save`, the `Roles` category of the Inspector. Their labels were found in the code and, for those visible in the captures, on the screen. See [the cutscene editor guide](../editor/cutscene-editor.md).
+Opening a cutscene from the Content Browser, selecting a row of the Hierarchy, the `Seconds` field and the other fields of the Inspector, the drop-down list and the `Add` button of the Hierarchy, the right edge of a bar in the Cutscene Timeline, `Edit > Undo`, **Play**, **Start** and the ruler, `File > Save`, the `Roles` category of the Inspector. Their labels were found in the code and, for those visible in the captures, on the screen. See [the cutscene editor guide](../editor/cutscene-editor.md).
 
 ## Required C#
 
