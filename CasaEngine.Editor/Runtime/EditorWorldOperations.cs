@@ -302,24 +302,9 @@ internal static class EditorWorldOperations
             return false;
         }
 
-        Execute(
-            context,
-            "Edit Static Model Material",
-            () => ApplyMaterialOverride(component, slot, materialAssetId),
-            () => ApplyMaterialOverride(component, slot, previous));
+        var (apply, restore) = EditorMaterialOverrideChange.Of(component, slot, materialAssetId);
+        Execute(context, "Edit Static Model Material", apply, restore);
         return true;
-    }
-
-    private static void ApplyMaterialOverride(StaticModelComponent component, StaticModelMaterialSlot slot, Guid materialAssetId)
-    {
-        if (materialAssetId == Guid.Empty)
-        {
-            component.ClearMaterialOverride(slot);
-        }
-        else
-        {
-            component.SetMaterialOverride(slot, materialAssetId);
-        }
     }
 
     /// <summary>

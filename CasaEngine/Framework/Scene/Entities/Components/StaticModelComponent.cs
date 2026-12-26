@@ -308,6 +308,25 @@ public class StaticModelComponent : PrimitiveComponent
         RefreshGeneratedMaterialOverrides();
     }
 
+    /// <summary>
+    /// Puts <see cref="MaterialOverrides"/> back as <paramref name="overrides"/>, settings of each slot included, and draws them.
+    /// The list is copied; what the model shows is matched to it again, so the copy is kept as it is given.
+    /// </summary>
+    public void RestoreMaterialOverrides(IReadOnlyList<MaterialSlotOverride> overrides)
+    {
+        ArgumentNullException.ThrowIfNull(overrides);
+
+        MaterialOverrides.Clear();
+        for (int i = 0; i < overrides.Count; i++)
+        {
+            MaterialOverrides.Add(overrides[i].Clone());
+        }
+
+        _shownOverrides = new List<MaterialSlotOverride>();
+        UpdateOverridesForModel();
+        RefreshGeneratedMaterialOverrides();
+    }
+
     /// <summary>Takes the current instance of the model again and rebuilds its parts (ADR-0515); the placement and the chosen materials stay.</summary>
     internal void ReloadStaticModel()
     {

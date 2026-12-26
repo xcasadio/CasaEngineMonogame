@@ -150,6 +150,22 @@ public class ModelChoiceKeepsSlotsTests
     }
 
     [Fact]
+    public void RestoringTheOverrides_AfterAnEditThatFollowedAChoice_ShowsAndSavesWhatWasThere()
+    {
+        var component = TwoSlots();
+        component.StaticModelAssetId = ShiftedId;
+        var saved = Saved(component);
+        var shown = Shown(component);
+        var previous = component.MaterialOverrides.Select(materialOverride => materialOverride.Clone()).ToArray();
+        component.SetMaterialOverride(component.GetMaterialSlots()[0], MaterialB);
+
+        component.RestoreMaterialOverrides(previous);
+
+        Assert.Equal(saved, Saved(component));
+        Assert.Equal(shown, Shown(component));
+    }
+
+    [Fact]
     public void AnOverrideEditedAfterAChoice_IsWrittenOnTheSlotShown()
     {
         var component = TwoSlots();

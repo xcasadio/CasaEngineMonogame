@@ -5,6 +5,7 @@ using CasaEngine.Engine.Environment;
 using CasaEngine.Engine.Geometry;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Materials.Runtime;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -422,6 +423,60 @@ public sealed class ComponentEditorSectionsTests : IDisposable
         Assert.Equal(MaterialA, component.GetMaterialOverrideAssetId(slot));
         Undo();
         Assert.Equal(Guid.Empty, component.GetMaterialOverrideAssetId(slot));
+    }
+
+    // Settings of a slot override (material_instance) that the edit drops come back with undo, and redo drops them again.
+    [Theory]
+    [InlineData(true, true, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, false, true)]
+    [InlineData(false, false, true)]
+    public void A_Material_Change_Undone_And_Redone_Gives_The_Override_Settings_Back(bool inInspector, bool startsWithAMaterial, bool setsAMaterial)
+    {
+        StaticModelComponent component = NewStaticModelComponent(meshCount: 1);
+        StaticModelMaterialSlot slot = component.GetMaterialSlots()[0];
+        var materialOverride = new MaterialSlotOverride
+        {
+            SlotName = slot.SlotName,
+            SlotIndex = slot.SlotIndex,
+            MaterialAssetId = startsWithAMaterial ? MaterialA : Guid.Empty,
+        };
+        materialOverride.MaterialInstanceData.SetPropertyOverride("roughness", MaterialPropertyType.Float, 0.25f);
+        component.MaterialOverrides.Add(materialOverride);
+        var saved = ModelChoiceKeepsSlotsTests.Saved(component);
+        Assert.Contains("roughness", saved);
+        Guid chosen = setsAMaterial ? MaterialA : Guid.Empty;
+
+        if (inInspector)
+        {
+            var (_, _, inspector) = Select(component);
+            var material = InspectorAdoptionAssert.Property<Guid>(inspector, "Materials/Slot0/Material");
+            if (setsAMaterial)
+            {
+                Assert.True(material.TrySetValue(chosen));
+            }
+            else
+            {
+                material.ResetToDefault();
+            }
+        }
+        else
+        {
+            Assert.True(EditorWorldOperations.SetMaterialOverride(Context, component, slot, chosen));
+        }
+
+        Assert.Equal(chosen, component.GetMaterialOverrideAssetId(slot));
+        var edited = ModelChoiceKeepsSlotsTests.Saved(component);
+        Assert.NotEqual(saved, edited);
+
+        for (var round = 0; round < 2; round++)
+        {
+            Undo();
+            Assert.Equal(saved, ModelChoiceKeepsSlotsTests.Saved(component));
+
+            Assert.True(EditorHistoryService.Current.Redo());
+            Assert.Equal(edited, ModelChoiceKeepsSlotsTests.Saved(component));
+        }
     }
 
     [Fact]

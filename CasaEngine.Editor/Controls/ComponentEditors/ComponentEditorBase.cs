@@ -179,25 +179,48 @@ public abstract class ComponentEditorBase
 
         group.Property(
             "Material",
-            CreateProperty(
-                    label,
-                    () => model.GetMaterialOverrideAssetId(slot),
-                    nextValue =>
-                    {
-                        if (nextValue == Guid.Empty)
-                        {
-                            model.ClearMaterialOverride(slot);
-                        }
-                        else
-                        {
-                            model.SetMaterialOverride(slot, nextValue);
-                        }
-                    },
-                    afterApply)
+            CreateMaterialOverrideProperty(label, model, slot, afterApply)
                 .WithEditorKey(EntityDetailsPanel.GetAssetEditorKey("material"))
                 .WithDefaultValue(Guid.Empty),
             "Override");
         group.Property("Summary", new InspectorProperty<string>(new SlotSummary(model, slot).Get), "Material");
+    }
+
+    // Not CreateProperty: writing the previous material back does not give the settings of the override back.
+    private InspectorProperty<Guid> CreateMaterialOverrideProperty(
+        string subject,
+        StaticModelComponent model,
+        StaticModelMaterialSlot slot,
+        Action afterApply)
+    {
+        string description = BuildComponentCommandDescription(subject);
+        return new InspectorProperty<Guid>(() => model.GetMaterialOverrideAssetId(slot), value =>
+        {
+            if (EditorHistoryService.Current.RefuseWhileSuspended(description))
+            {
+                return false;
+            }
+
+            if (model.GetMaterialOverrideAssetId(slot) == value)
+            {
+                return true;
+            }
+
+            var (apply, restore) = EditorMaterialOverrideChange.Of(model, slot, value);
+            ExecuteHistoryCommand(
+                description,
+                () =>
+                {
+                    apply();
+                    afterApply?.Invoke();
+                },
+                () =>
+                {
+                    restore();
+                    afterApply?.Invoke();
+                });
+            return true;
+        });
     }
 
     /// <summary>What a slot shows: its default material, and the override when there is one. Formatted again only when the override changes (read at each refresh).</summary>
