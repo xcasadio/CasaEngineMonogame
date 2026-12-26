@@ -1061,7 +1061,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
 
     /// <summary>The times of the actions as the timeline shows them, for the edits that convert a time of the timeline.</summary>
     internal CutsceneTimelineLayout BuildTimelineLayout(CutsceneActionData? root)
-        => CutsceneTimelineProjection.Build(root, _preview?.Timings.Durations, TimelineClipDurations, _preview?.SpritePositions);
+        => CutsceneTimelineProjection.Build(root, _preview?.Timings.Durations, TimelineClipDurations, _preview?.SpritePositions, null, null, _preview?.RandomSeed ?? 0);
 
     private static CutsceneTimelineItem? FindPrimaryItem(CutsceneTimelineLayout layout, CutsceneActionData action)
     {
@@ -2482,6 +2482,12 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
     }
 
+    /// <summary>
+    /// Set by the timeline while a play is in a lap it does not show: the status line says that the play goes on although the
+    /// playhead stays (ADR-0544).
+    /// </summary>
+    internal bool IsPlayPastDrawnLap { get; set; }
+
     private readonly record struct PreviewStatusKey(
         CutsceneRuntimeState State,
         CutscenePreviewStatus Transport,
@@ -2501,7 +2507,8 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         int WorldCount,
         bool SoundSilentAtSpeed,
         string BindingNote,
-        string CompanionNote);
+        string CompanionNote,
+        bool PastDrawnLap);
 
     /// <summary>
     /// The resting overlay of the preview for the status line: its colour, then, when it does not cover the whole view, how it is
@@ -2551,7 +2558,8 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             _previewWorlds.Count,
             _preview.IsSoundOn && _previewSpeed != CutscenePreviewTransport.NormalSpeed,
             _preview.BindingNote,
-            _preview.CompanionNote);
+            _preview.CompanionNote,
+            IsPlayPastDrawnLap);
         if (key.Equals(_lastPreviewStatusKey))
         {
             return;
@@ -2628,6 +2636,11 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         if (fade.Active)
         {
             text.Append(fade.IsFading ? " Screen fade in progress." : DescribeOverlay(fade));
+        }
+
+        if (key.PastDrawnLap)
+        {
+            text.Append(" The loop goes on with other draws: the timeline shows its first lap.");
         }
 
         if (key.SoundSilentAtSpeed)

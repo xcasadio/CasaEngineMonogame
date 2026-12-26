@@ -923,6 +923,34 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
         public int Time { get; set; } = 100;
     }
 
+    /// <summary>ADR-0544: the branch the preview does not pick stays selectable and says so; a varying wait gives its two bounds.</summary>
+    [Fact]
+    public void ARandomChoice_ShowsItsDraws_AndKeepsTheOtherBranchesSelectable()
+    {
+        var never = WaitNode(9);
+        never["weight"] = 0;
+        var varying = WaitNode(1);
+        varying["random_extra_seconds"] = 2;
+        var rig = OpenDragTree(rootNode: Node("Sequence", Node("RandomChoice", never, varying)));
+        var choice = (RandomChoiceCutsceneActionData)((SequenceCutsceneActionData)rig.Session.Asset.RootAction!).Actions[0];
+
+        var range = FindItem(rig.Panel, choice);
+        var dimmed = FindItem(rig.Panel, choice.Actions[0]);
+        var picked = FindItem(rig.Panel, choice.Actions[1]);
+
+        Assert.Equal("Random: 2 of 2 (100 %)", range.DisplayName);
+        Assert.False(InfoOf(dimmed).Item.IsPicked);
+        Assert.Contains("does not pick", dimmed.ToolTipText);
+        Assert.InRange(picked.Duration, 1f, 3f);
+        Assert.Contains("Lasts 1 to 3 s", picked.ToolTipText);
+        Assert.False(rig.Document.IsPlayPastDrawnLap);
+        rig.Document.SelectAction(choice.Actions[0]);
+        Assert.Equal(dimmed.Id, rig.Timeline.ViewState.SelectedItemId);
+        var state = new System.Text.StringBuilder();
+        rig.Panel.AppendAutomationState(state);
+        Assert.Contains("exact, not picked", state.ToString());
+    }
+
     private DragRig OpenDragTree(bool historyContext = true, bool focusableNeighbours = false, JObject? rootNode = null, string[]? roles = null)
     {
         var root = rootNode ?? Node("Sequence",
