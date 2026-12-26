@@ -57,6 +57,29 @@ public sealed class PendingSharedAssetEdits
 
     public bool IsPending(Guid assetId) => Find(assetId) != null;
 
+    /// <summary>True while a save would write an asset. An asset that left the project does not count until it is back.</summary>
+    public bool HasUnsavedChanges
+    {
+        get
+        {
+            foreach (var entry in _entries)
+            {
+                if (entry.IsModified && !HasLeftTheProject(entry.Asset.AssetId))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Removed from the project (deleted, or its creation undone): there is nothing to write, and the pending change waits for
+    /// the asset to come back.
+    /// </summary>
+    internal static bool HasLeftTheProject(Guid assetId) => AssetCatalog.Get(assetId) == null;
+
     /// <summary>
     /// Records the asset before its content changes (by a gesture, an undo or a redo): the first call takes a hold on the
     /// instance and keeps <paramref name="currentContent"/> as the original one; later calls do nothing.
@@ -84,14 +107,14 @@ public sealed class PendingSharedAssetEdits
 
     /// <summary>
     /// The assets whose last committed content differs from the original one, in recording order. An asset saved, back to its
-    /// original content, or only changed by a gesture still open is not in the list.
+    /// original content, only changed by a gesture still open, or removed from the project is not in the list.
     /// </summary>
     public IReadOnlyList<ModifiedSharedAsset> GetModifiedAssets()
     {
         var modified = new List<ModifiedSharedAsset>();
         foreach (var entry in _entries)
         {
-            if (entry.IsModified)
+            if (entry.IsModified && !HasLeftTheProject(entry.Asset.AssetId))
             {
                 modified.Add(new ModifiedSharedAsset(entry.Asset.AssetId, entry.Asset.Name));
             }
@@ -102,7 +125,8 @@ public sealed class PendingSharedAssetEdits
 
     /// <summary>
     /// Writes every modified asset, then forgets the written and the unchanged ones. A failed write is logged and keeps its entry
-    /// (hold and original content); the method then returns false. The caller cancels an open gesture first.
+    /// (hold and original content); the method then returns false. A modified asset that left the project is not written and
+    /// keeps its entry, without failing. The caller cancels an open gesture first.
     /// </summary>
     public bool TrySaveAll(out string errorMessage)
     {
@@ -110,6 +134,11 @@ public sealed class PendingSharedAssetEdits
 
         foreach (var entry in _entries.ToArray())
         {
+            if (entry.IsModified && HasLeftTheProject(entry.Asset.AssetId))
+            {
+                continue;
+            }
+
             if (entry.IsModified && !TryWrite(entry, out var reason))
             {
                 var message = $"Cannot save asset {entry.Asset.Name} ({entry.Asset.AssetId}): {reason}.";
@@ -127,7 +156,8 @@ public sealed class PendingSharedAssetEdits
 
     /// <summary>
     /// Forgets the assets whose content is the original one, with their hold and their states: a state that comes from a plugin
-    /// would keep its assembly loaded.
+    /// would keep its assembly loaded. An asset removed from the project is forgotten too, its original content put back: the
+    /// reload that calls this empties the histories, so nothing can bring it back.
     /// </summary>
     public void ReleaseUnmodified()
     {
@@ -135,6 +165,11 @@ public sealed class PendingSharedAssetEdits
         {
             if (!entry.IsModified)
             {
+                Release(entry);
+            }
+            else if (HasLeftTheProject(entry.Asset.AssetId))
+            {
+                entry.Original.Restore();
                 Release(entry);
             }
         }

@@ -1,5 +1,6 @@
 #nullable enable
 using CasaEngine.Core.Logging;
+using CasaEngine.Editor.ContentBrowser.Services;
 using CasaEngine.Editor.ViewportHandles;
 using CasaEngine.EditorServices.ViewportHandles;
 using CasaEngine.Engine.Environment;
@@ -238,15 +239,50 @@ public sealed class PendingSharedAssetEditsTests : IDisposable
     }
 
     [Fact]
-    public void TrySaveAll_WithAnAssetMissingFromTheCatalog_FailsAndKeepsTheEntry()
+    public void TrySaveAll_WithAnAssetRemovedFromTheProject_HasNothingToWrite_AndKeepsTheEntry()
     {
         _first.Change(PawnB);
         AssetCatalog.ClearInternal();
 
-        Assert.False(_edits.TrySaveAll(out var message));
+        Assert.True(_edits.TrySaveAll(out var message), message);
 
-        Assert.Contains(_first.Id.ToString(), message);
         Assert.True(_edits.IsPending(_first.Id));
+        Assert.False(File.Exists(FirstPath));
+        Assert.Empty(_edits.GetModifiedAssets());
+        Assert.False(_edits.HasUnsavedChanges);
+    }
+
+    [Fact]
+    public void ADeletedAsset_DoesNotFailTheSave_AndUndoingTheDeletionGivesItsChangeBackToSave()
+    {
+        File.WriteAllText(FirstPath, "{}");
+        var service = new FileOperationService();
+        service.SetRoot(FileSystemScanner.ScanDirectory(_projectPath));
+        _first.Change(PawnB);
+        Assert.True(service.TryDeleteOperation(new[] { FirstPath }, out var deletion));
+
+        Assert.True(_edits.TrySaveAll(out var message), message);
+        Assert.False(File.Exists(FirstPath));
+
+        Assert.True(deletion.Undo(service));
+        Assert.True(_edits.HasUnsavedChanges);
+        Assert.True(_edits.TrySaveAll(out message), message);
+        Assert.Equal(PawnB, WrittenPawn(FirstPath));
+        Assert.Equal(0, _edits.Count);
+        Assert.False(_edits.HasUnsavedChanges);
+    }
+
+    [Fact]
+    public void ReleaseUnmodified_AlsoDropsAnAssetRemovedFromTheProject_WithItsOriginalContent()
+    {
+        _first.Change(PawnB);
+        AssetCatalog.ClearInternal();
+
+        _edits.ReleaseUnmodified();
+
+        Assert.Equal(0, _edits.Count);
+        Assert.Equal(0, _first.Holds);
+        Assert.Equal(PawnA, _first.Settings.DefaultPawnAssetId);
     }
 
     [Fact]

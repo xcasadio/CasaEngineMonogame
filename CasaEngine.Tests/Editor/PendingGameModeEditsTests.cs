@@ -263,8 +263,10 @@ public sealed class PendingGameModeEditsTests : IDisposable
         Assert.True(edits.TrySaveAll(out var message), message);
         Assert.True(edits.IsPending(ModeA));
         Assert.False(File.Exists(ModeAPath));
+        Assert.False(edits.HasUnsavedChanges);
 
         AssetCatalog.AddInternal(new AssetInfo(ModeA) { Name = "mode_a", FileName = ModeAFile });
+        Assert.True(edits.HasUnsavedChanges);
         Assert.True(edits.TrySaveAll(out message), message);
         Assert.Equal(PawnB, WrittenPawn());
         Assert.Equal(0, edits.Count);
