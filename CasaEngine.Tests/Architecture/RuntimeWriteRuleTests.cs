@@ -98,24 +98,6 @@ public sealed class RuntimeWriteRuleTests
         [
             "save CasaEngine.Framework.Dialogue.Serialization.DialogueAssetJsonSerializer.Save(DialogueAsset, JObject)",
         ],
-        ["4.3"] =
-        [
-            "save CasaEngine.Framework.Assets.Animations.AnimationAuthoringJsonSerialization.SaveBoneTransform(BoneTransform)",
-            "save CasaEngine.Framework.Assets.Animations.AnimationAuthoringJsonSerialization.SaveMatrix(Matrix)",
-            "save CasaEngine.Framework.Assets.Animations.AnimationAuthoringJsonSerialization.SaveQuaternion(Quaternion)",
-            "save CasaEngine.Framework.Assets.Animations.AnimationAuthoringJsonSerialization.SaveVector3(Vector3)",
-            "save CasaEngine.Framework.Assets.Animations.AnimationClipAssetJsonSerializer.Save(AnimationClipAsset, JObject)",
-            "save CasaEngine.Framework.Assets.Animations.AnimationClipAssetJsonSerializer.SaveEvent(AnimationEventAsset)",
-            "save CasaEngine.Framework.Assets.Animations.AnimationClipAssetJsonSerializer.SaveInterpolation(JObject, String, AnimationInterpolationMode)",
-            "save CasaEngine.Framework.Assets.Animations.AnimationClipAssetJsonSerializer.SaveJointTrack(AnimationJointTrackAsset)",
-            "save CasaEngine.Framework.Assets.Animations.AnimationClipAssetJsonSerializer.SaveQuaternionKeyframes(IReadOnlyList<QuaternionAnimationKeyframeAsset>)",
-            "save CasaEngine.Framework.Assets.Animations.AnimationClipAssetJsonSerializer.SaveVector3Keyframes(IReadOnlyList<Vector3AnimationKeyframeAsset>)",
-            "save CasaEngine.Framework.Assets.Animations.AnimationEventAssetJsonSerializer.Save(AnimationEventAsset)",
-            "save CasaEngine.Framework.Assets.Animations.AnimationEventAssetJsonSerializer.SaveSound(AnimationEventSoundAsset)",
-            "save CasaEngine.Framework.Assets.Animations.SkeletonAssetJsonSerializer.Save(SkeletonAsset, JObject)",
-            "save CasaEngine.Framework.Assets.Animations.SkeletonAssetJsonSerializer.SaveJoint(SkeletonJointAsset)",
-            "save CasaEngine.Framework.Assets.Animations.SkinnedMeshAssetJsonSerializer.Save(SkinnedMeshAsset, JObject)",
-        ],
         ["4.4"] =
         [
             "save CasaEngine.Framework.Rendering.Environment.ColorPipelineSettings.Save(JObject)",

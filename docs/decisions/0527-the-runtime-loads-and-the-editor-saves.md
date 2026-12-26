@@ -53,3 +53,7 @@ This record supersedes ADR-0233 and completes ADR-0044.
 | `CasaEngine.Framework.Materials.Serialization.MaterialInstanceDataJsonSerializer.Save` | `CasaEngine.EditorServices.Materials.MaterialInstanceDataJsonWriter.Save` |
 | `CasaEngine.Framework.Materials.Serialization.MaterialSlotOverrideJsonSerializer.Save` | `CasaEngine.EditorServices.Materials.MaterialSlotOverrideJsonWriter.Save` |
 | `CasaEngine.Framework.Materials.Serialization.MaterialValueJsonSerializer.Save`, `SaveTyped` | `CasaEngine.EditorServices.Materials.MaterialValueJsonWriter.Save`, `SaveTyped` |
+| `CasaEngine.Framework.Assets.Animations.AnimationClipAssetJsonSerializer.Save` | `CasaEngine.EditorServices.Animations.AnimationClipAssetJsonWriter.Save` |
+| `CasaEngine.Framework.Assets.Animations.AnimationEventAssetJsonSerializer.Save` | `CasaEngine.EditorServices.Animations.AnimationEventAssetJsonWriter.Save` |
+| `CasaEngine.Framework.Assets.Animations.SkeletonAssetJsonSerializer.Save` | `CasaEngine.EditorServices.Animations.SkeletonAssetJsonWriter.Save` |
+| `CasaEngine.Framework.Assets.Animations.SkinnedMeshAssetJsonSerializer.Save` | `CasaEngine.EditorServices.Animations.SkinnedMeshAssetJsonWriter.Save` |

@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Animations;
 using CasaEngine.EditorServices.Materials;
 using System.Reflection;
 using CasaEngine.Engine.Input;
@@ -289,7 +290,7 @@ internal static class EditorAssetJsonSerializer
                 continue;
             }
 
-            persistedEvents.Add(AnimationEventAssetJsonSerializer.Save(animationEvent));
+            persistedEvents.Add(AnimationEventAssetJsonWriter.Save(animationEvent));
         }
 
         if (persistedEvents.Count > 0)
@@ -1098,17 +1099,17 @@ internal static class EditorAssetJsonSerializer
 
     private static void SaveSkeletonAsset(SkeletonAsset skeletonAsset, JObject node)
     {
-        SkeletonAssetJsonSerializer.Save(skeletonAsset, node);
+        SkeletonAssetJsonWriter.Save(skeletonAsset, node);
     }
 
     private static void SaveAnimationClipAsset(AnimationClipAsset animationClipAsset, JObject node)
     {
-        AnimationClipAssetJsonSerializer.Save(animationClipAsset, node);
+        AnimationClipAssetJsonWriter.Save(animationClipAsset, node);
     }
 
     private static void SaveSkinnedMeshAsset(SkinnedMeshAsset skinnedMeshAsset, JObject node)
     {
-        SkinnedMeshAssetJsonSerializer.Save(skinnedMeshAsset, node);
+        SkinnedMeshAssetJsonWriter.Save(skinnedMeshAsset, node);
     }
 
     private static void SaveTileData(TileData tile, JObject node)

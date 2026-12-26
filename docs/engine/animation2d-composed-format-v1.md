@@ -115,7 +115,7 @@ hand-authored or externally produced file.
 
 Defined in `AnimationClipAsset.cs`:
 `AnimationEventAsset(float TimeSeconds, string EventName, Guid SpriteAssetId = default, string TargetPartId = "")`.
-Serialized by `AnimationEventAssetJsonSerializer`:
+Written by `AnimationEventAssetJsonWriter` (`CasaEngine.EditorServices`), read by `AnimationEventAssetJsonSerializer`:
 
 | C# property | JSON field | Type | Default | Role |
 |---|---|---|---|---|
@@ -330,7 +330,7 @@ optional with a default:
 
 A minimal example reconstructed to show every field name the current editor serializer would
 emit for a clip with an event and a collision keyframe (field names taken directly from
-`EditorAssetJsonSerializer` / `AnimationEventAssetJsonSerializer`, not observed together in one
+`EditorAssetJsonSerializer` / `AnimationEventAssetJsonWriter`, not observed together in one
 real file):
 
 ```json

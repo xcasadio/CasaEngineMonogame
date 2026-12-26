@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Animations;
 using CasaEngine.Framework.Assets.Loaders;
 using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices;
@@ -62,12 +63,12 @@ public class AnimationAssetLoaderTests
             clipAsset.Events.Add(new AnimationEventAsset(0.5f, "Step"));
 
             JObject skeletonDocument = new();
-            SkeletonAssetJsonSerializer.Save(skeletonAsset, skeletonDocument);
+            SkeletonAssetJsonWriter.Save(skeletonAsset, skeletonDocument);
             skeletonDocument["id"] = skeletonAssetId.ToString();
             skeletonDocument["name"] = skeletonAsset.Name;
 
             JObject clipDocument = new();
-            AnimationClipAssetJsonSerializer.Save(clipAsset, clipDocument);
+            AnimationClipAssetJsonWriter.Save(clipAsset, clipDocument);
             clipDocument["id"] = clipAssetId.ToString();
             clipDocument["name"] = clipAsset.Name;
 
@@ -215,13 +216,13 @@ public class AnimationAssetLoaderTests
             SkinPaletteIndex = 0,
         });
         var skeletonDocument = new JObject();
-        SkeletonAssetJsonSerializer.Save(skeletonAsset, skeletonDocument);
+        SkeletonAssetJsonWriter.Save(skeletonAsset, skeletonDocument);
         var clipAsset = new AnimationClipAsset { Name = "Walk" };
         var track = new AnimationJointTrackAsset { JointName = "Root" };
         track.ScaleKeyframes.Add(new Vector3AnimationKeyframeAsset(0f, Microsoft.Xna.Framework.Vector3.One));
         clipAsset.JointTracks.Add(track);
         var clipDocument = new JObject();
-        AnimationClipAssetJsonSerializer.Save(clipAsset, clipDocument);
+        AnimationClipAssetJsonWriter.Save(clipAsset, clipDocument);
 
         var warnings = CaptureWarnings(() =>
         {

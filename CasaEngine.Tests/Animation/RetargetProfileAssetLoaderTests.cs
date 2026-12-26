@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Animations;
 using CasaEngine.Framework.Assets.Loaders;
 using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices;
@@ -99,12 +100,12 @@ public class RetargetProfileAssetLoaderTests
             });
 
             JObject sourceSkeletonDocument = new();
-            SkeletonAssetJsonSerializer.Save(sourceSkeletonAsset, sourceSkeletonDocument);
+            SkeletonAssetJsonWriter.Save(sourceSkeletonAsset, sourceSkeletonDocument);
             sourceSkeletonDocument["id"] = sourceSkeletonAssetId.ToString();
             sourceSkeletonDocument["name"] = sourceSkeletonAsset.Name;
 
             JObject targetSkeletonDocument = new();
-            SkeletonAssetJsonSerializer.Save(targetSkeletonAsset, targetSkeletonDocument);
+            SkeletonAssetJsonWriter.Save(targetSkeletonAsset, targetSkeletonDocument);
             targetSkeletonDocument["id"] = targetSkeletonAssetId.ToString();
             targetSkeletonDocument["name"] = targetSkeletonAsset.Name;
 

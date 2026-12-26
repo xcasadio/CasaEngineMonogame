@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Animations;
 using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
@@ -168,7 +169,7 @@ public sealed class SkinnedMeshAnimationEventsTests
     {
         var asset = new SkinnedMeshAsset { Name = "Hero", SkeletonAssetId = SkeletonId, DefaultAnimationClipAssetId = clipId };
         var document = new JObject();
-        SkinnedMeshAssetJsonSerializer.Save(asset, document);
+        SkinnedMeshAssetJsonWriter.Save(asset, document);
         var skinnedMesh = new SkinnedMesh();
         skinnedMesh.Load(document);
         return skinnedMesh;
@@ -229,14 +230,14 @@ public sealed class SkinnedMeshAnimationEventsTests
     {
         var asset = new SkinnedMeshAsset { Name = "Hero" };
         var document = new JObject();
-        SkinnedMeshAssetJsonSerializer.Save(asset, document);
+        SkinnedMeshAssetJsonWriter.Save(asset, document);
         Assert.Null(document["animation_events"]);
 
         var clipEvents = new SkinnedMeshClipEventsAsset("Walk");
         clipEvents.Events.Add(new AnimationEventAsset(0.4f, "Footstep") { Sound = new AnimationEventSoundAsset(SoundId, BoneName: "LeftFoot", Group: "feet") });
         asset.AnimationEvents.Add(clipEvents);
         document = new JObject();
-        SkinnedMeshAssetJsonSerializer.Save(asset, document);
+        SkinnedMeshAssetJsonWriter.Save(asset, document);
 
         var loaded = new SkinnedMeshAsset();
         loaded.Load(JObject.Parse(document.ToString()));
