@@ -1229,23 +1229,27 @@ public static partial class EditorAssetImportService
         string rawTextureAssetName = $"{modelBaseName}_{copiedTextureFileName}";
         var rawTextureAssetInfo = EnsureAssetInfo(copiedTextureRelativePath, rawTextureAssetName);
 
-        string wrapperRelativePath = Path.ChangeExtension(copiedTextureRelativePath, Constants.FileNameExtensions.Texture);
-        if (isInPlace || identicalImagePath != null)
+        // An import never rewrites a .texture that is there (ADR-0532): one that samples the image is used as it is, with
+        // its sampler, and any other keeps its file while the image gets a wrapper of another name.
+        var existingWrapper = FindTextureWrapperOf(copiedTextureFullPath, passOverUnopenable: true)
+            ?? RegisterUncatalogedTextureWrapper(copiedTextureFullPath,
+                $"{modelBaseName}_{Path.GetFileNameWithoutExtension(copiedTextureFileName)}");
+        if (existingWrapper != null)
         {
-            // A wrapper that already samples the image is kept as it is, with its sampler.
-            var existingWrapper = FindTextureWrapperOf(copiedTextureFullPath);
-            if (existingWrapper != null)
-            {
-                importedTexturesBySourcePath[sourceTexturePath] = existingWrapper.Id;
-                NoteTexture(rawTextureAssetInfo.Id, existingWrapper.Id, sourceTexturePath);
-                return existingWrapper.Id;
-            }
-
-            if (IsTextureWrapperOfAnotherImage(copiedTextureFullPath))
-            {
-                wrapperRelativePath = GetRelativeProjectPath(GetFreeTextureWrapperPath(copiedTextureFullPath));
-            }
+            importedTexturesBySourcePath[sourceTexturePath] = existingWrapper.Id;
+            NoteTexture(rawTextureAssetInfo.Id, existingWrapper.Id, sourceTexturePath);
+            return existingWrapper.Id;
         }
+
+        string wrapperPath = Path.ChangeExtension(copiedTextureFullPath, Constants.FileNameExtensions.Texture);
+        if (File.Exists(wrapperPath) || Directory.Exists(wrapperPath))
+        {
+            string freeWrapperPath = GetFreeTextureWrapperPath(copiedTextureFullPath);
+            Logs.WriteWarning($"'{wrapperPath}' is left as it is: the image gets '{Path.GetFileName(freeWrapperPath)}'.");
+            wrapperPath = freeWrapperPath;
+        }
+
+        string wrapperRelativePath = GetRelativeProjectPath(wrapperPath);
 
         string wrapperAssetName = $"{modelBaseName}_{Path.GetFileNameWithoutExtension(wrapperRelativePath)}";
         var wrapperAssetInfo = EnsureAssetInfo(wrapperRelativePath, wrapperAssetName);
@@ -1567,8 +1571,53 @@ public static partial class EditorAssetImportService
         }
     }
 
+    // The wrapper of the base name of the image has to be read: it decides whether another file is written. One of another
+    // name that cannot be opened is passed over.
+    private static bool IsReadableTextureWrapperOf(string wrapperPath, string imagePath, string ownWrapperPath)
+    {
+        try
+        {
+            return IsTextureWrapperOf(wrapperPath, imagePath);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
+            && !IsSameFullPath(wrapperPath, ownWrapperPath))
+        {
+            return false;
+        }
+    }
+
+    // A .texture of the base name of the image that samples it but has no catalogue entry, as one copied into the folder:
+    // it gets an entry under its own id while that id is free. Its file is not written.
+    private static AssetInfo? RegisterUncatalogedTextureWrapper(string imagePath, string assetName)
+    {
+        string wrapperPath = Path.ChangeExtension(imagePath, Constants.FileNameExtensions.Texture);
+        string relativePath = GetRelativeProjectPath(wrapperPath);
+        if (!File.Exists(wrapperPath)
+            || AssetCatalog.GetByFileName(relativePath) != null
+            || !IsTextureWrapperOf(wrapperPath, imagePath))
+        {
+            return null;
+        }
+
+        var document = JObject.Parse(File.ReadAllText(wrapperPath));
+        if (!Guid.TryParse(document["id"]?.ToString(), out var id) || id == Guid.Empty || AssetCatalog.Get(id) != null)
+        {
+            return null;
+        }
+
+        string? name = document["name"]?.ToString();
+        var wrapper = new AssetInfo(id)
+        {
+            Name = string.IsNullOrWhiteSpace(name) ? assetName : name,
+            FileName = relativePath,
+            AssetType = AssetInfo.InferAssetType(relativePath),
+        };
+        EditorAssetCatalogService.Add(wrapper);
+        return wrapper;
+    }
+
     // The catalogued wrapper of the image in its folder: the one of its base name, else the first one in name order.
-    private static AssetInfo? FindTextureWrapperOf(string imagePath)
+    private static AssetInfo? FindTextureWrapperOf(string imagePath, bool passOverUnopenable = false)
     {
         var wrapperPaths = Directory.GetFiles(Path.GetDirectoryName(imagePath)!, "*" + Constants.FileNameExtensions.Texture);
         string ownWrapperPath = Path.ChangeExtension(imagePath, Constants.FileNameExtensions.Texture);
@@ -1580,7 +1629,9 @@ public static partial class EditorAssetImportService
         foreach (var wrapperPath in wrapperPaths)
         {
             var wrapper = AssetCatalog.GetByFileName(GetRelativeProjectPath(wrapperPath));
-            if (wrapper != null && IsTextureWrapperOf(wrapperPath, imagePath))
+            if (wrapper != null && (passOverUnopenable
+                    ? IsReadableTextureWrapperOf(wrapperPath, imagePath, ownWrapperPath)
+                    : IsTextureWrapperOf(wrapperPath, imagePath)))
             {
                 return wrapper;
             }
