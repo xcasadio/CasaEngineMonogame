@@ -62,6 +62,7 @@ public sealed class RuntimeWriteRuleTests
             "fills CasaEngine.Framework.Cutscenes.Serialization.CutsceneAssetUpgrader.UpgradeAction(JObject, String, Double, String, List<CutsceneUpgradeIssue>, ref Int32)",
             "fills CasaEngine.Framework.Scene.Cameras.CameraTrackAssetUpgrader.PerSecond(JToken, UInt32, UInt32)",
             "fills CasaEngine.Framework.Scene.Cameras.CameraTrackAssetUpgrader.Upgrade(JObject, String)",
+            "save CasaEngine.Framework.Particles.Serialization.ParticleEffectAssetJsonSerializer.WriteVersion(JObject, Int32)",
         ],
         ["Reading: the document in memory holds what was read"] =
         [
@@ -129,32 +130,6 @@ public sealed class RuntimeWriteRuleTests
             "save CasaEngine.Framework.Rendering.Models.StaticMorphJsonSerializer.SaveWeights(StaticMorphWeights)",
             "save CasaEngine.Framework.Scene.Entities.Components.SkinnedMeshTextureFlipbookJsonSerializer.Save(SkinnedMeshComponent, JObject)",
             "save CasaEngine.Framework.Scene.Entities.Components.SkinnedMeshTextureFlipbookJsonSerializer.Write(SkinnedMeshTextureFlipbook)",
-        ],
-        ["5.1"] =
-        [
-            "save CasaEngine.Framework.Particles.Serialization.ParticleEffectAssetJsonSerializer.Save(ParticleEffectAsset, JObject)",
-            "save CasaEngine.Framework.Particles.Serialization.ParticleEffectAssetJsonSerializer.Save(ParticleEffectAsset, JObject, Boolean)",
-            "save CasaEngine.Framework.Particles.Serialization.ParticleEffectAssetJsonSerializer.SaveCollision(ParticleGroundCollisionModule)",
-            "save CasaEngine.Framework.Particles.Serialization.ParticleEffectAssetJsonSerializer.SaveColor(Color)",
-            "save CasaEngine.Framework.Particles.Serialization.ParticleEffectAssetJsonSerializer.SaveColorGradient(ColorGradient)",
-            "save CasaEngine.Framework.Particles.Serialization.ParticleEffectAssetJsonSerializer.SaveDiscreteRange(DiscreteFloatRange)",
-            "save CasaEngine.Framework.Particles.Serialization.ParticleEffectAssetJsonSerializer.SaveEmission(ParticleEmissionModule)",
-            "save CasaEngine.Framework.Particles.Serialization.ParticleEffectAssetJsonSerializer.SaveEmitter(ParticleEmitterDefinition, JObject)",
-            "save CasaEngine.Framework.Particles.Serialization.ParticleEffectAssetJsonSerializer.SaveFlipbook(ParticleFlipbookModule)",
-            "save CasaEngine.Framework.Particles.Serialization.ParticleEffectAssetJsonSerializer.SaveFloatCurve(FloatCurve)",
-            "save CasaEngine.Framework.Particles.Serialization.ParticleEffectAssetJsonSerializer.SaveFloatRange(FloatRange)",
-            "save CasaEngine.Framework.Particles.Serialization.ParticleEffectAssetJsonSerializer.SaveForce(ParticleForce)",
-            "save CasaEngine.Framework.Particles.Serialization.ParticleEffectAssetJsonSerializer.SaveInitial(ParticleInitialModule)",
-            "save CasaEngine.Framework.Particles.Serialization.ParticleEffectAssetJsonSerializer.SaveRenderer(ParticleRendererModule)",
-            "save CasaEngine.Framework.Particles.Serialization.ParticleEffectAssetJsonSerializer.SaveShape(ParticleShapeModule)",
-            "save CasaEngine.Framework.Particles.Serialization.ParticleEffectAssetJsonSerializer.SaveSimulation(ParticleSimulationModule)",
-            "save CasaEngine.Framework.Particles.Serialization.ParticleEffectAssetJsonSerializer.SaveSubEmitters(ParticleEmitterDefinition, JObject)",
-            "save CasaEngine.Framework.Particles.Serialization.ParticleEffectAssetJsonSerializer.SaveTrail(ParticleTrailModule)",
-            "save CasaEngine.Framework.Particles.Serialization.ParticleEffectAssetJsonSerializer.SaveVector2(Vector2)",
-            "save CasaEngine.Framework.Particles.Serialization.ParticleEffectAssetJsonSerializer.SaveVector2Range(Vector2Range)",
-            "save CasaEngine.Framework.Particles.Serialization.ParticleEffectAssetJsonSerializer.SaveVector3(Vector3)",
-            "save CasaEngine.Framework.Particles.Serialization.ParticleEffectAssetJsonSerializer.SaveVector3Range(Vector3Range)",
-            "save CasaEngine.Framework.Particles.Serialization.ParticleEffectAssetJsonSerializer.WriteVersion(JObject, Int32)",
         ],
         ["5.3"] =
         [

@@ -46,7 +46,8 @@ Déplacements, chacun après 1.2.
 
 ## 5. Grosses fonctions d'écriture
 
-- [ ] ⏳ 5.1 Particules (L, après 1.2). Garder l'écriture avec les identifiants d'éditeur, utilisée par l'historique. Tests `Particles` et `EditorServices`. Commit : `refactor(particles): write particle effects from the editor services`
+- [x] ✅ 5.1 Particules (L, après 1.2). Garder l'écriture avec les identifiants d'éditeur, utilisée par l'historique. Tests `Particles` et `EditorServices`. Commit : `refactor(particles): write particle effects from the editor services`
+  - Fait (2026-12-26) : l'écriture, avec sa forme à identifiants d'éditeur utilisée par l'historique, est `CasaEngine.EditorServices/Particles/ParticleEffectAssetJsonWriter`. Textes de référence (`ParticleEffectWriterReferenceTests` : un effet qui remplit tous les champs, et la forme de l'historique) verts avant et après, rouges avec une clé retirée. Les numéros de version et les tables de noms lus au chargement restent dans le moteur, en `internal`. `WriteVersion` reste aussi dans le moteur, parce que le chargement et `MigrateToCurrent` convertissent un ancien document avec : sa ligne passe des écarts aux exceptions « conversion d'un ancien document » du garde-fou.
 - [ ] ⏳ 5.2 `EffectAssetDemo` lit des fichiers fournis au lieu de les écrire (M). Test : les fichiers se chargent et sont valides ; lancer la démo, comparer une capture avant et après. Commit : `refactor(demos): ship the effects of the effect asset demo`
 - [ ] ⏳ 5.3 Effets visuels (L, après 5.2). La correspondance des pistes reste partagée avec les cutscenes. Tests `Effects`. Commit : `refactor(effects): write visual effects from the editor services`
 - [ ] ⏳ 5.4 Cutscenes (L, après 5.3, car elles écrivent des pistes d'effet). 113 appels de tests dans 52 fichiers. Test : une cutscene avec tous les types d'action du catalogue. Commit : `refactor(cutscenes): write cutscenes from the editor services`

@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Particles;
 using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Runtime;
@@ -471,7 +472,7 @@ public class ParticleSubEmitterTests
     private static JObject Save(ParticleEffectAsset asset)
     {
         var document = new JObject();
-        ParticleEffectAssetJsonSerializer.Save(asset, document);
+        ParticleEffectAssetJsonWriter.Save(asset, document);
         return document;
     }
 }

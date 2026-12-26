@@ -1,4 +1,5 @@
 using CasaEngine.EditorServices.Animations;
+using CasaEngine.EditorServices.Particles;
 using CasaEngine.EditorServices.Rendering;
 using CasaEngine.Framework.Rendering.Environment;
 using System.Reflection;
@@ -946,7 +947,7 @@ internal static class EditorAssetJsonSerializer
 
     private static void SaveParticleEffectAsset(ParticleEffectAsset particleEffectAsset, JObject node)
     {
-        ParticleEffectAssetJsonSerializer.Save(particleEffectAsset, node);
+        ParticleEffectAssetJsonWriter.Save(particleEffectAsset, node);
     }
 
     private static void SaveTileMapLayerData(TileMapLayerData layer, JObject node)

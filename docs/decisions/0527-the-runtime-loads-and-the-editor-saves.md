@@ -59,3 +59,4 @@ This record supersedes ADR-0233 and completes ADR-0044.
 | `CasaEngine.Framework.Rendering.Environment.PhysicalAtmosphereSettingsJsonSerializer.Save` | `CasaEngine.EditorServices.Rendering.PhysicalAtmosphereSettingsJsonWriter.Save` |
 | `CasaEngine.Framework.Rendering.Environment.EnvironmentAssetJsonSerializer.Save` | `CasaEngine.EditorServices.Rendering.EnvironmentAssetJsonWriter.Save` |
 | `CasaEngine.Framework.Assets.Animations.RetargetProfileAssetJsonSerializer.Save` | `CasaEngine.EditorServices.Animations.RetargetProfileAssetJsonWriter.Save` |
+| `CasaEngine.Framework.Particles.Serialization.ParticleEffectAssetJsonSerializer.Save` | `CasaEngine.EditorServices.Particles.ParticleEffectAssetJsonWriter.Save` |

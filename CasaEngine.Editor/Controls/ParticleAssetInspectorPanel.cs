@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Particles;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -2720,7 +2721,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
     private static string SerializeParticleAsset(ParticleEffectAsset particleAsset)
     {
         var document = new JObject();
-        ParticleEffectAssetJsonSerializer.Save(particleAsset, document);
+        ParticleEffectAssetJsonWriter.Save(particleAsset, document);
         return document.ToString(Formatting.None);
     }
 }
