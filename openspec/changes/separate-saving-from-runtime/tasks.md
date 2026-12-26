@@ -21,7 +21,7 @@ Règles communes :
 
 ## 2. Code mort
 
-- [ ] ⏳ 2.1 Retirer `MaterialBase.SaveRenderStates` et `EditorAssetWriterService.SaveSkeletonAnimationFromRiggedModel` (S, après 1.2). Refaire la recherche d'appelants. Test : garde-fou et tests `Rendering` et `EditorServices`. Commit : `refactor(assets): remove two save functions nobody calls`
+- [x] ✅ 2.1 Retirer `MaterialBase.SaveRenderStates` et `EditorAssetWriterService.SaveSkeletonAnimationFromRiggedModel` (S, après 1.2). Refaire la recherche d'appelants. Test : garde-fou et tests `Rendering` et `EditorServices`. Commit : `refactor(assets): remove two save functions nobody calls`
 - [ ] ⏳ 2.2 Retirer l'écriture des anciens matériaux `LitDiffuseMaterial` et `UnlitTextureMaterial` (S). Leur chargement reste. Test : un ancien fichier se charge toujours ; `SaveAsset` refuse ces types avec un message clair. Commit : `refactor(materials): stop writing the old material documents`
 - [ ] ⏳ 2.3 Retirer `StaticSpriteComponent.SpriteEffect` (S, après la fusion de `fix/component-settings-leftovers`). Test : l'inspecteur ne montre plus ce réglage ; retirer sa ligne de `NotSaved` dans `ComponentSettingsRoundTripTests`, qui échoue sinon. Docs : `docs/engine/sprites.md`, `docs/architecture/sprites.md`. Commit : `refactor(sprites): remove a setting that did nothing`
 

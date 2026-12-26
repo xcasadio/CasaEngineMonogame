@@ -75,10 +75,6 @@ public sealed class RuntimeWriteRuleTests
     // The task of the change separate-saving-from-runtime, then the deviations it removes.
     private static readonly Dictionary<string, string[]> Remaining = new()
     {
-        ["2.1"] =
-        [
-            "save CasaEngine.Framework.Materials.Runtime.MaterialBase.SaveRenderStates(JObject)",
-        ],
         ["3.1"] =
         [
             "write CasaEngine.Framework.Configuration.Project.ProjectSettingsHelper.Save -> Directory.CreateDirectory",

@@ -1,6 +1,5 @@
 using CasaEngine.Core.Logging;
 using CasaEngine.Core.Serialization;
-using CasaEngine.Framework.Rendering.Models;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -75,35 +74,5 @@ public static class EditorAssetWriterService
         });
 
         AssetSaved?.Invoke(null, new EditorAssetSavedEventArgs(fileName, fullFileName, rootObject["id"]?.GetGuid() ?? Guid.Empty, saveSource));
-    }
-
-    public static void SaveSkeletonAnimationFromRiggedModel(string fileName, RiggedModel.RiggedAnimation riggedAnimation)
-    {
-        JObject rootObject = new();
-
-        rootObject.Add("name", riggedAnimation.AnimationName);
-
-        var animationNodesNode = new JArray();
-        foreach (var riggedAnimationAnimatedNode in riggedAnimation.AnimatedNodes)
-        {
-            JObject animationNode = new();
-            animationNode.Add("name", riggedAnimationAnimatedNode.Name);
-            animationNode.Add("node_name", riggedAnimationAnimatedNode.NodeRef.Name);
-
-            animationNode.AddArray("positions", riggedAnimationAnimatedNode.Position, (v, o) => v.Save(o));
-            animationNode.AddArray("position_times", riggedAnimationAnimatedNode.PositionTime);
-            animationNode.AddArray("rotations", riggedAnimationAnimatedNode.Rotation, (q, o) => q.Save(o));
-            animationNode.AddArray("rotation_times", riggedAnimationAnimatedNode.RotationTime);
-            animationNode.AddArray("scales", riggedAnimationAnimatedNode.Scale, (v, o) => v.Save(o));
-            animationNode.AddArray("scale_times", riggedAnimationAnimatedNode.ScaleTime);
-
-            animationNodesNode.Add(animationNode);
-        }
-
-        rootObject.Add("animation_nodes", animationNodesNode);
-
-        SaveDocument(fileName, rootObject);
-
-        Logs.WriteInfo($"Save '{fileName}'");
     }
 }

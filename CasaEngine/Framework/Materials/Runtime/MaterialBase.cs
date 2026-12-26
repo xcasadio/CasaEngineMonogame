@@ -487,14 +487,6 @@ public abstract class MaterialBase : ISerializable
         }
     }
 
-    private void SaveRenderStates(JObject jObject)
-    {
-        jObject["blend_state"]          = BlendState == null ? "Opaque" : GetKeyOrDefault(BlendStateMap, BlendState!, "Opaque");
-        jObject["depth_stencil_state"]  = DepthStencilState == null ? "Default" : GetKeyOrDefault(DepthStateMap, DepthStencilState!, "Default");
-        jObject["rasterizer_state"]     = RasterizerState == null ? "CullCounterClockwise" : GetKeyOrDefault(RasterizerMap, RasterizerState!, "CullCounterClockwise");
-        jObject["sampler_state"]        = SamplerState == null ? "AnisotropicClamp" : GetKeyOrDefault(SamplerMap, SamplerState!, "AnisotropicClamp");
-    }
-
     private static string GetKeyOrDefault<T>(Dictionary<string, T> map, T value, string defaultKey)
     {
         foreach (var kv in map)

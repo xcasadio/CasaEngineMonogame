@@ -37,7 +37,7 @@ This record supersedes ADR-0233 and completes ADR-0044.
 
 ## Removed public members
 
-None yet.
+- `EditorAssetWriterService.SaveSkeletonAnimationFromRiggedModel` (`CasaEngine.EditorServices`): nothing called it, and nothing loaded the document it wrote.
 
 ## Moved writers
 
