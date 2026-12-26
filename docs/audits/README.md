@@ -45,6 +45,7 @@ Les audits sont en lecture seule. Ceux marqués « historique » décrivent un �
 ## Audio
 
 - [analysis-audio-system.md](analysis-audio-system.md) — analyse du système audio et décisions D1 → D13 (bus, streaming, asset `.sound`, éditeur), reprises dans ADR-0001 et ADR-0002.
+- [psx-audio-audit.md](psx-audio-audit.md) — audit du 2026-12-26 à `79c51372d` du dossier `Audio/Psx` (puce sonore PlayStation simulée) : pourquoi il existe, qui s'en sert (deux convertisseurs hors ligne, aucun jeu en direct), équivalents modernes, bibliothèques, retrait conseillé en six étapes et cinq questions à l'auteur.
 
 ## Rendu et materials
 
