@@ -1605,8 +1605,9 @@ public class Entity : ObjectBase
 
         if (element.ContainsKey("updates_enabled"))
         {
-            UpdatesEnabled = element["updates_enabled"]!.GetBoolean();
-            Logs.WriteWarning($"Entity '{Name}' has the old key 'updates_enabled'. It is applied, but the editor does not write it back: set 'tick_policy' with 'policy_source' to 'Explicit' instead.");
+            bool updatesEnabled = element["updates_enabled"]!.GetBoolean();
+            UpdatesEnabled = updatesEnabled;
+            Logs.WriteWarning($"Entity '{Name}' has the old key 'updates_enabled' ({(updatesEnabled ? "true" : "false")}). The editor drops it at the next save and in Play: to keep it, set Policy Source to Explicit and Tick Policy to {(updatesEnabled ? TickPolicy.EveryFrame : TickPolicy.Never)}.");
         }
 
         if (element.TryGetValue("is_visible", out var isVisibleNode))

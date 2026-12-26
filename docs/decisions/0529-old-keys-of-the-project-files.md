@@ -11,7 +11,7 @@ Some keys of the project files were read and not written, or written and not use
 ## Decision
 
 - `lane_id` of a 2D animation track is written only when it is not blank and differs from `target_part_id`. A file whose lanes are those of its parts does not change.
-- `updates_enabled` of an entity is still read and applied as before, and writes one warning that names `tick_policy` and `policy_source`. It is not written.
+- `updates_enabled` of an entity is still read and applied as before, and writes one warning that gives the old value and says to set Policy Source to Explicit and Tick Policy to `Never` or `EveryFrame`. It is not written, so the Play copy of the editor, built by the same writer, does not have it either.
 - `view_distance` of a camera is neither written nor read: it was always replaced by `max_depth - min_depth` of the viewport. Reading it without writing it would have warned on every new file.
 
 ## Consequences
