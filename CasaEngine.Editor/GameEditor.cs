@@ -4631,6 +4631,9 @@ public partial class GameEditor : Game, IObservableUpdate
         _visualEffectTimelinePanel?.SetDocument(document?.Payload as VisualEffectAssetInspectorPanel);
         _particleTimelinePanel?.SetDocument(document?.Payload as ParticleAssetInspectorPanel);
         _animationClipTimelinePanel?.SetDocument(document?.Payload as AnimationClipPreviewPanel);
+        // A detached timeline stays on screen: it must not keep driving a document that is no longer in front.
+        _cutsceneTimelinePanel?.SetEditorPanel(document?.Payload as CutsceneAssetInspectorPanel);
+        _animation2dTimelinePanel?.SetInspectorPanel(document?.Payload as Animation2dAssetInspectorPanel);
         SyncContextualToolPanels();
         SilenceInactiveCutscenePreviews(document);
     }

@@ -96,6 +96,12 @@ public sealed class CutsceneTransportTests
             Run(document, 20);
             Assert.Equal(CutscenePreviewStatus.Ended, document.PreviewStatus);
 
+            // Nothing is after the end: next image replays nothing.
+            double end = document.Preview!.ElapsedSeconds;
+            Assert.True(document.StepPreviewForward());
+            Assert.Equal(CutscenePreviewStatus.Ended, document.PreviewStatus);
+            Assert.Equal(end, document.Preview!.ElapsedSeconds);
+
             // The play command starts an ended play from its beginning.
             Assert.True(document.TogglePreviewPlayback());
             Assert.Equal(0d, document.Preview!.ElapsedSeconds);

@@ -19,7 +19,7 @@ Item  = an element placed on a track at a given time
 
 The model is not generic in C# (no `TimelineControl<T>`): each item can reference its business object through `object? Source` (tracks have no `Source`), which avoids spreading type parameters through the control.
 
-Two consumers exist:
+The consumers with editing or a specific renderer are below; the particle, visual effect and skeletal clip timelines also build a `TimelineControl`.
 
 | Consumer | File | Mode |
 |---|---|---|

@@ -333,7 +333,7 @@ The documents of each system, with their `Status` header: the 114 documents that
 - [editor/editor-workspace-layouts.md](editor/editor-workspace-layouts.md) — Implemented, architecture reference.
 - [editor/graph_node_architecture_recommendation-design-notes.md](editor/graph_node_architecture_recommendation-design-notes.md) — Design only, design notes.
 - [editor/graph_node_architecture_recommendation.md](editor/graph_node_architecture_recommendation.md) — Partial, architecture reference.
-- [editor/timeline-playback.md](editor/timeline-playback.md) — Partial, editor guide of the shared playback bar.
+- [editor/timeline-playback.md](editor/timeline-playback.md) — Implemented, editor guide of the shared playback bar.
 - [editor/timeline-generic-design-notes.md](editor/timeline-generic-design-notes.md) — Design only, design notes.
 - [editor/timeline-generic.md](editor/timeline-generic.md) — Partial, architecture reference.
 - [editor/timeline_control_architecture-design-notes.md](editor/timeline_control_architecture-design-notes.md) — Design only, design notes.

@@ -1433,7 +1433,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         // A seek or a frame step that reaches the end stays there; a play of no length is not started again on every frame.
         if (_previewLoop && wasPlaying && _preview.State == CutsceneRuntimeState.Completed && _preview.ElapsedSeconds > 0d)
         {
-            PlayPreview();
+            PlayPreview(keepCamera: true);
         }
 
         RefreshPreviewStatus();
@@ -1955,7 +1955,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         return text;
     }
 
-    private void PlayPreview()
+    private void PlayPreview(bool keepCamera = false)
     {
         if (_preview == null || _session == null)
         {
@@ -1963,7 +1963,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
 
         _preview.Play(_session.Asset);
-        ApplyPreviewWorldToViewport();
+        ApplyPreviewWorldToViewport(keepCamera);
         RefreshPreviewStatus();
     }
 
@@ -2062,6 +2062,12 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         if (_preview == null || _session == null)
         {
             return false;
+        }
+
+        // Nothing is after the end: seeking there would replay the whole cutscene to show the same image.
+        if (_preview.Status == CutscenePreviewStatus.Ended)
+        {
+            return true;
         }
 
         return _preview.IsPlaying

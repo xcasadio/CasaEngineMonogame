@@ -194,11 +194,19 @@ public sealed class TimelineTransportBarTests
     public void AtFourHundredPixels_TheBarWraps_AndNoButtonIsCut()
     {
         var narrow = new TimelineTransportBarTests(400);
+        var extras = new MGElement[4];
+        for (int index = 0; index < extras.Length; index++)
+        {
+            extras[index] = new MGButton(narrow._harness.Window) { PreferredWidth = 140 };
+            narrow._bar.Extras.TryAddChild(extras[index]);
+        }
+
         narrow._transport.Status = TimelineTransportStatus.Seeking;
         narrow._bar.Update();
         narrow.Frames(3);
         MGElement[] controls = [narrow._bar.StartButton, narrow._bar.PreviousButton, narrow._bar.PlayButton, narrow._bar.NextButton,
-            narrow._bar.EndButton, narrow._bar.LoopButton, narrow._bar.TimeBox, narrow._bar.UnitButton, narrow._bar.SpeedCombo, narrow._bar.CancelButton];
+            narrow._bar.EndButton, narrow._bar.LoopButton, narrow._bar.TimeBox, narrow._bar.UnitButton, narrow._bar.SpeedCombo, narrow._bar.CancelButton,
+            .. extras];
 
         Assert.All(controls, control =>
         {
@@ -207,6 +215,20 @@ public sealed class TimelineTransportBarTests
         });
         Assert.True(controls.Select(control => control.ActualLayoutBounds.Center.Y).Max()
             > narrow._bar.StartButton.ActualLayoutBounds.Bottom);
+    }
+
+    [Fact]
+    public void ATimeLeftWithoutEnter_ShowsTheTimeOfThePreviewAgain()
+    {
+        TypeTime("1.5");
+        _bar.Update();
+
+        _timeline.Focus();
+        Frames(3);
+        _bar.Update();
+
+        Assert.Equal("0.000", _bar.TimeText);
+        Assert.Empty(_transport.Requests);
     }
 
     [Fact]

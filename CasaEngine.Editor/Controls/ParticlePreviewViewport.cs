@@ -136,6 +136,10 @@ internal sealed class ParticlePreviewViewport : ITimelineTransport, IDisposable
 
     public double FrameSeconds => 1.0 / Cadence;
 
+    /// <summary>The particles outlive the emission: play goes on from the tail, and starts again only once nothing is left.</summary>
+    public bool IsAtEnd => DurationSeconds is { } duration && duration > 0 && TimeSeconds >= duration - (FrameSeconds / 2)
+        && !HasRemainingSimulation();
+
     public float SeekProgress => _seekTarget is int target and > 0 ? Math.Clamp(Math.Max(0, _previewStep) / (float)target, 0f, 1f) : 1f;
 
     public bool Loop => _isLooping;

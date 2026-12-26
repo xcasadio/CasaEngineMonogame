@@ -6,7 +6,7 @@
 
 ## Context
 
-Each editor document with a preview had its own playback buttons, at another place and with other keys: the cutscene above its viewport, the 2D animation in the Inspector, the visual effect and the particles twice (viewport and timeline), the skeletal clip above the viewport with no timeline. `ITimelinePlaybackController` had one user and an empty `Update`.
+Each editor document with a preview had its own playback buttons, at another place and with other keys: the cutscene above its viewport, the 2D animation in its timeline with other keys, the visual effect and the particles twice (viewport and timeline), the skeletal clip above the viewport with no timeline. `ITimelinePlaybackController` had one user and an empty `Update`.
 
 ## Decision
 
@@ -21,4 +21,5 @@ Each editor document with a preview had its own playback buttons, at another pla
 
 - A document with a preview only brings its transport; the buttons and the keys cannot differ.
 - Particle speeds lose the range 0 to 3 of the former slider.
+- A preview that is blocked (a missing resource) greys the whole bar, so there is no button left that checks the resources again: an edit of the document or **Reload** does.
 - A preview with no end (looping particles) has no duration and no End.

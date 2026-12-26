@@ -13,7 +13,6 @@ using CasaEngine.Editor.Controls.Timeline.Playback;
 using CasaEngine.Editor.Controls.Timeline.Editing;
 using CasaEngine.Editor.Controls.Timeline.Rendering;
 using CasaEngine.Editor.Controls.Timeline.Menu;
-using CasaEngine.Editor.Controls.Timeline.Playback;
 using MGUI.Core.UI.Text;
 
 namespace CasaEngine.Editor.Controls.Timeline;

@@ -23,7 +23,7 @@ internal sealed class TimelineTransportBar
 
     private readonly MGWindow _window;
     private readonly MGWrapPanel _root;
-    private readonly MGStackPanel _extras;
+    private readonly MGWrapPanel _extras;
     private readonly MGButton _start;
     private readonly MGButton _previous;
     private readonly MGButton _play;
@@ -53,6 +53,9 @@ internal sealed class TimelineTransportBar
     private TimelineTransportStatus _shownStatus;
     private long _shownTime;
     private long _shownDuration;
+    private bool _shownFramesUnit;
+    private string _durationText = string.Empty;
+    private bool _wasTyping;
     private bool _shownLoop;
     private float _shownSpeed;
     private int _shownProgress;
@@ -138,7 +141,7 @@ internal sealed class TimelineTransportBar
         SetToolTip(_speed, "Preview speed");
         _root.TryAddChild(_speed);
 
-        _extras = new MGStackPanel(window, Orientation.Horizontal) { Spacing = 4 };
+        _extras = new MGWrapPanel(window) { Spacing = 4 };
         _root.TryAddChild(_extras);
 
         _state = new MGTextBlock(window, string.Empty) { VerticalAlignment = VerticalAlignment.Center, WrapText = true };
@@ -180,7 +183,7 @@ internal sealed class TimelineTransportBar
     }
 
     /// <summary>The place for what belongs to one document only (the sound of a cutscene, its armed inputs).</summary>
-    public MGStackPanel Extras => _extras;
+    public MGWrapPanel Extras => _extras;
 
     internal string TimeText => _time.Text;
     internal MGTextBox TimeBox => _time;
@@ -197,7 +200,18 @@ internal sealed class TimelineTransportBar
     internal MGComboBox<string> SpeedCombo => _speed;
     internal bool ShowsPause => ReferenceEquals(_play.Content, _pauseIcon);
 
-    public void Update() => Refresh();
+    public void Update()
+    {
+        // A field left without Enter shows the time of the preview again.
+        bool typing = IsTyping;
+        if (_wasTyping && !typing)
+        {
+            _stale = true;
+        }
+
+        _wasTyping = typing;
+        Refresh();
+    }
 
     private void Refresh(bool force = false)
     {
@@ -224,6 +238,13 @@ internal sealed class TimelineTransportBar
             && ReferenceEquals(_message, _shownMessage))
         {
             return;
+        }
+
+        // The duration text does not follow the time: it is built again only when its own value or unit changes.
+        if (shownDuration != _shownDuration || _framesUnit != _shownFramesUnit)
+        {
+            _durationText = shownDuration < 0 ? string.Empty : "/ " + Format(shownDuration);
+            _shownFramesUnit = _framesUnit;
         }
 
         _stale = false;
@@ -266,7 +287,7 @@ internal sealed class TimelineTransportBar
         }
 
         _duration.Visibility = shownDuration < 0 ? Visibility.Collapsed : Visibility.Visible;
-        _duration.Text = shownDuration < 0 ? string.Empty : "/ " + Format(shownDuration);
+        _duration.Text = _durationText;
         _cancel.Visibility = progress >= 0 ? Visibility.Visible : Visibility.Collapsed;
         _state.Text = FTTokenizer.EscapeMarkdown(reason
             ?? (progress >= 0 ? string.Create(CultureInfo.InvariantCulture, $"Seeking {progress} %") : _message));

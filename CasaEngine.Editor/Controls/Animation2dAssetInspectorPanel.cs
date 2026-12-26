@@ -77,7 +77,6 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
     private TimelineClipboardItem _copiedTimelineItem;
     private bool _isDirty;
     private bool _isApplyingHistorySnapshot;
-    private bool _suppressControlCallbacks;
     private bool _disposed;
 
     private const float TimelineMinimumZoomFactor = 0.5f;
@@ -648,7 +647,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             AddHint(empty.Category("animation", "Animation"), "empty", "No animation asset loaded.");
             ShowInspectorTree(empty);
             RefreshTimelineText();
-                RefreshTimelineData();
+            RefreshTimelineData();
             return;
         }
 
@@ -1185,7 +1184,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             _previewEntity = null;
             _previewSpriteComponent = null;
             RefreshTimelineText();
-                RefreshTimelineData();
+            RefreshTimelineData();
             return;
         }
 
@@ -1198,7 +1197,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         {
             _transport.SetAnimation(true, 0f, _animationData.AnimationType == AnimationType.Loop);
             RefreshTimelineText();
-                RefreshTimelineData();
+            RefreshTimelineData();
             return;
         }
 

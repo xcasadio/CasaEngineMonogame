@@ -72,6 +72,24 @@ public sealed class ParticleTransportTests : IDisposable
     }
 
     [Fact]
+    public void TheTailOfAnEffect_IsNotItsEnd_UntilNoParticleIsLeft()
+    {
+        Load(looping: false);
+        ITimelineTransport transport = _preview;
+        _preview.SeekTo(_preview.DurationSeconds!.Value);
+        FinishSeek();
+        Assert.False(transport.IsAtEnd);
+
+        _preview.TogglePlayPause();
+        for (int update = 0; update < 600 && _preview.IsPlaying; update++)
+        {
+            _preview.Update(Tick);
+        }
+
+        Assert.True(transport.IsAtEnd);
+    }
+
+    [Fact]
     public void AStepBack_ReplaysToThePreviousStep_Paused()
     {
         Load(looping: true);
