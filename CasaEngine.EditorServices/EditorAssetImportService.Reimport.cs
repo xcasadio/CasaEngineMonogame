@@ -513,16 +513,7 @@ public static partial class EditorAssetImportService
                && ImportSourceStore.ComputeHash(path, File.ReadAllBytes(path)) == ImportSourceStore.ComputeHash(path, content);
 
         // The bytes SaveDocument would write.
-        protected static byte[] Serialize(JObject document)
-        {
-            var text = new StringWriter();
-            using (var writer = new JsonTextWriter(text) { Formatting = Formatting.Indented })
-            {
-                document.WriteTo(writer);
-            }
-
-            return new UTF8Encoding(false).GetBytes(text.ToString());
-        }
+        protected static byte[] Serialize(JObject document) => EditorAssetWriterService.Serialize(document);
     }
 
     // One reimport of a static model.

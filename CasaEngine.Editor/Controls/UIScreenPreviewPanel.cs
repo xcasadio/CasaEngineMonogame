@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Styling;
+using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.ScreenEditor;
 using CasaEngine.EditorServices.ScreenEditor.Selection;
 using CasaEngine.EditorServices.ScreenEditor.DocumentModel;
@@ -465,7 +466,7 @@ public sealed class UIScreenPreviewPanel
             if (newAsset != null)
             {
                 savedPath = _loadedAssetFilePath;
-                File.WriteAllBytes(_loadedAssetFilePath, newAsset);
+                EditorAssetWriterService.SaveContent(_loadedAssetFilePath, newAsset, _loadedCatalogId);
                 assetOnDisk = newAsset;
                 _loadedAssetBytes = newAsset;
                 if (_hasRepeatedAttachments)

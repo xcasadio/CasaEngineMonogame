@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using CasaEngine.Editor.Remote.Protocol;
+using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.Cameras;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Remote;
@@ -101,7 +103,7 @@ internal static class EditorRemoteCameraTrackCommands
                 return true;
             }
 
-            File.WriteAllText(asset.FullPath, text);
+            EditorAssetWriterService.SaveContent(asset.FullPath, new UTF8Encoding(false).GetBytes(text), asset.Info.Id);
             written.Add(file);
             error = null;
             return true;

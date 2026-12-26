@@ -1,3 +1,4 @@
+using System.Text;
 using CasaEngine.Core.Logging;
 using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Materials.Runtime;
@@ -71,18 +72,44 @@ public static class EditorAssetWriterService
 
     public static void SaveDocument(string fileName, JObject rootObject, EditorAssetSaveSource saveSource = EditorAssetSaveSource.Unknown)
     {
-
         var fullFileName = Path.Combine(EngineEnvironment.ProjectPath, fileName);
-        EditorCreatedPaths.Write(fullFileName, () =>
-        {
-            SafeFileWrite.Write(fullFileName, stream =>
-            {
-                using var file = new StreamWriter(stream, leaveOpen: true);
-                using var writer = new JsonTextWriter(file) { Formatting = Formatting.Indented };
-                rootObject.WriteTo(writer);
-            });
-        });
+        Write(fileName, fullFileName, Serialize(rootObject), rootObject["id"]?.GetGuid() ?? Guid.Empty, saveSource);
+    }
 
-        AssetSaved?.Invoke(null, new EditorAssetSavedEventArgs(fileName, fullFileName, rootObject["id"]?.GetGuid() ?? Guid.Empty, saveSource));
+    /// <summary>
+    /// Writes a content the caller has composed itself (a screen, a camera track) as an asset is written: beside the old file
+    /// then exchanged with it, then <see cref="AssetSaved"/>, which is not raised when the write fails.
+    /// </summary>
+    /// <param name="fileName">Relative to the project, or a full path.</param>
+    /// <param name="content">The bytes of the file, written as they are.</param>
+    /// <param name="assetId">The catalog id of the asset, when the caller knows it.</param>
+    public static void SaveContent(string fileName, byte[] content, Guid assetId = default, EditorAssetSaveSource saveSource = EditorAssetSaveSource.Unknown)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
+        ArgumentNullException.ThrowIfNull(content);
+
+        string projectPath = EngineEnvironment.ProjectPath;
+        bool hasProject = !string.IsNullOrEmpty(projectPath);
+        string fullFileName = Path.IsPathRooted(fileName) || !hasProject ? fileName : Path.Combine(projectPath, fileName);
+        string relativePath = Path.IsPathRooted(fileName) && hasProject ? Path.GetRelativePath(projectPath, fileName) : fileName;
+        Write(relativePath, fullFileName, content, assetId, saveSource);
+    }
+
+    /// <summary>The bytes <see cref="SaveDocument"/> writes: indented JSON, UTF-8 without a byte order mark.</summary>
+    internal static byte[] Serialize(JObject document)
+    {
+        var text = new StringWriter();
+        using (var writer = new JsonTextWriter(text) { Formatting = Formatting.Indented })
+        {
+            document.WriteTo(writer);
+        }
+
+        return new UTF8Encoding(false, throwOnInvalidBytes: true).GetBytes(text.ToString());
+    }
+
+    private static void Write(string relativePath, string fullFileName, byte[] content, Guid assetId, EditorAssetSaveSource saveSource)
+    {
+        EditorCreatedPaths.Write(fullFileName, () => SafeFileWrite.Write(fullFileName, content));
+        AssetSaved?.Invoke(null, new EditorAssetSavedEventArgs(relativePath, fullFileName, assetId, saveSource));
     }
 }

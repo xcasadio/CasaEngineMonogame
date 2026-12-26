@@ -22,5 +22,6 @@ Rejected: a second brick independent of `FileReplacement`, which would make two 
 
 - An editor stopped during a write can leave a `.tmp` file beside the file; the old content is whole.
 - The exchange fails on a read-only file or on a file another program holds; the save fails instead of writing part of it.
-- The writes of asset documents (`SaveAsset`, `SaveDocument`), of the catalog, of the project file, of collision meshes and of screen XAML use this class (task 6.2); task 6.3 moves the remaining writers to it and completes this record.
+- The writes of asset documents (`SaveAsset`, `SaveDocument`), of the catalog, of the project file, of collision meshes and of screen XAML use this class (task 6.2).
+- A content the caller composes itself (camera tracks upgraded remotely, UI screens saved by the preview panel or rewritten by a trash restore) goes through `EditorAssetWriterService.SaveContent`, which writes it the same way and raises `AssetSaved` only after a successful write (task 6.3). A reimport keeps its own grouped writes and reloads and announces no file.
 - A file another program holds is reported as an `IOException`, as a write in place reported it: the move itself says "access denied". A read-only file is still an `UnauthorizedAccessException`.
