@@ -690,6 +690,12 @@ public class StaticModelComponent : PrimitiveComponent
 
         foreach (var child in parent.Children)
         {
+            // A model attached under this one keeps its own choices, and its parts are drawn with them.
+            if (child is StaticModelComponent)
+            {
+                continue;
+            }
+
             if (child is StaticModelSubMeshComponent { IsGeneratedFromModel: true } generatedSubMeshComponent)
             {
                 if (generatedSubMeshComponent.ModelMesh == null)
