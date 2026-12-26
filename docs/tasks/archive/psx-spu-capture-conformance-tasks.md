@@ -7,7 +7,7 @@
 - **Branche** : `chantier/psx-spu-capture-conformance` depuis `main`.
 - **Fusion** : fusionnée dans `main` le 2026-11-07 (`main` à `d8f120aa`) ; selon le rapport de tri, avec le `main` distant (`chantier/main-integration`). Non précisé dans le plan : poussée.
 - **ADR produites** : [ADR-0084](../../decisions/0084-the-software-spu-follows-published-captures.md) (amende ADR-0058 et ADR-0061).
-- **Documents** : [psx-spu.md](../../engine/psx-spu.md) (référence, écarts levés, limites) ; `docs/tasks/audio-modern-tasks.md` (O19) mis à jour.
+- **Documents** : `psx-spu.md` (référence, écarts levés, limites ; supprimé avec la puce, ADR-0540 : `git show 9d3c4f92e:docs/engine/psx-spu.md`) ; `docs/tasks/audio-modern-tasks.md` (O19) mis à jour.
 
 ## Résultat
 

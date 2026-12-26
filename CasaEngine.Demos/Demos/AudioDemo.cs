@@ -9,7 +9,6 @@ using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Audio.Backends;
 using CasaEngine.Framework.Audio.Effects;
 using CasaEngine.Framework.Audio.Mixing;
-using CasaEngine.Framework.Audio.Psx;
 using CasaEngine.Framework.Audio.Spatial;
 using CasaEngine.Framework.Audio.Streaming;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -168,9 +167,6 @@ public partial class AudioDemo : Demo
     private BiquadFilterEffect _demoFilter;
     private DuckingEffect _demoDucking;
     private bool _demoReverbOn;
-
-    private PsxSpuPort _spuPort;
-    private bool _spuTried;
 
     private SoundAsset _spatialLoop;
     private AudioVoiceHandle _orbitVoice = AudioVoiceHandle.None;
@@ -529,7 +525,6 @@ public partial class AudioDemo : Demo
     {
         var service = _game?.AudioSystemComponent?.Service;
         service?.StopAll();
-        StopSpu();
         if (service != null)
         {
             StopDemoEffects(service);

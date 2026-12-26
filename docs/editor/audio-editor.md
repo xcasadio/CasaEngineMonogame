@@ -55,7 +55,7 @@ See [audio-mixer-panel.md](audio-mixer-panel.md): header, banners, **Save**, **R
 
 ### "Audio" panel
 
-See [audio-profiler-panel.md](audio-profiler-panel.md): six statistics lines, then one meter row per bus and one for the output, with the columns Peak, Hold, RMS and Overs.
+See [audio-profiler-panel.md](audio-profiler-panel.md): five statistics lines, then one meter row per bus and one for the output, with the columns Peak, Hold, RMS and Overs.
 
 ![The Audio panel, maximised: statistics lines and the meters of Master, Music, Sfx, Voice, Ui, Editor and Output](../images/editor/audio-profiler-panel.png)
 
