@@ -678,7 +678,8 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         var preview = Assert.IsType<ParticlePreviewViewport>(typeof(ParticleAssetInspectorPanel)
             .GetField("_particlePreview", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(panel));
         var root = new MGDockPanel(harness.Window);
-        var toolbar = preview.CreatePlaybackToolbar(() => { });
+        int frames = 0;
+        var toolbar = preview.CreateViewportToolbar(() => frames++);
         root.TryAddChild(toolbar, Dock.Top);
         var content = panel.CreateContent();
         root.TryAddChild(content, Dock.Top);
@@ -696,8 +697,10 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         var rig = new Rig { Harness = harness, Panel = panel, Content = content };
         var inspector = panel.Inspector!;
         inspector.SearchText = "Size Curve";
-        Click(rig, FindButton("Stop"));
-        Assert.Contains("Preview Playback: Stopped", panel.GetAutomationStateSnapshot());
+        preview.PausePreview();
+        Assert.Contains("Preview Playback: Paused", panel.GetAutomationStateSnapshot());
+        harness.AdvanceFrame(16, Point.Zero);
+        harness.AdvanceFrame(32, Point.Zero);
 
         var curveEditor = CustomRow(rig, "emitters/emitter0/curves/sizecurve/editor");
         var valueField = curveEditor.GetVisualTreeChildren(true, true).OfType<MGStackPanel>()
@@ -709,19 +712,21 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         harness.AdvanceFrame(80, mouse);
         harness.AdvanceFrame(96, mouse, scrollWheelValue: -120);
         harness.AdvanceFrame(112, mouse, scrollWheelValue: -120);
-        Assert.Contains("Preview Playback: Stopped", panel.GetAutomationStateSnapshot());
+        Assert.Contains("Preview Playback: Paused", panel.GetAutomationStateSnapshot());
         Assert.False(panel.IsDirty);
         Assert.True(inspector.ScrollViewer.VerticalOffset > 0);
 
-        Point restart = FindButton("Restart").ActualLayoutBounds.Center;
-        harness.AdvanceFrame(128, restart, scrollWheelValue: -120);
-        harness.Click(144, restart);
-        Assert.Contains("Preview Playback: Playing", panel.GetAutomationStateSnapshot());
+        Point frame = FindButton("Frame effect").ActualLayoutBounds.Center;
+        harness.AdvanceFrame(128, frame, scrollWheelValue: -120);
+        harness.Click(144, frame);
+        Assert.Equal(1, frames);
 
         MGButton FindButton(string label) => Buttons(toolbar).Single(button => ((MGTextBlock)button.Content).Text == label);
     }
 
-    private HostedEditorGameAdapter CreateRuntime()
+    private HostedEditorGameAdapter CreateRuntime() => CreateRuntime(_projectDirectory);
+
+    internal static HostedEditorGameAdapter CreateRuntime(string projectDirectory)
     {
         var runtime = (HostedEditorGameAdapter)RuntimeHelpers.GetUninitializedObject(typeof(HostedEditorGameAdapter));
         runtime.ExecutionPolicy = GameplayExecutionPolicies.EditorPreview;
@@ -729,7 +734,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
             .SetValue(runtime, new GameComponentCollection());
         SetGameField(nameof(CasaEngineGame.PhysicsSystemComponent), new PhysicsSystemComponent(runtime));
         SetGameField(nameof(CasaEngineGame.AssetContentManager),
-            new AssetContentManager { RuntimeContext = new EngineRuntimeContext(null, _projectDirectory, _ => null) });
+            new AssetContentManager { RuntimeContext = new EngineRuntimeContext(null, projectDirectory, _ => null) });
         return runtime;
 
         void SetGameField(string property, object value)

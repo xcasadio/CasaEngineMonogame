@@ -232,7 +232,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             };
 
             var documentRoot = new MGDockPanel(_window);
-            documentRoot.TryAddChild(_particlePreview.CreatePlaybackToolbar(FrameParticlePreview), Dock.Top);
+            documentRoot.TryAddChild(_particlePreview.CreateViewportToolbar(FrameParticlePreview), Dock.Top);
             documentRoot.TryAddChild(_viewportPanel.CreateContent(), Dock.Top);
             _viewportPanel.SetWorldOverride(_particlePreview.GetOrCreatePreviewWorld());
             _viewportPanel.SetEnvironmentOverride(_particlePreview.EnvironmentOverride);

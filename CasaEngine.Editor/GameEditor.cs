@@ -2564,7 +2564,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private MGElement GetOrCreateParticleToolboxContent()
     {
-        _particleToolboxContent ??= new MGTextBlock(_mainWindow, "Particle assets do not use toolbox controls. Use the preview mouse wheel to zoom and Inspector to manage playback.")
+        _particleToolboxContent ??= new MGTextBlock(_mainWindow, "Particle assets do not use toolbox controls. Use the preview mouse wheel to zoom and the particle timeline to play.")
         {
             Margin = new Thickness(8, 6, 8, 4),
             Opacity = 0.75f,
