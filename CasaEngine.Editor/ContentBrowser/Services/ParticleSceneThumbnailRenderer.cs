@@ -1,6 +1,8 @@
+using CasaEngine.Core.Serialization;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.Editor.Runtime.Rendering.Environment;
 using CasaEngine.Editor.Styling;
@@ -224,8 +226,9 @@ internal sealed class ParticleSceneThumbnailRenderer : IAssetThumbnailRenderer
                 new Point(renderTarget.Width, renderTarget.Height),
                 true));
         }
-        catch
+        catch (Exception exception)
         {
+            ContentBrowserWarnings.WarnOnce(_activeRequest.Path, "Cannot render the thumbnail of", exception);
             _completedResults.Enqueue(new AssetThumbnailRenderResult(_activeRequest.RequestId, _activeRequest.Path, null, null, false));
         }
         finally
@@ -316,21 +319,28 @@ internal sealed class ParticleSceneThumbnailRenderer : IAssetThumbnailRenderer
         => asset.Emitters.Exists(emitter => emitter.Enabled
             && emitter.Renderer.BlendMode is ParticleBlendMode.Subtractive or ParticleBlendMode.Multiply);
 
-    private static ParticleEffectAsset TryLoadParticleAsset(string path)
+    internal static ParticleEffectAsset TryLoadParticleAsset(string path)
     {
         try
         {
-            var node = JObject.Parse(File.ReadAllText(path));
+            var node = JsonHelper.ParseObject(File.ReadAllText(path));
             var asset = new ParticleEffectAsset();
             asset.Load(node);
             asset.FileName = path;
             asset.AssetId = asset.Id;
 
             IReadOnlyList<string> errors = asset.Validate();
-            return errors.Count == 0 ? asset : null;
+            if (errors.Count > 0)
+            {
+                Logs.WriteWarning($"No thumbnail for the particle effect '{path}': {string.Join(" ", errors)}");
+                return null;
+            }
+
+            return asset;
         }
-        catch
+        catch (Exception exception)
         {
+            ContentBrowserWarnings.WarnOnce(path, "Cannot read the particle effect", exception);
             return null;
         }
     }

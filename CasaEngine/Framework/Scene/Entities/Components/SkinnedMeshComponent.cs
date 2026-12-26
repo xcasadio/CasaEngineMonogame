@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using System.ComponentModel;
 using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Animations;
@@ -38,7 +39,9 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
     private readonly List<TwoBoneIkConstraint> _twoBoneIkConstraints = new();
     private readonly List<LookAtConstraint> _lookAtConstraints = new();
     private readonly List<BoneRotationConstraint> _boneRotationConstraints = new();
+    // The author's choice (saved), and the mode in force, which a root motion bridge can change while the world runs.
     private RootMotionMode _rootMotionMode = RootMotionMode.Observe;
+    private RootMotionMode _runningRootMotionMode = RootMotionMode.Observe;
     private SkinningModeSelection _skinningModeSelection = SkinningModeSelection.RiggedModelDefault;
     private FootLockController _footLockController;
     private FootLockContactsProvider _footLockContactsProvider;
@@ -71,7 +74,19 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
     private Random _textureFlipbookRandom = new(Random.Shared.Next());
     private RiggedModel _textureFlipbookBoundModel;
 
-    public Guid SkinnedMeshAssetId { get; set; } = Guid.Empty;
+    private Guid _skinnedMeshAssetId = Guid.Empty;
+    // Between InitializeWithWorld and Detach, when a chosen asset can be loaded.
+    private bool _isInWorld;
+
+    /// <summary>
+    /// The skinned mesh asset shown. Set on a component that is in a world, it loads at once (ADR-0533); outside a world it
+    /// is loaded during <see cref="InitializeWithWorld"/>. <see cref="Guid.Empty"/> shows nothing.
+    /// </summary>
+    public Guid SkinnedMeshAssetId
+    {
+        get => _skinnedMeshAssetId;
+        set => SelectSkinnedMeshAsset(value);
+    }
 
     /// <summary>Rendering layer for this component.</summary>
     [Category("Rendering"), DisplayName("Render Layer"), DefaultValue(MeshRenderLayer.Default)]
@@ -98,22 +113,40 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         }
     }
 
+    /// <summary>
+    /// The author's choice of root motion mode: what the inspector shows and the world file keeps. It is not always the mode
+    /// in force, which a root motion bridge can change while the world runs: read that one with
+    /// <c>((IRootMotionDeltaSource)component).RootMotionMode</c> (<see cref="IRootMotionDeltaSource.RootMotionMode"/>).
+    /// Setting this property puts the value in force too (ADR-0524).
+    /// </summary>
     public RootMotionMode RootMotionMode
     {
-        get => _animationRuntime?.RootMotionMode ?? _rootMotionMode;
+        get => _rootMotionMode;
         set
         {
-            if (RootMotionMode != value)
-            {
-                InvalidateCameraAnchorPose();
-            }
-
             _rootMotionMode = value;
+            RunRootMotionMode(value);
+        }
+    }
 
-            if (_animationRuntime != null)
-            {
-                _animationRuntime.RootMotionMode = value;
-            }
+    RootMotionMode IRootMotionDeltaSource.RootMotionMode
+    {
+        get => _animationRuntime?.RootMotionMode ?? _runningRootMotionMode;
+        set => RunRootMotionMode(value);
+    }
+
+    private void RunRootMotionMode(RootMotionMode mode)
+    {
+        if ((_animationRuntime?.RootMotionMode ?? _runningRootMotionMode) != mode)
+        {
+            InvalidateCameraAnchorPose();
+        }
+
+        _runningRootMotionMode = mode;
+
+        if (_animationRuntime != null)
+        {
+            _animationRuntime.RootMotionMode = mode;
         }
     }
 
@@ -314,7 +347,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         }
     }
 
-    public SkeletonDefinition SkeletonDefinition => _animationRuntime?.SkeletonDefinition ?? SkinnedMesh?.RiggedModel?.SkeletonDefinition;
+    public SkeletonDefinition SkeletonDefinition => _animationRuntime?.SkeletonDefinition ?? SkinnedMesh?.SkeletonDefinition;
 
     public SkeletonPoseModel CurrentModelPose => _animationRuntime?.ModelPose;
 
@@ -431,7 +464,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         return true;
     }
 
-    public IReadOnlyList<AnimationClip> AnimationClips => _animationRuntime?.AnimationClips ?? SkinnedMesh?.RiggedModel?.AnimationClips ?? Array.Empty<AnimationClip>();
+    public IReadOnlyList<AnimationClip> AnimationClips => _animationRuntime?.AnimationClips ?? SkinnedMesh?.AnimationClips ?? Array.Empty<AnimationClip>();
 
     public IReadOnlyList<MorphTarget> MorphTargets => _animationRuntime?.MorphTargets ?? SkinnedMesh?.RiggedModel?.MorphTargets ?? Array.Empty<MorphTarget>();
 
@@ -568,10 +601,11 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
 
     public SkinnedMeshComponent(SkinnedMeshComponent other) : base(other)
     {
-        SkinnedMeshAssetId = other.SkinnedMeshAssetId;
+        _skinnedMeshAssetId = other.SkinnedMeshAssetId;
         RenderLayer = other.RenderLayer;
         BackgroundPriority = other.BackgroundPriority;
         _rootMotionMode = other._rootMotionMode;
+        _runningRootMotionMode = other._runningRootMotionMode;
         _skinningModeSelection = other._skinningModeSelection;
         Material = other.Material;
         PbrMaterial = other.PbrMaterial;
@@ -614,6 +648,91 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         EnsureAnimationRuntime(registerSynchronousPose: false);
     }
 
+    /// <summary>
+    /// Takes the current instance of the skinned mesh again (ADR-0515); the clip that was current starts over, paused if it was
+    /// not playing. An animation graph is not restarted.
+    /// </summary>
+    internal void ReloadSkinnedMesh()
+    {
+        int index = CurrentAnimationIndex;
+        string clipName = index >= 0 ? _animationRuntime.AnimationClips[index].Name : null;
+        bool loop = _animationRuntime?.AnimationController.CurrentState?.Loop ?? true;
+        bool playing = IsAnimationPlaying;
+
+        DisableConstraintsOfMissingJoints(Owner.World.Game.AssetContentManager);
+        InitializeWithWorld(Owner.World);
+
+        if (clipName != null && PlayAnimation(clipName, loop) && !playing)
+        {
+            PauseAnimation();
+        }
+    }
+
+    /// <summary>Forgets the skinned mesh and its animation, when it could not take a reloaded one (ADR-0515).</summary>
+    internal void DropSkinnedMesh()
+    {
+        ClearDrawnJointXZ();
+        ReleaseAnimationRuntime();
+        ReleaseSkinnedMeshHandle();
+        SkinnedMesh = null;
+    }
+
+    // A reloaded skeleton may be shorter: a constraint on a joint it lacks would throw at every pose.
+    private void DisableConstraintsOfMissingJoints(Assets.AssetContentManager assetContentManager)
+    {
+        if (SkinnedMeshAssetId == Guid.Empty)
+        {
+            return;
+        }
+
+        using var mesh = assetContentManager.Acquire<SkinnedMesh>(SkinnedMeshAssetId);
+        mesh.Asset.Initialize(assetContentManager);
+        DisableConstraintsOfMissingJoints(mesh.Asset);
+    }
+
+    private void DisableConstraintsOfMissingJoints(SkinnedMesh mesh)
+    {
+        if (mesh.SkeletonDefinition is not { } skeleton)
+        {
+            return;
+        }
+
+        int count = skeleton.Count;
+        for (var index = 0; index < _twoBoneIkConstraints.Count; index++)
+        {
+            var constraint = _twoBoneIkConstraints[index];
+            if (constraint.Enabled
+                && (constraint.RootJointIndex >= count || constraint.MidJointIndex >= count || constraint.EndJointIndex >= count))
+            {
+                _twoBoneIkConstraints[index] = constraint with { Enabled = false };
+                LogDisabledConstraint("two bone IK", index, count);
+            }
+        }
+
+        for (var index = 0; index < _lookAtConstraints.Count; index++)
+        {
+            var constraint = _lookAtConstraints[index];
+            if (constraint.Enabled && constraint.JointIndex >= count)
+            {
+                _lookAtConstraints[index] = constraint with { Enabled = false };
+                LogDisabledConstraint("look at", index, count);
+            }
+        }
+
+        for (var index = 0; index < _boneRotationConstraints.Count; index++)
+        {
+            var constraint = _boneRotationConstraints[index];
+            if (constraint.Enabled && constraint.JointIndex >= count)
+            {
+                _boneRotationConstraints[index] = constraint with { Enabled = false };
+                LogDisabledConstraint("bone rotation", index, count);
+            }
+        }
+    }
+
+    private void LogDisabledConstraint(string kind, int index, int jointCount)
+        => Logs.WriteError($"[SkinnedMeshComponent] '{Name}': {kind} constraint {index} is disabled, the new skeleton has {jointCount} joints.");
+
     public override void InitializeWithWorld(CasaEngine.Framework.Scene.World.World world)
     {
         base.InitializeWithWorld(world);
@@ -621,6 +740,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         _skinnedMeshRendererComponent = Owner.World.Game.GetGameComponent<SkinnedMeshRendererComponent>();
 
         ReleaseSkinnedMeshHandle();
+        _isInWorld = true;
 
         if (SkinnedMeshAssetId != Guid.Empty)
         {
@@ -629,10 +749,86 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
             SkinnedMesh?.Initialize(Owner.World.Game.AssetContentManager);
         }
 
+        PrepareSkinnedMesh(world);
+    }
+
+    // What the mesh just taken needs before it is updated and drawn.
+    private void PrepareSkinnedMesh(CasaEngine.Framework.Scene.World.World world)
+    {
         EnsureAnimationRuntime();
         _eventSoundPlayer?.Preload(world?.Game?.AudioSystemComponent?.Service);
         RegisterSynchronousRenderPose();
         BindTextureFlipbooks();
+    }
+
+    /// <summary>Why the last asset set on a component in a world was not taken (ADR-0533), or null when it was.</summary>
+    [Browsable(false)]
+    public string AssetRefusal { get; private set; }
+
+    private void SelectSkinnedMeshAsset(Guid skinnedMeshAssetId)
+    {
+        if (skinnedMeshAssetId == _skinnedMeshAssetId)
+        {
+            return;
+        }
+
+        AssetRefusal = null;
+
+        if (!_isInWorld)
+        {
+            _skinnedMeshAssetId = skinnedMeshAssetId;
+            return;
+        }
+
+        if (skinnedMeshAssetId == Guid.Empty)
+        {
+            _skinnedMeshAssetId = skinnedMeshAssetId;
+            DropSkinnedMesh();
+            IsBoundingBoxDirty = true;
+            return;
+        }
+
+        var world = Owner.World;
+        var assetContentManager = world.Game.AssetContentManager;
+        // Refused before it is loaded: an asset read as another type would stay in the cache under that type.
+        var assetInfo = assetContentManager.FindAssetInfo(skinnedMeshAssetId);
+        if (assetInfo != null && assetInfo.FileName?.EndsWith(Constants.FileNameExtensions.Model, StringComparison.OrdinalIgnoreCase) != true)
+        {
+            AssetRefusal = $"'{assetInfo.FileName}' is not a {Constants.FileNameExtensions.Model} asset";
+            Logs.WriteError($"[SkinnedMeshComponent] '{Name}': {AssetRefusal}, the current skinned mesh is kept.");
+            return;
+        }
+
+        AssetHandle<SkinnedMesh> handle = null;
+        try
+        {
+            handle = assetContentManager.Acquire<SkinnedMesh>(skinnedMeshAssetId);
+            handle.Asset.Initialize(assetContentManager);
+            // Entering a world refuses such a model, so a component cannot be left holding it.
+            var missingTexture = FindMissingFlipbookTexture(handle.Asset.RiggedModel);
+            if (missingTexture != null)
+            {
+                throw new InvalidDataException($"the texture flipbook of texture '{missingTexture}' names no mesh of the model");
+            }
+        }
+        catch (Exception exception)
+        {
+            handle?.Dispose();
+            AssetRefusal = $"the skinned mesh '{assetInfo?.FileName}' ({skinnedMeshAssetId}) cannot be used: {exception.Message}";
+            Logs.WriteError($"[SkinnedMeshComponent] '{Name}': {AssetRefusal}. The current one is kept.");
+            return;
+        }
+
+        _skinnedMeshAssetId = skinnedMeshAssetId;
+        DisableConstraintsOfMissingJoints(handle.Asset);
+        ClearDrawnJointXZ();
+        ReleaseAnimationRuntime();
+        var previous = _skinnedMeshHandle;
+        _skinnedMeshHandle = handle;
+        SkinnedMesh = handle.Asset;
+        previous?.Dispose();
+        PrepareSkinnedMesh(world);
+        IsBoundingBoxDirty = true;
     }
 
     /// <summary>The voices of event sounds that follow a bone stop following it, and keep playing where they are (ADR-0444).</summary>
@@ -648,6 +844,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
     /// </summary>
     public override void Detach()
     {
+        _isInWorld = false;
         ClearDrawnJointXZ();
         ReleaseSkinnedMeshHandle();
         ReleaseAnimationRuntime();
@@ -933,7 +1130,30 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
             }
         }
 
+        if (element.ContainsKey("root_motion_mode"))
+        {
+            RootMotionMode = ReadRootMotionMode(element["root_motion_mode"]);
+        }
+
         SkinnedMeshTextureFlipbookJsonSerializer.Load(this, element);
+    }
+
+    private static RootMotionMode ReadRootMotionMode(JToken token)
+    {
+        if (token.Type == JTokenType.String)
+        {
+            var name = token.Value<string>();
+            foreach (var candidate in Enum.GetValues<RootMotionMode>())
+            {
+                if (string.Equals(candidate.ToString(), name, StringComparison.Ordinal))
+                {
+                    return candidate;
+                }
+            }
+        }
+
+        throw new InvalidDataException(
+            $"{nameof(SkinnedMeshComponent)}: 'root_motion_mode' must be one of {string.Join(", ", Enum.GetNames<RootMotionMode>())}, not '{token}'.");
     }
 
     /// <summary>
@@ -1071,6 +1291,27 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
             throw new InvalidDataException(
                 $"Skinned mesh component '{Name}' of entity '{Owner?.Name}': the texture flipbook of texture '{missingTexture}' names no mesh of the model (a mesh's TextureName is its material name, or its mesh name when the material has none).");
         }
+    }
+
+    // The texture of the first flipbook that no mesh of the model has, or null.
+    private string FindMissingFlipbookTexture(RiggedModel riggedModel)
+    {
+        if (riggedModel == null)
+        {
+            return null;
+        }
+
+        var meshes = riggedModel.Meshes ?? Array.Empty<RiggedModel.RiggedModelMesh>();
+        for (int index = 0; index < _textureFlipbooks.Count; index++)
+        {
+            var textureName = _textureFlipbooks[index].TextureName;
+            if (!Array.Exists(meshes, mesh => string.Equals(mesh.TextureName, textureName, StringComparison.Ordinal)))
+            {
+                return textureName;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -1622,10 +1863,29 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         return _animationRuntime?.ConsumeRootMotionDelta() ?? RootMotionDelta.Identity;
     }
 
+    private static bool HasSameClips(IReadOnlyList<AnimationClip> first, IReadOnlyList<AnimationClip> second)
+    {
+        if (first.Count != second.Count)
+        {
+            return false;
+        }
+
+        for (var clipIndex = 0; clipIndex < first.Count; clipIndex++)
+        {
+            if (!ReferenceEquals(first[clipIndex], second[clipIndex]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private void EnsureAnimationRuntime(bool registerSynchronousPose = true)
     {
         var riggedModel = SkinnedMesh?.RiggedModel;
-        if (riggedModel == null || riggedModel.SkeletonDefinition == null)
+        var skeletonDefinition = SkinnedMesh?.SkeletonDefinition;
+        if (riggedModel == null || skeletonDefinition == null)
         {
             ReleaseAnimationRuntime();
             return;
@@ -1633,8 +1893,8 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
 
         if (_animationRuntime != null
             && ReferenceEquals(_animationRuntime.RiggedModel, riggedModel)
-            && ReferenceEquals(_animationRuntime.SkeletonDefinition, riggedModel.SkeletonDefinition)
-            && _animationRuntime.AnimationClips.Count == riggedModel.AnimationClips.Count
+            && ReferenceEquals(_animationRuntime.SkeletonDefinition, skeletonDefinition)
+            && HasSameClips(_animationRuntime.AnimationClips, SkinnedMesh.AnimationClips)
             && _animationRuntime.MorphClips.Count == riggedModel.MorphClips.Count)
         {
             return;
@@ -1642,9 +1902,9 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
 
         ReleaseAnimationRuntime();
 
-        _animationRuntime = new SkinnedMeshAnimationRuntime(riggedModel)
+        _animationRuntime = new SkinnedMeshAnimationRuntime(riggedModel, skeletonDefinition, SkinnedMesh.AnimationClips)
         {
-            RootMotionMode = _rootMotionMode,
+            RootMotionMode = _runningRootMotionMode,
         };
         _animationRuntime.AnimationEventTriggered += OnAnimationRuntimeAnimationEventTriggered;
         _animationRuntime.AnimationFinished += OnAnimationRuntimeAnimationFinished;

@@ -61,4 +61,4 @@ Aucune.
 - **ADR** : [ADR-0438](../../../docs/decisions/0438-particles-blend-subtractively.md), `Proposed`.
 - **Screenshots** : une capture de la démo et une de l'aperçu sur fond clair.
 - **Examples** : `CasaEngine.Demos`, `Projects/SampleProject/Particles`.
-- **Documentation validation** : `docs/documentation-coverage.md` (S19) et les contrôles de `Tools/check-docs.sh`.
+- **Documentation validation** : `docs/documentation-coverage.md` (S19) et les contrôles de `Tools/check_docs.py`.

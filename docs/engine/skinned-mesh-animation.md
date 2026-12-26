@@ -1,7 +1,7 @@
 # Skinned mesh: vertex colours, meshes without texture, declared attach points, step animation, playback control, texture flipbooks and bone attachments
 
 > **Status:** Implemented
-> **Verified against:** `097131b4e`; texture flipbooks and bone attachments against `c1facfcb9`; world-space rotation and scale of bone attachments against `9b0266fb2`
+> **Verified against:** `097131b4e`; texture flipbooks and bone attachments against `c1facfcb9`; world-space rotation and scale of bone attachments against `9b0266fb2`; the per-model skeleton and clips against `f66aefe72` with the change that adds them; the lighting of double-sided meshes against `67727dfe6` with the change of ADR-0518
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How `SkinnedMeshComponent` draws rigid-part characters (vertex colour, meshes without texture), which joints are declared attach points, how its animation is played (step interpolation, playback control and the sounds of its events), how a texture region plays a flipbook, how a component or an entity follows a bone, and how its bounds follow the pose.
 > **Code:** `SkinnedMeshComponent`, `SkinnedMeshRendererComponent`, `SkinnedMeshBounds`, `GltfRiggedModelReader`, `skinEffect.fx`, `AnimationClipAsset`, `AnimationInterpolationMode`, `SkeletonJointDefinition`, `AnimationEventSound`, `AnimationEventSoundPlayer`, `SkinnedMeshTextureFlipbook`, `SkinnedMeshTextureFlipbookJsonSerializer`, `SkinnedTextureFlipbookShaderBinder`, `BoneAttachmentComponent`, `Entity.ParentAttachmentName`
@@ -14,6 +14,7 @@ How a `SkinnedMeshComponent` draws a character made of rigid parts (every vertex
 - `skinEffect.fx` multiplies the vertex colour by the bound material colour and texture in the four draw techniques (Blinn-Phong and PBR, linear blend and dual quaternion). Vertex alpha participates in imported `MASK` and `BLEND` coverage, including the scene depth and shadow masks.
 - A mesh without a base colour texture is drawn with a 1x1 white texture owned by `SkinnedMeshRendererComponent` (created in `LoadContent`, disposed in `UnloadContent`).
 - Lighting is the one of the engine: directional, point and spot lights of the world and its ambient. There is no unlit mode.
+- A double-sided mesh is lit on the side the camera sees: the shader flips the normal from the geometry of the triangle and its vertex normal, whatever was drawn before (ADR-0518). The order of the vertices does not matter.
 
 The loader retains glTF material properties, but the default renderer currently uses their alpha coverage and double-sided flag only; it does not yet shade with the imported PBR factors and textures. A script can set `SkinnedMeshComponent.Material` or `PbrMaterial` as before. Transparency, override rules and sorting limits are described in [pbr-rendering.md](pbr-rendering.md#transparency).
 
@@ -97,7 +98,7 @@ The clips of a glTF have no events. A `.model` adds events to its clips, glTF or
 - Each key is a clip name, each value an array of events in the `.skeletonAnim` format. The key is not written when empty.
 - `SkinnedMesh.Initialize` adds them in a copy of the clip, sorted by time, after the own events of the clip at the same time. The `SkinnedMesh` holds the `.sound` assets they cite and gives them back in `Dispose`.
 - A clip name the model lacks, an invalid sound, or an event the track refuses (empty name, negative time) is logged with the model and the clip; the other clips still get their events. A malformed key fails the read of the `.model`.
-- Limit: the clips of a geometry are shared by every `.model` that references it (`RiggedModel.OverrideRuntimeAnimationAssets`, as for the separated clips): the last model initialized gives its events to everyone.
+- The events belong to the model: another `.model` on the same geometry does not see them ([ADR-0492](../decisions/0492-each-model-has-its-own-skeleton-and-clips.md)).
 
 ## Tint and blend mode per component
 

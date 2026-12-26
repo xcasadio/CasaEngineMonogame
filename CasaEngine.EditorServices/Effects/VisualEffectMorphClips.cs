@@ -36,7 +36,7 @@ public static class VisualEffectMorphClips
         try
         {
             using StreamReader text = file.OpenText();
-            using var reader = new JsonTextReader(text);
+            using var reader = new JsonTextReader(text) { DateParseHandling = DateParseHandling.None };
             names = ReadNames(reader);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)

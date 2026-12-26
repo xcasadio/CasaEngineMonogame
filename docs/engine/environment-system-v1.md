@@ -28,7 +28,7 @@ Shader bindings:
 
 The world exposes `WorldEnvironmentSettings` as the source for authoring and for the runtime.
 
-Parameters (JSON keys of `WorldEnvironmentSettings.Save`):
+Parameters (JSON keys that `WorldEnvironmentJsonWriter.Save` writes):
 - `type` (`EnvironmentType`: `None`, `Cubemap`, `PanoramaHdr`, `Procedural`, `PhysicalAtmosphere`)
 - `background_mode` (`LegacyClearColor`, `SolidColor`, `Environment`) and `background_color` (fallback)
 - `environment_asset_id` (`EnvironmentAsset`)

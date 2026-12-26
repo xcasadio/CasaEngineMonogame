@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Loaders;
@@ -14,13 +15,72 @@ namespace CasaEngine.Tests.Cutscenes;
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class CutsceneAssetJsonSerializerTests
 {
+    [Theory]
+    [InlineData("Wait", "seconds", "\"two\"")]
+    [InlineData("MoveTo", "entity", "3")]
+    [InlineData("MoveTo", "destination", "\"here\"")]
+    [InlineData("MoveTo", "stopping_distance", "true")]
+    [InlineData("MoveTo", "timeout_seconds", "[]")]
+    [InlineData("NavigateTo", "entity", "3")]
+    [InlineData("NavigateTo", "destination", "{}")]
+    [InlineData("NavigateTo", "stopping_distance", "\"far\"")]
+    [InlineData("NavigateTo", "timeout_seconds", "\"long\"")]
+    [InlineData("StopMusic", "fade_out_seconds", "\"slow\"")]
+    [InlineData("FadeMusic", "target_volume", "\"half\"")]
+    [InlineData("FadeMusic", "duration_seconds", "false")]
+    [InlineData("PlayEffect", "effect", "\"smoke\"")]
+    [InlineData("PlaySound", "sound_asset_id", "12")]
+    [InlineData("PlaySound", "volume", "\"loud\"")]
+    [InlineData("PlaySound", "bus_name", "4")]
+    [InlineData("PlayMusic", "sound_asset_id", "\"theme\"")]
+    [InlineData("PlayMusic", "fade_in_seconds", "\"soft\"")]
+    [InlineData("PlayMusic", "crossfade", "\"yes\"")]
+    [InlineData("FadeScreen", "r", "300")]
+    [InlineData("FadeScreen", "g", "\"dark\"")]
+    [InlineData("FadeScreen", "b", "1.5")]
+    [InlineData("FadeScreen", "duration_seconds", "\"two\"")]
+    [InlineData("FadeScreen", "blend_mode", "\"Multiplied\"")]
+    public void Load_AMalformedValue_IsAValidationErrorNamingTheKey(string type, string key, string json)
+    {
+        var asset = LoadSingleAction(new JObject { ["type"] = type, [key] = JToken.Parse(json) });
+
+        Assert.Contains(asset.Validate().Messages, issue => issue.Message.Contains($"{type}.{key} must be", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Load_AbsentKeys_KeepTheirDefaults()
+    {
+        var move = Assert.IsType<MoveToCutsceneActionData>(LoadSingleAction(new JObject { ["type"] = "MoveTo" }).RootAction);
+        Assert.Equal(string.Empty, move.EntityName);
+        Assert.Equal(0.1f, move.StoppingDistance);
+
+        var fade = Assert.IsType<FadeScreenCutsceneActionData>(LoadSingleAction(new JObject { ["type"] = "FadeScreen" }).RootAction);
+        Assert.Equal(CasaEngine.Framework.Rendering.Depth.SpriteBlendMode.Additive, fade.BlendMode);
+        Assert.Empty(fade.FormatErrors);
+
+        var music = Assert.IsType<PlayMusicCutsceneActionData>(LoadSingleAction(new JObject { ["type"] = "PlayMusic" }).RootAction);
+        Assert.True(music.Crossfade);
+    }
+
+    private static CutsceneAsset LoadSingleAction(JObject action)
+    {
+        var node = new JObject();
+        CutsceneAssetJsonWriter.Save(CreateAsset(), node);
+        var rootKey = node.Properties().Single(property => property.Value is JObject value && value["type"] != null).Name;
+        node[rootKey] = action;
+
+        var asset = new CutsceneAsset();
+        asset.Load(node);
+        return asset;
+    }
+
     [Fact]
     public void SaveLoad_RoundTripsTypedActions()
     {
         CutsceneAsset asset = CreateAsset();
         var node = new JObject();
 
-        CutsceneAssetJsonSerializer.Save(asset, node);
+        CutsceneAssetJsonWriter.Save(asset, node);
 
         var loaded = new CutsceneAsset();
         loaded.Load(node);
@@ -53,7 +113,7 @@ public sealed class CutsceneAssetJsonSerializerTests
         };
         var node = new JObject();
 
-        CutsceneAssetJsonSerializer.Save(asset, node);
+        CutsceneAssetJsonWriter.Save(asset, node);
 
         var loaded = new CutsceneAsset();
         loaded.Load(node);
@@ -81,7 +141,7 @@ public sealed class CutsceneAssetJsonSerializerTests
         };
         var node = new JObject();
 
-        CutsceneAssetJsonSerializer.Save(asset, node);
+        CutsceneAssetJsonWriter.Save(asset, node);
 
         var loaded = new CutsceneAsset();
         loaded.Load(node);
@@ -168,7 +228,7 @@ public sealed class CutsceneAssetJsonSerializerTests
         {
             CutsceneAsset asset = CreateAsset();
             var node = new JObject();
-            CutsceneAssetJsonSerializer.Save(asset, node);
+            CutsceneAssetJsonWriter.Save(asset, node);
             File.WriteAllText(fileName, node.ToString(Formatting.Indented));
 
             var loader = new CutsceneAssetLoader();
@@ -204,7 +264,7 @@ public sealed class CutsceneAssetJsonSerializerTests
 
             CutsceneAsset asset = CreateAsset();
             var assetNode = new JObject();
-            CutsceneAssetJsonSerializer.Save(asset, assetNode);
+            CutsceneAssetJsonWriter.Save(asset, assetNode);
             assetNode["id"] = assetId.ToString();
             File.WriteAllText(assetFullPath, assetNode.ToString(Formatting.Indented));
 

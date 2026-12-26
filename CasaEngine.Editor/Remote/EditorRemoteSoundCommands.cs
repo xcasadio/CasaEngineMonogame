@@ -6,6 +6,7 @@ using CasaEngine.EditorServices.Audio;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Audio.Spatial;
+using CasaEngine.Remote;
 
 namespace CasaEngine.Editor.Remote;
 
@@ -81,9 +82,9 @@ internal static class EditorRemoteSoundCommands
         }
     }
 
-    public static void Register(EditorRemoteCommandRegistry registry, IEditorRemoteHost host)
+    public static void Register(RemoteCommandRegistry registry, IEditorRemoteHost host)
     {
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             "sound.create",
             "Creates <folder>/<name>.sound (default settings, no audio file) and adds it to the asset catalog. Never overwrites a file or reuses a catalogued name.",
             "{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"},\"folder\":{\"type\":\"string\",\"description\":\"Existing project folder, '' for the root.\"}},\"required\":[\"name\",\"folder\"],\"additionalProperties\":false}",
@@ -95,13 +96,13 @@ internal static class EditorRemoteSoundCommands
                 RemoteNewAssetFile file = EditorRemoteAssetCreation.Prepare(host.ProjectDirectory, call.GetString("folder", 260), call.GetString("name", 64), EditorRemoteAssetTypes.Sound);
                 if (!host.CreateSoundAsset(file, out Guid assetId, out string error))
                 {
-                    throw new EditorRemoteRefusedException(RemoteErrorReasons.Failed, error ?? "The sound was not created.");
+                    throw new RemoteRefusedException(RemoteErrorReasons.Failed, error ?? "The sound was not created.");
                 }
 
                 call.Succeed(new { asset_id = assetId, file = file.RelativeFile.Replace('\\', '/') });
             }));
 
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             "sound.get",
             "Opens a sound in its panel and reads its settings (the names of the .sound file), whether the panel has unsaved changes, and the settable properties.",
             "{\"type\":\"object\",\"properties\":{\"asset\":" + AssetArgument + "},\"required\":[\"asset\"],\"additionalProperties\":false}",
@@ -111,7 +112,7 @@ internal static class EditorRemoteSoundCommands
             {
                 RemoteAssetReference asset = OpenSound(call, host);
                 SoundAsset sound = host.GetSoundAsset(asset.Info.Id)
-                    ?? throw new EditorRemoteRefusedException(RemoteErrorReasons.Failed, $"'{asset.Info.FileName}' has no sound loaded: see logs.read.");
+                    ?? throw new RemoteRefusedException(RemoteErrorReasons.Failed, $"'{asset.Info.FileName}' has no sound loaded: see logs.read.");
                 call.Succeed(new
                 {
                     asset_id = asset.Info.Id,
@@ -142,7 +143,7 @@ internal static class EditorRemoteSoundCommands
                 });
             }));
 
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             "sound.set_property",
             "Sets one sound setting through its panel. NOT undoable by history.undo (the editor undoes it): the panel is marked modified until sound.save. " +
             "property = a name of the .sound file (see sound.get keys); value = a typed JSON value inside the inspector bounds: numbers, " +
@@ -159,19 +160,19 @@ internal static class EditorRemoteSoundCommands
                 string error = Validate(property, value);
                 if (error != null)
                 {
-                    throw new EditorRemoteArgumentException(error);
+                    throw new RemoteArgumentException(error);
                 }
 
                 Key key = Find(property);
                 if (!host.TrySetSoundProperty(asset.Info.Id, sound => key.Apply(sound, value), out error))
                 {
-                    throw new EditorRemoteRefusedException(RemoteErrorReasons.Failed, error ?? "The sound was not changed.");
+                    throw new RemoteRefusedException(RemoteErrorReasons.Failed, error ?? "The sound was not changed.");
                 }
 
                 call.Succeed(new { asset_id = asset.Info.Id, property = key.Name, undoable = false });
             }));
 
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             "sound.save",
             "Saves one sound from its open panel.",
             "{\"type\":\"object\",\"properties\":{\"asset\":" + AssetArgument + "},\"required\":[\"asset\"],\"additionalProperties\":false}",
@@ -183,7 +184,7 @@ internal static class EditorRemoteSoundCommands
                 RemoteAssetReference asset = OpenSound(call, host);
                 if (!host.TrySaveAsset(asset.Info.Id, out string error))
                 {
-                    throw new EditorRemoteRefusedException(RemoteErrorReasons.Failed, error ?? "The sound was not saved.");
+                    throw new RemoteRefusedException(RemoteErrorReasons.Failed, error ?? "The sound was not saved.");
                 }
 
                 call.Succeed(new { saved = true });
@@ -338,12 +339,12 @@ internal static class EditorRemoteSoundCommands
         }
     }
 
-    private static RemoteAssetReference OpenSound(EditorRemoteCall call, IEditorRemoteHost host)
+    private static RemoteAssetReference OpenSound(RemoteCall call, IEditorRemoteHost host)
     {
         RemoteAssetReference asset = EditorRemoteAssets.Resolve(host.ProjectDirectory, call.GetString("asset", 260), EditorRemoteAssetTypes.Sound);
         if (host.OpenAsset(asset.FullPath, asset.Type) == null)
         {
-            throw new EditorRemoteRefusedException(RemoteErrorReasons.Failed, $"'{asset.Info.FileName}' could not be opened: see logs.read.");
+            throw new RemoteRefusedException(RemoteErrorReasons.Failed, $"'{asset.Info.FileName}' could not be opened: see logs.read.");
         }
 
         return asset;
@@ -353,7 +354,7 @@ internal static class EditorRemoteSoundCommands
     {
         if (host.IsPlaySessionActive)
         {
-            throw new EditorRemoteRefusedException(RemoteErrorReasons.PlayModeActive, "The editor is in play mode: call play.stop first.");
+            throw new RemoteRefusedException(RemoteErrorReasons.PlayModeActive, "The editor is in play mode: call play.stop first.");
         }
     }
 }

@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Configuration;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Audio.Mixing;
 using CasaEngine.Framework.Configuration.Project;
@@ -52,7 +53,7 @@ public sealed class GameSessionPlayerStateTests : IDisposable
         Assert.Equal(wasMuted, GameSettings.ProjectSettings.IsAudioMuted);
 
         string file = Path.Combine(_root, "project.json");
-        ProjectSettingsHelper.Save(file, GameSettings.ProjectSettings);
+        ProjectSettingsJsonWriter.Save(file, GameSettings.ProjectSettings);
         Assert.Equal(wasMuted, File.ReadAllText(file).Contains("IsAudioMuted"));
     }
 

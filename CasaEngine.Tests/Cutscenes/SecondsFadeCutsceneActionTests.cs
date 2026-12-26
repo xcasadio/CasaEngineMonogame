@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Cutscenes;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.Framework.Application;
@@ -411,7 +412,7 @@ public sealed class SecondsFadeCutsceneActionTests
     private static JObject SaveAction(CutsceneActionData action)
     {
         var node = new JObject();
-        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { RootAction = action }, node);
+        CutsceneAssetJsonWriter.Save(new CutsceneAsset { RootAction = action }, node);
         return (JObject)node["root_action"];
     }
 

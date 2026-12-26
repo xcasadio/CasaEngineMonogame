@@ -4,12 +4,15 @@ using System.Text.RegularExpressions;
 
 namespace CasaEngine.Editor.Remote.Protocol;
 
-/// <summary>What a serving editor publishes so that tools can find it (ADR-0092, plan P1).</summary>
+/// <summary>What a serving editor or game publishes so that tools can find it (ADR-0092, plan P1; ADR-0504).</summary>
 public sealed class RemoteDiscoveryRecord
 {
     public int ProtocolVersion { get; init; } = RemoteProtocol.Version;
 
     public int ProcessId { get; init; }
+
+    /// <summary><see cref="RemoteDiscovery.EditorKind"/> or <see cref="RemoteDiscovery.GameKind"/>; a record without it is an editor's.</summary>
+    public string Kind { get; init; } = RemoteDiscovery.EditorKind;
 
     /// <summary>Start time of the editor process, UTC ticks: a reused process id does not match it.</summary>
     public long ProcessStartUtcTicks { get; init; }
@@ -24,13 +27,19 @@ public sealed class RemoteDiscoveryRecord
 }
 
 /// <summary>
-/// Discovery files of serving editors, <c>%LOCALAPPDATA%/CasaEngine/editor-remote/&lt;pid&gt;.json</c>. Tools do not
-/// trust them: a record is kept only when its pipe name has the editor's form and its process is alive with the same
+/// Discovery files of serving editors and games, <c>%LOCALAPPDATA%/CasaEngine/editor-remote/&lt;pid&gt;.json</c>. Tools do not
+/// trust them: a record is kept only when its pipe name has the form of its kind and its process is alive with the same
 /// start time.
 /// </summary>
 public static partial class RemoteDiscovery
 {
+    public const string EditorKind = "editor";
+    public const string GameKind = "game";
+
     public const string PipeNamePrefix = "casaengine-editor-";
+
+    /// <summary>A command line that only knows editors requires their prefix, and so does not see games.</summary>
+    public const string GamePipeNamePrefix = "casaengine-game-";
 
     /// <summary>Allowed process start time difference, for clocks read twice.</summary>
     private static readonly long StartTimeToleranceTicks = TimeSpan.FromSeconds(1).Ticks;
@@ -40,14 +49,15 @@ public static partial class RemoteDiscovery
         "CasaEngine",
         "editor-remote");
 
-    [GeneratedRegex("^casaengine-editor-[0-9a-f]{32}$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("^casaengine-(editor|game)-[0-9a-f]{32}$", RegexOptions.CultureInvariant)]
     private static partial Regex PipeNamePattern();
 
     [GeneratedRegex("^[0-9a-f]{32}$", RegexOptions.CultureInvariant)]
     private static partial Regex TokenPattern();
 
-    /// <summary>A new pipe name: the prefix and a random GUID.</summary>
-    public static string CreatePipeName() => PipeNamePrefix + Guid.NewGuid().ToString("N");
+    /// <summary>A new pipe name: the prefix of the kind and a random GUID.</summary>
+    public static string CreatePipeName(string kind = EditorKind)
+        => (kind == GameKind ? GamePipeNamePrefix : PipeNamePrefix) + Guid.NewGuid().ToString("N");
 
     public static string CreateToken() => Guid.NewGuid().ToString("N");
 
@@ -136,7 +146,9 @@ public static partial class RemoteDiscovery
     private static bool IsValid(RemoteDiscoveryRecord record, string fileName, Func<int, long?> getProcessStartUtcTicks)
     {
         if (record.ProtocolVersion != RemoteProtocol.Version
+            || record.Kind is not (EditorKind or GameKind)
             || !IsValidPipeName(record.PipeName)
+            || !record.PipeName.StartsWith(record.Kind == GameKind ? GamePipeNamePrefix : PipeNamePrefix, StringComparison.Ordinal)
             || !TokenPattern().IsMatch(record.Token ?? string.Empty)
             || record.ProcessId <= 0
             || fileName != record.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture))

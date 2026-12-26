@@ -10,4 +10,7 @@ public sealed class StopMusicCutsceneActionData : CutsceneActionData
 
     /// <summary>Zero stops immediately, otherwise the tracks fade out.</summary>
     public float FadeOutSeconds { get; set; }
+
+    /// <summary>What the loader found malformed, by JSON key. The validator reports these.</summary>
+    public Dictionary<string, string> FormatErrors { get; } = new();
 }

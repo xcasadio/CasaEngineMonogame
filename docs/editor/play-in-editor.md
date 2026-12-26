@@ -1,7 +1,7 @@
 # Play in the editor
 
 > **Status:** Implemented
-> **Verified against:** `ec1996176`
+> **Verified against:** `ec1996176`; draw errors against `e249e3dc2` + this change; scripts that fail outside Play against `4ad79fe46` + this change (tests, not seen in the running editor)
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** How to run the open world or the full game inside the world viewport: the two modes and the launch arguments, start, pause and stop, what a game may do to the display, what the editor refuses during a session, what is restored at the end, the remote commands and the `--play-smoke` automation, with the defects the review found.
 > **Code:** `CasaEngine.Editor/PlayMode/` (`EditorPlaySessionController`, `EditorGameHost`), `CasaEngine.EditorServices/PlayMode/` (`EditorPlayModeService`, `EditorPlayOptions`, `EditorPlayOptionsStore`, `EditorWorldPlaySnapshot`, `EditorWorldSleepService`), `CasaEngine.Editor/GameEditor.cs` (`StartPlayMode`, `StopPlayMode`, `TogglePlayModePause`), `CasaEngine.Editor/Controls/WorldViewportPanel.cs`, `CasaEngine.Editor/Remote/EditorRemoteViewCommands.cs`, `CasaEngine.Editor/History/EditorHistoryService.cs`
@@ -29,6 +29,7 @@ Play is on the toolbar of the **World Viewport** panel, in the row that also hol
 - **Mode list** (`Open world`, `Full game`). What Play starts. Greyed out during a session.
 - **Arguments box.** The launch arguments the game receives, as after the project file on the command line of the launcher ([launch-arguments.md](../engine/launch-arguments.md)). Quotes keep spaces together. Greyed out during a session.
 - **Pause toggle.** Checked only while the session is paused. Pressing it with no session does nothing: the toolbar is synchronised back to the editor state after every action.
+- **Step button.** Enabled during a session only. It pauses the session, if it runs, and runs one frame.
 - **Orange border.** An orange frame (colour 230, 140, 0) surrounds the viewport during the session.
 - **Viewport.** It shows the current world of the game through the first camera found in it, also after the game changes world (see [Camera during Play](#camera-during-play)). The editor gizmo is off, the grid (3D and 2D) and the axis triad at the bottom left are not drawn until Stop (pause included), and the editor camera controls do not run until Stop.
 - **Hierarchy.** It follows the current world of the runtime (`EntitiesPanel.Update`), so during Play it lists the entities of the world the game shows.
@@ -38,17 +39,19 @@ Play is on the toolbar of the **World Viewport** panel, in the row that also hol
 - **World Viewport**: the toolbar buttons, the mode and the arguments, the orange border and the played view.
 - **Logs** (`panel_output`): the session messages (see [Log messages](#log-messages)).
 - **Hierarchy**: the entities of the world currently running, as above.
+- **Debug Tools** (`Windows > Debug Tools`, `panel_debug_tools`): the debug tools of the game, under their category with a search field, those a game adds during a session included ([debug-tools.md](../engine/debug-tools.md)). Outside a session, `time.pause`, `time.step`, `time.speed` and the camera tools are disabled and say `No play session is running.`; `physics.debug_draw` is the one setting that applies to the edited world.
 
 ## Actions
 
 | Action | How | What the code does |
 | --- | --- | --- |
 | Start | Check the Play toggle, press `F5` (both follow the mode and the arguments of the toolbar), or the remote command `play.start` (its own `mode` and `arguments`) | `GameEditor.StartPlayMode`: gives up a gesture in progress, rebuilds the gameplay scripts, or all the plugins, if a source is newer ([Scripts and Play](#scripts-and-play)), then `EditorPlayModeService.TryStartPlay`. |
-| Pause or resume | Press the Pause toggle (no shortcut, no remote command) | `TogglePlayModePause`: `Playing` to `Paused` and back. Refused outside a session. |
+| Pause or resume | Press the Pause toggle (no shortcut), or the remote command `debug.set` on `time.pause` | `TogglePlayModePause`: `Playing` to `Paused` and back. Refused outside a session. |
+| Run one frame | Press the Step button | `StepPlayMode`: `EditorPlayModeService.TryStep`, from `Playing` or `Paused`; the session is then `Paused`. |
 | Stop | Uncheck the Play toggle, press `Shift+F5`, the remote command `play.stop`, or the game calls `RequestExit` | `StopPlayMode`: `EditorPlayModeService.TryStopPlay`, from `Playing` or `Paused`. An exit the game asks for is done after its update. |
 | Read the state | Remote command `play.status` | Returns `editing`, `starting`, `playing`, `paused` or `stopping`, and during a session the mode and the name of the current world. |
 
-`play.start` returns the state `playing`; when the session did not start it fails with `Play mode did not start: see logs.read for the reason.` `play.stop` and `play.status` never fail on the state. There is no remote pause command (`EditorRemoteViewCommands` registers only `play.status`, `play.start` and `play.stop`).
+`play.start` returns the state `playing`; when the session did not start it fails with `Play mode did not start: see logs.read for the reason.` `play.stop` and `play.status` never fail on the state. There is no `play.*` command to pause: a script pauses with `debug.set` on `time.pause` and runs frames with `debug.run` on `time.step` ([editor-remote-control.md](editor-remote-control.md#debug-tools)).
 
 ### Log messages
 
@@ -72,6 +75,8 @@ Play is on the toolbar of the **World Viewport** panel, in the row that also hol
 | `Play mode pause reported an error: <exception>` | An exception during pause or resume (error). |
 | `Play mode stopped by an unhandled gameplay exception: <exception>` | A script threw during the update (error). |
 | `Play mode stopped by an unhandled gameplay draw exception: <exception>` | A script threw during the draw (error). |
+
+Outside Play, a script that fails to draw does not empty the viewport: one error in **Logs** names the entity and the script, gives the stack, and the script is not drawn again until the scripts are compiled again (ADR-0516). Play still runs it and stops on the error.
 
 The start and stop messages of the two modes, the exit asked by the game, the change of project, the missing world and the missing first world were seen in the running editor. The others come from the code.
 
@@ -102,14 +107,14 @@ At the start, the editor stops a camera look-through in progress, saves the stat
 
 ### Pause
 
-Pause sets the time scale to 0 and pauses every audio voice except those of the `Editor` bus; Resume gives back the time scale the game had, unless the game wrote another one during the pause, and resumes the voices that Pause paused. What the code does while paused:
+Pause stops the simulation clock of the game (`CasaEngineGame.SimulationClock`, [application-and-game-loop.md](../engine/application-and-game-loop.md)); it does not write the time scale, so the value the game set, before or during the pause, is the one it reads and runs with after. While paused:
 
-- The `Update` of entities and scripts is still called, with a zero time step.
-- Physics stops: the physics system returns when the scaled elapsed time is not positive.
-- A coroutine that waits one frame still advances, and `WaitForSecondsRealtime` counts real time.
-- The UI of the views and of the world, screen fades and audio fades are updated with the unscaled game time.
+- The world, its scripts and coroutines, the cutscenes, the physics, the animations, the particles, the interface of the game and its screen effects are still; the picture stays on screen. The game gets no new input ([input.md](../engine/input.md)).
+- Every sound of the game is silent, one started during the pause too, and the fades are frozen ([audio.md](../engine/audio.md)). The `Editor` bus keeps playing.
 
-See D6 in [Limitations](#limitations): the review could not tell what the author expects pause to freeze. There is no frame step.
+The toggle, the debug tool `time.pause` and the clock the game itself drives are one state: a pause asked by any of them checks the toggle and `play.status` answers `paused`. A game that pauses its own clock in `OnStart` starts paused.
+
+The debug tools of the game answer during a session ([debug-tools.md](../engine/debug-tools.md)): `time.step` runs one frame, `time.speed` slows the game, `camera.*` flies a free camera. Play starts with the physics volumes hidden. Stop lifts the pause and the slow motion, turns the free camera off, gives the physics volumes and the tools what they were before Play.
 
 ### Display settings and mouse of a game
 
@@ -130,6 +135,8 @@ CasaEngine.Editor.exe --project <project.json> --play-smoke --capture-delay 2 --
 ```
 
 The option runs one full session on the loaded world (start, pause, resume, stop) and records `PASS` and `FAIL` lines, with captures `1-edit`, `2-play` and `3-restored` when `--screenshot-out` is given. The lines are written under `Play smoke:` in the diagnostics file. The report also gives the path of the script assembly loaded before and during the session (`baseline scripts:`, `play scripts:`) and the type of the play world proxy (`play world proxy:`). [`Tools/automation-smokes.sh`](../../Tools/automation-smokes.sh) runs it as scenario `s8`. `--play-smoke-mode open-world|full-game` asks for the smoke in that mode (`open-world` is the one of `--play-smoke`); another word is a `FAIL`. In the full game the smoke also checks the policy, the game instance, the first world (when no game instance chooses it), the world the view shows, and after Stop that the world of the game is cleared, the game instance ended, and the edit world is awake and shown. [`Tools/automation-smokes.sh`](../../Tools/automation-smokes.sh) runs it as scenario `s9`. The options of the toolbar are not used by the smoke. See D9 for three checks that cannot fail.
+
+During a session the values of the running entities can be changed in the `Entities` tab of the debug tools panel, or with the remote command `entity.set_live` ([debug-tools.md](../engine/debug-tools.md#inspect-the-entities)). The change acts on the play copy only: Stop throws it away, and the edited world, the files and the history are as before.
 
 ## Editable properties
 
@@ -186,8 +193,8 @@ The remote refusals of `project.save`, `history.undo`, `entity.create` and `worl
 
 The review is [retrodoc-review-play-in-editor-guide.md](../audits/retrodoc-review-play-in-editor-guide.md). The four `question` items are written as what the code does; the author has not decided them.
 
-- **No frame step, no free camera.** Nothing in the service or the controller steps one frame, and the viewport has no eject camera.
-- **No remote pause.** The pause toggle has no command and no shortcut.
+- **No eject button.** The free camera is a debug tool only (`camera.free`, in the Debug Tools panel).
+- **No shortcut for Pause.** A script pauses through `debug.set` on `time.pause`.
 - **No first screen in the open world.** `FirstScreenName` opens in the full game only: the open world starts in the middle of the game (ADR-0400).
 - **No simulated size.** The picture keeps the size of the viewport whatever size the game asks for.
 - **One session.** One game and one edit world at a time.
@@ -198,7 +205,7 @@ The review is [retrodoc-review-play-in-editor-guide.md](../audits/retrodoc-revie
 - **Shared assets.** The edited world and the played one use the same asset instances: a game that modifies an asset must modify a copy, or the edited world shows the change after Stop.
 - **D3** fixed. A start that fails after the copy, in the game or in a handler of the start event, ends the session: the edit world is current and awake again.
 - **D5** fixed. The selection is cleared each time the viewport shows another world, so at the start and at Stop: no entity of the game stays selected, and the entity selected before Play must be selected again. Seen in the running editor in both modes on 2026-12-24, by an agent with remote commands.
-- **D6** (question). Pause is the time scale at 0 plus paused voices, so coroutines that wait a frame, the UI, the screen fades and the audio fades continue; see [Pause](#pause).
+- **D6** fixed (2026-12-25). Pause stops the simulation clock: see [Pause](#pause).
 - **D7** (question). During Play, the four document types listed under Undo and redo are modified without an entry, while the history comment says commands are refused while suspended. See also [editor-inspector.md](editor-inspector.md).
 - **D8.** Capturing the world for Play writes the initial local transform of the world references of the edit world (`EditorEntityJsonSerializer.SaveWorld`), so the edit world is not "untouched", and it sleeps during the session. A script rebuild captures the world the same way.
 - **D9.** In `--play-smoke`, `play session started`, `world swapped to play copy` and `play world materialized` are always `PASS`; a failure shows only as `FAIL - play never reached running state` after 15 seconds. Only the smoke of the full game checks that the edit world is awake after Stop.
@@ -218,6 +225,7 @@ The first three were taken on a temporary copy of `SpriteDrawOrderSample`, befor
 
 - [play-in-editor-full-game.png](../images/editor/play-in-editor-full-game.png): the full game, with the menu of the sample in the viewport; the mode list and the Arguments box are greyed out.
 - [play-in-editor-paused.png](../images/editor/play-in-editor-paused.png): the same game paused, both toggles checked.
+- [debug-tools-panel.png](../images/editor/debug-tools-panel.png): during Play on a copy of `SampleProject`, the Step button next to Pause and the Debug Tools panel. The panel was docked by a layout file written into the copy.
 
 ## Links
 

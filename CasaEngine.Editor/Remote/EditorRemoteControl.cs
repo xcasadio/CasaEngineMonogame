@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
-using System.Security.Principal;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Log;
 using CasaEngine.Editor.Remote.Protocol;
@@ -11,12 +9,17 @@ using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
 using CasaEngine.EditorServices.PlayMode;
 using CasaEngine.Framework.Application;
+using CasaEngine.Framework.DebugTools;
+using CasaEngine.Remote;
 
 namespace CasaEngine.Editor.Remote;
 
 /// <summary>What the remote commands read from the editor. Implemented by <see cref="GameEditor"/>; faked in tests.</summary>
-internal interface IEditorRemoteHost
+internal interface IEditorRemoteHost : IDebugRemoteHost
 {
+    /// <summary>The game the editor hosts; null while there is none.</summary>
+    CasaEngineGame Game => null;
+
     string EditorVersion { get; }
 
     string ProjectFilePath { get; }
@@ -121,6 +124,15 @@ internal interface IEditorRemoteHost
     /// <summary>Sets a particle property through its open panel's history; <paramref name="validate"/> gets the normalised key and the text.</summary>
     bool TrySetParticleProperty(Guid assetId, string property, string rawValue, Func<string, string, string> validate, out string error);
 
+    /// <summary>What a model reimport needs from the editor; null when the Content Browser is not there.</summary>
+    CasaEngine.EditorServices.ModelReimportHost ModelReimportHost { get; }
+
+    /// <summary>Puts a reimport in the Content Browser history, as the menu of the browser does.</summary>
+    void AddReimportToHistory(CasaEngine.EditorServices.AppliedModelReimport applied);
+
+    /// <summary>What the last undo or redo of a reimport did, then forgotten; null when the step was none.</summary>
+    (bool Done, string Error)? TakeReimportStepResult();
+
     /// <summary>Writes the asset catalog of the project (AssetInfos.json), as the content browser does after a creation.</summary>
     void SaveAssetCatalog();
 
@@ -166,20 +178,14 @@ internal interface IEditorRemoteHost
 }
 
 /// <summary>
-/// Remote control of the editor (ADR-0092): the command registry, the game-thread dispatcher and, while started,
-/// the pipe server and its discovery file. Off until <see cref="Start"/> (plan P2).
+/// Remote control of the editor (ADR-0092): the editor commands over the shared <see cref="RemoteAccess"/>, their captures
+/// and the editor log. Off until <see cref="Start"/> (plan P2).
 /// </summary>
 internal sealed class EditorRemoteControl : IDisposable
 {
-    public static readonly TimeSpan IdleTimeout = TimeSpan.FromMinutes(10);
-    public static readonly TimeSpan AnswerTimeout = TimeSpan.FromMinutes(5);
-
     private readonly IEditorRemoteHost _host;
-    private readonly string _discoveryDirectory;
+    private readonly RemoteAccess _access;
     private readonly EditorRemoteLogReader _logReader;
-    private EditorRemoteServer _server;
-    private bool _stopReported;
-    private string _token;
 
     /// <param name="handles">The viewport handles of the editor; null serves no <c>viewport.*</c> command.</param>
     public EditorRemoteControl(
@@ -190,14 +196,16 @@ internal sealed class EditorRemoteControl : IDisposable
     {
         ArgumentNullException.ThrowIfNull(host);
         _host = host;
-        _discoveryDirectory = discoveryDirectory ?? RemoteDiscovery.DefaultDirectory;
-        Registry = new EditorRemoteCommandRegistry();
-        Dispatcher = new EditorRemoteDispatcher(Registry, clockSeconds);
+        _access = new RemoteAccess(
+            RemoteDiscovery.EditorKind, () => host.EditorVersion, () => host.ProjectFilePath, discoveryDirectory, clockSeconds, new EditorPointerGestureGuard());
         _logReader = host.Logger != null ? new EditorRemoteLogReader(host.Logger) : null;
-        RegisterBuiltInCommands();
+        RegisterStatusCommand();
         EditorRemoteReadCommands.Register(Registry, host, () => _logReader);
         EditorRemoteEditCommands.Register(Registry, host);
         EditorRemoteViewCommands.Register(Registry, host, NewCapturePath);
+        RemoteDebugCommands.Register(Registry, host);
+        RemoteCompareCommands.Register(Registry, NewCapturePath);
+        RemoteReportCommands.Register(Registry, new ReportSource(this), () => CaptureDirectory);
         EditorRemoteAssetCommands.Register(Registry, host);
         EditorRemoteMaterialCommands.Register(Registry, host);
         EditorRemoteParticleCommands.Register(Registry, host);
@@ -209,6 +217,29 @@ internal sealed class EditorRemoteControl : IDisposable
             EditorRemoteHandleCommands.Register(Registry, host, handles);
         }
         EditorRemoteCameraTrackCommands.Register(Registry, host);
+    }
+
+    // The picture of a report is the one of the world viewport, which shows the game during a play session.
+    private sealed class ReportSource(EditorRemoteControl control) : IRemoteReportSource
+    {
+        public DebugToolRegistry DebugTools => control._host.DebugTools;
+
+        public CasaEngineGame Game => control._host.Game;
+
+        public Func<string> RequestPicture(string file)
+        {
+            if (!control._host.RequestCapture(EditorRemoteViewCommands.ViewportCapture, file, out string error))
+            {
+                throw new RemoteRefusedException(RemoteErrorReasons.Failed, error ?? "The capture could not be requested.");
+            }
+
+            return () => control._host.TryTakeCaptureResult(file, out RemoteCaptureResult result)
+                ? result.Succeeded ? string.Empty : result.Error ?? "The capture failed."
+                : null;
+        }
+
+        public RemoteLogPage ReadLogs(int maxEntries)
+            => control._logReader?.Read(null, maxEntries) ?? new RemoteLogPage { Entries = [] };
     }
 
     /// <summary><c>%TEMP%/CasaEngine/editor-remote</c>: captures, under names the client cannot choose (plan P8).</summary>
@@ -232,6 +263,7 @@ internal sealed class EditorRemoteControl : IDisposable
         {
             try
             {
+                File.Delete(CaptureCard.PathOf(_capturePaths[i]));
                 if (File.Exists(_capturePaths[i]))
                 {
                     File.Delete(_capturePaths[i]);
@@ -246,200 +278,43 @@ internal sealed class EditorRemoteControl : IDisposable
         _capturePaths.Clear();
     }
 
-    public EditorRemoteCommandRegistry Registry { get; }
+    public RemoteCommandRegistry Registry => _access.Registry;
 
-    public EditorRemoteDispatcher Dispatcher { get; }
+    public RemoteDispatcher Dispatcher => _access.Dispatcher;
 
-    /// <summary>
-    /// Game thread: the in-process executor of the automation options (ADR-0093 P9). Runs a registered command at once
-    /// with the arguments a pipe client would send; it is a C# method only, never a command, so no pipe client reaches
-    /// it, and the commands it calls check their arguments exactly as for a client. Works whether or not the pipe
-    /// server runs. A deferred command is refused: the automation uses immediate commands only.
-    /// </summary>
-    public RemoteResponse Invoke(string method, object parameters = null)
+    /// <summary>The in-process executor of the automation options (ADR-0093 P9), see <see cref="RemoteAccess.Invoke"/>.</summary>
+    public RemoteResponse Invoke(string method, object parameters = null) => _access.Invoke(method, parameters);
+
+    public bool IsRunning => _access.IsRunning;
+
+    public string PipeName => _access.PipeName;
+
+    public event Action RunningChanged
     {
-        var call = new EditorRemoteCall(new RemoteRequest
-        {
-            Id = 0,
-            Method = method,
-            Params = parameters == null ? null : RemoteMessageCodec.ToElement(parameters),
-        });
-        Dispatcher.ExecuteNow(call);
-        if (!call.IsCompleted)
-        {
-            call.Fail(RemoteError.Refused(RemoteErrorReasons.Failed, $"'{method}' does not answer at once: the automation executor runs immediate commands only."));
-        }
-
-        return call.Completion.Result;
+        add => _access.RunningChanged += value;
+        remove => _access.RunningChanged -= value;
     }
 
-    /// <summary>True while the pipe server accepts clients; false again if its loop stopped on an error.</summary>
-    public bool IsRunning => _server?.IsRunning == true;
+    public static bool IsProcessElevated() => RemoteAccess.IsProcessElevated();
 
-    public string PipeName => _server?.PipeName;
+    public void RefreshDiscovery() => _access.RefreshDiscovery();
 
-    /// <summary>Raised after <see cref="Start"/> or <see cref="Stop"/> changed <see cref="IsRunning"/>.</summary>
-    public event Action RunningChanged;
+    public bool Start(bool refuseWhenElevated = true) => _access.Start(refuseWhenElevated);
 
-    /// <summary>True when the current process runs elevated; the server then refuses to start (security review S3).</summary>
-    public static bool IsProcessElevated()
-    {
-        using WindowsIdentity identity = WindowsIdentity.GetCurrent();
-        return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
-    }
+    public void Stop() => _access.Stop();
 
-    /// <summary>Rewrites the discovery file with the project now open; the server may start before a project is loaded.</summary>
-    public void RefreshDiscovery()
-    {
-        if (_server == null)
-        {
-            return;
-        }
-
-        try
-        {
-            WriteDiscovery(_server.PipeName);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            Logs.WriteWarning($"[Remote] Remote control could not update its discovery file: {ex.Message}");
-        }
-    }
-
-    private void WriteDiscovery(string pipeName)
-    {
-        using Process process = Process.GetCurrentProcess();
-        RemoteDiscovery.Write(_discoveryDirectory, new RemoteDiscoveryRecord
-        {
-            ProcessId = Environment.ProcessId,
-            ProcessStartUtcTicks = process.StartTime.ToUniversalTime().Ticks,
-            PipeName = pipeName,
-            Token = _token,
-            ProjectPath = _host.ProjectFilePath,
-        });
-    }
-
-    /// <summary>Starts the pipe server and writes the discovery file. Returns false, with a warning, when it cannot.</summary>
-    public bool Start(bool refuseWhenElevated = true)
-    {
-        if (_server != null)
-        {
-            if (_server.IsRunning)
-            {
-                return true;
-            }
-
-            // The previous server stopped on an error: release it before starting a fresh one.
-            Stop();
-        }
-
-        if (refuseWhenElevated && IsProcessElevated())
-        {
-            Logs.WriteWarning("[Remote] Remote control is refused while the editor runs as administrator.");
-            return false;
-        }
-
-        string pipeName = RemoteDiscovery.CreatePipeName();
-        var server = new EditorRemoteServer(Dispatcher, pipeName, IdleTimeout, AnswerTimeout);
-        try
-        {
-            server.Start();
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            server.Dispose();
-            Logs.WriteWarning($"[Remote] Remote control could not open its pipe: {ex.Message}");
-            return false;
-        }
-
-        _token = RemoteDiscovery.CreateToken();
-        try
-        {
-            WriteDiscovery(pipeName);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            server.Dispose();
-            _token = null;
-            Logs.WriteWarning($"[Remote] Remote control could not write its discovery file: {ex.Message}");
-            return false;
-        }
-
-        _server = server;
-        _stopReported = false;
-        Logs.WriteInfo($"[Remote] Remote control started on pipe '{pipeName}'.");
-        RunningChanged?.Invoke();
-        return true;
-    }
-
-    public void Stop()
-    {
-        if (_server == null)
-        {
-            return;
-        }
-
-        _server.Dispose();
-        _server = null;
-        _token = null;
-        Dispatcher.CancelAll("The editor stopped its remote control.");
-
-        try
-        {
-            RemoteDiscovery.Delete(_discoveryDirectory, Environment.ProcessId);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            Logs.WriteWarning($"[Remote] Remote control could not delete its discovery file: {ex.Message}");
-        }
-
-        Logs.WriteInfo("[Remote] Remote control stopped.");
-        RunningChanged?.Invoke();
-    }
-
-    /// <summary>Game thread, once per frame. Also reports, once, a server whose pipe instances all stopped (ADR-0093 P2).</summary>
-    public void Pump()
-    {
-        Dispatcher.Pump();
-        if (_server != null && !_stopReported && !_server.IsRunning)
-        {
-            _stopReported = true;
-            RunningChanged?.Invoke();
-        }
-    }
+    public void Pump() => _access.Pump();
 
     public void Dispose()
     {
-        Stop();
+        _access.Dispose();
         DeleteCaptures();
         _logReader?.Dispose();
     }
 
-    private void RegisterBuiltInCommands()
+    private void RegisterStatusCommand()
     {
-        Registry.Register(new EditorRemoteCommand(
-            RemoteProtocol.HelloMethod,
-            "Handshake: protocol version, editor version, process id and the token of the discovery file.",
-            null,
-            readOnly: true,
-            destructive: false,
-            call => call.Succeed(new RemoteHelloResult
-            {
-                ProtocolVersion = RemoteProtocol.Version,
-                EditorVersion = _host.EditorVersion,
-                ProcessId = Environment.ProcessId,
-                Token = _token ?? string.Empty,
-            })));
-
-        Registry.Register(new EditorRemoteCommand(
-            RemoteProtocol.ListCommandsMethod,
-            "Lists the editor commands with their argument schemas.",
-            null,
-            readOnly: true,
-            destructive: false,
-            call => call.Succeed(Registry.Describe())));
-
-        Registry.Register(new EditorRemoteCommand(
+        Registry.Register(new RemoteCommand(
             "editor.status",
             "Project file, current world, play mode and unsaved world changes.",
             null,

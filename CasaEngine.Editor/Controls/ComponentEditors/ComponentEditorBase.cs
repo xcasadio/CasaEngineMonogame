@@ -118,6 +118,49 @@ public abstract class ComponentEditorBase
         });
     }
 
+    /// <summary>A choice of model that the component can refuse (ADR-0533): recorded only when it was taken.</summary>
+    protected InspectorProperty<Guid> CreateAssetChoiceProperty(string subject, Func<Guid> getter, Action<Guid> setter, Action afterApply)
+    {
+        string description = BuildComponentCommandDescription(subject);
+        return new InspectorProperty<Guid>(getter, value =>
+        {
+            if (EditorHistoryService.Current.RefuseWhileSuspended(description))
+            {
+                return false;
+            }
+
+            Guid previous = getter();
+            if (previous == value)
+            {
+                return true;
+            }
+
+            setter(value);
+            if (getter() != value)
+            {
+                return false;
+            }
+
+            afterApply?.Invoke();
+            EditorHistoryService.Current.Execute(
+                EffectiveHistoryContext,
+                PrepareCommand(EditorAssetChoice.Applied(
+                    description,
+                    Component,
+                    () =>
+                    {
+                        setter(value);
+                        afterApply?.Invoke();
+                    },
+                    () =>
+                    {
+                        setter(previous);
+                        afterApply?.Invoke();
+                    })));
+            return true;
+        });
+    }
+
     protected MGComboBox<string> CreateStringCombo(IEnumerable<string> items, string selectedItem, Action<string> onChanged)
     {
         var combo = new MGComboBox<string>(Window)

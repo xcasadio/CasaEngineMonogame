@@ -1,0 +1,59 @@
+[
+  {
+    "texture_flipbook_seed": 7,
+    "texture_flipbooks": [
+      {
+        "texture": "face",
+        "source": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "frames": [
+          {
+            "rect": [
+              5,
+              6
+            ],
+            "seconds": 0.5
+          },
+          {
+            "rect": [
+              8,
+              9
+            ],
+            "seconds": 0.25
+          }
+        ],
+        "mode": "Once",
+        "hold_min_seconds": 1.0,
+        "hold_max_seconds": 2.5,
+        "auto_start": false
+      },
+      {
+        "texture": "eyes",
+        "source": [
+          0,
+          0,
+          1,
+          1
+        ],
+        "frames": [
+          {
+            "rect": [
+              0,
+              0
+            ],
+            "seconds": 1.0
+          }
+        ],
+        "mode": "Loop",
+        "hold_min_seconds": 0.0,
+        "hold_max_seconds": 0.0,
+        "auto_start": true
+      }
+    ]
+  },
+  {}
+]

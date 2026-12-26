@@ -113,7 +113,7 @@ Ce qu'il ne livre pas est dans « Hors périmètre ».
 
 - `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur, pas d'avertissement nouveau dans les fichiers touchés.
 - `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : tous les tests passent, dont les nouveaux de `CameraShot*Tests` et les tests de zéro allocation.
-- `bash Tools/check-docs.sh --strict` : 0 erreur.
+- `python -I Tools/check_docs.py --strict` : 0 erreur.
 - Démo `CutsceneCameraShotDemo` : le plan 5 montre l'œil qui tourne autour d'un focus qui glisse vers la main du personnage qui court, à hauteur du monde constante ou qui monte, puis s'arrête ; les plans 1 à 4 sont inchangés (captures avant et après).
 - Recette de l'auteur sur captures (T3.2).
 

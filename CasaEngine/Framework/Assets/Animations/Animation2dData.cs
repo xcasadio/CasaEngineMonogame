@@ -1,4 +1,5 @@
-﻿using CasaEngine.Framework.Common;
+﻿using CasaEngine.Core.Logging;
+using CasaEngine.Framework.Common;
 using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.Framework.Assets.Animations;
@@ -271,13 +272,22 @@ public class Animation2dData : ObjectBase
             }
         }
 
+        SortTrackKeyframes();
+
         if (element["collision_keyframes"] is JArray collisionKeyframesNode)
         {
             foreach (var collisionKeyframeNode in collisionKeyframesNode)
             {
                 if (collisionKeyframeNode is JObject collisionKeyframeObject)
                 {
-                    CollisionKeyframes.Add(Animation2dCollisionKeyframeData.Load(collisionKeyframeObject));
+                    try
+                    {
+                        CollisionKeyframes.Add(Animation2dCollisionKeyframeData.Load(collisionKeyframeObject));
+                    }
+                    catch (InvalidDataException exception)
+                    {
+                        throw new InvalidDataException($"Animation '{Name}': {exception.Message}", exception);
+                    }
                 }
             }
 
@@ -344,6 +354,51 @@ public class Animation2dData : ObjectBase
     private static float GetLastCornersKeyframeTime(List<Animation2dCornersKeyframeData> keyframes)
     {
         return keyframes.Count == 0 ? 0f : keyframes[^1].TimeSeconds;
+    }
+
+    // The duration and the sampled values are read from the order of the lists.
+    private void SortTrackKeyframes()
+    {
+        var sorted = false;
+        foreach (var track in Tracks)
+        {
+            sorted |= SortByTime(track.SpriteKeyframes, static keyframe => keyframe.TimeSeconds);
+            sorted |= SortByTime(track.PositionKeyframes, static keyframe => keyframe.TimeSeconds);
+            sorted |= SortByTime(track.VisibleKeyframes, static keyframe => keyframe.TimeSeconds);
+            sorted |= SortByTime(track.DrawOrderKeyframes, static keyframe => keyframe.TimeSeconds);
+            sorted |= SortByTime(track.FlipKeyframes, static keyframe => keyframe.TimeSeconds);
+            sorted |= SortByTime(track.RotationKeyframes, static keyframe => keyframe.TimeSeconds);
+            sorted |= SortByTime(track.CornerKeyframes, static keyframe => keyframe.TimeSeconds);
+        }
+
+        if (sorted)
+        {
+            Logs.WriteWarning($"Animation 2D '{Name}': track keyframes were out of time order; they are sorted at load.");
+        }
+    }
+
+    // Stable (equal times keep their order), and a list already in order is left as it is. True when it was reordered.
+    private static bool SortByTime<TKeyframe>(List<TKeyframe> keyframes, Func<TKeyframe, float> time)
+    {
+        var reordered = false;
+        for (var index = 1; index < keyframes.Count; index++)
+        {
+            var keyframe = keyframes[index];
+            var target = index;
+            while (target > 0 && time(keyframes[target - 1]) > time(keyframe))
+            {
+                keyframes[target] = keyframes[target - 1];
+                target--;
+            }
+
+            if (target != index)
+            {
+                keyframes[target] = keyframe;
+                reordered = true;
+            }
+        }
+
+        return reordered;
     }
 
     public void SortCollisionKeyframesByTime()

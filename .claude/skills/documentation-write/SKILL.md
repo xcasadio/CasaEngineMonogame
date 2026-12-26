@@ -127,7 +127,7 @@ Avant de rendre la main :
 - Le document figure dans l'index de son dossier, ou sa ligne d'index est dans le rapport.
 - Aucune mention PSX sans imitation établie ; aucune exigence de spec recopiée.
 - Le document est en anglais.
-- Si la tâche le prévoit : `bash Tools/check-docs.sh --strict` (lent : le lancer une fois, en arrière-plan, ou limiter les contrôles par fichier avec `--only <fichier>...`, placé en dernier).
+- Si la tâche le prévoit : `python -I Tools/check_docs.py --strict` (quelques dizaines de secondes, Python 3.12 ou plus ; `--only <fichier>...`, placé en dernier, limite les contrôles par fichier).
 
 ## Format de sortie
 

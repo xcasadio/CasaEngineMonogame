@@ -97,7 +97,7 @@ Réponse retenue par l'auteur le 2026-12-13 : (a), la première de chaque ligne,
 
 - `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur.
 - `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : tout passe, dont les tests neufs des lignes de rôle, des durées et libellés, du changement de ligne, du redimensionnement d'un `PlayClip` et de la sélection multiple. Les tests de l'éditeur Animation2D passent sans changement.
-- `bash Tools/check-docs.sh --strict` : 0 violation.
+- `python -I Tools/check_docs.py --strict` : 0 violation.
 - Smoke : l'éditeur ouvert sur `Projects/SkinnedAnimationSample` (`Cutscenes/Approach.cutscene` dans `DemoWorld.world`) montre les lignes `self → Hero` et `target → Enemy`, les clips à leur durée et nommés, un marqueur d'événement nommé ; un clip glissé de `self` à `target` change de rôle et revient par Ctrl+Z ; un `PlayClip` redimensionné change de vitesse ; deux actions sélectionnées par Ctrl+clic se déplacent ensemble. Captures.
 - Recette de l'auteur sur cet exemple.
 

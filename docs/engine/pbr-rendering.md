@@ -1,7 +1,7 @@
 # PBR rendering
 
 > **Status:** Implemented
-> **Verified against:** `b254d97dd`
+> **Verified against:** `b254d97dd`; the removal of instanced rendering against `f98e3e462` + this change
 > **Verification:** code, tests, manual check missing
 > **Summary:** The `lit-pbr` material and its keys, image-based lighting, local reflection probes, skinned PBR, transparency, glTF import and the limits of the PBR path next to the Blinn-Phong `lit-diffuse` path.
 > **Code:** `CasaEngine/Framework/Materials/Runtime/LitPbrMaterial.cs`, `BuiltInMaterialDefinitions.CreateLitPbrDefinition`, `CasaEngine/Content/Shaders/LitPbr.fx`, `Pbr.fxh`, `CasaEngine/Framework/Rendering/Environment/IblCubeGenerator.cs`, `IblCache`
@@ -89,7 +89,7 @@ A `lit-pbr` material whose queue is `Transparent` (a `base_color` alpha below 25
 
 For an imported skinned sub-mesh, glTF `OPAQUE` ignores source alpha, `MASK` keeps samples whose source factor, texture and vertex alpha product is at least the cutoff, and `BLEND` uses that product as coverage. An explicit diffuse or PBR override can add a mask or transparency without removing the source coverage; a shared texture is not multiplied twice. Effective `BLEND` meshes depth-test without writing depth and are excluded from the scene depth pre-pass and shadow map, even at alpha 1. `MASK` uses the same cut in colour, scene depth and shadow passes. Double-sided meshes reverse the back-face normal.
 
-An imported skinned `BLEND` applies alpha-over to the complete lit result, including reflection and emission, unlike the static PBR behaviour described above. The standard runtime and editor view pipelines draw opaque and masked static and skinned meshes before one shared transparent sequence. They sort sub-mesh centres back to front by view-space depth, without a distance cap; equal depths follow mesh submission order, then sub-mesh order. A static sub-mesh uses the centre of its indexed bounds; a skinned one uses its rest-pose vertex centroid transformed by the mesh node and world. This is an approximation for deformed, large or intersecting surfaces. Transparent static items are drawn individually rather than instanced.
+An imported skinned `BLEND` applies alpha-over to the complete lit result, including reflection and emission, unlike the static PBR behaviour described above. The standard runtime and editor view pipelines draw opaque and masked static and skinned meshes before one shared transparent sequence. They sort sub-mesh centres back to front by view-space depth, without a distance cap; equal depths follow mesh submission order, then sub-mesh order. A static sub-mesh uses the centre of its indexed bounds; a skinned one uses its rest-pose vertex centroid transformed by the mesh node and world. This is an approximation for deformed, large or intersecting surfaces.
 
 Particles, sprites and other renderers are outside the shared sequence. Their flush calls keep their relative order; a renderer placed between mesh renderers runs before the shared transparent sequence, drawn after the last mesh renderer (ADR-0163). Calling either renderer's `Flush` directly retains local ordering. `RiggedModel.Draw` also sorts locally with the built-in shader but cannot interleave with other draw calls; custom effects without coverage parameters retain their historical path. Alpha coverage uses UV 0 and the existing per-mesh or material sampler, not imported per-channel UV and sampler settings.
 

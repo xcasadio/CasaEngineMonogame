@@ -19,8 +19,7 @@ public static class CollisionTriangleMeshWriter
         ArgumentNullException.ThrowIfNull(mesh);
         ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
 
-        using var stream = new FileStream(fileName, FileMode.Create, FileAccess.Write, FileShare.None);
-        Write(mesh, stream);
+        SafeFileWrite.Write(fileName, stream => Write(mesh, stream));
     }
 
     public static void Write(CollisionTriangleMesh mesh, Stream stream)

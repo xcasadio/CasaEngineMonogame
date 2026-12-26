@@ -120,7 +120,7 @@ Use the bounded smoke checklist in `docs/audits/editor-history-smoke.md` togethe
 These are defects of the code as read, described in the review [retrodoc-review-editor-shell.md](../audits/retrodoc-review-editor-shell.md):
 
 - Closing an Animation2D document removes its modified state but not its history stack. The reopened document gets the old stack, whose commands target the disposed panel ([D3](../audits/retrodoc-review-editor-shell.md)).
-- `EditorHistoryService.Undo` returns `true` even when the stack did nothing because a transaction is open. While a Play session suspends the history, `Undo` and `Redo` return `false` without a message (`Execute` logs a warning). `Clear` undoes the pending commands of an open transaction ([D13](../audits/retrodoc-review-editor-shell.md)).
+- `EditorHistoryService.Undo` and `Redo` return `false` when the stack did nothing, because a transaction is open or the command refused, in which case the entry stays where it is ([ADR-0523](../decisions/0523-a-refused-history-step-stays-in-the-history.md)). While a Play session suspends the history, `Undo` and `Redo` return `false` without a message (`Execute` logs a warning). `Clear` undoes the pending commands of an open transaction ([D13](../audits/retrodoc-review-editor-shell.md)).
 - Content Browser, move of several items: `TryMoveOperation` returns `false` when `TryApplyPathMoves` fails, with the items moved so far left in place, outside the catalog and with no history entry ([D5](../audits/retrodoc-review-content-browser.md)).
 
 ## Verification notes

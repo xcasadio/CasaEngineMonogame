@@ -1,7 +1,7 @@
 # Cutscenes
 
 > **Status:** Implemented
-> **Verified against:** `0d8e0c04b`; durations in seconds, the version 2 format and the upgrade of version 1 files (ADR-0392) against `5a4351c74`
+> **Verified against:** `0d8e0c04b`; durations in seconds, the version 2 format and the upgrade of version 1 files (ADR-0392) against `5a4351c74`; the format errors of a malformed value against `e249e3dc2 + this change`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How to make a game play a cutscene: the `.cutscene` asset, the 39 actions, roles and play parameters, starting, stopping and ending a play, how time is counted, what is checked at load and at play, and what the code does not do.
 > **Code:** `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneAsset`, `CutsceneActionData`, `CutsceneActionTypes`, `CutsceneValidator`, `CutsceneRoles`, `CutscenePlayParameters`, `ICutsceneEffectHost`, `CutsceneRuntimeState`, `CutsceneDebugSnapshot`, `Serialization/CutsceneAssetJsonSerializer`), `CasaEngine/Framework/Assets/Loaders/CutsceneAssetLoader.cs`, `CasaEngine/Framework/Scene/World/WorldRuntimeSystems.cs`, `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine/Framework/Scene/Entities/Components/CutsceneBindingComponent.cs`
@@ -157,9 +157,8 @@ Cutscenes are opened, edited and previewed in the editor; the guide is [../edito
 
 Defects found by [the review of the cutscenes system](../audits/retrodoc-review-cutscenes.md):
 
-- **A `FadeScreen` with an unknown `blend_mode` plays as `Additive` (D1).** `CutsceneAssetJsonSerializer.ParseBlendMode` keeps no format error, so no message tells the author. The spec requires a malformed enumeration value to be kept as a format error by key.
-- **A malformed value in the first actions fails the load of the whole asset (D2).** The fields of `Wait`, `MoveTo`, `NavigateTo`, `StopMusic`, `FadeMusic` and `FadeScreen`, `sound_asset_id`, `volume` and `bus_name` of `PlaySound`, and `sound_asset_id`, `fade_in_seconds` and `crossfade` of `PlayMusic`, are read without a format error (a `destination` without `z`, a colour channel above 255, a volume that is not a number). The exception leaves `CutsceneAsset.Load`, `CutsceneAssetLoader` logs it with the file name and returns null, and the validator never sees the asset. The spec requires a malformed vector to be kept as a format error.
-- **A rewritten file loses the fields of an unknown action (D10).** An action with an unknown `type` loads as `UnknownCutsceneActionData`, which the validator refuses, so the play is `Invalid`. `CutsceneAssetJsonSerializer.Save` writes only its `type` (an empty string if `type` was missing). The editor refuses to save such an asset.
+- **A malformed value of an action does not stop the load.** The field takes its default and the validator reports a format error that names the action and the key; `blend_mode` takes an exact enumeration name, `Additive` when the key is absent.
+- **A rewritten file loses the fields of an unknown action (D10).** An action with an unknown `type` loads as `UnknownCutsceneActionData`, which the validator refuses, so the play is `Invalid`. `CutsceneAssetJsonWriter.Save` writes only its `type` (an empty string if `type` was missing). The editor refuses to save such an asset.
 - **`FadeMusic` stops under a time scale of 0 (D7).** It advances with the scaled delta, while its comment says the real delta.
 - **`NavigateTo` failures are not logged (D6).** The play is `Failed` with the reason in the debug snapshot, but the log has no line, unlike the other actions.
 - **Version messages (D3, fixed).** A `version` above 2 is refused as "newer than supported"; a `version` of 0 or less is refused as invalid ("the first version is 1"). `schema_version` is written, and read only when `version` is absent.
@@ -185,7 +184,7 @@ Other limits:
 ## Common errors
 
 - **The play stays `Invalid` and nothing happens.** A declared role is not bound, a play parameter an action reads is not supplied, a validation error exists, or (game-driven clock) an action that follows the world's time is present. Read `GetDebugSnapshot().ValidationMessages`; `Ended` is not raised.
-- **The cutscene does not load.** `CutsceneAssetLoader` returns null after logging `Cannot load cutscene asset '<file>'`; `AssetContentManager` then throws an `InvalidOperationException`. A startup cutscene that cannot be loaded makes `World.BeginPlay` throw an `InvalidOperationException` (raised by `StartStartupCutscene`) with the world name and the asset id. See D2 for the fields that cause it.
+- **The cutscene does not load.** `CutsceneAssetLoader` returns null after logging `Cannot load cutscene asset '<file>'`; `AssetContentManager` then throws an `InvalidOperationException`. A startup cutscene that cannot be loaded makes `World.BeginPlay` throw an `InvalidOperationException` (raised by `StartStartupCutscene`) with the world name and the asset id.
 - **`Failed` with `... was not found`.** The `entity` name is not in the world, or a `$role` is bound to an entity that left the world.
 - **`Failed` with "a lap of an endless repeat ended without a frame passing".** Add a `Wait` to the `Repeat`.
 - **`Ended` is not raised after a play started from a handler during `World.Clear`.** The clear stops every coroutine; the director stays `Playing` with `IsPlaying` false until a later `Stop`.

@@ -37,13 +37,12 @@ public class ColorPipelineRendererTests
         Assert.Contains("ShaderParameterNames.ColorPipelineIsLinear]?.SetValue(linearColor ? 1.0f : 0.0f)", lines);
 
         // Sprites: the shared sprite effect and the PSX quad effect, on every flush and on the static batch (which has a
-        // frame); the full-screen display has none and keeps its own colours.
+        // frame).
         string sprites = LoadSource("Framework", "Application", "Components", "SpriteRendererComponent.cs");
         Assert.Contains("_linearColor = frame.Environment.LinearColorActive;", sprites);
         Assert.Contains("PoseColorPipeline(_effect, _linearColor);", sprites);
         Assert.Contains("PoseColorPipeline(quadEffect, _linearColor);", sprites);
         Assert.Contains("PoseColorPipeline(_effect, frame.Environment.LinearColorActive);", sprites);
-        Assert.Contains("PoseColorPipeline(_effect, false);", sprites);
     }
 
     [Fact]

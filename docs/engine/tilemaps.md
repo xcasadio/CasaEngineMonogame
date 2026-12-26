@@ -1,7 +1,7 @@
 # Tile maps
 
 > **Status:** Implemented
-> **Verified against:** `3488c77ec`; the collision bodies of breakable tiles against `6f76fd28f`
+> **Verified against:** `3488c77ec`; the collision bodies of breakable tiles against `6f76fd28f`; the tileset of a breakable tile against `78332cc40` + this change; an auto tile in a dynamically sorted layer against `ccb9be537` + this change; the imported layer offsets against `e249e3dc2` + this change; the rollback of a failed import against `6e8019811 + this change`; the saved collision shapes (ADR-0534) against `0b85ce53d` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** Entry point of the tile map system for game makers: the `.tileMap` and `.tileset` assets, layers, static, animated and auto tiles, flip flags, collisions of tiles and the `TileCollisionManager`, the `TileMapComponent` (changing tiles at run time, sorted overlay), the offscreen `TileMapSurfaceComponent`, the data produced by the Tiled import, and the limits found by the review.
 > **Code:** `CasaEngine/Framework/Assets/TileMap/`, `CasaEngine/Framework/Scene/Entities/Components/TileMapComponent.cs`, `CasaEngine/Framework/Rendering/TileMapSurfaceComponent.cs`, `CasaEngine/Framework/Rendering/Depth/RenderPassDepthOffset.cs`, `CasaEngine.EditorServices/Tiled/TiledMapImporter.cs`, `CasaEngine.EditorServices/EditorAssetImportService.cs`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs`
@@ -88,7 +88,7 @@ An object layer has `name`, `z_offset`, `custom_properties` and `objects`; an ob
 | `tile_size` | `{ "w": 32, "h": 32 }` |
 | `tiles[]` | one entry per tile |
 
-A tile entry always has `type` (`Static`, `Animated`, `Auto`), `id`, `collision_type`, `is_breakable` and `collision` (the string `"null"` when there is no volume, otherwise a `Collision2d` object), and optionally `custom_properties`. Then, by type:
+A tile entry always has `type` (`Static`, `Animated`, `Auto`), `id`, `collision_type`, `is_breakable` and `collision` (the string `"null"` when there is no volume, otherwise a `Collision2d` object, with the shape keys of [a sprite volume](sprites.md); a compound shape is refused, [ADR-0534](../decisions/0534-every-collision-shape-is-saved-or-refused.md)), and optionally `custom_properties`. Then, by type:
 
 - `Static`: `location` (`x`, `y`, `w`, `h` in texels).
 - `Animated`: `location`, `animation_frames` (list of `{ "tile_id", "duration_ms" }`); `animation_2d_id` is read and saved but nothing uses it (D10).
@@ -104,7 +104,7 @@ A frame shorter than 1 ms is raised to 1 ms. An animated tile without frames sho
 - The first rectangle collision object of a tile becomes `collision_type: Blocked` with a rectangle `collision` volume (size and `rotation` kept; the position is copied, or converted when the object is turned, because Tiled turns it around its top left corner and the engine around its centre). Polygon, polyline and ellipse objects, and any further rectangle, are skipped with a warning. The importer never writes `NoContactResponse` or `is_breakable: true`.
 - The Tiled `properties` of the map, of each layer, of each tile and of each object are copied to `custom_properties`. A layer property named `depth.role` in Tiled therefore becomes a depth setting of the layer.
 - The flip bits of a Tiled gid become `tile_flags`; a gid maps to the first tileset whose range contains it.
-- Layers get `z_offset = layer index * 0.1` (object layers: their own index * 0.1); see Limitations, D4.
+- Layers get `z_offset` = `0.1` times its index up to ten layers, `1 / count` times its index beyond, so it stays below 1, the step between two render passes (object layers: the same rule with their own index and count). Maps already imported keep their values until imported again.
 - Refused with `NotSupportedException`: non-orthogonal maps, infinite maps, a map without a tileset, a layer whose size differs from the map, compressed layer data, an encoding other than CSV or XML tile data, JSON layer data that is not an array of gids, a tileset without an image, a tileset whose tile size differs from the map. Layers other than tile layers and object groups are ignored without a warning (D14).
 
 ## Required components
@@ -113,7 +113,7 @@ A `TileMapComponent` is a `SceneComponent` (`[DisplayName("Tile Map")]`). It is 
 
 - A parent `TileMapComponent` does not draw its child components: `TileMapComponent.Draw` does not call the base draw, while `Update` does call the base update. See Limitations, D5.
 - Serialized key of the component: `tile_map_data_asset_id` (`TileMapComponent.Load`, `EditorEntityJsonSerializer.SaveTileMapComponent`).
-- `ChunkTileSize` and `SkipMainPassDraw` are not serialized.
+- `ChunkTileSize` and `SkipMainPassDraw` are not serialized; `ChunkTileSize` is set from code only, the Inspector and the remote commands do not show it.
 - The tile bodies are static bodies of the physics world of the component's world; no `CollisionComponent` is needed on the map entity.
 - While the `LocalScale` of a map is zero on an axis it builds no collision body; its update builds them once the three axes are not zero ([ADR-0458](../decisions/0458-bodies-and-images-under-a-mirror-or-no-size.md)).
 - A map mirrored by its own scale or by a parent keeps its bodies where its matrix places the tiles: a body takes the size of the map's `LocalScale` without its sign, and under a mirroring parent the axes of the drawn matrix. A body is a box, so a mirror changes nothing else; a `collision` shape other than a rectangle fills its cell (see Limitations, D7). The scale of a parent does not size the bodies ([ADR-0432](../decisions/0432-world-pose-follows-the-matrices.md)), and a parent scaled unevenly over a turned map (shear) has no exact box.
@@ -158,7 +158,7 @@ if (tileData?.IsBreakable == true)
 }
 ```
 
-`GetTileData()` answers `null` when the manager is detached (its body was removed) or the cell is empty.
+`GetTileData()` answers the data of the tile in the tileset of its cell, and `null` when the manager is detached (its body was removed), the cell is empty or that tileset does not know the id.
 
 Change tiles by code: `component.SetTile(layer, x, y, tileId)`, `SetTileReference(layer, x, y, new TileMapTileReference(tileSetIndex, tileId))`, `SetTileFlags(layer, x, y, flags)`, `RemoveTile(layer, x, y)`, and the readers `GetTileId`, `GetTileReference`, `GetTileFlags`. These signatures are from `TileMapComponent.cs`; no example of them was compiled for this page (they are exercised by `CasaEngine.Tests/TileMap/`). Any change, of tile or of flags, bumps `TileRevision` and marks the affected chunks; a change of tile also refreshes the neighbouring auto tiles and rebuilds the collision of the chunk, and a call that changes nothing returns without doing anything. The map must be initialised first, otherwise `InvalidOperationException`.
 
@@ -211,9 +211,7 @@ Defects of [the review](../audits/retrodoc-review-tilemaps.md) that touch the be
 
 - **Breakable cells cost one body each.** A cell with `is_breakable` and a collision has its own body, and its `TileCollisionManager` reads and removes that cell; a hit that touches several cells can remove several of them, one per physics step: removing a cell rebuilds the collision chunk and ends the other contacts, so a hit that lasts a single step removes one. A map with many breakable cells therefore has as many static bodies (RPGDemo has 58 in `map_1_1.tileMap`).
 - **D1, merged walls**: a rectangle made of several merged cells (none of them breakable) has one `TileCollisionManager`, created for its top-left cell. `GetTileData` reads that cell and `RemoveTile` removes it, whichever cell was touched.
-- **D2** (blocking): `TileCollisionManager.GetTileData` looks the tile id up in the first tileset only (`TileMapComponent.TileSetData`). On a cell whose tile source is 1 or more it answers the data of another tile, or `null`.
-- **D3** (blocking): an auto tile in a layer that uses dynamic sort (`depth.sortMode` or `depth.ySort`) makes `DrawDynamicSortedLayerTiles` call `AutoTile.GetCurrentSourceRectangle`, which throws `NotSupportedException`, at every draw. The sorted overlay refuses auto tiles when the tile is added; dynamic sort layers do not.
-- **D4**: the Tiled importer writes `z_offset = layer index * 0.1`, so the eleventh layer has 1.0, the step between two render passes (`RenderPassDepthOffset`). [ADR-0241](../decisions/0241-backfill-tilemap-depth-settings.md) (status Proposed) expects content `zOffset` below 1.
+- **Auto tile in a dynamically sorted layer**: a layer with dynamic sort (`depth.sortMode` or `depth.ySort`) does not draw its auto tiles, which have no single sprite to sort; the other tiles are drawn and the component writes one warning. The sorted overlay refuses auto tiles when the tile is added.
 - **D5**: the children of a `TileMapComponent` are updated but not drawn. Question left open by the review: no spec says whether a map should draw them.
 - **D6**: `FlipDiagonal` (rotation) and `HexagonalRotation` are imported and saved but never drawn; the importer warns once per layer.
 - **Mirrored maps** are visible: with an odd number of negative scales (X, Y or Z) on the map and its parents, its tiles are drawn without face culling ([ADR-0440](../decisions/0440-tile-map-images-and-bodies-follow-mirrors-and-flips.md)). A map without a mirror that is turned so that its back faces the camera is still culled in the world pass.
@@ -224,7 +222,7 @@ Defects of [the review](../audits/retrodoc-review-tilemaps.md) that touch the be
 - **D10**: `depth.sortAnchor`, `depth.spawnAsEntity`, the `depth.*` settings of object layers, the object layers themselves, `animation_2d_id` and `auto_tile_index` are read but nothing in the repository acts on them.
 - **D12**: tileset data errors come out without context: an unknown tile type or a duplicate tile id throws a generic exception without the tileset name; an `Auto` entry with a seventh location throws `IndexOutOfRangeException`, and fewer than six leaves empty rectangles; a missing `collision` key fails the tile load; an unknown frame `tile_id` silently shows the tile's `location`.
 - **D13**: the vertex indices of a chunk are 16 bits and `ChunkTileSize` has no upper bound; a chunk of N x N cells has 4 N² vertices, so above 128 cells per side the indices overflow 16 bits (D21 corrects D13: at 128 cells the highest index is 65 535, which fits if the indices are read as unsigned; how MonoGame reads them is not checked in the repository).
-- **D14**: the Tiled importer ignores group layers and image layers without a warning, reads a map of size 0 without refusing it (the editor import then refuses it at `TileMapData.Validate`, after the tilesets and textures are written: D22; the review text of D14 says the error comes at load), does not check animation frame ids, and fails with an exception of Newtonsoft.Json, without layer name, on a gid that is not an integer.
+- **D14**: the Tiled importer ignores group layers and image layers without a warning, reads a map of size 0 without refusing it (the editor import then refuses it at `TileMapData.Validate`, after the tilesets and textures are written, then taken back by the failed import; the review text of D14 says the error comes at load), does not check animation frame ids, and fails with an exception of Newtonsoft.Json, without layer name, on a gid that is not an integer.
 - **D15** (question, not verified): the XML importer requires a `gid` attribute on every `<tile>` of an unencoded layer; the Tiled documentation was not read, so whether Tiled writes empty cells without `gid` is open. A map in that form would not import.
 - **D18** (question): copying a `TileMapComponent` without an asset id shares its `TileMapData` with the original.
 - A change of `ChunkTileSize` after the component is initialised does not rebuild the chunks, while the lookups that mark chunks dirty use the new value: the wrong chunk is marked, or none, and the collision of the wrong chunk is rebuilt (`RebuildCollisionChunkForTile`), so the real chunk keeps its old bodies (**D19**).
@@ -240,7 +238,7 @@ Defects of [the review](../audits/retrodoc-review-tilemaps.md) that touch the be
 - Animated and auto tiles, and every tile of a dynamically sorted layer, are submitted one by one to the sprite queue, every frame. Keep animated tiles few on large maps, and prefer chunked layers for the ground.
 - Only the visible range of cells is visited: the view frustum is clipped to the Z range of the drawn layers (with a margin of one cell). If the camera has no far plane, the whole map is visited.
 - Counters: `LastVisitedTileCount`, `LastDrawnTileCount`, `LastVisitedChunkCount`, `LastStaticBatchCount`, `LastStaticBatchTileCount` describe the last draw.
-- The review found no allocation per frame in the draw and update paths, except the exception of D3.
+- The review found no allocation per frame in the draw and update paths.
 - A collision rebuild covers one chunk: raising `ChunkTileSize` makes each rebuild and each buffer larger.
 
 ## Common errors

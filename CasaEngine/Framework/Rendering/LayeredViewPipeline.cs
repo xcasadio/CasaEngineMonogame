@@ -121,7 +121,17 @@ public sealed class LayeredViewPipeline : IViewRenderPipeline
         graphicsDevice.Clear(clearOptions, ResolveClearColor(view, in frame), 1.0f, 0);
 
         long worldDrawStartTimestamp = Stopwatch.GetTimestamp();
-        view.World.Draw(in virtualFrame);
+        try
+        {
+            view.World.Draw(in virtualFrame);
+        }
+        catch
+        {
+            // Meshes left queued would be drawn by the next view, and would pile up from frame to frame.
+            DefaultViewPipeline.ClearMeshSubmissions(renderers);
+            throw;
+        }
+
         view.World.RuntimeSystems.CameraOccluders.AddLastViewStats(view.RenderStats);
         view.RenderStats.WorldDrawCpuMilliseconds += GetElapsedMilliseconds(worldDrawStartTimestamp);
 

@@ -39,6 +39,20 @@ public class ScrollingLayerComponentSubmissionTests
     }
 
     [Fact]
+    public void Submit_LayersWithoutConfiguration_QueuesNothing()
+    {
+        var (component, renderer) = CreateWired();
+        component.Service.SetLayers(new[] { MakeOneQuadLayer() });
+        component.ResolveTextures(_ => CreateTexture());
+
+        component.Service.SetFrame(0, 0, 1, Vector3.Zero);
+        component.Service.Advance();
+        component.Submit(renderer, component.Service.CameraTarget, Scissor);
+
+        Assert.Empty(GetSpriteDatas(renderer));
+    }
+
+    [Fact]
     public void Submit_ScreenFixedLayer_AtTarget1087Minus839_SubmitsOneQuadAtTheOriginalScreenCorner()
     {
         var (component, renderer) = CreateWired();

@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using CasaEngine.Core.Logging;
 using CasaEngine.Core.Design;
 using CasaEngine.Editor.Diagnostics;
 using CasaEngine.Editor.History;
@@ -17,6 +18,7 @@ using CasaEngine.Editor.Extensibility.Registries;
 using CasaEngine.Editor.Styling;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.History;
+using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Input;
 using CasaEngine.Framework.UI.Backend.MonoGame;
@@ -49,6 +51,8 @@ namespace CasaEngine.Editor.Controls;
 /// </summary>
 public class ContentBrowserPanel
 {
+    private const int ToolTipMaxHeight = 600;
+
     private static readonly Color ToolbarBackgroundColor = EditorThemePalette.ToolbarBackground;
     private static readonly Color TreeBackgroundColor = EditorThemePalette.TreeBackground;
     private static readonly Color ContentBackgroundColor = EditorThemePalette.ContentBackground;
@@ -111,6 +115,8 @@ public class ContentBrowserPanel
 
         public MGImage PreviewImage { get; set; }
 
+        public bool IsTexture { get; set; }
+
         public MGTextBlock NameText { get; }
 
         public MGTextBlock TypeText { get; }
@@ -128,14 +134,14 @@ public class ContentBrowserPanel
         public string RegisteredDimensionPath { get; set; }
     }
 
-    internal sealed class ExecutedContentBrowserCommand : IEditorCommand
+    internal sealed class ExecutedContentBrowserCommand : IRefusableEditorCommand
     {
         private readonly FileOperationService _fileOperationService;
         private readonly ReversibleFileOperation _operation;
         private readonly Action _applyExecuteViewState;
         private readonly Action _applyUndoViewState;
         private bool _isInitialized;
-        // The history moves the entry even when the operation failed: a redo after a refused undo must not touch any file.
+        // A composite or a transaction runs Undo without reading the answer: a redo after a refused undo must not touch any file.
         private bool _isApplied = true;
 
         public ExecutedContentBrowserCommand(
@@ -160,6 +166,8 @@ public class ContentBrowserPanel
 
         public string Description { get; }
 
+        public string PermanentRefusal { get; private set; }
+
         public void Execute()
         {
             if (!_isInitialized)
@@ -169,19 +177,65 @@ public class ContentBrowserPanel
                 return;
             }
 
-            if (!_isApplied && _operation.Redo(_fileOperationService))
-            {
-                _isApplied = true;
-                _applyExecuteViewState();
-            }
+            TryRedo(out _);
         }
 
-        public void Undo()
+        public void Undo() => TryUndo(out _);
+
+        public bool TryRedo(out string refusal)
         {
-            if (_isApplied && _operation.Undo(_fileOperationService))
+            refusal = null;
+            PermanentRefusal = null;
+            if (_isApplied)
             {
-                _isApplied = false;
-                _applyUndoViewState();
+                return true;
+            }
+
+            if (!Run(_operation.Redo, out refusal))
+            {
+                return false;
+            }
+
+            _isApplied = true;
+            _applyExecuteViewState();
+            return true;
+        }
+
+        public bool TryUndo(out string refusal)
+        {
+            refusal = null;
+            PermanentRefusal = null;
+            if (!_isApplied)
+            {
+                return true;
+            }
+
+            if (!Run(_operation.Undo, out refusal))
+            {
+                return false;
+            }
+
+            _isApplied = false;
+            _applyUndoViewState();
+            return true;
+        }
+
+        // What the operation reports while it runs is the reason of its refusal.
+        private bool Run(Func<FileOperationService, bool> step, out string refusal)
+        {
+            string reported = null;
+            void Keep(string message) => reported = message;
+            _fileOperationService.ErrorOccurred += Keep;
+            try
+            {
+                bool done = step(_fileOperationService);
+                refusal = done ? null : reported;
+                PermanentRefusal = !done && _fileOperationService.IsRefusedForGood ? reported : null;
+                return done;
+            }
+            finally
+            {
+                _fileOperationService.ErrorOccurred -= Keep;
             }
         }
     }
@@ -193,8 +247,9 @@ public class ContentBrowserPanel
     private readonly ConditionalWeakTable<MGElement, ContentItem> _externalDropTargetFolders = new();
     private readonly ConditionalWeakTable<MGElement, GridItemDropTargetRegistration> _gridItemDropTargetRegistrations = new();
     private readonly ConditionalWeakTable<MGElement, ItemToolTipBinding> _itemToolTipBindings = new();
-    private readonly Dictionary<string, List<MGImage>> _tooltipPreviewImages = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, List<ItemToolTipBinding>> _tooltipPreviewBindings = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, List<MGTextBlock>> _tooltipDimensionTexts = new(StringComparer.OrdinalIgnoreCase);
+    private int _thumbnailTreeWalks;
     private string _pendingOperationError = string.Empty;
     private string _pendingOperationWarning = string.Empty;
     private readonly ContentContextMenu _contextMenu;
@@ -302,7 +357,7 @@ public class ContentBrowserPanel
             Config.ThumbnailSize,
             500,
             assetThumbnailRenderers);
-        _thumbnailCache.ThumbnailReady += OnThumbnailReady;
+        ConfigureThumbnailCacheInteractions(_thumbnailCache);
         _contextMenu = new ContentContextMenu(window);
         _inlineRenameOverlay = new InlineRenameOverlay(window);
         _fileOperationService.ErrorOccurred += OnFileOperationError;
@@ -403,7 +458,7 @@ public class ContentBrowserPanel
             return;
         }
 
-        var item = FindItemByPath(_rootItem, fullPath);
+        var item = FindItemInTree(fullPath);
         if (item == null)
         {
             return;
@@ -487,6 +542,15 @@ public class ContentBrowserPanel
                 ? "Grid"
                 : "None";
         return $"cbView={activeView} cbItems={_currentFolder?.Children.Count ?? 0} cbTreeFolders={_itemToFolder.Count} cbSearchLength={_searchFilter.Length} cbThumbs={_thumbnailCache.EntryCount}";
+    }
+
+    /// <summary>Records in the history an asset file just created with its catalog entry, and selects it.</summary>
+    public void RecordCreatedAsset(string description, string filePath, Guid assetId)
+    {
+        var undoViewState = CaptureViewState();
+        var operation = _fileOperationService.CreateAssetOperation(filePath, assetId);
+        var executeViewState = CreateViewState(Path.GetDirectoryName(filePath), operation.SelectionAfterExecute);
+        ExecuteHistoryOperation(description, operation, executeViewState, undoViewState);
     }
 
     public void RegisterContextMenuExtension(ContentItemType type, string label, Action<ContentItem> action)
@@ -726,6 +790,13 @@ public class ContentBrowserPanel
                 NavigateTo(item);
             }
         };
+    }
+
+    private void ConfigureThumbnailCacheInteractions(ThumbnailCache cache)
+    {
+        cache.ThumbnailReady += OnThumbnailReady;
+        cache.ThumbnailEvicted += OnThumbnailEvicted;
+        cache.ThumbnailsCleared += OnThumbnailsCleared;
     }
 
     private void ConfigureContentViewInteractions(MGElement element)
@@ -970,7 +1041,12 @@ public class ContentBrowserPanel
 
     private void OnAssetListRightClick(object sender, BaseMouseReleasedEventArgs e)
     {
-        var selected = GetSelectedItem();
+        //  The grid view selects its card itself; the details view has to select the row under the pointer
+        var selected = _activeContentView == _detailView ? _detailView.SelectRowAt(e.Position) : GetSelectedItem();
+
+        var reimport = selected == null || selected.IsDirectory || ReimportHost == null
+            ? null
+            : ModelReimportTarget.Find(selected.FullPath);
 
         var menu = _contextMenu.CreateContentMenu(
             selected,
@@ -987,7 +1063,9 @@ public class ContentBrowserPanel
             selected == null ? null : () => OnCopyPathRequested(selected),
             selected == null ? null : () => OnShowInExplorer(selected),
             selected == null ? null : () => OnPropertiesRequested(selected),
-            selected == null ? null : () => OnDeleteItemRequested(selected));
+            selected == null ? null : () => OnDeleteItemRequested(selected),
+            reimport == null ? null : () => OnReimportRequested(reimport, chooseFile: false),
+            reimport == null ? null : () => OnReimportRequested(reimport, chooseFile: true));
 
         if (selected != null)
         {
@@ -1076,7 +1154,7 @@ public class ContentBrowserPanel
 
         if (!TryGetRenameAnchorBounds(item, out var anchorBounds, out var focusAfterRename))
         {
-            Debug.WriteLine($"[ContentBrowser] Cannot start rename without a valid anchor: {item.FullPath}");
+            Logs.WriteWarning($"[ContentBrowser] Cannot start rename without a valid anchor: {item.FullPath}");
             return;
         }
 
@@ -1085,6 +1163,12 @@ public class ContentBrowserPanel
 
     private void OnDeleteItemRequested(ContentItem item)
     {
+        //  The root has no parent: it is the project folder itself, which the menu does not offer to delete either
+        if (item.Parent == null)
+        {
+            return;
+        }
+
         _messageBoxes.AskYesNo("Content Browser", $"Delete '{item.Name}'?", confirmed =>
         {
             if (confirmed)
@@ -1166,7 +1250,7 @@ public class ContentBrowserPanel
             Title = "Import files into the Content Browser",
             CheckFileExists = true,
             Multiselect = true,
-            Filter = "Supported assets (*.tmx;*.tmj;*.png;*.jpg;*.jpeg;*.bmp;*.fbx)|*.tmx;*.tmj;*.png;*.jpg;*.jpeg;*.bmp;*.fbx|Tiled maps (*.tmx;*.tmj)|*.tmx;*.tmj|All files (*.*)|*.*",
+            Filter = "Supported assets (*.tmx;*.tmj;*.png;*.jpg;*.jpeg;*.bmp;*.fbx;*.gltf;*.glb)|*.tmx;*.tmj;*.png;*.jpg;*.jpeg;*.bmp;*.fbx;*.gltf;*.glb|Tiled maps (*.tmx;*.tmj)|*.tmx;*.tmj|All files (*.*)|*.*",
         };
 
         if (dialog.ShowDialog() != FormsDialogResult.OK || dialog.FileNames.Length == 0)
@@ -1174,12 +1258,182 @@ public class ContentBrowserPanel
             return;
         }
 
+        ImportFiles(dialog.FileNames, _currentFolder.FullPath);
+    }
+
+    // « Import File... » and the drop: a model that is already there is asked about first.
+    private void ImportFiles(string[] paths, string folderPath)
+        => ModelImportConflicts.Import(paths, folderPath, ReimportHost, _messageBoxes,
+            files => ImportNow(files, folderPath),
+            (target, path) => Reimport(target, path, confirmed: false));
+
+    private void ImportNow(string[] paths, string folderPath)
+    {
         var undoViewState = CaptureViewState();
-        if (_fileOperationService.TryImportOperation(dialog.FileNames, _currentFolder.FullPath, out var operation))
+        if (_fileOperationService.TryImportOperation(paths, folderPath, out var operation))
         {
-            var executeViewState = CreateViewState(_currentFolder.FullPath, operation.SelectionAfterExecute);
+            var executeViewState = CreateViewState(folderPath, operation.SelectionAfterExecute);
             ExecuteHistoryOperation("Import", operation, executeViewState, undoViewState);
         }
+    }
+
+    /// <summary>What the reimport of a model needs from the editor; without it the entries are not shown.</summary>
+    public ModelReimportHost ReimportHost { get; set; }
+
+    private void OnReimportRequested(ModelReimportTarget target, bool chooseFile)
+    {
+        string refusal = target.Refusal ?? ModelReimport.Refusal(ReimportHost, []);
+        if (refusal != null)
+        {
+            _messageBoxes.ShowMessage("Reimport", refusal);
+            return;
+        }
+
+        string originalPath = chooseFile ? null : ImportSourceStore.FindOriginalPath(EngineEnvironment.ProjectPath, target.SourceId);
+        if (originalPath == null || !File.Exists(originalPath))
+        {
+            originalPath = AskOriginalPath(target, originalPath);
+        }
+
+        if (originalPath != null)
+        {
+            Reimport(target, originalPath, confirmed: false);
+        }
+    }
+
+    private static string AskOriginalPath(ModelReimportTarget target, string knownPath)
+    {
+        string name = Path.GetFileName(AssetCatalog.Get(target.SourceId)!.FileName);
+        string extension = Path.GetExtension(name);
+        using var dialog = new FormsOpenFileDialog
+        {
+            Title = $"Reimport '{name}' from",
+            CheckFileExists = true,
+            Filter = $"{extension} files (*{extension})|*{extension}",
+            InitialDirectory = knownPath == null ? string.Empty : Path.GetDirectoryName(knownPath),
+        };
+
+        return dialog.ShowDialog() == FormsDialogResult.OK ? dialog.FileName : null;
+    }
+
+    /// <summary>
+    /// Computes and writes in one go. The question about a new model comes first, then the reimport is computed again.
+    /// </summary>
+    internal void Reimport(ModelReimportTarget target, string originalPath, bool confirmed)
+    {
+        var plan = ModelReimport.Plan(target, originalPath, out string error);
+        if (plan == null)
+        {
+            _messageBoxes.ShowMessage("Reimport", error);
+            return;
+        }
+
+        if (!confirmed && ModelReimport.NewModel(target, plan) is { } newModel)
+        {
+            _messageBoxes.AskYesNo("Reimport",
+                $"The import did not make '{AssetCatalog.Get(target.ModelId)?.FileName}': a new model '{newModel.FileName}' is made, and the worlds keep showing the old one. Reimport?",
+                yes =>
+                {
+                    if (yes)
+                    {
+                        Reimport(target, originalPath, confirmed: true);
+                    }
+                });
+            return;
+        }
+
+        if (!ModelReimport.TryApply(ReimportHost, target, plan, originalPath, out var applied, out string message))
+        {
+            _messageBoxes.ShowMessage("Reimport", message);
+            return;
+        }
+
+        if (applied != null)
+        {
+            AddReimportToHistory(applied);
+        }
+
+        _messageBoxes.ShowMessage("Reimport", message);
+    }
+
+    private (bool Done, string Error)? _reimportStep;
+
+    /// <summary>The history entry of a reimport just written, for the menu and for <c>asset.reimport</c>.</summary>
+    internal void AddReimportToHistory(AppliedModelReimport applied)
+    {
+        // The reimport moved nothing in the view: it is still as it was before it.
+        var undoViewState = CaptureViewState();
+        var operation = new ReversibleFileOperation(
+            _ => ShowReimportSwitch(applied, applied.TryRedo(ReimportHost, out string redoError), redoError),
+            _ => ShowReimportSwitch(applied, applied.TryUndo(ReimportHost, out string undoError), undoError));
+        ExecuteHistoryOperation("Reimport", operation, CreateViewState(_currentFolder?.FullPath, []), undoViewState);
+        RefreshReimported(applied);
+    }
+
+    /// <summary>What the last undo or redo of a reimport did, then forgotten.</summary>
+    internal (bool Done, string Error)? TakeReimportStepResult()
+    {
+        var step = _reimportStep;
+        _reimportStep = null;
+        return step;
+    }
+
+    private bool ShowReimportSwitch(AppliedModelReimport applied, bool done, string error)
+    {
+        _reimportStep = (done, error);
+        if (done)
+        {
+            RefreshReimported(applied);
+        }
+
+        if (!done)
+        {
+            _fileOperationService.ReportRefusal(error, applied.IsRefusedForGood);
+        }
+        else if (error != null)
+        {
+            _messageBoxes.ShowMessage("Reimport", error);
+        }
+
+        return done;
+    }
+
+    /// <summary>
+    /// After an undo or a redo of the editor that did nothing: when the entry can never run as the files are, offers to
+    /// forget it, in place of the message of the refusal. Enter and Escape keep it.
+    /// </summary>
+    internal void OfferToForgetRefusedStep(bool undo)
+    {
+        var stack = EditorHistoryService.Current.GetOrCreate(EditorHistoryContext.ContentBrowser);
+        var command = undo ? stack.UndoRefusedForGood : stack.RedoRefusedForGood;
+        if (command == null)
+        {
+            return;
+        }
+
+        _pendingOperationError = string.Empty;
+        string done = undo ? "undone" : "redone";
+        string next = undo ? "the step before it can be undone" : "the step after it can be redone";
+        _messageBoxes.Show("Content Browser",
+            $"{command.PermanentRefusal}\n\n'{command.Description}' cannot be {done} as the files are now. If you forget this step, "
+            + $"it can no longer be {done}: no file is touched, the files stay as they are, and {next}.",
+            ["OK", "Forget this step"], 0, 0, answer =>
+            {
+                if (answer == 1)
+                {
+                    stack.Forget(command);
+                }
+            });
+    }
+
+    private void RefreshReimported(AppliedModelReimport applied)
+    {
+        foreach (string path in applied.Paths)
+        {
+            InvalidateThumbnail(path);
+        }
+
+        Refresh();
     }
 
     private void OnRuntimeEndUpdate(object sender, EventArgs e)
@@ -1256,12 +1510,7 @@ public class ContentBrowserPanel
             paths[index] = externalPaths[index];
         }
 
-        var undoViewState = CaptureViewState();
-        if (_fileOperationService.TryImportOperation(paths, targetFolder.FullPath, out var operation))
-        {
-            var executeViewState = CreateViewState(targetFolder.FullPath, operation.SelectionAfterExecute);
-            ExecuteHistoryOperation("Import", operation, executeViewState, undoViewState);
-        }
+        ImportFiles(paths, targetFolder.FullPath);
     }
 
     private void RegisterExternalDropTarget(ContentItem item, MGElement element)
@@ -1310,7 +1559,7 @@ public class ContentBrowserPanel
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[ContentBrowser] Show in explorer failed: {ex.Message}");
+            Logs.WriteWarning($"[ContentBrowser] Cannot show '{item.FullPath}' in Explorer: {ex.Message}");
         }
     }
 
@@ -2414,6 +2663,13 @@ public class ContentBrowserPanel
         return false;
     }
 
+    //  Every walk of the whole tree made for thumbnails is counted: one per event, never one per thumbnail of a clear
+    private ContentItem FindItemInTree(string fullPath)
+    {
+        _thumbnailTreeWalks++;
+        return FindItemByPath(_rootItem, fullPath);
+    }
+
     private static ContentItem FindItemByPath(ContentItem root, string fullPath)
     {
         if (string.Equals(root.FullPath, fullPath, StringComparison.OrdinalIgnoreCase))
@@ -2440,7 +2696,7 @@ public class ContentBrowserPanel
             return;
         }
 
-        var item = FindItemByPath(_rootItem, path);
+        var item = FindItemInTree(path);
         if (item == null)
         {
             return;
@@ -2449,11 +2705,11 @@ public class ContentBrowserPanel
         item.Thumbnail = texture;
         _gridView.RefreshItemPresentation(item);
 
-        if (_tooltipPreviewImages.TryGetValue(path, out var previewImages))
+        if (_tooltipPreviewBindings.TryGetValue(path, out var bindings))
         {
-            foreach (var previewImage in previewImages)
+            foreach (var binding in bindings)
             {
-                previewImage.Source = new MGTextureData(EditorIcons.AsImage(texture)!);
+                ShowToolTipPreview(binding, texture);
             }
         }
 
@@ -2463,6 +2719,63 @@ public class ContentBrowserPanel
             {
                 dimensionLabel.SetText($"Dimensions: {sourceSize.X} x {sourceSize.Y}", MGTextInvalidationMode.ReflowLocal);
             }
+        }
+    }
+
+    //  The texture is about to be released: nothing may keep drawing it. The preview is requested again when the item is shown.
+    private void OnThumbnailEvicted(string path)
+    {
+        //  The tooltips first: the item of a deleted or renamed file is no longer in the tree
+        if (_tooltipPreviewBindings.TryGetValue(path, out var bindings))
+        {
+            foreach (var binding in bindings)
+            {
+                ShowToolTipPreview(binding, null);
+            }
+        }
+
+        var item = _rootItem == null ? null : FindItemInTree(path);
+        if (item == null)
+        {
+            return;
+        }
+
+        item.Thumbnail = null;
+        //  Not a refresh of the card: asking the cache again here would evict another entry, without end
+        _gridView?.ShowPreview(item, GetIconForType(item.Type));
+    }
+
+    //  Every texture is about to be released. One walk of the tree, however many thumbnails the cache held.
+    private void OnThumbnailsCleared()
+    {
+        foreach (var bindings in _tooltipPreviewBindings.Values)
+        {
+            foreach (var binding in bindings)
+            {
+                ShowToolTipPreview(binding, null);
+            }
+        }
+
+        //  The cards rather than the items of the tree: a card can show an item the tree no longer holds
+        _gridView?.ShowPreviewOnEveryCard(item =>
+        {
+            item.Thumbnail = null;
+            return GetIconForType(item.Type);
+        });
+
+        if (_rootItem != null)
+        {
+            _thumbnailTreeWalks++;
+            DropThumbnails(_rootItem);
+        }
+    }
+
+    private static void DropThumbnails(ContentItem item)
+    {
+        item.Thumbnail = null;
+        foreach (var child in item.Children)
+        {
+            DropThumbnails(child);
         }
     }
 
@@ -2486,10 +2799,10 @@ public class ContentBrowserPanel
     {
         var previewResult = _thumbnailCache.GetOrRequest(item, GetIconForType(item.Type));
         var binding = GetOrCreateItemToolTipBinding(host);
-        binding.ToolTip.WindowWidth = item.Type == ContentItemType.Texture ? 280 : 260;
-        binding.ToolTip.WindowHeight = item.Type == ContentItemType.Texture ? 340 : 190;
-
-        UpdateItemToolTipPreview(binding, item, previewResult.Texture ?? item.Thumbnail ?? GetIconForType(item.Type));
+        binding.IsTexture = item.Type == ContentItemType.Texture;
+        //  Only a real thumbnail: the icon of the type, returned as a placeholder, is not a preview
+        ShowToolTipPreview(binding, previewResult.IsLoaded ? previewResult.Texture : null);
+        UpdateTooltipPreviewRegistration(binding, item.FullPath);
         SetToolTipText(binding.NameText, item.Name);
         SetToolTipText(binding.TypeText, $"Type: {ContentItemDisplay.GetTypeLabel(item)}");
         SetToolTipText(binding.PathText, $"Path: {ContentItemDisplay.GetRelativePath(GetConfiguredRootPath(), item)}");
@@ -2512,6 +2825,8 @@ public class ContentBrowserPanel
         }
 
         SetToolTipText(binding.ModifiedText, $"Modified: {(item.LastModified == default ? "-" : item.LastModified.ToString("yyyy-MM-dd HH:mm"))}");
+        //  Again now that the texts are those of this item
+        FitToolTipHeight(binding);
     }
 
     private ItemToolTipBinding GetOrCreateItemToolTipBinding(MGElement host)
@@ -2581,17 +2896,26 @@ public class ContentBrowserPanel
         return binding;
     }
 
-    private void UpdateItemToolTipPreview(ItemToolTipBinding binding, ContentItem item, Texture2D previewTexture)
+    //  A null texture removes the preview and keeps the text
+    private void ShowToolTipPreview(ItemToolTipBinding binding, Texture2D previewTexture)
     {
-        if (previewTexture == null)
+        bool hasPreview = previewTexture != null;
+        //  Most registered tooltips show no preview: nothing to measure again for them
+        if (!hasPreview && binding.PreviewPresenter.Visibility == Visibility.Collapsed)
+        {
+            return;
+        }
+
+        binding.PreviewPresenter.Visibility = hasPreview ? Visibility.Visible : Visibility.Collapsed;
+
+        if (!hasPreview)
         {
             if (binding.PreviewImage != null)
             {
                 binding.PreviewImage.Source = null;
             }
 
-            binding.PreviewPresenter.Visibility = Visibility.Collapsed;
-            UpdateTooltipPreviewRegistration(binding, null);
+            FitToolTipHeight(binding);
             return;
         }
 
@@ -2610,8 +2934,14 @@ public class ContentBrowserPanel
             binding.PreviewImage.Source = new MGTextureData(EditorIcons.AsImage(previewTexture)!);
         }
 
-        binding.PreviewPresenter.Visibility = Visibility.Visible;
-        UpdateTooltipPreviewRegistration(binding, item.FullPath);
+        FitToolTipHeight(binding);
+    }
+
+    //  The width depends on the type, the height on the content; MGUI measures it again when a text changes
+    private static void FitToolTipHeight(ItemToolTipBinding binding)
+    {
+        int width = binding.IsTexture ? 280 : 260;
+        binding.ToolTip.ApplySizeToContent(SizeToContent.Height, width, 1, width, ToolTipMaxHeight, false);
     }
 
     private static void SetToolTipText(MGTextBlock textBlock, string value)
@@ -2621,15 +2951,15 @@ public class ContentBrowserPanel
 
     private void UpdateTooltipPreviewRegistration(ItemToolTipBinding binding, string path)
     {
-        if (!string.IsNullOrWhiteSpace(binding.RegisteredPreviewPath) && binding.PreviewImage != null)
+        if (!string.IsNullOrWhiteSpace(binding.RegisteredPreviewPath))
         {
-            UnregisterTooltipPreview(binding.RegisteredPreviewPath, binding.PreviewImage);
+            UnregisterTooltipPreview(binding.RegisteredPreviewPath, binding);
         }
 
         binding.RegisteredPreviewPath = null;
-        if (!string.IsNullOrWhiteSpace(path) && binding.PreviewImage != null)
+        if (!string.IsNullOrWhiteSpace(path))
         {
-            RegisterTooltipPreview(path, binding.PreviewImage);
+            RegisterTooltipPreview(path, binding);
             binding.RegisteredPreviewPath = path;
         }
     }
@@ -2649,28 +2979,28 @@ public class ContentBrowserPanel
         }
     }
 
-    private void RegisterTooltipPreview(string path, MGImage preview)
+    private void RegisterTooltipPreview(string path, ItemToolTipBinding binding)
     {
-        if (!_tooltipPreviewImages.TryGetValue(path, out var previews))
+        if (!_tooltipPreviewBindings.TryGetValue(path, out var bindings))
         {
-            previews = new List<MGImage>();
-            _tooltipPreviewImages[path] = previews;
+            bindings = new List<ItemToolTipBinding>();
+            _tooltipPreviewBindings[path] = bindings;
         }
 
-        previews.Add(preview);
+        bindings.Add(binding);
     }
 
-    private void UnregisterTooltipPreview(string path, MGImage preview)
+    private void UnregisterTooltipPreview(string path, ItemToolTipBinding binding)
     {
-        if (!_tooltipPreviewImages.TryGetValue(path, out var previews))
+        if (!_tooltipPreviewBindings.TryGetValue(path, out var bindings))
         {
             return;
         }
 
-        previews.Remove(preview);
-        if (previews.Count == 0)
+        bindings.Remove(binding);
+        if (bindings.Count == 0)
         {
-            _tooltipPreviewImages.Remove(path);
+            _tooltipPreviewBindings.Remove(path);
         }
     }
 
@@ -2701,7 +3031,7 @@ public class ContentBrowserPanel
 
     private void ClearTooltipRegistrations()
     {
-        _tooltipPreviewImages.Clear();
+        _tooltipPreviewBindings.Clear();
         _tooltipDimensionTexts.Clear();
     }
 

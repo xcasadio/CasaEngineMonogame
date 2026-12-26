@@ -87,7 +87,7 @@ Arbitrées le 2026-12-05 : l'auteur a pris les recommandations de l'agent pour Q
 
 - `dotnet build CasaEngine.Editor.MonoGame.sln` et `dotnet build CasaEngine.MonoGame.sln` : 0 erreur.
 - `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : tous verts, nouveaux tests compris.
-- `bash Tools/check-docs.sh --strict` : sans erreur.
+- `python -I Tools/check_docs.py --strict` : sans erreur.
 - Smoke manuel : dans l'éditeur, ouvrir en aperçu le `.glb` de test (couleurs de sommet, image intégrée, squelette) : il s'affiche en couleurs, l'image visible, cadré ; fermer l'onglet ne laisse ni texture ni modèle (journal sans erreur).
 
 ---

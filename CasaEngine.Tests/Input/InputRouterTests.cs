@@ -227,6 +227,49 @@ public class InputRouterTests
         Assert.False(router.IsKeyboardCapturedByUI(quietView));
     }
 
+    [Fact]
+    public void Wheel_TurnedOutsideAView_IsNotGivenToItWhenThePointerComesBack()
+    {
+        var viewManager = new ViewManager();
+        var router = new InputRouter(viewManager);
+        var source = new StubWindowInputSource();
+        var view = CreateView(viewManager, new Rectangle(0, 0, 100, 100));
+        router.RegisterViewInput(view.Id, source);
+        router.RegisterFallbackInput(source);
+
+        Assert.Equal(0, Dispatch(router, source, x: 50, wheel: 0));
+        Assert.Equal(120, Dispatch(router, source, x: 50, wheel: 120));
+        Assert.Equal(0, Dispatch(router, source, x: 500, wheel: 120));
+        Assert.Equal(120, Dispatch(router, source, x: 500, wheel: 240));
+
+        Assert.Equal(0, Dispatch(router, source, x: 50, wheel: 360));
+        Assert.Equal(120, Dispatch(router, source, x: 50, wheel: 480));
+    }
+
+    [Fact]
+    public void Wheel_TurnedOverAView_IsNotGivenToTheFallbackWhenThePointerComesBack()
+    {
+        var viewManager = new ViewManager();
+        var router = new InputRouter(viewManager);
+        var source = new StubWindowInputSource();
+        var view = CreateView(viewManager, new Rectangle(0, 0, 100, 100));
+        router.RegisterViewInput(view.Id, source);
+        router.RegisterFallbackInput(source);
+
+        Assert.Equal(0, Dispatch(router, source, x: 500, wheel: 0));
+        Assert.Equal(0, Dispatch(router, source, x: 50, wheel: 0));
+        Assert.Equal(120, Dispatch(router, source, x: 50, wheel: 120));
+
+        Assert.Equal(0, Dispatch(router, source, x: 500, wheel: 240));
+    }
+
+    private static int Dispatch(InputRouter router, StubWindowInputSource source, int x, int wheel)
+    {
+        source.SetSnapshot(new WindowInputSnapshot(1, new KeyboardState(), CreateMouseState(x, 50, wheel)));
+        Assert.True(router.TryDispatchContext(out var context));
+        return context.VerticalWheelDelta;
+    }
+
     private static RenderView CreateView(ViewManager viewManager, Rectangle screenBounds, IUIViewRuntime? uiView = null)
     {
         var surface = new StubRenderSurface(new Rectangle(0, 0, screenBounds.Width, screenBounds.Height));

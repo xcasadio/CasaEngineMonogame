@@ -1,7 +1,6 @@
 using System.Reflection;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Application.Components;
-using CasaEngine.Framework.Materials.Compilation;
 using CasaEngine.Framework.Materials.Runtime;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Draw;
@@ -249,23 +248,6 @@ public sealed class RenderGroupTintGpuTests
     }
 
     [GpuFact]
-    public void InstancedMeshes_ShareABatchPerTint()
-    {
-        Run(scene =>
-        {
-            var material = new UnlitTextureMaterial { Tint = Color.White, RasterizerState = RasterizerState.CullNone };
-            scene.CompileInstanced(material);
-            var red = new RenderGroupTint(new Vector3(1f, 0f, 0f), 1f);
-            // No amount: the same batch as the meshes of no group, whatever the colour.
-            var neutral = new RenderGroupTint(new Vector3(0.3f), 0f);
-
-            Assert.Equal((1, Vector3.UnitX), scene.DrawInstances(material, red, red, red, red, red, red, red, red));
-            Assert.Equal((2, null), scene.DrawInstances(material, red, red, red, red, Black, Black, Black, Black));
-            Assert.Equal((1, Vector3.One), scene.DrawInstances(material, default, neutral, default, neutral));
-        });
-    }
-
-    [GpuFact]
     public void TheModelsOfAnEntity_TakeTheTintOfItsGroup()
     {
         GpuDeviceHost.Instance.Invoke(() =>
@@ -285,7 +267,7 @@ public sealed class RenderGroupTintGpuTests
                 var wall = new Entity { Name = "Wall", RootComponent = new StaticModelSubMeshComponent { ModelMesh = quad } };
                 house.AddChild(wall);
                 harness.World.AddEntityReferenceImmediate(new EntityReference { Entity = house }, house);
-                Vector4 DrawWall() => scene.Submit(() => wall.RootComponent.Draw(0f), false, out _);
+                Vector4 DrawWall() => scene.Submit(() => wall.RootComponent.Draw(0f), false);
 
                 AssertColor(Vector3.One, DrawWall(), "no tint");
                 RenderGroupTintHandle handle = harness.World.RuntimeSystems.RenderGroups.AddTint("scenery", new Vector3(1f, 0f, 0f), 0.5f);
@@ -323,7 +305,7 @@ public sealed class RenderGroupTintGpuTests
     private static void AssertColor(Vector3 expected, Vector4 actual, string what)
         => Assert.True(Vector3.Distance(expected, new Vector3(actual.X, actual.Y, actual.Z)) < 0.005f, $"{what}: expected {expected}, drawn {actual}");
 
-    // A quad that covers the view of the scene, drawn with an identity world matrix: an instanced batch binds that one.
+    // A quad that covers the view of the scene, drawn with an identity world matrix.
     private static StaticModelMesh Quad(GraphicsDevice device, MaterialBase material, bool tangents = false, Color? vertexColor = null)
     {
         var mesh = new StaticModelMesh { Name = "Quad", Material = material };
@@ -394,7 +376,7 @@ public sealed class RenderGroupTintGpuTests
                     MethodInfo build = typeof(StaticMeshRendererComponent).GetMethod("BuildRenderItems", BindingFlags.Instance | BindingFlags.NonPublic);
                     build.Invoke(renderer, [Field(typeof(StaticMeshRendererComponent), "_meshInfos").GetValue(renderer), SkinnedGpuScene.Frame()]);
                     given = Assert.Single((List<RenderItem>)Field(typeof(StaticMeshRendererComponent), "_renderItems").GetValue(renderer)).GroupTint;
-                }, false, out _);
+                }, false);
             }
             finally
             {
@@ -412,7 +394,7 @@ public sealed class RenderGroupTintGpuTests
             StaticModelMesh quad = Quad(device, material, tangents, vertexColor);
             try
             {
-                return Submit(() => Add(quad, tint, layer, effectDraw), linear, out _, lighting);
+                return Submit(() => Add(quad, tint, layer, effectDraw), linear, lighting);
             }
             finally
             {
@@ -421,39 +403,7 @@ public sealed class RenderGroupTintGpuTests
             }
         }
 
-        /// <summary>One instance per tint: the draw calls and, with a single batch, its colour.</summary>
-        public (int DrawCalls, Vector3? Color) DrawInstances(MaterialBase material, params RenderGroupTint[] tints)
-        {
-            StaticModelMesh quad = Quad(device, material);
-            try
-            {
-                Vector4 pixel = Submit(() =>
-                {
-                    foreach (RenderGroupTint tint in tints)
-                    {
-                        Add(quad, tint, MeshRenderLayer.Default, null);
-                    }
-                }, false, out int drawCalls);
-                return (drawCalls, drawCalls == 1 ? new Vector3(pixel.X, pixel.Y, pixel.Z) : null);
-            }
-            finally
-            {
-                quad.VertexBuffer.Dispose();
-                quad.IndexBuffer.Dispose();
-            }
-        }
-
-        /// <summary>Gives <paramref name="material"/> the compiled features of an instanced one: no engine asset asks for it yet.</summary>
-        public void CompileInstanced(MaterialBase material)
-        {
-            var cache = new MaterialCache();
-            var compiled = (Dictionary<Guid, CompiledMaterial>)Field(typeof(MaterialCache), "_compiledMaterials").GetValue(cache);
-            compiled.Add(material.Id, new CompiledMaterial("unlit", EffectiveShaderResolver.Resolve(material), [],
-                rasterizerState: RasterizerState.CullNone, features: ShaderFeature.Instanced));
-            Field(typeof(StaticMeshRendererComponent), "_materialCache").SetValue(renderer, cache);
-        }
-
-        public Vector4 Submit(Action submit, bool linear, out int drawCalls, LightingContext lighting = null)
+        public Vector4 Submit(Action submit, bool linear, LightingContext lighting = null)
         {
             device.SetRenderTarget(target);
             device.Viewport = new Viewport(0, 0, Size, Size);
@@ -466,7 +416,6 @@ public sealed class RenderGroupTintGpuTests
             var stats = new RenderStats();
             submit();
             renderer.Flush(in frame, stats);
-            drawCalls = stats.DrawCalls;
 
             device.SetRenderTarget(null);
             var pixels = new HalfVector4[Size * Size];

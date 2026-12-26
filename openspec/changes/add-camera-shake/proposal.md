@@ -61,4 +61,4 @@ Aucun changement incompatible : sans secousse, la vue est identique au bit près
 - **ADR** : ADR-0417, `Proposed`, et l'index.
 - **Screenshots** : aucun ; une secousse ne se voit pas sur une image fixe. La démo la montre.
 - **Examples** : la démo « Camera shake ».
-- **Documentation validation** : `bash Tools/check-docs.sh --strict` ; lignes des caméras et des cutscenes de `docs/documentation-coverage.md`.
+- **Documentation validation** : `python -I Tools/check_docs.py --strict` ; lignes des caméras et des cutscenes de `docs/documentation-coverage.md`.

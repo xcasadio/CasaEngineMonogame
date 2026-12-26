@@ -30,6 +30,7 @@ public sealed class AudioService : IDisposable
     private readonly IAudioMeteringBackend _meteringBackend;
     private readonly IAudioVoiceModulationBackend _modulationBackend;
     private readonly IAudioStreamPositionBackend _streamPositionBackend;
+    private readonly IAudioPausedStartBackend _pausedStartBackend;
     private readonly AudioLogThrottle _meteringLog = new();
     // Per bus of Mixer.Buses (same order): index on the backend, or -1 when it is not on it (routed to Master).
     private readonly List<int> _backendBusIndices = new();
@@ -84,6 +85,10 @@ public sealed class AudioService : IDisposable
 
     private PsxSpuPort _spuPort;
     private string _spuBusName;
+    private bool _isSpuSuspended;
+    // The suspension of the game audio by a debug tool (see SetSuspended), and the bus it leaves alone.
+    private bool _isSuspended;
+    private string _suspensionPreservedBus;
     private int _appliedMixerVersion = -1;
     private bool _isDisposed;
     private Random _variationRandom = Random.Shared;
@@ -96,6 +101,7 @@ public sealed class AudioService : IDisposable
         _meteringBackend = _backend as IAudioMeteringBackend;
         _modulationBackend = _backend as IAudioVoiceModulationBackend;
         _streamPositionBackend = _backend as IAudioStreamPositionBackend;
+        _pausedStartBackend = _backend as IAudioPausedStartBackend;
         SyncBuses();
         SyncEffects();
         SyncSends();
@@ -298,6 +304,7 @@ public sealed class AudioService : IDisposable
             _modulationBackend.SetNextVoiceModulation(startGain, startPan, startRate);
         }
 
+        PrepareSuspendedStart(busName);
         var handle = _backend.Play(clip, backendParameters);
         if (!handle.IsValid)
         {
@@ -328,6 +335,7 @@ public sealed class AudioService : IDisposable
             StolenVoiceCount++;
         }
 
+        SuspendNewVoice(entry);
         return handle;
     }
 
@@ -807,7 +815,7 @@ public sealed class AudioService : IDisposable
                 continue;
             }
 
-            var state = _backend.GetState(entry.Handle);
+            var state = IsSilencedBySuspensionOnly(entry) ? AudioVoiceState.Playing : _backend.GetState(entry.Handle);
             if (state == AudioVoiceState.Stopped)
             {
                 ReleaseEntry(entry);
@@ -882,6 +890,7 @@ public sealed class AudioService : IDisposable
         WriteNeutralModulation(entry);
         ActiveVoiceCount++;
 
+        SuspendNewVoice(entry);
         return handle;
     }
 
@@ -1000,6 +1009,7 @@ public sealed class AudioService : IDisposable
         var backendParameters = voiceParameters.WithVolume(BackendVolume(voiceParameters.Volume, busName));
 
         RouteNextVoice(busName);
+        PrepareSuspendedStart(busName);
         var handle = stereoBackend.PlayStereo(clip, backendParameters, leftGain, rightGain);
         if (!handle.IsValid)
         {
@@ -1020,6 +1030,7 @@ public sealed class AudioService : IDisposable
         WriteNeutralModulation(entry);
         ActiveVoiceCount++;
 
+        SuspendNewVoice(entry);
         return handle;
     }
 
@@ -1096,7 +1107,21 @@ public sealed class AudioService : IDisposable
         if (TryGetEntry(voice, out var entry))
         {
             entry.IsPausedByCaller = false;
-            _backend.Start(voice);
+
+            if (!entry.IsSuspended)
+            {
+                _backend.Start(voice);
+            }
+            else if (_pausedStartBackend != null)
+            {
+                _pausedStartBackend.StartPaused(voice);
+            }
+            else
+            {
+                // A streaming voice has nothing to pause before it starts.
+                _backend.Start(voice);
+                _backend.Pause(voice);
+            }
         }
     }
 
@@ -1112,10 +1137,14 @@ public sealed class AudioService : IDisposable
         ReleaseEntry(entry);
     }
 
-    /// <summary>True while the voice exists and is not stopped.</summary>
+    /// <summary>
+    /// True while the voice exists and is not stopped. A voice silenced by the suspension of a debug tool alone still counts as
+    /// playing: the game must not see that tool.
+    /// </summary>
     public bool IsPlaying(AudioVoiceHandle voice)
     {
-        return TryGetEntry(voice, out _) && _backend.GetState(voice) == AudioVoiceState.Playing;
+        return TryGetEntry(voice, out var entry)
+            && (_backend.GetState(voice) == AudioVoiceState.Playing || IsSilencedBySuspensionOnly(entry));
     }
 
     public bool IsAlive(AudioVoiceHandle voice) => TryGetEntry(voice, out _);
@@ -1139,7 +1168,7 @@ public sealed class AudioService : IDisposable
         if (TryGetEntry(voice, out var entry))
         {
             entry.IsPausedByCaller = false;
-            if (!entry.IsHeldByOwner)
+            if (!entry.IsHeldByOwner && !entry.IsSuspended)
             {
                 _backend.Resume(voice);
             }
@@ -1171,7 +1200,7 @@ public sealed class AudioService : IDisposable
             return;
         }
 
-        if (entry.IsPausedBySystem || entry.IsPausedByCaller)
+        if (entry.IsPausedBySystem || entry.IsPausedByCaller || entry.IsSuspended)
         {
             entry.IsHeldByOwner = false;
             return;
@@ -1470,7 +1499,9 @@ public sealed class AudioService : IDisposable
         entry.FadeDuration = durationSeconds;
         entry.FadeElapsed = 0f;
         entry.FadeCompletion = completion;
-        entry.IsBackendRamp = _busBackend != null && _busBackend.TryRampVoiceVolume(entry.Handle, entry.FadeStartVolume, target, durationSeconds);
+        // A suspended voice does not ramp: the resume asks the backend for what is left of the fade.
+        entry.IsBackendRamp = !entry.IsSuspended && _busBackend != null
+            && _busBackend.TryRampVoiceVolume(entry.Handle, entry.FadeStartVolume, target, durationSeconds);
     }
 
     /// <summary>
@@ -1533,7 +1564,8 @@ public sealed class AudioService : IDisposable
 
         // A muted bus is not ramped by the backend: its fade is published each frame from the chronology, which is 0 while
         // it is muted, so the mute applies at the next Update (ramping from the audible gain would keep it audible).
-        fade.BackendRamp = !bus.IsMuted && backendIndex >= 0 && _busBackend.TryRampBusGain(backendIndex, fade.Start, target, durationSeconds);
+        fade.BackendRamp = !bus.IsMuted && backendIndex >= 0 && !IsBusSuspended(bus)
+            && _busBackend.TryRampBusGain(backendIndex, fade.Start, target, durationSeconds);
     }
 
     /// <summary>
@@ -1659,7 +1691,7 @@ public sealed class AudioService : IDisposable
                 continue;
             }
 
-            if (_backend.GetState(entry.Handle) != AudioVoiceState.Playing && !entry.IsHeldByOwner)
+            if (_backend.GetState(entry.Handle) != AudioVoiceState.Playing && !entry.IsHeldByOwner && !IsSilencedBySuspensionOnly(entry))
             {
                 continue;
             }
@@ -1684,10 +1716,164 @@ public sealed class AudioService : IDisposable
             }
 
             entry.IsPausedBySystem = false;
-            if (!entry.IsHeldByOwner && !entry.IsPausedByCaller)
+            if (!entry.IsHeldByOwner && !entry.IsPausedByCaller && !entry.IsSuspended)
             {
                 _backend.Resume(entry.Handle);
             }
+        }
+    }
+
+    /// <summary>
+    /// Silences the game audio for a debug tool (pause and frame step of a game), except the voices of
+    /// <paramref name="preservedBusName"/>, or nothing when it is null. This is a reason of silence of its own, apart from
+    /// <see cref="Pause"/>, <see cref="PauseAllExceptBus"/> and <see cref="SetHeldByOwner"/>: the resume plays again only the
+    /// voices none of them holds. While suspended, a voice started is silent too, voice and bus fades do not advance (a fade
+    /// continues for its remaining time at the resume), and the PlayStation SPU does not run. The preserved bus keeps the time
+    /// given to <see cref="Update"/>.
+    /// </summary>
+    internal void SetSuspended(bool suspended, string preservedBusName)
+    {
+        if (_isDisposed || _isSuspended == suspended)
+        {
+            return;
+        }
+
+        _isSuspended = suspended;
+
+        if (suspended)
+        {
+            _suspensionPreservedBus = preservedBusName;
+        }
+
+        SetBusFadesSuspended(suspended);
+
+        for (var i = 0; i < _voices.Count; i++)
+        {
+            var entry = _voices[i];
+            if (!entry.InUse)
+            {
+                continue;
+            }
+
+            if (suspended)
+            {
+                SuspendVoice(entry);
+            }
+            else if (entry.IsSuspended)
+            {
+                ResumeSuspendedVoice(entry);
+            }
+        }
+
+        SyncSpuSuspension();
+    }
+
+    // A voice started during the suspension starts paused where the backend can: SuspendNewVoice pauses it in a second order.
+    private void PrepareSuspendedStart(string busName)
+    {
+        if (_isSuspended && !string.Equals(busName, _suspensionPreservedBus, StringComparison.OrdinalIgnoreCase))
+        {
+            _pausedStartBackend?.SetNextVoicePaused();
+        }
+    }
+
+    private void SuspendNewVoice(VoiceEntry entry)
+    {
+        if (_isSuspended)
+        {
+            SuspendVoice(entry);
+        }
+    }
+
+    private void SuspendVoice(VoiceEntry entry)
+    {
+        if (IsOnBus(entry, _suspensionPreservedBus))
+        {
+            return;
+        }
+
+        entry.IsSuspended = true;
+        _backend.Pause(entry.Handle);
+
+        // The mixer keeps ramping a paused voice: the ramp is frozen, at the volume of the chronology.
+        if (entry.IsFading && entry.IsBackendRamp)
+        {
+            _busBackend.FreezeVoiceVolume(entry.Handle);
+            ApplyGain(entry);
+            entry.IsBackendRamp = false;
+        }
+    }
+
+    private void ResumeSuspendedVoice(VoiceEntry entry)
+    {
+        entry.IsSuspended = false;
+
+        if (entry.IsFading && _busBackend != null)
+        {
+            entry.IsBackendRamp = _busBackend.TryRampVoiceVolume(
+                entry.Handle, entry.BaseParameters.Volume, entry.FadeTargetVolume, entry.FadeDuration - entry.FadeElapsed);
+        }
+
+        if (!entry.IsPausedBySystem && !entry.IsPausedByCaller && !entry.IsHeldByOwner)
+        {
+            _backend.Resume(entry.Handle);
+        }
+    }
+
+    /// <summary>True for a voice the game believes to be playing: paused on the backend, but by the suspension alone.</summary>
+    private bool IsSilencedBySuspensionOnly(VoiceEntry entry)
+    {
+        return entry.IsSuspended && !entry.IsPausedBySystem && !entry.IsPausedByCaller && !entry.IsHeldByOwner
+            && _backend.GetState(entry.Handle) == AudioVoiceState.Paused;
+    }
+
+    private bool IsBusSuspended(AudioBus bus)
+    {
+        return _isSuspended && !string.Equals(bus.Name, _suspensionPreservedBus, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // The mixer ramps a bus gain on its own: a suspended ramp is replaced by the gain reached, and asked again for what is
+    // left at the resume. Called with _isSuspended already set.
+    private void SetBusFadesSuspended(bool suspended)
+    {
+        for (var i = 0; i < _busFades.Count; i++)
+        {
+            var fade = _busFades[i];
+
+            if (!fade.Active || _busBackend == null || fade.BackendIndex < 0)
+            {
+                continue;
+            }
+
+            if (suspended)
+            {
+                if (fade.BackendRamp && IsBusSuspended(fade.Bus))
+                {
+                    _busBackend.SetBusGain(fade.BackendIndex, fade.Bus.IsMuted ? 0f : fade.Bus.Volume);
+                    fade.BackendRamp = false;
+                }
+            }
+            else if (!fade.BackendRamp && !fade.Bus.IsMuted)
+            {
+                fade.MutedAtSend = false;
+                fade.BackendRamp = _busBackend.TryRampBusGain(fade.BackendIndex, fade.Bus.Volume, fade.Target, fade.Duration - fade.Elapsed);
+            }
+        }
+    }
+
+    // The SPU is not a voice: it is frozen as a whole. Called again by Update in case the backend could not take the order.
+    private void SyncSpuSuspension()
+    {
+        if (_spuPort == null || _spuPort.IsDisposed)
+        {
+            return;
+        }
+
+        var suspend = _isSuspended && !string.Equals(_spuBusName, _suspensionPreservedBus, StringComparison.OrdinalIgnoreCase);
+
+        if (suspend != _isSpuSuspended && _spuPort.TrySetSuspended(suspend))
+        {
+            _isSpuSuspended = suspend;
         }
     }
 
@@ -1747,6 +1933,7 @@ public sealed class AudioService : IDisposable
 
         _spuPort = port;
         _spuBusName = busName;
+        _isSpuSuspended = false;
         if (_busBackend != null)
         {
             _busBackend.TrySetPsxSpuBus(port, ResolveBackendBus(busName));
@@ -1756,6 +1943,7 @@ public sealed class AudioService : IDisposable
             port.SetBusGain(Mixer.GetEffectiveGain(busName));
         }
 
+        SyncSpuSuspension();
         return true;
     }
 
@@ -1812,10 +2000,16 @@ public sealed class AudioService : IDisposable
                 continue;
             }
 
+            // A pause of the suspension the backend could not take is asked again.
+            if (entry.IsSuspended && _backend.GetState(entry.Handle) == AudioVoiceState.Playing)
+            {
+                _backend.Pause(entry.Handle);
+            }
+
             // Before the fade: a gain folded here is applied by the fade right after, never by two pushes in one frame.
             var volumePushed = entry.HasModulation && UpdateModulation(entry);
 
-            if (entry.IsFading)
+            if (entry.IsFading && !entry.IsSuspended)
             {
                 if (AdvanceFade(entry, elapsedSeconds))
                 {
@@ -1843,6 +2037,8 @@ public sealed class AudioService : IDisposable
             {
                 _spuPort.SetBusGain(Mixer.GetEffectiveGain(_spuBusName));
             }
+
+            SyncSpuSuspension();
         }
 
         if (mixerChanged)
@@ -1984,7 +2180,7 @@ public sealed class AudioService : IDisposable
         {
             var fade = _busFades[i];
 
-            if (!fade.Active)
+            if (!fade.Active || IsBusSuspended(fade.Bus))
             {
                 continue;
             }
@@ -2686,10 +2882,11 @@ public sealed class AudioService : IDisposable
         public float StereoLeftGain;
         public float StereoRightGain;
 
-        /// <summary>The three reasons a voice is silent, kept apart: the service (<see cref="PauseAllExceptBus"/>), a call to <see cref="AudioService.Pause"/>, and its owner (<see cref="SetHeldByOwner"/>).</summary>
+        /// <summary>The four reasons a voice is silent, kept apart: the service (<see cref="PauseAllExceptBus"/>), a call to <see cref="AudioService.Pause"/>, its owner (<see cref="SetHeldByOwner"/>) and a debug tool (<see cref="SetSuspended"/>).</summary>
         public bool IsPausedBySystem;
         public bool IsPausedByCaller;
         public bool IsHeldByOwner;
+        public bool IsSuspended;
 
         public bool IsFading;
         public float FadeStartVolume;
@@ -2775,6 +2972,7 @@ public sealed class AudioService : IDisposable
             IsPausedBySystem = false;
             IsPausedByCaller = false;
             IsHeldByOwner = false;
+            IsSuspended = false;
             IsFading = false;
             FadeStartVolume = 0f;
             FadeTargetVolume = 0f;

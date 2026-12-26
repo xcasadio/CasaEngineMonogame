@@ -89,7 +89,7 @@ D1 est le choix de l'auteur. D2 à D8 sont des propositions du rédacteur ; l'ap
 
 - `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : sans erreur ni nouvel avertissement dans les fichiers touchés.
 - `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : suite complète verte, nouveaux tests compris ; les tests de T0.1 marqués « inchangés » le restent jusqu'à la fin.
-- `bash Tools/check-docs.sh --strict` : aucune violation.
+- `python -I Tools/check_docs.py --strict` : aucune violation.
 - Démo de T0.2 lancée avant et après la règle : planche figée aux mêmes `Alpha` des deux côtés (T2.1), dans `D:/development/r7-runs/placement-clip-cut-20261221/` (hors dépôt).
 
 ---

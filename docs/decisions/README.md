@@ -36,7 +36,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0020](0020-cutscenes-v1-on-the-world-coroutine-manager.md) | Cutscenes V1 on the World coroutine manager | Accepted | 2026-09-06 (backfill) |
 | [ADR-0021](0021-coroutines-v1.md) | Coroutines V1 | Accepted | 2026-09-06 (backfill) |
 | [ADR-0022](0022-yarn-spinner-dialogue-integration.md) | Yarn Spinner dialogue integration | Accepted | 2026-09-06 (backfill) |
-| [ADR-0023](0023-navigation-v1-on-tilemap-grids.md) | Navigation V1 on tilemap grids | Accepted | 2026-09-06 (backfill) |
+| [ADR-0023](0023-navigation-v1-on-tilemap-grids.md) | Navigation V1 on tilemap grids | Accepted (superseded in part) | 2026-09-06 (backfill) |
 | [ADR-0024](0024-gameplaymode-v1.md) | GameplayMode V1 | Accepted | 2026-09-06 (backfill) |
 | [ADR-0025](0025-kinematic-character-controller-v1.md) | Kinematic character controller V1 | Accepted | 2026-09-06 (backfill) |
 | [ADR-0026](0026-animation-deformer-support-policy-and-motion-matching-rd.md) | Animation deformer support policy and motion matching as a separate R&D stream | Accepted, amended by ADR-0410 | 2026-09-06 (backfill) |
@@ -57,7 +57,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0041](0041-editor-message-boxes-are-mgui.md) | Editor message boxes are MGUI message boxes, answered asynchronously | Accepted | 2026-09-25 |
 | [ADR-0042](0042-yarn-runner-extension-points.md) | Yarn dialogue runner extension points | Accepted | 2026-09-27 |
 | [ADR-0043](0043-yarn-function-declarations-at-compile-time.md) | Yarn scripts compile with function declarations supplied by the game | Accepted | 2026-09-27 |
-| [ADR-0044](0044-runtime-save-games.md) | The runtime owns a generic save-game service for the player's game saves | Accepted | 2026-09-28 |
+| [ADR-0044](0044-runtime-save-games.md) | The runtime owns a generic save-game service for the player's game saves | Accepted (the save game is one of the six runtime writes named by ADR-0527) | 2026-09-28 |
 | [ADR-0045](0045-a-blocked-field-step-advances-to-contact.md) | A blocked step on the cell collision field advances to the contact | Accepted | 2026-09-29 |
 | [ADR-0046](0046-a-logical-tick-clock-for-2d-animation-ends.md) | A logical tick clock for the ends of 2D animations | Accepted | 2026-10-01 |
 | [ADR-0047](0047-dynamic-movement-obstacles-in-the-character-controller-field-stage.md) | Dynamic movement obstacles in the character controller field stage | Accepted | 2026-10-02 |
@@ -246,7 +246,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0230](0230-backfill-psx-spu-capture-conformance.md) | PSX SPU capture conformance, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0231](0231-backfill-remote-path-segments.md) | Editor remote control path segments check, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0232](0232-backfill-rgce-editor-project-engine.md) | Loading and editing a consuming project in the editor, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0233](0233-backfill-runtime-save-jobject-cleanup.md) | Runtime Save(JObject) cleanup, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
+| [ADR-0233](0233-backfill-runtime-save-jobject-cleanup.md) | Runtime Save(JObject) cleanup, decisions of the plan (backfill) | Superseded by ADR-0527 | 2026-11-30 (backfill) |
 | [ADR-0234](0234-backfill-screen-effect-above-ui.md) | Screen effect drawn above the UI, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0235](0235-backfill-shader-files.md) | Shader files analysis and cleanup, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0236](0236-backfill-skeletal-animation-blending-port.md) | Skeletal animation blending demo port, decisions of the plan (backfill) | Proposed (E14 superseded by ADR-0321) | 2026-11-30 (backfill) |
@@ -258,7 +258,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0242](0242-backfill-timeline-generic.md) | Generic timeline Track/Item base, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0243](0243-backfill-unreal-viewport-camera.md) | Unreal-style viewport camera controls, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0244](0244-backfill-viewmanager-v2.md) | ViewManager v2 multi-view evolution, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0245](0245-backfill-world-message-bus-migration.md) | World-scoped message bus migration, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
+| [ADR-0245](0245-backfill-world-message-bus-migration.md) | World-scoped message bus migration, decisions of the plan (backfill) | Proposed (superseded in part) | 2026-11-30 (backfill) |
 | [ADR-0246](0246-backfill-xaml-runtime-bridge.md) | XAML runtime bridge for MGUI screens, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0247](0247-backfill-yarn-extension-points.md) | YarnDialogueRunner generic extension points, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0248](0248-every-way-an-entity-leaves-a-world-detaches-its-components.md) | Every way an entity leaves a world detaches its components; re-entry attaches them again (extends ADR-0037) (numbered ADR-0157 until 2026-11-30, ADR-0173 until 2026-12-02) | Proposed | 2026-11-23 |
@@ -450,7 +450,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0442](0442-the-editor-preview-tells-descendants-that-a-parent-moved.md) | The editor preview tells descendants that a parent moved | Proposed | 2026-12-24 |
 | [ADR-0443](0443-a-rectangle-collision-volume-turns-around-its-centre.md) | A rectangle collision volume turns around its centre | Accepted | 2026-12-24 |
 | [ADR-0444](0444-an-animation-event-can-play-a-sound.md) | An animation event can play a sound | Accepted | 2026-12-23 |
-| [ADR-0445](0445-a-model-asset-adds-events-to-the-clips-it-shows.md) | A model asset adds events to the clips it shows | Accepted | 2026-12-23 |
+| [ADR-0445](0445-a-model-asset-adds-events-to-the-clips-it-shows.md) | A model asset adds events to the clips it shows | Accepted, amended by ADR-0492 | 2026-12-23 |
 | [ADR-0446](0446-the-dialogue-box-continues-on-the-ui-submit-action.md) | The dialogue box continues on the UI submit action | Accepted | 2026-12-23 |
 | [ADR-0447](0447-every-screen-can-follow-the-design-scale-of-its-view.md) | Every screen can follow the design scale of its view | Accepted | 2026-12-23 |
 | [ADR-0448](0448-engine-specs-never-name-a-consuming-project.md) | Engine specs never name a consuming project or its game | Accepted | 2026-12-23 |
@@ -469,7 +469,54 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0461](0461-a-mirroring-parent-mirrors-collision-fixtures.md) | A mirroring parent mirrors the fixtures of a collision component | Accepted | 2026-12-25 |
 | [ADR-0462](0462-the-mask-of-a-flipbook-region-follows-the-frame-when-it-is-in-the-same-texture.md) | The mask of a flipbook region follows the frame when it is in the same texture | Proposed | 2026-12-25 |
 | [ADR-0463](0463-a-cutscene-hides-a-render-group-and-shows-it-with-its-step.md) | A cutscene hides a render group, and what it shows or hides is drawn with its step | Proposed | 2026-12-25 |
-| [ADR-0465](0465-a-save-of-the-editor-keeps-what-it-does-not-understand.md) | A save of the editor keeps what it does not understand | Proposed | 2026-12-25 |
+| [ADR-0465](0465-remove-the-ai-code-nobody-calls.md) | Remove the AI code nobody calls | Accepted | 2026-12-25 |
+| [ADR-0480](0480-an-automation-run-exits-with-one-as-soon-as-a-requested-step-is-not-done.md) | An automation run exits with 1 as soon as a requested step is not done | Accepted | 2026-12-25 |
+| [ADR-0485](0485-debug-tool-registry-per-game.md) | One debug tool registry per game, general commands, removal at compile time | Accepted | 2026-12-25 |
+| [ADR-0486](0486-simulation-clock-apart-from-time-scale.md) | A simulation clock apart from TimeScale pauses, steps and slows a game | Accepted | 2026-12-25 |
+| [ADR-0490](0490-a-debug-camera-changes-the-viewpoint-of-the-picture-only.md) | A debug camera changes the viewpoint of the drawn picture only | Accepted | 2026-12-25 |
+| [ADR-0491](0491-navigation-and-steering-components-save-their-settings.md) | Navigation and steering components save their settings | Accepted | 2026-12-25 |
+| [ADR-0492](0492-each-model-has-its-own-skeleton-and-clips.md) | Each model has its own skeleton and clips | Accepted | 2026-12-25 |
+| [ADR-0493](0493-window-without-focus-gets-no-mouse.md) | A window without the focus gets no mouse input | Accepted | 2026-12-25 |
+| [ADR-0495](0495-a-root-motion-delta-is-given-in-the-frame-of-the-character.md) | A root motion delta is given in the frame of the character | Accepted | 2026-12-25 |
+| [ADR-0498](0498-remove-the-unused-draw-directly.md) | Remove the unused DrawDirectly of the sprite renderer | Accepted | 2026-12-25 |
+| [ADR-0499](0499-a-dynamic-body-pose-is-written-again-after-the-step.md) | The pose of a dynamic body is written again after the physics step | Accepted | 2026-12-25 |
+| [ADR-0500](0500-a-bad-value-in-a-data-file-is-named-refused-only-when-it-has-no-meaning.md) | A bad value in a data file is named, and refused only when the object has no meaning without it | Accepted | 2026-12-25 |
+| [ADR-0501](0501-the-world-delivers-the-delayed-messages-of-its-bus.md) | The world delivers the delayed messages of its bus | Accepted | 2026-12-25 |
+| [ADR-0502](0502-the-unused-back-buffer-presenter-is-removed.md) | The unused back buffer presenter is removed | Accepted | 2026-12-25 |
+| [ADR-0503](0503-a-draw-error-stops-play-and-is-logged-once-elsewhere.md) | A draw error stops a play session and is logged once elsewhere | Accepted | 2026-12-25 |
+| [ADR-0504](0504-one-remote-server-shared-by-the-editor-and-a-game.md) | One remote server shared by the editor and a running game | Accepted | 2026-12-25 |
+| [ADR-0505](0505-a-logged-error-pauses-the-game-at-the-next-frame.md) | A logged error pauses the game at the start of the next frame | Accepted | 2026-12-25 |
+| [ADR-0506](0506-frame-steps-removed-at-compile-time.md) | The steps of a frame are marked by calls removed at compile time, recorded per game | Accepted | 2026-12-25 |
+| [ADR-0507](0507-gpu-time-is-measured-with-opengl-timestamp-queries.md) | The GPU time of a render pass is measured with OpenGL timestamp queries | Accepted | 2026-12-25 |
+| [ADR-0508](0508-the-debug-render-state-applies-after-the-environment-resolution.md) | The debug render state of a view applies after the environment resolution | Accepted | 2026-12-25 |
+| [ADR-0509](0509-debug-views-draw-with-a-replacement-shader.md) | Debug views draw with a replacement shader | Accepted | 2026-12-25 |
+| [ADR-0510](0510-debug-draw-is-a-public-api-that-does-nothing-without-the-tools.md) | Debug draw is a public API that does nothing without the tools | Accepted | 2026-12-25 |
+| [ADR-0511](0511-one-rule-for-the-properties-that-can-be-inspected.md) | One rule for the properties that can be inspected | Accepted | 2026-12-25 |
+| [ADR-0512](0512-a-recompiled-project-effect-is-drawn-without-a-restart.md) | A recompiled project effect is drawn without a restart | Accepted | 2026-12-25 |
+| [ADR-0513](0513-an-imported-model-remembers-its-source-in-two-files.md) | An imported model remembers its source in two files | Accepted | 2026-12-25 |
+| [ADR-0514](0514-a-reimport-follows-the-source-and-keeps-what-the-author-changed.md) | A model reimport follows the source and keeps what the author changed | Accepted | 2026-12-25 |
+| [ADR-0515](0515-a-model-is-reloaded-in-place-by-evicting-its-cached-instances.md) | A model is reloaded in place by evicting its cached instances | Accepted | 2026-12-25 |
+| [ADR-0516](0516-a-script-that-fails-to-draw-is-put-aside-while-the-world-is-edited.md) | A script that fails to draw is put aside while the world is edited | Accepted | 2026-12-25 |
+| [ADR-0517](0517-a-gltf-that-cites-other-files-gives-a-rig-one-packed-glb.md) | A glTF that cites other files gives a rigged model one packed .glb | Accepted | 2026-12-25 |
+| [ADR-0518](0518-the-seen-side-of-a-double-sided-skinned-face-comes-from-geometry.md) | The seen side of a double-sided skinned face comes from its geometry | Accepted | 2026-12-25 |
+| [ADR-0519](0519-the-unused-instanced-rendering-is-removed.md) | The unused instanced rendering is removed | Accepted | 2026-12-25 |
+| [ADR-0520](0520-the-unused-dynamic-script-compiler-is-removed.md) | The unused dynamic script compiler is removed | Accepted | 2026-12-25 |
+| [ADR-0521](0521-the-comparison-of-two-periods-gives-no-verdict.md) | The comparison of two measured periods gives no verdict | Accepted | 2026-12-25 |
+| [ADR-0522](0522-the-embedded-shader-compiler-is-mgfxc-3-8-5-1.md) | The embedded shader compiler is mgfxc 3.8.5.1, the version of MonoGame | Accepted | 2026-12-25 |
+| [ADR-0523](0523-a-refused-history-step-stays-in-the-history.md) | A refused history step stays in the history | Accepted | 2026-12-26 |
+| [ADR-0524](0524-the-file-keeps-what-the-author-chose.md) | The world file keeps what the author chose | Accepted | 2026-12-26 |
+| [ADR-0525](0525-the-copies-of-a-reimport-live-as-long-as-the-history.md) | The copies of a reimport live as long as the history | Accepted | 2026-12-26 |
+| [ADR-0526](0526-an-import-keeps-the-files-that-can-be-imported.md) | An import of several files keeps those that can be imported | Accepted | 2026-12-26 |
+| [ADR-0527](0527-the-runtime-loads-and-the-editor-saves.md) | The runtime loads project data and the editor saves it | Accepted | 2026-12-26 |
+| [ADR-0528](0528-a-project-file-is-written-beside-the-old-one.md) | A project file is written beside the old one, then exchanged with it | Accepted | 2026-12-26 |
+| [ADR-0529](0529-old-keys-of-the-project-files.md) | What the editor does with old or redundant keys of the project files | Accepted | 2026-12-26 |
+| [ADR-0530](0530-the-documentation-check-is-a-python-script.md) | The documentation check is a Python script | Accepted | 2026-12-26 |
+| [ADR-0531](0531-the-edited-world-moves-no-character.md) | The edited world moves no character | Accepted | 2026-12-26 |
+| [ADR-0532](0532-an-import-never-rewrites-a-texture.md) | An import never rewrites a .texture that is there | Accepted | 2026-12-26 |
+| [ADR-0533](0533-a-model-chosen-in-a-world-is-loaded-at-once.md) | A mesh or model asset chosen on a component in a world is loaded at once | Accepted | 2026-12-26 |
+| [ADR-0534](0534-every-collision-shape-is-saved-or-refused.md) | A collision shape is saved with its data, or the save is refused | Accepted | 2026-12-26 |
+| [ADR-0535](0535-a-text-that-looks-like-a-date-is-read-as-a-text.md) | A text that looks like a date is read as a text | Accepted | 2026-12-26 |
+| [ADR-0536](0536-a-save-of-the-editor-keeps-what-it-does-not-understand.md) | A save of the editor keeps what it does not understand | Proposed | 2026-12-25 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

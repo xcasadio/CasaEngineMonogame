@@ -33,7 +33,11 @@ public sealed class DefaultUICompositionService : IUICompositionService
             index++;
         }
 
-        view.UIView?.Draw(in frame);
+        // The debug tools hide the interface of the game (ADR-0508); their own menu is not drawn here.
+        if (frame.DebugState is not { HideInterface: true })
+        {
+            view.UIView?.Draw(in frame);
+        }
 
         for (; index < layers.Count; index++)
         {

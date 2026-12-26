@@ -2311,6 +2311,8 @@ internal static class CutsceneActionCoroutineFactory
 
         public string Description { get; }
 
+        public bool MovedByPhysicsStep() => IsMovedByStep(_world, _source);
+
         public bool TryGetWorldPosition(out Vector3 position)
         {
             if (IsEntityInWorld(_world, _source.Entity) && TryGetSoundSourcePosition(_source, out System.Numerics.Vector3 world))
@@ -2371,6 +2373,10 @@ internal static class CutsceneActionCoroutineFactory
                 && (component.Owner?.Parent?.RootComponent is not { } entityParent || SharesRenderClock(entityParent, clock));
         }
     }
+
+    /// <summary>True when the last step of the physics moved what the source is read from (ADR-0499).</summary>
+    internal static bool IsMovedByStep(World world, in SoundSource source)
+        => world.WasMovedByStep((SceneComponent)source.Mesh ?? source.Entity.RootComponent);
 
     /// <summary>
     /// The world position of a sound source now: the root component's, or the origin of the joint in the mesh's current pose,

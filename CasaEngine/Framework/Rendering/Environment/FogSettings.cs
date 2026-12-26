@@ -6,7 +6,7 @@ namespace CasaEngine.Framework.Rendering.Environment;
 
 /// <summary>
 /// Per-world fog settings (ADR-0321). The defaults (<see cref="FogMode.Off"/>) keep every existing scene unchanged.
-/// Serialized by <see cref="WorldEnvironmentSettings"/> under <c>fog</c>, omitted while every field has its default value.
+/// Kept in the <see cref="WorldEnvironmentSettings"/> block of a world, under <c>fog</c>, omitted while every field has its default value.
 /// </summary>
 public sealed class FogSettings
 {
@@ -134,74 +134,15 @@ public sealed class FogSettings
             return;
         }
 
-        if (element.TryGetValue("mode", StringComparison.OrdinalIgnoreCase, out var modeNode))
-        {
-            Mode = modeNode.GetEnum<FogMode>();
-        }
-
-        if (element.TryGetValue("color", StringComparison.OrdinalIgnoreCase, out var colorNode)
-            && colorNode is JObject colorObject)
-        {
-            Color = new Vector3(
-                ReadComponent(colorObject, "x", DefaultColor.X),
-                ReadComponent(colorObject, "y", DefaultColor.Y),
-                ReadComponent(colorObject, "z", DefaultColor.Z));
-        }
-
-        if (element.TryGetValue("start", StringComparison.OrdinalIgnoreCase, out var startNode))
-        {
-            Start = startNode.Value<float>();
-        }
-
-        if (element.TryGetValue("end", StringComparison.OrdinalIgnoreCase, out var endNode))
-        {
-            End = endNode.Value<float>();
-        }
-
-        if (element.TryGetValue("density", StringComparison.OrdinalIgnoreCase, out var densityNode))
-        {
-            Density = densityNode.Value<float>();
-        }
-
-        if (element.TryGetValue("height_falloff_enabled", StringComparison.OrdinalIgnoreCase, out var heightFalloffEnabledNode))
-        {
-            HeightFalloffEnabled = heightFalloffEnabledNode.Value<bool>();
-        }
-
-        if (element.TryGetValue("height", StringComparison.OrdinalIgnoreCase, out var heightNode))
-        {
-            Height = heightNode.Value<float>();
-        }
-
-        if (element.TryGetValue("height_falloff", StringComparison.OrdinalIgnoreCase, out var heightFalloffNode))
-        {
-            HeightFalloff = heightFalloffNode.Value<float>();
-        }
-
-        if (element.TryGetValue("max_opacity", StringComparison.OrdinalIgnoreCase, out var maxOpacityNode))
-        {
-            MaxOpacity = maxOpacityNode.Value<float>();
-        }
-    }
-
-    public void Save(JObject element)
-    {
-        ArgumentNullException.ThrowIfNull(element);
-
-        element["mode"] = Mode.ToString();
-        element["color"] = new JObject
-        {
-            ["x"] = _color.X,
-            ["y"] = _color.Y,
-            ["z"] = _color.Z,
-        };
-        element["start"] = _start;
-        element["end"] = _end;
-        element["density"] = _density;
-        element["height_falloff_enabled"] = HeightFalloffEnabled;
-        element["height"] = _height;
-        element["height_falloff"] = _heightFalloff;
-        element["max_opacity"] = _maxOpacity;
+        SettingsBlock.ReadEnum<FogMode>(element, "fog", "mode", value => Mode = value);
+        SettingsBlock.Read(element, "fog", "color", ReadColor, value => Color = value, () => Color);
+        SettingsBlock.Read(element, "fog", "start", JsonHelper.GetSingle, value => Start = value, () => Start);
+        SettingsBlock.Read(element, "fog", "end", JsonHelper.GetSingle, value => End = value, () => End);
+        SettingsBlock.Read(element, "fog", "density", JsonHelper.GetSingle, value => Density = value, () => Density);
+        SettingsBlock.Read(element, "fog", "height_falloff_enabled", JsonHelper.GetBoolean, value => HeightFalloffEnabled = value);
+        SettingsBlock.Read(element, "fog", "height", JsonHelper.GetSingle, value => Height = value, () => Height);
+        SettingsBlock.Read(element, "fog", "height_falloff", JsonHelper.GetSingle, value => HeightFalloff = value, () => HeightFalloff);
+        SettingsBlock.Read(element, "fog", "max_opacity", JsonHelper.GetSingle, value => MaxOpacity = value, () => MaxOpacity);
     }
 
     public void CopyFrom(FogSettings other)
@@ -235,6 +176,15 @@ public sealed class FogSettings
     private static float NormalizeNonNegative(float value, float fallback)
     {
         return float.IsFinite(value) ? MathF.Max(0.0f, value) : fallback;
+    }
+
+    private static Vector3 ReadColor(JToken token)
+    {
+        var color = (JObject)token;
+        return new Vector3(
+            ReadComponent(color, "x", DefaultColor.X),
+            ReadComponent(color, "y", DefaultColor.Y),
+            ReadComponent(color, "z", DefaultColor.Z));
     }
 
     private static float ReadComponent(JObject element, string name, float fallback)

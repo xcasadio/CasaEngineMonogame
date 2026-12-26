@@ -59,7 +59,7 @@ cp -r Projects/SpriteCutsceneSample <copy>/SpriteCutsceneSample
    ![The preview paused at 2.5 s](../images/tutorials/cutscenes-preview.png)
 
 7. **Save.** Press Ctrl+S or `File > Save`. The tab loses its ` *`, and the status line reads `Not modified.  |  Saved Cutscenes\stagger.cutscene`.
-   Replayed with the command of step 1 plus `--cutscene-edit-ops "select:root_action.actions[5];resize:2;add:FadeScreen"`, then `casa-editor --pid <pid of the editor> call project.save` (the answer is `"saved": true`). `<pid>` is the process id of the editor that `casa-editor editors` lists for the copy. `project.save` runs the same save as `File > Save`.
+   Replayed with the command of step 1 plus `--cutscene-edit-ops "select:root_action.actions[5];resize:2;add:FadeScreen"`, then `casa-editor --pid <pid of the editor> call project.save` (the answer is `"saved": true`). `<pid>` is the process id of the editor that `casa-editor targets` lists for the copy. `project.save` runs the same save as `File > Save`.
    Observed on the replay:
    - The file `<copy>/SpriteCutsceneSample/Cutscenes/stagger.cutscene` now has `"seconds": 2.0` on the `Wait` and a `FadeScreen` entry (`"r": 0, "g": 0, "b": 0, "duration_seconds": 0.0, "blend_mode": "Opaque"`).
    - The first save rewrote the whole file in canonical form: `"name"` changed from `Sprite Stagger` to `SpriteStagger` (the name of the asset catalog), numbers such as `35` became `35.0`, and colours gained an alpha of `255`. See "Saving" in [the editor guide](../editor/cutscene-editor.md).

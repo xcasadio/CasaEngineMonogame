@@ -1,10 +1,10 @@
 # Application and game loop architecture
 
 > **Status:** Implemented
-> **Verified against:** `1e22b3597`
+> **Verified against:** `1e22b3597`; a world given after a name against `7ce579df5` + this change; draw errors, an unknown world name and the lists of the loops against `e249e3dc2` + this change; the remote access of the launcher against `ff657028c` + this change; the isolation of a failing script while editing against `4ad79fe46` + this change
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How `CasaEngineGame` and `GameManager` build and run a game: the projects that hold them, who owns what, the start sequence, the order of update and draw, the deferred world change, the execution policy, the load-time discard, the loading of the gameplay assembly, the journal, and the defects the review found.
-> **Code:** `CasaEngine/Framework/Application/` (root: `CasaEngineGame.cs`, `GameManager.cs`, `ComponentOrder.cs`, `GameplayExecutionPolicy.cs`, `EngineRuntimeContext.cs`, `GameSettings.cs`, `LoadTimeDiscard.cs`, `DefaultRuntimeViewBootstrapper.cs`, `IRuntimeViewBootstrapper.cs`, `ActiveCameraSearch.cs`, `VirtualResolutionRuntime.cs`, `WorldVirtualResolutionState.cs`, `DisplaySettings.cs`, `DisplaySettingsPersistence.cs`, `GraphicsSettings.cs`, `ScreenGameServices.cs`, `GameExtension.cs`, `*HotReloadMetrics.cs`), `CasaEngine/Framework/Application/Components/Physics/`, `CasaEngine/Framework/Application/Components/AudioSystemComponent.cs`, `CasaEngine/Framework/Configuration/`, `CasaEngine/Engine/Environment/EngineEnvironment.cs`, `CasaEngine/Engine/Plugins/`, `CasaEngine/Core/Logging/`, `CasaEngine.Launcher/Program.cs`, `CasaEngine.Editor/Runtime/HostedEditorGameAdapter.cs`
+> **Code:** `CasaEngine/Framework/Application/` (root: `CasaEngineGame.cs`, `GameManager.cs`, `ComponentOrder.cs`, `GameplayExecutionPolicy.cs`, `EngineRuntimeContext.cs`, `GameSettings.cs`, `LoadTimeDiscard.cs`, `DefaultRuntimeViewBootstrapper.cs`, `IRuntimeViewBootstrapper.cs`, `ActiveCameraSearch.cs`, `VirtualResolutionRuntime.cs`, `WorldVirtualResolutionState.cs`, `DisplaySettings.cs`, `DisplaySettingsPersistence.cs`, `GraphicsSettings.cs`, `ScreenGameServices.cs`, `GameExtension.cs`, `*HotReloadMetrics.cs`), `CasaEngine/Framework/Application/Components/Physics/`, `CasaEngine/Framework/Application/Components/AudioSystemComponent.cs`, `CasaEngine/Framework/Configuration/`, `CasaEngine/Engine/Environment/EngineEnvironment.cs`, `CasaEngine/Engine/Plugins/`, `CasaEngine/Core/Logging/`, `CasaEngine.Launcher/Program.cs`, `CasaEngine.Remote/GameRemoteHost.cs`, `CasaEngine.Editor/Runtime/HostedEditorGameAdapter.cs`
 
 This document describes system S01 of the retrodocumentation audit as the code stands. The usage side is in the engine guide [application-and-game-loop.md](../engine/application-and-game-loop.md). The defects quoted (D, X and C numbers) come from the review [retrodoc-review-application-and-game-loop.md](../audits/retrodoc-review-application-and-game-loop.md); each was read again in the code for this document, and nothing is corrected by it. What concerns the game instance and the host was written against `53b16b1e5`; the rest was not read again then. No OpenSpec spec covers this system.
 
@@ -15,7 +15,7 @@ Out of scope, only named where they meet the loop: the draw components of `Appli
 | Project | Role for this system | In which solution |
 |---|---|---|
 | `CasaEngine/CasaEngine.csproj` | Everything in the Code line except the launcher and the editor adapter. A library (`net9.0-windows`, see `Directory.Build.props`) that references MonoGame DesktopGL, BepuPhysics, Newtonsoft.Json and the MGUI projects. | both `CasaEngine.MonoGame.sln` and `CasaEngine.Editor.MonoGame.sln` |
-| `CasaEngine.Launcher/CasaEngine.Launcher.csproj` | `Program.Main`: adds the loggers, sets the project folder, creates the game, runs it. | `CasaEngine.MonoGame.sln` |
+| `CasaEngine.Launcher/CasaEngine.Launcher.csproj` | `Program.Main`: adds the loggers, sets the project folder, creates the game, opens the remote access when `CASAENGINE_DEBUG_REMOTE` is 1 (only in a build with the debug tools, which is when it references `CasaEngine.Remote`), runs it. | `CasaEngine.MonoGame.sln` |
 | `CasaEngine.Demos/` | `DemosGame` derives from `CasaEngineGame`. | `CasaEngine.MonoGame.sln` |
 | `Projects/SandBoxGame/SandBoxGame.csproj` | A game class derived from `CasaEngineGame`. | `CasaEngine.MonoGame.sln` |
 | `CasaEngine.Editor/` | `HostedEditorGameAdapter` derives from `CasaEngineGame` and exposes `InitializeHost`, `LoadContentHost`, `UpdateHost` and `DrawHost`. | `CasaEngine.Editor.MonoGame.sln` |
@@ -71,7 +71,7 @@ What the system depends on: MonoGame (`Game`, `GameComponent`, `GraphicsDeviceMa
 | `GameSession` | `Application/GameSession.cs` | Internal. A session under a host: what it found at its start, and the independent logged steps that give it back. |
 | `EngineRuntimeContext` | `Application/EngineRuntimeContext.cs` | Project settings, project path, asset lookups, render-target pool, material cache, UI factories and window input source of one game; `Clone`, `FromGlobals`. |
 | `GameSettings`, `EngineEnvironment` | `Application/GameSettings.cs`, `Engine/Environment/EngineEnvironment.cs` | Static holders (global state the architecture already uses). |
-| `ProjectSettings`, `ProjectSettingsHelper`, `VirtualResolutionSettings` | `Framework/Configuration/Project/` | The settings object and the JSON reader and writer. |
+| `ProjectSettings`, `ProjectSettingsHelper`, `VirtualResolutionSettings` | `Framework/Configuration/Project/` | The settings object and the JSON reader; the writer is `ProjectSettingsJsonWriter`, in `CasaEngine.EditorServices/Configuration/` ([ADR-0527](../decisions/0527-the-runtime-loads-and-the-editor-saves.md)). |
 | `LoadTimeDiscard` | `Application/LoadTimeDiscard.cs` | Counts two frames after a world is ready and resets MonoGame's elapsed time. Knows no MonoGame type; driven by the game. |
 | `DefaultRuntimeViewBootstrapper`, `VirtualResolutionRuntime`, `WorldVirtualResolutionState`, `ActiveCameraSearch` | `Application/` | Builds the default view, applies the virtual resolution to views and cameras, composes the resolution in force, finds an active camera. |
 | `DisplaySettings`, `DisplaySettingsPersistence` | `Application/` | A validated value (width and height above zero) and its JSON file. |
@@ -137,15 +137,15 @@ Disposal: `UnloadContent` clears `GameManager.CurrentWorld` once and logs a fail
 
 ### The world change
 
-State of `GameManager`: `_currentWorld`, `_worldToLoad` (a file name), `_isNewWorld` (a world installed and not yet loaded), `_worldToResume`, `_firstScreenOpened`, `_scaledTotalTime`, `_frameIndex`. The code comment says at most one of the name, the new world and the resume is pending, and the last request wins ([D1](../audits/retrodoc-review-application-and-game-loop.md) and [D2](../audits/retrodoc-review-application-and-game-loop.md) show where it does not hold).
+State of `GameManager`: `_currentWorld`, `_worldToLoad` (a file name), `_isNewWorld` (a world installed and not yet loaded), `_worldToResume`, `_firstScreenOpened`, `_scaledTotalTime`, `_frameIndex`. The code comment says at most one of the name, the new world and the resume is pending, and the last request wins ([D2](../audits/retrodoc-review-application-and-game-loop.md) shows where it does not hold).
 
 `UpdateWorld(gameTime)`:
 
 1. If a change is pending (`HasPendingWorldLoad`): `AssetContentManager.CollectUnreferenced()`, then one `Info` line.
 2. If `_worldToResume` is set: `ResumePendingWorld` → `ApplyWorldResume` (`SetCurrentWorld`, put the virtual resolution in force, `World.Wake()`, `World.OnScreenResized`, rebuild the views, assign players, `WorldChanged`, `GameInstance.OnWorldResumed`, `WorldResumed`).
-3. If `_worldToLoad` is set: look it up with `AssetCatalog.GetByFileName`; under a policy that refuses demo worlds, read the `demo_world` key without loading the file (`IsDemoWorldFile`) and refuse; otherwise clear the current world, throw when the name is unknown ([D3](../audits/retrodoc-review-application-and-game-loop.md)), `AssetContentManager.LoadCopy<World>`, `SetCurrentWorld`.
+3. If `_worldToLoad` is set: look it up with `AssetCatalog.GetByFileName`; under a policy that refuses demo worlds, read the `demo_world` key without loading the file (`IsDemoWorldFile`) and refuse; otherwise, for an unknown name, forget it and throw with the current world untouched; else clear the current world, `AssetContentManager.LoadCopy<World>`, `SetCurrentWorld`.
 4. If `_isNewWorld`: `UseWorldVirtualResolution`, `ViewManager.Clear()`, `World.LoadContent(game)` (which creates the physics context through `PhysicsSystemComponent.GetOrCreateContext`), the view bootstrapper, `SyncPlayerViewAssignments`, `World.BeginPlay()`, `WorldChanged`, `GameInstance.OnWorldLoaded`, `WorldLoaded`, `OpenFirstScreen`, `DiscardLoadTime`. `WorldChanged` and `WorldLoaded` are raised under every policy. Under external view management four steps are skipped: `ViewManager.Clear()`, the view bootstrapper, `OpenFirstScreen` and `DiscardLoadTime`.
-5. The time: `_scaledTotalTime += unscaledElapsed * TimeScale`, `_frameIndex++`, `FrameTime` built by `GameTimeHelper.CreateFrameTime`, then `CurrentWorld?.Update(frameTime)`.
+5. Unless `SimulationClock.IsFrameHalted`, which ends the method here (paused: the world asked for is loaded, the entities added during its load enter it, its time does not move). The time: `_scaledTotalTime += unscaledElapsed * TimeScale`, `_frameIndex++`, `FrameTime` built by `GameTimeHelper.CreateFrameTime`, then `CurrentWorld?.Update(frameTime)`.
 6. `RebindViewsOfInactiveCameras()`.
 
 `SetCurrentWorld` swaps the `CameraDeactivated` subscription and empties the list of views to rebind. The cameras rule is [ADR-0260](../decisions/0260-a-view-keeps-an-active-camera.md); the sleep and resume rules are [ADR-0293](../decisions/0293-a-world-can-sleep-while-another-plays-and-resume.md) and are explained in [entity-component-lifecycle.md](../engine/entity-component-lifecycle.md).
@@ -190,8 +190,10 @@ Which component takes which value (set in each constructor):
 
 ```mermaid
 flowchart TD
-    A["LoadTimeDiscard.UpdateStarting"] --> B["Window input capture"]
-    B --> C["PreviewUpdate"]
+    R["Remote commands, when the launcher opened the access"] --> A["LoadTimeDiscard.UpdateStarting"]
+    A --> B["Window input capture"]
+    B --> K["SimulationClock.BeginFrame"]
+    K --> C["PreviewUpdate"]
     C --> D["UI runtime of every view"]
     D --> E["Window-level UI"]
     E --> F["UpdateWorldUI on each shown world and the current world"]
@@ -202,6 +204,8 @@ flowchart TD
 ```
 
 Step G runs before every game component, so the gameplay scripts of the world run before the physics component, the audio and the overlays; the comments of `ComponentOrder.cs` rely on it ("`GameManager.UpdateWorld` runs before every GameComponent's Update"). Step H is `base.Update(gameTime)` of MonoGame in the standalone game, and the game's own filter and sort (`IUpdateable { Enabled: true }`, `OrderBy(UpdateOrder)`) when `UseExternalViewManagement` is true. How MonoGame sorts in `base.Update` was not read for this document (C1).
+
+`SimulationClock` ([ADR-0486](../decisions/0486-simulation-clock-apart-from-time-scale.md), `Application/SimulationClock.cs`) replaces the `GameTime` of the update: the object of MonoGame while it never paused nor slowed, else its own reused object (real time × speed, zero while paused, the fixed physics step rounded up to the tick for a step). Its total goes on without a jump. While the frame is halted, steps D, E, F, the world update of G and J are skipped for the game (the views of the editor keep their interface, at the real time); the components receive the zero time. `PhysicsSystemComponent` calls `PhysicsWorld.Step` for a step at a time scale of 1: a `GameTime` step, counted in ticks, is not exactly `FixedTimeStep` and the accumulator would keep a remainder. The camera occluders of `Draw` advance by the simulated time since the last draw. The reset of `LoadTimeDiscard` also zeroes the time the clock gave to the frame.
 
 ### Draw
 
@@ -234,7 +238,7 @@ flowchart TD
 
 - **The game** owns `AssetContentManager`, `FontSystem`, `UIFonts`, the render pipeline (disposed in `Dispose(bool)`), the `RenderTargetPool`, the default texture (an `AssetHandle<Texture>` held for the game's whole life), the `UIInputMapping` copy, and the game components (disposed by MonoGame with the game).
 - **Context**: `EngineRuntimeContext` is shared by reference; `RuntimeContext.MaterialCache`, `MaterialAuthoringCache`, `RenderTargetPool` and `WindowInputSource` are written into it by the game. `Clone` copies the references.
-- **Worlds**: the manager clears the current world, whatever its origin, only when a request by name replaces it (`UpdateWorld`). `SetWorldToLoad(World)`, `ResumeWorld` and `RestoreWorld` never clear the world they replace, including a world loaded by name; the caller clears it. A world given to `SetWorldToLoad(World)` stays the caller's; under a host, the end of the session clears the ones nobody cleared. `ResumeWorld` requires the caller to keep the sleeping world. At close the engine clears the current world, once ([ADR-0253](../decisions/0253-the-engine-clears-the-current-world-when-the-game-closes.md)). Where this does not hold: [D1](../audits/retrodoc-review-application-and-game-loop.md) (a world given after a name is cleared).
+- **Worlds**: the manager clears the current world, whatever its origin, only when a request by name replaces it (`UpdateWorld`). `SetWorldToLoad(World)`, `ResumeWorld` and `RestoreWorld` never clear the world they replace, including a world loaded by name; the caller clears it. A world given to `SetWorldToLoad(World)` stays the caller's; under a host, the end of the session clears the ones nobody cleared. `ResumeWorld` requires the caller to keep the sleeping world. At close the engine clears the current world, once ([ADR-0253](../decisions/0253-the-engine-clears-the-current-world-when-the-game-closes.md)). A world given to `SetWorldToLoad(World)` and replaced by a name before the next update is current by then, so it is cleared like any other.
 - **Views and their UI**: created and disposed with the view (`OnViewAddedCreateUIRuntime`, `OnViewRemovedDisposeUIRuntime`); the presenter and render target of a buffered default view go with the view (`VirtualResolutionRuntime.ReleaseOwnedPresentation`).
 - **Window-level UI**: owned by the caller; the game never disposes it.
 - **Physics contexts**: `PhysicsSystemComponent` holds a `PhysicsWorld` per world in a dictionary, created by `GetOrCreateContext`, released by `ReleaseContext` (called by `World.Clear`) or at `Dispose`. In `Update` it calls `GetOrCreateContext` for the world of each view and the current world, so a cleared world still referenced gets a new context that nothing releases before the next `ReleaseContext` or `Dispose` ([D14](../audits/retrodoc-review-application-and-game-loop.md)). `PhysicsDebugViewRendererComponent` keeps two per-view dictionaries that are never emptied ([D15](../audits/retrodoc-review-application-and-game-loop.md)).
@@ -265,7 +269,7 @@ No thread, task, `async` or lock is used in `GameManager`, `CasaEngineGame`, the
 
 ## Serialization
 
-- **Project file**: JSON, read with `JObject.Parse` in `ProjectSettingsHelper.Load`, written by `Save`. The keys are in the engine guide. There is no version key. A required key read without `?.` throws without naming the key ([D9](../audits/retrodoc-review-application-and-game-loop.md)); `VirtualResolution` is validated with contextual `InvalidDataException` messages (except perhaps a numeric `Mode`, [D23](../audits/retrodoc-review-application-and-game-loop.md)); `AudioBackend` falls back to null with a warning. `Save` writes a key only when set for the optional keys.
+- **Project file**: JSON, read with `JsonHelper.ParseObject` in `ProjectSettingsHelper.Load`, written by `ProjectSettingsJsonWriter.Save` of `CasaEngine.EditorServices`. The keys are in the engine guide. There is no version key. A required key read without `?.` throws without naming the key ([D9](../audits/retrodoc-review-application-and-game-loop.md)); `VirtualResolution` is validated with contextual `InvalidDataException` messages (except perhaps a numeric `Mode`, [D23](../audits/retrodoc-review-application-and-game-loop.md)); `AudioBackend` falls back to null with a warning. The writer writes an optional key only when it is set.
 - **Display settings file**: `DisplaySettingsPersistence.Load/Save`, JSON with `Width`, `Height`, `IsFullScreen`, `IsVSyncEnabled`. `Load` returns the fallback when the file is missing, and on any exception logs it and returns the fallback. No caller outside `CasaEngineGame` ([D11](../audits/retrodoc-review-application-and-game-loop.md)).
 - **Debug keys** exist only without `FINAL`, which no project defines and which does not compile ([D10](../audits/retrodoc-review-application-and-game-loop.md)).
 - **World**: the manager reads only the top-level `demo_world` key through `DemoWorldFlag.ReadFromFile`; the world format itself is another system.
@@ -281,7 +285,7 @@ The catalog (`AssetInfos.json`) is loaded by `ProjectSettingsHelper.Load`. World
 - A refused demo world logs an error and keeps the current world, or throws when there is none.
 - `IsDemoWorldFile` swallows `IOException` and `UnauthorizedAccessException` without a log and gives false; the load that follows reports the problem.
 - Failures that are logged and swallowed: close of the current world (`UnloadContent`), `DisplaySettingsPersistence.Load`, a missing gameplay DLL, an unknown `AudioBackend`, a script context that stays alive after `Unload`.
-- `Update` catches nothing: an exception leaves the loop, and a pending unknown world name throws again on every `UpdateWorld` ([D3](../audits/retrodoc-review-application-and-game-loop.md)). `Draw` catches every exception and calls `Logs.WriteException`, once per frame while the error lasts ([D5](../audits/retrodoc-review-application-and-game-loop.md); `AGENTS.md` section 9.10 asks not to log per frame). Whether `RenderPipeline.Render` restores the device state after an exception was not read.
+- `Update` catches nothing: an exception leaves the loop. An unknown world name is forgotten before its exception, so it is thrown once. `Draw` lets an exception out under `PropagatesDrawExceptions` (the two Play policies), after the render scopes are closed; otherwise it catches it and writes each (type, message) once, at most 32 remembered (`LogDrawErrorOnce`, ADR-0503). Whether `RenderPipeline.Render` restores the device state after an exception was not read. One case never reaches it: while a world is edited, `Entity` catches the draw of its own script (ADR-0516, `ScriptDrawState`).
 - `HandleUnhandledExceptions` casts `ExceptionObject as Exception` and logs it; a non-`Exception` object raises a `NullReferenceException` inside the handler ([D13](../audits/retrodoc-review-application-and-game-loop.md)).
 - `AssemblyManager.Load` does not catch `GetTypes()`, `Activator.CreateInstance` or `Initialize()`; their exceptions reach the caller (`ProjectSettingsHelper.Load`, hence `Initialize`).
 - `PhysicsDebugDrawComponent.Draw3dText` and `ReportErrorWarning` throw `NotImplementedException` ([D16](../audits/retrodoc-review-application-and-game-loop.md)).
@@ -303,12 +307,12 @@ The catalog (`AssetInfos.json`) is loaded by `ProjectSettingsHelper.Load`. World
 
 ## Performance constraints
 
-- `CasaEngineGame.Update` allocates every frame: `Views.ToArray()` for the snapshot, `Select(...).Distinct().ToList()` for the worlds that have a UI, and, under external view management, a new `List<GameComponent>` filled with `Where`, `Cast` and `OrderBy`. `CasaEngineGame.Draw` builds `Components.Where(...).Cast<IDrawable>().OrderBy(...).ToList()` every frame. This breaks the hot-path rule of `AGENTS.md` section 9.3 (no LINQ, no temporary lists) ([D4](../audits/retrodoc-review-application-and-game-loop.md)). The same repository keeps lists across frames elsewhere (`_viewsToRebind`, `_worldsToUpdate`).
+- `CasaEngineGame.Update` and `Draw` walk lists kept from one frame to the next: the snapshot of the views, the worlds that have a UI, and the updateables and drawables ordered by a stable insertion sort (`CollectUpdateables`, `CollectDrawables`), so equal orders keep the order of registration. After the first pass the ordering allocates nothing (test `GameComponentOrderTests`); the rest of the two methods was not measured.
 - What follows the rule: `RebindViewsOfInactiveCameras` reads a count when nothing is marked; `ActiveCameraSearch` allocates nothing; the virtual resolution is composed once per world load; `PhysicsSystemComponent` reuses `_worldsToUpdate`, though its `Contains` is linear and `GetOrCreateContext` is a dictionary lookup per world per frame.
 - `OnScreenResized` allocates a list per call; it runs on resizes, not per frame.
 - `Logs.Write*` takes a built string: interpolation at the call site costs even when the verbosity drops the level. `Update` and `Draw` record their cost in `DebugOverlay` through `Stopwatch.GetTimestamp`, in a `finally`.
 - A world change is the expensive moment: `CollectUnreferenced`, `LoadCopy`, `LoadContent`, views, then the load-time discard hides it from the game clock.
-- The physics debug display is on by default and prepares lines before every view ([D19](../audits/retrodoc-review-application-and-game-loop.md), a question the review leaves to the author).
+- When `DisplayPhysics` is true, the physics debug display prepares lines before every view; it is false by default.
 
 ## Patterns in use
 

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using CasaEngine.Framework.Scene.Entities.Components;
 using FontStashSharp;
 using Microsoft.Xna.Framework;
@@ -20,6 +21,8 @@ namespace CasaEngine.Framework.Rendering;
 ///   <item>Active RT count from <see cref="RenderTargetPool"/> (if available).</item>
 /// </list>
 ///
+/// The text of a view is built twice a second and kept in between, so that the overlay does not allocate each frame.
+///
 /// Enable per view by setting <see cref="RenderView.ShowDebugOverlay"/> = true.
 /// The overlay is drawn by <see cref="RenderPipeline"/> after each view's render pass.
 /// </summary>
@@ -27,12 +30,17 @@ public sealed class DebugOverlay
 {
     private const int Padding     = 6;
     private const int LineSpacing = 18;
+    private const int BarWidth = 2;
+    private const int CurveHeight = 80;
 
     private readonly SpriteBatch   _spriteBatch;
     private readonly DynamicSpriteFont _font;
     private readonly Texture2D     _background;
+    private readonly Texture2D     _white;
     private readonly FrameTimingHistory _updateHistory = new();
     private readonly FrameTimingHistory _drawHistory = new();
+    private readonly ConditionalWeakTable<RenderView, ViewText> _texts = new();
+    private readonly Func<long> _timestamp;
 
     // FPS tracking
     private float _fpsAccum;
@@ -40,14 +48,37 @@ public sealed class DebugOverlay
     private float _fps;
 
     public DebugOverlay(SpriteBatch spriteBatch, FontSystem fontSystem)
+        : this(spriteBatch, fontSystem, Stopwatch.GetTimestamp)
     {
+    }
+
+    // The clock is a parameter so that a test decides when half a second has passed.
+    internal DebugOverlay(SpriteBatch spriteBatch, FontSystem fontSystem, Func<long> timestamp)
+    {
+        _timestamp   = timestamp;
         _spriteBatch = spriteBatch;
         _font        = fontSystem.GetFont(13);
 
         // 1×1 semi-transparent background
         _background = new Texture2D(spriteBatch.GraphicsDevice, 1, 1);
         _background.SetData([new Color(0, 0, 0, 160)]);
+        _white = new Texture2D(spriteBatch.GraphicsDevice, 1, 1);
+        _white.SetData([Color.White]);
     }
+
+    /// <summary>Starts the texts of the debug drawings on the bound surface.</summary>
+    internal void BeginLabels() => _spriteBatch.Begin();
+
+    /// <summary>A text centred on a pixel of the viewport, on a dark ground.</summary>
+    internal void DrawLabel(string text, Vector2 position, Color color)
+    {
+        var size = _font.MeasureString(text);
+        var origin = new Vector2(position.X - size.X * 0.5f, position.Y - size.Y * 0.5f);
+        _spriteBatch.Draw(_background, new Rectangle((int)origin.X - 2, (int)origin.Y - 1, (int)size.X + 4, (int)size.Y + 2), Color.White);
+        _spriteBatch.DrawString(_font, text, origin, color);
+    }
+
+    internal void EndLabels() => _spriteBatch.End();
 
     internal void RecordUpdate(double milliseconds)
     {
@@ -81,54 +112,11 @@ public sealed class DebugOverlay
     {
         _ = deltaSeconds;
 
-        // Collect stat lines
-        FrameTimingSummary updateSummary = _updateHistory.GetSummary();
-        FrameTimingSummary drawSummary = _drawHistory.GetSummary();
-        var pool      = RenderTargetPool.Shared;
-        var cam       = view.Camera;
-        var camPos    = cam?.Position ?? Vector3.Zero;
-        var stats     = view.RenderStats;
-        var policies  = view.World.PolicyDiagnostics;
-        var viewName  = string.IsNullOrEmpty(view.Name) ? "unnamed" : view.Name;
-        var lines     = new List<string>(13)
-        {
-            $"View: {viewName}",
-            $"FPS: {_fps:F1}  Mode: {view.UpdateMode}",
-            $"Game Update: {updateSummary.LatestMilliseconds:F2} ms  avg10: {updateSummary.AverageMilliseconds:F2}  max10: {updateSummary.MaxMilliseconds:F2}",
-            $"Game Draw: {drawSummary.LatestMilliseconds:F2} ms  avg10: {drawSummary.AverageMilliseconds:F2}  max10: {drawSummary.MaxMilliseconds:F2}",
-            $"Size: {viewportRect.Width}x{viewportRect.Height}  Scale: {view.ResolutionScale:P0}",
-            $"Cam: {camPos.X:F1}, {camPos.Y:F1}, {camPos.Z:F1}",
-            $"Draws: {stats.DrawCalls}  FX: {stats.EffectBinds}  Tex: {stats.TextureBinds}",
-            $"State: {stats.StateChanges}  O: {stats.OpaqueItems}  T: {stats.TransparentItems}",
-            $"Particles: {stats.ParticleCount}  Lines: {stats.LineCount}  PRender: {stats.ParticleRenderCpuMilliseconds:F2} ms",
-            $"Policies: total {policies.TotalEntities}  explicit {policies.ExplicitPolicyEntities}  defaults {policies.DefaultPolicyEntities}  updated {policies.UpdatedEntities}",
-            $"Tick N/C/E {policies.TickNeverEntities}/{policies.TickConditionalEntities}/{policies.TickEveryFrameEntities}  Spatial S/D {policies.SpatialStaticEntities}/{policies.SpatialDynamicEntities}",
-            $"Render S/M/G {policies.RenderStaticEntities}/{policies.RenderMaterialAnimatedEntities}/{policies.RenderGeometryAnimatedEntities}  Mobility S/M {policies.MobilityStaticEntities}/{policies.MobilityMovableEntities}  Warn {policies.SuspectCombinationCount}",
-        };
-
-        if (cam is Camera2dComponent)
-        {
-            lines.Add(PixelPerfectDiagnostics.DescribeOverlayLine(
-                PixelPerfectDiagnostics.Evaluate(cam, view.ResolutionScale)));
-        }
-
-        if (pool != null)
-        {
-            lines.Add($"RT pool: {pool.TotalCount - pool.FreeCount} active / {pool.FreeCount} free");
-        }
-
-        float maxLineWidth = 0f;
-        foreach (var line in lines)
-        {
-            var lineWidth = _font.MeasureString(line).X;
-            if (lineWidth > maxLineWidth)
-            {
-                maxLineWidth = lineWidth;
-            }
-        }
+        ViewText text = RefreshText(view, viewportRect);
+        var lines = text.Lines;
 
         // Background rect
-        int bgW = (int)MathF.Ceiling(maxLineWidth) + Padding * 2;
+        int bgW = (int)MathF.Ceiling(text.Width) + Padding * 2;
         int bgH = Padding * 2 + lines.Count * LineSpacing;
         var bgRect = new Rectangle(
             Padding,
@@ -151,10 +139,114 @@ public sealed class DebugOverlay
         _spriteBatch.End();
     }
 
+    /// <summary>
+    /// The curve of the last frame times in the lower left corner, the newest on the right, with a line at
+    /// <paramref name="limitMilliseconds"/> and <paramref name="text"/> above. Allocates nothing for a text it already drew.
+    /// </summary>
+    internal void DrawCurve(ReadOnlySpan<float> milliseconds, int capacity, float limitMilliseconds, string text,
+        Rectangle viewportRect)
+    {
+        // The limit stands at two thirds of the height; a longer frame stops at the top.
+        float scale = CurveHeight / (limitMilliseconds * 1.5f);
+        int width = capacity * BarWidth;
+        var area = new Rectangle(Padding, viewportRect.Height - CurveHeight - Padding, width, CurveHeight);
+
+        _spriteBatch.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend,
+            null, DepthStencilState.None, RasterizerState.CullNone);
+        _spriteBatch.Draw(_background, new Rectangle(area.X, area.Y - LineSpacing, width, CurveHeight + LineSpacing), Color.White);
+
+        int first = capacity - milliseconds.Length;
+        for (int i = 0; i < milliseconds.Length; i++)
+        {
+            int height = Math.Clamp((int)(milliseconds[i] * scale), 1, CurveHeight);
+            var bar = new Rectangle(area.X + (first + i) * BarWidth, area.Bottom - height, BarWidth, height);
+            _spriteBatch.Draw(_white, bar, milliseconds[i] > limitMilliseconds ? Color.OrangeRed : Color.LimeGreen);
+        }
+
+        int limit = area.Bottom - (int)(limitMilliseconds * scale);
+        _spriteBatch.Draw(_white, new Rectangle(area.X, limit, width, 1), Color.Yellow);
+        _font.DrawText(_spriteBatch, text, new Vector2(area.X + Padding, area.Y - LineSpacing), Color.White);
+        _spriteBatch.End();
+    }
+
+    internal IReadOnlyList<string> LinesOf(RenderView view)
+        => _texts.TryGetValue(view, out var text) ? text.Lines : Array.Empty<string>();
+
+    private ViewText RefreshText(RenderView view, Rectangle viewportRect)
+    {
+        if (!_texts.TryGetValue(view, out ViewText text))
+        {
+            text = new ViewText();
+            _texts.Add(view, text);
+        }
+
+        long now = _timestamp();
+        if (text.Lines.Count > 0 && now - text.BuiltAt < Stopwatch.Frequency / 2)
+        {
+            return text;
+        }
+
+        text.BuiltAt = now;
+
+        // Collect stat lines
+        FrameTimingSummary updateSummary = _updateHistory.GetSummary();
+        FrameTimingSummary drawSummary = _drawHistory.GetSummary();
+        var pool      = RenderTargetPool.Shared;
+        var cam       = view.Camera;
+        var camPos    = cam?.Position ?? Vector3.Zero;
+        var stats     = view.RenderStats;
+        var policies  = view.World.PolicyDiagnostics;
+        var viewName  = string.IsNullOrEmpty(view.Name) ? "unnamed" : view.Name;
+        var lines     = text.Lines;
+        lines.Clear();
+        lines.AddRange(new[]
+        {
+            $"View: {viewName}",
+            $"FPS: {_fps:F1}  Mode: {view.UpdateMode}",
+            $"Game Update: {updateSummary.LatestMilliseconds:F2} ms  avg10: {updateSummary.AverageMilliseconds:F2}  max10: {updateSummary.MaxMilliseconds:F2}",
+            $"Game Draw: {drawSummary.LatestMilliseconds:F2} ms  avg10: {drawSummary.AverageMilliseconds:F2}  max10: {drawSummary.MaxMilliseconds:F2}",
+            $"Size: {viewportRect.Width}x{viewportRect.Height}  Scale: {view.ResolutionScale:P0}",
+            $"Cam: {camPos.X:F1}, {camPos.Y:F1}, {camPos.Z:F1}",
+            $"Draws: {stats.DrawCalls}  FX: {stats.EffectBinds}  Tex: {stats.TextureBinds}",
+            $"State: {stats.StateChanges}  O: {stats.OpaqueItems}  T: {stats.TransparentItems}",
+            $"Particles: {stats.ParticleCount}  Lines: {stats.LineCount}  PRender: {stats.ParticleRenderCpuMilliseconds:F2} ms",
+            $"Policies: total {policies.TotalEntities}  explicit {policies.ExplicitPolicyEntities}  defaults {policies.DefaultPolicyEntities}  updated {policies.UpdatedEntities}",
+            $"Tick N/C/E {policies.TickNeverEntities}/{policies.TickConditionalEntities}/{policies.TickEveryFrameEntities}  Spatial S/D {policies.SpatialStaticEntities}/{policies.SpatialDynamicEntities}",
+            $"Render S/M/G {policies.RenderStaticEntities}/{policies.RenderMaterialAnimatedEntities}/{policies.RenderGeometryAnimatedEntities}  Mobility S/M {policies.MobilityStaticEntities}/{policies.MobilityMovableEntities}  Warn {policies.SuspectCombinationCount}",
+        });
+
+        if (cam is Camera2dComponent)
+        {
+            lines.Add(PixelPerfectDiagnostics.DescribeOverlayLine(
+                PixelPerfectDiagnostics.Evaluate(cam, view.ResolutionScale)));
+        }
+
+        if (pool != null)
+        {
+            lines.Add($"RT pool: {pool.TotalCount - pool.FreeCount} active / {pool.FreeCount} free");
+        }
+
+        text.Width = 0f;
+        foreach (var line in lines)
+        {
+            text.Width = MathF.Max(text.Width, _font.MeasureString(line).X);
+        }
+
+        return text;
+    }
+
     /// <summary>Disposes the 1×1 background texture.</summary>
     public void Dispose()
     {
         _background.Dispose();
+        _white.Dispose();
+    }
+
+    private sealed class ViewText
+    {
+        public readonly List<string> Lines = new(16);
+        public float Width;
+        public long BuiltAt;
     }
 
     private readonly struct FrameTimingSummary

@@ -1,7 +1,7 @@
 # Dialogue and bitmap fonts architecture
 
 > **Status:** Partial
-> **Verified against:** `724ba94b7`
+> **Verified against:** `724ba94b7`; the choices, markup and commands the runner cannot handle against `1ab4146fb + this change`; the projects that reference the compiler against `a06f65a39 + this change`; the names of the moved writers against `b265840c3` (code)
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How the dialogue pipeline (`DialogueService`, `IDialoguePresenter`, `DialogueScreen`, `YarnDialogueRunner`, the `.dialogue` asset, the Yarn compiler) and the bitmap font path (`BitmapFontLoader`, `BitmapFont`, `UIFontRegistry`) are built, who owns what, and where the code leaves a gap.
 > **Code:** `CasaEngine/Framework/Dialogue/`, `CasaEngine/Framework/Assets/Loaders/DialogueAssetLoader.cs`, `CasaEngine/Framework/Assets/Loaders/BitmapFontLoader.cs`, `CasaEngine/Framework/Assets/Fonts/`, `CasaEngine/Framework/UI/UIFontRegistry.cs`, `CasaEngine.Compiler/Dialogue/`
@@ -14,16 +14,16 @@ Usage is in the engine guide [../engine/dialogue-and-fonts.md](../engine/dialogu
 |---|---|---|
 | `CasaEngine` | `CasaEngine.MonoGame.sln` | `Framework/Dialogue/` (15 source files and the embedded `DialogueScreen.xaml`), `Framework/Assets/Fonts/`, the loaders `DialogueAssetLoader` and `BitmapFontLoader`, `Framework/UI/UIFontRegistry.cs`. References the `YarnSpinner` package (3.2.1) and the MGUI projects `MGUI.FontStashSharp`, `MGUI.Core`, `MGUI.Shared`. |
 | `CasaEngine.Compiler` | `CasaEngine.Editor.MonoGame.sln` | `Dialogue/YarnDialogueCompiler.cs` and its two result types. References the `YarnSpinner.Compiler` package (3.2.1). |
-| `CasaEngine.DotNetCompiler`, `CasaEngine.Tests` | | Both reference `CasaEngine.Compiler`. |
+| `CasaEngine.Tests` | | References `CasaEngine.Compiler`. |
 
 `DialogueScreen.xaml` is an embedded resource of `CasaEngine` (`CasaEngine.csproj`), read through `GeneralUtils.ReadEmbeddedResourceAsString`.
 
 ## Runtime and editor boundary
 
 - **Runtime:** everything in `CasaEngine/Framework/Dialogue/`, the font loader and `BitmapFont`, and `UIFontRegistry`. The runtime never compiles Yarn.
-- **Tooling:** `CasaEngine.Compiler/Dialogue/`. No code of `CasaEngine.Editor` or `CasaEngine.EditorServices` calls it.
+- **Tooling:** `CasaEngine.Compiler/Dialogue/`. No code of `CasaEngine.Editor` or `CasaEngine.EditorServices` calls it. The Alundra converter, another repository, calls `YarnDialogueCompiler` (`Writers/YarnDialogueWriter.cs`).
 - **Editor:** only a preview. `AssetPreviewClassifier` lists `.dialogue` as an engine asset extension and maps `.fnt` to `AssetPreviewKind.BitmapFont`; `AssetPreviewPanel.BuildBitmapFontPreview` builds that preview.
-- **Gap.** `DialogueAssetJsonSerializer.Save` (an asset write) is in the runtime project; AGENTS.md section 9.9 puts asset saving in the editor and tooling projects. Its only callers are tests (review D4).
+- **Writer.** `DialogueAssetJsonWriter.Save` is in `CasaEngine.EditorServices/Dialogue/` ([ADR-0527](../decisions/0527-the-runtime-loads-and-the-editor-saves.md)). In this repository its only callers are tests (review D4).
 
 ## Dependencies
 
@@ -56,7 +56,7 @@ Depends on this system: `UIOverlayDemo` (`CasaEngine.Demos/Demos/UIOverlayDemo.c
 | `DialogueLine`, `DialogueMarkupAttribute` | Immutable line data. |
 | `DialogueScreen` (`UI/`) | Draws the presenter's current line and choices; reports choices and close requests. Loads project replacement markup. |
 | `DialogueAsset` | Data of a compiled dialogue: program bytes, start node, line texts. |
-| `DialogueAssetJsonSerializer` | `Load` and `Save` of the JSON form; `CanMigrate` for the version check. |
+| `DialogueAssetJsonSerializer` | `Load` of the JSON form; `CanMigrate` for the version check. The writer is `DialogueAssetJsonWriter` of `CasaEngine.EditorServices`. |
 | `DialogueAssetLoader` | Reads a `.dialogue` file into a `DialogueAsset`. |
 | `YarnDialogueRunner` (`Yarn/`) | Runs a Yarn program; owns the `Yarn.Dialogue`, the command handlers, the function table, the variable storage and the locale. |
 | `YarnLineTextParser`, `YarnCommandLine` | Parse a line's markup, and split a command's text into tokens. |
@@ -95,9 +95,9 @@ The dialogue code has no `Update` and no frame-based step. `DialogueScreen` over
 
 ## Data flows
 
-1. Source to asset: `.yarn` text to `YarnDialogueCompiler.CompileString` (`CompilationJob.CreateFromString`, `Compiler.Compile`), then `program.ToByteArray()` and the `StringTable` text, then `DialogueAsset.FromCompiledProgram`, then `DialogueAssetJsonSerializer.Save` to a `.dialogue` file. Every step is called by tests; no production code chains them.
+1. Source to asset: `.yarn` text to `YarnDialogueCompiler.CompileString` (`CompilationJob.CreateFromString`, `Compiler.Compile`), then `program.ToByteArray()` and the `StringTable` text, then `DialogueAsset.FromCompiledProgram`, then `DialogueAssetJsonWriter.Save` (`CasaEngine.EditorServices`) to a `.dialogue` file. Every step is called by tests; no production code chains them.
 2. Asset to screen: file, `DialogueAssetLoader`, `DialogueAssetJsonSerializer.Load`, `YarnDialogueRunner.Start`, `OnLine`, `YarnLineTextParser.Parse`, `DialogueService.ShowLine`, `PresentationChanged`, `DialogueScreen.RefreshLine` (`MGTextBlock.SetText`).
-3. Choice: `DialogueScreen` button click, `IDialoguePresenter.SelectChoice(index)`, state `Open`, `ChoiceSelected`. No production code subscribes to `ChoiceSelected`, and the Yarn runner never shows choices (review D1).
+3. Choice: `DialogueScreen` button click, `IDialoguePresenter.SelectChoice(index)`, state `Open`, `ChoiceSelected`. No production code subscribes to `ChoiceSelected`, and the Yarn runner never shows choices: it logs an error and stops on an option set (review D1).
 4. Font: `.fnt` file, `BitmapFontDescriptor.Parse`, `ResolveAssetInfoNextTo` per page, `Acquire<Texture2D>`, `StaticSpriteFont.FromBMFont`, `BitmapFont`, `UIFontRegistry.Register`, `FontStashSharpTextEngine.AddStaticFont`, then `ResolveFont` returns it for the family at any size ([the mechanism reference](../engine/dialogue-choices-and-bitmap-fonts.md)).
 
 ## Memory and ownership
@@ -128,7 +128,7 @@ No threading found in `Dialogue/`, `Fonts/`, `BitmapFontLoader` or `UIFontRegist
 
 ## Serialization
 
-JSON by `DialogueAssetJsonSerializer`: `id`, `name`, `type`, `version`, `schema_version`, `start_node`, `program_base64`, `line_texts`. `version` is checked by `CanMigrate` (1 to the current version) and stored as the current version on load; `schema_version` is written and never read. A missing `version`, `start_node`, `program_base64` or `line_texts` takes a default without a message, and `Load` does not guard a `null` text (D5). The program is the Yarn Spinner protobuf `Program`, base64 encoded. Sample: `CasaEngine.Demos/Content/Dialogues/greeting.dialogue`. Field meanings: [the engine guide](../engine/dialogue-and-fonts.md#the-dialogue-file). No spec covers this format.
+JSON, written by `DialogueAssetJsonWriter` and read by `DialogueAssetJsonSerializer`: `id`, `name`, `type`, `version`, `schema_version`, `start_node`, `program_base64`, `line_texts`. `version` is checked by `CanMigrate` (1 to the current version) and stored as the current version on load; `schema_version` is written and never read. A missing `version`, `start_node`, `program_base64` or `line_texts` takes a default without a message, and `Load` does not guard a `null` text (D5). The program is the Yarn Spinner protobuf `Program`, base64 encoded. Sample: `CasaEngine.Demos/Content/Dialogues/greeting.dialogue`. Field meanings: [the engine guide](../engine/dialogue-and-fonts.md#the-dialogue-file). No spec covers this format.
 
 The `.fnt` file is read as BMFont text, not through JSON.
 
@@ -142,8 +142,8 @@ The `.fnt` file is read as BMFont text, not through JSON.
 ## Errors
 
 - `DialogueService`: `ArgumentNullException` for a null line or list, `ArgumentException` for an empty list, `ArgumentOutOfRangeException` for a bad index.
-- Runner: `Start` returns `false` without a message for a program-less asset or an unknown node (D6); a corrupted program throws the protobuf exception; a throwing command handler stops the runner and rethrows; an unhandled command writes `Debug.WriteLine` once per name and raises `UnhandledCommand`; a line with no text shows its id (D7); an option set is dropped (D1).
-- Markup: `YarnLineTextParser.Parse` catches every exception and returns the raw text with `Debug.WriteLine` only (D3).
+- Runner: `Start` returns `false` without a message for a program-less asset or an unknown node (D6); a corrupted program throws the protobuf exception; a throwing command handler stops the runner and rethrows; an unhandled command writes a warning once per name and raises `UnhandledCommand`; a line with no text shows its id (D7); an option set writes an error naming the dialogue and stops the runner (D1).
+- Markup: `YarnLineTextParser.Parse` does not throw; it reads the diagnostics of the Yarn parser (`ParseStringAndIncludeMarkupDiagnostics`) and writes a warning with the text of the line.
 - Compiler: `CompileString` catches every exception and returns one diagnostic at line 0 with the message only (D11).
 - Loader: `DialogueAssetLoader` logs through `Logs.WriteException` with the file name and returns `null`. `BitmapFontDescriptor.Parse` throws `InvalidDataException` with the file name for a missing face, no page or a bad page line; `BitmapFontLoader` throws `InvalidOperationException` for an uncatalogued page and disposes the holds already taken. Other `.fnt` errors come from FontStashSharp without the file name (D10).
 - Screen: markup replacement problems are one `Logs.WriteWarning` per window build; a load failure falls back to the embedded markup with a warning.

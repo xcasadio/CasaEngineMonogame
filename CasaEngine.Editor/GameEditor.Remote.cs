@@ -5,6 +5,7 @@ using CasaEngine.Editor.History;
 using CasaEngine.Editor.ViewportHandles;
 using CasaEngine.Editor.Workspaces;
 using CasaEngine.Framework.Application;
+using CasaEngine.Remote;
 using CasaEngine.Framework.Assets;
 using System.IO;
 using CasaEngine.Core.Logging;
@@ -91,6 +92,7 @@ public partial class GameEditor
                 SaveDesktopAsPng(request.Path, FileMode.CreateNew, out width, out height);
             }
 
+            CaptureCard.Write(request.Path, GraphicsDevice);
             request.Result = new RemoteCaptureResult { Succeeded = true, Width = width, Height = height };
         }
         catch (Exception ex)
@@ -265,6 +267,10 @@ public partial class GameEditor
 
         public string EditorVersion => typeof(GameEditor).Assembly.GetName().Version?.ToString() ?? "0.0.0.0";
 
+        public CasaEngine.Framework.DebugTools.DebugToolRegistry DebugTools => _editor._editorRuntime?.DebugTools;
+
+        public CasaEngineGame Game => _editor._editorRuntime;
+
         public string ProjectFilePath => EditorProjectSession.CurrentProjectFilePath;
 
         public string CurrentWorldName => _editor._editorRuntime?.GameManager.CurrentWorld?.Name;
@@ -331,8 +337,12 @@ public partial class GameEditor
 
         public bool CreateWorld(string worldName, string fileName, out string error)
         {
+            string fullPath = Path.Combine(EngineEnvironment.ProjectPath, fileName);
+            bool reserved = false;
             try
             {
+                EditorRemoteAssetCreation.Reserve(fullPath);
+                reserved = true;
                 var world = new World
                 {
                     Name = worldName,
@@ -346,6 +356,12 @@ public partial class GameEditor
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
+                // Only the file this creation reserved: one that was already there is not its own.
+                if (reserved)
+                {
+                    File.Delete(fullPath);
+                }
+
                 error = $"'{fileName}' could not be written: {ex.Message}";
                 return false;
             }
@@ -369,7 +385,7 @@ public partial class GameEditor
                     panels.Add(new RemotePanelInfo
                     {
                         Id = panel.Id,
-                        Title = EditorRemoteWorldModel.Truncate(panel.Title),
+                        Title = RemoteWorldModel.Truncate(panel.Title),
                         Kind = kind ?? "other",
                         Active = string.Equals(group.ActivePanelId, panel.Id, StringComparison.Ordinal),
                         Modified = modified,
@@ -604,6 +620,12 @@ public partial class GameEditor
             return panel.TryApplyRenderStates(states, out error);
         }
 
+        public ModelReimportHost ModelReimportHost => _editor._contentBrowserPanel?.ReimportHost;
+
+        public void AddReimportToHistory(AppliedModelReimport applied) => _editor._contentBrowserPanel.AddReimportToHistory(applied);
+
+        public (bool Done, string Error)? TakeReimportStepResult() => _editor._contentBrowserPanel?.TakeReimportStepResult();
+
         public void SaveAssetCatalog() => EditorAssetCatalogService.Save();
 
         /// <summary>The particle creation of the content browser, at a file the command reserved first (ADR-0093 P4).</summary>
@@ -626,7 +648,8 @@ public partial class GameEditor
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                EditorAssetCatalogService.Remove(particleAsset.Id);
+                // In memory only: nothing was saved, and the save that failed would fail again.
+                EditorAssetCatalogService.TryRemoveEntry(particleAsset.Id, out _);
                 File.Delete(file.FullPath);
                 error = $"'{file.RelativeFile}' could not be written: {ex.Message}";
                 return false;
@@ -697,7 +720,8 @@ public partial class GameEditor
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                EditorAssetCatalogService.Remove(soundAsset.Id);
+                // In memory only: nothing was saved, and the save that failed would fail again.
+                EditorAssetCatalogService.TryRemoveEntry(soundAsset.Id, out _);
                 File.Delete(file.FullPath);
                 error = $"'{file.RelativeFile}' could not be written: {ex.Message}";
                 return false;

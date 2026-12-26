@@ -146,6 +146,9 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
     /// </summary>
     private readonly HashSet<int> _warnedDynamicSortRotatedLayers = new();
 
+    /// <summary>True once the component has warned that a dynamically sorted layer holds an auto tile, which it does not draw.</summary>
+    private bool _warnedDynamicSortAutoTile;
+
     public Guid TileMapDataAssetId { get; set; } = Guid.Empty;
     public TileMapData TileMapData { get; set; }
     public TileSetData TileSetData { get; set; }
@@ -184,6 +187,7 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
     /// <summary>Number of tiles currently queued in the runtime sorted overlay. Exposed for tests and diagnostics.</summary>
     public int SortedOverlayTileCount => _sortedOverlayTiles.Count;
 
+    [Browsable(false)]
     public int ChunkTileSize
     {
         get => _chunkTileSize;
@@ -241,6 +245,7 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
         _sortedOverlayTiles.Clear();
         _overlayTileCache.Clear();
         _warnedDynamicSortRotatedLayers.Clear();
+        _warnedDynamicSortAutoTile = false;
         _hasAnimatedTiles = false;
         _needsAutoTileRefresh = false;
         _collisionsAwaitSize = false;
@@ -713,6 +718,19 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
 
                 if (layerData.tiles[tileIndex] == TileMapData.EmptyTileId)
                 {
+                    continue;
+                }
+
+                // An auto tile draws several quads and has no single sorted sprite: it is left out.
+                if (layer.Tiles[tileIndex] is AutoTile)
+                {
+                    if (!_warnedDynamicSortAutoTile)
+                    {
+                        _warnedDynamicSortAutoTile = true;
+                        Logs.WriteWarning(
+                            $"Tile map '{Name}' of entity '{Owner?.Name}': layer '{layerData.Name}' uses a dynamic depth sort, which does not draw an auto tile; its auto tiles are skipped.");
+                    }
+
                     continue;
                 }
 
@@ -1254,7 +1272,8 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
         _tileSetTexture = _tileSetTextures[0];
     }
 
-    private bool TryGetTileData(TileMapLayerData layerData, int tileIndex, out TileData tileData)
+    // The tile data of a cell, read from the tileset the cell names. Shared with TileCollisionManager.
+    internal bool TryGetTileData(TileMapLayerData layerData, int tileIndex, out TileData tileData)
     {
         var tileId = layerData.tiles[tileIndex];
         if (tileId == TileMapData.EmptyTileId)

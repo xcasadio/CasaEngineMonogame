@@ -56,6 +56,12 @@ internal sealed class GameSession
         }
 
         Try("shut the game instance down", _game.ShutdownGameInstance);
+        // What the tools hold of this game goes first; then the session gives back the values of before it, what was changed
+        // in the render tools included.
+        Try("forget the free camera", _game.ResetFreeCamera);
+        Try("forget what the tools draw", _game.ResetEngineDraw);
+        Try("end the debug tools of the session", _game.DebugTools.EndSession);
+        Try("forget the debug drawings", _game.ForgetDebugDrawings);
         Try("forget the current world", () => manager.DetachCurrentWorld());
         ClearWorldsLeft(manager);
         Try("remove the views of the game", manager.RemoveCreatedGameViews);
@@ -71,7 +77,11 @@ internal sealed class GameSession
         Try("reset the effect quads", () => _game.EffectQuadComponent?.Service.Clear());
         Try("reset the screen feedback", () => _game.ScreenFeedbackComponent?.Service.Stop());
         Try("reset the time scale", () => manager.TimeScale = 1f);
-        Try("stop the vibration", () => _game.OutputDevices?.StopVibration());
+        Try("stop the vibration", () =>
+        {
+            _game.InputComponent?.GamePadManager?.ForgetVibration();
+            _game.OutputDevices?.StopVibration();
+        });
         Try("stop the music", () => _game.OutputDevices?.StopMusic());
         Try("restore the bus volumes", RestoreMixer);
         Try("restore the sound volume", () => SoundEffect.MasterVolume = _soundVolume);

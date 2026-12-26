@@ -1,6 +1,7 @@
 using CasaEngine.Editor.Remote;
 using Xunit;
 using Xunit.Abstractions;
+using CasaEngine.Remote;
 
 namespace CasaEngine.Tests.Editor.Remote;
 
@@ -147,7 +148,7 @@ public sealed class EditorRemotePathSegmentTests : IDisposable
         string component = Path.Combine(_project, "sub", componentName);
         string path = "sub/" + componentName + "/a.world";
 
-        EditorRemoteArgumentException refusal = EditorRemoteValidation.LinkRefusal(path, component);
+        RemoteArgumentException refusal = EditorRemoteValidation.LinkRefusal(path, component);
 
         Assert.Contains("'" + component + "'", refusal.Message);
         Assert.Contains(wording, refusal.Message);

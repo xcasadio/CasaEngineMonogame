@@ -1,9 +1,9 @@
 # Demos and sample projects
 
 > **Status:** Implemented
-> **Verified against:** `f041715a5`
+> **Verified against:** `f041715a5`; `SandBoxGame` against `ec1ebf184 + this change`
 > **Verification:** code, build, tests, demo, manual check missing
-> **Summary:** Catalogue of what `CasaEngine.Demos` (60 demos, in 11 themes) and the 27 folders of `Projects/` show, how to start each, and which guide explains the system it shows.
+> **Summary:** Catalogue of what `CasaEngine.Demos` (72 demos, in 11 themes) and the 27 folders of `Projects/` show, how to start each, and which guide explains the system it shows.
 > **Code:** `CasaEngine.Demos/Program.cs`, `CasaEngine.Demos/DemosGame.cs` (`LoadContentPrivate`, `AddDemo`, `ResolveStartupDemoIndex`), `CasaEngine.Demos/Demo.cs`, `CasaEngine.Demos/DemoCycleAutomation.cs`, `CasaEngine.Demos/DemoFrameStats.cs`, `CasaEngine.Demos/Demos/DemoUI/MainMenuScreen.cs`, `CasaEngine.Launcher/Program.cs`, `Projects/`
 
 ## Objective
@@ -74,6 +74,7 @@ The table of each theme lists the demos in the order of the main screen. "Guide"
 | Player input and possession demo | `PlayerInputDemo` | One player, three pawns: the controller possesses one at a time; the player's input can be cut. | [gameplay-possession.md](gameplay-possession.md), [player-input.md](player-input.md) |
 | Coroutine demo | `CoroutineDemo` | A cube patrols four corners from one coroutine method; its colour shows the running line. | [coroutines_specifications.md](coroutines_specifications.md) |
 | Save game demo | `SaveGameDemo` | Move a cube, save, move, load: the cube returns to the saved place, kept in a file on disk. | [save-games.md](save-games.md) |
+| Debug tools demo | `DebugToolsDemo` | Falling boxes, an animated character, particles, a walker on a navigation path, a jumping character, a counting script that draws around its cube, a counting coroutine, an interface, music and a veil, to pause, step, slow down and look around from (`F10`); adds four tools of its own, among them an extra load (`demo.load_ms`) to see a hitch and compare two settings with the `perf.*` tools, and an error on demand (`demo.error`) for `errors.pause`. Its cut-out leaves, two see-through panes, glowing block, bloom, ambient occlusion, fog and anti-aliasing give each `render.*` switch and view something to show. | [debug-tools.md](debug-tools.md) |
 
 ### Scene and views
 
@@ -156,7 +157,7 @@ Only `RPGDemo` is a game project, with its code project `CasaEngine.RPGDemo`. Al
 | --- | --- | --- | --- | --- |
 | `RPGDemo` | The data of the RPG game: maps, tile sets, entities, screens, shaders, a game mode. First world `TitleScreenWorld.world`, gameplay DLL `CasaEngine.RPGDemo.dll`. The DLL is not versioned; the post-build step of `CasaEngine.RPGDemo` copies it here. | No README. The project file is `RPGDemo.json`; `CasaEngine.Launcher/Properties/launchSettings.json` declares a launch profile whose arguments name it. Not launched while writing this page. | none | [application-and-game-loop.md](application-and-game-loop.md), [gameplay-mode.md](gameplay-mode.md) |
 | `CasaEngine.RPGDemo` | The C# library of the RPG game (47 `.cs` files: components, controllers, game modes, scripts, weapons, `Plugin`). | Library, built by `CasaEngine.MonoGame.sln`. | none | [application-and-game-loop.md](application-and-game-loop.md) |
-| `SandBoxGame` | A stand-alone MonoGame executable (`OutputType` `WinExe`) used as a sandbox: one box drawn in code; the three other boxes it prepares are never drawn (D3, D4). | Its own executable, built by `CasaEngine.MonoGame.sln`. Not launched. | none | [application-and-game-loop.md](application-and-game-loop.md) |
+| `SandBoxGame` | A stand-alone MonoGame executable (`OutputType` `WinExe`) used as a sandbox: one box built in code and drawn by the engine (D4). | Its own executable, built by `CasaEngine.MonoGame.sln`. Launched on 2026-12-25. | none | [application-and-game-loop.md](application-and-game-loop.md) |
 | `CasaEngine.GameInstanceSample` | The gameplay DLL with `SampleGameInstance` and its screens; its post-build step copies the DLL to `GameInstanceSample`. | Library, built by `CasaEngine.MonoGame.sln`. | none | [game-instance.md](game-instance.md) |
 | `CasaEngine.PerspectiveCameraSample` | The gameplay DLL with the script `PictureOffsetKeys`; its post-build step copies the DLL to `PerspectiveCameraSample` and `OrientedSpriteSample`. | Library, built by `CasaEngine.MonoGame.sln`. | none | [perspective-camera-component.md](perspective-camera-component.md) |
 | `CasaEngine.WalkMeshSample` | The gameplay DLL with `WalkMeshSampleScript`; its post-build step copies the DLL to `WalkMeshSample`. | Library, built by `CasaEngine.MonoGame.sln`. | none | [scripting-and-coroutines.md](scripting-and-coroutines.md) |
@@ -302,6 +303,8 @@ Run on 2026-12-23 at `f041715a5` (no code change since `8ae432136`), on a copy o
 - `CASAENGINE_DEMO_CYCLE=20`: exit code 0, `[DemoCycle] result=PASS steps=185 failedChecks=0 errors=0 defaultCameraWarnings=0`, with 92 demo visits (46 demos, twice).
 - `VideoSample` started by `CasaEngine.Launcher.exe` from a copy in a temporary folder: the process ran for 12 seconds, was ended by its process id, and `log.txt` holds no error. The picture was not looked at.
 - Tests: `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --no-build --filter` on `DemoMainMenuTests`, `DemoInputConfigurationTests`, `DemoHelpOverlayTests` and `MainMenuScreenTests`: 37 passed, 0 failed.
+- `Debug tools demo`, run on 2026-12-25 with a temporary capture harness, not committed: running, paused (two captures 180 frames apart are identical) and paused from the free camera. The in-game menu was not opened and nothing was listened to.
+- `Debug tools demo`, run on 2026-12-26 with a temporary capture harness, not committed, after the walker, the jumper and the shapes of the script were added: the three captures of [debug-tools.md](debug-tools.md) were looked at, and `DebugToolsDemoTests` passed (3 tests). Nothing was listened to.
 
 ## Editor integration
 
@@ -323,8 +326,7 @@ The defects below come from [the review of this system](../audits/retrodoc-revie
 
 - **D1.** The Launcher reads `args[0]` with no check: without an argument it throws `IndexOutOfRangeException` (seen: exit code 127, `Program.cs:line 18`) and does not check that the file exists. A commented line of `Program.cs` keeps a local development path.
 - **D2.** `DemosGame` takes its project file and `log.txt` from the current folder, while the screens of the demos (`DemoScreenXaml`) take theirs from the folder of the executable, and `SaveGameDemo` writes its saves next to the executable. Started from another folder, the demos stop with a `DirectoryNotFoundException` on `Content\DemosGame.json` (seen when the executable was started from a sibling folder), and `log.txt` is created in that folder. [demos-check-notes.md](demos-check-notes.md) said the log was next to the executable; it is in the current folder.
-- **D3.** `SandBoxGame.Draw` creates a `SamplerState` at every frame and leaves five device states changed.
-- **D4.** `SandBoxGame` draws one box; its three effect boxes are never drawn because their effects are commented out. It loads `Content\checkboard.png` from the current folder and has no README.
+- **D4.** `SandBoxGame` loads `Content\checkboard.png` from the current folder and has no README; its box shows no checkerboard when it is run (seen 2026-12-25, cause not looked for).
 - **D5.** In the Tile map demo, holding the previous or next animation key changes the animation at every update: the speed depends on the frame rate (`PlayerComponent` reads `DemoInput.IsDown`, not `WasPressed`).
 - **D6.** `TileMapDemo.LoadSprites` loads a copy of every sprite of the catalogue and drops it.
 - **D7.** The sheet of five demos names a page of another subject as its documentation: Loading a model (`asset-handles-and-bitmap-fonts.md`), Skeletal animation blending (`animation-blend-demo.md`, which says it describes the Animation blend demo only), World made in the editor (`docs/editor/play-in-editor.md`), Skinned mesh demo (`light-component.md`) and Tile map demo (`screen-effects.md`, a choice commented in `DemosGame.cs`). The Guide column of this page gives the page of the subject. `DocumentationPath` is not corrected by this chantier.
@@ -333,8 +335,8 @@ The defects below come from [the review of this system](../audits/retrodoc-revie
 - **D11.** The demos that used `CasaEngine.Demos/Content/PsxBackdropLayers/` were removed and the files and their copy rule stayed.
 - **D12.** If the map `Maps\map_1_1.tileMap` is missing from the catalogue, the Tile map, Tile map 3d and Tile map surface screen demos throw a `NullReferenceException` with no message that names the file (the host's `DemoInput.Load` names its file).
 - X2. The Cutscene gestures demo and the Cutscene manual clock demo each build their own attack asset, with two differences: the turn lasts 0.3 s in the first and 0.2 s in the second, and the first plays its sound on the head bone of the target while the second plays it on the target without a bone.
-- Not verified: the README claims of the samples were not checked by running them, except `VideoSample` (started, picture not looked at); `RPGDemo` and `SandBoxGame` were not started; the buttons of the gamepad were not checked.
-- The tables above lack 13 demos registered after they were written: `FogDemo`, `DepthWarpDemo`, `UvScrollDemo`, `DepthOffsetDemo`, `StackedFloorsDemo`, `EntityShiftDemo`, `RenderInterpolationDemo`, `CutsceneEntityPresenceDemo`, `CutsceneCameraFollowDemo`, `CutsceneDrivenCameraDemo`, `CutsceneCameraShotDemo`, `EffectAssetDemo` and `BackgroundLayerDemo`. The dated measurements with 46 demos were not taken again.
+- Not verified: the README claims of the samples were not checked by running them, except `VideoSample` (started, picture not looked at); `RPGDemo` was not started; the buttons of the gamepad were not checked.
+- The tables above lack 17 demos registered after they were written: `FogDemo`, `DepthWarpDemo`, `UvScrollDemo`, `DepthOffsetDemo`, `StackedFloorsDemo`, `EntityShiftDemo`, `RenderInterpolationDemo`, `CutsceneEntityPresenceDemo`, `CutsceneCameraFollowDemo`, `CutsceneDrivenCameraDemo`, `CutsceneCameraShotDemo`, `EffectAssetDemo`, `BackgroundLayerDemo`, `ScreenEffectCoverageDemo`, `CameraOccluderDemo`, `TextureFlipbookBoneAttachmentDemo` and `WorldDialogueDemo`. The dated measurements with 46 demos were not taken again.
 
 ## Performance
 

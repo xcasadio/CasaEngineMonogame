@@ -77,7 +77,7 @@ lifecycle:
         Vérifier que chaque décision d'architecture, de format d'asset, d'API publique ou de
         backend du changement a son ADR dans docs/decisions/, que la documentation touchée
         est à jour, et que la ligne de chaque système touché dans docs/documentation-coverage.md
-        l'est aussi. Lancer bash Tools/check-docs.sh --strict. Signaler tout manque à l'auteur
+        l'est aussi. Lancer python -I Tools/check_docs.py --strict. Signaler tout manque à l'auteur
         avant d'archiver.
 
   triggers:

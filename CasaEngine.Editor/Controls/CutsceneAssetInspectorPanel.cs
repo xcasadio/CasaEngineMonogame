@@ -1,5 +1,6 @@
 #nullable enable
 
+using CasaEngine.Core.Serialization;
 using System;
 using System.Linq;
 using System.Collections.Generic;
@@ -2596,7 +2597,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
 
         try
         {
-            var document = JObject.Parse(File.ReadAllText(fullPath));
+            var document = JsonHelper.ParseObject(File.ReadAllText(fullPath));
             var loadedSession = CutsceneEditSession.Load(document);
             var cutsceneAsset = loadedSession.Asset;
             cutsceneAsset.FileName = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);

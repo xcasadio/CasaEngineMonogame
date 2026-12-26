@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Inspector;
@@ -251,6 +253,18 @@ internal sealed class TextureAssetDocumentPanel : IDisposable
         _history.MarkSaved();
         RefreshInspector();
         RefreshImage();
+    }
+
+    /// <summary>Applies the text being typed in the inspector, which makes it an unsaved change.</summary>
+    internal void CommitPendingEdit() => _inspector?.CommitPendingEdit();
+
+    /// <summary>Decodes the image again when it is one of <paramref name="assetIds"/> (ADR-0515); the sampler is left as it is.</summary>
+    internal void ReloadImage(IReadOnlyCollection<Guid> assetIds)
+    {
+        if (GetImageInfo() is { } image && assetIds.Contains(image.Id))
+        {
+            RefreshImage();
+        }
     }
 
     public bool ReloadFromDisk()

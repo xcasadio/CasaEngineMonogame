@@ -1,3 +1,4 @@
+using CasaEngine.Framework.Rendering.Environment;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 using CasaEngine.Core.Serialization;
@@ -16,7 +17,7 @@ public sealed class ShadowSettings
     private float _maxDistance = 100.0f;
     private Vector3 _shadowColor = Vector3.Zero;
     private float _filterRadius;
-    private int _filterTaps = 12;
+    private int _filterTaps = DefaultFilterTaps;
     private float _fadeDistance;
     private float _depthRange;
     private float _lightDistance = DefaultPerspectiveExtent;
@@ -25,9 +26,10 @@ public sealed class ShadowSettings
     private float _nearPlane = DefaultNearPlane;
     private float _farPlane = DefaultFarPlane;
 
-    private const float DefaultPerspectiveExtent = 100.0f;
-    private const float DefaultNearPlane = 1.0f;
-    private const float DefaultFarPlane = 200.0f;
+    internal const float DefaultPerspectiveExtent = 100.0f;
+    internal const float DefaultNearPlane = 1.0f;
+    internal const float DefaultFarPlane = 200.0f;
+    internal const int DefaultFilterTaps = 12;
     private const float MinPerspectiveExtent = 1.0f;
     private const float MinNearPlane = 0.01f;
     private const float MaxPerspectiveValue = 100000.0f;
@@ -191,7 +193,7 @@ public sealed class ShadowSettings
         Mode = ShadowMode.OccludeDirectLight;
         ShadowColor = Vector3.Zero;
         FilterRadius = 0.0f;
-        FilterTaps = 12;
+        FilterTaps = DefaultFilterTaps;
         FadeDistance = 0.0f;
         DepthRange = 0.0f;
         Projection = ShadowProjection.Orthographic;
@@ -212,177 +214,23 @@ public sealed class ShadowSettings
             return;
         }
 
-        if (element.TryGetValue("enabled", StringComparison.OrdinalIgnoreCase, out var enabledNode))
-        {
-            Enabled = enabledNode.Value<bool>();
-        }
-
-        if (element.TryGetValue("resolution", StringComparison.OrdinalIgnoreCase, out var resolutionNode))
-        {
-            Resolution = resolutionNode.Value<int>();
-        }
-
-        if (element.TryGetValue("depth_bias", StringComparison.OrdinalIgnoreCase, out var depthBiasNode))
-        {
-            DepthBias = depthBiasNode.Value<float>();
-        }
-
-        if (element.TryGetValue("normal_bias", StringComparison.OrdinalIgnoreCase, out var normalBiasNode))
-        {
-            NormalBias = normalBiasNode.Value<float>();
-        }
-
-        if (element.TryGetValue("max_distance", StringComparison.OrdinalIgnoreCase, out var maxDistanceNode))
-        {
-            MaxDistance = maxDistanceNode.Value<float>();
-        }
-
-        if (element.TryGetValue("mode", StringComparison.OrdinalIgnoreCase, out var modeNode))
-        {
-            Mode = modeNode.GetEnum<ShadowMode>();
-        }
-
-        if (element.TryGetValue("shadow_color", StringComparison.OrdinalIgnoreCase, out var shadowColorNode))
-        {
-            ShadowColor = shadowColorNode.GetVector3();
-        }
-
-        if (element.TryGetValue("filter_radius", StringComparison.OrdinalIgnoreCase, out var filterRadiusNode))
-        {
-            FilterRadius = filterRadiusNode.Value<float>();
-        }
-
-        if (element.TryGetValue("filter_taps", StringComparison.OrdinalIgnoreCase, out var filterTapsNode))
-        {
-            FilterTaps = filterTapsNode.Value<int>();
-        }
-
-        if (element.TryGetValue("fade_distance", StringComparison.OrdinalIgnoreCase, out var fadeDistanceNode))
-        {
-            FadeDistance = fadeDistanceNode.Value<float>();
-        }
-
-        if (element.TryGetValue("depth_range", StringComparison.OrdinalIgnoreCase, out var depthRangeNode))
-        {
-            DepthRange = depthRangeNode.Value<float>();
-        }
-
-        if (element.TryGetValue("projection", StringComparison.OrdinalIgnoreCase, out var projectionNode))
-        {
-            Projection = projectionNode.GetEnum<ShadowProjection>();
-        }
-
-        if (element.TryGetValue("light_distance", StringComparison.OrdinalIgnoreCase, out var lightDistanceNode))
-        {
-            LightDistance = lightDistanceNode.Value<float>();
-        }
-
-        if (element.TryGetValue("view_width", StringComparison.OrdinalIgnoreCase, out var viewWidthNode))
-        {
-            ViewWidth = viewWidthNode.Value<float>();
-        }
-
-        if (element.TryGetValue("view_height", StringComparison.OrdinalIgnoreCase, out var viewHeightNode))
-        {
-            ViewHeight = viewHeightNode.Value<float>();
-        }
-
-        if (element.TryGetValue("near_plane", StringComparison.OrdinalIgnoreCase, out var nearPlaneNode))
-        {
-            NearPlane = nearPlaneNode.Value<float>();
-        }
-
-        if (element.TryGetValue("far_plane", StringComparison.OrdinalIgnoreCase, out var farPlaneNode))
-        {
-            FarPlane = farPlaneNode.Value<float>();
-        }
-    }
-
-    public void Save(JObject element)
-    {
-        ArgumentNullException.ThrowIfNull(element);
-
-        element["enabled"] = Enabled;
-        element["resolution"] = Resolution;
-        element["depth_bias"] = DepthBias;
-        element["normal_bias"] = NormalBias;
-        element["max_distance"] = MaxDistance;
-
-        // The fields below are optional in the file: written only when they differ from the defaults, so existing worlds keep
-        // their format, and a stale key is removed.
-        if (Mode != ShadowMode.OccludeDirectLight)
-        {
-            element["mode"] = Mode.ToString();
-        }
-        else
-        {
-            element.Remove("mode");
-        }
-
-        if (ShadowColor != Vector3.Zero)
-        {
-            element["shadow_color"] = new JObject
-            {
-                ["x"] = ShadowColor.X,
-                ["y"] = ShadowColor.Y,
-                ["z"] = ShadowColor.Z,
-            };
-        }
-        else
-        {
-            element.Remove("shadow_color");
-        }
-
-        if (FilterRadius > 0.0f)
-        {
-            element["filter_radius"] = FilterRadius;
-        }
-        else
-        {
-            element.Remove("filter_radius");
-        }
-
-        if (FilterTaps != 12)
-        {
-            element["filter_taps"] = FilterTaps;
-        }
-        else
-        {
-            element.Remove("filter_taps");
-        }
-
-        if (FadeDistance > 0.0f)
-        {
-            element["fade_distance"] = FadeDistance;
-        }
-        else
-        {
-            element.Remove("fade_distance");
-        }
-
-        if (DepthRange > 0.0f)
-        {
-            element["depth_range"] = DepthRange;
-        }
-        else
-        {
-            element.Remove("depth_range");
-        }
-
-        if (Projection != ShadowProjection.Orthographic)
-        {
-            element["projection"] = Projection.ToString();
-        }
-        else
-        {
-            element.Remove("projection");
-        }
-
-        SaveIfNotDefault(element, "light_distance", LightDistance, DefaultPerspectiveExtent);
-        SaveIfNotDefault(element, "view_width", ViewWidth, DefaultPerspectiveExtent);
-        SaveIfNotDefault(element, "view_height", ViewHeight, DefaultPerspectiveExtent);
-        SaveIfNotDefault(element, "near_plane", NearPlane, DefaultNearPlane);
-        SaveIfNotDefault(element, "far_plane", FarPlane, DefaultFarPlane);
+        SettingsBlock.Read(element, "shadows", "enabled", JsonHelper.GetBoolean, value => Enabled = value);
+        SettingsBlock.Read(element, "shadows", "resolution", JsonHelper.GetInt32, value => Resolution = value, () => Resolution);
+        SettingsBlock.Read(element, "shadows", "depth_bias", JsonHelper.GetSingle, value => DepthBias = value, () => DepthBias);
+        SettingsBlock.Read(element, "shadows", "normal_bias", JsonHelper.GetSingle, value => NormalBias = value, () => NormalBias);
+        SettingsBlock.Read(element, "shadows", "max_distance", JsonHelper.GetSingle, value => MaxDistance = value, () => MaxDistance);
+        SettingsBlock.ReadEnum<ShadowMode>(element, "shadows", "mode", value => Mode = value);
+        SettingsBlock.Read(element, "shadows", "shadow_color", JsonHelper.GetVector3, value => ShadowColor = value, () => ShadowColor);
+        SettingsBlock.Read(element, "shadows", "filter_radius", JsonHelper.GetSingle, value => FilterRadius = value, () => FilterRadius);
+        SettingsBlock.Read(element, "shadows", "filter_taps", JsonHelper.GetInt32, value => FilterTaps = value, () => FilterTaps);
+        SettingsBlock.Read(element, "shadows", "fade_distance", JsonHelper.GetSingle, value => FadeDistance = value, () => FadeDistance);
+        SettingsBlock.Read(element, "shadows", "depth_range", JsonHelper.GetSingle, value => DepthRange = value, () => DepthRange);
+        SettingsBlock.ReadEnum<ShadowProjection>(element, "shadows", "projection", value => Projection = value);
+        SettingsBlock.Read(element, "shadows", "light_distance", JsonHelper.GetSingle, value => LightDistance = value, () => LightDistance);
+        SettingsBlock.Read(element, "shadows", "view_width", JsonHelper.GetSingle, value => ViewWidth = value, () => ViewWidth);
+        SettingsBlock.Read(element, "shadows", "view_height", JsonHelper.GetSingle, value => ViewHeight = value, () => ViewHeight);
+        SettingsBlock.Read(element, "shadows", "near_plane", JsonHelper.GetSingle, value => NearPlane = value, () => NearPlane);
+        SettingsBlock.Read(element, "shadows", "far_plane", JsonHelper.GetSingle, value => FarPlane = value, () => FarPlane);
     }
 
     public void CopyFrom(ShadowSettings other)
@@ -407,18 +255,6 @@ public sealed class ShadowSettings
         NearPlane = other.NearPlane;
         FarPlane = other.FarPlane;
         FocusPosition = other.FocusPosition;
-    }
-
-    private static void SaveIfNotDefault(JObject element, string key, float value, float defaultValue)
-    {
-        if (value != defaultValue)
-        {
-            element[key] = value;
-        }
-        else
-        {
-            element.Remove(key);
-        }
     }
 
     private static float NormalizeRange(float value, float min, float max, float defaultValue)

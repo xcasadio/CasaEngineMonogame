@@ -48,7 +48,7 @@ public sealed class GridView : IContentView
             SetPreview(previewSelector(item), previewSize);
         }
 
-        private void SetPreview(Texture2D previewTexture, int previewSize)
+        public void SetPreview(Texture2D previewTexture, int previewSize)
         {
             if (previewTexture == null)
             {
@@ -307,6 +307,27 @@ public sealed class GridView : IContentView
         UpdateCardVisualState(item.FullPath);
     }
 
+    /// <summary>Shows <paramref name="preview"/> on the card of <paramref name="item"/>, if it has one, without asking for its preview.</summary>
+    public void ShowPreview(ContentItem item, Texture2D preview)
+    {
+        if (item != null && _cardsByPath.TryGetValue(item.FullPath, out var card))
+        {
+            card.SetPreview(preview, _previewSize);
+        }
+    }
+
+    /// <summary>Replaces the preview of every card, recycled ones included, without asking for any preview.</summary>
+    public void ShowPreviewOnEveryCard(Func<ContentItem, Texture2D> previewFor)
+    {
+        foreach (var card in _cardsByElement.Values)
+        {
+            if (card.Item != null)
+            {
+                card.SetPreview(previewFor(card.Item), _previewSize);
+            }
+        }
+    }
+
     private MGElement GenerateCardElement(int index)
     {
         var item = _items[index];
@@ -333,7 +354,7 @@ public sealed class GridView : IContentView
             return;
         }
 
-        _cardsByPath.Remove(card.Item.FullPath);
+        UnmapCard(card);
         card.Border.OverlayBrush = null;
     }
 
@@ -341,12 +362,21 @@ public sealed class GridView : IContentView
     {
         if (card.Item != null)
         {
-            _cardsByPath.Remove(card.Item.FullPath);
+            UnmapCard(card);
         }
 
         card.Bind(item, _previewSelector, _itemElementInitializer, _previewSize);
         _cardsByPath[item.FullPath] = card;
         UpdateCardVisualState(item.FullPath);
+    }
+
+    //  A card waiting to be reused keeps its former item, which another card may show by now
+    private void UnmapCard(GridItemCard card)
+    {
+        if (_cardsByPath.TryGetValue(card.Item.FullPath, out var mapped) && ReferenceEquals(mapped, card))
+        {
+            _cardsByPath.Remove(card.Item.FullPath);
+        }
     }
 
     private GridItemCard CreateCard()

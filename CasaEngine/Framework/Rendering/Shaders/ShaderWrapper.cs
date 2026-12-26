@@ -11,6 +11,10 @@ namespace CasaEngine.Framework.Rendering.Shaders;
 public class ShaderWrapper
 {
     private Effect _effect;
+
+    // The effect of the constructor belongs to whoever loaded it (a content manager, an asset handle). Only an effect
+    // received through ReplaceEffect is this wrapper's to dispose.
+    private bool _ownsEffect;
     private readonly Dictionary<string, EffectParameter> _paramCache = new();
 
     public Effect Effect => _effect;
@@ -18,6 +22,13 @@ public class ShaderWrapper
     public ShaderWrapper(Effect effect)
     {
         _effect = effect ?? throw new ArgumentNullException(nameof(effect));
+    }
+
+    /// <summary>Takes up a new shared instance held through an asset handle: neither it nor the previous one is disposed here.</summary>
+    internal void ReplaceSharedEffect(Effect effect)
+    {
+        ReplaceEffect(effect, disposePreviousEffect: false);
+        _ownsEffect = false;
     }
 
     public void ReplaceEffect(Effect effect, bool disposePreviousEffect = true)
@@ -33,7 +44,9 @@ public class ShaderWrapper
         string? currentTechniqueName = _effect.CurrentTechnique?.Name;
         Effect previousEffect = _effect;
 
+        bool ownedPreviousEffect = _ownsEffect;
         _effect = effect;
+        _ownsEffect = true;
         _paramCache.Clear();
 
         if (!string.IsNullOrWhiteSpace(currentTechniqueName))
@@ -45,7 +58,7 @@ public class ShaderWrapper
             }
         }
 
-        if (disposePreviousEffect)
+        if (disposePreviousEffect && ownedPreviousEffect)
         {
             previousEffect.Dispose();
         }

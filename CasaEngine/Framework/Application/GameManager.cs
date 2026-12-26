@@ -4,6 +4,7 @@ using CasaEngine.Core.Time;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Configuration.Project;
+using CasaEngine.Framework.DebugTools;
 using CasaEngine.Framework.Gameplay;
 using CasaEngine.Framework.UI;
 using CasaEngine.Framework.Input;
@@ -114,12 +115,8 @@ public class GameManager
             }
 
             _timeScale = value;
-            TimeScaleWrites++;
         }
     }
-
-    /// <summary>Counts the writes of <see cref="TimeScale"/>: a pause of the editor tells its own from one of the game.</summary>
-    internal int TimeScaleWrites { get; private set; }
 
     private void SetCurrentWorld(Scene.World.World world)
     {
@@ -297,6 +294,27 @@ public class GameManager
 
     public void UpdateWorld(GameTime gameTime)
     {
+        bool isWorldAskedFor = HasPendingWorldLoad;
+        bool isReplacedByTheGame = ChangeWorld(gameTime);
+
+        // Paused: the world asked for is loaded and shown, and its time does not move (ADR-0486).
+        if (_game?.SimulationClock.IsFrameHalted == true)
+        {
+            // What the load made appear enters the world now: its first instant is shown complete.
+            if (isWorldAskedFor)
+            {
+                CurrentWorld?.EnterPendingEntities();
+            }
+
+            return;
+        }
+
+        AdvanceTime(gameTime, isReplacedByTheGame);
+    }
+
+    /// <summary>Loads or resumes the world asked for. True when the game asked for another one as that one came.</summary>
+    private bool ChangeWorld(GameTime gameTime)
+    {
         if (HasPendingWorldLoad)
         {
             // ADR-0036: a world change starts. Free what nobody holds any more, before the old world is
@@ -329,21 +347,21 @@ public class GameManager
             }
             else
             {
-                if (_currentWorld != null)
-                {
-                    _currentWorld.Clear();
-                }
-
                 // GetByFileName returns null for an unknown file name (AssetCatalog.GetByFileName), so a
                 // world path that is not in the catalog used to surface as a NullReferenceException on
                 // assetInfo.Id, one frame after whoever asked for the load - with nothing naming the path.
                 // Gameplay code can request a world by name (SetWorldToLoad(string)), so the caller needs
                 // to be told which path failed. Same exception shape EndLoadContent already uses for an
-                // undefined FirstWorldLoaded.
+                // undefined FirstWorldLoaded. Looked up before the current world is cleared, which stays as it is,
+                // and the name is forgotten so that the next update does not fail on it again.
                 if (assetInfo == null)
                 {
-                    throw new InvalidOperationException($"World not found in the asset catalog: '{_worldToLoad}'");
+                    string unknownWorld = _worldToLoad;
+                    _worldToLoad = null;
+                    throw new InvalidOperationException($"World not found in the asset catalog: '{unknownWorld}'");
                 }
+
+                _currentWorld?.Clear();
 
                 SetCurrentWorld(WorldSourceOverride?.Invoke(assetInfo)
                     ?? _game.AssetContentManager.LoadCopy<Scene.World.World>(assetInfo.Id));
@@ -399,6 +417,11 @@ public class GameManager
 #endif
         }
 
+        return isReplacedByTheGame;
+    }
+
+    private void AdvanceTime(GameTime gameTime, bool isReplacedByTheGame)
+    {
         float unscaledElapsedTime = GameTimeHelper.ConvertElapsedTimeToSeconds(gameTime);
         _scaledTotalTime += unscaledElapsedTime * TimeScale;
         _frameIndex++;
@@ -413,7 +436,9 @@ public class GameManager
             return;
         }
 
+        FrameProfiler.Begin("world");
         CurrentWorld?.Update(frameTime);
+        FrameProfiler.End();
 
         // ADR-0260: after the whole update, so that a cascade of disables (a parent entity, a script that switches several
         // cameras) is over and the views only see the final state, and before the draw of the same frame.
@@ -839,6 +864,7 @@ public class GameManager
         }
 
         _worldToResume = null;
+        _worldToLoad = null;
         SetCurrentWorld(world);
         _isNewWorld = true;
     }
@@ -894,9 +920,9 @@ public class GameManager
 
     /// <summary>
     /// Gives back a world that was loaded, played and put to sleep (<see cref="Scene.World.World.Sleep"/>) while another
-    /// world played, and makes it the current world again (ADR-0293). Like <see cref="SetWorldToLoad(Scene.World.World)"/>
-    /// the call is deferred: it only notes the world, so the current world does not change during the call and it can be made
-    /// from the update of the current world or from a screen action. It cancels a pending load (a world given to
+    /// world played, and makes it the current world again (ADR-0293). Unlike <see cref="SetWorldToLoad(Scene.World.World)"/>,
+    /// which makes its world current during the call, this one is deferred: it only notes the world, so the current world does
+    /// not change during the call and it can be made from the update of the current world or from a screen action. It cancels a pending load (a world given to
     /// <see cref="SetWorldToLoad(Scene.World.World)"/> and not yet loaded is neither loaded nor cleared: its caller keeps it),
     /// and a later <see cref="SetWorldToLoad(string)"/>, <see cref="SetWorldToLoad(Scene.World.World)"/> or
     /// <see cref="RestoreWorld"/> cancels the resume: the last request wins.

@@ -1,7 +1,7 @@
 # 2D backdrop layers and screen effects architecture
 
 > **Status:** Implemented
-> **Verified against:** `4696b8f74`; the removal of the frame fade (ADR-0392) against `5a4351c74`
+> **Verified against:** `4696b8f74`; the removal of the frame fade (ADR-0392) against `5a4351c74`; the loader failures of the backdrop layers against `447c438ed` with the change that catches them; the scrolling layers without a configuration against `99874affb` with the change that holds them
 > **Verification:** code, build, tests, demo
 > **Summary:** How the six features (scrolling layers, cellular layers, effect quads, screen veil, screen feedback pass, frozen frame) are split into services without a GPU type and game components, in which order they update and draw inside a frame, which GPU states and render targets they touch, and where they meet the render pipeline and the views.
 > **Code:** `CasaEngine/Framework/Rendering/ScrollingLayers/`, `CellularLayers/`, `EffectQuads/`, `ScreenEffects/`, `ScreenFeedback/`, `FrozenFrames/`; `CasaEngine/Framework/Application/Components/` (`ScrollingLayerComponent`, `CellularLayerComponent`, `EffectQuadComponent`, `ScreenEffectComponent`, `FrozenFrameComponent`, `ScreenFeedbackComponent`); `CasaEngine/Framework/Rendering/RenderPipeline.cs` (`Render`, `PresentWithWindowFeedback`), `DefaultUICompositionService.cs`, `IPostUIOverlay.cs`, `PostUIOverlayOrder.cs`; `CasaEngine/Framework/Application/ComponentOrder.cs`, `CasaEngineGame.cs`
@@ -133,8 +133,8 @@ Layer and quad pictures are texture assets named by `Guid`. The components acqui
 
 ## Errors
 
-- **Missing texture id (D1).** `ScrollingLayerComponent.LoadTexture` and `CellularLayerComponent.LoadTexture` call `Acquire` without a `try`. An id absent from the catalog throws; the exception leaves `ResolveTextures` before `_resolvedLayersVersion` is set, so the next `Update` resolves again and throws again. `EffectQuadComponent.ResolveTextures` catches and logs once. Texture `null` after loading is logged once per resolution in all three. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D1.
-- **No configuration (D2).** `ScrollingLayerService._configuration` has no default; `WrapOffset` divides by the canvas size. `Advance` throws `DivideByZeroException` before it clears `PendingTicks` and `HasPendingFrame`, so `Update` calls it again at every frame. `CoveringOriginCount` guards a size of 0, `WrapOffset` does not. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D2.
+- **Missing texture id.** `ScrollingLayerComponent`, `CellularLayerComponent` and `EffectQuadComponent` catch a loader that throws (an id absent from the catalog) and log one warning with the cause for each resolution; the layer, frame or sheet is skipped like a null texture.
+- **No configuration.** `ScrollingLayerService._configuration` has no default. While `HasCanvas` is false, `Advance` consumes the pending frame, moves no layer and warns once (re-armed by `SetConfiguration`), and `Submit` draws no layer.
 - **Swallowed device exception (D5).** `ResolveScissorRectangle`, `GetOrCreateWhiteTexture` and `GetOrCreatePixelTexture` in the four components catch every exception of the `GraphicsDevice` getter and continue without a log, at every `Update`. The stated reason is a game without a device in tests. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D5.
 - **Overwritten injection (D6).** `ResolveTextures` of the scrolling and cellular components does not record the layers version. A caller that supplies its own textures through it has them replaced at the next `Update`, which also resets the per-tick state. `EffectQuadComponent.ResolveTextures` records its version. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D6.
 - **Unwired random source.** `CellularLayerComponent.WarnOnceAndReturnZero` logs one warning (a static flag, once per process) and returns 0.
@@ -151,7 +151,7 @@ No interface or registry. The real seams: the `Func<Guid, Texture2D>` of the thr
 Hot paths: `Update` of the components, `Advance`, `Submit`, the render of the view.
 
 - Follows AGENTS.md 9.3: plain `for` loops, no LINQ, no per-frame allocation in `Advance` and `Submit` (covering origins are counted), preallocated overlay lists (capacity 4), cached `EffectParameter` lookups in `ScreenFeedbackPass.BindInputs`, cached blend states in the sprite renderer.
-- Breaks AGENTS.md 9.10 at every frame in two cases: D1 and D2 raise an exception per `Update`; D5 swallows exceptions per `Update`.
+- Breaks AGENTS.md 9.10 at every frame: D5 swallows exceptions per `Update`.
 - GPU state (AGENTS.md 9.4): `ScreenFeedbackPass.Run` saves and restores blend, depth, rasterizer and two samplers by hand, and the render pipeline restores the rest with a `GraphicsStateGuard`; `FrozenFrameComponent.Draw` calls `SpriteBatch.Begin(..., BlendState.Opaque, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone)` and `End` without reading or restoring the states, so the states that follow in the view are the ones it left (D7). The next overlay, the veil, goes through `SpriteRendererComponent.Flush`, which sets and restores its own. The guard of the view restores them at its end. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D7.
 - Scissor: the layers and quads read the device scissor in `Update` (D3 and D4 in [the guide](../engine/backdrop-layers-and-screen-effects.md#limitations)).
 - Submission count: each `Update` queues the whole content again; the queue is emptied at `Flush`.

@@ -2,6 +2,7 @@ using CasaEngine.Framework.Application;
 using CasaEngine.Editor.Remote;
 using CasaEngine.Editor.Remote.Protocol;
 using Xunit;
+using CasaEngine.Remote;
 
 namespace CasaEngine.Tests.Editor.Remote;
 
@@ -30,9 +31,9 @@ public sealed class EditorRemoteViewCommandsTests : IDisposable
         }
     }
 
-    private EditorRemoteCall Start(string method, object? parameters = null)
+    private RemoteCall Start(string method, object? parameters = null)
     {
-        var call = new EditorRemoteCall(new RemoteRequest
+        var call = new RemoteCall(new RemoteRequest
         {
             Id = 1,
             Method = method,
@@ -48,7 +49,7 @@ public sealed class EditorRemoteViewCommandsTests : IDisposable
     [InlineData("capture.viewport", "viewport")]
     public void Capture_AnswersOnceTheFrameTookIt_WithAPathTheClientDidNotChoose(string method, string kind)
     {
-        EditorRemoteCall call = Start(method);
+        RemoteCall call = Start(method);
         var (requestedKind, path) = Assert.Single(_host.CaptureRequests);
 
         Assert.Equal(kind, requestedKind);
@@ -67,7 +68,7 @@ public sealed class EditorRemoteViewCommandsTests : IDisposable
     [Fact]
     public void Capture_Failure_IsAnError()
     {
-        EditorRemoteCall call = Start("capture.viewport");
+        RemoteCall call = Start("capture.viewport");
         _host.CaptureResults[_host.CaptureRequests[0].Path] = new RemoteCaptureResult { Error = "nothing drawn" };
 
         _control.Pump();
@@ -78,7 +79,7 @@ public sealed class EditorRemoteViewCommandsTests : IDisposable
     [Fact]
     public void Capture_NeverTaken_TimesOut()
     {
-        EditorRemoteCall call = Start("capture.window");
+        RemoteCall call = Start("capture.window");
 
         _now = EditorRemoteViewCommands.CaptureTimeoutSeconds + 1;
         _control.Pump();
@@ -103,7 +104,7 @@ public sealed class EditorRemoteViewCommandsTests : IDisposable
     {
         _host.PlayStarts = false;
 
-        EditorRemoteCall call = Start("play.start");
+        RemoteCall call = Start("play.start");
 
         Assert.Equal(RemoteErrorReasons.Failed, call.Completion.Result.Error!.Data!.Reason);
         Assert.Equal(1, _host.StartPlayCount);

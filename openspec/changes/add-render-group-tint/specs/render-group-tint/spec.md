@@ -47,11 +47,6 @@ Le moteur SHALL dessiner chaque surface d'un groupe par `texel × lerp(modulatio
 - **WHEN** un effet dessine un modèle sous une entité du groupe
 - **THEN** ce modèle garde ses couleurs
 
-#### Scenario: Lots conservés
-
-- **WHEN** un groupe de modèles instanciés reçoit une seule teinte
-- **THEN** le nombre d'appels de dessin est celui d'avant la teinte
-
 #### Scenario: Shader de projet
 
 - **WHEN** un matériau du groupe utilise un shader qui ne déclare pas la teinte

@@ -11,9 +11,11 @@ namespace CasaEngine.Engine.Physics;
 /// no per-cell ground height. Cells are stored row by row along the second horizontal axis (in
 /// X-then-Y-then-Z order, skipping <see cref="Up"/>), so the cell at horizontal indices (a, b) lives
 /// at index b * <see cref="Width"/> + a. For the default <c>up = Vector3.Up</c> the horizontal axes
-/// are X and Z, matching the previous fixed-axis behaviour exactly (a = X, b = Z). Heights are
-/// relative to the origin's coordinate along <see cref="Up"/>, so the ground coordinate reported by
-/// a sample is that origin coordinate + height of the cell.
+/// are X and Z, matching the previous fixed-axis behaviour exactly (a = X, b = Z). Heights and
+/// <see cref="GroundSample.GroundHeight"/> are measured along <see cref="Up"/>, like those of
+/// <see cref="CollisionTriangleMesh"/>: the elevation of a position is its coordinate on the up axis times the sign of
+/// <see cref="Up"/>, and the ground elevation is the elevation of the origin + height of the cell. With a negative up axis
+/// a positive height raises the ground toward the negative side of that axis.
 /// Extension points deliberately left out of this version: per-cell slope normals (every sample
 /// reports <see cref="Up"/> as-is) and an upward tolerance in the ground interval (ground strictly
 /// above the sample position is never reported).
@@ -24,6 +26,7 @@ public sealed class HeightGridCollisionField : ICollisionField
     private readonly bool[] _walkable;
     private readonly string[] _surfaceTags;
     private readonly int _upAxis;
+    private readonly float _upSign;
     private readonly int _horizontalAxisA;
     private readonly int _horizontalAxisB;
 
@@ -31,7 +34,7 @@ public sealed class HeightGridCollisionField : ICollisionField
     /// <param name="cellSize">Size of a cell on both horizontal axes; must be strictly positive.</param>
     /// <param name="width">Number of cells along the first horizontal axis; must be strictly positive.</param>
     /// <param name="depth">Number of cells along the second horizontal axis; must be strictly positive.</param>
-    /// <param name="heights">Height of every cell, relative to the origin's coordinate along <paramref name="up"/>; width * depth entries.</param>
+    /// <param name="heights">Height of every cell above the origin, measured along <paramref name="up"/>; width * depth entries.</param>
     /// <param name="walkable">Walkability of every cell, or null when every cell is walkable.</param>
     /// <param name="surfaceTags">Surface tag of every cell, or null when the grid carries no tag.</param>
     /// <param name="up">
@@ -53,6 +56,7 @@ public sealed class HeightGridCollisionField : ICollisionField
 
         var upValue = up ?? Vector3.Up;
         _upAxis = AxisIndexOf(upValue);
+        _upSign = Component(upValue, _upAxis);
 
         if (cellSize <= 0f)
         {
@@ -127,8 +131,8 @@ public sealed class HeightGridCollisionField : ICollisionField
 
     /// <summary>
     /// Samples the cell containing <paramref name="worldPosition"/>. A position outside the grid has
-    /// no ground. Inside it, with delta = (worldPosition's coordinate along <see cref="Up"/>) - ground
-    /// height of the cell, ground is reported when 0 &lt;= delta &lt;= <paramref name="maxDropDistance"/>:
+    /// no ground. Inside it, with delta = (worldPosition's elevation along <see cref="Up"/>) - ground
+    /// elevation of the cell, ground is reported when 0 &lt;= delta &lt;= <paramref name="maxDropDistance"/>:
     /// a position sitting exactly on the surface is on ground, a position below it is not.
     /// </summary>
     public bool TrySampleGround(in Vector3 worldPosition, float maxDropDistance, out GroundSample sample)
@@ -150,8 +154,8 @@ public sealed class HeightGridCollisionField : ICollisionField
         }
 
         var cellIndex = cellB * Width + cellA;
-        var groundHeight = Component(Origin, _upAxis) + _heights[cellIndex];
-        var delta = Component(worldPosition, _upAxis) - groundHeight;
+        var groundHeight = Component(Origin, _upAxis) * _upSign + _heights[cellIndex];
+        var delta = Component(worldPosition, _upAxis) * _upSign - groundHeight;
 
         if (delta < 0f || delta > maxDropDistance)
         {

@@ -1,7 +1,7 @@
 # Materials and shaders
 
 > **Status:** Implemented
-> **Verified against:** `b254d97dd`
+> **Verified against:** `b254d97dd`; the failed shader loads against `12d8f9b69` with the change that remembers them; the texture holds of the material preview against `0db646e96` with the change that releases them; the retry of a repaired or added shader against `54022f395` with the change that makes it; the reports of a missing reference and of an unreadable material (D4) against `c1abd55e7` + this change; the live reload of a recompiled project effect against `ed0d5c36c` with the change that makes it (not seen in the running editor); the removal of instanced rendering against `f98e3e462` + this change
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** Entry point of the material and shader system for a game developer: the three built-in material definitions, the `.material` asset and its keys, parent inheritance, queues and render states, shader and technique selection, per-instance and per-slot overrides, project effects, hot reload, limits and common errors. It links the detailed pages instead of repeating them.
 > **Code:** `CasaEngine/Framework/Materials/`, `CasaEngine/Framework/Rendering/Shaders/`, `CasaEngine/Framework/Assets/Loaders/MaterialAssetLoader.cs`, `EffectLoader.cs`, `CasaEngine.Shaders/`, `CasaEngine/Content/Shaders/`, `CasaEngine.Demos/Demos/MaterialDemo.cs`
@@ -20,7 +20,7 @@ This page is the entry point. The detailed pages are listed in [Links](#links): 
 - **Compiled material** (`CompiledMaterial`): a read-only snapshot of the resolved values, textures, render states, features and effective shader of one asset. `MaterialCompiler` produces it together with the runtime material.
 - **Render queue** (`RenderQueue`): `Opaque` 2000, `AlphaTest` 2500, `Transparent` 3000, `Overlay` 4000. Lower values draw first.
 - **Effect and technique**: a shader is a MonoGame `Effect` (`.fx` source built to bytecode). A technique is one named entry of the effect. The engine picks the technique from the draw features.
-- **Shader feature** (`ShaderFeature`): flags of a draw: `BasColorTexture`, `VertexColor`, `AlphaTest`, `Skinned`, `Instanced`, `NormalMap`, `Emissive`, `Transparent`, `Reflection`.
+- **Shader feature** (`ShaderFeature`): flags of a draw: `BasColorTexture`, `VertexColor`, `AlphaTest`, `Skinned`, `NormalMap`, `Emissive`, `Transparent`, `Reflection`.
 - **Per-instance override**: a `MaterialInstanceData` (authored) maps to a `MaterialPropertyBlock` (runtime) that rewrites a few shader parameters for one draw without touching the asset.
 
 ## Features
@@ -47,7 +47,7 @@ This page is the entry point. The detailed pages are listed in [Links](#links): 
 
 ### The `.material` file
 
-Written by `MaterialAssetJsonSerializer.Save`, read by `Load`. A real file: `CasaEngine.Demos/Content/Materials/pbr-sample.material`.
+Written by the editor (`MaterialAssetJsonWriter.Save`, `CasaEngine.EditorServices`), read by `MaterialAssetJsonSerializer.Load`. A real file: `CasaEngine.Demos/Content/Materials/pbr-sample.material`.
 
 | Key | Meaning | Default when absent |
 |---|---|---|
@@ -66,7 +66,7 @@ Written by `MaterialAssetJsonSerializer.Save`, read by `Load`. A real file: `Cas
 
 State names are checked when the asset is read: an unknown name throws (`MaterialAsset.NormalizeStateName`, an `ArgumentException` that lists the allowed values).
 
-Property values are encoded by type (`MaterialValueJsonSerializer`): a float or integer is a number, a boolean is `true` or `false`, a colour is `{ "r", "g", "b", "a" }` with bytes from 0 to 255, a vector is `{ "x", "y" }`, `{ "x", "y", "z" }` or `{ "x", "y", "z", "w" }`, a texture is a GUID string (or `null`), an enum or a string is a string. A key is read by its name or by one of its legacy aliases. A key that the definition does not have throws.
+Property values are encoded by type (written by `MaterialValueJsonWriter` of `CasaEngine.EditorServices`, read by `MaterialValueJsonSerializer`): a float or integer is a number, a boolean is `true` or `false`, a colour is `{ "r", "g", "b", "a" }` with bytes from 0 to 255, a vector is `{ "x", "y" }`, `{ "x", "y", "z" }` or `{ "x", "y", "z", "w" }`, a texture is a GUID string (or `null`), an enum or a string is a string. A key is read by its name or by one of its legacy aliases. A key that the definition does not have throws.
 
 ### `lit-diffuse` keys
 
@@ -210,27 +210,27 @@ The editor opens a `.material` in a material inspector panel (`MaterialAssetInsp
 
 ### Technique selection
 
-For a draw, the engine computes the features from the compiled material (`ResolveMaterialFeatures`) and the mesh (`RenderFeatureResolver.AdjustToMesh`): `NormalMap` is dropped when the mesh has no tangents or is skinned; `Skinned`, `Instanced` and `VertexColor` are added when the draw requires them. Then:
+For a draw, the engine computes the features from the compiled material (`ResolveMaterialFeatures`) and the mesh (`RenderFeatureResolver.AdjustToMesh`): `NormalMap` is dropped when the mesh has no tangents or is skinned; `Skinned` and `VertexColor` are added when the draw requires them. Then:
 
 1. `EffectiveShaderResolver` gives the shader id: the `shader_asset_id` when set; otherwise `UnlitTexture` for the unlit family, `LitPbr` for lit-pbr, `LitForward` for lit-diffuse (the same effect, under another id, when the material reflects); a skinned draw takes the `skinEffect` techniques (linear blend or dual quaternion, Blinn-Phong or PBR).
-2. `ShaderVariantLibrary` turns the features into a canonical name: `Opaque`, `Opaque_Textured`, `AlphaTest`, `AlphaTest_Textured`, `Transparent`, `Transparent_Textured`, `Skinned`, `Skinned_Textured`, each with the optional suffixes `_VertexColor` and `_Instanced`. The built-in effects have an alias table from these names to their real technique names. An effect without aliases must define techniques with the canonical names.
-3. If the exact name is missing, the library tries, in order: without `Instanced`, then without `VertexColor`, then `Opaque_Textured` or `Opaque`, whatever the queue (`ShaderVariantLibrary.BuildTechniqueFallbackCandidates`). The last step drops `AlphaTest`, `Transparent` and `Skinned` with no warning (D20, question; see [the review](../audits/retrodoc-review-materials-and-shaders.md)). When no candidate exists it logs a warning and keeps the current technique.
+2. `ShaderVariantLibrary` turns the features into a canonical name: `Opaque`, `Opaque_Textured`, `AlphaTest`, `AlphaTest_Textured`, `Transparent`, `Transparent_Textured`, `Skinned`, `Skinned_Textured`, each with the optional suffix `_VertexColor`. The built-in effects have an alias table from these names to their real technique names. An effect without aliases must define techniques with the canonical names.
+3. If the exact name is missing, the library tries, in order: without `VertexColor`, then `Opaque_Textured` or `Opaque`, whatever the queue (`ShaderVariantLibrary.BuildTechniqueFallbackCandidates`). The last step drops `AlphaTest`, `Transparent` and `Skinned` with no warning (D20, question; see [the review](../audits/retrodoc-review-materials-and-shaders.md)). When no candidate exists it logs a warning and keeps the current technique.
 4. The material may then choose its own technique: `LitDiffuseMaterial` for a normal map, a reflection or a one-light scene (`LitForward_PixelLighting_*` names), `LitPbrMaterial` for a normal map or transparency (`LitPbr[_NormalMap][_AlphaTest|_Transparent]`), `UnlitTextureMaterial` (`Unlit_Textured` or `Unlit_Colored`, or the `LitForward*` names when the effect lacks them).
 
 [effect-file-inventory.md](effect-file-inventory.md) lists the built-in effects and the techniques of the effects that have a technique table there (it is not a complete list of technique names).
 
 ## Limitations
 
-- **A missing shader or technique is reported at every draw.** A `shader_asset_id` that is not in the catalog makes `ShaderManager.GetShader` log the exception and return null at each draw; a missing technique logs a warning at each draw. See [D2 of the review](../audits/retrodoc-review-materials-and-shaders.md).
-- **Textures acquired by the convenience compile overloads are never given back.** `MaterialCompiler.Compile` and `CompileRuntimeMaterial` (and so the editor preview and `MaterialRuntimeResolver` without a cache) discard the texture holds: every compilation takes one more counted handle on each texture. See [D3](../audits/retrodoc-review-materials-and-shaders.md).
-- **A failure to read a parent or a texture leaves no trace.** A parent that cannot be loaded, or a texture that cannot be acquired, is replaced by null (the material then has defaults or no texture) with no log; `GameEditor.TryLoadMaterialAsset` and the inspector do the same. See [D4](../audits/retrodoc-review-materials-and-shaders.md).
-- **A recompiled project effect does not reach materials that already hold it.** `ShaderManager` never acquires again an id it already served, and nothing calls its `Invalidate`, `Clear` or the variant library `InvalidateAll` outside the tests; a material that names a project effect keeps the old code until its manager is recreated. Open question for the author. See [D6](../audits/retrodoc-review-materials-and-shaders.md).
-- **The previous `type`-based material format cannot be read by the current loader.** `MaterialAssetJsonSerializer.Load` throws when `definition_id` is missing, while `EditorAssetJsonSerializer` and the `.Load` methods of the runtime classes still know the old format. Four property flags (`SupportsOverrides`, `AffectsShaderCompilation`, `AffectsRenderState`, `Hidden`) are declared but never read. See [D7](../audits/retrodoc-review-materials-and-shaders.md).
+- **A missing technique is reported at every draw.** It logs a warning at each draw. A shader that cannot be loaded (for example a `shader_asset_id` that is not in the catalog) is searched and reported once by `ShaderManager`, which keeps the fallback shader until `Invalidate` or `Clear` forgets the id, the effect is replaced (a repaired project effect is taken up without a restart) or, for an id that was not catalogued, it is added to the catalog. See [D2 of the review](../audits/retrodoc-review-materials-and-shaders.md).
+- **Textures acquired by the convenience compile overloads are never given back.** `MaterialCompiler.Compile` and `CompileRuntimeMaterial` (and so `MaterialRuntimeResolver` without a cache) discard the texture holds: every compilation takes one more counted handle on each texture. The editor preview compiles through a `MaterialCache` and gives them back. See [D3](../audits/retrodoc-review-materials-and-shaders.md).
+- **A missing parent or texture is reported once.** A parent that cannot be loaded, or a texture or cubemap that cannot be acquired, is replaced by null (the material then has defaults or no texture); `MaterialCompiler` logs one warning per material and missing asset, with the name of the material, the role, the id and the cause, however often it compiles. A new compiler (another `MaterialCache`) reports it again. The editor says the file and the cause when it cannot read a `.material`. See [D4](../audits/retrodoc-review-materials-and-shaders.md).
+- **A recompiled project effect is drawn from the next frame** by the materials that name it, in editing and in Play: `ShaderManager` takes the new instance up into the same wrapper ([ADR-0512](../decisions/0512-a-recompiled-project-effect-is-drawn-without-a-restart.md)). The reload was not seen in a running editor. See D6 of the review.
+- **The previous `type`-based material format is neither written nor read** ([ADR-0527](../decisions/0527-the-runtime-loads-and-the-editor-saves.md)). `MaterialAssetJsonSerializer.Load` refuses such a file with a message that names it. Four property flags (`SupportsOverrides`, `AffectsShaderCompilation`, `AffectsRenderState`, `Hidden`) are declared but never read. See [D7](../audits/retrodoc-review-materials-and-shaders.md).
 - **One invalid property makes the whole material unreadable.** An unknown key or an out-of-range value throws in the read loop; the loader logs and returns null. NaN passes the bound checks. Enum options compare without case in the runtime and with case in the remote command. See [D8](../audits/retrodoc-review-materials-and-shaders.md).
 - **The inspector edits the definition properties only.** Queue, blend, depth, rasterizer and sampler states, shadow flags, `shader_asset_id` and the parent are edited in the JSON by hand. See [D9](../audits/retrodoc-review-materials-and-shaders.md).
 - **An unlit material draws without the vertex colours of the mesh and may fall back to `LitForward` techniques.** `UnlitTexture.fx` has no `_VertexColor` technique, and `UnlitTextureMaterial.GetFallbackTechniqueName` names `LitForward_Texture` or `LitForward`. Open question for the author. See [D10](../audits/retrodoc-review-materials-and-shaders.md).
 - **`DebugSolidColor.fx` does not decode its colour in the linear pipeline.** See [D14](../audits/retrodoc-review-materials-and-shaders.md) (open question).
-- **The inspector of a material is not tested by a demo run here.** The editor was not opened for this document: the editor behaviour above comes from reading the code. The compile of a built-in effect for hot reload uses the platform of `Content.mgcb` (`/platform:Windows`, so the `DirectX_11` profile of `mgfxc`, then `new Effect(GraphicsDevice, bytecode)` in `CasaEngineGame.ReloadBuiltInShader`) while the editor and the demos reference `MonoGame.Framework.DesktopGL`, and the project effects are compiled for `DesktopGL` (D19, [review](../audits/retrodoc-review-materials-and-shaders.md)). Not verified: whether MonoGame DesktopGL accepts that DirectX_11 bytecode; if it refuses, the editor logs `Shader hot reload failed` (manual check missing).
+- **The inspector of a material is not tested by a demo run here.** The editor was not opened for this document: the editor behaviour above comes from reading the code. A built-in effect is compiled for `DesktopGL` at hot reload, like the project effects; the reload was not seen in a running editor (manual check missing).
 - No spec, demo or test covers `Overlay` queue behaviour beyond the sort order; none was found.
 
 ## Performance
@@ -250,7 +250,7 @@ For a draw, the engine computes the features from the compiled material (`Resolv
 | `Material compiler does not support material definition '<id>' yet.` | A registered definition without a runtime factory (`NotSupportedException`). |
 | `Material value for '<key>' is not a texture asset id` (or a colour, float...) | The value type differs from the definition type (`InvalidOperationException`). |
 | The mesh draws without its normal map | The mesh has no tangents, or a `lit-diffuse` material has a normal map without a base texture. |
-| A texture is missing from a compiled material, with no message | Its asset could not be acquired; the failure is swallowed ([D4](../audits/retrodoc-review-materials-and-shaders.md)). |
+| `Material '<name>': the texture '<key>' <id> cannot be loaded: <cause>` (or `the parent material <id>`) | The asset could not be loaded; the material is compiled without it ([D4](../audits/retrodoc-review-materials-and-shaders.md)). |
 | A log line per frame about a technique or a shader | `ShaderWrapper.SelectTechnique` or `ShaderVariantLibrary.ApplyTechnique` found no technique; or the shader id is not in the catalog ([D2](../audits/retrodoc-review-materials-and-shaders.md)). |
 | A project `.fx` effect refuses to load | No derived `.cfx`, a stale one or another profile: the message names the source and says to open the project in the editor ([project-effect-cache.md](project-effect-cache.md)). |
 | A per-instance override has no effect | The key is not one of the mapped overrides (table above), or the definition has no mapper. |

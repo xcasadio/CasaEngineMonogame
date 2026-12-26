@@ -2,9 +2,11 @@
 using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.AI.Messaging;
+using CasaEngine.Framework.DebugTools;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Cutscenes;
@@ -31,6 +33,9 @@ namespace CasaEngine.Framework.Scene.World;
 public sealed class World : ObjectBase
 {
     private readonly List<EntityReference> _entityReferences = [];
+
+    /// <summary>The entities the world file lists, for the editor that writes it.</summary>
+    internal IReadOnlyList<EntityReference> EntityReferences => _entityReferences;
     private readonly List<Entity> _entities = [];
     private readonly List<Entity> _baseObjectsToAdd = [];
     private readonly List<WorldUIComponent> _worldUiComponents = [];
@@ -50,10 +55,19 @@ public sealed class World : ObjectBase
     // ADR-0412: the entities whose pose is in the frame of the camera of each view. They have no place in the world, so they are
     // never in the spatial index and every view draws them.
     private readonly List<Entity> _viewEntities = new();
+
+    // ADR-0499: what the update of this frame left to do once the physics has stepped. Emptied by ApplySteppedBodyPoses.
+    private readonly List<PhysicsBaseComponent> _dynamicPoseWrites = new();
+    private readonly List<PhysicsBaseComponent> _unorderedPoseWrites = new();
+    private int[] _poseDepthSlots = new int[8];
+    private readonly List<IPhysicsPoseFollower> _poseFollowers = new();
+    private int _poseStamp;
     private Vector3[] _warpCullingCorners;
     // The entities found in the volume of the shadow map, and those already drawn; kept and cleared, so no draw allocates.
     private readonly List<Entity> _shadowCandidates = new();
     private readonly HashSet<Entity> _drawnEntities = [];
+    private BoundingFrustum _viewFrustum;
+    private Vector3[] _frozenCorners;
     private BoundingFrustum _shadowFrustum;
     // How many times a draw searched the index for shadow casters: none while the shadows of the view are inactive.
     internal int ShadowCasterQueryCount { get; private set; }
@@ -628,6 +642,11 @@ public sealed class World : ObjectBase
         }
 
         RuntimeSystems.CharacterMotion.ShiftMoveToRequests(translated, offset);
+
+        for (int i = 0; i < _poseFollowers.Count; i++)
+        {
+            _poseFollowers[i].OnShifted(translated, offset);
+        }
     }
 
     private static void CollectWithDescendants(Entity entity, HashSet<Entity> set)
@@ -781,7 +800,8 @@ public sealed class World : ObjectBase
         SpatialServices.WorldIndex.Clear();
         _observedEntities.Clear();
         _warnedPolicyEntities.Clear();
-        MessageBus.Reset();
+        // The world time runs on after a clear: the delays asked from now on count from it.
+        MessageBus.Reset(ScaledTime);
         PolicyDiagnostics = EntityPolicyDiagnosticsSnapshot.Empty;
 
         if (clearReferences)
@@ -1225,9 +1245,171 @@ public sealed class World : ObjectBase
         ApplyPendingEntityShifts();
     }
 
+    /// <summary>A dynamic component updated in this frame: its pose is written again after the step (ADR-0499).</summary>
+    internal void QueueDynamicPoseWrite(PhysicsBaseComponent component) => _dynamicPoseWrites.Add(component);
+
+    /// <summary>
+    /// Something posed from an entity in this frame, to be posed again if a dynamic body moves in the step (ADR-0499). Followers
+    /// are applied in the order they were first queued.
+    /// </summary>
+    internal void QueuePoseFollower(IPhysicsPoseFollower follower)
+    {
+        if (!_poseFollowers.Contains(follower))
+        {
+            _poseFollowers.Add(follower);
+        }
+    }
+
+    /// <summary>True when the last <see cref="ApplySteppedBodyPoses"/> moved this component (ADR-0499).</summary>
+    internal bool WasMovedByStep(SceneComponent component) => component != null && component.PhysicsPoseStamp == _poseStamp;
+
+    /// <summary>
+    /// Writes the pose of the dynamic bodies to their entities after the step of the physics, so that the frame that is drawn
+    /// shows what the physics holds: what hangs under a written component derives its values again, those entities are moved
+    /// in the spatial index and the followers are applied again (ADR-0499). Does nothing when nothing moved. Allocates nothing.
+    /// </summary>
+    internal void ApplySteppedBodyPoses()
+    {
+        bool moved = false;
+        _poseStamp++;
+        SortPoseWritesByDepth();
+        for (int i = 0; i < _dynamicPoseWrites.Count; i++)
+        {
+            var component = _dynamicPoseWrites[i];
+            if (component.Owner?.World != this || !component.WriteSteppedBodyPose())
+            {
+                continue;
+            }
+
+            moved = true;
+            var entity = component.Owner;
+            MoveSubtree(component.Parent);
+            MoveChildEntitiesUnder(entity, component.Parent);
+            while (entity.Parent != null)
+            {
+                entity = entity.Parent;
+            }
+
+            if (EntityPolicyResolver.ResolveRuntimePolicies(entity).UsesDynamicSpatialMaintenance
+                && !entity.AreSpatialBoundsHeld && IsBoundingBoxDirty(entity) && !IsViewEntity(entity))
+            {
+                SetSpatialBounds(entity, entity.GetBoundingBox());
+            }
+        }
+
+        _dynamicPoseWrites.Clear();
+
+        if (moved)
+        {
+            SpatialServices.WorldIndex.ApplyPendingMoves();
+            for (int i = 0; i < _poseFollowers.Count; i++)
+            {
+                _poseFollowers[i].FollowPhysicsPose();
+            }
+        }
+
+        _poseFollowers.Clear();
+    }
+
+    // Counting sort by depth: stable and linear, and its buffers only grow. A queue already in order, the usual case, is left
+    // as it is.
+    private void SortPoseWritesByDepth()
+    {
+        int count = _dynamicPoseWrites.Count;
+        int maxDepth = 0;
+        int previousDepth = 0;
+        bool ordered = true;
+        for (int i = 0; i < count; i++)
+        {
+            var component = _dynamicPoseWrites[i];
+            int depth = 0;
+            for (var parent = component.SpatialParent; parent != null; parent = parent.SpatialParent)
+            {
+                depth++;
+            }
+
+            component.PoseDepth = depth;
+            ordered &= depth >= previousDepth;
+            previousDepth = depth;
+            maxDepth = Math.Max(maxDepth, depth);
+        }
+
+        if (ordered)
+        {
+            return;
+        }
+
+        if (_poseDepthSlots.Length <= maxDepth)
+        {
+            _poseDepthSlots = new int[Math.Max(maxDepth + 1, _poseDepthSlots.Length * 2)];
+        }
+
+        Array.Clear(_poseDepthSlots, 0, maxDepth + 1);
+        for (int i = 0; i < count; i++)
+        {
+            _poseDepthSlots[_dynamicPoseWrites[i].PoseDepth]++;
+        }
+
+        // From the number of components of each depth to the first slot of that depth.
+        int start = 0;
+        for (int depth = 0; depth <= maxDepth; depth++)
+        {
+            int ofDepth = _poseDepthSlots[depth];
+            _poseDepthSlots[depth] = start;
+            start += ofDepth;
+        }
+
+        _unorderedPoseWrites.AddRange(_dynamicPoseWrites);
+        for (int i = 0; i < count; i++)
+        {
+            var component = _unorderedPoseWrites[i];
+            _dynamicPoseWrites[_poseDepthSlots[component.PoseDepth]++] = component;
+        }
+
+        _unorderedPoseWrites.Clear();
+    }
+
+    private void MoveSubtree(SceneComponent component)
+    {
+        if (!component.IsActiveInWorld)
+        {
+            return;
+        }
+
+        component.PhysicsPoseStamp = _poseStamp;
+        component.OnMovedByPhysics();
+        for (int i = 0; i < component.Children.Count; i++)
+        {
+            MoveSubtree(component.Children[i]);
+        }
+    }
+
+    // The child entities that hang under the moved component, and theirs.
+    private void MoveChildEntitiesUnder(Entity entity, SceneComponent moved)
+    {
+        var children = entity.ChildList;
+        for (int i = 0; i < children.Count; i++)
+        {
+            var child = children[i];
+            var attachment = child.ParentSpaceComponent;
+            while (attachment != null && attachment != moved)
+            {
+                attachment = attachment.Parent;
+            }
+
+            if (attachment == moved && child.RootComponent != null)
+            {
+                MoveSubtree(child.RootComponent);
+                MoveChildEntitiesUnder(child, child.RootComponent);
+            }
+        }
+    }
+
     private void UpdateBody(FrameTime frameTime)
     {
         UpdateSequence++;
+        _dynamicPoseWrites.Clear();
+        _poseFollowers.Clear();
 
         float elapsedTime = frameTime.DeltaTime;
         if (float.IsFinite(elapsedTime) && elapsedTime > 0.0f)
@@ -1243,9 +1425,16 @@ public sealed class World : ObjectBase
         bool invalidateOnDemandViews = false;
 
         InternalAddEntities();
+        // Delayed messages reach their receivers on the scaled time of the world, the entities that just entered included.
+        MessageBus.DispatchDueMessages(ScaledTime);
         SpatialServices.SteeringIndex.PrepareForWorldUpdate();
         SpatialServices.NeighborhoodService.PrepareForWorldUpdate();
+        FrameProfiler.Begin("systems");
         RuntimeSystems.Update(frameTime);
+        FrameProfiler.End();
+
+        // One step for all the entities, their scripts and animations included: never one step per object.
+        FrameProfiler.Begin("entities");
 
         // An entity can enter during this loop (a script that plays a visual effect enters the entities of its elements at once,
         // AddRuntimeEntityImmediate): the loop walks the entities that were there when it began, the new ones are updated
@@ -1302,6 +1491,7 @@ public sealed class World : ObjectBase
 
         SpatialServices.WorldIndex.ApplyPendingMoves();
         PolicyDiagnostics = diagnosticsBuilder.Build();
+        FrameProfiler.End();
 
         // ADR-0355 P7: the camera shots are posed after every entity of this update.
         RuntimeSystems.PoseCameraShots(frameTime);
@@ -1313,7 +1503,12 @@ public sealed class World : ObjectBase
 
         if (ExecutionPolicy?.UpdateGameplayScripts ?? false)
         {
-            GameplayProxy?.Update(elapsedTime);
+            if (GameplayProxy != null)
+            {
+                FrameProfiler.Begin("world_script");
+                GameplayProxy.Update(elapsedTime);
+                FrameProfiler.End();
+            }
         }
     }
 
@@ -1522,6 +1717,9 @@ public sealed class World : ObjectBase
             : default;
     }
 
+    /// <summary>Enters the entities added since the last drain, without moving the time of the world.</summary>
+    internal void EnterPendingEntities() => InternalAddEntities();
+
     private void InternalAddEntities()
     {
         if (_baseObjectsToAdd.Count == 0)
@@ -1694,18 +1892,19 @@ public sealed class World : ObjectBase
             RuntimeSystems.CameraOccluders.BeginView(in frame, drawHiddenEntities);
             SubmitViewBackground();
 
-            var boundingFrustum = new BoundingFrustum(frame.ViewProjection);
+            _viewFrustum ??= new BoundingFrustum(frame.ViewProjection);
+            _viewFrustum.Matrix = frame.CullingViewProjection ?? frame.ViewProjection;
 
             // The depth warp (ADR-0322) draws a point lower or higher than it is stored: with it active, the frustum would
             // cull an entity that the warp brings into view, so the volume tested is the horizontal extent of the frustum.
             if (DepthWarpView.Create(in frame).IsActive)
             {
                 _warpCullingCorners ??= new Vector3[BoundingFrustum.CornerCount];
-                SpatialServices.WorldIndex.Query(DepthWarp.GetCullingBounds(boundingFrustum, _warpCullingCorners), _entitiesVisible);
+                SpatialServices.WorldIndex.Query(DepthWarp.GetCullingBounds(_viewFrustum, _warpCullingCorners), _entitiesVisible);
             }
             else
             {
-                SpatialServices.WorldIndex.Query(boundingFrustum, _entitiesVisible);
+                SpatialServices.WorldIndex.Query(_viewFrustum, _entitiesVisible);
             }
 
             foreach (var entityBase in _entitiesVisible)
@@ -1722,6 +1921,11 @@ public sealed class World : ObjectBase
             }
 
             SubmitOffScreenShadowCasters(in frame, drawHiddenEntities);
+
+            if (frame.CullingViewProjection.HasValue)
+            {
+                DrawFrozenVolume(Game?.Line3dRendererComponent);
+            }
 
             if (DisplaySpacePartitioning)
             {
@@ -1740,6 +1944,25 @@ public sealed class World : ObjectBase
             _shadowCandidates.Clear();
             _drawnEntities.Clear();
             CurrentRenderFrame = null;
+        }
+    }
+
+    // The limits of the volume the debug tools froze: its near and far rectangles and the edges between them.
+    private void DrawFrozenVolume(Line3dRendererComponent lines)
+    {
+        if (lines is null)
+        {
+            return;
+        }
+
+        _frozenCorners ??= new Vector3[BoundingFrustum.CornerCount];
+        _viewFrustum.GetCorners(_frozenCorners);
+        for (int i = 0; i < 4; i++)
+        {
+            int next = (i + 1) % 4;
+            lines.AddLine(_frozenCorners[i], _frozenCorners[next], Color.Yellow);
+            lines.AddLine(_frozenCorners[4 + i], _frozenCorners[4 + next], Color.Yellow);
+            lines.AddLine(_frozenCorners[i], _frozenCorners[4 + i], Color.Yellow);
         }
     }
 
@@ -1874,14 +2097,15 @@ public sealed class World : ObjectBase
         base.Load(element);
         EnvironmentSettings.ResetToDefaults();
 
-        foreach (var entityReferenceNode in element["entity_references"])
+        var owner = $"world '{Name}'";
+        foreach (var entityReferenceNode in element.ReadOptionalList("entity_references", owner))
         {
             var entityReference = new EntityReference();
             entityReference.Load((JObject)entityReferenceNode);
             _entityReferences.Add(entityReference);
         }
 
-        GameplayProxyClassName = element["script_class_name"].GetString();
+        GameplayProxyClassName = element.ReadOptionalText("script_class_name", owner, string.Empty);
         _gameplayProxyState = element["script"] as JObject;
 
         SpacePolicyName = element["space_policy"]?.Value<string>() ?? string.Empty;
@@ -1914,7 +2138,7 @@ public sealed class World : ObjectBase
         // Absent means absent: a reload never keeps the flag of the previous document.
         IsDemoWorld = DemoWorldFlag.Read(element[DemoWorldFlag.Key], Name);
 
-        if (element["environment"] is JObject environmentNode)
+        if (SettingsBlock.ReadBlock(element, $"world '{Name}'", "environment") is { } environmentNode)
         {
             EnvironmentSettings.Load(environmentNode);
         }

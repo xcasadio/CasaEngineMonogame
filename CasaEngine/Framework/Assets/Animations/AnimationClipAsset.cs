@@ -69,42 +69,11 @@ public sealed record AnimationEventSoundAsset(
 
 public static class AnimationClipAssetJsonSerializer
 {
-    private const string TranslationInterpolationKey = "translation_interpolation";
-    private const string RotationInterpolationKey = "rotation_interpolation";
-    private const string ScaleInterpolationKey = "scale_interpolation";
-    private const string StepInterpolationValue = "step";
+    internal const string TranslationInterpolationKey = "translation_interpolation";
+    internal const string RotationInterpolationKey = "rotation_interpolation";
+    internal const string ScaleInterpolationKey = "scale_interpolation";
+    internal const string StepInterpolationValue = "step";
     private const string LinearInterpolationValue = "linear";
-
-    public static void Save(AnimationClipAsset animationClipAsset, JObject node)
-    {
-        ArgumentNullException.ThrowIfNull(animationClipAsset);
-        ArgumentNullException.ThrowIfNull(node);
-
-        node["id"] = animationClipAsset.Id.ToString();
-        node["name"] = animationClipAsset.Name;
-        node["skeleton_asset_id"] = animationClipAsset.SkeletonAssetId.ToString();
-        node["duration_seconds"] = animationClipAsset.DurationSeconds;
-        if (animationClipAsset.LoopPeriodSeconds > 0f)
-        {
-            node["loop_period_seconds"] = animationClipAsset.LoopPeriodSeconds;
-        }
-
-        var jointTracksNode = new JArray();
-        for (var index = 0; index < animationClipAsset.JointTracks.Count; index++)
-        {
-            jointTracksNode.Add(SaveJointTrack(animationClipAsset.JointTracks[index]));
-        }
-
-        node["joint_tracks"] = jointTracksNode;
-
-        var eventsNode = new JArray();
-        for (var index = 0; index < animationClipAsset.Events.Count; index++)
-        {
-            eventsNode.Add(SaveEvent(animationClipAsset.Events[index]));
-        }
-
-        node["events"] = eventsNode;
-    }
 
     public static void Load(AnimationClipAsset animationClipAsset, JObject node)
     {
@@ -112,7 +81,8 @@ public static class AnimationClipAssetJsonSerializer
         ArgumentNullException.ThrowIfNull(node);
 
         animationClipAsset.SkeletonAssetId = node["skeleton_asset_id"]?.GetGuid() ?? Guid.Empty;
-        animationClipAsset.DurationSeconds = node["duration_seconds"]?.Value<float>() ?? 0f;
+        var warnings = new AnimationAssetWarnings();
+        animationClipAsset.DurationSeconds = warnings.Read(node, "duration_seconds", "duration_seconds")?.Value<float>() ?? 0f;
         animationClipAsset.LoopPeriodSeconds = node["loop_period_seconds"]?.Value<float>() ?? 0f;
 
         animationClipAsset.JointTracks.Clear();
@@ -122,7 +92,7 @@ public static class AnimationClipAssetJsonSerializer
             {
                 if (jointTracksNode[index] is JObject jointTrackNode)
                 {
-                    animationClipAsset.JointTracks.Add(LoadJointTrack(jointTrackNode, animationClipAsset.Name));
+                    animationClipAsset.JointTracks.Add(LoadJointTrack(jointTrackNode, animationClipAsset.Name, warnings));
                 }
             }
         }
@@ -138,32 +108,8 @@ public static class AnimationClipAssetJsonSerializer
                 }
             }
         }
-    }
 
-    private static JObject SaveJointTrack(AnimationJointTrackAsset track)
-    {
-        ArgumentNullException.ThrowIfNull(track);
-
-        var node = new JObject
-        {
-            ["joint_name"] = track.JointName,
-            ["translation_keyframes"] = SaveVector3Keyframes(track.TranslationKeyframes),
-            ["rotation_keyframes"] = SaveQuaternionKeyframes(track.RotationKeyframes),
-            ["scale_keyframes"] = SaveVector3Keyframes(track.ScaleKeyframes),
-        };
-
-        SaveInterpolation(node, TranslationInterpolationKey, track.TranslationInterpolation);
-        SaveInterpolation(node, RotationInterpolationKey, track.RotationInterpolation);
-        SaveInterpolation(node, ScaleInterpolationKey, track.ScaleInterpolation);
-        return node;
-    }
-
-    private static void SaveInterpolation(JObject node, string key, AnimationInterpolationMode interpolationMode)
-    {
-        if (interpolationMode == AnimationInterpolationMode.Step)
-        {
-            node[key] = StepInterpolationValue;
-        }
+        warnings.Write("Animation clip", animationClipAsset);
     }
 
     /// <summary>
@@ -187,41 +133,25 @@ public static class AnimationClipAssetJsonSerializer
         return AnimationInterpolationMode.Linear;
     }
 
-    private static AnimationJointTrackAsset LoadJointTrack(JObject node, string clipName)
+    private static AnimationJointTrackAsset LoadJointTrack(JObject node, string clipName, AnimationAssetWarnings warnings)
     {
         ArgumentNullException.ThrowIfNull(node);
 
         var track = new AnimationJointTrackAsset
         {
-            JointName = node["joint_name"]?.Value<string>() ?? string.Empty,
+            JointName = warnings.Read(node, "joint_name", "joint_name")?.Value<string>() ?? string.Empty,
         };
 
-        LoadVector3Keyframes(node["translation_keyframes"] as JArray, track.TranslationKeyframes);
-        LoadQuaternionKeyframes(node["rotation_keyframes"] as JArray, track.RotationKeyframes);
-        LoadVector3Keyframes(node["scale_keyframes"] as JArray, track.ScaleKeyframes);
+        LoadVector3Keyframes(node["translation_keyframes"] as JArray, track.TranslationKeyframes, "translation_keyframes", warnings);
+        LoadQuaternionKeyframes(node["rotation_keyframes"] as JArray, track.RotationKeyframes, "rotation_keyframes", warnings);
+        LoadVector3Keyframes(node["scale_keyframes"] as JArray, track.ScaleKeyframes, "scale_keyframes", warnings);
         track.TranslationInterpolation = LoadInterpolation(node, TranslationInterpolationKey, clipName, track.JointName, "translation");
         track.RotationInterpolation = LoadInterpolation(node, RotationInterpolationKey, clipName, track.JointName, "rotation");
         track.ScaleInterpolation = LoadInterpolation(node, ScaleInterpolationKey, clipName, track.JointName, "scale");
         return track;
     }
 
-    private static JArray SaveVector3Keyframes(IReadOnlyList<Vector3AnimationKeyframeAsset> keyframes)
-    {
-        var keyframesNode = new JArray();
-        for (var index = 0; index < keyframes.Count; index++)
-        {
-            var keyframe = keyframes[index];
-            keyframesNode.Add(new JObject
-            {
-                ["time_seconds"] = keyframe.TimeSeconds,
-                ["value"] = AnimationAuthoringJsonSerialization.SaveVector3(keyframe.Value),
-            });
-        }
-
-        return keyframesNode;
-    }
-
-    private static void LoadVector3Keyframes(JArray keyframesNode, List<Vector3AnimationKeyframeAsset> keyframes)
+    private static void LoadVector3Keyframes(JArray keyframesNode, List<Vector3AnimationKeyframeAsset> keyframes, string label, AnimationAssetWarnings warnings)
     {
         keyframes.Clear();
         if (keyframesNode is null)
@@ -236,32 +166,19 @@ public static class AnimationClipAssetJsonSerializer
                 continue;
             }
 
-            var value = keyframeNode["value"] is { } valueToken
-                ? valueToken.GetVector3()
-                : Vector3.Zero;
+            if (keyframeNode["value"] is not { } valueToken)
+            {
+                warnings.Add($"missing '{label}.value' (key ignored)");
+                continue;
+            }
+
             keyframes.Add(new Vector3AnimationKeyframeAsset(
-                keyframeNode["time_seconds"]?.Value<float>() ?? 0f,
-                value));
+                warnings.Read(keyframeNode, "time_seconds", label + ".time_seconds")?.Value<float>() ?? 0f,
+                valueToken.GetVector3()));
         }
     }
 
-    private static JArray SaveQuaternionKeyframes(IReadOnlyList<QuaternionAnimationKeyframeAsset> keyframes)
-    {
-        var keyframesNode = new JArray();
-        for (var index = 0; index < keyframes.Count; index++)
-        {
-            var keyframe = keyframes[index];
-            keyframesNode.Add(new JObject
-            {
-                ["time_seconds"] = keyframe.TimeSeconds,
-                ["value"] = AnimationAuthoringJsonSerialization.SaveQuaternion(keyframe.Value),
-            });
-        }
-
-        return keyframesNode;
-    }
-
-    private static void LoadQuaternionKeyframes(JArray keyframesNode, List<QuaternionAnimationKeyframeAsset> keyframes)
+    private static void LoadQuaternionKeyframes(JArray keyframesNode, List<QuaternionAnimationKeyframeAsset> keyframes, string label, AnimationAssetWarnings warnings)
     {
         keyframes.Clear();
         if (keyframesNode is null)
@@ -276,18 +193,16 @@ public static class AnimationClipAssetJsonSerializer
                 continue;
             }
 
-            var value = keyframeNode["value"] is { } valueToken
-                ? valueToken.GetQuaternion()
-                : Quaternion.Identity;
-            keyframes.Add(new QuaternionAnimationKeyframeAsset(
-                keyframeNode["time_seconds"]?.Value<float>() ?? 0f,
-                value));
-        }
-    }
+            if (keyframeNode["value"] is not { } valueToken)
+            {
+                warnings.Add($"missing '{label}.value' (key ignored)");
+                continue;
+            }
 
-    private static JObject SaveEvent(AnimationEventAsset animationEvent)
-    {
-        return AnimationEventAssetJsonSerializer.Save(animationEvent);
+            keyframes.Add(new QuaternionAnimationKeyframeAsset(
+                warnings.Read(keyframeNode, "time_seconds", label + ".time_seconds")?.Value<float>() ?? 0f,
+                valueToken.GetQuaternion()));
+        }
     }
 
     private static AnimationEventAsset LoadEvent(JObject node, string clipName)

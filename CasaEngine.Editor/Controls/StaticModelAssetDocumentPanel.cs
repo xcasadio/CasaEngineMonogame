@@ -269,6 +269,34 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
         }
     }
 
+    /// <summary>
+    /// Takes the reloaded files into the document (ADR-0515). An unmodified document that depends on one of them is read
+    /// again, which empties its history; any other one keeps its copy and only resolves its materials again.
+    /// </summary>
+    internal void ApplyModelReload(IReadOnlyCollection<Guid> assetIds, AssetContentManager assets)
+    {
+        if (_document?.Model is not { } model)
+        {
+            return;
+        }
+
+        if (!IsModified
+            && StaticModelDependencies.Touches(model, _loadedCatalogId, assetIds, assets)
+            && ReloadFromDisk())
+        {
+            return;
+        }
+
+        // A model no preview has shown has no resolved material to refresh.
+        if (model.Meshes.Exists(mesh => mesh.Material != null))
+        {
+            model.RefreshResolvedMaterials(assets);
+        }
+    }
+
+    /// <summary>Applies the text being typed in the inspector, which makes it an unsaved change.</summary>
+    internal void CommitPendingEdit() => _inspector?.CommitPendingEdit();
+
     public bool ReloadFromDisk()
     {
         if (string.IsNullOrWhiteSpace(_loadedRelativePath))

@@ -1,5 +1,6 @@
 #nullable enable
 
+using CasaEngine.Core.Serialization;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -180,7 +181,7 @@ public sealed class AudioMixerPanel : IDisposable
 
         try
         {
-            asset.Load(JObject.Parse(File.ReadAllText(fullPath)));
+            asset.Load(JsonHelper.ParseObject(File.ReadAllText(fullPath)));
         }
         catch (Exception exception)
         {

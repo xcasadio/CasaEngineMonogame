@@ -1,7 +1,7 @@
 # Skinned character: look at a character and its animation clips
 
 > **Status:** Implemented
-> **Verified against:** `cc50101d0`
+> **Verified against:** `cc50101d0`; the reimport of a model against the change that adds it (tests, not replayed in the editor)
 > **Verification:** code, build, demo, editor, manual check missing
 > **Summary:** Copy `Projects/SkinnedAnimationSample`, open it in the editor, see the soldier and the assets the import wrote for its `.glb` file (`.model`, `.skeleton`, `.skeletonAnim`), play a clip in the clip preview, then run the sample in the Launcher and see what it does and does not play.
 > **Code:** `Projects/SkinnedAnimationSample`, `CasaEngine.Editor/Controls/AnimationClipPreviewPanel.cs`, `CasaEngine.Editor/GameEditor.cs` (`TryOpenAnimationClipAsset`), `CasaEngine.Launcher/Program.cs`
@@ -95,6 +95,8 @@ The operations of the editor used here, by their labels:
 - Clip tab: **Pause** and **Play**, **Mode: Clip** and **Mode: Blend**, **Reset**; Inspector category **Playback** with **Loop**, **Apply Root Motion**, **Speed** and **Blend Weight**.
 
 The tool, its settings, its limits and its undo are in [skeletal-animation-editor.md](../editor/skeletal-animation-editor.md). Two limits matter for this tutorial: **Last Event** stays `<none>` for every clip (review D3), and **Apply Root Motion** was not tried (review D4).
+
+To bring a changed source into the project, right-click `Soldier.model` or `Soldier.glb` in the Content Browser and choose **Reimport** (or **Reimport From...**): the model and its clips keep their ids ([assets-editor.md](../editor/assets-editor.md)). Not replayed in this tutorial.
 
 ## Required C#
 

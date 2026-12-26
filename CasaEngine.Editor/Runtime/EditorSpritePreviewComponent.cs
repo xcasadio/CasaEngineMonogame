@@ -50,6 +50,12 @@ internal sealed class EditorSpritePreviewComponent : SceneComponent, IComponentD
         IsBoundingBoxDirty = true;
     }
 
+    public override void Detach()
+    {
+        ReleaseSprite();
+        base.Detach();
+    }
+
     public override EditorSpritePreviewComponent Clone()
     {
         var clone = new EditorSpritePreviewComponent
@@ -84,9 +90,16 @@ internal sealed class EditorSpritePreviewComponent : SceneComponent, IComponentD
         _spriteRendererComponent.DrawSprite(_sprite, position, 0.0f, scale, Color, Position.Z, drawDebug: false, effects: SpriteEffect);
     }
 
+    /// <summary>Gives back the hold of the sprite on its sheet texture.</summary>
+    private void ReleaseSprite()
+    {
+        _sprite?.Dispose();
+        _sprite = null;
+    }
+
     private void RebuildSprite()
     {
-        _sprite = null;
+        ReleaseSprite();
         if (_spriteData == null)
         {
             return;

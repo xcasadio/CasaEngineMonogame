@@ -2,6 +2,7 @@ using CasaEngine.Framework.Rendering.Draw;
 using CasaEngine.Framework.Rendering.Models;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using CasaEngine.Tests.Serialization;
 using Xunit;
 
 namespace CasaEngine.Tests.Rendering;
@@ -26,6 +27,27 @@ public class ViewTransparentQueueTests
         Assert.True((blend with { Depth = -8f, SubmissionOrder = 11 }).CompareTo(blend) < 0);
         Assert.True((blend with { SubmissionOrder = 9, PrimitiveIndex = 2 }).CompareTo(blend) < 0);
         Assert.True((blend with { PrimitiveIndex = 0 }).CompareTo(blend) < 0);
+    }
+
+    [Fact]
+    public void AMeshWithANonFiniteDepthIsSkippedAndWarnedOnce()
+    {
+        var warnings = WarningCapture.Start();
+        var queue = new ViewTransparentQueue();
+        var wrong = new StaticModelMesh { Name = "nan " + Guid.NewGuid().ToString("N") };
+        var valid = new StaticModelMesh();
+
+        for (int frame = 0; frame < 3; frame++)
+        {
+            queue.AddStatic(null!, new RenderItem { Mesh = valid }, -10f, false, 0, 0, 0);
+            queue.AddStatic(null!, new RenderItem { Mesh = wrong }, float.NaN, false, 1, 0, 0);
+            queue.AddStatic(null!, new RenderItem { Mesh = valid }, -20f, false, 2, 0, 0);
+
+            Assert.Equal(2, queue.Count);
+            queue.Clear();
+        }
+
+        Assert.Single(warnings.Containing(wrong.Name));
     }
 
     [Fact]

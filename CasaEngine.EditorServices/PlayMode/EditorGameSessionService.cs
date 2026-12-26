@@ -49,8 +49,8 @@ internal static class EditorGameSessionService
             : manager.PendingWorldToLoad ?? manager.PendingWorldToResume?.Name ?? manager.CurrentWorld?.Name;
     }
 
-    /// <summary>How many times the time scale was written: it tells a write of the game from the ones of the editor.</summary>
-    public static int CountTimeScaleWrites(CasaEngineGame game) => game.GameManager.TimeScaleWrites;
+    /// <summary>Runs at full speed, with no step pending: what a session leaves of its pause and its slow motion.</summary>
+    public static void ResetSimulationClock(CasaEngineGame game) => game.SimulationClock.Reset();
 
     /// <summary>
     /// Makes the world of <paramref name="fileName"/> come from <paramref name="create"/>, and not from its file, each time the

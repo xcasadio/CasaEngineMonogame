@@ -571,12 +571,12 @@ public sealed class CutsceneTimelineProjectionTests
     {
         var asset = LoadSample("loop.cutscene");
         var before = new JObject();
-        CutsceneAssetJsonSerializer.Save(asset, before);
+        CutsceneAssetJsonWriter.Save(asset, before);
 
         CutsceneTimelineProjection.Build(asset.RootAction);
 
         var after = new JObject();
-        CutsceneAssetJsonSerializer.Save(asset, after);
+        CutsceneAssetJsonWriter.Save(asset, after);
         Assert.True(JToken.DeepEquals(before, after));
     }
 

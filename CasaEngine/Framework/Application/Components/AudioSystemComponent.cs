@@ -109,7 +109,11 @@ public class AudioSystemComponent : GameComponent
 
     public override void Update(GameTime gameTime)
     {
-        Service.Update((float)gameTime.ElapsedGameTime.TotalSeconds);
+        // Sound keeps its speed while the game is paused or slowed: the previews of the editor go on, the rest is suspended.
+        var clock = (Game as CasaEngineGame)?.SimulationClock;
+        Service.Update(clock != null && (clock.IsPaused || clock.Speed < 1f)
+            ? clock.RealElapsedSeconds
+            : (float)gameTime.ElapsedGameTime.TotalSeconds);
         base.Update(gameTime);
     }
 

@@ -1,7 +1,7 @@
 # World editing
 
 > **Status:** Implemented
-> **Verified against:** `93c158860`
+> **Verified against:** `93c158860`; the gameplay mode and its class against `c981ecd8a` + this change
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** How to edit the world that is open in the editor: the World Viewport with its toolbar and gizmo, the Hierarchy, the Inspector of the world, of an entity and of a component, undo and redo, dropping assets, saving, and the remote commands that do the same edits.
 > **Code:** `CasaEngine.Editor/Controls/WorldViewportPanel.cs`, `CasaEngine.Editor/Controls/EntitiesPanel.cs`, `CasaEngine.Editor/Controls/EntityDetailsPanel.cs`, `CasaEngine.Editor/Controls/ComponentEditors/`, `CasaEngine.Editor/Runtime/EditorViewportGizmoController.cs`, `CasaEngine.Editor/Runtime/EditorViewportGizmoInput.cs`, `CasaEngine.Editor/Runtime/EditorWorldOperations.cs`, `CasaEngine.Editor/GameEditor.cs` (`SaveCurrentProject`, `ExecuteUndo`), `GizmoTool/Gizmo.cs`
@@ -74,6 +74,7 @@ The three mode buttons and the two space buttons behave as radio buttons: clicki
 - With an entity selected and no component, the header is the entity name and the categories are `Script` and `Entity`.
 - With a component selected in the component tree, the header is the component label and the rows are those of the editor of that component. The label is the display name of the type, followed by `[<name>]` when the component has another name, as in `Sub Mesh [Root]`. The header escapes the brackets; the label of the component tree does not, so there they are read as markup (D17).
 - The Inspector follows the undo, the redo and the remote commands: it reads the values again at each frame.
+- Characters do not move in the edited world: no gravity, navigation or bridge runs outside Play ([ADR-0531](../decisions/0531-the-edited-world-moves-no-character.md)), so a character stays where it is put. A world saved by an earlier editor may hold a character that fell: place it again.
 
 ## Actions
 
@@ -128,11 +129,21 @@ The same edits can be done from outside with [the remote control](editor-remote-
 | Category | Rows (labels on screen) |
 |---|---|
 | `Script` | `Script` |
-| `Game Modes` | `Game Mode`, `Default Pawn`, `Gameplay Mode` |
+| `Game Modes` | `Game Mode`, `Default Pawn`, `Gameplay Mode`, `Mode Class` (only with a gameplay mode) |
 | `Environment` | `Background Mode`, `Background Color`, `Environment Asset`, `Background Cubemap`, `Reflection Cubemap`, `Ambient Tint`, `Ambient Intensity`, `Ambient Source`, `Specular Intensity`, `Color Pipeline`, `Tonemapper`, `Exposure`, `Anti-Aliasing`, `SSAO`, `SSAO Radius`, `SSAO Intensity`, `SSAO Bias`, `Bloom`, `Bloom Threshold`, `Bloom Intensity`, `Bloom Radius`, and the button `Rebuild Environment` |
 | `Directional Shadows (V1)` | `Enabled`, `Resolution`, `Depth Bias`, `Normal Bias`, `Max Distance`, `Mode`, `Shadow Color`, `Filter Radius`, `Filter Taps`, `Fade Distance`, `Depth Range` |
 
 All the rows are always shown (`EntityDetailsPanel.AddWorldEnvironmentCategory`). The numeric rows have a minimum of 0 (`NonNegative` in the code). Every change is one history entry named like `Change Environment Background Color` or `Toggle Bloom`. Choosing a `Game Mode` rebuilds the tree; `Default Pawn` writes the game mode asset, a file shared by every world that uses it, and it is saved by `File > Save` before the world.
+
+### Create and set a gameplay mode
+
+1. In the Content Browser, right-click a folder and choose **Create Gameplay Mode**. A `NewGameplayMode.gameplayMode` file (`NewGameplayMode_2` and so on when the name is taken) is added to the folder and to the asset catalog. The creation is one entry of the Content Browser history: undo takes the file and its entry back, redo gives them again. A creation that fails leaves neither.
+2. Select the world in the Hierarchy and choose the mode in `Gameplay Mode`.
+3. Choose its class in `Mode Class`. The list holds the public, concrete `GameplayMode` classes with a parameterless constructor of the loaded project and plugin assemblies. A name that no longer resolves is kept, shown with a warning and a message, and never cleared by the editor.
+
+The class belongs to the mode asset, shared by every world that uses it. Like `Default Pawn`, it goes through the world history and the `.gameplayMode` file is written by `File > Save`. See [the gameplay mode guide](../engine/gameplay-mode.md).
+
+![The world selected, with the gameplay mode and its class in the Inspector, and the created mode in the Content Browser](../images/editor/world-gameplay-mode.png)
 
 ### Entity
 
@@ -145,7 +156,7 @@ All the rows are always shown (`EntityDetailsPanel.AddWorldEnvironmentCategory`)
 
 ### Component
 
-The rows come from the editor of the component type (`ComponentEditorRegistry`), in this order of precedence: `StaticModelComponent` (the `Model` category with `Model Asset`, the `Materials` category), `StaticModelSubMeshComponent` (a read-only `Mesh` category), `LightComponent`, `CutsceneBindingComponent`, `CameraComponent` (the `Camera` category with `FieldOfView`, `Near Plane`, `Far Plane`), physics components, any other `SceneComponent` (the `Transform` category), and any other component (a `Properties` category, or `No editable properties are available yet for this component.`). A `SceneComponent` editor starts with the `Transform` category:
+The rows come from the editor of the component type (`ComponentEditorRegistry`), in this order of precedence: `StaticModelComponent` (the `Model` category with `Model Asset`, the `Materials` category), `StaticModelSubMeshComponent` (a read-only `Mesh` category only: no `Transform` nor `Properties`, and `Sub Mesh` is not offered by Add Component), `LightComponent`, `CutsceneBindingComponent`, `CameraComponent` (the `Camera` category with `FieldOfView`, `Near Plane`, `Far Plane`), physics components, any other `SceneComponent` (the `Transform` category), and any other component (a `Properties` category, or `No editable properties are available yet for this component.`). A `SceneComponent` editor starts with the `Transform` category:
 
 | Row | Meaning |
 |---|---|
@@ -231,6 +242,7 @@ The editor-wide keys are ignored while a text box that can be edited, a context 
 - D19: nothing prevents `Near Plane` from exceeding `Far Plane`; the pilot then refuses the camera. See [the review](../audits/retrodoc-review-world-editing.md).
 - A child component turned under a parent with a non-uniform scale can have its drawn axes sheared: the scale read gives the drawn length of each axis, not that shape; `Position` and `Orientation` compose like the matrices ([ADR-0432](../decisions/0432-world-pose-follows-the-matrices.md)).
 - The component list of the Add Component dialog is built when the dialog opens; the remote `component.types` keeps the list of its first call (X1 of [the review](../audits/retrodoc-review-world-editing.md)).
+- Not verified: the menu entry `Create Gameplay Mode` and the `Mode Class` list were not clicked with a pointer: a temporary driver called the same methods and set the same list in the running editor.
 - Not verified: no pointer was used in the editor. The panels, the toolbar and the results of edits were seen on captures taken through the remote control; the clicks, drags, keys, context menu, dialogs (`Add Component`, `Rename Entity`), drops from the Content Browser, the gizmo drag and the `Edit` menu come from the code. The `Play` and `Pause` buttons were not checked.
 
 ## Screenshots
@@ -239,9 +251,10 @@ The editor-wide keys are ignored while a text box that can be edited, a context 
 |---|---|
 | [world-editing-main-window.png](../images/editor/world-editing-main-window.png) | The editor window with `Crate` selected: Hierarchy, viewport with the move gizmo, Inspector with the entity properties. The name box label is cut to `Entit`. |
 | [world-editing-component-transform.png](../images/editor/world-editing-component-transform.png) | The `Arrow` component selected after its position was set to 3, 0, 1: the Transform and Model categories. `Rotation` reads 0, 0, 0. |
+| [world-gameplay-mode.png](../images/editor/world-gameplay-mode.png) | A gameplay mode created in `Modes`, and the world Inspector with `Gameplay Mode` and `Mode Class`. |
 | [world-editing-camera-preview.png](../images/editor/world-editing-camera-preview.png) | A selected perspective camera: its yellow frustum and the corner preview labelled `Cam`. See [world-viewport-cameras.md](world-viewport-cameras.md). |
 
-Taken on a temporary copy of `Projects/EmptyProject`; replaying the rows of [../images/README.md](../images/README.md) takes them again. Manual captures to take: the `Add Component` dialog, the context menu of the Hierarchy, the `Rename Entity` dialog, and the gizmo in rotate and scale modes.
+The first and the camera pictures were taken on a temporary copy of `Projects/EmptyProject` and the gameplay mode picture on a copy of `Projects/PluginSample`; replaying the rows of [../images/README.md](../images/README.md) takes them again. Manual captures to take: the `Add Component` dialog, the context menu of the Hierarchy, the `Rename Entity` dialog, and the gizmo in rotate and scale modes.
 
 ## Links
 

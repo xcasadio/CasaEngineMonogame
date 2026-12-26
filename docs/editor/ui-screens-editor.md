@@ -1,7 +1,7 @@
 # UI screen editor
 
 > **Status:** Partial
-> **Verified against:** `6ca39ee7d`
+> **Verified against:** `6ca39ee7d`; saving a renamed or deleted screen, the warning of a screen that does not open, and the PNG export, against `e249e3dc2 + this change`; following a screen that did not open against `851a3914c + this change`
 > **Verification:** code, build, editor, manual check missing
 > **Summary:** How to open, edit, preview and save a UI screen (`.uiscreen` and its XAML) in the editor: the four panels, the commands that exist, what a save writes, undo and redo, the remote commands, and the known defects of the tool. The Export PNG button, the close questions and the reload from disk were read in the code and not replayed.
 > **Code:** `CasaEngine.Editor/Controls/UIScreenPreviewPanel.cs`, `UIScreenHierarchyPanel.cs`, `UIScreenInspectorPanel.cs`, `UIScreenToolboxPanel.cs`, `CasaEngine.Editor/GameEditor.cs`, `CasaEngine.Editor/Remote/EditorRemoteScreenCommands.cs`, `CasaEngine.EditorServices/ScreenEditor/`
@@ -15,7 +15,7 @@ Edit an MGUI screen of a game without writing its XAML by hand: pick controls fr
 ## Prerequisites
 
 - A project open in the editor, with a `.uiscreen` asset in its catalog whose `source_xaml_file` names an existing XAML file. The editor has no command that creates a screen: write the envelope and the XAML by hand first.
-- `TryLoadUIScreenAsset` returns false without any message when the file has no `source_xaml_file`, or on any exception while reading it: such a file simply does not open (D9 in the review). The legacy `*.screen` extension is routed to the same code and is refused the same way when it has no `source_xaml_file`.
+- A screen file that is missing, cannot be read or has no `source_xaml_file` does not open, and the log gets one warning that names the file and the cause. The legacy `*.screen` extension is routed to the same code and is refused the same way.
 
 ## Access
 
@@ -94,7 +94,7 @@ Status texts: `No node selected.`, `No screen loaded.`, `Node not found.`.
 | Cut, Copy, Paste | Edit menu, Ctrl+X, Ctrl+C, Ctrl+V | The node is copied as XAML text; a paste parses that text. A cut also keeps the attachments to the world it removes, and each paste of it gives them to the pasted elements, under their new names; a copy takes none, like a duplicate. The root cannot be cut: a message says so, and neither the document nor the clipboard changes. |
 | Move, resize | Preview | See [Preview](#preview-tab-titled-with-the-asset-name). |
 | Refresh | Hierarchy refresh button | Redraws the tree. |
-| Export PNG | Preview toolbar | Opens a file dialog titled "Export screen as PNG". See [Limitations](#limitations). |
+| Export PNG | Preview toolbar | Opens a file dialog titled "Export screen as PNG", then writes the visible part of the preview frame, replacing an existing file. A frame partly hidden by the zoom or the scroll position gives a warning in the log; a frame entirely hidden writes no file. A failed write is logged. |
 | Reload | Automatic | A watcher on the `.uiscreen` and its XAML reacts when the file bytes change on disk. A screen that is not modified is reloaded, its undo history is cleared and it reads as saved. A modified screen keeps its unsaved edits, and a message naming the changed files warns once for each external version, and again if that version comes back after a save. Under automation the warning only goes to the log. A file that cannot be read or parsed leaves the shown document, and the next change is tried. Before saving a screen whose XAML or `.uiscreen` file changed since it was loaded, the editor asks `'<path>' changed on disk since it was loaded. Save the screen anyway?` (Yes / No), naming the file or both files that changed, one question per screen. No is the default: Enter and Escape answer it. No keeps the edits, writes nothing and cancels a close, a quit or a project switch in progress. Yes covers the content the files had when the question was asked: if they changed since, the question comes back. A file that exists but cannot be read is never written over: the save fails and the log names it. Under automation and for `project.save`, nothing is asked: the screen is not written and the caller gets an error. |
 
 ## Editable properties
@@ -136,6 +136,8 @@ File > Save and Ctrl+S both call `RequestSaveProject`, which asks about the scre
 
 The `.uiscreen` file is written in one case: when the attachments to the world changed since the last load or save ([ADR-0435](../decisions/0435-screen-elements-are-attached-to-the-world.md)). `UIScreenWorldAttachmentFileWriter` reads the file again and replaces its `world_attachments` key only; the other keys, known to the engine or not, stay as they are on disk. Changing the preview resolution or any other envelope field is not saved (D24 in the review). The content of both files is made before the first write: an envelope that cannot be read, or that has a malformed field, fails the save with both files intact. The `.uiscreen` goes first; if the XAML then cannot be written, the message names it, the screen stays modified, and the next save writes the XAML only.
 
+A screen renamed or moved in the Content Browser while it is open is followed by its catalog id: the save writes the files the asset has now, and the old `.uiscreen` is not written back. The XAML file is the one the `.uiscreen` names at its new place, so a file left or put back at the old place is not written; the XAML the screen was loaded from is kept only when that name reaches no file (a screen that did not open, for a broken XAML, is read again at its new place). When the screen was deleted, the tab stays open and the save is refused with a message (`UIScreenPreviewPanel.TryFollowFiles`). A XAML file renamed alone is not followed.
+
 After a successful save the tab loses its ` *`.
 
 Closing the tab of a modified screen, or quitting the editor with one, asks a question with the buttons **Save**, **Don't Save** and **Cancel**. Closing a tab asks `Save changes to '<title>' before closing?` under the title `Close Screen`; quitting asks `Save changes to the modified documents before quitting?` followed by the list of the modified documents, under the title `Quit`. A save failure cancels the close. Under editor automation nothing is asked and the documents are abandoned with a log line. Not replayed.
@@ -164,9 +166,7 @@ No remote command adds, deletes or selects a node. The launch option `--set-scre
 ## Limitations
 
 - On a selected leaf control, the toolbox adds the new node as the last child of the parent, not right after the selected node (D30 in [the review](../audits/retrodoc-review-ui-screens.md)). Whether "after" in the specification means "just after" is an open question; this guide says what the code does.
-- Export PNG: it draws the whole desktop to a render target without restoring the targets in a `finally`, opens the file with `File.OpenWrite` (it does not truncate an existing longer file) and reports an error only to the debug output (D3). ADR-0277 lists it as not done: "Export PNG does not export the preview frame". The button needs a modal Win32 dialog, so no automation can drive it. Not replayed.
-- The preview resolution: the `screen-editor` spec says the preview does not use `preview_resolution`; the code and ADR-0277 apply it when a screen opens (D4). This guide follows the code.
-- Failures to open a screen, and a failed clipboard copy, are silent (D9).
+- Export PNG writes what the window shows of the frame, not the whole screen at its own resolution: zoom out until the frame fits to export all of it. The button needs a modal Win32 dialog, so no automation can drive it: the export is covered by graphics tests, not replayed in the editor.
 - The screen editor writes no other field of the `.uiscreen` than `world_attachments` (D24).
 - A modified screen whose XAML was deleted, replaced and then restored under a free name keeps the path it loaded (`x.xaml`), while the restored `.uiscreen` names `x_2.xaml`. The save asks its question about `x.xaml`; Yes writes over the new `x.xaml`. Nothing is overwritten without that answer. Read in the code, not reproduced.
 - A screen that cannot be saved (locked or unreadable file) only writes a warning in the log, with no message box. It stays marked modified, and closing it is cancelled.

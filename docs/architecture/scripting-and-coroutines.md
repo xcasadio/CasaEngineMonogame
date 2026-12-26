@@ -1,10 +1,10 @@
 # Scripts and coroutines architecture
 
 > **Status:** Implemented
-> **Verified against:** `82f80707d`
+> **Verified against:** `82f80707d`; the errors of a project creation against `e249e3dc2 + this change`; the removal of the dynamic script compiler against `a06f65a39 + this change`
 > **Verification:** code, build, tests, editor, manual check missing
-> **Summary:** How the gameplay scripts are made, loaded and run: the `GameplayProxy` of a world or an entity, its creation by full name through `ElementFactory`, its saved state, the world-owned `CoroutineManager`, the assembly host and the editor services that build, copy and reload the gameplay assembly, the scaffolder that generates the gameplay project, and the dynamic script compiler that nothing calls.
-> **Code:** `CasaEngine/Framework/Scripting/` (`GameplayProxy.cs`, `IGameplayProxy.cs`, `Coroutines/`; `ScriptArcBallCamera.cs` is a camera behaviour, see [cameras-and-views.md](cameras-and-views.md)), `CasaEngine/Engine/Plugins/` (`AssemblyManager.cs`, `ScriptAssemblyHost.cs`, `IPlugin.cs`), `CasaEngine/Framework/Assets/` (`ElementFactory.cs`, `ScriptTypeResolutionException.cs`, `ScriptTypeResolutionTolerance.cs`), `CasaEngine/Framework/Scene/Entities/Entity.cs`, `CasaEngine/Framework/Scene/World/` (`World.cs`, `WorldRuntimeSystems.cs`), `CasaEngine.EditorServices/Scripting/`, `CasaEngine.EditorServices/Scaffolding/EditorGameplayProjectScaffolder.cs`, `CasaEngine.EditorServices/EditorProjectAuthoringService.cs`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`, `CasaEngine.EditorServices/PlayMode/EditorWorldPlaySnapshot.cs`, `CasaEngine.Editor/GameEditor.cs`, `CasaEngine.Compiler/` (script part), `CasaEngine.DotNetCompiler/`
+> **Summary:** How the gameplay scripts are made, loaded and run: the `GameplayProxy` of a world or an entity, its creation by full name through `ElementFactory`, its saved state, the world-owned `CoroutineManager`, the assembly host and the editor services that build, copy and reload the gameplay assembly, and the scaffolder that generates the gameplay project.
+> **Code:** `CasaEngine/Framework/Scripting/` (`GameplayProxy.cs`, `IGameplayProxy.cs`, `Coroutines/`; `ScriptArcBallCamera.cs` is a camera behaviour, see [cameras-and-views.md](cameras-and-views.md)), `CasaEngine/Engine/Plugins/` (`AssemblyManager.cs`, `ScriptAssemblyHost.cs`, `IPlugin.cs`), `CasaEngine/Framework/Assets/` (`ElementFactory.cs`, `ScriptTypeResolutionException.cs`, `ScriptTypeResolutionTolerance.cs`), `CasaEngine/Framework/Scene/Entities/Entity.cs`, `CasaEngine/Framework/Scene/World/` (`World.cs`, `WorldRuntimeSystems.cs`), `CasaEngine.EditorServices/Scripting/`, `CasaEngine.EditorServices/Scaffolding/EditorGameplayProjectScaffolder.cs`, `CasaEngine.EditorServices/EditorProjectAuthoringService.cs`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`, `CasaEngine.EditorServices/PlayMode/EditorWorldPlaySnapshot.cs`, `CasaEngine.Editor/GameEditor.cs`
 
 This document describes the system S07 of the retrodocumentation audit as the code stands. How to write a script is in [../engine/scripting-and-coroutines.md](../engine/scripting-and-coroutines.md); the editor commands are in [../editor/scripting-and-coroutines-editor.md](../editor/scripting-and-coroutines-editor.md). The loading of the gameplay assembly at start-up is described once, in [application-and-game-loop.md](application-and-game-loop.md); this page covers only what the scripts add to it. The defects and duplicates quoted (D, X and C numbers) come from [the review](../audits/retrodoc-review-scripting-and-coroutines.md); each was read again in the code for this document, and nothing is corrected by it. No OpenSpec spec covers this system. Seen in the editor (2026-12-23, a copy of `Projects/WalkMeshSample`): the project opened, its gameplay assembly loaded, and the Script row of the Inspector showed for the entity `player` ([editor guide](../editor/scripting-and-coroutines-editor.md#screenshots)). Everything else here, the build and reload sequence included, comes from the code and the tests.
 
@@ -15,12 +15,8 @@ This document describes the system S07 of the retrodocumentation audit as the co
 | `CasaEngine` (`CasaEngine/CasaEngine.csproj`, in both solutions) | `Framework/Scripting/` (`GameplayProxy`, `IGameplayProxy`, 12 files of `Coroutines/`), `Engine/Plugins/` (`AssemblyManager`, `ScriptAssemblyHost`, `IPlugin`), the script registry of `ElementFactory`, the callers in `Entity` and `World`. |
 | `CasaEngine.EditorServices` (`CasaEngine.Editor.MonoGame.sln`) | `Scripting/` (build service, reload coordinator, assembly service, `ScriptBuildResult`), `Scaffolding/EditorGameplayProjectScaffolder.cs`, `EditorProjectAuthoringService`, `EditorEntityJsonSerializer` (writes the `script` node), `PlayMode/EditorWorldPlaySnapshot`. |
 | `CasaEngine.Editor` (`CasaEngine.Editor.MonoGame.sln`) | `GameEditor` (menu, rebuild, Play), `EntityDetailsPanel` and `ScriptValueEditor` (the Script row), `ProjectLauncherWindow` (New Project). |
-| `CasaEngine.Compiler` (`CasaEngine.Editor.MonoGame.sln`) | Interfaces and result types of a dynamic script compiler (`IDynamicScriptController<T, C>`, `CallArguments`, `ParameterArgument`, `Errors/`, `Results/`), next to the dialogue compiler of another system (`Dialogue/`). References `YarnSpinner.Compiler`. Referenced by `CasaEngine.Tests` only, for the dialogue part. |
-| `CasaEngine.DotNetCompiler` (`CasaEngine.Editor.MonoGame.sln`) | The Roslyn implementation of `IDynamicScriptController`. References `CasaEngine.Compiler` and `Microsoft.CodeAnalysis.CSharp`. No project references it. |
 | `CasaEngine.Tests` | `CasaEngine.Tests/Scripting/` (17 files, 4 of them in `Coroutines/`), `CasaEngine.Tests/EditorServices/EditorGameplayProjectScaffolderTests.cs`, `CasaEngine.Tests/Editor/EntityDetailsScriptRowTests.cs`. |
 | `Projects/CasaEngine.*` | Gameplay projects of the samples (RPGDemo, WalkMeshSample, PerspectiveCameraSample), each with a `Plugin : IPlugin`. |
-
-`CasaEngine.MonoGame.sln` lists neither `CasaEngine.Compiler` nor `CasaEngine.DotNetCompiler`.
 
 ## Runtime and editor boundary
 
@@ -42,8 +38,6 @@ flowchart LR
     Services --> Engine["CasaEngine: GameplayProxy, coroutines, AssemblyManager, ElementFactory"]
     Services -->|"dotnet build, out of process"| Csproj["Gameplay csproj of the project"]
     Csproj -->|"HintPath, CasaEngine.dll of the editor install"| Engine
-    DotNet["CasaEngine.DotNetCompiler"] --> Compiler["CasaEngine.Compiler"]
-    Tests["CasaEngine.Tests"] --> Compiler
 ```
 
 What depends on the scripts: `Entity` and `World` (they own the proxy field and call it), `BepuPhysicsEngine` (calls `OnHit` and `OnHitEnded`), `WorldMessageBus` (reads a proxy as `IMessageable`), `EntityPolicyResolver` (reads a proxy as `IConditionalEntityUpdateSource`), `CutsceneDirector` and `CutsceneActionCoroutineFactory` (cutscenes run as coroutines; they are another system). What the scripts depend on: `ObjectBase`, `Entity`, `World`, `Collision`, `FrameTime` (for the coroutine context), `Logs`.
@@ -69,7 +63,6 @@ The graph of this section comes from the project files and from `rg` on the call
 | `EditorScriptAssemblyService` | Shadow copy and load through `ScriptAssemblyHost`; registration with `ElementFactory`. |
 | `EditorGameplayProjectScaffolder` | Generates the gameplay project and the engine path props. |
 | `GameEditor` (`RebuildScriptsNow`, `PrepareWorldsForScriptReload`, `EnsureScriptsUpToDateForPlay`) | The editor side of the reload: menu handler, world capture and swap, Play precondition. |
-| `DotNetDynamicScriptController` and the code templates | Compile a C# fragment with Roslyn in memory and run it by reflection. No caller (D6). |
 
 ## Entry points
 
@@ -229,7 +222,7 @@ The gameplay assembly is not catalogued: it is named by project settings, not by
 - A coroutine failure: the exception is stored in `Fault`, the instance stopped, the exception logged by `Logs.WriteException` with a message naming the coroutine, owner and handle; the other coroutines go on. With `ThrowCoroutineExceptionsInDebug`, the manager cleans its lists and rethrows (in the same-update mode, with `ExceptionDispatchInfo`). An invalid or foreign handle is a logged warning, or an exception in that mode. Waiting for one's own handle always throws. The handling is written twice in `CoroutineManager` (X2).
 - The build: an unreadable result is returned as errors and logged with `[Scripts]`; a missing csproj gives `Gameplay csproj not found`; `process.Start` is not guarded (D3).
 - The load: `AssemblyManager.Load` logs an error and returns when the file is missing, logs a warning when no `IPlugin` is found, and does not catch exceptions of `GetTypes`, `Activator.CreateInstance` and `Initialize` (same as in the loop page).
-- The scaffold: `CreateProject` catches an exception of the first build and logs a warning; in a build that is not Debug, `CreateProject` wraps its whole body in a `try` whose `catch (Exception)` is empty (`#if !DEBUG` around the `try`), so any other exception of the creation, the scaffold included, is swallowed without a log (D13). The caller `GameEditor.QueueProjectCreate` catches an exception to show the message box `Failed to create project:` and reopen the launcher, which a build that is not Debug never reaches. See [the review](../audits/retrodoc-review-scripting-and-coroutines.md).
+- The scaffold: `CreateProject` catches an exception of the first build and logs a warning. Any other exception of the creation, the scaffold included, goes to the caller in every configuration; `GameEditor.QueueProjectCreate` catches it to show the message box `Failed to create project:` and reopen the launcher.
 - `CreateProject` first refuses, with an `InvalidOperationException` and before closing anything, a folder that already holds `AssetInfos.json`, `DefaultWorld.world` or `<Name>.json` (`FindExistingProjectFile`, also read by the launcher and by `GameEditor.QueueProjectCreate`). It then clears the project catalogue (`ClearProject`), writes an empty `DefaultWorld.world` (`EditorWorldWriter.SaveWorld`), then writes the project file and the catalogue (`SaveProject`, `EditorAssetCatalogService.Save`).
 - Hot paths do not log or throw per frame, except a coroutine that fails, once.
 
@@ -241,7 +234,7 @@ The gameplay assembly is not catalogued: it is named by project settings, not by
 - A wait instruction: implement `ICoroutineInstruction.IsCompleted(CoroutineUpdateContext)`; the manager accepts any implementation (the five built-in types are `sealed`, but the interface is public).
 - A loader: replace `AssemblyManager.AssemblyLoader` (the editor does).
 - A script source of the editor: anything that registers an assembly with `ElementFactory.RegisterScriptAssembly`.
-- Not extension points: the dynamic script compiler (no caller), the same-update coroutine mode (`RunsStartedCoroutinesInSameUpdate` is internal and set by the cutscene director only).
+- Not extension points: the same-update coroutine mode (`RunsStartedCoroutinesInSameUpdate` is internal and set by the cutscene director only).
 
 ## Performance constraints
 
@@ -260,8 +253,7 @@ The gameplay assembly is not catalogued: it is named by project settings, not by
 - **Scoped tolerance**: `ScriptTypeResolutionTolerance.Open` (a counter and a fallback file name, disposed with `using`).
 - **Out-of-process build**: `EditorScriptBuildService` (a process, a timestamped output folder), so that the loaded DLL never blocks the next build.
 - **Shadow copy and collectible context**: `EditorScriptAssemblyService` with `ScriptAssemblyHost`.
-- **Duplicates the review lists, as facts.** Two pairs of instructions with the same body (`WaitForSeconds`/`WaitForSecondsRealtime`, `WaitUntil`/`WaitWhile`, X1); the exception handling written twice in `CoroutineManager` (X2); the canonical DLL copied by the editor and by the `PostBuild` target of RPGDemo (X3); `EditorScriptBuildService` and `DotNetDynamicScriptController` both compile C# but for different needs, and the second has no caller (C1); the DLL copy with its sibling files written twice (C2). See [the review](../audits/retrodoc-review-scripting-and-coroutines.md).
-- **Dynamic script compiler, no caller.** `DotNetDynamicScriptController` compiles a template-wrapped fragment with Roslyn (`compilation.Emit`, `Assembly.Load(bytes)`, execution by reflection). No project references `CasaEngine.DotNetCompiler`, and the script part of `CasaEngine.Compiler` is used by it only (D6). The review also lists latent defects in that code (D7): the language version it computes is not passed to the parser, the imports list of the caller is modified at each evaluation, `Execute` before `Evaluate` throws an uncaught `NullReferenceException`, an unknown instance signature does the same, and every compilation is loaded in the default context so it cannot be unloaded.
+- **Duplicates the review lists, as facts.** Two pairs of instructions with the same body (`WaitForSeconds`/`WaitForSecondsRealtime`, `WaitUntil`/`WaitWhile`, X1); the exception handling written twice in `CoroutineManager` (X2); the canonical DLL copied by the editor and by the `PostBuild` target of RPGDemo (X3); the DLL copy with its sibling files written twice (C2). See [the review](../audits/retrodoc-review-scripting-and-coroutines.md).
 
 ## Related ADRs
 
@@ -269,4 +261,5 @@ The gameplay assembly is not catalogued: it is named by project settings, not by
 - [ADR-0075](../decisions/0075-script-objects-by-full-name-from-the-gameplay-assembly.md): script objects by full name from the registered gameplay assemblies.
 - [ADR-0088](../decisions/0088-a-world-starts-a-cutscene-and-cutscenes-count-frames.md): cutscenes count frames (the use of `WaitForFrames`).
 - [ADR-0255](../decisions/0255-the-component-life-cycle-contract.md), [ADR-0256](../decisions/0256-an-inactive-component-is-neither-updated-nor-drawn-and-visibility-only-affects-rendering.md), [ADR-0258](../decisions/0258-play-begins-and-ends-once-per-entity-the-worlds-end-always-runs.md): activity and begin and end of play, which also decide when coroutines wait and when `OnBeginPlay` and `OnEndPlay` run.
+- [ADR-0520](../decisions/0520-the-unused-dynamic-script-compiler-is-removed.md): the dynamic script compiler that nothing called is removed.
 - [ADR-0304](../decisions/0304-cutscene-directors-may-run-on-a-clock-the-game-advances.md) and [ADR-0306](../decisions/0306-parallel-branches-start-on-the-step-of-a-game-driven-clock.md): the game-driven clock of cutscene directors, which runs a `CoroutineManager` in the same-update mode.

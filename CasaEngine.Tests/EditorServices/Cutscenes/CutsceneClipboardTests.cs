@@ -30,7 +30,7 @@ public sealed class CutsceneClipboardTests
     {
         var asset = new CutsceneAsset { RootAction = action };
         var node = new JObject();
-        CutsceneAssetJsonSerializer.Save(asset, node);
+        CutsceneAssetJsonWriter.Save(asset, node);
         return node["root_action"]!.ToString();
     }
 

@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Cutscenes.Serialization;
 using Newtonsoft.Json.Linq;
@@ -34,7 +35,7 @@ public sealed class CameraTrackKeyCutsceneActionTests
         var asset = new CutsceneAsset { RootAction = Create(type, "shot-2") };
         var node = new JObject();
 
-        CutsceneAssetJsonSerializer.Save(asset, node);
+        CutsceneAssetJsonWriter.Save(asset, node);
         var loaded = new CutsceneAsset();
         CutsceneAssetJsonSerializer.Load(loaded, node);
 
@@ -47,7 +48,7 @@ public sealed class CameraTrackKeyCutsceneActionTests
         Assert.Empty(FormatErrorsOf(back));
 
         var saveAgain = new JObject();
-        CutsceneAssetJsonSerializer.Save(loaded, saveAgain);
+        CutsceneAssetJsonWriter.Save(loaded, saveAgain);
         Assert.True(JToken.DeepEquals(node["root_action"], saveAgain["root_action"]));
     }
 
@@ -56,7 +57,7 @@ public sealed class CameraTrackKeyCutsceneActionTests
     {
         var node = new JObject();
 
-        CutsceneAssetJsonSerializer.Save(
+        CutsceneAssetJsonWriter.Save(
             new CutsceneAsset
             {
                 RootAction = new PlayCameraTrackCutsceneActionData { EntityName = "Camera", TrackName = "shot", FollowName = "Actor", Bone = "head" },
@@ -82,7 +83,7 @@ public sealed class CameraTrackKeyCutsceneActionTests
 
         CutsceneAssetJsonSerializer.Load(loaded, node);
         var saved = new JObject();
-        CutsceneAssetJsonSerializer.Save(loaded, saved);
+        CutsceneAssetJsonWriter.Save(loaded, saved);
 
         Assert.Null(TrackOf(loaded.RootAction!));
         Assert.Empty(FormatErrorsOf(loaded.RootAction!));
@@ -96,7 +97,7 @@ public sealed class CameraTrackKeyCutsceneActionTests
     {
         var node = new JObject();
 
-        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { RootAction = Create(type, "") }, node);
+        CutsceneAssetJsonWriter.Save(new CutsceneAsset { RootAction = Create(type, "") }, node);
 
         Assert.Equal(["type", "entity"], ((JObject)node["root_action"]!).Properties().Select(property => property.Name).ToArray());
     }

@@ -1,7 +1,7 @@
 # Material Hot Reload Flow
 
 > **Status:** Implemented
-> **Verified against:** `b254d97dd`
+> **Verified against:** `b254d97dd`; the texture holds of the material preview against `0db646e96` with the change that releases them; the platform and the ownership of the built-in shader reload against `25a917204` with the change that fixes them (not seen in the running editor); the errors in the Logs tab against `d40b934eb` with the change that fixes their review findings, include cycles included (tests, not seen in the running editor); the compiler and the positions it writes against `d545fb0b0` with the change that makes them
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** End-to-end path of a saved `.material` from the editor save event to the refreshed runtime views, the isolated preview path, and the separate shader source (`.fx` / `.fxh`) hot reload.
 > **Code:** `CasaEngine.Editor/GameEditor.cs`, `CasaEngine/Framework/Application/CasaEngineGame.cs`, `CasaEngine.Editor/Runtime/EditorShaderSourceHotReloadService.cs`, `CasaEngine.Editor/Controls/MaterialPreviewViewport.cs`
@@ -27,7 +27,7 @@ Current end-to-end hot reload path for material authoring changes.
 ## Preview path in the editor
 
 - `MaterialPreviewViewport` is isolated from the main runtime hot reload loop.
-- The preview owns a local `MaterialCompiler` instance and recompiles the currently edited `MaterialAsset` directly with `CompileRuntimeMaterial(...)`.
+- The preview owns a `MaterialCache` of its own and recompiles the currently edited `MaterialAsset` with `RecompileRuntimeMaterial(...)`, which gives back the texture holds of the previous compile; closing the preview gives back the rest.
 - After compilation, the preview reapplies the runtime material to its preview meshes and invalidates only the preview render view.
 - Practical consequence: preview feedback is immediate even before the saved asset propagates through the runtime caches.
 
@@ -54,9 +54,12 @@ Current end-to-end hot reload path for material authoring changes.
 Shader sources have their own path, separate from the material one:
 
 1. `EditorShaderSourceHotReloadService` (created in `GameEditor.PresentLoadedProject`, polled each editor frame through `ProcessPendingChanges()`) watches `CasaEngine/Content/Shaders` with a `FileSystemWatcher` and queues `.fx` and `.fxh` changes. It is disabled, with a diagnostics line, when `CasaEngine/Content` cannot be found from the executable folder upwards.
-2. `ShaderDependencyIndex` (`CasaEngine.Shaders`) maps a changed include to the root shaders of `BuiltInShaderCatalog.RuntimeShaders` that depend on it.
-3. Each affected root is compiled with `ShaderCompiler.Compile` (`mgfxc` wrapper, platform read from `Content.mgcb`). On a compiler error or empty bytecode, a warning is logged and the loaded effect is kept.
+2. `ShaderDependencyIndex` (`CasaEngine.Shaders`) maps a changed include to the root shaders of `BuiltInShaderCatalog.RuntimeShaders` that depend on it. It reduces `.` and `..` in the paths, so a cycle of includes across folders ends.
+3. Each affected root is compiled with `ShaderCompiler.Compile` (wrapper of the `mgfxc` of `CasaEngine.Shaders/mgfxc/`, of the version of MonoGame, [ADR-0522](../decisions/0522-the-embedded-shader-compiler-is-mgfxc-3-8-5-1.md); platform `DesktopGL`, that of the editor). On a compiler error or empty bytecode, a warning goes to the editor diagnostics and the loaded effect is kept.
+
 4. `CasaEngineGame.ReloadBuiltInShader(contentName, byteCode)` builds an `Effect` and hands a clone to the consumer of that content name (mesh renderer, skinned mesh renderer, sprite renderer, render pipeline post-process effects, 3D line renderer), then invalidates all views if at least one consumer accepted it.
+
+**Errors in the Logs tab.** For a built-in shader and for a project effect alike, a failed compilation writes one error in the **Logs** tab with the file, the line and the message (`mgfxc` writes the position as `(line,column)` or `(line,column,line,column)`), and says that the last valid shader stays displayed, or that none is available (a project effect that did not load since the project was opened, even when an earlier session had compiled it). It is written once per save and per message, not once per compilation or per draw. A source that compiles and is loaded again writes one information line; one that compiles but is refused at load does not. The full compiler output stays in the editor diagnostics (`ShaderCompileLog`, `CasaEngine.Editor/Runtime/`).
 
 A project's own effects catalogued as `.fx` source (ADR-0297) follow a third path: `EditorProjectEffectService` (`CasaEngine.Editor/Runtime/`, also created in `PresentLoadedProject` and polled each frame) compiles them into the project's `.cache/effects/`, watches the project's `.fx` and `.fxh` files, and swaps the shared `Effect` through `AssetContentManager.Replace<Effect>` while holding the last good instance. See [project-effect-cache.md](project-effect-cache.md).
 
@@ -66,8 +69,7 @@ Scope limit: only the shaders of `BuiltInShaderCatalog.RuntimeShaders` are watch
 
 Defects of the code as it stands, from [the review of the system](../audits/retrodoc-review-materials-and-shaders.md):
 
-- **D3.** The editor preview recompiles with `MaterialCompiler.CompileRuntimeMaterial`, which discards the texture holds: each preview compile takes counted texture handles that nothing releases.
 - **D6 (question).** A project effect replaced through `AssetContentManager.Replace` does not reach a `ShaderWrapper` that `ShaderManager` already holds for the same id, so a material that names it keeps the old effect until its manager is recreated.
 - **D12 (question).** The built-in shader compile runs on the game thread, from `ProcessPendingChanges`: the editor waits for `mgfxc` to finish.
 - **D16 (question).** `MaterialCache.Invalidate` releases the texture holds of a material even if a draw still uses the runtime material it built.
-- **D19 (question), partly not verified.** The built-in shader compile takes its platform from `/platform:Windows` in `Content.mgcb` (`EditorShaderSourceHotReloadService.ResolveTargetPlatform`), so `ShaderCompiler.Compile` runs `mgfxc` with `/Profile:DirectX_11` and `CasaEngineGame.ReloadBuiltInShader` builds `new Effect(GraphicsDevice, bytecode)`, while the editor references `MonoGame.Framework.DesktopGL`; the project effects take `DesktopGL` (profile `OpenGL`) from `ProjectEffectSet` and `EffectLoader` requires `DesktopGLProfile` (D19, [review](../audits/retrodoc-review-materials-and-shaders.md)). Not verified: whether MonoGame DesktopGL accepts that DirectX_11 bytecode; if it refuses, the exception is caught and the editor logs `Shader hot reload failed` (manual check missing).
+- The built-in shaders are compiled for `DesktopGL`, the platform of the editor, whatever `Content.mgcb` says. A reload disposes only what the engine made: the effect a `ShaderWrapper` received from an earlier reload and the own clones of the sky, sprite and line renderers, never an effect of the content manager. The reload was not seen in a running editor.

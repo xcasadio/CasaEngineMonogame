@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
@@ -10,6 +11,7 @@ using CasaEngine.EditorServices.History;
 using CasaEngine.EditorServices.ScreenEditor.Session;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.UI.MGUI;
 using Newtonsoft.Json.Linq;
 using CasaEngine.Tests;
@@ -240,6 +242,34 @@ public sealed class FileOperationServiceTests : IDisposable
         });
     }
 
+    // A refused entry is not skipped: asking again must not undo the operation before it.
+    [Fact]
+    public void ARefusedUndo_KeepsItsEntry_AndUndoingAgainChangesNothingElse()
+    {
+        WithProject(() =>
+        {
+            Assert.True(_service.TryCreateDirectoryOperation(_rootPath, "older", out var create));
+            var history = new EditorHistoryStack();
+            history.Execute(new ContentBrowserPanel.ExecutedContentBrowserCommand("Create", _service, create, () => { }, () => { }));
+            Assert.True(_service.TryRenameOperation(CreateItem("c.txt", false, "old"), "a.txt", out var rename));
+            history.Execute(new ContentBrowserPanel.ExecutedContentBrowserCommand("Rename", _service, rename, () => { }, () => { }));
+            string path = Path.Combine(_rootPath, "a.txt");
+            Assert.True(_service.TryDeleteOperation([path], out var delete));
+            history.Execute(new ContentBrowserPanel.ExecutedContentBrowserCommand("Delete", _service, delete, () => { }, () => { }));
+            // Another file takes the name, so the deleted one comes back under another: the rename now names a stranger.
+            CreateItem("a.txt", false, "new");
+            Assert.True(history.TryUndo(out _));
+
+            Assert.False(history.TryUndo(out string? refusal));
+            Assert.False(history.TryUndo(out refusal));
+
+            Assert.NotNull(refusal);
+            Assert.Equal("Rename", history.UndoDescription);
+            Assert.True(Directory.Exists(Path.Combine(_rootPath, "older")));
+            Assert.Equal("new", File.ReadAllText(path));
+        });
+    }
+
     // The user renames the new file in the Content Browser before asking for the deleted one back.
     [Fact]
     public void UndoDelete_AfterRenamingTheNewFileInTheEditor_StillRestoresTheOldOne()
@@ -312,6 +342,61 @@ public sealed class FileOperationServiceTests : IDisposable
             history.Undo();
 
             Assert.Equal(Path.Combine("hero_2", "content.txt"), AssetCatalog.Get(id)!.FileName);
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void MoveOrCopy_OfSeveralItemsWithOneHeldOpen_ChangesNothingAndNamesIt(bool copy)
+    {
+        WithProject(() =>
+        {
+            string first = CreateItem("first.txt", false, "one");
+            string held = CreateItem("held.txt", false, "two");
+            string last = CreateItem("last.txt", false, "three");
+            Guid firstId = Register(first);
+            string target = CreateItem("target", true, "kept");
+            // Already at the destination name: whatever happens, it stays.
+            File.WriteAllText(Path.Combine(target, "first.txt"), "already there");
+            var errors = CollectErrors();
+
+            using (Lock(held))
+            {
+                var sources = new[] { first, held, last };
+                bool done = copy
+                    ? _service.TryCopyOperation(sources, target, out _)
+                    : _service.TryMoveOperation(sources, target, out _);
+
+                Assert.False(done);
+            }
+
+            Assert.Equal("one", File.ReadAllText(first));
+            Assert.Equal("two", File.ReadAllText(held));
+            Assert.Equal("three", File.ReadAllText(last));
+            Assert.Equal(new[] { "content.txt", "first.txt" }, Directory.GetFileSystemEntries(target).Select(Path.GetFileName).Order().ToArray());
+            Assert.Equal("already there", File.ReadAllText(Path.Combine(target, "first.txt")));
+            Assert.Equal("first.txt", AssetCatalog.Get(firstId)!.FileName);
+            Assert.Contains("held.txt", Assert.Single(errors));
+        });
+    }
+
+    [Fact]
+    public void CopyOfAFolder_InterruptedHalfway_RemovesWhatItCreated()
+    {
+        WithProject(() =>
+        {
+            string folder = CreateItem("source", true, "one");
+            string held = Path.Combine(folder, "z-held.txt");
+            File.WriteAllText(held, "two");
+            string target = CreateItem("target", true, "kept");
+
+            using (Lock(held))
+            {
+                Assert.False(_service.TryCopyOperation(new[] { folder }, target, out _));
+            }
+
+            Assert.False(Directory.Exists(Path.Combine(target, "source")));
         });
     }
 
@@ -666,6 +751,39 @@ public sealed class FileOperationServiceTests : IDisposable
         return (history, created);
     }
 
+    // What an interrupted save leaves beside a file (ADR-0528) is not an asset; a .tmp file of the author is.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FolderCopyOrImport_LeavesTheRestOfAnInterruptedSaveBehind(bool import)
+    {
+        WithProject(() => WithExternalDirectory(external =>
+        {
+            string source = import ? Path.Combine(external, "pack") : Path.Combine(_rootPath, "pack");
+            Directory.CreateDirectory(Path.Combine(source, "sub"));
+            string leftover = "a.material." + Guid.NewGuid().ToString("N") + ".tmp";
+            string[] names = { "a.material", leftover, "notes.tmp", Path.Combine("sub", leftover) };
+            foreach (string name in names)
+            {
+                File.WriteAllText(Path.Combine(source, name), name);
+            }
+
+            string target = Path.Combine(_rootPath, "target");
+            Directory.CreateDirectory(target);
+            _service.SetRoot(FileSystemScanner.ScanDirectory(_rootPath));
+
+            Assert.True(import
+                ? _service.TryImportOperation(new[] { source }, target, out _)
+                : _service.TryCopyOperation(new[] { source }, target, out _));
+
+            string copy = Path.Combine(target, "pack");
+            Assert.Equal(new[] { "a.material", "notes.tmp" },
+                Directory.GetFiles(copy, "*", SearchOption.AllDirectories).Select(Path.GetFileName).Order().ToArray());
+            Assert.DoesNotContain(AssetCatalog.AssetInfos, info => info.FileName.EndsWith(leftover, StringComparison.Ordinal));
+            Assert.False(EditorAssetImportService.EnsureFileAssetRegistered(Path.Combine(source, leftover)));
+        }));
+    }
+
     [Fact]
     public void ImportFile_OfAnIdenticalImage_ReusesItAndAddsNoEntry()
     {
@@ -731,6 +849,106 @@ public sealed class FileOperationServiceTests : IDisposable
             Assert.Equal(catalogued, AssetCatalog.GetByFileName("wood_2.png") != null);
         }));
     }
+
+    // The import numbers or reuses (lot 3) and takes back only what it wrote (lot 1): a file it reused stays, both ways.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ASecondImportThatReusesFiles_NeverRemovesThem_WhenItFailsOrIsUndone(bool fails)
+    {
+        WithProject(() => WithExternalDirectory(external =>
+        {
+            EditorAssetCatalogService.Save();
+            string image = WriteExternal(external, "wood.png", "1");
+            string other = WriteExternal(external, "stone.png", "2");
+            string map = WriteExternal(external, "level.tmx",
+                "<map version=\"1.10\" orientation=\"orthogonal\" width=\"1\" height=\"1\" tilewidth=\"16\" tileheight=\"16\" infinite=\"0\">"
+                + "<tileset firstgid=\"1\" name=\"wood\" tilewidth=\"16\" tileheight=\"16\" tilecount=\"1\" columns=\"1\">"
+                + $"<image source=\"{Path.GetFileName(image)}\" width=\"16\" height=\"16\"/></tileset>"
+                + "<tileset firstgid=\"2\" name=\"stone\" tilewidth=\"16\" tileheight=\"16\" tilecount=\"1\" columns=\"1\">"
+                + $"<image source=\"{Path.GetFileName(other)}\" width=\"16\" height=\"16\"/></tileset>"
+                + "<layer id=\"1\" name=\"Ground\" width=\"1\" height=\"1\"><data encoding=\"csv\">1</data></layer></map>");
+            _service.SetRoot(FileSystemScanner.ScanDirectory(_rootPath));
+            Assert.True(_service.TryImportOperation(new[] { map }, _rootPath, out _));
+            Dictionary<string, string> before = ReadFiles();
+            int entries = AssetCatalog.AssetInfos.Count();
+            var history = new EditorHistoryStack();
+
+            if (fails)
+            {
+                using (HoldTheCatalog())
+                {
+                    Assert.False(_service.TryImportOperation(new[] { map }, _rootPath, out _));
+                }
+            }
+            else
+            {
+                Assert.True(_service.TryImportOperation(new[] { map }, _rootPath, out var operation));
+                history.Execute(new ContentBrowserPanel.ExecutedContentBrowserCommand("Import", _service, operation, () => { }, () => { }));
+                // The second map is new, its tilesets and images are those of the first.
+                Assert.Equal(before.Keys.Count(name => name.EndsWith(".tileset", StringComparison.OrdinalIgnoreCase)),
+                    Directory.GetFiles(_rootPath, "*.tileset").Length);
+                history.Undo();
+            }
+
+            Dictionary<string, string> after = ReadFiles();
+            after.Remove("AssetInfos.json");
+            before.Remove("AssetInfos.json");
+            Assert.Equal(before, after);
+            Assert.Equal(entries, AssetCatalog.AssetInfos.Count());
+        }));
+    }
+
+    [Fact]
+    public void UndoOfAnImport_KeepsWhatTheAuthorPutInTheFolderWhileItRan()
+    {
+        WithProject(() => WithExternalDirectory(external =>
+        {
+            EditorAssetCatalogService.Save();
+            string pack = Path.Combine(external, "pack");
+            Directory.CreateDirectory(pack);
+            File.WriteAllText(Path.Combine(pack, "inner.txt"), "in");
+            string note = WriteExternal(external, "note.txt", "new");
+            _service.SetRoot(FileSystemScanner.ScanDirectory(_rootPath));
+            string beside = Path.Combine(_rootPath, "mine.txt");
+            string inside = Path.Combine(_rootPath, "pack", "mine.txt");
+
+            // What another program does while the import runs.
+            void OnAssetAdded(object? sender, AssetInfo info)
+            {
+                File.WriteAllText(beside, "mine");
+                File.WriteAllText(inside, "mine");
+            }
+
+            ReversibleFileOperation operation;
+            EditorAssetCatalogService.AssetAdded += OnAssetAdded;
+            try
+            {
+                Assert.True(_service.TryImportOperation(new[] { pack, note }, _rootPath, out operation));
+            }
+            finally
+            {
+                EditorAssetCatalogService.AssetAdded -= OnAssetAdded;
+            }
+
+            var history = new EditorHistoryStack();
+            history.Execute(new ContentBrowserPanel.ExecutedContentBrowserCommand("Import", _service, operation, () => { }, () => { }));
+            history.Undo();
+
+            Assert.Equal("mine", File.ReadAllText(beside));
+            Assert.Equal("mine", File.ReadAllText(inside));
+            Assert.False(File.Exists(Path.Combine(_rootPath, "note.txt")));
+            Assert.False(File.Exists(Path.Combine(_rootPath, "pack", "inner.txt")));
+
+            history.Redo();
+
+            Assert.Equal("new", File.ReadAllText(Path.Combine(_rootPath, "note.txt")));
+            Assert.Equal("in", File.ReadAllText(Path.Combine(_rootPath, "pack", "inner.txt")));
+        }));
+    }
+
+    private Dictionary<string, string> ReadFiles()
+        => Directory.GetFiles(_rootPath).ToDictionary(path => Path.GetFileName(path), path => Convert.ToBase64String(File.ReadAllBytes(path)));
 
     private static void WithExternalDirectory(Action<string> test)
     {
@@ -1140,6 +1358,294 @@ public sealed class FileOperationServiceTests : IDisposable
             EngineEnvironment.ProjectPath = previousProjectPath;
         }
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ARenameWithTheCatalogHeldOpen_LeavesFileAndCatalogAsBefore(bool move)
+    {
+        WithHeroInTheCatalog((hero, assetId) =>
+        {
+            string folder = Path.Combine(_rootPath, "Sub");
+            Directory.CreateDirectory(folder);
+            var errors = new List<string>();
+            _service.ErrorOccurred += errors.Add;
+            using (HoldTheCatalog())
+            {
+                bool done = move
+                    ? _service.TryMoveOperation(new[] { hero }, folder, out _)
+                    : _service.TryRenameOperation(hero, "other.png", out _);
+                Assert.False(done);
+            }
+
+            Assert.True(File.Exists(hero));
+            Assert.Equal("hero.png", AssetCatalog.Get(assetId).FileName);
+            Assert.Contains(errors, error => error.Contains("AssetInfos.json"));
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnUndoOrRedoOfARenameWithTheCatalogHeldOpen_LeavesFileAndCatalogAsBefore(bool redo)
+    {
+        WithHeroInTheCatalog((hero, assetId) =>
+        {
+            string renamed = Path.Combine(_rootPath, "other.png");
+            Assert.True(_service.TryRenameOperation(hero, "other.png", out var operation));
+            if (redo)
+            {
+                Assert.True(operation.Undo(_service));
+            }
+
+            using (HoldTheCatalog())
+            {
+                Assert.False(redo ? operation.Redo(_service) : operation.Undo(_service));
+            }
+
+            Assert.True(File.Exists(redo ? hero : renamed));
+            Assert.False(File.Exists(redo ? renamed : hero));
+            Assert.Equal(redo ? "hero.png" : "other.png", AssetCatalog.Get(assetId).FileName);
+            Assert.True(redo ? operation.Redo(_service) : operation.Undo(_service));
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ACopyOrImportWithTheCatalogHeldOpen_LeavesNothingBehind(bool import)
+    {
+        WithHeroInTheCatalog((hero, assetId) =>
+        {
+            string folder = Path.Combine(_rootPath, "Sub");
+            Directory.CreateDirectory(folder);
+            string external = CreateItem("external.bin", isDirectory: false, "outside");
+            var errors = new List<string>();
+            _service.ErrorOccurred += errors.Add;
+
+            using (HoldTheCatalog())
+            {
+                bool done = import
+                    ? _service.TryImportOperation(new[] { external }, folder, out _)
+                    : _service.TryCopyOperation(new[] { hero }, folder, out _);
+                Assert.False(done);
+            }
+
+            Assert.Empty(Directory.GetFileSystemEntries(folder));
+            Assert.Equal(assetId, Assert.Single(AssetCatalog.AssetInfos).Id);
+            Assert.NotEmpty(errors);
+        });
+    }
+
+    [Fact]
+    public void ARenameWithTheCatalogHeld_DoesNotClaimThatNothingChangedWhenTheFileCannotGoBack()
+    {
+        WithHeroInTheCatalog((path, _) =>
+        {
+            string renamed = Path.Combine(Path.GetDirectoryName(path)!, "other.png");
+            var errors = new List<string>();
+            FileStream? lockedFile = null;
+            _service.ErrorOccurred += message =>
+            {
+                errors.Add(message);
+                lockedFile ??= new FileStream(renamed, FileMode.Open, FileAccess.Read, FileShare.None);
+            };
+            try
+            {
+                using (HoldTheCatalog())
+                {
+                    Assert.False(_service.TryRenameOperation(path, "other.png", out ReversibleFileOperation _));
+                }
+            }
+            finally
+            {
+                lockedFile?.Dispose();
+            }
+
+            Assert.True(File.Exists(renamed));
+            Assert.DoesNotContain(errors, error => error.Contains("nothing is changed"));
+        });
+    }
+
+    [Fact]
+    public void AnAssetAddedWhileTheCatalogIsHeldOpen_LeavesNoEntry()
+    {
+        WithHeroInTheCatalog((_, assetId) =>
+        {
+            var sound = new SoundAsset { Name = "new", FileName = "new.sound" };
+
+            using (HoldTheCatalog())
+            {
+                Assert.Throws<IOException>(() => EditorAssetCatalogService.AddAndSave(sound));
+            }
+
+            Assert.Equal(assetId, Assert.Single(AssetCatalog.AssetInfos).Id);
+        });
+    }
+
+    [Theory]
+    [InlineData("moved")]
+    [InlineData("renamed")]
+    [InlineData("subfolder")]
+    [InlineData("insideImported")]
+    [InlineData("modified")]
+    public void ARefusedImport_KeepsWhatTheAuthorPutInTheFolderMeanwhile(string change)
+    {
+        WithHeroInTheCatalog((_, _) =>
+        {
+            string folder = Path.Combine(_rootPath, "Target");
+            string outside = Path.Combine(_rootPath, "Outside");
+            string sourceFolder = Path.Combine(_rootPath, "Source", "pack");
+            Directory.CreateDirectory(folder);
+            Directory.CreateDirectory(outside);
+            Directory.CreateDirectory(sourceFolder);
+            File.WriteAllText(Path.Combine(folder, "old.txt"), "mine");
+            File.WriteAllText(Path.Combine(outside, "moved.txt"), "mine");
+            File.WriteAllText(Path.Combine(sourceFolder, "inner.txt"), "in");
+            string source = Path.Combine(_rootPath, "Source", "note.txt");
+            File.WriteAllText(source, "new");
+            _service.SetRoot(FileSystemScanner.ScanDirectory(_rootPath));
+            string imported = Path.Combine(folder, "note.txt");
+            string expected = change switch
+            {
+                "moved" => Path.Combine(folder, "moved.txt"),
+                "renamed" => Path.Combine(folder, "new.txt"),
+                "subfolder" => Path.Combine(folder, "sub", "moved.txt"),
+                "insideImported" => Path.Combine(folder, "pack", "moved.txt"),
+                _ => imported,
+            };
+            var errors = new List<string>();
+            _service.ErrorOccurred += errors.Add;
+
+            // What another program does while the import runs.
+            void OnAssetAdded(object? sender, AssetInfo info)
+            {
+                if (change == "renamed")
+                {
+                    File.Move(Path.Combine(folder, "old.txt"), expected);
+                }
+                else if (change == "modified")
+                {
+                    File.WriteAllText(imported, "edited");
+                }
+                else
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(expected)!);
+                    File.Move(Path.Combine(outside, "moved.txt"), expected);
+                }
+            }
+
+            EditorAssetCatalogService.AssetAdded += OnAssetAdded;
+            try
+            {
+                using (HoldTheCatalog())
+                {
+                    Assert.False(_service.Import(new[] { sourceFolder, source }, new ContentItem(folder, true)));
+                }
+            }
+            finally
+            {
+                EditorAssetCatalogService.AssetAdded -= OnAssetAdded;
+            }
+
+            Assert.Equal(change == "modified" ? "edited" : "mine", File.ReadAllText(expected));
+            Assert.False(File.Exists(Path.Combine(folder, "pack", "inner.txt")));
+            Assert.Equal(change == "modified", File.Exists(imported));
+            Assert.Equal(change == "modified", errors.Exists(error => error.Contains(imported)));
+        });
+    }
+
+    [Fact]
+    public void ARolledBackCopy_KeepsWhatTheAuthorPutInTheCopiedFolderMeanwhile()
+    {
+        WithHeroInTheCatalog((_, _) =>
+        {
+            string pack = CreateItem("pack", isDirectory: true, "one");
+            string folder = Path.Combine(_rootPath, "Target");
+            Directory.CreateDirectory(folder);
+            string outside = CreateItem("moved.txt", isDirectory: false, "mine");
+            string moved = Path.Combine(folder, "pack", "moved.txt");
+            _service.SetRoot(FileSystemScanner.ScanDirectory(_rootPath));
+            void OnAssetAdded(object? sender, AssetInfo info)
+            {
+                if (File.Exists(outside))
+                {
+                    File.Move(outside, moved);
+                }
+            }
+
+            EditorAssetCatalogService.AssetAdded += OnAssetAdded;
+            try
+            {
+                using (HoldTheCatalog())
+                {
+                    Assert.False(_service.TryCopyOperation(new[] { pack }, folder, out _));
+                }
+            }
+            finally
+            {
+                EditorAssetCatalogService.AssetAdded -= OnAssetAdded;
+            }
+
+            Assert.Equal("mine", File.ReadAllText(moved));
+            Assert.Equal(new[] { moved }, Directory.GetFiles(folder, "*", SearchOption.AllDirectories));
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ARolledBackCopyOfAReadOnlyFile_IsRemoved_AndTheSourceStaysReadOnly(bool isDirectory)
+    {
+        string first = CreateItem("first", isDirectory, "one");
+        string firstFile = isDirectory ? Path.Combine(first, "content.txt") : first;
+        string second = CreateItem("second.txt", isDirectory: false, "two");
+        string folder = Path.Combine(_rootPath, "Sub");
+        Directory.CreateDirectory(folder);
+        _service.SetRoot(FileSystemScanner.ScanDirectory(_rootPath));
+        File.SetAttributes(firstFile, FileAttributes.ReadOnly);
+        try
+        {
+            using (new FileStream(second, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                Assert.False(_service.TryCopyOperation(new[] { first, second }, folder, out _));
+            }
+
+            Assert.Empty(Directory.GetFileSystemEntries(folder));
+            Assert.True(File.GetAttributes(firstFile).HasFlag(FileAttributes.ReadOnly));
+        }
+        finally
+        {
+            foreach (string file in Directory.GetFiles(_rootPath, "*", SearchOption.AllDirectories))
+            {
+                File.SetAttributes(file, FileAttributes.Normal);
+            }
+        }
+    }
+
+    private void WithHeroInTheCatalog(Action<string, Guid> test)
+    {
+        string previousProjectPath = EngineEnvironment.ProjectPath;
+        try
+        {
+            EngineEnvironment.ProjectPath = _rootPath;
+            EditorAssetCatalogService.Clear();
+            string hero = CreateItem("hero.png", isDirectory: false, "seed");
+            var assetId = Guid.NewGuid();
+            EditorAssetCatalogService.Add(assetId, "hero", "hero.png");
+            EditorAssetCatalogService.Save();
+            _service.SetRoot(FileSystemScanner.ScanDirectory(_rootPath));
+            test(hero, assetId);
+        }
+        finally
+        {
+            EditorAssetCatalogService.Clear();
+            EngineEnvironment.ProjectPath = previousProjectPath;
+        }
+    }
+
+    private FileStream HoldTheCatalog()
+        => new(Path.Combine(_rootPath, "AssetInfos.json"), FileMode.Open, FileAccess.Read, FileShare.None);
 
     // A directory item carries its content in an inner file.
     private string CreateItem(string name, bool isDirectory, string content)

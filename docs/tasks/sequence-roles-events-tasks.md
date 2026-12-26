@@ -112,7 +112,7 @@ Commandes : `rg`, `sed -n`, `git log` sur la branche `chantier/sequence-roles-ev
 - `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` passe. Les tests de cutscene existants passent sans modification (D3).
 - La démo T3.1 montre un même asset joué deux fois en même temps sur deux entités, et les événements reçus par le jeu.
 - L'éditeur ouvre un `.cutscene` à rôles et à `Event` sans perte de fidélité, et l'enregistre à l'identique.
-- `bash Tools/check-docs.sh --strict` passe.
+- `python -I Tools/check_docs.py --strict` passe.
 
 ---
 

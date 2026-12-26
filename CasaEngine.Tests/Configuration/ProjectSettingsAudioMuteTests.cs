@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Configuration;
 using CasaEngine.Engine;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Configuration.Project;
@@ -28,7 +29,7 @@ public class ProjectSettingsAudioMuteTests
         try
         {
             GameSettings.ProjectSettings.IsAudioMuted = true;
-            ProjectSettingsHelper.Save(fileName);
+            ProjectSettingsJsonWriter.Save(fileName);
 
             var document = JObject.Parse(File.ReadAllText(fileName));
             Assert.Equal(true, (bool?)document["IsAudioMuted"]);
@@ -57,7 +58,7 @@ public class ProjectSettingsAudioMuteTests
         try
         {
             GameSettings.ProjectSettings.IsAudioMuted = false;
-            ProjectSettingsHelper.Save(fileName);
+            ProjectSettingsJsonWriter.Save(fileName);
 
             var document = JObject.Parse(File.ReadAllText(fileName));
             Assert.Null(document["IsAudioMuted"]);
@@ -83,10 +84,10 @@ public class ProjectSettingsAudioMuteTests
         try
         {
             GameSettings.ProjectSettings.IsAudioMuted = true;
-            ProjectSettingsHelper.Save(mutedFileName);
+            ProjectSettingsJsonWriter.Save(mutedFileName);
 
             GameSettings.ProjectSettings.IsAudioMuted = false;
-            ProjectSettingsHelper.Save(plainFileName);
+            ProjectSettingsJsonWriter.Save(plainFileName);
 
             var document = JObject.Parse(File.ReadAllText(plainFileName));
             Assert.Null(document["IsAudioMuted"]);

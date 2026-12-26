@@ -113,6 +113,8 @@ public static class EnvironmentResolver
             SpecularEnvironmentCubemapAssetId = specularCubemapAssetId,
             BackgroundCubemap = backgroundCubemap,
             SpecularEnvironmentCubemap = specularEnvironmentCubemap,
+            BackgroundCubemapIsLinear = backgroundCubemapIsLinear,
+            SpecularEnvironmentCubemapIsLinear = specularEnvironmentCubemapIsLinear,
             PrimaryReflectionProbeId = reflectionProbeBlend.PrimaryProbeId,
             SecondaryReflectionProbeId = reflectionProbeBlend.SecondaryProbeId,
             PrimaryReflectionProbeCubemap = reflectionProbeBlend.PrimaryCubemap,

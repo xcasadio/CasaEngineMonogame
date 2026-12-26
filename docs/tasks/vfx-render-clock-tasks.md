@@ -60,7 +60,7 @@ D1 et D9 à D12 sont des choix de l'auteur. D2 à D7 sont des propositions du r�
 
 ## Validation globale
 
-`dotnet build CasaEngine.MonoGame.sln`, `dotnet build CasaEngine.Editor.MonoGame.sln`, `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` et `bash Tools/check-docs.sh --strict`, sans nouvelle erreur. Lancer la démo de T4 avant de soumettre la recette. Avant chaque commit, contrôle de noms : aucun nom de jeu, de projet utilisateur, d'attaque, d'acteur ou d'effet propre à un hôte dans le diff.
+`dotnet build CasaEngine.MonoGame.sln`, `dotnet build CasaEngine.Editor.MonoGame.sln`, `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` et `python -I Tools/check_docs.py --strict`, sans nouvelle erreur. Lancer la démo de T4 avant de soumettre la recette. Avant chaque commit, contrôle de noms : aucun nom de jeu, de projet utilisateur, d'attaque, d'acteur ou d'effet propre à un hôte dans le diff.
 
 ## Phase 1 — Runtime, démo
 

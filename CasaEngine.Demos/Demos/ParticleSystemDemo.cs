@@ -160,7 +160,7 @@ public sealed class ParticleSystemDemo : Demo
         world.AddEntity(entity);
     }
 
-    private static ParticleEffectAsset CreateFireLoop()
+    internal static ParticleEffectAsset CreateFireLoop()
     {
         // The fire: a looping emitter with a steady rate. Emission decides when particles appear, Shape where and in which
         // direction, Initial their starting values (each a random range), Simulation how they change, Renderer how they
@@ -264,7 +264,7 @@ public sealed class ParticleSystemDemo : Demo
         return curve;
     }
 
-    private static ParticleEffectAsset CreateSparkBurst()
+    internal static ParticleEffectAsset CreateSparkBurst()
     {
         // The sparks: a non-looping emitter with one burst at time 0 (28 to 40 particles) instead of a rate. Update
         // restarts it to fire the burst again.

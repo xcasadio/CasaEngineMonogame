@@ -9,39 +9,28 @@ namespace CasaEngine.Framework.Application.Components;
 
 public class Line3dRendererComponent : DrawableGameComponent, IViewFlushableRenderer
 {
-    private class Line3d
-    {
-        public Vector3 Start { get; private set; }
-        public Vector3 End { get; private set; }
-        public Color Color { get; private set; }
+    private readonly record struct Line3d(Vector3 Start, Vector3 End, Color Color);
 
-        public Line3d()
-        {
-        }
+    private const int BatchLineCount = 5000;
 
-        public Line3d(Vector3 start, Vector3 end, Color color)
-        {
-            Set(start, end, color);
-        }
+    /// <summary>How many lines one flush draws, both lists together. The lines beyond it are dropped and counted.</summary>
+    public const int MaximumLinesPerView = 50_000;
 
-        public void Set(Vector3 start, Vector3 end, Color color)
-        {
-            Start = start;
-            End = end;
-            Color = color;
-        }
-    }
-
-    private const int NbLines = 5000;
-    private readonly List<Line3d> _lines = new(NbLines);
-    private readonly Stack<Line3d> _freeLines = new(NbLines);
-    private readonly VertexPositionColor[] _vertices = new VertexPositionColor[NbLines * 2];
+    private readonly List<Line3d> _lines = new(BatchLineCount);
+    private readonly List<Line3d> _overlayLines = new();
+    private readonly VertexPositionColor[] _vertices = new VertexPositionColor[BatchLineCount * 2];
 
     private VertexBuffer _vertexBuffer;
     private Effect _effect;
     private readonly CasaEngineGame _game;
 
-    public int PendingLineCount => _lines.Count;
+    public int PendingLineCount => _lines.Count + _overlayLines.Count;
+
+    /// <summary>The lines refused since the last update because <see cref="MaximumLinesPerView"/> were already waiting.</summary>
+    public int FrameDroppedLineCount { get; private set; }
+
+    /// <summary>The lines refused during the frame before the last update.</summary>
+    public int LastFrameDroppedLineCount { get; private set; }
 
     public int FrameFlushedLineCount { get; private set; }
 
@@ -65,7 +54,7 @@ public class Line3dRendererComponent : DrawableGameComponent, IViewFlushableRend
 
     protected override void LoadContent()
     {
-        _vertexBuffer = new VertexBuffer(GraphicsDevice, typeof(VertexPositionColor), NbLines * 2, BufferUsage.None);
+        _vertexBuffer = new VertexBuffer(GraphicsDevice, typeof(VertexPositionColor), BatchLineCount * 2, BufferUsage.None);
         _effect = Game.Content.Load<Effect>(BuiltInShaderCatalog.DebugPrimitiveColorContentName).Clone();
     }
 
@@ -90,15 +79,16 @@ public class Line3dRendererComponent : DrawableGameComponent, IViewFlushableRend
     {
         FrameFlushedLineCount = 0;
         FrameFlushDurationMs = 0.0;
-        FramePeakPendingLineCount = _lines.Count;
+        LastFrameDroppedLineCount = FrameDroppedLineCount;
+        FrameDroppedLineCount = 0;
+        FramePeakPendingLineCount = PendingLineCount;
         base.Update(gameTime);
     }
 
     /// <inheritdoc/>
     public void Flush(in RenderFrame frame, RenderStats stats = null)
     {
-        int pendingLineCount = _lines.Count;
-        int lineCount = Math.Min(pendingLineCount, NbLines);
+        int lineCount = PendingLineCount;
         if (lineCount == 0)
         {
             return;
@@ -106,16 +96,6 @@ public class Line3dRendererComponent : DrawableGameComponent, IViewFlushableRend
 
         long startTimestamp = Stopwatch.GetTimestamp();
 
-        for (var index = 0; index < lineCount; index++)
-        {
-            var line = _lines[index];
-            _vertices[index * 2 + 0].Position = line.Start;
-            _vertices[index * 2 + 0].Color = line.Color;
-            _vertices[index * 2 + 1].Position = line.End;
-            _vertices[index * 2 + 1].Color = line.Color;
-        }
-
-        _vertexBuffer.SetData(_vertices, 0, lineCount * 2);
         Draw(Matrix.Identity, frame.View, frame.Projection, stats, lineCount, frame.Environment.LinearColorActive);
 
         FrameFlushedLineCount += lineCount;
@@ -145,20 +125,19 @@ public class Line3dRendererComponent : DrawableGameComponent, IViewFlushableRend
         RasterizerState previousRasterizerState = graphicsDevice.RasterizerState;
         BlendState previousBlendState = graphicsDevice.BlendState;
         IndexBuffer previousIndexBuffer = graphicsDevice.Indices;
+        int drawCalls = 0;
 
         try
         {
-            graphicsDevice.DepthStencilState = DepthStencilState.Default;
             graphicsDevice.RasterizerState = RasterizerState.CullNone;
             graphicsDevice.BlendState = BlendState.Opaque;
             graphicsDevice.SetVertexBuffer(_vertexBuffer);
             graphicsDevice.Indices = null;
 
-            foreach (var effectPass in effect.CurrentTechnique.Passes)
-            {
-                effectPass.Apply();
-                graphicsDevice.DrawPrimitives(PrimitiveType.LineList, 0, lineCount);
-            }
+            graphicsDevice.DepthStencilState = DepthStencilState.Default;
+            drawCalls += DrawBatches(effect, _lines);
+            graphicsDevice.DepthStencilState = DepthStencilState.None;
+            drawCalls += DrawBatches(effect, _overlayLines);
         }
         finally
         {
@@ -170,12 +149,39 @@ public class Line3dRendererComponent : DrawableGameComponent, IViewFlushableRend
 
         if (stats != null)
         {
-            int passCount = effect.CurrentTechnique.Passes.Count;
             stats.LineCount += lineCount;
-            stats.DrawCalls += passCount;
-            stats.EffectBinds += passCount;
+            stats.DrawCalls += drawCalls;
+            stats.EffectBinds += drawCalls;
             stats.StateChanges += 8;
         }
+    }
+
+    // One draw call per pass and per batch: the buffer holds one batch.
+    private int DrawBatches(Effect effect, List<Line3d> lines)
+    {
+        int drawCalls = 0;
+        for (int first = 0; first < lines.Count; first += BatchLineCount)
+        {
+            int count = Math.Min(BatchLineCount, lines.Count - first);
+            for (int index = 0; index < count; index++)
+            {
+                Line3d line = lines[first + index];
+                _vertices[index * 2 + 0].Position = line.Start;
+                _vertices[index * 2 + 0].Color = line.Color;
+                _vertices[index * 2 + 1].Position = line.End;
+                _vertices[index * 2 + 1].Color = line.Color;
+            }
+
+            _vertexBuffer.SetData(_vertices, 0, count * 2);
+            foreach (var effectPass in effect.CurrentTechnique.Passes)
+            {
+                effectPass.Apply();
+                effect.GraphicsDevice.DrawPrimitives(PrimitiveType.LineList, 0, count);
+                drawCalls++;
+            }
+        }
+
+        return drawCalls;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -187,17 +193,25 @@ public class Line3dRendererComponent : DrawableGameComponent, IViewFlushableRend
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void AddLine(ref Vector3 start, ref Vector3 end, ref Color color)
     {
-        if (_freeLines.TryPop(out var line3d))
+        Add(_lines, new Line3d(start, end, color));
+    }
+
+    /// <summary>A line drawn without depth test: it shows through what stands in front of it.</summary>
+    public void AddOverlayLine(Vector3 start, Vector3 end, Color color)
+    {
+        Add(_overlayLines, new Line3d(start, end, color));
+    }
+
+    private void Add(List<Line3d> lines, in Line3d line)
+    {
+        if (PendingLineCount >= MaximumLinesPerView)
         {
-            line3d.Set(start, end, color);
-        }
-        else
-        {
-            line3d = new Line3d(start, end, color);
+            FrameDroppedLineCount++;
+            return;
         }
 
-        _lines.Add(line3d);
-        FramePeakPendingLineCount = Math.Max(FramePeakPendingLineCount, _lines.Count);
+        lines.Add(line);
+        FramePeakPendingLineCount = Math.Max(FramePeakPendingLineCount, PendingLineCount);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -235,12 +249,8 @@ public class Line3dRendererComponent : DrawableGameComponent, IViewFlushableRend
 
     private void Clear()
     {
-        foreach (var line in _lines)
-        {
-            _freeLines.Push(line);
-        }
-
         _lines.Clear();
+        _overlayLines.Clear();
     }
 
     protected override void Dispose(bool disposing)

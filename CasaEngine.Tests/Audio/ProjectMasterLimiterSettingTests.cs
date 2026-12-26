@@ -1,5 +1,6 @@
 using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices;
+using CasaEngine.EditorServices.Configuration;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Audio;
@@ -36,14 +37,14 @@ public class ProjectMasterLimiterSettingTests
         WithTempProject((directory, fileName) =>
         {
             GameSettings.ProjectSettings.IsMasterLimiterEnabled = null;
-            ProjectSettingsHelper.Save(fileName);
+            ProjectSettingsJsonWriter.Save(fileName);
             string first = File.ReadAllText(fileName);
 
             Assert.Null(JObject.Parse(first)["IsMasterLimiterEnabled"]);
 
             ProjectSettingsHelper.Load(fileName);
             Assert.Null(GameSettings.ProjectSettings.IsMasterLimiterEnabled);
-            ProjectSettingsHelper.Save(fileName);
+            ProjectSettingsJsonWriter.Save(fileName);
             Assert.Equal(first, File.ReadAllText(fileName));
         });
     }
@@ -56,7 +57,7 @@ public class ProjectMasterLimiterSettingTests
         WithTempProject((directory, fileName) =>
         {
             GameSettings.ProjectSettings.IsMasterLimiterEnabled = value;
-            ProjectSettingsHelper.Save(fileName);
+            ProjectSettingsJsonWriter.Save(fileName);
 
             Assert.Equal(value, (bool)JObject.Parse(File.ReadAllText(fileName))["IsMasterLimiterEnabled"]!);
 
@@ -73,9 +74,9 @@ public class ProjectMasterLimiterSettingTests
         {
             string withKey = Path.Combine(directory, "With.json");
             GameSettings.ProjectSettings.IsMasterLimiterEnabled = false;
-            ProjectSettingsHelper.Save(withKey);
+            ProjectSettingsJsonWriter.Save(withKey);
             GameSettings.ProjectSettings.IsMasterLimiterEnabled = null;
-            ProjectSettingsHelper.Save(fileName);
+            ProjectSettingsJsonWriter.Save(fileName);
 
             ProjectSettingsHelper.Load(withKey);
             Assert.False(GameSettings.ProjectSettings.IsMasterLimiterEnabled);
@@ -144,11 +145,11 @@ public class ProjectMasterLimiterSettingTests
             {
                 GameSettings.ProjectSettings.IsMasterLimiterEnabled = false;
                 GameSettings.ProjectSettings.IsAudioMuted = true;
-                ProjectSettingsHelper.Save(projectA);
+                ProjectSettingsJsonWriter.Save(projectA);
 
                 GameSettings.ProjectSettings.IsMasterLimiterEnabled = null;
                 GameSettings.ProjectSettings.IsAudioMuted = false;
-                ProjectSettingsHelper.Save(projectB);
+                ProjectSettingsJsonWriter.Save(projectB);
 
                 EditorProjectAuthoringService.LoadProject(projectA);
                 Assert.False(service.MasterLimiter.IsEnabled);

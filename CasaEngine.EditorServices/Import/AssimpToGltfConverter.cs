@@ -55,7 +55,14 @@ public static class AssimpToGltfConverter
     /// <c>.glb</c> at <paramref name="destinationGlbPath"/>. Returns the destination path on success.
     /// </summary>
     /// <exception cref="InvalidDataException">The model or one of its materials has invalid or ambiguous data.</exception>
-    public static string Convert(string sourceFilePath, string destinationGlbPath)
+    public static string Convert(string sourceFilePath, string destinationGlbPath) => Convert(sourceFilePath, destinationGlbPath, out _);
+
+    /// <summary>
+    /// As <see cref="Convert(string, string)"/>, and says what was left out of the <c>.glb</c>: <paramref name="warning"/> is null
+    /// when nothing was. The textures that were not found, and took a white placeholder, are added to <paramref name="missing"/>.
+    /// </summary>
+    internal static string Convert(string sourceFilePath, string destinationGlbPath, out string? warning,
+        ICollection<string>? missing = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceFilePath);
         ArgumentException.ThrowIfNullOrWhiteSpace(destinationGlbPath);
@@ -75,6 +82,7 @@ public static class AssimpToGltfConverter
 
         ExportDataBlob? intermediateGlb;
         ConvertedMaterial[] sourceMaterials;
+        int removedMorphTargets;
         string exportError = string.Empty;
         using (var context = new AssimpContext())
         {
@@ -92,7 +100,8 @@ public static class AssimpToGltfConverter
             }
 
             sourceMaterials = ReadMaterialProperties(scene, sourceFilePath);
-            intermediateGlb = context.ExportToBlob(scene, GlbExportFormatId);
+            removedMorphTargets = RemoveMorphTargets(scene);
+            intermediateGlb = ExportToGlb(context, scene);
             if (intermediateGlb == null || !intermediateGlb.HasData)
             {
                 exportError = Assimp.Unmanaged.AssimpLibrary.Instance.GetErrorString();
@@ -119,9 +128,61 @@ public static class AssimpToGltfConverter
         for (int i = 0; i < missingTextureNames.Count; i++)
         {
             Logs.WriteWarning($"Model '{sourceFilePath}': texture '{missingTextureNames[i]}' was not found; a white placeholder was embedded in its place.");
+            missing?.Add(missingTextureNames[i]);
+        }
+
+        warning = null;
+        if (removedMorphTargets > 0)
+        {
+            warning = $"'{Path.GetFileName(sourceFilePath)}': {removedMorphTargets} morph target(s), counted on each mesh, were not imported. "
+                      + "Morph targets are kept only from a .gltf or a .glb of a static model.";
+            Logs.WriteWarning(warning);
         }
 
         return destinationGlbPath;
+    }
+
+    // The only call of the native export: it is not made with a morph target left, so that a mistake here fails the import
+    // instead of ending the process.
+    private static ExportDataBlob? ExportToGlb(AssimpContext context, Assimp.Scene scene)
+    {
+        if (scene.Meshes.Any(mesh => mesh.HasMeshAnimationAttachments))
+        {
+            throw new InvalidOperationException("The scene still has morph targets, which the Assimp export cannot write.");
+        }
+
+        return context.ExportToBlob(scene, GlbExportFormatId);
+    }
+
+    // AssimpNetter 6.0 writes the morph targets of a scene as an array of structures where Assimp reads an array of pointers: the
+    // export of any of them ends the process with an access violation, which nothing catches. Returns how many were removed.
+    internal static int RemoveMorphTargets(Assimp.Scene scene)
+    {
+        int removed = 0;
+        foreach (var mesh in scene.Meshes)
+        {
+            removed += mesh.MeshAnimationAttachments.Count;
+            mesh.MeshAnimationAttachments.Clear();
+        }
+
+        if (removed == 0)
+        {
+            return 0;
+        }
+
+        // The channels of the targets go with them, and an animation that had no other channel.
+        for (int i = scene.Animations.Count - 1; i >= 0; i--)
+        {
+            var animation = scene.Animations[i];
+            animation.MeshAnimationChannels.Clear();
+            animation.MeshMorphAnimationChannels.Clear();
+            if (animation.NodeAnimationChannels.Count == 0)
+            {
+                scene.Animations.RemoveAt(i);
+            }
+        }
+
+        return removed;
     }
 
     private static ConvertedMaterial[] ReadMaterialProperties(Assimp.Scene scene, string sourceFilePath)

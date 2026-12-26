@@ -19,6 +19,7 @@ namespace CasaEngine.Tests.Controls;
 /// The save of a screen writes <c>world_attachments</c> into its <c>.uiscreen</c> (ADR-0435): that key only, and only when the
 /// attachments changed. The content of both files is made before the first write.
 /// </summary>
+[Collection(ProjectEnvironmentCollection.Name)]
 public sealed class UIScreenSaveWorldAttachmentTests : IDisposable
 {
     private readonly string _directory = Directory.CreateTempSubdirectory("save-world-attachments-").FullName;

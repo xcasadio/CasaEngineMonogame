@@ -1,7 +1,7 @@
 # Play in the editor architecture
 
 > **Status:** Implemented
-> **Verified against:** `ec1996176`
+> **Verified against:** `ec1996176`; draw errors against `e249e3dc2` + this change
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** How a play session is built: the state machine, the two modes and their options, the controller that copies the edit world, puts it to sleep and reinstalls it, the host that shows the game in the viewport, the engine calls it relies on, the suspended history, the lifecycle and the failure cases.
 > **Code:** `CasaEngine.Editor/PlayMode/` (`EditorPlaySessionController`, `EditorGameHost`), `CasaEngine.EditorServices/PlayMode/` (`EditorPlayModeService`, `IEditorPlaySessionController`, `EditorPlayModeState`, `EditorPlayModeStateChangedEventArgs`, `EditorPlayOptions`, `EditorPlayOptionsStore`, `EditorGameSessionService`, `EditorPlaySaveGameFolder`, `EditorWorldPlaySnapshot`, `EditorWorldSleepService`), `CasaEngine/Framework/Application/GameSession.cs`, `CasaEngine.Editor/GameEditor.cs`, `CasaEngine.Editor/Controls/WorldViewportPanel.cs`, `CasaEngine/Framework/Application/GameManager.cs` (`RestoreWorld`, `SetWorldToLoad`, `TimeScale`), `CasaEngine/Framework/Scene/World/World.cs` (`Sleep`, `Wake`)
@@ -53,7 +53,7 @@ flowchart LR
 | --- | --- |
 | `EditorPlayModeState` | `Editing`, `Starting`, `Playing`, `Paused`, `Stopping`. |
 | `EditorPlayModeService` | Decides which transition is allowed. A refused transition returns `false` and throws nothing. Raises `StateChanged`. |
-| `IEditorPlaySessionController` | `StartSession`, `StopSession`, `SetPaused`. |
+| `IEditorPlaySessionController` | `StartSession`, `StopSession`, `SetPaused`, `PausedChanged`. |
 | `EditorPlayOptions`, `EditorPlayOptionsStore` | The mode and the launch arguments; their file `.casaeditor/play.editor.json`, one per project; the names `open_world` and `full_game`. |
 | `EditorPlaySessionController` | The work: copy, sleep, policy, host, game instance, first world, stop, wake, restore, pause. Holds the edit world and the host; the played world is the current world of the game. |
 | `EditorGameHost` | The `IGameHost` of a session: window, rectangle and view of the game, the camera of each world, the look of the view and its return, and the exit the game asks for. |
@@ -109,7 +109,9 @@ A game that calls `RequestExit` only sets `EditorGameHost.IsExitRequested`; `Gam
 
 ### Pause
 
-`SetPaused(true)` notes `TimeScale`, sets it to 0 and calls `PauseAllExceptBus(Editor)`; `SetPaused(false)` gives the noted value back, unless the game wrote the time scale meanwhile (`GameManager.TimeScaleWrites`), and calls `ResumeAllExceptBus(Editor)`. `UpdateWorld` still increments the frame index and calls `CurrentWorld.Update` with a zero scaled step, so what advances during Pause is decided by what reads scaled or unscaled time: physics stops, coroutines that yield `null` advance by frame index, and the view UI, the world UI, the screen effects and the audio service are fed the unscaled game time (D6, question).
+`SetPaused` calls `Pause` or `Resume` of `CasaEngineGame.SimulationClock`; the clock stops the loop and suspends the sounds and the pads ([ADR-0486](../decisions/0486-simulation-clock-apart-from-time-scale.md)). The controller listens to `SimulationClock.PausedChanged` for the length of the session and raises its own `PausedChanged`, which `EditorPlayModeService` turns into `Playing` or `Paused`: the toggle, the tool `time.pause` and the game cannot disagree. A pause raised while the session starts is applied once it plays.
+
+Before the session scope opens, `StartSession` enables the debug tools of the game, hides the physics volumes and resets the clock, so that the values the end of the session restores are those. After the end of the session, `StopSession` resets the clock, shows the volumes and enables the tools as they were before Play, each step in its own `try`; the free camera is forgotten by the session itself. An editor closed during a session ends none: `GameEditor.Dispose` calls `ReleaseDebugTools`, which stops listening to the clock and does the same giving back.
 
 ### Close of the editor
 
@@ -163,7 +165,7 @@ Not applicable: Play adds no asset path. The play world loads through the normal
 - A start that finds no world returns `false` with a warning; the service returns to `Editing`.
 - A failed script build cancels Play before the service is called (`GameEditor.StartPlayMode`); `StartPlayMode`, `StopPlayMode` and `TogglePlayModePause` catch every exception, log it as an error and resynchronise the toolbar.
 - A start that fails after the copy ends the session: see [Start](#start).
-- Fail-stop: `GameEditor.Update` and `Draw` catch any exception of `UpdateHost` and `DrawHost` while a session is active, log it and call `StopPlayMode`. The catch applies to engine exceptions too.
+- Fail-stop: `GameEditor.Update` and `Draw` catch any exception of `UpdateHost` and `DrawHost` while a session is active, log it and call `StopPlayMode`. The catch applies to engine exceptions too. An exception of the drawing of the game reaches it because the two Play policies set `PropagatesDrawExceptions` (ADR-0503).
 - D10 of the review is fixed: a project opened or created from a launcher that was already open runs through `GameEditor.RunProjectAction`, which stops the session first and leaves the project unchanged when the session does not stop.
 - D7 (question): `IsSuspended` makes `Execute` and `RefuseWhileSuspended` refuse with a warning, and `Undo` and `Redo` return `false` silently. `DocumentInspectorHistory.CanRecord` is false while suspended, so the Sound, Sprite, StaticModel and Texture writes are applied untracked.
 - D9: three of the checks of `--play-smoke` are written only when the three conditions they test are true, so they cannot fail.
