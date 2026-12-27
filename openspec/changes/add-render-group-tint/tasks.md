@@ -18,8 +18,8 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 
 ## 3. Éditeur
 
-- [ ] 🧪 3.1 Éditer et prévisualiser `group_tint`, avec le sol témoin (design, décision 8). Validation : ajout, réglage, annulation, enregistrement, timeline, aperçu. Build éditeur et tests ciblés ; 🧪 jusqu'à la recette de l'auteur. Commit : `feat(editor): edit and preview group tint elements`
-- [ ] 🧪 3.2 Éditer et prévisualiser `TintGroup`, et vérifier le composant dans l'inspecteur générique. Validation : catalogue, propriétés, résumé, durée, barre de timeline, document en lecture seule, annulation. Build éditeur et tests ciblés ; 🧪 jusqu'à la recette de l'auteur. Commit : `feat(editor): edit TintGroup cutscene actions`
+- [x] ✅ 3.1 Éditer et prévisualiser `group_tint`, avec le sol témoin (design, décision 8). Validation : ajout, réglage, annulation, enregistrement, timeline, aperçu. Build éditeur et tests ciblés ; 🧪 jusqu'à la recette de l'auteur. **Recette acceptée par l'auteur le 2026-12-24**, sur les captures `vfx-tint2-final.png` (aperçu avec le sol témoin teinté, inspecteur et timeline de l'effet). Commit : `feat(editor): edit and preview group tint elements`
+- [x] ✅ 3.2 Éditer et prévisualiser `TintGroup`, et vérifier le composant dans l'inspecteur générique. Validation : catalogue, propriétés, résumé, durée, barre de timeline, document en lecture seule, annulation. Build éditeur et tests ciblés ; 🧪 jusqu'à la recette de l'auteur. **Recette acceptée par l'auteur le 2026-12-24**, sur les captures `cutscene-tint-final.png` (aperçu, inspecteur et timeline de l'action) et `group-final.png` (composant Render Group dans l'inspecteur générique). Commit : `feat(editor): edit TintGroup cutscene actions`
 
 ## 4. Démo et documentation
 
