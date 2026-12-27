@@ -695,7 +695,7 @@ public class GameManager
             ScreenExists = IsScreenAsset,
             WorldExists = IsWorldAsset,
             AcquireSound = AcquireSound,
-            IsTopScreen = screen => view is UIRoot root && ReferenceEquals(root.ScreenStack.Top, screen),
+            IsTopScreen = screen => view is UIRoot root && ReferenceEquals(root.ScreenStack.InputScreen, screen),
             OpenScreen = assetIdOrName => PushNewScreen(view, CreateDataDrivenScreen(assetIdOrName, view)),
             CloseScreen = view.RemoveScreen,
             ChangeWorld = SetWorldToLoad,

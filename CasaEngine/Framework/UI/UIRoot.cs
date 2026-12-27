@@ -127,7 +127,7 @@ public sealed class UIRoot : IUIViewRuntime
 
     private void ReportCancelToTopScreen()
     {
-        if (ScreenStack.Top is DataDrivenScreen screen)
+        if (ScreenStack.InputScreen is DataDrivenScreen screen)
         {
             screen.ReportCancel();
         }
@@ -149,7 +149,8 @@ public sealed class UIRoot : IUIViewRuntime
     /// <summary>
     /// The screen of the highest <see cref="UILayer"/>, the last pushed among those of that layer; null for an empty stack. A
     /// modal dialogue box stays the one that gets <c>Submit</c> when a screen of a lower layer, such as a HUD, is pushed after
-    /// it. Allocation-free.
+    /// it. A screen frozen by a modal one above it, or that waits for no key, does not count (ADR-0547): a modal menu gets
+    /// <c>Submit</c> over a dialogue box of a higher layer. Allocation-free.
     /// </summary>
     internal static IUIScreen TopOfHighestLayer(ScreenStack screenStack)
     {
@@ -157,9 +158,14 @@ public sealed class UIRoot : IUIViewRuntime
         IUIScreen top = null;
         for (int i = screens.Count - 1; i >= 0; i--)
         {
-            if (top == null || screens[i].Layer > top.Layer)
+            if (ScreenStack.AcceptsInput(screens[i]) && (top == null || screens[i].Layer > top.Layer))
             {
                 top = screens[i];
+            }
+
+            if (screens[i].BlocksViewsBelow)
+            {
+                break;
             }
         }
 
@@ -173,7 +179,7 @@ public sealed class UIRoot : IUIViewRuntime
     /// </summary>
     /// <returns>True when a video was skipped, so that the press is consumed.</returns>
     internal static bool SkipVideosOfTopScreen(ScreenStack screenStack)
-        => screenStack.Top is DataDrivenScreen screen && screen.SkipVideos();
+        => screenStack.InputScreen is DataDrivenScreen screen && screen.SkipVideos();
 
     private FontStashSharpTextEngine CreateFontStashSharpTextEngine(CasaEngineGame game)
     {

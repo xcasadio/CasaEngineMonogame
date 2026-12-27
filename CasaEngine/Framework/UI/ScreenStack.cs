@@ -61,20 +61,49 @@ public sealed class ScreenStack
     public bool HasModalInput => _screens.Exists(static s => s.BlocksViewsBelow);
 
     /// <summary>
-    /// True while the screen at the top declares a suspension through <see cref="IUIScreenInputPolicy"/> -- a data-driven
+    /// The screen that takes the keys (ADR-0547): the topmost one that waits for them
+    /// (<see cref="IUIScreenInputPolicy.AcceptsInput"/>) and is not frozen by a modal screen above it. It is
+    /// <see cref="Top"/> unless a screen above it declares that it waits for no key. Null when no screen takes the keys.
+    /// </summary>
+    public IUIScreen InputScreen
+    {
+        get
+        {
+            for (int i = _screens.Count - 1; i >= 0; i--)
+            {
+                if (AcceptsInput(_screens[i]))
+                {
+                    return _screens[i];
+                }
+
+                if (_screens[i].BlocksViewsBelow)
+                {
+                    break;
+                }
+            }
+
+            return null;
+        }
+    }
+
+    /// <summary>True for a screen that waits for keys, as every screen that declares nothing.</summary>
+    internal static bool AcceptsInput(IUIScreen screen) => screen is not IUIScreenInputPolicy { AcceptsInput: false };
+
+    /// <summary>
+    /// True while <see cref="InputScreen"/> declares a suspension through <see cref="IUIScreenInputPolicy"/> -- a data-driven
     /// screen that waits for a fade or its animations (ADR-0081), or a screen written in code (ADR-0449) -- which stops the
-    /// keyboard, the gamepad and the mouse. Only the top counts: a suspended screen with another one above it has no say
+    /// keyboard, the gamepad and the mouse. Only that screen counts: a suspended screen with another one above it has no say
     /// over that one's navigation. Read every frame rather than told, so nothing has to give the navigation back when a
     /// suspended screen is frozen or goes away.
     /// </summary>
-    public bool IsNavigationSuspended => Top is IUIScreenInputPolicy { IsNavigationSuspended: true };
+    public bool IsNavigationSuspended => InputScreen is IUIScreenInputPolicy { IsNavigationSuspended: true };
 
     /// <summary>
-    /// The directions that move the focus, those the screen at the top declares through <see cref="IUIScreenInputPolicy"/>,
+    /// The directions that move the focus, those <see cref="InputScreen"/> declares through <see cref="IUIScreenInputPolicy"/>,
     /// all of them when it declares nothing (ADR-0337, ADR-0449). Read every frame, as <see cref="IsNavigationSuspended"/> is.
     /// </summary>
     public UIScreenNavigationDirections NavigationDirections
-        => Top is IUIScreenInputPolicy policy ? policy.NavigationDirections : UIScreenNavigationDirections.All;
+        => InputScreen is IUIScreenInputPolicy policy ? policy.NavigationDirections : UIScreenNavigationDirections.All;
 
     /// <summary>
     /// The highest-priority screen that blocks lower-priority consumers, or null when the stack is non-modal.
@@ -127,6 +156,7 @@ public sealed class ScreenStack
         }
 
         _screens.Add(screen);
+        TellInputScreen();
         screen.Show();
     }
 
@@ -134,7 +164,11 @@ public sealed class ScreenStack
     /// Puts a screen the caller built on the stack, with its window already on a desktop. For tests: <see cref="Push"/>
     /// needs a <see cref="UIRoot"/>, and that needs a graphics device.
     /// </summary>
-    internal void PushBuilt(IUIScreen screen) => _screens.Add(screen);
+    internal void PushBuilt(IUIScreen screen)
+    {
+        _screens.Add(screen);
+        TellInputScreen();
+    }
 
     /// <summary>Takes a screen off the stack and nothing else. The other half of <see cref="PushBuilt"/>.</summary>
     internal void RemoveBuilt(IUIScreen screen) => RemoveFromList(screen);
@@ -258,6 +292,21 @@ public sealed class ScreenStack
         {
             _updateIndex--;
         }
+
+        TellInputScreen();
+    }
+
+    /// <summary>Tells the screens that ask for it whether they take the keys. Allocation-free: every update.</summary>
+    private void TellInputScreen()
+    {
+        IUIScreen inputScreen = InputScreen;
+        for (int i = 0; i < _screens.Count; i++)
+        {
+            if (_screens[i] is IInputScreenObserver observer)
+            {
+                observer.OnInputScreenChanged(ReferenceEquals(_screens[i], inputScreen));
+            }
+        }
     }
 
     /// <summary>Pops every screen from the stack.</summary>
@@ -332,7 +381,9 @@ public sealed class ScreenStack
             return;
         }
 
-        // Find the lowest blocking screen (blocks everything below it).
+        TellInputScreen();
+
+        // Find the topmost blocking screen (freezes everything below it).
         int startIndex = TopBlockingScreen != null ? _screens.IndexOf(TopBlockingScreen) : 0;
 
         for (int i = 0; i < startIndex; i++)

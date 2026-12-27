@@ -356,7 +356,7 @@ A command keeps its usual rules: the top of the stack only, run in `Update`, one
 
 ### Screens written in code
 
-A screen written in code says the same two things through `IUIScreenInputPolicy` (ADR-0449), read every frame on the screen at the top of the stack. `UIScreenBase` implements it with virtual properties, so a `XamlUIScreenBase` subclass overrides what it needs:
+A screen written in code says the same two things through `IUIScreenInputPolicy` (ADR-0449), read every frame on the screen that takes the keys: the top of the stack, unless the screens above it set `AcceptsInput` to false ([ADR-0547](../decisions/0547-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md)). The rules of this page that name the top of the stack mean that screen. `UIScreenBase` implements it with virtual properties, so a `XamlUIScreenBase` subclass overrides what it needs:
 
 ```csharp
 public sealed class ShopScreen : XamlUIScreenBase

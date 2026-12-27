@@ -194,7 +194,7 @@ Relecture du 2026-12-27 : approuvé avec réserves. Les dix sont acceptées, auc
 
 ## Points ouverts
 
-Choix visibles par un joueur ou un créateur. Ils sont retenus pour le plan le 2026-12-27, **sous réserve du dernier mot de l'auteur** :
+Choix visibles par un joueur ou un créateur. **Acceptés tels quels par l'auteur le 2026-12-27** :
 
 1. **Manette sous les écrans modaux existants.** Elle dirige encore le joueur sous un menu ou une boîte modale. Retenu : ne rien changer ici et en décider à part, car des jeux peuvent en dépendre.
 2. **Texte trop haut pour son rectangle.** Retenu : la boîte grandit, avec un avertissement.

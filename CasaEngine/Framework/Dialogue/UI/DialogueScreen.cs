@@ -33,7 +33,7 @@ namespace CasaEngine.Framework.Dialogue.UI;
 /// name, missing file, unreadable envelope, markup that fails to load) falls back to the embedded markup, which
 /// declares every element and so never has a problem to report.
 /// </summary>
-public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
+public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, IInputScreenObserver
 {
     private const string XamlResourceName = "CasaEngine.Framework.Dialogue.UI.DialogueScreen.xaml";
 
@@ -62,6 +62,13 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
     private readonly List<MGButton> _choiceButtons = new();
     private MGButton _closeButton;
     private bool _subscribed;
+
+    // The focus of a non-modal box that shows choices (ADR-0547): it asks for it until it gets it, and gives it back.
+    private bool _isInputScreen;
+    private bool _isChoiceFocusWanted;
+    private bool _hasTakenFocus;
+    private int _lastFocusedChoice;
+    private MGElement _focusBeforeChoices;
 
     // Hidden after it was shown: removed from its stack, so a later Close has nothing to close (ADR-0446).
     private bool _hidden;
@@ -256,7 +263,8 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
     {
         if (!ContinueOnSubmit || Window == null || _phase != AnimationPhase.None || _presenter.HasChoices)
         {
-            return false;
+            // Under a non-modal box, another box may hold the focus: the press goes on only to an element of this one.
+            return !Modal && !HasFocusInside();
         }
 
         if (_isRevealing)
@@ -426,7 +434,82 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
         RemoveAnimationOffset();
         PlaceAtAnchor();
         ApplyAnimationOffset();
+        FocusChoices();
     }
+
+    void IInputScreenObserver.OnInputScreenChanged(bool isInputScreen)
+    {
+        if (isInputScreen && !_isInputScreen)
+        {
+            _isChoiceFocusWanted = true;
+        }
+
+        _isInputScreen = isInputScreen;
+    }
+
+    /// <summary>
+    /// Gives the focus to the first choice of a non-modal box that takes the keys, or to the choice it had when it takes them
+    /// again. MGUI gives a new window no focus while another
+    /// one has it, and refuses it to a button it has not updated yet: asked at each update until the box has it. Allocates only
+    /// while it asks.
+    /// </summary>
+    private void FocusChoices()
+    {
+        if (!_isInputScreen || Modal || _choiceButtons.Count == 0 || Window == null)
+        {
+            return;
+        }
+
+        if (HasFocusInside())
+        {
+            _isChoiceFocusWanted = false;
+            int focused = _choiceButtons.IndexOf(Window.GetDesktop().FocusedKeyboardHandler as MGButton);
+            _lastFocusedChoice = Math.Max(0, focused);
+            return;
+        }
+
+        if (!_isChoiceFocusWanted)
+        {
+            return;
+        }
+
+        if (!_hasTakenFocus)
+        {
+            _hasTakenFocus = true;
+            _focusBeforeChoices = Window.GetDesktop().FocusedKeyboardHandler;
+        }
+
+        _choiceButtons[_lastFocusedChoice].Focus();
+    }
+
+    /// <summary>Takes the focus off choices that leave a non-modal box, and gives it back to what had it. A button only taken out
+    /// of its panel keeps the focus for ever; MGUI takes it from a collapsed one at its next update.</summary>
+    private void GiveFocusBack()
+    {
+        if (!_hasTakenFocus)
+        {
+            return;
+        }
+
+        bool hadFocus = HasFocusInside();
+        for (int i = 0; i < _choiceButtons.Count; i++)
+        {
+            _choiceButtons[i].Visibility = Visibility.Collapsed;
+        }
+
+        MGElement focusBefore = _focusBeforeChoices;
+        _hasTakenFocus = false;
+        _focusBeforeChoices = null;
+        if (hadFocus)
+        {
+            focusBefore?.Focus();
+        }
+    }
+
+    // A visible element of this box has the focus.
+    private bool HasFocusInside()
+        => Window?.GetDesktop().FocusedKeyboardHandler is { Visibility: Visibility.Visible } focused
+           && ReferenceEquals(focused.SelfOrParentWindow, Window);
 
     /// <summary>
     /// How the box opens when it is shown (ADR-0424), or null, the default: it appears at once, as before. The box grows from
@@ -456,6 +539,22 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
     /// <summary>True while the closing animation plays, between <see cref="Close"/> and the request to close.</summary>
     public bool IsClosing => _phase == AnimationPhase.Closing;
 
+    /// <summary>
+    /// Whether the box waits for keys (ADR-0547): true by default. Among the boxes that wait, the last opened takes the keys,
+    /// and gives them back when it closes or stops waiting. It says which screen takes the keys; <see cref="ContinueOnSubmit"/>
+    /// says what the box does with <c>Submit</c> once it has them. A box that shows choices always waits: this then reads true.
+    /// </summary>
+    public override bool AcceptsInput
+    {
+        get => base.AcceptsInput || _presenter.HasChoices;
+        set => base.AcceptsInput = value;
+    }
+
+    /// <summary>All the directions, but none for a non-modal box that shows no choice or does not have the focus yet: they would
+    /// move the focus of another box.</summary>
+    public override UIScreenNavigationDirections NavigationDirections
+        => Modal || (_presenter.HasChoices && HasFocusInside()) ? UIScreenNavigationDirections.All : UIScreenNavigationDirections.None;
+
     /// <inheritdoc/>
     public override bool IsNavigationSuspended => SuspendNavigationWhileAnimating && _phase != AnimationPhase.None;
 
@@ -482,7 +581,17 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
     }
 
     public override UILayer Layer => UILayer.Modal;
-    public override bool IsModal => true;
+
+    /// <summary>
+    /// Whether the box freezes the screens under it and keeps the keyboard and the mouse from the game: true by default, as
+    /// before. False lets the other boxes go on writing and animating (ADR-0547); a modal screen opened above still freezes it.
+    /// Turn <see cref="ShowCloseButton"/> off as well when the player moves meanwhile: MGUI gives the focus to a lone button on
+    /// the first key pressed, which takes the keyboard from the game.
+    /// </summary>
+    public bool Modal { get; set; } = true;
+
+    /// <inheritdoc/>
+    public override bool IsModal => Modal;
 
     /// <summary>Minimum (and initial) window height; the window then GROWS to fit its content -
     /// a wrapped multi-line text plus visible choice buttons overflowed the previous fixed 150 px
@@ -1256,6 +1365,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
             return;
         }
 
+        GiveFocusBack();
         foreach (MGButton button in _choiceButtons)
         {
             _choicesPanel.TryRemoveChild(button);
@@ -1284,6 +1394,8 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
         }
 
         _choicesPanel.Visibility = Visibility.Visible;
+        _lastFocusedChoice = 0;
+        _isChoiceFocusWanted = true;
     }
 
     private void ApplyFontFamily(MGTextBlock textBlock)

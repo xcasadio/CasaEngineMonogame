@@ -318,8 +318,8 @@ screen.Anchor = null;
   end of its row. The tip is the lowest point of a `Polygon` or of a `Polyline`, the middle of any other
   element. Without an anchor, or for the hidden tail, the margin and the alignment of the markup are restored. `Pivot` only
   chooses the place of the box around the point.
-- **Limits.** Only the horizontal position of the tail follows the point; its height is the one of the markup. The box stays
-  modal.
+- **Limits.** Only the horizontal position of the tail follows the point; its height is the one of the markup. The box is
+  modal unless `Modal` is false (§11).
 - **Design scale** ([ADR-0447](../decisions/0447-every-screen-can-follow-the-design-scale-of-its-view.md)).
   In a `ScaleUI` project, the box follows the whole factor `k` of the view (`DesignScale`): it is drawn at `k` times
   the `Scale` of its markup, and its widths (`MinWidth`, `MaxWidth`, 320 to 720 without an anchor) and placement margins
@@ -394,7 +394,7 @@ its enter fade, active now that the demos app has a UI input mapping.
 
 ## 10. Moving the box on with the UI "continue" action
 
-Decision: [ADR-0446](../decisions/0446-the-dialogue-box-continues-on-the-ui-submit-action.md). The box is modal: while
+Decision: [ADR-0446](../decisions/0446-the-dialogue-box-continues-on-the-ui-submit-action.md). The box is modal by default: while
 it is open, the game gets no key (the modal view becomes the target of the input, with no input of its own). So it
 reads the `Submit` action of the project's UI input mapping itself (`ProjectSettings.UIInputMapping`, ADR-0080).
 
@@ -423,10 +423,40 @@ IDisposable binding = DialogueScreenYarnBinding.ContinueWith(screen, runner);
   implements `IUIScreenSubmitHandler`. Any screen written in code can implement it.
 - **Limits.** Without a UI input mapping, MGUI reads its own tables (Enter, Space, button A) for its navigation, with no
   hook for the engine: the box does not move on by itself and the game drives it as before (`CompleteReveal`,
-  `Close`). The game must bind the keys that continue in the UI mapping. The box stays modal; a non-modal box is out of
-  scope.
+  `Close`). The game must bind the keys that continue in the UI mapping. For a non-modal box, see §11.
 
 Tests: `CasaEngine.Tests/Dialogue/DialogueScreenContinueTests.cs` (through `UIRoot.RunFrame`: reveal, whole line with and
 without a subscriber, one press one action, held press, choices, opening, screen not on top, setting, without a mapping,
 animated and immediate closing, no allocation) and `DialogueScreenYarnBindingTests.cs`;
 `CasaEngine.Tests/Input/InputRouterTests.cs` shows that a modal view gives the game no key.
+
+---
+
+## 11. Several boxes at once
+
+Decision: [ADR-0547](../decisions/0547-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md).
+
+```csharp
+var caption = new DialogueScreen(captionService, CloseCaption)
+{
+    Modal = false,           // the other boxes go on writing
+    AcceptsInput = false,    // the box under it keeps the keys
+    ShowCloseButton = false,
+};
+```
+
+- **`Modal`** (true by default). True, the box freezes the screens under it, as before. False, every box goes on writing
+  and animating. A modal screen opened above, such as a pause menu, still freezes them.
+- **`AcceptsInput`** (true by default). Among the boxes that wait for keys, the last opened takes them; they go back to
+  the one before when it closes or stops waiting. One press acts on one box. A box that shows choices always waits for keys.
+- **`AcceptsInput` or `ContinueOnSubmit`.** `AcceptsInput` says which box takes the keys. `ContinueOnSubmit` says what the
+  box does with `Submit` once it has them. A non-modal box that takes the keys with `ContinueOnSubmit` false uses the press
+  up without going on: it never reaches the choices of another box. To leave the keys to the box under it, set
+  `AcceptsInput` to false.
+- **Choices.** In a non-modal box that takes the keys, the first choice gets the focus. The focus goes back to what had it
+  when the choices leave; after a pause menu, the same choice is selected again.
+- **Mouse.** A click goes to the box under the cursor, whichever takes the keys.
+- **Close button.** Turn `ShowCloseButton` off on a non-modal box when the player moves meanwhile: MGUI gives the focus to
+  a lone button on the first key pressed, which takes the keyboard from the game.
+
+Tests: `CasaEngine.Tests/Dialogue/DialogueScreenLiveBoxesTests.cs`.

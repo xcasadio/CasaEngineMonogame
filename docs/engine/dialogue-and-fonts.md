@@ -212,7 +212,7 @@ There is no dialogue editor and no `.yarn` import in the editor (`rg` over `Casa
 - `ShowChoices` needs a non-empty list. `SelectChoice` does nothing outside `AwaitingChoice`, and throws for an index outside the list.
 - `YarnDialogueRunner.Start` stops the running dialogue first, and so closes the service, even a box opened by `TryOpen`.
 - A command handler name and a function name can be registered once per runner.
-- `DialogueScreen.IsModal` is true. A screen stack with a modal screen updates only that screen and the ones above it, and a view with such a screen reports modal input (`ScreenStack.HasModalInput`); `InputRouter` and `ScriptArcBallCamera` read it. Whether other gameplay input stops is outside this system and not checked here.
+- `DialogueScreen.IsModal` is true unless `Modal` is false ([several boxes at once](dialogue-choices-and-bitmap-fonts.md#11-several-boxes-at-once)). A screen stack with a modal screen updates only that screen and the ones above it, and a view with such a screen reports modal input (`ScreenStack.HasModalInput`); `InputRouter` and `ScriptArcBallCamera` read it. Whether other gameplay input stops is outside this system and not checked here.
 - The `.dialogue` format version is 1. A bitmap font page must be catalogued.
 - A `DialogueScreen` calls `Logs.WriteWarning` for replacement markup problems; the runner logs an error for a choice and a warning for a command with no handler, `YarnLineTextParser` a warning for invalid markup, and the asset loader uses `Logs.WriteException`.
 

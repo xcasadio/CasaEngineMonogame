@@ -69,4 +69,4 @@ Une scène peut demander deux répliques à l'écran en même temps, à des plac
 - **Examples** : la démo, avec `docs/engine/demos-and-samples.md` et `demos-main-menu.md`.
 - **Documentation validation** : `python -I Tools/check_docs.py --strict` et lignes S22, S23 et S24 de `docs/documentation-coverage.md`.
 
-Statut : **relu le 2026-12-27, approuvé avec réserves**, écrites dans `design.md`. En attente de l'accord de l'auteur. Aucun code n'est écrit.
+Statut : **relu le 2026-12-27, approuvé avec réserves**, écrites dans `design.md`. **Accepté par l'auteur le 2026-12-27** : les sept choix retenus, et le début du code dans le moteur et dans MGUI. La partie 1 est faite d'abord ; une relecture indépendante des touches et du focus la suit.
