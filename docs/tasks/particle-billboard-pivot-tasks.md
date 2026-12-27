@@ -41,7 +41,7 @@ Le [Sprite Renderer de Niagara](https://dev.epicgames.com/documentation/en-us/un
 
 ## Validation globale
 
-- `dotnet build CasaEngine.MonoGame.sln`, `dotnet build CasaEngine.Editor.MonoGame.sln`, `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` et `bash tools/check-docs.sh --strict`.
+- `dotnet build CasaEngine.MonoGame.sln`, `dotnet build CasaEngine.Editor.MonoGame.sln`, `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` et `python -I Tools/check_docs.py --strict`.
 - Démo et aperçu avec le même asset : rejouer un contact, contrôler le point d'émission et le bord du quad sur un repère, puis soumettre la recette avant fusion.
 
 ## Phase 1 — Rendu, édition et recette

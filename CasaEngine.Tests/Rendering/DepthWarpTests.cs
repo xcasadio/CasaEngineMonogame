@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Rendering;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -48,7 +49,7 @@ public class DepthWarpTests
     {
         var saved = new JObject();
 
-        new WorldEnvironmentSettings().Save(saved);
+        WorldEnvironmentJsonWriter.Save(new WorldEnvironmentSettings(), saved);
 
         Assert.False(saved.ContainsKey("depth_warp"));
     }
@@ -59,12 +60,12 @@ public class DepthWarpTests
         var original = new JObject();
         var settings = new WorldEnvironmentSettings { AmbientIntensity = 2.0f };
         settings.Fog.Mode = FogMode.Linear;
-        settings.Save(original);
+        WorldEnvironmentJsonWriter.Save(settings, original);
 
         var loaded = new WorldEnvironmentSettings();
         loaded.Load(original);
         var again = new JObject();
-        loaded.Save(again);
+        WorldEnvironmentJsonWriter.Save(loaded, again);
 
         Assert.True(JToken.DeepEquals(original, again));
         Assert.False(again.ContainsKey("depth_warp"));
@@ -75,7 +76,7 @@ public class DepthWarpTests
     {
         var saved = new JObject { ["depth_warp"] = new JObject { ["enabled"] = true } };
 
-        new WorldEnvironmentSettings().Save(saved);
+        WorldEnvironmentJsonWriter.Save(new WorldEnvironmentSettings(), saved);
 
         Assert.False(saved.ContainsKey("depth_warp"));
     }
@@ -84,7 +85,7 @@ public class DepthWarpTests
     public void Save_WritesTheKeysAndLoadReadsThemBack()
     {
         var saved = new JObject();
-        CreateNonDefault().Save(saved);
+        WorldEnvironmentJsonWriter.Save(CreateNonDefault(), saved);
 
         var node = Assert.IsType<JObject>(saved["depth_warp"]);
         Assert.True((bool?)node["enabled"]);
@@ -111,7 +112,7 @@ public class DepthWarpTests
         }
 
         var saved = new JObject();
-        settings.Save(saved);
+        WorldEnvironmentJsonWriter.Save(settings, saved);
 
         Assert.True(saved.ContainsKey("depth_warp"));
         Assert.False(settings.DepthWarp.IsDefault);
@@ -230,9 +231,9 @@ public class DepthWarpTests
     {
         var world = new World();
         var withWarp = new JObject();
-        CreateNonDefault().Save(withWarp);
+        WorldEnvironmentJsonWriter.Save(CreateNonDefault(), withWarp);
         var withoutWarp = new JObject();
-        new WorldEnvironmentSettings().Save(withoutWarp);
+        WorldEnvironmentJsonWriter.Save(new WorldEnvironmentSettings(), withoutWarp);
         var view = CreateRenderView(world);
 
         world.EnvironmentSettings.Load(withWarp);

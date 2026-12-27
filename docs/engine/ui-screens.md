@@ -1,7 +1,7 @@
 # UI screens
 
 > **Status:** Implemented
-> **Verified against:** `6ca39ee7d`; a screen leaving the stack during `ScreenStack.Update` against `7713aa428`
+> **Verified against:** `6ca39ee7d`; a screen leaving the stack during `ScreenStack.Update` against `7713aa428`; the UI capture in the actions of a player against `ba60bd643 + this change`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** Entry point of the UI screen system for a game developer: the screen stack of each view, the manager that pushes screens, the three screen bases, the `.uiscreen` asset and its XAML, screen commands, elements attached to the world, UI in the world, scaling and keyboard or gamepad navigation. It links the pages that detail each part.
 > **Code:** `CasaEngine/Framework/UI/` (`ScreenStack`, `UIRoot`, `GameScreenManager`, `IUIScreen`, `UIScreenBase`, `XamlUIScreenBase`, `DataDrivenScreen`, `UIScreenActionContext`, `UINavigationInput`, `UIScaler`, `WorldUIComponent`, `UIFontRegistry`), `CasaEngine/Framework/UI/WorldAttachments/` (`UIWorldAnchor`, `UIWorldAttachment`, `UIWorldAttachmentSettings`, `UIWorldAttachmentPlacement`), `CasaEngine/Framework/UI/MGUI/` (`UIScreenAsset`, `UIScreenCommandData`, `UIScreenWorldAttachmentData`, `UIScreenLoader`), `CasaEngine/Framework/Application/GameManager.cs` (`OpenFirstScreen`, `CreateScreenActionContext`)
@@ -142,6 +142,18 @@ _worldUi.UIView?.PushScreen(_hudScreen);
 ![WorldSpaceUIDemo: a white quad in the 3D scene with a HUD window drawn in its top-left corner](../images/engine/ui-screens-world-space.png)
 
 In the capture the HUD window fills only the top-left of the quad, on a white background, and its text is small. That is what the demo draws at the default capture size.
+
+## Screens and the actions of a player
+
+Any element under the pointer takes the mouse from the actions read with `PlayerInput.GetButtonState`, clickable or not. Give a full-screen display that only shows things `IsHitTestVisible="False"`:
+
+```xml
+<Window xmlns="clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core" Width="1280" Height="720" IsHitTestVisible="False">
+  <TextBlock Text="Score 0" />
+</Window>
+```
+
+See [player-input.md](player-input.md#actions-and-the-ui).
 
 ## Elements attached to the world
 

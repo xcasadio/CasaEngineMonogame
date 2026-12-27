@@ -96,7 +96,7 @@ Branche `chantier/model-attach-points` créée depuis `main` local `0a7d6145e` (
 - `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur, pas de nouvel avertissement.
 - `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : tout passe, nouveaux tests compris.
 - Formats inchangés : `git diff 0a7d6145e -- CasaEngine/Framework/Cutscenes/Serialization CasaEngine/Framework/Effects/Serialization CasaEngine/Framework/Assets` vide hors T1.1 ; test aller-retour bit pour bit de T2.1 et T2.2 ; fichiers du sample existants inchangés (`git diff 0a7d6145e --stat -- Projects` ne montre que les fichiers ajoutés par T4.1 et la liaison du monde de démonstration).
-- `bash Tools/check-docs.sh --strict` : propre.
+- `python -I Tools/check_docs.py --strict` : propre.
 - Smoke manuel (T4.3) : sample `SkinnedAnimationSample`, bouton « Joints » dans l'aperçu `.vfx` et dans l'aperçu de la cutscene, liste « Bone » ouverte, repli texte sans liaison.
 
 ---

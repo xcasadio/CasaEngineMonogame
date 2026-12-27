@@ -75,4 +75,4 @@ Aucune. Aucune spec existante de `openspec/specs/` ne décrit les plugins.
 - **ADR** : ADR-0406 (plugins de projet : format, contexte unique, erreurs) et ADR-0407 (contrat d'extension de l'éditeur).
 - **Screenshots** : une capture de l'éditeur avec le panneau et l'éditeur de composant du sample.
 - **Examples** : `Projects/PluginSample` ; les extraits des documents viennent de ses fichiers.
-- **Documentation validation** : `bash Tools/check-docs.sh --strict`, index des dossiers, lignes S07 et shell de l'éditeur dans `docs/documentation-coverage.md`.
+- **Documentation validation** : `python -I Tools/check_docs.py --strict`, index des dossiers, lignes S07 et shell de l'éditeur dans `docs/documentation-coverage.md`.

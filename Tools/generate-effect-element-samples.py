@@ -28,7 +28,7 @@ MODEL_DIR = Path("Models/EffectElements")
 TEXTURE_DIR = Path("Textures/EffectElements")
 NAMESPACE = uuid.UUID("7d0c1c56-5c0b-4b53-9d0e-0b1f7a2f4c12")
 VERSION = 12
-BEAM_VERSION = 13
+BEAM_VERSION = 15
 
 
 def stable_id(path):

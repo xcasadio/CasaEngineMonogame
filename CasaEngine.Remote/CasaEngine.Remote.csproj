@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- ADR-0504: the remote server shared by the editor and a running game. The editor always references it; a game only in
+       a build with the debug tools. -->
+  <PropertyGroup>
+    <TargetFramework>$(WindowsTargetFramework)</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <OutputType>Library</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Configurations>Debug;Release</Configurations>
+  </PropertyGroup>
+  <!-- A game without the debug tools has no remote access: nothing here then, rather than code over types that are gone. -->
+  <ItemGroup Condition="'$(CasaEngineDebugTools)' != 'true'">
+    <Compile Remove="**\*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CasaEngine\CasaEngine.csproj" />
+    <ProjectReference Include="..\Tools\CasaEngine.Editor.Remote.Protocol\CasaEngine.Editor.Remote.Protocol.csproj" />
+  </ItemGroup>
+</Project>

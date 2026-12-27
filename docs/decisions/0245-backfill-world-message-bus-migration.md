@@ -1,6 +1,6 @@
 # ADR-0245: World-scoped message bus migration, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Proposed (temporary legacy router superseded in part by ADR-0465: the legacy message code is deleted)
 - **Date**: 2026-11-30 (backfill; plan dated 2026-03-23, the only date written in the plan, state observed that day)
 - **Source**: `docs/tasks/archive/world-message-bus-migration-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/world-message-bus-migration-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-10.md`
 

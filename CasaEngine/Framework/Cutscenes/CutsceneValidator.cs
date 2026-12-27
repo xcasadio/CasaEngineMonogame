@@ -54,14 +54,23 @@ public static class CutsceneValidator
         switch (action)
         {
             case WaitCutsceneActionData waitAction:
+                ReportFormatError("seconds", waitAction.FormatErrors, path, "Wait", result);
+
                 if (waitAction.Seconds < 0f)
                 {
                     result.AddError(path, "Wait.seconds must be greater than or equal to zero.");
                 }
 
+                ValidateRandomExtraSeconds(waitAction.RandomExtraSeconds, waitAction.FormatErrors, path, "Wait", result);
+
                 break;
 
             case MoveToCutsceneActionData moveToAction:
+                ReportFormatError("entity", moveToAction.FormatErrors, path, "MoveTo", result);
+                ReportFormatError("destination", moveToAction.FormatErrors, path, "MoveTo", result);
+                ReportFormatError("stopping_distance", moveToAction.FormatErrors, path, "MoveTo", result);
+                ReportFormatError("timeout_seconds", moveToAction.FormatErrors, path, "MoveTo", result);
+
                 if (string.IsNullOrWhiteSpace(moveToAction.EntityName))
                 {
                     result.AddError(path, "MoveTo.entity is required.");
@@ -80,6 +89,11 @@ public static class CutsceneValidator
                 break;
 
             case NavigateToCutsceneActionData navigateToAction:
+                ReportFormatError("entity", navigateToAction.FormatErrors, path, "NavigateTo", result);
+                ReportFormatError("destination", navigateToAction.FormatErrors, path, "NavigateTo", result);
+                ReportFormatError("stopping_distance", navigateToAction.FormatErrors, path, "NavigateTo", result);
+                ReportFormatError("timeout_seconds", navigateToAction.FormatErrors, path, "NavigateTo", result);
+
                 if (string.IsNullOrWhiteSpace(navigateToAction.EntityName))
                 {
                     result.AddError(path, "NavigateTo.entity is required.");
@@ -98,6 +112,8 @@ public static class CutsceneValidator
                 break;
 
             case PlayEffectCutsceneActionData playEffectAction:
+                ReportFormatError("effect", playEffectAction.FormatErrors, path, "PlayEffect", result);
+
                 if (playEffectAction.EffectAssetId == Guid.Empty)
                 {
                     result.AddError(path, "PlayEffect.effect is required.");
@@ -120,6 +136,10 @@ public static class CutsceneValidator
                 break;
 
             case PlaySoundCutsceneActionData playSoundAction:
+                ReportFormatError("sound_asset_id", playSoundAction.FormatErrors, path, "PlaySound", result);
+                ReportFormatError("volume", playSoundAction.FormatErrors, path, "PlaySound", result);
+                ReportFormatError("bus_name", playSoundAction.FormatErrors, path, "PlaySound", result);
+
                 if (playSoundAction.SoundAssetId == Guid.Empty)
                 {
                     result.AddError(path, "PlaySound.sound_asset_id is required.");
@@ -167,6 +187,10 @@ public static class CutsceneValidator
                 break;
 
             case PlayMusicCutsceneActionData playMusicAction:
+                ReportFormatError("sound_asset_id", playMusicAction.FormatErrors, path, "PlayMusic", result);
+                ReportFormatError("fade_in_seconds", playMusicAction.FormatErrors, path, "PlayMusic", result);
+                ReportFormatError("crossfade", playMusicAction.FormatErrors, path, "PlayMusic", result);
+
                 if (playMusicAction.SoundAssetId == Guid.Empty)
                 {
                     result.AddError(path, "PlayMusic.sound_asset_id is required.");
@@ -182,6 +206,8 @@ public static class CutsceneValidator
                 break;
 
             case StopMusicCutsceneActionData stopMusicAction:
+                ReportFormatError("fade_out_seconds", stopMusicAction.FormatErrors, path, "StopMusic", result);
+
                 if (stopMusicAction.FadeOutSeconds < 0f)
                 {
                     result.AddError(path, "StopMusic.fade_out_seconds must be greater than or equal to zero.");
@@ -206,6 +232,9 @@ public static class CutsceneValidator
                 break;
 
             case FadeMusicCutsceneActionData fadeMusicAction:
+                ReportFormatError("target_volume", fadeMusicAction.FormatErrors, path, "FadeMusic", result);
+                ReportFormatError("duration_seconds", fadeMusicAction.FormatErrors, path, "FadeMusic", result);
+
                 if (fadeMusicAction.TargetVolume is < 0f or > 1f)
                 {
                     result.AddError(path, "FadeMusic.target_volume must be between zero and one.");
@@ -219,6 +248,12 @@ public static class CutsceneValidator
                 break;
 
             case FadeScreenCutsceneActionData fadeScreenAction:
+                ReportFormatError("r", fadeScreenAction.FormatErrors, path, "FadeScreen", result);
+                ReportFormatError("g", fadeScreenAction.FormatErrors, path, "FadeScreen", result);
+                ReportFormatError("b", fadeScreenAction.FormatErrors, path, "FadeScreen", result);
+                ReportFormatError("duration_seconds", fadeScreenAction.FormatErrors, path, "FadeScreen", result);
+                ReportFormatError("blend_mode", fadeScreenAction.FormatErrors, path, "FadeScreen", result);
+
                 if (fadeScreenAction.DurationSeconds < 0f)
                 {
                     result.AddError(path, "FadeScreen.duration_seconds must be greater than or equal to zero.");
@@ -334,7 +369,16 @@ public static class CutsceneValidator
                     result.AddError(path, "Repeat.count must be greater than or equal to zero (0 repeats without end).");
                 }
 
+                if (repeatAction.Count is 0 && CanLapPickAnInstantBranch(repeatAction))
+                {
+                    result.AddError(path, "Repeat has no end, and a lap can pass in no time when a RandomChoice picks an instant branch: give each branch, or the lap, something that takes time, such as a Wait.");
+                }
+
                 ValidateActionList(repeatAction.Actions, path, "Repeat", roles, result);
+                break;
+
+            case RandomChoiceCutsceneActionData randomChoiceAction:
+                ValidateRandomChoice(randomChoiceAction, path, roles, result);
                 break;
 
             case AtCutsceneActionData atAction:
@@ -343,6 +387,8 @@ public static class CutsceneValidator
                 {
                     result.AddError(path, "At.seconds must be greater than or equal to zero.");
                 }
+
+                ValidateRandomExtraSeconds(atAction.RandomExtraSeconds, atAction.FormatErrors, path, "At", result);
 
                 ValidateActionList(atAction.Actions, path, "At", roles, result);
                 break;
@@ -1226,6 +1272,134 @@ public static class CutsceneValidator
             : $"{actionName}.{key} is required.");
     }
 
+    private static void ValidateRandomExtraSeconds(float value, Dictionary<string, string> formatErrors, string path, string actionName, CutsceneValidationResult result)
+    {
+        ReportFormatError("random_extra_seconds", formatErrors, path, actionName, result);
+        if (!(value >= 0f) || !float.IsFinite(value))
+        {
+            result.AddError(path, $"{actionName}.random_extra_seconds must be a finite number greater than or equal to zero.");
+        }
+    }
+
+    /// <summary>
+    /// RandomChoice (ADR-0544): every weight is a finite number that is not negative, and one at least is above zero. All the
+    /// branches are checked, picked or not, so that a play never fails because of what it drew.
+    /// </summary>
+    private static void ValidateRandomChoice(RandomChoiceCutsceneActionData action, string path, List<string> roles, CutsceneValidationResult result)
+    {
+        if (action.Actions.Count == 0)
+        {
+            result.AddWarning(path, "RandomChoice action has no children.");
+            return;
+        }
+
+        bool canPick = false;
+        for (int index = 0; index < action.Actions.Count; index++)
+        {
+            CutsceneActionData branch = action.Actions[index];
+            string branchPath = $"{path}.actions[{index}]";
+            if (branch != null)
+            {
+                if (branch.WeightFormatError != null)
+                {
+                    result.AddError(branchPath, $"{branch.Type}.{branch.WeightFormatError}");
+                }
+                else if (!(branch.Weight >= 0f) || !float.IsFinite(branch.Weight))
+                {
+                    result.AddError(branchPath, $"{branch.Type}.weight must be a finite number greater than or equal to zero.");
+                }
+
+                canPick |= branch.Weight != 0f;
+            }
+
+            // An empty Sequence is how a branch does nothing: no warning here.
+            if (branch is not SequenceCutsceneActionData { Actions.Count: 0 })
+            {
+                ValidateAction(branch, branchPath, roles, result);
+            }
+        }
+
+        if (!canPick)
+        {
+            result.AddError(path, "RandomChoice needs at least one child with a weight greater than zero.");
+        }
+    }
+
+    /// <summary>
+    /// True when a lap can surely end in no time because of a RandomChoice: an endless Repeat would then fail its play at random.
+    /// Only the actions known to be instant count. A Parallel that holds actions never does: on the clock of the world it lets
+    /// a frame pass, and on a clock the game drives the play itself reports the lap (ADR-0544).
+    /// </summary>
+    private static bool CanLapPickAnInstantBranch(RepeatCutsceneActionData repeat)
+    {
+        bool picks = false;
+        return CanAllBeInstant(repeat.Actions, ref picks) && picks;
+    }
+
+    private static bool CanAllBeInstant(List<CutsceneActionData> actions, ref bool picks)
+    {
+        for (int index = 0; index < actions.Count; index++)
+        {
+            if (!CanBeInstant(actions[index], ref picks))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool CanBeInstant(CutsceneActionData action, ref bool picks)
+    {
+        switch (action)
+        {
+            case WaitCutsceneActionData wait:
+                return wait.Seconds <= 0f && wait.RandomExtraSeconds <= 0f;
+
+            case AtCutsceneActionData at:
+                return at.Seconds <= 0f && at.RandomExtraSeconds <= 0f && CanAllBeInstant(at.Actions, ref picks);
+
+            case SequenceCutsceneActionData sequence:
+                return CanAllBeInstant(sequence.Actions, ref picks);
+
+            case RepeatCutsceneActionData { Count: > 0 } repeat:
+                return CanAllBeInstant(repeat.Actions, ref picks);
+
+            case ParallelCutsceneActionData parallel:
+                return parallel.Actions.Count == 0;
+
+            case RandomChoiceCutsceneActionData choice:
+                picks = true;
+                for (int index = 0; index < choice.Actions.Count; index++)
+                {
+                    if (choice.Actions[index] is { Weight: > 0f } branch && CanBeInstant(branch, ref picks))
+                    {
+                        return true;
+                    }
+                }
+
+                return choice.Actions.Count == 0;
+
+            case EventCutsceneActionData:
+            case SetVisibleCutsceneActionData:
+            case ShowSpriteCutsceneActionData:
+            case HideSpriteCutsceneActionData:
+            case MoveSpriteCutsceneActionData:
+            case TintSpriteCutsceneActionData:
+            case PlaySoundCutsceneActionData:
+            case StopSoundCutsceneActionData:
+            case PlayMusicCutsceneActionData:
+            case StopMusicCutsceneActionData:
+            case StartVideoSpriteCutsceneActionData:
+            case StartCameraTrackCutsceneActionData:
+            case ExitOnInputCutsceneActionData:
+                return true;
+
+            default:
+                return false;
+        }
+    }
+
     /// <summary>The names the PlaySound actions of the tree give to their sounds (ADR-0419).</summary>
     private static void CollectSoundNames(CutsceneActionData action, HashSet<string> names)
     {
@@ -1245,28 +1419,54 @@ public static class CutsceneValidator
     /// The rules that need the whole tree (ADR-0419): a StopSound names a sound of the cutscene, or a typing mistake would let
     /// the sound go on; and a named sound that a <c>Repeat</c> starts again is stopped in that same Repeat, or its voices add up.
     /// </summary>
-    /// <param name="repeat">The nearest Repeat of more than one lap around the action, or null.</param>
-    private static void ValidateSoundNames(CutsceneActionData action, string path, HashSet<string> soundNames, RepeatCutsceneActionData repeat, CutsceneValidationResult result)
+    /// <param name="scopes">
+    /// Where a StopSound surely runs in the same lap as the action: the nearest Repeat of more than one lap around it, then the
+    /// branches of the RandomChoice between them (ADR-0544). Null outside such a Repeat.
+    /// </param>
+    private static void ValidateSoundNames(CutsceneActionData action, string path, HashSet<string> soundNames, List<CutsceneActionData> scopes, CutsceneValidationResult result)
     {
         if (action is StopSoundCutsceneActionData { Name.Length: > 0 } stopSound && !soundNames.Contains(stopSound.Name))
         {
             result.AddError(path, $"StopSound.name '{stopSound.Name}' is not the name of a PlaySound of the cutscene.");
         }
-        else if (repeat != null && action is PlaySoundCutsceneActionData { Name.Length: > 0 } playSound && !StopsSound(repeat, playSound.Name))
+        else if (scopes != null && action is PlaySoundCutsceneActionData { Name.Length: > 0 } playSound && !AnyStopsSound(scopes, playSound.Name))
         {
             result.AddWarning(path, $"PlaySound.name '{playSound.Name}' is started again by a Repeat that has no StopSound of that name: a sound that loops adds a voice at each lap.");
         }
 
         if (action is RepeatCutsceneActionData { Count: not 1 } innerRepeat)
         {
-            repeat = innerRepeat;
+            scopes = [innerRepeat];
         }
 
         List<CutsceneActionData> children = GetChildren(action);
         for (int index = 0; index < children?.Count; index++)
         {
-            ValidateSoundNames(children[index], $"{path}.actions[{index}]", soundNames, repeat, result);
+            bool isBranch = scopes != null && action is RandomChoiceCutsceneActionData;
+            if (isBranch)
+            {
+                scopes.Add(children[index]);
+            }
+
+            ValidateSoundNames(children[index], $"{path}.actions[{index}]", soundNames, scopes, result);
+            if (isBranch)
+            {
+                scopes.RemoveAt(scopes.Count - 1);
+            }
         }
+    }
+
+    private static bool AnyStopsSound(List<CutsceneActionData> scopes, string name)
+    {
+        for (int index = 0; index < scopes.Count; index++)
+        {
+            if (StopsSound(scopes[index], name))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool StopsSound(CutsceneActionData action, string name)
@@ -1274,6 +1474,26 @@ public static class CutsceneValidator
         if (action is StopSoundCutsceneActionData stopSound)
         {
             return string.Equals(stopSound.Name, name, StringComparison.Ordinal);
+        }
+
+        // Only one branch runs: the sound is surely stopped when each branch that can be picked stops it.
+        if (action is RandomChoiceCutsceneActionData choice)
+        {
+            bool stops = false;
+            for (int index = 0; index < choice.Actions.Count; index++)
+            {
+                if (choice.Actions[index] is { Weight: > 0f } branch)
+                {
+                    if (!StopsSound(branch, name))
+                    {
+                        return false;
+                    }
+
+                    stops = true;
+                }
+            }
+
+            return stops;
         }
 
         List<CutsceneActionData> children = GetChildren(action);
@@ -1289,12 +1509,13 @@ public static class CutsceneValidator
     }
 
     /// <summary>The children of a container, null for any other action.</summary>
-    private static List<CutsceneActionData> GetChildren(CutsceneActionData action) => action switch
+    internal static List<CutsceneActionData> GetChildren(CutsceneActionData action) => action switch
     {
         SequenceCutsceneActionData sequence => sequence.Actions,
         ParallelCutsceneActionData parallel => parallel.Actions,
         RepeatCutsceneActionData repeat => repeat.Actions,
         AtCutsceneActionData at => at.Actions,
+        RandomChoiceCutsceneActionData choice => choice.Actions,
         _ => null,
     };
 

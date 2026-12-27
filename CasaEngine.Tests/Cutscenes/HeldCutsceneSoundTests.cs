@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Audio.Mixing;
 using CasaEngine.Framework.Cutscenes;
@@ -386,7 +387,7 @@ public sealed class HeldCutsceneSoundTests
     public void StopSound_IsWrittenAndReadBack()
     {
         var document = new JObject();
-        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { Name = "c", RootAction = Stop("charge", 0.5f) }, document);
+        CutsceneAssetJsonWriter.Save(new CutsceneAsset { Name = "c", RootAction = Stop("charge", 0.5f) }, document);
         var root = (JObject)document["root_action"]!;
         Assert.Equal("StopSound", (string)root["type"]);
 
@@ -414,7 +415,7 @@ public sealed class HeldCutsceneSoundTests
         JObject stop = JObject.Parse(json);
         stop["type"] = "StopSound";
         var document = new JObject();
-        CutsceneAssetJsonSerializer.Save(Asset(Sound("charge")), document);
+        CutsceneAssetJsonWriter.Save(Asset(Sound("charge")), document);
         ((JArray)document["root_action"]!["actions"]!).Add(stop);
         var asset = new CutsceneAsset();
         CutsceneAssetJsonSerializer.Load(asset, document);
@@ -515,7 +516,7 @@ public sealed class HeldCutsceneSoundTests
     private static JObject Save(PlaySoundCutsceneActionData sound)
     {
         var document = new JObject();
-        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { Name = "c", RootAction = sound }, document);
+        CutsceneAssetJsonWriter.Save(new CutsceneAsset { Name = "c", RootAction = sound }, document);
         return document;
     }
 

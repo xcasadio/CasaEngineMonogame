@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Serialization;
 using Newtonsoft.Json;
@@ -22,7 +23,7 @@ public sealed class ParticleFlipbookRowFormatTests
     private static JObject Save(ParticleEffectAsset asset)
     {
         var node = new JObject();
-        ParticleEffectAssetJsonSerializer.Save(asset, node);
+        ParticleEffectAssetJsonWriter.Save(asset, node);
         return node;
     }
 

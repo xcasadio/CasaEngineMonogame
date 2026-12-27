@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Particles;
 using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Runtime;
@@ -33,7 +34,7 @@ public sealed class ParticleStretchedBillboardFormatTests
     private static JObject Save(ParticleEffectAsset asset)
     {
         var node = new JObject();
-        ParticleEffectAssetJsonSerializer.Save(asset, node);
+        ParticleEffectAssetJsonWriter.Save(asset, node);
         return node;
     }
 

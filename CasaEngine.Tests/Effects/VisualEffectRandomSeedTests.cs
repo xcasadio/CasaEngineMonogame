@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Effects;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Effects.Serialization;
@@ -138,7 +139,7 @@ public sealed partial class VisualEffectRuntimeTests
     }
 
     [Fact]
-    public void RandomSeed_IsWrittenOnlyWhenTrue_WithVersion13()
+    public void RandomSeed_IsWrittenOnlyWhenTrue_WithVersion15()
     {
         VisualEffectAsset effect = Effect(1.0, new VisualEffectParticlesElement { ParticleAssetId = Guid.NewGuid() });
         JObject plain = Written(effect);
@@ -157,10 +158,10 @@ public sealed partial class VisualEffectRuntimeTests
         random["version"] = 12;
         random["schema_version"] = 12;
         read.Load(random);
-        Assert.Contains(read.LoadErrors, error => error.Path == "random_seed" && error.Message.Contains("version 13", StringComparison.Ordinal));
+        Assert.Contains(read.LoadErrors, error => error.Path == "random_seed" && error.Message.Contains("version 15", StringComparison.Ordinal));
 
-        random["version"] = 13;
-        random["schema_version"] = 13;
+        random["version"] = 15;
+        random["schema_version"] = 15;
         random["random_seed"] = 1;
         read.Load(random);
         Assert.Contains(read.LoadErrors, error => error.Path == "random_seed");
@@ -169,7 +170,7 @@ public sealed partial class VisualEffectRuntimeTests
         static JObject Written(VisualEffectAsset asset)
         {
             var node = new JObject();
-            VisualEffectAssetJsonSerializer.Save(asset, node);
+            VisualEffectAssetJsonWriter.Save(asset, node);
             return node;
         }
     }

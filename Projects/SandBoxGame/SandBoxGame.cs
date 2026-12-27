@@ -1,7 +1,4 @@
-﻿using System.IO;
-using System.Linq;
-
-using CasaEngine.Engine.Primitives.ThreeD;
+﻿using CasaEngine.Engine.Primitives.ThreeD;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Application;
@@ -20,14 +17,6 @@ namespace SandBoxGame
     public class SandBoxGame : CasaEngineGame
     {
         private Entity _boxEntity;
-        private StaticModelMesh _staticMesh;
-
-        private Effect _effectColor;
-        private MaterialBase _materialColor;
-
-        private Effect _effectTexture;
-        private Effect _effectTexture2;
-        private MaterialBase _materialTexture;
 
         protected override void Initialize()
         {
@@ -63,75 +52,15 @@ namespace SandBoxGame
             meshComponent.StaticModel = StaticModel.CreateFromPrimitive(new BoxPrimitive());
             meshComponent.StaticModel.Meshes[0].Initialize(GraphicsDevice);
             meshComponent.StaticModel.Meshes[0].Texture = new Texture(Texture2D.FromFile(GraphicsDevice, @"Content\checkboard.png"));
-            _staticMesh = meshComponent.StaticModel.Meshes[0];
 
             world.AddEntity(_boxEntity);
 
-            //============ Effect ===============
-            _materialColor = new LitDiffuseMaterial();
-            //var materialDiffuse = new MaterialColor();
-            //materialDiffuse.Color = Color.Green;
-            //_materialColor.Diffuse = materialDiffuse;
-
-
-            /*
-            var byteCode = CompileShaderFromMaterial(_materialColor);
-            _effectColor = new Effect(GraphicsDevice, byteCode);
-            
-            //=====
-            _materialTexture = new Material();
-            var materialTextureDiffuse = new MaterialTexture();
-            materialTextureDiffuse.Texture = new Texture(Texture2D.FromFile(GraphicsDevice, @"Content\checkboard.png"));
-            _materialTexture.Diffuse = materialTextureDiffuse;
-
-            byteCode = CompileShaderFromMaterial(_materialTexture);
-            _effectTexture = new Effect(GraphicsDevice, byteCode);
-
-            //===== Test
-            var materialGraph = new MaterialGraph();
-            materialGraph.DiffuseSlot = new MaterialGraphNodeSlot();
-            //Texture -> Diffuse
-            var materialGraphNodeTexture = new MaterialGraphNodeTexture();
-            materialGraphNodeTexture._inputSlot = new MaterialGraphNodeSlot();
-            materialGraphNodeTexture.Texture = new Texture(Texture2D.FromFile(GraphicsDevice, @"Content\checkboard.png"));
-            materialGraph.DiffuseSlot.Node = materialGraphNodeTexture;
-            //DisplacementTexture -> Texture -> Diffuse
-            var materialGraphNodeDisplacementTexture = new MaterialGraphNodeDisplacementTexture();
-            materialGraphNodeDisplacementTexture._inputSlot = new MaterialGraphNodeSlot();
-            materialGraphNodeDisplacementTexture.speed = 0.1f;
-            materialGraphNodeTexture._inputSlot.Node = materialGraphNodeDisplacementTexture;
-            //UV -> DisplacementTexture -> Texture -> Diffuse
-            materialGraphNodeDisplacementTexture._inputSlot.Node = new MaterialGraphNodeTextureUV();
-
-            byteCode = CompileShaderFromMaterialGraph(materialGraph);
-            _effectTexture2 = new Effect(GraphicsDevice, byteCode);
-            */
             base.LoadContent();
 
             world.LoadContent(this);
             orbit.SetCamera(Vector3.Backward * 10 + Vector3.Up * 10, Vector3.Zero);
         }
-        /*
-        private byte[] CompileShaderFromMaterial(Material material)
-        {
-            var shaderWriter = new ShaderWriter();
-            var shaderCode = shaderWriter.Compile(material);
-            var tempFileName = Path.GetTempFileName();
-            File.WriteAllText(tempFileName, shaderCode);
-            var shaderCompiled = ShaderCompiler.Compile(tempFileName, null, TargetPlatform.Windows);
-            return shaderCompiled.ByteCode;
-        }
 
-        private byte[] CompileShaderFromMaterialGraph(MaterialGraph materialGraph)
-        {
-            var shaderWriter = new ShaderWriter2();
-            var shaderCode = shaderWriter.Compile(materialGraph);
-            var tempFileName = Path.GetTempFileName();
-            File.WriteAllText(tempFileName, shaderCode);
-            var shaderCompiled = ShaderCompiler.Compile(tempFileName, null, TargetPlatform.Windows);
-            return shaderCompiled.ByteCode;
-        }
-        */
         protected override void Update(GameTime gameTime)
         {
             if (GamePad.GetState(PlayerIndex.One).Buttons.Back == ButtonState.Pressed || Keyboard.GetState().IsKeyDown(Keys.Escape))
@@ -140,74 +69,6 @@ namespace SandBoxGame
             }
 
             base.Update(gameTime);
-        }
-
-        protected override void Draw(GameTime gameTime)
-        {
-            base.Draw(gameTime);
-
-            GraphicsDevice.DepthStencilState = DepthStencilState.Default;
-            GraphicsDevice.RasterizerState = RasterizerState.CullCounterClockwise;
-            GraphicsDevice.BlendState = BlendState.AlphaBlend;
-            GraphicsDevice.SamplerStates[0] = SamplerState.AnisotropicClamp;
-
-            var samplerState = new SamplerState();
-            samplerState.AddressU = TextureAddressMode.Wrap;
-            samplerState.AddressV = TextureAddressMode.Wrap;
-            samplerState.Filter = TextureFilter.Point;
-            samplerState.FilterMode = TextureFilterMode.Default;
-            GraphicsDevice.SamplerStates[0] = samplerState;
-
-            GraphicsDevice.SetVertexBuffer(_staticMesh.VertexBuffer);
-            GraphicsDevice.Indices = _staticMesh.IndexBuffer;
-
-            DrawBoxWithEffect(gameTime, _effectColor, _materialColor, _boxEntity.RootComponent.WorldMatrixWithScale * Matrix.CreateTranslation(Vector3.UnitX * 2f));
-            DrawBoxWithEffect(gameTime, _effectTexture, _materialTexture, _boxEntity.RootComponent.WorldMatrixWithScale * Matrix.CreateTranslation(-Vector3.UnitX * 2f));
-            DrawBoxWithEffect(gameTime, _effectTexture2, _materialTexture, _boxEntity.RootComponent.WorldMatrixWithScale * Matrix.CreateTranslation(-Vector3.UnitX * 4f));
-        }
-
-        private void DrawBoxWithEffect(GameTime gameTime, Effect effect, MaterialBase material, Matrix world)
-        {
-            // The effects are compiled from materials by the experimental code commented out in LoadContent:
-            // while it stays disabled they are null, and their boxes are not drawn.
-            if (effect == null)
-            {
-                return;
-            }
-
-            //if (material.Diffuse is MaterialTexture materialTexture)
-            //{
-            //    effect.Parameters["Texture"].SetValue(materialTexture.Texture?.Resource);
-            //}
-
-            EffectParameter param = effect.Parameters.FirstOrDefault(x => x.Name == "TotalElapsedTime");
-            if (param != null)
-            {
-                var totalSeconds = (float)gameTime.TotalGameTime.TotalSeconds;
-                param.SetValue(totalSeconds);
-            }
-
-            // pour le deplacement de texture : uv + GameTime
-            // pour la repetition de texture : uv * repetition
-            //if (material.Diffuse is MaterialTexture materialTexture) 
-            //{
-            //    effect.Parameters["GameTime"].SetValue(GameTimeHelper.ConvertTotalTimeToSeconds(gameTime));
-            //}
-
-            //_effect.Parameters["Texture"].SetValue(_staticMesh.Texture?.Resource);
-            //_effect.Parameters["EyePosition"].SetValue(_boxEntity.CameraPosition);
-            //_effect.Parameters["World"].SetValue(_boxEntity.Coordinates.WorldMatrix);
-            //_effect.Parameters["WorldInverseTranspose"].SetValue((_boxEntity.Coordinates.WorldMatrix.Invert().Transpose());
-
-            var activeCam = GameManager.ViewManager.ActiveView?.Camera;
-            effect.Parameters["WorldViewProj"].SetValue(world * (activeCam?.ViewMatrix ?? Matrix.Identity) * (activeCam?.ProjectionMatrix ?? Matrix.Identity));
-
-            foreach (EffectPass effectPass in effect.CurrentTechnique.Passes)
-            {
-                effectPass.Apply();
-                int primitiveCount = _staticMesh.IndexBuffer.IndexCount / 3;
-                GraphicsDevice.DrawIndexedPrimitives(_staticMesh.PrimitiveType, 0, 0, primitiveCount);
-            }
         }
     }
 }

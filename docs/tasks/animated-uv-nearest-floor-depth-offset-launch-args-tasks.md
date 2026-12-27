@@ -126,7 +126,7 @@ Les chemins de shaders sont relatifs à `CasaEngine/Content/Shaders/`.
 - **Garde-fous des shaders.**
   - `ShaderWrapper.SetParameter` ignore en silence un paramètre absent (relevé dans le plan cité). Une constante doit donc être liée pour chaque shader qui la déclare, et un test le vérifie.
   - Des tests figent du texte de shader : `CasaEngine.Tests/Rendering/*ShaderCoverageTests.cs` (`LightingShaderCoverageTests`, `PbrShaderCoverageTests`, `FogShaderCoverageTests`, `DepthWarpShaderCoverageTests`, `SceneDepthShaderCoverageTests`…).
-- **Documentation.** Un document de `docs/engine/` décrit le code présent, sous un en-tête `Status`, `Verified against`, `Summary`, `Code`. Contrôle : `bash Tools/check-docs.sh --strict` (`AGENTS.md` §11). Documents concernés : `docs/engine/materials-workflow.md`, `docs/engine/triangle-collision-field.md`, `docs/engine/walk-mesh.md`, `docs/engine/effect-file-inventory.md`.
+- **Documentation.** Un document de `docs/engine/` décrit le code présent, sous un en-tête `Status`, `Verified against`, `Summary`, `Code`. Contrôle : `python -I Tools/check_docs.py --strict` (`AGENTS.md` §11). Documents concernés : `docs/engine/materials-workflow.md`, `docs/engine/triangle-collision-field.md`, `docs/engine/walk-mesh.md`, `docs/engine/effect-file-inventory.md`.
 - **ADR.** La dernière ADR de `main` est [0323](../decisions/0323-shifting-a-group-of-entities-is-an-origin-change.md). Aucune branche locale ne porte une ADR numérotée 0324 ou plus (`git ls-tree` de chaque branche, le 2026-12-21). Les numéros prévus sont **0324 à 0330** (0324 et 0325 en phase 1, 0326 à 0328 en phase 2, 0329 en phase 3, 0330 en phase 4), à revérifier au moment de l'écriture : le [README](../decisions/README.md) note des renumérotations lors des fusions.
 - **Arbre de travail.** Worktree dédié, branche `chantier/animated-uv-nearest-floor-depth-offset-launch-args` créée depuis `main` = `904058b6`, sans changement préexistant.
 
@@ -211,7 +211,7 @@ Les décisions D2 → D25 ont été approuvées le 2026-12-21. Les ADR citent ce
 - **Ne jamais indexer** les modifications préexistantes de l'auteur : `git add` fichier par fichier, jamais `git add -A` ni `git add .`.
 - **Langue** : ce plan en français ; code, messages de commit, docs de `docs/` et ADR en anglais.
 - **Dépôt public** : aucun plan, ADR, commit, nom de branche, commentaire ni document ne nomme un jeu, un projet qui utilise le moteur ou une source de rétro-ingénierie. Les besoins sont décrits de façon générique. Contrôle par `rg` avant chaque commit.
-- **Documentation.** Toute tâche qui crée ou modifie un document de `docs/` met à jour l'index du dossier et lance `bash Tools/check-docs.sh --strict`.
+- **Documentation.** Toute tâche qui crée ou modifie un document de `docs/` met à jour l'index du dossier et lance `python -I Tools/check_docs.py --strict`.
 - **ADR.** Créées avec le skill `adr`, au statut `Proposed`, numéro revérifié au moment de l'écriture. Elles citent les décisions de leur phase.
 - Rappel moteur :
   - pas d'allocation, de LINQ ni de closure dans les chemins chauds ; restaurer tout état GPU modifié ;
@@ -232,7 +232,7 @@ Les décisions D2 → D25 ont été approuvées le 2026-12-21. Les ADR citent ce
 - `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur.
 - `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : tous les tests passent, y compris les nouveaux. Ils couvrent la sérialisation des matériaux, la liaison de `UvTransform` par shader et par passe, la réduction du décalage, les requêtes d'étage, l'option du contrôleur, le cache des états biaisés et la transmission des arguments.
 - Shaders modifiés (`LitForward`, `LitPbr`, `UnlitTexture`, `SceneDepth`, `ShadowDepth`) : compilés en `DesktopGL` et en `Windows`, 0 erreur.
-- `bash Tools/check-docs.sh --strict` : aucun constat.
+- `python -I Tools/check_docs.py --strict` : aucun constat.
 - Smoke manuel :
   - démo « UV scroll » : un sol en `lit-diffuse`, de l'eau en `lit-pbr`, un panneau en `unlit-texture` et une grille découpée en `AlphaTest` qui défilent ; l'ombre et la prépasse de la grille suivent la découpe ; la pause arrête le défilement ;
   - démo « Stacked floors » : un personnage en `Footprint` sous un balcon, avec les deux modes de sélection, dont le choix d'étage est visible ;
@@ -385,7 +385,7 @@ Ordre d'exécution : T1.1 → T1.7. A1 est porté par T1.4 (ADR) et T1.5 (code).
 - Objectif : montrer et documenter le défilement et le bouclage.
 - Fichiers : `CasaEngine.Demos/Demos/UvScrollDemo.cs` (nouveau), `CasaEngine.Demos/DemosGame.cs`, `docs/engine/demos-main-menu.md`, `docs/engine/materials-workflow.md` (ou un document voisin `material-uv-transform.md`, listé dans `docs/engine/README.md`).
 - Étapes : démo décrite dans la validation globale, plus un panneau qui fait boucler une zone d'une texture partagée (A1) et un objet piloté par `SetUvOffset` ; documentation avec la formule, l'horloge, la surcharge, le bouclage, la couverture et les limites (modèles à squelette, import glTF, mipmaps à la couture).
-- Validation : démo regardée à l'écran, pause comprise ; cycle `CASAENGINE_DEMO_CYCLE` ; `check-docs --strict`.
+- Validation : démo regardée à l'écran, pause comprise ; cycle `CASAENGINE_DEMO_CYCLE` ; `check_docs.py --strict`.
 - Commit : `docs(materials): document the animated uv transform and add its demo`
 - **Fait le 2026-12-21, sauf l'essai à la main des deux touches.**
   - Démo `UV scroll` (thème Rendering, après « Depth warp ») : `UvScrollDemo.cs` et `UvScrollDemo.Procedural.cs` (textures faites en code) ; sol `lit-diffuse`, eau `lit-pbr`, panneau `unlit-texture`, grille `AlphaTest` qui porte ombre ; deux panneaux sur la même page à deux zones, l'un avec rectangle de bouclage, l'autre sans ; une boîte pilotée par `SetUvOffset` (une image d'une bande de quatre toutes les 0,5 s du temps du monde). Actions `UvScroll.Pause` (M, manette X : échelle de temps 0 ou 1, rendue à `Clean`) et `UvScroll.Wrap` (F, manette Y) ajoutées à `demos-input.buttonsMapping`. Variable `CASAENGINE_UV_SCROLL_DEMO_PAUSED=1` : démarrage en pause, pour une vérification par captures.
@@ -489,7 +489,7 @@ Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 
 
 - Objectif : montrer le choix d'étage, le groupe coupé et le repli.
 - Fichiers : une variante de `TriangleCollisionFieldDemo.cs` (O8 : variante d'une démo existante), `CasaEngine.Demos/DemosGame.cs`, `docs/engine/triangle-collision-field.md`, `docs/engine/walk-mesh.md` si concerné, `docs/engine/demos-main-menu.md`.
-- Validation : démo regardée, les deux modes comparés, un groupe coupé et rétabli ; cycle `CASAENGINE_DEMO_CYCLE` ; `check-docs --strict`.
+- Validation : démo regardée, les deux modes comparés, un groupe coupé et rétabli ; cycle `CASAENGINE_DEMO_CYCLE` ; `check_docs.py --strict`.
 - Commit : `docs(physics): document the nearest floor query and add its demo`
 - **Fait le 2026-12-21, sauf l'essai à la main des deux touches.**
   - Démo `Stacked floors` (`StackedFloorsDemo.cs`, thème Physics, après « Triangle collision field demo »), variante de `TriangleCollisionFieldDemo` : un sol à 0 et un plancher bas à 0,25 (groupe 1, pas de 0,3), une bande de triangles de repli au bord du plancher (drapeau libre 0x1 donné à `MarkFallbackTrianglesFromFlags`), pion en `Footprint`. Actions `StackedFloors.Selection` (G, manette X) et `StackedFloors.DeckCollision` (C, manette Y) ajoutées à `demos-input.buttonsMapping`. Variables `CASAENGINE_STACKED_FLOORS_DEMO_AUTOWALK=1`, `CASAENGINE_STACKED_FLOORS_DEMO_SELECTION=NearestToFoot`, `CASAENGINE_STACKED_FLOORS_DEMO_DECK_OFF=1` ; journal `[StackedFloorsDemo] …`.

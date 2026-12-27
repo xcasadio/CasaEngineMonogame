@@ -74,7 +74,7 @@ public sealed class Animation2dCompositionSampler
 
         var previousTime = CurrentTime;
         CurrentTime += MathF.Max(0f, elapsedTime);
-        if (CurrentTime > _composition.DurationSeconds)
+        if (CurrentTime >= _composition.DurationSeconds)
         {
             CurrentTime = _composition.DurationSeconds;
             IsFinished = true;

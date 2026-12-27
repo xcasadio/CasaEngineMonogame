@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Configuration;
 using CasaEngine.Engine;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Audio;
@@ -21,7 +22,7 @@ public class ProjectSettingsAudioBackendTests
         WithTempProject((directory, fileName) =>
         {
             GameSettings.ProjectSettings.AudioBackend = null;
-            ProjectSettingsHelper.Save(fileName);
+            ProjectSettingsJsonWriter.Save(fileName);
 
             Assert.Null(JObject.Parse(File.ReadAllText(fileName))["AudioBackend"]);
 
@@ -39,7 +40,7 @@ public class ProjectSettingsAudioBackendTests
         WithTempProject((directory, fileName) =>
         {
             GameSettings.ProjectSettings.AudioBackend = kind;
-            ProjectSettingsHelper.Save(fileName);
+            ProjectSettingsJsonWriter.Save(fileName);
 
             Assert.Equal(expectedText, (string)JObject.Parse(File.ReadAllText(fileName))["AudioBackend"]);
 
@@ -56,7 +57,7 @@ public class ProjectSettingsAudioBackendTests
     {
         WithTempProject((directory, fileName) =>
         {
-            ProjectSettingsHelper.Save(fileName);
+            ProjectSettingsJsonWriter.Save(fileName);
             var document = JObject.Parse(File.ReadAllText(fileName));
             document["AudioBackend"] = value;
             File.WriteAllText(fileName, document.ToString());
@@ -74,10 +75,10 @@ public class ProjectSettingsAudioBackendTests
         {
             string withKey = Path.Combine(directory, "With.json");
             GameSettings.ProjectSettings.AudioBackend = AudioBackendKind.Software;
-            ProjectSettingsHelper.Save(withKey);
+            ProjectSettingsJsonWriter.Save(withKey);
 
             GameSettings.ProjectSettings.AudioBackend = null;
-            ProjectSettingsHelper.Save(fileName);
+            ProjectSettingsJsonWriter.Save(fileName);
 
             ProjectSettingsHelper.Load(withKey);
             Assert.Equal(AudioBackendKind.Software, GameSettings.ProjectSettings.AudioBackend);

@@ -39,9 +39,9 @@ Une constante `GroupTint` (`float4` : cible, quantité), déclarée par `GroupTi
 
 Un shader de projet qui ne déclare pas `GroupTint` se dessine sans teinte, avec une note unique qui nomme le matériau. Un modèle dessiné par `StaticModelEffectDraw` n'est jamais teinté.
 
-### 4. L'instanciation reste (ADR-0436 D4)
+### 4. Plus d'instanciation (ADR-0519, remplace ADR-0436 D4)
 
-La teinte rejoint la clé des groupes instanciés, et `DrawInstancedGroup` écrit la constante. Un décor teinté d'une seule valeur garde donc ses lots. La valeur a une égalité typée, sans boxing.
+Le rendu instancié, jamais activé, est supprimé depuis le 2026-12-25 : chaque élément écrit la constante à son propre dessin, et la teinte n'entre dans aucune clé de groupe. La valeur a une égalité typée, sans boxing.
 
 ### 5. Le temps de rendu (ADR-0436 D5)
 

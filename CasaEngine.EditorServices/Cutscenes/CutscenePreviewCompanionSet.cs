@@ -77,7 +77,8 @@ public sealed class CutscenePreviewCompanionSet
     /// <param name="world">The preview world, just loaded.</param>
     /// <param name="companions">The companions of the binding of the edited cutscene, in their order.</param>
     /// <param name="loadCopy">Loads a copy of a cutscene asset; it may throw or return null when the asset cannot be loaded.</param>
-    public void Launch(World world, IReadOnlyList<CutscenePreviewCompanionBinding> companions, Func<Guid, CutsceneAsset> loadCopy)
+    /// <param name="previewSeed">The seed of the random draws of the preview (ADR-0544): each companion plays with one derived from it and from its rank.</param>
+    public void Launch(World world, IReadOnlyList<CutscenePreviewCompanionBinding> companions, Func<Guid, CutsceneAsset> loadCopy, int previewSeed)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(companions);
@@ -126,6 +127,7 @@ public sealed class CutscenePreviewCompanionSet
             companion.Director = world.RuntimeSystems.CreateCutsceneDirector();
             companion.Director.EffectHost = companion.Host;
             companion.Director.DrawsEffectSeeds = false;
+            companion.Director.RandomSeed = DeriveSeed(previewSeed, index);
             companion.Director.Ended += _onEnded;
             earliest = Math.Min(earliest, companion.StartSeconds);
         }
@@ -217,6 +219,10 @@ public sealed class CutscenePreviewCompanionSet
         PrerollStepCount = 0;
         Note = string.Empty;
     }
+
+    // Two companions that play the same cutscene must not draw the same numbers, nor those of the edited cutscene.
+    private static int DeriveSeed(int previewSeed, int rank)
+        => unchecked((previewSeed * 397) ^ ((rank + 1) * 0x5BD1E995));
 
     private Companion Get(int index)
     {

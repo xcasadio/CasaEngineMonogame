@@ -1,4 +1,5 @@
 using CasaEngine.EditorServices;
+using CasaEngine.EditorServices.Effects;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Effects.Serialization;
 using CasaEngine.Framework.Rendering.Models;
@@ -9,7 +10,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Effects;
 
-/// <summary>The beam element of a visual effect: version 13 format, defaults and validation (ADR-0416).</summary>
+/// <summary>The beam element of a visual effect: version 15 format, defaults and validation (ADR-0416).</summary>
 public sealed class VisualEffectBeamFormatTests
 {
     private const string Texture = "33333333-3333-3333-3333-333333333333";
@@ -38,7 +39,7 @@ public sealed class VisualEffectBeamFormatTests
         }
         """;
 
-    private static string Effect(string element, int version = 13) => $$"""
+    private static string Effect(string element, int version = 15) => $$"""
         {
           "id": "44444444-4444-4444-4444-444444444444", "name": "Beam", "type": "VisualEffectAsset",
           "version": {{version}}, "schema_version": {{version}}, "duration_seconds": 1.0, "elements": [ {{element}} ]
@@ -57,7 +58,7 @@ public sealed class VisualEffectBeamFormatTests
     private static JObject Save(VisualEffectAsset asset)
     {
         var node = new JObject();
-        VisualEffectAssetJsonSerializer.Save(asset, node);
+        VisualEffectAssetJsonWriter.Save(asset, node);
         return node;
     }
 
@@ -98,8 +99,8 @@ public sealed class VisualEffectBeamFormatTests
         Assert.Equal(RiggedMaterialBlendMode.Subtractive, beam.Blend);
 
         JObject saved = Save(asset);
-        Assert.Equal(13, (int)saved["version"]!);
-        Assert.Equal(13, (int)saved["schema_version"]!);
+        Assert.Equal(15, (int)saved["version"]!);
+        Assert.Equal(15, (int)saved["schema_version"]!);
         Assert.True(JToken.DeepEquals(JObject.Parse(Full), JObject.Parse(saved["elements"]![0]!.ToString())), saved.ToString());
         string first = saved.ToString(Formatting.Indented);
         Assert.Equal(first, Save(Load(first)).ToString(Formatting.Indented));
@@ -137,7 +138,7 @@ public sealed class VisualEffectBeamFormatTests
         => AssertValid(Load(Beam($$"""{{Minimal}}, "blend": "{{blend}}", "tracks": { "blend": { "keys": [ { "t": 0, "v": "{{blend}}" } ] } } """)));
 
     [Fact]
-    public void Beam_IsRefusedUnderVersion13() => AssertError(Effect(Full, version: 12), "elements[0].type", "beam requires visual effect version 13");
+    public void Beam_IsRefusedUnderVersion15() => AssertError(Effect(Full, version: 12), "elements[0].type", "beam requires visual effect version 15");
 
     [Theory]
     [InlineData(""" "width": 1 """, "end_anchor", "is required")]

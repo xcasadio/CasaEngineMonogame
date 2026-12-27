@@ -1,6 +1,6 @@
 # ADR-0324: A static model material carries one animated UV transform, driven by the time of its world
 
-- **Status**: Proposed
+- **Status**: Proposed (D7 amended by ADR-0519: there are no instanced batches)
 - **Date**: 2026-12-21
 - **Source**: this chantier: `docs/tasks/animated-uv-nearest-floor-depth-offset-launch-args-tasks.md` (decisions D2 to D7, approved by the author on 2026-12-21 with the answers O1 to O4), branch `chantier/animated-uv-nearest-floor-depth-offset-launch-args`.
 

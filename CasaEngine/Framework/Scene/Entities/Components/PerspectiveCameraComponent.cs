@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using CasaEngine.Core.Inspection;
+using CasaEngine.Core.Logging;
 using CasaEngine.Core.Math;
 using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Scene.Cameras;
@@ -508,6 +509,17 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
     {
         base.Load(element);
 
-        _fieldOfView = element["fieldOfView"].GetSingle();
+        _fieldOfView = element.ReadOptional("fieldOfView", MessageOwner, JsonHelper.GetSingle, DefaultFieldOfView);
+        if (_fieldOfView <= 0f)
+        {
+            // InitializeWithWorld replaces it.
+            Logs.WriteWarning($"The {MessageOwner} has a 'fieldOfView' that is not above 0: {_fieldOfView}. The default is used.");
+        }
+        else if (_fieldOfView >= MathHelper.Pi)
+        {
+            // The projection cannot be built with half a turn or more.
+            Logs.WriteWarning($"The {MessageOwner} has a 'fieldOfView' of half a turn or more: {_fieldOfView}. It is brought under it.");
+            _fieldOfView = MathHelper.Pi - 0.1f;
+        }
     }
 }

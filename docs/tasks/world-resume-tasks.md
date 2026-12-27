@@ -60,7 +60,7 @@ Le chantier ne livre ni pile de mondes, ni sérialisation de l'état d'un monde,
 - `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur, aucun avertissement nouveau.
 - `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : tous les tests passent, dont les nouveaux.
 - Smoke : la démo de T2.1 passe d'un monde A à un monde B puis revient à A ; A et B ont des résolutions virtuelles et des caméras différentes ; A reprend avec ses entités, leurs positions et un compteur interne inchangés, la caméra annoncée par D7 et sa résolution, relevées dans le journal avant B, pendant B et après le retour ; le journal ne montre aucune erreur.
-- `bash Tools/check-docs.sh --strict` passe.
+- `python -I Tools/check_docs.py --strict` passe.
 
 ---
 

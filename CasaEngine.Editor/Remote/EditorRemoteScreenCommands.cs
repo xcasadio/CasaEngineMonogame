@@ -6,6 +6,7 @@ using CasaEngine.Editor.Remote.Protocol;
 using CasaEngine.EditorServices.ScreenEditor.DocumentModel;
 using CasaEngine.EditorServices.ScreenEditor.Inspector;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Remote;
 
 namespace CasaEngine.Editor.Remote;
 
@@ -33,9 +34,9 @@ internal static class EditorRemoteScreenCommands
 
     private const string AssetArgument = "{\"type\":\"string\",\"description\":\"UI screen asset id (GUID) or project-relative .uiscreen file.\"}";
 
-    public static void Register(EditorRemoteCommandRegistry registry, IEditorRemoteHost host)
+    public static void Register(RemoteCommandRegistry registry, IEditorRemoteHost host)
     {
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             "screen.get",
             $"Opens a UI screen in its panel and reads its nodes (at most {MaxNodes}, depth first): id, parent id, name, control type, the inspector's properties with their values (bindings as markup) and the names of other set properties.",
             "{\"type\":\"object\",\"properties\":{\"asset\":" + AssetArgument + "},\"required\":[\"asset\"],\"additionalProperties\":false}",
@@ -55,7 +56,7 @@ internal static class EditorRemoteScreenCommands
                 call.Succeed(new { asset_id = asset.Info.Id, nodes, truncated });
             }));
 
-        registry.Register(new EditorRemoteCommand(
+        registry.Register(new RemoteCommand(
             "screen.set_property",
             "Sets a property of a screen node through the screen panel's undo history (history.undo with context = the screen id). " +
             "node = node id or unique node name; property = a property the inspector lists as editable for the node's control type. " +
@@ -68,7 +69,7 @@ internal static class EditorRemoteScreenCommands
             {
                 if (host.IsPlaySessionActive)
                 {
-                    throw new EditorRemoteRefusedException(RemoteErrorReasons.PlayModeActive, "The editor is in play mode: call play.stop first.");
+                    throw new RemoteRefusedException(RemoteErrorReasons.PlayModeActive, "The editor is in play mode: call play.stop first.");
                 }
 
                 RemoteAssetReference asset = OpenScreen(call, host);
@@ -79,12 +80,12 @@ internal static class EditorRemoteScreenCommands
                 string error = Validate(node.ControlType, property, value);
                 if (error != null)
                 {
-                    throw new EditorRemoteArgumentException(error);
+                    throw new RemoteArgumentException(error);
                 }
 
                 if (!host.TrySetScreenProperty(asset.Info.Id, node, property, value, out error))
                 {
-                    throw new EditorRemoteRefusedException(RemoteErrorReasons.Failed, error ?? "The property was not set.");
+                    throw new RemoteRefusedException(RemoteErrorReasons.Failed, error ?? "The property was not set.");
                 }
 
                 call.Succeed(new { asset_id = asset.Info.Id, node_id = node.Id.Value, property, value });
@@ -179,7 +180,7 @@ internal static class EditorRemoteScreenCommands
                 string text = value.GetString();
                 if (text.Length > EditorRemoteValidation.MaxPropertyTextLength)
                 {
-                    throw new EditorRemoteArgumentException($"A value is limited to {EditorRemoteValidation.MaxPropertyTextLength} characters.");
+                    throw new RemoteArgumentException($"A value is limited to {EditorRemoteValidation.MaxPropertyTextLength} characters.");
                 }
 
                 // As the inspector: an empty text clears the property, a guid is stored in its 'D' form.
@@ -190,7 +191,7 @@ internal static class EditorRemoteScreenCommands
 
                 return Guid.TryParse(text.Trim(), out Guid id) ? id.ToString("D") : text;
             default:
-                throw new EditorRemoteArgumentException("A value is a string, a number, true/false or null.");
+                throw new RemoteArgumentException("A value is a string, a number, true/false or null.");
         }
     }
 
@@ -214,7 +215,7 @@ internal static class EditorRemoteScreenCommands
         if (Guid.TryParse(reference, out Guid id))
         {
             return document.FindNode(new DocumentNodeId(id))
-                ?? throw new EditorRemoteRefusedException(RemoteErrorReasons.NotFound, $"The screen has no node {id}.");
+                ?? throw new RemoteRefusedException(RemoteErrorReasons.NotFound, $"The screen has no node {id}.");
         }
 
         var matches = new List<UIScreenNode>();
@@ -225,9 +226,9 @@ internal static class EditorRemoteScreenCommands
 
         return matches.Count switch
         {
-            0 => throw new EditorRemoteRefusedException(RemoteErrorReasons.NotFound, $"The screen has no node named '{reference}'."),
+            0 => throw new RemoteRefusedException(RemoteErrorReasons.NotFound, $"The screen has no node named '{reference}'."),
             1 => matches[0],
-            _ => throw new EditorRemoteArgumentException($"{matches.Count} nodes are named '{reference}': pass a node id (screen.get)."),
+            _ => throw new RemoteArgumentException($"{matches.Count} nodes are named '{reference}': pass a node id (screen.get)."),
         };
     }
 
@@ -295,12 +296,12 @@ internal static class EditorRemoteScreenCommands
         return type == typeof(int) ? "integer" : type == typeof(float) ? "number" : type == typeof(bool) ? "boolean" : "string";
     }
 
-    private static RemoteAssetReference OpenScreen(EditorRemoteCall call, IEditorRemoteHost host)
+    private static RemoteAssetReference OpenScreen(RemoteCall call, IEditorRemoteHost host)
     {
         RemoteAssetReference asset = EditorRemoteAssets.Resolve(host.ProjectDirectory, call.GetString("asset", 260), EditorRemoteAssetTypes.UIScreen);
         if (host.OpenAsset(asset.FullPath, asset.Type) == null)
         {
-            throw new EditorRemoteRefusedException(RemoteErrorReasons.Failed, $"'{asset.Info.FileName}' could not be opened: see logs.read.");
+            throw new RemoteRefusedException(RemoteErrorReasons.Failed, $"'{asset.Info.FileName}' could not be opened: see logs.read.");
         }
 
         return asset;
@@ -308,5 +309,5 @@ internal static class EditorRemoteScreenCommands
 
     private static UIScreenDocument RequireDocument(IEditorRemoteHost host, RemoteAssetReference asset)
         => host.GetScreenDocument(asset.Info.Id)
-            ?? throw new EditorRemoteRefusedException(RemoteErrorReasons.Failed, $"'{asset.Info.FileName}' has no document loaded: see logs.read.");
+            ?? throw new RemoteRefusedException(RemoteErrorReasons.Failed, $"'{asset.Info.FileName}' has no document loaded: see logs.read.");
 }

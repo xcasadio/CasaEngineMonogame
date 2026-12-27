@@ -21,7 +21,7 @@ Two plays of an effect are always the same unless the game supplies a `seed`. Un
 - Width and colour along the beam, texture, `alpha`, `additive` or `subtractive`; tracks `color`, `opacity`, `blend`, `visible`, `uv_offset` and `visible_length`. `color` can go above 1 under the HDR law of [ADR-0397](0397-hdr-colours-for-effect-meshes-and-particles.md).
 - The texture is stretched once, laid on each segment, or repeated every `texture_tile_length` metres (`tile`), as the `Tile` mode of the Unity [Line Renderer](https://docs.unity3d.com/6000.0/Documentation/ScriptReference/LineTextureMode.html). The `uv_offset` track of a mesh ([ADR-0414](0414-effect-meshes-animate-their-texture-coordinates-and-take-a-run-time-texture.md)) scrolls it along the beam. No cell of an atlas is drawn per segment: a strip of images covers that need.
 - `random_seed` on the asset draws a new seed for each play that supplies none, for the whole effect, from 0 to 2^24, which the `seed` parameter, a float, gives back exactly. A valid `seed` always wins. The seed in use can be read, the source of the seeds can be replaced, and the previews of the editor, of an effect and of a cutscene, keep the seed of the file.
-- The beam and `random_seed` need `.vfx` version 13.
+- The beam and `random_seed` need `.vfx` version 15: 13 and 14 are taken by two other branches.
 
 ## Consequences
 

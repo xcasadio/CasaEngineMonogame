@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Effects;
 using CasaEngine.EditorServices;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Effects.Serialization;
@@ -59,7 +60,7 @@ public sealed class VisualEffectTrailFormatTests(ITestOutputHelper output)
     private static JObject Save(VisualEffectAsset asset)
     {
         var node = new JObject();
-        VisualEffectAssetJsonSerializer.Save(asset, node);
+        VisualEffectAssetJsonWriter.Save(asset, node);
         return node;
     }
 
@@ -168,8 +169,8 @@ public sealed class VisualEffectTrailFormatTests(ITestOutputHelper output)
     [Fact]
     public void VersionNewerThanTheReader_Throws()
     {
-        Assert.Equal(13, VisualEffectAsset.CurrentVersion);
-        Assert.Throws<InvalidOperationException>(() => Load(FullTrail(14)));
+        Assert.Equal(15, VisualEffectAsset.CurrentVersion);
+        Assert.Throws<InvalidOperationException>(() => Load(FullTrail(16)));
     }
 
     [Theory]

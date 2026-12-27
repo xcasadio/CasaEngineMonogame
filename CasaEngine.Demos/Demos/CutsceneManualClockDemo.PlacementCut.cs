@@ -220,18 +220,19 @@ public sealed partial class CutsceneManualClockDemo
         string actor = CutsceneRoles.ToReference(role);
         var sequence = new SequenceCutsceneActionData();
         sequence.Actions.Add(new PlayClipCutsceneActionData { EntityName = actor, Clip = IdleClip, Loop = true, Wait = PlayClipWait.None });
-        sequence.Actions.Add(new WaitCutsceneActionData { Seconds = PlacementWaitSteps / (float)StepsPerSecond });
+        var placed = new AtCutsceneActionData { Seconds = PlacementWaitSteps / (float)StepsPerSecond };
         if (raisesEvent)
         {
-            sequence.Actions.Add(new EventCutsceneActionData { Name = PlacedEvent });
+            placed.Actions.Add(new EventCutsceneActionData { Name = PlacedEvent });
         }
 
-        sequence.Actions.Add(placement);
+        placed.Actions.Add(placement);
         if (clip != null)
         {
-            sequence.Actions.Add(new PlayClipCutsceneActionData { EntityName = actor, Clip = clip, Loop = true, Wait = PlayClipWait.None });
+            placed.Actions.Add(new PlayClipCutsceneActionData { EntityName = actor, Clip = clip, Loop = true, Wait = PlayClipWait.None });
         }
 
+        sequence.Actions.Add(placed);
         sequence.Actions.Add(new WaitCutsceneActionData { Seconds = PlacementHoldSteps / (float)StepsPerSecond });
         return sequence;
     }

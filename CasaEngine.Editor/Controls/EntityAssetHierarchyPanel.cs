@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using CasaEngine.Framework.Scene.Entities;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Text;
 using MonoGame.Extended;
 using HorizontalAlignment = MGUI.Core.UI.HorizontalAlignment;
 using VerticalAlignment = MGUI.Core.UI.VerticalAlignment;
@@ -234,7 +235,7 @@ public sealed class EntityAssetHierarchyPanel
             });
         }
 
-        header.TryAddChild(new MGTextBlock(_window, string.IsNullOrWhiteSpace(entity.Name) ? "Entity" : entity.Name)
+        header.TryAddChild(new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(string.IsNullOrWhiteSpace(entity.Name) ? "Entity" : entity.Name))
         {
             VerticalAlignment = VerticalAlignment.Center,
             IsHitTestVisible = false,

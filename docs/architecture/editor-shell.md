@@ -1,7 +1,7 @@
 # Editor shell architecture
 
 > **Status:** Implemented
-> **Verified against:** `76fcbb6ca`
+> **Verified against:** `76fcbb6ca`; the recent projects list, the start-up options, the clipboard warnings and the timeline allocations against `e249e3dc2 + this change`
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How the editor application starts and runs: the projects, `GameEditor` and what it owns, the panel registry and the dock layout, the open documents and the active one, the shared history and the modified state, the questions asked before changes are lost, the project save, the log, the preferences, the order of update and draw, the input of the shell, the generic timeline control, and the defects the review found.
 > **Code:** `CasaEngine.Editor/Program.cs`, `CasaEngine.Editor/GameEditor.cs` (and the two companions `GameEditor.Remote.cs`, `GameEditor.DocumentUndoSmoke.cs`), `CasaEngine.Editor/EditorAutomationOptions.cs`, `CasaEngine.Editor/EditorAutomationOutcome.cs`, `CasaEngine.Editor/EditorContextService.cs`, `CasaEngine.Editor/EditorDocumentKind.cs`, `CasaEngine.Editor/Workspaces/`, `CasaEngine.Editor/Docking/`, `CasaEngine.Editor/History/`, `CasaEngine.EditorServices/History/`, `CasaEngine.Editor/Log/`, `CasaEngine.Editor/ProjectLauncher/`, `CasaEngine.Editor/Runtime/EditorPreferences*.cs`, `CasaEngine.Editor/Controls/LogsPanel.cs`, `CasaEngine.Editor/Controls/Timeline/`
@@ -94,11 +94,11 @@ Services are singletons reached through `Current` (`EditorHistoryService.Current
 
 Defects at these entry points:
 
-- The command line parser has no `default` branch: an unknown option, a misspelt one or a value that does not parse is ignored with no message, and an option that takes a value swallows the next option ([D15](../audits/retrodoc-review-editor-shell.md)).
+- `EditorAutomationOptions.Parse` collects in `Errors` the unknown options and the missing or unreadable values; a value never starts with `--`. `GameEditor.Initialize` logs them as warnings once the logger is in place, and when `EditorAutomationOutcome.StartFailed` is true (an automation option was read) records them as failed steps, which gives exit code 1. A run whose only automation option is unreadable is not an automation run.
 - `Program.Main` writes `editor-automation-error.txt` (or the `--diagnostics-out` path) for any crash, in the launch folder when no path is given. The write is unprotected, so a failure to write replaces the original exception ([D16](../audits/retrodoc-review-editor-shell.md)).
 - "New Project" and "Open Project" both open the launcher on the recent list, not on the creation form; Duplicate, Cut, Copy and Paste have no enabled state; "About CasaEngine" does nothing ([D12](../audits/retrodoc-review-editor-shell.md)).
 - The launcher can be closed by its cross. The menu bar is created only once a project is open (`EnsureShellChromeInitialized`, called by `PresentLoadedProject`), so an editor started without `--project` and whose launcher was closed has no menu and no way to open a project ([D9](../audits/retrodoc-review-editor-shell.md)).
-- The launcher keeps the recent projects in `mostRecentProjects.json`, a path relative to the current directory. An unreadable file gives an empty list and a refused write is lost, both without a message ([D10](../audits/retrodoc-review-editor-shell.md)).
+- The launcher keeps the recent projects through `RecentProjectsStore`, in `mostRecentProjects.json` in the folder of the preferences file (`%APPDATA%/CasaEngine`, or the temporary folder of an automation run). When that file does not exist, the one of the current directory is taken over and left in place. A read or write failure is logged as a warning.
 
 ## Lifecycles
 
@@ -118,7 +118,7 @@ Before a project switch, `CloseAllDocumentsOfCurrentProject` closes the document
 
 ### Document
 
-A document is opened by a `TryOpen<Kind>Asset` route. If a panel with the id already exists in the dock model it is activated; otherwise a panel is docked as a tab in the document area. Closing a panel goes through `ReleaseDocumentPanel`, which removes the document from its table, from the dirty state and from the history, and re-synchronises the active document. The branch for Animation2D removes the dirty state but not the history stack: the same asset reopened gets the same panel id, so it gets the old stack, whose commands point at the disposed panel ([D3](../audits/retrodoc-review-editor-shell.md)).
+A document is opened by a `TryOpen<Kind>Asset` route. If a panel with the id already exists in the dock model it is activated; otherwise a panel is docked as a tab in the document area. Closing a panel goes through `ReleaseDocumentPanel`, which removes the document from its table, from the dirty state and from the history, and re-synchronises the active document. The same asset reopened gets the same panel id, hence the stack is removed with the document for every kind, Animation2D included.
 
 ### World
 
@@ -174,7 +174,7 @@ flowchart LR
 | Panel registry, dock host, desktop | `GameEditor` | the process; the registry and the dock host are created at the first project presented. |
 | Preferences store | the editor runtime (`HostedEditorGameAdapter.Preferences`, created by `GameEditor`) | created with the runtime: in `Initialize` under automation, otherwise at the first project presented. |
 | `EditorHistoryService.Current`, `EditorDirtyStateService.Current`, `EditorContextService.Current` | static singletons | the process; reset at each project load (`ClearAll` for the history and the modified state, an empty active document and no selection for the context); at a world open only the world context of the history and the modified state is cleared. |
-| One `EditorHistoryStack` and one dirty entry per context | the two services | from the first edit until `Remove` at the close of the document (see D3 for Animation2D). |
+| One `EditorHistoryStack` and one dirty entry per context | the two services | from the first edit until `Remove` at the close of the document. |
 | Document tables (one per document kind) | `GameEditor` | from the open to `ReleaseDocumentPanel`. After a Reset Layout the documents stay in the tables without a tab ([D8](../audits/retrodoc-review-editor-shell.md)). |
 | `LoggerEditor` entries | the logger | at most 10 000; trimmed by a tenth at a time. |
 | `EditorDiagnosticsBuffer` | static | at most 256 entries. |
@@ -204,7 +204,7 @@ MGUI removes the panel from the model before it raises `PanelRemoved`, and the g
 | `.casaeditor/layout.editor.json` (in the project folder) | Windows > Save Layout only | project load, Windows > Load Layout | the MGUI dock layout. |
 | `.casaeditor/viewport.editor.json` | `Dispose`, Windows > Save Layout | with the layout file (project load, Windows > Load Layout) | viewport state. |
 | `%APPDATA%/CasaEngine/editor.preferences.json` | `EditorPreferencesStore.Flush` | `EditorPreferencesStore.Load` | JSON, `CurrentVersion = 1`, blocks Camera3d, Camera2d, Viewport; values clamped by `EditorPreferenceBounds`. |
-| `mostRecentProjects.json` (current directory) | `ProjectLauncherWindow` | the same | JSON list of paths. |
+| `%APPDATA%/CasaEngine/mostRecentProjects.json` | `RecentProjectsStore.Save` | `RecentProjectsStore.Load` | JSON list of paths. |
 | `editor-automation-error.txt` or the `--diagnostics-out` path | `Program.Main` and `CaptureAutomationDiagnostics` | the automation caller | text. |
 
 - `SaveCurrentProject` runs through `TryPersistWorld`, which reports an `InvalidOperationException`, an `IOException` or an `UnauthorizedAccessException` (from `EditorProjectAuthoringService.SaveProject` or `EditorAssetCatalogService.Save`) in the log and in a message box and returns false, so the world stays modified and a close waiting for it stops. Save Layout reports the two file errors the same way. Any other exception ends in `Program.Main`'s `catch`, which rethrows. `SaveCurrentProject` logs "Project saved" only when nothing is left modified; otherwise it logs a warning that names what is (`ModifiedDocuments.DescribeProjectSave`).
@@ -221,8 +221,8 @@ The save sequence of `SaveCurrentProject` (refused during Play and with no proje
 
 - Programming errors throw: `EditorPanelRegistry.GetDescriptor` throws `KeyNotFoundException` for an unknown id; `EditorHistoryStack` throws `InvalidOperationException` for a nested transaction. The registry stores descriptors in a `Dictionary` with an assignment, so a second descriptor with the same id replaces the first without a message ([D22](../audits/retrodoc-review-editor-shell.md)); the current registry has none.
 - Data errors are logged with context: a project that fails to open shows an "Error" message box (`Failed to open project:`) and reopens the launcher; a preferences file error logs a warning with the path.
-- Swallowed errors: the Logs panel's "Copy all" and "Copy line" and the screen paste ignore a clipboard failure without a trace ([D20](../audits/retrodoc-review-editor-shell.md)).
-- Exit code of an automated run: `EditorAutomationOutcome.ComputeExitCode` returns 0, 1 (a diagnostic entry starts with "[Automation] Unable to open asset", "Failed to ", "Refused to ", "Timed out", or a play-smoke result starting with "FAIL") or 2 (timeout). It reads only the last 256 entries of the diagnostics buffer, so a failure line followed by more than 255 entries gives exit code 0 ([D5](../audits/retrodoc-review-editor-shell.md)).
+- The copies to the system clipboard (Logs panel, "Copy error" of the screen preview) and the screen paste go through `EditorClipboard`, which logs a warning when the write fails or the copied element cannot be read.
+- Exit code of an automated run: `EditorAutomationOutcome.ComputeExitCode` returns 0, 1 (a requested step was not done, `GameEditor._automationStepFailed`, or a play-smoke result starting with "FAIL") or 2 (timeout with no step known to be missing; ADR-0480). It does not read the diagnostics buffer.
 - Restoring the files that the automation edited does not happen if `SavePersistedViewportViewState` throws first, if `_remoteControl.Dispose()` throws, or if the process is killed; binary snapshots are restored without the "unchanged since the write" test that text snapshots pass ([D17](../audits/retrodoc-review-editor-shell.md)).
 - Menu and shortcut commands (Duplicate, Cut, Copy, Paste) act on the last opened screen preview panel, which is not reset when another document becomes active: Ctrl+C with the world active can replace the screen clipboard ([D12](../audits/retrodoc-review-editor-shell.md)). There are four separate clipboards ([C1](../audits/retrodoc-review-editor-shell.md)) and five duplicate paths ([C2](../audits/retrodoc-review-editor-shell.md)).
 
@@ -265,8 +265,7 @@ The shell looks panels up in the docked tree only (`DockLayoutModel.FindPanelByI
 
 AGENTS.md section 9.3 applies to the timeline control, which is drawn and hit-tested every frame it is visible:
 
-- `TimelineRuler.DrawSelf` calls `TimelineTickCalculator.FormatTimeLabel`, which formats a string for each visible major tick on each draw, with no cache ([D19](../audits/retrodoc-review-editor-shell.md)).
-- `TimelineViewport.DrawItems` creates a `TimelineRenderContext` per draw and resolves the font per draw; `OnMouseMovedInside` creates a `TimelineHitTestResult` per pointer move over a track, outside a drag, even when the hovered item does not change ([D24](../audits/retrodoc-review-editor-shell.md) for the render context and the font, [D25](../audits/retrodoc-review-editor-shell.md) for the hit-test result).
+- The ruler takes its tick texts from `TimelineTimeLabelCache` (formatted once per time, unit and frame rate), `TimelineViewport` reuses one `TimelineRenderContext` from a draw to the next (a renderer must not keep it), `TimelineHitTestResult` is a struct, and the font lookup is answered by the text engine's cache from a `FontSpec` struct.
 - The MGUI draw calls used by the control were not read, so the cost of each draw is not known.
 
 The shell itself uses a `Stopwatch` clock for the preferences flush, not a frame count. `GameEditor.Update` has no allocation-free guarantee that was checked.

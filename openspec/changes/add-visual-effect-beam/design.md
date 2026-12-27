@@ -143,4 +143,4 @@ Chaque refus porte le chemin de sa clé. Tous les nombres doivent être finis.
 
 ## Migration Plan
 
-Additif. `beam`, `visible_length` et `random_seed` demandent la version 13 ; dans une version plus ancienne, ils sont refusés avec leur chemin. Les fichiers existants gardent leur version et leurs octets.
+Additif. `beam`, `visible_length` et `random_seed` demandent la version 15 ; dans une version plus ancienne, ils sont refusés avec leur chemin. Les fichiers existants gardent leur version et leurs octets.

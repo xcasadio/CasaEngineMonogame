@@ -50,6 +50,9 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
 
     private AssetHandle<MdecVideoAsset> _assetHandle;
     private MdecVideoPlayer _player;
+
+    /// <summary>True for a film with a picture drawn as a sprite of the world, not behind the view.</summary>
+    internal bool DrawsSprite => Placement == VideoPlacement.Sprite && _player?.Texture != null;
     private SpriteRendererComponent _spriteRendererComponent;
     private bool _isPlaying;
     private bool _hideWhenEnded;

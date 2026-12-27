@@ -22,6 +22,7 @@ public sealed class CutsceneActionPropertyMetadataTests
     private static readonly Dictionary<string, Expected> ExpectedByProperty = new()
     {
         ["Wait.seconds"] = new(Minimum: 0),
+        ["Wait.random_extra_seconds"] = new(Minimum: 0),
         ["MoveTo.entity"] = new(CutsceneActionPropertySemantic.Entity),
         ["MoveTo.stopping_distance"] = new(Minimum: 0),
         ["MoveTo.timeout_seconds"] = new(Minimum: 0),
@@ -30,6 +31,7 @@ public sealed class CutsceneActionPropertyMetadataTests
         ["NavigateTo.timeout_seconds"] = new(Minimum: 0),
         ["Repeat.count"] = new(Minimum: 0),
         ["At.seconds"] = new(Minimum: 0),
+        ["At.random_extra_seconds"] = new(Minimum: 0),
         ["PlaySound.sound_asset_id"] = new(CutsceneActionPropertySemantic.Sound),
         ["PlaySound.volume"] = new(Minimum: 0, Maximum: 1),
         ["PlaySound.entity"] = new(CutsceneActionPropertySemantic.Entity),

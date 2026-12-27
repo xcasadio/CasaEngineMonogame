@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Materials;
 using System.Linq;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
@@ -130,7 +131,7 @@ public class StaticModelMaterialOverrideResolverTests
         materialSlotOverride.MaterialInstanceData.SetPropertyOverride("specular_power", MaterialValue.FromFloat(24.0f));
 
         var node = new JObject();
-        MaterialSlotOverrideJsonSerializer.Save(materialSlotOverride, node);
+        MaterialSlotOverrideJsonWriter.Save(materialSlotOverride, node);
 
         var loadedOverride = new MaterialSlotOverride();
         loadedOverride.Load(node);

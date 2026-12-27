@@ -1,15 +1,18 @@
+using CasaEngine.Core.Serialization;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Styling;
+using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.ScreenEditor;
 using CasaEngine.EditorServices.ScreenEditor.Selection;
 using CasaEngine.EditorServices.ScreenEditor.DocumentModel;
 using CasaEngine.EditorServices.ScreenEditor.Preview;
 using CasaEngine.EditorServices.ScreenEditor.Session;
 using CasaEngine.EditorServices.ScreenEditor.Xaml;
+using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Configuration.Project;
 using CasaEngine.Framework.Rendering;
@@ -17,6 +20,7 @@ using CasaEngine.Framework.UI.MGUI;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Brushes.FillBrushes;
 using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Text;
 using MGUI.Shared.Input.Mouse;
 using Microsoft.Xna.Framework;
 using MonoGame.Extended;
@@ -67,6 +71,9 @@ public sealed class UIScreenPreviewPanel
     private readonly object _reloadSync = new();
     private string _loadedAssetFilePath;
     private string _loadedSourceXamlPath;
+    // The catalog entry of the .uiscreen and its path when last seen: the content browser can give the file another path.
+    private Guid _loadedCatalogId;
+    private string _loadedRelativePath;
     // The source XAML's and the .uiscreen asset's own bytes at the time they were last loaded (LoadAsset),
     // so ShouldReload can tell a change made by someone else on disk apart from a write this panel itself
     // just performed through TrySaveDocument (T4.4, D13) -- both files are watched, so a save fires the
@@ -189,6 +196,11 @@ public sealed class UIScreenPreviewPanel
 
     /// <summary>Current zoom factor (1 = 100%).</summary>
     public float ZoomFactor => _zoomFactor;
+
+    /// <summary>The size of the whole preview frame and the part of it that is visible, in window pixels; null while
+    /// there is no frame.</summary>
+    internal (Point Size, Rectangle Visible)? PreviewFrame
+        => _screenFrame == null ? null : (_screenFrame.LayoutBounds.Size, _screenFrame.ActualLayoutBounds);
 
     /// <summary>Returns the screen-space bounds of the preview surface, or null if not yet created.
     /// Uses <see cref="MGElement.ActualLayoutBounds"/> which accounts for clipping by parent containers
@@ -411,6 +423,11 @@ public sealed class UIScreenPreviewPanel
             return false;
         }
 
+        if (!TryFollowFiles(out errorMessage))
+        {
+            return false;
+        }
+
         // A file that is there but cannot be read may hold another program's version: nothing is written over it.
         if (!TryReadFile(_loadedSourceXamlPath, out var xamlOnDisk))
         {
@@ -450,7 +467,7 @@ public sealed class UIScreenPreviewPanel
             if (newAsset != null)
             {
                 savedPath = _loadedAssetFilePath;
-                File.WriteAllBytes(_loadedAssetFilePath, newAsset);
+                EditorAssetWriterService.SaveContent(_loadedAssetFilePath, newAsset, _loadedCatalogId);
                 assetOnDisk = newAsset;
                 _loadedAssetBytes = newAsset;
                 if (_hasRepeatedAttachments)
@@ -554,7 +571,7 @@ public sealed class UIScreenPreviewPanel
         try
         {
             using var reader = new StreamReader(new MemoryStream(content));
-            var envelope = JObject.Parse(reader.ReadToEnd());
+            var envelope = JsonHelper.ParseObject(reader.ReadToEnd());
             hasRepeated = UIScreenWorldAttachmentFileWriter.RemoveRepeatedEntries(envelope);
             asset.Load(envelope);
         }
@@ -639,8 +656,12 @@ public sealed class UIScreenPreviewPanel
     /// <summary>Whether another program changed the XAML or the asset file since this screen loaded or saved it, and
     /// that version was not accepted.</summary>
     internal bool HasExternalConflict()
-        => IsExternalConflict(TryReadBytes(_loadedSourceXamlPath), _loadedXamlBytes,
+    {
+        // A screen that cannot be followed is compared where it was: the save then says why it is refused.
+        TryFollowFiles(out _);
+        return IsExternalConflict(TryReadBytes(_loadedSourceXamlPath), _loadedXamlBytes,
             TryReadBytes(_loadedAssetFilePath), _loadedAssetBytes, _acceptedXamlBytes, _acceptedAssetBytes);
+    }
 
     /// <summary>The content of the two files now: what an overwrite question is asked about.</summary>
     internal ExternalScreenVersion ReadExternalVersion()
@@ -813,7 +834,7 @@ public sealed class UIScreenPreviewPanel
         }
 
         Logs.WriteWarning($"UIScreen preview design-time data: {designTimeDataError}");
-        _statusText!.Text = $"{baseStatusMessage} Design-time data: {EscapeMarkup(designTimeDataError)}{ScreenErrorsStatus()}";
+        _statusText!.Text = $"{baseStatusMessage} Design-time data: {FTTokenizer.EscapeMarkdown(designTimeDataError)}{ScreenErrorsStatus()}";
     }
 
     // ─────────────────────────────────────────────────────────────────────
@@ -1028,8 +1049,8 @@ public sealed class UIScreenPreviewPanel
 
         CreateContent();
 
-        _titleText!.Text = $"[b]{EscapeMarkup(asset.Name)}[/b]";
-        _sourceText!.Text = EscapeMarkup($"{asset.FileName} -> {asset.SourceXamlFile}");
+        _titleText!.Text = EditorMarkup.Bold(asset.Name);
+        _sourceText!.Text = FTTokenizer.EscapeMarkdown($"{asset.FileName} -> {asset.SourceXamlFile}");
 
         // Whatever called it (a reopening or a change on disk), a document already shown is replaced by new nodes.
         bool replacesDocument = _currentDocument != null;
@@ -1053,6 +1074,10 @@ public sealed class UIScreenPreviewPanel
             }
 
             ConfigureWatchers(assetFilePath, sourceXamlPath);
+            _loadedRelativePath = string.IsNullOrWhiteSpace(EngineEnvironment.ProjectPath)
+                ? null
+                : Path.GetRelativePath(EngineEnvironment.ProjectPath, assetFilePath);
+            _loadedCatalogId = _loadedRelativePath == null ? Guid.Empty : OpenAssetFile.CatalogIdOf(_loadedRelativePath);
             _loadedAssetFilePath = assetFilePath;
             _loadedSourceXamlPath = sourceXamlPath;
             _loadedAssetBytes = File.ReadAllBytes(assetFilePath);
@@ -1076,10 +1101,10 @@ public sealed class UIScreenPreviewPanel
             var (previewWindow, nodeMap, designTimeDataError) = BuildPreviewWithMapping(document);
             _nodeMap = nodeMap;
             ShowPreviewWindow(previewWindow);
-            string loaded = $"Loaded {EscapeMarkup(Path.GetFileName(sourceXamlPath))}. {PreviewLayoutText()}";
+            string loaded = $"Loaded {FTTokenizer.EscapeMarkdown(Path.GetFileName(sourceXamlPath))}. {PreviewLayoutText()}";
             if (fontError != null)
             {
-                loaded += $" Fonts: {EscapeMarkup(fontError)}";
+                loaded += $" Fonts: {FTTokenizer.EscapeMarkdown(fontError)}";
             }
 
             if (hasRepeated)
@@ -1141,6 +1166,13 @@ public sealed class UIScreenPreviewPanel
             return;
         }
 
+        if (!TryFollowFiles(out string followError))
+        {
+            Logs.WriteWarning(followError);
+            _statusText!.Text = FTTokenizer.EscapeMarkdown(followError);
+            return;
+        }
+
         var xamlOnDisk = TryReadBytes(_loadedSourceXamlPath);
         var assetOnDisk = TryReadBytes(_loadedAssetFilePath);
         var change = DecideExternalChange(xamlOnDisk, _loadedXamlBytes, assetOnDisk, _loadedAssetBytes,
@@ -1159,7 +1191,7 @@ public sealed class UIScreenPreviewPanel
             string message = $"{DescribeChangedFiles(new ExternalScreenVersion(xamlOnDisk, assetOnDisk))} changed on disk. "
                              + "The unsaved edits are kept: saving will ask first.";
             Logs.WriteWarning(message);
-            _statusText!.Text = EscapeMarkup(message);
+            _statusText!.Text = FTTokenizer.EscapeMarkdown(message);
             ExternalChangeKept?.Invoke(message);
             return;
         }
@@ -1181,7 +1213,7 @@ public sealed class UIScreenPreviewPanel
 
             LoadAsset(asset, _loadedAssetFilePath);
             Logs.WriteInfo($"Reloaded UI screen preview '{asset.Name}' ({reloadReason}).");
-            _statusText!.Text = $"Reloaded ({EscapeMarkup(reloadReason)})";
+            _statusText!.Text = $"Reloaded ({FTTokenizer.EscapeMarkdown(reloadReason)})";
         }
         catch (Exception ex)
         {
@@ -1193,6 +1225,53 @@ public sealed class UIScreenPreviewPanel
 
             _statusText!.Text = "Preview reload failed.";
         }
+    }
+
+    // Moves the loaded paths to where the catalog has the screen now, with the XAML the moved .uiscreen names; the XAML it was
+    // loaded from is kept only when that name reaches no file. False, with a message, when the screen cannot be told: nothing may then be written.
+    private bool TryFollowFiles(out string errorMessage)
+    {
+        errorMessage = null;
+        if (_loadedRelativePath == null)
+        {
+            return true;
+        }
+
+        string relativePath = _loadedRelativePath;
+        if (!OpenAssetFile.TryFollow(_loadedCatalogId, ref relativePath, out errorMessage))
+        {
+            return false;
+        }
+
+        if (string.Equals(relativePath, _loadedRelativePath, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        string assetFilePath = Path.GetFullPath(Path.Combine(EngineEnvironment.ProjectPath, relativePath));
+        string sourceXamlPath;
+        try
+        {
+            // The XAML is the one the asset names where it is now: a file left or put back at the old place is not its own.
+            // A screen that did not open has no asset yet: it is read there.
+            sourceXamlPath = ResolveSourceXamlPath(_currentAsset ?? ReadAssetFromFile(assetFilePath), assetFilePath);
+        }
+        catch (FileNotFoundException) when (File.Exists(_loadedSourceXamlPath))
+        {
+            // Only the .uiscreen was moved and it no longer reaches its XAML: the one it was loaded from is still the only one.
+            sourceXamlPath = _loadedSourceXamlPath;
+        }
+        catch (Exception exception)
+        {
+            errorMessage = $"Cannot use {relativePath}: its XAML file is not where it was. {exception.Message}";
+            return false;
+        }
+
+        ConfigureWatchers(assetFilePath, sourceXamlPath);
+        _loadedRelativePath = relativePath;
+        _loadedAssetFilePath = assetFilePath;
+        _loadedSourceXamlPath = sourceXamlPath;
+        return true;
     }
 
     private static byte[] TryReadBytes(string path)
@@ -1237,19 +1316,19 @@ public sealed class UIScreenPreviewPanel
             PreferredWidth = 520,
         };
 
-        errorPanel.TryAddChild(new MGTextBlock(_window, $"[b][c=Orange]{EscapeMarkup(title)}[/c][/b]")
+        errorPanel.TryAddChild(new MGTextBlock(_window, $"[b][c=Orange]{FTTokenizer.EscapeMarkdown(title)}")
         {
             WrapText = true,
         });
 
-        errorPanel.TryAddChild(new MGTextBlock(_window, EscapeMarkup(message))
+        errorPanel.TryAddChild(new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(message))
         {
             WrapText = true,
         });
 
         if (!string.IsNullOrWhiteSpace(sourcePath))
         {
-            errorPanel.TryAddChild(new MGTextBlock(_window, $"Source: {EscapeMarkup(sourcePath)}")
+            errorPanel.TryAddChild(new MGTextBlock(_window, $"Source: {FTTokenizer.EscapeMarkdown(sourcePath)}")
             {
                 WrapText = true,
                 Opacity = 0.8f,
@@ -1266,7 +1345,7 @@ public sealed class UIScreenPreviewPanel
             ? $"{title}\n{message}"
             : $"{title}\n{message}\nSource: {sourcePath}";
 
-        var copyButton = new MGButton(_window, _ => CopyToClipboard(clipboardText))
+        var copyButton = new MGButton(_window, _ => EditorClipboard.Copy(clipboardText))
         {
             Padding = new Thickness(6, 2, 6, 2),
             HorizontalAlignment = HorizontalAlignment.Left,
@@ -1275,18 +1354,6 @@ public sealed class UIScreenPreviewPanel
         errorPanel.TryAddChild(copyButton);
 
         _previewSurface!.SetContent(errorPanel);
-    }
-
-    private static void CopyToClipboard(string text)
-    {
-        try
-        {
-            System.Windows.Forms.Clipboard.SetText(text);
-        }
-        catch
-        {
-            // clipboard access can fail in some environments; silently ignore
-        }
     }
 
     private void ConfigureWatchers(string assetFilePath, string sourceXamlPath)
@@ -1351,7 +1418,7 @@ public sealed class UIScreenPreviewPanel
 
     private static UIScreenAsset ReadAssetFromFile(string assetFilePath)
     {
-        var document = JObject.Parse(File.ReadAllText(assetFilePath));
+        var document = JsonHelper.ParseObject(File.ReadAllText(assetFilePath));
         if (document["source_xaml_file"] == null)
         {
             throw new InvalidOperationException("UIScreen asset is missing 'source_xaml_file'.");
@@ -1398,11 +1465,6 @@ public sealed class UIScreenPreviewPanel
 
         throw new FileNotFoundException("UIScreen XAML file not found.", asset.SourceXamlFile);
     }
-
-    private static string EscapeMarkup(string value)
-        => value
-            .Replace("[", "\\[")
-            .Replace("]", "\\]");
 
     // ─────────────────────────────────────────────────────────────────────
     //  Screen animations (ui_animations)
@@ -1457,7 +1519,7 @@ public sealed class UIScreenPreviewPanel
         }
 
         var entry = entries[_selectedAnimationIndex];
-        string label = EscapeMarkup(entry.Name ?? string.Empty);
+        string label = FTTokenizer.EscapeMarkdown(entry.Name ?? string.Empty);
         _animationPickText.Text = entry.CanPlay ? label : $"[c=Orange]{label} (invalid)[/c]";
         _animationPickButton.IsEnabled = entries.Count > 1;
         _animationPlayButton.IsEnabled = entry.CanPlay;
@@ -1467,7 +1529,7 @@ public sealed class UIScreenPreviewPanel
     private string ScreenErrorsStatus()
     {
         string errors = string.Join(" ", _animations.Errors.Concat(WorldAttachmentErrors()));
-        return errors.Length == 0 ? string.Empty : $" {EscapeMarkup(errors)}";
+        return errors.Length == 0 ? string.Empty : $" {FTTokenizer.EscapeMarkdown(errors)}";
     }
 
     // ─────────────────────────────────────────────────────────────────────

@@ -66,4 +66,4 @@ Aucune.
 - **ADR** : ADR-0404 (modèle et format) et ADR-0405 (révision, session d'édition, partage par le composant).
 - **Screenshots** : une capture de `SplineDemo` dans `docs/images/engine/`.
 - **Examples** : les extraits C# et JSON du guide sont repris de la démo et des tests, qui sont exécutés.
-- **Documentation validation** : `bash Tools/check-docs.sh --strict`, puis agent `doc-verifier` sur les deux nouveaux documents. Nouvelle ligne de système dans `docs/documentation-coverage.md`.
+- **Documentation validation** : `python -I Tools/check_docs.py --strict`, puis agent `doc-verifier` sur les deux nouveaux documents. Nouvelle ligne de système dans `docs/documentation-coverage.md`.

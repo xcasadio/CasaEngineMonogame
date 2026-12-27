@@ -1,3 +1,5 @@
+using CasaEngine.Core.Serialization;
+using CasaEngine.EditorServices.Particles;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -18,6 +20,7 @@ using CasaEngine.Framework.Scene.World;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Inspector;
+using MGUI.Core.UI.Text;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using MonoGame.Extended;
@@ -365,7 +368,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         try
         {
             // Do not write a draft the strict asset reader would refuse on reopening.
-            new ParticleEffectAsset().Load(JObject.Parse(SerializeParticleAsset(_particleAsset)));
+            new ParticleEffectAsset().Load(JsonHelper.ParseObject(SerializeParticleAsset(_particleAsset)));
             EditorAssetWriterService.SaveAsset(_loadedRelativePath, _particleAsset, EditorAssetSaveSource.ParticleEffectEditorPanel);
             _savedSnapshot = SerializeParticleAsset(_particleAsset);
             SetDirty(false);
@@ -491,9 +494,10 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
 
         try
         {
-            var document = JObject.Parse(File.ReadAllText(fullPath));
+            var document = JsonHelper.ParseObject(File.ReadAllText(fullPath));
             if (document["emitters"] is not JArray)
             {
+                Logs.WriteWarning($"The particle effect '{fullPath}' does not open: it has no 'emitters' list.");
                 return false;
             }
 
@@ -515,8 +519,9 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
 
             return true;
         }
-        catch
+        catch (Exception exception)
         {
+            Logs.WriteWarning($"The particle effect '{fullPath}' does not open: {exception.Message}");
             return false;
         }
     }
@@ -1674,7 +1679,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
     private string GetDocumentProblems()
     {
         var problems = _particleAsset.Emitters.Count == 0 ? Array.Empty<string>() : _particleAsset.Validate();
-        return problems.Count == 0 ? "Preview not checked" : EscapeMarkup(string.Join("\n", problems));
+        return problems.Count == 0 ? "Preview not checked" : FTTokenizer.EscapeMarkdown(string.Join("\n", problems));
     }
 
     private void ApplyLoadedAssetMetadata(ParticleEffectAsset particleAsset)
@@ -1718,7 +1723,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
     {
         if (_headerText != null && _particleAsset != null)
         {
-            _headerText.Text = $"[b]{EscapeMarkup(_particleAsset.Name)}[/b]";
+            _headerText.Text = EditorMarkup.Bold(_particleAsset.Name);
         }
     }
 
@@ -1728,7 +1733,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         {
             string id = _particleAsset.AssetId != Guid.Empty ? _particleAsset.AssetId.ToString() : _particleAsset.Id.ToString();
             string source = string.IsNullOrWhiteSpace(_loadedRelativePath) ? "<unsaved>" : _loadedRelativePath;
-            _sourceText.Text = $"Source: {EscapeMarkup(source)}\nId: {id}  Version: {_particleAsset.Version}";
+            _sourceText.Text = $"Source: {FTTokenizer.EscapeMarkdown(source)}\nId: {id}  Version: {_particleAsset.Version}";
         }
     }
 
@@ -1741,14 +1746,14 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
 
         _statusText.Text = string.IsNullOrWhiteSpace(_loadedRelativePath)
             ? string.Empty
-            : IsDirty ? $"Modified {EscapeMarkup(_loadedRelativePath)}" : $"Asset: {EscapeMarkup(_loadedRelativePath)}";
+            : IsDirty ? $"Modified {FTTokenizer.EscapeMarkdown(_loadedRelativePath)}" : $"Asset: {FTTokenizer.EscapeMarkdown(_loadedRelativePath)}";
     }
 
     private void SetStatus(string message)
     {
         if (_statusText != null)
         {
-            _statusText.Text = EscapeMarkup(message);
+            _statusText.Text = FTTokenizer.EscapeMarkdown(message);
         }
     }
 
@@ -2279,13 +2284,10 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         return new string(buffer[..length]);
     }
 
-    private static string EscapeMarkup(string value)
-        => value.Replace("[", "\\[").Replace("]", "\\]");
-
     private static string SerializeParticleAsset(ParticleEffectAsset particleAsset)
     {
         var document = new JObject();
-        ParticleEffectAssetJsonSerializer.Save(particleAsset, document);
+        ParticleEffectAssetJsonWriter.Save(particleAsset, document);
         return document.ToString(Formatting.None);
     }
 }

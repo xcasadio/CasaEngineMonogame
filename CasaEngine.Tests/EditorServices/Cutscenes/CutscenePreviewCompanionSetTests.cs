@@ -53,6 +53,8 @@ public sealed class CutscenePreviewCompanionSetTests
 
         public CutsceneDirector Edited => _world.CutsceneDirector;
 
+        public int RandomSeed { get; set; }
+
         public bool IsPlaying => Edited.IsPlaying;
 
         public double PlayElapsedSeconds => Edited.PlayElapsedSeconds;
@@ -62,7 +64,7 @@ public sealed class CutscenePreviewCompanionSetTests
 
         public void Launch(CutsceneAsset edited, Func<Guid, CutsceneAsset> load, params CutscenePreviewCompanionBinding[] companions)
         {
-            Companions.Launch(_world, companions, load);
+            Companions.Launch(_world, companions, load, RandomSeed);
             Companions.RunUntilEditedStart(this);
             Edited.Play(edited);
             if (!Edited.IsPlaying)
@@ -189,6 +191,26 @@ public sealed class CutscenePreviewCompanionSetTests
         }
 
         return frames;
+    }
+
+    /// <summary>ADR-0544: the preview seed gives each companion a seed of its own, the same at each launch with that seed.</summary>
+    [Fact]
+    public void Companions_PlayWithSeedsDerivedFromThePreviewSeedAndTheirRank()
+    {
+        var world = new World();
+        var preview = new Preview(world);
+        int[] Seeds(int previewSeed)
+        {
+            preview.RandomSeed = previewSeed;
+            preview.Launch(Asset("Edited", Wait(1f)), _ => Asset("Any", Wait(1f)), Companion(ActorsId, 0f), Companion(SecondId, 0f));
+            return [preview.Companions.GetDirector(0).PlayRandomSeed, preview.Companions.GetDirector(1).PlayRandomSeed];
+        }
+
+        int[] first = Seeds(0);
+        int[] next = Seeds(1);
+
+        Assert.Equal(first, Seeds(0));
+        Assert.Equal(6, first.Concat(next).Concat([0, 1]).Distinct().Count());
     }
 
     [Fact]
@@ -345,7 +367,7 @@ public sealed class CutscenePreviewCompanionSetTests
         var world = new World();
         var preview = new Preview(world);
 
-        preview.Companions.Launch(world, [Companion(ActorsId, -0.0249f), Companion(SecondId, -0.1f)], _ => Asset("Any", Wait(1f)));
+        preview.Companions.Launch(world, [Companion(ActorsId, -0.0249f), Companion(SecondId, -0.1f)], _ => Asset("Any", Wait(1f)), 0);
 
         Assert.Equal(6, preview.Companions.PrerollStepCount);
     }
@@ -360,7 +382,7 @@ public sealed class CutscenePreviewCompanionSetTests
         var load = new Dictionary<Guid, CutsceneAsset> { [ActorsId] = Raiser("first", ActorsId), [SecondId] = Raiser("second", SecondId) };
         world.CutsceneDirector.EventRaised += (in CutsceneEventNotification notification) => order.Add(notification.Name);
 
-        preview.Companions.Launch(world, [Companion(ActorsId, 0f), Companion(SecondId, 0f)], id => load[id]);
+        preview.Companions.Launch(world, [Companion(ActorsId, 0f), Companion(SecondId, 0f)], id => load[id], 0);
         for (int index = 0; index < preview.Companions.Count; index++)
         {
             preview.Companions.GetDirector(index)!.EventRaised += (in CutsceneEventNotification notification) => order.Add(notification.Name);

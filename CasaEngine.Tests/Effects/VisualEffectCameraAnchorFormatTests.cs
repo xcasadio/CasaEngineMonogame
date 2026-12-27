@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Effects;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Effects.Serialization;
 using CasaEngine.Framework.Rendering;
@@ -55,7 +56,7 @@ public sealed class VisualEffectCameraAnchorFormatTests
         Assert.Equal((distance, unit), (anchor.Camera!.Distance, anchor.Camera.Unit));
         Assert.Equal(new Vector3(0.25f, -0.5f, 0f), anchor.Offset);
         var saved = new JObject();
-        VisualEffectAssetJsonSerializer.Save(asset, saved);
+        VisualEffectAssetJsonWriter.Save(asset, saved);
         Assert.Equal(JObject.Parse(json).ToString(Formatting.None), saved.ToString(Formatting.None));
     }
 

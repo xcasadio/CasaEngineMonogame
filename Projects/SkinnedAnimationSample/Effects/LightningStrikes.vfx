@@ -2,8 +2,8 @@
   "id": "6594da37-902f-596f-bb33-6399ffde43d6",
   "name": "LightningStrikes",
   "type": "VisualEffectAsset",
-  "version": 13,
-  "schema_version": 13,
+  "version": 15,
+  "schema_version": 15,
   "duration_seconds": 2.0,
   "random_seed": true,
   "elements": [

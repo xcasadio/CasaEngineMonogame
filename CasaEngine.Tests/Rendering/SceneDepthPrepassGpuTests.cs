@@ -164,9 +164,7 @@ public partial class SceneDepthPrepassGpuTests
             var transparentItem = rig.StaticItem(quad, transparent, 14.0f);
             var withoutBuffers = rig.StaticItem(quad, Opaque(), 15.0f);
             withoutBuffers.Mesh = bufferless;
-            var instanced = rig.StaticItem(quad, Opaque(), 16.0f);
-            instanced.Features = ShaderFeature.Instanced;
-            items.AddRange(new[] { plain, componentNoShadow, materialNoShadow, cutOut, transparentItem, withoutBuffers, instanced });
+            items.AddRange(new[] { plain, componentNoShadow, materialNoShadow, cutOut, transparentItem, withoutBuffers });
             for (int i = 0; i < items.Count; i++)
             {
                 var item = items[i];
@@ -1304,33 +1302,38 @@ public partial class SceneDepthPrepassGpuTests
             using var scope = new RendererScope(GpuDeviceHost.Instance.Game);
             var renderer = scope.Renderer;
             renderer.MountShaders(new AssetContentManager());
-            var first = SkinnedQuad(rig.Device, texture: null, left: true);
-            var second = SkinnedQuad(rig.Device, texture: null, left: true);
-            second.IndexBuffer.SetData(new ushort[] { 0, 2, 1, 0, 3, 2 });
-            first.IsDoubleSided = second.IsDoubleSided = true;
-            first.ImportedMaterial = second.ImportedMaterial = new RiggedModelMaterial { AlphaMode = RiggedMaterialAlphaMode.Opaque };
-            var lighting = new LightingContext { AmbientColor = Vector3.Zero };
-            lighting.AddDirectionalLight(new CasaEngine.Framework.Rendering.DirectionalLight(-Vector3.UnitZ, new Vector3(0.5f), Vector3.Zero));
-            var frame = rig.Context(rig.Stats).Frame with { Lighting = lighting };
+            var quad = SkinnedQuad(rig.Device, texture: null, left: true);
+            quad.IsDoubleSided = true;
+            quad.ImportedMaterial = new RiggedModelMaterial { AlphaMode = RiggedMaterialAlphaMode.Opaque };
+            // The same square turned half a turn about its centre: the camera sees it from behind, on the right of the view.
+            Matrix turned = Matrix.CreateTranslation(0.0f, 0.0f, 10.0f) * Matrix.CreateRotationY(MathHelper.Pi)
+                * Matrix.CreateTranslation(0.0f, 0.0f, -10.0f);
 
             foreach (var mode in new[] { SkinningModeSelection.LinearBlend, SkinningModeSelection.DualQuaternion })
             foreach (bool pbr in new[] { false, true })
             {
-                float[] levels = new float[2];
-                var meshes = new[] { first, second };
-                for (int i = 0; i < meshes.Length; i++)
+                float Level(Matrix world, int column, Vector3 lightDirection)
                 {
+                    var lighting = new LightingContext { AmbientColor = Vector3.Zero };
+                    lighting.AddDirectionalLight(new CasaEngine.Framework.Rendering.DirectionalLight(lightDirection, new Vector3(0.5f), Vector3.Zero));
+                    var frame = rig.Context(rig.Stats).Frame with { Lighting = lighting };
                     rig.Begin();
-                    var model = new RiggedModel { Meshes = new[] { meshes[i] } };
-                    renderer.AddMesh(model, Matrix.Identity, new TestPose(10.0f), mode, true, true, null, pbr ? new LitPbrMaterial() : null);
+                    var model = new RiggedModel { Meshes = new[] { quad } };
+                    renderer.AddMesh(model, world, new TestPose(10.0f), mode, true, true, null, pbr ? new LitPbrMaterial() : null);
                     renderer.Flush(in frame, rig.Stats);
                     var pixels = new HalfVector4[Size * Size];
                     rig.Hdr.GetData(pixels);
-                    levels[i] = pixels[(Size / 2) * Size + Size / 4].ToVector4().X;
+                    return pixels[(Size / 2) * Size + column].ToVector4().X;
                 }
 
-                Assert.True(MathF.Max(levels[0], levels[1]) > 0.1f && MathF.Min(levels[0], levels[1]) < 0.01f,
-                    $"{mode}, pbr={pbr}: winding levels {levels[0]} and {levels[1]}");
+                // The light travels toward -Z, so it lights the side of the square that faces the camera, front or back.
+                float front = Level(Matrix.Identity, Size / 4, -Vector3.UnitZ);
+                float back = Level(turned, 3 * Size / 4, -Vector3.UnitZ);
+                float frontUnlit = Level(Matrix.Identity, Size / 4, Vector3.UnitZ);
+                float backUnlit = Level(turned, 3 * Size / 4, Vector3.UnitZ);
+
+                Assert.True(front > 0.1f && back > 0.1f && frontUnlit < 0.01f && backUnlit < 0.01f,
+                    $"{mode}, pbr={pbr}: front {front}/{frontUnlit}, back {back}/{backUnlit}");
             }
         });
     }

@@ -9,7 +9,7 @@ namespace CasaEngine.Framework.Effects.Serialization;
 /// <summary>The beam element (ADR-0416).</summary>
 public static partial class VisualEffectAssetJsonSerializer
 {
-    private const string BeamTypeName = "beam";
+    internal const string BeamTypeName = "beam";
 
     private static readonly string[] BeamKeys =
     [
@@ -27,103 +27,6 @@ public static partial class VisualEffectAssetJsonSerializer
             VisualEffectBeamTextureMode.Tile => "tile",
             _ => throw new ArgumentOutOfRangeException(nameof(mode), mode, "Unknown beam texture mode."),
         };
-    }
-
-    private static void SaveBeam(VisualEffectBeamElement beam, JObject node)
-    {
-        if (beam.Anchor != null)
-        {
-            node["anchor"] = SaveAnchor(beam.Anchor);
-        }
-
-        if (beam.EndAnchor != null)
-        {
-            node[EndAnchorKey] = SaveAnchor(beam.EndAnchor);
-        }
-
-        if (beam.Segments != VisualEffectBeamElement.DefaultSegments)
-        {
-            node["segments"] = beam.Segments;
-        }
-
-        node["width"] = beam.Width;
-        if (beam.WidthOverLength != null)
-        {
-            node["width_over_length"] = ParticleEffectAssetJsonSerializer.SaveFloatCurve(beam.WidthOverLength);
-        }
-
-        if (beam.ColorOverLength != null)
-        {
-            node["color_over_length"] = ParticleEffectAssetJsonSerializer.SaveColorGradient(beam.ColorOverLength);
-        }
-
-        SaveUnlessZero(node, "jitter", beam.Jitter);
-        if (beam.JitterIntervalSeconds != 0.0)
-        {
-            node["jitter_interval_seconds"] = beam.JitterIntervalSeconds;
-        }
-
-        if (beam.JitterSmooth)
-        {
-            node["jitter_smooth"] = true;
-        }
-
-        SaveUnlessZero(node, "jitter_scroll_speed", beam.JitterScrollSpeed);
-        if (beam.Branches is { } branches)
-        {
-            node["branches"] = SaveBeamBranches(branches);
-        }
-
-        if (beam.TextureAssetId is { } texture)
-        {
-            node["texture"] = texture.ToString();
-        }
-
-        if (beam.TextureMode != VisualEffectBeamTextureMode.Stretch)
-        {
-            node["texture_mode"] = GetTextureModeName(beam.TextureMode);
-        }
-
-        if (beam.TextureTileLength is { } tileLength)
-        {
-            node["texture_tile_length"] = tileLength;
-        }
-
-        if (beam.Blend != RiggedMaterialBlendMode.Alpha)
-        {
-            node["blend"] = VisualEffectProperties.GetBlendName(beam.Blend);
-        }
-    }
-
-    private static JObject SaveBeamBranches(VisualEffectBeamBranches branches)
-    {
-        var node = new JObject { ["count"] = branches.Count };
-        if (branches.LengthMin != VisualEffectBeamBranches.DefaultLengthMin)
-        {
-            node["length_min"] = branches.LengthMin;
-        }
-
-        if (branches.LengthMax != VisualEffectBeamBranches.DefaultLengthMax)
-        {
-            node["length_max"] = branches.LengthMax;
-        }
-
-        if (branches.AngleDegrees != VisualEffectBeamBranches.DefaultAngleDegrees)
-        {
-            node["angle_degrees"] = branches.AngleDegrees;
-        }
-
-        if (branches.Segments != VisualEffectBeamBranches.DefaultSegments)
-        {
-            node["segments"] = branches.Segments;
-        }
-
-        if (branches.WidthScale != VisualEffectBeamBranches.DefaultWidthScale)
-        {
-            node["width_scale"] = branches.WidthScale;
-        }
-
-        return node;
     }
 
     private static VisualEffectBeamElement LoadBeam(JObject node, string path, List<VisualEffectValidationMessage> errors)

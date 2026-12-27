@@ -170,9 +170,9 @@ Source : ADR-0416 ; `CasaEngine/Framework/Effects/VisualEffectRuntime.cs`
 
 ### Requirement: Coût, format et édition du faisceau
 
-Un pas ou un dessin MUST n'allouer aucune mémoire. Un `.vfx` avec un `beam` ou `random_seed` SHALL prendre la version 13, et chacun des deux SHALL être refusé avec son chemin dans une version plus ancienne. Un fichier qui n'utilise ni l'un ni l'autre MUST garder sa version et ses octets. L'éditeur SHALL ajouter, régler, annuler, enregistrer et montrer un `beam` avec tous ses réglages.
+Un pas ou un dessin MUST n'allouer aucune mémoire. Un `.vfx` avec un `beam` ou `random_seed` SHALL prendre la version 15, et chacun des deux SHALL être refusé avec son chemin dans une version plus ancienne. Un fichier qui n'utilise ni l'un ni l'autre MUST garder sa version et ses octets. L'éditeur SHALL ajouter, régler, annuler, enregistrer et montrer un `beam` avec tous ses réglages.
 
-Source : ADR-0416 ; `CasaEngine/Framework/Effects/Serialization/VisualEffectAssetJsonSerializer.cs`
+Source : ADR-0416 ; `CasaEngine/Framework/Effects/Serialization/VisualEffectAssetJsonSerializer.cs` ; `CasaEngine.EditorServices/Effects/VisualEffectAssetJsonWriter.cs`
 
 #### Scenario: Ajouter un faisceau
 

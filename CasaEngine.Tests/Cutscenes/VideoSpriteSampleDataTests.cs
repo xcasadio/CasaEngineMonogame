@@ -80,12 +80,12 @@ public class VideoSpriteSampleDataTests
 
         var fade = Flatten(Assert.Single(parallel.Actions.OfType<SequenceCutsceneActionData>())).ToList();
         var show = Assert.Single(fade.OfType<ShowSpriteCutsceneActionData>());
-        var wait = fade.OfType<WaitCutsceneActionData>().First();
+        var delay = fade.OfType<AtCutsceneActionData>().First();
         Assert.Equal(SpriteEntity, show.EntityName);
         Assert.Equal(SpriteBlendMode.Additive, show.BlendMode);
         Assert.NotEmpty(fade.OfType<TintSpriteCutsceneActionData>());
-        Assert.True(wait.Seconds > 0f);
-        Assert.True(fade.IndexOf(wait) < fade.IndexOf(show));
+        Assert.True(delay.Seconds > 0f);
+        Assert.True(fade.IndexOf(delay) < fade.IndexOf(show));
 
         Assert.Equal(SpriteEntity, Assert.Single(repeat.Actions.OfType<HideSpriteCutsceneActionData>()).EntityName);
     }
@@ -106,14 +106,14 @@ public class VideoSpriteSampleDataTests
     {
         var actions = Flatten(LoadCutscene("end.cutscene").RootAction).ToList();
 
-        var wait = Assert.Single(actions.OfType<WaitCutsceneActionData>());
+        var delay = Assert.Single(actions.OfType<AtCutsceneActionData>());
         var reset = Assert.Single(actions.OfType<FadeScreenCutsceneActionData>());
         var change = Assert.Single(actions.OfType<ChangeWorldCutsceneActionData>());
-        Assert.True(wait.Seconds > 0f);
+        Assert.True(delay.Seconds > 0f);
         Assert.Equal(SpriteBlendMode.Subtractive, reset.BlendMode);
         Assert.Equal((0, 0, 0), (reset.R, reset.G, reset.B));
         Assert.Equal("VideoSpriteWorld.world", change.Target);
-        Assert.True(actions.IndexOf(wait) < actions.IndexOf(change));
+        Assert.True(actions.IndexOf(delay) < actions.IndexOf(change));
         Assert.True(actions.IndexOf(reset) < actions.IndexOf(change));
     }
 
@@ -261,6 +261,7 @@ public class VideoSpriteSampleDataTests
             SequenceCutsceneActionData sequence => sequence.Actions,
             ParallelCutsceneActionData parallel => parallel.Actions,
             RepeatCutsceneActionData repeat => repeat.Actions,
+            AtCutsceneActionData at => at.Actions,
             _ => null,
         };
 

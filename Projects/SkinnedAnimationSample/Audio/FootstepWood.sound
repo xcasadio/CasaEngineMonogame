@@ -1,0 +1,16 @@
+{
+  "id": "5e8b3c41-7a2d-4f19-b6e0-3c9d1a7f2b02",
+  "name": "FootstepWood",
+  "audio_file_asset_id": "5e8b3c41-7a2d-4f19-b6e0-3c9d1a7f2b01",
+  "volume": 0.9,
+  "pitch": 0.0,
+  "is_looped": false,
+  "bus_name": "Sfx",
+  "is_streaming": false,
+  "variation_volume_min": 0.75,
+  "variation_pitch_min": -0.12,
+  "variation_pitch_max": 0.12,
+  "spatial_mode": "Spatial3D",
+  "reference_distance": 3.0,
+  "max_distance": 100.0
+}

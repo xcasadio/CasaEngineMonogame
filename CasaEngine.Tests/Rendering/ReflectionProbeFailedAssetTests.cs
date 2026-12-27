@@ -203,7 +203,7 @@ public class ReflectionProbeFailedAssetTests : IDisposable
     }
 
     [Fact]
-    public void GetOrCreateCubemap_AMissingPanoramaFile_IsRememberedWithoutALogEntry()
+    public void GetOrCreateCubemap_AMissingPanoramaFile_IsRememberedAndWarnedOnce()
     {
         AssetCatalog.AddInternal(new AssetInfo(AssetId) { Name = "pano", FileName = "pano.png" });
         var view = CreateView(new AssetContentManager());
@@ -212,19 +212,18 @@ public class ReflectionProbeFailedAssetTests : IDisposable
         try
         {
             Assert.Null(PanoramaEnvironmentGenerator.GetOrCreateCubemap(view, AssetId, 256));
-            Assert.Empty(logger.Entries);
+            Assert.Contains("does not exist", Assert.Single(logger.Entries));
 
             // A file that does not decode appears at the resolved path: the failure of the first resolution is remembered, so the
             // second one neither loads it nor logs.
             File.WriteAllBytes(Path.Combine(_projectDirectory, "pano.png"), [1, 2, 3, 4, 5, 6, 7, 8]);
             Assert.Null(PanoramaEnvironmentGenerator.GetOrCreateCubemap(view, AssetId, 256));
+            Assert.Single(logger.Entries);
         }
         finally
         {
             Logs.Close();
         }
-
-        Assert.Empty(logger.Entries);
     }
 
     [Fact]

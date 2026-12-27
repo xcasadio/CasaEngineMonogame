@@ -1,5 +1,6 @@
 #nullable enable
 
+using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Rendering;
@@ -1022,7 +1023,7 @@ public static class VisualEffectAssetEditing
         ArgumentNullException.ThrowIfNull(original);
 
         var restored = new VisualEffectAsset();
-        restored.Load(JObject.Parse(snapshot));
+        restored.Load(JsonHelper.ParseObject(snapshot));
         restored.FileName = original.FileName;
         restored.AssetId = original.AssetId;
         return restored;

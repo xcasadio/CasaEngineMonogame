@@ -2,8 +2,8 @@
   "id": "c3b4af4e-983a-51d3-8263-ee00ed966da2",
   "name": "HandArc",
   "type": "VisualEffectAsset",
-  "version": 13,
-  "schema_version": 13,
+  "version": 15,
+  "schema_version": 15,
   "duration_seconds": 2.0,
   "elements": [
     {

@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Rendering;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -63,7 +64,7 @@ public class FogSettingsTests
     {
         var saved = new JObject();
 
-        new WorldEnvironmentSettings().Save(saved);
+        WorldEnvironmentJsonWriter.Save(new WorldEnvironmentSettings(), saved);
 
         Assert.False(saved.ContainsKey("fog"));
     }
@@ -74,12 +75,12 @@ public class FogSettingsTests
         var original = new JObject();
         var settings = new WorldEnvironmentSettings { AmbientIntensity = 2.0f };
         settings.ColorPipeline.Mode = ColorPipelineMode.LinearHdr;
-        settings.Save(original);
+        WorldEnvironmentJsonWriter.Save(settings, original);
 
         var loaded = new WorldEnvironmentSettings();
         loaded.Load(original);
         var again = new JObject();
-        loaded.Save(again);
+        WorldEnvironmentJsonWriter.Save(loaded, again);
 
         Assert.True(JToken.DeepEquals(original, again));
         Assert.False(again.ContainsKey("fog"));
@@ -90,7 +91,7 @@ public class FogSettingsTests
     {
         var saved = new JObject { ["fog"] = new JObject { ["mode"] = "Linear" } };
 
-        new WorldEnvironmentSettings().Save(saved);
+        WorldEnvironmentJsonWriter.Save(new WorldEnvironmentSettings(), saved);
 
         Assert.False(saved.ContainsKey("fog"));
     }
@@ -99,7 +100,7 @@ public class FogSettingsTests
     public void Save_WritesTheKeysAndLoadReadsThemBack()
     {
         var saved = new JObject();
-        CreateNonDefault().Save(saved);
+        WorldEnvironmentJsonWriter.Save(CreateNonDefault(), saved);
 
         var node = Assert.IsType<JObject>(saved["fog"]);
         Assert.Equal("ExponentialSquared", (string?)node["mode"]);
@@ -143,7 +144,7 @@ public class FogSettingsTests
         }
 
         var saved = new JObject();
-        settings.Save(saved);
+        WorldEnvironmentJsonWriter.Save(settings, saved);
 
         Assert.True(saved.ContainsKey("fog"));
         Assert.False(settings.Fog.IsDefault);
@@ -331,9 +332,9 @@ public class FogSettingsTests
     {
         var world = new World();
         var withFog = new JObject();
-        CreateNonDefault().Save(withFog);
+        WorldEnvironmentJsonWriter.Save(CreateNonDefault(), withFog);
         var withoutFog = new JObject();
-        new WorldEnvironmentSettings().Save(withoutFog);
+        WorldEnvironmentJsonWriter.Save(new WorldEnvironmentSettings(), withoutFog);
         var view = CreateView(world);
 
         world.EnvironmentSettings.Load(withFog);

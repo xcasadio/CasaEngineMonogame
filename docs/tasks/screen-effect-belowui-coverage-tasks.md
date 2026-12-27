@@ -256,7 +256,7 @@ Verrouillées par l'approbation du coordinateur du 2026-12-23 (SCREEN-EFFECT-BEL
 
 - `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur.
 - `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : tout passe (un échec connu et sans lien, s'il revient, est relancé seul et écrit).
-- `bash Tools/check-docs.sh --strict` : 0 erreur.
+- `python -I Tools/check_docs.py --strict` : 0 erreur.
 - Ordre des couches d'écran : avec les valeurs par défaut, les états de T0.1 gardent l'ordre mesuré **entre le voile, la couche 2D et l'interface** (P6 : sous une caméra en perspective, la particule et les lignes 3D passent sous le voile, exception nommée 2 d'« Équivalent moderne ») ; avec un ordre explicite, l'ordre demandé est tenu sous les deux types de caméra.
 - Démo `Screen effect coverage demo` : sous chaque pose en perspective, 100 % des points relevés de la vue portent la couleur attendue du voile ; l'étiquette MGUI n'est pas voilée ; en 2D, les pixels sont identiques à ceux d'avant le chantier.
 

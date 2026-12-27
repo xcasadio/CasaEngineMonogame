@@ -201,9 +201,10 @@ public class StaticModelSubMeshComponent : PrimitiveComponent
         var max = new Vector3(float.MinValue);
         var world = WorldMatrixWithScale;
 
-        foreach (var v in ModelMesh.GetVertices())
+        var vertices = ModelMesh.GetVertices();
+        for (int i = 0; i < vertices.Count; i++)
         {
-            var p = Vector3.Transform(v.Position, world);
+            var p = Vector3.Transform(vertices[i].Position, world);
             min = Vector3.Min(min, p);
             max = Vector3.Max(max, p);
         }

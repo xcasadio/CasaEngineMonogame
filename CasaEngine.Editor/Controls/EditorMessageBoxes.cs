@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using MGUI.Core.UI;
+using MGUI.Core.UI.Containers;
 
 namespace CasaEngine.Editor.Controls;
 
@@ -19,6 +21,10 @@ internal enum EditorSaveAnswer
 /// </summary>
 internal sealed class EditorMessageBoxes
 {
+    // The room the title, the buttons and the margins of a box take above and under its message.
+    private const int HeightAroundMessage = 220;
+    private const int MinMessageHeight = 80;
+
     private static readonly string[] OkLabels = ["OK"];
     private static readonly string[] YesNoLabels = ["Yes", "No"];
     private static readonly string[] SaveLabels = ["Save", "Don't Save", "Cancel"];
@@ -28,14 +34,34 @@ internal sealed class EditorMessageBoxes
     public EditorMessageBoxes(MGDesktop desktop)
     {
         ArgumentNullException.ThrowIfNull(desktop);
-        _queue = new EditorMessageBoxQueue((request, answered) => MGMessageBox.Show(
+        _queue = new EditorMessageBoxQueue((request, answered) => LetMessageScroll(MGMessageBox.Show(
             desktop,
             request.Title,
             request.Message,
             request.ButtonLabels,
             request.DefaultButtonIndex,
             request.CancelButtonIndex,
-            answered));
+            answered)));
+    }
+
+    // MGMessageBox shows its message at its full height, which pushes the buttons off the screen: the text block, under the
+    // title in the panel that also holds the button row, is moved into a scroll viewer no taller than the screen allows.
+    private static void LetMessageScroll(MGMessageBox box)
+    {
+        if (box.Buttons[0].Parent?.Parent is not MGStackPanel content
+            || content.GetChildren().OfType<MGTextBlock>().LastOrDefault() is not { } message)
+        {
+            return;
+        }
+
+        var scroll = new MGScrollViewer(content.SelfOrParentWindow)
+        {
+            MaxHeight = Math.Max(MinMessageHeight, box.Desktop.ValidScreenBounds.Height - HeightAroundMessage),
+        };
+        if (content.TryReplaceChild(message, scroll))
+        {
+            scroll.SetContent(message);
+        }
     }
 
     /// <summary>True while a question is shown or waiting to be shown.</summary>

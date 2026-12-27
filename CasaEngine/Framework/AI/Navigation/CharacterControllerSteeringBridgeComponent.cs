@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.CharacterMotion;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -10,14 +11,19 @@ public sealed class CharacterControllerSteeringBridgeComponent : EntityComponent
     private SteeringAgentComponent _agentComponent;
     private CharacterControllerComponent _controller;
 
+    [SerializedProperty("auto_set_control_mode")]
     public bool AutoSetControlMode { get; set; } = true;
 
+    [SerializedProperty("control_mode")]
     public CharacterControlMode ControlMode { get; set; } = CharacterControlMode.AI;
 
+    [SerializedProperty("steering_uses_xy_plane")]
     public bool SteeringUsesXYPlane { get; set; } = true;
 
+    [SerializedProperty("stop_when_idle")]
     public bool StopWhenIdle { get; set; } = true;
 
+    [SerializedProperty("minimum_command_speed")]
     public float MinimumCommandSpeed { get; set; } = 0.001f;
 
     public Vector2 LastMoveIntent { get; private set; }

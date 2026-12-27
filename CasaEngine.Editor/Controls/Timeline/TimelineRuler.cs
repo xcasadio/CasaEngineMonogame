@@ -15,6 +15,7 @@ namespace CasaEngine.Editor.Controls.Timeline;
 internal sealed class TimelineRuler : MGElement
 {
     private readonly TimelineControl _owner;
+    private readonly TimelineTimeLabelCache _labels = new();
     private bool _dragScrubbing;
     private bool _ignoreNextRelease;
     private float _lastDragTimeSeconds;
@@ -117,7 +118,7 @@ internal sealed class TimelineRuler : MGElement
                 continue;
             }
 
-            string label = TimelineTickCalculator.FormatTimeLabel(timeSeconds, timeUnit, frameRate);
+            string label = _labels.Get(timeSeconds, timeUnit, frameRate);
             Vector2 textSize = textEngine.MeasureText(font, label);
             float textHeight = Math.Max(textSize.Y, font.LineHeight);
             float labelX = Math.Min(x + 2f, contentRight - textSize.X - 2f);

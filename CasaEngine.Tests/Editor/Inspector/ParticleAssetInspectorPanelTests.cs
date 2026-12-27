@@ -16,6 +16,7 @@ using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Tests.ContentBrowser;
+using CasaEngine.Tests.Serialization;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Inspector;
@@ -46,6 +47,38 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         EngineEnvironment.ProjectPath = _projectDirectory;
         EditorHistoryService.Current.Remove(Context);
         EditorDirtyStateService.Current.Remove(Context);
+    }
+
+    private string ParticleFile(string text)
+    {
+        string path = Path.Combine(_projectDirectory, "wrong-" + Guid.NewGuid().ToString("N") + ".particle");
+        File.WriteAllText(path, text);
+        return path;
+    }
+
+    [Theory]
+    [InlineData("{ \"emitters\": [", "does not open")]
+    [InlineData("{ \"name\": \"x\" }", "'emitters'")]
+    [InlineData("{ \"id\": \"11111111-1111-1111-1111-111111111111\", \"name\": \"new\", \"version\": 99, \"emitters\": [] }", "99")]
+    public void AnEffectThatDoesNotOpen_SaysItsFileAndTheCause(string text, string cause)
+    {
+        string path = ParticleFile(text);
+        var warnings = WarningCapture.Start();
+
+        Assert.False(ParticleAssetInspectorPanel.TryLoadAsset(path, out _));
+
+        Assert.Contains(cause, Assert.Single(warnings.Containing(path)));
+    }
+
+    [Fact]
+    public void TheThumbnailOfAnInvalidEffect_WarnsOnce()
+    {
+        string path = ParticleFile("{ \"id\": \"11111111-1111-1111-1111-111111111111\", \"name\": \"empty\", \"emitters\": [] }");
+        var warnings = WarningCapture.Start();
+
+        Assert.Null(ParticleSceneThumbnailRenderer.TryLoadParticleAsset(path));
+
+        Assert.Single(warnings.Containing(path));
     }
 
     public void Dispose()

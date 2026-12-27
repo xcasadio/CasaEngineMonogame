@@ -19,8 +19,6 @@ public readonly struct RenderFeatureInput
 
     public bool IsSkinned { get; init; }
 
-    public bool IsInstanced { get; init; }
-
     public bool HasVertexColor { get; init; }
 }
 
@@ -42,8 +40,7 @@ public static class RenderFeatureResolver
     /// Adjusts material-level features (from <see cref="ResolveMaterialFeatures"/> or
     /// <see cref="CompiledMaterial.Features"/>) to the drawn mesh and draw path: removes
     /// <see cref="ShaderFeature.NormalMap"/> when the mesh has no tangents (or is skinned),
-    /// and adds <see cref="ShaderFeature.Skinned"/>, <see cref="ShaderFeature.Instanced"/> and
-    /// <see cref="ShaderFeature.VertexColor"/> as the draw requires.
+    /// and adds <see cref="ShaderFeature.Skinned"/> and <see cref="ShaderFeature.VertexColor"/> as the draw requires.
     /// <see cref="RenderFeatureInput.Material"/> is not read. This is the single place holding
     /// these rules, so a compiled and a code-built material draw alike on the same mesh.
     /// </summary>
@@ -61,11 +58,6 @@ public static class RenderFeatureResolver
         if (isSkinned)
         {
             features |= ShaderFeature.Skinned;
-        }
-
-        if (input.IsInstanced)
-        {
-            features |= ShaderFeature.Instanced;
         }
 
         if (hasVertexColor)
@@ -137,31 +129,24 @@ public static class RenderFeatureResolver
         MaterialBase material,
         StaticModelMesh mesh = null,
         bool isSkinned = false,
-        bool isInstanced = false,
         bool hasVertexColor = false)
         => Resolve(new RenderFeatureInput
         {
             Material = material,
             Mesh = mesh,
             IsSkinned = isSkinned,
-            IsInstanced = isInstanced,
             HasVertexColor = hasVertexColor,
         });
 
     public static ShaderFeature ResolveSkinned(
         MaterialBase material,
-        RiggedModel.RiggedModelMesh skinnedMesh,
-        bool isInstanced = false)
+        RiggedModel.RiggedModelMesh skinnedMesh)
         => Resolve(new RenderFeatureInput
         {
             Material = material,
             SkinnedMesh = skinnedMesh,
             IsSkinned = true,
-            IsInstanced = isInstanced,
         });
-
-    public static ShaderFeature AddInstancedFeature(ShaderFeature features)
-        => features | ShaderFeature.Instanced;
 
     private static bool HasVertexColor(StaticModelMesh mesh)
         => mesh?.HasVertexColors == true ||

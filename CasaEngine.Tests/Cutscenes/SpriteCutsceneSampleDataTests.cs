@@ -70,12 +70,13 @@ public class SpriteCutsceneSampleDataTests
         Assert.Equal(0, repeat.Count);
         Assert.Equal(["exit"], exit.Inputs);
 
-        var actions = repeat.Actions;
+        var actions = Flatten(repeat).ToList();
         Assert.Contains(actions.OfType<ShowSpriteCutsceneActionData>(), action => action.BlendMode == SpriteBlendMode.Additive);
         Assert.Contains(actions.OfType<ShowSpriteCutsceneActionData>(), action => action.BlendMode == SpriteBlendMode.Subtractive);
         Assert.NotEmpty(actions.OfType<MoveSpriteCutsceneActionData>());
         Assert.NotEmpty(actions.OfType<TintSpriteCutsceneActionData>());
-        Assert.NotEmpty(actions.OfType<WaitCutsceneActionData>());
+        Assert.Equal(3, actions.OfType<AtCutsceneActionData>().Count());
+        Assert.IsType<WaitCutsceneActionData>(repeat.Actions[^1]);
         Assert.Equal(SpriteEntities.Order(), actions.OfType<HideSpriteCutsceneActionData>().Select(action => action.EntityName!).Order());
     }
 
@@ -97,16 +98,16 @@ public class SpriteCutsceneSampleDataTests
     {
         var actions = Flatten(LoadCutscene("end.cutscene").RootAction).ToList();
 
-        var wait = Assert.Single(actions.OfType<WaitCutsceneActionData>());
+        var delay = Assert.Single(actions.OfType<AtCutsceneActionData>());
         var change = Assert.Single(actions.OfType<ChangeWorldCutsceneActionData>());
         var reset = Assert.Single(actions.OfType<FadeScreenCutsceneActionData>());
-        Assert.True(wait.Seconds > 0f);
+        Assert.True(delay.Seconds > 0f);
         // The exit overlay is owned by the game and survives a world change: subtracting black clears it.
         Assert.Equal(SpriteBlendMode.Subtractive, reset.BlendMode);
         Assert.Equal((0, 0, 0), (reset.R, reset.G, reset.B));
         Assert.True(actions.IndexOf(reset) < actions.IndexOf(change));
         Assert.Equal("SpriteWorld.world", change.Target);
-        Assert.True(actions.IndexOf(wait) < actions.IndexOf(change));
+        Assert.True(actions.IndexOf(delay) < actions.IndexOf(change));
     }
 
     [Fact]
@@ -405,6 +406,7 @@ public class SpriteCutsceneSampleDataTests
         {
             SequenceCutsceneActionData sequence => sequence.Actions,
             RepeatCutsceneActionData repeat => repeat.Actions,
+            AtCutsceneActionData at => at.Actions,
             _ => null,
         };
 

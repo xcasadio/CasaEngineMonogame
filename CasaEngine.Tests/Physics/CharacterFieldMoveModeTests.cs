@@ -20,6 +20,7 @@ namespace CasaEngine.Tests.Physics;
 /// (<see cref="TriangleMeshTestData.StackedFloors"/>) are walked by both. The pawn has a radius of 1 (0.35 on the small floors); in the heading mode it has a speed of 2
 /// and a step of 0.5 s, so a step is 1 unit long, and a deflect step of 11.25 degrees (pi / 16).
 /// </summary>
+[Collection(ProjectEnvironmentCollection.Name)]
 public sealed class CharacterFieldMoveModeTests
 {
     private const float Tolerance = 1e-4f;

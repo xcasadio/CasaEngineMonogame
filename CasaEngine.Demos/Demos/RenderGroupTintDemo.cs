@@ -192,18 +192,36 @@ public sealed class RenderGroupTintDemo : Demo
         {
             Name = "RenderGroupTint",
             RootAction = Sequence(
-                new WaitCutsceneActionData { Seconds = 1f },
-                Tint(Night, 0.85f, 1f),
-                new WaitCutsceneActionData { Seconds = 1f },
-                Tint(Ember, null, 1f),
-                new WaitCutsceneActionData { Seconds = 0.5f },
-                new ParallelCutsceneActionData
+                new AtCutsceneActionData
                 {
+                    Seconds = 1f,
                     Actions =
                     {
-                        Tint(null, 1f, 1f),
-                        // A new target in the middle of the ramp of the other branch: it starts from the amount reached.
-                        Sequence(new WaitCutsceneActionData { Seconds = 0.5f }, Tint(null, 0f, 1f)),
+                        Tint(Night, 0.85f, 1f),
+                    },
+                },
+                new AtCutsceneActionData
+                {
+                    Seconds = 1f,
+                    Actions =
+                    {
+                        Tint(Ember, null, 1f),
+                    },
+                },
+                new AtCutsceneActionData
+                {
+                    Seconds = 0.5f,
+                    Actions =
+                    {
+                        new ParallelCutsceneActionData
+                        {
+                            Actions =
+                            {
+                                Tint(null, 1f, 1f),
+                                // A new target in the middle of the ramp of the other branch: it starts from the amount reached.
+                                Sequence(new AtCutsceneActionData { Seconds = 0.5f, Actions = { Tint(null, 0f, 1f) } }),
+                            },
+                        },
                     },
                 },
                 new WaitCutsceneActionData { Seconds = 1f }),

@@ -10,6 +10,7 @@ using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
 using Xunit;
+using CasaEngine.Remote;
 
 namespace CasaEngine.Tests.Editor.Remote;
 
@@ -56,7 +57,7 @@ public sealed class EditorRemoteParticleCommandsTests : IDisposable
 
     private RemoteResponse Call(string method, object parameters = null)
     {
-        var call = new EditorRemoteCall(new RemoteRequest
+        var call = new RemoteCall(new RemoteRequest
         {
             Id = 1,
             Method = method,

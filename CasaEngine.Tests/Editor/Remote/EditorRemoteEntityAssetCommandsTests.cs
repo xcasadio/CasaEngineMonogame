@@ -10,6 +10,7 @@ using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Xunit;
 using Xunit.Abstractions;
+using CasaEngine.Remote;
 using static CasaEngine.Tests.Editor.Remote.EditorRemoteEditCommandsTests;
 
 namespace CasaEngine.Tests.Editor.Remote;
@@ -119,7 +120,7 @@ public sealed class EditorRemoteEntityAssetCommandsTests : IDisposable
 
     private RemoteResponse Call(string method, object parameters = null)
     {
-        var call = new EditorRemoteCall(new RemoteRequest
+        var call = new RemoteCall(new RemoteRequest
         {
             Id = 1,
             Method = method,
@@ -190,6 +191,24 @@ public sealed class EditorRemoteEntityAssetCommandsTests : IDisposable
         var listed = new RemoteEditComponent { Speed = 2.5f, Label = "hi" };
         _entity.AddComponent(listed);
         return (root, listed);
+    }
+
+    [Fact]
+    public void AddComponent_UnderAGeneratedPart_IsRefused_AndNamesTheStaticModel()
+    {
+        var model = new StaticModelComponent { Name = "Car" };
+        var part = new StaticModelSubMeshComponent { IsGeneratedFromModel = true };
+        model.AddChildComponent(part);
+        _entity.RootComponent = model;
+
+        RemoteResponse response = Call("entity_asset.add_component",
+            new { asset = Asset, type = nameof(RemoteEditSceneComponent), parent_component_id = part.Id.ToString() });
+
+        AssertInvalidParams(response);
+        Assert.Contains(model.Id.ToString(), response.Error!.Message);
+        Assert.Contains("'Car'", response.Error!.Message);
+        Assert.Empty(part.Children);
+        Assert.False(HasHistory());
     }
 
     [Fact]
@@ -375,8 +394,8 @@ public sealed class EditorRemoteEntityAssetCommandsTests : IDisposable
         Guid first = AddComponent(nameof(RemoteEditComponent));
         Guid second = AddComponent(nameof(RemoteEditComponent));
 
-        EntityComponent firstComponent = EditorRemoteWorldModel.FindComponent(_entity, first)!;
-        EntityComponent secondComponent = EditorRemoteWorldModel.FindComponent(_entity, second)!;
+        EntityComponent firstComponent = RemoteWorldModel.FindComponent(_entity, first)!;
+        EntityComponent secondComponent = RemoteWorldModel.FindComponent(_entity, second)!;
         Assert.Equal(nameof(RemoteEditComponent), firstComponent.Name);
         Assert.Equal(nameof(RemoteEditComponent) + " (2)", secondComponent.Name);
         Assert.Equal(
@@ -420,7 +439,7 @@ public sealed class EditorRemoteEntityAssetCommandsTests : IDisposable
         Assert.Equal(rootId, _entity.RootComponent!.Id);
 
         Guid listedId = AddComponent(nameof(RemoteEditComponent));
-        var listed = (RemoteEditComponent)EditorRemoteWorldModel.FindComponent(_entity, listedId)!;
+        var listed = (RemoteEditComponent)RemoteWorldModel.FindComponent(_entity, listedId)!;
         Ok(Call("entity_asset.set_property", new { asset = Asset, component_id = listedId.ToString(), property = "Speed", value = 3 }));
         Assert.Equal($"Edit {nameof(RemoteEditComponent)} Speed", Undo().GetProperty("description").GetString());
         Assert.Equal(0f, listed.Speed);

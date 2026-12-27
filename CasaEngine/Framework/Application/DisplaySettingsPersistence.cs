@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using CasaEngine.Core.Logging;
 using Newtonsoft.Json.Linq;
 
@@ -14,7 +15,7 @@ public static class DisplaySettingsPersistence
                 return fallbackSettings;
             }
 
-            JObject rootElement = JObject.Parse(File.ReadAllText(fileName));
+            JObject rootElement = JsonHelper.ParseObject(File.ReadAllText(fileName));
             int width = rootElement["Width"]?.Value<int>() ?? fallbackSettings.Width;
             int height = rootElement["Height"]?.Value<int>() ?? fallbackSettings.Height;
             bool isFullScreen = rootElement["IsFullScreen"]?.Value<bool>() ?? fallbackSettings.IsFullScreen;

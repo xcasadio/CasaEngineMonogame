@@ -4,7 +4,7 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 
 Plan approuvé par l'auteur le 2026-12-23. Ordre des chantiers : ce changement commence après la fusion de `fix/editor-camera-near-plane` dans `main`, puis `fix-shadow-casters-and-content`, puis `fix-child-entity-world-pose`.
 
-Validation commune, non répétée : `dotnet build CasaEngine.Editor.MonoGame.sln` (et `CasaEngine.MonoGame.sln` quand le runtime est touché), les tests ciblés cités par `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --filter "FullyQualifiedName~<classe>"`, et `bash Tools/check-docs.sh --strict` quand un document change. Chaque test nouveau est lancé une fois **avant** le correctif, et son échec est noté sous la tâche.
+Validation commune, non répétée : `dotnet build CasaEngine.Editor.MonoGame.sln` (et `CasaEngine.MonoGame.sln` quand le runtime est touché), les tests ciblés cités par `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --filter "FullyQualifiedName~<classe>"`, et `python -I Tools/check_docs.py --strict` quand un document change. Chaque test nouveau est lancé une fois **avant** le correctif, et son échec est noté sous la tâche.
 
 Documents : « Docs » donne les pages à corriger dans le même commit, avec leur index et la ligne du système dans `docs/documentation-coverage.md`.
 

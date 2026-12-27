@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -33,6 +34,7 @@ public sealed class EntityAssetEditorPanel : IDisposable
     private MGElement _viewportContent;
     private Entity _selectedEntity;
     private EntityComponent _selectedComponent;
+    private ComponentSelectionMemo _selectionMemo;
     private Entity _entity;
     private string _loadedRelativePath;
     private Guid _loadedCatalogId;
@@ -73,6 +75,12 @@ public sealed class EntityAssetEditorPanel : IDisposable
 
     public event Action<EntityComponent> SelectedComponentChanged;
 
+    /// <summary>The <see cref="WorldViewportPanel.DropFailed"/> of the view of this asset.</summary>
+    public event Action<string> DropFailed;
+
+    /// <summary>The <see cref="WorldViewportPanel.HasUnsavedChanges"/> of the view. Set before <see cref="CreateContent"/>.</summary>
+    public Func<Guid, bool> HasUnsavedChanges { get; set; }
+
     public MGElement CreateContent()
     {
         if (_viewportContent != null)
@@ -82,6 +90,10 @@ public sealed class EntityAssetEditorPanel : IDisposable
 
         _viewportPanel = new WorldViewportPanel(_window, _graphicsDevice, _editorRuntime, _windowInputSource);
         _viewportPanel.EnablePreviewSelection = true;
+        _viewportPanel.AcceptsMaterialDrop = true;
+        _viewportPanel.DropFailed += reason => DropFailed?.Invoke(reason);
+        _viewportPanel.HasUnsavedChanges = HasUnsavedChanges;
+        _viewportPanel.SelectedComponentRestored += SetSelectedComponent;
         _viewportPanel.PreviewSubject = () => _entity;
         _viewportPanel.SelectedEntityChanged += OnViewportSelectedEntityChanged;
         _viewportContent = _viewportPanel.CreateContent();
@@ -130,8 +142,9 @@ public sealed class EntityAssetEditorPanel : IDisposable
         }
 
         string fullPath = Path.Combine(EngineEnvironment.ProjectPath, _loadedRelativePath);
-        if (!TryLoadAsset(fullPath, out var entity))
+        if (!TryLoadAsset(fullPath, out var entity, out string error))
         {
+            Logs.WriteWarning(error);
             return false;
         }
 
@@ -187,6 +200,16 @@ public sealed class EntityAssetEditorPanel : IDisposable
         }
 
         SetSelection(component?.Owner ?? SelectedEntity, component);
+    }
+
+    /// <summary>Selects again what was selected when a model read again rebuilt its sub meshes (ADR-0515).</summary>
+    public void RestoreSelectionAfterModelReload()
+    {
+        var resolved = _selectionMemo.Resolve(_selectedComponent);
+        if (!ReferenceEquals(resolved, _selectedComponent))
+        {
+            SetSelectedComponent(resolved);
+        }
     }
 
     public void SetSelectedEntity(Entity entity)
@@ -248,20 +271,23 @@ public sealed class EntityAssetEditorPanel : IDisposable
         return result;
     }
 
-    internal static bool TryLoadAsset(string fullPath, out Entity entity)
+    internal static bool TryLoadAsset(string fullPath, out Entity entity, out string error)
     {
         entity = new Entity();
+        error = string.Empty;
 
         if (!File.Exists(fullPath))
         {
+            error = $"'{fullPath}' does not exist.";
             return false;
         }
 
         try
         {
-            var document = JObject.Parse(File.ReadAllText(fullPath));
+            var document = JsonHelper.ParseObject(File.ReadAllText(fullPath));
             if (document["root_component"] == null && document["components"] == null)
             {
+                error = $"'{fullPath}' is not an entity: it has no 'root_component' nor 'components'.";
                 return false;
             }
 
@@ -283,8 +309,9 @@ public sealed class EntityAssetEditorPanel : IDisposable
 
             return true;
         }
-        catch
+        catch (Exception exception)
         {
+            error = $"'{fullPath}' could not be loaded: {exception.Message}";
             return false;
         }
     }
@@ -393,6 +420,7 @@ public sealed class EntityAssetEditorPanel : IDisposable
 
         _selectedEntity = normalizedEntity;
         _selectedComponent = component;
+        _selectionMemo = ComponentSelectionMemo.Capture(component);
         SyncViewportSelection();
 
         if (entityChanged)

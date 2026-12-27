@@ -493,7 +493,7 @@ Animations advance with the MGUI animation clock, fed with the elapsed time of e
 
 ## Timed screens from a cutscene
 
-A world can start a cutscene when it loads, and a cutscene can open a screen, wait, fade the screen and change world, so a project with no gameplay DLL can chain timed screens from data. The decision is ADR-0088. `Projects/TimedScreenSample` is the working example: three worlds in a loop, each starting a cutscene that opens its screen, fades in, waits, fades out and loads the next world. Its cutscenes are version 2 files written in seconds, with `Wait` and the explicit form of `FadeScreen` ([ADR-0340](../decisions/0340-cutscene-screen-fades-in-seconds-match-frame-fades.md), [screen-effects.md](screen-effects.md) §5.0). The frame-counted actions that ADR-0088 added are removed ([ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)).
+A world can start a cutscene when it loads, and a cutscene can open a screen, wait, fade the screen and change world, so a project with no gameplay DLL can chain timed screens from data. The decision is ADR-0088. `Projects/TimedScreenSample` is the working example: three worlds in a loop, each starting a cutscene that opens its screen, fades in, waits, fades out and loads the next world. Its cutscenes are version 2 files written in seconds, with `At` and the explicit form of `FadeScreen` ([ADR-0340](../decisions/0340-cutscene-screen-fades-in-seconds-match-frame-fades.md), [screen-effects.md](screen-effects.md) §5.0). The frame-counted actions that ADR-0088 added are removed ([ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)).
 
 ### The startup cutscene of a world
 
@@ -514,13 +514,13 @@ The optional `.world` key `startup_cutscene_asset_id` holds the id of a `.cutsce
 
 Two actions, `OpenScreen` and `ChangeWorld`, join `Wait`, the explicit `FadeScreen` and the others in a `.cutscene`. Every field of those two is required. A field that is missing or malformed is a validation error that names the action and the field, and a cutscene with a validation error does not play.
 
-> **Removed** ([ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)): `WaitFrames` and `FadeScreenFrames` counted frames, which have no fixed duration. A version 1 file that uses them is upgraded on load to a `Wait` and an explicit `FadeScreen` of N / 60 seconds, or N / `frames_per_second` when the file declares that rate ([screen-effects.md](screen-effects.md) §5.0.2); in a version 2 file they are unknown types. At 60 frames per second, the `WaitFrames` of 90 frames and the `FadeScreenFrames` of 30 frames that this section showed are:
+> **Removed** ([ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)): `WaitFrames` and `FadeScreenFrames` counted frames, which have no fixed duration. A version 1 file that uses them is upgraded on load to a `Wait` and an explicit `FadeScreen` of N / 60 seconds, or N / `frames_per_second` when the file declares that rate ([screen-effects.md](screen-effects.md) §5.0.2); in a version 2 file they are unknown types. At 60 frames per second, the `WaitFrames` of 90 frames and the `FadeScreenFrames` of 30 frames that this section showed, followed by a screen and a change of world, are written by hand with an `At` (the upgrade itself writes a `Wait`; see [Writing delays](cutscenes.md#writing-delays)):
 
 ```json
-{ "type": "Wait", "seconds": 1.5 }
-{ "type": "FadeScreen", "from": [0, 0, 0, 255], "to": [0, 0, 0, 0], "duration_seconds": 0.5, "layer": "AboveUI", "blend_mode": "AlphaBlend" }
-{ "type": "OpenScreen", "target": "FirstScreen" }
-{ "type": "ChangeWorld", "target": "SecondWorld.world" }
+{ "type": "At", "seconds": 1.5, "actions": [
+    { "type": "FadeScreen", "from": [0, 0, 0, 255], "to": [0, 0, 0, 0], "duration_seconds": 0.5, "layer": "AboveUI", "blend_mode": "AlphaBlend" },
+    { "type": "OpenScreen", "target": "FirstScreen" },
+    { "type": "ChangeWorld", "target": "SecondWorld.world" } ] }
 ```
 
 | `type` | Fields | Fails validation when |

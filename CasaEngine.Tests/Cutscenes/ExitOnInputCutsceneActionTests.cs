@@ -35,7 +35,7 @@ public sealed class ExitOnInputCutsceneActionTests
         var asset = new CutsceneAsset { RootAction = action };
         var node = new JObject();
 
-        CutsceneAssetJsonSerializer.Save(asset, node);
+        CutsceneAssetJsonWriter.Save(asset, node);
         var loaded = new CutsceneAsset();
         CutsceneAssetJsonSerializer.Load(loaded, node);
 
@@ -330,6 +330,18 @@ public sealed class ExitOnInputCutsceneActionTests
         rig.RunFrames(3, down: true);
 
         Assert.Equal(2, rig.Ended.Count);
+        Assert.Equal("next", rig.World.CutsceneDirector.GetDebugSnapshot().AssetName);
+    }
+
+    [Fact]
+    public void AnExitArmedInADrawnBranch_StaysArmedAfterIt()
+    {
+        var rig = new Rig();
+        rig.Play(Endless("a", new RandomChoiceCutsceneActionData { Actions = { Arm("exit", "next") } }));
+
+        rig.RunFrames(3, down: false);
+        rig.RunFrames(3, down: true);
+
         Assert.Equal("next", rig.World.CutsceneDirector.GetDebugSnapshot().AssetName);
     }
 

@@ -54,4 +54,4 @@ Contenu approuvé par l'auteur le 2026-12-23 (« corrige aussi le défaut des pr
 - ADR : aucune ; les correctifs appliquent l'ADR-0038 (aller-retour sans perte), sans nouvelle décision.
 - Screenshots : aucune.
 - Examples : aucun.
-- Documentation validation : `bash Tools/check-docs.sh --strict` à la fin du changement.
+- Documentation validation : `python -I Tools/check_docs.py --strict` à la fin du changement.

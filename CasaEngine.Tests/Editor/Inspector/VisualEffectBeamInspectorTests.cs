@@ -163,7 +163,7 @@ public sealed class VisualEffectBeamInspectorTests : IDisposable
             }
         }
 
-        Assert.Contains("\"version\": 13", File.ReadAllText(FilePath), StringComparison.Ordinal);
+        Assert.Contains("\"version\": 15", File.ReadAllText(FilePath), StringComparison.Ordinal);
         Assert.True(VisualEffectAssetInspectorPanel.TryLoadAsset(FilePath, out VisualEffectAsset reopened, out string loadError), loadError);
         using VisualEffectAssetInspectorPanel again = Open(reopened);
         Assert.Equal(edited, VisualEffectAssetEditing.Capture(again.Asset!));

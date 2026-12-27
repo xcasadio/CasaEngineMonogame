@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Configuration;
 using CasaEngine.Engine;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Configuration.Project;
@@ -73,7 +74,7 @@ public sealed class ProjectSettingsGameInstanceTests : IDisposable
     {
         string fileName = Path.Combine(_directory, name);
         GameSettings.ProjectSettings.GameInstanceClass = gameInstanceClass;
-        ProjectSettingsHelper.Save(fileName);
+        ProjectSettingsJsonWriter.Save(fileName);
         return fileName;
     }
 }

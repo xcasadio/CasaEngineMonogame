@@ -10,6 +10,7 @@ using GizmoTools;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using Xunit;
+using CasaEngine.Remote;
 using DragScene = CasaEngine.Tests.Editor.GizmoParentChildGpuTests.Scene;
 
 namespace CasaEngine.Tests.Editor;
@@ -193,15 +194,15 @@ public sealed class GizmoGestureCancelGpuTests
             scene.Drag();
             var dragged = scene.ReadWorlds();
             var read = default(Matrix);
-            var registry = new EditorRemoteCommandRegistry();
-            registry.Register(new EditorRemoteCommand("test.refused", "test", null, readOnly: false, destructive: false, _ =>
+            var registry = new RemoteCommandRegistry();
+            registry.Register(new RemoteCommand("test.refused", "test", null, readOnly: false, destructive: false, _ =>
             {
                 read = scene.Top.WorldMatrixWithScale;
-                throw new EditorRemoteArgumentException("refused");
+                throw new RemoteArgumentException("refused");
             }));
-            var call = new EditorRemoteCall(new RemoteRequest { Id = 1, Method = "test.refused" });
+            var call = new RemoteCall(new RemoteRequest { Id = 1, Method = "test.refused" });
 
-            new EditorRemoteDispatcher(registry).ExecuteNow(call);
+            new RemoteDispatcher(registry, guard: new EditorPointerGestureGuard()).ExecuteNow(call);
 
             Assert.NotNull(call.Completion.Result.Error);
             Assert.Equal(initial[0], read);
@@ -251,14 +252,14 @@ public sealed class GizmoGestureCancelGpuTests
     private static Matrix Call(string method, bool readOnly, Func<Matrix> handler)
     {
         var read = default(Matrix);
-        var registry = new EditorRemoteCommandRegistry();
-        registry.Register(new EditorRemoteCommand(method, method, null, readOnly, destructive: false, call =>
+        var registry = new RemoteCommandRegistry();
+        registry.Register(new RemoteCommand(method, method, null, readOnly, destructive: false, call =>
         {
             read = handler();
             call.Succeed(new { });
         }));
-        var call = new EditorRemoteCall(new RemoteRequest { Id = 1, Method = method });
-        new EditorRemoteDispatcher(registry).ExecuteNow(call);
+        var call = new RemoteCall(new RemoteRequest { Id = 1, Method = method });
+        new RemoteDispatcher(registry, guard: new EditorPointerGestureGuard()).ExecuteNow(call);
         // A failed assertion of the handler is caught by the dispatcher.
         Assert.Null(call.Completion.Result.Error);
         return read;

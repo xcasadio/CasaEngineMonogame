@@ -65,7 +65,7 @@ public static class UIScreenDocumentFileWriter
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceXamlFilePath);
-        File.WriteAllBytes(sourceXamlFilePath, content.Bytes);
+        SafeFileWrite.Write(sourceXamlFilePath, content.Bytes);
 
         // The file on disk now matches this state exactly: keep the document's own bookkeeping in
         // sync so a later unmodified write (no further edits) takes the byte-identical fast path too.

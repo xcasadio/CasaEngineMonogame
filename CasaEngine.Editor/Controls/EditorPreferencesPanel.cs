@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using CasaEngine.Editor.Runtime;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Text;
 using Thickness = MonoGame.Extended.Thickness;
 using HorizontalAlignment = MGUI.Core.UI.HorizontalAlignment;
 using VerticalAlignment = MGUI.Core.UI.VerticalAlignment;
@@ -83,7 +84,7 @@ internal sealed class EditorPreferencesPanel
         });
         stack.TryAddChild(resetButton);
 
-        stack.TryAddChild(new MGTextBlock(_window, EscapeMarkup(_store.FilePath))
+        stack.TryAddChild(new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(_store.FilePath))
         {
             Margin = new Thickness(0, 4, 0, 0),
         });
@@ -175,7 +176,4 @@ internal sealed class EditorPreferencesPanel
             _suppressCallbacks = false;
         }
     }
-
-    private static string EscapeMarkup(string value)
-        => value.Replace("[", "\\[").Replace("]", "\\]");
 }

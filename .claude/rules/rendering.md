@@ -23,7 +23,7 @@ Les règles générales sont dans `AGENTS.md` (§9.4 : restauration de l'état G
 ## Materials et shaders
 
 - Les paramètres de material sont des données d'asset ou d'éditeur, jamais codés en dur.
-- Variants de shader pilotés par des flags (skinned, instancing, normal map, etc.), cache des permutations et des techniques, binding explicite des paramètres, samplers et constant buffers.
+- Variants de shader pilotés par des flags (skinned, couleur de sommet, normal map, etc.), cache des permutations et des techniques, binding explicite des paramètres, samplers et constant buffers.
 - Un shader absent ou une feature non supportée est géré proprement : technique de repli quand c'est raisonnable.
 - Les skinned meshes visent la performance CPU et GPU et la compatibilité.
 

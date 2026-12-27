@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Inspector;
+using MGUI.Core.UI.Text;
 using Thickness = MonoGame.Extended.Thickness;
 
 namespace CasaEngine.Editor.Inspector;
@@ -44,7 +45,7 @@ internal sealed class CutsceneChoiceValueEditor : InspectorValueEditor<CutsceneC
         _combo.DropdownItemTemplate = choice =>
         {
             var button = _combo.CreateDefaultDropdownButton();
-            button.SetContent(choice.Label);
+            button.SetContent(FTTokenizer.EscapeMarkdown(choice.Label));
             return button;
         };
         _combo.SelectedItemTemplate = choice => new MGTextBlock(window, choice.Label, null, null, false)

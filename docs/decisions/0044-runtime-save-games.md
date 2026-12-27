@@ -1,6 +1,6 @@
 # ADR-0044: The runtime owns a generic save-game service for the player's game saves
 
-- **Status**: Accepted
+- **Status**: Accepted (the save game is one of the six runtime writes named by ADR-0527)
 - **Date**: 2026-09-28 (decisions D1-D5 and the answer to O1 taken with the author on 2026-09-27; plan approved on 2026-09-28)
 - **Source**: this chantier: `docs/tasks/save-game-service-tasks.md` (decisions D1-D5, technical
   choices approved with the plan, open point O1), branch `chantier/save-game-service`. Consumer: the

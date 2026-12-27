@@ -1,9 +1,8 @@
 using System;
 using System.IO;
-using System.Text.Json;
 using System.Text.RegularExpressions;
 using CasaEngine.Framework.Configuration;
-using Microsoft.Xna.Framework;
+using CasaEngine.Remote;
 
 namespace CasaEngine.Editor.Remote;
 
@@ -14,7 +13,7 @@ namespace CasaEngine.Editor.Remote;
 internal static partial class EditorRemoteValidation
 {
     public const int MaxEntityNameLength = 128;
-    public const int MaxPropertyTextLength = 4096;
+    public const int MaxPropertyTextLength = RemoteValueConversion.MaxTextLength;
 
     private static readonly string[] ReservedDeviceNames =
     {
@@ -96,12 +95,12 @@ internal static partial class EditorRemoteValidation
     /// (ADR-0093, A3), naming it: a name ending with a dot or a white space when its last character says so, a link
     /// otherwise.
     /// </summary>
-    public static EditorRemoteArgumentException LinkRefusal(string path, string linkPath)
+    public static RemoteArgumentException LinkRefusal(string path, string linkPath)
     {
         string ending = DescribeNameEnding(linkPath);
         return ending != null
-            ? new EditorRemoteArgumentException($"'{path}' goes through '{linkPath}', a name that ends with {ending}: Windows would read another entry than the one the path reaches, so such a name is refused (ADR-0093, A3).")
-            : new EditorRemoteArgumentException($"'{path}' crosses '{linkPath}', a link (or an entry that cannot be read) inside the project: paths under a link are refused (ADR-0093, A3).");
+            ? new RemoteArgumentException($"'{path}' goes through '{linkPath}', a name that ends with {ending}: Windows would read another entry than the one the path reaches, so such a name is refused (ADR-0093, A3).")
+            : new RemoteArgumentException($"'{path}' crosses '{linkPath}', a link (or an entry that cannot be read) inside the project: paths under a link are refused (ADR-0093, A3).");
     }
 
     /// <summary>
@@ -293,130 +292,9 @@ internal static partial class EditorRemoteValidation
     {
         if (string.IsNullOrWhiteSpace(name) || name.Length > MaxEntityNameLength)
         {
-            throw new EditorRemoteArgumentException($"An entity name must be 1 to {MaxEntityNameLength} characters.");
+            throw new RemoteArgumentException($"An entity name must be 1 to {MaxEntityNameLength} characters.");
         }
 
         return name;
     }
-
-    /// <summary>Converts a JSON value to <paramref name="propertyType"/>, one of the inspector's types; throws on anything else.</summary>
-    public static object ConvertPropertyValue(JsonElement value, Type propertyType, string propertyName)
-    {
-        Type underlying = Nullable.GetUnderlyingType(propertyType);
-        if (underlying != null && value.ValueKind == JsonValueKind.Null)
-        {
-            return null;
-        }
-
-        Type type = underlying ?? propertyType;
-        if (type == typeof(string))
-        {
-            if (value.ValueKind == JsonValueKind.Null)
-            {
-                return null;
-            }
-
-            string text = value.ValueKind == JsonValueKind.String ? value.GetString() : throw Invalid(propertyName, "a string");
-            return text.Length <= MaxPropertyTextLength ? text : throw Invalid(propertyName, $"a string of at most {MaxPropertyTextLength} characters");
-        }
-
-        if (type == typeof(bool))
-        {
-            return value.ValueKind switch
-            {
-                JsonValueKind.True => true,
-                JsonValueKind.False => false,
-                _ => throw Invalid(propertyName, "true or false"),
-            };
-        }
-
-        if (type == typeof(int))
-        {
-            return value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int number) ? number : throw Invalid(propertyName, "a 32-bit integer");
-        }
-
-        if (type == typeof(float))
-        {
-            double number = ReadFinite(value, propertyName);
-            return Math.Abs(number) <= float.MaxValue ? (float)number : throw Invalid(propertyName, "a number in the float range");
-        }
-
-        if (type == typeof(double))
-        {
-            return ReadFinite(value, propertyName);
-        }
-
-        if (type == typeof(Vector3))
-        {
-            if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() != 3)
-            {
-                throw Invalid(propertyName, "an array [x, y, z]");
-            }
-
-            return new Vector3(ReadFloat(value[0], propertyName), ReadFloat(value[1], propertyName), ReadFloat(value[2], propertyName));
-        }
-
-        if (type == typeof(Color))
-        {
-            int length = value.ValueKind == JsonValueKind.Array ? value.GetArrayLength() : 0;
-            if (length is not (3 or 4))
-            {
-                throw Invalid(propertyName, "an array [r, g, b] or [r, g, b, a] of integers from 0 to 255");
-            }
-
-            int r = ReadByte(value[0], propertyName);
-            int g = ReadByte(value[1], propertyName);
-            int b = ReadByte(value[2], propertyName);
-            int a = length == 4 ? ReadByte(value[3], propertyName) : 255;
-            return new Color(r, g, b, a);
-        }
-
-        if (type == typeof(Guid))
-        {
-            return value.ValueKind == JsonValueKind.String && Guid.TryParse(value.GetString(), out Guid guid) ? guid : throw Invalid(propertyName, "a GUID string");
-        }
-
-        if (type.IsEnum)
-        {
-            string name = value.ValueKind == JsonValueKind.String ? value.GetString() : null;
-            string[] names = Enum.GetNames(type);
-            for (int i = 0; i < names.Length; i++)
-            {
-                if (string.Equals(names[i], name, StringComparison.Ordinal))
-                {
-                    return Enum.Parse(type, name);
-                }
-            }
-
-            throw Invalid(propertyName, "one of " + string.Join(", ", names));
-        }
-
-        throw Invalid(propertyName, "a supported value");
-    }
-
-    private static double ReadFinite(JsonElement value, string propertyName)
-    {
-        if (value.ValueKind != JsonValueKind.Number || !value.TryGetDouble(out double number) || !double.IsFinite(number))
-        {
-            throw Invalid(propertyName, "a finite number");
-        }
-
-        return number;
-    }
-
-    private static float ReadFloat(JsonElement value, string propertyName)
-    {
-        double number = ReadFinite(value, propertyName);
-        return Math.Abs(number) <= float.MaxValue ? (float)number : throw Invalid(propertyName, "numbers in the float range");
-    }
-
-    private static int ReadByte(JsonElement value, string propertyName)
-    {
-        return value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int number) && number is >= 0 and <= 255
-            ? number
-            : throw Invalid(propertyName, "integers from 0 to 255");
-    }
-
-    private static EditorRemoteArgumentException Invalid(string propertyName, string expected)
-        => new($"Property '{propertyName}' expects {expected}.");
 }

@@ -27,7 +27,7 @@ demo, Esc or the gamepad Select (Back) button returns to the main screen. Every 
 | Main screen | Right / Left, D-pad | Expands a theme or goes down to its first demo / collapses a theme or goes up to it. |
 | Main screen | Enter, A, double click on a demo, Launch | Launches the selected demo ("Loading ..." shows for one frame). |
 | Main screen | Quit, closing the window | Quits. Esc and Back do not quit from the main screen. |
-| Demo | Esc, Select (Back) | Returns to the main screen. |
+| Demo | Esc, Select (Back) | Returns to the main screen. Esc does nothing while the debug menu (`F10`) is open; Select still returns. |
 | Demo | F1, Start | Hides or shows the help panel. |
 
 The keys and buttons of a demo are on its sheet and in its help panel; both are written from the input configuration

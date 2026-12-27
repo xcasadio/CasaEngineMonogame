@@ -5,6 +5,7 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Configuration;
 using CasaEngine.Framework.Scene.Cameras;
 using CasaEngine.Framework.Scene.Interpolation;
+using CasaEngine.Framework.Scene.World;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Scene.Entities.Components;
@@ -52,7 +53,7 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// steps, after the other actions of the step, by <see cref="PoseDriven"/>. A driven track has no video clock.
 /// </summary>
 [DisplayName("Camera Track")]
-public class CameraTrackComponent : EntityComponent, IDisposable
+public class CameraTrackComponent : EntityComponent, IDisposable, IPhysicsPoseFollower
 {
     private static readonly string CameraTrackAssetType = Constants.FileNameExtensions.CameraTrack.TrimStart('.');
 
@@ -81,6 +82,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     private bool _followPoseWritten;
     private Vector3 _followPosition;
     private CameraTrackPose _lastPose;
+    private Vector3 _followedCameraPosition;
 
     /// <summary>
     /// Name or id of the catalogued <c>cameratrack</c> asset. Resolved by <see cref="InitializeWithWorld"/>. Blank: the
@@ -618,6 +620,33 @@ public class CameraTrackComponent : EntityComponent, IDisposable
 
         _hasPose = true;
         camera.SetTrackRenderSource(_clock == null ? this : null);
+
+        if (_follow != null)
+        {
+            _followedCameraPosition = camera.LocalPosition;
+            Owner?.World?.QueuePoseFollower(this);
+        }
+    }
+
+    // ADR-0499: the same offset, added to the source where the physics left it. The time of the track does not move.
+    void IPhysicsPoseFollower.FollowPhysicsPose()
+    {
+        if (_follow == null || _followLost || _camera == null || _camera.LocalPosition != _followedCameraPosition
+            || !_follow.MovedByPhysicsStep())
+        {
+            return;
+        }
+
+        _camera.LocalPosition = _lastPose.Position + ReadFollowPosition();
+        _followedCameraPosition = _camera.LocalPosition;
+    }
+
+    void IPhysicsPoseFollower.OnShifted(IReadOnlySet<Entity> translated, Vector3 offset)
+    {
+        if (translated.Contains(Owner))
+        {
+            _followedCameraPosition += offset;
+        }
     }
 
     private void SetFollow(ICameraTrackFollowSource follow)
@@ -827,6 +856,9 @@ internal interface ICameraTrackFollowSource
 
     /// <summary>The current world position, or false when it can no longer be read (the entity left the world, the pose is gone).</summary>
     bool TryGetWorldPosition(out Vector3 position);
+
+    /// <summary>True when the last step of the physics moved the source (ADR-0499).</summary>
+    bool MovedByPhysicsStep() => false;
 
     /// <summary>Whether presentation can read the source, without sampling a joint or preparing its palette.</summary>
     bool CanReadDrawnWorldPosition(RenderInterpolationClock clock) => false;

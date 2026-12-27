@@ -186,7 +186,7 @@ En parallèle : 1.2 et 2.1 ; puis 2.2, 2.3 et 3.1 ; puis 3.2 et 4.1. La tâche 5
   - la règle de scrutation `Revision` et `IsEditing`, et `RuntimeSpline` en jeu ;
   - les limites : `t = 1`, longueur en espace local, forme changée par un partage en Catmull-Rom, un seul thread, clés inconnues perdues à la réécriture.
 
-  Validation : extraits repris de la démo ou des tests, `bash Tools/check-docs.sh --strict` sans violation, verdict de l'agent `doc-verifier` noté ici.
+  Validation : extraits repris de la démo ou des tests, `python -I Tools/check_docs.py --strict` sans violation, verdict de l'agent `doc-verifier` noté ici.
   Commit : `docs(engine): document splines`
 
   > Validation (2026-12-23) : les deux pages, leurs index, le tableau des images, le suivi de couverture (S35) et la vue d'ensemble sont écrits ; les extraits viennent de `SplineDemo` et des tests cités. Contrôles de `check-docs.sh` refaits en un seul processus Python (le script lui-même est trop lent sur la machine chargée, voir 5.2) : aucune violation sur les fichiers touchés. Constat : 60 démos sont enregistrées, pas 46 ; le nombre est corrigé et les 13 démos absentes des tableaux sont nommées dans les limites de `demos-and-samples.md`. Reste à faire : le verdict de l'agent `doc-verifier`, laissé à l'orchestrateur ; les deux pages restent `incomplete` dans le suivi d'ici là.

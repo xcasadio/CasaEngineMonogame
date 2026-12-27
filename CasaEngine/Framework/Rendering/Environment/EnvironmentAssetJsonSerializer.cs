@@ -6,25 +6,6 @@ namespace CasaEngine.Framework.Rendering.Environment;
 
 public static class EnvironmentAssetJsonSerializer
 {
-    public static void Save(EnvironmentAsset environmentAsset, JObject node)
-    {
-        ArgumentNullException.ThrowIfNull(environmentAsset);
-        ArgumentNullException.ThrowIfNull(node);
-
-        node["id"] = environmentAsset.Id.ToString();
-        node["name"] = environmentAsset.Name;
-        node["type"] = environmentAsset.Type.ToString();
-        node["procedural_sky"] = ProceduralSkySettingsJsonSerializer.Save(environmentAsset.ProceduralSky);
-        node["physical_atmosphere"] = PhysicalAtmosphereSettingsJsonSerializer.Save(environmentAsset.PhysicalAtmosphere);
-        node["panorama_asset_id"] = environmentAsset.PanoramaAssetId.ToString();
-        node["panorama_cubemap_size"] = environmentAsset.PanoramaCubemapSize;
-        node["background_cubemap_asset_id"] = environmentAsset.BackgroundCubemapAssetId.ToString();
-        node["specular_cubemap_asset_id"] = environmentAsset.SpecularCubemapAssetId.ToString();
-        node["ambient_color"] = SaveVector3(environmentAsset.AmbientColor);
-        node["ambient_intensity"] = environmentAsset.AmbientIntensity;
-        node["specular_intensity"] = environmentAsset.SpecularIntensity;
-    }
-
     public static void Load(EnvironmentAsset environmentAsset, JObject node)
     {
         ArgumentNullException.ThrowIfNull(environmentAsset);
@@ -45,15 +26,5 @@ public static class EnvironmentAssetJsonSerializer
             : new Vector3(0.05f, 0.05f, 0.05f);
         environmentAsset.AmbientIntensity = node["ambient_intensity"]?.GetSingle() ?? 1.0f;
         environmentAsset.SpecularIntensity = node["specular_intensity"]?.GetSingle() ?? 1.0f;
-    }
-
-    private static JObject SaveVector3(Vector3 value)
-    {
-        return new JObject
-        {
-            ["x"] = value.X,
-            ["y"] = value.Y,
-            ["z"] = value.Z,
-        };
     }
 }

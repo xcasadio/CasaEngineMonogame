@@ -1,7 +1,7 @@
 # Character Controller - CasaEngine
 
 > **Status:** Partial
-> **Verified against:** `bb78b7d43`
+> **Verified against:** `bb78b7d43`; the saved component settings against `221e27347` + this change
 > **Verification:** code, tests
 > **Summary:** `CharacterControllerComponent` is the kinematic character mover (intent commands, sweep and slide, ground, slope, step, dash, coyote time, jump buffer, optional collision field and obstacle probe) with its companion components; crouch, network prediction and a dedicated debug draw are not built, and ladders exist only as a `LadderMove` in the heading mode.
 > **Code:** `CasaEngine/Framework/Scene/Entities/Components/CharacterController*.cs`, `CasaEngine/Framework/Physics/IMovementObstacleProbe.cs`, `CasaEngine/Framework/Scene/CharacterMotion/CharacterMotionSystem.cs`
@@ -96,7 +96,7 @@ In the heading mode (`field_move_mode` `HeadingDeflect` with a `TriangleMeshColl
 6. `MoveWithCollisions`: field/probe stage (see below), then up to 3 shape-sweep iterations (`MaxSweepIterations`): no hit, advance; hit, try a step offset (`TryStepMove`, if `StepHeight > 0` and on the ground), otherwise advance to the hit minus `SkinWidth` and project the rest on the collision plane (slide).
 7. The velocity becomes the applied displacement divided by `elapsedTime`, then `UpdateGround` resolves the ground (a short downward sweep of `GroundSnapDistance`, `MaxSlopeAngle` limit, snap to the ground; or a field sample), publishes `GroundInfo`, `MovementState` and the events.
 
-The sweep shape of a capsule is the capsule shrunk by `SkinWidth` (radius `Radius - SkinWidth`, cylinder length `Height - 2 * Radius`, floors at `0.001`); that of a box is the box of the fixture shrunk by `SkinWidth` per face. Sweeps go through `IPhysicsWorld.ShapeSweep` with the channel mask of the profile, `HitTriggers` and the collision component of the character as the exclusion. `IPhysicsWorld` also exposes `ShapeSweepPenetrating` (multi-hit), `WorldRayCast` and `NearBodyWorldRayCast`; the controller uses only `ShapeSweep`.
+The sweep shape of a capsule is the capsule shrunk by `SkinWidth` (radius `Radius - SkinWidth`, cylinder length `Height - 2 * Radius`, floors at `0.001`); that of a box is the box of the fixture shrunk by `SkinWidth` per face. Sweeps go through `IPhysicsWorld.ShapeSweep` with the channel mask of the profile, `HitTriggers` and the collision component of the character as the exclusion. `IPhysicsWorld` also exposes `ShapeSweepPenetrating` (multi-hit); the controller uses only `ShapeSweep`.
 
 ## Collision field (`World.CollisionField`)
 
@@ -117,8 +117,8 @@ Limits of the probe: it filters only the field stage (the rigid sweep and the st
 All under `CasaEngine/Framework/Scene/Entities/Components/` unless noted. The animation and root motion bridges and the MoveTo driver are `IWorldSystemDrivenComponent` (updated by `CharacterMotionSystem`), not the ragdoll bridge:
 
 - `CharacterControllerAnimationBridgeComponent`: turns the state of the controller into `CharacterControllerLocomotionAnimationData` for the animation. The engine has no `AnimatorComponent` and no `SetFloat` / `SetBool` API: a bridge or the game translates this data to `SkinnedMeshComponent` / `AnimationController`.
-- `CharacterControllerRootMotionBridgeComponent`: a root motion delta (`SkinnedMeshComponent.ConsumeRootMotionDelta()`, `RootMotionMode`) is not applied directly to the transform: it goes through `Move`, so through the same collision solver as gameplay motion.
-- `CharacterControllerRagdollBridgeComponent`: ragdoll transition (`RegisterRagdollBody`, `IsRagdollActive`; saves the controller state on entry, `SyncRootFromReferenceBodyOnExit` and `RestoreVelocityFromReferenceBodyOnExit` govern the exit).
+- `CharacterControllerRootMotionBridgeComponent`: a root motion delta (`SkinnedMeshComponent.ConsumeRootMotionDelta()`, `RootMotionMode`) is not applied directly to the transform: it is turned by the orientation of the entity (ADR-0495) and goes through `Move`, so through the same collision solver as gameplay motion. While `ForceApplyRootMotionMode` is true the bridge keeps `Apply` in force; when it becomes false, the mode chosen on the mesh comes back in force ([ADR-0524](../decisions/0524-the-file-keeps-what-the-author-chose.md)).
+- `CharacterControllerRagdollBridgeComponent`: ragdoll transition (`RegisterRagdollBody`, `IsRagdollActive`; saves the controller state on entry, `SyncRootFromReferenceBodyOnExit` and `RestoreVelocityFromReferenceBodyOnExit` govern the exit; both are saved with the component).
 - `CharacterControllerMoveToDriverComponent`: driver for a move to a point (the older form of `CharacterMotionSystem.MoveTo`, hidden from the editor).
 - `CharacterControllerNavigationDriverComponent` and `CharacterControllerSteeringBridgeComponent` (`CasaEngine/Framework/AI/Navigation/`): drive the controller from `NavigationAgentComponent` and the steering.
 

@@ -58,4 +58,10 @@ public sealed class AnimationLayer
     {
         State?.Update(elapsedSeconds);
     }
+
+    /// <summary>Advances the layer clip whatever its paused state, for <see cref="AnimationController.Advance"/>.</summary>
+    internal void AdvanceForced(float elapsedSeconds)
+    {
+        State?.AdvanceForced(elapsedSeconds);
+    }
 }

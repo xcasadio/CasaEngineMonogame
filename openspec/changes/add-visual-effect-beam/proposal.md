@@ -18,7 +18,7 @@ Aucun élément de `.vfx` ne relie deux points. Un arc électrique entre deux ma
 - **Des branches** facultatives, qui partent du faisceau.
 - **Une texture étirée, posée par segment, ou répétée à une longueur donnée** (`tile`), que la piste `uv_offset`, déjà présente pour les maillages, fait défiler le long du faisceau.
 - **Une graine tirée à chaque lancer**, facultative, pour tout l'effet : `random_seed`.
-- **Format** : version 13 de `.vfx`.
+- **Format** : version 15 de `.vfx`.
 - **Éditeur** : ajout, réglages, annulation, sauvegarde et aperçu.
 - **Démonstration** : dix éclairs, et un arc entre les deux mains d'un personnage, dans `EffectAssetDemo`.
 
@@ -43,11 +43,11 @@ Aucun élément de `.vfx` ne relie deux points. Un arc électrique entre deux ma
 ## Coordination
 
 - Le trajet entre deux ancres (ADR-0411) est fusionné : le faisceau reprend sa clé `end_anchor`, son lecteur et son éditeur.
-- La version 13 est celle que le coordinateur a réservée aux particules et aux rayons ; les captures prennent la 14.
-- Le chantier des captures (`feat/effect-captures`) ajoute aussi des éléments et des clés au `.vfx`. Conflits probables, tous additifs : `VisualEffectElementType` et `IsAllowed` dans `VisualEffectElements.cs`, `CurrentVersion` dans `VisualEffectAsset.cs`, le choix de la version et le `switch` des types dans `VisualEffectAssetJsonSerializer.cs`, les `switch` de `VisualEffectValidator.cs`, `VisualEffectRuntime.Build` et la barre « Add » de `VisualEffectAssetInspectorPanel.cs`. Pour les limiter, la géométrie et le dessin du faisceau vivent dans des fichiers neufs.
-- **Ordre des versions 13 et 14**, à respecter dans la seconde branche fusionnée :
-  1. `CurrentVersion` vaut 14 dès que les captures sont là : le faisceau ne le ramène pas à 13.
-  2. À l'écriture, la dernière condition remplie l'emporte (`VisualEffectAssetJsonSerializer.cs:40`) : le bloc de la version 13 précède celui de la 14. Sinon, un fichier qui a les deux serait écrit en 13, et ses captures refusées à la lecture.
+- Le faisceau prend la version 15. La 13, prévue au départ, est prise sur une branche publiée (piste d'échelle de texture), et la 14 est réservée aux captures.
+- Le chantier des captures (`feat/effect-captures`) ajoute aussi des éléments et des clés au `.vfx`. Conflits probables, tous additifs : `VisualEffectElementType` et `IsAllowed` dans `VisualEffectElements.cs`, `CurrentVersion` dans `VisualEffectAsset.cs`, le choix de la version dans `VisualEffectAssetJsonWriter.cs`, le `switch` des types dans ce fichier et dans `VisualEffectAssetJsonSerializer.cs`, les `switch` de `VisualEffectValidator.cs`, `VisualEffectRuntime.Build` et la barre « Add » de `VisualEffectAssetInspectorPanel.cs`. Pour les limiter, la géométrie et le dessin du faisceau vivent dans des fichiers neufs.
+- **Ordre des versions 13, 14 et 15**, à respecter dans chaque branche fusionnée ensuite :
+  1. `CurrentVersion` vaut 15 dès que le faisceau est là : une branche fusionnée après lui ne le ramène pas à 13 ou à 14.
+  2. À l'écriture, la dernière condition remplie l'emporte (`VisualEffectAssetJsonWriter.Save`) : les blocs des versions 13 et 14 précèdent celui de la 15. Sinon, un fichier qui a un `beam` et une capture serait écrit en 14, et son `beam` refusé à la lecture.
   3. Un test enregistre puis relit un fichier qui a un `beam` et une capture.
 
 ## Capabilities
@@ -75,4 +75,4 @@ Aucune.
 - **ADR** : [ADR-0416](../../../docs/decisions/0416-visual-effect-beam-element.md), `Proposed`.
 - **Screenshots** : éclairs avec branches, arc entre deux mains.
 - **Examples** : `EffectAssetDemo`, `Projects/SkinnedAnimationSample/Effects`.
-- **Documentation validation** : `docs/documentation-coverage.md` et les contrôles de `Tools/check-docs.sh`.
+- **Documentation validation** : `docs/documentation-coverage.md` et les contrôles de `Tools/check_docs.py`.

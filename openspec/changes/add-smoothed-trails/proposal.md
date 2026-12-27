@@ -53,4 +53,4 @@ Aucune.
 - **ADR** : [ADR-0418](../../../docs/decisions/0418-smoothed-trails.md), `Proposed`, qui amende l'ADR-0380.
 - **Screenshots** : l'arc avec et sans lissage.
 - **Examples** : `EffectAssetDemo`, `Projects/SkinnedAnimationSample/Effects`.
-- **Documentation validation** : `docs/documentation-coverage.md` et les contrôles de `Tools/check-docs.sh`.
+- **Documentation validation** : `docs/documentation-coverage.md` et les contrôles de `Tools/check_docs.py`.

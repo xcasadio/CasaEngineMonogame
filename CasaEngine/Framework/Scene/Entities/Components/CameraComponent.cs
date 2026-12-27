@@ -251,11 +251,13 @@ public abstract class CameraComponent : SceneComponent
         return new BoundingBox(-Vector3.One, Vector3.One).Transform(WorldMatrixNoScale);
     }
 
+    // What the messages about the data of this camera call it.
+    private protected string MessageOwner => $"{GetType().Name} '{Name}' of entity '{Entity.LoadingEntity}'";
+
     public override void Load(JObject element)
     {
         base.Load(element);
-        _viewDistance = element["view_distance"].GetSingle();
-        _viewport = element["viewport"].GetViewPort();
+        _viewport = element.ReadOptional("viewport", MessageOwner, JsonHelper.GetViewPort, _viewport);
         _viewDistance = _viewport.MaxDepth - _viewport.MinDepth;
     }
 

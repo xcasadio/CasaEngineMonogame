@@ -59,8 +59,7 @@ public partial class GameEditor
             // The open failure is already reported ("Unable to open asset"); there is no document to edit.
             _automationDocumentUndoAttempted = true;
             _automationDocumentUndoAt = totalGameTime;
-            EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-                "[Automation] Document undo smoke refused: the asset was not opened.");
+            ReportAutomationFailure("[Automation] Document undo smoke refused: the asset was not opened.");
             return;
         }
 
@@ -210,6 +209,14 @@ public partial class GameEditor
 
     private void RunDocumentUndoSmoke(DocumentUndoTarget target)
     {
+        // The smoke saves this document: the end-of-run restore gives the file back byte for byte.
+        if (target.Save != null)
+        {
+            string fullPath = ResolveAutomationAssetPath(_automationOptions.OpenAssetPath);
+            _automationEditedFileByteSnapshots.TryAdd(fullPath, File.ReadAllBytes(fullPath));
+            _automationEditedFilesRestored = false;
+        }
+
         _editorHistory.SetActiveContext(target.Context);
         string original = target.State();
 
@@ -230,8 +237,7 @@ public partial class GameEditor
         AppendDocumentUndoLine(target, $"step=redo dirty={target.IsModified()}", reapplied && target.IsModified());
         if (!reapplied)
         {
-            EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-                $"[Automation] Document undo smoke kind={target.Kind} redo did not give back the edited value (redone={redone}, '{target.State()}' instead of '{editedState}').");
+            ReportAutomationFailure($"[Automation] Document undo smoke kind={target.Kind} redo did not give back the edited value (redone={redone}, '{target.State()}' instead of '{editedState}').");
         }
 
         // save (the sound only, as the plan asks): the document is unmodified.
@@ -245,8 +251,7 @@ public partial class GameEditor
         bool editedAgain = target.Edit(2);
         if (!editedAgain || !target.IsModified())
         {
-            EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
-                $"[Automation] Document undo smoke kind={target.Kind} the second edit did not modify the document (edited={editedAgain}).");
+            ReportAutomationFailure($"[Automation] Document undo smoke kind={target.Kind} the second edit did not modify the document (edited={editedAgain}).");
         }
 
         bool reloaded = target.Reload();
@@ -266,10 +271,9 @@ public partial class GameEditor
     }
 
     /// <summary>One line per step. The text is the contract of the smoke; a step that did not do what the plan expects is reported as a warning.</summary>
-    private static void AppendDocumentUndoLine(DocumentUndoTarget target, string text, bool expected)
+    private void AppendDocumentUndoLine(DocumentUndoTarget target, string text, bool expected)
     {
-        EditorDiagnosticsBuffer.Append(
-            expected ? LogVerbosity.Info : LogVerbosity.Warning,
+        ReportAutomationStep(expected,
             $"[Automation] Document undo smoke kind={target.Kind} {text}");
     }
 }

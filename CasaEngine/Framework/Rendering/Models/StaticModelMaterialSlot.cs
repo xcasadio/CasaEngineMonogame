@@ -136,6 +136,43 @@ public static class StaticModelMaterialSlots
         return null;
     }
 
+    /// <summary>
+    /// The override each slot takes, or null (ADR-0541): the names first, for every slot, then the numbers of the overrides left, on
+    /// the slots that nothing took. An override goes to one slot at most.
+    /// </summary>
+    internal static MaterialSlotOverride[] Match(IReadOnlyList<StaticModelMaterialSlot> slots, IReadOnlyList<MaterialSlotOverride> overrides)
+    {
+        var matched = new MaterialSlotOverride[slots.Count];
+        var taken = new HashSet<MaterialSlotOverride>(ReferenceEqualityComparer.Instance);
+        for (int i = 0; i < slots.Count; i++)
+        {
+            for (int j = 0; j < overrides.Count && matched[i] == null; j++)
+            {
+                if (HasNameOf(overrides[j], slots[i]) && taken.Add(overrides[j]))
+                {
+                    matched[i] = overrides[j];
+                }
+            }
+        }
+
+        for (int i = 0; i < slots.Count; i++)
+        {
+            for (int j = 0; j < overrides.Count && matched[i] == null; j++)
+            {
+                if (overrides[j].SlotIndex == slots[i].SlotIndex && taken.Add(overrides[j]))
+                {
+                    matched[i] = overrides[j];
+                }
+            }
+        }
+
+        return matched;
+    }
+
+    internal static bool HasNameOf(MaterialSlotOverride materialOverride, StaticModelMaterialSlot slot)
+        => !string.IsNullOrWhiteSpace(materialOverride.SlotName)
+           && string.Equals(materialOverride.SlotName, slot.SlotName, StringComparison.OrdinalIgnoreCase);
+
     public static List<MaterialSlotOverride> FindOrphanOverrides(StaticModel model, IReadOnlyList<MaterialSlotOverride> overrides)
     {
         var result = new List<MaterialSlotOverride>();
@@ -144,26 +181,12 @@ public static class StaticModelMaterialSlots
             return result;
         }
 
-        var slots = Create(model);
+        var matched = new HashSet<MaterialSlotOverride>(Match(Create(model), overrides), ReferenceEqualityComparer.Instance);
         for (int i = 0; i < overrides.Count; i++)
         {
-            var materialOverride = overrides[i];
-            bool matched = false;
-            for (int j = 0; j < slots.Count; j++)
+            if (!matched.Contains(overrides[i]))
             {
-                var slot = slots[j];
-                if ((!string.IsNullOrWhiteSpace(materialOverride.SlotName)
-                     && string.Equals(materialOverride.SlotName, slot.SlotName, StringComparison.OrdinalIgnoreCase))
-                    || materialOverride.SlotIndex == slot.SlotIndex)
-                {
-                    matched = true;
-                    break;
-                }
-            }
-
-            if (!matched)
-            {
-                result.Add(materialOverride);
+                result.Add(overrides[i]);
             }
         }
 

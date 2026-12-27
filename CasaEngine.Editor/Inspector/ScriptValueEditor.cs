@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using CasaEngine.Editor.Controls;
+using CasaEngine.Framework.Scripting;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Inspector;
@@ -10,8 +11,8 @@ using Thickness = MonoGame.Extended.Thickness;
 namespace CasaEngine.Editor.Inspector;
 
 /// <summary>
-/// The script of a world or an entity (the full name of a <c>GameplayProxy</c> class) as a drop-down of the script classes of the
-/// registered assemblies, with a warning element next to it when a non-empty name does not resolve. The list and the warning are
+/// A script class name as a drop-down of the classes of a base type that the registered assemblies provide (the script of a world
+/// or an entity, the class of a gameplay mode), with a warning element next to it when a non-empty name does not resolve. The list and the warning are
 /// computed again each time the value is shown, so a script reload is taken into account when the tree is rebuilt. An empty name
 /// selects nothing: the first class is never picked in its place.
 /// </summary>
@@ -19,6 +20,12 @@ internal sealed class ScriptValueEditor : InspectorValueEditor<string>
 {
     /// <summary>Editor key of the script property.</summary>
     internal const string EditorKey = "script";
+
+    /// <summary>Editor key of the class property of a gameplay mode.</summary>
+    internal const string GameplayModeEditorKey = "gameplayModeClass";
+
+    private readonly Type _baseType;
+    private readonly string _key;
 
     private readonly MGStackPanel _host;
     private readonly MGComboBox<string> _combo;
@@ -28,8 +35,17 @@ internal sealed class ScriptValueEditor : InspectorValueEditor<string>
     private bool _isShowing;
 
     public ScriptValueEditor(MGWindow window)
+        : this(window, typeof(GameplayProxy), "script_class_name")
+    {
+    }
+
+    /// <param name="baseType">The base type of the listed classes.</param>
+    /// <param name="key">The serialized key that holds the name, shown by the resolution message.</param>
+    public ScriptValueEditor(MGWindow window, Type baseType, string key)
         : base(window)
     {
+        _baseType = baseType;
+        _key = key;
         _host = new MGStackPanel(window, Orientation.Horizontal)
         {
             Spacing = 4,
@@ -73,7 +89,7 @@ internal sealed class ScriptValueEditor : InspectorValueEditor<string>
     protected override void Show(string value)
     {
         string current = value ?? string.Empty;
-        List<string> choices = EntityDetailsPanel.GetScriptChoices(current);
+        List<string> choices = EntityDetailsPanel.GetScriptChoices(_baseType, current);
 
         _isShowing = true;
         if (_shownChoices == null || !choices.SequenceEqual(_shownChoices))
@@ -91,7 +107,7 @@ internal sealed class ScriptValueEditor : InspectorValueEditor<string>
         _combo.SelectedItem = string.IsNullOrWhiteSpace(current) ? null : current;
         _isShowing = false;
 
-        SetWarningShown(EntityDetailsPanel.TryGetScriptProblem(current, out _));
+        SetWarningShown(EntityDetailsPanel.TryGetScriptProblem(_baseType, _key, current, out _));
     }
 
     protected override void ShowMixed()

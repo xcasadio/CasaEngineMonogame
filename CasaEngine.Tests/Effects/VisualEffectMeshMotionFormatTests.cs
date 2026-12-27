@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Effects;
 using CasaEngine.EditorServices;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Effects.Serialization;
@@ -61,7 +62,7 @@ public sealed class VisualEffectMeshMotionFormatTests
     private static JObject Save(VisualEffectAsset asset)
     {
         var node = new JObject();
-        VisualEffectAssetJsonSerializer.Save(asset, node);
+        VisualEffectAssetJsonWriter.Save(asset, node);
         return node;
     }
 
@@ -172,12 +173,12 @@ public sealed class VisualEffectMeshMotionFormatTests
     }
 
     [Fact]
-    public void Version14_IsNewerThanTheReader()
+    public void Version16_IsNewerThanTheReader()
     {
         Assert.True(VisualEffectAssetJsonSerializer.CanMigrate(9));
-        Assert.True(VisualEffectAssetJsonSerializer.CanMigrate(13));
-        Assert.False(VisualEffectAssetJsonSerializer.CanMigrate(14));
-        Assert.Contains("supported version 13", Assert.Throws<InvalidOperationException>(() => Load(FullMesh(version: 14))).Message);
+        Assert.True(VisualEffectAssetJsonSerializer.CanMigrate(15));
+        Assert.False(VisualEffectAssetJsonSerializer.CanMigrate(16));
+        Assert.Contains("supported version 15", Assert.Throws<InvalidOperationException>(() => Load(FullMesh(version: 16))).Message);
     }
 
     [Fact]

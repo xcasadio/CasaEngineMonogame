@@ -210,7 +210,7 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
 
         var wait = (WaitCutsceneActionData)rig.Root.Actions[0];
         rig.Document.SelectAction(wait);
-        Assert.Equal(1, rig.PropertyCount());
+        Assert.Equal(2, rig.PropertyCount());
         Assert.Equal(1.5f, rig.Property<float>("seconds").GetValue());
 
         rig.Add<MoveToCutsceneActionData>(CutsceneActionTypes.MoveTo);
@@ -601,7 +601,7 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
         Assert.False(state.TrySetValue("x") && state.GetValue() == "x" && state.CanResetToDefault);
 
         rig.Add<WaitCutsceneActionData>(CutsceneActionTypes.Wait);
-        Assert.Equal(1, rig.PropertyCount());
+        Assert.Equal(2, rig.PropertyCount());
 
         rig.Details.SetEditorPanel(null);
         Assert.Null(rig.Details.Document);
@@ -611,6 +611,32 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
         rig.Document.SelectAction(null);
         Assert.False(rig.Inspector.Tree.TryFind("properties", out _));
         Assert.Contains(Texts(rig.Details.Content), text => text.Contains("No cutscene is open", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ABranchOfARandomChoice_ShowsItsWeightAndItsShare()
+    {
+        var rig = Open();
+        var choice = rig.Add<RandomChoiceCutsceneActionData>(CutsceneActionTypes.RandomChoice);
+        var first = rig.Add<EventCutsceneActionData>(CutsceneActionTypes.Event);
+        rig.Document.SelectAction(choice);
+        rig.Add<EventCutsceneActionData>(CutsceneActionTypes.Event);
+        Assert.Equal(2, choice.Actions.Count);
+        rig.Document.SelectAction(first);
+
+        var weight = InspectorAdoptionAssert.Property<float>(rig.Inspector, "branch/weight");
+        var share = InspectorAdoptionAssert.Property<string>(rig.Inspector, "branch/share");
+        Assert.Equal("50 %", share.GetValue());
+        Assert.True(weight.TrySetValue(3f));
+        Assert.Equal(3f, first.Weight);
+        Assert.Equal("75 %", share.GetValue());
+        Assert.False(weight.TrySetValue(-1f));
+        Assert.Equal(3f, first.Weight);
+
+        // Out of the choice the action is no branch any more: the group goes, although the same action stays selected.
+        EditorHistoryService.Current.Execute(Context, new MoveCutsceneActionCommand(rig.Session, first, rig.Root, 0));
+        Assert.Same(first, rig.Document.SelectedAction);
+        Assert.False(rig.Inspector.Tree.TryFind("branch", out _));
     }
 
     [Fact]

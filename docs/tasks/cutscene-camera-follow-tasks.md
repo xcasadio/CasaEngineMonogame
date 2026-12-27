@@ -96,7 +96,7 @@ Tout ce plan se pose **au-dessus** de la tête de E1/E2, `2b0e255f5` (E1 `bcd93f
 
 - `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur, aucun nouvel avertissement dans les fichiers touchés (référence de départ : 224 et 449).
 - `dotnet build CasaEngine.Tests/CasaEngine.Tests.csproj` puis `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --no-build` : suite complète verte (un test d'allocation ou de minutage connu pour être instable se relance seul).
-- `bash Tools/check-docs.sh --strict` sur les fichiers touchés.
+- `python -I Tools/check_docs.py --strict` sur les fichiers touchés.
 - Démo : une caméra qui suit l'os d'un modèle animé qui se déplace, en configuration V1 (D8 : modèle sur un directeur à pas du jeu et à horloge d'interpolation, caméra attachée à la même horloge par la démo et jouée par un directeur du monde, `Commit` de la démo après la mise à jour du monde, donc après la pose de la caméra), avec et sans interpolation (`clock.IsEnabled`) ; construite, vue plus tard par l'auteur (🧪).
 - Rendu interpolé : verdict de E3.5, sur V1 seulement (saccade sous 1e-3, témoin V2 au moins 1e-3).
 

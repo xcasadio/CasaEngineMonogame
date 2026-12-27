@@ -1,10 +1,10 @@
 # Character navigation in CasaEngine
 
 > **Status:** Partial
-> **Verified against:** `eddd3b224`
+> **Verified against:** `5cabd000f`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** Reference of the built V1 navigation core (TileMap navigation grid, grid A* pathfinder, navigation agent, controller driver, debug draw); NavMesh 3D, off-mesh links, V2 and V3 features are design only. The usage guide is [ai-navigation.md](ai-navigation.md).
-> **Code:** `CasaEngine/Framework/AI/Navigation/` (`NavigationGrid2D`, `GridPathfinder2D`, `NavigationAgentComponent`, `CharacterControllerNavigationDriverComponent`), `CasaEngine/Framework/AI/Pathfinding/`
+> **Code:** `CasaEngine/Framework/AI/Navigation/` (`NavigationGrid2D`, `GridPathfinder2D`, `NavigationAgentComponent`, `CharacterControllerNavigationDriverComponent`)
 
 Original decisions: [ADR-0023](../decisions/0023-navigation-v1-on-tilemap-grids.md). The survey of other engines, V1 as it was proposed, V2 and V3 (3D NavMesh, off-mesh links, navigation polygons, platformer, crowd and so on) are in [navigation-engine-features-design-notes.md](navigation-engine-features-design-notes.md). How to use the grid route is in [ai-navigation.md](ai-navigation.md), how it is built in [the architecture page](../architecture/ai-navigation.md), and the defects found by the review in [retrodoc-review-ai-navigation.md](../audits/retrodoc-review-ai-navigation.md).
 
@@ -38,8 +38,6 @@ All under `CasaEngine/Framework/AI/Navigation/`.
 | `CharacterControllerSteeringBridgeComponent` | Bridge from a `SteeringAgentComponent` to the controller. Not part of the grid route: no engine code adds a behaviour to a steering agent (see [ai-navigation.md](ai-navigation.md#code-that-has-no-caller)). |
 | `NavigationDebugDraw2D`, `NavigationDebugDraw3D`, `NavigationDebugDrawBudget` | Thin adapters over `Renderer2DComponent` and `Line3dRendererComponent`, with a primitive budget per frame (2048 by default, `ResetFrameBudget`). 2D: `DrawGrid(grid, visibleCells, query, walkableColor, blockedColor)` (visible cells clipped to the grid), `DrawPath`. 3D: `DrawPath`, `DrawLink`. Nothing in the repository calls the drawing methods; the tests cover the clipping and the budget only. |
 
-`NavigationEdge` (start, end, `EdgeInformation`) is a type of the older path code (`PathPlanner`), not of the grid.
-
 ## Navigation data of a TileMap
 
 `NavigationGrid2D.TryCreateFromTileMap(tileMapData, tileSets, cellSize, out grid)` (an overload takes a single `TileSetData`) builds the grid from `TileMapData` without a new asset format. It returns `false` if no layer is marked `navigation.role=grid` (case-insensitive); the navigation layer is explicit, nothing is inferred from a layer name or the look of the tiles. A malformed property, a source tileset out of range or a missing tile throws `InvalidOperationException`.
@@ -63,11 +61,7 @@ The grid is always created with its origin at (0, 0, 0): the position of the til
 
 ## Older pathfinding
 
-`AStarSearch<T, TK>`, `DijkstraSearch`, `PathPlanner<T>`, `PathManager<T>` and `PathSmoother` (`CasaEngine/Framework/AI/Pathfinding/`, with `Graph<T, TK>` in `AI/Graphs/`) are generic building blocks that the V1 grid does not use. Nothing in the repository calls them either: `rg -w` on each name over tests and demos finds only their own folders. Defects found in the code, from [the review](../audits/retrodoc-review-ai-navigation.md):
-
-- `PathPlanner<T>`: two methods initialise the search with the entity's node as both source and target (`search.Initialize(closestNodeToEntity, closestNodeToEntity)`) instead of the destination node (D3); `NodesToPositions` reads `graph.GetNode(i)` instead of the listed node, and `ClosestNodeToPosition` returns the index in the neighbours list instead of the node index (D4).
-- `AStarSearch<T, TK>` allocates lists on each `Initialize` and builds the path with `Insert(0, ...)`.
-- `PathManager<T>.UpdateWithTime` measures time with `DateTime.Today.Ticks`, which does not move during the day, so the time budget never stops the loop (D6).
+The older graph and search stack (`AStarSearch`, `DijkstraSearch`, `PathPlanner`, `PathManager`, the graph types and `NavigationEdge`) is deleted ([ADR-0465](../decisions/0465-remove-the-ai-code-nobody-calls.md)). The grid route never used it. [The review](../audits/retrodoc-review-ai-navigation.md) still describes its defects.
 
 ## Limits
 

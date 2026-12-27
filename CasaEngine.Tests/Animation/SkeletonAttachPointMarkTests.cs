@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Animations;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Assets.Animations;
@@ -47,7 +48,7 @@ public sealed class SkeletonAttachPointMarkTests
 
         // The envelope keys of the file stay in their place: only what the serializer of the joints writes is replaced.
         var written = (JObject)source.DeepClone();
-        SkeletonAssetJsonSerializer.Save(asset, written);
+        SkeletonAssetJsonWriter.Save(asset, written);
 
         Assert.DoesNotContain("attach_point", before);
         Assert.Equal(before.ReplaceLineEndings("\n").TrimEnd(), written.ToString(Formatting.Indented).ReplaceLineEndings("\n"));
@@ -127,7 +128,7 @@ public sealed class SkeletonAttachPointMarkTests
     private static JObject Save(SkeletonDefinition skeleton)
     {
         var document = new JObject();
-        SkeletonAssetJsonSerializer.Save(AnimationAssetDataConverter.CreateSkeletonAsset(skeleton), document);
+        SkeletonAssetJsonWriter.Save(AnimationAssetDataConverter.CreateSkeletonAsset(skeleton), document);
         return document;
     }
 

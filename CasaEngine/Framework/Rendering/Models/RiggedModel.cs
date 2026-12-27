@@ -824,6 +824,29 @@ public class RiggedModel : IAssetable
 
     public void OverrideRuntimeAnimationAssets(SkeletonDefinition skeletonDefinition, IReadOnlyList<AnimationClip> animationClips)
     {
+        CheckRuntimeAnimationAssets(skeletonDefinition, animationClips);
+
+        SkeletonDefinition = skeletonDefinition;
+        LocalPose = null;
+        ModelPose = null;
+        AnimationController = null;
+
+        _animationClips.Clear();
+        for (var clipIndex = 0; clipIndex < animationClips.Count; clipIndex++)
+        {
+            _animationClips.Add(animationClips[clipIndex]);
+        }
+
+        CurrentAnimationFrameTime = 0f;
+        CurrentFrame = 0;
+        AnimationRunning = false;
+        _currentAnimation = 0;
+        ResetModernPoseToBindPose();
+    }
+
+    /// <summary>Throws when the skeleton does not fit the nodes of this model, or a clip is not on that skeleton.</summary>
+    internal void CheckRuntimeAnimationAssets(SkeletonDefinition skeletonDefinition, IReadOnlyList<AnimationClip> animationClips)
+    {
         ArgumentNullException.ThrowIfNull(skeletonDefinition);
         ArgumentNullException.ThrowIfNull(animationClips);
 
@@ -854,23 +877,6 @@ public class RiggedModel : IAssetable
                 throw new InvalidOperationException($"Animation clip '{animationClips[clipIndex].Name}' does not reference the provided skeleton instance.");
             }
         }
-
-        SkeletonDefinition = skeletonDefinition;
-        LocalPose = null;
-        ModelPose = null;
-        AnimationController = null;
-
-        _animationClips.Clear();
-        for (var clipIndex = 0; clipIndex < animationClips.Count; clipIndex++)
-        {
-            _animationClips.Add(animationClips[clipIndex]);
-        }
-
-        CurrentAnimationFrameTime = 0f;
-        CurrentFrame = 0;
-        AnimationRunning = false;
-        _currentAnimation = 0;
-        ResetModernPoseToBindPose();
     }
 
     public void OverrideRuntimeMorphAssets(IReadOnlyList<MorphTarget> morphTargets, IReadOnlyList<MorphClip> morphClips)

@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices;
 using CasaEngine.Engine.Geometry;
 using CasaEngine.Engine.Physics;
@@ -17,6 +18,7 @@ namespace CasaEngine.Tests.Physics;
 /// Covers the lowering of the 2d authoring shapes by the simulation space policy and the pose that
 /// moved from the shapes to their <see cref="Collision2d"/> attachment.
 /// </summary>
+[Collection(ProjectEnvironmentCollection.Name)]
 public class SimulationSpaceLoweringTests
 {
     [Fact]
@@ -85,7 +87,7 @@ public class SimulationSpaceLoweringTests
         };
 
         var node = new JObject();
-        EditorEntityJsonSerializer.SaveCollision2d(collision2d, node);
+        EditorEntityJsonSerializer.SaveCollision2d(collision2d, node, "Sprite 'test'");
 
         //The pose keys stay flat on the collision node, exactly where they used to be written.
         Assert.Equal("AttackVolume", (string?)node["collision_profile"]);
@@ -223,6 +225,70 @@ public class SimulationSpaceLoweringTests
         Assert.Equal(
             GameSettings.PhysicsEngineSettings.CollisionProfiles.GetResolved(CollisionProfileIds.Trigger).GroupBit,
             body.CollisionProfile.GroupBit);
+    }
+
+    [Fact]
+    public void SpriteBody_WithAnUnknownProfileName_UsesTheTriggerProfileAndWarnsOnce()
+    {
+        using var physicsWorldContext = new PhysicsWorld(useExternalViewManagement: true);
+        var component = new TestCollideableComponent();
+        var collision2d = new Collision2d { ProfileName = "NoSuchProfile_S15D27", Shape = new ShapeRectangle(1f, 1f) };
+        var logger = new WarningLogger("NoSuchProfile_S15D27");
+        Logs.AddLogger(logger);
+        PhysicsBody created;
+        try
+        {
+            created = SpriteCollisionHelper.CreateCollisionBody(
+                collision2d, Vector3.One, Matrix.Identity, physicsWorldContext, component);
+        }
+        finally
+        {
+            Logs.Close();
+        }
+
+        using var body = created;
+        Assert.Equal(
+            GameSettings.PhysicsEngineSettings.CollisionProfiles.GetResolved(CollisionProfileIds.Trigger).GroupBit,
+            body.CollisionProfile.GroupBit);
+        Assert.Single(logger.Warnings);
+    }
+
+    /// <summary>Keeps the warnings that name one thing: the logger sees every warning written while it listens.</summary>
+    private sealed class WarningLogger : ILogger
+    {
+        private readonly string _about;
+
+        public WarningLogger(string about) => _about = about;
+
+        public List<string> Warnings { get; } = new();
+
+        public void Close()
+        {
+        }
+
+        public void WriteTrace(string msg)
+        {
+        }
+
+        public void WriteDebug(string msg)
+        {
+        }
+
+        public void WriteInfo(string msg)
+        {
+        }
+
+        public void WriteWarning(string msg)
+        {
+            if (msg.Contains(_about))
+            {
+                Warnings.Add(msg);
+            }
+        }
+
+        public void WriteError(string msg)
+        {
+        }
     }
 
     /// <summary>

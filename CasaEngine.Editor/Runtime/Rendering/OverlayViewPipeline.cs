@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using CasaEngine.EditorServices.Rendering;
 using CasaEngine.Framework.Application.Components;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -105,13 +106,22 @@ public class OverlayViewPipeline : IViewRenderPipeline
         in RenderFrame                        frame,
         IReadOnlyList<IViewFlushableRenderer> renderers)
     {
-        if (DrawsHiddenEntities)
+        try
         {
-            view.World.Draw(in frame, true);
+            if (DrawsHiddenEntities)
+            {
+                view.World.Draw(in frame, true);
+            }
+            else
+            {
+                view.World.Draw(in frame);
+            }
         }
-        else
+        catch
         {
-            view.World.Draw(in frame);
+            // Meshes left queued would be drawn by the next view, and would pile up from frame to frame.
+            EditorViewSubmissionService.DiscardMeshes(renderers);
+            throw;
         }
 
         DefaultViewPipeline.FlushRenderers(graphicsDevice, view, in frame, renderers,

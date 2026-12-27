@@ -88,16 +88,11 @@ public class ShapePolygone : Shape2d, IEquatable<ShapePolygone>
     public override void Load(JObject element)
     {
         base.Load(element);
-        _isABox = element["isABox"].GetBoolean();
+        var points = element.ReadRequired("points", "polygon shape", token => ((JArray)token).Select(point => point.GetVector2()).ToList());
+        _isABox = element.ReadOptional("isABox", "polygon shape", JsonHelper.GetBoolean, false);
 
-        var pointsElement = element["points"];
         _points.Clear();
-
-        foreach (var pointElement in pointsElement)
-        {
-            var point = pointElement.GetVector2();
-            _points.Add(point);
-        }
+        _points.AddRange(points);
     }
 
     public event EventHandler OnPointAdded;

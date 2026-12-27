@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Cutscenes;
 using System.Collections;
 using System.Reflection;
 using CasaEngine.Core.Logging;
@@ -83,7 +84,7 @@ public sealed class PlayVideoCutsceneActionTests : IDisposable
         };
         var node = new JObject();
 
-        CutsceneAssetJsonSerializer.Save(asset, node);
+        CutsceneAssetJsonWriter.Save(asset, node);
         var loaded = new CutsceneAsset();
         CutsceneAssetJsonSerializer.Load(loaded, node);
 

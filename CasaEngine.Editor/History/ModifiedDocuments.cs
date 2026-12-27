@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace CasaEngine.Editor.History;
 
@@ -40,6 +41,31 @@ internal static class ModifiedDocuments
         return modified.Count == 0
             ? (true, $"Project saved: {projectFilePath}")
             : (false, $"Project only partly saved, still modified: {string.Join(", ", modified)} ({projectFilePath})");
+    }
+
+    /// <summary>
+    /// <see cref="TrySaveAll"/> for a close or a project switch that a failure cancels: <paramref name="logLine"/> is logged
+    /// and, unless automation drives the editor (<paramref name="canShowMessage"/> false), a message box names the documents
+    /// still modified and says what to do. <paramref name="outcome"/> is the first line of the box: what did not happen.
+    /// </summary>
+    public static bool TrySaveAllOrReport(IReadOnlyList<EditorSavableDocument> documents, string logLine, string outcome,
+        bool canShowMessage, Action<string> logWarning, Action<string, string> showMessage)
+    {
+        if (TrySaveAll(documents))
+        {
+            return true;
+        }
+
+        logWarning(logLine);
+        if (canShowMessage)
+        {
+            string list = string.Join("\n", GetModifiedTitles(documents).Select(title => $"- {title}"));
+            showMessage("Save failed", $"{outcome} These documents are still modified:\n{list}\n\n"
+                + "If an asset was deleted, restore it, or close its tab without saving. "
+                + "If a file is locked or read-only, release it. The log says why.");
+        }
+
+        return false;
     }
 
     /// <summary>

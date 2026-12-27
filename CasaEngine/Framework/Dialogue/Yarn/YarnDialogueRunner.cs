@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Dialogue.Assets;
 using CasaEngine.Framework.Dialogue.Presentation;
 using CasaEngine.Framework.Dialogue.Runtime;
@@ -178,6 +179,9 @@ public sealed class YarnDialogueRunner
 
     private void OnOptions(global::Yarn.OptionSet options)
     {
+        // The runner cannot present choices yet: say so and close the box rather than leave it waiting on a choice.
+        Logs.WriteError($"YarnDialogueRunner: the dialogue '{_asset?.Name}' reached a choice, which the runner cannot show; the dialogue is stopped.");
+        Stop();
     }
 
     private void OnCommand(global::Yarn.Command command)
@@ -203,7 +207,7 @@ public sealed class YarnDialogueRunner
         {
             if (_warnedUnhandledCommandNames.Add(name))
             {
-                System.Diagnostics.Debug.WriteLine(
+                Logs.WriteWarning(
                     name.Length > 0
                         ? $"YarnDialogueRunner: no handler registered for command '{name}'."
                         : "YarnDialogueRunner: a command line had empty text.");

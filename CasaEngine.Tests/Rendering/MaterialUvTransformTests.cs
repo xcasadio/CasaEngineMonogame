@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Materials;
 using CasaEngine.Core.Time;
 using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Assets;
@@ -77,13 +78,13 @@ public class MaterialUvTransformTests
     {
         var plain = new MaterialAsset("lit-diffuse");
         var plainNode = new JObject();
-        MaterialAssetJsonSerializer.Save(plain, plainNode);
+        MaterialAssetJsonWriter.Save(plain, plainNode);
         Assert.DoesNotContain("uv_", plainNode.ToString(), StringComparison.Ordinal);
 
         var scrolled = new MaterialAsset("lit-pbr");
         scrolled.SetPropertyValue("uv_scroll_velocity", MaterialValue.FromVector2(new Vector2(0.5f, -0.25f)));
         var node = new JObject();
-        MaterialAssetJsonSerializer.Save(scrolled, node);
+        MaterialAssetJsonWriter.Save(scrolled, node);
 
         var loaded = new MaterialAsset("lit-pbr");
         MaterialAssetJsonSerializer.Load(loaded, node);

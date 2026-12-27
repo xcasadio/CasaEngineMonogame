@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Dialogue;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Compiler.Dialogue;
 using CasaEngine.Framework.Assets;
@@ -20,7 +21,7 @@ public sealed class DialogueAssetJsonSerializerTests
         DialogueAsset asset = CreateAsset();
         var node = new JObject();
 
-        DialogueAssetJsonSerializer.Save(asset, node);
+        DialogueAssetJsonWriter.Save(asset, node);
 
         var loaded = new DialogueAsset();
         loaded.Load(node);
@@ -42,7 +43,7 @@ public sealed class DialogueAssetJsonSerializerTests
         {
             DialogueAsset asset = CreateAsset();
             var node = new JObject();
-            DialogueAssetJsonSerializer.Save(asset, node);
+            DialogueAssetJsonWriter.Save(asset, node);
             File.WriteAllText(fileName, node.ToString(Formatting.Indented));
 
             var loader = new DialogueAssetLoader();
@@ -78,7 +79,7 @@ public sealed class DialogueAssetJsonSerializerTests
 
             DialogueAsset asset = CreateAsset();
             var assetNode = new JObject();
-            DialogueAssetJsonSerializer.Save(asset, assetNode);
+            DialogueAssetJsonWriter.Save(asset, assetNode);
             assetNode["id"] = assetId.ToString();
             File.WriteAllText(assetFullPath, assetNode.ToString(Formatting.Indented));
 
@@ -133,7 +134,7 @@ public sealed class DialogueAssetJsonSerializerTests
 
             DialogueAsset asset = DialogueAsset.FromCompiledProgram("Greeting", "Start", result.ProgramBytes, result.LineTexts);
             var node = new JObject();
-            DialogueAssetJsonSerializer.Save(asset, node);
+            DialogueAssetJsonWriter.Save(asset, node);
             File.WriteAllText(assetFileName, node.ToString(Formatting.Indented));
 
             var loader = new DialogueAssetLoader();

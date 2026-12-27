@@ -48,6 +48,10 @@ internal sealed class HeadlessGameRig
         Set(typeof(CasaEngineGame), "<LoadTimeDiscard>k__BackingField", new LoadTimeDiscard(() => { }));
         Set(typeof(CasaEngineGame), "<RuntimeViewBootstrapper>k__BackingField", new BootstrapperWithoutDevice());
         Set(typeof(CasaEngineGame), "_worldVirtualResolution", new WorldVirtualResolutionState());
+        Set(typeof(CasaEngineGame), "_updatedViews", new List<RenderView>());
+        Set(typeof(CasaEngineGame), "_updatedWorlds", new List<World>());
+        Set(typeof(CasaEngineGame), "_renderScopeWorlds", new List<World>());
+        Set(typeof(CasaEngineGame), "_orderedUpdateables", new List<GameComponent>());
         Set(typeof(CasaEngineGame), "_windowUIScaler", new UIScaler(new Point(1920, 1080)));
         Set(typeof(CasaEngineGame), "_displayRate", new DisplayRateController(new StandInLoop(), new FrameRateLimiter()));
         Game.ExecutionPolicy = policy ?? GameplayExecutionPolicies.Runtime;
@@ -90,6 +94,9 @@ internal sealed class HeadlessGameRig
 
     /// <summary>One update of the game, as its loop runs it.</summary>
     public void Update(GameTime? time = null) => Call("Update", time ?? Time());
+
+    /// <summary>One draw of the game. Without a render pipeline, nothing reaches a device.</summary>
+    public void Draw(GameTime? time = null) => Call("Draw", time ?? Time());
 
     /// <summary>What MonoGame does once the exit of the game is confirmed.</summary>
     public void Close() => Call("UnloadContent");

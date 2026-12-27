@@ -129,6 +129,7 @@ public sealed class CutsceneActionCatalogTests
             ["Parallel"] = "Parallel  0 actions",
             ["Repeat"] = "Repeat  ×1",
             ["At"] = "At  0 s",
+            ["RandomChoice"] = "RandomChoice  0 actions",
             ["PlaySound"] = "PlaySound  (none)  vol 1",
             ["StopSound"] = "StopSound  (none)  fade out 0 s",
             ["PlayMusic"] = "PlayMusic  (none)  fade in 0 s",
@@ -216,7 +217,7 @@ public sealed class CutsceneActionCatalogTests
     private static CutsceneActionData RoundTrip(CutsceneActionData action)
     {
         var node = new JObject();
-        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { RootAction = action }, node);
+        CutsceneAssetJsonWriter.Save(new CutsceneAsset { RootAction = action }, node);
         var loaded = new CutsceneAsset();
         CutsceneAssetJsonSerializer.Load(loaded, node);
         return loaded.RootAction!;
@@ -225,7 +226,7 @@ public sealed class CutsceneActionCatalogTests
     private static string Serialize(CutsceneActionData action)
     {
         var node = new JObject();
-        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { RootAction = action }, node);
+        CutsceneAssetJsonWriter.Save(new CutsceneAsset { RootAction = action }, node);
         return node["root_action"]!.ToString();
     }
 }

@@ -1,7 +1,7 @@
 # Render groups
 
 > **Status:** Implemented
-> **Verified against:** `f883a1e5e`
+> **Verified against:** `f883a1e5e`; the removal of instanced rendering against `f98e3e462` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** A marker names the render group of the models of an entity and of the entities under it; an effect, a cutscene or game code tints the whole group with a colour and an amount, a cutscene or game code hides it, and the tint or the hide leaves with the source that gave it.
 > **Code:** `CasaEngine/Framework/Scene/Entities/Components/RenderGroupComponent.cs`, `CasaEngine/Framework/Scene/RenderGroups/` (`RenderGroupSystem`, `RenderGroupTint`, `RenderGroupHide`), `CasaEngine/Content/Shaders/GroupTint.fxh`, `CasaEngine/Framework/Cutscenes/TintGroupCutsceneActionData.cs`, `CasaEngine/Framework/Effects/VisualEffectElements.cs` (`VisualEffectGroupTintElement`), `CasaEngine.Demos/Demos/RenderGroupTintDemo.cs`
@@ -73,7 +73,7 @@ world.RuntimeSystems.RenderGroups.Show(hide);
 - **Added light stays.** Specular highlights, emission and reflections are added after the tint and are not tinted: a shiny object keeps its highlight on a black target. The reflectance of a PBR metal is its base colour, so its highlight takes the tint with it.
 - **Several tints on a group** apply one after the other, in the order in which they were added. Removing one gives back the picture without it, exactly. Nothing is saved nor written in a material.
 - **Render time.** A tint that belongs to a director with a render clock is drawn by step, with the bodies of the same step ([ADR-0378](../decisions/0378-visual-effects-drawn-at-the-render-time-of-their-clock.md)). A normal end leaves after its last step was drawn; a stop, a failure, a replacement or `World.Clear` leaves at once.
-- **Cost.** A world without a tint pays one test per model. A tinted group keeps its instanced batches: the tint is part of their key. Nothing is allocated per frame.
+- **Cost.** A world without a tint pays one test per model. Nothing is allocated per frame.
 
 ## Limits
 

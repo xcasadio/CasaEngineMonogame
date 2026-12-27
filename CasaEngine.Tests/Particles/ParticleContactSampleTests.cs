@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Particles;
 using System.Security.Cryptography;
 using System.Text;
 using CasaEngine.Framework.Particles.Authoring;
@@ -65,7 +66,7 @@ public sealed class ParticleContactSampleTests(ITestOutputHelper output)
             foreach (bool preserveEditorIds in new[] { false, true })
             {
                 var node = new JObject();
-                ParticleEffectAssetJsonSerializer.Save(asset, node, preserveEditorIds);
+                ParticleEffectAssetJsonWriter.Save(asset, node, preserveEditorIds);
                 Assert.Equal(preserveEditorIds ? withEditorIds : saved,
                     Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(node.ToString(Newtonsoft.Json.Formatting.None)))));
             }
@@ -131,7 +132,7 @@ public sealed class ParticleContactSampleTests(ITestOutputHelper output)
         foreach (var (name, sha256) in expectedSamples)
         {
             var node = new JObject();
-            ParticleEffectAssetJsonSerializer.Save(Load(name), node);
+            ParticleEffectAssetJsonWriter.Save(Load(name), node);
             Assert.Equal(sha256,
                 Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(node.ToString(Newtonsoft.Json.Formatting.None)))));
         }

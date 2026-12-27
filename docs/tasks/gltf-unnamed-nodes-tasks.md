@@ -47,7 +47,7 @@ Un fichier `.gltf` ou `.glb` dont un nœud n'a pas de nom se charge par `GltfRig
 
 - Les deux solutions compilent sans erreur.
 - `CasaEngine.Tests` vert, nouveaux tests compris.
-- `bash Tools/check-docs.sh --strict` sans erreur.
+- `python -I Tools/check_docs.py --strict` sans erreur.
 
 ---
 

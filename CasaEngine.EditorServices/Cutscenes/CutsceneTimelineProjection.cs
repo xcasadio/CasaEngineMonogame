@@ -88,20 +88,25 @@ public static class CutsceneTimelineProjection
     /// The entity the preview world binds to each role (ADR-0314, P2), by role name, or null: a bound role row reads
     /// "self → Hero".
     /// </param>
+    /// <param name="randomSeed">
+    /// The seed whose draws are shown (ADR-0544), the one of the preview: a RandomChoice shows the branch its first run picks, a Wait
+    /// or an At with extra seconds lasts what its first run draws.
+    /// </param>
     public static CutsceneTimelineLayout Build(
         CutsceneActionData? root,
         IReadOnlyDictionary<CutsceneActionData, double>? timings,
         CutsceneClipDurationLookup? clipDurations,
         CutsceneSpritePositionLookup? spritePositions,
         IReadOnlyList<string>? roles,
-        IReadOnlyDictionary<string, string>? boundEntities = null)
+        IReadOnlyDictionary<string, string>? boundEntities = null,
+        int randomSeed = 0)
     {
         if (root == null)
         {
             return CutsceneTimelineLayout.Empty;
         }
 
-        var builder = new Builder(timings, clipDurations, spritePositions, roles, boundEntities);
+        var builder = new Builder(timings, clipDurations, spritePositions, roles, boundEntities, CutsceneRandomDraws.Create(root, randomSeed));
         double advance = builder.Place(root, 0, true);
         return builder.Finish(advance);
     }
@@ -113,6 +118,9 @@ public static class CutsceneTimelineProjection
         private readonly CutsceneSpritePositionLookup? _spritePositions;
         private readonly IReadOnlyList<string>? _roles;
         private readonly IReadOnlyDictionary<string, string>? _boundEntities;
+
+        // The draws of the shown play (ADR-0544), or null when nothing in the cutscene draws.
+        private readonly CutsceneRandomDraws? _draws;
         private readonly List<CutsceneTimelineItem> _items = [];
         private readonly List<RepeatFrame> _repeats = [];
         private readonly Dictionary<CutsceneTimelineItem, RepeatFrame[]> _spriteRepeats = new(ReferenceEqualityComparer.Instance);
@@ -124,13 +132,18 @@ public static class CutsceneTimelineProjection
 
         // True while the actions being placed come after an endless Repeat on their path: the game never runs them.
         private bool _afterEndless;
+
+        // True while the actions being placed are in a branch that the draws do not pick: they are shown, and count for nothing.
+        private bool _notPicked;
         private readonly List<string> _entities = [];
         private readonly Dictionary<CutsceneActionData, double> _containerStarts = new(ReferenceEqualityComparer.Instance);
         private double? _loopStart;
         private double? _loopEnd;
+        private bool _loopVaries;
 
-        public Builder(IReadOnlyDictionary<CutsceneActionData, double>? timings, CutsceneClipDurationLookup? clipDurations, CutsceneSpritePositionLookup? spritePositions, IReadOnlyList<string>? roles, IReadOnlyDictionary<string, string>? boundEntities)
+        public Builder(IReadOnlyDictionary<CutsceneActionData, double>? timings, CutsceneClipDurationLookup? clipDurations, CutsceneSpritePositionLookup? spritePositions, IReadOnlyList<string>? roles, IReadOnlyDictionary<string, string>? boundEntities, CutsceneRandomDraws? draws)
         {
+            _draws = draws;
             _roles = roles;
             _boundEntities = boundEntities;
             _timings = timings;
@@ -169,16 +182,20 @@ public static class CutsceneTimelineProjection
                     _containerStarts.TryAdd(action, start);
                     return PlaceRepeat(repeat, start, topLevel);
 
+                case RandomChoiceCutsceneActionData choice:
+                    _containerStarts.TryAdd(action, start);
+                    return PlaceChoice(choice, start, topLevel);
+
                 case AtCutsceneActionData at:
                 {
                     _containerStarts.TryAdd(action, start);
-                    double delay = Clamp(at.Seconds);
+                    double delay = FirstSeconds(at, at.Seconds, at.RandomExtraSeconds);
                     return delay + PlaceSequence(at.Actions, start + delay, topLevel);
                 }
 
                 case WaitCutsceneActionData wait:
                 {
-                    double seconds = Clamp(wait.Seconds);
+                    double seconds = FirstSeconds(wait, wait.Seconds, wait.RandomExtraSeconds);
                     AddBar(action, CutsceneTimelineRowKind.Flow, null, start, seconds, false, false);
                     return seconds;
                 }
@@ -329,6 +346,11 @@ public static class CutsceneTimelineProjection
             double total = advance;
             for (int index = 0; index < _items.Count; index++)
             {
+                if (!_items[index].IsPicked)
+                {
+                    continue;
+                }
+
                 total = Math.Max(total, _items[index].Shape == CutsceneTimelineItemShape.OpenBar ? _items[index].StartSeconds : _items[index].EndSeconds);
             }
 
@@ -349,7 +371,7 @@ public static class CutsceneTimelineProjection
             AddShapes(ordered, CutsceneTimelineItemShape.Bar, CutsceneTimelineItemShape.OpenBar);
             AddShapes(ordered, CutsceneTimelineItemShape.Marker);
 
-            return new CutsceneTimelineLayout(rows, ordered, total, _loopStart, _loopEnd, _containerStarts);
+            return new CutsceneTimelineLayout(rows, ordered, total, _loopStart, _loopEnd, _containerStarts, _loopVaries);
         }
 
         // ADR-0311: the duration of a MoveSprite that no play measured yet, from the position of its sprite. The sprite actions
@@ -759,6 +781,7 @@ public static class CutsceneTimelineProjection
 
             if (endless)
             {
+                _loopVaries |= !before && !_notPicked && CutsceneRandomDraws.ContainsRandom(repeat);
                 if (topLevel && _loopStart == null)
                 {
                     _loopStart = start;
@@ -777,11 +800,47 @@ public static class CutsceneTimelineProjection
             return lap * count;
         }
 
-        private static CutsceneTimelineItem MakeRange(RepeatCutsceneActionData repeat, CutsceneTimelineItemRole role, double start, double duration, string label)
+        // Every branch starts with the choice; only the one its first run picks lasts and moves the flow on (ADR-0544).
+        private double PlaceChoice(RandomChoiceCutsceneActionData choice, double start, bool topLevel)
         {
-            return new CutsceneTimelineItem(repeat, role, CutsceneTimelineItemShape.Range, start, duration, label, false, false)
+            int picked = _draws!.FirstBranch(choice);
+            int rangeIndex = _items.Count;
+            bool before = _afterEndless;
+            bool after = before;
+            bool notPicked = _notPicked;
+            double advance = 0;
+            for (int index = 0; index < choice.Actions.Count; index++)
+            {
+                _afterEndless = before;
+                _notPicked = notPicked || index != picked;
+                double seconds = Place(choice.Actions[index], start, topLevel && index == picked);
+                if (index == picked)
+                {
+                    advance = seconds;
+                    after = _afterEndless;
+                }
+            }
+
+            _afterEndless = after;
+            _notPicked = notPicked;
+
+            string count = choice.Actions.Count.ToString(CultureInfo.InvariantCulture);
+            string label = picked < 0
+                ? $"Random: none of {count}"
+                : $"Random: {(picked + 1).ToString(CultureInfo.InvariantCulture)} of {count} ({CutsceneBranch.DescribeShare(choice, picked)})";
+            _items.Insert(rangeIndex, MakeRange(choice, CutsceneTimelineItemRole.Action, start, advance, label));
+            return advance;
+        }
+
+        private double FirstSeconds(CutsceneActionData action, float seconds, float randomExtraSeconds)
+            => Clamp(_draws?.FirstSeconds(action, seconds, randomExtraSeconds) ?? seconds);
+
+        private CutsceneTimelineItem MakeRange(CutsceneActionData container, CutsceneTimelineItemRole role, double start, double duration, string label)
+        {
+            return new CutsceneTimelineItem(container, role, CutsceneTimelineItemShape.Range, start, duration, label, false, false)
             {
                 RowKind = CutsceneTimelineRowKind.Loops,
+                IsPicked = !_notPicked,
             };
         }
 
@@ -892,12 +951,13 @@ public static class CutsceneTimelineProjection
                 RowKind = kind,
                 EntityKey = key,
                 Summary = summary ?? label,
+                IsPicked = !_notPicked,
             };
             _items.Add(item);
             if (role == CutsceneTimelineItemRole.Action && GetSpriteEntity(action) != null)
             {
                 _spriteOrders[item] = _placeOrder++;
-                if (_afterEndless)
+                if (_afterEndless || _notPicked)
                 {
                     _neverRun.Add(item);
                 }

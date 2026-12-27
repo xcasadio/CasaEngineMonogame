@@ -1,12 +1,13 @@
 using System.Globalization;
 using System.Text.Json;
+using CasaEngine.Editor.Remote.Protocol;
 
 namespace CasaEngine.Editor.Cli;
 
 public enum CliVerb
 {
     Help,
-    Editors,
+    Targets,
     Commands,
     Call,
     Run,
@@ -17,16 +18,17 @@ public sealed class CliArguments
 {
     public const string Usage =
         """
-        casa-editor: drives a running CasaEngine editor started with --remote (or Tools > Remote Control).
+        casa-editor: drives a running CasaEngine editor (--remote, or Tools > Remote Control) or game (CASAENGINE_DEBUG_REMOTE=1).
 
         Usage:
-          casa-editor editors                         List the editors serving remote control.
-          casa-editor commands [options]              List the editor commands and their arguments.
+          casa-editor targets                         List the editors and games serving remote control.
+          casa-editor commands [options]              List the commands of the target and their arguments.
           casa-editor call <command> [json] [options] Call one command; json is its argument object.
           casa-editor run <script.json> [options]     Call a list of commands in order; stops at the first error.
 
         Options:
-          --pid <id>        Editor process id, needed when several editors serve.
+          --target <kind>   editor (default) or game.
+          --pid <id>        Process id, needed when several programs of the kind serve.
           --timeout <s>     Seconds to wait for each answer (default 120).
 
         A script is a JSON array: [{"command": "entity.create", "params": {"name": "Player"}}, ...]
@@ -43,6 +45,8 @@ public sealed class CliArguments
 
     public int? ProcessId { get; private init; }
 
+    public string Target { get; private init; } = RemoteDiscovery.EditorKind;
+
     public TimeSpan Timeout { get; private init; } = TimeSpan.FromSeconds(120);
 
     public string? Error { get; private init; }
@@ -52,11 +56,12 @@ public sealed class CliArguments
         var positional = new List<string>();
         int? processId = null;
         TimeSpan timeout = TimeSpan.FromSeconds(120);
+        string target = RemoteDiscovery.EditorKind;
 
         for (int i = 0; i < args.Count; i++)
         {
             string arg = args[i];
-            if (arg is "--pid" or "--timeout")
+            if (arg is "--pid" or "--timeout" or "--target")
             {
                 if (i + 1 >= args.Count)
                 {
@@ -64,7 +69,16 @@ public sealed class CliArguments
                 }
 
                 string value = args[++i];
-                if (arg == "--pid")
+                if (arg == "--target")
+                {
+                    if (value is not (RemoteDiscovery.EditorKind or RemoteDiscovery.GameKind))
+                    {
+                        return Fail($"--target expects editor or game, got '{value}'.");
+                    }
+
+                    target = value;
+                }
+                else if (arg == "--pid")
                 {
                     if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int pid) || pid <= 0)
                     {
@@ -104,10 +118,10 @@ public sealed class CliArguments
 
         switch (positional[0])
         {
-            case "editors" when positional.Count == 1:
-                return new CliArguments { Verb = CliVerb.Editors, ProcessId = processId, Timeout = timeout };
+            case "targets" when positional.Count == 1:
+                return new CliArguments { Verb = CliVerb.Targets, ProcessId = processId, Target = target, Timeout = timeout };
             case "commands" when positional.Count == 1:
-                return new CliArguments { Verb = CliVerb.Commands, ProcessId = processId, Timeout = timeout };
+                return new CliArguments { Verb = CliVerb.Commands, ProcessId = processId, Target = target, Timeout = timeout };
             case "call" when positional.Count is 2 or 3:
                 JsonElement? parameters = null;
                 if (positional.Count == 3)
@@ -120,9 +134,9 @@ public sealed class CliArguments
                     parameters = parsed;
                 }
 
-                return new CliArguments { Verb = CliVerb.Call, Command = positional[1], Params = parameters, ProcessId = processId, Timeout = timeout };
+                return new CliArguments { Verb = CliVerb.Call, Command = positional[1], Params = parameters, ProcessId = processId, Target = target, Timeout = timeout };
             case "run" when positional.Count == 2:
-                return new CliArguments { Verb = CliVerb.Run, ScriptPath = positional[1], ProcessId = processId, Timeout = timeout };
+                return new CliArguments { Verb = CliVerb.Run, ScriptPath = positional[1], ProcessId = processId, Target = target, Timeout = timeout };
             default:
                 return Fail($"Unexpected arguments: {string.Join(' ', positional)}");
         }

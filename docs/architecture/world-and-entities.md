@@ -1,7 +1,7 @@
 # World, entities and components architecture
 
 > **Status:** Implemented
-> **Verified against:** `81ab6c5be`; the shadow caster query of the draw against `6f76fd28f`
+> **Verified against:** `81ab6c5be`; the shadow caster query of the draw against `6f76fd28f`; the named reads of world files against `19c4742bc` + this change; the view frustum against `ace2470cd` + this change; the writers reading private state through `internal` members against `161dcbefc` + this change (tests); the warning of the old `updates_enabled` key against `e0e2d1ec8` + this change (tests); the text of the `updates_enabled` warning against `5d37d7f79` + this change (tests)
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How a `World` holds, enters, updates, draws and releases its entities: the types and their duties, the entry and exit paths, the update and draw order, the spatial index and octree, the transform computation, the state machine of an entity and its components, ownership, the serialization of `.world` and `.entity`, and the defects and duplicates the review found.
 > **Code:** `CasaEngine/Framework/Scene/World/` (`World.cs`, `WorldSpatialServices.cs`, `IWorldSpatialIndex3D.cs`, `OctreeWorldSpatialIndex.cs`, `WorldRuntimeSystems.cs`, `IWorldSystem.cs`, `DemoWorldFlag.cs`, `WorldVirtualResolutionReader.cs`), `CasaEngine/Framework/Scene/Spatial/Octree/`, `CasaEngine/Framework/Scene/Entities/` (`Entity.cs`, `EntityPolicies.cs`, `EntityPolicyResolver.cs`, `EntityPolicyState.cs`, `EntityReference.cs`), `CasaEngine/Framework/Scene/Entities/Components/` (`EntityComponent.cs`, `SceneComponent.cs`, `TransformComponent.cs`, `UnresolvedComponent.cs`, `PlayerStartComponent.cs`, `ChildActorComponent.cs`, `IComponentDrawable.cs`, `IEntityExtentSource.cs`), `CasaEngine/Framework/Scene/Transform/ITransformableObject.cs`, `CasaEngine/Core/Math/LocalTransform.cs`, `CasaEngine/Framework/Gameplay/`, `CasaEngine/Framework/Assets/ElementFactory.cs`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`
@@ -35,7 +35,7 @@ The runtime loads, enters, updates, draws and releases entities. It never writes
 Crossings of the line, as the code has them:
 
 - `CasaEngine` exposes its internals to `CasaEngine.EditorServices`, `CasaEngine.Tests` and `CasaEngine.AposShapes` (`InternalsVisibleTo.*.cs`). `World.AddEntityReferenceImmediate` and `World.RemoveEntityImmediate` are `internal` and are called by `EditorWorldEditingService`.
-- `EditorEntityJsonSerializer` reads the private `_entityReferences` field of `World` by reflection (`WorldEntityReferencesField`) to write the entity list.
+- `EditorEntityJsonSerializer` reads the entity list through the `internal` property `World.EntityReferences`.
 - `SceneComponent` implements `ITransformableObject`, an interface the runtime owns so that the editor gizmo can adapt it without referring to the gizmo project.
 - Runtime code does not refer to editor types.
 
@@ -157,7 +157,7 @@ An entity with `TickPolicy.Never` is not updated; one with `Conditional` is upda
 Draw. `RenderPipeline.Render` first runs `World.DrawWorldUIToTextures` and `World.DrawTileMapSurfacesToTextures` for each distinct world of the views; these draw to textures before the view loop and are outside the order below. For each view, `DefaultViewPipeline.RenderSceneCore` calls `World.Draw`:
 
 1. `SubmitViewBackground`: the first registered view background (`VideoSpriteComponent`) that is visible and has a picture.
-2. `BoundingFrustum` from `frame.ViewProjection`, then `WorldIndex.Query(frustum, _entitiesVisible)`.
+2. The world's view `BoundingFrustum` (one object, reused) takes `frame.ViewProjection`, then `WorldIndex.Query(frustum, _entitiesVisible)`.
 3. For each returned entity that has a root component: `Entity.Draw(0f, drawHiddenEntities)`. The elapsed time passed to components is always 0 (D10).
 4. `Entity.Draw`: skipped when not active, or not visible in the hierarchy unless `drawHiddenEntities`; root tree (`SceneComponent.Draw`, which only goes down into the children when a derived class calls `base.Draw`), components of the list that are `PrimitiveComponent`, child entities, then the entity script `Draw()`.
    Then `SubmitOffScreenShadowCasters`: if the view has a shadow light, a second index query with the volume of its shadow map (widened with `DepthWarp.GetCullingBounds` while the depth warp is active), and `Entity.SubmitShadowCasters` on the entities that the first query did not return ([ADR-0429](../decisions/0429-shadow-casters-are-queried-with-the-light-volume-and-kept-out-of-the-colour-passes.md), [render-pipeline.md](render-pipeline.md)).
@@ -172,7 +172,7 @@ The update order of the entities that have scene components is parent before chi
 
 ```mermaid
 flowchart LR
-    F[".world file"] --> L1["AssetLoader&lt;World&gt;: JObject.Parse, World.Load"]
+    F[".world file"] --> L1["AssetLoader&lt;World&gt;: JsonHelper.ParseObject, World.Load"]
     L1 --> R["EntityReference.Load per item"]
     R -->|"asset_id empty"| E1["new Entity, Entity.Load(inline node)"]
     R -->|"asset_id set"| E2["LoadCopy of the .entity, Clone, name and initial transform"]
@@ -235,19 +235,19 @@ Format and keys of `.world`, `.entity` and component nodes are in the engine gui
 - Readers: `World.Load`, `EntityReference.Load`, `Entity.Load`, `SceneComponent.Load`, `PlayerStartComponent.Load`, `PlayerStartupSettings.Load`, `GameplayModeAsset.Load`. Writers: `EditorEntityJsonSerializer` and `EditorAssetJsonSerializer` (`CasaEngine.EditorServices`).
 - `ObjectBase.Load` reads `id` and `name`; after loading an asset, `AssetContentManager` overwrites `Name` with the catalog name and sets `AssetId` and `FileName`.
 - The writer picks a component writer by a `switch` on the runtime type of the component (`SaveComponentCore`), falling back to the scene component writer; it also writes `[SerializedProperty]` properties. `ShouldSaveComponent` skips a component whose type has `[Browsable(false)]`.
-- Compatibility keys that are read and no longer written: `coordinates`, `initial_coordinates`, `game_mode_asset_id`, `hud_classClass`, `updates_enabled`. The editor writes `root_component` as the string `"null"` for an entity without a root.
+- Compatibility keys that are read and no longer written: `coordinates`, `initial_coordinates`, `game_mode_asset_id`, `hud_classClass`, `updates_enabled`. The editor writes `root_component` as the string `"null"` for an entity without a root. Reading `updates_enabled` writes one warning per entity that has it, which gives the old value and the setting that keeps it ([ADR-0529](../decisions/0529-old-keys-of-the-project-files.md)).
 - Nothing is written for child entities or for `IsEnabled` (D18). No version number is written in a `.world` or `.entity`. See [the review](../audits/retrodoc-review-world-and-entities.md), D18.
 - A `.world` written by the editor does not contain the collision field, obstacle probe, segment triggers, ground regions, solids or execution policy override (not serialized, per the comments on the members).
 
 ## Asset pipeline
 
 - Catalog: `AssetCatalog` gives `AssetInfo` (id, name, file name) for each `.world` and `.entity`.
-- Load: `AssetContentManager.LoadCopy<T>(id)` calls `LoadNew<T>`, which resolves the path, calls the `AssetLoader<T>` (`File.ReadAllText`, `JObject.Parse`, `new T()`, `Load`) and sets `AssetId`, `Name` and `FileName`. Entities and worlds are read as copies that the caller owns (ADR-0037); `Acquire<T>` gives a counted handle on a shared instance, used for the player startup settings and the gameplay mode asset.
+- Load: `AssetContentManager.LoadCopy<T>(id)` calls `LoadNew<T>`, which resolves the path, calls the `AssetLoader<T>` (`File.ReadAllText`, `JsonHelper.ParseObject`, `new T()`, `Load`) and sets `AssetId`, `Name` and `FileName`. Entities and worlds are read as copies that the caller owns (ADR-0037); `Acquire<T>` gives a counted handle on a shared instance, used for the player startup settings and the gameplay mode asset.
 - Resolution of the content of a component (models, sprites, materials) is the work of each component, not of this system.
 
 ## Errors
 
-- A load failure inside `AssetLoader<T>` is logged with the file name and turned into an `InvalidOperationException` by the manager (`IAssetLoader can't load <path>`). A missing required key gives a null reference or a Newtonsoft exception, without the key name (D5). The checks that name the world or the entity and the key are `DemoWorldFlag.Read`, `WorldVirtualResolutionReader` and `is_visible` in `Entity.Load`.
+- A load failure inside `AssetLoader<T>` is logged with the file name and turned into an `InvalidOperationException` by the manager (`IAssetLoader can't load <path>`). The identifiers and the keys of the world, entity, scene component, entity reference and player startup settings readers are read by name (`JsonHelper.ReadRequired`, `ReadOptional`, `ReadOptionalText`, `ReadOptionalList`, ADR-0500): refused only when nothing can stand for them, else default and a warning. A scene component learns the entity name of its warnings from `Entity.LoadingEntity`, set while the entity reads its components. Other keys still give a null reference or a Newtonsoft exception without the key name (D5). The checks that name the world or the entity and the key are `DemoWorldFlag.Read`, `WorldVirtualResolutionReader` and `is_visible` in `Entity.Load`.
 - Script type names that do not resolve: `ScriptTypeResolutionException`, completed with the file name by `World.InternalAddEntities` for an inline entity; tolerated (logged, object created without script) in the editor preview.
 - Entry failures: rollback and log (ADR-0251). Exit: `OnDisable` and `OnEndPlay` exceptions are logged and the exit continues (ADR-0257, ADR-0258); `Detach` exceptions are not tolerated except in a rollback, so a `Detach` that throws stops `ClearEntitiesCore` and the steps that follow it in `Clear` (D14).
 - Misuse of the hierarchy: `AddChild`, `RemoveChild`, `AddChildComponent` and `RemoveChildComponent` check only the double listing (ADR-0076); a node with two parents, a cycle or a removal of a non-child is accepted, and `RemoveChild` of a non-child still raises `ChildRemoved` (D7).
@@ -272,7 +272,7 @@ Rules of `AGENTS.md` section 9.3 and where this system follows or breaks them:
 
 - `World.Update` creates `var toRemove = new List<Entity>()` each frame (D4).
 - `World.IsBoundingBoxDirty` iterates `Entity.Components`, declared as `IEnumerable<EntityComponent>` over a list, with `foreach`. Through that interface type the enumerator is a boxed value, which is how .NET behaves and was not measured here. This runs each frame for every entity that resolves to dynamic spatial maintenance, which is the default (D4).
-- `World.Draw` creates a `BoundingFrustum` per call (D4). `World.Update` also allocates a list copy in `InternalAddEntities` when the queue is not empty (an entry frame only).
+- `World.Update` also allocates a list copy in `InternalAddEntities` when the queue is not empty (an entry frame only).
 - `EntityPolicyDiagnosticsBuilder` is a struct and does not allocate; `RefreshState`, `SetActiveTree` and the activation loops use index loops and allocate nothing, as the comment of `RefreshState` states.
 - The spatial index does a linear search of the whole tree for each `Move` and `Remove` (`TryGetContainedOctreeItem`); `ApplyPendingMoves` walks the whole tree each frame while nothing marks a pending move (D9). The cost grows with the number of entities.
 - `SceneComponent.WorldMatrixWithScale` and its two siblings are recomputed on each read, up the parent chain, with no cache.

@@ -61,4 +61,4 @@ Aucun changement incompatible : l'action et les clés de loi sont additives.
 - **ADR** : ADR-0437, `Proposed`, et l'index.
 - **Screenshots** : la démo en vol et au retour.
 - **Examples** : la démo « Entity transform track ».
-- **Documentation validation** : `bash Tools/check-docs.sh --strict` ; ligne S22 de `docs/documentation-coverage.md`.
+- **Documentation validation** : `python -I Tools/check_docs.py --strict` ; ligne S22 de `docs/documentation-coverage.md`.

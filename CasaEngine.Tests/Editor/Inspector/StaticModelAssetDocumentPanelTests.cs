@@ -5,6 +5,9 @@ using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.History;
 using CasaEngine.EditorServices.StaticModels;
 using CasaEngine.Engine.Environment;
+using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Materials.Runtime;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Tests.Effects;
 using CasaEngine.Tests.UI;
@@ -38,17 +41,122 @@ public sealed class StaticModelAssetDocumentPanelTests : IDisposable
         Directory.CreateDirectory(_projectDirectory);
         EngineEnvironment.ProjectPath = _projectDirectory;
         EditorHistoryService.Current.Remove(Context);
+        EditorDirtyStateService.Current.Remove(Context);
     }
 
     public void Dispose()
     {
         EngineEnvironment.ProjectPath = _previousProjectPath;
         EditorHistoryService.Current.Remove(Context);
+        EditorDirtyStateService.Current.Remove(Context);
         EditorHistoryService.Current.Deactivate();
         if (Directory.Exists(_projectDirectory))
         {
             Directory.Delete(_projectDirectory, recursive: true);
         }
+    }
+
+    private AssetContentManager Assets()
+        => new() { RuntimeContext = new EngineRuntimeContext(null, _projectDirectory, _ => null) };
+
+    [Fact]
+    public void A_Reload_Keeps_A_Document_Modified_Through_The_History()
+    {
+        var (panel, _, _) = OpenModel();
+        Assert.True(InspectorAdoptionAssert.Property<Guid>(panel.Inspector, "meshes/mesh0/material").TrySetValue(SecondMaterial));
+        Assert.False(panel.IsDirty);
+
+        panel.ApplyModelReload(new[] { FirstMaterial, SecondMaterial }, Assets());
+
+        Assert.Equal(SecondMaterial, panel.Document.GetMaterialAssetId(0));
+        Assert.True(panel.IsModified);
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Equal(FirstMaterial, panel.Document.GetMaterialAssetId(0));
+    }
+
+    [Fact]
+    public void A_Reload_Of_Unrelated_Files_Leaves_The_Document_And_Its_History()
+    {
+        var (panel, _, _) = OpenModel();
+        Assert.True(InspectorAdoptionAssert.Property<Guid>(panel.Inspector, "meshes/mesh0/material").TrySetValue(SecondMaterial));
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.True(EditorHistoryService.Current.Undo());
+        StaticModelAssetDocument document = panel.Document;
+
+        panel.ApplyModelReload(new[] { Guid.NewGuid() }, Assets());
+
+        Assert.Same(document, panel.Document);
+        Assert.True(EditorHistoryService.Current.Redo());
+        Assert.Equal(SecondMaterial, panel.Document.GetMaterialAssetId(0));
+    }
+
+    [Fact]
+    public void A_Reload_Of_A_Material_Of_An_Unmodified_Document_Reads_It_Again()
+    {
+        var (panel, _, _) = OpenModel();
+        StaticModelAssetDocument document = panel.Document;
+
+        panel.ApplyModelReload(new[] { FirstMaterial }, Assets());
+
+        Assert.NotSame(document, panel.Document);
+    }
+
+    [Fact]
+    public void A_Document_That_Cannot_Be_Read_Again_Resolves_Its_Materials()
+    {
+        var (panel, _, _) = OpenModel();
+        var before = new LitDiffuseMaterial();
+        panel.Document.Model.Meshes[0].Material = before;
+        File.WriteAllText(Path.Combine(_projectDirectory, "car.staticModel"), "not a model");
+
+        panel.ApplyModelReload(new[] { FirstMaterial }, Assets());
+
+        Assert.NotSame(before, panel.Document.Model.Meshes[0].Material);
+    }
+
+    [Fact]
+    public void A_Model_Depends_On_Its_Parent_Material_Its_Textures_And_Their_Images()
+    {
+        Guid materialId = Guid.NewGuid();
+        Guid parentId = Guid.NewGuid();
+        Guid textureId = Guid.NewGuid();
+        Guid imageId = Guid.NewGuid();
+        var infos = new Dictionary<Guid, AssetInfo>();
+        void Write(Guid id, string file, JObject content)
+        {
+            content["id"] = id.ToString();
+            content["name"] = file;
+            File.WriteAllText(Path.Combine(_projectDirectory, file), content.ToString());
+            infos[id] = new AssetInfo(id) { Name = file, FileName = file };
+        }
+
+        Write(materialId, "child.material", new JObject
+        {
+            ["definition_id"] = "unlit-texture",
+            ["parent_material_asset_id"] = parentId.ToString(),
+            ["properties"] = new JObject(),
+        });
+        Write(parentId, "parent.material", new JObject
+        {
+            ["definition_id"] = "unlit-texture",
+            ["properties"] = new JObject { ["base_color_texture"] = textureId.ToString() },
+        });
+        Write(textureId, "paint.texture", new JObject { ["texture_asset_id"] = imageId.ToString() });
+        var assets = new AssetContentManager
+        {
+            RuntimeContext = new EngineRuntimeContext(null, _projectDirectory, id => infos.GetValueOrDefault(id)),
+        };
+        AssetLoaderRegistry.RegisterLoaders(assets);
+        var model = new StaticModel();
+        model.Meshes.Add(new StaticModelMesh { MaterialAssetId = materialId });
+
+        foreach (Guid changed in new[] { materialId, parentId, textureId, imageId })
+        {
+            Assert.True(StaticModelDependencies.Touches(model, Guid.NewGuid(), new[] { changed }, assets));
+        }
+
+        Assert.False(StaticModelDependencies.Touches(model, Guid.NewGuid(), new[] { Guid.NewGuid() }, assets));
     }
 
     private (StaticModelAssetDocumentPanel Panel, MGElement Content, MGWindow Window) OpenModel(StaticModel shown = null)

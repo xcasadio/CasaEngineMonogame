@@ -114,7 +114,7 @@ public struct RenderItem
 
     /// <summary>
     /// The tint of the render group of the submitting entity (ADR-0436). The default value tints nothing, and is the only
-    /// value the renderer gives to a draw that nothing tints, so equal draws keep the same instancing key.
+    /// value the renderer gives to a draw that nothing tints.
     /// </summary>
     internal RenderGroupTint GroupTint;
 

@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -16,6 +17,7 @@ using CasaEngine.Framework.Configuration;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Inspector;
+using MGUI.Core.UI.Text;
 using Newtonsoft.Json.Linq;
 using Thickness = MonoGame.Extended.Thickness;
 
@@ -136,7 +138,7 @@ public sealed class SoundAssetInspectorPanel : IDisposable
 
         try
         {
-            var document = JObject.Parse(File.ReadAllText(fullPath));
+            var document = JsonHelper.ParseObject(File.ReadAllText(fullPath));
             soundAsset.Load(document);
             soundAsset.FileName = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
 
@@ -182,7 +184,7 @@ public sealed class SoundAssetInspectorPanel : IDisposable
             VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(8, 0, 8, 2),
         };
-        _waveformText = new MGTextBlock(_window, DescribeWaveform(_waveformResult))
+        _waveformText = new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(DescribeWaveform(_waveformResult)))
         {
             Margin = new Thickness(8, 0, 8, 8),
             VerticalAlignment = VerticalAlignment.Top,
@@ -226,7 +228,7 @@ public sealed class SoundAssetInspectorPanel : IDisposable
             WrapText = true,
         };
 
-        _statusText = new MGTextBlock(_window, _statusMessage)
+        _statusText = new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(_statusMessage))
         {
             Margin = new Thickness(8, 0, 8, 8),
             Opacity = 0.7f,
@@ -508,7 +510,7 @@ public sealed class SoundAssetInspectorPanel : IDisposable
     /// <summary>Replaces the sound by a snapshot of itself, keeping what the file does not hold (its catalog id and file name).</summary>
     private void RestoreSnapshot(string snapshot)
     {
-        JObject document = JObject.Parse(snapshot);
+        JObject document = JsonHelper.ParseObject(snapshot);
         JToken variations = document[VariationSnapshotKey];
         document.Remove(VariationSnapshotKey);
 
@@ -548,8 +550,8 @@ public sealed class SoundAssetInspectorPanel : IDisposable
             return;
         }
 
-        _headerText.Text = $"[b]{_soundAsset.Name}[/b]";
-        _sourceText.Text = _loadedRelativePath ?? string.Empty;
+        _headerText.Text = EditorMarkup.Bold(_soundAsset.Name);
+        _sourceText.Text = FTTokenizer.EscapeMarkdown(_loadedRelativePath ?? string.Empty);
 
         // The list of buses is read again each time the tree is built (plan P57).
         SoundBusChoices.TryLoadProjectMixer(out AudioMixerAsset projectMixer);
@@ -813,7 +815,7 @@ public sealed class SoundAssetInspectorPanel : IDisposable
         _waveformSource.Waveform = _waveformResult?.Waveform;
         if (_waveformText != null)
         {
-            _waveformText.Text = DescribeWaveform(_waveformResult);
+            _waveformText.Text = FTTokenizer.EscapeMarkdown(DescribeWaveform(_waveformResult));
         }
     }
 
@@ -911,7 +913,7 @@ public sealed class SoundAssetInspectorPanel : IDisposable
         _statusMessage = status ?? string.Empty;
         if (_statusText != null)
         {
-            _statusText.Text = status;
+            _statusText.Text = FTTokenizer.EscapeMarkdown(status);
         }
     }
 }

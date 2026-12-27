@@ -1,7 +1,7 @@
 # Render pipeline architecture
 
 > **Status:** Implemented
-> **Verified against:** `19ac21338`; the off-screen shadow casters against `6f76fd28f`
+> **Verified against:** `19ac21338`; the off-screen shadow casters against `6f76fd28f`; a transparent mesh with a non-finite depth against `92650ce04` + this change; the warning of a refused shadow map against `cc174c6e2` + this change; the choice of the views without allocation against `9e10bd851` + this change; one scene target per view size against `626088161` + this change; the removal of instanced rendering against `f98e3e462` + this change; the names of the moved writers against `b265840c3` (code)
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How the 3D render pipeline works inside: the multi-view loop of `RenderPipeline`, the ordered passes of `ForwardRenderPipeline`, how render items are collected, sorted and drawn, the render targets, the GPU states set and restored, the order of one frame, and the boundary with the camera and view system.
 > **Code:** `CasaEngine/Framework/Rendering/` (`RenderPipeline.cs`, `ForwardRenderPipeline.cs`, `IRenderPipeline3D.cs`, `ColorPipelinePlanner.cs`, `HdrTargetEviction.cs`, `LightingContext.cs`, `WorldLightCollector.cs`, `RenderContext.cs`, `RenderFrame.cs`, `RenderFrameFactory.cs`, `RenderStats.cs`, `GraphicsStateGuard.cs`, `GraphicsStateSnapshot.cs`, `IPostTonemapRenderer.cs`, `ISceneDepthQueryRenderer.cs`, `Draw/`, `PostProcess/`, `Shadows/`), `CasaEngine/Framework/Rendering/Environment/` (`ColorPipelineSettings.cs`, `ColorPipelineMode.cs`, `TonemapOperator.cs`, `AntiAliasingMode.cs`), `CasaEngine/Framework/Application/Components/` (`StaticMeshRendererComponent.cs`, `SkinnedMeshRendererComponent.cs`), `CasaEngine/Framework/Application/CasaEngineGame.cs`, `CasaEngine/Framework/Scene/Entities/Components/LightComponent.cs`, `CasaEngine/Content/Shaders/`
@@ -17,7 +17,7 @@ This page describes what the code contains. The usage is in [the engine guide](.
 
 ## Runtime and editor boundary
 
-- Runtime (`CasaEngine`): everything on this page, including the settings types (`ShadowSettings`, `ColorPipelineSettings`) and their `Load` and `Save`.
+- Runtime (`CasaEngine`): everything on this page, including the settings types (`ShadowSettings`, `ColorPipelineSettings`) and their `Load`. Their JSON is written by `WorldEnvironmentJsonWriter`, in `CasaEngine.EditorServices`.
 - Editor and tooling: `CasaEngine.Editor/Controls/EntityDetailsPanel.cs` builds the rows of the "Environment" and "Directional Shadows (V1)" categories; `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs` writes the `LightComponent` and the shadow flags of the mesh components; `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs` writes the shadow flags of a material.
 - The line: the runtime reads the settings and never depends on an editor type. An editor view that wants the scene and the interface in one pass (`OverlayViewPipeline`) implements `IViewRenderPipeline` only; it does not implement `IScenePhaseViewPipeline`, so the pipeline treats it as a view that renders its interface with the scene (see "Update and render order").
 
@@ -62,7 +62,6 @@ flowchart LR
 | `RenderItem`, `SortKeyGenerator`, `RenderItemOrder` (`Draw/`) | The draw unit, the 64-bit state key, and the deterministic ordering (first-appearance ids and submission index as tie-break). |
 | `RenderStateCache` (`Draw/RenderStateCache.cs`) | Skips a state change when the same state object is already applied; resets each flush. |
 | `ViewTransparentQueue`, `RenderSubmissionOrder` (`Draw/ViewTransparentQueue.cs`) | One transparent list per view for the static and the skinned meshes together, sorted by view depth. |
-| `InstanceBatcher`, `InstanceData` (`Draw/`) | Hardware instancing of groups; not reached in production (see "Patterns in use"). |
 | `ColorPipelinePlanner` (`ColorPipelinePlanner.cs`) | Pure decision: does the view use the HDR target, and where does the tonemap write. |
 | `HdrTargetEviction` (`HdrTargetEviction.cs`) | Pure rule: a tracked target key is released after more than four renders without use. |
 | `BloomRenderer`, `SsaoRenderer`, `FxaaRenderer`, `SceneDepthPrepass` (`PostProcess/`) | The post-processing draws and the host of the scene depth target. |
@@ -80,7 +79,7 @@ flowchart LR
 
 ## Lifecycles
 
-- **`RenderPipeline`.** Created once. Its `_renderIndex` increases at each `Render`. It keeps `_sceneRt` (a `Color` target with `PreserveContents`, recreated on a size change, see "Memory and ownership"), the shader wrappers, a `BloomRenderer`, a `FxaaRenderer`, a `SsaoRenderer`, a `SceneDepthPrepass`, an `IblCache` and the dictionary of last-use render indices. `Dispose` releases the IBL cache and the IBL generator only.
+- **`RenderPipeline`.** Created once. Its `_renderIndex` increases at each `Render`. It keeps one scene target per view size (`Color` with `PreserveContents`, see "Memory and ownership"), the shader wrappers, a `BloomRenderer`, a `FxaaRenderer`, a `SsaoRenderer`, a `SceneDepthPrepass`, an `IblCache` and the dictionary of last-use render indices. `Dispose` releases the scene targets, the IBL cache and the IBL generator.
 - **`ForwardRenderPipeline`.** Created in the field initialiser of `StaticMeshRendererComponent`; the constructor adds the five passes in order. The shaders arrive at `LoadContent`.
 - **Per flush.** `StaticMeshRendererComponent.Flush` resets its `RenderStateCache` and `ShaderBindCache`, builds a `RenderContext`, copies the frame's shadow settings into its own `ForwardShadowResources.Settings`, clears the resources, builds and sorts the `RenderItem` list, runs the pipeline, then (with a view queue) hands the transparent items to the queue and clears its mesh list.
 - **Per view.** `ViewTransparentQueue` is cleared before the renderers flush, filled during the static and skinned flushes, drawn once after the last mesh renderer, cleared in `finally`.
@@ -96,7 +95,7 @@ One frame, in `CasaEngineGame.Draw`: the components with a `DrawOrder` below `Me
 2. For each distinct world of the views: `DrawWorldUIToTextures`, `DrawTileMapSurfacesToTextures`.
 3. The initial render target is captured.
 4. The views are ordered: enabled and presented render-target views first, then back-buffer views.
-5. For each view that is due (`ShouldRenderThisFrame`): `ApplyResolutionScale`; the `FrameCapturePlanner` plan (does the view go through the shared scene target, is it retained, is it a screen feedback target); the `ColorPipelinePlanner` plan; a `GraphicsStateGuard`; the target bound (the pooled HDR target, else the scene or retained target, else the surface of the view); `EnvironmentResolver.Resolve(view)` (with `LinearColorActive` set when the HDR target is used); `WorldLightCollector.Collect`; the clear; the `RenderFrame`; `RenderStats.Reset`; `BeforeViewRender`; then the view pipeline.
+5. For each view that is due (`ShouldRenderThisFrame`): `ApplyResolutionScale`; the `FrameCapturePlanner` plan (does the view go through the shared scene target, is it retained, is it a screen feedback target); the `ColorPipelinePlanner` plan; a `GraphicsStateGuard`; the target bound (the pooled HDR target, else the scene or retained target, else the surface of the view); `EnvironmentResolver.Resolve(view)` (with `LinearColorActive` set when the HDR target is used); `WorldLightCollector.Collect`; `RenderStats.Reset`; the clear; the `RenderFrame`; `BeforeViewRender`; then the view pipeline.
 6. After the view pipeline: the screen feedback pass, the copy of the scene target to the initial target, the frozen frame bookkeeping, the restoration of the initial target for a render-target view, the debug overlay, the presenter, the `OnDemand` flag, and the guard restores the state.
 7. After all views: `ReleaseUnusedHdrTargets`, then the initial target and the full back-buffer viewport are restored.
 
@@ -130,6 +129,8 @@ What fixes the order:
 - In the HDR path (`LinearColorActive`), the renderers that implement `IPostTonemapRenderer` (`LensFlareRendererComponent`, `Renderer2DComponent`) are skipped in the scene phase and flushed by `RenderPipeline.FlushPostTonemapRenderers` after the tonemap, before the UI. A renderer that implements `ISceneDepthQueryRenderer` (the lens flare) is called at its slot in the scene phase, while the scene depth is still bound.
 - Within one pass, the draw order is the sorted `RenderItem` order (see "Data flows").
 
+The pipeline marks steps for the frame recorder of the debug tools ([debug-tools.md](debug-tools.md), "Frame steps"): `clear`, `world`, `scene` (with `shadows` inside), `ssao`, `bloom`, `tonemap`, `fxaa`, `ui` and `present`.
+
 Paths that draw or flush outside the order above:
 
 - the off-screen world UI and tile map passes (step 2);
@@ -138,8 +139,7 @@ Paths that draw or flush outside the order above:
 - `SkinnedMeshRendererComponent.DrawShadowCasters`, called from the callback after the static shadow pass and again at the start of the skinned flush; the scene depth of the skinned meshes, written at the start of their flush;
 - `ViewTransparentQueue.Draw`, which draws the transparent items of every renderer at one point, outside any pass;
 - the frozen frame retention and the screen feedback pass, which copy or filter the finished image;
-- the debug overlay and the presenter, after the view pipeline, with `SpriteBatch`;
-- `InstanceBatcher.DrawInstancedGroup`, called from `StaticMeshRendererComponent.Flush` before the pipeline (see "Patterns in use").
+- the debug overlay and the presenter, after the view pipeline, with `SpriteBatch`.
 
 The sky is drawn by `SkyPass` inside the static mesh flush, and `StaticMeshRendererComponent.Flush` has no early return for an empty mesh list, so the sky and the shadow pass run for a view with no static mesh. The skinned flush returns early when it has no mesh.
 
@@ -174,15 +174,14 @@ The effects of each stage on the image are in [the colour pipeline guide](../eng
 
 ## Memory and ownership
 
-- `RenderPipeline` owns `_pixel` (a 1 x 1 texture), `_sceneRt`, the shader wrappers it was given, the three post-processing renderers, the `SceneDepthPrepass`, the `IblCache` and the IBL generator (disposed in `Dispose`).
-- `_sceneRt` is a `Color` target with a `Depth24Stencil8` buffer and `PreserveContents`, one instance for all views: `EnsureSceneRt` disposes and recreates it when the requested size differs from the current one.
+- `RenderPipeline` owns `_pixel` (a 1 x 1 texture), the scene targets, the shader wrappers it was given, the three post-processing renderers, the `SceneDepthPrepass`, the `IblCache` and the IBL generator (disposed in `Dispose`).
+- A scene target is a `Color` target with a `Depth24Stencil8` buffer and `PreserveContents`. `EnsureSceneRt` keeps one per view size in `_sceneTargets` and sets `_sceneRt` to the one of the view being drawn; once per `Render`, `ReleaseUnusedSceneTargets` disposes the sizes unused for more than four renders (`HdrTargetEviction.IsStale`).
 - The HDR scene target, the bloom levels and partners, the FXAA target, the scene depth target and the SSAO targets come from `RenderTargetPool.Shared` and are released to it in `finally` blocks. Their keys (width, height, surface format, depth format) are stamped in `_hdrLastUsedRender`; once per `Render`, `HdrTargetEviction.Sweep` removes the keys unused for more than four renders and trims the free targets of that key from the pool. The sweep classifies a released key by its depth and surface format to pick the counter (`Depth24` means scene depth, a one-channel format without depth means SSAO, `Color` without depth means FXAA, other without depth means bloom, else HDR scene). The shadow atlas has the key of a scene depth target when its resolution equals the view size; a free atlas of that key would be counted as a scene depth disposal (comment in `ReleaseUnusedHdrTargets`).
 - `ShadowPass` owns the atlas reference: a `Single` (else `Color`) target with `Depth24`, acquired from `RenderTargetPool.Resolve(null)` or created directly, released to the pool when the resolution changes. `ShadowPass` has no `Dispose`.
 - The static renderer owns its `ForwardRenderPipeline`, `RenderStateCache`, `ShaderBindCache`, `ForwardShadowResources`, its item list (`_renderItems`, cleared each flush) and its `RenderItemOrder` tables. `RenderItemOrder` and the sort use cached delegates and keep their dictionaries between frames.
 - `ViewTransparentQueue` keeps its lists between frames and clears them.
 - `LightingContext` arrays are fixed-size and reused by each `BeginCollection`.
-- `RenderPipeline.Dispose` does not release `_sceneRt`, `_pixel` or the `BlendState` objects created by `BloomRenderer` and `SsaoRenderer`; `ShadowPass` releases its atlas only on a resolution change. See [the review](../audits/retrodoc-review-render-pipeline.md), D10.
-- `RenderPipeline.EnsureSceneRt` recreates the shared scene target at every call whose size differs from the last: two views of different sizes that both take the scene target recreate it twice per frame. The case was read in the code and not run. See [the review](../audits/retrodoc-review-render-pipeline.md), D2.
+- `RenderPipeline.Dispose` does not release `_pixel` or the `BlendState` objects created by `BloomRenderer` and `SsaoRenderer`; `ShadowPass` releases its atlas only on a resolution change. See [the review](../audits/retrodoc-review-render-pipeline.md), D10.
 
 ## Threading
 
@@ -201,12 +200,12 @@ There are no .NET events. The hooks are delegates and interfaces:
 
 The pipeline writes nothing. It reads settings that live in the world:
 
-- `shadows` object (`ShadowSettings.Load` and `Save`), keys in [shadow-settings.md](../engine/shadow-settings.md).
-- `color_pipeline` object (`ColorPipelineSettings.Load` and `Save`), keys in [color-pipeline.md](../engine/color-pipeline.md).
+- `shadows` object (read by `ShadowSettings.Load`, written by `WorldEnvironmentJsonWriter`), keys in [shadow-settings.md](../engine/shadow-settings.md).
+- `color_pipeline` object (read by `ColorPipelineSettings.Load`, written by `WorldEnvironmentJsonWriter`), keys in [color-pipeline.md](../engine/color-pipeline.md).
 - The light component keys (`light_type`, `color`, `specular_color`, `intensity`, `range`, `inner_cone_angle_degrees`, `outer_cone_angle_degrees`, `cast_shadows`) read by `LightComponent.Load`, written by `EditorEntityJsonSerializer.SaveLightComponent`.
-- The mesh component flags `cast_shadows` and `receive_shadows` (`PrimitiveComponent.Load`) and the material keys `queue`, `cast_shadows`, `receive_shadows` (`MaterialBase.Load`).
+- The mesh component flags `cast_shadows` and `receive_shadows` (`PrimitiveComponent.Load`) and the material keys `queue`, `cast_shadows`, `receive_shadows` (`MaterialAssetJsonSerializer.Load`).
 
-Both settings types normalise on assignment (a negative or non-finite value is replaced) and neither `Load` logs a replaced value; an unknown `mode` or `projection` string makes `Enum.Parse` throw. See [the review](../audits/retrodoc-review-render-pipeline.md), D6.
+Both settings types normalise on assignment (a negative or non-finite value is replaced); their `Load` keeps the default of a wrong value and warns about a wrong or corrected one with the block and key ([ADR-0500](../decisions/0500-a-bad-value-in-a-data-file-is-named-refused-only-when-it-has-no-meaning.md)).
 
 ## Asset pipeline
 
@@ -218,12 +217,12 @@ Both settings types normalise on assignment (a negative or non-finite value is r
 
 - Missing effect: a view in `LinearHdr` without the tonemap effect is drawn by the legacy path (one warning, `[ColorPipeline]`). A missing bloom effect skips the bloom with one warning, a missing FXAA effect skips the filter (one warning), a missing SSAO effect skips the occlusion (one warning). `SceneDepthPass` and `ShadowPass` do nothing without their shader.
 - Format refused by the device: the HDR target falls back (`HalfVector4`, `HdrBlendable`, `Color`), the scene depth target falls back (`Single`, `HalfSingle`, `HalfVector4`) and the SSAO targets (`Single`, `HalfSingle`); each fallback is logged as a warning, and when no format works the pre-pass or SSAO is switched off for good with one warning.
-- Shadow atlas: `TryAcquireShadowMapAtlas` catches `ArgumentException`, `InvalidOperationException` and `NotSupportedException` and returns null; the shadow then disappears with no message and the creation is retried at every frame. `ShadowSettings.Resolution` is bounded below by 1 only. See [the review](../audits/retrodoc-review-render-pipeline.md), D4.
-- Transparent depth: `ViewTransparentQueue.Add` throws `InvalidOperationException` ("A transparent mesh has a non-finite view-space depth.") from inside the flush when a transparent mesh has a non-finite view depth; the message names neither the mesh nor the entity. See [the review](../audits/retrodoc-review-render-pipeline.md), D5.
+- Shadow atlas: `TryAcquireShadowMapAtlas` catches `ArgumentException`, `InvalidOperationException` and `NotSupportedException` and returns null. When neither format works, a warning gives the size, the image is drawn without shadows, and that size is not tried again (`ShadowPass._refusedResolutions`). `ShadowSettings.Resolution` is bounded below by 1 only. Which of these types MonoGame throws for an oversized map was not verified.
+- Transparent depth: `ViewTransparentQueue.AddStatic` and `AddSkinned` leave out a mesh whose view depth is not finite, and warn once per mesh (mesh and material names, not the entity).
 - Settings: see "Serialization".
 - Programming errors: `SetTonemapEffect` and the other `Set...Effect` methods throw `ArgumentNullException` on a null effect. `BindHdrDestination` throws `InvalidOperationException` for a destination with no case.
 - Exceptions of the frame are caught and logged by `CasaEngineGame.Draw` (see [cameras-and-views.md](cameras-and-views.md)).
-- Statistics: `RenderStats.ClearCpuMilliseconds` is set and then zeroed by `RenderStats.Reset` a few lines later, and `TotalCpuMilliseconds` is added to and then overwritten, so the clear time is always 0 in the statistics of a view. See [the review](../audits/retrodoc-review-render-pipeline.md), D7.
+- Statistics: `RenderStats.Reset` runs before the clear, so `ClearCpuMilliseconds` keeps the time of the clear. `TotalCpuMilliseconds` is added to and then overwritten. See [the review](../audits/retrodoc-review-render-pipeline.md), D7.
 - Skinned shadow casters are written into the atlas at two places per view when a static renderer exists: the callback after the static shadow pass (`SkinnedMeshRendererComponent.LoadContent` registers it) and the start of the skinned `Flush` (`DrawShadowCasters`). The atlas is not cleared between the two, so the casters are drawn twice. The second draw happens only when the view also has a visible skinned mesh (`FlushForeground` returns first otherwise); the off-screen casters are then drawn twice too. See [the models review](../audits/retrodoc-review-models.md), D13.
 
 ## Extension points
@@ -242,7 +241,7 @@ Hot paths: `RenderPipeline.Render`, `StaticMeshRendererComponent.Flush`, the pas
 
 Followed (AGENTS.md section 9.3, 9.4):
 
-- The sort uses `List<T>.Sort` with cached delegates (`RenderItemOrder.Comparison`, the queue's `EntryComparison`), and reused tables and lists (`RenderItemOrder`, `_renderItems`, `_instanceGroups` and its list pool, `LightingContext` arrays, `HdrTargetEviction` scratch lists).
+- The sort uses `List<T>.Sort` with cached delegates (`RenderItemOrder.Comparison`, the queue's `EntryComparison`), and reused tables and lists (`RenderItemOrder`, `_renderItems`, `LightingContext` arrays, `HdrTargetEviction` scratch lists).
 - `OpaquePass`, `TransparentPass` and `SceneDepthPass` loop with `for`.
 - `RenderStateCache` skips redundant state changes by reference.
 - Targets come from a pool and are evicted by a pure rule.
@@ -250,10 +249,8 @@ Followed (AGENTS.md section 9.3, 9.4):
 
 Broken or unchecked ([the review](../audits/retrodoc-review-render-pipeline.md)):
 
-- `RenderPipeline.Render` builds the distinct worlds with `Select`/`Distinct` and the view order with `Where`/`Concat` and lambdas at every call (D1).
-- `EnsureSceneRt` recreates a target per frame when two views of different sizes use it (D2).
+- `RenderPipeline.Render` chooses the worlds and the views with indexed loops (`IsFirstViewOfItsWorld`, `NextViewToRender`), without allocating; it still allocates the array of `GetRenderTargets`.
 - `GraphicsStateGuard` reads the render targets at each capture; `RenderPipeline.Render` takes one per view and `ShadowPass.Execute` one per execution (see the S03 review, D14).
-- `ViewTransparentQueue.Add` can throw in the draw path (D5); the shadow atlas creation is retried each frame after a failure (D4).
 - The transparent sort key saturates at 409.5 units and measures from the origin of the mesh (D12), see "Patterns in use" for the second sort.
 - The primitive count assumes a triangle list in four places (D14).
 
@@ -267,7 +264,7 @@ Broken or unchecked ([the review](../audits/retrodoc-review-render-pipeline.md))
 - **State key sort.** `SortKeyGenerator` and `RenderItemOrder` (ADR-0125).
 - **RAII state guard.** `GraphicsStateGuard`.
 - **Settings objects with normalising properties.** `ShadowSettings`, `ColorPipelineSettings`.
-- **Dead code.** `IRenderPipeline3D` has one implementation and is used as a type nowhere; `ForwardRenderPipeline.Initialize` is empty and never called; `RenderPassType.DepthPrePass` and `OverlayPass` have no pass; `RenderPipeline.ValidateStatePerView` (debug builds) is never set; the instanced draw path has no producer of `ShaderFeature.Instanced` and its groups below the threshold of four items are drawn by no pass (D8, D11).
+- **Dead code.** `IRenderPipeline3D` has one implementation and is used as a type nowhere; `ForwardRenderPipeline.Initialize` is empty and never called; `RenderPassType.DepthPrePass` and `OverlayPass` have no pass; `RenderPipeline.ValidateStatePerView` (debug builds) is never set (D11).
 - **Duplicates listed by the review**, stated as facts ([the review](../audits/retrodoc-review-render-pipeline.md)):
   - X1: five classes save and restore the GPU state by hand next to `GraphicsStateGuard` (`BloomRenderer`, `SsaoRenderer`, `FxaaRenderer`, `SceneDepthPrepass`, `ViewTransparentQueue`).
   - X2: the submission of a `RenderItem` is written three times (`RenderPass.DrawItem`, `ShadowPass.DrawShadowCaster`, `SceneDepthPass.DrawItemDepth`).
@@ -277,7 +274,7 @@ Broken or unchecked ([the review](../audits/retrodoc-review-render-pipeline.md))
   - X6: the scored insertion of point and spot lights is written twice in `LightingContext`.
   - X7: the light direction and up vector are built twice in `ShadowPass`.
   - Candidate C1: `ShadowSettings` and `ColorPipelineSettings` read and normalise their values on the same template.
-- Two statements of the code that the comments contradict: `RenderPassType.OpaquePass` is documented as front-to-back while `SortKeyGenerator` does not encode depth for opaque items (D11); a comment in `StaticMeshRendererComponent.Flush` says instanced items are "removed from the regular draw list" while `OpaquePass` skips them (D8). The comments "Fully implemented in Phase 5" (`LightingContext`) and "Null until Phase 5" (`RenderContext.Lighting`) are stale phase markers: the code is complete and `StaticMeshRendererComponent.Flush` replaces a null lighting by `DefaultLighting`.
+- Two statements of the code that the comments contradict: `RenderPassType.OpaquePass` is documented as front-to-back while `SortKeyGenerator` does not encode depth for opaque items (D11). The comments "Fully implemented in Phase 5" (`LightingContext`) and "Null until Phase 5" (`RenderContext.Lighting`) are stale phase markers: the code is complete and `StaticMeshRendererComponent.Flush` replaces a null lighting by `DefaultLighting`.
 
 ## Related ADRs
 
