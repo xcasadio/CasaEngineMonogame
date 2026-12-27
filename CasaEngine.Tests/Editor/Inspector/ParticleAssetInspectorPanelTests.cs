@@ -1409,7 +1409,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         {
             Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
             JObject file = JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle")));
-            Assert.Equal(9, file.Value<int>("version"));
+            Assert.Equal(10, file.Value<int>("version"));
             return file.SelectToken("emitters[0].simulation.forces[0]")!;
         }
     }

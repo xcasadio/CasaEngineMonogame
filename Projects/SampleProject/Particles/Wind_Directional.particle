@@ -2,8 +2,8 @@
   "id": "6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7a0d",
   "name": "Wind_Directional",
   "type": "ParticleEffectAsset",
-  "version": 9,
-  "schema_version": 9,
+  "version": 10,
+  "schema_version": 10,
   "seed": 7,
   "emitters": [
     {

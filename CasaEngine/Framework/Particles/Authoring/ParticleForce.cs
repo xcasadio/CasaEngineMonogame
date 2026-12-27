@@ -18,7 +18,7 @@ public enum ParticleForceType
     /// <summary>A displacement away from the centre or the axis, in m/s; a negative strength brings closer and stops at the centre.</summary>
     Radial,
 
-    /// <summary>An acceleration along the axis, the same everywhere, in m/s²; a negative strength pushes the other way (ADR-0464).</summary>
+    /// <summary>An acceleration along the axis, the same everywhere, in m/s²; a negative strength pushes the other way (ADR-0548).</summary>
     Directional,
 }
 
@@ -49,7 +49,7 @@ public sealed class ParticleForce
 
     /// <summary>
     /// The axes <see cref="Axis"/> is written in, read by <see cref="ParticleForceType.Directional"/> only: the current ones of the
-    /// emitter, or those of the world, whatever the simulation space of the emitter (ADR-0464).
+    /// emitter, or those of the world, whatever the simulation space of the emitter (ADR-0548).
     /// </summary>
     public ParticleSimulationSpace Space { get; set; } = ParticleSimulationSpace.Local;
 

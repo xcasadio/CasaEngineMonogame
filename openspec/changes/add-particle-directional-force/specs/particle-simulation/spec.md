@@ -4,7 +4,7 @@
 
 Une force `directional` SHALL accélérer chaque particule le long de `axis`, de son intensité en m/s² multipliée par `over_lifetime` ; une intensité négative SHALL pousser dans l'autre sens. Elle SHALL subir le frein, l'amortissement et la courbe de vitesse comme la gravité. Un émetteur sans force `directional` MUST garder ses particules au bit près.
 
-Source : ADR-0464 ; `CasaEngine/Framework/Particles/Runtime/ParticleForceField.cs`
+Source : ADR-0548 ; `CasaEngine/Framework/Particles/Runtime/ParticleForceField.cs`
 
 #### Scenario: Poussée simple
 
@@ -20,7 +20,7 @@ Source : ADR-0464 ; `CasaEngine/Framework/Particles/Runtime/ParticleForceField.c
 
 `space` SHALL valoir `local`, les axes courants de l'émetteur, ou `world`, ceux du monde. En `local`, une rotation de l'émetteur SHALL changer la direction pour les particules déjà nées.
 
-Source : ADR-0464 ; `CasaEngine/Framework/Particles/Runtime/ParticleRuntimeModuleInterfaces.cs`
+Source : ADR-0548 ; `CasaEngine/Framework/Particles/Runtime/ParticleRuntimeModuleInterfaces.cs`
 
 #### Scenario: L'émetteur tourne, simulation World, space local
 
@@ -36,7 +36,7 @@ Source : ADR-0464 ; `CasaEngine/Framework/Particles/Runtime/ParticleRuntimeModul
 
 En simulation `World`, l'échelle de l'émetteur MUST ne changer ni la direction ni l'intensité, sauf l'inclinaison due à une matrice cisaillée. En simulation `Local` avec `space` `world`, l'accélération vue dans le monde MUST être celle écrite, quels que soient la rotation, l'échelle et le miroir des parents.
 
-Source : ADR-0464 ; `CasaEngine/Framework/Particles/Runtime/ParticleForceField.cs`
+Source : ADR-0548 ; `CasaEngine/Framework/Particles/Runtime/ParticleForceField.cs`
 
 #### Scenario: Parent agrandi et reflété, simulation Local, space world
 
@@ -62,7 +62,7 @@ Source : ADR-0464 ; `CasaEngine/Framework/Particles/Runtime/ParticleForceField.c
 
 Sans sol, sans frein, sans amortissement, avec une courbe de vitesse constante et un émetteur qui ne tourne pas, la vitesse et la position données par une force `directional` MUST ne pas dépendre du nombre de pas, à la tolérance de calcul.
 
-Source : ADR-0464 ; `CasaEngine/Framework/Particles/Authoring/FloatCurve.cs`
+Source : ADR-0548 ; `CasaEngine/Framework/Particles/Authoring/FloatCurve.cs`
 
 #### Scenario: Intensité constante
 
@@ -83,7 +83,7 @@ Source : ADR-0464 ; `CasaEngine/Framework/Particles/Authoring/FloatCurve.cs`
 
 Un émetteur SHALL accepter une force `directional` et une collision au sol. La force SHALL faire partie de l'accélération du rebond, comme la gravité, et aucune particule MUST ne passer sous le sol.
 
-Source : ADR-0464 ; ADR-0371
+Source : ADR-0548 ; ADR-0371
 
 #### Scenario: Vent sur des débris
 
@@ -92,9 +92,9 @@ Source : ADR-0464 ; ADR-0371
 
 ### Requirement: Format de la force directionnelle
 
-Un `.particle` dont un émetteur a une force `directional` SHALL être écrit en version 9. Tout autre fichier MUST garder sa version et ses octets. `directional` dans une version inférieure, `space` sur un autre type, et `center` ou `from` sur une force `directional` SHALL être refusés avec leur chemin.
+Un `.particle` dont un émetteur a une force `directional` SHALL être écrit en version 10. Tout autre fichier MUST garder sa version et ses octets. `directional` dans une version inférieure, `space` sur un autre type, et `center` ou `from` sur une force `directional` SHALL être refusés avec leur chemin.
 
-Source : ADR-0464 ; `CasaEngine/Framework/Particles/Serialization/ParticleEffectAssetJsonSerializer.cs`
+Source : ADR-0548 ; `CasaEngine/Framework/Particles/Serialization/ParticleEffectAssetJsonSerializer.cs` et `CasaEngine.EditorServices/Particles/ParticleEffectAssetJsonWriter.cs`
 
 #### Scenario: Direction nulle
 
@@ -110,7 +110,7 @@ Source : ADR-0464 ; `CasaEngine/Framework/Particles/Serialization/ParticleEffect
 
 L'inspecteur SHALL permettre de choisir le type, le repère, la direction, l'intensité et la courbe ; chaque geste MUST être annulable et survivre à un enregistrement puis une relecture. La force sélectionnée SHALL montrer sa direction dans l'aperçu.
 
-Source : ADR-0464 ; `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs`
+Source : ADR-0548 ; `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs`
 
 #### Scenario: Changer le repère puis annuler
 

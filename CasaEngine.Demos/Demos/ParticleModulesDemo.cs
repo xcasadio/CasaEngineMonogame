@@ -18,7 +18,7 @@ namespace CasaEngine.Demos.Demos;
 /// (<see cref="ParticleForce"/>, ADR-0439): the ones that accelerate, then the ones that move. State 4 is the rotation of mesh
 /// particles (ADR-0408): a tumble that the ground slows down, a model along its velocity, a model facing the camera. State 5 is
 /// the stretched billboard and state 6 the ribbon behind each particle (<see cref="ParticleTrailModule"/>, ADR-0409). State 7 is
-/// the directional force (ADR-0464) in two emitters that turn: in their axes, then in those of the world.
+/// the directional force (ADR-0548) in two emitters that turn: in their axes, then in those of the world.
 /// </summary>
 /// <remarks>
 /// <c>CASAENGINE_PARTICLE_MODULES_STATE=&lt;state number&gt;</c> starts the demo in that state, for a capture

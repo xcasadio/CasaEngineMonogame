@@ -778,6 +778,6 @@ in one state, for a capture.
 - **State 6, ribbons (ADR-0409).** Check: on the left each comet has a ribbon that starts on it, narrows and goes from white to a
   dark red, bends at a bounce, and runs out where a comet disappears; on the right a blue band stays vertical as it turns around
   a circle, and gets lower towards its tail.
-- **State 7, directional force (ADR-0464).** Both emitters turn, one turn in four seconds. Check: on the left the orange jet sweeps
+- **State 7, directional force (ADR-0548).** Both emitters turn, one turn in four seconds. Check: on the left the orange jet sweeps
   around, counterclockwise, and its sparks bend behind it; on the right the blue sparks start from an arc that turns, and
   always leave to the right and slightly up, faster and faster.

@@ -2,7 +2,7 @@
 
 ## Context
 
-Voir `proposal.md` et `specs/particle-simulation/spec.md`. Prolonge l'ADR-0439 ; la décision sera l'ADR-0464. `Update(elapsed)` et `Step(stepsPerSecond)` passent tous deux par `Integrate` : la force y entre une seule fois.
+Voir `proposal.md` et `specs/particle-simulation/spec.md`. Prolonge l'ADR-0439 ; la décision sera l'ADR-0548. `Update(elapsed)` et `Step(stepsPerSecond)` passent tous deux par `Integrate` : la force y entre une seule fois.
 
 ## Goals / Non-Goals
 
@@ -45,13 +45,13 @@ Voir `proposal.md` et `specs/particle-simulation/spec.md`. Prolonge l'ADR-0439 ;
    - la vitesse gagne `intensité × h × moyenne(c)`, exacte : c'est ce que `GetAcceleration` donne déjà avec `FloatCurve.Average` ;
    - le déplacement semi-implicite dépasse le déplacement exact de `intensité × h² × moyenne(x · c)` ; ce terme est retiré de la position, multiplié par `velocity_over_lifetime` comme le reste du déplacement. Il se calcule exactement, puisque la courbe est linéaire par morceaux : une méthode de plus à côté de `Average`.
 
-   Le résultat est exact pour un émetteur dont la rotation ne change pas, sans frein, sans amortissement et avec une courbe de vitesse constante. Sinon il converge avec la cadence, comme aujourd'hui : le frein, l'amortissement et la courbe de vitesse agissent une fois par pas, et la direction est lue une fois par pas. La gravité du même émetteur garde son intégration ; une force `directional` en `world` la remplace quand il faut un résultat exact.
+   Le résultat est exact pour un émetteur dont la rotation ne change pas, sans frein, sans amortissement et avec une courbe de vitesse constante. Sinon il converge avec la cadence, comme aujourd'hui : le frein, l'amortissement et la courbe de vitesse agissent une fois par pas, et la direction est lue une fois par pas. Avec un frein de 1, sous une force constante et sans vitesse de départ, la distance après 1 s est trop courte de 7,4 % à 15 pas par seconde et de 1,9 % à 60. La gravité du même émetteur garde son intégration ; une force `directional` en `world` la remplace quand il faut un résultat exact.
 
 5. **Avec un sol, l'intégration de la gravité.** L'accélération entre dans le calcul du rebond comme `attraction` et `vortex`, sans la correction de position du point 4 : certaines branches du rebond ont déjà le déplacement exact, et un contact coupe le pas en deux. Le résultat converge donc avec la cadence, sans être exact, comme les rebonds sous gravité. Un sol demande la simulation `World` (`ParticleEmitterDefinition.cs:141`) : les cas `Local` ne se posent pas.
 
 6. **Aléa.** Aucun mécanisme nouveau : la plage `strength` est tirée une fois par particule, après tous les tirages existants, et `min = max` ne tire rien. La direction n'est pas tirée.
 
-7. **Version 9.** Un moteur à la version 8 refuserait ce type ; la version le dit dès l'en-tête. Elle est écrite seulement si un émetteur a une force `directional` : tout autre fichier garde sa version et ses octets. `directional` dans un fichier de version 8 ou moins est refusé avec son chemin. Si une branche fusionnée avant celle-ci prend la version 9, celle-ci passe à 10.
+7. **Version 10.** Un moteur à la version 8 refuserait ce type ; la version le dit dès l'en-tête. Elle est écrite seulement si un émetteur a une force `directional` : tout autre fichier garde sa version et ses octets. `directional` dans un fichier de version 8 ou moins est refusé avec son chemin. Prévue en version 9, elle passe à 10 le 2026-12-27 : une branche publiée, pas encore fusionnée, emploie la 9 pour une autre clé.
 
 8. **Coût.** Le repère est calculé une fois par pas et par force ; par particule, une multiplication, une moyenne et un moment de courbe. Aucune allocation : les tableaux de `ParticleForceField` existent déjà. En `Local`, le placement n'a lieu que s'il y a une force `directional` en `world`.
 

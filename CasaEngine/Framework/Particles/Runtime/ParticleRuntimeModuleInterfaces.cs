@@ -281,7 +281,7 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
             particle.Position += particle.Velocity * velocityScale * elapsedSeconds;
             if (_forces is { HasDirections: true })
             {
-                // Not with a ground: its bounces rely on the integration of the gravity (ADR-0464).
+                // Not with a ground: its bounces rely on the integration of the gravity (ADR-0548).
                 particle.Position -= _forces.GetDirectionalExcess(particleIndex, elapsedSeconds, previousNormalizedLifetime, normalizedLifetime)
                     * (kept * velocityScale);
             }

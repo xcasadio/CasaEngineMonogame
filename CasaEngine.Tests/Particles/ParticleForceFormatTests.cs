@@ -108,18 +108,18 @@ public sealed class ParticleForceFormatTests
         Assert.Equal(message, Assert.Throws<JsonSerializationException>(() => new ParticleEffectAsset().Load(node)).Message);
     }
 
-    /// <summary>The directional force writes version 9, and only what it reads (ADR-0464).</summary>
+    /// <summary>The directional force writes version 10, and only what it reads (ADR-0548).</summary>
     [Theory]
     [InlineData(ParticleSimulationSpace.Local, null)]
     [InlineData(ParticleSimulationSpace.World, "world")]
-    public void ADirectionalForce_WritesVersion9_AndIsReadBack(ParticleSimulationSpace space, string? name)
+    public void ADirectionalForce_WritesVersion10_AndIsReadBack(ParticleSimulationSpace space, string? name)
     {
         JObject saved = Save(Asset(new ParticleForce { Type = ParticleForceType.Orbit, Center = Vector3.One }, new ParticleForce
         {
             Type = ParticleForceType.Directional, Center = Vector3.One, From = ParticleForceOrigin.Axis, Axis = new Vector3(0, 0, -2), Space = space,
             Strength = new FloatRange(4f, 6f), OverLifetime = FloatCurve.EaseOut(),
         }));
-        Assert.Equal(9, (int)saved["version"]!);
+        Assert.Equal(10, (int)saved["version"]!);
         var node = (JObject)saved.SelectToken("emitters[1].simulation.forces[1]")!;
         Assert.Equal(name == null ? new[] { "type", "axis", "strength", "over_lifetime" } : new[] { "type", "axis", "space", "strength", "over_lifetime" },
             node.Properties().Select(property => property.Name));
@@ -139,7 +139,7 @@ public sealed class ParticleForceFormatTests
     }
 
     [Theory]
-    [InlineData("version", "emitters[1].simulation.forces[0].type directional: requires particle version 9.")]
+    [InlineData("version", "emitters[1].simulation.forces[0].type directional: requires particle version 10.")]
     [InlineData("center", "emitters[1].simulation.forces[0].center: is not read by directional, which acts the same way everywhere.")]
     [InlineData("from", "emitters[1].simulation.forces[0].from: is only read by attraction and radial; directional pushes along its axis.")]
     [InlineData("space", "emitters[1].simulation.forces[0].space: must be local, world, but is \"camera\".")]
@@ -151,7 +151,7 @@ public sealed class ParticleForceFormatTests
         JToken force = node.SelectToken("emitters[1].simulation.forces[0]")!;
         switch (change)
         {
-            case "version": node["version"] = 8; break;
+            case "version": node["version"] = 9; break;
             case "center": force["center"] = new JObject { ["x"] = 0, ["y"] = 0, ["z"] = 0 }; break;
             case "from": force["from"] = "axis"; break;
             case "space": force["space"] = "camera"; break;

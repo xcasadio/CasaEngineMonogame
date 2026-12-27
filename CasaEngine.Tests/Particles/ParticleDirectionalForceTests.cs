@@ -6,7 +6,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Particles;
 
-/// <summary>The directional force of an emitter: its axes, its independence from the step rate, the gravity and the ground (ADR-0464).</summary>
+/// <summary>The directional force of an emitter: its axes, its independence from the step rate, the gravity and the ground (ADR-0548).</summary>
 public sealed class ParticleDirectionalForceTests
 {
     private const ParticleSimulationSpace Local = ParticleSimulationSpace.Local;

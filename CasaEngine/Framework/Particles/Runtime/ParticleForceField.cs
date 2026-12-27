@@ -31,7 +31,7 @@ internal sealed class ParticleForceField
     /// <summary>True when a force changes the velocity (attraction, vortex, directional).</summary>
     public bool HasAccelerations { get; }
 
-    /// <summary>True when a force pushes the particles in one direction (ADR-0464).</summary>
+    /// <summary>True when a force pushes the particles in one direction (ADR-0548).</summary>
     public bool HasDirections { get; }
 
     /// <summary>True when one of these directions is in the axes of the world.</summary>

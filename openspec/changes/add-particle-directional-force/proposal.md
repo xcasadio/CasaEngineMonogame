@@ -20,7 +20,7 @@ Rien ne pousse aujourd'hui des particules dans une direction choisie, avec une i
 - **Un repère**, `space` : `local` (axes de l'émetteur, par défaut) ou `world`.
 - **Le reste est repris tel quel** : `strength` (plage tirée une fois par particule, comme les autres forces) et `over_lifetime`.
 - **Résultat indépendant de la cadence** sans sol : la vitesse et la position données par cette force sont exactes à chaque pas (limites dans `design.md`, décision 4).
-- **Format `.particle` version 9**, écrite seulement si un émetteur a une force `directional`.
+- **Format `.particle` version 10**, écrite seulement si un émetteur a une force `directional`.
 - **Éditeur** : le type, le repère, la direction, l'intensité et la courbe dans le groupe **Forces** ; une flèche dans l'aperçu.
 - **Démonstration** : un état de plus dans `ParticleModulesDemo` et un `.particle` d'exemple.
 
@@ -49,18 +49,18 @@ Aucune.
 
 ## Impact
 
-- **Runtime** : `ParticleForce.cs`, `ParticleForceField.cs`, `FloatCurve.cs`, `ParticleRuntimeModuleInterfaces.cs`, `ParticleEffectAsset.cs`, `ParticleEffectAssetJsonSerializer.cs`.
+- **Runtime** : `ParticleForce.cs`, `ParticleForceField.cs`, `FloatCurve.cs`, `ParticleRuntimeModuleInterfaces.cs`, `ParticleEffectAsset.cs`, `ParticleEffectAssetJsonSerializer.cs` ; écriture dans `ParticleEffectAssetJsonWriter.cs` (`CasaEngine.EditorServices`).
 - **Éditeur** : `ParticleAssetInspectorPanel.cs`, `EditorParticleWireOverlayRenderer.cs`. `ParticleAssetInspectorPanel.cs` est aussi modifié par `feat/visual-effect-beam`, qui en sort les éditeurs de courbe : conflit de fusion possible, mais sur d'autres lignes.
 - **Tests** : `CasaEngine.Tests/Particles/`, `CasaEngine.Tests/Editor/`.
 - Un `.vfx` ne change pas : un élément `particles` profite des forces de son asset.
 
 ## Documentation Impact
 
-- **Engine** : `docs/engine/particle-system-features.md` (forces, version 9, limites), `docs/engine/particles.md`.
+- **Engine** : `docs/engine/particle-system-features.md` (forces, version 10, limites), `docs/engine/particles.md`.
 - **Editor** : `docs/editor/particles-editor.md` (groupe **Forces**, flèche).
 - **Architecture** : `docs/architecture/particles.md` (ordre d'intégration).
 - **Tutorials** : aucun changement.
-- **ADR** : ADR-0464, `Proposed`, écrite avec le code.
+- **ADR** : ADR-0548, `Proposed`, écrite avec le code.
 - **Screenshots** : une capture du nouvel état de la démo.
 - **Examples** : `ParticleModulesDemo`, `Projects/SampleProject/Particles`.
-- **Documentation validation** : `docs/documentation-coverage.md` (S19) et les contrôles de `Tools/check-docs.sh`.
+- **Documentation validation** : `docs/documentation-coverage.md` (S19) et les contrôles de `Tools/check_docs.py --strict`.
