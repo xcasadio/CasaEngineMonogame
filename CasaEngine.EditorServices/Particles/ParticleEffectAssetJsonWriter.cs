@@ -22,7 +22,11 @@ public static class ParticleEffectAssetJsonWriter
         node["type"] = nameof(ParticleEffectAsset);
         var subEmitterTargets = GetSubEmitterTargets(asset);
         int version = ParticleEffectAsset.LegacyWriteVersion;
-        if (asset.Emitters.Exists(UsesMotionModules))
+        if (asset.Emitters.Exists(static emitter => emitter.Simulation.Forces.Exists(static force => force.Type == ParticleForceType.Directional)))
+        {
+            version = ParticleEffectAsset.DirectionalForceVersion;
+        }
+        else if (asset.Emitters.Exists(UsesMotionModules))
         {
             version = ParticleEffectAsset.MotionModulesVersion;
         }
@@ -319,13 +323,18 @@ public static class ParticleEffectAssetJsonWriter
     private static JObject SaveForce(ParticleForce force)
     {
         var node = new JObject { ["type"] = force.Type.ToString().ToLowerInvariant() };
-        if (force.Center != Vector3.Zero)
+        bool isDirectional = force.Type == ParticleForceType.Directional;
+        if (!isDirectional && force.Center != Vector3.Zero)
         {
             node["center"] = SaveVector3(force.Center);
         }
         if (force.Axis != Vector3.Up)
         {
             node["axis"] = SaveVector3(force.Axis);
+        }
+        if (isDirectional && force.Space != ParticleSimulationSpace.Local)
+        {
+            node["space"] = force.Space.ToString().ToLowerInvariant();
         }
         if (force.ReadsFrom && force.From != ParticleForceOrigin.Point)
         {

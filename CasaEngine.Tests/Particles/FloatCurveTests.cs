@@ -40,6 +40,32 @@ public class FloatCurveTests
         Assert.Equal(expected, curve.Average(from, to), 6);
     }
 
+    [Theory]
+    [InlineData(0f, 1f)]
+    [InlineData(0.05f, 0.1f)]
+    [InlineData(0.15f, 0.65f)]
+    [InlineData(0.45f, 0.55f)]
+    [InlineData(0.85f, 0.95f)]
+    public void RampAverage_IsTheMeanUnderARamp_AcrossKeysStepsAndHeldEnds(float from, float to)
+    {
+        var curve = new FloatCurve();
+        curve.AddKey(0.1f, 2f);
+        curve.AddKey(0.5f, -1f);
+        curve.AddKey(0.5f, 3f);
+        curve.AddKey(0.9f, 0.5f);
+        double sum = 0d;
+        const int parts = 100000;
+        for (int part = 0; part < parts; part++)
+        {
+            double ramp = (part + 0.5) / parts;
+            sum += ramp * curve.Evaluate((float)(from + (to - from) * ramp));
+        }
+        Assert.Equal(sum / parts, curve.RampAverage(from, to), 4);
+        Assert.Equal(0.35f, FloatCurve.Constant(0.7f).RampAverage(from, to), 6);
+        Assert.Equal(1f, curve.RampAverage(0.1f, 0.1f));
+        Assert.Equal(0f, new FloatCurve().RampAverage(from, to));
+    }
+
     [Fact]
     public void Average_OfAnEmptyCurve_IsZero() => Assert.Equal(0f, new FloatCurve().Average(0f, 1f));
 

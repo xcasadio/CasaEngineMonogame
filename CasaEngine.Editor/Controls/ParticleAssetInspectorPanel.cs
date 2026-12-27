@@ -989,9 +989,19 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             var (unit, meaning) = DescribeStrength(force.Type);
             var forceGroup = group.Group($"force{index}", $"{index + 1}. {force.Type}");
             forceGroup.Property("type", CreateProperty("Force Type", () => force.Type, value => force.Type = value, DefaultForce.Type, refreshInspector: true), "Type",
-                "Attraction and Vortex accelerate; Orbit and Radial move the particle and leave its velocity alone.");
-            forceGroup.Property("center", CreateVector3("Force Center", () => force.Center, value => force.Center = value,
-                DefaultForce.Center, -float.MaxValue, float.MaxValue, 0.1d), "Center (m)", "In the axes of the emitter, which it follows in World space too.");
+                "Attraction, Vortex and Directional accelerate; Orbit and Radial move the particle and leave its velocity alone.");
+            bool isDirectional = force.Type == ParticleForceType.Directional;
+            if (isDirectional)
+            {
+                forceGroup.Property("space", CreateProperty("Force Space", () => force.Space, value => force.Space = value, DefaultForce.Space, refreshInspector: true), "Space",
+                    "Local: the direction turns with the emitter, for the living particles too. World: it stays the same in the world.");
+            }
+            else
+            {
+                forceGroup.Property("center", CreateVector3("Force Center", () => force.Center, value => force.Center = value,
+                    DefaultForce.Center, -float.MaxValue, float.MaxValue, 0.1d), "Center (m)", "In the axes of the emitter, which it follows in World space too.");
+            }
+
             if (force.ReadsFrom)
             {
                 forceGroup.Property("from", CreateProperty("Force From", () => force.From, value => force.From = value, DefaultForce.From, refreshInspector: true), "From",
@@ -1000,7 +1010,9 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
 
             if (!force.ReadsFrom || force.From == ParticleForceOrigin.Axis)
             {
-                forceGroup.Property("axis", CreateAxis("Force Axis", () => force.Axis, value => force.Axis = value, DefaultForce.Axis), "Axis", "The direction of the axis through the center, in the axes of the emitter. Its length is not used.");
+                forceGroup.Property("axis", CreateAxis("Force Axis", () => force.Axis, value => force.Axis = value, DefaultForce.Axis), isDirectional ? "Direction" : "Axis",
+                    isDirectional ? "The direction of the push, in the axes of Space. Its length is not used."
+                        : "The direction of the axis through the center, in the axes of the emitter. Its length is not used.");
             }
 
             forceGroup.Property("strengthmin", CreateFloat("Force Strength Min", () => force.Strength.Min, -float.MaxValue, float.MaxValue, 0.1f,
@@ -1052,6 +1064,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
     {
         ParticleForceType.Vortex => ("m/s²", "Around the axis. Positive: counterclockwise seen from the tip of the axis."),
         ParticleForceType.Orbit => ("°/s", "Around the axis. Positive: counterclockwise seen from the tip of the axis."),
+        ParticleForceType.Directional => ("m/s²", "Along the direction. Negative: the other way."),
         ParticleForceType.Radial => ("m/s", "Positive: away. Negative: closer, and it stops at the center."),
         _ => ("m/s²", "Positive: closer. Negative: away."),
     };
