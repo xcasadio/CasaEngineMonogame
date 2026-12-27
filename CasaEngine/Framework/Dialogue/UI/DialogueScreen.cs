@@ -101,6 +101,8 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
     private HorizontalAlignment _tailRightAlignment;
     private bool _isLaidOutAnchored;
     private Vector2 _pivot = new(0.5f, 1f);
+    private Rectangle? _placement;
+    private bool _isTooHighReported;
     private int _screenMargin = 8;
     private int _minWidth = 320;
     private int _maxWidth = 720;
@@ -319,6 +321,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
     /// of the point, kept <see cref="ScreenMargin"/> pixels inside the screen. A point that does not project (behind the
     /// camera, no camera) leaves the box where it last was.
     /// </summary>
+    /// <exception cref="InvalidOperationException">The box has a <see cref="Placement"/>.</exception>
     public DialogueAnchor Anchor
     {
         get => _anchor;
@@ -329,7 +332,49 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
                 return;
             }
 
+            if (value != null && _placement != null)
+            {
+                throw new InvalidOperationException("A dialogue box has a Placement or an Anchor, not both. Set Placement to null first.");
+            }
+
             _anchor = value;
+            ResizeToFitContent();
+        }
+    }
+
+    /// <summary>
+    /// The rectangle the box fills (ADR-0547), or null, the default. In pixels of the design resolution from the top left corner
+    /// of the view, drawn at <see cref="XamlUIScreenBase.DesignScale"/>, so pixels of the view in a project that does not scale
+    /// its UI. The box stays whole on the screen. A text too high for it makes the box grow downwards, with one warning: nothing
+    /// is cut.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The box has an <see cref="Anchor"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The width or the height is not positive.</exception>
+    public Rectangle? Placement
+    {
+        get => _placement;
+        set
+        {
+            if (_placement == value)
+            {
+                return;
+            }
+
+            if (value is { } rectangle)
+            {
+                if (_anchor != null)
+                {
+                    throw new InvalidOperationException("A dialogue box has a Placement or an Anchor, not both. Set Anchor to null first.");
+                }
+
+                if (rectangle.Width <= 0 || rectangle.Height <= 0)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(value), value, "The placement must have a positive width and height.");
+                }
+            }
+
+            _placement = value;
+            _isTooHighReported = false;
             ResizeToFitContent();
         }
     }
@@ -889,6 +934,10 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
         {
             ResizeAnchored();
         }
+        else if (_placement is { } placement)
+        {
+            ResizeInRectangle(placement);
+        }
         else
         {
             ResizeUnanchored();
@@ -903,12 +952,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
     private void ResizeUnanchored()
     {
         Rectangle bounds = Window.GetDesktop().ValidScreenBounds;
-        if (_isLaidOutAnchored)
-        {
-            _isLaidOutAnchored = false;
-            RestoreTail(_tailLeft, _tailLeftMargin, _tailLeftAlignment);
-            RestoreTail(_tailRight, _tailRightMargin, _tailRightAlignment);
-        }
+        LeaveAnchoredLayout();
 
         int width = UnanchoredWidth(bounds);
         if (Window.WindowWidth != width)
@@ -931,6 +975,54 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
             UpdateLayoutImmediately: true);
         Window.Top = Math.Max(top, bounds.Bottom - ToDesktopPixels(BottomMargin) - DrawnHeight);
         Window.ValidateWindowSizeAndPosition();
+    }
+
+    /// <summary>The box in its <see cref="Placement"/>, measured from the top left of the screen so that nothing clamps it. Its size
+    /// is in pixels of the box, which its markup may scale (<see cref="MGWindow.Scale"/>).</summary>
+    private void ResizeInRectangle(Rectangle placement)
+    {
+        Rectangle bounds = Window.GetDesktop().ValidScreenBounds;
+        LeaveAnchoredLayout();
+        if (_contentPanel != null)
+        {
+            _contentPanel.PreferredWidth = null;
+        }
+
+        int roomHeight = Math.Max(1, (int)(bounds.Height / _baseScale));
+        int width = Math.Clamp((int)MathF.Round(placement.Width * DesignScale / _baseScale), 1, Math.Max(1, (int)(bounds.Width / _baseScale)));
+        int height = Math.Clamp((int)MathF.Round(placement.Height * DesignScale / _baseScale), 1, roomHeight);
+        Window.Left = bounds.X;
+        Window.Top = bounds.Y;
+        Window.ApplySizeToContent(
+            SizeToContent.WidthAndHeight,
+            MinWidth: width,
+            MinHeight: height,
+            MaxWidth: width,
+            MaxHeight: roomHeight,
+            UpdateLayoutImmediately: true);
+        if (Window.WindowHeight > height && !_isTooHighReported)
+        {
+            _isTooHighReported = true;
+            Logs.WriteWarning(
+                $"DialogueScreen: the text is higher than its Placement {placement}: the box grows from {height} to {Window.WindowHeight} pixels.");
+        }
+
+        Window.Left = ClampInside(bounds.X + placement.X * DesignScale, bounds.X, bounds.Right - DrawnWidth);
+        Window.Top = ClampInside(bounds.Y + placement.Y * DesignScale, bounds.Y, bounds.Bottom - DrawnHeight);
+        Window.ValidateWindowSizeAndPosition();
+    }
+
+    // The tails an anchored box aimed go back where the markup puts them.
+    private void LeaveAnchoredLayout()
+    {
+        if (!_isLaidOutAnchored)
+        {
+            return;
+        }
+
+        _isLaidOutAnchored = false;
+        RestoreTail(_tailLeft, _tailLeftMargin, _tailLeftAlignment);
+        RestoreTail(_tailRight, _tailRightMargin, _tailRightAlignment);
     }
 
     /// <summary>The layout of an anchored box: as wide as its whole text between the two bounds, as high as its content, measured

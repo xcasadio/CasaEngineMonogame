@@ -460,3 +460,24 @@ var caption = new DialogueScreen(captionService, CloseCaption)
   a lone button on the first key pressed, which takes the keyboard from the game.
 
 Tests: `CasaEngine.Tests/Dialogue/DialogueScreenLiveBoxesTests.cs`.
+
+---
+
+## 12. A box in a rectangle
+
+Decision: [ADR-0547](../decisions/0547-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md).
+
+```csharp
+screen.Placement = new Rectangle(8, 8, 140, 100); // design pixels, from the top left corner of the view
+```
+
+- **Rule.** The box has exactly this place and this size, times the design scale of the view. Without `ScaleUI`, the
+  rectangle is in pixels of the view. It is laid out again when the view changes size; the typed line goes on.
+- **On the screen.** A rectangle that leaves the screen is brought inside; one larger than the screen takes the screen.
+- **Text too high.** The box grows downwards, then is brought inside the screen. One warning is logged for each
+  `Placement`. The embedded markup has a title bar and a padding: a low rectangle needs a replacement markup (§7).
+- **With an anchor.** `Placement` and `Anchor` exclude each other: the second one given throws
+  `InvalidOperationException`. Set the first one to null before.
+- **Null** (the default) puts the box back at the bottom of the screen.
+
+Tests: `CasaEngine.Tests/Dialogue/DialogueScreenPlacementTests.cs`.
