@@ -4,7 +4,7 @@
 
 ### Requirement: Action ShowDialogue
 
-Le moteur SHALL reconnaître `ShowDialogue`, qui montre une ligne dans la boîte nommée `box`. La ligne est `text`, ou la ligne `line` de l'asset `dialogue`. `x`, `y`, `width` et `height` SHALL donner ensemble son rectangle ; sans eux, la boîte a sa place par défaut. `characters_per_second` vaut 0 par défaut : la ligne est entière d'un coup.
+Le moteur SHALL reconnaître `ShowDialogue`, qui montre une ligne dans la boîte nommée `box`. La ligne est `text`, ou la ligne `line` de l'asset `dialogue`. `x`, `y`, `width` et `height` SHALL donner ensemble son rectangle ; sans eux, la boîte a sa place par défaut. Sans `characters_per_second`, la vitesse SHALL être celle des options par défaut du monde.
 
 #### Scenario: Ligne d'un asset
 
@@ -18,7 +18,7 @@ Le moteur SHALL reconnaître `ShowDialogue`, qui montre une ligne dans la boîte
 
 ### Requirement: Attente et joueur pendant ShowDialogue
 
-Avec `accepts_input` (défaut vrai), l'action SHALL se terminer quand le joueur continue après la ligne entière ; sinon elle SHALL se terminer aussitôt. `blocks_player` (défaut vrai) SHALL bloquer le joueur tant que la boîte est ouverte.
+Avec `accepts_input` (défaut vrai), l'action SHALL se terminer quand le joueur continue après la ligne entière ; sinon elle SHALL se terminer aussitôt. Si la boîte attendue est fermée par le jeu ou perd sa vue, l'action SHALL se terminer. Dans un projet sans `UIInputMapping`, une action qui attend le joueur SHALL échouer avec un message qui nomme ce réglage. `blocks_player` (défaut vrai) SHALL bloquer le joueur tant que la boîte est ouverte.
 
 #### Scenario: Ligne qui attend
 
@@ -29,6 +29,16 @@ Avec `accepts_input` (défaut vrai), l'action SHALL se terminer quand le joueur 
 
 - **WHEN** un `ShowDialogue` sans attente montre un décompte à gauche, puis un second attend à droite
 - **THEN** les deux boîtes sont visibles et le décompte avance pendant l'attente
+
+#### Scenario: Projet sans touches d'interface
+
+- **WHEN** un projet sans `UIInputMapping` joue un `ShowDialogue` qui attend le joueur
+- **THEN** la lecture échoue avec un message qui nomme `UIInputMapping`
+
+#### Scenario: Vue perdue
+
+- **WHEN** le monde dort puis reprend pendant qu'une boîte attend le joueur
+- **THEN** l'action se termine et la cutscene continue
 
 ### Requirement: Durée de vie des boîtes d'une lecture
 

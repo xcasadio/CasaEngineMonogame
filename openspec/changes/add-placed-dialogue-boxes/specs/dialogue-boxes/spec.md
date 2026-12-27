@@ -29,7 +29,7 @@ Source : `CasaEngine/Framework/Dialogue/UI/DialogueScreen.cs`
 
 ### Requirement: Boîtes simultanées
 
-Une boîte non modale SHALL laisser les autres écrans écrire et s'animer. Une boîte SHALL être modale par défaut quand le jeu crée lui-même son écran.
+Une boîte non modale SHALL laisser les autres écrans écrire et s'animer, et MUST NOT couper la source d'entrée de sa vue. Une boîte SHALL être modale par défaut quand le jeu crée lui-même son écran.
 
 Source : `CasaEngine/Framework/UI/ScreenStack.cs`
 
@@ -42,6 +42,7 @@ Source : `CasaEngine/Framework/UI/ScreenStack.cs`
 
 - **WHEN** un écran modal s'ouvre au-dessus de deux boîtes
 - **THEN** les deux boîtes s'arrêtent, puis reprennent à sa fermeture
+- **AND** Submit agit sur le menu, même si sa couche est plus basse que celle des boîtes
 
 ### Requirement: Une boîte reçoit les touches
 
@@ -64,7 +65,7 @@ Parmi les boîtes qui attendent des touches, seule la dernière ouverte SHALL le
 
 ### Requirement: Blocage du joueur
 
-Une boîte non modale SHALL dire si elle bloque le joueur. Si elle le bloque, le clavier, la souris et la manette MUST NOT agir sur le jeu. Sinon ils SHALL agir, sauf la touche ou le bouton que la boîte vient d'utiliser, caché au jeu jusqu'à son relâchement.
+Une boîte non modale SHALL dire si elle bloque le joueur de sa vue. Si elle le bloque, le clavier, la souris et la manette MUST NOT agir pour ce joueur ; sinon ils SHALL agir. Une boîte qui montre des choix SHALL toujours le bloquer. Ce blocage MUST NOT empêcher `ExitOnInput` de passer la cutscene.
 
 Source : `CasaEngine/Framework/Input/PlayerInput.cs`
 
@@ -78,14 +79,35 @@ Source : `CasaEngine/Framework/Input/PlayerInput.cs`
 - **WHEN** une boîte non modale qui bloque le joueur est ouverte et que le stick est poussé
 - **THEN** le personnage ne bouge pas
 
+#### Scenario: Choix au stick
+
+- **WHEN** une boîte montre des choix, sans demander de bloquer le joueur, et que le stick est poussé
+- **THEN** le choix change et le personnage ne bouge pas
+
+#### Scenario: Passer la cutscene
+
+- **WHEN** une boîte bloque le joueur et qu'il presse l'entrée d'un `ExitOnInput`, au clavier ou à la manette
+- **THEN** la cutscene est passée
+
+### Requirement: Pression utilisée par une boîte
+
+La touche ou le bouton qui fait avancer une boîte non modale, ou qui y valide un choix, SHALL être caché au jeu et à `ExitOnInput` jusqu'à son relâchement réel, même si la boîte, sa vue ou son monde disparaît entre-temps.
+
+Source : `CasaEngine/Framework/Input/InputComponent.cs`
+
 #### Scenario: Même bouton
 
 - **WHEN** le bouton qui fait avancer la boîte sert aussi à une action du jeu
 - **THEN** la pression fait avancer la boîte et l'action n'a pas lieu
 
+#### Scenario: Touche tenue après la fermeture
+
+- **WHEN** la pression ferme la boîte et que la touche reste tenue
+- **THEN** le jeu ne la voit qu'à la pression suivante
+
 ### Requirement: Boîtes nommées du monde
 
-Un monde SHALL permettre d'ouvrir, de retrouver et de fermer une boîte non modale par son nom. Montrer une ligne sous un nom déjà ouvert SHALL utiliser la même boîte. Toutes les boîtes du monde SHALL se fermer quand il est vidé.
+Un monde SHALL permettre d'ouvrir, de retrouver et de fermer une boîte non modale par son nom. Montrer une ligne sous un nom déjà ouvert SHALL utiliser la même boîte. Ces boîtes MUST NOT avoir de bouton de fermeture. Elles SHALL se fermer et être oubliées quand le monde est vidé ou quand leur vue disparaît ; les valeurs du monde SHALL alors être gardées tant qu'il n'est pas vidé.
 
 #### Scenario: Ligne suivante
 
@@ -96,3 +118,22 @@ Un monde SHALL permettre d'ouvrir, de retrouver et de fermer une boîte non moda
 
 - **WHEN** le monde change pendant que deux boîtes sont ouvertes
 - **THEN** les deux sont fermées et le joueur n'est plus bloqué par elles
+
+#### Scenario: Marcher au clavier
+
+- **WHEN** une boîte qui ne bloque pas le joueur est ouverte et qu'il marche avec les flèches
+- **THEN** la boîte ne prend pas le focus et le personnage continue de marcher
+
+#### Scenario: Monde qui dort
+
+- **WHEN** un monde dort pendant qu'un autre joue, puis reprend, et qu'un script montre une ligne sous un nom ouvert avant le sommeil
+- **THEN** une nouvelle boîte visible s'ouvre, avec les valeurs d'avant
+
+### Requirement: Style des boîtes du monde
+
+Un monde SHALL avoir des options par défaut (police, vitesse, animations d'ouverture et de fermeture), appliquées aux boîtes d'un script ou d'une cutscene qui ne les précisent pas.
+
+#### Scenario: Boîte d'une cutscene
+
+- **WHEN** le jeu donne une police par défaut et qu'une cutscene ouvre une boîte
+- **THEN** la boîte utilise cette police

@@ -19,14 +19,14 @@ Source : `CasaEngine.EditorServices/Cutscenes/`
 
 ### Requirement: Aperçu des boîtes
 
-L'aperçu SHALL dessiner les boîtes avec l'aspect du projet, à sa résolution de référence. En lecture, il SHALL attendre un bouton `Continue` quand une boîte attend le joueur. Quand la tête de lecture se déplace, il SHALL passer cette attente à la fin de la barre et montrer la ligne entière. Il MUST NOT laisser de boîte ouverte après l'arrêt ou la fermeture du document.
+L'aperçu SHALL dessiner les boîtes dans sa propre vue, avec l'aspect du projet et à sa résolution de référence. La frappe SHALL s'arrêter en pause et suivre la vitesse de l'aperçu. Une boîte de l'aperçu MUST NOT prendre les touches de l'éditeur, ni rester ouverte après l'arrêt ou la fermeture du document.
 
-Source : `CasaEngine.Editor/Runtime/CutscenePreviewSession.cs`
+Source : `CasaEngine.Editor/Runtime/CutscenePreviewSession.cs`, `CasaEngine/Framework/UI/UIRoot.cs`
 
-#### Scenario: Après deux répliques
+#### Scenario: Pause
 
-- **WHEN** l'auteur place la tête de lecture après deux répliques qui attendent le joueur
-- **THEN** l'aperçu montre la scène à cet instant
+- **WHEN** l'auteur met l'aperçu en pause pendant la frappe
+- **THEN** la frappe s'arrête, puis reprend avec la lecture
 
 #### Scenario: Valeur sans jeu
 
@@ -37,3 +37,17 @@ Source : `CasaEngine.Editor/Runtime/CutscenePreviewSession.cs`
 
 - **WHEN** l'auteur arrête l'aperçu pendant qu'une boîte est ouverte
 - **THEN** la boîte disparaît
+
+### Requirement: Réplique qui attend dans l'aperçu
+
+Quand une boîte attend le joueur, l'aperçu SHALL continuer seul à la fin de la barre de l'action, en lecture comme quand la tête de lecture se déplace. La barre SHALL durer la frappe de la ligne plus une seconde. Après un déplacement, une ligne déjà ouverte SHALL être montrée entière.
+
+#### Scenario: Lecture et déplacement
+
+- **WHEN** l'auteur lit la cutscene jusqu'à un instant, puis place la tête de lecture au même instant
+- **THEN** les mêmes boîtes sont ouvertes
+
+#### Scenario: Branches au hasard
+
+- **WHEN** un `RandomChoice` ouvre une boîte différente par branche et que l'auteur déplace la tête de lecture en arrière puis en avant
+- **THEN** la même boîte s'ouvre

@@ -11,21 +11,23 @@ Une scène peut demander deux répliques à l'écran en même temps, à des plac
 - La pile ne met pas à jour les écrans placés sous un écran modal (`CasaEngine/Framework/UI/ScreenStack.cs:336`) : une première boîte cesse d'écrire dès qu'une seconde s'ouvre.
 - Le texte est fixé quand la ligne est donnée. Une variable Yarn est remplacée une seule fois, à ce moment.
 - Aucune action de cutscene ne montre une réplique (`CasaEngine/Framework/Cutscenes/CutsceneActionTypes.cs`).
-- Sous un écran modal, le clavier et la souris du jeu sont coupés (`CasaEngine/Framework/Input/InputRouter.cs:392`), **mais pas la manette** (`CasaEngine/Framework/Input/PlayerInput.cs:148`).
+- Sous un écran modal, le clavier et la souris du jeu lancé sont coupés, faute de source d'entrée (`CasaEngine/Framework/Input/InputRouter.cs:392`), **mais pas la manette** (`CasaEngine/Framework/Input/PlayerInput.cs:148`).
+- Une ligne peut se couper entre un espace fixe de MGUI et le texte qui le suit (`MGUI/MGUI.Core/UI/Text/MGTextLine.cs:391`) : il ne peut pas réserver la place d'un nombre.
+- Yarn Spinner 3.2.1 avale l'espace qui suit `[value …/]`, sauf avec `trimwhitespace=false` (essai du 2026-12-27).
 
-### Hypothèses, à vérifier par la tâche citée
+### Hypothèse, à vérifier par la tâche 3.1
 
-- Restaurer dans le lecteur de balises l'espace que Yarn avale après une balise `[value …/]` suffit (tâche 1.5). Le défaut est constaté avec Yarn Spinner 3.2.1.
-- Une boîte de l'aperçu se dessine par le chemin existant de l'UI des vues de l'éditeur (tâche 3.2). Ce chemin est lu dans le code, pas exécuté.
+- Une boîte de l'aperçu se dessine par le chemin existant de l'UI des vues de l'éditeur. Ce chemin est lu dans le code (`WorldViewportPanel`, `OverlayViewPipeline`), pas exécuté.
 
 ## What Changes
 
 - **Une boîte dans un rectangle** : `DialogueScreen.Placement`, en pixels de la résolution de référence de l'interface. Exclusif avec l'ancrage au monde.
 - **Plusieurs boîtes vivantes** : une boîte peut ne plus être modale. Les autres continuent d'écrire et de s'animer. Une seule reçoit les touches. Le jeu choisit si le joueur peut bouger.
 - **Des valeurs vivantes** : `[value=clock format=time/]` dans une ligne montre une valeur nommée, relue à chaque mise à jour, sans relancer la frappe ni changer la taille de la boîte.
+- **Un bloc de texte insécable de largeur fixe dans MGUI**, `[block=n]…[/block]`, qui tient la place de ces valeurs. C'est une feature générique du sous-module.
 - **`World.DialogueBoxes`** : ouvrir, retrouver et fermer une boîte par son nom, et donner les valeurs.
 - **Deux actions de cutscene** : `ShowDialogue` et `CloseDialogue`, avec leur édition, leur barre sur la frise et leur aperçu.
-- Sans ces réglages, tout reste comme aujourd'hui. Aucun format existant ne change de version.
+- Sans ces réglages, tout reste comme aujourd'hui, avec **une correction** : un menu modal ouvert au-dessus d'une boîte reçoit Submit à sa place, même si sa couche est plus basse. Aucun format existant ne change de version.
 
 ## Capabilities
 
@@ -38,11 +40,12 @@ Une scène peut demander deux répliques à l'écran en même temps, à des plac
 ### Modified Capabilities
 
 - `cutscene-actions` : `ShowDialogue` et `CloseDialogue`.
-- `ui-screen-input-policy` : un écran peut ne pas attendre de touches ; un écran non modal ne gèle pas ceux du dessous.
+- `ui-screen-input-policy` : un écran peut ne pas attendre de touches ; un écran gelé n'en reçoit pas.
 
 ## Impact
 
 - Runtime : `CasaEngine/Framework/Dialogue/`, `UI/` (pile et navigation), `Input/`, `Scene/World/`, `Cutscenes/`. API publique additive.
+- MGUI : lecture et mise en page du texte à balises, un commit et un ADR dans le sous-module.
 - Édition : `CasaEngine.EditorServices/Cutscenes/`, `CasaEngine.Editor/`.
 - Exemple : une démo dans `CasaEngine.Demos`.
 - ADR-0547, `Proposed`.
@@ -61,9 +64,9 @@ Une scène peut demander deux répliques à l'écran en même temps, à des plac
 - **Editor** : `docs/editor/cutscene-editor.md`.
 - **Architecture** : `docs/architecture/dialogue-and-fonts.md`, `ui-screens.md`, `input.md`, `cutscenes.md`.
 - **Tutorials** : aucun nouveau ; `docs/tutorials/cutscene.md` reste juste.
-- **ADR** : ADR-0547 et son index.
+- **ADR** : ADR-0547 et son index ; un ADR dans `MGUI/Docs/decisions/`, avec `MGUI/Docs/text-architecture.md`.
 - **Screenshots** : une capture de la démo, une de la frise.
 - **Examples** : la démo, avec `docs/engine/demos-and-samples.md` et `demos-main-menu.md`.
 - **Documentation validation** : `python -I Tools/check_docs.py --strict` et lignes S22, S23 et S24 de `docs/documentation-coverage.md`.
 
-Statut : **en attente d'approbation**. Aucun code n'est écrit.
+Statut : **relu le 2026-12-27, approuvé avec réserves**, écrites dans `design.md`. En attente de l'accord de l'auteur. Aucun code n'est écrit.

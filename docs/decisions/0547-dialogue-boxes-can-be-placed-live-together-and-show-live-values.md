@@ -2,36 +2,42 @@
 
 - **Status**: Proposed
 - **Date**: 2026-12-27
-- **Source**: this chantier: the OpenSpec change [`add-placed-dialogue-boxes`](../../openspec/changes/add-placed-dialogue-boxes/design.md), decisions D1 to D9.
+- **Source**: this chantier: the OpenSpec change [`add-placed-dialogue-boxes`](../../openspec/changes/add-placed-dialogue-boxes/design.md), decisions D1 to D10 and its review of 2026-12-27.
 
 ## Context
 
 - A scene may show two lines at once, at chosen places, while a clock runs and the player walks. A game could only do it with a box of its own.
 - `DialogueScreen` is always modal. It stands at the bottom of the screen or on a world point ([ADR-0423](0423-the-dialogue-box-can-follow-a-world-point-with-a-tail.md)). [ADR-0446](0446-the-dialogue-box-continues-on-the-ui-submit-action.md) left the non-modal box out of its scope.
-- `IUIScreen` documents two flags: `IsModal` freezes the screens below, `BlocksViewsBelow` blocks the game. `ScreenStack` reads only the second, for both effects.
+- A screen that sets `BlocksViewsBelow` freezes the screens below and leaves the game view without an input source. `ExitOnInput` then loses the keyboard too.
+- `Submit` goes to the screen of the highest layer, even when a modal screen of a lower layer froze it.
 - The text of a line is fixed when the line is given.
 - No cutscene action shows a line.
 
 ## Decision
 
 - **A box can take a rectangle** in pixels of the design resolution, scaled with the interface and kept on screen. It excludes the world anchor.
-- **The stack follows the two flags as documented.** Only a modal screen freezes the ones below. A dialogue box is modal by default; a non-modal one says whether it blocks the player.
-- **One screen takes the keys**: the last opened that waits for them. A screen can declare that it does not wait. Closing a box gives the keys back to the previous one.
-- **A press used by a non-modal box is hidden from the game until its release.** A non-modal box that blocks the player blocks the gamepad as well as the keyboard and the mouse.
-- **A line shows live values** with `[value=name format=number|time digits=n/]`. They are read at every update. Their width is reserved, and the typewriter counts a value as one character, so a change neither restarts the line nor resizes the box.
-- **The world owns the named boxes of a scene**: `World.DialogueBoxes` opens, finds and closes them, and holds the values. They close when the world is cleared.
-- **Two cutscene actions, `ShowDialogue` and `CloseDialogue`**, use these boxes. The end of a play, however it comes, closes the boxes it opened.
+- **A box can be non-modal.** It then freezes no screen and cuts no input source. A box is modal by default.
+- **Blocking the player is a state of its own**, read by `PlayerInput` for the keyboard, the mouse and the gamepad. `ExitOnInput` still works. A non-modal box that shows choices always blocks the player.
+- **One screen takes the keys**: among the screens that are not frozen and wait for keys, the existing rules choose. Between boxes, it is the last opened. Closing it gives the keys back to the previous one.
+- **A press used by a non-modal box is hidden from the game until its release**, in `InputComponent`, before the device managers.
+- **A line shows live values** with `[value=name format=number|time digits=n/]`. They are read at every update. Each is written in a fixed-width inline block that never breaks, a new generic tag of MGUI recorded in its own ADR there. The typewriter counts a value as one character, so a change neither restarts the line nor resizes the box.
+- **The world owns the named boxes of a scene**: `World.DialogueBoxes` opens, finds and closes them, and holds the values. They have no close button. They close when the world is cleared or when their view goes away; a sleeping world keeps its values, and the game opens its boxes again on `WorldResumed` ([ADR-0293](0293-a-world-can-sleep-while-another-plays-and-resume.md)).
+- **Two cutscene actions, `ShowDialogue` and `CloseDialogue`**, use these boxes. The end of a play, however it comes, closes the boxes it opened. An action that waits for the player fails in a project without a `UIInputMapping`.
+- **The editor preview goes on by itself** after the typing time of the line plus one second, when it plays and when it seeks.
 - **The `.cutscene` format stays version 2.** The defaults are not written.
 
 Rejected:
 
+- Blocking the player through `BlocksViewsBelow`: a cutscene could no longer be skipped with the keyboard.
+- A `[space=n]` before the value: a line can break between the two.
+- A `Continue` button in the preview: two behaviours for the same bar.
 - A second box class: two looks and two typewriters to maintain.
 - Giving the whole line again when a value changes: the typewriter would restart and the text would move.
 - Asking the font for digits of equal width: the game would have to change its font.
 
 ## Consequences
 
-- Existing screens, boxes and files behave as before: the two flags of every engine screen are equal.
+- Existing boxes and files behave as before. One correction reaches existing screens: a modal menu now gets `Submit` over a box of a higher layer that it froze.
 - An older engine refuses the two new action types.
 - A value set during the update of the world shows one frame later, because the interface updates first.
 - Under existing modal screens, the gamepad still reaches the game. This is unchanged and left to a separate decision.
