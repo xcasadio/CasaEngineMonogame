@@ -410,7 +410,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0399](0399-a-game-instance-lives-across-worlds.md) | A game instance lives across worlds, and a host may own the window | Accepted | 2026-12-24 |
 | [ADR-0400](0400-play-the-open-world-or-the-full-game.md) | Play runs the open world or the full game, in the viewport | Accepted | 2026-12-24 |
 | [ADR-0401](0401-a-cutscene-can-move-an-entity-along-a-timed-path.md) | A cutscene can move an entity along a timed path | Accepted | 2026-12-23 |
-| [ADR-0402](0402-a-bone-attachment-can-take-its-rotation-and-scale-in-world-space.md) | A bone attachment can take its rotation and scale in world space | Accepted | 2026-12-23 |
+| [ADR-0402](0402-a-bone-attachment-can-take-its-rotation-and-scale-in-world-space.md) | A bone attachment can take its rotation and scale in world space | Accepted, amended by ADR-0547 | 2026-12-23 |
 | [ADR-0403](0403-get-yaw-pitch-roll-is-the-inverse-of-create-from-yaw-pitch-roll.md) | GetYawPitchRoll is the inverse of Quaternion.CreateFromYawPitchRoll | Accepted | 2026-12-23 |
 | [ADR-0404](0404-a-spline-is-control-points-with-free-data-in-an-exact-file.md) | A spline is raw control points with free data, saved in a file that keeps every bit | Proposed | 2026-12-23 |
 | [ADR-0405](0405-spline-changes-have-a-revision-and-an-edit-session.md) | Spline changes are read through a revision and an edit session, and components share the asset | Proposed | 2026-12-23 |
@@ -438,7 +438,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0428](0428-the-world-orientation-of-a-scene-component-is-the-rotation-of-its-world-matrix.md) | The world orientation of a scene component is the rotation of its world matrix | Accepted | 2026-12-23 |
 | [ADR-0429](0429-shadow-casters-are-queried-with-the-light-volume-and-kept-out-of-the-colour-passes.md) | Shadow casters are queried with the light volume and kept out of the colour passes | Proposed | 2026-12-23 |
 | [ADR-0431](0431-dynamic-body-driven-in-world-coordinates.md) | A dynamic body of a child entity is driven in world coordinates | Accepted | 2026-12-24 |
-| [ADR-0432](0432-world-pose-follows-the-matrices.md) | World pose follows the matrices | Accepted | 2026-12-24 |
+| [ADR-0432](0432-world-pose-follows-the-matrices.md) | World pose follows the matrices | Accepted, amended by ADR-0547 | 2026-12-24 |
 | [ADR-0433](0433-gizmo-drags-stay-in-proportion-at-grazing-angles.md) | Gizmo drags stay in proportion at grazing angles | Accepted | 2026-12-24 |
 | [ADR-0434](0434-screen-fades-step-on-a-game-driven-clock-and-veils-are-independent.md) | Screen fades step on a game-driven clock, and screen veils are independent | Proposed | 2026-12-24 |
 | [ADR-0435](0435-screen-elements-are-attached-to-the-world.md) | Screen elements are attached to the world | Proposed | 2026-12-23 |
@@ -528,6 +528,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0544](0544-cutscenes-draw-branches-and-delays-from-the-seed-of-the-play.md) | Cutscenes draw branches and delays from the seed of the play | Proposed | 2026-12-26 |
 | [ADR-0545](0545-an-animation-event-sound-can-depend-on-the-surface-under-the-entity.md) | An animation event sound can depend on the surface under the entity | Accepted | 2026-12-23 |
 | [ADR-0546](0546-the-surface-under-an-entity-is-the-surface-tag-of-its-ground.md) | The surface under an entity is the surface tag of its ground | Accepted | 2026-12-23 |
+| [ADR-0547](0547-position-and-scale-under-a-bone-attachment-follow-its-world-matrix.md) | Position and scale under a bone attachment follow its world matrix | Accepted | 2026-12-26 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

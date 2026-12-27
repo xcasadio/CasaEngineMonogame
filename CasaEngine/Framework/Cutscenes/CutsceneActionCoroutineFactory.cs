@@ -2402,8 +2402,7 @@ internal static class CutsceneActionCoroutineFactory
         private static bool SharesRenderClock(SceneComponent component, RenderInterpolationClock clock)
         {
             return (component.RenderInterpolationClock == null || ReferenceEquals(component.RenderInterpolationClock, clock))
-                && (component.Parent == null || SharesRenderClock(component.Parent, clock))
-                && (component.Owner?.Parent?.RootComponent is not { } entityParent || SharesRenderClock(entityParent, clock));
+                && (component.SpatialParent is not { } above || SharesRenderClock(above, clock));
         }
     }
 

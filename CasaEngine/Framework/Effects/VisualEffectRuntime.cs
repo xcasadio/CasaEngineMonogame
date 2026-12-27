@@ -892,7 +892,8 @@ public sealed class VisualEffectRuntime
         return common ?? _directorClock;
     }
 
-    // The clock of the component, else of its parent components, else of the roots of the parent entities (as SharesRenderClock).
+    // The clock of the component, else of what places it: parent components, the bone attachment an entity names, the root of
+    // the parent entity (as SharesRenderClock).
     private static RenderInterpolationClock FindRenderClock(in CutsceneActionCoroutineFactory.SoundSource source)
     {
         SceneComponent component = (SceneComponent)source.Mesh ?? source.Entity.RootComponent;
@@ -903,7 +904,7 @@ public sealed class VisualEffectRuntime
                 return component.RenderInterpolationClock;
             }
 
-            component = component.Parent ?? component.Owner?.Parent?.RootComponent;
+            component = component.SpatialParent;
         }
 
         return null;
