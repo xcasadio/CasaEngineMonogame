@@ -1,0 +1,183 @@
+{
+  "id": "<id>",
+  "name": "History",
+  "type": "ParticleEffectAsset",
+  "version": 3,
+  "schema_version": 3,
+  "emitters": [
+    {
+      "name": "Emitter",
+      "enabled": true,
+      "duration": 5.0,
+      "looping": true,
+      "start_delay": 0.0,
+      "max_particles": 1000,
+      "emission": {
+        "rate_over_time": 10.0,
+        "bursts": []
+      },
+      "shape": {
+        "shape_type": "Point",
+        "size": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "radius": 1.0,
+        "angle_degrees": 25.0,
+        "emit_from_shell": false
+      },
+      "initial": {
+        "lifetime": {
+          "min": 1.0,
+          "max": 2.0
+        },
+        "speed": {
+          "min": 1.0,
+          "max": 3.0
+        },
+        "rotation": {
+          "min": 0.0,
+          "max": 360.0
+        },
+        "angular_velocity": {
+          "min": -90.0,
+          "max": 90.0
+        },
+        "size": {
+          "min": {
+            "x": 1.0,
+            "y": 1.0
+          },
+          "max": {
+            "x": 1.0,
+            "y": 1.0
+          }
+        },
+        "start_color": {
+          "color_keys": [
+            {
+              "time": 0.0,
+              "color": {
+                "r": 255,
+                "g": 255,
+                "b": 255,
+                "a": 255
+              }
+            },
+            {
+              "time": 1.0,
+              "color": {
+                "r": 255,
+                "g": 255,
+                "b": 255,
+                "a": 255
+              }
+            }
+          ],
+          "alpha_keys": []
+        }
+      },
+      "simulation": {
+        "simulation_space": "Local",
+        "gravity": {
+          "x": 0.0,
+          "y": -9.81,
+          "z": 0.0
+        },
+        "gravity_scale": 0.0,
+        "drag": 0.0,
+        "size_over_lifetime": {
+          "keys": [
+            {
+              "time": 0.0,
+              "value": 1.0
+            },
+            {
+              "time": 1.0,
+              "value": 1.0
+            }
+          ]
+        },
+        "alpha_over_lifetime": {
+          "keys": [
+            {
+              "time": 0.0,
+              "value": 1.0
+            },
+            {
+              "time": 1.0,
+              "value": 1.0
+            }
+          ]
+        },
+        "velocity_over_lifetime": {
+          "keys": [
+            {
+              "time": 0.0,
+              "value": 1.0
+            },
+            {
+              "time": 1.0,
+              "value": 1.0
+            }
+          ]
+        },
+        "color_over_lifetime": {
+          "color_keys": [
+            {
+              "time": 0.0,
+              "color": {
+                "r": 255,
+                "g": 255,
+                "b": 255,
+                "a": 255
+              }
+            },
+            {
+              "time": 1.0,
+              "color": {
+                "r": 255,
+                "g": 255,
+                "b": 255,
+                "a": 255
+              }
+            }
+          ],
+          "alpha_keys": []
+        }
+      },
+      "renderer": {
+        "render_mode": "Billboard",
+        "texture_asset_id": "00000000-0000-0000-0000-000000000000",
+        "flipbook": {
+          "columns": 1,
+          "rows": 1,
+          "frame_count": 1,
+          "random_start_frame": false,
+          "frames_per_second": 0.0,
+          "frame_over_lifetime": {
+            "keys": [
+              {
+                "time": 0.0,
+                "value": 0.0
+              },
+              {
+                "time": 1.0,
+                "value": 0.0
+              }
+            ]
+          }
+        },
+        "blend_mode": "Alpha",
+        "sort_mode": "None",
+        "depth_test": true,
+        "depth_write": false,
+        "render_queue": 3000,
+        "layer": 0,
+        "always_visible": false
+      },
+      "emitter_id": "22222222-2222-2222-2222-222222222222"
+    }
+  ]
+}

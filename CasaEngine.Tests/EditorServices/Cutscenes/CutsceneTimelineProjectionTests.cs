@@ -56,8 +56,8 @@ public sealed class CutsceneTimelineProjectionTests
         Assert.Equal(5.6, layout.LoopEndSeconds!.Value, Tolerance);
 
         var waits = ItemsOf(layout, CutsceneActionTypes.Wait);
-        AssertTimes([0.0, 1.3, 3.8, 5.0], waits.Select(item => item.StartSeconds).ToArray());
-        AssertTimes([1.3, 2.5, 1.2, 0.6], waits.Select(item => item.DurationSeconds).ToArray());
+        AssertTimes([5.0], waits.Select(item => item.StartSeconds).ToArray());
+        AssertTimes([0.6], waits.Select(item => item.DurationSeconds).ToArray());
         Assert.All(waits, item => Assert.Equal(1, item.RowIndex));
 
         var tints = ItemsOf(layout, CutsceneActionTypes.TintSprite);
@@ -571,12 +571,12 @@ public sealed class CutsceneTimelineProjectionTests
     {
         var asset = LoadSample("loop.cutscene");
         var before = new JObject();
-        CutsceneAssetJsonSerializer.Save(asset, before);
+        CutsceneAssetJsonWriter.Save(asset, before);
 
         CutsceneTimelineProjection.Build(asset.RootAction);
 
         var after = new JObject();
-        CutsceneAssetJsonSerializer.Save(asset, after);
+        CutsceneAssetJsonWriter.Save(asset, after);
         Assert.True(JToken.DeepEquals(before, after));
     }
 

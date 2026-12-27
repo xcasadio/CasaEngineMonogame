@@ -12,7 +12,7 @@ Mêmes règles et builds que `add-subtractive-particle-blend`. **Dernier** chang
 
 - [ ] ⏳ 2.1 Ajouter le `beam` à l'inspecteur et à la liste des éléments. Validation : tests d'ajout, de modification, d'annulation et de sauvegarde. Build éditeur, capture de fenêtre par handle.
 - [ ] ⏳ 2.2 Ajouter l'arc entre deux mains et l'éclair vers une cible à `EffectAssetDemo`. Validation : démo lancée et capturée. Reste 🧪 jusqu'à la recette de l'auteur.
-- [ ] ⏳ 2.3 Mettre à jour les documents de « Documentation Impact ». Validation : contrôles de `Tools/check-docs.sh` et `openspec validate add-visual-effect-beam --strict`.
+- [ ] ⏳ 2.3 Mettre à jour les documents de « Documentation Impact ». Validation : contrôles de `Tools/check_docs.py` et `openspec validate add-visual-effect-beam --strict`.
 
 ## 3. Intégration du chantier
 

@@ -1841,6 +1841,69 @@ public class GltfRiggedModelReaderTests
         return offset;
     }
 
+    [Fact]
+    public void LoadAsset_WithMoreJointsThanThePalette_NamesTheFileTheCountAndTheLimit()
+    {
+        string modelPath = CreateJointChainGltfProbe(128);
+        var logger = new CapturingLogger();
+        Logs.AddLogger(logger);
+        try
+        {
+            Assert.Null(new GltfRiggedModelReader().LoadAsset(modelPath));
+
+            string error = Assert.Single(logger.Errors);
+            Assert.Contains(modelPath, error);
+            Assert.Contains("128 joints", error);
+            Assert.Contains("127", error);
+        }
+        finally
+        {
+            Logs.Close();
+            DeleteProbeDirectory(modelPath);
+        }
+    }
+
+    [Fact]
+    public void LoadAsset_WithAsManyJointsAsThePaletteHolds_Loads()
+    {
+        string modelPath = CreateJointChainGltfProbe(127);
+        try
+        {
+            var model = new GltfRiggedModelReader().LoadAsset(modelPath);
+
+            Assert.NotNull(model);
+            Assert.Equal(128, model.FlatListToBoneNodes.Count);
+        }
+        finally
+        {
+            DeleteProbeDirectory(modelPath);
+        }
+    }
+
+    // A chain of nodes, all joints of one skin.
+    private static string CreateJointChainGltfProbe(int jointCount)
+    {
+        string directory = Path.Combine(Path.GetTempPath(), "CasaEngineTests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        string gltfPath = Path.Combine(directory, "joints.gltf");
+
+        var nodes = Enumerable.Range(0, jointCount).Select(index => index == jointCount - 1
+            ? $$"""{ "name": "Joint{{index}}" }"""
+            : $$"""{ "name": "Joint{{index}}", "children": [ {{index + 1}} ] }""");
+        string json = $$"""
+        {
+          "asset": { "version": "2.0" },
+          "scene": 0,
+          "scenes": [ { "nodes": [ 0 ] } ],
+          "nodes": [ {{string.Join(",", nodes)}} ],
+          "skins": [ { "joints": [ {{string.Join(",", Enumerable.Range(0, jointCount))}} ] } ]
+        }
+        """;
+
+        File.WriteAllText(gltfPath, json);
+        return gltfPath;
+    }
+
     private static void DeleteProbeDirectory(string modelPath)
     {
         string? directory = Path.GetDirectoryName(modelPath);

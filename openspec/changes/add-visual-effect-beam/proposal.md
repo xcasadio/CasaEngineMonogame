@@ -57,4 +57,4 @@ Aucune.
 - **ADR** : [ADR-0416](../../../docs/decisions/0416-visual-effect-beam-element.md), `Proposed`.
 - **Screenshots** : arc avec branches, rayon droit.
 - **Examples** : `EffectAssetDemo`, `Projects/SkinnedAnimationSample/Effects`.
-- **Documentation validation** : `docs/documentation-coverage.md` et les contrôles de `Tools/check-docs.sh`.
+- **Documentation validation** : `docs/documentation-coverage.md` et les contrôles de `Tools/check_docs.py`.

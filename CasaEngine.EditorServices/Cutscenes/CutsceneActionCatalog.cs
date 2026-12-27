@@ -33,6 +33,7 @@ public static class CutsceneActionCatalog
         new(CutsceneActionTypes.Parallel, FlowCategory),
         new(CutsceneActionTypes.Repeat, FlowCategory),
         new(CutsceneActionTypes.At, FlowCategory),
+        new(CutsceneActionTypes.RandomChoice, FlowCategory),
         new(CutsceneActionTypes.Event, FlowCategory),
         new(CutsceneActionTypes.Wait, TimingCategory),
         new(CutsceneActionTypes.WaitSignal, TimingCategory),
@@ -108,6 +109,7 @@ public static class CutsceneActionCatalog
             CutsceneActionTypes.TintSprite => new TintSpriteCutsceneActionData(),
             CutsceneActionTypes.Repeat => new RepeatCutsceneActionData { Count = 1 },
             CutsceneActionTypes.At => new AtCutsceneActionData(),
+            CutsceneActionTypes.RandomChoice => new RandomChoiceCutsceneActionData(),
             CutsceneActionTypes.Event => new EventCutsceneActionData(),
             CutsceneActionTypes.WaitSignal => new WaitSignalCutsceneActionData(),
             CutsceneActionTypes.PlayClip => new PlayClipCutsceneActionData(),
@@ -128,7 +130,7 @@ public static class CutsceneActionCatalog
         };
     }
 
-    /// <summary>True for Sequence, Parallel, Repeat and At, which hold a list of children.</summary>
+    /// <summary>True for Sequence, Parallel, Repeat, At and RandomChoice, which hold a list of children.</summary>
     public static bool CanHaveChildren(CutsceneActionData action)
     {
         ArgumentNullException.ThrowIfNull(action);
@@ -152,10 +154,13 @@ public static class CutsceneActionCatalog
 
         var temporary = new CutsceneAsset { RootAction = action };
         var node = new JObject();
-        CutsceneAssetJsonSerializer.Save(temporary, node);
+        CutsceneAssetJsonWriter.Save(temporary, node);
 
         var copy = new CutsceneAsset();
         CutsceneAssetJsonSerializer.Load(copy, node);
-        return copy.RootAction!;
+
+        // The root of a copy is no branch, so its weight is not in the JSON: a pasted branch keeps it (ADR-0544).
+        copy.RootAction!.Weight = action.Weight;
+        return copy.RootAction;
     }
 }

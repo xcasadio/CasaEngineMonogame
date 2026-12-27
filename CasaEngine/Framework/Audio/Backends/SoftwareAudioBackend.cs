@@ -3,7 +3,6 @@ using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Audio.Effects;
 using CasaEngine.Framework.Audio.Output;
 using CasaEngine.Framework.Audio.Output.OpenAl;
-using CasaEngine.Framework.Audio.Psx;
 using CasaEngine.Framework.Audio.Software;
 
 namespace CasaEngine.Framework.Audio.Backends;
@@ -40,7 +39,7 @@ namespace CasaEngine.Framework.Audio.Backends;
 /// backend is unavailable and every call is a silent no-op; waiting on a full ring stops at once.
 /// </para>
 /// </remarks>
-public sealed class SoftwareAudioBackend : IAudioBackend, IStereoVoiceBackend, IPsxSpuHost, IAudioBusBackend, IAudioMeteringBackend, IAudioVoiceModulationBackend, IAudioStreamPositionBackend
+public sealed class SoftwareAudioBackend : IAudioBackend, IStereoVoiceBackend, IAudioBusBackend, IAudioMeteringBackend, IAudioVoiceModulationBackend, IAudioStreamPositionBackend, IAudioPausedStartBackend
 {
     public const int DefaultVoiceCapacity = 64;
 
@@ -57,12 +56,9 @@ public sealed class SoftwareAudioBackend : IAudioBackend, IStereoVoiceBackend, I
     private readonly SoftwareMixer _mixer;
     private readonly AudioRenderCallback _renderCallback;
 
-    // The one live SPU (attached to the mixer), and one whose Detach command is still to be sent (see ReleasePsxSpu).
-    private PsxSpuSource _spuSource;
-    private PsxSpuSource _spuDetachPending;
-
     // Bus of the next voice (IAudioBusBackend), consumed by the next start; Master when none was chosen.
     private int _nextVoiceBus;
+    private bool _nextVoicePaused;
 
     // Modulation of the next voice (IAudioVoiceModulationBackend), consumed by the next start; (1, NaN, 1) when none was set.
     private float _nextModGain = 1f;
@@ -197,6 +193,8 @@ public sealed class SoftwareAudioBackend : IAudioBackend, IStereoVoiceBackend, I
     private AudioVoiceHandle PlayResident(IAudioClip clip, in AudioVoiceParameters parameters, bool explicitGains, float leftGain, float rightGain)
     {
         var bus = TakeNextVoiceBus();
+        var paused = _nextVoicePaused;
+        _nextVoicePaused = false;
         TakeNextVoiceModulation(out var modGain, out var modPan, out var modRate);
         ArgumentNullException.ThrowIfNull(clip);
 
@@ -245,8 +243,8 @@ public sealed class SoftwareAudioBackend : IAudioBackend, IStereoVoiceBackend, I
         var wait = new RingWait(_output);
         bool sent;
         while (!(sent = explicitGains
-                   ? _mixer.TryStartResidentStereoVoice(slotIndex, slot.Generation, pcmClip, parameters, leftGain, rightGain, bus)
-                   : _mixer.TryStartResidentVoice(slotIndex, slot.Generation, pcmClip, parameters, bus)) && wait.Next())
+                   ? _mixer.TryStartResidentStereoVoice(slotIndex, slot.Generation, pcmClip, parameters, leftGain, rightGain, bus, paused)
+                   : _mixer.TryStartResidentVoice(slotIndex, slot.Generation, pcmClip, parameters, bus, paused)) && wait.Next())
         {
         }
 
@@ -261,7 +259,7 @@ public sealed class SoftwareAudioBackend : IAudioBackend, IStereoVoiceBackend, I
         slot.IsStreaming = false;
         slot.ExplicitGains = explicitGains;
         slot.MixerAlive = true;
-        slot.State = AudioVoiceState.Playing;
+        slot.State = paused ? AudioVoiceState.Paused : AudioVoiceState.Playing;
         slot.SubmittedBuffers = 0;
         _activeVoiceCount++;
         return new AudioVoiceHandle(slotIndex, slot.Generation);
@@ -478,85 +476,23 @@ public sealed class SoftwareAudioBackend : IAudioBackend, IStereoVoiceBackend, I
         return true;
     }
 
-    public void Start(AudioVoiceHandle voice)
+    public void Start(AudioVoiceHandle voice) => StartStreamingVoice(voice, paused: false);
+
+    void IAudioPausedStartBackend.StartPaused(AudioVoiceHandle voice) => StartStreamingVoice(voice, paused: true);
+
+    void IAudioPausedStartBackend.SetNextVoicePaused() => _nextVoicePaused = true;
+
+    private void StartStreamingVoice(AudioVoiceHandle voice, bool paused)
     {
-        if (TryGetSlot(voice, out var slot) && slot.IsStreaming && slot.CanStart && slot.State == AudioVoiceState.Stopped
-            && SendSimple(MixerCommandKind.StartStreaming, voice.Index, slot.Generation))
-        {
-            slot.State = AudioVoiceState.Playing;
-        }
-    }
-
-    /// <summary>
-    /// Creates the one live SPU (<see cref="IPsxSpuHost"/>). The SPU, its rings and its buffers are allocated here;
-    /// the attach order waits for room in the command ring like a voice start. Fails when an SPU is alive or when
-    /// the detach of the previous one could not be sent yet.
-    /// </summary>
-    public bool TryCreatePsxSpu(PsxSpuHardwareTables tables, out PsxSpuPort port)
-    {
-        ArgumentNullException.ThrowIfNull(tables);
-        port = null;
-
-        if (!IsOutputAlive())
-        {
-            return false;
-        }
-
-        RetryPendingStops();
-
-        if (_spuSource != null || _spuDetachPending != null)
-        {
-            return false;
-        }
-
-        var source = new PsxSpuSource(tables);
-        var command = new MixerCommand { Kind = MixerCommandKind.AttachPsxSpu, Spu = source };
-        var wait = new RingWait(_output);
-        bool sent;
-        while (!(sent = _mixer.TryEnqueueCommand(in command)) && wait.Next())
-        {
-        }
-
-        if (!sent)
-        {
-            ReportRingFull();
-            return false;
-        }
-
-        _spuSource = source;
-        port = new PsxSpuPort(source, this);
-        return true;
-    }
-
-    /// <summary>
-    /// Called by <see cref="PsxSpuPort.Dispose"/>: sends the Detach command, with the bounded wait of a Stop; when
-    /// the ring stays full the order is kept and resent by <see cref="RetryPendingStops"/>, so it is never lost.
-    /// </summary>
-    internal void ReleasePsxSpu(PsxSpuSource source)
-    {
-        if (_isDisposed || !ReferenceEquals(_spuSource, source))
+        if (!TryGetSlot(voice, out var slot) || !slot.IsStreaming || !slot.CanStart || slot.State != AudioVoiceState.Stopped)
         {
             return;
         }
 
-        _spuSource = null;
-
-        if (_mixer == null || !_output.IsAvailable)
+        var command = new MixerCommand { Kind = MixerCommandKind.StartStreaming, Slot = voice.Index, Generation = slot.Generation, Paused = paused };
+        if (Send(in command))
         {
-            return;
-        }
-
-        var command = new MixerCommand { Kind = MixerCommandKind.DetachPsxSpu, Spu = source };
-        var wait = new RingWait(_output);
-        bool sent;
-        while (!(sent = _mixer.TryEnqueueCommand(in command)) && wait.Next())
-        {
-        }
-
-        if (!sent)
-        {
-            ReportRingFull();
-            _spuDetachPending = source;
+            slot.State = paused ? AudioVoiceState.Paused : AudioVoiceState.Playing;
         }
     }
 
@@ -859,29 +795,6 @@ public sealed class SoftwareAudioBackend : IAudioBackend, IStereoVoiceBackend, I
         return float.IsNaN(durationSeconds) ? 1 : (int)Math.Clamp(frames, 1.0, int.MaxValue / 2);
     }
 
-    public bool TrySetPsxSpuBus(PsxSpuPort port, int busIndex)
-    {
-        ArgumentNullException.ThrowIfNull(port);
-
-        if (!IsOutputAlive() || !ReferenceEquals(port.Source, _spuSource))
-        {
-            return false;
-        }
-
-        var wait = new RingWait(_output);
-        bool sent;
-        while (!(sent = _mixer.TryRoutePsxSpu(_spuSource, busIndex)) && (uint)busIndex < (uint)_mixer.BusCount && wait.Next())
-        {
-        }
-
-        if (!sent && (uint)busIndex < (uint)_mixer.BusCount)
-        {
-            ReportRingFull();
-        }
-
-        return sent;
-    }
-
     private void TakeNextVoiceModulation(out float gain, out float pan, out float rate)
     {
         gain = _nextModGain;
@@ -909,9 +822,6 @@ public sealed class SoftwareAudioBackend : IAudioBackend, IStereoVoiceBackend, I
         // The output first: it joins the audio thread, so nothing renders while the state is released.
         _isDisposed = true;
         _output.Dispose();
-        _spuSource = null;
-        _spuDetachPending = null;
-
         for (var i = 0; i < _slots.Length; i++)
         {
             _slots[i].Reset();
@@ -972,15 +882,6 @@ public sealed class SoftwareAudioBackend : IAudioBackend, IStereoVoiceBackend, I
     // Cheap when nothing is pending (one int compare). No wait: a full ring is simply tried again at the next call.
     private void RetryPendingStops()
     {
-        if (_spuDetachPending != null)
-        {
-            var command = new MixerCommand { Kind = MixerCommandKind.DetachPsxSpu, Spu = _spuDetachPending };
-            if (_mixer.TryEnqueueCommand(in command))
-            {
-                _spuDetachPending = null;
-            }
-        }
-
         if (_pendingStopCount == 0)
         {
             return;
@@ -1028,6 +929,11 @@ public sealed class SoftwareAudioBackend : IAudioBackend, IStereoVoiceBackend, I
     private bool SendSimple(MixerCommandKind kind, int slotIndex, int generation)
     {
         var command = new MixerCommand { Kind = kind, Slot = slotIndex, Generation = generation };
+        return Send(in command);
+    }
+
+    private bool Send(in MixerCommand command)
+    {
         var wait = new RingWait(_output);
         bool sent;
         while (!(sent = _mixer.TryEnqueueCommand(in command)) && wait.Next())

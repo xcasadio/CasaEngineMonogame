@@ -59,4 +59,4 @@ Aucune.
 - **ADR** : [ADR-0411](../../../docs/decisions/0411-effect-elements-travel-between-two-anchors.md), `Proposed`.
 - **Screenshots** : une capture du sample.
 - **Examples** : `Projects/SkinnedAnimationSample/Effects/AnchorPath.vfx`.
-- **Documentation validation** : `docs/documentation-coverage.md` et les contrôles de `Tools/check-docs.sh`.
+- **Documentation validation** : `docs/documentation-coverage.md` et les contrôles de `Tools/check_docs.py`.

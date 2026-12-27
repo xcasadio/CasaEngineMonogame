@@ -1,4 +1,9 @@
+using CasaEngine.EditorServices.Materials;
+using CasaEngine.Core.Logging;
+using CasaEngine.Editor;
+using CasaEngine.Editor.Controls;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Tests.ContentBrowser;
 
 using CasaEngine.Framework.Rendering.Shaders;
 using CasaEngine.Framework.Materials.Runtime;
@@ -9,8 +14,65 @@ using Xunit;
 
 namespace CasaEngine.Tests.Rendering;
 
+[Collection(ProjectEnvironmentCollection.Name)]
 public class MaterialCompilerTests
 {
+    [Fact]
+    public void Compile_AMissingTextureThenAMissingParent_WarnsOnceForEach()
+    {
+        Guid textureId = Guid.NewGuid();
+        Guid parentId = Guid.NewGuid();
+        var materialAsset = new MaterialAsset("unlit-texture") { Name = "Broken Asset", ParentMaterialAssetId = parentId };
+        materialAsset.SetPropertyValue("base_color_texture", MaterialValue.FromTextureId(textureId));
+        var compiler = new MaterialCompiler();
+        var recorder = new WarningRecorder();
+        Logs.AddLogger(recorder);
+        try
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                compiler.Compile(materialAsset, new AssetContentManager());
+            }
+        }
+        finally
+        {
+            Logs.Close();
+        }
+
+        string texture = Assert.Single(recorder.Warnings, warning => warning.Contains(textureId.ToString()));
+        Assert.Contains("Broken Asset", texture);
+        Assert.Contains("texture", texture);
+        string parent = Assert.Single(recorder.Warnings, warning => warning.Contains(parentId.ToString()));
+        Assert.Contains("Broken Asset", parent);
+        Assert.Contains("parent", parent);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TryLoadMaterialAsset_ADamagedFile_SaysTheFileAndTheCause(bool inspector)
+    {
+        string path = Path.Combine(Path.GetTempPath(), "CasaEngineMonogame", Guid.NewGuid().ToString("N") + ".material");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, "{ not json");
+        var recorder = new WarningRecorder();
+        Logs.AddLogger(recorder);
+        try
+        {
+            Assert.False(inspector
+                ? MaterialAssetInspectorPanel.TryLoadMaterialAsset(path, out _)
+                : GameEditor.TryLoadMaterialAsset(path, out _));
+        }
+        finally
+        {
+            Logs.Close();
+            File.Delete(path);
+        }
+
+        string warning = Assert.Single(recorder.Warnings, message => message.Contains(path));
+        Assert.Contains("line", warning);
+    }
+
     [Fact]
     public void Compile_LitDiffuseMaterial_UsesDefaultsAndExplicitOverrides()
     {
@@ -219,7 +281,7 @@ public class MaterialCompilerTests
         Assert.Equal(0.75f, material.ReflectionMultiplyFactor);
 
         var saved = new Newtonsoft.Json.Linq.JObject();
-        CasaEngine.Framework.Materials.Serialization.MaterialAssetJsonSerializer.Save(materialAsset, saved);
+        MaterialAssetJsonWriter.Save(materialAsset, saved);
         Assert.Equal(0.85f, saved["properties"]!["reflection_multiply_base"]!.Value<float>());
         Assert.True(saved["properties"]!["use_scene_reflection_cube"]!.Value<bool>());
     }

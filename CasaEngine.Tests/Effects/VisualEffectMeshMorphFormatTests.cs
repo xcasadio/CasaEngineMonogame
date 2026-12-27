@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Effects;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Effects.Serialization;
 using Newtonsoft.Json;
@@ -49,7 +50,7 @@ public sealed class VisualEffectMeshMorphFormatTests
         VisualEffectMeshMorph morph = Assert.IsType<VisualEffectMeshElement>(asset.Elements[0]).Morph!;
         Assert.Equal(("grow", speed, loop, start), (morph.Clip, morph.Speed, morph.Loop, morph.StartSeconds));
         var saved = new JObject();
-        VisualEffectAssetJsonSerializer.Save(asset, saved);
+        VisualEffectAssetJsonWriter.Save(asset, saved);
         Assert.Equal(JObject.Parse(json).ToString(Formatting.None), saved.ToString(Formatting.None));
     }
 

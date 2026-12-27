@@ -72,7 +72,7 @@ Garder `anchor` comme source de la position et de la pose d'émission. Sur le m�
 
 - `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` sans erreur ; `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` avec les nouvelles assertions et les couvertures historiques.
 - Même asset, graine, poses logiques et pas : naissance et trajectoire reproductibles dans le runtime et l'aperçu pour les mêmes entrées. Pas d'exigence d'égalité entre cadences différentes. Vérifier les chemins horloge du propriétaire et delta du monde.
-- Ouvrir le sample dans l'éditeur et dans la démo, observer les naissances à des poses distinctes, vérifier que les particules déjà nées ne se remettent pas à suivre. Vérifier édition, rechargement, pas-à-pas et arrêt de l'aperçu. `bash Tools/check-docs.sh --strict` pour les documents touchés.
+- Ouvrir le sample dans l'éditeur et dans la démo, observer les naissances à des poses distinctes, vérifier que les particules déjà nées ne se remettent pas à suivre. Vérifier édition, rechargement, pas-à-pas et arrêt de l'aperçu. `python -I Tools/check_docs.py --strict` pour les documents touchés.
 
 ---
 

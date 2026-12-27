@@ -160,7 +160,7 @@ after it has completed.
 ## Visual effect asset demo
 
 Launch it with `CASAENGINE_START_DEMO="Visual effect asset demo"`, from `CasaEngine.Demos/` (ADR-0351, `EffectAssetDemo.cs`). Three
-effects are built in code, written to `Content/Effects/*.vfx` (not tracked by git), read back from those files and played by a
+effects are shipped as `Content/Effects/*.vfx` files, read from those files and played by a
 director on a game-driven clock of 15 steps per second (`CutsceneDirector.PlayEffect`, advanced by the demo with
 `CutsceneDirector.Step()`; the world never advances them). The play starts again by itself 20 steps after it has ended.
 
@@ -187,7 +187,7 @@ director on a game-driven clock of 15 steps per second (`CutsceneDirector.PlayEf
 - Limit: the models, the textures and the two particle systems the effects name are made by the demo and held in the asset manager
   under fixed ids. The `.vfx` files name them but the editor cannot resolve them, so opening these files in the editor lists the
   effect, its elements and its tracks and edits them, but the preview of a mesh or particle element cannot load its asset.
-- Preview check with catalogued assets (not the generated demo files): choose a stand-in with the named child and play the effect.
+- Preview check with catalogued assets (not the three demo files): choose a stand-in with the named child and play the effect.
   Choose one without that child and check that the preview reports the missing segment rather than playing on the parent.
 - Checked on 2026-12-16 with captures at steps 7 and 14 and a complete replay. At step 14 the parent and marker are still visible
   and the child is fully transparent; the second play reports `same sparks as the first play`. Author acceptance is pending.
@@ -403,6 +403,14 @@ each step committed with `RenderInterpolationClock.Commit(lateSeconds)`, the cub
   60.0, fixed 120 with vertical sync: 99.9 (drawn at the screen rate, the steps catch up), variable with vertical sync:
   100.4, without: 2198.7, capped at 75: 75.0 frames per second; 45 logic steps every 3 s in each mode, no error. The
   smoothness in each mode is to be seen by eye.
+- Bone attachment (ADR-0413): a skinned character stands inside the path of the cube, on the same clock. Its clip "Poses"
+  is paused and advanced by one step at each logic step (`SkinnedMeshComponent.AdvanceAnimation`), and it turns on itself
+  at each step. A white bar hangs from its right hand through a `BoneAttachmentComponent` on `HandR`; the on-screen text
+  gives the status of the attachment.
+- Check: interpolation on, the bar stays at the end of the drawn hand at every `Alpha` while the arm moves and the
+  character turns; off, the hand and the bar jump together. Two engine captures taken on 2026-12-23 with deferred capture
+  (step 45 at `Alpha` 0.116, step 71 at `Alpha` 0.045, status `FollowingBone`) show the bar at the end of the drawn hand;
+  they are kept outside the repository. The motion over time is to be seen by eye.
 
 ## Environment showcase
 

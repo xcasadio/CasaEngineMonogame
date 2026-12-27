@@ -10,7 +10,7 @@ namespace CasaEngine.Framework.Rendering.Draw;
 /// pre-pass of the view is active (<see cref="SceneDepthPrepass.IsActive"/>); does nothing otherwise.
 /// <para>
 /// The list is walked like <see cref="OpaquePass"/> walks it, so that the pre-pass draws exactly what the colour pass draws as
-/// opaque: items of a queue below <see cref="RenderQueue.Transparent"/>, with vertex and index buffers, instanced items skipped.
+/// opaque: items of a queue below <see cref="RenderQueue.Transparent"/>, with vertex and index buffers.
 /// It deliberately does not use the shadow filter (<c>EffectiveCastShadows</c>): an object that casts no shadow still occludes.
 /// Each item is counted in <see cref="RenderStats.SceneDepthStaticDraws"/>, which therefore equals <see cref="RenderStats.OpaqueItems"/>
 /// of the same flush.
@@ -64,8 +64,7 @@ public sealed class SceneDepthPass : RenderPass
                     break;
                 }
 
-                if ((item.Features & ShaderFeature.Instanced) != 0
-                    || item.IsCameraOccluded
+                if (item.IsCameraOccluded
                     || item.Mesh.VertexBuffer is null
                     || item.Mesh.IndexBuffer is null)
                 {

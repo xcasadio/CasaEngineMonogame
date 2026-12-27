@@ -31,7 +31,8 @@ public class CollisionComponentTests
         component.Fixtures.Add(new ColliderFixture(new Capsule { Radius = 0.4f, Length = 1.2f }));
 
         var node = new JObject();
-        node.AddArray("fixtures", component.Fixtures, EditorEntityJsonSerializer.SaveColliderFixture);
+        node.AddArray("fixtures", component.Fixtures,
+            (ColliderFixture fixture, JObject fixtureNode) => EditorEntityJsonSerializer.SaveColliderFixture(fixture, fixtureNode, "Entity 'test'"));
 
         var loaded = new CollisionComponent();
         LoadFixtures(loaded, node);

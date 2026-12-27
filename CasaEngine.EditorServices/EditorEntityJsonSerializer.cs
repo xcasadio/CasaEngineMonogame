@@ -1,9 +1,16 @@
-﻿using System.Reflection;
+using CasaEngine.Core.Logging;
+using CasaEngine.EditorServices.Animations;
+using CasaEngine.EditorServices.Materials;
+using CasaEngine.EditorServices.Rendering;
+using System.Reflection;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using CasaEngine.Engine.Physics;
+using CasaEngine.Framework.Animations;
+using CasaEngine.Framework.AI.Navigation;
 using CasaEngine.Framework.Assets.Sprites;
 using CasaEngine.Framework.Audio.Mixing;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
@@ -19,9 +26,10 @@ namespace CasaEngine.EditorServices;
 
 internal static class EditorEntityJsonSerializer
 {
-    private static readonly FieldInfo? WorldEntityReferencesField = typeof(World).GetField("_entityReferences", BindingFlags.Instance | BindingFlags.NonPublic);
-    private static readonly FieldInfo? StaticSpriteDataField = typeof(StaticSpriteComponent).GetField("_spriteData", BindingFlags.Instance | BindingFlags.NonPublic);
     private static readonly ConditionalWeakTable<EntityReference, JObject> LoadedReferenceSnapshots = new();
+
+    // The script keys already named in the log of this session.
+    private static readonly HashSet<(string ClassName, string Path)> ReportedScriptKeys = new();
 
     internal static void CaptureLoadedReferences(World world)
     {
@@ -106,7 +114,8 @@ internal static class EditorEntityJsonSerializer
 
         node.Add("entity_references", entityReferencesArray);
         node.Add("script_class_name", world.GameplayProxyClassName);
-        AddGameplayProxyState(world.GameplayProxy, world.GameplayProxyState, node);
+        AddGameplayProxyState(world.GameplayProxy, world.GameplayProxyClassName, world.GameplayProxyState,
+            world.GameplayProxyStateClassName, $"world '{world.Name}'", node);
         node.Add("space_policy", world.SpacePolicyName);
 
         // Written only when the world sets a fixed step for its character motion, so a world without one keeps its file unchanged.
@@ -119,7 +128,7 @@ internal static class EditorEntityJsonSerializer
         node.Add("gameplay_mode_asset_id", world.GameplayModeAssetId);
 
         var environmentNode = new JObject();
-        world.EnvironmentSettings.Save(environmentNode);
+        WorldEnvironmentJsonWriter.Save(world.EnvironmentSettings, environmentNode);
         node.Add("environment", environmentNode);
 
         // ADR-0088: written only when the world names a startup cutscene, so a world without one keeps its file unchanged.
@@ -199,7 +208,8 @@ internal static class EditorEntityJsonSerializer
 
         node.Add("components", componentsArray);
         node.Add("script_class_name", entity.GameplayProxyClassName);
-        AddGameplayProxyState(entity.GameplayProxy, entity.GameplayProxyState, node);
+        AddGameplayProxyState(entity.GameplayProxy, entity.GameplayProxyClassName, entity.GameplayProxyState,
+            entity.GameplayProxyStateClassName, $"entity '{entity.Name}'", node);
 
         var children = new JArray();
         foreach (var child in entity.Children)
@@ -240,22 +250,120 @@ internal static class EditorEntityJsonSerializer
         return name;
     }
 
-    private static void AddGameplayProxyState(IGameplayProxy? proxy, JObject? pendingState, JObject node)
+    // ADR-0543: the state belongs to the class that saved it. It is what Save writes, completed by the loaded keys it did not write.
+    private static void AddGameplayProxyState(
+        IGameplayProxy? proxy, string? className, JObject? loadedState, string? stateClassName, string owner, JObject node)
     {
-        if (proxy != null)
+        JObject? loaded = string.Equals(stateClassName, className, StringComparison.Ordinal) ? loadedState : null;
+
+        // No script of the chosen class: it was not created yet, its class was not found, or the class was just changed.
+        if (proxy == null || !string.Equals(proxy.GetType().FullName, className, StringComparison.Ordinal))
         {
-            var scriptNode = new JObject();
-            proxy.Save(scriptNode);
-            node.Add("script", scriptNode);
+            if (loaded != null)
+            {
+                node.Add("script", loaded.DeepClone());
+            }
+
+            return;
         }
-        else if (pendingState != null)
+
+        var written = new JObject();
+        try
         {
-            //loaded but never initialized: the proxy does not exist yet, keep its stored state
-            node.Add("script", pendingState.DeepClone());
+            proxy.Save(written);
+        }
+        catch (Exception exception)
+        {
+            throw new InvalidOperationException($"Script '{className}' of {owner} failed in Save: {exception.Message}", exception);
+        }
+
+        if (loaded != null)
+        {
+            // The script may still hold a node it wrote: complete a copy.
+            written = (JObject)written.DeepClone();
+            CompleteScriptState(written, loaded, string.Empty, className!, owner);
+        }
+
+        node.Add("script", written);
+    }
+
+    private static void CompleteScriptState(JObject written, JObject loaded, string parentPath, string className, string owner)
+    {
+        foreach (var property in loaded.Properties())
+        {
+            string path = parentPath + property.Name;
+            if (!written.TryGetValue(property.Name, out var writtenValue))
+            {
+                written.Add(property.Name, property.Value.DeepClone());
+                WarnOnceAboutScriptKey(className, path,
+                    $"Script '{className}' of {owner} does not write '{path}' in Save: the file keeps the loaded value.");
+            }
+            else if (writtenValue is JObject writtenObject && property.Value is JObject loadedObject)
+            {
+                CompleteScriptState(writtenObject, loadedObject, path + ".", className, owner);
+            }
+            else if (writtenValue is JArray writtenList && property.Value is JArray loadedList)
+            {
+                WarnAboutListKeys(writtenList, loadedList, path, className, owner);
+            }
         }
     }
 
-    internal static void SaveCollision2d(Collision2d collision2d, JObject node)
+    // A list belongs to the script, so it is not completed. A key that none of the written elements has is named, unless
+    // the script writes no element at all.
+    private static void WarnAboutListKeys(JArray written, JArray loaded, string path, string className, string owner)
+    {
+        var writtenKeys = new HashSet<(string ObjectPath, string Key)>();
+        var writtenObjects = new HashSet<string>();
+        CollectKeys(written, path, writtenKeys, writtenObjects);
+        var loadedKeys = new HashSet<(string ObjectPath, string Key)>();
+        CollectKeys(loaded, path, loadedKeys, new HashSet<string>());
+
+        foreach (var key in loadedKeys)
+        {
+            if (writtenObjects.Contains(key.ObjectPath) && !writtenKeys.Contains(key))
+            {
+                string keyPath = $"{key.ObjectPath}.{key.Key}";
+                WarnOnceAboutScriptKey(className, keyPath,
+                    $"Script '{className}' of {owner} does not write '{keyPath}' in Save: a list belongs to the script, so this key is not kept.");
+            }
+        }
+    }
+
+    private static void CollectKeys(JToken token, string path, HashSet<(string ObjectPath, string Key)> keys, HashSet<string> objects)
+    {
+        if (token is JArray list)
+        {
+            foreach (var item in list)
+            {
+                CollectKeys(item, path + "[]", keys, objects);
+            }
+        }
+        else if (token is JObject value)
+        {
+            objects.Add(path);
+            foreach (var property in value.Properties())
+            {
+                keys.Add((path, property.Name));
+                CollectKeys(property.Value, $"{path}.{property.Name}", keys, objects);
+            }
+        }
+    }
+
+    private static void WarnOnceAboutScriptKey(string className, string path, string message)
+    {
+        lock (ReportedScriptKeys)
+        {
+            if (!ReportedScriptKeys.Add((className, path)))
+            {
+                return;
+            }
+        }
+
+        Logs.WriteWarning(message);
+    }
+
+    internal static void SaveCollision2d(Collision2d collision2d, JObject node, string owner)
     {
         node.Add("collision_profile", collision2d.ProfileName ?? string.Empty);
         node.Add("tag", collision2d.Tag ?? string.Empty);
@@ -265,11 +373,16 @@ internal static class EditorEntityJsonSerializer
         node.Add("location", locationNode);
         node.Add("orientation", collision2d.Rotation);
 
-        SaveShape2d(collision2d.Shape, node);
+        SaveShape2d(collision2d.Shape, node, owner);
     }
 
-    internal static void SaveShape2d(Shape2d shape, JObject node)
+    internal static void SaveShape2d(Shape2d shape, JObject node, string owner)
     {
+        if (shape is Shape2dCompound)
+        {
+            throw CompoundShapeRefused(owner);
+        }
+
         node.Add("shape_type", shape.Type.ConvertToString());
 
         switch (shape)
@@ -282,11 +395,48 @@ internal static class EditorEntityJsonSerializer
                 node.Add("w", rectangle.Width);
                 node.Add("h", rectangle.Height);
                 break;
+
+            case ShapeLine line:
+                var startNode = new JObject();
+                line.Start.Save(startNode);
+                node.Add("start", startNode);
+                var endNode = new JObject();
+                line.End.Save(endNode);
+                node.Add("end", endNode);
+                break;
+
+            case ShapePolygone polygon:
+                node.Add("isABox", polygon.IsABox);
+                var points = new JArray();
+                foreach (var point in polygon.Points)
+                {
+                    var pointNode = new JObject();
+                    point.Save(pointNode);
+                    points.Add(pointNode);
+                }
+
+                node.Add("points", points);
+                break;
         }
     }
 
-    internal static void SaveShape3d(Shape3d shape, JObject node)
+    // A compound shape has no file format: writing only its type would lose its shapes (ADR-0534).
+    private static InvalidOperationException CompoundShapeRefused(string owner)
+        => new($"{owner} cannot be saved: a compound shape has no file format. Use separate shapes instead.");
+
+    internal static void SaveShape3d(Shape3d shape, JObject node, string owner)
     {
+        if (shape is Shape3dCompound)
+        {
+            throw CompoundShapeRefused(owner);
+        }
+
+        // The physics cannot simulate a cone, and nothing wrote its data (ADR-0534).
+        if (shape is Cone)
+        {
+            throw new InvalidOperationException($"{owner} cannot be saved: a cone shape cannot be a collision shape. Use another shape.");
+        }
+
         EditorJsonSaveHelper.SaveObjectBase(shape, node);
         node.Add("shape_type", shape.Type.ConvertToString());
 
@@ -316,7 +466,7 @@ internal static class EditorEntityJsonSerializer
 
     public static IReadOnlyList<EntityReference> GetEntityReferences(World world)
     {
-        return WorldEntityReferencesField?.GetValue(world) as IReadOnlyList<EntityReference> ?? Array.Empty<EntityReference>();
+        return world.EntityReferences;
     }
 
     private static void SaveEntityReference(EntityReference entityReference, JObject node)
@@ -448,10 +598,52 @@ internal static class EditorEntityJsonSerializer
                 SaveSceneComponent(sceneComponent, node);
                 return;
 
+            case SteeringAgentComponent steeringAgentComponent:
+                SaveSteeringAgentComponent(steeringAgentComponent, node);
+                return;
+            case NavigationAgentComponent navigationAgentComponent:
+                SaveNavigationAgentComponent(navigationAgentComponent, node);
+                return;
             default:
                 SaveEntityComponent(component, node);
                 return;
         }
+    }
+
+    private static void SaveSteeringAgentComponent(SteeringAgentComponent component, JObject node)
+    {
+        SaveEntityComponent(component, node);
+        var settings = component.Settings;
+        node.Add("settings", new JObject
+        {
+            ["mass"] = settings.Mass,
+            ["max_speed"] = settings.MaxSpeed,
+            ["max_force"] = settings.MaxForce,
+            ["max_turn_rate"] = settings.MaxTurnRate,
+            ["output_mode"] = settings.OutputMode.ToString(),
+            ["use_prioritized_accumulation"] = settings.UsePrioritizedAccumulation,
+            ["neighborhood_participation_mask"] = settings.NeighborhoodParticipationMask,
+        });
+    }
+
+    private static void SaveNavigationAgentComponent(NavigationAgentComponent component, JObject node)
+    {
+        SaveEntityComponent(component, node);
+        var query = component.Query;
+        var agent = query.AgentSettings;
+        node.Add("query", new JObject
+        {
+            ["layer_mask"] = query.LayerMask.ToString(),
+            ["allow_diagonal_movement"] = query.AllowDiagonalMovement,
+            ["prevent_diagonal_corner_cutting"] = query.PreventDiagonalCornerCutting,
+            ["agent_settings"] = new JObject
+            {
+                ["radius"] = agent.Radius,
+                ["height"] = agent.Height,
+                ["max_speed"] = agent.MaxSpeed,
+                ["layer_mask"] = agent.LayerMask.ToString(),
+            },
+        });
     }
 
     /// <summary>Writes back the node the component was loaded from (ADR-0119), with the component's current id (a clone
@@ -512,8 +704,6 @@ internal static class EditorEntityJsonSerializer
     private static void SaveCameraComponent(CameraComponent component, JObject node)
     {
         SaveSceneComponent(component, node);
-
-        node.Add("view_distance", component.ViewDistance);
 
         var viewportNode = new JObject();
         component.Viewport.Save(viewportNode);
@@ -576,8 +766,13 @@ internal static class EditorEntityJsonSerializer
 
     private static void SaveStaticSpriteComponent(StaticSpriteComponent component, JObject node)
     {
-        var spriteData = StaticSpriteDataField?.GetValue(component) as SpriteData;
+        var spriteData = component.LoadedSpriteData;
         node.Add("spriteDataName", spriteData?.Name ?? component.PendingSpriteDataName ?? "null");
+        // Written only for a chosen asset (ADR-0524), whatever the catalog holds now: a file without a choice does not change.
+        if (component.ChosenSpriteAssetId != Guid.Empty)
+        {
+            node.Add("sprite_asset_id", component.ChosenSpriteAssetId);
+        }
         SaveSceneComponent(component, node);
 
         // Written only when they differ from the defaults, so a sprite saved before these fields existed keeps its file unchanged.
@@ -858,13 +1053,14 @@ internal static class EditorEntityJsonSerializer
 
     private static bool ShouldSaveComponent(EntityComponent component)
     {
-        return component.GetType().GetCustomAttribute<BrowsableAttribute>()?.Browsable != false;
+        return EditorSavedComponents.IsSaved(component);
     }
 
     private static void SaveCollisionComponent(CollisionComponent component, JObject node)
     {
         SavePhysicsBaseComponent(component, node);
-        node.AddArray("fixtures", component.Fixtures, SaveColliderFixture);
+        string owner = $"Entity '{component.Owner?.Name}'";
+        node.AddArray("fixtures", component.Fixtures, (ColliderFixture fixture, JObject fixtureNode) => SaveColliderFixture(fixture, fixtureNode, owner));
     }
 
     /// <summary>
@@ -954,10 +1150,10 @@ internal static class EditorEntityJsonSerializer
         node.Add("stable_id", component.StableId);
     }
 
-    internal static void SaveColliderFixture(ColliderFixture fixture, JObject node)
+    internal static void SaveColliderFixture(ColliderFixture fixture, JObject node, string owner)
     {
         var shapeNode = new JObject();
-        SaveShape3d(fixture.Shape, shapeNode);
+        SaveShape3d(fixture.Shape, shapeNode, owner);
         node.Add("shape", shapeNode);
 
         var localPositionNode = new JObject();
@@ -983,11 +1179,6 @@ internal static class EditorEntityJsonSerializer
         var childrenArray = new JArray();
         foreach (var child in component.Children)
         {
-            if (child is StaticModelSubMeshComponent { IsGeneratedFromModel: true })
-            {
-                continue;
-            }
-
             if (!ShouldSaveComponent(child))
             {
                 continue;
@@ -1014,7 +1205,7 @@ internal static class EditorEntityJsonSerializer
                 }
 
                 var overrideNode = new JObject();
-                MaterialSlotOverrideJsonSerializer.Save(materialOverride, overrideNode);
+                MaterialSlotOverrideJsonWriter.Save(materialOverride, overrideNode);
                 materialOverridesArray.Add(overrideNode);
             }
 
@@ -1032,8 +1223,19 @@ internal static class EditorEntityJsonSerializer
         SaveMeshRenderLayer(component.RenderLayer, component.BackgroundPriority, node);
         // The id of the SkinnedMesh asset (.model), read back by SkinnedMeshComponent.Load; not the id of its rigged model.
         node.Add("skinned_mesh_id", component.SkinnedMeshAssetId);
+        // Written only when it differs from the rigged model's mode, so a component that keeps it is saved as before.
+        if (component.SkinningModeSelection != SkinningModeSelection.RiggedModelDefault)
+        {
+            node.Add("skinning_mode_selection", component.SkinningModeSelection.ToString());
+        }
+
+        if (component.RootMotionMode != RootMotionMode.Observe)
+        {
+            node.Add("root_motion_mode", component.RootMotionMode.ToString());
+        }
+
         // Written only when set (ADR-0425), so a component without flipbooks is saved as before.
-        SkinnedMeshTextureFlipbookJsonSerializer.Save(component, node);
+        SkinnedMeshTextureFlipbookJsonWriter.Save(component, node);
     }
 
     private static void SaveMeshRenderLayer(MeshRenderLayer layer, int priority, JObject node)

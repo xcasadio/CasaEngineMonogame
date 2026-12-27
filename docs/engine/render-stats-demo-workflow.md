@@ -96,4 +96,4 @@ This checklist was not played on 2026-12-23: the keys and the title were read in
 - `Tex` (`TextureBinds`) counts the texture assignments sent to the shaders (materials, `MaterialPropertyBlock`, particle renderer).
 - `O` and `T` count the opaque and transparent items routed to the current view.
 - `SplitScreenDemo` is deliberately asymmetric: it serves as a regression scene to check that the stats are scoped per view and not shared globally.
-- `RenderStats.ClearCpuMilliseconds` is set and then zeroed by `RenderStats.Reset` in the same frame, so it always reads 0. See [the review](../audits/retrodoc-review-render-pipeline.md), D7.
+- `RenderStats.ClearCpuMilliseconds` is the time of the clear of the view: `RenderStats.Reset` runs before the clear.

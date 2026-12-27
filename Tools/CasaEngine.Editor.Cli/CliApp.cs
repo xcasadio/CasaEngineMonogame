@@ -3,7 +3,7 @@ using CasaEngine.Editor.Remote.Protocol;
 
 namespace CasaEngine.Editor.Cli;
 
-/// <summary>Runs <c>casa-editor</c> (ADR-0092): finds the editor, calls it, prints JSON.</summary>
+/// <summary>Runs <c>casa-editor</c> (ADR-0092): finds the editor or the game, calls it, prints JSON.</summary>
 public static class CliApp
 {
     public const int Success = 0;
@@ -33,10 +33,10 @@ public static class CliApp
         }
 
         IReadOnlyList<RemoteDiscoveryRecord> editors = RemoteDiscovery.ReadAll(discoveryDirectory ?? RemoteDiscovery.DefaultDirectory);
-        if (arguments.Verb == CliVerb.Editors)
+        if (arguments.Verb == CliVerb.Targets)
         {
-            // The token stays out of the output: it only proves the pipe belongs to the editor.
-            await WriteAsync(output, editors.Select(e => new { process_id = e.ProcessId, project_path = e.ProjectPath }).ToList());
+            // The token stays out of the output: it only proves the pipe belongs to the program.
+            await WriteAsync(output, editors.Select(e => new { process_id = e.ProcessId, kind = e.Kind, project_path = e.ProjectPath }).ToList());
             return Success;
         }
 
@@ -70,7 +70,7 @@ public static class CliApp
                 break;
         }
 
-        if (!TrySelectEditor(editors, arguments.ProcessId, out RemoteDiscoveryRecord? editor, out string? selectionError))
+        if (!TrySelectTarget(editors, arguments.Target, arguments.ProcessId, out RemoteDiscoveryRecord? editor, out string? selectionError))
         {
             await error.WriteLineAsync(selectionError);
             return NoEditor;
@@ -84,7 +84,7 @@ public static class CliApp
         }
         catch (Exception ex) when (ex is IOException or TimeoutException or OperationCanceledException or UnauthorizedAccessException or RemoteEditorException)
         {
-            await error.WriteLineAsync($"Cannot connect to the editor {editor!.ProcessId}: {ex.Message}");
+            await error.WriteLineAsync($"Cannot connect to the {editor!.Kind} {editor.ProcessId}: {ex.Message}");
             return NoEditor;
         }
 
@@ -117,28 +117,33 @@ public static class CliApp
         }
     }
 
-    /// <summary>The editor to talk to: the one with <paramref name="processId"/>, or the only one serving.</summary>
-    public static bool TrySelectEditor(IReadOnlyList<RemoteDiscoveryRecord> editors, int? processId, out RemoteDiscoveryRecord? editor, out string? error)
+    /// <summary>The program of kind <paramref name="target"/> to talk to: the one with <paramref name="processId"/>, or the only one serving.</summary>
+    public static bool TrySelectTarget(
+        IReadOnlyList<RemoteDiscoveryRecord> records, string target, int? processId, out RemoteDiscoveryRecord? selected, out string? error)
     {
-        editor = null;
+        selected = null;
+        List<RemoteDiscoveryRecord> candidates = records.Where(e => e.Kind == target).ToList();
         if (processId.HasValue)
         {
-            editor = editors.FirstOrDefault(e => e.ProcessId == processId.Value);
-            error = editor == null ? $"No editor with process id {processId.Value} serves remote control." : null;
-            return editor != null;
+            selected = candidates.FirstOrDefault(e => e.ProcessId == processId.Value);
+            error = selected == null ? $"No {target} with process id {processId.Value} serves remote control." : null;
+            return selected != null;
         }
 
-        switch (editors.Count)
+        switch (candidates.Count)
         {
             case 0:
-                error = "No editor serves remote control: start it with --remote or use Tools > Remote Control.";
+                error = target == RemoteDiscovery.GameKind
+                    ? "No game serves remote control: start it with CASAENGINE_DEBUG_REMOTE=1."
+                    : "No editor serves remote control: start it with --remote or use Tools > Remote Control.";
                 return false;
             case 1:
-                editor = editors[0];
+                selected = candidates[0];
                 error = null;
                 return true;
             default:
-                error = "Several editors serve remote control: choose one with --pid (see 'casa-editor editors').";
+                error = $"Several {target}s serve remote control: choose one with --pid. "
+                    + string.Join(", ", candidates.Select(e => $"{e.ProcessId} ({e.ProjectPath ?? "no project"})")) + ".";
                 return false;
         }
     }

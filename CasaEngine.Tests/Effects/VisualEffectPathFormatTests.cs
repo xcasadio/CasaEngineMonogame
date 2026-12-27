@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Effects;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Effects.Serialization;
 using Newtonsoft.Json;
@@ -43,7 +44,7 @@ public sealed class VisualEffectPathFormatTests
         VisualEffectAsset asset = Load(json);
         Assert.True(asset.Validate().IsValid, string.Join("; ", asset.Validate().Errors));
         var saved = new JObject();
-        VisualEffectAssetJsonSerializer.Save(asset, saved);
+        VisualEffectAssetJsonWriter.Save(asset, saved);
         Assert.Equal(JObject.Parse(json).ToString(Formatting.None), saved.ToString(Formatting.None));
     }
 

@@ -1,5 +1,6 @@
 #nullable enable
 
+using CasaEngine.Core.Serialization;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -240,7 +241,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         try
         {
             var loaded = new VisualEffectAsset();
-            loaded.Load(JObject.Parse(File.ReadAllText(fullPath)));
+            loaded.Load(JsonHelper.ParseObject(File.ReadAllText(fullPath)));
             loaded.FileName = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
 
             AssetInfo? info = AssetCatalog.GetByFileName(loaded.FileName)
@@ -1358,7 +1359,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             return;
         }
 
-        _headerText!.Text = "[b]" + FTTokenizer.EscapeMarkdown(_asset.Name ?? string.Empty) + "[/b]";
+        _headerText!.Text = EditorMarkup.Bold(_asset.Name ?? string.Empty);
         _sourceText!.Text = FTTokenizer.EscapeMarkdown(_loadedRelativePath ?? string.Empty);
 
         var builder = new InspectorBuilder();

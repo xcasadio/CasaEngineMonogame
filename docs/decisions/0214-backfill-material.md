@@ -1,6 +1,6 @@
 # ADR-0214: Material system for static mesh rendering, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Proposed (E14 superseded by ADR-0519)
 - **Date**: 2026-11-30 (backfill; plan undated)
 - **Source**: `docs/tasks/archive/material-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/material-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-06.md`
 

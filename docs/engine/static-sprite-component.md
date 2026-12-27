@@ -15,6 +15,7 @@ All keys are on the component node, next to `spriteDataName`. `color`, `blend_mo
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `spriteDataName` | string | none | Name of a catalogued `.sprite`. Absent, empty or `"null"` means no sprite. |
+| `sprite_asset_id` | GUID | none | Asset id of the sprite. Written for a sprite chosen through `SpriteAssetId` (Inspector, remote command, drag and drop, code) or read from the file; a file that only names its sprite keeps only the name, and choosing that same sprite again writes no id. It wins over the name when the catalog knows it, so a renamed sprite is found again ([ADR-0524](../decisions/0524-the-file-keeps-what-the-author-chose.md)). |
 | `color` | object `{"r", "g", "b", "a"}` | white | Tint passed to the renderer. Four integer keys from 0 to 255. |
 | `blend_mode` | string | `Opaque` | Exact name of `SpriteBlendMode`: `Opaque`, `AlphaBlend`, `Additive`, `Subtractive`. |
 | `draw_order` | integer | `0` | Order of the sprite among sprites of equal Z and no sort key (see [Draw order of sprites of equal depth](#draw-order-of-sprites-of-equal-depth)). |
@@ -51,7 +52,9 @@ A `color` without one of the four keys, with a non-integer or a value outside 0.
 
 ### Sprite name resolution
 
-`Load` only keeps `spriteDataName`. The name is resolved in `InitializeWithWorld`, once the entity and its world are known, through the asset catalogue. A name that is not in the catalogue throws an `InvalidDataException` that names the sprite (also for `TryLoadSpriteData`). The copy constructor carries the sprite name and data, the id, the colour, the blend mode, the draw order, `translucent`, `screen_texel_snap`, the colour scale and `billboard`, and a clone builds its sprite in `InitializeWithWorld`, so an entity declared in a `.world` and a cloned asset entity both draw. The editor saves `color`, `blend_mode`, `draw_order` and `billboard` only when they differ from the defaults (`EditorEntityJsonSerializer`).
+`Load` only keeps `spriteDataName` and `sprite_asset_id`. They are resolved in `InitializeWithWorld`, once the entity and its world are known: the asset of the id when the catalog knows it, else the name, else the id alone.
+
+Setting `SpriteAssetId` (the image picker of the Inspector, its undo and redo, a remote command) on a component that is in a world loads that sprite at once; `Guid.Empty` removes the sprite and its bodies. An asset that cannot be loaded as a sprite is logged and the current one is kept. Outside a world the sprite is loaded at the next entry. A name that is not in the catalogue throws an `InvalidDataException` that names the sprite (also for `TryLoadSpriteData`). The copy constructor carries the sprite name and data, the id, the colour, the blend mode, the draw order, `translucent`, `screen_texel_snap`, the colour scale and `billboard`, and a clone builds its sprite in `InitializeWithWorld`, so an entity declared in a `.world` and a cloned asset entity both draw. The editor saves `color`, `blend_mode`, `draw_order` and `billboard` only when they differ from the defaults (`EditorEntityJsonSerializer`).
 
 ## Draw order of a blended sprite
 

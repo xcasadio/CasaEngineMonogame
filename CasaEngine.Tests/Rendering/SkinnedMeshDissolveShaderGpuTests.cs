@@ -57,13 +57,14 @@ public class SkinnedMeshDissolveShaderGpuTests
     /// <summary>
     /// The FNV-1a hash of the 64 x 64 image of each technique, drawn by the shader of before ADR-0386 (recorded on the base commit
     /// <c>a065f1ec1</c> before the shader was changed), for the display and the linear colour pipeline.
+    /// The four colour values were recorded again with ADR-0518: the old ones held the image of a flipped normal.
     /// </summary>
     private static uint FrozenHash(string technique, bool linear) => (technique, linear) switch
     {
-        ("RiggedModelDraw", false) or ("RiggedModelDrawDualQuaternion", false) => 0x8EC4704Bu,
-        ("RiggedModelDraw", true) or ("RiggedModelDrawDualQuaternion", true) => 0x200B2EC2u,
-        ("RiggedModelDrawPbr", false) or ("RiggedModelDrawPbrDualQuaternion", false) => 0x35B2FE1Fu,
-        ("RiggedModelDrawPbr", true) or ("RiggedModelDrawPbrDualQuaternion", true) => 0x346664A7u,
+        ("RiggedModelDraw", false) or ("RiggedModelDrawDualQuaternion", false) => 0xC495B854u,
+        ("RiggedModelDraw", true) or ("RiggedModelDrawDualQuaternion", true) => 0x4D4FBB04u,
+        ("RiggedModelDrawPbr", false) or ("RiggedModelDrawPbrDualQuaternion", false) => 0x2C9E9AD8u,
+        ("RiggedModelDrawPbr", true) or ("RiggedModelDrawPbrDualQuaternion", true) => 0x1B3CA23Au,
         // The depth techniques do not read the colour pipeline: the same image in both modes.
         ("RiggedModelShadowDepth", _) or ("RiggedModelShadowDepthDualQuaternion", _) => 0x844A1DC5u,
         ("RiggedModelSceneDepth", _) or ("RiggedModelSceneDepthDualQuaternion", _) => 0xC40ABDC5u,
@@ -254,6 +255,25 @@ public class SkinnedMeshDissolveShaderGpuTests
         });
     }
 
+    /// <summary>
+    /// ADR-0518: a double-sided mesh is drawn with <see cref="RasterizerState.CullNone"/>, which leaves the front face winding of the
+    /// device as the last culled draw set it; the shader reads the seen side from the geometry, so nothing drawn before counts.
+    /// </summary>
+    [GpuFact]
+    public void ADoubleSidedSquare_IsLitTheSame_WhateverTheCullModeDrawnBefore()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var rig = new Rig();
+            rig.Draw("RiggedModelDraw", false, 0.0f, Vector3.One, 0.0f, Vector4.Zero, before: RasterizerState.CullCounterClockwise);
+            Color[] afterCounterClockwise = rig.Draw("RiggedModelDraw", false, 0.0f, Vector3.One, 0.0f, Vector4.Zero);
+            rig.Draw("RiggedModelDraw", false, 0.0f, Vector3.One, 0.0f, Vector4.Zero, before: RasterizerState.CullClockwise);
+            Color[] afterClockwise = rig.Draw("RiggedModelDraw", false, 0.0f, Vector3.One, 0.0f, Vector4.Zero);
+
+            Assert.True(afterCounterClockwise[0] == afterClockwise[0], $"{afterCounterClockwise[0]} against {afterClockwise[0]}");
+        });
+    }
+
     private static IEnumerable<string> AllTechniques()
     {
         foreach (string technique in ColourTechniques)
@@ -348,13 +368,13 @@ public class SkinnedMeshDissolveShaderGpuTests
             _linearFrame = _displayFrame with { Environment = _displayFrame.Environment with { LinearColorActive = true } };
         }
 
-        public Color[] Draw(string technique, bool linear, float amount, Vector3 edgeColor, float edgeWidth, Vector4 noise, bool finalTint = false)
+        public Color[] Draw(string technique, bool linear, float amount, Vector3 edgeColor, float edgeWidth, Vector4 noise, bool finalTint = false, RasterizerState before = null)
         {
             _device.SetRenderTarget(_target);
             _device.Viewport = new Viewport(0, 0, Size, Size);
             _device.BlendState = BlendState.Opaque;
             _device.DepthStencilState = DepthStencilState.Default;
-            _device.RasterizerState = RasterizerState.CullNone;
+            _device.RasterizerState = before ?? RasterizerState.CullNone;
             _device.SamplerStates[0] = SamplerState.PointClamp;
             _device.Clear(ClearOptions.Target | ClearOptions.DepthBuffer | ClearOptions.Stencil, Background, 1.0f, 0);
 

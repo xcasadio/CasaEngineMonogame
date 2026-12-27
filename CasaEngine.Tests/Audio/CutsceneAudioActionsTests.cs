@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Cutscenes.Serialization;
 using Newtonsoft.Json.Linq;
@@ -11,7 +12,7 @@ public class CutsceneAudioActionsTests
     {
         var asset = new CutsceneAsset { Name = "audio cutscene", RootAction = rootAction };
         var document = new JObject();
-        CutsceneAssetJsonSerializer.Save(asset, document);
+        CutsceneAssetJsonWriter.Save(asset, document);
 
         var reloaded = new CutsceneAsset();
         reloaded.Load(document);
@@ -41,21 +42,21 @@ public class CutsceneAudioActionsTests
     {
         var withoutEntity = new PlaySoundCutsceneActionData { SoundAssetId = Guid.NewGuid(), Volume = 0.5f, BusName = "Voice" };
         var document = new JObject();
-        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { Name = "c", RootAction = withoutEntity }, document);
+        CutsceneAssetJsonWriter.Save(new CutsceneAsset { Name = "c", RootAction = withoutEntity }, document);
 
         Assert.Null(document["root_action"]!["entity"]);
 
         var reloaded = new CutsceneAsset();
         reloaded.Load(document);
         var saveAgain = new JObject();
-        CutsceneAssetJsonSerializer.Save(reloaded, saveAgain);
+        CutsceneAssetJsonWriter.Save(reloaded, saveAgain);
 
         Assert.Null(Assert.IsType<PlaySoundCutsceneActionData>(reloaded.RootAction).EntityName);
         Assert.Equal(document.ToString(), saveAgain.ToString());
 
         // An empty name is no entity either.
         var empty = new JObject();
-        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { Name = "c", RootAction = new PlaySoundCutsceneActionData { SoundAssetId = Guid.NewGuid(), EntityName = string.Empty } }, empty);
+        CutsceneAssetJsonWriter.Save(new CutsceneAsset { Name = "c", RootAction = new PlaySoundCutsceneActionData { SoundAssetId = Guid.NewGuid(), EntityName = string.Empty } }, empty);
         Assert.Null(empty["root_action"]!["entity"]);
     }
 
@@ -71,7 +72,7 @@ public class CutsceneAudioActionsTests
             RootAction = new PlaySoundCutsceneActionData { SoundAssetId = Guid.NewGuid(), EntityName = entity },
         };
         var document = new JObject();
-        CutsceneAssetJsonSerializer.Save(asset, document);
+        CutsceneAssetJsonWriter.Save(asset, document);
 
         Assert.Equal(entity, (string?)document["root_action"]!["entity"]);
 
@@ -83,7 +84,7 @@ public class CutsceneAudioActionsTests
         Assert.Empty(action.FormatErrors);
         Assert.True(CutsceneValidator.Validate(reloaded).IsValid);
         var saveAgain = new JObject();
-        CutsceneAssetJsonSerializer.Save(reloaded, saveAgain);
+        CutsceneAssetJsonWriter.Save(reloaded, saveAgain);
         Assert.True(JToken.DeepEquals(document["root_action"], saveAgain["root_action"]));
     }
 
@@ -119,7 +120,7 @@ public class CutsceneAudioActionsTests
         Assert.Empty(action.FormatErrors);
 
         var document = new JObject();
-        CutsceneAssetJsonSerializer.Save(reloaded, document);
+        CutsceneAssetJsonWriter.Save(reloaded, document);
         Assert.Equal("hand_r", (string?)document["root_action"]!["bone"]);
         Assert.True((bool)document["root_action"]!["follow"]!);
     }
@@ -128,7 +129,7 @@ public class CutsceneAudioActionsTests
     public void PlaySound_WithoutABoneOrAFollow_IsSavedWithoutTheKeys()
     {
         var document = new JObject();
-        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { Name = "c", RootAction = new PlaySoundCutsceneActionData { SoundAssetId = Guid.NewGuid(), EntityName = "Actor", Bone = string.Empty } }, document);
+        CutsceneAssetJsonWriter.Save(new CutsceneAsset { Name = "c", RootAction = new PlaySoundCutsceneActionData { SoundAssetId = Guid.NewGuid(), EntityName = "Actor", Bone = string.Empty } }, document);
 
         Assert.Null(document["root_action"]!["bone"]);
         Assert.Null(document["root_action"]!["follow"]);
@@ -140,7 +141,7 @@ public class CutsceneAudioActionsTests
         Assert.False(action.Follow);
 
         var saveAgain = new JObject();
-        CutsceneAssetJsonSerializer.Save(reloaded, saveAgain);
+        CutsceneAssetJsonWriter.Save(reloaded, saveAgain);
         Assert.True(JToken.DeepEquals(document, saveAgain));
     }
 
@@ -248,10 +249,10 @@ public class CutsceneAudioActionsTests
         Assert.Equal(CutsceneAudioLifetime.World, Assert.IsType<PlaySoundCutsceneActionData>(RoundTrip(world).RootAction).Lifetime);
 
         var document = new JObject();
-        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { Name = "c", RootAction = world }, document);
+        CutsceneAssetJsonWriter.Save(new CutsceneAsset { Name = "c", RootAction = world }, document);
         Assert.Null(document["root_action"]!["lifetime"]);
         document = new JObject();
-        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { Name = "c", RootAction = game }, document);
+        CutsceneAssetJsonWriter.Save(new CutsceneAsset { Name = "c", RootAction = game }, document);
         Assert.Equal("Game", (string?)document["root_action"]!["lifetime"]);
     }
 

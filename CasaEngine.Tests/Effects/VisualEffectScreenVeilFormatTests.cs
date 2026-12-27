@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Effects;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Effects.Serialization;
 using CasaEngine.Framework.Rendering.Depth;
@@ -39,7 +40,7 @@ public sealed class VisualEffectScreenVeilFormatTests
     private static JObject Save(VisualEffectAsset asset)
     {
         var node = new JObject();
-        VisualEffectAssetJsonSerializer.Save(asset, node);
+        VisualEffectAssetJsonWriter.Save(asset, node);
         return node;
     }
 

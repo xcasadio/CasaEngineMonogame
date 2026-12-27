@@ -626,4 +626,43 @@ public class EditorAutomationOptionsTests
     [Fact]
     public void PlaySmokeMode_ThatDoesNotExist_IsKeptForTheError()
         => Assert.Equal("full_game", EditorAutomationOptions.Parse(["--play-smoke-mode", "full_game"]).UnknownPlaySmokeMode);
+
+    [Theory]
+    [InlineData(new[] { "--projet", "a.json" }, "--projet")]
+    [InlineData(new[] { "stray" }, "stray")]
+    [InlineData(new[] { "--project" }, "--project")]
+    [InlineData(new[] { "--project", "--remote" }, "--project")]
+    [InlineData(new[] { "--entity-index", "first" }, "first")]
+    [InlineData(new[] { "--set-material-property", "Color" }, "Color")]
+    [InlineData(new[] { "--set-screen-property", "Label" }, "Label")]
+    [InlineData(new[] { "--capture-delay", "soon" }, "soon")]
+    [InlineData(new[] { "--automation-timeout", "long" }, "long")]
+    [InlineData(new[] { "--cutscene-preview-seek", "1,abc" }, "1,abc")]
+    [InlineData(new[] { "--cutscene-preview-step", "many" }, "many")]
+    public void Parse_WhatCannotBeRead_IsAnError(string[] args, string named)
+    {
+        var options = EditorAutomationOptions.Parse(args);
+
+        Assert.Contains(options.Errors, error => error.Contains(named, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Parse_AnOptionWithoutValue_LeavesTheNextOption()
+    {
+        var options = EditorAutomationOptions.Parse(new[] { "--project", "--remote" });
+
+        Assert.Null(options.ProjectPath);
+        Assert.True(options.StartRemoteControl);
+    }
+
+    [Fact]
+    public void Parse_WhatItCanRead_HasNoError()
+    {
+        var options = EditorAutomationOptions.Parse(new[]
+        {
+            "--project", "a.json", "--remote", "--entity-index", "0", "--cutscene-preview-step", "-2", "--keep-open",
+        });
+
+        Assert.Empty(options.Errors);
+    }
 }

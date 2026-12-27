@@ -25,6 +25,9 @@ public class StaticModelMesh
     // Whether the triangles make a closed surface (IsClosedSurface): 0 not established yet, 1 closed, 2 open.
     private int _closedSurface;
 
+    /// <summary>False for a loaded mesh whose indices or ranges leave its buffers: it is never submitted to a draw.</summary>
+    internal bool HasValidRanges { get; private set; } = true;
+
     public string Name { get; set; } = string.Empty;
 
     public string SlotName { get; set; } = string.Empty;
@@ -162,6 +165,7 @@ public class StaticModelMesh
         instance._indices = _indices;
         instance._colors = _colors;
         instance._shapeInstanceCenter = (bounds.Min + bounds.Max) * 0.5f;
+        instance.HasValidRanges = HasValidRanges;
         instance.SubMeshes.AddRange(SubMeshes);
         return instance;
     }
@@ -212,6 +216,7 @@ public class StaticModelMesh
         _indices = indices;
         _subMeshCenters?.Clear();
         _closedSurface = 0;
+        HasValidRanges = true;
         UpdateBounds(vertices);
     }
 
@@ -227,6 +232,7 @@ public class StaticModelMesh
         _indices = indices;
         _subMeshCenters?.Clear();
         _closedSurface = 0;
+        HasValidRanges = true;
         UpdateBounds(_vertices);
     }
 
@@ -315,6 +321,13 @@ public class StaticModelMesh
         }
     }
 
+    /// <summary>Frees the vertex and index buffers; only for a model that nothing draws any more (ADR-0515).</summary>
+    internal void ReleaseGraphicsBuffers()
+    {
+        VertexBuffer?.Dispose();
+        IndexBuffer?.Dispose();
+    }
+
     /// <summary>Gives back the texture handle taken by <see cref="LoadTexture"/> (ADR-0037). No-op if none was taken.</summary>
     public void ReleaseTextureHandle()
     {
@@ -354,7 +367,71 @@ public class StaticModelMesh
         _subMeshCenters?.Clear();
         _closedSurface = 0;
         UpdateBounds(_vertices);
+        HasValidRanges = CheckRanges(out string fault);
+        if (!HasValidRanges)
+        {
+            Logs.WriteError($"Static model mesh '{Name}': {fault}. The mesh is not drawn.");
+        }
     }
+
+    // The rules of GetDrawCenter, applied to every range the renderer draws.
+    private bool CheckRanges(out string fault)
+    {
+        if (SubMeshes.Count == 0)
+        {
+            return CheckIndices(0, _indices.Length, 0, out fault);
+        }
+
+        foreach (var subMesh in SubMeshes)
+        {
+            long indexCount = GetIndexCount(subMesh.PrimitiveCount);
+            long end = subMesh.IndexStart + indexCount;
+            if (subMesh.PrimitiveCount == 0)
+            {
+                continue;
+            }
+
+            if (indexCount < 0 || subMesh.PrimitiveCount < 0 || subMesh.IndexStart < 0 || end > _indices.Length)
+            {
+                fault = $"a sub-mesh has an invalid index range (start {subMesh.IndexStart}, {subMesh.PrimitiveCount} primitives, {_indices.Length} indices)";
+                return false;
+            }
+
+            if (!CheckIndices(subMesh.IndexStart, end, subMesh.VertexOffset, out fault))
+            {
+                return false;
+            }
+        }
+
+        fault = null;
+        return true;
+    }
+
+    private bool CheckIndices(long start, long end, int vertexOffset, out string fault)
+    {
+        for (long i = start; i < end; i++)
+        {
+            long vertexIndex = (long)_indices[i] + vertexOffset;
+            if (vertexIndex < 0 || vertexIndex >= _vertices.Length)
+            {
+                fault = $"an index points outside the {_vertices.Length} vertices (index {i} of the index buffer)";
+                return false;
+            }
+        }
+
+        fault = null;
+        return true;
+    }
+
+    // -1 for a primitive type the renderer does not draw.
+    private long GetIndexCount(int primitiveCount) => PrimitiveType switch
+    {
+        PrimitiveType.TriangleList => (long)primitiveCount * 3,
+        PrimitiveType.TriangleStrip => (long)primitiveCount + 2,
+        PrimitiveType.LineList => (long)primitiveCount * 2,
+        PrimitiveType.LineStrip => (long)primitiveCount + 1,
+        _ => -1,
+    };
 
     /// <summary>
     /// True when the indices, read as a triangle list, make a closed surface: once the vertices of the same position are merged,
@@ -453,14 +530,12 @@ public class StaticModelMesh
             return cached.Center;
         }
 
-        long indexCount = PrimitiveType switch
+        long indexCount = GetIndexCount(subMesh.PrimitiveCount);
+        if (indexCount < 0)
         {
-            PrimitiveType.TriangleList => (long)subMesh.PrimitiveCount * 3,
-            PrimitiveType.TriangleStrip => (long)subMesh.PrimitiveCount + 2,
-            PrimitiveType.LineList => (long)subMesh.PrimitiveCount * 2,
-            PrimitiveType.LineStrip => (long)subMesh.PrimitiveCount + 1,
-            _ => throw new InvalidOperationException($"Static mesh '{Name}' uses unsupported primitive type {PrimitiveType}."),
-        };
+            throw new InvalidOperationException($"Static mesh '{Name}' uses unsupported primitive type {PrimitiveType}.");
+        }
+
         long end = (long)subMesh.IndexStart + indexCount;
         if (subMesh.PrimitiveCount < 0 || subMesh.IndexStart < 0 || end > _indices.Length)
         {

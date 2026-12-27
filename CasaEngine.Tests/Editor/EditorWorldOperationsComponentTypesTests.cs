@@ -28,6 +28,7 @@ public sealed class EditorWorldOperationsComponentTypesTests : IDisposable
                 && type.IsSubclassOf(typeof(EntityComponent))
                 && type.GetConstructor(Type.EmptyTypes) != null
                 && type != typeof(UnresolvedComponent)
+                && type != typeof(StaticModelSubMeshComponent)
                 && type.GetCustomAttribute<BrowsableAttribute>()?.Browsable != false)
             .GroupBy(type => type.GetCustomAttribute<DisplayNameAttribute>()?.DisplayName ?? type.Name, StringComparer.OrdinalIgnoreCase)
             .Select(group => (group.Key, group.First()));

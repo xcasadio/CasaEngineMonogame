@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Rendering.Environment;
 using Newtonsoft.Json.Linq;
@@ -13,7 +14,7 @@ public sealed class EnvironmentAssetLoader : IAssetLoader
     {
         try
         {
-            var jsonDocument = JObject.Parse(File.ReadAllText(fileName));
+            var jsonDocument = JsonHelper.ParseObject(File.ReadAllText(fileName));
             var environmentAsset = new EnvironmentAsset();
             environmentAsset.Load(jsonDocument);
             return environmentAsset;

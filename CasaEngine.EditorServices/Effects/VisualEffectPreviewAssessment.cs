@@ -100,7 +100,7 @@ public sealed record VisualEffectPreviewAssessment(
         }
 
         var document = new JObject();
-        VisualEffectAssetJsonSerializer.Save(asset, document);
+        VisualEffectAssetJsonWriter.Save(asset, document);
         VisualEffectAsset Copy()
         {
             var copy = new VisualEffectAsset { FileName = asset.FileName, AssetId = asset.AssetId };

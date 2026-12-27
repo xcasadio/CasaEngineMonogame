@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Cutscenes.Serialization;
 using CasaEngine.Framework.Scene.Entities;
@@ -22,7 +23,7 @@ public sealed class PlayClipStartTests
         };
         var node = new JObject();
 
-        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { RootAction = action }, node);
+        CutsceneAssetJsonWriter.Save(new CutsceneAsset { RootAction = action }, node);
         var loaded = new CutsceneAsset();
         CutsceneAssetJsonSerializer.Load(loaded, node);
 
@@ -41,7 +42,7 @@ public sealed class PlayClipStartTests
     {
         var node = new JObject();
 
-        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { RootAction = new PlayClipCutsceneActionData { EntityName = "Actor", Clip = "Swing" } }, node);
+        CutsceneAssetJsonWriter.Save(new CutsceneAsset { RootAction = new PlayClipCutsceneActionData { EntityName = "Actor", Clip = "Swing" } }, node);
 
         var root = (JObject)node["root_action"]!;
         Assert.False(root.ContainsKey("start_seconds"));

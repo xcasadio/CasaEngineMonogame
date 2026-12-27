@@ -4,6 +4,7 @@ using CasaEngine.Editor.Controls.Timeline;
 using CasaEngine.Editor.Controls.Timeline.Editing;
 using CasaEngine.Editor.Controls.Timeline.Menu;
 using CasaEngine.Framework.Assets.Animations;
+using MGUI.Core.UI.Text;
 using MGUI.Core.UI;
 
 namespace CasaEngine.Editor.Controls;
@@ -332,13 +333,13 @@ internal sealed class Animation2dTimelineControl : TimelineControl, ITimelineAda
             }
 
             string itemLabel = string.IsNullOrWhiteSpace(selectedEvent.ItemType) ? "item" : selectedEvent.ItemType;
-            menu.AddButton($"Copy {itemLabel}", _ => NotifyCopyRequested(selectedEvent));
+            menu.AddButton($"Copy {FTTokenizer.EscapeMarkdown(itemLabel)}", _ => NotifyCopyRequested(selectedEvent));
             if (lane != null)
             {
-                menu.AddButton($"Paste {itemLabel} at cursor", _ => NotifyPasteRequested(lane, actualCursorTime));
+                menu.AddButton($"Paste {FTTokenizer.EscapeMarkdown(itemLabel)} at cursor", _ => NotifyPasteRequested(lane, actualCursorTime));
             }
 
-            menu.AddButton($"Delete {itemLabel}", _ => NotifyDeleteRequested(selectedEvent));
+            menu.AddButton($"Delete {FTTokenizer.EscapeMarkdown(itemLabel)}", _ => NotifyDeleteRequested(selectedEvent));
         }
 
         return menu;

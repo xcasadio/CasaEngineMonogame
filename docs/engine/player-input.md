@@ -1,7 +1,7 @@
 # PlayerInput in CasaEngine
 
 > **Status:** Implemented
-> **Verified against:** `7bb760f7`
+> **Verified against:** `7bb760f7`; the UI capture in the actions of a player against `ba60bd643 + this change`
 > **Verification:** manual check missing
 > **Summary:** `PlayerInput` is the per-player input facade that gates gameplay reads of keyboard, mouse, gamepad and input mappings behind input enabling, per-view routing and UI capture; an analog action or half axis can rescale the raw stick through an axial or radial `axis_dead_zone`.
 > **Code:** `CasaEngine/Framework/Input/PlayerInput.cs`, `PlayerController.Input`, `World.CreateLocalPlayerController`, `CasaEngine/Framework/Input/AxisDeadZone.cs`
@@ -19,6 +19,18 @@ Gameplay should not read `KeyboardManager`, `MouseManager`, `GamePadManager` or 
 3. **UI-first arbitration.** For the player's view, `InputRouter.IsKeyboardCapturedByUI` switches the keyboard off and `InputRouter.IsMouseHandledByUI` switches the mouse off. This test comes before gate 2 and applies only when the player has an assigned view.
 
 The gamepad is tied to `PlayerController.PlayerIndex` (taken from `LocalPlayer.ControllerId`) and goes through gate 1 only: there is no per-view routing and no UI capture for the gamepad.
+
+## Actions and the UI
+
+`GetButtonState` ignores the keyboard while the UI of the player's view has it, and the mouse (buttons, movement and wheel) while the pointer is over that UI; the gamepad is always read ([ADR-0027](../decisions/0027-possession-and-per-player-input.md)). A key or a button still held when the UI lets go is not just pressed. A player with no assigned view is not filtered.
+
+Any UI element under the pointer takes the mouse, whether or not it can be clicked. A full-screen display that only shows things, a HUD for one, must say it is not hit testable, or no mouse action fires anywhere:
+
+```xml
+<Window xmlns="clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core" Width="1280" Height="720" IsHitTestVisible="False">
+  <TextBlock Text="Score 0" />
+</Window>
+```
 
 ## Wiring
 
@@ -70,13 +82,12 @@ An action of the `InputMappingManager` is read with `GetButtonState(name)` (`Scr
 | Keyboard | yes | yes | yes (keyboard) |
 | Mouse | yes | yes | yes (mouse) |
 | Gamepad | yes | no | no |
-| Mappings (`GetButtonState`) | yes | through the keyboard | through the keyboard, unless a gamepad is connected (see Limitations) |
+| Mappings (`GetButtonState`) | yes | yes, unless a gamepad is connected | yes, per device: keyboard and mouse |
 
 ## Limitations
 
-- **Mixed keyboard and gamepad mapping (V1).** `GetButtonState(name)` returns a neutral state only when the keyboard is unavailable **and** no gamepad is connected for this player. A mapping that has both a key and a button can therefore read its keyboard side while the UI holds the keyboard, as soon as a pad is connected (D3). The class comment calls this a V1 limitation. [ADR-0027](../decisions/0027-possession-and-per-player-input.md) says the facade returns "nothing" when the UI captures the keyboard; the code and the ADR disagree here. See [the review](../audits/retrodoc-review-input.md).
 - **`GetButtonState` is not per player (D2).** It reads the `InputMappingManager` of the `InputComponent`, shared by all players, and the pad a mapping reads is the mapping's own `GamePadNumber`. Two players that ask for the same name get the same state. The pairing of devices to players is open in ADR-0027. See [the review](../audits/retrodoc-review-input.md).
-- **`GetButtonState` allocates (D4).** Each call returns a new `ButtonState` object and searches the mapping list three times. `PlayerInputDemo` avoids it for that reason. See [the review](../audits/retrodoc-review-input.md).
+- **`GetButtonState` allocates (D4).** Each call returns a new `ButtonState` object; it searches the mapping list once. `PlayerInputDemo` avoids it for that reason. See [the review](../audits/retrodoc-review-input.md).
 - **`GetButtonState` throws for an unknown action name** (`InvalidOperationException`, from `InputMappingManager`). It does not throw when the gates return a neutral state first.
 - **Controllers created by hand.** A `PlayerController` created outside `World.CreateLocalPlayerController` has no `Input`; the caller builds `PlayerInput` itself.
 
@@ -104,6 +115,6 @@ Limits:
 
 ## Tests
 
-[`CasaEngine.Tests/Input/PlayerInputTests.cs`](../../CasaEngine.Tests/Input/PlayerInputTests.cs) has 7 tests of the gates: input disabled, no router, fallback context, context routed to another view, keyboard captured by the UI, pointer over the UI, and `PlayerIndex` resolution. The axis dead zone: [`AxisDeadZoneTests.cs`](../../CasaEngine.Tests/Input/AxisDeadZoneTests.cs) and [`GamePadRawStateTests.cs`](../../CasaEngine.Tests/Input/GamePadRawStateTests.cs).
+[`CasaEngine.Tests/Input/PlayerInputTests.cs`](../../CasaEngine.Tests/Input/PlayerInputTests.cs) has 7 tests of the gates: input disabled, no router, fallback context, context routed to another view, keyboard captured by the UI, pointer over the UI, and `PlayerIndex` resolution. The axis dead zone: [`AxisDeadZoneTests.cs`](../../CasaEngine.Tests/Input/AxisDeadZoneTests.cs) and [`GamePadRawStateTests.cs`](../../CasaEngine.Tests/Input/GamePadRawStateTests.cs). The capture of the actions by the UI: [`PlayerInputUiCaptureTests.cs`](../../CasaEngine.Tests/Input/PlayerInputUiCaptureTests.cs).
 
 Origin: [docs/audits/analysis-possession-gameplay-framework.md](../audits/analysis-possession-gameplay-framework.md), recommendation 3. Possession and local multiplayer: [gameplay-possession.md](gameplay-possession.md).

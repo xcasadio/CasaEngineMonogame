@@ -1,8 +1,11 @@
+using CasaEngine.EditorServices.Materials;
+using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
 
 using CasaEngine.Tests;
+using CasaEngine.Tests.ContentBrowser;
 using Newtonsoft.Json.Linq;
 using Xunit;
 
@@ -59,6 +62,29 @@ public class MaterialDependencyIndexTests
         Assert.Contains(childMaterialId, dependencyIndex.GetAffectedMaterialAssetIds(newParentId));
     }
 
+    [Fact]
+    public void GetAffectedMaterialAssetIds_ADamagedFile_SaysTheFileAndTheCause()
+    {
+        using var scope = new TestProjectScope();
+        Guid materialId = Guid.NewGuid();
+        string relativePath = Path.Combine("Materials", "Damaged.material");
+        scope.WriteMaterial(relativePath, materialId, "Damaged", Guid.Empty);
+        File.WriteAllText(Path.Combine(scope.ProjectPath, relativePath), "{ not json");
+        var recorder = new WarningRecorder();
+        Logs.AddLogger(recorder);
+        try
+        {
+            new MaterialDependencyIndex().GetAffectedMaterialAssetIds(materialId);
+        }
+        finally
+        {
+            Logs.Close();
+        }
+
+        string warning = Assert.Single(recorder.Warnings, message => message.Contains("Damaged.material"));
+        Assert.Contains("line", warning);
+    }
+
     private sealed class TestProjectScope : IDisposable
     {
         private readonly string? _previousProjectPath;
@@ -91,7 +117,7 @@ public class MaterialDependencyIndexTests
             };
 
             var document = new JObject();
-            MaterialAssetJsonSerializer.Save(materialAsset, document);
+            MaterialAssetJsonWriter.Save(materialAsset, document);
             document["id"] = assetId.ToString();
             document["name"] = assetName;
 

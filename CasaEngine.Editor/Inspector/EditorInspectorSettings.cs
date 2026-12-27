@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -86,7 +87,7 @@ public sealed class EditorInspectorSettings
 
         try
         {
-            var root = JObject.Parse(File.ReadAllText(path));
+            var root = JsonHelper.ParseObject(File.ReadAllText(path));
             if (root[InspectorsKey] is JObject inspectors)
             {
                 foreach (JProperty inspector in inspectors.Properties())

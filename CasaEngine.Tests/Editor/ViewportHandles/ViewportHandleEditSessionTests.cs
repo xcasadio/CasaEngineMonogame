@@ -1,4 +1,5 @@
 #nullable enable
+using CasaEngine.Framework.Assets;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.ViewportHandles;
@@ -13,7 +14,7 @@ namespace CasaEngine.Tests.Editor.ViewportHandles;
 
 /// <summary>ADR-0398: the edit session of the handles, without any graphics object.</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
-public sealed class ViewportHandleEditSessionTests
+public sealed class ViewportHandleEditSessionTests : IDisposable
 {
     private static readonly EditorHistoryContext Context = new(EditorHistoryContextKind.World, "handle-session-tests");
 
@@ -46,7 +47,11 @@ public sealed class ViewportHandleEditSessionTests
         _stack = _history.GetOrCreate(Context);
         _session = new ViewportHandleEditSession(_history, Context, _pending, _selection);
         _selection.Select(_component, FakeHandleTarget.Point(1));
+        // An asset of the project: one that left it is not to be saved.
+        AssetCatalog.AddInternal(new AssetInfo(_asset.Id) { Name = _asset.Name, FileName = "fake.spline" });
     }
+
+    public void Dispose() => AssetCatalog.ClearInternal();
 
     private sealed class CapturingLogger : ILogger
     {

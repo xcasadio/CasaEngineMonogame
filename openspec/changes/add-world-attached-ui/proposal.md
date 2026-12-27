@@ -60,4 +60,4 @@ Aucun changement incompatible : le champ est optionnel, et un écran sans attach
 - **ADR** : ADR-0435, `Proposed`, et l'index `docs/decisions/README.md`.
 - **Screenshots** : une capture de la démo à deux vues, une de l'aperçu de l'éditeur.
 - **Examples** : la démo « World-attached UI ».
-- **Documentation validation** : `bash Tools/check-docs.sh --strict`, ligne S24 de `docs/documentation-coverage.md`.
+- **Documentation validation** : `python -I Tools/check_docs.py --strict`, ligne S24 de `docs/documentation-coverage.md`.

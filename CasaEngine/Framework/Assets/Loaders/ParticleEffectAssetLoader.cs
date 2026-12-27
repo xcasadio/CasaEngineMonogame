@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Particles.Authoring;
 using Newtonsoft.Json.Linq;
@@ -13,9 +14,16 @@ public sealed class ParticleEffectAssetLoader : IAssetLoader
     {
         try
         {
-            var jsonDocument = JObject.Parse(File.ReadAllText(fileName));
+            var jsonDocument = JsonHelper.ParseObject(File.ReadAllText(fileName));
             var asset = new ParticleEffectAsset();
             asset.Load(jsonDocument);
+
+            var problems = asset.Validate();
+            if (problems.Count > 0)
+            {
+                Logs.WriteWarning($"[ParticleEffectAssetLoader] The particle effect '{fileName}' has problems: {string.Join(" ", problems)}");
+            }
+
             return asset;
         }
         catch (Exception exception)

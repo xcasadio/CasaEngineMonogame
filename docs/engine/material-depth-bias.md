@@ -1,7 +1,7 @@
 # Material depth bias
 
 > **Status:** Implemented
-> **Verified against:** `b91621751`
+> **Verified against:** `b91621751`; the removal of instanced rendering against `f98e3e462` + this change
 > **Verification:** manual check missing
 > **Summary:** The depth bias of a material: the `depth_bias` and `slope_scale_depth_bias` keys of a `.material`, the shared biased rasterizer states, the passes that apply them, the unit that depends on the backend, the limits and the Depth offset demo.
 > **Code:** `CasaEngine/Framework/Materials/Runtime/MaterialAsset.cs`, `MaterialBase.cs`, `CasaEngine/Framework/Materials/Serialization/MaterialAssetJsonSerializer.cs`, `CasaEngine/Framework/Materials/Compilation/MaterialCompiler.cs`, `CompiledMaterial.cs`, `CasaEngine/Framework/Rendering/Draw/DepthBiasRasterizerStateCache.cs`, `MaterialRasterizerStates.cs`, `RenderStateCache.cs`, `SceneDepthPass.cs`, `ShadowPass.cs`, `CasaEngine.Demos/Demos/DepthOffsetDemo.cs`
@@ -38,7 +38,7 @@ MonoGame computes `bias = m x SlopeScaleDepthBias + DepthBias`, where `m` is the
 At compilation, a material with a bias receives a rasterizer state that copies its named preset (culling, fill mode) and adds the two terms. States are created once per (preset, bias, slope scale) triple by `DepthBiasRasterizerStateCache` and shared, so that equal materials keep one reference and the state cache of the colour pass skips redundant changes. Nothing is created at draw time; a runtime `MaterialBase` recomputes its biased state when its state or a term changes.
 
 - `MaterialBase.RasterizerState` and `CompiledMaterial.RasterizerState` stay the preset, without bias; the biased state is `DepthBiasedRasterizerState`.
-- **With the bias**: the colour pass of the static meshes (`RenderStateCache.Apply` for a render item, instanced groups included) and the scene depth pre-pass (`SceneDepthPass`), so that the SSAO and the other readers of the pre-pass see the biased surface.
+- **With the bias**: the colour pass of the static meshes (`RenderStateCache.Apply` for a render item) and the scene depth pre-pass (`SceneDepthPass`), so that the SSAO and the other readers of the pre-pass see the biased surface.
 - **Without it**: the shadow pass (`ShadowPass`), which keeps the bias of the light, and the skinned meshes, whose double-sided path is unchanged.
 
 ## Limits

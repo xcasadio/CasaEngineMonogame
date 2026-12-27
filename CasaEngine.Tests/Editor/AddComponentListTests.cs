@@ -34,6 +34,8 @@ public class AddComponentListTests
         Assert.Contains(nameof(AddComponentListVisibleComponent), types.Keys);
         Assert.DoesNotContain(nameof(AddComponentListHiddenComponent), types.Keys);
         Assert.DoesNotContain(nameof(UnresolvedComponent), types.Keys);
+        Assert.DoesNotContain("Sub Mesh", types.Keys);
+        Assert.DoesNotContain("Sub Mesh", CasaEngine.Editor.Runtime.EditorWorldOperations.ComponentTypes.Keys);
         Assert.Contains("Light", types.Keys);
     }
 

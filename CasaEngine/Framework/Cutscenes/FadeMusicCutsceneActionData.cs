@@ -14,4 +14,7 @@ public sealed class FadeMusicCutsceneActionData : CutsceneActionData
 
     /// <summary>Zero applies the target immediately.</summary>
     public float DurationSeconds { get; set; }
+
+    /// <summary>What the loader found malformed, by JSON key. The validator reports these.</summary>
+    public Dictionary<string, string> FormatErrors { get; } = new();
 }

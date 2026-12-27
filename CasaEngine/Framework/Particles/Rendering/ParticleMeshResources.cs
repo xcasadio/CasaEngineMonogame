@@ -85,6 +85,11 @@ internal sealed class ParticleMeshResources : IDisposable
                 throw new InvalidOperationException($"Mesh '{mesh.Name}' has no usable triangle-list buffers.");
             }
 
+            if (!mesh.HasValidRanges)
+            {
+                throw new InvalidOperationException($"Mesh '{mesh.Name}' has an index or a range that leaves its buffers.");
+            }
+
             bounds.ExpandBy(new BoundingBox(mesh.Min, mesh.Max).Transform(transform));
             if (mesh.SubMeshes.Count == 0)
             {

@@ -9,6 +9,7 @@ using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Rendering.Models;
 
+using CasaEngine.Framework.Materials.Runtime;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Scene.World;
@@ -29,7 +30,8 @@ internal sealed class MaterialPreviewViewport : IDisposable
 
     private readonly GraphicsDevice _graphicsDevice;
     private readonly HostedEditorGameAdapter _editorRuntime;
-    private readonly MaterialCompiler _materialCompiler = new();
+    // A cache of its own: it holds the textures of the material and gives back those of the previous compile.
+    private readonly MaterialCache _materialCache = new();
     private readonly Dictionary<PreviewPrimitiveKind, StaticModelMesh> _meshes = new();
     private readonly PreviewWorldDriver _previewWorldDriver;
 
@@ -98,6 +100,7 @@ internal sealed class MaterialPreviewViewport : IDisposable
 
         _meshes.Clear();
         _previewWorldDriver.Dispose();
+        _materialCache.Clear();
 
         _previewMeshComponent = null;
         _runtimeMaterial = null;
@@ -198,7 +201,7 @@ internal sealed class MaterialPreviewViewport : IDisposable
 
         try
         {
-            _runtimeMaterial = _materialCompiler.CompileRuntimeMaterial(_materialAsset, _editorRuntime.AssetContentManager);
+            _runtimeMaterial = _materialCache.RecompileRuntimeMaterial(_materialAsset, _editorRuntime.AssetContentManager);
             SetStatusMessage("Preview ready. Neutral 3-point lighting.");
         }
         catch (Exception exception)

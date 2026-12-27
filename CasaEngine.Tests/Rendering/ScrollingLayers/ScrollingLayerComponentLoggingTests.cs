@@ -47,6 +47,21 @@ public class ScrollingLayerComponentLoggingTests
     }
 
     [Fact]
+    public void ResolveLayerFrames_ALoaderThatThrows_WarnsWithTheCauseAndSkipsTheLayer()
+    {
+        var frameId = Guid.NewGuid();
+        Microsoft.Xna.Framework.Graphics.Texture2D[]? frames = null;
+
+        var warnings = CaptureWarnings(() => frames = ScrollingLayerComponent.ResolveLayerFrames(
+            new[] { frameId }, _ => throw new InvalidOperationException("asset not in the catalog"), layerIndex: 3, stableId: 42));
+
+        Assert.Empty(frames!);
+        var warning = Assert.Single(warnings);
+        Assert.Contains(frameId.ToString(), warning);
+        Assert.Contains("asset not in the catalog", warning);
+    }
+
+    [Fact]
     public void ResolveLayerFrames_FrameZeroFails_WarnsAndIdentifiesTheLayerAndFrame()
     {
         var frameId = Guid.NewGuid();

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using CasaEngine.Framework.Application;
 
@@ -8,6 +9,11 @@ public sealed class EditorAutomationOptions
 {
     private const double DefaultCaptureDelaySeconds = 6.0;
     private const double DefaultAutomationTimeoutSeconds = 300.0;
+
+    private readonly List<string> _errors = new();
+
+    /// <summary>What <see cref="Parse"/> could not read: unknown options and missing or unreadable values.</summary>
+    public IReadOnlyList<string> Errors => _errors;
 
     public string ProjectPath { get; private set; }
     public string OpenAssetPath { get; private set; }
@@ -115,6 +121,7 @@ public sealed class EditorAutomationOptions
     public bool StartRemoteControl { get; private set; }
 
     private bool EntityIndexSpecified { get; set; }
+    public bool HasEntityIndex => EntityIndexSpecified;
     private bool CaptureDelaySpecified { get; set; }
 
     public bool HasProjectPath => !string.IsNullOrWhiteSpace(ProjectPath);
@@ -163,112 +170,171 @@ public sealed class EditorAutomationOptions
         for (int index = 0; index < args.Length; index++)
         {
             string arg = args[index];
-            string next = index + 1 < args.Length ? args[index + 1] : string.Empty;
 
             switch (arg.ToLowerInvariant())
             {
                 case "--project":
-                    options.ProjectPath = next;
-                    index++;
+                    if (TryTakeValue(args, ref index, options._errors, out string projectPath))
+                    {
+                        options.ProjectPath = projectPath;
+                    }
+
                     break;
 
                 case "--entity":
-                    options.EntityName = next;
-                    index++;
+                    if (TryTakeValue(args, ref index, options._errors, out string entityName))
+                    {
+                        options.EntityName = entityName;
+                    }
+
                     break;
 
                 case "--open-asset":
-                    options.OpenAssetPath = next;
-                    index++;
+                    if (TryTakeValue(args, ref index, options._errors, out string openAssetPath))
+                    {
+                        options.OpenAssetPath = openAssetPath;
+                    }
+
                     break;
 
                 case "--activate-panel":
-                    options.ActivatePanelId = next;
-                    index++;
+                    if (TryTakeValue(args, ref index, options._errors, out string activatePanelId))
+                    {
+                        options.ActivatePanelId = activatePanelId;
+                    }
+
                     break;
 
                 case "--logs-filter":
-                    options.LogsFilter = next;
-                    index++;
+                    if (TryTakeValue(args, ref index, options._errors, out string logsFilter))
+                    {
+                        options.LogsFilter = logsFilter;
+                    }
+
                     break;
 
                 case "--content-folder":
-                    options.ContentBrowserFolderPath = next;
-                    index++;
+                    if (TryTakeValue(args, ref index, options._errors, out string contentBrowserFolderPath))
+                    {
+                        options.ContentBrowserFolderPath = contentBrowserFolderPath;
+                    }
+
                     break;
 
                 case "--content-scroll":
-                    options.ContentBrowserScrollTarget = next;
-                    index++;
+                    if (TryTakeValue(args, ref index, options._errors, out string contentBrowserScrollTarget))
+                    {
+                        options.ContentBrowserScrollTarget = contentBrowserScrollTarget;
+                    }
+
                     break;
 
                 case "--dock-resize":
-                    options.DockResizeTarget = next;
-                    index++;
+                    if (TryTakeValue(args, ref index, options._errors, out string dockResizeTarget))
+                    {
+                        options.DockResizeTarget = dockResizeTarget;
+                    }
+
                     break;
 
                 case "--dock-input-drag":
-                    options.DockInputDragTarget = next;
-                    index++;
+                    if (TryTakeValue(args, ref index, options._errors, out string dockInputDragTarget))
+                    {
+                        options.DockInputDragTarget = dockInputDragTarget;
+                    }
+
                     break;
 
                 case "--create-particle-asset":
-                    options.CreateParticleAssetFolder = next;
-                    index++;
+                    if (TryTakeValue(args, ref index, options._errors, out string createParticleAssetFolder))
+                    {
+                        options.CreateParticleAssetFolder = createParticleAssetFolder;
+                    }
+
                     break;
 
                 case "--create-particle-preset":
-                    options.CreateParticlePresetName = next;
-                    index++;
+                    if (TryTakeValue(args, ref index, options._errors, out string createParticlePresetName))
+                    {
+                        options.CreateParticlePresetName = createParticlePresetName;
+                    }
+
                     break;
 
                 case "--drop-particle-asset":
-                    options.DropParticleAssetPath = next;
-                    index++;
+                    if (TryTakeValue(args, ref index, options._errors, out string dropParticleAssetPath))
+                    {
+                        options.DropParticleAssetPath = dropParticleAssetPath;
+                    }
+
                     break;
 
                 case "--set-particle-property":
-                    int particleSeparatorIndex = next.IndexOf('=');
-                    if (particleSeparatorIndex > 0 && particleSeparatorIndex < next.Length - 1)
+                    if (TryTakeValue(args, ref index, options._errors, out string particleSeparatorText))
                     {
-                        options.SetParticlePropertyKey = next[..particleSeparatorIndex];
-                        options.SetParticlePropertyValue = next[(particleSeparatorIndex + 1)..];
+                        int particleSeparator = particleSeparatorText.IndexOf('=');
+                        if (particleSeparator > 0 && particleSeparator < particleSeparatorText.Length - 1)
+                        {
+                            options.SetParticlePropertyKey = particleSeparatorText[..particleSeparator];
+                            options.SetParticlePropertyValue = particleSeparatorText[(particleSeparator + 1)..];
+                        }
+                        else
+                        {
+                            options.ReportUnreadable(arg, particleSeparatorText);
+                        }
                     }
 
-                    index++;
                     break;
 
                 case "--set-material-property":
-                    int separatorIndex = next.IndexOf('=');
-                    if (separatorIndex > 0 && separatorIndex < next.Length - 1)
+                    if (TryTakeValue(args, ref index, options._errors, out string materialPropertySeparatorText))
                     {
-                        options.SetMaterialPropertyKey = next[..separatorIndex];
-                        options.SetMaterialPropertyValue = next[(separatorIndex + 1)..];
+                        int materialPropertySeparator = materialPropertySeparatorText.IndexOf('=');
+                        if (materialPropertySeparator > 0 && materialPropertySeparator < materialPropertySeparatorText.Length - 1)
+                        {
+                            options.SetMaterialPropertyKey = materialPropertySeparatorText[..materialPropertySeparator];
+                            options.SetMaterialPropertyValue = materialPropertySeparatorText[(materialPropertySeparator + 1)..];
+                        }
+                        else
+                        {
+                            options.ReportUnreadable(arg, materialPropertySeparatorText);
+                        }
                     }
 
-                    index++;
                     break;
 
                 case "--set-texture-sampler":
-                    int samplerSeparatorIndex = next.IndexOf('=');
-                    if (samplerSeparatorIndex > 0 && samplerSeparatorIndex < next.Length - 1)
+                    if (TryTakeValue(args, ref index, options._errors, out string samplerSeparatorText))
                     {
-                        options.SetTextureSamplerKey = next[..samplerSeparatorIndex];
-                        options.SetTextureSamplerValue = next[(samplerSeparatorIndex + 1)..];
+                        int samplerSeparator = samplerSeparatorText.IndexOf('=');
+                        if (samplerSeparator > 0 && samplerSeparator < samplerSeparatorText.Length - 1)
+                        {
+                            options.SetTextureSamplerKey = samplerSeparatorText[..samplerSeparator];
+                            options.SetTextureSamplerValue = samplerSeparatorText[(samplerSeparator + 1)..];
+                        }
+                        else
+                        {
+                            options.ReportUnreadable(arg, samplerSeparatorText);
+                        }
                     }
 
-                    index++;
                     break;
 
                 case "--set-static-model-material":
-                    int materialSeparatorIndex = next.IndexOf('=');
-                    if (materialSeparatorIndex > 0 && materialSeparatorIndex < next.Length - 1)
+                    if (TryTakeValue(args, ref index, options._errors, out string meshSeparatorText))
                     {
-                        options.SetStaticModelMaterialMeshIndex = next[..materialSeparatorIndex];
-                        options.SetStaticModelMaterialId = next[(materialSeparatorIndex + 1)..];
+                        int meshSeparator = meshSeparatorText.IndexOf('=');
+                        if (meshSeparator > 0 && meshSeparator < meshSeparatorText.Length - 1)
+                        {
+                            options.SetStaticModelMaterialMeshIndex = meshSeparatorText[..meshSeparator];
+                            options.SetStaticModelMaterialId = meshSeparatorText[(meshSeparator + 1)..];
+                        }
+                        else
+                        {
+                            options.ReportUnreadable(arg, meshSeparatorText);
+                        }
                     }
 
-                    index++;
                     break;
 
                 case "--particle-undo-redo-smoke":
@@ -282,19 +348,22 @@ public sealed class EditorAutomationOptions
                 case "--set-screen-property":
                     // <NodeName>:<Property>=<Value> -- node name before the first ':', property name
                     // before the first '=' found after it, value after that '='.
-                    int nodeSeparatorIndex = next.IndexOf(':');
-                    if (nodeSeparatorIndex > 0)
+                    if (TryTakeValue(args, ref index, options._errors, out string screenText))
                     {
-                        int propertySeparatorIndex = next.IndexOf('=', nodeSeparatorIndex + 1);
-                        if (propertySeparatorIndex > nodeSeparatorIndex + 1 && propertySeparatorIndex < next.Length - 1)
+                        int nodeSeparatorIndex = screenText.IndexOf(':');
+                        int propertySeparatorIndex = nodeSeparatorIndex > 0 ? screenText.IndexOf('=', nodeSeparatorIndex + 1) : -1;
+                        if (propertySeparatorIndex > nodeSeparatorIndex + 1 && propertySeparatorIndex < screenText.Length - 1)
                         {
-                            options.SetScreenPropertyNodeName = next[..nodeSeparatorIndex];
-                            options.SetScreenPropertyName = next[(nodeSeparatorIndex + 1)..propertySeparatorIndex];
-                            options.SetScreenPropertyValue = next[(propertySeparatorIndex + 1)..];
+                            options.SetScreenPropertyNodeName = screenText[..nodeSeparatorIndex];
+                            options.SetScreenPropertyName = screenText[(nodeSeparatorIndex + 1)..propertySeparatorIndex];
+                            options.SetScreenPropertyValue = screenText[(propertySeparatorIndex + 1)..];
+                        }
+                        else
+                        {
+                            options.ReportUnreadable(arg, screenText);
                         }
                     }
 
-                    index++;
                     break;
 
                 case "--save-project":
@@ -302,23 +371,35 @@ public sealed class EditorAutomationOptions
                     break;
 
                 case "--entity-index":
-                    if (int.TryParse(next, NumberStyles.Integer, CultureInfo.InvariantCulture, out int entityIndex))
+                    if (TryTakeValue(args, ref index, options._errors, out string entityIndexText))
                     {
-                        options.EntityIndex = Math.Max(0, entityIndex);
-                        options.EntityIndexSpecified = true;
+                        if (int.TryParse(entityIndexText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int entityIndex))
+                        {
+                            options.EntityIndex = Math.Max(0, entityIndex);
+                            options.EntityIndexSpecified = true;
+                        }
+                        else
+                        {
+                            options.ReportUnreadable(arg, entityIndexText);
+                        }
                     }
 
-                    index++;
                     break;
 
                 case "--component":
-                    options.ComponentName = next;
-                    index++;
+                    if (TryTakeValue(args, ref index, options._errors, out string componentName))
+                    {
+                        options.ComponentName = componentName;
+                    }
+
                     break;
 
                 case "--diagnostics-out":
-                    options.DiagnosticsOutputPath = next;
-                    index++;
+                    if (TryTakeValue(args, ref index, options._errors, out string diagnosticsOutputPath))
+                    {
+                        options.DiagnosticsOutputPath = diagnosticsOutputPath;
+                    }
+
                     break;
 
                 case "--play-smoke":
@@ -327,9 +408,16 @@ public sealed class EditorAutomationOptions
 
                 case "--play-smoke-mode":
                     options.PlaySmoke = true;
-                    options.PlaySmokeMode = next == "full-game" ? GameStartMode.FullGame : GameStartMode.OpenWorld;
-                    options.UnknownPlaySmokeMode = next is "open-world" or "full-game" ? null : next;
-                    index++;
+                    if (TryTakeValue(args, ref index, options._errors, out string mode))
+                    {
+                        options.PlaySmokeMode = mode == "full-game" ? GameStartMode.FullGame : GameStartMode.OpenWorld;
+                        options.UnknownPlaySmokeMode = mode is "open-world" or "full-game" ? null : mode;
+                    }
+                    else
+                    {
+                        options.UnknownPlaySmokeMode = string.Empty;
+                    }
+
                     break;
 
                 case "--cutscene-preview-play":
@@ -337,13 +425,19 @@ public sealed class EditorAutomationOptions
                     break;
 
                 case "--cutscene-select-action":
-                    options.CutsceneSelectActionPath = next;
-                    index++;
+                    if (TryTakeValue(args, ref index, options._errors, out string cutsceneSelectActionPath))
+                    {
+                        options.CutsceneSelectActionPath = cutsceneSelectActionPath;
+                    }
+
                     break;
 
                 case "--cutscene-add-action":
-                    options.CutsceneAddActionType = next;
-                    index++;
+                    if (TryTakeValue(args, ref index, options._errors, out string cutsceneAddActionType))
+                    {
+                        options.CutsceneAddActionType = cutsceneAddActionType;
+                    }
+
                     break;
 
                 case "--cutscene-reactivate":
@@ -351,17 +445,30 @@ public sealed class EditorAutomationOptions
                     break;
 
                 case "--cutscene-preview-seek":
-                    options.CutscenePreviewSeekSeconds = ParseSeekSeconds(next);
-                    index++;
+                    if (TryTakeValue(args, ref index, options._errors, out string seekText))
+                    {
+                        options.CutscenePreviewSeekSeconds = ParseSeekSeconds(seekText);
+                        if (options.CutscenePreviewSeekSeconds.Length == 0)
+                        {
+                            options.ReportUnreadable(arg, seekText);
+                        }
+                    }
+
                     break;
 
                 case "--cutscene-preview-step":
-                    if (int.TryParse(next, NumberStyles.Integer, CultureInfo.InvariantCulture, out int stepFrames) && stepFrames != 0)
+                    if (TryTakeValue(args, ref index, options._errors, out string stepText))
                     {
-                        options.CutscenePreviewStepFrames = stepFrames;
+                        if (int.TryParse(stepText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int stepFrames))
+                        {
+                            options.CutscenePreviewStepFrames = stepFrames;
+                        }
+                        else
+                        {
+                            options.ReportUnreadable(arg, stepText);
+                        }
                     }
 
-                    index++;
                     break;
 
                 case "--cutscene-preview-stop":
@@ -373,8 +480,11 @@ public sealed class EditorAutomationOptions
                     break;
 
                 case "--cutscene-edit-ops":
-                    options.CutsceneEditOperations = CutsceneEditOperation.ParseList(next);
-                    index++;
+                    if (TryTakeValue(args, ref index, options._errors, out string editOperations))
+                    {
+                        options.CutsceneEditOperations = CutsceneEditOperation.ParseList(editOperations);
+                    }
+
                     break;
 
                 case "--cutscene-preview-resume":
@@ -390,37 +500,50 @@ public sealed class EditorAutomationOptions
                     break;
 
                 case "--cutscene-preview-input":
-                    // A following option is not a name: it is left to its own case.
-                    if (!string.IsNullOrWhiteSpace(next) && !next.StartsWith("--", StringComparison.Ordinal))
+                    if (TryTakeValue(args, ref index, options._errors, out string previewInput))
                     {
-                        options.CutscenePreviewInput = next;
-                        index++;
+                        options.CutscenePreviewInput = previewInput;
                     }
 
                     break;
 
                 case "--screenshot-out":
-                    options.ScreenshotOutputPath = next;
-                    index++;
+                    if (TryTakeValue(args, ref index, options._errors, out string screenshotOutputPath))
+                    {
+                        options.ScreenshotOutputPath = screenshotOutputPath;
+                    }
+
                     break;
 
                 case "--capture-delay":
-                    if (double.TryParse(next, NumberStyles.Float, CultureInfo.InvariantCulture, out double captureDelaySeconds))
+                    if (TryTakeValue(args, ref index, options._errors, out string captureDelayText))
                     {
-                        options.CaptureDelaySeconds = Math.Max(0.5, captureDelaySeconds);
-                        options.CaptureDelaySpecified = true;
+                        if (double.TryParse(captureDelayText, NumberStyles.Float, CultureInfo.InvariantCulture, out double captureDelay))
+                        {
+                            options.CaptureDelaySeconds = Math.Max(0.5, captureDelay);
+                            options.CaptureDelaySpecified = true;
+                        }
+                        else
+                        {
+                            options.ReportUnreadable(arg, captureDelayText);
+                        }
                     }
 
-                    index++;
                     break;
 
                 case "--automation-timeout":
-                    if (double.TryParse(next, NumberStyles.Float, CultureInfo.InvariantCulture, out double timeoutSeconds))
+                    if (TryTakeValue(args, ref index, options._errors, out string timeoutText))
                     {
-                        options.AutomationTimeoutSeconds = Math.Max(1.0, timeoutSeconds);
+                        if (double.TryParse(timeoutText, NumberStyles.Float, CultureInfo.InvariantCulture, out double timeout))
+                        {
+                            options.AutomationTimeoutSeconds = Math.Max(1.0, timeout);
+                        }
+                        else
+                        {
+                            options.ReportUnreadable(arg, timeoutText);
+                        }
                     }
 
-                    index++;
                     break;
 
                 case "--keep-open":
@@ -430,11 +553,36 @@ public sealed class EditorAutomationOptions
                 case "--remote":
                     options.StartRemoteControl = true;
                     break;
+
+                default:
+                    options._errors.Add($"Unknown start option '{arg}'.");
+                    break;
             }
         }
 
         return options;
     }
+
+    // The value of an option is the next argument, unless that one is an option itself.
+    private static bool TryTakeValue(string[] args, ref int index, List<string> errors, out string value)
+    {
+        string option = args[index];
+        value = index + 1 < args.Length ? args[index + 1] : null;
+        if (value != null && !value.StartsWith("--", StringComparison.Ordinal))
+        {
+            index++;
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                return true;
+            }
+        }
+
+        errors.Add($"The start option '{option}' has no value.");
+        return false;
+    }
+
+    private void ReportUnreadable(string option, string value)
+        => _errors.Add($"The value '{value}' of the start option '{option}' cannot be read.");
 
     private static double[] ParseSeekSeconds(string value)
     {

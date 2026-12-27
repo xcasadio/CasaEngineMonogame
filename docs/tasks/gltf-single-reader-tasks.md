@@ -231,7 +231,7 @@ Aucun manque ne demande de changer ce que le runtime lit ni un format d'asset : 
 ### 🧪 T3.5 — Documentation et ADR de la phase 3
 
 - Fichiers : `docs/decisions/0298-one-gltf-reader-for-the-game-and-the-editor.md` (→ `Accepted` après la recette de l'auteur), `docs/decisions/README.md`, docs d'import qui citent le lecteur statique, `docs/tasks/README.md`.
-- Validation : `bash Tools/check-docs.sh --strict`.
+- Validation : `python -I Tools/check_docs.py --strict`.
 - Commit : `docs(import): record the single glTF reader`
 - Vérifications (2026-12-09) : phase 3 réfutée sur un point P2 (ci-dessous), corrigée, puis confirmée par une revérification neuve ; phase 4 confirmée (identité au bit près des pixels LitPbr sans couleur, ancien `.xnb` contre nouveau).
 - Correction après la vérification de la phase 3 (2026-12-09, commit `fix(import): read a skewed node matrix again`) : le lecteur du runtime levait une exception sur un nœud dont la `matrix` n'a pas de forme TRS (cisaillée, interdite par glTF 2.0), à cause de la décomposition ajoutée en T3.3, même sans les options de l'import ; avant, ce fichier se chargeait par `LocalMatrix`. La décomposition échouée laisse maintenant `RiggedModelNode.HasSourceTransform` à faux et le fichier se charge comme avant ; le convertisseur refuse un tel modèle (erreur dans le journal, rien d'importé), comme l'ancien lecteur statique qui levait une exception. Test : `GltfRiggedModelReaderSourceTests.LoadAsset_ReadsASkewedNodeMatrix_WithoutSourceTransform`.
@@ -309,7 +309,7 @@ Préalable : phase 3 terminée (le `.staticModel` est construit depuis le `Rigge
 ### 🧪 T4.6 — Documentation et ADR-0299
 
 - Fichiers : `docs/decisions/0299-a-static-model-keeps-the-vertex-colours-and-embedded-images-of-its-gltf-source.md` (→ `Accepted` après la recette de l'auteur), `docs/decisions/README.md`, docs du format `.staticModel` et du rendu statique.
-- Validation : `bash Tools/check-docs.sh --strict`.
+- Validation : `python -I Tools/check_docs.py --strict`.
 - Commit : `docs(rendering): record vertex colours and embedded images of static models`
 - Note (2026-12-09) : ADR-0299 complété (« Implementation notes ») ; `docs/editor/asset-documents.md` décrit `colors` et l'import des images intégrées ; index des plans à jour. ADR-0299 reste `Proposed` jusqu'à la recette de l'auteur (démo de T4.5), d'où 🧪.
 

@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Cutscenes.Serialization;
 using CasaEngine.Framework.Rendering.Depth;
@@ -18,7 +19,7 @@ public class FadeScreenCutsceneActionTests
     {
         var asset = new CutsceneAsset { Name = "screen effect cutscene", RootAction = rootAction };
         var document = new JObject();
-        CutsceneAssetJsonSerializer.Save(asset, document);
+        CutsceneAssetJsonWriter.Save(asset, document);
 
         var reloaded = new CutsceneAsset();
         reloaded.Load(document);

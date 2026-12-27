@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Framework.Audio.Mixing;
 using CasaEngine.Framework.Common;
@@ -537,7 +538,7 @@ public sealed class AudioMixerDocument
         }
 
         var saved = new AudioMixerAsset();
-        saved.Load(JObject.Parse(_savedSnapshot));
+        saved.Load(JsonHelper.ParseObject(_savedSnapshot));
         _applier.Apply(saved, logProblems: false);
         ApplyMutes();
     }
@@ -844,7 +845,7 @@ public sealed class AudioMixerDocument
         _gestureOpen = false;
         _gestureBefore = null;
         _gestureNeedsSync = false;
-        Asset.Load(JObject.Parse(snapshot));
+        Asset.Load(JsonHelper.ParseObject(snapshot));
         _snapshot = snapshot;
         SyncLive();
         RefreshState();

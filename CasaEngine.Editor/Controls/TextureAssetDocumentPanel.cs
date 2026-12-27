@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Inspector;
@@ -177,7 +179,7 @@ internal sealed class TextureAssetDocumentPanel : IDisposable
             WrapText = true,
         };
 
-        _statusText = new MGTextBlock(_window, _statusMessage)
+        _statusText = new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(_statusMessage))
         {
             Margin = new Thickness(8, 0, 8, 8),
             Opacity = 0.7f,
@@ -251,6 +253,18 @@ internal sealed class TextureAssetDocumentPanel : IDisposable
         _history.MarkSaved();
         RefreshInspector();
         RefreshImage();
+    }
+
+    /// <summary>Applies the text being typed in the inspector, which makes it an unsaved change.</summary>
+    internal void CommitPendingEdit() => _inspector?.CommitPendingEdit();
+
+    /// <summary>Decodes the image again when it is one of <paramref name="assetIds"/> (ADR-0515); the sampler is left as it is.</summary>
+    internal void ReloadImage(IReadOnlyCollection<Guid> assetIds)
+    {
+        if (GetImageInfo() is { } image && assetIds.Contains(image.Id))
+        {
+            RefreshImage();
+        }
     }
 
     public bool ReloadFromDisk()
@@ -370,7 +384,7 @@ internal sealed class TextureAssetDocumentPanel : IDisposable
             return;
         }
 
-        _headerText.Text = "[b]" + FTTokenizer.EscapeMarkdown(_document.Texture.Name ?? string.Empty) + "[/b]";
+        _headerText.Text = EditorMarkup.Bold(_document.Texture.Name ?? string.Empty);
         _sourceText.Text = FTTokenizer.EscapeMarkdown(_loadedRelativePath ?? string.Empty);
 
         var builder = new InspectorBuilder();
@@ -499,7 +513,7 @@ internal sealed class TextureAssetDocumentPanel : IDisposable
         _statusMessage = status ?? string.Empty;
         if (_statusText != null)
         {
-            _statusText.Text = status;
+            _statusText.Text = FTTokenizer.EscapeMarkdown(status);
         }
     }
 }

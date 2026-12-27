@@ -40,7 +40,7 @@ Permettre à une ancre d'articulation `.vfx` de lire la pose du début du pas du
 
 ## Validation globale
 
-`dotnet build CasaEngine.MonoGame.sln`, `dotnet build CasaEngine.Editor.MonoGame.sln`, `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` et `bash Tools/check-docs.sh --strict` ; aucune nouvelle erreur. Lancer la démo et ouvrir son `.vfx` catalogué dans l'éditeur avant de soumettre la recette. La démo fournit la preuve visuelle du nouvel échantillonnage ; les tests établissent le placement exact et la stabilité des valeurs par défaut.
+`dotnet build CasaEngine.MonoGame.sln`, `dotnet build CasaEngine.Editor.MonoGame.sln`, `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` et `python -I Tools/check_docs.py --strict` ; aucune nouvelle erreur. Lancer la démo et ouvrir son `.vfx` catalogué dans l'éditeur avant de soumettre la recette. La démo fournit la preuve visuelle du nouvel échantillonnage ; les tests établissent le placement exact et la stabilité des valeurs par défaut.
 
 ## Phase 1 — Contrat, runtime et édition
 

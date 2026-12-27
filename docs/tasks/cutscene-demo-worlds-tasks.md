@@ -85,7 +85,7 @@ Réponse retenue par l'auteur le 2026-12-12 : (a), la première de chaque ligne,
 
 - `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur.
 - `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : tout passe, dont les tests neufs du drapeau, du composant, du choix du monde d'aperçu et de la lecture avec liaisons.
-- `bash Tools/check-docs.sh --strict` : 0 violation.
+- `python -I Tools/check_docs.py --strict` : 0 violation.
 - Smoke : l'éditeur ouvert sur l'exemple (T3.2) montre la cutscene à rôles dans le monde de démonstration, en 3D, cadrée sur les deux personnages ; `Play`, seek et image par image marchent ; le bouton de la caméra du monde montre la vue de la caméra du monde. Le refus du jeu est prouvé par les tests de T1.1 (chemin de démarrage compris), pas par le Launcher : faire du monde de démonstration le premier monde de l'exemple changerait aussi le monde ouvert par l'éditeur.
 - Recette de l'auteur sur cet exemple.
 

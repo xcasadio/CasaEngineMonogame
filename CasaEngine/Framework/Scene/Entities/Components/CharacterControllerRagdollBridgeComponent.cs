@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using System.ComponentModel;
 using Microsoft.Xna.Framework;
 
@@ -14,8 +15,10 @@ public sealed class CharacterControllerRagdollBridgeComponent : EntityComponent
 
     public bool IsRagdollActive { get; private set; }
 
+    [SerializedProperty("sync_root_from_reference_body_on_exit")]
     public bool SyncRootFromReferenceBodyOnExit { get; set; } = true;
 
+    [SerializedProperty("restore_velocity_from_reference_body_on_exit")]
     public bool RestoreVelocityFromReferenceBodyOnExit { get; set; }
 
     public override EntityComponent Clone()

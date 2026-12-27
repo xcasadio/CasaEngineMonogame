@@ -1,10 +1,10 @@
 # Architecture overview
 
 > **Status:** Implemented
-> **Verified against:** `ccaa3ad81`
+> **Verified against:** `ccaa3ad81`; the compiler and shader projects against `a06f65a39 + this change`; the project list, the counts per solution and the references against `6a07f335b`
 > **Verification:** code, build
 > **Summary:** The entry page of the architecture documents: what the two solutions and the git submodules contain, how the projects reference each other, where the runtime and the editor meet, and the 35 systems with the documents that describe each.
-> **Code:** `CasaEngine.MonoGame.sln`, `CasaEngine.Editor.MonoGame.sln`, `Directory.Build.props`, `Directory.Packages.props`, `.gitmodules`, every `.csproj` named below, `CasaEngine/InternalsVisibleTo.*.cs`, `CasaEngine.Editor/InternalsVisibleTo.*.cs`, `CasaEngine.EditorServices/InternalsVisibleTo.Tests.cs`, `CasaEngine.Shaders/InternalsVisibleTo.Tests.cs`, the `AssemblyInfo.cs` files of `MGUI.Core`, `MGUI.Shared`, `MGUI.MonoGame.Integration` and `NvgSharp`, `CasaEngine.Editor/Program.cs`, `CasaEngine.Launcher/Program.cs`, `CasaEngine.Demos/Program.cs`, `Projects/SandBoxGame/Program.cs`, `Tools/CasaEngine.Editor.Cli/Program.cs`, `Tools/CasaEngine.Editor.Mcp/Program.cs`
+> **Code:** `CasaEngine.MonoGame.sln`, `CasaEngine.Editor.MonoGame.sln`, `Directory.Build.props`, `Directory.Packages.props`, `.gitmodules`, every `.csproj` named below, `CasaEngine/InternalsVisibleTo.*.cs`, `CasaEngine.Editor/InternalsVisibleTo.*.cs`, `CasaEngine.EditorServices/InternalsVisibleTo.*.cs`, `CasaEngine.Shaders/InternalsVisibleTo.Tests.cs`, the `AssemblyInfo.cs` files of `MGUI.Core`, `MGUI.Shared`, `MGUI.MonoGame.Integration` and `NvgSharp`, `CasaEngine.Editor/Program.cs`, `CasaEngine.Launcher/Program.cs`, `CasaEngine.Demos/Program.cs`, `Projects/SandBoxGame/Program.cs`, `Tools/CasaEngine.Editor.Cli/Program.cs`, `Tools/CasaEngine.Editor.Mcp/Program.cs`
 
 This page tells a contributor or an AI agent where things are and which architecture document to open. It does not repeat what the system documents say. The words of the engine (project, world, entity, component, asset) are in [core concepts](../engine/core-concepts.md).
 
@@ -12,8 +12,8 @@ This page tells a contributor or an AI agent where things are and which architec
 
 Two solutions hold the code, both at the repository root. `CasaEngine.Tests` and `CasaEngine.AposShapes` are in neither. The projects of this repository take their target from `Directory.Build.props`: `DotNetVersion` is 9.0, so a project is `net9.0` (`BaseTargetFramework`) or `net9.0-windows` (`WindowsTargetFramework`). `Directory.Packages.props` turns on central package versions (`ManagePackageVersionsCentrally`).
 
-- `CasaEngine.MonoGame.sln` (12 projects): the runtime, the demos, the launcher, the sample games and the MGUI projects the runtime needs.
-- `CasaEngine.Editor.MonoGame.sln` (17 projects): the runtime again, the editor, its services, the compilers, the shader tool, the gizmo, the remote-control tools, the MGUI projects and two NvgSharp projects.
+- `CasaEngine.MonoGame.sln` (14 projects): the runtime, the demos, the launcher, the sample games, the game module of a sample plugin and the MGUI projects the runtime needs.
+- `CasaEngine.Editor.MonoGame.sln` (19 projects): the runtime again, the editor, its services, its plugin contract, the two modules of a sample plugin, the dialogue compiler, the shader tool, the gizmo, the remote-control tools, the MGUI projects and two NvgSharp projects.
 
 The build and test commands are in [AGENTS.md](../../AGENTS.md) section 6.
 
@@ -24,11 +24,12 @@ The build and test commands are in [AGENTS.md](../../AGENTS.md) section 6.
 | `CasaEngine/CasaEngine.csproj` | Library | `net9.0-windows` | The runtime: `Core/`, `Engine/`, `Framework/` and `Content/` (shaders and fonts). Assembly name `CasaEngine`. | both |
 | `CasaEngine.EditorServices/CasaEngine.EditorServices.csproj` | Library | `net9.0-windows` | The editor logic without UI: static services such as `EditorAssetWriterService`, `EditorAssetImportService`, `EditorAssetCatalogService`, `EditorWorldWriter`, `EditorWorldEditingService` and `EditorProjectSession`. | editor |
 | `CasaEngine.Editor/CasaEngine.Editor.csproj` | WinExe | `net9.0-windows` | The editor application. `Program.Main` creates `GameEditor`. | editor |
-| `CasaEngine.Shaders/CasaEngine.Shaders.csproj` | not declared | `net9.0` | Shader compilation (`ShaderCompiler`, `ProjectEffectCache`) and a `Content/Content.mgcb`. | editor |
-| `CasaEngine.Compiler/CasaEngine.Compiler.csproj` | not declared | `net9.0` | Script and dialogue compiler contracts (`IDynamicScriptController`, `YarnDialogueCompiler`). | editor |
-| `CasaEngine.DotNetCompiler/CasaEngine.DotNetCompiler.csproj` | not declared | `net9.0` | A C# script controller on Roslyn (`CSharpDynamicScriptController`, `DotNetDynamicScriptController`). | editor |
+| `CasaEngine.Editor.Extensibility/CasaEngine.Editor.Extensibility.csproj` | Library | `net9.0-windows` | The contract of an editor plugin: `IEditorPlugin`, `IEditorPluginContext` and the registries of asset types, component editors, menus, panels and viewport handles ([ADR-0407](../decisions/0407-editor-plugins-use-a-separate-contract.md)). | editor |
+| `CasaEngine.Shaders/CasaEngine.Shaders.csproj` | not declared | `net9.0` | Shader compilation (`ShaderCompiler`, `ProjectEffectCache`). | editor |
+| `CasaEngine.Compiler/CasaEngine.Compiler.csproj` | not declared | `net9.0` | The Yarn dialogue compiler (`YarnDialogueCompiler`). | editor |
 | `GizmoTool/GizmoTools.csproj` | Library | `net9.0-windows` | The transform gizmo (`Gizmo`, `GizmoMode`, `ITransformable`). | editor |
 | `Tools/CasaEngine.Editor.Remote.Protocol/CasaEngine.Editor.Remote.Protocol.csproj` | Library | `net9.0` | The wire protocol of the remote control (`RemoteEditorClient`, `RemoteProtocol` and the other message types of `RemoteMessages.cs`, `RemoteMessageCodec`, `RemoteDiscovery`). | editor |
+| `CasaEngine.Remote/CasaEngine.Remote.csproj` | Library | `net9.0-windows` | The remote server and the commands shared by the editor and a running game (`RemoteAccess`, `RemoteDebugCommands`; [ADR-0504](../decisions/0504-one-remote-server-shared-by-the-editor-and-a-game.md)). | both |
 | `Tools/CasaEngine.Editor.Cli/CasaEngine.Editor.Cli.csproj` | Exe | `net9.0` | The `casa-editor` command line (`CliApp.RunAsync`). | editor |
 | `Tools/CasaEngine.Editor.Mcp/CasaEngine.Editor.Mcp.csproj` | Exe | `net9.0` | The `casa-editor-mcp` MCP server on stdio. | editor |
 | `CasaEngine.Launcher/CasaEngine.Launcher.csproj` | WinExe | `net9.0-windows` | Runs a project: `Main` reads the project file from `args[0]` and runs a `CasaEngineGame`. | engine |
@@ -37,15 +38,18 @@ The build and test commands are in [AGENTS.md](../../AGENTS.md) section 6.
 | `Projects/CasaEngine.RPGDemo/CasaEngine.RPGDemo.csproj` | Library | `net9.0-windows` | Gameplay assembly of the RPG demo (a `Plugin : IPlugin`, game modes, controllers). | engine |
 | `Projects/CasaEngine.PerspectiveCameraSample/CasaEngine.PerspectiveCameraSample.csproj` | Library | `net9.0-windows` | Gameplay assembly of a camera sample (a `Plugin : IPlugin`, `PictureOffsetKeys`). | engine |
 | `Projects/CasaEngine.WalkMeshSample/CasaEngine.WalkMeshSample.csproj` | Library | `net9.0-windows` | Gameplay assembly of the walk mesh sample (a `Plugin : IPlugin`, `WalkMeshSampleScript`). | engine |
+| `Projects/CasaEngine.GameInstanceSample/CasaEngine.GameInstanceSample.csproj` | Library | `net9.0-windows` | Gameplay assembly of the game instance sample (a `Plugin : IPlugin`, `SampleGameInstance`, menu, options and status screens). | engine |
+| `Projects/PluginSample/Plugins/Spinner/Source/Spinner.Runtime/Spinner.Runtime.csproj` | not declared | `net9.0-windows` | Game module of the sample plugin `Spinner` (`SpinnerComponent`, `SpinnerPlugin`). | both |
+| `Projects/PluginSample/Plugins/Spinner/Source/Spinner.Editor/Spinner.Editor.csproj` | not declared | `net9.0-windows` | Editor module of the same plugin (component editor, panel, menu command). | editor |
 | `CasaEngine.Tests/CasaEngine.Tests.csproj` | not declared | `net9.0-windows` | The xunit test project. | none |
 | `CasaEngine.AposShapes/CasaEngine.AposShapes.csproj` | not declared | `net9.0-windows` | One source file, `CasaAposShapeRenderer2D`, on the `Apos.Shapes` package. | none |
 
-"Not declared" means the `.csproj` has no `OutputType` element. `Projects/` holds 23 folders; only the four above contain a `.csproj`. The others are game projects made of data. The demos and samples are the subject of system S33.
+"Not declared" means the `.csproj` has no `OutputType` element. `Projects/` holds 27 folders; only six contain a `.csproj`: the five sample games and gameplay libraries above, and `PluginSample` for its plugin. The others are game projects made of data. The demos and samples are the subject of system S33.
 
 Three facts about unused or unreachable projects, seen in the project files:
 
 - `CasaEngine.AposShapes` is in no solution and no project references it. `CasaEngine` allows it to see its internals (`InternalsVisibleTo.AposShapes.cs`).
-- `CasaEngine.DotNetCompiler` is in the editor solution, and no `.csproj` references it. `CasaEngine.Compiler` is referenced only by `CasaEngine.DotNetCompiler` and `CasaEngine.Tests`. The scripting review lists the first as D6, [the review](../audits/retrodoc-review-scripting-and-coroutines.md).
+- In this repository, `CasaEngine.Compiler` is referenced only by `CasaEngine.Tests`. It is kept for the game converters outside the repository that compile Yarn ([ADR-0520](../decisions/0520-the-unused-dynamic-script-compiler-is-removed.md)).
 - `CasaEngine.Tests` is built by `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj`, not through a solution.
 
 ### The git submodules
@@ -57,22 +61,23 @@ Three facts about unused or unreachable projects, seen in the project files:
 
 ## Runtime and editor boundary
 
-[AGENTS.md](../../AGENTS.md) section 9.9 sets the rule: the runtime does not depend on the editor UI, no editor feature leaks into the runtime, and saving or exporting assets belongs to the editor and the tooling (`CasaEngine.EditorServices`, `CasaEngine.Editor`). The player's save game is the one runtime write path added on purpose ([ADR-0044](../decisions/0044-runtime-save-games.md)).
+[AGENTS.md](../../AGENTS.md) section 9.9 sets the rule: the runtime does not depend on the editor UI, no editor feature leaks into the runtime, and saving or exporting assets belongs to the editor and the tooling (`CasaEngine.EditorServices`, `CasaEngine.Editor`). The runtime offers no function that saves project data, to disk or into a document; six writes are allowed, named by [ADR-0527](../decisions/0527-the-runtime-loads-and-the-editor-saves.md): the player's save game ([ADR-0044](../decisions/0044-runtime-save-games.md)), the log, the player's display settings, debug exports, the state a script gives to the editor, and the in-memory snapshots of the character controller. The code still holds deviations from this rule, listed below, which the change `separate-saving-from-runtime` removes.
 
 What the project files and the sources show:
 
 - The dependency points one way: `CasaEngine.Editor` references `CasaEngine.EditorServices` and `CasaEngine`, and `CasaEngine.EditorServices` references `CasaEngine`. `CasaEngine.csproj` references only `MGUI.FontStashSharp`, `MGUI.Core` and `MGUI.Shared`.
 - No `using` and no project reference of `CasaEngine` names the editor (the only mentions are the `InternalsVisibleTo` file below and a doc comment of `SerializedProperties`). `rg -n -i "EditorServices|CasaEngine\.Editor" CasaEngine --glob "*.csproj"` finds nothing, no `.cs` file of `CasaEngine` has a `using CasaEngine.Editor` or `using CasaEngine.EditorServices`, and no `#if EDITOR` directive is left in it.
 - The runtime loads assets: `AssetCatalog`, `AssetContentManager`, `AssetLoaderRegistry` and the `Load` readers are in `CasaEngine/Framework/Assets/` and `CasaEngine/Core/Serialization/`. The editor writes them: file writers, the catalog writer and the importer are in `CasaEngine.EditorServices/` ([assets architecture](assets.md)).
-- Runtime code that writes files, seen with `rg` on `File.Write*`, `StreamWriter` and `FileMode.Create*`: the log (`FileLogger`), `DisplaySettingsPersistence.Save`, `ProjectSettingsHelper.Save` (called by `EditorProjectAuthoringService` in production code) and the save-game storage (`SaveGameFileStorage`, `JsonSaveGameArchive`).
-- Some runtime types have `Save` methods that fill a `JObject`, for example `MaterialAssetJsonSerializer.Save` and `CutsceneAssetJsonSerializer.Save`: 16 files of `CasaEngine` declare a `static void Save(` or `static JObject Save(` method. Fourteen of them build the JSON, and writing the file stays in `CasaEngine.EditorServices`; the other two are `DisplaySettingsPersistence` and `ProjectSettingsHelper`, listed in the previous point, which call `File.WriteAllText` themselves. The doc comment of `SerializedProperties` says that writing belongs to the tooling.
+- Runtime code that writes files, seen with `rg` on `File.Write*`, `StreamWriter` and `FileMode.Create*`: the log (`FileLogger`), `DisplaySettingsPersistence.Save` and the save-game storage (`SaveGameFileStorage`, `JsonSaveGameArchive`).
+- `CasaEngine` saves no asset, world, entity or project file: that is in `CasaEngine.EditorServices` ([ADR-0527](../decisions/0527-the-runtime-loads-and-the-editor-saves.md)). The six writings the runtime keeps are named there, and `CasaEngine.Tests/Architecture/RuntimeWriteRuleTests.cs` refuses any other. The doc comment of `SerializedProperties` says that writing belongs to the tooling.
 
 ### InternalsVisibleTo
 
 | Assembly | Lets see its internals | File |
 |---|---|---|
-| `CasaEngine` | `CasaEngine.EditorServices`, `CasaEngine.Tests`, `CasaEngine.AposShapes` | `CasaEngine/InternalsVisibleTo.EditorServices.cs`, `InternalsVisibleTo.Tests.cs`, `InternalsVisibleTo.AposShapes.cs` |
-| `CasaEngine.EditorServices` | `CasaEngine.Tests` | `CasaEngine.EditorServices/InternalsVisibleTo.Tests.cs` |
+| `CasaEngine` | `CasaEngine.EditorServices`, `CasaEngine.Remote`, `CasaEngine.Tests`, `CasaEngine.AposShapes` | `CasaEngine/InternalsVisibleTo.EditorServices.cs`, `InternalsVisibleTo.Remote.cs`, `InternalsVisibleTo.Tests.cs`, `InternalsVisibleTo.AposShapes.cs` |
+| `CasaEngine.Remote` | `CasaEngine.Editor`, `CasaEngine.Tests` | `CasaEngine.Remote/InternalsVisibleTo.cs` |
+| `CasaEngine.EditorServices` | `CasaEngine.Editor`, `CasaEngine.Tests` | `CasaEngine.EditorServices/InternalsVisibleTo.Editor.cs`, `InternalsVisibleTo.Tests.cs` |
 | `CasaEngine.Editor` | `CasaEngine.Tests`, `CasaEngine.SimpleEditor` | `CasaEngine.Editor/InternalsVisibleTo.Tests.cs`, `InternalsVisibleTo.SimpleEditor.cs` |
 | `CasaEngine.Shaders` | `CasaEngine.Tests` | `CasaEngine.Shaders/InternalsVisibleTo.Tests.cs` |
 | `MGUI.Core` | `MGUI.Tests`, `CasaEngine.Tests` | `MGUI/MGUI.Core/Properties/AssemblyInfo.cs` |
@@ -108,14 +113,18 @@ flowchart LR
     RPG[CasaEngine.RPGDemo]
     Persp[PerspectiveCameraSample]
     Walk[WalkMeshSample]
+    GameInst[GameInstanceSample]
+    SpinR[Spinner.Runtime]
   end
   subgraph Tooling["Editor side"]
     Services[CasaEngine.EditorServices]
     Shaders[CasaEngine.Shaders]
     Gizmo[GizmoTools]
     Proto[Editor.Remote.Protocol]
-    Dotnet[CasaEngine.DotNetCompiler]
+    Remote[CasaEngine.Remote]
     Comp[CasaEngine.Compiler]
+    Ext[CasaEngine.Editor.Extensibility]
+    SpinE[Spinner.Editor]
   end
   Apos[CasaEngine.AposShapes]
   Engine[CasaEngine]
@@ -132,9 +141,13 @@ flowchart LR
   end
   Editor --> Engine
   Editor --> Services
+  Editor --> Ext
   Editor --> Shaders
   Editor --> Gizmo
   Editor --> Proto
+  Editor --> Remote
+  Remote --> Proto
+  Remote --> Engine
   Editor --> MCore
   Editor --> MFont
   Editor --> MShared
@@ -144,15 +157,26 @@ flowchart LR
   Services --> MCore
   Services --> MShared
   Launcher --> Engine
+  Launcher --> Remote
   Demos --> Engine
   SandBox --> Engine
   RPG --> Engine
   Persp --> Engine
   Walk --> Engine
+  GameInst --> Engine
+  SpinR --> Engine
+  Ext --> Engine
+  Ext --> Services
+  Ext --> MCore
+  SpinE --> SpinR
+  SpinE --> Engine
+  SpinE --> Services
+  SpinE --> Ext
+  SpinE --> MCore
+  SpinE --> MShared
   Apos --> Engine
   Cli --> Proto
   Mcp --> Proto
-  Dotnet --> Comp
   Engine --> MFont
   Engine --> MCore
   Engine --> MShared
@@ -174,11 +198,15 @@ flowchart LR
 |---|---|
 | `CasaEngine` | `MGUI.FontStashSharp`, `MGUI.Core`, `MGUI.Shared` |
 | `CasaEngine.EditorServices` | `CasaEngine`, `MGUI.Core`, `MGUI.Shared` |
-| `CasaEngine.Editor` | `CasaEngine`, `CasaEngine.EditorServices`, `CasaEngine.Shaders`, `GizmoTools`, `MGUI.Core`, `MGUI.FontStashSharp`, `MGUI.Shared`, `NvgSharp.MonoGame`, `NvgSharp.Text.MonoGame`, `CasaEngine.Editor.Remote.Protocol` |
-| `CasaEngine.Launcher`, `CasaEngine.Demos`, `SandBoxGame`, `CasaEngine.RPGDemo`, `CasaEngine.PerspectiveCameraSample`, `CasaEngine.WalkMeshSample`, `CasaEngine.AposShapes` | `CasaEngine` |
-| `CasaEngine.DotNetCompiler` | `CasaEngine.Compiler` |
+| `CasaEngine.Editor.Extensibility` | `CasaEngine`, `CasaEngine.EditorServices`, `MGUI.Core` |
+| `CasaEngine.Editor` | `CasaEngine`, `CasaEngine.EditorServices`, `CasaEngine.Editor.Extensibility`, `CasaEngine.Shaders`, `GizmoTools`, `MGUI.Core`, `MGUI.FontStashSharp`, `MGUI.Shared`, `NvgSharp.MonoGame`, `NvgSharp.Text.MonoGame`, `CasaEngine.Editor.Remote.Protocol`, `CasaEngine.Remote` |
+| `CasaEngine.Remote` | `CasaEngine`, `CasaEngine.Editor.Remote.Protocol` |
+| `CasaEngine.Launcher` | `CasaEngine`; `CasaEngine.Remote` when `CasaEngineDebugTools` is `true` |
+| `CasaEngine.Demos`, `SandBoxGame`, `CasaEngine.RPGDemo`, `CasaEngine.PerspectiveCameraSample`, `CasaEngine.WalkMeshSample`, `CasaEngine.GameInstanceSample`, `CasaEngine.AposShapes` | `CasaEngine` |
+| `Spinner.Runtime` | `CasaEngine` |
+| `Spinner.Editor` | `Spinner.Runtime`, `CasaEngine`, `CasaEngine.EditorServices`, `CasaEngine.Editor.Extensibility`, `MGUI.Core`, `MGUI.Shared` |
 | `CasaEngine.Editor.Cli`, `CasaEngine.Editor.Mcp` | `CasaEngine.Editor.Remote.Protocol` |
-| `CasaEngine.Tests` | `CasaEngine.Compiler`, `CasaEngine`, `CasaEngine.Editor`, `CasaEngine.EditorServices`, `CasaEngine.Shaders`, `CasaEngine.Editor.Remote.Protocol`, `CasaEngine.Editor.Cli`, `CasaEngine.Editor.Mcp`, `CasaEngine.RPGDemo`; plus linked sources (`Compile Include`) of `CasaEngine.Demos` and `MGUI.Tests`, not project references |
+| `CasaEngine.Tests` | `CasaEngine.Compiler`, `CasaEngine`, `CasaEngine.Editor`, `CasaEngine.Editor.Extensibility`, `CasaEngine.EditorServices`, `CasaEngine.Shaders`, `CasaEngine.Editor.Remote.Protocol`, `CasaEngine.Remote`, `CasaEngine.Editor.Cli`, `CasaEngine.Editor.Mcp`, `CasaEngine.RPGDemo`, `CasaEngine.GameInstanceSample`, `Spinner.Editor` (built only, `ReferenceOutputAssembly` false); plus linked sources (`Compile Include`) of `CasaEngine.Demos` and `MGUI.Tests`, not project references |
 | `CasaEngine.Compiler`, `CasaEngine.Shaders`, `GizmoTools`, `CasaEngine.Editor.Remote.Protocol` | none |
 | `MGUI.Core` | `MGUI.MonoGame.Integration`, `MGUI.Rendering.Abstractions`, `MGUI.Shared` |
 | `MGUI.Shared` | `MGUI.Rendering.Abstractions` |
@@ -190,13 +218,13 @@ flowchart LR
 
 ### What no project references
 
-`CasaEngine.Launcher`, `CasaEngine.Demos`, `SandBoxGame`, `CasaEngine.PerspectiveCameraSample`, `CasaEngine.WalkMeshSample`, `CasaEngine.AposShapes`, `CasaEngine.DotNetCompiler` and `CasaEngine.Tests` are referenced by no project. `CasaEngine.Demos` is still tied to `CasaEngine.Tests` by linked sources, not by a `ProjectReference`: the test project compiles nine of its `.cs` files (the main menu screen, the demo help overlay and text helpers such as `DemoControl`, `DemoCameraFraming`, `DemoSheetText`, `DemoBindingText`, `AnimationHudText`, `AudioHudText`) and links two XAML files of `CasaEngine.Demos/Content/Screens/` (`main-menu.xaml`, `demo-help.xaml`) into its output. `CasaEngine.Editor`, `CasaEngine.Editor.Cli`, `CasaEngine.Editor.Mcp` and `CasaEngine.RPGDemo` are referenced by `CasaEngine.Tests` only. No project reference joins the editor to the gameplay libraries of `Projects/`: each of them holds a `Plugin : IPlugin`, and `IPlugin`, `AssemblyManager` and `ScriptAssemblyHost` are in `CasaEngine/Engine/Plugins/`. How a gameplay DLL is loaded is in [the application architecture](application-and-game-loop.md).
+`CasaEngine.Launcher`, `CasaEngine.Demos`, `SandBoxGame`, `CasaEngine.PerspectiveCameraSample`, `CasaEngine.WalkMeshSample`, `CasaEngine.AposShapes` and `CasaEngine.Tests` are referenced by no project. `CasaEngine.Demos` is still tied to `CasaEngine.Tests` by linked sources, not by a `ProjectReference`: the test project compiles ten of its `.cs` files (the main menu screen, the demo help overlay and text helpers such as `DemoControl`, `DemoCameraFraming`, `DemoSheetText`, `DemoBindingText`, `AnimationHudText`, `AudioHudText`) and links two XAML files of `CasaEngine.Demos/Content/Screens/` (`main-menu.xaml`, `demo-help.xaml`) into its output. `CasaEngine.Editor`, `CasaEngine.Editor.Cli`, `CasaEngine.Editor.Mcp`, `CasaEngine.RPGDemo`, `CasaEngine.GameInstanceSample` and `Spinner.Editor` are referenced by `CasaEngine.Tests` only. No project reference joins the editor to the gameplay libraries of `Projects/`: each gameplay library holds a `Plugin : IPlugin` (`Spinner.Runtime` a `SpinnerPlugin : IPluginWithContext`), and `IPlugin`, `AssemblyManager` and `ScriptAssemblyHost` are in `CasaEngine/Engine/Plugins/`. How a gameplay DLL is loaded is in [the application architecture](application-and-game-loop.md).
 
 ## Responsibilities
 
 The 34 systems of the retrodocumentation (S01 to S34), the splines added later (S35), and where each one is documented. A document is in one folder only: an architecture page here, a guide for someone who makes a game in [`docs/engine/`](../engine/README.md), a guide for someone who uses the editor in [`docs/editor/`](../editor/README.md). `n/a` means the coverage tracker records no document of that kind for the system. S27 and S34 were reviewed only for duplicates and imitations and have no guide.
 
-The code column gives the main folders. A path that starts with a project name (`CasaEngine.Editor/`, `CasaEngine.EditorServices/`, `CasaEngine.Shaders/`, `CasaEngine.Compiler/`, `CasaEngine.DotNetCompiler/`, `CasaEngine.AposShapes/`, `CasaEngine.Demos/`, `CasaEngine.Launcher/`, `GizmoTool/`, `Projects/`, `Tools/`) is relative to the repository root; any other path is relative to `CasaEngine/`. The source of the folders is the system sheets of [the systems inventory](../audits/retrodoc-audit-systems.md), checked against the directory listing.
+The code column gives the main folders. A path that starts with a project name (`CasaEngine.Editor/`, `CasaEngine.EditorServices/`, `CasaEngine.Shaders/`, `CasaEngine.Compiler/`, `CasaEngine.AposShapes/`, `CasaEngine.Demos/`, `CasaEngine.Launcher/`, `GizmoTool/`, `Projects/`, `Tools/`) is relative to the repository root; any other path is relative to `CasaEngine/`. The source of the folders is the system sheets of [the systems inventory](../audits/retrodoc-audit-systems.md), checked against the directory listing.
 
 | Id | System | Main code | Architecture | Engine guide | Editor guide | Review |
 |---|---|---|---|---|---|---|
@@ -206,7 +234,7 @@ The code column gives the main folders. A path that starts with a project name (
 | S04 | Input | `Engine/Input/`, `Framework/Input/` | [input](input.md) | [input](../engine/input.md) | n/a | [review](../audits/retrodoc-review-input.md) |
 | S05 | Physics and collision | `Engine/Physics/`, `Framework/Physics/`, `Framework/Application/Components/Physics/` | [physics-and-collision](physics-and-collision.md) | [physics-and-collision](../engine/physics-and-collision.md) | n/a | [review](../audits/retrodoc-review-physics-and-collision.md) |
 | S06 | Character motion | `Framework/Scene/CharacterMotion/` | [character-motion](character-motion.md) | [character-motion](../engine/character-motion.md) | n/a | [review](../audits/retrodoc-review-character-motion.md) |
-| S07 | Scripting and coroutines | `Framework/Scripting/`, `CasaEngine.EditorServices/Scripting/`, `CasaEngine.EditorServices/Scaffolding/`, `CasaEngine.Compiler/`, `CasaEngine.DotNetCompiler/` | [scripting-and-coroutines](scripting-and-coroutines.md) | [scripting-and-coroutines](../engine/scripting-and-coroutines.md) | [scripting-and-coroutines-editor](../editor/scripting-and-coroutines-editor.md) | [review](../audits/retrodoc-review-scripting-and-coroutines.md) |
+| S07 | Scripting and coroutines | `Framework/Scripting/`, `CasaEngine.EditorServices/Scripting/`, `CasaEngine.EditorServices/Scaffolding/` | [scripting-and-coroutines](scripting-and-coroutines.md) | [scripting-and-coroutines](../engine/scripting-and-coroutines.md) | [scripting-and-coroutines-editor](../editor/scripting-and-coroutines-editor.md) | [review](../audits/retrodoc-review-scripting-and-coroutines.md) |
 | S08 | Save games | `Framework/SaveGames/` | n/a | [save-games](../engine/save-games.md) | n/a | [review](../audits/retrodoc-review-save-games-guide.md) |
 | S09 | Assets: catalog, loading, serialization | `Framework/Assets/`, `Core/Serialization/`, `CasaEngine.EditorServices/` (import, catalog) | [assets](assets.md) | [assets](../engine/assets.md) | [assets-editor](../editor/assets-editor.md) | [review](../audits/retrodoc-review-assets.md) |
 | S10 | 3D render pipeline | `Framework/Rendering/` with `Draw/`, `PostProcess/`, `Shadows/` | [render-pipeline](render-pipeline.md) | [render-pipeline](../engine/render-pipeline.md) | n/a | [review](../audits/retrodoc-review-render-pipeline.md) |
@@ -224,16 +252,16 @@ The code column gives the main folders. A path that starts with a project name (
 | S22 | Cutscenes | `Framework/Cutscenes/` | [cutscenes](cutscenes.md) | [cutscenes](../engine/cutscenes.md) | [cutscene-editor](../editor/cutscene-editor.md) | [review](../audits/retrodoc-review-cutscenes.md) |
 | S23 | Dialogue and bitmap fonts | `Framework/Dialogue/`, `Framework/Assets/Fonts/`, `CasaEngine.Compiler/Dialogue/` | [dialogue-and-fonts](dialogue-and-fonts.md) | [dialogue-and-fonts](../engine/dialogue-and-fonts.md) | n/a | [review](../audits/retrodoc-review-dialogue-and-fonts.md) |
 | S24 | UI screens | `Framework/UI/`, `CasaEngine.AposShapes/` | [ui-screens](ui-screens.md) | [ui-screens](../engine/ui-screens.md) | [ui-screens-editor](../editor/ui-screens-editor.md) | [review](../audits/retrodoc-review-ui-screens.md) |
-| S25 | AI: navigation and steering | `Framework/AI/Navigation/`, `Framework/AI/Graphs/`, `Framework/AI/Pathfinding/` | [ai-navigation](ai-navigation.md) | [ai-navigation](../engine/ai-navigation.md) | n/a | [review](../audits/retrodoc-review-ai-navigation.md) |
-| S26 | AI: decision and learning | `Framework/AI/Messaging/`, `Framework/AI/StateMachines/`, `Framework/AI/Algorithms/` | n/a | [ai-decision](../engine/ai-decision.md) | n/a | [review](../audits/retrodoc-review-ai-decision.md) |
+| S25 | AI: navigation and steering | `Framework/AI/Navigation/` | [ai-navigation](ai-navigation.md) | [ai-navigation](../engine/ai-navigation.md) | n/a | [review](../audits/retrodoc-review-ai-navigation.md) |
+| S26 | AI: decision and learning | `Framework/AI/Messaging/`, `Framework/AI/StateMachines/` | n/a | [ai-decision](../engine/ai-decision.md) | n/a | [review](../audits/retrodoc-review-ai-decision.md) |
 | S27 | Core utilities | `Core/Collections/`, `Core/Packing/`, `Core/Math/`, `Core/Design/`, `Core/Inspection/`, `Core/Randomization/`, `Core/Text/`, `Core/Time/`, `Engine/Geometry/`, `Engine/Primitives/`, `Framework/Common/`, `Framework/Debug/` | n/a | n/a | n/a | [review](../audits/retrodoc-review-core-utilities.md) |
 | S28 | Editor shell | `CasaEngine.Editor/` (`GameEditor.cs`, menus, log, preferences, layouts, launcher, history) | [editor-shell](editor-shell.md) | n/a | [editor-shell](../editor/editor-shell.md) | [review](../audits/retrodoc-review-editor-shell.md) |
 | S29 | World editing | `CasaEngine.Editor/Controls/`, `CasaEngine.Editor/Runtime/`, `GizmoTool/` | [world-editing](world-editing.md) | n/a | [world-editing](../editor/world-editing.md) | [review](../audits/retrodoc-review-world-editing.md) |
 | S30 | Play in editor | `CasaEngine.Editor/PlayMode/` | [play-in-editor-guide](play-in-editor-guide.md) | n/a | [play-in-editor](../editor/play-in-editor.md) | [review](../audits/retrodoc-review-play-in-editor-guide.md) |
 | S31 | Content Browser | `CasaEngine.Editor/ContentBrowser/`, `CasaEngine.Editor/Controls/ContentBrowserPanel.cs` | n/a | n/a | [content-browser](../editor/content-browser.md) | [review](../audits/retrodoc-review-content-browser.md) |
-| S32 | Remote control and automation | `CasaEngine.Editor/Remote/`, `Tools/CasaEngine.Editor.*`, `Tools/automation-smokes.sh` | [remote-control-and-automation](remote-control-and-automation.md) | n/a | [editor-remote-control](../editor/editor-remote-control.md) | [review](../audits/retrodoc-review-remote-control-and-automation.md) |
+| S32 | Remote control and automation | `CasaEngine.Remote/`, `CasaEngine.Editor/Remote/`, `Tools/CasaEngine.Editor.*`, `Tools/automation-smokes.sh` | [remote-control-and-automation](remote-control-and-automation.md) | n/a | [editor-remote-control](../editor/editor-remote-control.md) | [review](../audits/retrodoc-review-remote-control-and-automation.md) |
 | S33 | Demos and sample projects | `CasaEngine.Demos/`, `Projects/`, `CasaEngine.Launcher/` | n/a | [demos-and-samples](../engine/demos-and-samples.md) | n/a | [review](../audits/retrodoc-review-demos-and-samples.md) |
-| S34 | Repository tooling | `Tools/check-docs.sh`, `Tools/migrate-sprite-collisions-to-keyframes.py` | n/a | n/a | n/a | [review](../audits/retrodoc-review-repo-tooling.md) |
+| S34 | Repository tooling | `Tools/check_docs.py`, `Tools/migrate-sprite-collisions-to-keyframes.py` | n/a | n/a | n/a | [review](../audits/retrodoc-review-repo-tooling.md) |
 | S35 | Splines | `Framework/Splines/` | [splines](splines.md) | [splines](../engine/splines.md) | n/a | n/a |
 
 The older reference pages of a system stay in `docs/engine/` and `docs/editor/`; the full list per system is in [the coverage tracker](../documentation-coverage.md) (section "Existing documents by system"). The step-by-step tutorials are in [the tutorials index](../tutorials/README.md). For what the repository holds and how to build and start it, read [the engine overview](../engine/overview.md); for the words of the engine read [core concepts](../engine/core-concepts.md); the one-line list of the architecture documents is [the architecture index](README.md); the reasons behind a choice are in [the decisions (ADR)](../decisions/README.md).
@@ -307,7 +335,8 @@ Not applicable: this page maps the projects, not one system; see the architectur
 
 - [ADR-0389](../decisions/0389-documentation-categories-verification-line-and-coverage-tracker.md): the four documentation categories, the `Verification` line and the coverage tracker.
 - [ADR-0173](../decisions/0173-documentation-layout.md): one index per folder, finished plans kept as summaries.
-- [ADR-0044](../decisions/0044-runtime-save-games.md): the save game, the runtime write path.
+- [ADR-0044](../decisions/0044-runtime-save-games.md): the save game, a runtime write path.
+- [ADR-0527](../decisions/0527-the-runtime-loads-and-the-editor-saves.md): the runtime loads and the editor saves; the allowed runtime writes.
 - [ADR-0092](../decisions/0092-editor-remote-control-for-tools-and-ai-agents.md): the remote control that the `casa-editor` and `casa-editor-mcp` projects serve.
 - [ADR-0178](../decisions/0178-backfill-architecture-editor-refacto.md) and [ADR-0181](../decisions/0181-backfill-audit-verify-editor-ingame-separation.md): backfilled decisions of the plans on separating the runtime from the editor authoring code.
 - [ADR-0293](../decisions/0293-a-world-can-sleep-while-another-plays-and-resume.md) and [ADR-0313](../decisions/0313-cutscenes-are-previewed-in-demo-worlds-that-bind-their-roles.md): two decisions cited in the known exceptions above.

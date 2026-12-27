@@ -40,7 +40,7 @@ public sealed class AnimateTransformCutsceneActionTests
         Assert.Empty(asset.Validate().Messages);
 
         var saved = new JObject();
-        CutsceneAssetJsonSerializer.Save(asset, saved);
+        CutsceneAssetJsonWriter.Save(asset, saved);
         Assert.Equal(json, saved["root_action"]!.ToString(Newtonsoft.Json.Formatting.None));
     }
 

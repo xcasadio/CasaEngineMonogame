@@ -84,8 +84,8 @@ internal sealed class CutsceneTimelineItemInfo
 
 /// <summary>
 /// Draws the items of the cutscene timeline (ADR-0137): a solid bar for a known duration, a pale bar with a dashed outline for
-/// an estimated one, a bar open on the right for an action that waits for an input, a translucent range for a loop and a
-/// diamond with its label for an instant. Labels are drawn only where they fit, so they never overlap.
+/// an estimated one, a bar open on the right for an action that waits for an input, a translucent range for a loop or a
+/// random choice and a diamond with its label for an instant; what is in a branch that is not picked is dimmed. Labels are drawn only where they fit, so they never overlap.
 /// </summary>
 internal sealed class CutsceneTimelineItemRenderer : ITimelineItemRenderer
 {
@@ -97,6 +97,9 @@ internal sealed class CutsceneTimelineItemRenderer : ITimelineItemRenderer
     private const float MarkerHalfSize = 6f;
     private const float LabelPadding = 5f;
     private const float GripWidth = 3f;
+
+    // A branch of a RandomChoice that the draws of the preview do not pick (ADR-0544).
+    private const float NotPickedOpacity = 0.35f;
 
     // A bar narrower than two handle widths of the control (10 px) has no resize zone, so it shows no handle either.
     private const float MinimumResizableWidth = 2f * TimelineControlMetrics.ResizeHandleWidth;
@@ -115,7 +118,7 @@ internal sealed class CutsceneTimelineItemRenderer : ITimelineItemRenderer
         }
 
         Vector2 origin = drawArgs.Offset.ToVector2();
-        float opacity = drawArgs.Opacity;
+        float opacity = info.Item.IsPicked ? drawArgs.Opacity : drawArgs.Opacity * NotPickedOpacity;
         bool selected = (state & TimelineItemVisualState.Selected) != 0;
         bool hovered = (state & TimelineItemVisualState.Hovered) != 0;
         Color baseColor = GetBaseColor(info.RowKind);

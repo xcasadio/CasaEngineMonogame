@@ -27,7 +27,7 @@ The asset holds no live state; several plays can share one asset. The runtime bu
 
 | JSON key | Meaning | Default (not written when equal) |
 |---|---|---|
-| `id`, `name`, `type` (`VisualEffectAsset`), `version`, `schema_version` | identity | |
+| `id`, `name`, `type` (`VisualEffectAsset`), `version`, `schema_version` | identity; only `version` is read, `schema_version` is written with the same value and never read | |
 | `duration_seconds` | length of the effect; it must cover the life of the particles it plays | 1 |
 | `seed` | seed of the random draws (unsigned integer) | 1 |
 | `parameters` | object: play parameter name to default value (a number); the names the effect reads | none |
@@ -563,7 +563,7 @@ The Content Browser opens a `.vfx` in `VisualEffectAssetInspectorPanel` (`CasaEn
 
 ## Demo and tests
 
-`EffectAssetDemo` (title "Visual effect asset demo", `CasaEngine.Demos/Demos/EffectAssetDemo.cs`, launched with `CASAENGINE_START_DEMO="Visual effect asset demo"`) builds three effects in code (`CharacterFade`, `ExpandingGlow`, `ImpactSparks`), writes them to `.vfx` files, reads them back and plays them on a director at 15 steps per second; what to look at is in [demos-check-notes.md](demos-check-notes.md#visual-effect-asset-demo). Limit: the models, textures and particle systems it names are made by the demo and exist only while it runs, so the editor can edit the `.vfx` files of the demo but cannot preview their mesh and particle elements.
+`EffectAssetDemo` (title "Visual effect asset demo", `CasaEngine.Demos/Demos/EffectAssetDemo.cs`, launched with `CASAENGINE_START_DEMO="Visual effect asset demo"`) reads three shipped effect files (`CharacterFade`, `ExpandingGlow`, `ImpactSparks`, `CasaEngine.Demos/Content/Effects/`) and plays them on a director at 15 steps per second; what to look at is in [demos-check-notes.md](demos-check-notes.md#visual-effect-asset-demo). Limit: the models, textures and particle systems it names are made by the demo and exist only while it runs, so the editor can edit the `.vfx` files of the demo but cannot preview their mesh and particle elements.
 
 The opt-in [catalogued particle spawn frames sample](demos-check-notes.md#catalogued-particle-spawn-frames) uses one asset in the demo and in the editor and compares the four follow combinations and a separate aim entity. The opt-in [catalogued trail sample](demos-check-notes.md#catalogued-trails) plays `Effects/HandTrail.vfx` of `Projects/SkinnedAnimationSample`, two ribbons on the hands of a running body, at 15 or 30 steps per second. The [mesh motion sample](demos-check-notes.md#mesh-motion-sample) `Effects/MeshMotion.vfx` turns a numbered card on three axes, shows its cells with a flipbook of two pages and draws particles of two rows. The [anchor draws sample](demos-check-notes.md#anchor-draws-sample) `Effects/AnchorDraws.vfx` keeps a marker in front of the root of its stand-in, turned with it, and draws the bones of three sparks from one walk. The [effect element samples](demos-check-notes.md#effect-element-samples) show the additions of version 12, one effect each: `Effects/BackgroundSky.vfx`, `TextureFlow.vfx`, `MorphShapes.vfx`, `CameraFrame.vfx`, `AnchorPath.vfx`. The opt-in [catalogued dissolve sample](demos-check-notes.md#catalogued-dissolve) plays `Effects/SoldierDissolve.vfx` of the same project on three soldiers, opaque, `alpha` at opacity 0.6 and `additive` in `nearest_layer`, or holds them at one amount.
 

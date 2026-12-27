@@ -88,7 +88,8 @@ public static class AssetCatalog
             reader.Read();
             if (reader.TokenType != JsonTokenType.StartArray)
             {
-                return 0;
+                // Read as an empty catalogue, the next save would drop every entry of the file.
+                throw new InvalidDataException($"Asset catalog 'asset_infos' must be a list: {fileName}");
             }
 
             return ReadAssetInfoArray(ref reader, fileName);
@@ -109,11 +110,34 @@ public static class AssetCatalog
                 continue;
             }
 
-            AddEntry(ReadAssetInfo(ref reader, fileName));
-            count++;
+            if (AddReadEntry(ReadAssetInfo(ref reader, fileName), fileName))
+            {
+                count++;
+            }
         }
 
         return count;
+    }
+
+    // Two equal entries are the common trace of a merge: one is kept. Two assets under one id are refused, since keeping
+    // one would drop the other at the next save.
+    private static bool AddReadEntry(AssetInfo assetInfo, string fileName)
+    {
+        if (!_assetInfos.TryGetValue(assetInfo.Id, out var existing))
+        {
+            AddEntry(assetInfo);
+            return true;
+        }
+
+        NormalizeAssetInfo(assetInfo);
+        if (existing.Name == assetInfo.Name && existing.FileName == assetInfo.FileName && existing.AssetType == assetInfo.AssetType)
+        {
+            Logs.WriteWarning($"Asset catalog {fileName}: the entry '{assetInfo.Name}' ({assetInfo.Id}) is listed twice; one is kept.");
+            return false;
+        }
+
+        throw new InvalidDataException(
+            $"Asset catalog {fileName}: the id {assetInfo.Id} is shared by '{existing.Name}' ({existing.FileName}) and '{assetInfo.Name}' ({assetInfo.FileName}).");
     }
 
     private static AssetInfo ReadAssetInfo(ref Utf8JsonReader reader, string fileName)
@@ -190,7 +214,7 @@ public static class AssetCatalog
 
         Logs.WriteTrace($"Remove asset Id:{assetInfo.Id}, Name:{assetInfo.Name}, FileName:{assetInfo.FileName}");
         _assetInfos.Remove(id);
-        _assetInfosByName.Remove(assetInfo.Name);
+        ReleaseName(assetInfo, assetInfo.Name);
         _assetInfosByFileName.Remove(assetInfo.FileName);
         return true;
     }
@@ -222,8 +246,8 @@ public static class AssetCatalog
         }
 
         oldName = assetInfo.Name;
-        _assetInfosByName.Remove(oldName);
         assetInfo.Name = newName;
+        ReleaseName(assetInfo, oldName);
         _assetInfosByName[newName] = assetInfo;
 
         return true;
@@ -232,11 +256,40 @@ public static class AssetCatalog
     internal static string RenameInternal(AssetInfo assetInfo, string newName)
     {
         var oldName = assetInfo.Name;
-        _assetInfosByName.Remove(oldName);
         assetInfo.Name = newName;
+        ReleaseName(assetInfo, oldName);
         _assetInfosByName[newName] = assetInfo;
 
         return oldName;
+    }
+
+    /// <summary>
+    /// Takes <paramref name="assetInfo"/> off <paramref name="name"/>, which it no longer has or no longer is in the catalog
+    /// to have. Several assets may carry a name: when the name pointed to this one, the homonym listed last takes it, the one a
+    /// reload of the saved catalog would give it to (a save writes <see cref="AssetInfos"/> in order, a load keeps the last).
+    /// </summary>
+    private static void ReleaseName(AssetInfo assetInfo, string name)
+    {
+        if (!_assetInfosByName.TryGetValue(name, out var indexed) || !ReferenceEquals(indexed, assetInfo))
+        {
+            return;
+        }
+
+        _assetInfosByName.Remove(name);
+
+        AssetInfo heir = null;
+        foreach (var other in _assetInfos.Values)
+        {
+            if (!ReferenceEquals(other, assetInfo) && string.Equals(other.Name, name, StringComparison.Ordinal))
+            {
+                heir = other;
+            }
+        }
+
+        if (heir != null)
+        {
+            _assetInfosByName[name] = heir;
+        }
     }
 
     private static void NormalizeAssetInfo(AssetInfo assetInfo)

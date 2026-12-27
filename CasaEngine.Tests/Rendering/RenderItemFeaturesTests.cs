@@ -117,7 +117,7 @@ public class RenderItemFeaturesTests
             BasColorAssetId = Guid.NewGuid(),
             NormalMapAssetId = Guid.NewGuid(),
         };
-        var input = new RenderFeatureInput { Material = material, Mesh = CreateMesh(withTangents: false), IsInstanced = true };
+        var input = new RenderFeatureInput { Material = material, Mesh = CreateMesh(withTangents: false) };
 
         Assert.Equal(
             RenderFeatureResolver.Resolve(input),

@@ -168,7 +168,7 @@ Piste `rotation` (élément `mesh` seulement) et objet `flipbook` d'un `mesh` :
 - `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur.
 - `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : 0 échec ; les tests de zéro allocation passent en suite filtrée et en suite complète (voir [alloc-test-stability-tasks.md](alloc-test-stability-tasks.md) pour l'instabilité connue).
 - Compatibilité : chaque `.vfx` et `.particle` de `Projects/` est relu puis réécrit à l'octet près (test golden).
-- `bash Tools/check-docs.sh --strict` : 0 erreur.
+- `python -I Tools/check_docs.py --strict` : 0 erreur.
 - Recette : captures de l'échantillon catalogué aux pas listés dans T1.6 et T2.5, regardées par l'auteur.
 
 ---

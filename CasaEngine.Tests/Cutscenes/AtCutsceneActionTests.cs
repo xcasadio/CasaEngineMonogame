@@ -25,7 +25,7 @@ public sealed class AtCutsceneActionTests
         at.Actions.Add(new HideSpriteCutsceneActionData { EntityName = "Star" });
         var node = new JObject();
 
-        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { RootAction = at }, node);
+        CutsceneAssetJsonWriter.Save(new CutsceneAsset { RootAction = at }, node);
         var loaded = new CutsceneAsset();
         CutsceneAssetJsonSerializer.Load(loaded, node);
 
@@ -46,12 +46,12 @@ public sealed class AtCutsceneActionTests
         var at = new AtCutsceneActionData { Seconds = 0.25f };
         at.Actions.Add(new WaitCutsceneActionData { Seconds = 1f });
         var first = new JObject();
-        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { RootAction = at }, first);
+        CutsceneAssetJsonWriter.Save(new CutsceneAsset { RootAction = at }, first);
 
         var loaded = new CutsceneAsset();
         CutsceneAssetJsonSerializer.Load(loaded, first);
         var second = new JObject();
-        CutsceneAssetJsonSerializer.Save(loaded, second);
+        CutsceneAssetJsonWriter.Save(loaded, second);
 
         Assert.Equal(first["root_action"]!.ToString(), second["root_action"]!.ToString());
     }

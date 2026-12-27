@@ -258,7 +258,6 @@ public class SceneDepthShaderCoverageTests
         string pass = ReadSource("Framework", "Rendering", "Draw", "SceneDepthPass.cs");
 
         Assert.Contains("item.Queue >= RenderQueue.Transparent", pass, StringComparison.Ordinal);
-        Assert.Contains("(item.Features & ShaderFeature.Instanced) != 0", pass, StringComparison.Ordinal);
         Assert.Contains("item.Mesh.VertexBuffer is null", pass, StringComparison.Ordinal);
         Assert.Contains("item.Mesh.IndexBuffer is null", pass, StringComparison.Ordinal);
         Assert.DoesNotContain("EffectiveCastShadows", pass.Replace("<c>EffectiveCastShadows</c>", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);

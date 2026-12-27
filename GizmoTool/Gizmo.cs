@@ -1116,14 +1116,18 @@ public class Gizmo : IDisposable
             return;
         }
 
-        _graphics.RasterizerState = RasterizerState.CullCounterClockwise;
-        _graphics.DepthStencilState = DepthStencilState.None;
-        _graphics.BlendState = BlendState.Opaque;
-
         if (_view == Matrix.Identity || _projection == Matrix.Identity)
         {
             throw new InvalidOperationException("Must call UpdateCameraProperties() before Draw()");
         }
+
+        var rasterizerState = _graphics.RasterizerState;
+        var depthStencilState = _graphics.DepthStencilState;
+        var blendState = _graphics.BlendState;
+
+        _graphics.RasterizerState = RasterizerState.CullCounterClockwise;
+        _graphics.DepthStencilState = DepthStencilState.None;
+        _graphics.BlendState = BlendState.Opaque;
 
         #region Draw: Axis-Lines
 
@@ -1260,7 +1264,9 @@ public class Gizmo : IDisposable
             DrawSelectionBox();
         }
 
-        _graphics.DepthStencilState = DepthStencilState.Default;
+        _graphics.RasterizerState = rasterizerState;
+        _graphics.DepthStencilState = depthStencilState;
+        _graphics.BlendState = blendState;
     }
     #endregion
 

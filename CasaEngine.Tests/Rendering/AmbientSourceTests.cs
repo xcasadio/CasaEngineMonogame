@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Rendering;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -53,7 +54,7 @@ public class AmbientSourceTests
     {
         var saved = new JObject();
 
-        new WorldEnvironmentSettings().Save(saved);
+        WorldEnvironmentJsonWriter.Save(new WorldEnvironmentSettings(), saved);
 
         Assert.False(saved.ContainsKey("ambient_source"));
     }
@@ -62,7 +63,7 @@ public class AmbientSourceTests
     public void Save_WritesAmbientSourceWhenFlat_AndLoadReadsItBack()
     {
         var saved = new JObject();
-        new WorldEnvironmentSettings { AmbientSource = AmbientSource.Flat }.Save(saved);
+        WorldEnvironmentJsonWriter.Save(new WorldEnvironmentSettings { AmbientSource = AmbientSource.Flat }, saved);
 
         Assert.Equal("Flat", (string?)saved["ambient_source"]);
 
@@ -76,7 +77,7 @@ public class AmbientSourceTests
     {
         var saved = new JObject { ["ambient_source"] = "Flat" };
 
-        new WorldEnvironmentSettings().Save(saved);
+        WorldEnvironmentJsonWriter.Save(new WorldEnvironmentSettings(), saved);
 
         Assert.False(saved.ContainsKey("ambient_source"));
     }

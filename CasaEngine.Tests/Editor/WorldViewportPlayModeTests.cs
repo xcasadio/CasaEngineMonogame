@@ -8,6 +8,8 @@ using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Tests.Application;
+using CasaEngine.Tests.UI;
+using MGUI.Core.UI;
 using Xunit;
 using World = CasaEngine.Framework.Scene.World.World;
 
@@ -61,6 +63,33 @@ public sealed class WorldViewportPlayModeTests
         _panel.ExitPlayMode();
 
         Assert.Same(edited, _view.World);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheStepButton_IsEnabledDuringASessionOnly_AndAsksForAStep(bool isPaused)
+    {
+        var (desktop, _) = HeadlessUiTestHarness.NewDesktop(800, 600);
+        var window = new MGWindow(desktop, 0, 0, 400, 100);
+        _panel.ShowGizmoToolbar = true;
+        Set("_window", window);
+        Set("_playToggleButton", new MGToggleButton(window));
+        Set("_pauseToggleButton", new MGToggleButton(window));
+        Set("_playModeComboBox", new MGComboBox<string>(window));
+        Set("_playArgumentsBox", new MGTextBox(window, 64));
+        var button = (MGButton)typeof(WorldViewportPanel).GetMethod("CreateStepButton", Members)!.Invoke(_panel, null)!;
+        Set("_stepButton", button);
+        int steps = 0;
+        _panel.StepRequested += () => steps++;
+
+        _panel.SynchronizePlayToolbarState(false, false);
+        Assert.False(button.IsEnabled);
+
+        _panel.SynchronizePlayToolbarState(true, isPaused);
+        Assert.True(button.IsEnabled);
+        button.Command.Invoke(button);
+        Assert.Equal(1, steps);
     }
 
     private World Load(string name)

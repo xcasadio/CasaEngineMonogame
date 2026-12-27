@@ -41,7 +41,7 @@ public sealed class ShowHideSpriteCutsceneActionsTests
         };
         var node = new JObject();
 
-        CutsceneAssetJsonSerializer.Save(asset, node);
+        CutsceneAssetJsonWriter.Save(asset, node);
         var loaded = new CutsceneAsset();
         CutsceneAssetJsonSerializer.Load(loaded, node);
 
@@ -69,7 +69,7 @@ public sealed class ShowHideSpriteCutsceneActionsTests
 
         // Saved, it is written with four entries, and read back with alpha 255.
         var node = new JObject();
-        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { RootAction = show }, node);
+        CutsceneAssetJsonWriter.Save(new CutsceneAsset { RootAction = show }, node);
         var written = (JArray)node["root_action"]!["color"]!;
         Assert.Equal(4, written.Count);
         Assert.Equal(255, (int)written[3]);

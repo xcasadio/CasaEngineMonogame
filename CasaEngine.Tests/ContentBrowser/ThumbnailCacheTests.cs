@@ -2,12 +2,14 @@ using System;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
+using CasaEngine.Core.Logging;
 using CasaEngine.Editor.ContentBrowser.Models;
 using CasaEngine.Editor.ContentBrowser.Services;
 using Xunit;
 
 namespace CasaEngine.Tests.ContentBrowser;
 
+[Collection(ProjectEnvironmentCollection.Name)]
 public sealed class ThumbnailCacheTests : IDisposable
 {
     private readonly string _rootPath;
@@ -37,6 +39,48 @@ public sealed class ThumbnailCacheTests : IDisposable
         Assert.True(cache.TryGetCached(first.FullPath, out _));
         Assert.False(cache.TryGetCached(second.FullPath, out _));
         Assert.True(cache.TryGetCached(third.FullPath, out _));
+    }
+
+    [Fact]
+    public void Eviction_ReportsThePath_AndANewRequestRecreatesTheEntry()
+    {
+        using var cache = new ThumbnailCache(null, 64, maxEntries: 1);
+        var first = CreateTextureItem("first.png", Color.Red);
+        var second = CreateTextureItem("second.png", Color.Green);
+        var evicted = new List<string>();
+        cache.ThumbnailEvicted += evicted.Add;
+
+        _ = cache.GetOrRequest(first, null);
+        _ = cache.GetOrRequest(second, null);
+
+        Assert.Equal(first.FullPath, Assert.Single(evicted));
+        _ = cache.GetOrRequest(first, null);
+        Assert.True(cache.TryGetCached(first.FullPath, out _));
+    }
+
+    [Fact]
+    public async Task UnreadableImage_IsReportedOnce_UntilTheFileChanges()
+    {
+        string path = Path.Combine(_rootPath, "broken.png");
+        File.WriteAllBytes(path, new byte[] { 0, 1, 2, 3 });
+        using var cache = new ThumbnailCache(null, 64);
+        var logger = new WarningRecorder();
+        Logs.AddLogger(logger);
+        try
+        {
+            await cache.LoadThumbnailAsync(path, 1);
+            await cache.LoadThumbnailAsync(path, 2);
+            await cache.LoadThumbnailAsync(path, 3);
+            Assert.Contains(path, Assert.Single(logger.Warnings));
+
+            File.SetLastWriteTimeUtc(path, File.GetLastWriteTimeUtc(path).AddMinutes(1));
+            await cache.LoadThumbnailAsync(path, 4);
+            Assert.Equal(2, logger.Warnings.Count);
+        }
+        finally
+        {
+            Logs.Close();
+        }
     }
 
     [Theory]

@@ -9,7 +9,6 @@ using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Audio.Backends;
 using CasaEngine.Framework.Audio.Effects;
 using CasaEngine.Framework.Audio.Mixing;
-using CasaEngine.Framework.Audio.Psx;
 using CasaEngine.Framework.Audio.Spatial;
 using CasaEngine.Framework.Audio.Streaming;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -55,9 +54,6 @@ public partial class AudioDemo
             : "Audio device: NOT available (everything is silent)");
         DrawLine(spriteBatch, ref y, $"Backend: {service.Backend.GetType().Name}   active voices: {service.ActiveVoiceCount}"
             + (_stressActive ? "   STRESS ON" : string.Empty));
-        DrawLine(spriteBatch, ref y, _spuPort != null
-            ? $"SPU: active   refused writes {_spuPort.RefusedWriteCount}"
-            : _spuTried ? "SPU: unavailable" : "SPU: not started (the stress starts it)");
         if (service.Backend is SoftwareAudioBackend software)
         {
             DrawLine(spriteBatch, ref y, $"Lead {software.LeadMilliseconds} ms   output {software.OutputSampleRate} Hz"

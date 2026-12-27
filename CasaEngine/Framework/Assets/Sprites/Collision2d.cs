@@ -28,10 +28,12 @@ public class Collision2d
 
     public void Load(JObject JObject)
     {
-        LocalPosition = JObject["location"].GetVector2();
-        Rotation = JObject["orientation"].GetSingle();
+        const string owner = "collision";
+        LocalPosition = JObject.ReadRequired("location", owner, JsonHelper.GetVector2);
+        Rotation = JObject.ReadRequired("orientation", owner, JsonHelper.GetSingle);
         ProfileName = JObject["collision_profile"]?.ToString() ?? string.Empty;
         Tag = JObject["tag"]?.ToString() ?? string.Empty;
+        _ = JObject.ReadRequired("shape_type", owner, token => token);
         Shape = ShapeLoader.LoadShape2d(JObject);
     }
 

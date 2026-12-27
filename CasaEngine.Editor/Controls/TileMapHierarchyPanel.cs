@@ -3,6 +3,7 @@ using MGUI.Core.UI;
 using MGUI.Core.UI.Brushes.BorderBrushes;
 using MGUI.Core.UI.Brushes.FillBrushes;
 using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Text;
 using MonoGame.Extended;
 
 namespace CasaEngine.Editor.Controls;
@@ -85,7 +86,7 @@ internal sealed class TileMapHierarchyPanel
             return;
         }
 
-        _root.TryAddChild(CreateText($"[b]{EscapeMarkup(tileMapData.Name)}[/b]", EditorThemePalette.PrimaryHeaderOpacity));
+        _root.TryAddChild(CreateText(EditorMarkup.Bold(tileMapData.Name), EditorThemePalette.PrimaryHeaderOpacity));
         _root.TryAddChild(CreateText($"{tileMapData.MapSize.Width}x{tileMapData.MapSize.Height} - {tileMapData.Layers.Count} layer(s)", EditorThemePalette.SecondaryTextOpacity));
 
         for (var layerIndex = 0; layerIndex < tileMapData.Layers.Count; layerIndex++)
@@ -115,7 +116,7 @@ internal sealed class TileMapHierarchyPanel
         {
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
-        button.SetContent(new MGTextBlock(_window, $"{(isSelected ? "> " : string.Empty)}{EscapeMarkup(_editorPanel?.GetLayerDisplayName(layerIndex) ?? $"Layer {layerIndex}")}")
+        button.SetContent(new MGTextBlock(_window, $"{(isSelected ? "> " : string.Empty)}{FTTokenizer.EscapeMarkdown(_editorPanel?.GetLayerDisplayName(layerIndex) ?? $"Layer {layerIndex}")}")
         {
             VerticalAlignment = VerticalAlignment.Center,
             WrapText = true,
@@ -141,12 +142,5 @@ internal sealed class TileMapHierarchyPanel
             Opacity = opacity,
             WrapText = true,
         };
-    }
-
-    private static string EscapeMarkup(string text)
-    {
-        return text
-            .Replace("[", "[[")
-            .Replace("]", "]]");
     }
 }

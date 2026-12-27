@@ -1,7 +1,7 @@
 # Shadow settings
 
 > **Status:** Implemented
-> **Verified against:** `19ac21338`; the off-screen shadow casters against `6f76fd28f`
+> **Verified against:** `19ac21338`; the off-screen shadow casters against `6f76fd28f`; the settings loading warnings against `679b60b7f` + this change; the warning of a refused shadow map against `cc174c6e2` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** `ShadowSettings` of a world: keys, defaults and effect of the directional shadow map (mode, bias, soft edges, fade, depth range, perspective projection) and how the lit shaders apply it.
 > **Code:** `CasaEngine/Framework/Rendering/Shadows/ShadowSettings.cs`, `CasaEngine/Framework/Rendering/Draw/ShadowPass.cs`, `ForwardLightBinder`, `LitForward.fx`, `LitPbr.fx`, `skinEffect.fx`
@@ -115,8 +115,8 @@ Capture with `CASAENGINE_START_DEMO="Static shadow validation demo"` and `CASAEN
 - Casters in a transparent render queue are skipped by the shadow pass. The shadow pass reads the queue of the material, while the colour passes read the queue of the compiled material when there is one; the two can differ (D13).
 - A mesh outside the camera frustum casts its shadow when it is in the volume of the shadow map: `World.Draw` queries the index a second time with that volume and draws it into the map only, never into the colour passes (ADR-0429). An entity is found by the box of its root, so a child entity far from its parent can be missed.
 - For a mesh outside the frustum, a `Draw` override of a game component is not run and cannot be matched (the walk is internal to the engine): a component that skips `base.Draw` to hide its meshes still lets them cast a shadow from outside the frustum (ADR-0429).
-- If the shadow map cannot be created, the shadow disappears with no message and the creation is retried at each frame; `Resolution` is bounded below by 1 and not above, so a very large value leads there (D4).
-- A value out of range is corrected silently (a negative bias becomes 0, `FilterTaps` goes to 12, 32 or 64) and a `mode` or `projection` string that is not an enum name makes the loading throw, without the key name (D6).
+- If the shadow map cannot be created, a warning gives the size, the image is drawn without shadows, and that size is not tried again; `Resolution` is bounded below by 1 and not above, so a very large value leads there.
+- Loading the `shadows` block never stops on one value ([ADR-0500](../decisions/0500-a-bad-value-in-a-data-file-is-named-refused-only-when-it-has-no-meaning.md)): a value that is wrong (an unknown `mode` or `projection`, a text for a number) keeps the default, and a value out of range is corrected (a negative bias becomes 0, `FilterTaps` goes to 12, 32 or 64). Both log a warning that names the block and the key. A value set by code is corrected without a message.
 - Not re-measured on 2026-12-23: the transition widths of the soft edge in "Soft edges" (0.8, 2.5 and 4.5 pixels) and the GPU test figures (13, 33 and 62 levels); the GPU test `ShadowFilterTapsGpuTests` passed in the run of that day.
 - `FilterRadius`, `FilterTaps`, `FadeDistance`, `ShadowColor` and `Mode` apply to the lit pixel-lighting techniques and to the skinned shader (rigged models); a shadow tint on textured, normal-mapped and skinned surfaces is covered by shader source checks and compilation, the demo scene does not exercise those techniques.
 - A world saved with the new keys, read by an older engine version, loses them (unknown keys are ignored).

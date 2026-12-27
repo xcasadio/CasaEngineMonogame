@@ -4,6 +4,7 @@ using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.UI.MGUI;
 using CasaEngine.Framework.Video;
 using MGUI.Core.UI;
+using MGUI.Core.UI.Navigation;
 using MGUI.Core.UI.Animation;
 using MGUI.Core.UI.Animation.Easing;
 using MGUI.Core.UI.Animation.Targets;
@@ -1292,7 +1293,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     }
 
     /// <summary>
-    /// Waits for the focus, because the list of <see cref="MGDesktop.GetFocusableElements"/> starts from the window that
+    /// Waits for the focus, because the list of <see cref="UIFocusNavigationService.GetDirectionalNavigationTargets"/> starts from the window that
     /// holds it. Runs once: an element shown or enabled later is not in the list. MGUI tries a neighbour before its
     /// geometry, and goes back to its geometry when the neighbour can no longer take the focus.
     /// </summary>
@@ -1305,7 +1306,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
 
         _isFocusWrapPending = false;
 
-        var elements = Window.Desktop.GetFocusableElements();
+        var elements = Window.Desktop.NavigationService.GetDirectionalNavigationTargets();
         if (elements.Count < 2)
         {
             return;

@@ -41,7 +41,7 @@ public sealed class CameraShotEditorTests
     private static JObject SavedAction(CutsceneEditSession session)
     {
         var saved = new JObject();
-        CutsceneAssetJsonSerializer.Save(session.Asset, saved);
+        CutsceneAssetJsonWriter.Save(session.Asset, saved);
         return (JObject)saved["root_action"]!["actions"]![0]!;
     }
 

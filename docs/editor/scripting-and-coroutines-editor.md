@@ -1,7 +1,7 @@
 # Scripts editor
 
 > **Status:** Implemented
-> **Verified against:** `82f80707d`
+> **Verified against:** `82f80707d`; the errors of a project creation against `e249e3dc2 + this change`
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** How the editor handles the gameplay scripts of a project: the C# gameplay project that New Project generates, the File > Build Scripts command and the rebuild that Play runs, what happens to the open world when the scripts are reloaded, and the Script row of the Inspector that assigns a script to a world or an entity.
 > **Code:** `CasaEngine.Editor/GameEditor.cs` (`BuildMenuBar`, `RebuildScriptsNow`, `EnsureScriptsUpToDateForPlay`, `PrepareWorldsForScriptReload`, `StartPlayMode`), `CasaEngine.Editor/Controls/EntityDetailsPanel.cs`, `CasaEngine.Editor/Inspector/ScriptValueEditor.cs`, `CasaEngine.Editor/ProjectLauncher/ProjectLauncherWindow.cs`, `CasaEngine.EditorServices/Scripting/` (`EditorScriptBuildService`, `EditorScriptReloadCoordinator`, `EditorScriptAssemblyService`, `ScriptBuildResult`), `CasaEngine.EditorServices/Scaffolding/EditorGameplayProjectScaffolder.cs`, `CasaEngine.EditorServices/EditorProjectAuthoringService.cs`
@@ -100,11 +100,14 @@ Steps 1 to 4 were checked in the code. In the running editor, only the opening o
 - It writes, in the project folder: `.casaeditor/script-build/<date-time>/` (the full build output) and, at the root, the file named by `GameplayDllName` and its `.pdb`, overwritten at each successful build, so that the next session and a game that runs without the editor use the new scripts. The editor loads a copy, not this file: a copy of the DLL, its `.pdb` and its `.deps.json` goes to a new folder under the temporary folder of the machine (`casaeditor-scripts/<guid>`), so the built file is never locked.
 - Neither the build folders nor the copies are deleted by the editor (D4).
 - The script chosen in the Script row is part of the world or entity and is written by `File` > `Save` with the rest of the world (`script_class_name`, and the `script` node when the script has state).
+- A key of the state that the script does not write in `Save` stays in the file, and the Logs panel names it once per session. A key inside a list element is not kept, and is named only when no element has it any more ([what the editor saves](../engine/scripting-and-coroutines.md#what-the-editor-saves-of-the-state)).
+- When the `Save` of a script throws, the save is refused, the file does not change and the message names the script.
 - A reload serializes the world into memory and builds a new world from it, so changes not yet saved are kept in that new world. Whether the editor still shows that world as modified after a reload was not checked.
 
 ## Undo and redo
 
 - Build Scripts and the reload are not undoable. A successful reload empties the undo history of the world: earlier edits of the world cannot be undone afterwards.
+- Choosing another class drops the saved state of the previous one at the next save. Undo brings the state back, until the scripts are reloaded.
 - Choosing a script is undoable: the history entry is `Change Entity Script` for an entity and `Change World Script` for a world. Undo puts the previous name back and refreshes the row.
 
 ## Limitations
@@ -115,11 +118,12 @@ Steps 1 to 4 were checked in the code. In the running editor, only the opening o
 - The generated `GamePlugin.cs` and `CasaEngine.EnginePath.props` carry a French comment, and the generated C# project a French error message (`CasaEnginePath est introuvable : ...`) (D9). See [the review](../audits/retrodoc-review-scripting-and-coroutines.md).
 - The engine folder is written in `CasaEngine.EnginePath.props` without XML escaping: an installation path that contains `&` produces a file that is not valid XML (D10; the effect on the build was not checked). See [the review](../audits/retrodoc-review-scripting-and-coroutines.md).
 - The test that decides if the scripts are out of date looks only at the date of the `.csproj` and of the `.cs` files under its folder: a deleted or renamed `.cs` file, or a change in a project that the C# project references (the engine, for the RPGDemo project), does not trigger a rebuild at Play (D11). See [the review](../audits/retrodoc-review-scripting-and-coroutines.md).
-- Outside the Debug configuration (`#if !DEBUG`), `CreateProject` swallows every other exception with an empty `catch` (the first build has its own `catch`, which logs a warning): the message `Failed to create project:` of `GameEditor` is never reached, the launcher is already closed and nothing is logged (D13). Which configuration the shipped editor uses was not established. See [the review](../audits/retrodoc-review-scripting-and-coroutines.md).
+- A project that cannot be created shows the message `Failed to create project:` with the cause and reopens the launcher, in every configuration. A failed first build only logs a warning.
 - Only the C# file `Scripts/SampleProxy.cs` is generated (besides `GamePlugin.cs`). There is no command in the editor to create another script class, and no command to open the C# project in an IDE.
 - `File` > `Build Scripts` is listed even when the project has no gameplay C# project; it only logs the warning above.
-- The projects of `Projects/` build their scripts from sources of the repository that need the engine projects (`ProjectReference`), so a copy of such a sample made outside the repository cannot run Build Scripts: no sample copy could be used to run the command in this verification, and the build itself is exercised only by the tests.
-- Not verified in the editor: the File menu itself (opened), Build Scripts, New Project, the choice of a class in the list, the warning element, the Logs lines of a build.
+- The projects of `Projects/` build their scripts from sources of the repository that need the engine projects (`ProjectReference`), so a copy of such a sample made outside the repository cannot run Build Scripts as it is: its C# project must first reference the engine assemblies by path.
+- Checked in the open editor on 2026-12-26, by remote control, on a copy of `Projects/WalkMeshSample` whose scripts read a key without writing it: the world, an entity, its copy and an entity asset keep the key when saved, a second save gives the same file, and Play after a change of the script rebuilds, reloads and starts with the same state. The two warnings of the kept keys appear once.
+- Not verified in the editor: the File menu itself (opened), Build Scripts from the menu, the refusal shown when a `Save` throws, New Project, the choice of a class in the list, the warning element.
 
 ## Screenshots
 

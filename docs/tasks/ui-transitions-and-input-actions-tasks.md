@@ -149,7 +149,7 @@ Seules les affirmations dont je suis sûr sont écrites sans réserve ; les autr
 
 - `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur.
 - `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : tous verts, nouveaux tests compris.
-- `bash Tools/check-docs.sh --strict` : propre.
+- `python -I Tools/check_docs.py --strict` : propre.
 - Smoke : `Projects/PixelUiSample` lancé ; au titre, les choix apparaissent en fondu d'opacité sans marqueur ni navigation pendant l'apparition ; Entrée, Z et Start valident ; gauche et droite ne font rien ; le stick gauche navigue avec répétition.
 
 ---

@@ -186,6 +186,12 @@ public class Renderer2DComponent : DrawableGameComponent, IScreenLayer
         var tmpVec2 = Vector2.Zero;
         var hotspot = Vector2.Zero;
 
+        var graphicsDevice = Game.GraphicsDevice;
+        var previousDepthStencilState = graphicsDevice.DepthStencilState;
+        var previousRasterizerState = graphicsDevice.RasterizerState;
+        var previousBlendState = graphicsDevice.BlendState;
+        var previousSamplerState = graphicsDevice.SamplerStates[0];
+
         Game.GraphicsDevice.RasterizerState = RasterizerState.CullCounterClockwise;
         Game.GraphicsDevice.DepthStencilState = depthTest ? DepthStencilState.Default : DepthStencilState.None;
 
@@ -300,6 +306,11 @@ public class Renderer2DComponent : DrawableGameComponent, IScreenLayer
         }
 
         SpriteBatch.End();
+
+        graphicsDevice.DepthStencilState = previousDepthStencilState;
+        graphicsDevice.RasterizerState = previousRasterizerState;
+        graphicsDevice.BlendState = previousBlendState;
+        graphicsDevice.SamplerStates[0] = previousSamplerState;
 
         //RoundLine
         //_RoundLineManager.Draw(_RoundLines, 1.0f, Color.Red, GameInfo);

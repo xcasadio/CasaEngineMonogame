@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using System.Globalization;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Rendering.Models;
@@ -38,7 +39,7 @@ public sealed class StaticModelAssetDocument
         try
         {
             var model = new StaticModel();
-            model.Load(JObject.Parse(File.ReadAllText(fullPath)));
+            model.Load(JsonHelper.ParseObject(File.ReadAllText(fullPath)));
             model.FileName = fullPath;
             document = new StaticModelAssetDocument(model);
             return true;
@@ -153,7 +154,7 @@ public sealed class StaticModelAssetDocument
         materialAssetId = Guid.Empty;
         try
         {
-            if (JObject.Parse(File.ReadAllText(fullPath))["meshes"] is not JArray meshes
+            if (JsonHelper.ParseObject(File.ReadAllText(fullPath))["meshes"] is not JArray meshes
                 || meshIndex < 0
                 || meshIndex >= meshes.Count)
             {

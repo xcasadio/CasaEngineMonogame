@@ -1,4 +1,5 @@
 using System.Reflection;
+using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Inspector;
@@ -48,6 +49,41 @@ public sealed class Animation2dInspectorPanelTests : IDisposable
         {
             Directory.Delete(_projectDirectory, recursive: true);
         }
+    }
+
+    [Fact]
+    public void A_Damaged_Animation_Does_Not_Open_And_A_Warning_Gives_The_File_And_The_Cause()
+    {
+        string path = Path.Combine(_projectDirectory, "damaged.anim2d");
+        File.WriteAllText(path, "{ \"parts\": [ ");
+        var logger = new WarningLogger();
+        Logs.AddLogger(logger);
+        bool opened;
+        try
+        {
+            opened = Animation2dAssetInspectorPanel.TryLoadAsset(path, out _);
+        }
+        finally
+        {
+            Logs.Close();
+        }
+
+        Assert.False(opened);
+        var warning = Assert.Single(logger.Warnings);
+        Assert.Contains(path, warning);
+        Assert.Contains("line 1", warning);
+    }
+
+    private sealed class WarningLogger : ILogger
+    {
+        public List<string> Warnings { get; } = new();
+
+        public void Close() { }
+        public void WriteTrace(string msg) { }
+        public void WriteDebug(string msg) { }
+        public void WriteInfo(string msg) { }
+        public void WriteWarning(string msg) => Warnings.Add(msg);
+        public void WriteError(string msg) { }
     }
 
     private sealed class Rig
@@ -101,6 +137,24 @@ public sealed class Animation2dInspectorPanelTests : IDisposable
     {
         Assert.True(EditorHistoryService.Current.TryGet(Context, out var stack));
         return stack;
+    }
+
+    [Fact]
+    public void The_Status_Message_Shows_A_Track_Name_With_Brackets_As_It_Is()
+    {
+        var rig = Open();
+        rig.Animation.Parts[0].Name = "[b]Hero";
+        rig.Animation.Tracks[0].Name = "[b]Move";
+        rig.Panel.LoadAsset(rig.Animation, Path.Combine(_projectDirectory, "walk.anim2d"));
+
+        Invoke(rig, "DeleteTrack", 0);
+
+        var status = (MGTextBlock)typeof(Animation2dAssetInspectorPanel)
+            .GetField("_statusText", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(rig.Panel)!;
+        string shown = string.Concat(status.Runs.OfType<MGUI.Core.UI.Text.MGTextRunText>().Select(run => run.Text));
+        Assert.StartsWith("Deleted track ", shown);
+        Assert.Contains("[b]", shown);
+        Assert.DoesNotContain("\\", shown);
     }
 
     [Fact]

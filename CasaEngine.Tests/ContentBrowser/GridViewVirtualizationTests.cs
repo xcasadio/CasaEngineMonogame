@@ -49,6 +49,50 @@ public class GridViewVirtualizationTests
         Assert.False(lastElement.ActualLayoutBounds.IsEmpty);
     }
 
+    [Theory]
+    [InlineData(412, 240)]
+    [InlineData(412, 480)]
+    [InlineData(560, 440)]
+    [InlineData(640, 480)]
+    public void AfterAScroll_EveryCardOnScreenIsStillFoundByItsItem(int width, int height)
+    {
+        GridViewHarness harness = CreateHarness(width, height);
+
+        for (int index = 0; index < 908; index++)
+        {
+            harness.Items.Add(new ContentItem($@"D:\TestAssets\Spritesheets\Item{index:D4}.png", false));
+        }
+
+        harness.GridView.SetItems(harness.Items);
+        AdvanceFrame(harness.Runtime, harness.Desktop, 0);
+        AdvanceFrame(harness.Runtime, harness.Desktop, 16);
+        MGScrollViewer scrollViewer = GetRequiredPrivateField<MGScrollViewer>(harness.GridView, "_scrollViewer");
+        VirtualizingWrapPanel itemsPanel = GetRequiredPrivateField<VirtualizingWrapPanel>(harness.GridView, "_itemsPanel");
+
+        //  Scrolling back and forth gives an item to another card while its former card waits to be reused
+        var cardsByPath = (System.Collections.IDictionary)typeof(GridView).GetField("_cardsByPath", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(harness.GridView)!;
+        int time = 32;
+        foreach (int offset in new[] { 700, 0, 700, 350, 1400, 700, 0 })
+        {
+            scrollViewer.VerticalOffset = offset;
+            AdvanceFrame(harness.Runtime, harness.Desktop, time);
+            AdvanceFrame(harness.Runtime, harness.Desktop, time + 16);
+            time += 32;
+
+            //  A card the view does not find keeps a released texture and never gets its thumbnail
+            List<int> lost = new();
+            for (int index = itemsPanel.FirstRealizedIndex; index <= itemsPanel.LastRealizedIndex; index++)
+            {
+                if (!cardsByPath.Contains(harness.Items[index].FullPath))
+                {
+                    lost.Add(index);
+                }
+            }
+
+            Assert.True(lost.Count == 0, $"offset {offset}: {string.Join(", ", lost)}");
+        }
+    }
+
     [Fact]
     public void ContextMenuItemClick_DoesNotSelectCardUnderneath()
     {
@@ -152,13 +196,13 @@ public class GridViewVirtualizationTests
         Assert.Equal(1, renameShortcutCount);
     }
 
-    private static GridViewHarness CreateHarness()
+    private static GridViewHarness CreateHarness(int width = 412, int height = 240)
     {
         GridViewTestRuntime runtime = new(new Rectangle(0, 0, 640, 480));
         MGDesktop desktop = new(runtime);
         desktop.LoadDefaultResources();
 
-        MGWindow window = new(desktop, 0, 0, 412, 240)
+        MGWindow window = new(desktop, 0, 0, width, height)
         {
             WindowStyle = WindowStyle.None,
         };

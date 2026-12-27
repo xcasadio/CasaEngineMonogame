@@ -1,7 +1,9 @@
+using CasaEngine.Core.Serialization;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.History;
@@ -23,6 +25,7 @@ using MGUI.Core.UI.Brushes.BorderBrushes;
 using MGUI.Core.UI.Brushes.FillBrushes;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Inspector;
+using MGUI.Core.UI.Text;
 using MGUI.Shared.Helpers;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -217,7 +220,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
             WrapText = true,
         };
 
-        _statusText = new MGTextBlock(_window, EscapeMarkup(_statusMessage))
+        _statusText = new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(_statusMessage))
         {
             Margin = new Thickness(4, 0, 4, 0),
             Opacity = EditorThemePalette.SecondaryTextOpacity,
@@ -327,7 +330,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
 
     /// <summary>
     /// Shows <paramref name="events"/> in the Events category of the Inspector, read-only: one row per event, its time and
-    /// name as the label, its sound (asset, bone, follow, group) as the value. Called by <see cref="LoadAsset"/>.
+    /// name as the label, its sound (asset, bone, follow, group) as the value, then one row per surface under it. Called by <see cref="LoadAsset"/>.
     /// </summary>
     internal void ShowClipEvents(IReadOnlyList<AnimationEventAsset> events)
     {
@@ -352,11 +355,32 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
             AnimationEventAsset animationEvent = _clipEvents[index];
             string label = string.Create(CultureInfo.InvariantCulture, $"{animationEvent.TimeSeconds:F2} s  {animationEvent.EventName}");
             string value = DescribeEventSound(animationEvent.Sound);
-            events.Property($"event{index}", new InspectorProperty<string>(() => value), label);
+            InspectorNodeBuilder eventRow = events.Property($"event{index}", new InspectorProperty<string>(() => value), label);
+            AddSurfaceRows(eventRow, animationEvent.Sound?.Surfaces);
         }
     }
 
-    /// <summary>The sound of an event as the Inspector shows it: "No sound", or its asset, then bone, follow and group when set.</summary>
+    /// <summary>One row per surface under the event (ADR-0545), in the order of the file: "on &lt;surface&gt;" and its sound.</summary>
+    private static void AddSurfaceRows(InspectorNodeBuilder eventRow, IReadOnlyList<AnimationEventSurfaceSoundAsset> surfaces)
+    {
+        for (int index = 0; index < (surfaces?.Count ?? 0); index++)
+        {
+            string soundName = DescribeSoundAsset(surfaces[index].SoundAssetId);
+            eventRow.Property($"surface{index}", new InspectorProperty<string>(() => soundName), $"on {surfaces[index].Surface}");
+        }
+    }
+
+    /// <summary>The name of a <c>.sound</c> in the catalog, or its id when the catalog does not have it.</summary>
+    private static string DescribeSoundAsset(Guid soundAssetId)
+    {
+        string name = AssetCatalog.Get(soundAssetId)?.Name;
+        return string.IsNullOrWhiteSpace(name) ? soundAssetId.ToString("D") : name;
+    }
+
+    /// <summary>
+    /// The sound of an event as the Inspector shows it: "No sound", or its asset, then bone, follow and group when set. Its
+    /// surfaces have their own rows.
+    /// </summary>
     internal static string DescribeEventSound(AnimationEventSoundAsset sound)
     {
         if (sound == null)
@@ -364,8 +388,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
             return "No sound";
         }
 
-        string assetName = AssetCatalog.Get(sound.SoundAssetId)?.Name;
-        string text = string.IsNullOrWhiteSpace(assetName) ? sound.SoundAssetId.ToString("D") : assetName;
+        string text = DescribeSoundAsset(sound.SoundAssetId);
         if (sound.Volume != 1f)
         {
             text += string.Create(CultureInfo.InvariantCulture, $", volume {sound.Volume:0.##}");
@@ -555,6 +578,56 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         FrameCharacter();
     }
 
+    /// <summary>
+    /// Takes the current instances of the previewed mesh and clips again when one of <paramref name="assetIds"/> is part of
+    /// them (ADR-0515); the edited clip asset and its history stay.
+    /// </summary>
+    public void ReloadModel(IReadOnlyCollection<Guid> assetIds)
+    {
+        if (_animationClipAsset == null || _resolvedPreviewMeshAssetInfo == null || _previewWorldDriver.World == null
+            || !IsPreviewMadeOf(assetIds))
+        {
+            return;
+        }
+
+        ClearPreviewMesh();
+        ReleaseClipHandles();
+        _selectedClipNode = null;
+        _blendReferenceClipNode = null;
+        _linearBlendNode = null;
+        _playingGraphRoot = null;
+
+        try
+        {
+            Guid clipAssetId = _animationClipAsset.AssetId != Guid.Empty ? _animationClipAsset.AssetId : _animationClipAsset.Id;
+            _selectedClipHandle = _editorRuntime.AssetContentManager.Acquire<AnimationClip>(clipAssetId);
+            _selectedClip = _selectedClipHandle.Asset;
+            LoadCompatibleSkinnedMesh(_resolvedPreviewMeshAssetInfo);
+            _blendReferenceClip = ResolveBlendReferenceClip(clipAssetId);
+        }
+        catch (Exception exception)
+        {
+            Logs.WriteException(exception);
+            ReleaseClipHandles();
+            SetStatusMessage($"Preview reload failed: {exception.Message}");
+        }
+
+        ApplyPreviewPlaybackConfiguration(resetTime: true);
+    }
+
+    private bool IsPreviewMadeOf(IReadOnlyCollection<Guid> assetIds)
+    {
+        if (assetIds.Contains(_resolvedPreviewMeshAssetInfo.Id)
+            || assetIds.Contains(_animationClipAsset.AssetId != Guid.Empty ? _animationClipAsset.AssetId : _animationClipAsset.Id))
+        {
+            return true;
+        }
+
+        return _skinnedMeshComponent?.SkinnedMesh is { } mesh
+            && (assetIds.Contains(mesh.RiggedModelAssetId) || assetIds.Contains(mesh.SkeletonAssetId)
+                || assetIds.Contains(mesh.DefaultAnimationClipAssetId) || mesh.AnimationClipAssetIds.Any(assetIds.Contains));
+    }
+
     public void Update(GameTime gameTime)
     {
         if (_previewWorldDriver.World == null || _skinnedMeshComponent == null)
@@ -562,17 +635,69 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
             return;
         }
 
+        float previousClipTime = _selectedClipNode?.TimeSeconds ?? 0f;
         _previewWorldDriver.Tick(gameTime);
+        RecordCrossedEvent(previousClipTime);
 
         var rootMotionDelta = _skinnedMeshComponent.ConsumeRootMotionDelta();
         _lastRootMotionMagnitude = rootMotionDelta.Translation.Length();
         if (_applyRootMotion)
         {
-            _skinnedMeshComponent.LocalPosition += rootMotionDelta.Translation * _skinnedMeshComponent.LocalScale;
-            _skinnedMeshComponent.LocalOrientation = Quaternion.Normalize(_skinnedMeshComponent.LocalOrientation * rootMotionDelta.Rotation);
+            Quaternion orientation = _skinnedMeshComponent.LocalOrientation;
+            _skinnedMeshComponent.LocalPosition += GetRootMotionTranslation(rootMotionDelta.Translation, _skinnedMeshComponent.LocalScale, orientation);
+            _skinnedMeshComponent.LocalOrientation = Quaternion.Normalize(orientation * rootMotionDelta.Rotation);
         }
 
         RefreshMetricsText();
+    }
+
+    /// <summary>The move of the character for a root motion translation: scaled, then turned the way the character faces.</summary>
+    internal static Vector3 GetRootMotionTranslation(Vector3 translation, Vector3 scale, Quaternion orientation)
+    {
+        return Vector3.Transform(translation * scale, orientation);
+    }
+
+    internal static string FindLastCrossedEvent(AnimationEventTrack events, float previousTimeSeconds, float currentTimeSeconds)
+    {
+        if (events == null)
+        {
+            return null;
+        }
+
+        // Same interval as the controller: open at the previous time, closed at the current one. A current time lower
+        // than the previous one means the loop started again. The keyframes are sorted by time.
+        bool wrapped = currentTimeSeconds < previousTimeSeconds;
+        string beforeWrap = null;
+        string afterWrap = null;
+        for (int index = 0; index < events.Count; index++)
+        {
+            AnimationEventKeyframe keyframe = events.GetKeyframe(index);
+            if (wrapped && keyframe.TimeSeconds > 0f && keyframe.TimeSeconds <= currentTimeSeconds)
+            {
+                afterWrap = keyframe.EventName;
+            }
+            else if (keyframe.TimeSeconds > previousTimeSeconds && (wrapped || keyframe.TimeSeconds <= currentTimeSeconds))
+            {
+                beforeWrap = keyframe.EventName;
+            }
+        }
+
+        return afterWrap ?? beforeWrap;
+    }
+
+    /// <summary>The last event the step of the clip node crossed. A graph raises no event (ADR-0444), so the preview finds it itself.</summary>
+    private void RecordCrossedEvent(float previousTimeSeconds)
+    {
+        if (_selectedClipNode == null)
+        {
+            return;
+        }
+
+        string eventName = FindLastCrossedEvent(_selectedClip?.EventTrack, previousTimeSeconds, _selectedClipNode.TimeSeconds);
+        if (eventName != null)
+        {
+            _lastEventName = eventName;
+        }
     }
 
     public void Dispose()
@@ -587,11 +712,6 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         // The viewport goes first: it stops showing the preview world before the world is released.
         _viewportPanel?.Dispose();
         _viewportPanel = null;
-
-        if (_skinnedMeshComponent != null)
-        {
-            _skinnedMeshComponent.AnimationEventTriggered -= OnAnimationEventTriggered;
-        }
 
         ReleaseSkinnedMeshHandle();
         ReleaseClipHandles();
@@ -632,7 +752,6 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
             };
 
             _skinnedMeshComponent = new SkinnedMeshComponent();
-            _skinnedMeshComponent.AnimationEventTriggered += OnAnimationEventTriggered;
             _previewEntity.RootComponent = _skinnedMeshComponent;
             world.AddEntity(_previewEntity);
         });
@@ -688,7 +807,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         _previewSkinnedMeshHandle = null;
     }
 
-    private AssetInfo ResolvePreviewMeshAsset(AnimationClipAsset animationClipAsset)
+    internal AssetInfo ResolvePreviewMeshAsset(AnimationClipAsset animationClipAsset)
     {
         AssetInfo bestMatch = null;
         Guid currentClipId = animationClipAsset.AssetId != Guid.Empty ? animationClipAsset.AssetId : animationClipAsset.Id;
@@ -908,14 +1027,14 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
             string title = _animationClipAsset?.Name;
             _titleText.Text = string.IsNullOrWhiteSpace(title)
                 ? "[b]Animation Clip Preview[/b]"
-                : $"[b]Animation Clip Preview[/b]  [opacity=0.7]{EscapeMarkup(title)}[/opacity]";
+                : $"[b]Animation Clip Preview[/b]  [opacity=0.7]{FTTokenizer.EscapeMarkdown(title)}";
         }
 
         if (_sourceText != null)
         {
             string meshLabel = _resolvedPreviewMeshAssetInfo?.Name ?? "<no compatible mesh>";
-            string clipSource = string.IsNullOrWhiteSpace(_loadedRelativePath) ? "No asset loaded." : EscapeMarkup(_loadedRelativePath);
-            _sourceText.Text = $"{clipSource}\nPreview mesh: {EscapeMarkup(meshLabel)}";
+            string clipSource = string.IsNullOrWhiteSpace(_loadedRelativePath) ? "No asset loaded." : FTTokenizer.EscapeMarkdown(_loadedRelativePath);
+            _sourceText.Text = $"{clipSource}\nPreview mesh: {FTTokenizer.EscapeMarkdown(meshLabel)}";
         }
     }
 
@@ -950,7 +1069,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
 
         string lastEvent = string.IsNullOrWhiteSpace(_lastEventName) ? "<none>" : _lastEventName;
         string metricsText =
-            $"Duration: {duration:F2}s  Time: {currentTime:F2}s  Root Motion Δ: {_lastRootMotionMagnitude:F3}  Last Event: {EscapeMarkup(lastEvent)}";
+            $"Duration: {duration:F2}s  Time: {currentTime:F2}s  Root Motion Δ: {_lastRootMotionMagnitude:F3}  Last Event: {FTTokenizer.EscapeMarkdown(lastEvent)}";
         _metricsText.SetText(metricsText, MGTextInvalidationMode.ReflowLocal);
     }
 
@@ -1010,32 +1129,21 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         _inspector?.RefreshValues();
     }
 
-    private void OnAnimationEventTriggered(AnimationEventKeyframe eventKeyframe)
-    {
-        _lastEventName = eventKeyframe.EventName;
-        RefreshMetricsText();
-    }
-
     private void SetStatusMessage(string message)
     {
         _statusMessage = message;
         if (_statusText != null)
         {
-            _statusText.Text = EscapeMarkup(message);
+            _statusText.Text = FTTokenizer.EscapeMarkdown(message);
         }
     }
 
     private static bool TryLoadSkinnedMeshAsset(string fullPath, out SkinnedMeshAsset skinnedMeshAsset)
     {
         skinnedMeshAsset = new SkinnedMeshAsset();
-        if (!File.Exists(fullPath))
-        {
-            return false;
-        }
-
         try
         {
-            var document = JObject.Parse(File.ReadAllText(fullPath));
+            var document = JsonHelper.ParseObject(File.ReadAllText(fullPath));
             if (document["skeleton_asset_id"] == null && document["geometry_asset_id"] == null && document["rigged_model_asset_id"] == null)
             {
                 return false;
@@ -1044,12 +1152,11 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
             skinnedMeshAsset.Load(document);
             return true;
         }
-        catch
+        catch (Exception exception)
         {
+            // Each load of a clip reads each model once, so a bad model is named once per opening.
+            Logs.WriteWarning($"Animation clip preview: the model '{fullPath}' cannot be read and is skipped. {exception.Message}");
             return false;
         }
     }
-
-    private static string EscapeMarkup(string value)
-        => value.Replace("[", "\\[").Replace("]", "\\]");
 }

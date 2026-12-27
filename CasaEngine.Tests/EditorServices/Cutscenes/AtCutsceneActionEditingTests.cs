@@ -54,7 +54,7 @@ public sealed class AtCutsceneActionEditingTests
         Assert.Equal(0d, property.Minimum);
         Assert.Equal(2.5f, at.Seconds);
         Assert.Equal(2.5f, property.GetValue(at));
-        Assert.Single(CutsceneActionPropertyEditor.GetProperties(at));
+        Assert.Equal(["seconds", "random_extra_seconds"], CutsceneActionPropertyEditor.GetProperties(at).Select(candidate => candidate.Key));
         Assert.False(CutsceneActionPropertyEditor.IsExempt(at));
     }
 
@@ -209,7 +209,7 @@ public sealed class AtCutsceneActionEditingTests
     private static string Describe(CutsceneActionData action)
     {
         var node = new JObject();
-        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { RootAction = action }, node);
+        CutsceneAssetJsonWriter.Save(new CutsceneAsset { RootAction = action }, node);
         return node["root_action"]!.ToString();
     }
 

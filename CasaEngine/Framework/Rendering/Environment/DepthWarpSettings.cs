@@ -1,10 +1,11 @@
+using CasaEngine.Core.Serialization;
 using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.Framework.Rendering.Environment;
 
 /// <summary>
 /// Per-world settings of the render-only depth-based height warp (ADR-0322). The defaults (disabled) keep every existing
-/// scene unchanged. Serialized by <see cref="WorldEnvironmentSettings"/> under <c>depth_warp</c>, omitted while every field
+/// scene unchanged. Kept in the <see cref="WorldEnvironmentSettings"/> block of a world, under <c>depth_warp</c>, omitted while every field
 /// has its default value.
 /// </summary>
 public sealed class DepthWarpSettings
@@ -61,29 +62,9 @@ public sealed class DepthWarpSettings
             return;
         }
 
-        if (element.TryGetValue("enabled", StringComparison.OrdinalIgnoreCase, out var enabledNode))
-        {
-            Enabled = enabledNode.Value<bool>();
-        }
-
-        if (element.TryGetValue("pivot_height", StringComparison.OrdinalIgnoreCase, out var pivotHeightNode))
-        {
-            PivotHeight = pivotHeightNode.Value<float>();
-        }
-
-        if (element.TryGetValue("strength", StringComparison.OrdinalIgnoreCase, out var strengthNode))
-        {
-            Strength = strengthNode.Value<float>();
-        }
-    }
-
-    public void Save(JObject element)
-    {
-        ArgumentNullException.ThrowIfNull(element);
-
-        element["enabled"] = Enabled;
-        element["pivot_height"] = _pivotHeight;
-        element["strength"] = _strength;
+        SettingsBlock.Read(element, "depth_warp", "enabled", JsonHelper.GetBoolean, value => Enabled = value);
+        SettingsBlock.Read(element, "depth_warp", "pivot_height", JsonHelper.GetSingle, value => PivotHeight = value, () => PivotHeight);
+        SettingsBlock.Read(element, "depth_warp", "strength", JsonHelper.GetSingle, value => Strength = value, () => Strength);
     }
 
     public void CopyFrom(DepthWarpSettings other)
