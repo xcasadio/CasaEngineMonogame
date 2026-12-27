@@ -52,7 +52,7 @@ public sealed class VisualEffectAsset : ObjectBase
 
     /// <summary>
     /// True to draw a new seed at each play that gives none (ADR-0416): each play then differs. False, the default, plays <see cref="Seed"/>.
-    /// The previews of the editor keep <see cref="Seed"/>.
+    /// The new seed is drawn from the one of the cutscene that plays the effect, or of the director (<see cref="CasaEngine.Framework.Cutscenes.CutsceneDirector.RandomSeed"/>).
     /// </summary>
     public bool RandomSeed { get; set; }
 

@@ -1422,7 +1422,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             "random_seed",
             Property("Random seed", () => _asset!.RandomSeed, value => _asset!.RandomSeed = value, false),
             "New seed at each play",
-            "On: each play that gives no 'seed' draws a new one, so it differs from the others. The previews keep the seed above.");
+            "On: each play that gives no 'seed' draws a new one, so it differs from the others. The preview always shows the same one, until you change the seed above.");
 
         var parameters = effect.Group("parameters", "Play parameters");
         for (int index = 0; index < _asset!.Parameters.Count; index++)

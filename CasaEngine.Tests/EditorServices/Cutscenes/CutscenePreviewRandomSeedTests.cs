@@ -6,6 +6,7 @@ using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Effects;
 using Microsoft.Xna.Framework;
 using Xunit;
 
@@ -94,6 +95,61 @@ public sealed class CutscenePreviewRandomSeedTests
         session.Play(asset);
         Assert.Equal(second, PlayToTheEnd(session, asset));
         Assert.Contains("-", first);
+    }
+
+    [Fact]
+    public void TheEffectsOfACutscene_FollowTheSeedOfThePreview()
+    {
+        var bolt = new VisualEffectAsset { DurationSeconds = 5.0, RandomSeed = true };
+        bolt.Elements.Add(new VisualEffectBeamElement
+        {
+            Anchor = new EffectAnchorData { Position = Vector3.Zero }, EndAnchor = new EffectAnchorData { Position = Vector3.UnitY }, Width = 0.1f,
+        });
+        Guid boltId = Guid.NewGuid();
+        var assets = new AssetContentManager { RuntimeContext = new EngineRuntimeContext(null, Path.GetTempPath(), id => new AssetInfo(id) { Name = "bolt", FileName = "bolt.asset" }) };
+        assets.RegisterAssetLoader(typeof(VisualEffectAsset), new BoltLoader(bolt));
+        var runtime = CreateRuntime();
+        SetProperty(runtime, nameof(CasaEngineGame.AssetContentManager), assets);
+        using var session = new CutscenePreviewSession(runtime);
+        Assert.True(session.SetNeutralWorld(), session.Error);
+        var asset = new CutsceneAsset
+        {
+            RootAction = new SequenceCutsceneActionData
+            {
+                Actions = { new PlayEffectCutsceneActionData { EffectAssetId = boltId }, new WaitCutsceneActionData { Seconds = 1f } },
+            },
+        };
+
+        session.Play(asset);
+        uint first = PlayedSeed();
+        session.Play(asset);
+        Assert.Equal(first, PlayedSeed());
+        session.Seek(asset, 0.5);
+        Assert.Equal(first, PlayedSeed());
+        session.Seek(asset, 0.1);
+        Assert.Equal(first, PlayedSeed());
+
+        session.Restart(asset);
+        uint second = PlayedSeed();
+        Assert.NotEqual(first, second);
+        session.Play(asset);
+        Assert.Equal(second, PlayedSeed());
+
+        uint PlayedSeed()
+        {
+            session.Tick(Frame);
+            session.Tick(Frame);
+            VisualEffectRuntime effect = session.World!.CutsceneDirector.FindEffect(1);
+            Assert.True(effect != null, session.Error);
+            return effect!.Seed;
+        }
+    }
+
+    private sealed class BoltLoader(VisualEffectAsset asset) : IAssetLoader
+    {
+        public object LoadAsset(string fileName, AssetContentManager assetContentManager) => asset;
+
+        public bool IsFileSupported(string fileName) => true;
     }
 
     [Fact]

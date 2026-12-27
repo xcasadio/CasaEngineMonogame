@@ -1,3 +1,4 @@
+using CasaEngine.Core.Time;
 using CasaEngine.EditorServices.Effects;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Effects;
@@ -14,7 +15,7 @@ namespace CasaEngine.Tests.Effects;
 /// <summary>A new seed at each play of an effect (ADR-0416): drawn when the asset asks for one and the play gives none.</summary>
 public sealed partial class VisualEffectRuntimeTests
 {
-    private const uint LargestDrawnSeed = 1u << 24;
+    private const uint LargestDrawnSeed = (1u << 24) - 1u;
 
     private static VisualEffectAsset RandomBolt()
     {
@@ -62,54 +63,186 @@ public sealed partial class VisualEffectRuntimeTests
         }
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void TheSmallestAndTheLargestDrawnSeeds_AreGivenBackByTheParameter(bool largest)
+    [Fact]
+    public void EveryDrawnSeed_IsGivenBackByTheParameter()
     {
         CutsceneDirector director = new Fixture().Director();
-        director.EffectSeedRandom = new EdgeRandom(largest);
-        uint seed = PlaySeed(director, RandomBolt());
+        for (int seed = 0; seed < 2000; seed++)
+        {
+            uint drawn = CutsceneRandomDraws.GetEffectSeed(seed);
+            Assert.InRange(drawn, 0u, LargestDrawnSeed);
+            Assert.Equal(drawn, (uint)(float)drawn);
+        }
 
-        Assert.Equal(largest ? LargestDrawnSeed : 0u, seed);
-        Assert.Equal(seed, PlaySeed(director, RandomBolt(), seed));
+        Assert.Equal(LargestDrawnSeed, PlaySeed(director, RandomBolt(), LargestDrawnSeed));
     }
 
     [Fact]
-    public void TheSeedOfThePlayWins_AndAnInvalidOneIsDrawnAgain()
+    public void TheSeedParameterWins_AndAnInvalidOneIsDrawnAgain()
     {
         CutsceneDirector director = new Fixture().Director();
-        director.EffectSeedRandom = new EdgeRandom(largest: true);
+        director.RandomSeed = 5;
+        uint drawn = PlaySeed(director, RandomBolt());
+        Assert.NotEqual(42u, drawn);
         Assert.Equal(7u, PlaySeed(director, RandomBolt(), 7f));
-        Assert.Equal(LargestDrawnSeed, PlaySeed(director, RandomBolt(), -1f));
-        Assert.Equal(LargestDrawnSeed, PlaySeed(director, RandomBolt(), float.NaN));
+        Assert.Equal(drawn, PlaySeed(director, RandomBolt(), -1f));
+        Assert.Equal(drawn, PlaySeed(director, RandomBolt(), float.NaN));
 
         // An effect that does not ask for a new seed keeps its own.
         VisualEffectAsset fixedBolt = RandomBolt();
         fixedBolt.RandomSeed = false;
-        Assert.Equal(42u, PlaySeed(director, fixedBolt));
-        Assert.Equal(42u, PlaySeed(director, fixedBolt, -1f));
+        fixedBolt.Seed = uint.MaxValue;
+        Assert.Equal(uint.MaxValue, PlaySeed(director, fixedBolt));
+        Assert.Equal(uint.MaxValue, PlaySeed(director, fixedBolt, -1f));
     }
 
     [Fact]
-    public void ADirectorThatDrawsNoSeed_KeepsTheOneOfTheAsset_AboveTheExactFloatsToo()
+    public void TheSeedOfTheDirector_GivesTheOneOfAnEffectNoCutscenePlays()
     {
         CutsceneDirector director = new Fixture().Director();
-        director.DrawsEffectSeeds = false;
-        VisualEffectAsset effect = RandomBolt();
-        effect.Seed = uint.MaxValue;
-        Assert.Equal(uint.MaxValue, PlaySeed(director, effect));
-        Assert.Equal(uint.MaxValue, PlaySeed(director, effect));
-        Assert.Equal(7u, PlaySeed(director, effect, 7f));
+        director.RandomSeed = 5;
+        uint first = PlaySeed(director, RandomBolt());
+        Assert.Equal(first, PlaySeed(director, RandomBolt()));
+        director.RandomSeed = 6;
+        Assert.NotEqual(first, PlaySeed(director, RandomBolt()));
+        director.RandomSeed = null;
+        Assert.NotEqual(PlaySeed(director, RandomBolt()), PlaySeed(director, RandomBolt()));
+    }
+
+    // Three bolts, one of them in a loop, next to a loop whose laps depend on the draws.
+    private static CutsceneActionData Storm(Fixture fixture, bool withEffects)
+    {
+        Guid bolt = fixture.Add(RandomBolt(), "bolt");
+        VisualEffectAsset fixedBolt = RandomBolt();
+        fixedBolt.RandomSeed = false;
+        PlayEffectCutsceneActionData Play(Guid id) => new() { EffectAssetId = id, Wait = false };
+        var loop = new RepeatCutsceneActionData { Count = 4, Actions = { new WaitCutsceneActionData { Seconds = 0.2f, RandomExtraSeconds = 0.6f } } };
+        var choice = new RandomChoiceCutsceneActionData { Actions = { new EventCutsceneActionData { Name = "a" }, new EventCutsceneActionData { Name = "b" }, new EventCutsceneActionData { Name = "c" } } };
+        loop.Actions.Add(choice);
+        var root = new ParallelCutsceneActionData();
+        if (withEffects)
+        {
+            root.Actions.Add(Play(bolt));
+            root.Actions.Add(Play(fixture.Add(fixedBolt, "fixed")));
+            loop.Actions.Insert(0, Play(bolt));
+        }
+
+        root.Actions.Add(loop);
+        return root;
+    }
+
+    // The seeds of the effects by action, in the order each one started them, and the events.
+    private static (string Effects, string Events) RunStorm(int? seed, int rate, bool withEffects = true, bool worldClock = false)
+    {
+        var fixture = new Fixture();
+        CutsceneDirector director = worldClock ? fixture.World.RuntimeSystems.CreateCutsceneDirector() : fixture.World.RuntimeSystems.CreateCutsceneDirector(rate);
+        director.RandomSeed = seed;
+        var actions = new List<CutsceneActionData>();
+        var seeds = new Dictionary<CutsceneActionData, List<uint>>();
+        var events = new List<string>();
+        int started = 0;
+        director.EventRaised += (in CutsceneEventNotification notification) => events.Add(notification.Name);
+        director.ActionEnded += (in CutsceneActionNotification notification) =>
+        {
+            if (notification.Action is PlayEffectCutsceneActionData)
+            {
+                if (!seeds.TryGetValue(notification.Action, out List<uint> played))
+                {
+                    seeds[notification.Action] = played = [];
+                    actions.Add(notification.Action);
+                }
+
+                played.Add(director.FindEffect(++started).Seed);
+            }
+        };
+        director.Play(new CutsceneAsset { Name = "storm", RootAction = Storm(fixture, withEffects) });
+        for (int update = 1; update <= rate * 10 && director.IsPlaying; update++)
+        {
+            if (worldClock)
+            {
+                fixture.World.Update(FrameTime.FromElapsedTime(1f / rate, update));
+            }
+            else
+            {
+                director.Step();
+            }
+        }
+
+        Assert.Equal(CutsceneRuntimeState.Completed, director.GetDebugSnapshot().State);
+        return (string.Join(" | ", actions.Select(action => string.Join(",", seeds[action]))), string.Join(",", events));
     }
 
     [Fact]
-    public void ANullSource_GivesTheSharedOneBack()
+    public void TheSeedOfACutscene_GivesTheOnesOfItsEffects_WhateverTheClock()
     {
-        CutsceneDirector director = new Fixture().Director();
-        director.EffectSeedRandom = new EdgeRandom(largest: false);
-        director.EffectSeedRandom = null;
-        Assert.Same(Random.Shared, director.EffectSeedRandom);
+        (string Effects, string Events) first = RunStorm(20261227, 15);
+        foreach ((int rate, bool worldClock) in new[] { (30, false), (60, false), (30, true), (144, true) })
+        {
+            Assert.Equal(first, RunStorm(20261227, rate, worldClock: worldClock));
+        }
+
+        // The bolt alone, the one that keeps the seed of its file, the four of the loop: all others differ.
+        string[] byAction = first.Effects.Split(" | ");
+        Assert.Equal(3, byAction.Length);
+        Assert.Equal("42", byAction[1]);
+        string[] drawn = [byAction[0], .. byAction[2].Split(',')];
+        Assert.Equal(5, drawn.Distinct().Count());
+
+        Assert.NotEqual(first.Effects, RunStorm(20261228, 15).Effects);
+        Assert.NotEqual(RunStorm(null, 15).Effects, RunStorm(null, 15).Effects);
+    }
+
+    [Fact]
+    public void TheEffectsOfACutscene_ChangeNeitherItsBranchesNorItsDelays()
+        => Assert.Equal(RunStorm(3, 30, withEffects: false).Events, RunStorm(3, 30).Events);
+
+    [Fact]
+    public void ThePlaySeed_ReplaysTheEffectsOfAPlayThatTookItsOwn()
+    {
+        var fixture = new Fixture();
+        CutsceneDirector director = fixture.Director();
+        var asset = new CutsceneAsset { Name = "bolt", RootAction = new PlayEffectCutsceneActionData { EffectAssetId = fixture.Add(RandomBolt(), "bolt"), Wait = false } };
+        int id = 0;
+        uint first = Play();
+        uint second = Play();
+        Assert.NotEqual(first, second);
+        director.RandomSeed = director.PlayRandomSeed;
+        Assert.Equal(second, Play());
+
+        uint Play()
+        {
+            director.Play(asset);
+            uint seed = 0u;
+            director.ActionEnded += Read;
+            Steps(director, 2);
+            director.ActionEnded -= Read;
+            return seed;
+
+            void Read(in CutsceneActionNotification notification) => seed = director.FindEffect(++id).Seed;
+        }
+    }
+
+    [Fact]
+    public void AnEffectPlayedAfterTheCutsceneWasReplaced_StartsNothing_AndTheNewPlayKeepsItsDraws()
+    {
+        var fixture = new Fixture();
+        CutsceneDirector director = fixture.Director();
+        director.RandomSeed = 9;
+        var asset = new CutsceneAsset { Name = "bolt", RootAction = new PlayEffectCutsceneActionData { EffectAssetId = fixture.Add(RandomBolt(), "bolt") } };
+        int restarts = 0;
+        director.ActionStarted += (in CutsceneActionNotification _) =>
+        {
+            if (restarts++ == 0)
+            {
+                director.Play(asset);
+            }
+        };
+        director.Play(asset);
+        Steps(director, 3);
+
+        Assert.Equal(2, restarts);
+        Assert.Equal(1, director.EffectCount);
+        Assert.Equal(PlaySeed(director, RandomBolt()), director.FindEffect(1).Seed);
     }
 
     [Fact]
@@ -173,10 +306,5 @@ public sealed partial class VisualEffectRuntimeTests
             VisualEffectAssetJsonWriter.Save(asset, node);
             return node;
         }
-    }
-
-    private sealed class EdgeRandom(bool largest) : Random
-    {
-        public override int Next(int maxValue) => largest ? maxValue - 1 : 0;
     }
 }

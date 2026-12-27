@@ -150,11 +150,8 @@ public sealed class VisualEffectRuntime
     /// <summary>The time the effect shows, in seconds: <c>step / stepsPerSecond</c> on a game-driven clock.</summary>
     public double ElapsedSeconds => _stepsPerSecond > 0 ? _step / (double)_stepsPerSecond : _time;
 
-    /// <summary>The seed of the random draws of this play: the seed of the asset, or the play parameter <c>seed</c>.</summary>
+    /// <summary>The seed of the random draws of this play: the play parameter <c>seed</c>, else the one drawn for an asset that asks for a new one, else the seed of the asset.</summary>
     public uint Seed => _seed;
-
-    // The play parameter of the seed is a float, exact up to here: a drawn seed can be given back as it is.
-    private const int MaxDrawnSeed = 1 << 24;
 
     /// <summary>The value a play parameter has for this play (the supplied one, else the default of the asset), false for an undeclared name.</summary>
     public bool TryGetParameter(string name, out float value) => _parameters.TryGetValue(name, out value);
@@ -192,6 +189,7 @@ public sealed class VisualEffectRuntime
     /// Where an element drawn on a clock waits, once its logic ended, for the commits that draw its last step; null when no
     /// element may be drawn on a clock (an effect that follows elapsed time).
     /// </param>
+    /// <param name="drawnSeed">The seed of an effect that asks for a new one at each play (ADR-0416); a valid play parameter <c>seed</c> replaces it.</param>
     internal static VisualEffectRuntime Start(
         World world,
         VisualEffectAsset asset,
@@ -204,7 +202,7 @@ public sealed class VisualEffectRuntime
         RenderInterpolationClock directorClock,
         List<EffectElementRenderState> pendingReleases,
         ScreenEffectService screenEffects,
-        Random seedRandom,
+        uint drawnSeed,
         out string failure)
     {
         ArgumentNullException.ThrowIfNull(world);
@@ -226,9 +224,9 @@ public sealed class VisualEffectRuntime
         {
             seed = (uint)MathF.Round(seedValue);
         }
-        else if (asset.RandomSeed && seedRandom != null)
+        else if (asset.RandomSeed)
         {
-            seed = (uint)seedRandom.Next(MaxDrawnSeed + 1);
+            seed = drawnSeed;
         }
 
         var effect = new VisualEffectRuntime(world, asset, stepsPerSecond, playToken, label, seed, directorClock, pendingReleases, screenEffects);

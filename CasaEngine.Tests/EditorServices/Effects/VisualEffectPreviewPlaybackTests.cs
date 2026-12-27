@@ -161,11 +161,10 @@ public sealed class VisualEffectPreviewPlaybackTests
         Assert.True(VisualEffectPreviewPlayback.TryGetBeamBounds(beam, out _));
     }
 
-    // A seed above the largest one a play parameter gives back exactly.
     [Theory]
     [InlineData(0)]
     [InlineData(Rate)]
-    public void AnEffectThatDrawsItsSeed_KeepsTheOneOfItsFileInThePreview(int stepsPerSecond)
+    public void AnEffectThatDrawsItsSeed_IsTheSameInThePreview_UntilTheSeedOfItsFileChanges(int stepsPerSecond)
     {
         using var fixture = new Fixture();
         var playback = new VisualEffectPreviewPlayback(fixture.World) { StepsPerSecond = stepsPerSecond, Loop = false };
@@ -174,17 +173,30 @@ public sealed class VisualEffectPreviewPlaybackTests
         {
             Anchor = new EffectAnchorData { Position = Vector3.Zero }, EndAnchor = new EffectAnchorData { Position = Vector3.UnitY }, Width = 0.1f,
         });
-        for (int play = 0; play < 3; play++)
-        {
-            Assert.True(playback.Start(effect), playback.Failure);
-            var beam = Assert.IsType<EffectBeamComponent>(Assert.Single(fixture.Elements()).RootComponent);
-            Assert.Equal(EffectBeamShape.GetElementSeed(uint.MaxValue, 0), beam.GetDrawnPose(out _).Seed);
-            playback.Stop();
-        }
+        uint first = PlayedSeed();
+        Assert.Equal(first, PlayedSeed());
+        effect.Seed = 7u;
+        Assert.NotEqual(first, PlayedSeed());
+        effect.Seed = uint.MaxValue;
+        Assert.Equal(first, PlayedSeed());
+
+        // Without random_seed, the seed of the file is the one of the effect.
+        effect.RandomSeed = false;
+        Assert.Equal(EffectBeamShape.GetElementSeed(uint.MaxValue, 0), PlayedSeed());
+        Assert.NotEqual(first, PlayedSeed());
 
         // Without a rate the preview borrows the director of the world: it gives it back as it was.
         playback.Dispose();
-        Assert.True(fixture.World.CutsceneDirector.DrawsEffectSeeds);
+        Assert.Null(fixture.World.CutsceneDirector.RandomSeed);
+
+        uint PlayedSeed()
+        {
+            Assert.True(playback.Start(effect), playback.Failure);
+            var beam = Assert.IsType<EffectBeamComponent>(Assert.Single(fixture.Elements()).RootComponent);
+            uint seed = beam.GetDrawnPose(out _).Seed;
+            playback.Stop();
+            return seed;
+        }
     }
 
     [Fact]

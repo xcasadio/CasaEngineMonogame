@@ -151,9 +151,6 @@ public sealed class CutscenePreviewWorldResolverTests : IDisposable
         Assert.Empty(session.World!.Entities);
         Assert.Same(GameplayExecutionPolicies.EditorLivePreview, session.World.ExecutionPolicy);
 
-        // ADR-0416: a seek plays the cutscene again, so an effect with a random seed keeps the one of its file.
-        Assert.False(session.World.CutsceneDirector.DrawsEffectSeeds);
-
         asset.Roles.Add("actor");
         Assert.True(session.Play(asset));
         Assert.Equal(CutsceneRuntimeState.Invalid, session.State);

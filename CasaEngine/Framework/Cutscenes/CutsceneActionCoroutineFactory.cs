@@ -478,7 +478,12 @@ internal static class CutsceneActionCoroutineFactory
 
             case PlayEffectCutsceneActionData playEffectAction:
                 {
-                    if (!TryStartPlayEffect(playEffectAction, world, owner, playToken, out VisualEffectRuntime playedEffect, out string playEffectFailure))
+                    if (!owner.TryDrawEffectSeed(playEffectAction, playToken, out uint drawnEffectSeed))
+                    {
+                        yield break;
+                    }
+
+                    if (!TryStartPlayEffect(playEffectAction, world, owner, playToken, drawnEffectSeed, out VisualEffectRuntime playedEffect, out string playEffectFailure))
                     {
                         FailPlay(owner, playEffectFailure, playToken);
                         yield break;
@@ -2618,7 +2623,7 @@ internal static class CutsceneActionCoroutineFactory
     /// Starts the effect of a PlayEffect action (ADR-0351 P7): the anchor of the action is the one of the elements that have none of
     /// their own; without an entity the offset is a position of the world. The effect holds its asset until it ends.
     /// </summary>
-    private static bool TryStartPlayEffect(PlayEffectCutsceneActionData action, World world, CutsceneDirector owner, int playToken, out VisualEffectRuntime effect, out string failure)
+    private static bool TryStartPlayEffect(PlayEffectCutsceneActionData action, World world, CutsceneDirector owner, int playToken, uint drawnSeed, out VisualEffectRuntime effect, out string failure)
     {
         effect = null;
         AssetContentManager assets = world.Game?.AssetContentManager;
@@ -2651,7 +2656,7 @@ internal static class CutsceneActionCoroutineFactory
             anchor.Offset = action.Offset;
         }
 
-        effect = owner.StartPlayEffect(handle.Asset, anchor, playToken, out string reason);
+        effect = owner.StartPlayEffect(handle.Asset, anchor, playToken, drawnSeed, out string reason);
         if (effect == null)
         {
             handle.Dispose();

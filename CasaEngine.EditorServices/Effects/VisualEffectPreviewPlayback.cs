@@ -251,7 +251,10 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
 
         // The clip is posed for step 0 before the effect reads its anchors (ADR-0376).
         StartClip(target != null && !target.ToBeRemoved ? target : null, asset);
-        _effectId = _director!.PlayEffect(asset, anchor, roles);
+
+        // An effect that draws a new seed at each play (ADR-0416) draws it from the seed of its file here: a replay or a seek shows it again.
+        _director!.RandomSeed = unchecked((int)asset.Seed);
+        _effectId = _director.PlayEffect(asset, anchor, roles);
         if (_effectId == 0)
         {
             Failure = _director.LastEffectFailure ?? "The effect did not start.";
@@ -663,7 +666,6 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
         _directorRate = rate;
         _director = rate > 0 ? _world.RuntimeSystems.CreateCutsceneDirector(rate) : _world.RuntimeSystems.CutsceneDirector;
         _director.EffectHost = _host;
-        _director.DrawsEffectSeeds = false;
     }
 
     private void ReleaseDirector()
@@ -681,7 +683,7 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
         if (_director != null)
         {
             _director.EffectHost = null;
-            _director.DrawsEffectSeeds = true;
+            _director.RandomSeed = null;
         }
 
         _director = null;

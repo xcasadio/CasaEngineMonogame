@@ -144,7 +144,7 @@ Source : ADR-0416 ; ADR-0414
 
 ### Requirement: Graine tirée à chaque lancer
 
-Un `.vfx` SHALL accepter `random_seed`, faux par défaut. Vrai, chaque lancer sans paramètre `seed` SHALL prendre une graine neuve, pour tout l'effet. Un lancer qui donne un `seed` valide MUST la garder, et l'emporter sur `random_seed`. Toute graine tirée MUST pouvoir être redonnée par le paramètre `seed` sans changer de valeur. L'aperçu d'effet et l'aperçu de cutscene MUST garder la graine du fichier.
+Un `.vfx` SHALL accepter `random_seed`, faux par défaut. Vrai, chaque lancer sans paramètre `seed` SHALL prendre une graine neuve, pour tout l'effet. Un lancer qui donne un `seed` valide MUST la garder, et l'emporter sur `random_seed`. Toute graine tirée MUST pouvoir être redonnée par le paramètre `seed` sans changer de valeur.
 
 Source : ADR-0416 ; `CasaEngine/Framework/Effects/VisualEffectRuntime.cs`
 
@@ -155,24 +155,35 @@ Source : ADR-0416 ; `CasaEngine/Framework/Effects/VisualEffectRuntime.cs`
 
 #### Scenario: Graines extrêmes
 
-- **WHEN** la source des graines donne la plus petite, puis la plus grande graine possible
-- **THEN** chaque lancer rejoué avec la graine lue a la même forme
+- **WHEN** la plus grande graine qui peut être tirée est donnée par le paramètre `seed`
+- **THEN** l'effet la prend sans changer sa valeur
 
 #### Scenario: Paramètre invalide
 
 - **WHEN** un effet avec `random_seed` est lancé avec un `seed` négatif
 - **THEN** une graine neuve est tirée
 
+### Requirement: Graine des effets d'une cutscene
+
+La graine neuve d'un effet lancé par une cutscene MUST dépendre de la seule graine de la lecture (ADR-0544), du rang de l'action parmi les `PlayEffect` et de son numéro de passage. Un tel effet MUST NOT changer les autres tirages de la cutscene. L'aperçu d'effet MUST tirer de la graine du fichier.
+
+Source : ADR-0416, ADR-0544 ; `CasaEngine/Framework/Cutscenes/CutsceneRandomDraws.cs`
+
 #### Scenario: Aperçu
 
 - **WHEN** l'utilisateur relance l'aperçu d'un effet avec `random_seed`, ou cherche un instant dans une cutscene qui le joue
-- **THEN** l'aperçu montre la même forme, pour une graine de fichier au-delà de 2^24 aussi
+- **THEN** l'aperçu montre la même forme ; `Restart` dans la cutscene, ou une autre graine dans le fichier de l'effet, en montre une autre
+
+#### Scenario: Cutscene rejouée
+
+- **WHEN** une cutscene qui lance des effets avec `random_seed` est rejouée avec la graine de sa lecture, à une autre cadence
+- **THEN** chaque effet a la même graine qu'à la première lecture, et les branches et les délais sont ceux de la même cutscene sans effets
 
 ### Requirement: Coût, format et édition du faisceau
 
 Un pas ou un dessin MUST n'allouer aucune mémoire. Un `.vfx` avec un `beam` ou `random_seed` SHALL prendre la version 15, et chacun des deux SHALL être refusé avec son chemin dans une version plus ancienne. Un fichier qui n'utilise ni l'un ni l'autre MUST garder sa version et ses octets. L'éditeur SHALL ajouter, régler, annuler, enregistrer et montrer un `beam` avec tous ses réglages.
 
-Source : ADR-0416 ; `CasaEngine/Framework/Effects/Serialization/VisualEffectAssetJsonSerializer.cs` ; `CasaEngine.EditorServices/Effects/VisualEffectAssetJsonWriter.cs`
+Source : ADR-0416 ; `CasaEngine/Framework/Effects/Serialization/VisualEffectAssetJsonSerializer.cs`
 
 #### Scenario: Ajouter un faisceau
 
