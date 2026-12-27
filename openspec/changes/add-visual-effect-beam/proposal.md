@@ -49,6 +49,7 @@ Aucun élément de `.vfx` ne relie deux points. Un arc électrique entre deux ma
   1. `CurrentVersion` vaut 15 dès que le faisceau est là : une branche fusionnée après lui ne le ramène pas à 13 ou à 14.
   2. À l'écriture, la dernière condition remplie l'emporte (`VisualEffectAssetJsonWriter.Save`) : les blocs des versions 13 et 14 précèdent celui de la 15. Sinon, un fichier qui a un `beam` et une capture serait écrit en 14, et son `beam` refusé à la lecture.
   3. Un test enregistre puis relit un fichier qui a un `beam` et une capture.
+  4. D'ici là, la lecture refuse les versions 13 et 14, car leurs clés inconnues seraient perdues sans message. Chaque branche retire son numéro du refus quand elle fusionne (`VisualEffectAssetJsonSerializer.IsVersionOfAnotherFeature`), avec le test qui le protège.
 
 ## Capabilities
 

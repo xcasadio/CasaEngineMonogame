@@ -163,6 +163,11 @@ Source : ADR-0416 ; `CasaEngine/Framework/Effects/VisualEffectRuntime.cs`
 - **WHEN** un effet avec `random_seed` est lancé avec un `seed` négatif
 - **THEN** une graine neuve est tirée
 
+#### Scenario: Suite reproductible
+
+- **WHEN** le code du jeu écrit `CutsceneDirector.RandomSeed`, puis lance dix effets avec `random_seed` hors cutscene
+- **THEN** les dix graines diffèrent, et écrire de nouveau la même valeur redonne les mêmes, dans le même ordre, sans changer les tirages d'une cutscene
+
 ### Requirement: Graine des effets d'une cutscene
 
 La graine neuve d'un effet lancé par une cutscene MUST dépendre de la seule graine de la lecture (ADR-0544), du rang de l'action parmi les `PlayEffect` et de son numéro de passage. Un tel effet MUST NOT changer les autres tirages de la cutscene. L'aperçu d'effet MUST tirer de la graine du fichier.
@@ -184,6 +189,11 @@ Source : ADR-0416, ADR-0544 ; `CasaEngine/Framework/Cutscenes/CutsceneRandomDraw
 Un pas ou un dessin MUST n'allouer aucune mémoire. Un `.vfx` avec un `beam` ou `random_seed` SHALL prendre la version 15, et chacun des deux SHALL être refusé avec son chemin dans une version plus ancienne. Un fichier qui n'utilise ni l'un ni l'autre MUST garder sa version et ses octets. L'éditeur SHALL ajouter, régler, annuler, enregistrer et montrer un `beam` avec tous ses réglages.
 
 Source : ADR-0416 ; `CasaEngine/Framework/Effects/Serialization/VisualEffectAssetJsonSerializer.cs`
+
+#### Scenario: Version d'une autre fonction
+
+- **WHEN** un `.vfx` de version 13 ou 14 est ouvert
+- **THEN** il est refusé avec un message qui dit que la version appartient à une fonction que ce moteur n'a pas
 
 #### Scenario: Ajouter un faisceau
 

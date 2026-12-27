@@ -172,6 +172,19 @@ public sealed class VisualEffectMeshMotionFormatTests
         AssertError(result, "elements[0].flipbook", "requires visual effect version 6");
     }
 
+    // Their numbers belong to features this engine does not have: a key it does not know would be lost without a message.
+    [Theory]
+    [InlineData(13)]
+    [InlineData(14)]
+    public void AVersionOfAnotherFeature_IsRefusedWithItsReason(int version)
+    {
+        Assert.False(VisualEffectAssetJsonSerializer.CanMigrate(version));
+        string message = Assert.Throws<InvalidOperationException>(() => Load(FullMesh(version: version))).Message;
+        Assert.Contains($"version {version} is not supported", message, StringComparison.Ordinal);
+        Assert.Contains("a feature this engine does not have", message, StringComparison.Ordinal);
+        Assert.Contains("up to 12, and 15", message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Version16_IsNewerThanTheReader()
     {

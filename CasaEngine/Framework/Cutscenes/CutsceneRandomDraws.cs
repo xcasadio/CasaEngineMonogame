@@ -89,8 +89,8 @@ internal sealed class CutsceneRandomDraws
         return DrawEffectSeed(_seed, stream.Rank, stream.Runs++);
     }
 
-    /// <summary>The seed of an effect that no cutscene starts, for the seed of its play.</summary>
-    internal static uint GetEffectSeed(int seed) => DrawEffectSeed(seed, 0, 0);
+    /// <summary>The seed of the effect a director starts outside a cutscene, for its seed and the effects it started so before.</summary>
+    internal static uint GetEffectSeed(int seed, int run) => DrawEffectSeed(seed, int.MaxValue, run);
 
     /// <summary>The share of the draws, from 0 to 1, that pick the child at <paramref name="index"/>.</summary>
     internal static double GetShare(List<CutsceneActionData> branches, int index)
@@ -166,7 +166,8 @@ internal sealed class CutsceneRandomDraws
         return ref stream;
     }
 
-    // The ranks of the effects are counted down from -1, those of the other draws up from 0. A draw has 24 bits, so its seed is a
+    // The streams of the effects are counted down from -1, the lowest one being for the effects outside a cutscene, and those of the
+    // other draws up from 0. A draw has 24 bits, so its seed is a
     // whole number below 2^24, which the play parameter of the seed, a float, gives back exactly.
     private static uint DrawEffectSeed(int seed, int rank, int run)
         => (uint)(SeededDraw.Unit(seed, ~rank, run) * (1 << 24));

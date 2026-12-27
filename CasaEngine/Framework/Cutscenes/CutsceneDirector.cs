@@ -325,10 +325,22 @@ public sealed class CutsceneDirector
     /// The seed of the next plays of this director (ADR-0544): the same seed gives the same <c>RandomChoice</c> branches and the
     /// same <c>random_extra_seconds</c>, whatever the update rate, and the same seeds to the visual effects a <c>PlayEffect</c>
     /// action starts when their asset asks for a new one at each play (<see cref="VisualEffectAsset.RandomSeed"/>). An effect
-    /// started by <see cref="PlayEffect"/> is a play of its own: it draws its seed from this one too. Null, the default, takes a
-    /// new seed at each play.
+    /// started by <see cref="PlayEffect"/>, outside a cutscene, draws its seed from this one and from the number of such calls since
+    /// this property was set: the effects differ, and setting the seed again gives the same ones in the same order. Null, the
+    /// default, takes a new seed at each play.
     /// </summary>
-    public int? RandomSeed { get; set; }
+    public int? RandomSeed
+    {
+        get => _randomSeed;
+        set
+        {
+            _randomSeed = value;
+            _startedEffectCount = 0;
+        }
+    }
+
+    private int? _randomSeed;
+    private int _startedEffectCount;
 
     /// <summary>
     /// The seed of the play in progress or, without one, of the last play that started; 0 before the first. Give it to
@@ -1253,7 +1265,7 @@ public sealed class CutsceneDirector
             throw new InvalidOperationException("This CutsceneDirector was released by its world and cannot play effects.");
         }
 
-        VisualEffectRuntime effect = StartEffect(asset, anchor, roles, parameters, 0, CutsceneRandomDraws.GetEffectSeed(RandomSeed ?? Random.Shared.Next()), out string failure);
+        VisualEffectRuntime effect = StartEffect(asset, anchor, roles, parameters, 0, CutsceneRandomDraws.GetEffectSeed(_randomSeed ?? Random.Shared.Next(), _startedEffectCount++), out string failure);
         if (effect == null)
         {
             LastEffectFailure = failure;

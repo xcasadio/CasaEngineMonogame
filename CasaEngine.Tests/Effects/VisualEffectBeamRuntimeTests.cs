@@ -529,6 +529,36 @@ public sealed class VisualEffectBeamRenderClockTests(Xunit.Abstractions.ITestOut
         AssertDrawn(scene, beam, 2.0);
     }
 
+    // The second step of an instant replaces the first one: the jump of the first one is still between what is drawn before and after.
+    [Fact]
+    public void AJumpInTheFirstOfTwoStepsOfOneInstant_IsNotSmoothed()
+    {
+        var lengths = new EffectTrack(EffectTrackKind.Number, EffectTrackInterpolation.Step);
+        lengths.AddNumberKey(0.0, 0.2f);
+        lengths.AddNumberKey(2 * StepSeconds, 0.8f);
+        var offsets = new EffectTrack(EffectTrackKind.Vector2, EffectTrackInterpolation.Step);
+        offsets.AddVector2Key(0.0, Vector2.Zero);
+        offsets.AddVector2Key(2 * StepSeconds, new Vector2(-1f, 0f));
+        var scene = new VisualEffectRenderClockTests.TrackedScene();
+        var beam = (EffectBeamComponent)scene.PlayOne(Beam(
+            new VisualEffectPropertyTrack(VisualEffectProperty.VisibleLength, lengths),
+            new VisualEffectPropertyTrack(VisualEffectProperty.UvOffset, offsets))).RootComponent!;
+        scene.Frame();
+        scene.Frame();
+        scene.Frame(advance: 0d);
+        scene.Clock.Advance(StepSeconds / 2d);
+        AssertValues(0.2f, 0f);
+        scene.Clock.Advance(StepSeconds);
+        AssertValues(0.8f, -1f);
+
+        void AssertValues(float length, float offset) => scene.Drawn(() =>
+        {
+            EffectBeamPose pose = beam.GetDrawnPose(out EffectBeamDrawnState drawn);
+            Assert.Equal(length, pose.VisibleLength, 4);
+            Assert.Equal(offset, drawn.UvOffset.X, 4);
+        });
+    }
+
     [Fact]
     public void AtItsBirth_ABeamIsDrawnFromItsOwnPlace()
     {

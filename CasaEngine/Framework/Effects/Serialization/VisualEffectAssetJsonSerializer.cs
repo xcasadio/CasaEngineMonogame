@@ -43,6 +43,11 @@ public static partial class VisualEffectAssetJsonSerializer
         ArgumentNullException.ThrowIfNull(node);
 
         int version = node["version"]?.GetInt32() ?? VisualEffectAsset.LegacyWriteVersion;
+        if (IsVersionOfAnotherFeature(version))
+        {
+            throw new InvalidOperationException($"Visual effect asset version {version} is not supported: it belongs to a feature this engine does not have, and reading the file would lose part of it. This engine reads the versions up to {VisualEffectAsset.ElementViewVersion}, and {VisualEffectAsset.BeamVersion}.");
+        }
+
         if (!CanMigrate(version))
         {
             throw new InvalidOperationException($"Visual effect asset version {version} is newer than supported version {VisualEffectAsset.CurrentVersion}.");
@@ -193,7 +198,10 @@ public static partial class VisualEffectAssetJsonSerializer
     }
 
     public static bool CanMigrate(int version)
-        => version > 0 && version <= VisualEffectAsset.CurrentVersion;
+        => version > 0 && version <= VisualEffectAsset.CurrentVersion && !IsVersionOfAnotherFeature(version);
+
+    // 13 and 14 were given to features that are not in this engine yet. The change that brings one of them removes its number here.
+    private static bool IsVersionOfAnotherFeature(int version) => version is 13 or 14;
 
     // ADR-0397: the colour track of a particles element (a mesh and a trail have had theirs since version 1 and 5).
     internal static bool UsesParticleColor(VisualEffectElement element)

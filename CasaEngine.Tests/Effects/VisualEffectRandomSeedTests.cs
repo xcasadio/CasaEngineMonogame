@@ -69,7 +69,7 @@ public sealed partial class VisualEffectRuntimeTests
         CutsceneDirector director = new Fixture().Director();
         for (int seed = 0; seed < 2000; seed++)
         {
-            uint drawn = CutsceneRandomDraws.GetEffectSeed(seed);
+            uint drawn = CutsceneRandomDraws.GetEffectSeed(seed, seed % 7);
             Assert.InRange(drawn, 0u, LargestDrawnSeed);
             Assert.Equal(drawn, (uint)(float)drawn);
         }
@@ -82,11 +82,12 @@ public sealed partial class VisualEffectRuntimeTests
     {
         CutsceneDirector director = new Fixture().Director();
         director.RandomSeed = 5;
-        uint drawn = PlaySeed(director, RandomBolt());
-        Assert.NotEqual(42u, drawn);
+        uint[] drawn = [PlaySeed(director, RandomBolt()), PlaySeed(director, RandomBolt()), PlaySeed(director, RandomBolt())];
+        Assert.DoesNotContain(42u, drawn);
+        director.RandomSeed = 5;
         Assert.Equal(7u, PlaySeed(director, RandomBolt(), 7f));
-        Assert.Equal(drawn, PlaySeed(director, RandomBolt(), -1f));
-        Assert.Equal(drawn, PlaySeed(director, RandomBolt(), float.NaN));
+        Assert.Equal(drawn[1], PlaySeed(director, RandomBolt(), -1f));
+        Assert.Equal(drawn[2], PlaySeed(director, RandomBolt(), float.NaN));
 
         // An effect that does not ask for a new seed keeps its own.
         VisualEffectAsset fixedBolt = RandomBolt();
@@ -97,16 +98,38 @@ public sealed partial class VisualEffectRuntimeTests
     }
 
     [Fact]
-    public void TheSeedOfTheDirector_GivesTheOneOfAnEffectNoCutscenePlays()
+    public void TheSeedOfTheDirector_GivesASequenceOfEffectsOutsideACutscene_StartedAgainWhenItIsSet()
     {
         CutsceneDirector director = new Fixture().Director();
-        director.RandomSeed = 5;
-        uint first = PlaySeed(director, RandomBolt());
-        Assert.Equal(first, PlaySeed(director, RandomBolt()));
-        director.RandomSeed = 6;
-        Assert.NotEqual(first, PlaySeed(director, RandomBolt()));
-        director.RandomSeed = null;
-        Assert.NotEqual(PlaySeed(director, RandomBolt()), PlaySeed(director, RandomBolt()));
+        uint[] first = Ten(5);
+        Assert.Equal(10, first.Distinct().Count());
+        Assert.Equal(first, Ten(5));
+        Assert.Empty(first.Intersect(Ten(6)));
+        Assert.Empty(Ten(null).Intersect(Ten(null)));
+
+        uint[] Ten(int? seed)
+        {
+            director.RandomSeed = seed;
+            return Enumerable.Range(0, 10).Select(_ => PlaySeed(director, RandomBolt())).ToArray();
+        }
+    }
+
+    [Fact]
+    public void AnEffectOutsideACutscene_DoesNotMoveTheDrawsOfTheCutscene_NorTheOtherWayRound()
+    {
+        (string Effects, string Events) alone = RunStorm(3, 30);
+        Assert.Equal(alone, RunStorm(3, 30, effectsBefore: 4));
+
+        var fixture = new Fixture();
+        CutsceneDirector director = fixture.Director();
+        director.RandomSeed = 3;
+        uint[] expected = [PlaySeed(director, RandomBolt()), PlaySeed(director, RandomBolt())];
+        director.RandomSeed = 3;
+        uint before = PlaySeed(director, RandomBolt());
+        director.Play(new CutsceneAsset { Name = "storm", RootAction = Storm(fixture, withEffects: true) });
+        Steps(director, 6);
+        Assert.Equal(expected, new[] { before, PlaySeed(director, RandomBolt()) });
+        Assert.DoesNotContain(expected[0].ToString(), alone.Effects, StringComparison.Ordinal);
     }
 
     // Three bolts, one of them in a loop, next to a loop whose laps depend on the draws.
@@ -132,7 +155,7 @@ public sealed partial class VisualEffectRuntimeTests
     }
 
     // The seeds of the effects by action, in the order each one started them, and the events.
-    private static (string Effects, string Events) RunStorm(int? seed, int rate, bool withEffects = true, bool worldClock = false)
+    private static (string Effects, string Events) RunStorm(int? seed, int rate, bool withEffects = true, bool worldClock = false, int effectsBefore = 0)
     {
         var fixture = new Fixture();
         CutsceneDirector director = worldClock ? fixture.World.RuntimeSystems.CreateCutsceneDirector() : fixture.World.RuntimeSystems.CreateCutsceneDirector(rate);
@@ -140,7 +163,12 @@ public sealed partial class VisualEffectRuntimeTests
         var actions = new List<CutsceneActionData>();
         var seeds = new Dictionary<CutsceneActionData, List<uint>>();
         var events = new List<string>();
-        int started = 0;
+        int started = effectsBefore;
+        for (int index = 0; index < effectsBefore; index++)
+        {
+            PlaySeed(director, RandomBolt());
+        }
+
         director.EventRaised += (in CutsceneEventNotification notification) => events.Add(notification.Name);
         director.ActionEnded += (in CutsceneActionNotification notification) =>
         {
@@ -242,7 +270,10 @@ public sealed partial class VisualEffectRuntimeTests
 
         Assert.Equal(2, restarts);
         Assert.Equal(1, director.EffectCount);
-        Assert.Equal(PlaySeed(director, RandomBolt()), director.FindEffect(1).Seed);
+        uint seed = director.FindEffect(1).Seed;
+        director.Play(asset);
+        Steps(director, 3);
+        Assert.Equal(seed, director.FindEffect(2).Seed);
     }
 
     [Fact]

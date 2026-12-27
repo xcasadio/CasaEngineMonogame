@@ -73,7 +73,7 @@ La piste `visible_length` n'a pas d'équivalent direct dans ces pages : elle rem
     - Les graines neuves sont tirées sous 2^24. Le paramètre `seed` est un `float`, exact jusque-là : toute graine tirée se redonne telle quelle.
     - Le paramètre `seed` du lancement l'emporte toujours, et `VisualEffectRuntime.Seed` donne la graine utilisée : un test ou une relecture rejoue le même éclair. Une valeur de `seed` non finie ou hors bornes est ignorée, comme aujourd'hui : avec `random_seed`, une graine neuve est tirée.
     - **Une seule graine.** Un effet lancé par une action `PlayEffect` tire la sienne de la graine de la lecture (ADR-0544), selon le rang de l'action parmi les `PlayEffect` et le numéro de son passage. Rejouer une graine rejoue donc les effets, à toute cadence. Ces rangs sont à part : ajouter un effet ne change ni une branche ni un délai.
-    - Un effet lancé par le code du jeu est une lecture à lui seul : il tire de `CutsceneDirector.RandomSeed`, ou d'une graine neuve si elle est nulle.
+    - Un effet lancé par le code du jeu, hors cutscene, prend une graine neuve si `CutsceneDirector.RandomSeed` est nulle. Avec une graine fixe, il tire d'elle et du nombre d'effets lancés ainsi depuis qu'elle est écrite : une suite d'effets différents, rejouée quand on l'écrit de nouveau. Elle a son propre rang, donc elle ne déplace aucun tirage de cutscene.
     - L'aperçu de cutscene garde les mêmes effets jusqu'à `Restart`. L'aperçu d'un `.vfx` tire de la graine du fichier : reculer, relancer ou modifier un réglage montre le même éclair, et changer `seed` en montre un autre.
     - *Écarté* : une source de graines propre aux effets et un réglage pour les aperçus. Deux mécanismes, dont l'un ne suivait pas la graine de la lecture.
     - Dans un même effet, chaque élément mélange son numéro à la graine : dix `beam` d'un fichier sont dix éclairs différents.
@@ -145,4 +145,4 @@ Chaque refus porte le chemin de sa clé. Tous les nombres doivent être finis.
 
 ## Migration Plan
 
-Additif. `beam`, `visible_length` et `random_seed` demandent la version 15 ; dans une version plus ancienne, ils sont refusés avec leur chemin. Les fichiers existants gardent leur version et leurs octets.
+Additif. `beam`, `visible_length` et `random_seed` demandent la version 15 ; dans une version plus ancienne, ils sont refusés avec leur chemin. Les versions 13 et 14, prises par deux autres branches, sont refusées à la lecture jusqu'à leur fusion. Les fichiers existants gardent leur version et leurs octets.

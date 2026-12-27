@@ -258,6 +258,61 @@ public sealed class VisualEffectBeamInspectorTests : IDisposable
     }
 
     [Fact]
+    public void AKeyWhoseRemovalIsRefused_KeepsItsIdentityAndItsSelection()
+    {
+        const string Widths = "beam/width_over_length";
+        using VisualEffectAssetInspectorPanel panel = Open();
+        Assert.True(Row<bool>(panel, "beam/has_width_curve").TrySetValue(true));
+        panel.FlushPendingRefresh();
+        RemoveFirst();
+        Assert.Single(Beam(panel).WidthOverLength.Keys);
+        Guid last = panel.Selection.GetId($"{Node}/{Widths}/key0");
+        Assert.NotEqual(Guid.Empty, last);
+        Assert.True(panel.Selection.Select(last));
+
+        RemoveFirst();
+        Assert.Contains("needs at least one key", panel.StatusMessage, StringComparison.Ordinal);
+        Assert.Single(Beam(panel).WidthOverLength.Keys);
+        Assert.Equal(last, panel.Selection.GetId($"{Node}/{Widths}/key0"));
+        Assert.Equal(last, panel.Selection.SelectedId);
+
+        void RemoveFirst()
+        {
+            MGButton button = Fields<MGButton>(panel, Widths).First(candidate => candidate.Content is MGTextBlock { Text: "Remove" });
+            button.Command(button);
+            panel.FlushPendingRefresh();
+        }
+    }
+
+    [Fact]
+    public void AColourKeyThatMovesPastAnother_KeepsItsIdentityItsColourAndItsIntensity()
+    {
+        const string Colors = "appearance/color_over_length";
+        using VisualEffectAssetInspectorPanel panel = Open();
+        VisualEffectAsset asset = panel.Asset!;
+        var gradient = new ColorGradient();
+        gradient.AddColorKey(0f, Color.Red, 3f);
+        gradient.AddColorKey(0.5f, Color.Lime);
+        gradient.AddColorKey(1f, Color.Blue);
+        ((VisualEffectBeamElement)asset.Elements[0]).ColorOverLength = gradient;
+        using VisualEffectAssetInspectorPanel edited = Open(asset);
+        edited.FlushPendingRefresh();
+        Guid red = edited.Selection.GetId($"{Node}/{Colors}/color0");
+        Guid lime = edited.Selection.GetId($"{Node}/{Colors}/color1");
+        Assert.NotEqual(Guid.Empty, red);
+        Assert.True(edited.Selection.Select(red));
+
+        Fields<NumericField>(edited, Colors).First(field => field.Label == "T").Value = 0.75f;
+        edited.FlushPendingRefresh();
+
+        Assert.Equal([(0.5f, Color.Lime, 1f), (0.75f, Color.Red, 3f), (1f, Color.Blue, 1f)],
+            Beam(edited).ColorOverLength.ColorKeys.Select(key => (key.Time, key.Color, key.Intensity)));
+        Assert.Equal(lime, edited.Selection.GetId($"{Node}/{Colors}/color0"));
+        Assert.Equal(red, edited.Selection.GetId($"{Node}/{Colors}/color1"));
+        Assert.Equal(red, edited.Selection.SelectedId);
+    }
+
+    [Fact]
     public void TheRandomSeed_IsARowOfTheEffect()
     {
         using VisualEffectAssetInspectorPanel panel = Open();
