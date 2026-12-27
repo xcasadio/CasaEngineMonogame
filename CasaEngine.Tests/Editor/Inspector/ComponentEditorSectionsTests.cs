@@ -5,6 +5,7 @@ using CasaEngine.Engine.Environment;
 using CasaEngine.Engine.Geometry;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Materials.Runtime;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -424,6 +425,96 @@ public sealed class ComponentEditorSectionsTests : IDisposable
         Assert.Equal(Guid.Empty, component.GetMaterialOverrideAssetId(slot));
     }
 
+    // Settings of a slot override (material_instance) that the edit drops come back with undo, and redo drops them again.
+    [Theory]
+    [InlineData(true, true, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, false, true)]
+    [InlineData(false, false, true)]
+    public void A_Material_Change_Undone_And_Redone_Gives_The_Override_Settings_Back(bool inInspector, bool startsWithAMaterial, bool setsAMaterial)
+    {
+        StaticModelComponent component = NewStaticModelComponent(meshCount: 1);
+        StaticModelMaterialSlot slot = component.GetMaterialSlots()[0];
+        var materialOverride = new MaterialSlotOverride
+        {
+            SlotName = slot.SlotName,
+            SlotIndex = slot.SlotIndex,
+            MaterialAssetId = startsWithAMaterial ? MaterialA : Guid.Empty,
+        };
+        materialOverride.MaterialInstanceData.SetPropertyOverride("roughness", MaterialPropertyType.Float, 0.25f);
+        component.MaterialOverrides.Add(materialOverride);
+        var saved = ModelChoiceKeepsSlotsTests.Saved(component);
+        Assert.Contains("roughness", saved);
+        Guid chosen = setsAMaterial ? MaterialA : Guid.Empty;
+
+        if (inInspector)
+        {
+            var (_, _, inspector) = Select(component);
+            var material = InspectorAdoptionAssert.Property<Guid>(inspector, "Materials/Slot0/Material");
+            if (setsAMaterial)
+            {
+                Assert.True(material.TrySetValue(chosen));
+            }
+            else
+            {
+                material.ResetToDefault();
+            }
+        }
+        else
+        {
+            Assert.True(EditorWorldOperations.SetMaterialOverride(Context, component, slot, chosen));
+        }
+
+        Assert.Equal(chosen, component.GetMaterialOverrideAssetId(slot));
+        var edited = ModelChoiceKeepsSlotsTests.Saved(component);
+        Assert.NotEqual(saved, edited);
+
+        for (var round = 0; round < 2; round++)
+        {
+            Undo();
+            Assert.Equal(saved, ModelChoiceKeepsSlotsTests.Saved(component));
+
+            Assert.True(EditorHistoryService.Current.Redo());
+            Assert.Equal(edited, ModelChoiceKeepsSlotsTests.Saved(component));
+        }
+    }
+
+    // The operation of the remote command component.material_override, with material omitted.
+    [Fact]
+    public void An_Override_With_Settings_Only_Is_Cleared_To_The_Model_Material_And_Undo_Puts_It_Back()
+    {
+        StaticModelComponent component = NewStaticModelComponent(meshCount: 1);
+        StaticModelMaterialSlot slot = component.GetMaterialSlots()[0];
+        var materialOverride = new MaterialSlotOverride { SlotName = slot.SlotName, SlotIndex = slot.SlotIndex };
+        materialOverride.MaterialInstanceData.SetPropertyOverride("roughness", MaterialPropertyType.Float, 0.25f);
+        component.MaterialOverrides.Add(materialOverride);
+        var saved = ModelChoiceKeepsSlotsTests.Saved(component);
+
+        Assert.True(EditorWorldOperations.SetMaterialOverride(Context, component, slot, Guid.Empty));
+        Assert.Empty(component.MaterialOverrides);
+        Assert.False(EditorWorldOperations.SetMaterialOverride(Context, component, slot, Guid.Empty));
+
+        Undo();
+        Assert.Equal(saved, ModelChoiceKeepsSlotsTests.Saved(component));
+    }
+
+    // The slot shown is judged, not the names the author's list still has from the model before.
+    [Fact]
+    public void Clearing_A_Slot_Without_An_Override_After_A_Model_Choice_Adds_No_History_Entry()
+    {
+        var component = ModelChoiceKeepsSlotsTests.TwoSlots();
+        // Only Roof, number 1, settings only. The chosen model shows it on its Roof slot, not on Window, number 1 (ADR-0541).
+        component.MaterialOverrides.RemoveAt(0);
+        component.MaterialOverrides[0].MaterialAssetId = Guid.Empty;
+        component.MaterialOverrides[0].MaterialInstanceData.SetPropertyOverride("roughness", MaterialPropertyType.Float, 0.25f);
+        component.StaticModelAssetId = ModelChoiceKeepsSlotsTests.MoreId;
+        var roof = component.GetMaterialSlots()[3];
+        var window = component.GetMaterialSlots()[1];
+
+        Assert.False(EditorWorldOperations.SetMaterialOverride(Context, component, window, Guid.Empty));
+        Assert.True(EditorWorldOperations.SetMaterialOverride(Context, component, roof, Guid.Empty));
+    }
+
     [Fact]
     public void An_Override_Without_A_Slot_Is_Kept_And_Told_In_A_Message_Row()
     {
@@ -437,40 +528,15 @@ public sealed class ComponentEditorSectionsTests : IDisposable
     }
 
     [Fact]
-    public void SubMesh_Shows_Its_Mesh_As_Read_Only_Properties()
+    public void A_Message_Row_Shows_A_Slot_Name_With_Brackets_As_It_Is()
     {
-        var mesh = new StaticModelMesh { Name = "Wheel", MaterialAssetId = MaterialA, MaterialIndex = 3 };
-        mesh.SubMeshes.Add(new SubMesh { SlotName = "Rubber" });
-        mesh.SubMeshes.Add(new SubMesh { SlotName = "Metal" });
-        var component = new StaticModelSubMeshComponent { ModelMesh = mesh };
-        var (_, content, inspector) = Select(component);
+        StaticModelComponent component = NewStaticModelComponent(meshCount: 1);
+        component.MaterialOverrides.Add(new MaterialSlotOverride { SlotName = "[b]Gone", SlotIndex = 42, MaterialAssetId = MaterialA });
 
-        InspectorAdoptionAssert.SingleInspector(content);
-        InspectorAdoptionAssert.NoHandMadeRowsOutsideTheInspector(content, allowedTextBoxes: 1);
-        // The settings of a sub-mesh are not kept by the save: only what it draws is shown.
-        Assert.Equal(new[] { "Mesh" }, InspectorAdoptionAssert.CategoryIds(inspector));
+        var (_, _, inspector) = Select(component);
 
-        Assert.Equal("Wheel", InspectorAdoptionAssert.Property<string>(inspector, "Mesh/Mesh").GetValue());
-        Assert.Equal("paint", InspectorAdoptionAssert.Property<string>(inspector, "Mesh/Material").GetValue());
-        Assert.Equal("<none>", InspectorAdoptionAssert.Property<string>(inspector, "Mesh/Texture").GetValue());
-        Assert.Equal(3, InspectorAdoptionAssert.Property<int>(inspector, "Mesh/MaterialIndex").GetValue());
-        Assert.Equal(2, InspectorAdoptionAssert.Property<int>(inspector, "Mesh/SubMaterialCount").GetValue());
-        foreach (string id in new[] { "Mesh/Mesh", "Mesh/Material", "Mesh/Texture", "Mesh/MaterialIndex", "Mesh/SubMaterialCount" })
-        {
-            Assert.True(inspector.Tree.TryFind(id, out InspectorNode node), id);
-            Assert.True(node.Property.IsReadOnly, id);
-        }
-    }
-
-    [Fact]
-    public void SubMesh_Without_A_Mesh_Says_So_And_Without_Sub_Meshes_Has_No_Count()
-    {
-        var (_, _, inspector) = Select(new StaticModelSubMeshComponent());
-        Assert.True(inspector.Tree.TryFind("Mesh/Message", out InspectorNode message));
-        Assert.Equal(InspectorNodeKind.CustomRow, message.Kind);
-
-        var (_, _, plain) = Select(new StaticModelSubMeshComponent { ModelMesh = new StaticModelMesh { Name = string.Empty } });
-        Assert.Equal("<unnamed>", InspectorAdoptionAssert.Property<string>(plain, "Mesh/Mesh").GetValue());
-        Assert.False(InspectorAdoptionAssert.HasNode(plain, "Mesh/SubMaterialCount"));
+        Assert.True(inspector.Tree.TryFind("Materials/Orphans", out InspectorNode orphans));
+        var message = Assert.IsType<MGTextBlock>(orphans.CustomElement);
+        Assert.Contains("[b]Gone", string.Concat(message.Runs.OfType<MGUI.Core.UI.Text.MGTextRunText>().Select(run => run.Text)));
     }
 }

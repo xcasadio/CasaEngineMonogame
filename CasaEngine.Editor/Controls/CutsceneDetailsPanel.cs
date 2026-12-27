@@ -63,6 +63,8 @@ internal sealed class CutsceneDetailsPanel
     private string _builtRolesKey = string.Empty;
     private string _builtTracksKey = string.Empty;
     private string _builtJointsKey = string.Empty;
+    private bool _builtWaitDelays;
+    private RandomChoiceCutsceneActionData? _builtChoice;
     private CasaEngine.Framework.Scene.World.World? _builtJointsWorld;
     private CutscenePreviewBinding? _builtJointsBinding;
     private RoleRow? _newRoleRow;
@@ -219,7 +221,9 @@ internal sealed class CutsceneDetailsPanel
             && ReferenceEquals(selected, _builtFor)
             && string.Equals(GetRolesKey(document), _builtRolesKey, StringComparison.Ordinal)
             && string.Equals(GetJointsKey(document, selected), _builtJointsKey, StringComparison.Ordinal)
-            && string.Equals(GetTracksKey(selected), _builtTracksKey, StringComparison.Ordinal))
+            && string.Equals(GetTracksKey(selected), _builtTracksKey, StringComparison.Ordinal)
+            && IsDelayingWait(document.Session, selected) == _builtWaitDelays
+            && ReferenceEquals(GetChoice(document.Session, selected), _builtChoice))
         {
             RefreshValues(selected);
             return;
@@ -464,6 +468,14 @@ internal sealed class CutsceneDetailsPanel
         category.CustomRow("newrole", _newRoleRow.Element, spansRow: true);
     }
 
+    // A neighbour added or removed changes it without changing the Wait itself, so it is one of the keys of the view.
+    private static bool IsDelayingWait(CutsceneEditSession? session, CutsceneActionData action)
+        => session?.Asset.RootAction is { } root && CutsceneWaitPlacement.IsBeforeAction(root, action);
+
+    // The RandomChoice the action is a branch of (ADR-0544), or null: a move of the action changes it, so it is a key of the view.
+    private static RandomChoiceCutsceneActionData? GetChoice(CutsceneEditSession? session, CutsceneActionData action)
+        => CutsceneBranch.TryGetChoice(session?.Asset.RootAction, action, out var choice, out _) ? choice : null;
+
     private void BuildActionView(CutsceneEditSession session, CutsceneActionData action, InspectorBuilder builder)
     {
         _builtFor = action;
@@ -471,10 +483,24 @@ internal sealed class CutsceneDetailsPanel
 
         AddTitle(action.Type);
         _pathText = AddSecondary(GetPathText(session, action));
+        _builtWaitDelays = IsDelayingWait(session, action);
+        if (_builtWaitDelays)
+        {
+            AddNote("This Wait delays an action. Use Wrap in > At on the next action,\ngive the At the Seconds of this Wait, then remove this Wait.");
+        }
 
         if (action is UnknownCutsceneActionData)
         {
             AddNote("Unknown action type: it cannot be edited and a save is refused.");
+        }
+
+        // The weight belongs to the place of the action, not to its type: it has a group of its own.
+        _builtChoice = GetChoice(session, action);
+        if (_builtChoice is { } choice)
+        {
+            var branch = builder.Category("branch", "Branch");
+            branch.Property("weight", CreateActionProperty(action, CutsceneActionPropertyEditor.Weight), "Weight");
+            branch.Property("share", ReadOnlyText(() => choice.Actions.IndexOf(action) is >= 0 and var index ? CutsceneBranch.DescribeShare(choice, index) : string.Empty), "Picked");
         }
 
         var properties = CutsceneActionPropertyEditor.GetProperties(action);
@@ -1079,7 +1105,7 @@ internal sealed class CutsceneDetailsPanel
 
     private void AddTitle(string text)
     {
-        _header!.TryAddChild(new MGTextBlock(_window, "[b]" + Escape(text) + "[/b]")
+        _header!.TryAddChild(new MGTextBlock(_window, EditorMarkup.Bold(text))
         {
             FontSize = 16,
             WrapText = true,
@@ -1124,8 +1150,6 @@ internal sealed class CutsceneDetailsPanel
             Opacity = isProblem ? 1f : EditorThemePalette.SecondaryTextOpacity,
         });
     }
-
-    private static string Escape(string value) => value.Replace("[", "[[").Replace("]", "]]");
 
     /// <summary>
     /// The label of a property: its key with spaces and a capital, such as "Duration (s)". A trailing "_seconds" becomes

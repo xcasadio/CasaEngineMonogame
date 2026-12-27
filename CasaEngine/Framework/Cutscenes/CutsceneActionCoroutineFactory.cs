@@ -47,9 +47,14 @@ internal static class CutsceneActionCoroutineFactory
         switch (action)
         {
             case WaitCutsceneActionData waitAction:
-                if (waitAction.Seconds > 0f)
+                if (!owner.TryDrawSeconds(waitAction, waitAction.Seconds, waitAction.RandomExtraSeconds, playToken, out float waitSeconds))
                 {
-                    yield return WaitFor(owner, waitAction.Seconds);
+                    yield break;
+                }
+
+                if (waitSeconds > 0f)
+                {
+                    yield return WaitFor(owner, waitSeconds);
                 }
 
                 break;
@@ -1104,9 +1109,14 @@ internal static class CutsceneActionCoroutineFactory
                 break;
 
             case AtCutsceneActionData atAction:
-                if (atAction.Seconds > 0f)
+                if (!owner.TryDrawSeconds(atAction, atAction.Seconds, atAction.RandomExtraSeconds, playToken, out float atSeconds))
                 {
-                    yield return WaitFor(owner, atAction.Seconds);
+                    yield break;
+                }
+
+                if (atSeconds > 0f)
+                {
+                    yield return WaitFor(owner, atSeconds);
                     if (owner.IsPlayAborted(playToken))
                     {
                         yield break;
@@ -1116,6 +1126,24 @@ internal static class CutsceneActionCoroutineFactory
                 for (int index = 0; index < atAction.Actions.Count; index++)
                 {
                     yield return ExecuteAction(atAction.Actions[index], world, owner, playToken);
+                    if (owner.IsPlayAborted(playToken))
+                    {
+                        yield break;
+                    }
+                }
+
+                break;
+
+            case RandomChoiceCutsceneActionData choiceAction:
+                // Then as a Sequence of the drawn child alone (ADR-0544): the others neither start nor are notified.
+                if (!owner.TryDrawBranch(choiceAction, playToken, out int branch))
+                {
+                    yield break;
+                }
+
+                if (branch >= 0)
+                {
+                    yield return ExecuteAction(choiceAction.Actions[branch], world, owner, playToken);
                     if (owner.IsPlayAborted(playToken))
                     {
                         yield break;
@@ -2369,8 +2397,7 @@ internal static class CutsceneActionCoroutineFactory
         private static bool SharesRenderClock(SceneComponent component, RenderInterpolationClock clock)
         {
             return (component.RenderInterpolationClock == null || ReferenceEquals(component.RenderInterpolationClock, clock))
-                && (component.Parent == null || SharesRenderClock(component.Parent, clock))
-                && (component.Owner?.Parent?.RootComponent is not { } entityParent || SharesRenderClock(entityParent, clock));
+                && (component.SpatialParent is not { } above || SharesRenderClock(above, clock));
         }
     }
 

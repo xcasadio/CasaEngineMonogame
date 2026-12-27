@@ -1,9 +1,9 @@
 # Cutscenes
 
 > **Status:** Implemented
-> **Verified against:** `0d8e0c04b`; durations in seconds, the version 2 format and the upgrade of version 1 files (ADR-0392) against `5a4351c74`; the format errors of a malformed value against `e249e3dc2 + this change`
+> **Verified against:** `0d8e0c04b`; durations in seconds, the version 2 format and the upgrade of version 1 files (ADR-0392) against `5a4351c74`; the format errors of a malformed value against `e249e3dc2 + this change`; the random branches and delays (ADR-0544) against `a533e0905`
 > **Verification:** code, build, tests, demo, manual check missing
-> **Summary:** How to make a game play a cutscene: the `.cutscene` asset, the 39 actions, roles and play parameters, starting, stopping and ending a play, how time is counted, what is checked at load and at play, and what the code does not do.
+> **Summary:** How to make a game play a cutscene: the `.cutscene` asset, the 41 actions, roles and play parameters, starting, stopping and ending a play, how time is counted, what is checked at load and at play, and what the code does not do.
 > **Code:** `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneAsset`, `CutsceneActionData`, `CutsceneActionTypes`, `CutsceneValidator`, `CutsceneRoles`, `CutscenePlayParameters`, `ICutsceneEffectHost`, `CutsceneRuntimeState`, `CutsceneDebugSnapshot`, `Serialization/CutsceneAssetJsonSerializer`), `CasaEngine/Framework/Assets/Loaders/CutsceneAssetLoader.cs`, `CasaEngine/Framework/Scene/World/WorldRuntimeSystems.cs`, `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine/Framework/Scene/Entities/Components/CutsceneBindingComponent.cs`
 
 ## Objective
@@ -15,7 +15,7 @@ The requirements of the action set and of the file format are in the spec [cutsc
 ## Concepts
 
 - **Asset.** `CutsceneAsset` (extension `.cutscene`, `Constants.FileNameExtensions.Cutscene`) holds a `Version` (2; a version 1 file is upgraded on load, [ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)), an ordered list of `Roles` and one `RootAction`.
-- **Action.** A `CutsceneActionData` with a `Type` string. Containers (`Sequence`, `Parallel`, `Repeat`, `At`) hold child actions; the others do one thing.
+- **Action.** A `CutsceneActionData` with a `Type` string. Containers (`Sequence`, `Parallel`, `Repeat`, `At`, `RandomChoice`) hold child actions; the others do one thing.
 - **Director.** `CutsceneDirector` plays one asset at a time. Every world has one (`World.RuntimeSystems.CutsceneDirector`); more can be created.
 - **Role.** A name the asset declares (`"roles": ["attacker", "target"]`). An action targets it with `$name` in its `entity` field, and each play binds every role to an entity. One asset can then serve any pair of actors.
 - **Play parameter.** A named number the game gives to a play (for example `reach`). Only two fields read one: `MoveRelative.stop_distance_add` and `PlayClip.start_seconds_add`.
@@ -23,11 +23,11 @@ The requirements of the action set and of the file format are in the spec [cutsc
 
 ## Features
 
-The 39 action types are the constants of `CutsceneActionTypes`. Every duration is in seconds: the frame-counted `WaitFrames` and `FadeScreenFrames` are removed ([ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)).
+The 41 action types are the constants of `CutsceneActionTypes`. Every duration is in seconds: the frame-counted `WaitFrames` and `FadeScreenFrames` are removed ([ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)).
 
 | Family | Actions |
 |---|---|
-| Flow | `Sequence`, `Parallel`, `Repeat`, `At`, `Wait`, `WaitSignal`, `Event`, `ExitOnInput` |
+| Flow | `Sequence`, `Parallel`, `Repeat`, `At`, `RandomChoice`, `Wait`, `WaitSignal`, `Event`, `ExitOnInput` |
 | Entity movement and animation | `MoveTo`, `NavigateTo`, `FaceEntity`, `MoveRelative`, `MoveBy`, `AnimateTransform`, `RestoreTransform`, `PlayClip`, `SetVisible`, `FadeEntity`, `PlayEffect` |
 | Audio | `PlaySound`, `StopSound`, `PlayMusic`, `StopMusic`, `FadeMusic` |
 | Screen and world | `FadeScreen`, `TintGroup`, `OpenScreen`, `PlayVideo`, `ChangeWorld` |
@@ -40,6 +40,7 @@ Other features:
 - **Notifications:** events `ActionStarted`, `ActionEnded`, `EventRaised` (the `Event` action, for example an impact the game answers) and `Ended`.
 - **Held sounds:** a `PlaySound` with a `name` belongs to its play: `StopSound` stops it with a fade, and so does the end of the play ([reference](cutscene_commandes_sequentielles_async_coroutine.md#held-sounds-playsound-with-a-name-and-stopsound-adr-0419), [ADR-0419](../decisions/0419-cutscenes-hold-named-sounds-and-resident-sounds-loop-a-region.md)).
 - **Startup cutscene:** a world can play one when its play begins (`startup_cutscene_asset_id` in the `.world`; started by `World.BeginPlay`).
+- **Randomness:** a branch picked by weight and delays that vary, repeatable from a seed: see [Random branches and delays](#random-branches-and-delays).
 - **Extra directors:** several cutscenes at once in one world.
 - **Game-driven clock:** a director that only the game advances, one step at a time.
 - **Effect host:** `ICutsceneEffectHost` supplies the audio and screen-effect services of a play and can refuse the actions that address the running game (`ChangeWorld`, `OpenScreen`, `PlayVideo`, `ExitOnInput`). The editor preview uses it.
@@ -67,10 +68,10 @@ A cutscene file is JSON. Every action is an object with a `type` and snake_case 
     "root_action": {
         "type": "Sequence",
         "actions": [
-            { "type": "Wait", "seconds": 0.5 },
-            { "type": "Parallel", "actions": [
-                { "type": "Wait", "seconds": 1.0 },
-                { "type": "Wait", "seconds": 0.25 } ] }
+            { "type": "At", "seconds": 0.5, "actions": [
+                { "type": "Parallel", "actions": [
+                    { "type": "Wait", "seconds": 1.0 },
+                    { "type": "Wait", "seconds": 0.25 } ] } ] }
         ]
     }
 }
@@ -137,6 +138,74 @@ director.Step();
 - Demo `CutsceneGesturesDemo` (title "Cutscene gestures demo", `CasaEngine.Demos/Demos/CutsceneGesturesDemo.cs`): launched from a copy of the build output of `CasaEngine.Demos` with the environment variable `CASAENGINE_START_DEMO="Cutscene gestures demo"` and `CASAENGINE_CAPTURE_SCREENSHOT_PATH` set, current directory = the copy. The log of that run shows both plays (world director and extra director) raising `arrived`, `hit` and `done` at the same times (0.94 s, 1.65 s, 2.45 s on the first lap) and starting again. The sound was not checked, and the screenshot was not kept.
 - Tests: `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --no-build --filter "FullyQualifiedName~Cutscene"`: 2158 passed, 0 failed, 0 skipped.
 - Not run for this page: `CutsceneMoveToDemo`, `CutsceneNavigateToDemo`, `CutsceneRolesDemo`, `CutsceneManualClockDemo` and the sample projects of the reference page. A run of `CutsceneNavigateToDemo` is described in "Verified examples" of [ai-navigation.md](ai-navigation.md).
+
+## Writing delays
+
+Write a delay with `At`, and keep `Wait` to make an end last: a lap of a `Repeat`, a block, the whole cutscene ([ADR-0542](../decisions/0542-cutscene-delays-are-written-with-at.md)). This is the rule for a hand-written file and for a converter that generates one. In the list of a `Sequence`, an `At` or a `Repeat`, an `At` of `s` seconds plays its actions exactly as the same actions written after a `Wait` of `s` seconds: same updates, on the world's director and on a game-driven one. The table applies to such a list. A `Wait` that is a direct child of a `Parallel` delays nothing: it makes the block last, and stays a `Wait`.
+
+| With `Wait` | Write |
+|---|---|
+| `Wait 1, A, B, Wait 2, C, Wait 3` | `At 1 [A, B], At 2 [C], Wait 3` |
+| `Wait 1, Wait 2, A` | `At 1 [At 2 [A]]` |
+| `At 1 [Wait 2, A]` | `At 1 [At 2 [A]]` |
+| `A, Wait 1, At 2 [B], C` | `A, At 1 [At 2 [B], C]` |
+
+- **One `At` per instant of a list, with all its actions**: the `At` takes the actions up to the next `Wait` of the list; an `At` already in the list is taken like any other action.
+- **The delay starts when the `At` starts**: at the end of the previous action in a `Sequence`, at the start of the block in a `Parallel` (one update after the `Parallel` itself on the world's director).
+- **The actions of an `At` play one after the other.** Actions that last and must start together go in a `Parallel` inside the `At`. For the same reason, two parallel tracks at the same instant stay two `At` when one of them holds an action that lasts.
+- **Do not add delays that follow one another.** Each wait ends on a whole update: at 60 updates per second, two waits of 0.025 s take 4 updates and one of 0.05 s takes 3. Nest the `At`. Write one delay of the sum only when a test shows that it gives the same update.
+
+The first row of the table, as JSON:
+
+```json
+{
+    "type": "Sequence",
+    "actions": [
+        { "type": "At", "seconds": 1, "actions": [
+            { "type": "Event", "name": "a" },
+            { "type": "Event", "name": "b" } ] },
+        { "type": "At", "seconds": 2, "actions": [
+            { "type": "Event", "name": "c" } ] },
+        { "type": "Wait", "seconds": 3 }
+    ]
+}
+```
+
+**Test advice for a converter.** For a sample of its cutscenes, play both the form with `Wait` and the generated form, on the clock and the rate it targets, and compare the update number of every `ActionStarted` and `ActionEnded` other than `Wait` and `At`, and of `Ended`, with no tolerance. `CasaEngine.Tests/Cutscenes/CutsceneWaitAtEquivalenceTests.cs` does so for the engine.
+
+## Random branches and delays
+
+A loop that must not look like a loop, such as a light that flickers or puffs of smoke, uses two things ([ADR-0544](../decisions/0544-cutscenes-draw-branches-and-delays-from-the-seed-of-the-play.md)):
+
+- **`RandomChoice`** plays one of its `actions` each time it runs. Each child may have a `weight`, a number of at least 0 (1 when it is left out): a child of weight 3 is picked three times as often as a child of weight 1, and a child of weight 0 never. To do nothing sometimes, add an empty `Sequence`.
+- **`random_extra_seconds`** on a `Wait` or an `At` adds, each time, a time drawn evenly between 0 and this value. A wait from 1 to 3 seconds is `"seconds": 1, "random_extra_seconds": 2`.
+
+```json
+{
+    "type": "Repeat", "count": 0,
+    "actions": [
+        { "type": "RandomChoice", "actions": [
+            { "type": "TintSprite", "weight": 3, "entity": "lamp", "color": [255, 220, 150], "duration": 0.05 },
+            { "type": "TintSprite", "entity": "lamp", "color": [90, 70, 40], "duration": 0.05 } ] },
+        { "type": "Wait", "seconds": 0.05, "random_extra_seconds": 0.4 }
+    ]
+}
+```
+
+The file holds no seed. By default each play takes a new one. A game that needs the same draws again, for a replay or a test, gives the seed to the director before `Play`:
+
+```csharp
+director.Play(asset);
+int seed = director.PlayRandomSeed;   // the seed this play took
+
+director.RandomSeed = seed;           // the next plays draw the same values
+director.Play(asset);
+```
+
+- **What a draw depends on.** The seed, the place of the action among those that draw, and how many times it has run. The update rate, the clock and the other branches of a `Parallel` change nothing. Adding or removing an action that draws changes the draws of the ones after it in the file.
+- **Every branch is checked at the start**: a missing role or play parameter makes the play `Invalid`, even in a branch that is seldom picked.
+- **Effects are apart.** The visual effects that `PlayEffect` starts take their own seeds: `RandomSeed` does not make their particles the same.
+- **An endless `Repeat` needs a lap that takes time in every branch.** When a branch that can be picked makes the lap instant, the validator refuses the file: put a `Wait` after the `RandomChoice`, or one in that branch.
 
 ## Editor integration
 

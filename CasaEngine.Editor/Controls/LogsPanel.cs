@@ -237,7 +237,7 @@ public class LogsPanel
     internal static string FormatMarkupEntry(LogEntry entry)
     {
         var colorTag = VerbosityColor(entry.Verbosity);
-        return $"[c={colorTag}]{FTTokenizer.EscapeMarkdown(FormatClipboardEntry(entry))}[/c]";
+        return $"[c={colorTag}]{FTTokenizer.EscapeMarkdown(FormatClipboardEntry(entry))}";
     }
 
     internal static string FormatClipboardEntry(LogEntry entry) =>

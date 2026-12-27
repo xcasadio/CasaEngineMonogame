@@ -19,7 +19,7 @@ Play short sounds, looped sounds and long music in a game, route them through na
 - **Owner**: an object passed to the play call (usually the current world). `StopVoicesOwnedBy(owner)` stops its voices; a world clear does it. A null owner means the voice outlives world changes (UI, editor preview).
 - **Streaming**: a `.sound` marked `is_streaming` is read by blocks and played through `MusicPlayer`. The same `.wav` can be used both ways. Other sounds are decoded whole at load and kept in memory.
 - **Bus**: a named channel with a volume and a mute. Default buses under `Master`: `Music`, `Sfx`, `Voice`, `Ui`, and `Editor` (editor previews only) (`AudioBusNames`). A bus can hold up to 4 insert effects and 4 sends.
-- **Backend**: the platform layer. `Software` (the engine's own mixer) is the default; `MonoGame` and a silent `Null` backend also exist. Effects, sends, ducking, the Master limiter, meters and the PlayStation SPU need the software backend.
+- **Backend**: the platform layer. `Software` (the engine's own mixer) is the default; `MonoGame` and a silent `Null` backend also exist. Effects, sends, ducking, the Master limiter and meters need the software backend.
 - **Listener**: the point sounds are heard from. Without one nothing is spatialised.
 
 ## Features
@@ -34,12 +34,6 @@ Play short sounds, looped sounds and long music in a game, route them through na
 - Scene components `SoundEmitterComponent` and `AudioListenerComponent`; cutscene actions `PlaySound`, `StopSound`, `PlayMusic`, `StopMusic`, `FadeMusic`.
 - Project mute (`IsAudioMuted`) and a switch for the Master limiter.
 - Formats read: WAV (PCM 8, 16, 24, 32 bit, float 32 bit, Microsoft ADPCM, IMA ADPCM) and Ogg Vorbis as resident clips; streamed music is 16-bit PCM WAV only. See Limitations.
-
-### PlayStation SPU
-
-> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the sound processing unit: ADPCM voices, ADSR, pitch modulation, noise, reverb, register writes). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S20.
-
-A game that ports PlayStation sound drivers can create a software SPU on the software backend and drive it with register writes: `AudioService.TryCreatePsxSpu`. Described in [psx-spu.md](psx-spu.md). There is no sequencer.
 
 ## Prerequisites
 
@@ -77,7 +71,7 @@ The service itself is reached through `game.AudioSystemComponent.Service` (a `Ga
 
 `AudioService` can silence a whole game for a debug tool (pause and frame step), with a reason of its own (`SetSuspended`, internal to the engine). The simulation clock calls it: a paused game is silent, after a step too ([debug-tools.md](debug-tools.md)). The `Editor` bus is preserved under the editor only.
 
-- Every voice, the music and the PlayStation SPU are silent, including a sound started while suspended. The voices of one preserved bus (the `Editor` bus, for the previews) keep playing and keep their fades.
+- Every voice and the music are silent, including a sound started while suspended. The voices of one preserved bus (the `Editor` bus, for the previews) keep playing and keep their fades.
 - Voice and bus fades do not advance: a fade continues for its remaining time at the resume.
 - The pauses of the game are kept apart: a voice paused with `Pause`, `PauseAllExceptBus` or by its owner is still paused after the resume.
 - The game does not see the suspension: `IsPlaying` stays true for a voice that only the suspension silences.
@@ -155,7 +149,7 @@ The capture shows the HUD of the demo, not any sound. The key names in the HUD c
 - 64 voices by default on a backend. A refused play is a normal outcome (`AudioVoiceHandle.None`).
 - A streamed track must be a 16-bit PCM WAV file; a `.sound` marked streaming cannot be played with `PlaySound` (use `MusicPlayer.Play`), and a non-streaming `.sound` cannot be played with `MusicPlayer.Play`.
 - The streamed track queues 24 buffers of 16 KiB; `MusicPlayer.Play` opens the file and fills the first queue on the calling thread.
-- Effects, sends, ducking, the Master limiter, meters and the SPU: software backend only.
+- Effects, sends, ducking, the Master limiter and meters: software backend only.
 
 ## Limitations
 
@@ -184,7 +178,7 @@ Not checked: the sound itself (levels, clicks, balance, reverb tone, latency by 
 
 ## Performance
 
-- The mixing and the SPU allocate nothing (code comments; the review found no allocation in them). Streaming of a track costs about 384 KiB of queue, a 768 KiB ring on the worker and a synchronous 384 KiB read in `Play` ([audio-system.md](audio-system.md) section 5).
+- The mixing allocates nothing (code comments; the review found no allocation in it). Streaming of a track costs about 384 KiB of queue, a 768 KiB ring on the worker and a synchronous 384 KiB read in `Play` ([audio-system.md](audio-system.md) section 5).
 - The effective gain of a bus is recomputed only when a volume or a mute changes ([audio-system.md](audio-system.md) section 2).
 - Setting a game parameter by index does not allocate; by name, the name is registered once.
 - Spatial and bound parameters send a new value to the backend only above small thresholds.
@@ -204,7 +198,7 @@ Not checked: the sound itself (levels, clicks, balance, reverb tone, latency by 
 ## Links
 
 - Architecture: [../architecture/audio.md](../architecture/audio.md).
-- Feature reference: [audio-system.md](audio-system.md); not built: [audio-system-design-notes.md](audio-system-design-notes.md); SPU: [psx-spu.md](psx-spu.md).
+- Feature reference: [audio-system.md](audio-system.md); not built: [audio-system-design-notes.md](audio-system-design-notes.md).
 - Editor and tutorial: [../editor/audio-editor.md](../editor/audio-editor.md), [../editor/audio-mixer-panel.md](../editor/audio-mixer-panel.md), [../editor/audio-profiler-panel.md](../editor/audio-profiler-panel.md), [../tutorials/sound-and-mixer.md](../tutorials/sound-and-mixer.md).
 - Video uses the audio streams: [video.md](video.md).
 - ADR: [ADR-0055](../decisions/0055-engine-owned-software-audio-mixer-with-thin-native-outputs.md), [ADR-0059](../decisions/0059-a-bus-graph-with-effects-mixed-by-the-software-audio-backend.md), [ADR-0063](../decisions/0063-sound-variations-and-voice-priorities.md), [ADR-0064](../decisions/0064-listener-spatial-audio-doppler-and-game-parameters.md), [ADR-0067](../decisions/0067-a-project-mixer-asset-applied-to-the-live-mixer.md).

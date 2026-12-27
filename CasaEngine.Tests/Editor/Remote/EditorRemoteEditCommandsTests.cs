@@ -84,6 +84,25 @@ public sealed class EditorRemoteEditCommandsTests : IDisposable
         Assert.Equal(reason, response.Error!.Data?.Reason);
     }
 
+    [Fact]
+    public void ComponentAdd_UnderAGeneratedPart_IsRefused_AndNamesTheStaticModel()
+    {
+        Entity entity = CreateEntity("E");
+        var model = new StaticModelComponent { Name = "Car" };
+        var part = new StaticModelSubMeshComponent { IsGeneratedFromModel = true };
+        Scene.AssetChosenInWorldTests.GiveGame(_world, new CasaEngine.Framework.Assets.AssetContentManager());
+        entity.RootComponent = model;
+        model.AddChildComponent(part);   // after the model entered: it has no model, so it would drop the part
+
+        RemoteResponse response = Call("component.add",
+            new { entity_id = entity.Id.ToString(), type = nameof(RemoteEditSceneComponent), parent_component_id = part.Id.ToString() });
+
+        Assert.True(response.Error!.Code == RemoteErrorCodes.InvalidParams, response.Error.ToString() + response.Error.Message);
+        Assert.Contains(model.Id.ToString(), response.Error!.Message);
+        Assert.Contains("'Car'", response.Error!.Message);
+        Assert.Empty(part.Children);
+    }
+
     private Entity CreateEntity(string name, Entity parent = null)
     {
         Guid id = Ok(Call("entity.create", parent == null ? new { name } : new { name, parent_id = parent.Id.ToString() })).GetProperty("entity_id").GetGuid();

@@ -97,11 +97,6 @@ internal sealed class SoftwareMixer
     private int _droppedChunkCount;
     private readonly AudioLogThrottle _invalidRegionLog = new();
 
-    // Render thread only: the pulled PlayStation SPU source, null while none is attached, and its bus.
-    private PsxSpuSource _spu;
-    private bool _spuSuspended;
-    private int _spuBus;
-
     // Bus graph. A parent always has a lower index than its child (it must exist to be given as a
     // parent), so mixing from the highest index down to 0 is "children, then parents, then Master".
     private readonly int _maxBlockFrames;
@@ -491,7 +486,6 @@ internal sealed class SoftwareMixer
         return _commands.TryEnqueue(in command);
     }
 
-    /// <summary>Routes the attached SPU to a bus, applied in order with the other commands.</summary>
     /// <summary>
     /// Appends an insert effect to a bus (at most <see cref="EffectSlotsPerBus"/>; a further one is ignored by the audio
     /// thread). A command, so it is never lost silently: false when the ring is full (the caller retries), the bus was not
@@ -742,17 +736,6 @@ internal sealed class SoftwareMixer
             _producerDuckCount[bus] = count - 1;
             return;
         }
-    }
-
-    public bool TryRoutePsxSpu(PsxSpuSource spu, int bus)
-    {
-        if ((uint)bus >= (uint)_producerBusCount)
-        {
-            return false;
-        }
-
-        var command = new MixerCommand { Kind = MixerCommandKind.RoutePsxSpu, Spu = spu, Bus = bus };
-        return _commands.TryEnqueue(in command);
     }
 
     public bool TryStartStreamingVoice(int slot, int generation)
@@ -1163,12 +1146,6 @@ internal sealed class SoftwareMixer
                 FinishVoiceRamp(ref voice, frameCount);
                 StopAfterRamp(v, ref voice);
             }
-        }
-
-        // Like a voice, on its own bus.
-        if (!_spuSuspended)
-        {
-            _spu?.MixInto(BusBuffer(_spuBus, sampleCount), frameCount, OutputSampleRate);
         }
 
         MixBuses(output, frameCount);
@@ -1788,45 +1765,6 @@ internal sealed class SoftwareMixer
 
     private void ApplyCommand(in MixerCommand command)
     {
-        if (command.Kind == MixerCommandKind.AttachPsxSpu)
-        {
-            _spu = command.Spu;
-            _spuBus = MasterBus;
-            _spuSuspended = false;
-            return;
-        }
-
-        if (command.Kind == MixerCommandKind.SuspendPsxSpu)
-        {
-            if (ReferenceEquals(_spu, command.Spu))
-            {
-                _spuSuspended = command.Frames != 0;
-            }
-
-            return;
-        }
-
-        if (command.Kind == MixerCommandKind.DetachPsxSpu)
-        {
-            if (ReferenceEquals(_spu, command.Spu))
-            {
-                _spu = null;
-                _spuBus = MasterBus;
-            }
-
-            return;
-        }
-
-        if (command.Kind == MixerCommandKind.RoutePsxSpu)
-        {
-            if (ReferenceEquals(_spu, command.Spu) && (uint)command.Bus < (uint)_busCount)
-            {
-                _spuBus = command.Bus;
-            }
-
-            return;
-        }
-
         if (command.Kind == MixerCommandKind.CreateBus)
         {
             // The producer hands indices out in order; anything else is ignored.

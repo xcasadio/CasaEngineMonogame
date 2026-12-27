@@ -327,7 +327,7 @@ public sealed class CutsceneActionMenuTests : IDisposable
         rig.Panel.SelectAction(leaf);
 
         var wrap = CutsceneMenuProbe.Button(rig.Menu()!, "Wrap in");
-        Assert.Equal(["Sequence", "Parallel", "Repeat", "At"], CutsceneMenuProbe.Labels(wrap.Submenu!));
+        Assert.Equal(["Sequence", "Parallel", "Repeat", "At", "RandomChoice"], CutsceneMenuProbe.Labels(wrap.Submenu!));
         CutsceneMenuProbe.Trigger(CutsceneMenuProbe.Button(wrap.Submenu!, "Repeat"));
 
         var wrapper = Assert.IsType<RepeatCutsceneActionData>(rig.Root.Actions[2]);

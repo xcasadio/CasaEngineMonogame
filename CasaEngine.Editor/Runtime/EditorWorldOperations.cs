@@ -293,33 +293,32 @@ internal static class EditorWorldOperations
     /// Sets (or, with <see cref="Guid.Empty"/>, clears) the material override of a static model slot, as the static model
     /// editor does (ADR-0093 P6). Returns false, without a history entry, when nothing changes.
     /// </summary>
-    public static bool SetMaterialOverride(EditorHistoryContext context, StaticModelComponent component, StaticModelMaterialSlot slot, Guid materialAssetId)
+    /// <param name="applied">Run with the change and its redo, in the same entry: a selection that goes with it.</param>
+    /// <param name="reverted">Run with its undo.</param>
+    public static bool SetMaterialOverride(EditorHistoryContext context, StaticModelComponent component, StaticModelMaterialSlot slot,
+        Guid materialAssetId, Action applied = null, Action reverted = null)
     {
         ArgumentNullException.ThrowIfNull(component);
-        Guid previous = component.GetMaterialOverrideAssetId(slot);
-        if (previous == materialAssetId)
+        if (!EditorMaterialOverrideChange.Changes(component, slot, materialAssetId))
         {
             return false;
         }
 
+        var (apply, restore) = EditorMaterialOverrideChange.Of(component, slot, materialAssetId);
         Execute(
             context,
             "Edit Static Model Material",
-            () => ApplyMaterialOverride(component, slot, materialAssetId),
-            () => ApplyMaterialOverride(component, slot, previous));
+            () =>
+            {
+                apply();
+                applied?.Invoke();
+            },
+            () =>
+            {
+                restore();
+                reverted?.Invoke();
+            });
         return true;
-    }
-
-    private static void ApplyMaterialOverride(StaticModelComponent component, StaticModelMaterialSlot slot, Guid materialAssetId)
-    {
-        if (materialAssetId == Guid.Empty)
-        {
-            component.ClearMaterialOverride(slot);
-        }
-        else
-        {
-            component.SetMaterialOverride(slot, materialAssetId);
-        }
     }
 
     /// <summary>
@@ -581,6 +580,8 @@ internal static class EditorWorldOperations
         {
             case ComponentPlacement.Child when component is not SceneComponent || parent == null:
                 throw new ArgumentException("A child component must be a SceneComponent with a parent SceneComponent.", nameof(placement));
+            case ComponentPlacement.Child when EditorSavedComponents.IsRefusedParent(parent, out _, out string reason):
+                throw new ArgumentException(reason, nameof(parent));
             case ComponentPlacement.Root when component is not SceneComponent || entity.RootComponent != null:
                 throw new ArgumentException("A root component must be a SceneComponent, on an entity without a root.", nameof(placement));
         }

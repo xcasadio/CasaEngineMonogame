@@ -237,9 +237,15 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
 
     /// <summary>
     /// Changes each time a measure arrives, the measures are cleared, or the preview world is set or cleared (the clip
-    /// lengths the timeline reads come from it, <see cref="ClipDurations"/>).
+    /// lengths the timeline reads come from it, <see cref="ClipDurations"/>), or the seed of the draws the timeline shows changes.
     /// </summary>
-    public int TimingsVersion => _timings.Version + _worldChanges;
+    public int TimingsVersion => _timings.Version + _worldChanges + RandomSeed;
+
+    /// <summary>
+    /// The seed of the random draws of the preview (ADR-0544): 0 until <see cref="Restart"/>, the only action that changes it, so
+    /// that a seek, a step back, a resume or an edit plays the same branches and the same delays again.
+    /// </summary>
+    public int RandomSeed { get; private set; }
 
     /// <summary>
     /// The cutscene whose binding the preview world gives (ADR-0314, P3): the document sets it before it sets the world, so that
@@ -347,6 +353,18 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(asset);
 
+        return Launch(asset, keepTimings: false);
+    }
+
+    /// <summary>
+    /// Plays as <see cref="Play"/> does, with the next seed: other branches and other delays are drawn (ADR-0544).
+    /// </summary>
+    public bool Restart(CutsceneAsset asset)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(asset);
+
+        RandomSeed++;
         return Launch(asset, keepTimings: false);
     }
 
@@ -629,16 +647,18 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
 
         // ADR-0383: the companions are prepared on directors of their own; those of a negative start play their steps before
         // the edited cutscene (O2), then those of start 0 are started before it, in their order (P6).
-        _companions.Launch(_driver.World!, binding.Companions, _loadCompanion);
+        _companions.Launch(_driver.World!, binding.Companions, _loadCompanion, RandomSeed);
         _companions.RunUntilEditedStart(this);
+
+        _director!.RandomSeed = RandomSeed;
 
         if (binding.IsBound)
         {
-            _director!.Play(copy, binding.Roles, binding.Parameters);
+            _director.Play(copy, binding.Roles, binding.Parameters);
         }
         else
         {
-            _director!.Play(copy);
+            _director.Play(copy);
         }
 
         LaunchCount++;

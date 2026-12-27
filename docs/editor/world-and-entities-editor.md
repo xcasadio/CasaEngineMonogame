@@ -1,7 +1,7 @@
 # Entity asset editor
 
 > **Status:** Implemented
-> **Verified against:** `766750000`; the load error of an entity against `e249e3dc2` + this change
+> **Verified against:** `766750000`; the load error of an entity against `e249e3dc2` + this change; the refusal of a component under a generated Sub Mesh against `96cb93a06` + this change (tests, not tried in the editor)
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** The document tab that opens a `.entity` asset: a preview viewport, a one-entity Hierarchy, the Inspector with its Add Component dialog, saving, undo, and the remote commands that edit the same panel.
 > **Code:** `CasaEngine.Editor/Controls/EntityAssetEditorPanel.cs`, `CasaEngine.Editor/Controls/EntityAssetHierarchyPanel.cs`, `CasaEngine.Editor/Controls/EntityDetailsPanel.cs`, `CasaEngine.Editor/GameEditor.cs` (`TryOpenEntityAsset`, `SaveDirtyEntityAssetEditors`, `TrySaveEntityDocument`), `CasaEngine.Editor/Remote/EditorRemoteEntityAssetCommands.cs`, `CasaEngine.Editor/Runtime/EditorWorldOperations.cs`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`
@@ -55,6 +55,8 @@ The title of the tab is the entity name, followed by ` *` while the document is 
   - a `SceneComponent` while the entity has no root becomes the root;
   - any other case, including a `SceneComponent` when a root exists and no scene component is selected, goes into the component list of the entity.
   The history entry is `Add Component`, and the new component is selected.
+
+  A Sub Mesh that a Static Model builds from its model is not saved. With one selected (or anything under one), a `SceneComponent` is not added: the box `Component not added` names the Static Model and offers `Add to Static Model` (one history entry, undoable) or `Cancel`.
 - **Remove a component.** No button, menu or key does it in the editor: the only caller of the removal for an entity asset in the editor code is the remote command `entity_asset.remove_component`. The removal is refused for a `SceneComponent` that still has children. The history entry is `Remove Component`.
 - **Edit a property.** Change the value of a row in the Inspector; see [Editable properties](#editable-properties).
 - **Change the script.** The `Script` row of the Inspector sets the script class name of the entity (history `Change Entity Script`). A name that does not resolve shows a message under the row.
@@ -112,7 +114,7 @@ Editor-wide shortcuts found in `GameEditor.cs`; none is specific to the entity d
 
 - `File > Save` (and `Ctrl+S`) is `SaveCurrentProject`. It refuses in Play mode (a warning in the log) and without a loaded project, then saves every modified document, among them every entity panel (`SaveDirtyEntityAssetEditors`), then the project and the world. There is no save button on the entity tab and no per-document save item.
 - For each entity panel, `TrySaveEntityDocument` writes only when the document is modified; an unmodified document is reported saved without a write. The write is `EditorAssetWriterService.SaveAsset` of the loaded entity at its relative path. After a successful write the history context is marked saved, the title loses ` *` and the log gets `Entity asset saved: <relative path>`. A failed write logs the exception and shows a warning.
-- The file is rewritten from the loaded entity (`EditorEntityJsonSerializer.SaveEntity`): `id`, `name`, the entity policies, `is_visible` (only when hidden), `root_component`, `components`, `script_class_name` and the script state. Keys the loader does not read are not kept; see [Limitations](#limitations).
+- The file is rewritten from the loaded entity (`EditorEntityJsonSerializer.SaveEntity`): `id`, `name`, the entity policies, `is_visible` (only when hidden), `root_component`, `components`, `script_class_name` and the script state, with the keys the script does not write ([details](../engine/scripting-and-coroutines.md#what-the-editor-saves-of-the-state)). Other keys the loader does not read are not kept; see [Limitations](#limitations).
 - Closing the tab of a modified entity asks `Save changes to '<name>' before closing?` with `Save`, `Don't Save` and `Cancel`; quitting the editor or opening another project asks the same for every modified document ([editor-message-boxes.md](editor-message-boxes.md)).
 - Checked on a copy of `RPGDemo`: after `entity_asset.set_property` and an added component, `entity_asset.save` answered `written: true`; the file on disk then differed from the original by the edited value, the new component, the policy keys that `SaveEntity` always writes, the added `script` key and the missing `flow_graph` key (see [Limitations](#limitations)).
 

@@ -111,6 +111,7 @@ public static class CutsceneAssetJsonSerializer
             CutsceneActionTypes.Parallel => LoadParallel(node),
             CutsceneActionTypes.Repeat => LoadRepeat(node),
             CutsceneActionTypes.At => LoadAt(node),
+            CutsceneActionTypes.RandomChoice => LoadRandomChoice(node),
             CutsceneActionTypes.ExitOnInput => LoadExitOnInput(node),
             CutsceneActionTypes.Event => LoadEvent(node),
             CutsceneActionTypes.WaitSignal => LoadWaitSignal(node),
@@ -134,6 +135,7 @@ public static class CutsceneAssetJsonSerializer
     {
         var action = new WaitCutsceneActionData();
         action.Seconds = ReadNumber(node, "seconds", action.FormatErrors) ?? 0f;
+        action.RandomExtraSeconds = ReadNumber(node, "random_extra_seconds", action.FormatErrors) ?? 0f;
         return action;
     }
 
@@ -1033,7 +1035,15 @@ public static class CutsceneAssetJsonSerializer
     {
         var action = new AtCutsceneActionData();
         action.Seconds = ReadNumber(node, "seconds", action.FormatErrors) ?? 0f;
+        action.RandomExtraSeconds = ReadNumber(node, "random_extra_seconds", action.FormatErrors) ?? 0f;
         LoadActions(node, action.Actions);
+        return action;
+    }
+
+    private static RandomChoiceCutsceneActionData LoadRandomChoice(JObject node)
+    {
+        var action = new RandomChoiceCutsceneActionData();
+        LoadActions(node, action.Actions, readsWeights: true);
         return action;
     }
 
@@ -1075,7 +1085,8 @@ public static class CutsceneAssetJsonSerializer
         }
     }
 
-    private static void LoadActions(JObject node, List<CutsceneActionData> actions)
+    // Only the children of a RandomChoice have a weight (ADR-0544).
+    private static void LoadActions(JObject node, List<CutsceneActionData> actions, bool readsWeights = false)
     {
         if (node["actions"] is not JArray actionsNode)
         {
@@ -1086,7 +1097,15 @@ public static class CutsceneAssetJsonSerializer
         {
             if (actionsNode[index] is JObject actionNode)
             {
-                actions.Add(LoadAction(actionNode));
+                CutsceneActionData action = LoadAction(actionNode);
+                if (readsWeights)
+                {
+                    var errors = new Dictionary<string, string>();
+                    action.Weight = ReadNumber(actionNode, "weight", errors) ?? 1f;
+                    action.WeightFormatError = errors.GetValueOrDefault("weight");
+                }
+
+                actions.Add(action);
             }
         }
     }

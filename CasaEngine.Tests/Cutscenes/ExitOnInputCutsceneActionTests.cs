@@ -334,6 +334,18 @@ public sealed class ExitOnInputCutsceneActionTests
     }
 
     [Fact]
+    public void AnExitArmedInADrawnBranch_StaysArmedAfterIt()
+    {
+        var rig = new Rig();
+        rig.Play(Endless("a", new RandomChoiceCutsceneActionData { Actions = { Arm("exit", "next") } }));
+
+        rig.RunFrames(3, down: false);
+        rig.RunFrames(3, down: true);
+
+        Assert.Equal("next", rig.World.CutsceneDirector.GetDebugSnapshot().AssetName);
+    }
+
+    [Fact]
     public void TheStepOfTheWatch_DoesNotAllocate()
     {
         var world = new World();

@@ -67,7 +67,8 @@ public static class CutscenePlacement
     /// Applies the rule of P5 to an action. Starting from the action, it goes up to the first parent that decides:
     /// an At whose first child the node is changes that At, and an At whose later child the node is gives nothing; a
     /// Parallel wraps the node in a new At; a Sequence or a Repeat whose first child the node is hands the decision to its
-    /// own parent with itself as the node, and gives nothing when the node is a later child; the root gives nothing. An
+    /// own parent with itself as the node, and gives nothing when the node is a later child; a RandomChoice gives nothing,
+    /// because its branches all start with it (ADR-0544); the root gives nothing. An
     /// action that is not in the tree gives nothing. It depends only on the tree.
     /// </summary>
     public static CutscenePlacementRule Resolve(CutsceneActionData root, CutsceneActionData action)
@@ -211,7 +212,9 @@ public static class CutscenePlacement
                 return null;
 
             default:
-                return "This action cannot be placed in time: only the first action of a group can be moved.";
+                return CutsceneBranch.TryGetChoice(root, action, out _, out _)
+                    ? "This action cannot be placed in time: a branch starts with its RandomChoice. Wrap it in an At to delay it."
+                    : "This action cannot be placed in time: only the first action of a group can be moved.";
         }
     }
 

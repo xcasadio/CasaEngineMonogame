@@ -5,7 +5,6 @@ using System.Globalization;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Audio.Backends;
 using CasaEngine.Framework.Audio.Mixing;
-using CasaEngine.Framework.Audio.Psx;
 
 namespace CasaEngine.Editor.Controls;
 
@@ -332,7 +331,7 @@ internal sealed class AudioProfilerModel
     public const float TextIntervalSeconds = 0.25f;
 
     /// <summary>Number of statistics lines; a line can be empty (a statistic the backend does not have).</summary>
-    public const int StatLineCount = 6;
+    public const int StatLineCount = 5;
 
     private readonly Func<AudioService?> _serviceProvider;
     private readonly string[] _statLines = new string[StatLineCount];
@@ -592,7 +591,6 @@ internal sealed class AudioProfilerModel
             Underruns: software?.UnderrunCount ?? 0,
             DroppedChunks: software?.DroppedChunkCount ?? 0,
             DroppedEvents: software?.DroppedEventCount ?? 0,
-            HostsSpu: backend is IPsxSpuHost,
             MissedBlocks: _missedBlocks,
             OutputOvers: _output?.OversTotal ?? 0);
     }
@@ -623,8 +621,7 @@ internal sealed class AudioProfilerModel
         _statLines[3] = stats.IsSoftware
             ? string.Create(inv, $"Dropped: {stats.DroppedChunks} stream chunks, {stats.DroppedEvents} events")
             : string.Empty;
-        _statLines[4] = stats.HostsSpu ? "SPU: hosted by the backend" : "SPU: not hosted by this backend";
-        _statLines[5] = stats.IsMeteringAvailable
+        _statLines[4] = stats.IsMeteringAvailable
             ? string.Create(inv, $"Meters: output overs {stats.OutputOvers}, missed blocks {stats.MissedBlocks}")
             : "Metering unavailable: this backend does not measure levels";
     }
@@ -644,7 +641,6 @@ internal sealed class AudioProfilerModel
         int Underruns,
         int DroppedChunks,
         int DroppedEvents,
-        bool HostsSpu,
         long MissedBlocks,
         long OutputOvers);
 }

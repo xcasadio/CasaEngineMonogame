@@ -25,7 +25,7 @@ public sealed class SetCutsceneActionPropertyCommand : IEditorCommand
         ArgumentNullException.ThrowIfNull(action);
         ArgumentNullException.ThrowIfNull(property);
 
-        if (!CutsceneActionPropertyEditor.GetProperties(action).Contains(property))
+        if (!CutsceneActionPropertyEditor.GetProperties(action).Contains(property) && !(IsWeight(property) && CutsceneBranch.TryGetChoice(session.Asset.RootAction, action, out _, out _)))
         {
             throw new ArgumentException($"'{property.Key}' is not an editable property of a {action.Type} action.", nameof(property));
         }
@@ -39,7 +39,11 @@ public sealed class SetCutsceneActionPropertyCommand : IEditorCommand
         _newValue = CopyIfList(newValue);
 
         var formatErrors = CutsceneActionPropertyEditor.GetFormatErrors(action);
-        if (formatErrors != null && formatErrors.TryGetValue(property.Key, out string? formatError))
+        if (IsWeight(property))
+        {
+            _oldFormatError = action.WeightFormatError;
+        }
+        else if (formatErrors != null && formatErrors.TryGetValue(property.Key, out string? formatError))
         {
             _oldFormatError = formatError;
         }
@@ -53,7 +57,7 @@ public sealed class SetCutsceneActionPropertyCommand : IEditorCommand
     public void Execute()
     {
         _property.SetValue(_action, _newValue);
-        CutsceneActionPropertyEditor.GetFormatErrors(_action)?.Remove(_property.Key);
+        SetFormatError(null);
         if (_oldLoadLoss != null)
         {
             _session.RemoveLoadLoss(_oldLoadLoss);
@@ -65,12 +69,30 @@ public sealed class SetCutsceneActionPropertyCommand : IEditorCommand
         _property.SetValue(_action, _oldValue);
         if (_oldFormatError != null)
         {
-            CutsceneActionPropertyEditor.GetFormatErrors(_action)![_property.Key] = _oldFormatError;
+            SetFormatError(_oldFormatError);
         }
 
         if (_oldLoadLoss != null && _session.FindLoadLoss(_action, _property.Key) == null)
         {
             _session.AddLoadLoss(_oldLoadLoss);
+        }
+    }
+
+    private static bool IsWeight(CutsceneActionProperty property) => ReferenceEquals(property, CutsceneActionPropertyEditor.Weight);
+
+    private void SetFormatError(string? error)
+    {
+        if (IsWeight(_property))
+        {
+            _action.WeightFormatError = error;
+        }
+        else if (error == null)
+        {
+            CutsceneActionPropertyEditor.GetFormatErrors(_action)?.Remove(_property.Key);
+        }
+        else
+        {
+            CutsceneActionPropertyEditor.GetFormatErrors(_action)![_property.Key] = error;
         }
     }
 

@@ -1,7 +1,7 @@
 # Materials editor
 
 > **Status:** Implemented
-> **Verified against:** `de39d5746`; the texture holds of the material preview against `0db646e96` with the change that releases them; the reports of a missing reference and of an unreadable material (D4) against `c1abd55e7` + this change
+> **Verified against:** `de39d5746`; the texture holds of the material preview against `0db646e96` with the change that releases them; the reports of a missing reference and of an unreadable material (D4) against `c1abd55e7` + this change; the reload of the cached models, the view worlds and the sleeping worlds against `de27566ca` + the change that adds it (tests, not tried in the editor)
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** The document of a `.material` asset: a lit preview of the material on a sphere, and an Inspector that lists the properties of the material definition and edits them with undo, redo and save. Also how a material is set on the slot of a static model component, and the `material.*` remote commands.
 > **Code:** `CasaEngine.Editor/Controls/MaterialAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/MaterialPreviewViewport.cs`, `CasaEngine.Editor/Controls/MaterialHierarchyPanel.cs`, `CasaEngine.Editor/Controls/MaterialInspectorView.cs`, `CasaEngine.Editor/Inspector/MaterialInspectorProperties.cs`, `CasaEngine.EditorServices/Materials/MaterialDefinitionEditorRegistry.cs`, `CasaEngine.Editor/Controls/ComponentEditors/StaticModelComponentEditor.cs`, `CasaEngine.Editor/Remote/EditorRemoteMaterialCommands.cs`, `CasaEngine.Editor/GameEditor.cs` (`TryOpenMaterialAsset`, `TrySaveMaterialDocument`, `OnEditorAssetSaved`), `CasaEngine.Editor/GameEditor.Remote.cs`
@@ -15,7 +15,7 @@ Edit one material asset without leaving the editor. A material is a [definition]
 - A project is open in the editor.
 - A `.material` file of the project. The file must hold `definition_id` and every key of its `properties` object must be a property of that definition; otherwise the editor does not open it (see "Limitations").
 - Saving needs a loaded project and no running Play session (`GameEditor.SaveCurrentProject`).
-- There is no "New Material" command in the Content Browser menus (`ContentContextMenu` offers New Folder, Import File, Open, Rename, Duplicate and the others, no asset creation). A `.material` comes from the import of a model (`EditorAssetImportService` writes one per imported material), from a copy of an existing file, or from the remote command `material.create` (see "Actions").
+- There is no "New Material" command in the Content Browser menus (`ContentContextMenu` offers New Folder, Import File, Open, Rename, Duplicate and the others, no asset creation). A `.material` comes from the import of a model (`EditorAssetImportService` writes one per imported material), from a texture dropped on a model part (see [world-editing.md](world-editing.md)), from a copy of an existing file, or from the remote command `material.create` (see "Actions").
 
 ## Access
 
@@ -64,7 +64,7 @@ In the capture the bold label of a row that the material overrides reads `[b]Bas
 |---|---|---|
 | Edit a value | A row of the Inspector | Sets the value in the material asset; the row's label is the property's display name. One history entry. |
 | Reset button | End of a row whose value the material sets itself | Removes the value from the material. The row then shows the value of the parent material when a parent sets it, else the default of the definition. One history entry. |
-| Pick a texture | The browse button of a texture row | Opens the `Select Asset` window: a list of the catalogued assets of the kind the property asks for, with **Select** and **Cancel** (`AssetSelector`). |
+| Pick a texture | The browse button of a texture row | Opens the `Select Asset` window: the catalogued assets of the kind the property asks for, narrowed by a filter, with **Select** and **Cancel** (`AssetSelector`); see [editor-inspector.md](editor-inspector.md), "The asset picker". |
 | Search | The **Search** box | The search box of the Inspector control, described in [editor-inspector.md](editor-inspector.md). |
 | Collapse a section | The arrow of a section | The folding of the Inspector control, see the same document. |
 
@@ -159,7 +159,7 @@ A material can also be set on a slot of a static model, in the world, without a 
 
 While the model is not loaded the category reads "Mesh and material metadata become available once the static model is loaded in the world."; a model without slot reads "This static model does not expose any material slot.". Overrides stored for a slot that no longer exists are kept and listed in a line that starts with "Stored overrides without a matching slot are kept for reimport compatibility:" (`StaticModelComponentEditor`).
 
-Each change is one entry of the world history, labelled `Edit <component name> <slot label>`. The remote command `component.material_override` does the same for slot `slot` (from 0); it was replayed on the player entity of the copy, where it answered `changed: true`, refused slot 5 ("Slot 5 does not exist: the model has 1 material slot(s)."), answered `changed: false` for a repeated value, and its undo was labelled `Edit Static Model Material`.
+The same rows appear on each generated `Sub Mesh` component, for the slots of its mesh, and write the same overrides ([models-editor.md](models-editor.md)). Each change is one entry of the world history, labelled `Edit <component name> <slot label>`. The remote command `component.material_override` does the same for slot `slot` (from 0); it was replayed on the player entity of the copy, where it answered `changed: true`, refused slot 5 ("Slot 5 does not exist: the model has 1 material slot(s)."), answered `changed: false` for a repeated value, and its undo was labelled `Edit Static Model Material`.
 
 ![The Static Model component of the player entity selected: Transform, Model, the folded Materials category and Properties](../images/editor/materials-and-shaders-static-model-materials.png)
 
@@ -199,7 +199,7 @@ A modified material tab asks "Save changes to '<name>' before closing?" (title `
 A save raises the asset-saved event, handled by `GameEditor.OnEditorAssetSaved` for a `.material` file:
 
 - a save made by the material panel itself reloads no panel: `RefreshSavedMaterialInspectorPanels` returns at once for that source, and the editor keeps one panel per material asset. For a `.material` written by another source, an open panel on that file, when it is not modified, reads the file again and clears its history, and a modified one keeps its changes and shows `Unsaved changes kept for <path>` (`RefreshSavedMaterialInspectorPanels`, `MaterialAssetInspectorPanel.ReloadFromDisk`);
-- the material is reloaded in the editor's runtime, which refreshes the static model components of the current world that use it (`CasaEngineGame.ReloadMaterialAsset`); the counts go to the diagnostics buffer as `[Editor] Reloaded material asset=... refreshedStaticModelComponents=...`. After the replayed save that line was read with `refreshedStaticModelComponents=0`: no component used the new material. The refresh of a component that does use it was not seen. The path is described in [material-hot-reload-flow.md](../engine/material-hot-reload-flow.md).
+- the material is reloaded in the editor's runtime, which refreshes the static model components that use it in the current world and in the worlds of the views, the preview of the entity editor among them, and the cached models; an edit world asleep during Play takes it when Play stops (`CasaEngineGame.ReloadMaterialAsset`); the counts go to the diagnostics buffer as `[Editor] Reloaded material asset=... refreshedStaticModelComponents=...`. After the replayed save that line was read with `refreshedStaticModelComponents=0`: no component used the new material. The refresh of a component that does use it was not seen. The path is described in [material-hot-reload-flow.md](../engine/material-hot-reload-flow.md).
 
 Before a save, the edit reaches the preview only: `RefreshEditedProperty` refreshes the Inspector and the preview, and the reload of the runtime is done by the save handler `OnEditorAssetSaved`. This was read in the code; the components of the world were not looked at before a save.
 

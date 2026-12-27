@@ -30,44 +30,48 @@
                 "type": "Sequence",
                 "actions": [
                   {
-                    "type": "Wait",
-                    "seconds": 1
+                    "type": "At",
+                    "seconds": 1,
+                    "actions": [
+                      {
+                        "type": "ShowSprite",
+                        "entity": "orb",
+                        "x": 0,
+                        "y": 0,
+                        "color": [
+                          0,
+                          0,
+                          0
+                        ],
+                        "blend_mode": "Additive"
+                      },
+                      {
+                        "type": "TintSprite",
+                        "entity": "orb",
+                        "color": [
+                          255,
+                          200,
+                          70
+                        ],
+                        "duration": 1.5
+                      }
+                    ]
                   },
                   {
-                    "type": "ShowSprite",
-                    "entity": "orb",
-                    "x": 0,
-                    "y": 0,
-                    "color": [
-                      0,
-                      0,
-                      0
-                    ],
-                    "blend_mode": "Additive"
-                  },
-                  {
-                    "type": "TintSprite",
-                    "entity": "orb",
-                    "color": [
-                      255,
-                      200,
-                      70
-                    ],
-                    "duration": 1.5
-                  },
-                  {
-                    "type": "Wait",
-                    "seconds": 1.5
-                  },
-                  {
-                    "type": "TintSprite",
-                    "entity": "orb",
-                    "color": [
-                      0,
-                      0,
-                      0
-                    ],
-                    "duration": 0.5
+                    "type": "At",
+                    "seconds": 1.5,
+                    "actions": [
+                      {
+                        "type": "TintSprite",
+                        "entity": "orb",
+                        "color": [
+                          0,
+                          0,
+                          0
+                        ],
+                        "duration": 0.5
+                      }
+                    ]
                   },
                   {
                     "type": "Wait",

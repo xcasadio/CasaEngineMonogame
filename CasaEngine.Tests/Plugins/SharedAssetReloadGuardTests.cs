@@ -3,6 +3,7 @@ using CasaEngine.Editor.ViewportHandles;
 using CasaEngine.EditorServices.Plugins;
 using CasaEngine.EditorServices.ViewportHandles;
 using CasaEngine.Engine.Plugins;
+using CasaEngine.Framework.Assets;
 using Xunit;
 
 namespace CasaEngine.Tests.Plugins;
@@ -29,6 +30,7 @@ public sealed class SharedAssetReloadGuardTests : IDisposable
 
     public void Dispose()
     {
+        AssetCatalog.ClearInternal();
         _manager.Unload();
         _project.Dispose();
     }
@@ -97,7 +99,10 @@ public sealed class SharedAssetReloadGuardTests : IDisposable
         public SharedValue(PendingSharedAssetEdits edits, string name)
         {
             _edits = edits;
-            _asset = new ViewportSharedAsset(Guid.NewGuid(), name, this, () =>
+            var id = Guid.NewGuid();
+            // An asset of the project: one that left it does not count.
+            AssetCatalog.AddInternal(new AssetInfo(id) { Name = name, FileName = name + ".spline" });
+            _asset = new ViewportSharedAsset(id, name, this, () =>
             {
                 Holds++;
                 return new Hold(this);

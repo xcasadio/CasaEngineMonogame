@@ -1,9 +1,9 @@
 # Cutscene sequential commands: async and coroutine
 
 > **Status:** Partial
-> **Verified against:** `6ddade01d` (runtime); durations in seconds, the version 2 format, the upgrade of version 1 files and driven camera tracks in seconds (ADR-0392, ADR-0393) against `5a4351c74`; render-time camera tracks against `310f333eb`; the eye relative to the focus and the orbit of `CameraShot` (ADR-0387) against `a5ca1ae53`; the `WaitSignal` action against `e7625543e`; the `FollowPath` action against `773dafcc7`
+> **Verified against:** `6ddade01d` (runtime); durations in seconds, the version 2 format, the upgrade of version 1 files and driven camera tracks in seconds (ADR-0392, ADR-0393) against `5a4351c74`; render-time camera tracks against `310f333eb`; the eye relative to the focus and the orbit of `CameraShot` (ADR-0387) against `a5ca1ae53`; the `WaitSignal` action against `e7625543e`; the `FollowPath` action against `773dafcc7`; the random branches and delays (ADR-0544) against `a533e0905`
 > **Verification:** manual check missing
-> **Summary:** Data-driven cutscenes: a typed action tree in a `.cutscene` asset (version 2, durations in seconds; a version 1 file is upgraded on load), validated, then played by `CutsceneDirector` on the world coroutine manager. Lists the 40 actions (the camera shot and the visual effect included), their JSON, roles that bind one asset to different entities, demo worlds that bind them for the editor preview, play parameters, the `Event` action, the `WaitSignal` action that the game releases, the entity gestures (clip, turn, approach, step, return to the start pose, sound at an entity, show or hide an entity, fade it), the timed path `FollowPath` with events on its points, extra directors, directors on a game-driven clock, failures, events and limits.
+> **Summary:** Data-driven cutscenes: a typed action tree in a `.cutscene` asset (version 2, durations in seconds; a version 1 file is upgraded on load), validated, then played by `CutsceneDirector` on the world coroutine manager. Lists the 41 actions (the camera shot and the visual effect included), their JSON, roles that bind one asset to different entities, demo worlds that bind them for the editor preview, play parameters, the `Event` action, the `WaitSignal` action that the game releases, the entity gestures (clip, turn, approach, step, return to the start pose, sound at an entity, show or hide an entity, fade it), the timed path `FollowPath` with events on its points, extra directors, directors on a game-driven clock, failures, events and limits.
 > **Code:** `CasaEngine/Framework/Scene/World/DemoWorldFlag.cs`, `CasaEngine/Framework/Scene/Entities/Components/CutsceneBindingComponent.cs`, `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneAsset`, `CutsceneActionData`, `CutsceneValidator`, `CutsceneRoles`, `CutscenePlayParameters`, `EventCutsceneActionData`, `WaitSignalCutsceneActionData`, `PlayClipCutsceneActionData`, `FaceEntityCutsceneActionData`, `MoveRelativeCutsceneActionData`, `MoveByCutsceneActionData`, `RestoreTransformCutsceneActionData`, `SetVisibleCutsceneActionData`, `FadeEntityCutsceneActionData`, `PlayEffectCutsceneActionData`, `FollowPathCutsceneActionData`, `FollowPathPoint`), `CasaEngine/Framework/Effects/VisualEffectRuntime.cs`, `CutsceneAssetJsonSerializer`, `WorldRuntimeSystems`, `World`
 
 Not built, kept as design: a command-object model, gameplay commands (dialogue, camera, input lock, animation, quests), async/await runner, skip with `CompleteImmediately`, state restoration, a stable entity binding, a C# script builder. They are in [cutscene_commandes_sequentielles_async_coroutine-design-notes.md](cutscene_commandes_sequentielles_async_coroutine-design-notes.md). Decisions: [ADR-0020](../decisions/0020-cutscenes-v1-on-the-world-coroutine-manager.md) and the later cutscene ADRs quoted below, the entity gestures in [ADR-0303](../decisions/0303-cutscenes-drive-entity-gestures.md), the game-driven clock in [ADR-0304](../decisions/0304-cutscene-directors-may-run-on-a-clock-the-game-advances.md), its parallel branches in [ADR-0306](../decisions/0306-parallel-branches-start-on-the-step-of-a-game-driven-clock.md), the start time of a clip in [ADR-0305](../decisions/0305-cutscene-clips-may-start-at-a-given-time.md), the presence of an entity in [ADR-0346](../decisions/0346-a-cutscene-may-show-hide-and-fade-an-entity.md), the visual effects the `PlayEffect` action plays in [ADR-0351](../decisions/0351-visual-effect-assets.md) (format and live effects in [visual-effects.md](visual-effects.md)), the timed path in [ADR-0401](../decisions/0401-a-cutscene-can-move-an-entity-along-a-timed-path.md). The editor is described in [../editor/cutscene-editor.md](../editor/cutscene-editor.md). This page is the detailed reference of the actions and of the director; the entry point for a game is [cutscenes.md](cutscenes.md), and the internals are in [../architecture/cutscenes.md](../architecture/cutscenes.md).
@@ -36,10 +36,10 @@ CutsceneAsset (.cutscene)  ->  World.CutsceneDirector  ->  World.CoroutineManage
     "root_action": {
         "type": "Sequence",
         "actions": [
-            { "type": "Wait", "seconds": 0.5 },
-            { "type": "Parallel", "actions": [
-                { "type": "Wait", "seconds": 1.0 },
-                { "type": "Wait", "seconds": 0.25 } ] }
+            { "type": "At", "seconds": 0.5, "actions": [
+                { "type": "Parallel", "actions": [
+                    { "type": "Wait", "seconds": 1.0 },
+                    { "type": "Wait", "seconds": 0.25 } ] } ] }
         ]
     }
 }
@@ -73,13 +73,14 @@ Names are in `CutsceneActionTypes`; each has a `<Name>CutsceneActionData` class.
 
 | Action | JSON fields | Waits | Behaviour |
 |---|---|---|---|
-| `Wait` | `seconds` | yes | `WaitForSeconds` (scaled game time); nothing if `seconds` is 0 or less; the validator refuses a negative value |
+| `Wait` | `seconds`, `random_extra_seconds` (0, see "RandomChoice and random_extra_seconds") | yes | `WaitForSeconds` (scaled game time); nothing if `seconds` is 0 or less and nothing is added at random; the validator refuses a negative value. To delay the next action, write `At` ([Writing delays](cutscenes.md#writing-delays)) |
 | `WaitSignal` | `name` (required), `timeout_seconds` (optional, above 0) | yes | waits until the game calls `CutsceneDirector.Signal(name)`, or until the delay ends; see "WaitSignal" |
 | `MoveTo` | `entity`, `destination` {x,y,z}, `stopping_distance` (default 0.1), `timeout_seconds` (default 0) | yes | see "MoveTo" |
 | `NavigateTo` | same four fields | yes | see "NavigateTo" |
 | `Sequence` | `actions` | yes | children one after the other; an empty list is a validation warning |
 | `Parallel` | `actions` | until all end | each child starts as its own coroutine (owner = the director, name `Cutscene.Parallel[i]`), the parent waits for every handle in order; an empty list ends at once, with a warning |
-| `At` | `seconds`, `actions` | yes | see "At" below |
+| `At` | `seconds`, `random_extra_seconds` (0), `actions` | yes | see "At" below |
+| `RandomChoice` | `actions`, with an optional `weight` (1) on each child | yes, the picked child | plays one child, picked by weight; see "RandomChoice and random_extra_seconds" |
 | `Repeat` | `count`, `actions` | yes | see "Repeat" below |
 | `PlaySound` | `sound_asset_id`, `volume` (0..1, default 1), `bus_name` (default empty, keeps the asset bus), `entity` (optional), `bone` (optional), `follow` (false), `lifetime` (`World`), `name` (optional) | no | plays the `.sound` asset on the audio service, volume = asset volume times `volume`; the asset handle is acquired for the action only (ADR-0037). With `entity`, the sound starts at the position of that entity, or of its `bone`, and moves with it with `follow`: see "Entity gestures". With `name`, it is a held sound: see "Held sounds" |
 | `StopSound` | `name` (required), `fade_out_seconds` (0) | no | stops the held sounds of that name; see "Held sounds" |
@@ -120,11 +121,11 @@ Same fields as `MoveTo`, but the entity is driven through the navigation stack. 
 
 ### Validation
 
-`CutsceneValidator.Validate` returns messages with a path (`root_action.actions[2]`) and a severity (`Error`, `Warning`). It refuses: a missing `root_action`; unknown action types; a negative `Wait.seconds`, `stopping_distance` or `timeout_seconds` (`MoveTo`, `NavigateTo`), `PlayMusic.fade_in_seconds`, `StopMusic.fade_out_seconds`, `FadeMusic.duration_seconds`, `FadeScreen.duration_seconds`, `At.seconds`; `MoveTo` or `NavigateTo` without `entity`; `PlaySound` or `PlayMusic` with an empty `sound_asset_id`; `PlaySound.volume` or `FadeMusic.target_volume` outside 0..1; `PlaySound.bone` or `PlaySound.follow` without `entity`; a blank `PlaySound.name`, or a `name` with the `Game` lifetime; a `StopSound` without `name`, with a `name` that no `PlaySound` of the file gives, or with a `fade_out_seconds` that is negative or not finite; a missing `target` for `OpenScreen`, `PlayVideo`, `ChangeWorld`; and the field rules of the sprite, repeat and exit actions below. With roles (below), it also refuses an `Event` without `name`, an empty, duplicated or non-identifier role name, and an `entity` of the form `$name` whose role the asset does not declare. The rules of the entity gestures are in "Entity gestures". Empty `Sequence`, `Parallel`, `Repeat` and `At` are warnings, and so is a named `PlaySound` in a `Repeat` of more than one lap that holds no `StopSound` of that name. `WaitFrames` and `FadeScreenFrames`, removed by [ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md), are unknown types in version 2: the error names the replacement in seconds, `frames / rate`, and the version 1 upgrade. A `frames_per_second` key in version 2, or one that is not a finite number above 0 in version 1, is an error, and so is a frame action that the version 1 upgrade could not convert (see "Version 2 and the upgrade of version 1 files").
+`CutsceneValidator.Validate` returns messages with a path (`root_action.actions[2]`) and a severity (`Error`, `Warning`). It refuses: a missing `root_action`; unknown action types; a negative `Wait.seconds`, `stopping_distance` or `timeout_seconds` (`MoveTo`, `NavigateTo`), `PlayMusic.fade_in_seconds`, `StopMusic.fade_out_seconds`, `FadeMusic.duration_seconds`, `FadeScreen.duration_seconds`, `At.seconds`; `MoveTo` or `NavigateTo` without `entity`; `PlaySound` or `PlayMusic` with an empty `sound_asset_id`; `PlaySound.volume` or `FadeMusic.target_volume` outside 0..1; `PlaySound.bone` or `PlaySound.follow` without `entity`; a blank `PlaySound.name`, or a `name` with the `Game` lifetime; a `StopSound` without `name`, with a `name` that no `PlaySound` of the file gives, or with a `fade_out_seconds` that is negative or not finite; a missing `target` for `OpenScreen`, `PlayVideo`, `ChangeWorld`; and the field rules of the sprite, repeat and exit actions below. With roles (below), it also refuses an `Event` without `name`, an empty, duplicated or non-identifier role name, and an `entity` of the form `$name` whose role the asset does not declare. The rules of the entity gestures are in "Entity gestures". The rules of `RandomChoice`, `weight` and `random_extra_seconds` are in "RandomChoice and random_extra_seconds". Empty `Sequence`, `Parallel`, `Repeat`, `At` and `RandomChoice` are warnings, and so is a named `PlaySound` in a `Repeat` of more than one lap that holds no `StopSound` of that name. `WaitFrames` and `FadeScreenFrames`, removed by [ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md), are unknown types in version 2: the error names the replacement in seconds, `frames / rate`, and the version 1 upgrade. A `frames_per_second` key in version 2, or one that is not a finite number above 0 in version 1, is an error, and so is a frame action that the version 1 upgrade could not convert (see "Version 2 and the upgrade of version 1 files").
 
 ## CutsceneDirector
 
-Public API: `Play(CutsceneAsset)`, `Play(CutsceneAsset, IReadOnlyDictionary<string, Entity>)` (roles, below), `Play(CutsceneAsset, IReadOnlyDictionary<string, Entity>, IReadOnlyDictionary<string, float>)` (roles and play parameters, see "Entity gestures"), `Stop()`, `IsPlaying`, `Signal(name)` and `IsWaitingForSignal(name)` (see "WaitSignal"), `GetDebugSnapshot()`, events `Ended`, `ActionStarted`, `ActionEnded`, `EventRaised`, properties `PlayElapsedSeconds`, `PlayElapsedFrames`, `EffectHost`.
+Public API: `Play(CutsceneAsset)`, `Play(CutsceneAsset, IReadOnlyDictionary<string, Entity>)` (roles, below), `Play(CutsceneAsset, IReadOnlyDictionary<string, Entity>, IReadOnlyDictionary<string, float>)` (roles and play parameters, see "Entity gestures"), `Stop()`, `IsPlaying`, `Signal(name)` and `IsWaitingForSignal(name)` (see "WaitSignal"), `GetDebugSnapshot()`, events `Ended`, `ActionStarted`, `ActionEnded`, `EventRaised`, properties `PlayElapsedSeconds`, `PlayElapsedFrames`, `EffectHost`, `RandomSeed`, `PlayRandomSeed`.
 
 - **States** (`CutsceneRuntimeState`): `Idle`, `Playing`, `Completed`, `Stopped`, `Invalid`, `Failed`.
 - **Play.** A null asset throws `ArgumentNullException`. It stops the play in progress, validates the asset (an invalid asset goes to `Invalid`, starts nothing and raises no `Ended`), then starts one coroutine owned by the director and named `Cutscene:<asset name>` on `World.CoroutineManager`.
@@ -374,10 +375,10 @@ Two actions show, hide and fade an entity. Like the gestures, they name an entit
 ```json
 { "type": "Sequence", "actions": [
     { "type": "SetVisible", "entity": "$actor", "visible": false },
-    { "type": "Wait", "seconds": 1 },
-    { "type": "SetVisible", "entity": "$actor", "visible": true },
-    { "type": "FadeEntity", "entity": "$actor", "opacity": 0, "seconds": 2 },
-    { "type": "FadeEntity", "entity": "$actor", "opacity": 1, "seconds": 2, "blend": "Additive", "layering": "AllLayers" } ] }
+    { "type": "At", "seconds": 1, "actions": [
+        { "type": "SetVisible", "entity": "$actor", "visible": true },
+        { "type": "FadeEntity", "entity": "$actor", "opacity": 0, "seconds": 2 },
+        { "type": "FadeEntity", "entity": "$actor", "opacity": 1, "seconds": 2, "blend": "Additive", "layering": "AllLayers" } ] } ] }
 ```
 
 - **Blending during a fade.** While a fade is in progress, and after one that ends below 1, the component is blended: `BlendModeOverride` is `blend` and `BlendLayering` is `layering` (ADR-0295, ADR-0316). `Opacity` has no effect on an opaque primitive without a blend mode, which is why the action sets one. `NearestLayer` keeps one intensity where the model covers itself; `AllLayers` stacks the layers, which an additive fade shows as a glow. A blended component casts no shadow and leaves the depth prepass (ADR-0295): the shadow of the entity goes when its first fade starts, not progressively.
@@ -402,8 +403,8 @@ Two actions show, hide and fade an entity. Like the gestures, they name an entit
 ```json
 { "type": "Sequence", "actions": [
     { "type": "TintGroup", "group": "scenery", "color": [ 0, 0, 0 ], "amount": 0.8, "seconds": 0.5 },
-    { "type": "Wait", "seconds": 2 },
-    { "type": "TintGroup", "group": "scenery", "amount": 0, "seconds": 0.5 } ] }
+    { "type": "At", "seconds": 2, "actions": [
+        { "type": "TintGroup", "group": "scenery", "amount": 0, "seconds": 0.5 } ] } ] }
 ```
 
 - **One tint per group and per play.** An action starts from the value the play reached, so a new target in the middle of a ramp does not jump. It takes over only the properties it gives: a new colour does not stop a ramp of the amount.
@@ -485,8 +486,8 @@ Example, the sprite actions of one lap:
   { "type": "ShowSprite", "entity": "orb-left", "sprite": "orb", "x": -200, "y": 35, "color": [128, 128, 128], "blend_mode": "Additive" },
   { "type": "MoveSprite", "entity": "orb-left", "x": -60, "y": 35, "speed": 120 },
   { "type": "TintSprite", "entity": "orb-left", "color": [255, 255, 255], "duration": 1 },
-  { "type": "Wait", "seconds": 1.2 },
-  { "type": "HideSprite", "entity": "orb-left" }
+  { "type": "At", "seconds": 1.2, "actions": [
+    { "type": "HideSprite", "entity": "orb-left" } ] }
 ] }
 ```
 
@@ -512,6 +513,18 @@ Example, the sprite actions of one lap:
 - The saver writes `seconds`, then `actions`. The schema version does not change: an engine without `At` loads it as an unknown type and refuses the cutscene with an error, instead of playing it wrongly.
 - Observation: `ActionStarted` is raised for the `At` when it starts, then for each child as it starts, and `ActionEnded` for the `At` after its last child ended. Stopping the cutscene during the wait, or during a child, runs nothing more. A child that fails ends the `At`.
 - The editor edits `seconds` in the Inspector and the timeline shows the children of an `At` at `start + seconds` ([ADR-0141](../decisions/0141-the-cutscene-format-gains-an-at-action-and-the-timeline-places-actions-in-time.md)).
+
+### RandomChoice and random_extra_seconds
+
+The decision is [ADR-0544](../decisions/0544-cutscenes-draw-branches-and-delays-from-the-seed-of-the-play.md); a worked example is in [Random branches and delays](cutscenes.md#random-branches-and-delays).
+
+- **`RandomChoice`** picks one child each time it runs, then plays it as a `Sequence` of that child alone: a stop, a failure, and a `Parallel` that waits for it behave the same. The other children do not start and raise no notification. An empty list ends at once, with a validation warning.
+- **`weight`** is read on the direct children of a `RandomChoice` only: a finite number of at least 0, 1 when it is absent. The chance of a child is its weight over the sum of the weights. A list whose weights are all 0 is a validation error. The saver writes a weight other than 1, right after `type`.
+- **`random_extra_seconds`** of a `Wait` or an `At` is a finite number of at least 0. Each run lasts `seconds` plus a time drawn evenly above 0 and up to this value; on a game-driven clock the total is then rounded up to whole steps, like any duration. The saver writes it only when it is not 0.
+- **Draws.** `value = f(seed of the play, rank of the action among those that draw in tree order, number of its run)`. Nothing is shared between two actions, so two loops of a `Parallel` do not disturb each other, and the values are the same at any update rate.
+- **Seed.** `CutsceneDirector.RandomSeed` (null by default: a new seed at each play) and `CutsceneDirector.PlayRandomSeed` (the one in use). The next cutscene of an `ExitOnInput` is a play like another: it takes a new seed, or the given one again.
+- **Endless loops.** The validator refuses an endless `Repeat` when a branch that can be picked makes a lap of actions that are all known to be instant. A `Parallel` that is not empty never counts as instant. On a game-driven clock such a lap can still take no step: it then fails the play, as for any `Repeat`.
+- **Older versions.** The format stays version 2. An engine without `RandomChoice` refuses the file as an unknown type, but ignores `random_extra_seconds`, and an editor without it erases the key when it saves.
 
 ### ExitOnInput
 

@@ -431,8 +431,8 @@ public class AudioProfilerTests
         Assert.Equal("Voices: 1 active of 16, 0 refused", lines[1]);
         Assert.Equal("Output: 48000 Hz, lead 40 ms, 0 underruns", lines[2]);
         Assert.Equal("Dropped: 0 stream chunks, 0 events", lines[3]);
-        Assert.Equal("SPU: hosted by the backend", lines[4]);
-        Assert.Equal("Meters: output overs 0, missed blocks 0", lines[5]);
+        Assert.Equal("Meters: output overs 0, missed blocks 0", lines[4]);
+        Assert.Equal(5, lines.Length);
     }
 
     [Fact]
@@ -495,7 +495,7 @@ public class AudioProfilerTests
         Assert.True(output.OversTotal > 0);
         Assert.True(output.IsOverLit);
         Assert.False(string.IsNullOrEmpty(output.OversText));
-        Assert.Contains($"output overs {output.OversTotal.ToString(CultureInfo.InvariantCulture)}", rig.Model.StatLines[5]);
+        Assert.Contains($"output overs {output.OversTotal.ToString(CultureInfo.InvariantCulture)}", rig.Model.StatLines[4]);
 
         // The panel owns its cursor: a block is integrated once, a later read with no new block counts nothing.
         var overs = output.OversTotal;
@@ -521,7 +521,7 @@ public class AudioProfilerTests
         rig.Model.RefreshText();
 
         Assert.InRange(rig.Model.MissedBlockCount, 1, 100);
-        Assert.Contains("missed blocks " + rig.Model.MissedBlockCount.ToString(CultureInfo.InvariantCulture), rig.Model.StatLines[5]);
+        Assert.Contains("missed blocks " + rig.Model.MissedBlockCount.ToString(CultureInfo.InvariantCulture), rig.Model.StatLines[4]);
     }
 
     [Fact]
@@ -629,8 +629,7 @@ public class AudioProfilerTests
             Assert.Equal("Voices: 0 active, 0 refused", lines[1]);
             Assert.Equal(string.Empty, lines[2]);
             Assert.Equal(string.Empty, lines[3]);
-            Assert.Equal("SPU: not hosted by this backend", lines[4]);
-            Assert.StartsWith("Metering unavailable", lines[5]);
+            Assert.StartsWith("Metering unavailable", lines[4]);
         }
         finally
         {
@@ -706,6 +705,6 @@ public class AudioProfilerTests
 
         Assert.False(panel.Model.IsMeteringAvailable);
         Assert.Empty(panel.Model.Buses);
-        Assert.StartsWith("Metering unavailable", panel.Model.StatLines[5]);
+        Assert.StartsWith("Metering unavailable", panel.Model.StatLines[4]);
     }
 }

@@ -310,7 +310,9 @@ public sealed class MoveCutsceneActionCommandTests
         Assert.Same(parallel, CutsceneActionCatalog.GetChildren(root)[0]);
         Assert.Equal(lossesBefore, session.LoadLosses);
         Assert.True(CutsceneSaveGuard.TryGetBlockingReason(session, out string reasonDuring));
-        Assert.Equal(reasonBefore, reasonDuring);
+        // The reason names the first malformed value at its present place.
+        Assert.StartsWith("root_action.actions[1].actions[0] (seconds)", reasonBefore);
+        Assert.StartsWith("root_action.actions[0].actions[0] (seconds)", reasonDuring);
 
         history.Undo();
         Assert.Same(parallel, CutsceneActionCatalog.GetChildren(root)[1]);

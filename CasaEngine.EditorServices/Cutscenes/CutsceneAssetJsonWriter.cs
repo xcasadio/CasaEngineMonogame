@@ -55,6 +55,7 @@ public static class CutsceneAssetJsonWriter
         {
             case WaitCutsceneActionData waitAction:
                 node["seconds"] = waitAction.Seconds;
+                SaveRandomExtraSeconds(waitAction.RandomExtraSeconds, node);
                 break;
 
             case MoveToCutsceneActionData moveToAction:
@@ -81,6 +82,7 @@ public static class CutsceneAssetJsonWriter
 
             case AtCutsceneActionData atAction:
                 node["seconds"] = atAction.Seconds;
+                SaveRandomExtraSeconds(atAction.RandomExtraSeconds, node);
                 node["actions"] = SaveActions(atAction.Actions);
                 break;
 
@@ -92,6 +94,22 @@ public static class CutsceneAssetJsonWriter
 
                 node["actions"] = SaveActions(repeatAction.Actions);
                 break;
+
+            case RandomChoiceCutsceneActionData randomChoiceAction:
+                {
+                    // The weight of a branch comes right after its type, and only when it is not the default (ADR-0544).
+                    JArray branches = SaveActions(randomChoiceAction.Actions);
+                    for (int index = 0; index < branches.Count; index++)
+                    {
+                        if (randomChoiceAction.Actions[index].Weight != 1f)
+                        {
+                            branches[index]["type"]!.Parent!.AddAfterSelf(new JProperty("weight", randomChoiceAction.Actions[index].Weight));
+                        }
+                    }
+
+                    node["actions"] = branches;
+                    break;
+                }
 
             case PlayEffectCutsceneActionData playEffectAction:
                 node["effect"] = playEffectAction.EffectAssetId.ToString();
@@ -588,6 +606,15 @@ public static class CutsceneAssetJsonWriter
         }
 
         return node;
+    }
+
+    // Only when it leaves its default, so that a file without it is written back as it was.
+    private static void SaveRandomExtraSeconds(float value, JObject node)
+    {
+        if (value != 0f)
+        {
+            node["random_extra_seconds"] = value;
+        }
     }
 
     private static JArray SaveActions(List<CutsceneActionData> actions)

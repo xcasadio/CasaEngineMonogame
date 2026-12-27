@@ -20,6 +20,7 @@ using CasaEngine.Framework.UI.MGUI;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Brushes.FillBrushes;
 using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Text;
 using MGUI.Shared.Input.Mouse;
 using Microsoft.Xna.Framework;
 using MonoGame.Extended;
@@ -833,7 +834,7 @@ public sealed class UIScreenPreviewPanel
         }
 
         Logs.WriteWarning($"UIScreen preview design-time data: {designTimeDataError}");
-        _statusText!.Text = $"{baseStatusMessage} Design-time data: {EscapeMarkup(designTimeDataError)}{ScreenErrorsStatus()}";
+        _statusText!.Text = $"{baseStatusMessage} Design-time data: {FTTokenizer.EscapeMarkdown(designTimeDataError)}{ScreenErrorsStatus()}";
     }
 
     // ─────────────────────────────────────────────────────────────────────
@@ -1048,8 +1049,8 @@ public sealed class UIScreenPreviewPanel
 
         CreateContent();
 
-        _titleText!.Text = $"[b]{EscapeMarkup(asset.Name)}[/b]";
-        _sourceText!.Text = EscapeMarkup($"{asset.FileName} -> {asset.SourceXamlFile}");
+        _titleText!.Text = EditorMarkup.Bold(asset.Name);
+        _sourceText!.Text = FTTokenizer.EscapeMarkdown($"{asset.FileName} -> {asset.SourceXamlFile}");
 
         // Whatever called it (a reopening or a change on disk), a document already shown is replaced by new nodes.
         bool replacesDocument = _currentDocument != null;
@@ -1100,10 +1101,10 @@ public sealed class UIScreenPreviewPanel
             var (previewWindow, nodeMap, designTimeDataError) = BuildPreviewWithMapping(document);
             _nodeMap = nodeMap;
             ShowPreviewWindow(previewWindow);
-            string loaded = $"Loaded {EscapeMarkup(Path.GetFileName(sourceXamlPath))}. {PreviewLayoutText()}";
+            string loaded = $"Loaded {FTTokenizer.EscapeMarkdown(Path.GetFileName(sourceXamlPath))}. {PreviewLayoutText()}";
             if (fontError != null)
             {
-                loaded += $" Fonts: {EscapeMarkup(fontError)}";
+                loaded += $" Fonts: {FTTokenizer.EscapeMarkdown(fontError)}";
             }
 
             if (hasRepeated)
@@ -1168,7 +1169,7 @@ public sealed class UIScreenPreviewPanel
         if (!TryFollowFiles(out string followError))
         {
             Logs.WriteWarning(followError);
-            _statusText!.Text = EscapeMarkup(followError);
+            _statusText!.Text = FTTokenizer.EscapeMarkdown(followError);
             return;
         }
 
@@ -1190,7 +1191,7 @@ public sealed class UIScreenPreviewPanel
             string message = $"{DescribeChangedFiles(new ExternalScreenVersion(xamlOnDisk, assetOnDisk))} changed on disk. "
                              + "The unsaved edits are kept: saving will ask first.";
             Logs.WriteWarning(message);
-            _statusText!.Text = EscapeMarkup(message);
+            _statusText!.Text = FTTokenizer.EscapeMarkdown(message);
             ExternalChangeKept?.Invoke(message);
             return;
         }
@@ -1212,7 +1213,7 @@ public sealed class UIScreenPreviewPanel
 
             LoadAsset(asset, _loadedAssetFilePath);
             Logs.WriteInfo($"Reloaded UI screen preview '{asset.Name}' ({reloadReason}).");
-            _statusText!.Text = $"Reloaded ({EscapeMarkup(reloadReason)})";
+            _statusText!.Text = $"Reloaded ({FTTokenizer.EscapeMarkdown(reloadReason)})";
         }
         catch (Exception ex)
         {
@@ -1315,19 +1316,19 @@ public sealed class UIScreenPreviewPanel
             PreferredWidth = 520,
         };
 
-        errorPanel.TryAddChild(new MGTextBlock(_window, $"[b][c=Orange]{EscapeMarkup(title)}[/c][/b]")
+        errorPanel.TryAddChild(new MGTextBlock(_window, $"[b][c=Orange]{FTTokenizer.EscapeMarkdown(title)}")
         {
             WrapText = true,
         });
 
-        errorPanel.TryAddChild(new MGTextBlock(_window, EscapeMarkup(message))
+        errorPanel.TryAddChild(new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(message))
         {
             WrapText = true,
         });
 
         if (!string.IsNullOrWhiteSpace(sourcePath))
         {
-            errorPanel.TryAddChild(new MGTextBlock(_window, $"Source: {EscapeMarkup(sourcePath)}")
+            errorPanel.TryAddChild(new MGTextBlock(_window, $"Source: {FTTokenizer.EscapeMarkdown(sourcePath)}")
             {
                 WrapText = true,
                 Opacity = 0.8f,
@@ -1465,11 +1466,6 @@ public sealed class UIScreenPreviewPanel
         throw new FileNotFoundException("UIScreen XAML file not found.", asset.SourceXamlFile);
     }
 
-    private static string EscapeMarkup(string value)
-        => value
-            .Replace("[", "\\[")
-            .Replace("]", "\\]");
-
     // ─────────────────────────────────────────────────────────────────────
     //  Screen animations (ui_animations)
     // ─────────────────────────────────────────────────────────────────────
@@ -1523,7 +1519,7 @@ public sealed class UIScreenPreviewPanel
         }
 
         var entry = entries[_selectedAnimationIndex];
-        string label = EscapeMarkup(entry.Name ?? string.Empty);
+        string label = FTTokenizer.EscapeMarkdown(entry.Name ?? string.Empty);
         _animationPickText.Text = entry.CanPlay ? label : $"[c=Orange]{label} (invalid)[/c]";
         _animationPickButton.IsEnabled = entries.Count > 1;
         _animationPlayButton.IsEnabled = entry.CanPlay;
@@ -1533,7 +1529,7 @@ public sealed class UIScreenPreviewPanel
     private string ScreenErrorsStatus()
     {
         string errors = string.Join(" ", _animations.Errors.Concat(WorldAttachmentErrors()));
-        return errors.Length == 0 ? string.Empty : $" {EscapeMarkup(errors)}";
+        return errors.Length == 0 ? string.Empty : $" {FTTokenizer.EscapeMarkdown(errors)}";
     }
 
     // ─────────────────────────────────────────────────────────────────────

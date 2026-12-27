@@ -22,6 +22,9 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     private Sprite _sprite;
     private SpriteData _spriteData;
 
+    /// <summary>False while no sprite is loaded: nothing is drawn then.</summary>
+    internal bool HasSprite => _spriteData != null;
+
     // Name read from the data. It is resolved in InitializeWithWorld, once the world (and so the asset manager) is known:
     // Load runs before the component is attached to its entity.
     private string _spriteDataName;

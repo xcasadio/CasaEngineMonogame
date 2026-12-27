@@ -20,9 +20,16 @@ public static class CutsceneActionPropertyEditor
     /// The action types that have no editable property: their only field is the list of children, which is the
     /// structure of the tree. An action of an unknown type is exempt too (<see cref="IsExempt"/>).
     /// </summary>
-    public static readonly IReadOnlyList<string> ExemptActionTypes = [CutsceneActionTypes.Sequence, CutsceneActionTypes.Parallel];
+    public static readonly IReadOnlyList<string> ExemptActionTypes = [CutsceneActionTypes.Sequence, CutsceneActionTypes.Parallel, CutsceneActionTypes.RandomChoice];
 
     private static readonly Dictionary<string, CutsceneActionProperty[]> PropertiesByType = BuildProperties();
+
+    /// <summary>
+    /// The weight of a direct child of a <c>RandomChoice</c> (ADR-0544). It comes with the place of the action, whatever its type,
+    /// so <see cref="GetProperties(CutsceneActionData)"/> does not list it.
+    /// </summary>
+    public static CutsceneActionProperty Weight { get; } =
+        Number<CutsceneActionData>("weight", a => a.Weight, (a, v) => a.Weight = v).Within(0).OmittedAtDefault();
 
     /// <summary>The editable properties of an action, in the order the serializer writes them.</summary>
     public static IReadOnlyList<CutsceneActionProperty> GetProperties(CutsceneActionData action)
@@ -38,7 +45,7 @@ public static class CutsceneActionPropertyEditor
         return PropertiesByType.TryGetValue(actionType, out var properties) ? properties : NoProperties;
     }
 
-    /// <summary>True for the actions that have no editable property by design: Sequence, Parallel and unknown actions.</summary>
+    /// <summary>True for the actions that have no editable property by design: Sequence, Parallel, RandomChoice and unknown actions.</summary>
     public static bool IsExempt(CutsceneActionData action)
     {
         ArgumentNullException.ThrowIfNull(action);
@@ -82,6 +89,7 @@ public static class CutsceneActionPropertyEditor
             TintSpriteCutsceneActionData tintSprite => tintSprite.FormatErrors,
             RepeatCutsceneActionData repeat => repeat.FormatErrors,
             AtCutsceneActionData at => at.FormatErrors,
+            WaitCutsceneActionData wait => wait.FormatErrors,
             ExitOnInputCutsceneActionData exitOnInput => exitOnInput.FormatErrors,
             EventCutsceneActionData eventAction => eventAction.FormatErrors,
             WaitSignalCutsceneActionData waitSignal => waitSignal.FormatErrors,
@@ -109,10 +117,12 @@ public static class CutsceneActionPropertyEditor
             [CutsceneActionTypes.Wait] =
             [
                 Number<WaitCutsceneActionData>("seconds", a => a.Seconds, (a, v) => a.Seconds = v).Within(0),
+                Number<WaitCutsceneActionData>("random_extra_seconds", a => a.RandomExtraSeconds, (a, v) => a.RandomExtraSeconds = v).Within(0).OmittedAtDefault(),
             ],
             [CutsceneActionTypes.At] =
             [
                 Number<AtCutsceneActionData>("seconds", a => a.Seconds, (a, v) => a.Seconds = v).Within(0),
+                Number<AtCutsceneActionData>("random_extra_seconds", a => a.RandomExtraSeconds, (a, v) => a.RandomExtraSeconds = v).Within(0).OmittedAtDefault(),
             ],
             [CutsceneActionTypes.MoveTo] =
             [

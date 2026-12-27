@@ -1359,7 +1359,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             return;
         }
 
-        _headerText!.Text = "[b]" + FTTokenizer.EscapeMarkdown(_asset.Name ?? string.Empty) + "[/b]";
+        _headerText!.Text = EditorMarkup.Bold(_asset.Name ?? string.Empty);
         _sourceText!.Text = FTTokenizer.EscapeMarkdown(_loadedRelativePath ?? string.Empty);
 
         var builder = new InspectorBuilder();

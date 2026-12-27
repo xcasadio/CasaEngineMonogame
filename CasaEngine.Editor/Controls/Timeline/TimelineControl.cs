@@ -13,6 +13,7 @@ using CasaEngine.Editor.Controls.Timeline.Editing;
 using CasaEngine.Editor.Controls.Timeline.Rendering;
 using CasaEngine.Editor.Controls.Timeline.Menu;
 using CasaEngine.Editor.Controls.Timeline.Playback;
+using MGUI.Core.UI.Text;
 
 namespace CasaEngine.Editor.Controls.Timeline;
 
@@ -1196,8 +1197,8 @@ internal class TimelineControl : MGGrid
         if (lane != null && lane.IsEditable)
         {
             string laneLabel = string.IsNullOrWhiteSpace(lane.Label) ? "lane" : lane.Label;
-            menu.AddButton($"Add on {laneLabel} at cursor", _ => InsertRequested?.Invoke(lane, actualCursorTime));
-            menu.AddButton($"Add on {laneLabel} at playhead", _ => InsertRequested?.Invoke(lane, CurrentTimeSeconds));
+            menu.AddButton($"Add on {FTTokenizer.EscapeMarkdown(laneLabel)} at cursor", _ => InsertRequested?.Invoke(lane, actualCursorTime));
+            menu.AddButton($"Add on {FTTokenizer.EscapeMarkdown(laneLabel)} at playhead", _ => InsertRequested?.Invoke(lane, CurrentTimeSeconds));
         }
 
         if (timelineEvent != null && timelineEvent.IsEditable)
@@ -1208,10 +1209,10 @@ internal class TimelineControl : MGGrid
             }
 
             string itemLabel = string.IsNullOrWhiteSpace(timelineEvent.ItemType) ? "item" : timelineEvent.ItemType;
-            menu.AddButton($"Copy {itemLabel}", _ => CopyRequested?.Invoke(timelineEvent));
-            menu.AddButton($"Duplicate {itemLabel} at cursor", _ => DuplicateRequested?.Invoke(timelineEvent, actualCursorTime));
-            menu.AddButton($"Duplicate {itemLabel} at playhead", _ => DuplicateRequested?.Invoke(timelineEvent, CurrentTimeSeconds));
-            menu.AddButton($"Delete {itemLabel}", _ => DeleteRequested?.Invoke(timelineEvent));
+            menu.AddButton($"Copy {FTTokenizer.EscapeMarkdown(itemLabel)}", _ => CopyRequested?.Invoke(timelineEvent));
+            menu.AddButton($"Duplicate {FTTokenizer.EscapeMarkdown(itemLabel)} at cursor", _ => DuplicateRequested?.Invoke(timelineEvent, actualCursorTime));
+            menu.AddButton($"Duplicate {FTTokenizer.EscapeMarkdown(itemLabel)} at playhead", _ => DuplicateRequested?.Invoke(timelineEvent, CurrentTimeSeconds));
+            menu.AddButton($"Delete {FTTokenizer.EscapeMarkdown(itemLabel)}", _ => DeleteRequested?.Invoke(timelineEvent));
         }
 
         if (lane != null && lane.IsEditable)
@@ -1221,8 +1222,8 @@ internal class TimelineControl : MGGrid
                 menu.AddSeparator();
             }
 
-            menu.AddButton($"Paste on {lane.Label} at cursor", _ => PasteRequested?.Invoke(lane, actualCursorTime));
-            menu.AddButton($"Paste on {lane.Label} at playhead", _ => PasteRequested?.Invoke(lane, CurrentTimeSeconds));
+            menu.AddButton($"Paste on {FTTokenizer.EscapeMarkdown(lane.Label)} at cursor", _ => PasteRequested?.Invoke(lane, actualCursorTime));
+            menu.AddButton($"Paste on {FTTokenizer.EscapeMarkdown(lane.Label)} at playhead", _ => PasteRequested?.Invoke(lane, CurrentTimeSeconds));
         }
 
         return menu.Items.Count > 0 ? menu : null;

@@ -26,6 +26,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Text;
 using MGUI.Shared.Input.Keyboard;
 using MonoGame.Extended;
 using Newtonsoft.Json.Linq;
@@ -418,6 +419,8 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         return null;
     }
 
+    private const string WaitBeforeActionRefusal = "A Wait only holds an end. To delay the next action, select it and use Wrap in > At.";
+
     /// <summary>Adds an action of a catalogue type where the insertion rule says (ADR-0136), and selects it.</summary>
     public string? AddAction(string type)
     {
@@ -435,6 +438,11 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
 
         var action = CutsceneActionCatalog.Create(type);
+        if (action is WaitCutsceneActionData && CutsceneWaitPlacement.HasActionFrom(parent, index))
+        {
+            return WaitBeforeActionRefusal;
+        }
+
         ExecuteCommand(historyContext, new InsertCutsceneActionCommand(_session, parent, index, action));
         SetSelection(action);
         return null;
@@ -452,6 +460,24 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         return CutsceneActionTree.TryGetInsertionTarget(_session!.Asset.RootAction, _selectedAction, out _, out _, out string error)
             ? null
             : error;
+    }
+
+    /// <summary>
+    /// The message that refuses <see cref="AddAction"/> for this type, or null when it is allowed: the refusals of every
+    /// type, and a Wait that would come before an action (ADR-0542). Changes nothing.
+    /// </summary>
+    public string? GetAddRefusal(string type)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(type);
+
+        string? refusal = GetAddRefusal();
+        if (refusal != null || !string.Equals(type, CutsceneActionTypes.Wait, StringComparison.Ordinal))
+        {
+            return refusal;
+        }
+
+        CutsceneActionTree.TryGetInsertionTarget(_session!.Asset.RootAction, _selectedAction, out var parent, out int index, out _);
+        return CutsceneWaitPlacement.HasActionFrom(parent, index) ? WaitBeforeActionRefusal : null;
     }
 
     /// <summary>The message that refuses <see cref="DuplicateSelectedAction"/>, or null when it is allowed. Changes nothing.</summary>
@@ -532,7 +558,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             _session,
             actions,
             offsetSeconds,
-            () => CutsceneTimelineProjection.Build(root, _preview?.Timings.Durations, TimelineClipDurations, _preview?.SpritePositions),
+            () => BuildTimelineLayout(root),
             out string error);
         if (command == null)
         {
@@ -914,7 +940,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         var rule = CutscenePlacement.Resolve(root, action);
         if (rule.CanDrag)
         {
-            var layout = CutsceneTimelineProjection.Build(root, _preview?.Timings.Durations, TimelineClipDurations, _preview?.SpritePositions);
+            var layout = BuildTimelineLayout(root);
             var item = FindPrimaryItem(layout, action);
             // A drop at the same instant (within half a frame) changes the row only: no wrap in an At(0), no placement.
             if (item != null && Math.Abs(timelineSeconds - item.StartSeconds) >= 0.5 / CutscenePlacement.FramesPerSecond)
@@ -968,7 +994,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         string error;
         var command = action is PlayClipCutsceneActionData playClip
             ? CutsceneActionDuration.TryCreateClipResize(_session!, playClip, durationSeconds, FindClipSeconds(playClip), out error)
-            : CutsceneActionDuration.TryCreateResize(_session!, action, durationSeconds, out error);
+            : CutsceneActionDuration.TryCreateResize(_session!, action, ConvertBarResize(action, durationSeconds), out error);
         if (command == null)
         {
             return error;
@@ -977,6 +1003,18 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         ExecuteCommand(historyContext, command);
         SetSelection(action);
         return null;
+    }
+
+    // The bar of a Wait with a random part has the length drawn for the preview, not its declared duration (ADR-0544).
+    private double ConvertBarResize(CutsceneActionData action, double barSeconds)
+    {
+        if (action is not WaitCutsceneActionData { RandomExtraSeconds: > 0f })
+        {
+            return barSeconds;
+        }
+
+        var item = FindPrimaryItem(BuildTimelineLayout(_session!.Asset.RootAction!), action);
+        return item == null ? barSeconds : CutsceneActionDuration.ConvertResize(action, item.DurationSeconds, barSeconds);
     }
 
     // The length of the clip of a PlayClip, as the timeline reads it, or null when it is not known.
@@ -1006,7 +1044,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
 
         var root = _session!.Asset.RootAction!;
-        var layout = CutsceneTimelineProjection.Build(root, _preview?.Timings.Durations, TimelineClipDurations, _preview?.SpritePositions);
+        var layout = BuildTimelineLayout(root);
         var item = FindPrimaryItem(layout, action);
         if (item == null)
         {
@@ -1020,6 +1058,10 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         command = CutscenePlacement.TryCreatePlace(_session, action, seconds, out string error);
         return command == null ? error : null;
     }
+
+    /// <summary>The times of the actions as the timeline shows them, for the edits that convert a time of the timeline.</summary>
+    internal CutsceneTimelineLayout BuildTimelineLayout(CutsceneActionData? root)
+        => CutsceneTimelineProjection.Build(root, _preview?.Timings.Durations, TimelineClipDurations, _preview?.SpritePositions, null, null, _preview?.RandomSeed ?? 0);
 
     private static CutsceneTimelineItem? FindPrimaryItem(CutsceneTimelineLayout layout, CutsceneActionData action)
     {
@@ -1120,7 +1162,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             return "Select a Parallel, or an action inside one, to add an action at a time.";
         }
 
-        var layout = CutsceneTimelineProjection.Build(root, _preview?.Timings.Durations, TimelineClipDurations, _preview?.SpritePositions);
+        var layout = BuildTimelineLayout(root);
         if (!layout.TryGetContainerStart(target, out double start))
         {
             return "The Parallel is not shown in the timeline.";
@@ -1586,10 +1628,10 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         combo.DropdownItemTemplate = item =>
         {
             var button = combo.CreateDefaultDropdownButton();
-            button.SetContent(item);
+            button.SetContent(FTTokenizer.EscapeMarkdown(item));
             return button;
         };
-        combo.SelectedItemTemplate = item => new MGTextBlock(_window, item)
+        combo.SelectedItemTemplate = item => new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(item))
         {
             Padding = new Thickness(4, 1, 4, 1),
             VerticalAlignment = VerticalAlignment.Center,
@@ -1604,7 +1646,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         _playPauseText = playPauseButton.Content as MGTextBlock;
         row.TryAddChild(playPauseButton);
         row.TryAddChild(CreateTransportButton("Stop", () => StopPreview()));
-        row.TryAddChild(CreateTransportButton("Restart", PlayPreview));
+        row.TryAddChild(CreateTransportButton("Restart", RestartPreview));
         row.TryAddChild(CreateTransportButton("-1 frame", () => StepPreviewBack()));
         row.TryAddChild(CreateTransportButton("+1 frame", () => StepPreviewFrames(1)));
 
@@ -1654,7 +1696,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         {
             string name = names[index];
             _inputRow.TryAddChild(CreateTransportButton(
-                EscapeMarkup(string.Concat("Press \"", name, "\"")),
+                FTTokenizer.EscapeMarkdown(string.Concat("Press \"", name, "\"")),
                 () => SimulatePreviewInput(name)));
         }
 
@@ -1664,7 +1706,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         {
             string signal = signals[index];
             _inputRow.TryAddChild(CreateTransportButton(
-                EscapeMarkup(string.Concat("Signal \"", signal, "\"")),
+                FTTokenizer.EscapeMarkdown(string.Concat("Signal \"", signal, "\"")),
                 () => SendPreviewSignal(signal)));
         }
 
@@ -2121,14 +2163,27 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         return text;
     }
 
-    private void PlayPreview()
+    private void PlayPreview() => PlayPreview(nextSeed: false);
+
+    // The Restart button draws the random branches and delays again (ADR-0544); every other play keeps them.
+    private void RestartPreview() => PlayPreview(nextSeed: true);
+
+    private void PlayPreview(bool nextSeed)
     {
         if (_preview == null || _session == null)
         {
             return;
         }
 
-        _preview.Play(_session.Asset);
+        if (nextSeed)
+        {
+            _preview.Restart(_session.Asset);
+        }
+        else
+        {
+            _preview.Play(_session.Asset);
+        }
+
         ApplyPreviewWorldToViewport();
         RefreshPreviewStatus();
         RefreshTimeText();
@@ -2427,6 +2482,12 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
     }
 
+    /// <summary>
+    /// Set by the timeline while a play is in a lap it does not show: the status line says that the play goes on although the
+    /// playhead stays (ADR-0544).
+    /// </summary>
+    internal bool IsPlayPastDrawnLap { get; set; }
+
     private readonly record struct PreviewStatusKey(
         CutsceneRuntimeState State,
         CutscenePreviewStatus Transport,
@@ -2446,7 +2507,8 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         int WorldCount,
         bool SoundSilentAtSpeed,
         string BindingNote,
-        string CompanionNote);
+        string CompanionNote,
+        bool PastDrawnLap);
 
     /// <summary>
     /// The resting overlay of the preview for the status line: its colour, then, when it does not cover the whole view, how it is
@@ -2496,7 +2558,8 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             _previewWorlds.Count,
             _preview.IsSoundOn && _previewSpeed != CutscenePreviewTransport.NormalSpeed,
             _preview.BindingNote,
-            _preview.CompanionNote);
+            _preview.CompanionNote,
+            IsPlayPastDrawnLap);
         if (key.Equals(_lastPreviewStatusKey))
         {
             return;
@@ -2575,13 +2638,18 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             text.Append(fade.IsFading ? " Screen fade in progress." : DescribeOverlay(fade));
         }
 
+        if (key.PastDrawnLap)
+        {
+            text.Append(" The loop goes on with other draws: the timeline shows its first lap.");
+        }
+
         if (key.SoundSilentAtSpeed)
         {
             text.Append(" The sound is given only at x1.");
         }
 
         text.Append(' ').Append(PreviewLimitText);
-        _previewStatusText.Text = EscapeMarkup(text.ToString());
+        _previewStatusText.Text = FTTokenizer.EscapeMarkdown(text.ToString());
     }
 
 
@@ -2699,10 +2767,10 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             return;
         }
 
-        _headerText.Text = $"[b]{EscapeMarkup(_document.AssetName)}[/b]";
+        _headerText.Text = EditorMarkup.Bold(_document.AssetName);
         _sourceText.Text = string.IsNullOrWhiteSpace(_loadedRelativePath)
             ? "No source path."
-            : EscapeMarkup(_loadedRelativePath);
+            : FTTokenizer.EscapeMarkdown(_loadedRelativePath);
         UpdateStatusText();
     }
 
@@ -2723,7 +2791,15 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             text = $"{text} {upgradeNotice}";
         }
 
-        _statusText.Text = _message.Length == 0 ? text : $"{text}  |  {EscapeMarkup(_message)}";
+        // ADR-0542. This runs when the document is loaded, changed or given a message, never each frame.
+        var waits = _session?.Asset.RootAction is { } root ? CutsceneWaitPlacement.CountBeforeAction(root) : 0;
+        if (waits > 0)
+        {
+            var delaying = waits == 1 ? "wait delays" : "waits delay";
+            text = $"{text} {waits.ToString(CultureInfo.InvariantCulture)} {delaying} an action: use Wrap in > At on that action instead.";
+        }
+
+        _statusText.Text = _message.Length == 0 ? text : $"{text}  |  {FTTokenizer.EscapeMarkdown(_message)}";
     }
 
     private void SetMessage(string message)
@@ -2753,13 +2829,6 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
 
         return false;
-    }
-
-    private static string EscapeMarkup(string value)
-    {
-        return value
-            .Replace("[", "[[")
-            .Replace("]", "]]");
     }
 }
 

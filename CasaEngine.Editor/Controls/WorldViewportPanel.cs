@@ -33,6 +33,7 @@ using MGUI.Core.UI.Brushes.FillBrushes;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Responsive;
 using MGUI.Core.UI.DragDrop;
+using MGUI.Core.UI.Text;
 using MGUI.Shared.Helpers;
 using MGUI.Shared.Input.Mouse;
 using Microsoft.Xna.Framework;
@@ -297,6 +298,19 @@ public class WorldViewportPanel : IDisposable
     private readonly EditorParticleOverlayCollector _particleOverlayCollector = new();
     private readonly EditorHiddenEntityOverlayCollector _hiddenEntityOverlayCollector = new();
     private EditorHiddenEntityWireOverlayRenderer _hiddenEntityWireOverlayRenderer;
+
+    // A material dragged over the view (improve-asset-picking, D6): the part aimed at, its box and the line of text.
+    private static readonly Color DropTargetColor = new(80, 200, 255, 255);
+    private readonly ViewportMaterialDrop _materialDrop = new();
+    private EditorHiddenEntityWireOverlayRenderer _dropTargetWireOverlayRenderer;
+    private MGTextBlock _dropTargetLabel;
+    private IReadOnlyList<ContentItem> _draggedItems;
+    private bool _dragHasPlaceable;
+    private int _dragMaterialCount;
+    private Guid _dragMaterialId;
+    private AssetInfo _dragTexture;
+    private string _shownDropText;
+    private IReadOnlyList<ITransformableObject> _restoredSelection;
     private readonly EditorJointOverlayCollector _jointOverlayCollector = new();
     private readonly List<EditorJointHighlight> _highlightedJoints = [];
     private readonly List<EditorJointLine> _highlightedPath = [];
@@ -680,7 +694,7 @@ public class WorldViewportPanel : IDisposable
 
         RegisterViewportInput();
 
-        if (ShowGizmoToolbar)
+        if (ShowGizmoToolbar || AcceptsMaterialDrop)
         {
             // The main view wraps its image in an overlay panel: the camera preview is laid over it, in a corner (P4).
             _viewportOverlay = new MGOverlayPanel(_window)
@@ -1698,11 +1712,15 @@ public class WorldViewportPanel : IDisposable
         e.SetHandledBy(_viewportHost ?? sender as IMouseHandlerHost);
     }
 
+    /// <summary>True for a view that edits static models: a material dropped on a part is given to it (the world view and
+    /// the view of an entity asset). Set before <see cref="CreateContent"/>.</summary>
+    public bool AcceptsMaterialDrop { get; set; }
+
     private void OnViewportDragEnter(object sender, DragEnterEventArgs e)
     {
-        var draggedItems = e.Data.GetData<List<ContentItem>>();
-        bool canDrop = CanDropAssets(draggedItems);
-        if (canDrop)
+        _draggedItems = null;
+        ViewportDropKind kind = UpdateDropHover(e.Data.GetData<List<ContentItem>>(), e.Position);
+        if (IsDropAllowed(kind))
         {
             _viewportHost.OverlayBrush = DropHighlightBrush;
         }
@@ -1710,8 +1728,8 @@ public class WorldViewportPanel : IDisposable
 
     private void OnViewportDragOver(object sender, DragOverEventArgs e)
     {
-        var draggedItems = e.Data.GetData<List<ContentItem>>();
-        bool canDrop = CanDropAssets(draggedItems);
+        ViewportDropKind kind = UpdateDropHover(e.Data.GetData<List<ContentItem>>(), e.Position);
+        bool canDrop = IsDropAllowed(kind);
         e.Data.DropEffect = canDrop ? DragDropEffect.Copy : DragDropEffect.None;
         _viewportHost.OverlayBrush = canDrop ? DropHighlightBrush : null;
     }
@@ -1719,12 +1737,220 @@ public class WorldViewportPanel : IDisposable
     private void OnViewportDragLeave(object sender, DragLeaveEventArgs e)
     {
         _viewportHost.OverlayBrush = null;
+        EndDropHover();
     }
 
     private void OnViewportDrop(object sender, DropEventArgs e)
     {
         _viewportHost.OverlayBrush = null;
-        DropAssets(e.Data.GetData<List<ContentItem>>());
+        var draggedItems = e.Data.GetData<List<ContentItem>>();
+        ViewportDropKind kind = UpdateDropHover(draggedItems, e.Position);
+        if (kind == ViewportDropKind.Place)
+        {
+            DropAssets(draggedItems);
+        }
+        else if (kind == ViewportDropKind.Material && _materialDrop.IsAccepted)
+        {
+            ApplySurfaceDrop();
+        }
+
+        EndDropHover();
+    }
+
+    private void ApplySurfaceDrop()
+    {
+        if (_dragTexture == null)
+        {
+            _materialDrop.Apply(GetDropHistoryContext(), _dragMaterialId, ApplySelection, CaptureSelection());
+            return;
+        }
+
+        try
+        {
+            _materialDrop.ApplyTexture(GetDropHistoryContext(), _dragTexture, ApplySelection, CaptureSelection(),
+                HasUnsavedChanges);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            DropFailed?.Invoke(exception.Message);
+        }
+    }
+
+    private Action CaptureSelection()
+        => ViewportSelectionSnapshot.Capture(_selectedEntity, _selectedComponent, _gizmoController.Selection,
+            ApplySelection, RestoreSelectedComponent, RestoreGizmoSelection);
+
+    private void RestoreGizmoSelection(IReadOnlyList<ITransformableObject> items)
+    {
+        _gizmoController.RestoreSelection(items);
+        _restoredSelection = items;
+    }
+
+    /// <summary>
+    /// Selects again the several items the undo of a drop restored, once: the refresh of the views after a history command
+    /// leaves one item in the gizmo.
+    /// </summary>
+    public void ApplyRestoredSelection()
+    {
+        if (_restoredSelection != null)
+        {
+            _gizmoController.RestoreSelection(_restoredSelection);
+            _restoredSelection = null;
+        }
+    }
+
+    private void RestoreSelectedComponent(EntityComponent component)
+    {
+        SetSelectedComponent(component);
+        SelectedComponentRestored?.Invoke(component);
+    }
+
+    /// <summary>Raised when the undo of a drop selects a component again, for the views that hold the selection.</summary>
+    public event Action<EntityComponent> SelectedComponentRestored;
+
+    /// <summary>True for an asset the editor holds with changes not saved yet: a texture drop does not reuse it.</summary>
+    public Func<Guid, bool> HasUnsavedChanges { get; set; }
+
+    /// <summary>Raised with the reason when an accepted drop cannot write what it needs; nothing has changed then.</summary>
+    public event Action<string> DropFailed;
+
+    private bool IsDropAllowed(ViewportDropKind kind)
+        => kind == ViewportDropKind.Place || (kind == ViewportDropKind.Material && _materialDrop.IsAccepted);
+
+    private EditorHistoryContext GetDropHistoryContext()
+        => HasWorldOverride ? GizmoHistoryContext : new EditorHistoryContext(EditorHistoryContextKind.World, EditorPanelIds.WorldViewport);
+
+    // What a drop at this point would do; shows the target or the reason it is refused.
+    private ViewportDropKind UpdateDropHover(IReadOnlyList<ContentItem> draggedItems, Point screenPosition)
+    {
+        if (!ReferenceEquals(draggedItems, _draggedItems))
+        {
+            ReadDraggedItems(draggedItems);
+        }
+
+        World world = HasWorldOverride ? _renderWorldOverride : _editorRuntime.GameManager.CurrentWorld;
+        ViewportDropKind kind = world == null
+            ? ViewportDropKind.None
+            : ViewportMaterialDrop.ResolveKind(_dragHasPlaceable, _dragMaterialCount, HasWorldOverride, AcceptsMaterialDrop,
+                _isPlayModeActive || EditorHistoryService.Current.IsSuspended);
+
+        switch (kind)
+        {
+            case ViewportDropKind.RefusedPlaying:
+                _materialDrop.Refuse(ViewportMaterialDrop.PlayingReason);
+                break;
+            case ViewportDropKind.Material when TryGetDropRay(screenPosition, out Ray ray):
+                _materialDrop.Update(world, in ray, _showHiddenEntities, _dragMaterialCount);
+                break;
+            default:
+                _materialDrop.Clear();
+                break;
+        }
+
+        ShowDropTargetText(_materialDrop.Text);
+        return kind;
+    }
+
+    // Read once per drag: the items do not change while they are dragged.
+    private void ReadDraggedItems(IReadOnlyList<ContentItem> draggedItems)
+    {
+        _draggedItems = draggedItems;
+        _dragHasPlaceable = false;
+        _dragMaterialCount = 0;
+        _dragMaterialId = Guid.Empty;
+        _dragTexture = null;
+        if (draggedItems == null || !AssetCatalog.IsLoaded)
+        {
+            return;
+        }
+
+        for (int index = 0; index < draggedItems.Count; index++)
+        {
+            ContentItem item = draggedItems[index];
+            if (TryResolveDroppableAsset(item, out _))
+            {
+                _dragHasPlaceable = true;
+            }
+            else if (!item.IsDirectory
+                && string.Equals(item.Extension, Constants.FileNameExtensions.Material, StringComparison.OrdinalIgnoreCase)
+                && TryResolveCatalogAsset(item, out AssetInfo material))
+            {
+                _dragMaterialCount++;
+                _dragMaterialId = material.Id;
+            }
+            else if (!item.IsDirectory
+                && string.Equals(item.Extension, Constants.FileNameExtensions.Texture, StringComparison.OrdinalIgnoreCase)
+                && TryResolveCatalogAsset(item, out AssetInfo texture))
+            {
+                // Counted with the materials: one surface is dropped at a time.
+                _dragMaterialCount++;
+                _dragTexture = texture;
+            }
+        }
+    }
+
+    private void EndDropHover()
+    {
+        _draggedItems = null;
+        _materialDrop.Clear();
+        ShowDropTargetText(string.Empty);
+    }
+
+    private bool TryGetDropRay(Point screenPosition, out Ray ray)
+    {
+        ray = default;
+        Rectangle bounds = GetViewportScreenBounds();
+        if (ActiveCamera is not { } camera || _surface == null || bounds.Width <= 0 || bounds.Height <= 0)
+        {
+            return false;
+        }
+
+        var viewport = new Viewport(0, 0, _surface.ViewportRect.Width, _surface.ViewportRect.Height);
+        var position = new Vector2(
+            (screenPosition.X - bounds.X) * (viewport.Width / (float)bounds.Width),
+            (screenPosition.Y - bounds.Y) * (viewport.Height / (float)bounds.Height));
+        ray = GizmoRay.FromScreen(position, viewport, camera.ViewMatrix, camera.ProjectionMatrix);
+        return true;
+    }
+
+    private void ShowDropTargetText(string text)
+    {
+        // The same text at each move of the pointer: escaping it again would allocate.
+        if (_viewportOverlay == null || ReferenceEquals(text, _shownDropText))
+        {
+            return;
+        }
+
+        _shownDropText = text;
+        if (string.IsNullOrEmpty(text))
+        {
+            if (_dropTargetLabel != null)
+            {
+                _dropTargetLabel.Visibility = Visibility.Collapsed;
+            }
+
+            return;
+        }
+
+        if (_dropTargetLabel == null)
+        {
+            _dropTargetLabel = new MGTextBlock(_window, string.Empty, Color.White, 11, false)
+            {
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Top,
+                IsHitTestVisible = false,
+            };
+            _viewportOverlay.TryAddChild(_dropTargetLabel, new Thickness(8));
+        }
+
+        // The text block reads markup and the text names an entity.
+        string escaped = FTTokenizer.EscapeMarkdown(text);
+        if (_dropTargetLabel.Text != escaped)
+        {
+            _dropTargetLabel.Text = escaped;
+        }
+
+        _dropTargetLabel.Visibility = Visibility.Visible;
     }
 
     private void OnViewportBoundsChanged(object sender, EventArgs<Rectangle> e)
@@ -1758,34 +1984,6 @@ public class WorldViewportPanel : IDisposable
         }
 
         RefreshTextureBinding();
-    }
-
-    private bool CanDropAssets(IReadOnlyList<ContentItem> draggedItems)
-    {
-        if (HasWorldOverride)
-        {
-            return false;
-        }
-
-        if (_editorRuntime.GameManager.CurrentWorld == null || !AssetCatalog.IsLoaded)
-        {
-            return false;
-        }
-
-        if (draggedItems == null || draggedItems.Count == 0)
-        {
-            return false;
-        }
-
-        for (int index = 0; index < draggedItems.Count; index++)
-        {
-            if (TryResolveDroppableAsset(draggedItems[index], out _))
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private void DropAssets(IReadOnlyList<ContentItem> draggedItems)
@@ -1860,10 +2058,12 @@ public class WorldViewportPanel : IDisposable
     {
         assetInfo = null!;
 
-        if (item.IsDirectory || !IsSupportedDropExtension(item.Extension))
-        {
-            return false;
-        }
+        return !item.IsDirectory && IsSupportedDropExtension(item.Extension) && TryResolveCatalogAsset(item, out assetInfo);
+    }
+
+    private bool TryResolveCatalogAsset(ContentItem item, out AssetInfo assetInfo)
+    {
+        assetInfo = null!;
 
         if (!TryGetProjectRelativePath(item.FullPath, out var relativePath))
         {
@@ -3224,7 +3424,7 @@ public class WorldViewportPanel : IDisposable
         if (!string.Equals(_cameraPreviewName, name, StringComparison.Ordinal))
         {
             _cameraPreviewName = name;
-            _cameraPreviewLabel.Text = name;
+            SetCameraPreviewName(_cameraPreviewLabel, name);
         }
 
         if (_cameraPreviewBox.Visibility != Visibility.Visible)
@@ -3232,6 +3432,21 @@ public class WorldViewportPanel : IDisposable
             _cameraPreviewBox.Visibility = Visibility.Visible;
         }
     }
+
+    // Plain text, not markup: the label shows the name of the entity as the author typed it.
+    internal static MGTextBlock CreateCameraPreviewLabel(MGWindow window)
+        => new(window, string.Empty, Color.White, 11, false)
+        {
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(4),
+            Padding = new Thickness(4, 1, 4, 1),
+            BackgroundBrush = new VisualStateFillBrush(new MGSolidFillBrush(new Color(0, 0, 0, 150))),
+            IsHitTestVisible = false,
+        };
+
+    internal static void SetCameraPreviewName(MGTextBlock label, string name)
+        => label.Text = name;
 
     private void HideCameraPreview()
     {
@@ -3268,15 +3483,7 @@ public class WorldViewportPanel : IDisposable
         };
         _boundCameraPreviewTexture = surface.Texture;
 
-        _cameraPreviewLabel = new MGTextBlock(_window, string.Empty, Color.White, 11, false)
-        {
-            HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(4),
-            Padding = new Thickness(4, 1, 4, 1),
-            BackgroundBrush = new VisualStateFillBrush(new MGSolidFillBrush(new Color(0, 0, 0, 150))),
-            IsHitTestVisible = false,
-        };
+        _cameraPreviewLabel = CreateCameraPreviewLabel(_window);
 
         var content = new MGOverlayPanel(_window)
         {
@@ -3441,6 +3648,12 @@ public class WorldViewportPanel : IDisposable
         {
             var hiddenBounds = _hiddenEntityOverlayCollector.Collect(view.World);
             _hiddenEntityWireOverlayRenderer?.Draw(graphicsDevice, in frame, hiddenBounds);
+        }
+
+        if (_materialDrop.Bounds.Count > 0)
+        {
+            _dropTargetWireOverlayRenderer ??= new EditorHiddenEntityWireOverlayRenderer(_editorRuntime.Content);
+            _dropTargetWireOverlayRenderer.Draw(graphicsDevice, in frame, _materialDrop.Bounds, DropTargetColor);
         }
 
         DrawJointOverlay(graphicsDevice, view, in frame);
@@ -3608,6 +3821,8 @@ public class WorldViewportPanel : IDisposable
         _particleWireOverlayRenderer = null;
         _hiddenEntityWireOverlayRenderer?.Dispose();
         _hiddenEntityWireOverlayRenderer = null;
+        _dropTargetWireOverlayRenderer?.Dispose();
+        _dropTargetWireOverlayRenderer = null;
         _jointWireOverlayRenderer?.Dispose();
         _jointWireOverlayRenderer = null;
         _handleOverlayRenderer?.Dispose();

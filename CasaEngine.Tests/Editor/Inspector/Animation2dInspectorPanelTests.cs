@@ -140,6 +140,24 @@ public sealed class Animation2dInspectorPanelTests : IDisposable
     }
 
     [Fact]
+    public void The_Status_Message_Shows_A_Track_Name_With_Brackets_As_It_Is()
+    {
+        var rig = Open();
+        rig.Animation.Parts[0].Name = "[b]Hero";
+        rig.Animation.Tracks[0].Name = "[b]Move";
+        rig.Panel.LoadAsset(rig.Animation, Path.Combine(_projectDirectory, "walk.anim2d"));
+
+        Invoke(rig, "DeleteTrack", 0);
+
+        var status = (MGTextBlock)typeof(Animation2dAssetInspectorPanel)
+            .GetField("_statusText", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(rig.Panel)!;
+        string shown = string.Concat(status.Runs.OfType<MGUI.Core.UI.Text.MGTextRunText>().Select(run => run.Text));
+        Assert.StartsWith("Deleted track ", shown);
+        Assert.Contains("[b]", shown);
+        Assert.DoesNotContain("\\", shown);
+    }
+
+    [Fact]
     public void The_Inspector_Shows_The_Type_And_The_Part_Of_The_Selected_Lane_In_An_Inspector_Control()
     {
         var rig = Open();

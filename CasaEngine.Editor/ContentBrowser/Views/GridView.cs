@@ -9,6 +9,7 @@ using MGUI.Core.UI.Brushes.BorderBrushes;
 using MGUI.Core.UI.Brushes.FillBrushes;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Containers.Grids;
+using MGUI.Core.UI.Text;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -44,7 +45,7 @@ public sealed class GridView : IContentView
         public void UpdatePresentation(ContentItem item, Func<ContentItem, Texture2D> previewSelector, int previewSize)
         {
             Item = item;
-            NameText.Text = GetDisplayName(item.Name);
+            NameText.Text = FTTokenizer.EscapeMarkdown(GetDisplayName(item.Name));
             SetPreview(previewSelector(item), previewSize);
         }
 

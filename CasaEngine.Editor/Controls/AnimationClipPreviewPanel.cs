@@ -25,6 +25,7 @@ using MGUI.Core.UI.Brushes.BorderBrushes;
 using MGUI.Core.UI.Brushes.FillBrushes;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Inspector;
+using MGUI.Core.UI.Text;
 using MGUI.Shared.Helpers;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -219,7 +220,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
             WrapText = true,
         };
 
-        _statusText = new MGTextBlock(_window, EscapeMarkup(_statusMessage))
+        _statusText = new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(_statusMessage))
         {
             Margin = new Thickness(4, 0, 4, 0),
             Opacity = EditorThemePalette.SecondaryTextOpacity,
@@ -329,7 +330,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
 
     /// <summary>
     /// Shows <paramref name="events"/> in the Events category of the Inspector, read-only: one row per event, its time and
-    /// name as the label, its sound (asset, bone, follow, group) as the value. Called by <see cref="LoadAsset"/>.
+    /// name as the label, its sound (asset, bone, follow, group) as the value, then one row per surface under it. Called by <see cref="LoadAsset"/>.
     /// </summary>
     internal void ShowClipEvents(IReadOnlyList<AnimationEventAsset> events)
     {
@@ -354,11 +355,32 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
             AnimationEventAsset animationEvent = _clipEvents[index];
             string label = string.Create(CultureInfo.InvariantCulture, $"{animationEvent.TimeSeconds:F2} s  {animationEvent.EventName}");
             string value = DescribeEventSound(animationEvent.Sound);
-            events.Property($"event{index}", new InspectorProperty<string>(() => value), label);
+            InspectorNodeBuilder eventRow = events.Property($"event{index}", new InspectorProperty<string>(() => value), label);
+            AddSurfaceRows(eventRow, animationEvent.Sound?.Surfaces);
         }
     }
 
-    /// <summary>The sound of an event as the Inspector shows it: "No sound", or its asset, then bone, follow and group when set.</summary>
+    /// <summary>One row per surface under the event (ADR-0545), in the order of the file: "on &lt;surface&gt;" and its sound.</summary>
+    private static void AddSurfaceRows(InspectorNodeBuilder eventRow, IReadOnlyList<AnimationEventSurfaceSoundAsset> surfaces)
+    {
+        for (int index = 0; index < (surfaces?.Count ?? 0); index++)
+        {
+            string soundName = DescribeSoundAsset(surfaces[index].SoundAssetId);
+            eventRow.Property($"surface{index}", new InspectorProperty<string>(() => soundName), $"on {surfaces[index].Surface}");
+        }
+    }
+
+    /// <summary>The name of a <c>.sound</c> in the catalog, or its id when the catalog does not have it.</summary>
+    private static string DescribeSoundAsset(Guid soundAssetId)
+    {
+        string name = AssetCatalog.Get(soundAssetId)?.Name;
+        return string.IsNullOrWhiteSpace(name) ? soundAssetId.ToString("D") : name;
+    }
+
+    /// <summary>
+    /// The sound of an event as the Inspector shows it: "No sound", or its asset, then bone, follow and group when set. Its
+    /// surfaces have their own rows.
+    /// </summary>
     internal static string DescribeEventSound(AnimationEventSoundAsset sound)
     {
         if (sound == null)
@@ -366,8 +388,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
             return "No sound";
         }
 
-        string assetName = AssetCatalog.Get(sound.SoundAssetId)?.Name;
-        string text = string.IsNullOrWhiteSpace(assetName) ? sound.SoundAssetId.ToString("D") : assetName;
+        string text = DescribeSoundAsset(sound.SoundAssetId);
         if (sound.Volume != 1f)
         {
             text += string.Create(CultureInfo.InvariantCulture, $", volume {sound.Volume:0.##}");
@@ -1006,14 +1027,14 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
             string title = _animationClipAsset?.Name;
             _titleText.Text = string.IsNullOrWhiteSpace(title)
                 ? "[b]Animation Clip Preview[/b]"
-                : $"[b]Animation Clip Preview[/b]  [opacity=0.7]{EscapeMarkup(title)}[/opacity]";
+                : $"[b]Animation Clip Preview[/b]  [opacity=0.7]{FTTokenizer.EscapeMarkdown(title)}";
         }
 
         if (_sourceText != null)
         {
             string meshLabel = _resolvedPreviewMeshAssetInfo?.Name ?? "<no compatible mesh>";
-            string clipSource = string.IsNullOrWhiteSpace(_loadedRelativePath) ? "No asset loaded." : EscapeMarkup(_loadedRelativePath);
-            _sourceText.Text = $"{clipSource}\nPreview mesh: {EscapeMarkup(meshLabel)}";
+            string clipSource = string.IsNullOrWhiteSpace(_loadedRelativePath) ? "No asset loaded." : FTTokenizer.EscapeMarkdown(_loadedRelativePath);
+            _sourceText.Text = $"{clipSource}\nPreview mesh: {FTTokenizer.EscapeMarkdown(meshLabel)}";
         }
     }
 
@@ -1048,7 +1069,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
 
         string lastEvent = string.IsNullOrWhiteSpace(_lastEventName) ? "<none>" : _lastEventName;
         string metricsText =
-            $"Duration: {duration:F2}s  Time: {currentTime:F2}s  Root Motion Δ: {_lastRootMotionMagnitude:F3}  Last Event: {EscapeMarkup(lastEvent)}";
+            $"Duration: {duration:F2}s  Time: {currentTime:F2}s  Root Motion Δ: {_lastRootMotionMagnitude:F3}  Last Event: {FTTokenizer.EscapeMarkdown(lastEvent)}";
         _metricsText.SetText(metricsText, MGTextInvalidationMode.ReflowLocal);
     }
 
@@ -1113,7 +1134,7 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         _statusMessage = message;
         if (_statusText != null)
         {
-            _statusText.Text = EscapeMarkup(message);
+            _statusText.Text = FTTokenizer.EscapeMarkdown(message);
         }
     }
 
@@ -1138,7 +1159,4 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
             return false;
         }
     }
-
-    private static string EscapeMarkup(string value)
-        => value.Replace("[", "\\[").Replace("]", "\\]");
 }

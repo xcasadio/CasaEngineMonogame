@@ -114,6 +114,40 @@ public sealed class MirroredSpriteDrawGraphicsTests
         });
     }
 
+    // The image has the size and the mirrors of its matrix (ADR-0547): a mesh a hundred times smaller, or mirrored, above an
+    // attachment that takes its scale in world space changes nothing.
+    [GpuFact]
+    public void AnAnimatedSpriteHeldByAWorldScaleAttachment_KeepsItsOwnSizeAndMirror()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var rig = new Rig();
+
+            foreach (var meshScale in new[] { new Vector3(0.01f), new Vector3(-1f, 1f, 1f) })
+            foreach (var sorted in new[] { false, true })
+            {
+                var component = rig.CreateAnimatedSprite(1f, 1f, sorted);
+                var mesh = new SkinnedMeshComponent
+                {
+                    SkinnedMesh = CasaEngine.Tests.Animation.BoneAttachmentTestRig.CreateSkinnedMesh(), LocalScale = meshScale,
+                };
+                mesh.AddChildComponent(new BoneAttachmentComponent
+                {
+                    Name = "Grip", BoneName = CasaEngine.Tests.Animation.BoneAttachmentTestRig.HandBone, AbsoluteScale = true,
+                });
+                var actor = new Entity { RootComponent = mesh };
+                actor.AddChild(component.Owner);
+                component.Owner.ParentAttachmentName = "Grip";
+                typeof(Entity).GetMethod("ResolveParentAttachment", BindingFlags.Instance | BindingFlags.NonPublic)!
+                    .Invoke(component.Owner, null);
+
+                var pixels = rig.Render(perspective: false, () => component.Draw(0f));
+
+                AssertPixels(Expected(1f, 1f), pixels, $"mesh {meshScale}, sorted {sorted}");
+            }
+        });
+    }
+
     // A quarter turn keeps the texels on the pixel grid, so the mirrored picture is the exact flip of the ordinary one.
     [GpuFact]
     public void AnAnimatedSpriteWithATurnedPart_ShowsTheMirrorOfItsPicture()

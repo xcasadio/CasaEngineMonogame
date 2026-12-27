@@ -28,6 +28,7 @@ using MGUI.Core.UI.Brushes.FillBrushes;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Containers.Grids;
 using MGUI.Core.UI.DragDrop;
+using MGUI.Core.UI.Text;
 using MGUI.Shared.Input.Keyboard;
 using MGUI.Shared.Input.Mouse;
 using Microsoft.Xna.Framework;
@@ -914,7 +915,7 @@ public class ContentBrowserPanel
                 Padding = new Thickness(4, 1, 4, 1),
             };
             RegisterExternalDropTarget(seg, breadcrumbBtn);
-            breadcrumbBtn.SetContent(new MGTextBlock(_window, seg.Name)
+            breadcrumbBtn.SetContent(new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(seg.Name))
             {
                 VerticalAlignment = VerticalAlignment.Center,
             });
@@ -1896,7 +1897,7 @@ public class ContentBrowserPanel
                 VerticalAlignment = VerticalAlignment.Center,
             });
         }
-        header.TryAddChild(new MGTextBlock(_window, folder.Name)
+        header.TryAddChild(new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(folder.Name))
         {
             VerticalAlignment = VerticalAlignment.Center,
         });
@@ -2803,9 +2804,9 @@ public class ContentBrowserPanel
         //  Only a real thumbnail: the icon of the type, returned as a placeholder, is not a preview
         ShowToolTipPreview(binding, previewResult.IsLoaded ? previewResult.Texture : null);
         UpdateTooltipPreviewRegistration(binding, item.FullPath);
-        SetToolTipText(binding.NameText, item.Name);
+        SetToolTipText(binding.NameText, FTTokenizer.EscapeMarkdown(item.Name));
         SetToolTipText(binding.TypeText, $"Type: {ContentItemDisplay.GetTypeLabel(item)}");
-        SetToolTipText(binding.PathText, $"Path: {ContentItemDisplay.GetRelativePath(GetConfiguredRootPath(), item)}");
+        SetToolTipText(binding.PathText, $"Path: {FTTokenizer.EscapeMarkdown(ContentItemDisplay.GetRelativePath(GetConfiguredRootPath(), item))}");
         SetToolTipText(binding.SizeText, $"Size: {(item.IsDirectory ? "-" : ContentItemDisplay.FormatSize(item.Size))}");
 
         if (item.Type == ContentItemType.Texture)

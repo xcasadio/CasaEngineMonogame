@@ -5,7 +5,7 @@ namespace CasaEngine.EditorServices.Cutscenes;
 /// <summary>The kind of a row of the cutscene timeline (ADR-0137).</summary>
 public enum CutsceneTimelineRowKind
 {
-    /// <summary>The ranges of the Repeat actions.</summary>
+    /// <summary>The ranges of the Repeat and RandomChoice actions.</summary>
     Loops,
 
     /// <summary>The actions that only make the sequence wait.</summary>
@@ -37,7 +37,7 @@ public enum CutsceneTimelineItemShape
     /// <summary>An instant, without duration.</summary>
     Marker,
 
-    /// <summary>The span of a Repeat.</summary>
+    /// <summary>The span of a Repeat or of a RandomChoice.</summary>
     Range,
 
     /// <summary>A bar that stays open until the end of the cutscene.</summary>
@@ -142,6 +142,12 @@ public sealed class CutsceneTimelineItem
     public double EndSeconds => StartSeconds + DurationSeconds;
 
     /// <summary>
+    /// False for an action in a branch of a RandomChoice that the shown draws do not pick (ADR-0544): it is drawn dimmed, and
+    /// counts neither in the duration nor as a time to snap to.
+    /// </summary>
+    public bool IsPicked { get; internal init; } = true;
+
+    /// <summary>
     /// True for the item that stands for the action itself: every item except the "more laps" range of a Repeat. Only a
     /// primary item can be dragged in time (P5).
     /// </summary>
@@ -165,8 +171,10 @@ public sealed class CutsceneTimelineLayout
         double durationSeconds,
         double? loopStartSeconds,
         double? loopEndSeconds,
-        IReadOnlyDictionary<CutsceneActionData, double>? containerStarts = null)
+        IReadOnlyDictionary<CutsceneActionData, double>? containerStarts = null,
+        bool loopVaries = false)
     {
+        LoopVaries = loopVaries;
         _containerStarts = containerStarts;
         Rows = rows;
         Items = items;
@@ -189,7 +197,13 @@ public sealed class CutsceneTimelineLayout
     public double? LoopEndSeconds { get; }
 
     /// <summary>
-    /// The time at which a container (Sequence, Parallel, Repeat or At), empty or not, starts in this layout. For a
+    /// True when an endless loop, also one inside a Parallel, draws random branches or delays: its laps differ from the drawn one
+    /// (ADR-0544).
+    /// </summary>
+    public bool LoopVaries { get; }
+
+    /// <summary>
+    /// The time at which a container (Sequence, Parallel, RandomChoice, Repeat or At), empty or not, starts in this layout. For a
     /// container inside a Repeat this is its start in the drawn lap. False for any other action, and for an action that is
     /// not in the layout.
     /// </summary>
@@ -208,10 +222,16 @@ public sealed class CutsceneTimelineLayout
 
     /// <summary>
     /// The playhead position for a play time. For an endless loop whose lap lasts, the time wraps onto the drawn lap
-    /// (ADR-0137); otherwise it is the time itself.
+    /// (ADR-0137). When the laps of an endless loop differ, it stays at the end of what is drawn (ADR-0544). Otherwise it is
+    /// the time itself.
     /// </summary>
     public double MapPlayTime(double seconds)
     {
+        if (LoopVaries)
+        {
+            return Math.Min(seconds, DrawnEndSeconds);
+        }
+
         if (LoopStartSeconds is not { } start || LoopEndSeconds is not { } end)
         {
             return seconds;
@@ -225,4 +245,10 @@ public sealed class CutsceneTimelineLayout
 
         return start + ((seconds - start) % lap);
     }
+
+    /// <summary>True when a play is in a lap that the timeline does not show, because each lap of an endless loop draws again.</summary>
+    public bool IsPastDrawnLap(double seconds) => LoopVaries && seconds > DrawnEndSeconds;
+
+    // Loops that run together have no common lap: the end of the whole drawing stands for it.
+    private double DrawnEndSeconds => LoopEndSeconds ?? DurationSeconds;
 }

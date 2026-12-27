@@ -1,10 +1,10 @@
 # Editor inspector
 
 > **Status:** Implemented
-> **Verified against:** `354bcf49c`; the fields of the navigation and steering components against `47f7e5677` + this change
-> **Verification:** code, build, tests, manual check missing
+> **Verified against:** `354bcf49c`; the fields of the navigation and steering components against `47f7e5677` + this change; the asset picker against `d5899ecae` + this change
+> **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** Every view of the contextual Inspector dock (14 views) shows its properties in the MGUI inspector control: collapsible categories, search, one label column, a reset button, an error message under a row and saved folding. Every value committed from the Inspector of a document is one entry of the editor history.
-> **Code:** `CasaEngine.Editor/Inspector/`, `CasaEngine.Editor/Controls/EntityDetailsPanel.cs`, `CasaEngine.Editor/Controls/ComponentEditors/`, `CasaEngine.Editor/Controls/MaterialAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/TileMapInspectorPanel.cs`, `CasaEngine.Editor/Controls/AssetPreviewPanel.cs`, `CasaEngine.Editor/Controls/TextureAssetDocumentPanel.cs`, `CasaEngine.Editor/Controls/StaticModelAssetDocumentPanel.cs`, `CasaEngine.Editor/Controls/AnimationClipPreviewPanel.cs`, `CasaEngine.Editor/Controls/SoundAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/SpriteAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/Animation2dAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/CutsceneDetailsPanel.cs`, `CasaEngine.Editor/Controls/UIScreenInspectorPanel.cs`, `CasaEngine.Editor/GameEditor.DocumentUndoSmoke.cs`, `CasaEngine/Core/Inspection/`
+> **Code:** `CasaEngine.Editor/Inspector/`, `CasaEngine.Editor/Controls/AssetSelector.cs`, `CasaEngine.Editor/Controls/EditorListDialog.cs`, `CasaEngine.Editor/Controls/EntityDetailsPanel.cs`, `CasaEngine.Editor/Controls/ComponentEditors/`, `CasaEngine.Editor/Controls/MaterialAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/TileMapInspectorPanel.cs`, `CasaEngine.Editor/Controls/AssetPreviewPanel.cs`, `CasaEngine.Editor/Controls/TextureAssetDocumentPanel.cs`, `CasaEngine.Editor/Controls/StaticModelAssetDocumentPanel.cs`, `CasaEngine.Editor/Controls/AnimationClipPreviewPanel.cs`, `CasaEngine.Editor/Controls/SoundAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/SpriteAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/Animation2dAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/CutsceneDetailsPanel.cs`, `CasaEngine.Editor/Controls/UIScreenInspectorPanel.cs`, `CasaEngine.Editor/GameEditor.DocumentUndoSmoke.cs`, `CasaEngine/Core/Inspection/`
 
 The editor shows the properties of the selected object in `MGInspector`, the MGUI control modelled on the Unreal Details panel and the Unity Inspector (MGUI ADR-0042). Decisions: [ADR-0308](../decisions/0308-the-editor-inspector-uses-the-mgui-inspector-control.md) and [ADR-0315](../decisions/0315-every-inspector-view-uses-the-inspector-control-and-the-editor-history.md), with its open points in [ADR-0318](../decisions/0318-inspector-open-points-of-the-adoption.md); the error message of a row is MGUI ADR-0045 (`MGUI/Docs/decisions/0045-a-property-row-shows-an-error-message-under-its-value.md`), the message of an unreadable number MGUI ADR-0046 (`MGUI/Docs/decisions/0046-a-row-shows-why-a-typed-number-was-not-applied.md`). The control itself (tree model, rows, editors, theme values) is described in `MGUI/Docs/controls-architecture.md`.
 
@@ -17,6 +17,20 @@ The editor shows the properties of the selected object in `MGInspector`, the MGU
 - An error message under a property when its value is refused (for example the cutscene and UI screen rows), and "'<text>' is not a number." under a number or vector row whose typed text is not a number (MGUI ADR-0046).
 - Every Inspector view uses the control. Document headers (title, source path, status) and the Save / Reload bars stay above it; content that is not a property (curve and gradient editors, add and remove buttons, the role rows of the cutscene document, messages) is an element of the host in a custom row of its category.
 - Every committed value is one entry of the editor history; a value that does not change adds no entry.
+
+## The asset picker
+
+The browse button of an asset row opens `Select Asset` (`AssetSelector`, built on `EditorListDialog`):
+
+- The filter has the focus. An asset stays listed when its name contains every word typed, separated by spaces, whatever the case. The order stays alphabetical. When nothing matches, the window says `No result` and `Select` is disabled.
+- At the opening, the current asset is selected and the list is scrolled to it; after a change of the filter, the first name is selected.
+- Up and Down move the selection while the filter keeps the focus. Enter, a double-click or `Select` take the selected asset; a click selects it and leaves the focus in the filter.
+- The cross, Escape and `Cancel` keep the value ([editor-message-boxes.md](editor-message-boxes.md)).
+- The list is read from the catalogue when the window opens.
+
+![The asset picker filtered on "ryu idle"](../images/editor/editor-inspector-asset-picker.png)
+
+The picture shows the filter. The keys, the clicks and the scrolling are covered by tests, not tried by hand in the editor.
 
 ## The 14 views
 

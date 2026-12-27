@@ -1,7 +1,7 @@
 # Material Hot Reload Flow
 
 > **Status:** Implemented
-> **Verified against:** `b254d97dd`; the texture holds of the material preview against `0db646e96` with the change that releases them; the platform and the ownership of the built-in shader reload against `25a917204` with the change that fixes them (not seen in the running editor); the errors in the Logs tab against `d40b934eb` with the change that fixes their review findings, include cycles included (tests, not seen in the running editor); the compiler and the positions it writes against `d545fb0b0` with the change that makes them
+> **Verified against:** `b254d97dd`; the texture holds of the material preview against `0db646e96` with the change that releases them; the platform and the ownership of the built-in shader reload against `25a917204` with the change that fixes them (not seen in the running editor); the errors in the Logs tab against `d40b934eb` with the change that fixes their review findings, include cycles included (tests, not seen in the running editor); the compiler and the positions it writes against `d545fb0b0` with the change that makes them; the reload of the cached models, the view worlds and the sleeping worlds against `de27566ca` + the change that adds it (tests, not tried in the editor)
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** End-to-end path of a saved `.material` from the editor save event to the refreshed runtime views, the isolated preview path, and the separate shader source (`.fx` / `.fxh`) hot reload.
 > **Code:** `CasaEngine.Editor/GameEditor.cs`, `CasaEngine/Framework/Application/CasaEngineGame.cs`, `CasaEngine.Editor/Runtime/EditorShaderSourceHotReloadService.cs`, `CasaEngine.Editor/Controls/MaterialPreviewViewport.cs`
@@ -19,7 +19,7 @@ Current end-to-end hot reload path for material authoring changes.
 7. `CasaEngineGame.ReloadMaterialAsset(...)` refreshes the dependency graph through `MaterialDependencyIndex` and collects all affected material ids.
 8. Each affected material id invalidates the runtime `MaterialCache` entry.
 9. The authoring cache is updated in place when the saved `MaterialAsset` instance is already available; otherwise `MaterialAuthoringAssetCache` is invalidated for the root asset.
-10. Every `StaticModelComponent` of the current world is asked to `RefreshResolvedMaterialsDetailed(...)` for the affected material set.
+10. The cached `StaticModel` assets already initialised are refreshed, then every `StaticModelComponent` of the current world and of the worlds of the views is asked to `RefreshResolvedMaterialsDetailed(...)` for the affected material set. A sleeping world does the same when it comes back (`GameManager.RestoreWorld`, `ResumeWorld`), for the materials reloaded since it went to sleep.
 11. `StaticModelComponent` and `StaticModel` recompute resolved slot materials and property-block overrides only where needed.
 12. All render views are invalidated through `InvalidateAllViews()` so the next frame redraws with the refreshed runtime materials.
 13. `MaterialHotReloadMetrics` are emitted to `Logs` (`[MaterialHotReload]`, by `CasaEngineGame`) and to the editor diagnostics buffer (`EditorDiagnosticsBuffer`, by `GameEditor`).

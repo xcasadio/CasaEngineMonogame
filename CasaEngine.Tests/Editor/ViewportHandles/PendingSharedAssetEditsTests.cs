@@ -1,5 +1,6 @@
 #nullable enable
 using CasaEngine.Core.Logging;
+using CasaEngine.Editor.ContentBrowser.Services;
 using CasaEngine.Editor.ViewportHandles;
 using CasaEngine.EditorServices.ViewportHandles;
 using CasaEngine.Engine.Environment;
@@ -82,6 +83,8 @@ public sealed class PendingSharedAssetEditsTests : IDisposable
 
         public int Restores { get; set; }
 
+        public bool ThrowsOnRestore { get; set; }
+
         public State Capture() => new(this, Settings.DefaultPawnAssetId);
 
         /// <summary>One committed change, in the order of a gesture, of an undo and of a redo.</summary>
@@ -106,6 +109,11 @@ public sealed class PendingSharedAssetEditsTests : IDisposable
 
         public void Restore()
         {
+            if (asset.ThrowsOnRestore)
+            {
+                throw new InvalidOperationException("restore failed");
+            }
+
             asset.Restores++;
             asset.Settings.DefaultPawnAssetId = pawn;
         }
@@ -115,12 +123,16 @@ public sealed class PendingSharedAssetEditsTests : IDisposable
     {
         public List<string> Warnings { get; } = new();
 
+        public List<string> Infos { get; } = new();
+
+        public List<string> Errors { get; } = new();
+
         public void Close() { }
         public void WriteTrace(string msg) { }
         public void WriteDebug(string msg) { }
-        public void WriteInfo(string msg) { }
+        public void WriteInfo(string msg) => Infos.Add(msg);
         public void WriteWarning(string msg) => Warnings.Add(msg);
-        public void WriteError(string msg) { }
+        public void WriteError(string msg) => Errors.Add(msg);
     }
 
     private static Guid WrittenPawn(string path)
@@ -238,15 +250,96 @@ public sealed class PendingSharedAssetEditsTests : IDisposable
     }
 
     [Fact]
-    public void TrySaveAll_WithAnAssetMissingFromTheCatalog_FailsAndKeepsTheEntry()
+    public void TrySaveAll_WithAnAssetRemovedFromTheProject_HasNothingToWrite_AndKeepsTheEntry()
     {
         _first.Change(PawnB);
         AssetCatalog.ClearInternal();
 
-        Assert.False(_edits.TrySaveAll(out var message));
+        Assert.True(_edits.TrySaveAll(out var message), message);
 
-        Assert.Contains(_first.Id.ToString(), message);
         Assert.True(_edits.IsPending(_first.Id));
+        Assert.False(File.Exists(FirstPath));
+        Assert.Empty(_edits.GetModifiedAssets());
+        Assert.False(_edits.HasUnsavedChanges);
+    }
+
+    [Fact]
+    public void TrySaveAll_SaysOncePerSaveWhichChangeItDidNotWrite()
+    {
+        _first.Change(PawnB);
+        AssetCatalog.ClearInternal();
+        var logger = new CapturingLogger();
+        Logs.AddLogger(logger);
+        try
+        {
+            Assert.True(_edits.TrySaveAll(out _));
+            Assert.True(_edits.TrySaveAll(out _));
+        }
+        finally
+        {
+            Logs.Close();
+        }
+
+        Assert.Equal(2, logger.Infos.Count(line => line.Contains("first")));
+        Assert.Empty(logger.Warnings);
+    }
+
+    [Fact]
+    public void ReleaseUnmodified_WithARestoreThatThrows_LogsTheAsset_AndStillHandlesTheOthers()
+    {
+        _first.Change(PawnB);
+        _second.Change(PawnB);
+        AssetCatalog.ClearInternal();
+        _first.ThrowsOnRestore = true;
+        var logger = new CapturingLogger();
+        Logs.AddLogger(logger);
+        try
+        {
+            _edits.ReleaseUnmodified();
+        }
+        finally
+        {
+            Logs.Close();
+        }
+
+        Assert.Equal(0, _edits.Count);
+        Assert.Equal(0, _first.Holds);
+        Assert.Equal(0, _second.Holds);
+        Assert.Equal(PawnA, _second.Settings.DefaultPawnAssetId);
+        Assert.Single(logger.Errors, line => line.Contains("first") && line.Contains("restore failed"));
+    }
+
+    [Fact]
+    public void ADeletedAsset_DoesNotFailTheSave_AndUndoingTheDeletionGivesItsChangeBackToSave()
+    {
+        File.WriteAllText(FirstPath, "{}");
+        var service = new FileOperationService();
+        service.SetRoot(FileSystemScanner.ScanDirectory(_projectPath));
+        _first.Change(PawnB);
+        Assert.True(service.TryDeleteOperation(new[] { FirstPath }, out var deletion));
+
+        Assert.True(_edits.TrySaveAll(out var message), message);
+        Assert.False(File.Exists(FirstPath));
+
+        Assert.True(deletion.Undo(service));
+        Assert.True(_edits.HasUnsavedChanges);
+        Assert.True(_edits.TrySaveAll(out message), message);
+        Assert.Equal(PawnB, WrittenPawn(FirstPath));
+        Assert.Equal(0, _edits.Count);
+        Assert.False(_edits.HasUnsavedChanges);
+    }
+
+    [Fact]
+    public void ReleaseUnmodified_AlsoDropsAnAssetRemovedFromTheProject_WithItsOriginalContent()
+    {
+        _first.Change(PawnB);
+        AssetCatalog.ClearInternal();
+
+        _edits.ReleaseUnmodified();
+
+        Assert.Equal(0, _edits.Count);
+        Assert.Equal(0, _first.Holds);
+        Assert.Equal(PawnA, _first.Settings.DefaultPawnAssetId);
     }
 
     [Fact]

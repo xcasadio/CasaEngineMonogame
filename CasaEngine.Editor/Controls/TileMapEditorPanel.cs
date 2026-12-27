@@ -13,6 +13,7 @@ using MGUI.Core.UI;
 using MGUI.Core.UI.Brushes.BorderBrushes;
 using MGUI.Core.UI.Brushes.FillBrushes;
 using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Text;
 using MGUI.Shared.Helpers;
 using MGUI.Shared.Input.Mouse;
 using Microsoft.Xna.Framework;
@@ -185,7 +186,7 @@ internal sealed class TileMapEditorPanel : IDisposable
         _showCollisionCheckBox = CreateCheckBox("Collisions", ShowCollisions, isChecked => ShowCollisions = isChecked == true);
         toolbar.TryAddChild(_showCollisionCheckBox);
 
-        _statusText = new MGTextBlock(_window, EscapeMarkup(_statusMessage))
+        _statusText = new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(_statusMessage))
         {
             Margin = new Thickness(4, 0, 4, 4),
             Opacity = EditorThemePalette.SecondaryTextOpacity,
@@ -1036,7 +1037,7 @@ internal sealed class TileMapEditorPanel : IDisposable
     {
         if (_statusText != null)
         {
-            _statusText.Text = EscapeMarkup(_statusMessage);
+            _statusText.Text = FTTokenizer.EscapeMarkdown(_statusMessage);
         }
     }
 
@@ -1082,12 +1083,5 @@ internal sealed class TileMapEditorPanel : IDisposable
         }
 
         return effects;
-    }
-
-    private static string EscapeMarkup(string text)
-    {
-        return text
-            .Replace("[", "[[")
-            .Replace("]", "]]");
     }
 }
