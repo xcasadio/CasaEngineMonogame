@@ -41,6 +41,9 @@ public sealed class CutsceneDirector
     private int _playToken;
     private bool _endRaised = true;
 
+    // The random draws of the play in progress (ADR-0544), null when none of its actions draws.
+    private CutsceneRandomDraws _randomDraws;
+
     private readonly CoroutineManager _manualCoroutines;
     private long _manualStepIndex;
     private bool _isStepping;
@@ -319,6 +322,19 @@ public sealed class CutsceneDirector
     public ICutsceneEffectHost EffectHost { get; set; }
 
     /// <summary>
+    /// The seed of the next plays of this director (ADR-0544): the same seed gives the same <c>RandomChoice</c> branches and the
+    /// same <c>random_extra_seconds</c>, whatever the update rate. Null, the default, takes a new seed at each play.
+    /// </summary>
+    public int? RandomSeed { get; set; }
+
+    /// <summary>
+    /// The seed of the play in progress or, without one, of the last play that started; 0 before the first. Give it to
+    /// <see cref="RandomSeed"/> to play the same draws again. It does not cover the visual effects a <c>PlayEffect</c> action
+    /// starts, which take their own seeds.
+    /// </summary>
+    public int PlayRandomSeed { get; private set; }
+
+    /// <summary>
     /// Raised when the code of an action starts, containers included, with the play clock at that moment. Only while the
     /// play is neither failed, superseded nor stopped. Without a subscriber nothing is done. An exception thrown by a
     /// handler is logged and does not interrupt the play (rethrown only when
@@ -549,6 +565,8 @@ public sealed class CutsceneDirector
         }
 
         RecordRolePoses();
+        PlayRandomSeed = RandomSeed ?? Random.Shared.Next();
+        _randomDraws = CutsceneRandomDraws.Create(asset.RootAction, PlayRandomSeed);
 
         _state = CutsceneRuntimeState.Playing;
         _endRaised = false;
@@ -629,6 +647,43 @@ public sealed class CutsceneDirector
     /// <summary>The entity bound to the role by the play in progress, or null when none is bound (or no play holds bindings).</summary>
     internal Entity GetBoundEntity(string roleName)
         => _roleBindings.TryGetValue(roleName, out Entity entity) ? entity : null;
+
+    /// <summary>
+    /// Draws the child a RandomChoice of the play plays (ADR-0544); -1 when it has none. False when the play is over or was
+    /// replaced, by a handler of <see cref="ActionStarted"/> for example: the draws of the new play are left alone.
+    /// </summary>
+    internal bool TryDrawBranch(RandomChoiceCutsceneActionData choice, int playToken, out int branch)
+    {
+        branch = -1;
+        if (IsPlayAborted(playToken))
+        {
+            return false;
+        }
+
+        branch = (_randomDraws ??= CutsceneRandomDraws.Create(choice, PlayRandomSeed)).NextBranch(choice);
+        return true;
+    }
+
+    /// <summary>
+    /// Draws the seconds a Wait or an At of the play lasts (ADR-0544). False when it draws and the play is over or was replaced,
+    /// as for <see cref="TryDrawBranch"/>.
+    /// </summary>
+    internal bool TryDrawSeconds(CutsceneActionData action, float seconds, float randomExtraSeconds, int playToken, out float drawnSeconds)
+    {
+        drawnSeconds = seconds;
+        if (randomExtraSeconds <= 0f)
+        {
+            return true;
+        }
+
+        if (IsPlayAborted(playToken))
+        {
+            return false;
+        }
+
+        drawnSeconds = (_randomDraws ??= CutsceneRandomDraws.Create(action, PlayRandomSeed)).NextSeconds(action, seconds, randomExtraSeconds);
+        return true;
+    }
 
     /// <summary>The name of the cutscene in progress, for messages.</summary>
     internal string CurrentCutsceneName => _currentAsset?.Name;
@@ -756,6 +811,7 @@ public sealed class CutsceneDirector
             ParallelCutsceneActionData parallel => parallel.Actions,
             RepeatCutsceneActionData repeat => repeat.Actions,
             AtCutsceneActionData at => at.Actions,
+            RandomChoiceCutsceneActionData choice => choice.Actions,
             _ => null,
         };
 
@@ -808,6 +864,7 @@ public sealed class CutsceneDirector
             ParallelCutsceneActionData parallel => parallel.Actions,
             RepeatCutsceneActionData repeat => repeat.Actions,
             AtCutsceneActionData at => at.Actions,
+            RandomChoiceCutsceneActionData choice => choice.Actions,
             _ => null,
         };
 

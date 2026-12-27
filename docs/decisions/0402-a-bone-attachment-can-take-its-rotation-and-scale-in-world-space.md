@@ -1,8 +1,9 @@
 # ADR-0402: A bone attachment can take its rotation and scale in world space
 
-- **Status**: Accepted
+- **Status**: Accepted, amended by ADR-0547
 - **Date**: 2026-12-23
 - **Source**: this chantier: OpenSpec change `openspec/changes/add-world-space-bone-attachment-rule/` (`design.md` decisions 1 and 2, questions Q1, Q2 and Q3 answered (a) by the author on 2026-12-23), branch `chantier/world-space-bone-attachment`.
+- Amended by [ADR-0547](0547-position-and-scale-under-a-bone-attachment-follow-its-world-matrix.md) on 2026-12-26: the world scale also holds for the `Scale` of what is under the attachment, and a world rule passes no mirror from above.
 
 ## Context
 

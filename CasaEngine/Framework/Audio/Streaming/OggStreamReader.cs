@@ -10,7 +10,7 @@ namespace CasaEngine.Framework.Audio.Streaming;
 /// Reads an Ogg Vorbis file block by block as 16 bit PCM, without decoding it in memory first.
 /// </summary>
 /// <remarks>
-/// Uses VorbisPizza, which allocates nothing once it is warmed up and seeks to the exact sample (ADR-0547).
+/// Uses VorbisPizza, which allocates nothing once it is warmed up and seeks to the exact sample (ADR-0549).
 /// <c>OggDecoder</c> stays on NVorbis for the sounds loaded at once. Managed code only: it reads the stream it
 /// is given and opens no file. The samples are converted exactly like <c>OggDecoder</c> converts them.
 /// The frame count is the one of the last page of the file, read by the reader itself: asking the decoder for it

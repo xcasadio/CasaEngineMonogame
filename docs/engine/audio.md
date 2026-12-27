@@ -33,7 +33,7 @@ Play short sounds, looped sounds and long music in a game, route them through na
 - Stereo voices with explicit left and right gains (`PlayClipStereo`). Section 5 bis.
 - Scene components `SoundEmitterComponent` and `AudioListenerComponent`; cutscene actions `PlaySound`, `StopSound`, `PlayMusic`, `StopMusic`, `FadeMusic`.
 - Project mute (`IsAudioMuted`) and a switch for the Master limiter.
-- Formats read: WAV (PCM 8, 16, 24, 32 bit, float 32 bit, Microsoft ADPCM, IMA ADPCM) and Ogg Vorbis as resident clips; streamed music is 16-bit PCM WAV or Ogg Vorbis (ADR-0547).
+- Formats read: WAV (PCM 8, 16, 24, 32 bit, float 32 bit, Microsoft ADPCM, IMA ADPCM) and Ogg Vorbis as resident clips; streamed music is 16-bit PCM WAV or Ogg Vorbis (ADR-0549).
 
 ## Prerequisites
 

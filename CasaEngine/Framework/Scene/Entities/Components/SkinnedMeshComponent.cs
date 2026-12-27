@@ -393,7 +393,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         var parentRoot = owner.Parent?.RootComponent;
         return Parent != null
             ? parentRoot == null && Parent == source && source.Owner == owner
-            : owner.RootComponent == this && parentRoot == source && source.Owner == owner.Parent;
+            : owner.RootComponent == this && SpatialParent == source && source.Owner == owner.Parent;
     }
 
     internal bool CanReadDrawnJoint(int jointIndex)

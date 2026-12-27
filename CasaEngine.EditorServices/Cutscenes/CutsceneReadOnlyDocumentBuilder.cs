@@ -34,6 +34,7 @@ public static class CutsceneReadOnlyDocumentBuilder
         {
             case WaitCutsceneActionData waitAction:
                 node.AddProperty("seconds", waitAction.Seconds.ToString("0.###", CultureInfo.InvariantCulture));
+                AddRandomExtraSeconds(node, waitAction.RandomExtraSeconds);
                 break;
 
             case MoveToCutsceneActionData moveToAction:
@@ -62,8 +63,14 @@ public static class CutsceneReadOnlyDocumentBuilder
 
             case AtCutsceneActionData atAction:
                 node.AddProperty("seconds", atAction.Seconds.ToString("0.###", CultureInfo.InvariantCulture));
+                AddRandomExtraSeconds(node, atAction.RandomExtraSeconds);
                 node.AddProperty("children", atAction.Actions.Count.ToString(CultureInfo.InvariantCulture));
                 AddChildren(node, atAction.Actions, path);
+                break;
+
+            case RandomChoiceCutsceneActionData randomChoiceAction:
+                node.AddProperty("children", randomChoiceAction.Actions.Count.ToString(CultureInfo.InvariantCulture));
+                AddChildren(node, randomChoiceAction.Actions, path);
                 break;
 
             case RepeatCutsceneActionData repeatAction:
@@ -396,6 +403,15 @@ public static class CutsceneReadOnlyDocumentBuilder
         return color is { } value
             ? string.Create(CultureInfo.InvariantCulture, $"{value.R}, {value.G}, {value.B}, {value.A}")
             : string.Empty;
+    }
+
+    // Only when it is given, as it is saved (ADR-0544).
+    private static void AddRandomExtraSeconds(CutsceneReadOnlyActionNode node, float value)
+    {
+        if (value != 0f)
+        {
+            node.AddProperty("random_extra_seconds", FormatNumber(value));
+        }
     }
 
     private static void AddChildren(CutsceneReadOnlyActionNode node, List<CutsceneActionData> actions, string path)

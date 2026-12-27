@@ -394,15 +394,73 @@ public class BoneAttachmentComponentTests
         Assert.False(loadedAttachment.AbsoluteScale);
     }
 
+    [Theory]
+    [InlineData(false, false, true)]
+    [InlineData(false, false, false)]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, true)]
+    public void WritingThePosition_CountsTheBone_AndReadsBack(bool absoluteRotation, bool absoluteScale, bool followRotation)
+    {
+        var (mesh, attachment) = Rig(new Vector3(1f, 2f, -4f), new Vector3(2f, 0.5f, 3f));
+        mesh.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, 0.6f);
+        mesh.LocalScale = new Vector3(0.5f, 2f, 1.5f);
+        attachment.AbsoluteRotation = absoluteRotation;
+        attachment.AbsoluteScale = absoluteScale;
+        attachment.FollowRotation = followRotation;
+        attachment.LocalOrientation = QuarterTurn;
+        attachment.LocalScale = new Vector3(1.5f);
+        mesh.PlayAnimation(ClipName, false);
+        mesh.Update(1f);
+        var written = new Vector3(7f, -3f, 5f);
+
+        attachment.Position = written;
+
+        AssertNear(written, attachment.Position);
+        AssertNear(written, attachment.WorldMatrixWithScale.Translation);
+        Assert.Equal(QuarterTurn, attachment.LocalOrientation);
+        Assert.Equal(new Vector3(1.5f), attachment.LocalScale);
+    }
+
+    [Fact]
+    public void WritingThePositionUnderABoneOfZeroScale_ChangesNothing()
+    {
+        var (mesh, attachment) = Rig(Vector3.Zero, new Vector3(0f, 1f, 1f));
+        attachment.LocalPosition = new Vector3(1f, 2f, 3f);
+        mesh.PlayAnimation(ClipName, false);
+        mesh.Update(1f);
+
+        attachment.Position = new Vector3(4f, 5f, 6f);
+
+        Assert.Equal(new Vector3(1f, 2f, 3f), attachment.LocalPosition);
+    }
+
+    [Fact]
+    public void WritingThePosition_AllocatesNothing()
+    {
+        var (mesh, attachment) = Rig(new Vector3(0f, 0f, -4f));
+        mesh.PlayAnimation(ClipName, true);
+        mesh.Update(0.3f);
+        attachment.Position = attachment.Position;
+
+        long before = AllocationWindow.Start();
+        for (int index = 0; index < 1000; index++)
+        {
+            attachment.Position = attachment.Position;
+        }
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
     private static void AssertRotation(Quaternion expected, Matrix world)
     {
         world.Decompose(out _, out var rotation, out _);
         Assert.True(MathF.Abs(Quaternion.Dot(expected, rotation)) > 1f - Tolerance, $"expected {expected}, got {rotation}");
     }
 
-    private static (SkinnedMeshComponent Mesh, BoneAttachmentComponent Attachment) Rig(Vector3 position)
+    private static (SkinnedMeshComponent Mesh, BoneAttachmentComponent Attachment) Rig(Vector3 position, Vector3? handScale = null)
     {
-        var mesh = new SkinnedMeshComponent { SkinnedMesh = CreateSkinnedMesh(), LocalPosition = position };
+        var mesh = new SkinnedMeshComponent { SkinnedMesh = CreateSkinnedMesh(handScale), LocalPosition = position };
         var attachment = new BoneAttachmentComponent { BoneName = HandBone };
         mesh.AddChildComponent(attachment);
         _ = new Entity { Name = "Actor", RootComponent = mesh };
