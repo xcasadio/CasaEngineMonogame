@@ -215,8 +215,8 @@ public sealed class DialogueRevealSchedule
     }
 
     /// <summary>
-    /// False, with a message that names the attribute and its value, when a <c>speed</c>, a <c>pause</c> or a <c>space</c>
-    /// (<see cref="DialogueTextBlockMarkup"/>) attribute of the line has an invalid value. Allocates only for an invalid line.
+    /// False, with a message that names the attribute and its value, when a <c>speed</c>, a <c>pause</c>, a <c>space</c>
+    /// (<see cref="DialogueTextBlockMarkup"/>) or a <c>value</c> (<see cref="DialogueValueTag"/>) attribute of the line has an invalid value. Allocates only for an invalid line.
     /// </summary>
     public static bool TryValidate(string text, IReadOnlyList<DialogueMarkupAttribute> attributes, out string error)
     {
@@ -242,6 +242,14 @@ public sealed class DialogueRevealSchedule
                     return false;
                 }
             }
+            else if (attribute.Name == DialogueValueTag.ValueAttributeName)
+            {
+                if (!DialogueValueTag.TryRead(attribute, out _, out string property, out string expected))
+                {
+                    error = InvalidValue(text, attribute, property, expected);
+                    return false;
+                }
+            }
             else if (attribute.Name == DialogueTextBlockMarkup.SpaceAttributeName && !DialogueTextBlockMarkup.IsValidSpace(attribute))
             {
                 error = DialogueTextBlockMarkup.InvalidSpace(text, attribute);
@@ -258,8 +266,14 @@ public sealed class DialogueRevealSchedule
         string value = attribute.Properties.TryGetValue(property, out object raw)
             ? Convert.ToString(raw, CultureInfo.InvariantCulture)
             : "(none)";
-        return $"Dialogue line \"{text}\": the attribute '{attribute.Name}' at {attribute.Position} has the value '{value}'; it must be {expected}.";
+        return $"Dialogue line \"{text}\": {Subject(attribute, property)} has the value '{value}'; it must be {expected}.";
     }
+
+    // The property of the same name as its attribute is written once: [speed=5].
+    private static string Subject(DialogueMarkupAttribute attribute, string property)
+        => property == attribute.Name
+            ? $"the attribute '{attribute.Name}' at {attribute.Position}"
+            : $"the property '{property}' of the attribute '{attribute.Name}' at {attribute.Position}";
 
     private static bool TryReadNumber(DialogueMarkupAttribute attribute, string property, out double value)
     {

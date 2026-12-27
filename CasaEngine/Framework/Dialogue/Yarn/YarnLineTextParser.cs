@@ -45,7 +45,7 @@ public static class YarnLineTextParser
         try
         {
             // ParseString drops the diagnostics of a malformed markup without a word: ask for them to report them.
-            var (parsed, diagnostics) = LineParser.ParseStringAndIncludeMarkupDiagnostics(rawText, localeCode);
+            var (parsed, diagnostics) = LineParser.ParseStringAndIncludeMarkupDiagnostics(YarnValueTagSpacing.Keep(rawText), localeCode);
             if (diagnostics.Count > 0)
             {
                 Logs.WriteWarning($"YarnLineTextParser: the markup of the line '{rawText}' is invalid: {diagnostics[0].Message}");

@@ -486,3 +486,27 @@ screen.Placement = new Rectangle(8, 8, 140, 100); // design pixels, from the top
 - **Null** (the default) puts the box back at the bottom of the screen.
 
 Tests: `CasaEngine.Tests/Dialogue/DialogueScreenPlacementTests.cs`.
+
+---
+
+## 13. Live values in a line
+
+Decision: [ADR-0547](../decisions/0547-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md).
+
+```text
+Hurry, [value=clock format=time/] left and [value=charges digits=2/] charges.
+```
+
+- **Source.** `DialogueValues` holds named numbers. The game calls `Set(name, value)` when it likes, and `Remove(name)`.
+- **`format`.** `number` (the default) writes a rounded whole number. `time` writes whole elapsed seconds as `mm:ss`, never
+  under `00:00`: 59.9 gives `00:59`, and a countdown shows `00:00` during its last second. The result is the same under
+  every culture of the system.
+- **`digits`.** The room kept for the value, from 1 to 18 digits; those of the minutes for a time.
+- **Refusals.** An unknown `format`, invalid `digits` or a name that is not a text refuse the line, as an invalid `speed`
+  does.
+- **Spaces.** The space after the tag is kept. Yarn drops it after its other tags closed on themselves. Write
+  `trimwhitespace=true` in the tag to drop it.
+- **Colon.** Yarn reads `Time left: [value=clock/]` as a line said by `Time left`. Write `Time left\: ` to keep the text.
+- **Yarn variable or live value.** `{$x}` is read once, when the line is given. `[value=x/]` is read again at each update.
+
+Tests: `CasaEngine.Tests/Dialogue/DialogueValueTagTests.cs`.
