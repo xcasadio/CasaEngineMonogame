@@ -59,7 +59,7 @@ Plusieurs événements SHALL pouvoir partager un instant ; leur ordre SHALL êtr
 
 ### Requirement: L'Inspector suit le choix
 
-Avec un événement choisi, l'Inspector SHALL montrer ses paramètres et MUST NOT montrer ceux du clip : temps, nom, son, volume, os, suivi, groupe et sons par surface. Sans choix, il SHALL montrer les informations du clip. Avec plusieurs événements choisis, il SHALL dire combien. Un bouton et Échap SHALL ramener au clip sans déplacer la tête de lecture. L'Inspector MUST NOT répéter la liste des événements.
+Avec un événement choisi, l'Inspector SHALL montrer ses paramètres et MUST NOT montrer ceux du clip : temps, nom, son, volume, os, suivi, groupe et sons par surface. Sans choix, il SHALL montrer les informations du clip. Avec plusieurs événements choisis, il SHALL dire combien. Un bouton et Échap SHALL ramener au clip sans déplacer la tête de lecture.
 
 #### Scenario: Passer d'un événement au clip
 
@@ -70,6 +70,15 @@ Avec un événement choisi, l'Inspector SHALL montrer ses paramètres et MUST NO
 
 - **WHEN** l'utilisateur tape 0 comme temps d'un événement
 - **THEN** la valeur est acceptée, et un avertissement dit que le jeu ne le déclenchera pas
+
+### Requirement: Ne rien répéter dans l'Inspector
+
+L'Inspector MUST NOT répéter la durée, le nombre ni la liste des événements, que la timeline montre. La période de boucle SHALL être montrée seulement quand elle dépasse la durée.
+
+#### Scenario: Période de boucle égale à la durée
+
+- **WHEN** rien n'est choisi et le clip boucle sur sa durée
+- **THEN** l'Inspector ne montre ni la durée ni la période de boucle
 
 ### Requirement: Annuler
 
@@ -119,11 +128,11 @@ Root Motion et Blend Weight SHALL être à côté du bouton de mode, au-dessus d
 
 ### Requirement: Son des événements dans l'aperçu
 
-La barre du clip SHALL avoir un bouton de son, éteint à l'ouverture. Allumé, le son d'un événement franchi pendant la lecture SHALL être joué, un seul à la fois. Aucun son MUST NOT être joué en pause ni pendant le déplacement d'un événement ou de la tête de lecture. L'Inspector SHALL permettre d'écouter le son de l'événement choisi.
+La barre du clip SHALL avoir un bouton haut-parleur, de la hauteur des boutons de lecture, barré quand le son est coupé, et coupé à l'ouverture. Son actif, le son d'un événement franchi pendant la lecture SHALL être joué, un seul à la fois. Aucun son MUST NOT être joué en pause ni pendant le déplacement d'un événement ou de la tête de lecture. L'Inspector SHALL permettre d'écouter le son de l'événement choisi.
 
 #### Scenario: Lecture en boucle
 
-- **WHEN** le son est allumé et le clip joue en boucle
+- **WHEN** le son est actif et le clip joue en boucle
 - **THEN** le son de chaque événement s'entend à chaque tour
 
 #### Scenario: Déplacer la tête de lecture

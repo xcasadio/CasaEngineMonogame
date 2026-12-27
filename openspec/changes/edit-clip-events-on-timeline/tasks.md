@@ -2,7 +2,7 @@
 
 Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Statuts : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt). Taille : S petite, M moyenne.
 
-- **Avant de commencer** : approbation du plan, réponses Q1 à Q5, fusion de `fix/timeline-bar-polish`.
+- **Avant de commencer** : approbation du plan, réponses Q1 à Q5, fusion de `fix/timeline-bar-polish` et de `origin/main`.
 - **Builds** : `dotnet build CasaEngine.Editor.MonoGame.sln`, sans erreur, à chaque tâche.
 - **Test rouge d'abord** : le test cité est écrit et échoue avant le code.
 - **Tests ciblés** : `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --filter "FullyQualifiedName~<classe>"`. Suite complète en 4.1 seulement.
@@ -33,9 +33,9 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 
 ## 3. Édition
 
-- [ ] ⏳ 3.1 Rendre la piste Events modifiable (M ; D2 ; Q5). Piste toujours visible, menu, bouton **+ Event**, choix multiple, aimant, copier et coller entre clips. Test rouge : `AnimationClipTimelinePanelTests`, réécrit : chaque geste du tableau de D2, clip sans événement, mêmes touches que l'animation 2D, deux événements au même instant, collage dans un autre clip, deux documents ouverts. Docs : `skeletal-animation-editor.md`, `timeline-playback.md`. Commit : `feat(editor): edit the events of a clip in its timeline`
-- [ ] ⏳ 3.2 Montrer dans l'Inspector l'événement choisi ou le clip (M ; D3 ; Q1, Q4). Supprimer la liste en lecture seule ; sortir `PreviewJointProperty` dans son fichier. Test rouge : `AnimationClipEventInspectorTests` : un, plusieurs, rien ; retour au clip par le bouton et Échap sans bouger la tête de lecture ; chaque champ est une entrée d'historique ; surfaces ajoutées et retirées ; erreur sous la ligne ; avertissement à 0 s ; saisie en cours validée avant de changer de choix. Docs : `skeletal-animation-editor.md`, `editor-inspector.md`, `docs/engine/skinned-mesh-animation.md`, `docs/architecture/skeletal-animation.md`, tutoriel `skinned-character.md`, captures. Commit : `feat(editor): show the selected clip event in the Inspector`
-- [ ] ⏳ 3.3 Jouer les sons des événements dans l'aperçu, à la demande (M ; D6 ; Q3). Test rouge : `AnimationClipEventSoundPreviewTests`, avec un service audio de test : éteint au départ, joué au franchissement et au tour de boucle, volume, rien en pause ni pendant un déplacement, onglet inactif, sons rendus à la fermeture, **Play sound**, aucun octet alloué en lecture. Docs : `skeletal-animation-editor.md`, `timeline-playback.md`. Commit : `feat(editor): play the event sounds in the clip preview`
+- [ ] ⏳ 3.1 Rendre la piste Events modifiable (M ; D2 ; Q5). Piste toujours visible, menu, bouton **+ Event** à la hauteur des boutons de lecture, choix multiple, aimant, copier et coller entre clips. Test rouge : `AnimationClipTimelinePanelTests`, réécrit : chaque geste du tableau de D2, clip sans événement, mêmes touches que l'animation 2D, deux événements au même instant, collage dans un autre clip, deux documents ouverts ; `TimelineBarHeightTests` avec **+ Event**. Docs : `skeletal-animation-editor.md`, `timeline-playback.md`. Commit : `feat(editor): edit the events of a clip in its timeline`
+- [ ] ⏳ 3.2 Montrer dans l'Inspector l'événement choisi ou le clip (M ; D3 ; Q1, Q4). Supprimer la liste en lecture seule ; sortir `PreviewJointProperty` dans son fichier. Test rouge : `AnimationClipEventInspectorTests` : un, plusieurs, rien ; retour au clip par le bouton et Échap sans bouger la tête de lecture ; chaque champ est une entrée d'historique ; surfaces ajoutées et retirées ; erreur sous la ligne ; ni durée ni nombre d'événements ; Loop period seulement si elle dépasse la durée ; avertissement à 0 s ; saisie en cours validée avant de changer de choix. Docs : `skeletal-animation-editor.md`, `editor-inspector.md`, `docs/engine/skinned-mesh-animation.md`, `docs/architecture/skeletal-animation.md`, tutoriel `skinned-character.md`, captures. Commit : `feat(editor): show the selected clip event in the Inspector`
+- [ ] ⏳ 3.3 Jouer les sons des événements dans l'aperçu, à la demande (M ; D6 ; Q3). Partager le bouton haut-parleur de la cutscene. Test rouge : `AnimationClipEventSoundPreviewTests`, avec un service audio de test : coupé au départ, icône et infobulle selon l'état, hauteur de la barre, joué au franchissement et au tour de boucle, volume, rien en pause ni pendant un déplacement, onglet inactif, sons rendus à la fermeture, **Play sound**, aucun octet alloué en lecture. Docs : `skeletal-animation-editor.md`, `timeline-playback.md`. Commit : `feat(editor): play the event sounds in the clip preview`
 
 ## 4. Validation
 
@@ -49,7 +49,7 @@ Dix minutes au plus, sur une copie de `Projects/SkinnedAnimationSample`, avec `S
 - **E2** Ajouter un événement par double-clic, un par clic droit, un par **+ Event**. En renommer un et lui donner un son et un os.
 - **E3** Déplacer un événement : le temps s'affiche et l'aimant accroche la tête de lecture. En choisir deux avec Ctrl, les déplacer, les supprimer.
 - **E4** Ctrl+Z jusqu'au début, puis Ctrl+Y. Copier un événement et le coller dans `Soldier_Run`.
-- **E5** Allumer **Sound** et lire en boucle.
+- **E5** Cliquer sur le haut-parleur barré, puis lire en boucle.
 - **E6** Passer en mode mélange, bouger Blend Weight et Root Motion : l'onglet ne se marque pas « modifié » pour cela.
 - **E7** Enregistrer, fermer, rouvrir : tout est là. Modifier puis fermer : la question est posée.
 - **E8** Lancer le jeu : les pas s'entendent aux nouveaux instants.

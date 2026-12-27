@@ -44,11 +44,14 @@ Les opérations (ajouter, déplacer, supprimer, dupliquer, coller, remplacer) so
 
 Le contrôle commun reçoit deux options, éteintes par défaut : l'insertion par double-clic, et l'étiquette de temps pendant un glisser, dont le texte n'est refait que si la valeur change. Les autres timelines ne changent pas.
 
+**+ Event** entre dans la barre par `TimelineTransportBar.AddExtra`, de `fix/timeline-bar-polish` : il a la hauteur des boutons de lecture.
+
 ### D3 — L'Inspector suit le choix (ADR-0557)
 
 - **Un événement choisi** : catégories Event (Time, Name), Sound (Sound, Volume, Bone, Follow, Group) et Surfaces, puis **Play sound**. Rien du clip, sauf son nom, **Save** et **Reload** en tête.
 - **Plusieurs** : leur nombre et la liste des gestes possibles. Pas de champs communs.
-- **Rien** : le clip, en lecture seule (durée, période de boucle, squelette, nombre d'événements, modèle d'aperçu, clip de mélange), et une phrase qui dit comment ajouter un événement.
+- **Rien** : le clip, en lecture seule (squelette, modèle d'aperçu, clip de mélange, Root Motion Δ, dernier événement), et une phrase qui dit comment ajouter un événement.
+- **Pas de répétition** (ADR-0552) : ni la durée, que la barre donne, ni le nombre d'événements, visible dans la piste. **Loop period** ne paraît que si elle dépasse la durée ; sinon le moteur boucle sur la durée (`AnimationAssetDataConverter.cs:39`). La piste Duration reste : elle montre où finit le clip.
 - **Revenir au clip** : bouton **Back to the clip** en haut de l'Inspector, Échap, clic dans le vide ou sur la piste Duration. Un clic dans le vide déplace aussi la tête de lecture, comme en 2D ; le bouton et Échap ne la déplacent pas.
 - Sans son, la catégorie Sound ne montre que le choix de l'asset. Le vider retire tout le son ; Ctrl+Z le rend.
 - L'os se choisit dans la liste des os du squelette. `PreviewJointProperty`, dans le document d'effet, sort dans son propre fichier et sert aux deux.
@@ -75,17 +78,17 @@ Ces réglages sortent de l'historique, comme la boucle et la vitesse (ADR-0550) 
 
 ### D6 — Son de l'aperçu (ADR-0557)
 
-- Un bouton **Sound** dans la zone de la barre réservée au document, éteint au départ ; même aspect que celui de la cutscene.
+- Un haut-parleur dans la zone de la barre réservée au document, barré quand le son est coupé, coupé au départ, de la hauteur des boutons de lecture. L'infobulle dit l'état. C'est le bouton que `fix/timeline-bar-polish` donne à la cutscene (`AddSoundButton`, icônes `Volume` et `VolumeOff`) : il sort de `CutsceneTimelinePanel` pour servir aux deux.
 - L'aperçu cherche déjà les événements franchis (`RecordCrossedEvent`). Cette recherche lira la liste de travail, donc un événement ajouté compte tout de suite, sans enregistrer.
 - Le son passe par `EditorAudioPreviewPlayer` : un seul son à la fois, bus Editor, volume de l'événement appliqué. Si une mise à jour franchit plusieurs événements, le dernier qui a un son est joué.
 - Rien ne sonne en pause, pendant un déplacement de la tête de lecture ou d'un événement, ni quand l'onglet n'est pas actif. **Play sound** joue le son de l'événement choisi à la demande.
-- Les sons sont chargés quand on allume le bouton ou quand la liste change, et rendus à la fermeture. La lecture n'alloue rien.
+- Les sons sont chargés quand on active le son ou quand la liste change, et rendus à la fermeture. La lecture n'alloue rien.
 - En mode mélange, seuls les événements du clip ouvert comptent.
 
 ## Risks / Trade-offs
 
 - [Un clip enregistré que le jeu refuse] → mêmes contrôles qu'au chargement, avant d'écrire.
-- [Conflit avec `fix/timeline-bar-polish`] → partir après sa fusion.
+- [Conflit avec `fix/timeline-bar-polish`] → partir après sa fusion. Les numéros de ligne cités ici auront alors bougé.
 - [Une option du contrôle commun change une autre timeline] → éteinte par défaut ; test que l'animation 2D et la cutscene n'insèrent rien au double-clic.
 - [Le premier clic d'un double-clic met l'aperçu en pause et déplace la tête] → voulu : l'événement naît là où l'on regarde.
 - [Le rechargement relance les animations du monde ouvert] → comportement connu d'ADR-0515, seulement à l'enregistrement.

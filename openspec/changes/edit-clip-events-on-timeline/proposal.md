@@ -17,13 +17,14 @@ Maquettes, dans `images/` (avant : capture de l'éditeur ; après : dessin) : `e
 
 ## Faits vérifiés
 
-Lus à `9067f50b5`. Les chemins sans dossier sont sous `CasaEngine.Editor/Controls/`.
+Lus à `9067f50b5` et comparés à `origin/main` (`b5873d75b`) : ses 34 commits ne touchent ni le clip, ni ses événements, ni le contrôle de timeline. Les sons par surface (ADR-0545, ADR-0546) étaient déjà dans la base. Les chemins sans dossier sont sous `CasaEngine.Editor/Controls/`.
 
 **Le clip aujourd'hui**
 
 - La piste Events et ses éléments sont en lecture seule (`AnimationClipTimelinePanel.cs:127-141`). L'Inspector liste les événements sans permettre de les modifier (`AnimationClipPreviewPanel.cs:324`).
 - **Apply Root Motion et Blend Weight sont de purs réglages d'aperçu.** Ils ne sont dans aucun champ de `AnimationClipAsset`, et chaque ouverture les remet à leur valeur de départ (`AnimationClipPreviewPanel.cs:504-506`). Mais ils passent par l'historique (`:391`, ADR-0315) : dès que le clip pourra être enregistré, bouger Blend Weight le marquerait « modifié » à tort.
 - Le document du clip ne s'enregistre pas : il est absent de `TryGetSavableDocument` et de `CollectSavableDocuments` (`GameEditor.cs:7881`, `:7944`). Le rouvrir relit le fichier sans condition (`GameEditor.cs:7391`).
+- `fix/timeline-bar-polish` retire déjà de l'Inspector le temps et la durée, que la barre montre (ADR-0552), donne la même hauteur à toute la barre et remplace le bouton de son de la cutscene par un haut-parleur.
 - Le format et ses écrivains existent déjà (`AnimationEventAssetJsonWriter`). **Aucun changement de format n'est nécessaire.**
 
 **Règles du moteur**
@@ -60,7 +61,7 @@ Sources : [Unreal, Animation Notifies](https://dev.epicgames.com/documentation/e
 ## What Changes
 
 - La piste Events est toujours visible et modifiable.
-- L'Inspector montre soit l'événement choisi, soit le clip.
+- L'Inspector montre soit l'événement choisi, soit le clip, sans répéter ce que la barre ou la piste montrent déjà.
 - Root Motion et Blend Weight passent au-dessus du viewport et sortent de l'historique.
 - Le clip devient un document que l'on enregistre ; l'enregistrement ne réécrit que ses événements.
 - La liste en lecture seule des événements et la catégorie Playback de l'Inspector sont supprimées.
@@ -89,7 +90,7 @@ Aucune dans `openspec/specs/`. Le changement `unify-timeline-transport`, pas enc
 - **Éditeur** : `AnimationClipPreviewPanel.cs`, `AnimationClipTimelinePanel.cs`, `Timeline/TimelineControl.cs` et `TimelineViewport.cs`, `GameEditor.cs` (documents), `VisualEffectAssetInspectorPanel.cs` (choix d'os à partager).
 - **Services d'édition** : opérations sur une liste d'événements et écriture des seuls événements.
 - **Tests à adapter** : `AnimationClipTimelinePanelTests`, `AnimationClipPreviewPanelTests`, `SliderGestureTests` (utilise Blend Weight).
-- **Ordre** : partir après la fusion de `fix/timeline-bar-polish`, qui touche la même barre et le même Inspector.
+- **Ordre** : partir après la fusion de `fix/timeline-bar-polish`, qui touche la même barre et le même Inspector, et de `origin/main`.
 - **Changement d'habitude** : Ctrl+Z ne revient plus sur Root Motion ni sur Blend Weight.
 
 ## Documentation Impact
@@ -109,6 +110,6 @@ Le plan suit le conseil ; une autre réponse change les tâches citées.
 
 - **Q1 — Que peut-on modifier dans l'Inspector d'un événement ?** Conseil : tout ce que le fichier contient, c'est-à-dire le temps, le nom, et le son avec son volume, son os, son suivi, son groupe et ses sons par surface. Sinon il faudrait encore ouvrir le fichier à la main. Tâche 3.2.
 - **Q2 — Root Motion et Blend Weight vont-ils au-dessus du viewport, à côté de « Mode » ?** Blend Weight ne s'y voit qu'en mode mélange. Conseil : oui. Ils ne règlent que l'aperçu et ne sont jamais enregistrés ; Ctrl+Z ne les annule donc plus, comme la boucle et la vitesse. Tâche 2.1.
-- **Q3 — Veux-tu entendre les sons des événements pendant la lecture ?** Conseil : oui, avec un bouton Sound dans la barre, éteint au départ comme pour la cutscene. Limites : un seul son à la fois, sans position dans l'espace, et le son par défaut, car l'aperçu n'a pas de sol. Rien ne sonne quand on déplace un événement ou la tête de lecture. Tâche 3.3.
+- **Q3 — Veux-tu entendre les sons des événements pendant la lecture ?** Conseil : oui, avec un haut-parleur dans la barre, barré quand le son est coupé, et coupé au départ comme pour la cutscene. Limites : un seul son à la fois, sans position dans l'espace, et le son par défaut, car l'aperçu n'a pas de sol. Rien ne sonne quand on déplace un événement ou la tête de lecture. Tâche 3.3.
 - **Q4 — Que faire d'un événement placé à 0 s ?** Le jeu ne le déclenche jamais. Conseil : à la souris, on s'arrête à la première image (1/60 s) ; 0 reste possible au clavier, avec un avertissement. L'autre choix, le déclencher à 0 s, change le comportement des jeux et demande un travail séparé. Tâches 1.1 et 3.2.
 - **Q5 — L'aimant est-il toujours actif ?** Il pose l'événement sur une image (1/60 s) et l'attire vers la tête de lecture et les autres événements. Conseil : oui, comme la cutscene ; pour un temps précis, on le tape dans l'Inspector. Tâche 3.1.
