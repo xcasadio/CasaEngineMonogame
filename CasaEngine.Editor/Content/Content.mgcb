@@ -622,6 +622,18 @@
 /processorParam:TextureFormat=Color
 /build:icons/png-black/volume-2.png
 
+#begin icons/png-black/volume-off.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:icons/png-black/volume-off.png
+
 #begin icons/png-black/x.png
 /importer:TextureImporter
 /processor:TextureProcessor
@@ -1341,6 +1353,18 @@
 /processorParam:MakeSquare=False
 /processorParam:TextureFormat=Color
 /build:icons/png-white/volume-2.png
+
+#begin icons/png-white/volume-off.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:icons/png-white/volume-off.png
 
 #begin icons/png-white/x.png
 /importer:TextureImporter

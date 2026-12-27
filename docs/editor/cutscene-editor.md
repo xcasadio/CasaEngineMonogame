@@ -419,7 +419,7 @@ The state word and the icon of the **Play or Pause** button follow this table, r
 Effects that would leave the preview world are neutralised and reported in the status line:
 
 - A world change (`ChangeWorld`), a screen (`OpenScreen`), a video (`PlayVideo`) and the chaining of `ExitOnInput` are skipped and listed as skipped actions (type and target); the playback continues. When a `ChangeWorld` is skipped, the playback ends on the next step, as the game would replace the world. The `ExitOnInput` that is skipped is also remembered as the armed input (see "Simulated input").
-- Sound is off when the document opens: the sound actions run, with their durations, but nothing is heard until the `Sound` button is turned on (see "Sound").
+- Sound is off when the document opens: the sound actions run, with their durations, but nothing is heard until the speaker button of the playback bar is turned on (see "Sound").
 - Screen fades are drawn over the preview image (see "Drawn fades"), and the status line also says so in text.
 - A `MoveTo` that cannot run (missing entity, entity without a character controller, timeout) ends the play as `Failed` with a reason, in the preview as in the game.
 
@@ -449,13 +449,13 @@ In the game, an `ExitOnInput` arms a watch: the next press of one of its inputs 
 
 #### Sound
 
-The `Sound: off` / `Sound: on` button is in the playback bar, after the speed. It is off whenever a document opens and its state is not remembered, so no preview makes a noise unless asked.
+The sound button is in the playback bar, after the speed: a speaker, struck through while the sound is off; its tool tip says the state and what a click does. It is off whenever a document opens and its state is not remembered, so no preview makes a noise unless asked.
 
 - **Durations are those of the game.** The sound actions always have an audio service: the preview owns a silent one, built on the silent backend of the engine and recreated at every start of a play. So `FadeMusic` waits for its duration whether the sound is on or off, and a seek replays exactly the course of a play.
 - **When it is heard.** The audio service of the editor (the one of the sound inspector, shared with the play mode of the editor) is given to the cutscene only when the sound is on **and** the step is a normal play step: a step made while the transport is `Running` at speed x1. At any other speed no sound is given, and the status line says so; when the speed leaves x1 during a play, the audio service is given back to the editor as a pause does, so a music started at x1 does not go on outside the time of the preview. It is not given for the steps of a seek, for a frame step, nor for the zero-duration step of the first instant (see "Time 0"), which use the silent service: nothing is heard during a seek, or every sound of the path would start at once. A music started before the instant reached by a seek is not heard afterwards: use **Start** and then play. A held sound (a `PlaySound` with a `name`) follows the same rule.
 - **Stop, not pause.** The preview gives the audio service of the editor back clean at every stopping point: `Pause`, **Start**, a seek that goes on from the current state, a frame step, the end of a play, turning the button off, a change of preview world, deactivating the tab and closing the document. It stops the voices owned by the preview world, stops the music, and puts the mixer back in the state captured at the start of the play. Resuming after a pause does not restart a music, nor a held sound.
 - **Mixer state.** The state of the editor mixer is captured once per play, just after the previous play is cleaned, whether the sound is on or not; turning the button on never captures. A music fade writes the volume of the music bus, which is the one of the whole editor: that is why the state is put back.
-- **Tab in the background.** When the tab of the document is no longer the active document, the sound is turned off, and the button goes back to `Sound: off`.
+- **Tab in the background.** When the tab of the document is no longer the active document, the sound is turned off, and the button goes back to the struck speaker.
 - **Master bus.** If the project mutes the `Master` bus of its mixer, the sound stays inaudible even when the button is on. The diagnostics say whether the master bus is muted.
 
 Limits of the sound:
@@ -740,7 +740,7 @@ The key presses themselves were not tried on a real keyboard; the global shortcu
 - The label of a property that holds a value is written with its bold markup visible: `[b]X[/b]` instead of `X` (capture in "Interface"). The Inspector row writes `[b]<name>[/b]` into a text block created with inline formatting off (`MGUI/MGUI.Core/UI/Inspector/InspectorRow.cs`). This is [D21](../audits/retrodoc-review-materials-and-shaders.md) of the materials audit, in the MGUI submodule. Here it reaches every optional property that is not a string and that holds a value or a problem (`CutsceneDetailsPanel.ActionProperty<T>.CanResetToDefault` and `IsOverridden`): the optional numbers and integers (`MoveSprite.x`, `y`, `speed`, `ShowSprite.x`, `y`, `Repeat.count`, `frames`...), the colours and the optional enumerations, once they are set. A vector property built by `CutsceneActionPropertyEditor.Vector` (`destination`, `offset`) is not optional, so it has neither the reset button nor this label.
 - The remote command `project.save` answers `saved: true` when the cutscene save was refused by `CutsceneSaveGuard` (replayed with an unknown type): `GameEditor.Remote.cs` `SaveProject` checks only the UI screens and the world, though the command is described as failing if anything could not be written. See [D15](../audits/retrodoc-review-cutscenes.md) and the `project.save` entry of [editor-remote-control.md](editor-remote-control.md).
 - Remote control does not reach cutscene documents: `asset.open` refuses a `.cutscene`, `history.undo` has no context for it, and `panel.list` reports `modified: false` for a modified cutscene tab (replayed).
-- Not tried by hand: the real mouse drag in the tree and in the timeline, the keys on a real keyboard, the sound (`Sound: on`), the typing in the `Roles` row and in a field of the Inspector, the choice of the preview world in the list, the 3D view, the binding rows of the `Cutscene Binding` component, and a preview played to its end (it was replayed only by seeking to a time). They were read in the code only.
+- Not tried by hand: the real mouse drag in the tree and in the timeline, the keys on a real keyboard, the sound (turned on), the typing in the `Roles` row and in a field of the Inspector, the choice of the preview world in the list, the 3D view, the binding rows of the `Cutscene Binding` component, and a preview played to its end (it was replayed only by seeking to a time). They were read in the code only.
 - The structure is edited one action at a time in the tree, with no multiple selection, and no automatic scroll or expansion during a drag: dropping on a collapsed container adds to its end, and a row out of view cannot be reached until the tree is scrolled by hand.
 - No drag of a type from a palette, and no drag from one document to another. A cutscene cannot be created from the editor.
 - A load loss records the path of its action as read from the file; that path is not updated when an action changes place, is inserted or is deleted, so the path shown in a save refusal can be out of date.
@@ -770,7 +770,7 @@ All captures were taken with the editor on a temporary copy of `Projects/SpriteC
 | [cutscenes-editor-drag.png](../images/editor/cutscenes-editor-drag.png) | The tree in the state of a drag of `Wait` over the `Parallel` row: the row is marked as a destination inside it (set without the mouse) |
 | [cutscenes-editor-preview.png](../images/editor/cutscenes-editor-preview.png) | The preview paused at 1.50 s (`Paused   1.50 s  ·  90 frames`): the playhead in the timeline, two orbs and two rings drawn in the preview, and the Inspector cutscene view (`Roles`, `Validation`, `Editor play mode`) |
 
-Not captured: the real mouse drag, the typing in a field, the `Sound: on` state and the 3D view (manual captures to take).
+Not captured: the real mouse drag, the typing in a field, the state with the sound on and the 3D view (manual captures to take).
 
 ## Links
 

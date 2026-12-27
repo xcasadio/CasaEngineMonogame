@@ -82,6 +82,7 @@ public static class EditorIcons
     public static Texture2D Camera     { get; private set; }
     public static Texture2D Cone       { get; private set; }
     public static Texture2D Volume     { get; private set; }
+    public static Texture2D VolumeOff  { get; private set; }
     public static Texture2D Lightbulb  { get; private set; }
     public static Texture2D Sun        { get; private set; }
     public static Texture2D Terminal   { get; private set; }
@@ -165,6 +166,7 @@ public static class EditorIcons
         Camera       = Try(content, Prefix + "camera");
         Cone         = Try(content, Prefix + "cone");
         Volume       = Try(content, Prefix + "volume-2");
+        VolumeOff    = Try(content, Prefix + "volume-off");
         Lightbulb    = Try(content, Prefix + "lightbulb");
         Sun          = Try(content, Prefix + "sun");
         Terminal     = Try(content, Prefix + "terminal");

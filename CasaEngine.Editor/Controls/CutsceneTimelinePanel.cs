@@ -16,6 +16,7 @@ using CasaEngine.Framework.Cutscenes;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Text;
 using MGUI.Core.UI.Containers;
+using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using MonoGame.Extended;
 
@@ -63,7 +64,10 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider, ITim
     private MGTextBlock? _emptyText;
     private TimelineControl? _timeline;
     private TimelineTransportBar? _bar;
-    private MGTextBlock? _soundText;
+    private MGButton? _soundButton;
+    private MGTextBlock? _soundToolTip;
+    private MGElement? _soundOnIcon;
+    private MGElement? _soundOffIcon;
     private bool _shownSoundOn;
     private CutsceneAssetInspectorPanel? _extrasDocument;
     private int _lastArmedInputVersion = -1;
@@ -921,7 +925,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider, ITim
             _extrasDocument = document;
             _lastArmedInputVersion = version;
             _lastSignalNamesVersion = signalVersion;
-            _soundText = null;
+            _soundButton = null;
             _bar.Extras.TryRemoveAll();
             if (document == null || preview == null)
             {
@@ -929,9 +933,8 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider, ITim
             }
 
             _shownSoundOn = soundOn;
-            _soundText = AddExtraButton(
-                soundOn ? CutsceneAssetInspectorPanel.SoundOnLabel : CutsceneAssetInspectorPanel.SoundOffLabel,
-                () => document.SetPreviewSound(!document.IsPreviewSoundOn));
+            _soundButton = AddSoundButton(() => document.SetPreviewSound(!document.IsPreviewSoundOn));
+            ShowSound(soundOn);
             var names = preview.ArmedInputNames;
             for (int index = 0; index < names.Count; index++)
             {
@@ -947,11 +950,51 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider, ITim
                 AddExtraButton(string.Concat("Signal \"", signal, "\""), () => document.SendPreviewSignal(signal));
             }
         }
-        else if (_soundText != null && soundOn != _shownSoundOn)
+        else if (_soundButton != null && soundOn != _shownSoundOn)
         {
             _shownSoundOn = soundOn;
-            _soundText.Text = soundOn ? CutsceneAssetInspectorPanel.SoundOnLabel : CutsceneAssetInspectorPanel.SoundOffLabel;
+            ShowSound(soundOn);
         }
+    }
+
+    /// <summary>A speaker button, the size of the playback buttons; its icon and its tool tip say the state of the sound.</summary>
+    private MGButton AddSoundButton(Func<bool> onClick)
+    {
+        _soundOnIcon ??= CreateSoundIcon(EditorIcons.Volume, "on");
+        _soundOffIcon ??= CreateSoundIcon(EditorIcons.VolumeOff, "off");
+        var button = new MGButton(_window, _ =>
+        {
+            onClick();
+            _timeline?.Focus();
+        })
+        {
+            Padding = new Thickness(6, 2, 6, 2),
+        };
+        _soundToolTip = new MGTextBlock(_window, string.Empty);
+        var toolTip = new MGToolTip(_window, button, 0, 0);
+        toolTip.SetContent(_soundToolTip);
+        button.ToolTip = toolTip;
+        _bar!.AddExtra(button);
+        return button;
+    }
+
+    private void ShowSound(bool soundOn)
+    {
+        _soundButton!.SetContent(soundOn ? _soundOnIcon! : _soundOffIcon!);
+        _soundToolTip!.Text = soundOn ? CutsceneAssetInspectorPanel.SoundOnToolTip : CutsceneAssetInspectorPanel.SoundOffToolTip;
+    }
+
+    private MGElement CreateSoundIcon(Texture2D? texture, string fallback)
+    {
+        var image = EditorIcons.AsImage(texture);
+        return image == null
+            ? new MGTextBlock(_window, fallback)
+            : new MGImage(_window, image, Stretch: Stretch.Uniform)
+            {
+                PreferredWidth = 14,
+                PreferredHeight = 14,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
     }
 
     private MGTextBlock AddExtraButton(string label, Func<bool> onClick)

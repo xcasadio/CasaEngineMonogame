@@ -52,6 +52,7 @@ $icons = @(
     ##"package"
     "cuboid",
     "globe",
+    "volume-off",
     "skip-back",
     "step-back",
     "step-forward",

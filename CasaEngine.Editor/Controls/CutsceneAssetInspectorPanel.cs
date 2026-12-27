@@ -1613,8 +1613,8 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         return done;
     }
 
-    internal const string SoundOffLabel = "Sound: off";
-    internal const string SoundOnLabel = "Sound: on";
+    internal const string SoundOffToolTip = "The sound of the preview is off: click to turn it on";
+    internal const string SoundOnToolTip = "The sound of the preview is on: click to turn it off";
 
     /// <summary>True while the preview lends its sound to the editor.</summary>
     public bool IsPreviewSoundOn => _preview?.IsSoundOn ?? false;
@@ -1890,7 +1890,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         var armedNames = _preview.ArmedInputNames;
         lines.Add($"Preview armed input: [{string.Join(", ", armedNames)}] -> '{_preview.ArmedNextCutscene}'");
         lines.Add($"Preview simulated input: '{_preview.SimulatedInput}' -> '{_preview.SimulatedNextCutscene}', endedByInput={_preview.EndedByInput}");
-        lines.Add($"Preview sound: button='{(_preview.IsSoundOn ? SoundOnLabel : SoundOffLabel)}', on={_preview.IsSoundOn}, editor audio service present={_preview.HasEditorAudio}, master bus muted={_preview.IsEditorMasterMuted}, editor audio service lent since the launch={_preview.EditorAudioLent}");
+        lines.Add($"Preview sound: button='{(_preview.IsSoundOn ? "speaker" : "muted speaker")}', on={_preview.IsSoundOn}, editor audio service present={_preview.HasEditorAudio}, master bus muted={_preview.IsEditorMasterMuted}, editor audio service lent since the launch={_preview.EditorAudioLent}");
         lines.Add($"Preview steps since the launch: normal play={_preview.NormalPlayStepCount}, other={_preview.OtherStepCount}, last step normal play={_preview.LastStepWasNormalPlay}");
         for (int index = 0; index < _preview.Requests.Count; index++)
         {
