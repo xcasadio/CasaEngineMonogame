@@ -1385,25 +1385,16 @@ internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDis
         {
             text = "Waiting to replay edited preview.";
         }
-        else if (_viewport.SeekTargetSeconds is { } target)
-        {
-            text = playback.TotalSteps > 0
-                ? string.Create(CultureInfo.InvariantCulture,
-                    $"Seeking {target:0.000} s: reached step {playback.StepIndex} at {playback.ElapsedSeconds:0.000} s ({playback.StepsPerSecond} steps/s)")
-                : string.Create(CultureInfo.InvariantCulture,
-                    $"Seeking {target:0.000} s: reached {playback.ElapsedSeconds:0.000} s (60 Hz replay; approximate)");
-        }
         else if (playback.TotalSteps > 0)
         {
+            // The time and the play or pause state are in the playback bar.
             text = string.Create(
                 CultureInfo.InvariantCulture,
-                $"Step {Math.Min(playback.StepIndex, playback.TotalSteps)} / {playback.TotalSteps}   {playback.ElapsedSeconds:0.000} s   ({playback.StepsPerSecond} steps/s){(playback.IsPaused ? "   paused" : string.Empty)}{(playback.HasEnded ? "   ended" : string.Empty)}");
+                $"Step {Math.Min(playback.StepIndex, playback.TotalSteps)} / {playback.TotalSteps}   ({playback.StepsPerSecond} steps/s){(playback.HasEnded ? "   ended" : string.Empty)}");
         }
         else
         {
-            text = string.Create(
-                CultureInfo.InvariantCulture,
-                $"{playback.ElapsedSeconds:0.000} s   (world time; 60 Hz seek is approximate){(playback.IsPaused ? "   paused" : string.Empty)}{(playback.HasEnded ? "   ended" : string.Empty)}");
+            text = "World time; 60 Hz seek is approximate" + (playback.HasEnded ? "   ended" : string.Empty);
         }
 
         if (!string.Equals(text, _shownPlaybackText, StringComparison.Ordinal))
@@ -2725,33 +2716,37 @@ internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDis
             return;
         }
 
-        string text = FormatPreviewProblems(_viewport.Assessment, _viewport.OpeningNote);
+        // The state is said above the view and the problems are listed once, in the Problems category.
         if (_previewProblemsText != null)
         {
-            _previewProblemsText.Text = text;
+            _previewProblemsText.Text = FormatPreviewState(_viewport.Assessment, _viewport.OpeningNote);
         }
 
         if (_inspectorPreviewProblemsText != null)
         {
-            _inspectorPreviewProblemsText.Text = text;
+            _inspectorPreviewProblemsText.Text = FormatPreviewProblems(_viewport.Assessment);
         }
     }
 
-    private static string FormatPreviewProblems(VisualEffectPreviewAssessment assessment, string openingNote)
+    private static string FormatPreviewState(VisualEffectPreviewAssessment assessment, string openingNote)
     {
         string state = DescribePreviewState(assessment.State);
+        if (assessment.Problems.Count > 0)
+        {
+            state += ": see Problems.";
+        }
+
         if (openingNote.Length > 0)
         {
             state += "\n" + openingNote;
         }
 
-        if (assessment.Problems.Count > 0)
-        {
-            state += "\n" + string.Join("\n", assessment.Problems);
-        }
-
         return FTTokenizer.EscapeMarkdown(state);
     }
+
+    private static string FormatPreviewProblems(VisualEffectPreviewAssessment assessment) => assessment.Problems.Count == 0
+        ? "No problems."
+        : FTTokenizer.EscapeMarkdown(string.Join("\n", assessment.Problems));
 
     private static string DescribePreviewState(VisualEffectPreviewState state) => state switch
     {

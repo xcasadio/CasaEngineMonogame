@@ -35,7 +35,7 @@ The clip opens as a document tab in the central dock group, next to the **World 
   - the title line, **Animation Clip Preview**, followed by the name of the clip;
   - the source line: the project-relative path of the file, then `Preview mesh: <name>` (or `<no compatible mesh>`);
   - the status line;
-  - the metrics line;
+  - the metrics line, which shows only what the playback bar does not;
   - a search box and one category, **Playback**.
 - Left side: the **Hierarchy** tab reads "No hierarchy is available for the active editor." and the **Toolbox** tab reads "No contextual tools are available for the active editor.", because no view is registered for this document kind (`GameEditor.GetOrCreateHierarchyContent`, `GetOrCreateToolboxContent`).
 - Bottom, **Clip Timeline**, shown when the clip opens ([ADR-0551](../decisions/0551-a-document-shows-its-timeline-and-leaves-a-detached-one-alone.md)): the [playback bar](timeline-playback.md), then a `Duration` row and, when the clip has events, an `Events` row with one diamond per event. It is read only: nothing can be moved or deleted. Press or drag in the ruler to go to a time.
@@ -56,15 +56,15 @@ The status line says one of the following:
 
 | Text | When |
 |---|---|
-| `Preview mesh: <mesh>. Blend partner: <clip>.` | A mesh was found and it has a second clip. |
-| `Preview mesh: <mesh>. No secondary clip available for blend preview.` | A mesh was found and it has no other clip. |
+| `Blend partner: <clip>.` | A mesh was found and it has a second clip. |
+| `No secondary clip available for blend preview.` | A mesh was found and it has no other clip. |
 | `No compatible skinned mesh asset was found for this clip skeleton.` | No `.model` has the skeleton of the clip. |
 | `Preview load failed: <message>` | An exception was raised while the clip or the mesh was acquired; it is also written to the log. |
 | `Blend preview unavailable because no second clip was found on the compatible mesh.` | The blend mode was asked and there is no second clip. |
 | `The 3D preview needs the editor window input, which is not available.` | The tool was built without the window input of the editor. |
 | `Open a .skeletonAnim asset from the Content Browser.` | The panel exists and no clip has been loaded. |
 
-The metrics line reads `Duration: <s>  Time: <s>  Root Motion Δ: <value>  Last Event: <name>`. Duration and time have two decimals, the root motion three, and they are formatted with the culture of the machine (a decimal comma in the capture). **Root Motion Δ** is the length of the root translation of the last frame; it is shown whether or not **Apply Root Motion** is ticked. **Last Event** is `<none>` until the playback passes the time of an event of the clip, a new loop turn included; it then keeps that name until another event is passed or another asset is loaded. The tool finds it from the time of the clip, because a graph raises no event (ADR-0444): a game that plays the clip as a graph receives none. As at run time, an event at time 0 is never passed, and one step longer than a whole loop can miss an event. In **Mode: Blend**, the events are those of the clip of the tab.
+The metrics line reads `Root Motion Δ: <value>  Last Event: <name>`; the time and the duration of the clip are in the playback bar. The root motion has three decimals and is formatted with the culture of the machine (a decimal comma in the capture). **Root Motion Δ** is the length of the root translation of the last frame; it is shown whether or not **Apply Root Motion** is ticked. **Last Event** is `<none>` until the playback passes the time of an event of the clip, a new loop turn included; it then keeps that name until another event is passed or another asset is loaded. The tool finds it from the time of the clip, because a graph raises no event (ADR-0444): a game that plays the clip as a graph receives none. As at run time, an event at time 0 is never passed, and one step longer than a whole loop can miss an event. In **Mode: Blend**, the events are those of the clip of the tab.
 
 The partner of the blend mode is the default clip of the mesh when it differs from the opened clip, otherwise the first other clip in the clip list of the mesh (`AnimationClipPreviewPanel.ResolveBlendReferenceClip`).
 

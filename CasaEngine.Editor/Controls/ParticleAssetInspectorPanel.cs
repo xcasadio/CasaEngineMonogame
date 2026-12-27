@@ -2023,7 +2023,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
 
         _statusText.Text = string.IsNullOrWhiteSpace(_loadedRelativePath)
             ? string.Empty
-            : IsDirty ? $"Modified {FTTokenizer.EscapeMarkdown(_loadedRelativePath)}" : $"Asset: {FTTokenizer.EscapeMarkdown(_loadedRelativePath)}";
+            : IsDirty ? "Modified" : string.Empty;
     }
 
     private void SetStatus(string message)

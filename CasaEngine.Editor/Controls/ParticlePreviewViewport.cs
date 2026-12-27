@@ -44,7 +44,6 @@ internal sealed class ParticlePreviewViewport : ITimelineTransport, IDisposable
 
     private MGElement _viewportToolbar;
     private MGElement _inspectorSection;
-    private MGTextBlock _statusText;
     private MGTextBlock _viewportStatusText;
     private MGTextBlock _problemsText;
     private MGTextBlock _metricsText;
@@ -76,8 +75,6 @@ internal sealed class ParticlePreviewViewport : ITimelineTransport, IDisposable
     private int _shownKilledCount;
     private int _shownMaxAliveCountReached;
     private bool _shownMaxReached;
-    private ParticlePlaybackState _shownPlaybackState;
-    private float _shownSimulationSpeed;
     private bool _disposed;
     private IReadOnlyList<string> _problems = Array.Empty<string>();
 
@@ -175,7 +172,7 @@ internal sealed class ParticlePreviewViewport : ITimelineTransport, IDisposable
     }
 
     /// <summary>
-    /// The playback details for the Inspector: the preview status, the metrics line and the background. Built on first call.
+    /// The playback details for the Inspector: the metrics line and the background. Built on first call.
     /// </summary>
     public MGElement CreateInspectorSection()
     {
@@ -194,14 +191,6 @@ internal sealed class ParticlePreviewViewport : ITimelineTransport, IDisposable
             HasStableTextFootprint = true,
         };
 
-        _statusText = new MGTextBlock(_window, GetPreviewMessage())
-        {
-            Margin = new Thickness(4, 0, 4, 0),
-            Opacity = EditorThemePalette.SecondaryTextOpacity,
-            FontSize = 10,
-            WrapText = true,
-        };
-
         var optionsRow = new MGStackPanel(_window, Orientation.Horizontal)
         {
             Spacing = 8,
@@ -217,7 +206,6 @@ internal sealed class ParticlePreviewViewport : ITimelineTransport, IDisposable
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
         section.TryAddChild(_metricsText);
-        section.TryAddChild(_statusText);
         section.TryAddChild(optionsRow);
         _inspectorSection = section;
 
@@ -234,7 +222,7 @@ internal sealed class ParticlePreviewViewport : ITimelineTransport, IDisposable
 
     public MGElement CreateProblemsText()
     {
-        _problemsText = new MGTextBlock(_window, GetPreviewMessage()) { WrapText = true };
+        _problemsText = new MGTextBlock(_window, GetProblemsMessage()) { WrapText = true };
         return _problemsText;
     }
 
@@ -318,7 +306,7 @@ internal sealed class ParticlePreviewViewport : ITimelineTransport, IDisposable
                 _seekTarget = null;
                 if (_isPlaying)
                 {
-                    SetStatusMessage("Preview playing.");
+                    SetStatusMessage(string.Empty);
                     NotifyTransportChanged();
                 }
                 else
@@ -475,7 +463,7 @@ internal sealed class ParticlePreviewViewport : ITimelineTransport, IDisposable
         _seekTarget = step;
         _stepBudget = 0;
         _isPlaying = resumeAfterSeek;
-        SetStatusMessage("Seeking particle preview.");
+        SetStatusMessage(string.Empty);
         NotifyTransportChanged();
     }
 
@@ -546,7 +534,7 @@ internal sealed class ParticlePreviewViewport : ITimelineTransport, IDisposable
         if (canEmit && ParticlePreviewOpening.TryFindFirstFrame(runtime, _ => AdvanceStep(), out step))
         {
             PausePreview();
-            SetStatusMessage($"First visible particles at {PreviewSeconds:0.00} s. Preview paused.");
+            SetStatusMessage($"First visible particles at {PreviewSeconds:0.00} s.");
             UpdateMetrics();
             return;
         }
@@ -682,7 +670,7 @@ internal sealed class ParticlePreviewViewport : ITimelineTransport, IDisposable
         {
             _particleComponent.Stop(clearParticles: true);
             _isPlaying = false;
-            SetStatusMessage("Particle preview blocked.");
+            SetStatusMessage("Particle preview blocked: see Problems.");
             UpdateMetrics();
             NotifyTransportChanged();
             return;
@@ -690,7 +678,7 @@ internal sealed class ParticlePreviewViewport : ITimelineTransport, IDisposable
 
         ResetSimulation();
         _isPlaying = true;
-        SetStatusMessage(_particleAsset.Emitters.Count == 0 ? "This effect has no emitters." : "Preview playing.");
+        SetStatusMessage(_particleAsset.Emitters.Count == 0 ? "This effect has no emitters." : string.Empty);
         NotifyTransportChanged();
         RefreshMetricsText();
     }
@@ -719,7 +707,7 @@ internal sealed class ParticlePreviewViewport : ITimelineTransport, IDisposable
         }
         _isPlaying = true;
         ResumeSimulation();
-        SetStatusMessage("Preview playing.");
+        SetStatusMessage(string.Empty);
         NotifyTransportChanged();
     }
 
@@ -729,7 +717,7 @@ internal sealed class ParticlePreviewViewport : ITimelineTransport, IDisposable
         _seekTarget = null;
         _stepBudget = 0;
         _particleComponent?.Pause();
-        SetStatusMessage("Preview paused.");
+        SetStatusMessage(string.Empty);
         NotifyTransportChanged();
     }
 
@@ -747,7 +735,7 @@ internal sealed class ParticlePreviewViewport : ITimelineTransport, IDisposable
         _lastMaxAliveCountReached = 0;
         _lastMaxReached = false;
         _lastTrailCut = false;
-        SetStatusMessage("Preview stopped.");
+        SetStatusMessage(string.Empty);
         NotifyTransportChanged();
         RefreshMetricsText();
     }
@@ -773,16 +761,13 @@ internal sealed class ParticlePreviewViewport : ITimelineTransport, IDisposable
             return;
         }
 
-        ParticlePlaybackState playbackState = _particleComponent?.RuntimeInstance?.PlaybackState ?? ParticlePlaybackState.Stopped;
         if (_lastAliveCount == _shownAliveCount
             && _lastDeadCount == _shownDeadCount
             && _lastEmittedCount == _shownEmittedCount
             && _lastKilledCount == _shownKilledCount
             && _lastMaxAliveCountReached == _shownMaxAliveCountReached
             && _lastMaxReached == _shownMaxReached
-            && _lastTrailCut == _shownTrailCut
-            && playbackState == _shownPlaybackState
-            && _simulationSpeed == _shownSimulationSpeed)
+            && _lastTrailCut == _shownTrailCut)
         {
             return;
         }
@@ -794,12 +779,9 @@ internal sealed class ParticlePreviewViewport : ITimelineTransport, IDisposable
         _shownMaxAliveCountReached = _lastMaxAliveCountReached;
         _shownMaxReached = _lastMaxReached;
         _shownTrailCut = _lastTrailCut;
-        _shownPlaybackState = playbackState;
-        _shownSimulationSpeed = _simulationSpeed;
 
         string metricsText =
-            $"Alive: {_lastAliveCount}  Dead: {_lastDeadCount}  Emit/Kill: {_lastEmittedCount}/{_lastKilledCount}  Max: {_lastMaxAliveCountReached}{(_lastMaxReached ? "!" : string.Empty)}\n" +
-            $"State: {DescribePlaybackState()}  Speed: {_simulationSpeed:0.##}x{(_lastTrailCut ? "\nTrails are shortened by their Max Points" : string.Empty)}";
+            $"Alive: {_lastAliveCount}  Dead: {_lastDeadCount}  Emit/Kill: {_lastEmittedCount}/{_lastKilledCount}  Max: {_lastMaxAliveCountReached}{(_lastMaxReached ? "!" : string.Empty)}{(_lastTrailCut ? "\nTrails are shortened by their Max Points" : string.Empty)}";
         _metricsText.SetText(metricsText, MGTextInvalidationMode.ReflowLocal);
     }
 
@@ -812,11 +794,6 @@ internal sealed class ParticlePreviewViewport : ITimelineTransport, IDisposable
     private void SetStatusMessage(string message)
     {
         _statusMessage = message;
-        if (_statusText != null)
-        {
-            _statusText.Text = GetPreviewMessage();
-        }
-
         if (_viewportStatusText != null)
         {
             _viewportStatusText.Text = GetPreviewMessage();
@@ -824,13 +801,16 @@ internal sealed class ParticlePreviewViewport : ITimelineTransport, IDisposable
 
         if (_problemsText != null)
         {
-            _problemsText.Text = GetPreviewMessage();
+            _problemsText.Text = GetProblemsMessage();
         }
     }
 
-    private string GetPreviewMessage() => FTTokenizer.EscapeMarkdown(_problems.Count == 0
-        ? _statusMessage
-        : _statusMessage + "\n" + string.Join("\n", _problems));
+    // The state of the preview is said above the view; the problems are listed once, in the Problems category.
+    private string GetPreviewMessage() => FTTokenizer.EscapeMarkdown(_statusMessage);
+
+    private string GetProblemsMessage() => _problems.Count == 0
+        ? "No problems."
+        : FTTokenizer.EscapeMarkdown(string.Join("\n", _problems));
 
     private static bool HasLoopingEmitter(ParticleEffectAsset particleAsset)
     {

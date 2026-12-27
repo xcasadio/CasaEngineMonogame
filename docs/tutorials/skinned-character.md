@@ -65,8 +65,8 @@ cp -r Projects/SkinnedAnimationSample <copy>/
 
 6. In the Inspector, read the lines under the title:
    - `Models\Soldier_Walk.skeletonAnim` and `Preview mesh: Soldier`: the file and the `.model` found for it;
-   - `Preview mesh: Soldier. Blend partner: Soldier_Idle.`: the second clip the blend mode will use (the default clip of `Soldier.model`);
-   - `Duration: 1,03s  Time: ...  Root Motion Δ: 0,000  Last Event: <none>`: the length of the clip, the time of the playback, the length of the last root motion step (0,000 in the replay) and the last animation event (`<none>`). The separator of the decimals follows the language of your system.
+   - `Blend partner: Soldier_Idle.`: the second clip the blend mode will use (the default clip of `Soldier.model`);
+   - `Root Motion Δ: 0,000  Last Event: <none>`: the length of the last root motion step (0,000 in the replay) and the last animation event (`<none>`). The separator of the decimals follows the language of your system.
 7. In the [playback bar](../editor/timeline-playback.md) of the Clip Timeline, click **Play or Pause**: the soldier freezes. Click it again to resume. Choose the speed x0.5 and turn **Loop** off to see the clip play once and hold its last pose.
 
    Not replayed: the clicks of this step; they are described from the code in [skeletal-animation-editor.md](../editor/skeletal-animation-editor.md).

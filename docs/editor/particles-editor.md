@@ -28,12 +28,12 @@ Make a particle effect without leaving the editor. An effect is a list of emitte
 
 The effect opens as a document tab in the central dock group, next to **World Viewport**. The tab is titled with the name of the asset, followed by ` *` when the document is modified (`GameEditor.GetParticleDocumentTitle`).
 
-- Central tab: the button **Frame effect**, a preview status line, and a 3D view of the preview world (`ParticlePreviewViewport.CreateViewportToolbar`). The view is the standard editor viewport. Next to it the tab has the **System Overview** of the emitters (`ParticleAssetInspectorPanel.CreateWorkspaceContent`).
+- Central tab: the button **Frame effect**, a preview status line (empty while the preview plays or pauses), and a 3D view of the preview world (`ParticlePreviewViewport.CreateViewportToolbar`). The view is the standard editor viewport. Next to it the tab has the **System Overview** of the emitters (`ParticleAssetInspectorPanel.CreateWorkspaceContent`).
 - Right side, **Inspector** tab: the Particle Inspector (`ParticleAssetInspectorPanel.CreateContent`), top to bottom:
-  - the name of the effect in bold, then `Source: <relative path>` and `Id: <guid>  Version: <n>`, then a status line (`Asset: <path>` or `Modified <path>`);
+  - the name of the effect in bold, then `Source: <relative path>` and `Id: <guid>  Version: <n>`, then a status line (`Modified` while the asset has unsaved changes, or the result of the last action);
   - the buttons **Save** and **Reload**;
-  - the preview status: a metrics text (`Alive`, `Dead`, `Emit/Kill`, `Max`, `State`, `Speed`), a status message (for example `Preview ready. Emitters: 1.`) and the **Background** list;
-  - a search box and the inspector tree with the categories **Asset**, **Emitters (n)** and **Problems**.
+  - the preview details: a metrics text (`Alive`, `Dead`, `Emit/Kill`, `Max`) and the **Background** list;
+  - a search box and the inspector tree with the categories **Asset**, **Emitters (n)** and **Problems**. The problems of the preview are listed in **Problems** only.
 - Left side: the **Hierarchy** tab lists the emitters of the effect; the **Toolbox** tab shows only a text.
 - A **Particle Timeline** tool panel goes with the tab and comes to the front when the asset is opened; its [playback bar](timeline-playback.md) drives the preview. System Overview, the timeline, the seeking transport and **Frame effect** are described in [particle-system-features.md](../engine/particle-system-features.md#editor).
 

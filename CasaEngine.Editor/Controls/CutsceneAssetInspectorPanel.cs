@@ -2376,13 +2376,9 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
         else
         {
-            // While a play runs the word of the transport row is shown; otherwise the state the play ended in.
-            var transport = key.Transport;
-            if (transport is CutscenePreviewStatus.Playing or CutscenePreviewStatus.Paused or CutscenePreviewStatus.Seeking)
-            {
-                text.Append("Preview: ").Append(GetStatusWord(transport)).Append('.');
-            }
-            else
+            // The playback bar says whether a play runs, is paused or seeks; only how a play ended is written here.
+            if (key.Transport is not (CutscenePreviewStatus.Playing or CutscenePreviewStatus.Paused or CutscenePreviewStatus.Seeking)
+                && _preview.State is not (CutsceneRuntimeState.Idle or CutsceneRuntimeState.Playing or CutsceneRuntimeState.Stopped))
             {
                 text.Append("Preview: ").Append(_preview.State).Append('.');
             }
@@ -2447,7 +2443,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
 
         text.Append(' ').Append(PreviewLimitText);
-        _previewStatusText.Text = FTTokenizer.EscapeMarkdown(text.ToString());
+        _previewStatusText.Text = FTTokenizer.EscapeMarkdown(text.ToString().TrimStart());
     }
 
 

@@ -96,9 +96,7 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
 
     // ADR-0444: the events of the clip, listed read-only in the Inspector (the file is the place to edit them).
     private IReadOnlyList<AnimationEventAsset> _clipEvents = Array.Empty<AnimationEventAsset>();
-    private int _shownDurationCentiseconds = int.MinValue;
-    private int _shownTimeCentiseconds;
-    private int _shownRootMotionThousandths;
+    private int _shownRootMotionThousandths = int.MinValue;
     private string _shownEventName;
     private string _statusMessage = "Open a .skeletonAnim asset from the Content Browser.";
     private bool _disposed;
@@ -220,7 +218,7 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
             WrapText = true,
         };
 
-        _metricsText = new MGTextBlock(_window, "Duration: --")
+        _metricsText = new MGTextBlock(_window, "Root Motion Δ: --")
         {
             Margin = new Thickness(4, 0, 4, 0),
             Opacity = EditorThemePalette.SecondaryTextOpacity,
@@ -256,7 +254,7 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
 
         RefreshHeaderText();
         UpdateBlendControlsEnabledState();
-        _shownDurationCentiseconds = int.MinValue;
+        _shownRootMotionThousandths = int.MinValue;
         RefreshMetricsText();
         return _inspectorRoot;
     }
@@ -526,8 +524,8 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
                 LoadCompatibleSkinnedMesh(_resolvedPreviewMeshAssetInfo);
                 _blendReferenceClip = ResolveBlendReferenceClip(clipAssetId);
                 SetStatusMessage(_blendReferenceClip != null
-                    ? $"Preview mesh: {_resolvedPreviewMeshAssetInfo.Name}. Blend partner: {_blendReferenceClip.Name}."
-                    : $"Preview mesh: {_resolvedPreviewMeshAssetInfo.Name}. No secondary clip available for blend preview.");
+                    ? $"Blend partner: {_blendReferenceClip.Name}."
+                    : "No secondary clip available for blend preview.");
             }
         }
         catch (Exception exception)
@@ -1093,8 +1091,8 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
     }
 
     /// <summary>
-    /// Updates the metrics line. It runs every frame while the clip plays, so the text is rebuilt only when a displayed value
-    /// (the rounded duration, time, root motion or the last event) changes.
+    /// Updates the metrics line: what the playback bar does not show. It runs every frame while the clip plays, so the text is
+    /// rebuilt only when a displayed value (the rounded root motion or the last event) changes.
     /// </summary>
     private void RefreshMetricsText()
     {
@@ -1103,49 +1101,20 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
             return;
         }
 
-        float duration = _selectedClip?.DurationSeconds ?? 0f;
-        float currentTime = GetClipTimeSeconds(duration);
-        int durationCentiseconds = (int)MathF.Round(duration * 100f);
-        int timeCentiseconds = (int)MathF.Round(currentTime * 100f);
         int rootMotionThousandths = (int)MathF.Round(_lastRootMotionMagnitude * 1000f);
-        if (durationCentiseconds == _shownDurationCentiseconds
-            && timeCentiseconds == _shownTimeCentiseconds
-            && rootMotionThousandths == _shownRootMotionThousandths
+        if (rootMotionThousandths == _shownRootMotionThousandths
             && string.Equals(_lastEventName, _shownEventName, StringComparison.Ordinal))
         {
             return;
         }
 
-        _shownDurationCentiseconds = durationCentiseconds;
-        _shownTimeCentiseconds = timeCentiseconds;
         _shownRootMotionThousandths = rootMotionThousandths;
         _shownEventName = _lastEventName;
 
         string lastEvent = string.IsNullOrWhiteSpace(_lastEventName) ? "<none>" : _lastEventName;
         string metricsText =
-            $"Duration: {duration:F2}s  Time: {currentTime:F2}s  Root Motion Δ: {_lastRootMotionMagnitude:F3}  Last Event: {FTTokenizer.EscapeMarkdown(lastEvent)}";
+            $"Root Motion Δ: {_lastRootMotionMagnitude:F3}  Last Event: {FTTokenizer.EscapeMarkdown(lastEvent)}";
         _metricsText.SetText(metricsText, MGTextInvalidationMode.ReflowLocal);
-    }
-
-    /// <summary>The time of the selected clip, within its cycle when it loops.</summary>
-    private float GetClipTimeSeconds(float duration)
-    {
-        if (_selectedClipNode == null)
-        {
-            return 0f;
-        }
-
-        float time = _selectedClipNode.TimeSeconds;
-        if (_isLooping && duration > 0f)
-        {
-            time %= duration;
-            if (time < 0f)
-            {
-                time += duration;
-            }
-        }
-
-        return time;
     }
 
     private void UpdateModeButton()

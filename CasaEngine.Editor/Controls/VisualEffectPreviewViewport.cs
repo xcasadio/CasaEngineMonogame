@@ -215,7 +215,7 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
         {
             if (TryGetEffectBounds(out _) || HasDrawnVeil(playback))
             {
-                OpeningNote = string.Create(CultureInfo.InvariantCulture, $"First visible effect at {playback.ElapsedSeconds:0.000} s. Preview paused.");
+                OpeningNote = string.Create(CultureInfo.InvariantCulture, $"First visible effect at {playback.ElapsedSeconds:0.000} s.");
                 return;
             }
 
