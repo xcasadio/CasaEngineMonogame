@@ -175,7 +175,7 @@ public sealed class ScreenTexelGridTests
         Assert.Equal(expectedSize, size);
     }
 
-    // A layer held by a bone gets the grid of the matrix that draws it (ADR-0544), whatever the attachment follows. It is turned
+    // A layer held by a bone gets the grid of the matrix that draws it (ADR-0547), whatever the attachment follows. It is turned
     // back towards the camera, so that it has a grid.
     [Theory]
     [InlineData(false, false)]

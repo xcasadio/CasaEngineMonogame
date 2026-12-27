@@ -126,7 +126,7 @@ public class BoneAttachmentRenderInterpolationTests
         }
     }
 
-    // ADR-0544: the hand grows from the scale 1 to 3 between the two steps, so it is drawn at 1.5 at alpha 0.25.
+    // ADR-0547: the hand grows from the scale 1 to 3 between the two steps, so it is drawn at 1.5 at alpha 0.25.
     [Fact]
     public void TheScaleOfWhatTheHandHolds_IsThatOfTheDrawnBoneInsideTheScope_AndOfTheLogicBoneOutside()
     {

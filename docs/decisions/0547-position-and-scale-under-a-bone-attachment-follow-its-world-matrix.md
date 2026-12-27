@@ -1,4 +1,4 @@
-# ADR-0544: Position and scale under a bone attachment follow its world matrix
+# ADR-0547: Position and scale under a bone attachment follow its world matrix
 
 - **Status**: Accepted
 - **Date**: 2026-12-26

@@ -64,6 +64,7 @@ internal sealed class CutsceneDetailsPanel
     private string _builtTracksKey = string.Empty;
     private string _builtJointsKey = string.Empty;
     private bool _builtWaitDelays;
+    private RandomChoiceCutsceneActionData? _builtChoice;
     private CasaEngine.Framework.Scene.World.World? _builtJointsWorld;
     private CutscenePreviewBinding? _builtJointsBinding;
     private RoleRow? _newRoleRow;
@@ -221,7 +222,8 @@ internal sealed class CutsceneDetailsPanel
             && string.Equals(GetRolesKey(document), _builtRolesKey, StringComparison.Ordinal)
             && string.Equals(GetJointsKey(document, selected), _builtJointsKey, StringComparison.Ordinal)
             && string.Equals(GetTracksKey(selected), _builtTracksKey, StringComparison.Ordinal)
-            && IsDelayingWait(document.Session, selected) == _builtWaitDelays)
+            && IsDelayingWait(document.Session, selected) == _builtWaitDelays
+            && ReferenceEquals(GetChoice(document.Session, selected), _builtChoice))
         {
             RefreshValues(selected);
             return;
@@ -470,6 +472,10 @@ internal sealed class CutsceneDetailsPanel
     private static bool IsDelayingWait(CutsceneEditSession? session, CutsceneActionData action)
         => session?.Asset.RootAction is { } root && CutsceneWaitPlacement.IsBeforeAction(root, action);
 
+    // The RandomChoice the action is a branch of (ADR-0544), or null: a move of the action changes it, so it is a key of the view.
+    private static RandomChoiceCutsceneActionData? GetChoice(CutsceneEditSession? session, CutsceneActionData action)
+        => CutsceneBranch.TryGetChoice(session?.Asset.RootAction, action, out var choice, out _) ? choice : null;
+
     private void BuildActionView(CutsceneEditSession session, CutsceneActionData action, InspectorBuilder builder)
     {
         _builtFor = action;
@@ -486,6 +492,15 @@ internal sealed class CutsceneDetailsPanel
         if (action is UnknownCutsceneActionData)
         {
             AddNote("Unknown action type: it cannot be edited and a save is refused.");
+        }
+
+        // The weight belongs to the place of the action, not to its type: it has a group of its own.
+        _builtChoice = GetChoice(session, action);
+        if (_builtChoice is { } choice)
+        {
+            var branch = builder.Category("branch", "Branch");
+            branch.Property("weight", CreateActionProperty(action, CutsceneActionPropertyEditor.Weight), "Weight");
+            branch.Property("share", ReadOnlyText(() => choice.Actions.IndexOf(action) is >= 0 and var index ? CutsceneBranch.DescribeShare(choice, index) : string.Empty), "Picked");
         }
 
         var properties = CutsceneActionPropertyEditor.GetProperties(action);

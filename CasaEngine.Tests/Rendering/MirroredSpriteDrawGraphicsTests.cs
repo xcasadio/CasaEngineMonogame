@@ -114,7 +114,7 @@ public sealed class MirroredSpriteDrawGraphicsTests
         });
     }
 
-    // The image has the size and the mirrors of its matrix (ADR-0544): a mesh a hundred times smaller, or mirrored, above an
+    // The image has the size and the mirrors of its matrix (ADR-0547): a mesh a hundred times smaller, or mirrored, above an
     // attachment that takes its scale in world space changes nothing.
     [GpuFact]
     public void AnAnimatedSpriteHeldByAWorldScaleAttachment_KeepsItsOwnSizeAndMirror()

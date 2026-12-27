@@ -129,6 +129,7 @@ public sealed class CutsceneActionCatalogTests
             ["Parallel"] = "Parallel  0 actions",
             ["Repeat"] = "Repeat  ×1",
             ["At"] = "At  0 s",
+            ["RandomChoice"] = "RandomChoice  0 actions",
             ["PlaySound"] = "PlaySound  (none)  vol 1",
             ["StopSound"] = "StopSound  (none)  fade out 0 s",
             ["PlayMusic"] = "PlayMusic  (none)  fade in 0 s",

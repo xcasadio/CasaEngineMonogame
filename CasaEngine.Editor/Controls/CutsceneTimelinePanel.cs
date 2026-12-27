@@ -218,6 +218,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
         {
             _document.DocumentChanged -= OnDocumentChanged;
             _document.SelectionChanged -= OnDocumentSelectionChanged;
+            _document.IsPlayPastDrawnLap = false;
         }
 
         _document = document;
@@ -253,6 +254,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
         // The playhead stays where the play stopped, ended or was moved; the view only follows an advancing play.
         double elapsed = preview?.ElapsedSeconds ?? 0d;
         _playhead = (float)_layout.MapPlayTime(elapsed);
+        _document.IsPlayPastDrawnLap = preview is { IsPlaying: true } && _layout.IsPastDrawnLap(elapsed);
         _timeline.SetCurrentTimeSeconds(_playhead);
         if (preview != null && preview.Status is CutscenePreviewStatus.Playing or CutscenePreviewStatus.Seeking)
         {
@@ -372,7 +374,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
                 string state = info == null ? "?" : info.Item.IsMeasured ? "measured" : info.Item.IsEstimated ? "estimated" : "exact";
                 string shape = info == null ? item.Kind.ToString() : info.Item.Shape.ToString();
                 builder.AppendLine(string.Create(CultureInfo.InvariantCulture,
-                    $"  - Item track {trackIndex} '{model.Tracks[trackIndex].Label}' | {item.DisplayName} | start {item.StartTime:0.###} s | duration {item.Duration:0.###} s | {shape} | {state} | {DescribeDragRule(root, info)}"));
+                    $"  - Item track {trackIndex} '{model.Tracks[trackIndex].Label}' | {item.DisplayName} | start {item.StartTime:0.###} s | duration {item.Duration:0.###} s | {shape} | {state}{(info is { Item.IsPicked: false } ? ", not picked" : string.Empty)} | {DescribeDragRule(root, info)}"));
             }
         }
 
@@ -963,7 +965,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
             return;
         }
 
-        _layout = layout ?? CutsceneTimelineProjection.Build(root, preview?.Timings.Durations, _document.TimelineClipDurations, preview?.SpritePositions, _document.LoadedCutsceneAsset?.Roles, preview?.Binding.EntityNames);
+        _layout = layout ?? CutsceneTimelineProjection.Build(root, preview?.Timings.Durations, _document.TimelineClipDurations, preview?.SpritePositions, _document.LoadedCutsceneAsset?.Roles, preview?.Binding.EntityNames, preview?.RandomSeed ?? 0);
         _timeline.SetModel(BuildModel(_layout, root));
         ShowEmpty(_layout.Items.Count == 0 ? "This cutscene has no action to show." : null);
         SelectDocumentActionInTimeline();
@@ -985,7 +987,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
         }
 
         _lastTimingsVersion = preview.TimingsVersion;
-        ApplyMeasuredLayout(CutsceneTimelineProjection.Build(root, preview.Timings.Durations, _document!.TimelineClipDurations, preview.SpritePositions, _document.LoadedCutsceneAsset?.Roles, preview.Binding.EntityNames));
+        ApplyMeasuredLayout(CutsceneTimelineProjection.Build(root, preview.Timings.Durations, _document!.TimelineClipDurations, preview.SpritePositions, _document.LoadedCutsceneAsset?.Roles, preview.Binding.EntityNames, preview.RandomSeed));
     }
 
     /// <summary>
@@ -1037,6 +1039,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
                 || built.RowIndex != source.RowIndex
                 || built.SubRow != source.SubRow
                 || built.IsPrimary != source.IsPrimary
+                || built.IsPicked != source.IsPicked
                 || !string.Equals(built.Label, source.Label, StringComparison.Ordinal))
             {
                 return false;
@@ -1074,7 +1077,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
 
             timelineItem.StartTime = (float)source.StartSeconds;
             timelineItem.Duration = duration;
-            timelineItem.ToolTipText = string.Create(CultureInfo.InvariantCulture, $"{source.Summary}\nStart {source.StartSeconds:0.###} s, duration {source.DurationSeconds:0.###} s{(source.IsEstimated && !source.IsMeasured ? " (estimated)" : string.Empty)}{GetDragToolTip(rule)}{(timelineItem.CanChangeTrack ? "\nDrag to another row: changes its entity, keeps its time." : string.Empty)}");
+            timelineItem.ToolTipText = string.Create(CultureInfo.InvariantCulture, $"{source.Summary}\nStart {source.StartSeconds:0.###} s, duration {source.DurationSeconds:0.###} s{(source.IsEstimated && !source.IsMeasured ? " (estimated)" : string.Empty)}{GetRandomToolTip(source)}{GetDragToolTip(rule)}{(timelineItem.CanChangeTrack ? "\nDrag to another row: changes its entity, keeps its time." : string.Empty)}");
             info.Item = source;
             info.LowestInstantSeconds = rule.CanDrag
                 ? (float)CutscenePlacement.LowestInstant(rule.Kind == CutscenePlacementKind.ChangeAt ? rule.At!.Seconds : 0d, source.StartSeconds)
@@ -1249,11 +1252,20 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider
         return true;
     }
 
+    // ADR-0544: what the draws of the preview decided, for a Wait whose length varies and for a branch.
+    private static string GetRandomToolTip(CutsceneTimelineItem item)
+    {
+        string bounds = item.Action is WaitCutsceneActionData { RandomExtraSeconds: > 0f } wait
+            ? string.Create(CultureInfo.InvariantCulture, $"\nLasts {wait.Seconds:0.###} to {wait.Seconds + wait.RandomExtraSeconds:0.###} s: the bar shows the draw of the preview.")
+            : string.Empty;
+        return item.IsPicked ? bounds : bounds + "\nIn a branch that the preview does not pick: Restart draws again.";
+    }
+
     private static string GetDragToolTip(CutscenePlacementRule rule)
     {
         return rule.Kind switch
         {
-            CutscenePlacementKind.ChangeAt => string.Create(CultureInfo.InvariantCulture, $"\nDrag in time: changes the delay of its At (now {rule.At!.Seconds:0.###} s)."),
+            CutscenePlacementKind.ChangeAt => string.Create(CultureInfo.InvariantCulture, $"\nDrag in time: changes the delay of its At (now {rule.At!.Seconds:0.###} s{(rule.At.RandomExtraSeconds > 0f ? string.Create(CultureInfo.InvariantCulture, $", plus up to {rule.At.RandomExtraSeconds:0.###} s at random") : string.Empty)})."),
             CutscenePlacementKind.WrapInAt => "\nDrag in time: wraps it in an At.",
             _ => string.Empty,
         };

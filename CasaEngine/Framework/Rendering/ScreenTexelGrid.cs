@@ -86,7 +86,7 @@ internal static class ScreenTexelGrid
     /// <summary>Multiplies <paramref name="transform"/> by the world matrix of <paramref name="component"/>, in the order of
     /// <see cref="SceneComponent.WorldMatrixWithScale"/>: the local matrix, the bone of an attachment, then the world of
     /// <see cref="SceneComponent.SpatialParent"/>. An attachment under a world rule enters as one block, its world matrix in
-    /// single precision, which holds all that is above it (ADR-0544).</summary>
+    /// single precision, which holds all that is above it (ADR-0547).</summary>
     private static void AppendWorld(SceneComponent component, ref Matrix4d transform)
     {
         var attachment = component as BoneAttachmentComponent;

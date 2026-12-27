@@ -53,7 +53,7 @@ public sealed class MoveCutsceneActionCommand : IEditorCommand
     /// The reason an action cannot be moved to a place, or null when it can. The index counts the children of
     /// <paramref name="destination"/> before the move. Refused: an action or a destination that is not in the cutscene, the
     /// root, a destination that is not a container, a destination that is the action itself or one of its descendants,
-    /// an index outside the child list, and a move that changes nothing.
+    /// an index outside the child list, a move that changes nothing, and a branch whose weight is malformed out of its RandomChoice.
     /// </summary>
     public static string? GetRefusal(CutsceneEditSession session, CutsceneActionData action, CutsceneActionData destination, int index)
     {
@@ -103,6 +103,11 @@ public sealed class MoveCutsceneActionCommand : IEditorCommand
         if (ReferenceEquals(source, destination) && (index == sourceIndex || index == sourceIndex + 1))
         {
             return "The action is already at this place.";
+        }
+
+        if (action.WeightFormatError != null && !ReferenceEquals(source, destination))
+        {
+            return CutsceneBranch.MalformedWeightRefusal;
         }
 
         return null;

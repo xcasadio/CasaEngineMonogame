@@ -981,7 +981,7 @@ public class AnimatedSpriteCollisionTimelineTests
     }
 
     // Under an attachment that takes its scale or its rotation in world space, neither the matrix nor the scale carries the
-    // mirror of the mesh (ADR-0544): the image of an animated sprite is not flipped, and its volume stays on the same side.
+    // mirror of the mesh (ADR-0547): the image of an animated sprite is not flipped, and its volume stays on the same side.
     [Theory]
     [InlineData(false, false)]
     [InlineData(true, false)]
@@ -1018,7 +1018,7 @@ public class AnimatedSpriteCollisionTimelineTests
         AssertFixtureCentre(sprite.Position + new Vector3(20f * side, 0f, 0f), Assert.Single(GetActiveCollisionBodies(sprite)));
     }
 
-    // The size of a bone changes the image, not the bodies (ADR-0544): a bone brought to no size, which hides what it holds,
+    // The size of a bone changes the image, not the bodies (ADR-0547): a bone brought to no size, which hides what it holds,
     // leaves the volume on its side.
     [Theory]
     [InlineData(-1f, 1f)]

@@ -171,7 +171,7 @@ public sealed class RenderInterpolationDrawPathTests
     [Fact]
     public void ARootMeshOfAnEntityPlacedByABoneAttachmentOfTheSource_IsRefused_AndABindingMadeBeforeFallsBack()
     {
-        // ADR-0544: the direct spatial parent of a root mesh is the parent space of its entity; an attachment of the source
+        // ADR-0547: the direct spatial parent of a root mesh is the parent space of its entity; an attachment of the source
         // is not the model space of the source, in which the joint is read.
         var source = CreatePlacementSource();
         source.AddChildComponent(new BoneAttachmentComponent { Name = "Grip", BoneName = "Child" });

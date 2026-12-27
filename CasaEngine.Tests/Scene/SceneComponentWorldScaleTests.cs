@@ -292,7 +292,7 @@ public class SceneComponentWorldScaleTests
         Assert.Equal(new Vector3(0.3f, 5f, 6f) * new Vector3(-2f, 3f, 0.1f), child.Scale);
     }
 
-    // ---- Under a bone attachment (ADR-0544) ------------------------------------------------------------------
+    // ---- Under a bone attachment (ADR-0547) ------------------------------------------------------------------
 
     [Theory]
     [InlineData(ParentKind.Component, true, 2f)]

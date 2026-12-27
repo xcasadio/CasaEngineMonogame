@@ -141,7 +141,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
 
     /// <summary>
     /// What the local matrix with scale is multiplied by to place this component, which has a spatial parent: the world matrix
-    /// with scale of that parent, after the bone for a <see cref="BoneAttachmentComponent"/> (ADR-0544).
+    /// with scale of that parent, after the bone for a <see cref="BoneAttachmentComponent"/> (ADR-0547).
     /// </summary>
     private protected virtual Matrix ParentFrameWithScale => SpatialParent.WorldMatrixWithScale;
 
@@ -229,7 +229,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     /// when a component turns, and the parity of the mirrors is right; under a turned child of a mirror, the axis that carries
     /// the minus is not always the one that looks flipped. Writing it divides by the same stretch, so it reads back the
     /// written value; an axis the parents crush to nothing is left unchanged. Allocation free.
-    /// Under a <see cref="BoneAttachmentComponent"/> the stretch is that of the matrix (ADR-0544): the followed scale of the
+    /// Under a <see cref="BoneAttachmentComponent"/> the stretch is that of the matrix (ADR-0547): the followed scale of the
     /// bone counts, for its size and not for its sign, and a world rule cuts what is above the attachment out. An attachment
     /// that takes its scale in world space reads and writes its <see cref="LocalScale"/>.
     /// </summary>

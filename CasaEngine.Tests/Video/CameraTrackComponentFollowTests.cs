@@ -698,7 +698,7 @@ public sealed class CameraTrackComponentFollowTests
     [Fact]
     public void AFollowedEntityPlacedByABoneAttachmentOnAnotherClock_HasNoReadableDrawnPosition()
     {
-        // ADR-0544: the clocks compared are those of what places the entity, the attachment it names included. A child entity
+        // ADR-0547: the clocks compared are those of what places the entity, the attachment it names included. A child entity
         // is not listed by its world (ADR-0076), so it is listed here by hand, as this fixture lists its own entities.
         var scene = new DrawnFollowScene();
         var grip = new BoneAttachmentComponent { Name = "Grip", BoneName = "Child" };

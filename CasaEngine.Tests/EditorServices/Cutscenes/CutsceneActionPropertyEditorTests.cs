@@ -47,7 +47,7 @@ public sealed class CutsceneActionPropertyEditorTests
             Assert.True(hasProperties != isExempt, $"{type} must have editable properties, or be a named exemption, not both.");
         }
 
-        Assert.Equal([CutsceneActionTypes.Sequence, CutsceneActionTypes.Parallel], CutsceneActionPropertyEditor.ExemptActionTypes);
+        Assert.Equal([CutsceneActionTypes.Sequence, CutsceneActionTypes.Parallel, CutsceneActionTypes.RandomChoice], CutsceneActionPropertyEditor.ExemptActionTypes);
     }
 
     [Fact]
@@ -398,7 +398,7 @@ public sealed class CutsceneActionPropertyEditorTests
     {
         string[] withErrors =
         [
-            CutsceneActionTypes.FadeScreen, CutsceneActionTypes.ShowSprite,
+            CutsceneActionTypes.Wait, CutsceneActionTypes.FadeScreen, CutsceneActionTypes.ShowSprite,
             CutsceneActionTypes.HideSprite, CutsceneActionTypes.PlayVideoSprite, CutsceneActionTypes.StartVideoSprite,
             CutsceneActionTypes.MoveSprite, CutsceneActionTypes.TintSprite, CutsceneActionTypes.Repeat,
             CutsceneActionTypes.At, CutsceneActionTypes.ExitOnInput, CutsceneActionTypes.PlayCameraTrack,

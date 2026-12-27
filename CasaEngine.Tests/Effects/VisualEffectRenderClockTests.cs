@@ -94,7 +94,7 @@ public sealed class VisualEffectRenderClockTests
     [Fact]
     public void AnElementAnchoredOnAnEntityPlacedByABoneAttachment_IsDrawnOnTheClockOfTheAttachment()
     {
-        // ADR-0544: the climb to the render clock goes through the parent space of the entity, the attachment it names, and
+        // ADR-0547: the climb to the render clock goes through the parent space of the entity, the attachment it names, and
         // not straight to the root of the parent entity, which carries no clock here.
         var scene = new TrackedScene(attachBody: false);
         var grip = new BoneAttachmentComponent { Name = "Grip", BoneName = "Hand" };
