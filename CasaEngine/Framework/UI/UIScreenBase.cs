@@ -32,6 +32,12 @@ public abstract class UIScreenBase : IUIScreen, IUIScreenInputPolicy
     /// </summary>
     public virtual bool AcceptsInput { get; set; } = true;
 
+    /// <summary>
+    /// Whether the player of the view reads no device while the screen is open, although it is not modal (ADR-0547): false by
+    /// default.
+    /// </summary>
+    public virtual bool BlocksPlayer { get; set; }
+
     /// <summary>The <see cref="UIRoot"/> this screen was initialised with.</summary>
     protected UIRoot Root { get; private set; }
 

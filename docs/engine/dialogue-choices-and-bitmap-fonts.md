@@ -456,6 +456,11 @@ var caption = new DialogueScreen(captionService, CloseCaption)
 - **Choices.** In a non-modal box that takes the keys, the first choice gets the focus. The focus goes back to what had it
   when the choices leave; after a pause menu, the same choice is selected again.
 - **Mouse.** A click goes to the box under the cursor, whichever takes the keys.
+- **`BlocksPlayer`** (true by default, for a non-modal box). While the box is open, `PlayerInput` gives the player of the
+  view nothing: keyboard, mouse and gamepad. A cutscene can still be skipped with `ExitOnInput`. False, the player walks
+  meanwhile. A box that shows choices always blocks the player: the same stick would move the focus and the character.
+- **The press the box used.** A press that moves a non-modal box on, or validates a choice, is hidden from the game until
+  its release. So one button can continue a line and act in the game.
 - **Close button.** Turn `ShowCloseButton` off on a non-modal box when the player moves meanwhile: MGUI gives the focus to
   a lone button on the first key pressed, which takes the keyboard from the game.
 

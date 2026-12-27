@@ -1,4 +1,5 @@
 using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.UI.Backend.MonoGame;
 using MGUI.Backend.MonoGame;
@@ -76,6 +77,9 @@ public sealed class UIRoot : IUIViewRuntime
 
     public bool HasModalInput => ScreenStack.HasModalInput;
 
+    /// <inheritdoc/>
+    public bool BlocksPlayer => ScreenStack.BlocksPlayer;
+
     public void UpdateMetrics(UIViewMetrics metrics)
     {
         bool metricsChanged = Metrics != metrics;
@@ -133,18 +137,37 @@ public sealed class UIRoot : IUIViewRuntime
         }
     }
 
-    private bool HandleSubmitOrCancel(InputAction action) => HandleSubmitOrCancel(ScreenStack, action);
+    private bool HandleSubmitOrCancel(InputAction action)
+        => HandleSubmitOrCancel(ScreenStack, action, _navigationInput, _game.InputComponent);
 
     /// <summary>
     /// What <see cref="UINavigationInput.SubmitOrCancelActionPressed"/> does here: the screen at the top skips its videos
     /// (<see cref="SkipVideosOfTopScreen(ScreenStack)"/>), then, for <see cref="InputAction.Submit"/>, the screen at the top of
     /// the highest layer acts on it when it is an <see cref="IUIScreenSubmitHandler"/> (ADR-0446). Apart from the instance so
-    /// that a test runs this very code.
+    /// that a test runs this very code. With a <paramref name="navigation"/> and the <paramref name="devices"/> of the game, a
+    /// press the screen keeps for itself (<see cref="IUIScreenSubmitHandler.HidesSubmitFromGame"/>) is hidden from the game.
     /// </summary>
     /// <returns>True when the press is consumed.</returns>
-    internal static bool HandleSubmitOrCancel(ScreenStack screenStack, InputAction action)
-        => SkipVideosOfTopScreen(screenStack)
-           || action == InputAction.Submit && TopOfHighestLayer(screenStack) is IUIScreenSubmitHandler handler && handler.HandleSubmit();
+    internal static bool HandleSubmitOrCancel(
+        ScreenStack screenStack, InputAction action, UINavigationInput navigation = null, InputComponent devices = null)
+    {
+        if (SkipVideosOfTopScreen(screenStack))
+        {
+            return true;
+        }
+
+        if (action != InputAction.Submit || TopOfHighestLayer(screenStack) is not IUIScreenSubmitHandler handler)
+        {
+            return false;
+        }
+
+        if (handler.HidesSubmitFromGame && navigation?.PressedInput is { } input)
+        {
+            devices?.HideUntilReleased(input, navigation.GamePad);
+        }
+
+        return handler.HandleSubmit();
+    }
 
     /// <summary>
     /// The screen of the highest <see cref="UILayer"/>, the last pushed among those of that layer; null for an empty stack. A

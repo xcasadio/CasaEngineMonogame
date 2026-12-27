@@ -86,6 +86,26 @@ public sealed class ScreenStack
         }
     }
 
+    /// <summary>
+    /// True while a non-modal screen keeps the player from reading the devices (<see cref="IUIScreenInputPolicy.BlocksPlayer"/>,
+    /// ADR-0547), frozen or not. A modal screen has its own rule (<see cref="HasModalInput"/>). Allocation-free: every read.
+    /// </summary>
+    public bool BlocksPlayer
+    {
+        get
+        {
+            for (int i = 0; i < _screens.Count; i++)
+            {
+                if (_screens[i] is IUIScreenInputPolicy { BlocksPlayer: true } && !_screens[i].BlocksViewsBelow)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
     /// <summary>True for a screen that waits for keys, as every screen that declares nothing.</summary>
     internal static bool AcceptsInput(IUIScreen screen) => screen is not IUIScreenInputPolicy { AcceptsInput: false };
 

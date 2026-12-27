@@ -68,7 +68,8 @@ CodeGraph was not used for this document; the lists above come from `rg` and fro
 | `KeyboardLayout` | Table from a QWERTY position to the key of the active layout. |
 | `InputRouter` | Chooses the target view of the frame, builds the `ViewInputContext`, keeps the player-to-view table, answers the UI arbitration questions. |
 | `InputRoutingState`, `InputRoutingReason`, `ViewInputContext` | The decision and the context handed out. |
-| `PlayerInput` | Per-player facade with three gates (input enabled, routed view, UI capture). |
+| `PlayerInput` | Per-player facade with three gates (input enabled, routed view, UI capture or block). |
+| `HiddenPresses` | The keys and pad buttons the UI used, kept out of the managers until their release on the device (ADR-0547). |
 | `Axis`, `AxisManager`, `InputConfigurations`, `ButtonConfiguration`, `ButtonMapper`, `CommandButton` | Unreachable or caller-less code (D6, D7). |
 
 ## Entry points
@@ -114,6 +115,8 @@ Consequences, read from the order and not measured at run time:
 Inside `InputComponent.Update`: route (`TryDispatchContext`) or read the providers; `GamePadManager.Update`, `KeyboardManager.Update`, `MouseManager.Update` (`UpdateManagers`); the always-empty `AxisManager.Update` (D6); `InputMappingManager.Update`.
 
 `UpdateManagers` follows the simulation clock and `CasaEngineGame.DebugInputCapture` ([ADR-0486](../decisions/0486-simulation-clock-apart-from-time-scale.md)). Halted frame: `GamePadManager.Replay` and the managers' own states again; no device is read for them, but the routing still runs. A keyboard taken by a tool is empty; a mouse taken keeps its position and wheels with the buttons released (`MouseAtRest`); the first frame the game sees the mouse again, `MouseManager.Rebase` gives no movement. The gamepads stay with the game. The free camera takes both while it is on, and the debug menu the keyboard while open and the mouse over it ([debug-tools.md](debug-tools.md)). `ViewRenderHost` applies the same to a game view or the window interface (`CasaEngineGame.IsGameSurface`): no `PreviewUpdate` nor `EndUpdate` while halted, and resting keyboard and mouse when taken; the wheel turned meanwhile is taken off the totals given afterwards. A view of the editor is not concerned. Code that reads `Keyboard.GetState()` itself, or `CurrentViewInputContext`, escapes these rules.
+
+**A press the UI used** ([ADR-0547](../decisions/0547-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md)). `UINavigationInput` fires `Submit`; `UIRoot.HandleSubmitOrCancel` finds the screen that gets it. When that screen has `HidesSubmitFromGame`, `InputComponent.HideUntilReleased` records the key or the button in `HiddenPresses`. `UpdateManagers` then takes it out of the states given to the managers, next to the held keys of the debug menu. The release is read on the device itself, paused or not, so closing the box, its view or its world does not show a held key again. The UI polls the gamepad apart from `GamePadManager`: a press that falls between the two reads is in the managers one frame before the UI sees it. `HideUntilReleased` therefore also takes it out of the states and mappings already read, before the world updates.
 
 No path draws or flushes input.
 

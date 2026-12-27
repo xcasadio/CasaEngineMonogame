@@ -11,10 +11,12 @@ namespace CasaEngine.Framework.Input;
 public class InputComponent : GameComponent
 {
     private IKeyboardStateProvider _keyboardStateProvider;
-    private IGamePadStateProvider _gamePadStateProvider;
     private IMouseStateProvider _mouseStateProvider;
 
     private readonly AxisManager _axisManager = new();
+
+    // The presses the UI used, hidden from the game until their release (ADR-0547).
+    private readonly HiddenPresses _hiddenPresses = new();
 
     // True while the game did not see the mouse move: paused, or taken by a tool.
     private bool _isMouseStill;
@@ -50,7 +52,7 @@ public class InputComponent : GameComponent
     {
         _keyboardStateProvider = keyboardStateProvider;
         _mouseStateProvider = mouseStateProvider;
-        _gamePadStateProvider = gamePadStateProvider;
+        _hiddenPresses.GamePads = gamePadStateProvider;
     }
 
     protected override void Dispose(bool disposing)
@@ -116,6 +118,14 @@ public class InputComponent : GameComponent
     /// </summary>
     private void UpdateManagers(KeyboardState keyboardState, MouseState mouseState, float elapsedTime)
     {
+        // Paused too: a key released meanwhile is a new press afterwards.
+        if (_hiddenPresses.HasKeys)
+        {
+            _hiddenPresses.FollowKeys(_keyboardStateProvider.GetState(), keyboardState);
+        }
+
+        _hiddenPresses.FollowGamePads();
+
         var game = Game as CasaEngineGame;
         if (game?.SimulationClock.IsFrameHalted == true)
         {
@@ -148,9 +158,22 @@ public class InputComponent : GameComponent
         }
 
         _isMouseStill = isMouseTaken;
-        GamePadManager.Update(_gamePadStateProvider, elapsedTime);
-        KeyboardManager.Update(keyboardState);
+        GamePadManager.Update(_hiddenPresses, elapsedTime);
+        KeyboardManager.Update(_hiddenPresses.Without(keyboardState));
         MouseManager.Update(mouseState);
+    }
+
+    /// <summary>
+    /// Hides a press the UI used from the game until its release on the device (ADR-0547): from the managers, the mappings and
+    /// everything that reads them. The UI polls the gamepad apart, so the managers may have read the press just before: it is
+    /// taken back.
+    /// </summary>
+    internal void HideUntilReleased(KeyButton input, PlayerIndex gamePad)
+    {
+        _hiddenPresses.Hide(input, gamePad);
+        KeyboardManager.Hide(_hiddenPresses);
+        GamePadManager.GetGamePad(gamePad).Hide(_hiddenPresses);
+        InputMappingManager.ReadAgain(KeyboardManager, MouseManager, GamePadManager);
     }
 
     /// <summary><paramref name="last"/> with its position and wheels, and every button released.</summary>

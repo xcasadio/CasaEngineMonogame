@@ -13,4 +13,11 @@ public interface IUIScreenSubmitHandler
     /// must not act during its own animations checks them itself. True consumes the press: the desktop does not get it. False lets it go on, to the focused element.
     /// </summary>
     bool HandleSubmit();
+
+    /// <summary>
+    /// True when the game must not read the press of <c>Submit</c> the screen gets, before the player releases it (ADR-0547): the
+    /// screen leaves the devices to the game and uses this press up, itself or through one of its elements. Read before
+    /// <see cref="HandleSubmit"/>. False by default.
+    /// </summary>
+    bool HidesSubmitFromGame => false;
 }

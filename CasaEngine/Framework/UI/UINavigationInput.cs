@@ -4,6 +4,7 @@ using CasaEngine.Framework.UI.MGUI;
 using MGUI.Core.UI;
 using MGUI.Shared.Input.Keyboard;
 using MGUI.Shared.Input.Semantic;
+using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 
 namespace CasaEngine.Framework.UI;
@@ -134,6 +135,12 @@ public sealed class UINavigationInput
     /// When it returns true the action is consumed. A caller passes a delegate it keeps: it is called on a frame path.
     /// </summary>
     public Func<InputAction, bool> SubmitOrCancelActionPressed { get; set; }
+
+    /// <summary>The key or button of the press being sent, for <see cref="SubmitOrCancelActionPressed"/>; null outside of it.</summary>
+    internal KeyButton PressedInput { get; private set; }
+
+    /// <summary>The gamepad the UI reads.</summary>
+    internal PlayerIndex GamePad => _desktop.InputTracker.GamePad.PlayerIndex;
 
     /// <summary>
     /// While true, nothing goes from here to the desktop, so a focus that exists stays where it is (ADR-0081). The
@@ -337,10 +344,15 @@ public sealed class UINavigationInput
             InputActionMapper.TryMapKeyboardAction(shifted, isHeld(LeftShift) || isHeld(RightShift), out action);
         }
 
-        if (!isRepeat && action is InputAction.Submit or InputAction.Cancel
-            && (SubmitOrCancelPressed?.Invoke() == true || SubmitOrCancelActionPressed?.Invoke(action) == true))
+        if (!isRepeat && action is InputAction.Submit or InputAction.Cancel)
         {
-            return;
+            PressedInput = input;
+            bool isConsumed = SubmitOrCancelPressed?.Invoke() == true || SubmitOrCancelActionPressed?.Invoke(action) == true;
+            PressedInput = null;
+            if (isConsumed)
+            {
+                return;
+            }
         }
 
         var context = new InputActionContext(

@@ -10,7 +10,7 @@ namespace CasaEngine.Framework.Input;
 /// Per-player input facade for gameplay code. Reads are filtered through three gates:
 /// (1) <see cref="PlayerController.IsInputEnable"/>, (2) per-view routing via
 /// <see cref="InputRouter"/> (the player's assigned view must be the one currently
-/// receiving input), and (3) UI-first arbitration (MGUI capture wins over gameplay).
+/// receiving input), and (3) UI-first arbitration (MGUI capture wins over gameplay, and a screen can block the player).
 ///
 /// <see cref="GetButtonState"/> applies the UI capture per device: a keyboard or a mouse the UI has
 /// taken is ignored, the gamepad of a mixed action is still read.
@@ -84,7 +84,7 @@ public sealed class PlayerInput
             }
 
             var view = router.GetRenderViewForPlayer(PlayerIndex);
-            if (view != null && router.IsKeyboardCapturedByUI(view))
+            if (view != null && (router.IsPlayerBlockedByUI(view) || router.IsKeyboardCapturedByUI(view)))
             {
                 return false;
             }
@@ -125,7 +125,7 @@ public sealed class PlayerInput
             }
 
             var view = router.GetRenderViewForPlayer(PlayerIndex);
-            if (view != null && router.IsMouseHandledByUI(view))
+            if (view != null && (router.IsPlayerBlockedByUI(view) || router.IsMouseHandledByUI(view)))
             {
                 return false;
             }
@@ -145,7 +145,15 @@ public sealed class PlayerInput
         }
     }
 
-    public bool IsGamePadAvailable => IsInputEnabled;
+    /// <summary>
+    /// True when this player is allowed to read their gamepad: input is enabled for the player and no UI blocks the player of the
+    /// view (<see cref="InputRouter.IsPlayerBlockedByUI"/>, ADR-0547).
+    /// </summary>
+    public bool IsGamePadAvailable
+        => IsInputEnabled
+           && !(_inputRouterAccessor() is { } router
+                && router.GetRenderViewForPlayer(PlayerIndex) is { } view
+                && router.IsPlayerBlockedByUI(view));
 
     public bool IsKeyPressed(Keys key) => IsKeyboardAvailable && _keyboardManager.IsKeyPressed(key);
 
@@ -163,7 +171,7 @@ public sealed class PlayerInput
 
     public bool RightButtonJustPressed => IsMouseAvailable && _mouseManager.RightButtonJustPressed;
 
-    public bool IsGamePadConnected => IsGamePadAvailable && _gamePadManager.IsGamePadConnected(PlayerIndex);
+    public bool IsGamePadConnected => IsInputEnabled && _gamePadManager.IsGamePadConnected(PlayerIndex);
 
     public GamePadState GamePadState => IsGamePadAvailable ? _gamePadManager.GamePadState(PlayerIndex) : new GamePadState();
 
@@ -189,6 +197,11 @@ public sealed class PlayerInput
         var allowed = InputSources.All;
         if (view != null)
         {
+            if (router.IsPlayerBlockedByUI(view))
+            {
+                return new Engine.Input.ButtonState();
+            }
+
             if (router.IsKeyboardCapturedByUI(view))
             {
                 allowed &= ~InputSources.Keyboard;

@@ -62,6 +62,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
     private readonly List<MGButton> _choiceButtons = new();
     private MGButton _closeButton;
     private bool _subscribed;
+    private bool _blocksPlayer = true;
 
     // The focus of a non-modal box that shows choices (ADR-0547): it asks for it until it gets it, and gives it back.
     private bool _isInputScreen;
@@ -594,6 +595,20 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
         get => base.AcceptsInput || _presenter.HasChoices;
         set => base.AcceptsInput = value;
     }
+
+    /// <summary>
+    /// Whether an open non-modal box keeps the player of its view from reading the keyboard, the mouse and the gamepad
+    /// (ADR-0547): true by default. A cutscene can still be skipped. A box that shows choices always blocks: this then reads true.
+    /// Not used by a modal box, which has its own rule (<see cref="Modal"/>).
+    /// </summary>
+    public override bool BlocksPlayer
+    {
+        get => _blocksPlayer || _presenter.HasChoices;
+        set => _blocksPlayer = value;
+    }
+
+    // A non-modal box leaves the devices to the game: the press it uses is not for the game too.
+    bool IUIScreenSubmitHandler.HidesSubmitFromGame => !Modal;
 
     /// <summary>All the directions, but none for a non-modal box that shows no choice or does not have the focus yet: they would
     /// move the focus of another box.</summary>

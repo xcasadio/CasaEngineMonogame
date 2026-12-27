@@ -23,4 +23,11 @@ public interface IUIScreenInputPolicy
     /// skips it, so the screens under it keep the keyboard and the gamepad. True by default. Read every frame.
     /// </summary>
     bool AcceptsInput => true;
+
+    /// <summary>
+    /// True while the open screen keeps the player of its view from reading the keyboard, the mouse and the gamepad through
+    /// <see cref="CasaEngine.Framework.Input.PlayerInput"/> (ADR-0547). False by default. Not read on a screen that sets
+    /// <see cref="IUIScreen.BlocksViewsBelow"/>, which has its own rule. Read every frame.
+    /// </summary>
+    bool BlocksPlayer => false;
 }
