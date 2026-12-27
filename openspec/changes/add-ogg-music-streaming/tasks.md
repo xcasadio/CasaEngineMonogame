@@ -38,11 +38,13 @@ Reporté par l'auteur le 2026-12-26. Rien dans les groupes 1 et 3 n'en dépend.
 
 ## 3. Démo et fin
 
-- [ ] 🧪 3.1 Démo audio (S, après 1.3). Ajouter une version Ogg de la musique et de la boucle, avec un passage de l'une à l'autre, sans fin de boucle. Les Ogg sont encodés une seule fois, en qualité 10, avec la commande de D8, notée dans `demos-and-samples.md` ; environ 6 Mo de plus dans le dépôt. Le WAV reste, pour comparer. Validation : même nombre de trames que les WAV ; démo lancée sans erreur ; 🧪 écoute de l'auteur, cinq minutes : WAV contre Ogg, une boucle, un fondu enchaîné. Docs : `demos-and-samples.md`, `sound-and-mixer.md`. Commit : `feat(demos): play Ogg music in the audio demo`
+- [x] ✅ 3.1 Démo audio (S, après 1.3). Ajouter une version Ogg de la musique et de la boucle, avec un passage de l'une à l'autre, sans fin de boucle. Les Ogg sont encodés une seule fois, en qualité 10, avec la commande de D8, notée dans `demos-and-samples.md` ; environ 6 Mo de plus dans le dépôt. Le WAV reste, pour comparer. Validation : même nombre de trames que les WAV ; démo lancée sans erreur ; 🧪 écoute de l'auteur, cinq minutes : WAV contre Ogg, une boucle, un fondu enchaîné. Docs : `demos-and-samples.md`, `sound-and-mixer.md`. Commit : `feat(demos): play Ogg music in the audio demo`
   Fait : Ogg de qualité 10 aux mêmes nombres de trames que les WAV (6 190 583 et 132 300) ; touche F ; démo lancée sur le backend logiciel avec bascules et fondus, aucun manque de données (par un changement temporaire, les touches n'ont pas été pressées). Reste : écoute de l'auteur.
-- [ ] 🧪 3.2 Contrôle final (S, après 1.4 et 3.1). Suite complète par groupes sous le chien de garde, relecture indépendante du code et des documents, `documentation-coverage.md` (S20). Validation : tout vert, écoute acceptée. Le changement reste ouvert pour le groupe 2 : ne pas l'archiver. Commit : `docs(audio): complete the Ogg music streaming essentials`
+  Écoute de l'auteur le 2026-12-27 : « Musique Ogg recette OK ».
+- [x] ✅ 3.2 Contrôle final (S, après 1.4 et 3.1). Suite complète par groupes sous le chien de garde, relecture indépendante du code et des documents, `documentation-coverage.md` (S20). Validation : tout vert, écoute acceptée. Le changement reste ouvert pour le groupe 2 : ne pas l'archiver. Commit : `docs(audio): complete the Ogg music streaming essentials`
   Fait : relecture indépendante (défauts corrigés), S20 de documentation-coverage, 3 349 tests Audio, Cutscenes et Architecture verts, deux solutions compilées, check_docs sans violation. Restent : la suite complète par groupes (à l'intégrateur) et l'écoute de l'auteur.
   Intégration du 2026-12-26 (branche `integration/ogg-music`, `725c53f91`) : les deux solutions et le build sans outils réussis ; suite moteur par groupes 21638 réussis, 0 échec (`Diagnostics` vide, connu) ; MGUI inchangé, sa suite n'est pas relancée ; `check_docs.py --strict` sans violation ; `openspec validate --all` 73/73. Reste : l'écoute de l'auteur.
+  Écoute de l'auteur le 2026-12-27 : « Musique Ogg recette OK ».
 
 ## Suites possibles
 
