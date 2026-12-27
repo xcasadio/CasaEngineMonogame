@@ -963,11 +963,10 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider, ITim
             _timeline?.Focus();
         })
         {
-            Padding = new Thickness(6, 2, 6, 2),
-            VerticalAlignment = VerticalAlignment.Center,
+            Padding = new Thickness(6, 0, 6, 0),
         };
         button.SetContent(text);
-        _bar!.Extras.TryAddChild(button);
+        _bar!.AddExtra(button);
         return text;
     }
 

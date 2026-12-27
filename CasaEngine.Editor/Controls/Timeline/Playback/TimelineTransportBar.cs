@@ -21,6 +21,9 @@ internal sealed class TimelineTransportBar
 {
     private const string NoDocumentReason = "No document is open.";
 
+    /// <summary>The height of the playback buttons (a 14 pixel icon, its padding and border): every element of the bar takes it.</summary>
+    internal const int ControlHeight = 20;
+
     private readonly MGWindow _window;
     private readonly MGWrapPanel _root;
     private readonly MGWrapPanel _extras;
@@ -34,6 +37,7 @@ internal sealed class TimelineTransportBar
     private readonly MGButton _unit;
     private readonly MGTextBlock _unitText;
     private readonly MGTextBlock _duration;
+    private readonly MGContentPresenter _durationHost;
     private readonly MGComboBox<string> _speed;
     private readonly MGTextBlock _state;
     private readonly MGButton _cancel;
@@ -79,7 +83,8 @@ internal sealed class TimelineTransportBar
         _next = AddButton(Icon(EditorIcons.StepForward, "|>"), "Next image (Right)", t => t.StepFrame(1));
         _end = AddButton(Icon(EditorIcons.SkipForward, ">|"), "End (End)", TimelineTransportCommands.GoToEnd);
 
-        _loop = new MGToggleButton(window) { Padding = new Thickness(6, 2, 6, 2), VerticalAlignment = VerticalAlignment.Center };
+        _loop = new MGToggleButton(window) { Padding = new Thickness(6, 2, 6, 2) };
+        Fit(_loop);
         _loop.SetContent(Icon(EditorIcons.Repeat, "Loop"));
         SetToolTip(_loop, "Loop the preview");
         _loop.OnCheckStateChanged += (_, args) =>
@@ -99,8 +104,9 @@ internal sealed class TimelineTransportBar
             AcceptsReturn = false,
             AcceptsTab = false,
             HasStableTextFootprint = true,
-            VerticalAlignment = VerticalAlignment.Center,
+            Padding = new Thickness(4, 0, 4, 0),
         };
+        Fit(_time);
         _time.KeyboardHandler.Pressed += OnTimeKeyPressed;
         SetToolTip(_time, "Current time: type a value and press Enter");
         _root.TryAddChild(_time);
@@ -115,7 +121,10 @@ internal sealed class TimelineTransportBar
         });
 
         _duration = new MGTextBlock(window, string.Empty) { VerticalAlignment = VerticalAlignment.Center };
-        _root.TryAddChild(_duration);
+        _durationHost = new MGContentPresenter(window);
+        _durationHost.SetContent(_duration);
+        Fit(_durationHost);
+        _root.TryAddChild(_durationHost);
 
         var speeds = CutscenePreviewTransport.SupportedSpeeds;
         _speedLabels = new string[speeds.Count];
@@ -124,7 +133,8 @@ internal sealed class TimelineTransportBar
             _speedLabels[index] = string.Create(CultureInfo.InvariantCulture, $"x{speeds[index]}");
         }
 
-        _speed = new MGComboBox<string>(window) { MinWidth = 72, VerticalAlignment = VerticalAlignment.Center };
+        _speed = new MGComboBox<string>(window) { MinWidth = 72, Padding = new Thickness(0) };
+        Fit(_speed);
         _speed.DropdownItemTemplate = item =>
         {
             var button = _speed.CreateDefaultDropdownButton();
@@ -133,7 +143,7 @@ internal sealed class TimelineTransportBar
         };
         _speed.SelectedItemTemplate = item => new MGTextBlock(window, item)
         {
-            Padding = new Thickness(4, 1, 4, 1),
+            Padding = new Thickness(4, 0, 4, 0),
             VerticalAlignment = VerticalAlignment.Center,
         };
         _speed.SetItemsSource(_speedLabels);
@@ -145,7 +155,10 @@ internal sealed class TimelineTransportBar
         _root.TryAddChild(_extras);
 
         _state = new MGTextBlock(window, string.Empty) { VerticalAlignment = VerticalAlignment.Center, WrapText = true };
-        _root.TryAddChild(_state);
+        // A long reason wraps: the line may then be taller than the buttons, never cut.
+        var stateHost = new MGContentPresenter(window) { MinHeight = ControlHeight };
+        stateHost.SetContent(_state);
+        _root.TryAddChild(stateHost);
         _cancel = AddButton(new MGTextBlock(window, "Cancel seek"), "Stop the move (Escape)", t => t.CancelSeek());
         _cancel.Visibility = Visibility.Collapsed;
 
@@ -185,9 +198,33 @@ internal sealed class TimelineTransportBar
     /// <summary>The place for what belongs to one document only (the sound of a cutscene, its armed inputs).</summary>
     public MGWrapPanel Extras => _extras;
 
+    /// <summary>Adds an element of one document to <see cref="Extras"/>, at the height of the playback buttons.</summary>
+    public void AddExtra(MGElement element)
+    {
+        if (element is MGTextBlock text)
+        {
+            text.VerticalAlignment = VerticalAlignment.Center;
+            var host = new MGContentPresenter(_window);
+            host.SetContent(text);
+            element = host;
+        }
+
+        Fit(element);
+        _extras.TryAddChild(element);
+    }
+
+    private static void Fit(MGElement element)
+    {
+        element.Margin = new Thickness(0);
+        element.MinHeight = ControlHeight;
+        element.PreferredHeight = ControlHeight;
+        element.VerticalAlignment = VerticalAlignment.Center;
+    }
+
     internal string TimeText => _time.Text;
+    internal MGElement DurationElement => _durationHost;
     internal MGTextBox TimeBox => _time;
-    internal string DurationText => _duration.Visibility == Visibility.Visible ? _duration.Text : string.Empty;
+    internal string DurationText => _durationHost.Visibility == Visibility.Visible ? _duration.Text : string.Empty;
     internal string StateText => _state.Text;
     internal MGButton StartButton => _start;
     internal MGButton PreviousButton => _previous;
@@ -286,7 +323,7 @@ internal sealed class TimelineTransportBar
             _time.SetText(available ? Format(shownTime) : string.Empty);
         }
 
-        _duration.Visibility = shownDuration < 0 ? Visibility.Collapsed : Visibility.Visible;
+        _durationHost.Visibility = shownDuration < 0 ? Visibility.Collapsed : Visibility.Visible;
         _duration.Text = _durationText;
         _cancel.Visibility = progress >= 0 ? Visibility.Visible : Visibility.Collapsed;
         _state.Text = FTTokenizer.EscapeMarkdown(reason
@@ -396,8 +433,8 @@ internal sealed class TimelineTransportBar
         })
         {
             Padding = new Thickness(6, 2, 6, 2),
-            VerticalAlignment = VerticalAlignment.Center,
         };
+        Fit(button);
         button.SetContent(content);
         SetToolTip(button, toolTip);
         _root.TryAddChild(button);

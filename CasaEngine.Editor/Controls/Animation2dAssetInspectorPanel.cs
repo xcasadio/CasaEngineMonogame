@@ -1108,7 +1108,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             Opacity = EditorThemePalette.SecondaryTextOpacity,
             WrapText = false,
         };
-        _transportBar.Extras.TryAddChild(_timelineZoomText);
+        _transportBar.AddExtra(_timelineZoomText);
         stack.TryAddChild(_transportBar.Element);
 
         _timelineControl = new Animation2dTimelineControl(_window)
