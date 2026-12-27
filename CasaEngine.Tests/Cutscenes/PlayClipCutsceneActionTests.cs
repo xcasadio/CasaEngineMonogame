@@ -572,7 +572,7 @@ public sealed class PlayClipCutsceneActionTests
         return world;
     }
 
-    private static Entity AddActor(World world, string name, out SkinnedMeshComponent mesh)
+    internal static Entity AddActor(World world, string name, out SkinnedMeshComponent mesh)
     {
         mesh = new SkinnedMeshComponent { SkinnedMesh = CreateSkinnedMesh() };
         var entity = new Entity { Name = name, RootComponent = mesh };
