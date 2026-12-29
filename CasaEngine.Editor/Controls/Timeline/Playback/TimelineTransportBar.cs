@@ -104,7 +104,9 @@ internal sealed class TimelineTransportBar
             AcceptsReturn = false,
             AcceptsTab = false,
             HasStableTextFootprint = true,
-            Padding = new Thickness(4, 0, 4, 0),
+            // One pixel up: with the editor's font the text of a box sits one pixel lower than the text of its neighbours.
+            Padding = new Thickness(4, -1, 4, 1),
+            VerticalContentAlignment = VerticalAlignment.Center,
         };
         Fit(_time);
         _time.KeyboardHandler.Pressed += OnTimeKeyPressed;
@@ -113,6 +115,7 @@ internal sealed class TimelineTransportBar
 
         _unitText = new MGTextBlock(window, "s");
         _unit = AddButton(_unitText, "Show seconds or images", null);
+        FitText(_unit);
         _unit.AddCommandHandler((_, _) =>
         {
             _framesUnit = !_framesUnit;
@@ -160,6 +163,7 @@ internal sealed class TimelineTransportBar
         stateHost.SetContent(_state);
         _root.TryAddChild(stateHost);
         _cancel = AddButton(new MGTextBlock(window, "Cancel seek"), "Stop the move (Escape)", t => t.CancelSeek());
+        FitText(_cancel);
         _cancel.Visibility = Visibility.Collapsed;
 
         Refresh(force: true);
@@ -210,7 +214,22 @@ internal sealed class TimelineTransportBar
         }
 
         Fit(element);
+        if (element is MGButton { Content: MGTextBlock } button)
+        {
+            FitText(button);
+        }
+
         _extras.TryAddChild(element);
+    }
+
+    // A line of text with the paddings of a button and of a text block is taller than the inside of the bar: it was cut at
+    // the bottom. Both vertical paddings go, and the text is centred.
+    private static void FitText(MGButton button)
+    {
+        button.Padding = new Thickness(button.Padding.Left, 0, button.Padding.Right, 0);
+        var text = (MGTextBlock)button.Content;
+        text.Padding = new Thickness(0);
+        text.VerticalAlignment = VerticalAlignment.Center;
     }
 
     private static void Fit(MGElement element)
