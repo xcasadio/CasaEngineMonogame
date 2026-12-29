@@ -197,6 +197,9 @@ public partial class CasaEngineGame : Game, IObservableUpdate
     /// <summary>What takes the images of the visual effects (ADR-0568), or null before the render pipeline exists.</summary>
     internal SceneCaptureService SceneCaptures => _renderPipeline?.SceneCaptures;
 
+    /// <summary>Takes the images that wait for the state <paramref name="world"/> is in now, before a caller moves it on without a render.</summary>
+    internal void TakeDueSceneCaptures(Scene.World.World world) => _renderPipeline?.TakeDueSceneCaptures(GameManager.ViewManager.Views, world);
+
     // ---- Window-level UI (ADR-0070) ----
     private IUIViewRuntime _windowUI;
     private IRenderSurface _windowUISurface;

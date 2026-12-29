@@ -531,6 +531,7 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
 
     private void AdvanceStep()
     {
+        PreviewSceneCaptures.TakeDue(_world);
         if (_clipPlaying)
         {
             // The clip of this step is posed before the effect reads it (ADR-0376).
@@ -547,6 +548,7 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
 
     private void AdvanceWorldTime(float seconds)
     {
+        PreviewSceneCaptures.TakeDue(_world);
         _elapsedSeconds += seconds;
         _world.Update(seconds);
         HideOriginal();

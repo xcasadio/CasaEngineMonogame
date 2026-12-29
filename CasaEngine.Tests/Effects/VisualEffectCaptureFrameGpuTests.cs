@@ -337,26 +337,52 @@ public sealed class VisualEffectCaptureFrameGpuTests
         {
             Entity body = AddBody(scene);
             scene.View.UpdateMode = ViewUpdateMode.Throttled;
-            scene.View.TargetFrameRate = 10f;
+            scene.View.TargetFrameRate = 8f;
             scene.Play(Effect(20, [ViewCapture("cut", "Body", Side)], FramePanel(scene.AddPanel(Side), "cut")));
             body.IsVisible = false;
-            Color[] last = scene.Read(scene.View);
             var drawn = new List<int>();
-            for (int render = 1; render <= 10; render++)
+            int render = 0;
+            scene.Pipeline.BeforeViewRender = _ => drawn.Add(render);
+            for (render = 1; render <= 16; render++)
             {
                 scene.Draw(0.04f, scene.View);
-                Color[] pixels = scene.Read(scene.View);
-                Assert.Equal(render >= 3 ? 1 : 0, scene.Service.TakenCount);
-                if (!pixels.SequenceEqual(last))
+                Assert.Equal(render >= 4 ? 1 : 0, scene.Service.TakenCount);
+                if (render == 4)
                 {
-                    drawn.Add(render);
-                    Assert.Contains(Color.Red, pixels);
+                    Assert.Contains(Color.Red, scene.Read(scene.View));
                 }
-
-                last = pixels;
             }
 
-            Assert.Equal([3], drawn);
+            // Eight images a second out of twenty-five renders: one render in four, over four periods. An even period, since a clock that
+            // moves twice a render falls on the same renders for an odd one.
+            Assert.Equal([4, 8, 12, 16], drawn);
+        }, interpolated: false);
+    }
+
+    [GpuFact]
+    public void AViewInvalidatedByTheOneDrawnBefore_IsDrawnWithItsImage_InTheSameRender()
+    {
+        Run(scene =>
+        {
+            Entity body = AddBody(scene);
+            RenderView before = scene.AddView(new PerspectiveCameraComponent { NearPlane = 0.5f, FarPlane = 100f });
+            scene.View.UpdateMode = ViewUpdateMode.OnDemand;
+            scene.Draw(before, scene.View);
+            scene.Play(Effect(20, [ViewCapture("cut", "Body", Side)], FramePanel(scene.AddPanel(Side), "cut")));
+            body.IsVisible = false;
+            scene.Draw(before, scene.View);
+            Assert.Equal(0, scene.Service.TakenCount);
+
+            scene.Pipeline.BeforeViewRender = view =>
+            {
+                if (ReferenceEquals(view, before))
+                {
+                    scene.View.Invalidate();
+                }
+            };
+            scene.Draw(before, scene.View);
+            Assert.Equal(1, scene.Service.TakenCount);
+            Assert.Contains(Color.Red, scene.Read(scene.View));
         }, interpolated: false);
     }
 

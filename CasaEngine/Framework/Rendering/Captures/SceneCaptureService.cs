@@ -107,6 +107,68 @@ internal sealed class SceneCaptureService : IDisposable
         FreeUnusedTargets();
     }
 
+    /// <summary>
+    /// True when an image drawn once waits for the state <paramref name="world"/> is in now, and a view can decide its environment.
+    /// <see cref="TakeDue"/> then takes it. Allocates nothing.
+    /// </summary>
+    public bool HasDue(Scene.World.World world, IReadOnlyList<RenderView> views)
+    {
+        _isServing = true;
+        try
+        {
+            for (int i = 0; i < _captures.Count; i++)
+            {
+                SceneCapture capture = _captures[i];
+                if (IsWaitingOnceFor(capture, world) && FindSourceViewOutsideRender(views, capture.Description) != null && IsDue(capture))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+        finally
+        {
+            _isServing = false;
+            RemoveReleasedWhileServing();
+        }
+    }
+
+    /// <summary>
+    /// Takes the images drawn once that wait for the state <paramref name="world"/> is in now, without waiting for the render of a view:
+    /// for a caller that is about to move the world on before anything is drawn, or to draw a view it did not count in this render. An image
+    /// drawn at every render is left to the renders.
+    /// </summary>
+    public void TakeDue(Scene.World.World world, IReadOnlyList<RenderView> views, bool linearViews, IblCache ibl)
+    {
+        _isServing = true;
+        try
+        {
+            for (int i = 0; i < _captures.Count; i++)
+            {
+                SceneCapture capture = _captures[i];
+                if (IsWaitingOnceFor(capture, world) && FindSourceViewOutsideRender(views, capture.Description) is { } source && IsDue(capture))
+                {
+                    Take(capture, source, linearViews, ibl);
+                }
+            }
+        }
+        finally
+        {
+            _isServing = false;
+            RemoveReleasedWhileServing();
+        }
+    }
+
+    private static bool IsWaitingOnceFor(SceneCapture capture, Scene.World.World world)
+        => capture.State == SceneCaptureState.Waiting && !capture.Description.UpdatesEveryRender
+            && ReferenceEquals(capture.Description.World, world) && !world.IsAsleep;
+
+    // A view that is not shown yet still has the environment of the world, which is all a declared camera asks of it.
+    private static RenderView FindSourceViewOutsideRender(IReadOnlyList<RenderView> views, SceneCaptureDescription description)
+        => FindSourceView(views, description.World, shownOnly: true)
+            ?? (description.Camera.UsesView ? null : FindSourceView(views, description.World, shownOnly: false));
+
     private void Serve(SceneCapture capture, IReadOnlyList<RenderView> views, List<RenderView> redrawnViews, bool linearViews, IblCache ibl)
     {
         if (capture.State == SceneCaptureState.Taken && IsContentLost(capture.Target))
@@ -118,7 +180,7 @@ internal sealed class SceneCaptureService : IDisposable
         bool isUpdate = capture.State == SceneCaptureState.Taken && capture.Description.UpdatesEveryRender;
         if ((capture.State == SceneCaptureState.Waiting || isUpdate)
             && !capture.Description.World.IsAsleep
-            && FindSourceView(views, capture.Description.World) is { } source
+            && FindSourceView(views, capture.Description.World, shownOnly: true) is { } source
             && IsShownNow(capture.Description, source, redrawnViews)
             && IsDue(capture))
         {
@@ -206,13 +268,14 @@ internal sealed class SceneCaptureService : IDisposable
     /// that world, else the first one drawn, render target views first like in <see cref="RenderPipeline.Render"/>. Null when no
     /// view shows the world.
     /// </summary>
-    private static RenderView FindSourceView(IReadOnlyList<RenderView> views, Scene.World.World world)
+    /// <param name="shownOnly">False accepts a view that is not presented.</param>
+    private static RenderView FindSourceView(IReadOnlyList<RenderView> views, Scene.World.World world, bool shownOnly)
     {
         RenderView first = null;
         for (int i = 0; i < views.Count; i++)
         {
             RenderView view = views[i];
-            if (!ReferenceEquals(view.World, world) || !view.Enabled || !RenderPipeline.IsViewPresented(view))
+            if (!ReferenceEquals(view.World, world) || !view.Enabled || (shownOnly && !RenderPipeline.IsViewPresented(view)))
             {
                 continue;
             }

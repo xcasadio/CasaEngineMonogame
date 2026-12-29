@@ -169,6 +169,7 @@ public sealed class RenderPipeline : IDisposable
 
     // The views drawn by the render in progress, in their order.
     private readonly List<RenderView> _redrawnViews = new();
+    private readonly List<RenderView> _heldBackViews = new();
 
     /// <summary>The images of chosen entities (ADR-0568), taken at the start of <see cref="Render"/>, before any view.</summary>
     internal SceneCaptureService SceneCaptures { get; }
@@ -456,8 +457,20 @@ public sealed class RenderPipeline : IDisposable
             : null;
 
         _iblCache.ViewLoopActive = true;
-        foreach (var view in _redrawnViews)
+        int viewCursor = 0;
+        while (NextViewToRender(views, ref viewCursor) is { } view)
         {
+            // Asked again right before the draw: the views drawn before may have disabled, removed or invalidated this one.
+            if (!IsRedrawnNow(view, deltaSeconds))
+            {
+                continue;
+            }
+
+            if (!_redrawnViews.Contains(view))
+            {
+                SceneCaptures.TakeDue(view.World, views, _tonemapShader != null, _iblCache);
+            }
+
             ApplyResolutionScale(view);
             PixelPerfectDiagnostics.WarnOnce(view);
 
@@ -1571,6 +1584,7 @@ public sealed class RenderPipeline : IDisposable
     private void CollectRedrawnViews(IReadOnlyList<RenderView> views, float deltaSeconds)
     {
         _redrawnViews.Clear();
+        _heldBackViews.Clear();
         int cursor = 0;
         while (NextViewToRender(views, ref cursor) is { } view)
         {
@@ -1578,7 +1592,50 @@ public sealed class RenderPipeline : IDisposable
             {
                 _redrawnViews.Add(view);
             }
+            else if (view.UpdateMode == ViewUpdateMode.Throttled)
+            {
+                _heldBackViews.Add(view);
+            }
         }
+    }
+
+    // The clock of a throttled view moved when the views were collected: it is not asked twice in a render.
+    private bool IsRedrawnNow(RenderView view, float deltaSeconds)
+    {
+        if (view.UpdateMode == ViewUpdateMode.Throttled)
+        {
+            if (_redrawnViews.Contains(view))
+            {
+                return true;
+            }
+
+            if (_heldBackViews.Contains(view))
+            {
+                return false;
+            }
+        }
+
+        return ShouldRenderThisFrame(view, deltaSeconds);
+    }
+
+    /// <summary>
+    /// Takes the images drawn once that wait for the state <paramref name="world"/> is in now (ADR-0568). A caller that makes several steps
+    /// of a world before the next render, such as a preview that seeks, asks for it before each step. The world is not drawn, only the
+    /// entities of the images; nothing happens when none is due. Not called while the views are drawn.
+    /// </summary>
+    internal void TakeDueSceneCaptures(IReadOnlyList<RenderView> views, Scene.World.World world)
+    {
+        if (!SceneCaptures.HasDue(world, views))
+        {
+            return;
+        }
+
+        // As at the start of a render: what the images may show is made first.
+        _iblCache.ViewLoopActive = false;
+        _iblCache.Flush(_iblCubeGenerator);
+        world.DrawWorldUIToTextures();
+        world.DrawTileMapSurfacesToTextures();
+        SceneCaptures.TakeDue(world, views, _tonemapShader != null, _iblCache);
     }
 
     private static bool ShouldRenderThisFrame(RenderView view, float deltaSeconds)

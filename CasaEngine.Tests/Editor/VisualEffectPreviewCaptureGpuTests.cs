@@ -1,22 +1,13 @@
-using System.Reflection;
-using System.Runtime.CompilerServices;
 using CasaEngine.Editor.Controls;
-using CasaEngine.Editor.Runtime;
 using CasaEngine.EditorServices.Effects;
-using CasaEngine.Framework.Application;
-using CasaEngine.Framework.Application.Components.Physics;
-using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Effects;
-using CasaEngine.Framework.Rendering.Shaders;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
-using CasaEngine.Tests.Rendering.Captures;
 using CasaEngine.Tests.UI.Backend;
 using CasaEngine.Tests.Video;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using Newtonsoft.Json.Linq;
 using Xunit;
 
 namespace CasaEngine.Tests.Editor;
@@ -28,7 +19,7 @@ namespace CasaEngine.Tests.Editor;
 [Collection(GpuDeviceCollection.Name)]
 public sealed class VisualEffectPreviewCaptureGpuTests
 {
-    private const int Pixels = 64;
+    private const int Pixels = PreviewCaptureRuntime.Pixels;
     private static readonly Guid Panel = new("c8c92f39-006d-5fef-af14-59a4309bfe4f");
     private static readonly Guid WavingGrid = new("c9eabaa9-714d-5986-b69e-23097e73dcf3");
 
@@ -252,6 +243,89 @@ public sealed class VisualEffectPreviewCaptureGpuTests
             Assert.True(preview.Viewport.StandIn!.IsVisible);
         });
 
+    [GpuTheory]
+    [InlineData(VisualEffectCaptureCameraType.Declared, 15)]
+    [InlineData(VisualEffectCaptureCameraType.View, 15)]
+    [InlineData(VisualEffectCaptureCameraType.Declared, 0)]
+    public void ASeekPastAnImage_ShowsTheOneOfItsOwnStep(VisualEffectCaptureCameraType camera, int stepsPerSecond)
+        => Run((preview, _) =>
+        {
+            VisualEffectAsset effect = Effect(
+                Capture("cut", capture =>
+                {
+                    capture.StartSeconds = 0.2;
+                    capture.Targets.Add("$target");
+                    capture.Transparent = true;
+                    capture.Camera.Type = camera;
+                    capture.Camera.Anchor = new EffectAnchorData { Target = "$target", Offset = new Vector3(0f, 1f, 0f) };
+                    capture.Camera.Width = capture.Camera.Height = 4f;
+                    if (camera == VisualEffectCaptureCameraType.Declared)
+                    {
+                        capture.Camera.Anchor.Offset = new Vector3(0f, 1f, 5f);
+                        capture.Camera.Near = 0.1f;
+                        capture.Camera.Far = 10f;
+                    }
+                }),
+                new VisualEffectMeshElement
+                {
+                    ModelAssetId = Panel, TextureCapture = "cut", StartSeconds = 0.2, Anchor = new EffectAnchorData { Position = new Vector3(0f, 1f, 0f) },
+                });
+            preview.Viewport.SetStandIn(preview.AnimatedSoldierId);
+            preview.Viewport.SetPreviewClip("Soldier_Run", 1f, true);
+            VisualEffectPreviewPlayback playback = preview.Viewport.Playback;
+            playback.StepsPerSecond = stepsPerSecond;
+
+            // What the game shows: every step is drawn.
+            preview.Start(effect);
+            while (preview.Picture("cut") == null)
+            {
+                Assert.True(playback.HasEffect);
+                playback.StepOnce();
+                preview.Draw();
+            }
+
+            Color[] expected = Read(preview.Picture("cut"));
+            for (int step = 0; step < 4; step++)
+            {
+                playback.StepOnce();
+            }
+
+            // The runner moves: an image taken where the seek ends would be another one.
+            preview.Start(effect);
+            Seek(preview, 0.6);
+            Assert.Equal(expected, Read(preview.Picture("cut")));
+            int taken = preview.TakenCount;
+
+            // Every seek plays the effect again: no image when it stops before its step, and a single one when it goes past it.
+            Seek(preview, 0.1);
+            Assert.Null(preview.Picture("cut"));
+            Assert.Equal(taken, preview.TakenCount);
+            Seek(preview, 0.4);
+            Seek(preview, 0.8);
+            Assert.Equal(expected, Read(preview.Picture("cut")));
+            Assert.Equal(taken + 2, preview.TakenCount);
+
+            // A document that opens has no view on the screen yet: a declared camera does not wait for it, the camera of the view does.
+            preview.IsShown = false;
+            Seek(preview, 0.6);
+            Assert.Equal(camera == VisualEffectCaptureCameraType.Declared, preview.Picture("cut") != null);
+            preview.IsShown = true;
+            preview.Draw();
+            Assert.Equal(camera == VisualEffectCaptureCameraType.Declared, expected.SequenceEqual(Read(preview.Picture("cut"))));
+        });
+
+    // Eight steps an update at most, and a render after each update, as in the editor.
+    private static void Seek(Preview preview, double seconds)
+    {
+        preview.Viewport.RequestSeek(seconds);
+        do
+        {
+            preview.Viewport.Update(1f / 60f);
+            preview.Draw();
+        }
+        while (preview.Viewport.SeekTargetSeconds.HasValue);
+    }
+
     [Theory]
     [InlineData(64, 64, 60, 0, 120, 120)]
     [InlineData(512, 128, 0, 30, 240, 60)]
@@ -271,13 +345,7 @@ public sealed class VisualEffectPreviewCaptureGpuTests
         }
     }
 
-    private static Color[] Read(Texture2D picture)
-    {
-        Assert.Equal(new Point(Pixels, Pixels), picture.Bounds.Size);
-        var pixels = new Color[Pixels * Pixels];
-        picture.GetData(0, null, pixels, 0, pixels.Length);
-        return pixels;
-    }
+    private static Color[] Read(Texture2D picture) => PreviewCaptureRuntime.Read(picture);
 
     private static VisualEffectCapture Capture(string name, Action<VisualEffectCapture> set)
     {
@@ -304,68 +372,23 @@ public sealed class VisualEffectPreviewCaptureGpuTests
     /// <summary>A preview viewport of the sample project, drawn by a render pipeline as the editor draws it.</summary>
     private sealed class Preview : IDisposable
     {
-        private readonly CaptureTestScene _renderers = new();
-        private readonly RenderTargetPool _previousShared = RenderTargetPool.Shared;
-        private readonly RenderTargetPool _pool;
-        private readonly SpriteBatch _spriteBatch;
-        private readonly RenderPipeline _pipeline;
+        private readonly PreviewCaptureRuntime _runtime = new();
         private readonly RenderView _view;
 
         public Preview()
         {
-            GraphicsDevice device = _renderers.Device;
-            _pool = new RenderTargetPool(device);
-            RenderTargetPool.Shared = _pool;
-            _spriteBatch = new SpriteBatch(device);
-            _pipeline = new RenderPipeline(device, [_renderers.Static, _renderers.Skinned, _renderers.Sprites, _renderers.Particles], _spriteBatch);
-            _pipeline.SetCaptureCoverageEffect(GpuDeviceHost.Instance.Game.Content.Load<Effect>(BuiltInShaderCatalog.CaptureCoverageContentName));
-
-            var root = new DirectoryInfo(AppContext.BaseDirectory);
-            while (root != null && !File.Exists(Path.Combine(root.FullName, "CasaEngine.MonoGame.sln")))
-            {
-                root = root.Parent;
-            }
-
-            Assert.NotNull(root);
-            string sample = Path.Combine(root.FullName, "Projects", "SkinnedAnimationSample");
-            var entries = Assert.IsType<JArray>(JObject.Parse(File.ReadAllText(Path.Combine(sample, "AssetInfos.json")))["asset_infos"]);
-            var infos = entries.Cast<JObject>().Select(data =>
-            {
-                var info = new AssetInfo();
-                info.Load(data);
-                return info;
-            }).ToDictionary(info => info.Id);
-            SoldierId = infos.Values.Single(info => info.Name == "SoldierHierarchy").Id;
-            var content = new AssetContentManager { RuntimeContext = new EngineRuntimeContext(null, sample, id => infos.GetValueOrDefault(id)) };
-            content.Initialize(device);
-            AssetLoaderRegistry.RegisterLoaders(content);
-
-            var runtime = (HostedEditorGameAdapter)RuntimeHelpers.GetUninitializedObject(typeof(HostedEditorGameAdapter));
-            runtime.ExecutionPolicy = GameplayExecutionPolicies.EditorPreview;
-            typeof(Game).GetField("_components", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(runtime, new GameComponentCollection());
-            typeof(CasaEngineGame).GetField("_renderPipeline", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(runtime, _pipeline);
-            Set(nameof(CasaEngineGame.PhysicsSystemComponent), new PhysicsSystemComponent(runtime));
-            Set(nameof(CasaEngineGame.AssetContentManager), content);
-            Set(nameof(CasaEngineGame.GameManager), new GameManager(null));
-            foreach (IGameComponent renderer in new IGameComponent[] { _renderers.Static, _renderers.Skinned, _renderers.Sprites, _renderers.Particles, _renderers.Lines })
-            {
-                runtime.Components.Add(renderer);
-            }
-
-            Viewport = new VisualEffectPreviewViewport(runtime);
-            var camera = new PerspectiveCameraComponent { NearPlane = 0.1f, FarPlane = 100f };
-            camera.SetPositionAndTarget(new Vector3(0f, 1f, 6f), new Vector3(0f, 1f, 0f));
-            camera.OnScreenResized(Pixels, Pixels);
-            var target = _renderers.Own(new RenderTarget2D(device, Pixels, Pixels, false, SurfaceFormat.Color, DepthFormat.Depth24));
-            _view = new RenderView(World, camera, new Surface(target)) { EnvironmentOverride = Viewport.EnvironmentOverride, IsActive = true };
-
-            void Set(string property, object value)
-                => typeof(CasaEngineGame).GetField($"<{property}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(runtime, value);
+            Viewport = new VisualEffectPreviewViewport(_runtime.Game);
+            _view = _runtime.AddView(World);
+            _view.EnvironmentOverride = Viewport.EnvironmentOverride;
         }
 
         public VisualEffectPreviewViewport Viewport { get; }
 
-        public Guid SoldierId { get; }
+        public Guid SoldierId => _runtime.SoldierId;
+
+        public Guid AnimatedSoldierId => _runtime.AnimatedSoldierId;
+
+        public int TakenCount => _runtime.Pipeline.SceneCaptures.TakenCount;
 
         public CasaEngine.Framework.Scene.World.World World => Viewport.GetOrCreatePreviewWorld();
 
@@ -377,7 +400,7 @@ public sealed class VisualEffectPreviewCaptureGpuTests
             Assert.Equal(VisualEffectPreviewState.Ready, Viewport.Assessment.State);
         }
 
-        public void Draw() => _pipeline.Render([_view], 0f);
+        public void Draw() => _runtime.Draw();
 
         public Color[] ReadView()
         {
@@ -386,29 +409,18 @@ public sealed class VisualEffectPreviewCaptureGpuTests
             return pixels;
         }
 
+        public bool IsShown
+        {
+            get => _view.IsVisible;
+            set => _view.IsVisible = value;
+        }
+
         public Texture2D Picture(string name) => Viewport.Playback.GetCaptureTexture(name);
 
         public void Dispose()
         {
             Viewport.Dispose();
-            _pipeline.Dispose();
-            _spriteBatch.Dispose();
-            RenderTargetPool.Shared = _previousShared;
-            _pool.Dispose();
-            _renderers.Dispose();
+            _runtime.Dispose();
         }
-    }
-
-    private sealed class Surface(RenderTarget2D target) : IRenderSurface
-    {
-        public bool IsBackBuffer => false;
-
-        public Rectangle ViewportRect => target.Bounds;
-
-        public RenderTarget2D RenderTarget => target;
-
-        public void Apply(GraphicsDevice graphicsDevice) => graphicsDevice.SetRenderTarget(target);
-
-        public void Restore(GraphicsDevice graphicsDevice) => graphicsDevice.SetRenderTarget(null);
     }
 }

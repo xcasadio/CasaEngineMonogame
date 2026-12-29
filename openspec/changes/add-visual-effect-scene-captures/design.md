@@ -150,7 +150,7 @@ L'inspecteur gagne une section « Captures » : ajouter, dupliquer, renommer, su
 
 **Groupes.** Le témoin porte le premier groupe capturé ; l'image d'un autre groupe reste vide dans l'aperçu, et son texte le dit. Quand un `group_tint` teinte le même groupe que celui de l'image, le sol de la teinte n'est pas ajouté à côté de l'entité témoin : il serait pris avec elle. Sans entité témoin ni sol choisi, un effet qui capture un rôle ne se lance pas, comme aujourd'hui pour tout rôle sans témoin.
 
-Après un saut dans le temps, l'image est celle du moment où l'aperçu l'a dessinée. Une caméra `view` y est celle de l'aperçu ; la vignette d'une image transparente est posée sur un damier.
+Après un saut dans le temps, une image `once` est celle de son propre pas, avec la pose et la caméra de ce pas : l'aperçu de l'effet et celui d'une cutscene prennent les images dues avant chaque pas, sans dessiner le reste de la vue ; un pas sans image due ne dessine rien. Une caméra `view` y est celle de l'aperçu ; la vignette d'une image transparente est posée sur un damier.
 
 ### 11. La caméra de la vue (D11)
 
