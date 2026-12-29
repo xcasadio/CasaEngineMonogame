@@ -1,4 +1,5 @@
 using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Dialogue.UI;
 using CasaEngine.Framework.Scene.CameraOcclusion;
 using CasaEngine.Framework.Scene.CameraShakes;
 using CasaEngine.Framework.Scene.CharacterMotion;
@@ -24,6 +25,7 @@ public sealed class WorldRuntimeSystems
         CharacterMotion = new CharacterMotionSystem(world);
         CutsceneDirector = new CutsceneDirector(world);
         CameraShakes = new CameraShakeSystem(world);
+        DialogueBoxes = new DialogueBoxes(world);
     }
 
     public CharacterMotionSystem CharacterMotion { get; }
@@ -35,6 +37,9 @@ public sealed class WorldRuntimeSystems
 
     /// <summary>The shakes of the cameras of the world (ADR-0417).</summary>
     public CameraShakeSystem CameraShakes { get; }
+
+    /// <summary>The named dialogue boxes of the world and the values their lines show (ADR-0547).</summary>
+    public DialogueBoxes DialogueBoxes { get; }
 
     /// <summary>The render groups of the world and their tints (ADR-0436).</summary>
     public RenderGroupSystem RenderGroups { get; } = new();
@@ -299,6 +304,9 @@ public sealed class WorldRuntimeSystems
         CoroutineManager.StopAllCoroutines();
         CameraShakes.Clear();
         RenderGroups.Clear();
+
+        // Last: what the systems above stop may still close a box.
+        DialogueBoxes.Clear();
     }
 
     /// <summary>Ends a pass over the extra directors; the outermost one removes those released during it.</summary>

@@ -213,6 +213,13 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
     /// False before the window is built.</summary>
     internal bool UsesReplacementMarkupForTests { get; private set; }
 
+    /// <summary>What gives the box its lines and its choices: the presenter given to the constructor. A
+    /// <see cref="Yarn.YarnDialogueRunner"/> takes it to play a dialogue in this box.</summary>
+    public IDialoguePresenter Presenter => _presenter;
+
+    /// <summary>Called each time the box leaves its view, whoever takes it off: <see cref="DialogueBoxes"/> forgets it then.</summary>
+    internal Action Hidden { get; set; }
+
     /// <summary>
     /// The speed at which a line is typed, in characters per second of elapsed time (ADR-0421). 0, the default, shows the
     /// whole line at once, as before. The <c>[speed=c]…[/speed]</c> and <c>[pause=s/]</c> attributes of a line change it
@@ -933,6 +940,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
         }
 
         _hidden = true;
+        Hidden?.Invoke();
     }
 
     private void OnDialoguePresentationChanged(object sender, DialoguePresentationChangedEventArgs args)

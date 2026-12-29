@@ -10,6 +10,7 @@ using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Dialogue.UI;
 using CasaEngine.Framework.Gameplay;
 using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Physics;
@@ -241,6 +242,13 @@ public sealed class World : ObjectBase
     public CharacterMotionSystem CharacterMotion => RuntimeSystems.CharacterMotion;
     public CoroutineManager CoroutineManager => RuntimeSystems.CoroutineManager;
     public CutsceneDirector CutsceneDirector => RuntimeSystems.CutsceneDirector;
+
+    /// <summary>
+    /// The named dialogue boxes of the world, opened over the view of the game, and the values their lines show (ADR-0547). They
+    /// close when the world is cleared or when their view goes away.
+    /// </summary>
+    public DialogueBoxes DialogueBoxes => RuntimeSystems.DialogueBoxes;
+
     public EntityPolicyDiagnosticsSnapshot PolicyDiagnostics { get; private set; } = EntityPolicyDiagnosticsSnapshot.Empty;
     public RenderFrame? CurrentRenderFrame { get; private set; }
 

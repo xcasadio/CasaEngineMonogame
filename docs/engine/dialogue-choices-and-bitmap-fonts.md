@@ -522,3 +522,52 @@ Hurry, [value=clock format=time/] left and [value=charges digits=2/] charges.
 
 Tests: `CasaEngine.Tests/Dialogue/DialogueValueTagTests.cs` (reading and formats) and
 `CasaEngine.Tests/Dialogue/DialogueScreenValuesTests.cs` (size, lines, reveal, overflow, unknown name, no allocation).
+
+---
+
+## 14. The boxes of a world
+
+Decision: [ADR-0547](../decisions/0547-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md).
+`World.DialogueBoxes` opens, finds and closes boxes by name. A script needs neither a view nor a `DialogueService`.
+
+```csharp
+World.DialogueBoxes.DefaultOptions = new DialogueBoxOptions { FontFamily = "pixel-block", CharactersPerSecond = 40f };
+
+World.DialogueBoxes.Values.Set("clock", secondsLeft);   // each update: the game keeps its own clock
+World.DialogueBoxes.Show("left", "Hurry, [value=clock format=time/] left.",
+    new DialogueBoxOptions { Placement = new Rectangle(8, 8, 140, 100), BlocksPlayer = false });
+World.DialogueBoxes.Show("left", "Run!");               // the next line, in the same box
+World.DialogueBoxes.Close("left");
+```
+
+- **`Show`** opens the box over the active view of the game, or shows the next line when that name is open. The text is read
+  with its markup (`YarnLineTextParser.Parse`); another overload takes a `DialogueLine`.
+- **The box** is never modal and has no close button (§11). It types, places and blocks as any `DialogueScreen`, which `Show`
+  returns.
+- **`DialogueBoxOptions`.** `Placement` or `Anchor`, `AcceptsInput`, `BlocksPlayer`, `CharactersPerSecond`, `FontFamily`,
+  `OpenAnimation`, `CloseAnimation`. An option left out comes from `DefaultOptions`, then from the defaults of
+  `DialogueScreen`. Given to an open box, options change it, except the font and the opening animation; those left out stay.
+- **Closing.** `Close(name)` plays the closing animation. The name is free at once: `Find` no longer gives the box, and `Show`
+  takes it off and opens a new one. A box that `Submit` closes is forgotten too. `DialogueScreen.Closed` tells a box closed by
+  the player or the game.
+- **Lost view.** Installing another world removes the views, so the boxes close, even those of a world that only sleeps. `Values`
+  is kept. Open the boxes again on `GameManager.WorldResumed`, as the other screens of the game. `Closed` is not raised then, but
+  `box.Presenter.PresentationChanged` tells the end.
+- **Cleared world.** Its boxes close at once, without animation, and its values are forgotten.
+- **When `Show` returns null.** No active view of the game shows this world (it sleeps, or the editor shows it outside a session),
+  or the world is cleared. One warning says which.
+- **Without `UIInputMapping`** in the project, no key continues a line. A box that waits for keys logs one warning per world.
+- **Clock.** The boxes only show numbers. A counter that outlives a world stays in the game, which sets it in the current world. A
+  value set in the update of the world shows at the next frame, since the interface updates first.
+- **Yarn.** `box.Presenter` feeds a runner:
+
+```csharp
+DialogueScreen box = World.DialogueBoxes.Show("left", string.Empty);
+var runner = new YarnDialogueRunner(box.Presenter);
+DialogueScreenYarnBinding.ContinueWith(box, runner);     // closes the box at the end of the dialogue
+runner.Start(asset);
+```
+
+  The runner does not stop when the world takes the box away: call `Stop` yourself.
+
+Tests: `CasaEngine.Tests/Dialogue/DialogueBoxesTests.cs`.

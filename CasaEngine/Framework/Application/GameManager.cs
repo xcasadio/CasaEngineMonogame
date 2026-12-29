@@ -560,6 +560,21 @@ public class GameManager
     /// <summary>Under a host, the view of the host: the active view may be one of the editor.</summary>
     private IUIViewRuntime GetActiveGameUIView() => _host != null ? _host.MainView?.UIView : ViewManager.GetActiveUIView();
 
+    /// <summary>The active view of the game, when it shows <paramref name="world"/>; otherwise null, and null when the editor manages the
+    /// views without the interface of the game.</summary>
+    internal RenderView GetActiveGameView(Scene.World.World world)
+    {
+        if (_game == null || !OpensGameUI(_game.ExecutionPolicy))
+        {
+            return null;
+        }
+
+        // Read first: it makes a view that is presented the active one.
+        IUIViewRuntime uiView = GetActiveGameUIView();
+        RenderView view = _host != null ? _host.MainView : ViewManager.ActiveView;
+        return uiView != null && ReferenceEquals(view.World, world) ? view : null;
+    }
+
     /// <summary>
     /// Opens a screen for the <c>OpenScreen</c> cutscene action. Unlike <see cref="OpenFirstScreen"/> it opens on every
     /// call and leaves the one-time opening of <c>FirstScreenName</c> alone. The policy and the factory are parameters

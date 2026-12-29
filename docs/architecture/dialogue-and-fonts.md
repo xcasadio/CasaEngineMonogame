@@ -57,6 +57,7 @@ Depends on this system: `UIOverlayDemo` (`CasaEngine.Demos/Demos/UIOverlayDemo.c
 | `DialogueScreen` (`UI/`) | Draws the presenter's current line and choices; reports choices and close requests. Loads project replacement markup. |
 | `DialogueValues` (`Runtime/`) | The named numbers the lines show ([ADR-0547](../decisions/0547-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md)). |
 | `DialogueValueLine` (`Presentation/`, internal) | The text of a line with live values: one fixed-width MGUI block per value, its room, and what changed since the last read. |
+| `DialogueBoxes`, `DialogueBoxOptions` (`UI/`) | The named boxes of a world (`World.DialogueBoxes`): opens each on the active view of the game with its own service, forgets it when its view takes it off (`DialogueScreen.Hidden`), takes them all off in `WorldRuntimeSystems.Clear`. |
 | `DialogueAsset` | Data of a compiled dialogue: program bytes, start node, line texts. |
 | `DialogueAssetJsonSerializer` | `Load` of the JSON form; `CanMigrate` for the version check. The writer is `DialogueAssetJsonWriter` of `CasaEngine.EditorServices`. |
 | `DialogueAssetLoader` | Reads a `.dialogue` file into a `DialogueAsset`. |
@@ -70,6 +71,7 @@ Depends on this system: `UIOverlayDemo` (`CasaEngine.Demos/Demos/UIOverlayDemo.c
 ## Entry points
 
 - Dialogue: `new DialogueService()`, `new YarnDialogueRunner(presenter)`, `new DialogueScreen(...)`, then `YarnDialogueRunner.Start(asset)`. No registration with the engine: the game creates all three (`UIOverlayDemo.InitializeCamera`).
+- Boxes of a scene: `World.DialogueBoxes.Show(name, text, options)`, which creates the service and the screen.
 - Asset loading: `AssetLoaderRegistry` registers `DialogueAssetLoader` for `typeof(DialogueAsset)` and `BitmapFontLoader` for `typeof(BitmapFont)`.
 - Fonts: `CasaEngineGame.UIFonts` is created in `CasaEngineGame` (`new UIFontRegistry(AssetContentManager)`); `GameManager.ReadScreenGameServices` passes `fontId => _game.UIFonts.Acquire(fontId)` to data-driven screens.
 - Compiler: `YarnDialogueCompiler.CompileFile` and `CompileString`.
@@ -104,7 +106,7 @@ Depends on this system: `UIOverlayDemo` (`CasaEngine.Demos/Demos/UIOverlayDemo.c
 
 ## Memory and ownership
 
-- The game owns the `DialogueService`, the runner and the screen. `DialogueService` holds its current `DialogueLine` and a defensive copy of the choice list (`ShowChoices`).
+- The game owns the `DialogueService`, the runner and the screen it creates. `DialogueBoxes` owns those of its boxes: it disposes the screen and closes the service when the box leaves its view. `DialogueService` holds its current `DialogueLine` and a defensive copy of the choice list (`ShowChoices`).
 - `DialogueAsset` holds the program bytes and the line table; `FromCompiledProgram` copies the bytes. The runner keeps the asset while a dialogue runs and drops it on stop or completion.
 - The runner decodes the program on each `Start` (`Program.Parser.ParseFrom`).
 - `DialogueScreen` holds the replacement `AssetHandle<UIScreenAsset>` from construction to `Dispose`. The embedded markup is read per screen.

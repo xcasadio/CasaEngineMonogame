@@ -33,6 +33,7 @@ The generic choice state and the font registration path are also described in th
 
 - A dialogue state machine with `TryOpen`, `ShowLine`, `ShowChoices`, `SelectChoice` and `Close`, and the events `StateChanged`, `PresentationChanged` and `ChoiceSelected`.
 - A dialogue box that shows the current line (speaker in bold, then the text), a vertical list of choice buttons, and a Close button. It grows with its content (150 px minimum) and sits at the bottom of the screen, 720 px wide at most.
+- Named boxes owned by the world, several at once, placed in a rectangle and showing live values ([the boxes of a world](dialogue-choices-and-bitmap-fonts.md#14-the-boxes-of-a-world)).
 - A replacement of the box by a project `.uiscreen`, named by the `DialogueScreenAsset` setting of the project file.
 - Yarn Spinner support: lines, `<<command>>` handlers, functions, shared variable storage, markup attributes, the `character` attribute as the speaker, and a locale code for the `plural` and `ordinal` markers.
 - Reading one Yarn line outside a dialogue (`DialogueAsset.TryGetLineText` and `YarnLineTextParser`), for a menu or an inventory.
@@ -98,7 +99,7 @@ A `.fnt` file is the BMFont text format. `BitmapFontDescriptor` reads two things
 
 ## Required components
 
-Not applicable: the system has no entity component. `DialogueService`, `YarnDialogueRunner` and `DialogueScreen` are plain objects the game creates and holds.
+Not applicable: the system has no entity component. `DialogueService`, `YarnDialogueRunner` and `DialogueScreen` are plain objects the game creates and holds. For the boxes of a scene, [`World.DialogueBoxes`](dialogue-choices-and-bitmap-fonts.md#14-the-boxes-of-a-world) creates them.
 
 ## Visible lifecycle
 
@@ -108,9 +109,9 @@ Not applicable: the system has no entity component. `DialogueService`, `YarnDial
 4. The player acts; the game calls `Continue()` for the next line. At the end of the script, the runner closes the service (`DialogueService.Close`).
 5. Closing the dialogue does not remove the screen: the game removes it.
 
-Nothing advances by frame. There is no typewriter effect, no timer and no fade: the dialogue moves only on `Continue`, `SelectChoice` and `Close`.
+The dialogue moves only on `Continue`, `SelectChoice` and `Close`: no timer continues a line. Only the box advances by frame, for its typed reveal, its animations, its anchor and its live values.
 
-Changing the world does not close a dialogue. The service does not know the world. The game must stop the runner and close the service itself ([D2 of the review](../audits/retrodoc-review-dialogue-and-fonts.md)).
+The boxes of `World.DialogueBoxes` close with their world. For a service the game created, changing the world does not close a dialogue: the service does not know the world. The game must stop the runner and close the service itself ([D2 of the review](../audits/retrodoc-review-dialogue-and-fonts.md)).
 
 ## C# usage
 
@@ -221,7 +222,7 @@ There is no dialogue editor and no `.yarn` import in the editor (`rg` over `Casa
 These come from the [review of the system](../audits/retrodoc-review-dialogue-and-fonts.md). The first four change what you can do.
 
 1. **Yarn options are not supported (D1).** A script that reaches `->` options writes an error to the log, then the runner stops: the box closes, `IsRunning` is false, `Continue` returns false and another dialogue can start. The presenter has `ShowChoices` and `SelectChoice`, but the runner never calls them.
-2. **Nothing attaches the service to a world (D2).** `DialogueService` references neither `World` nor `GameManager`, and nothing closes a dialogue when the world changes. The game owns the service: it creates it and calls `Close` (or `YarnDialogueRunner.Stop`) when the world changes; attaching it to the world is left for later (dated note in ADR-0022). [ADR-0022](../decisions/0022-yarn-spinner-dialogue-integration.md) says it is attached to the world or the game context and that the first version blocks gameplay input during a dialogue: no code of the dialogue folder does either. The only trace is `DialogueScreen.IsModal`.
+2. **Nothing attaches the service to a world (D2).** `DialogueService` references neither `World` nor `GameManager`, and nothing closes a dialogue when the world changes. The game owns the service: it creates it and calls `Close` (or `YarnDialogueRunner.Stop`) when the world changes; attaching it to the world is left for later (dated note in ADR-0022). [ADR-0022](../decisions/0022-yarn-spinner-dialogue-integration.md) says it is attached to the world or the game context and that the first version blocks gameplay input during a dialogue: no code of the dialogue folder does either. The only trace is `DialogueScreen.IsModal`. The named boxes of `World.DialogueBoxes` ([ADR-0547](../decisions/0547-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md)) are attached to the world: they close with it.
 3. **Invalid markup is only a warning (D3).** `YarnLineTextParser.Parse` does not throw: it writes a warning with the text of the line. An unhandled `<<command>>` writes a warning, once per name, and raises `UnhandledCommand`.
 4. **No chain from `.yarn` to `.dialogue` (D4).** In this repository `YarnDialogueCompiler` has no caller outside the tests (the Alundra converter, another repository, calls it), and `DialogueAssetJsonWriter.Save` is called only by tests. The only `.dialogue` in the repository is `CasaEngine.Demos/Content/Dialogues/greeting.dialogue`. To get a `.dialogue` you must call the compiler and the serializer yourself.
 5. **Loading is lenient (D5).** A missing `version`, `start_node`, `program_base64` or `line_texts` is accepted without a warning. A version of 0 or less is refused with the message "newer than supported". `Load` does not guard a `null` line text, which `FromCompiledProgram` does. `DialogueAssetLoader` logs the failure with the file name and returns `null`.

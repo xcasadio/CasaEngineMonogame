@@ -26,4 +26,7 @@ public sealed class DialogueValues
 
     /// <summary>The value of <paramref name="name"/>; false when it has none.</summary>
     public bool TryGet(string name, out double value) => _values.TryGetValue(name, out value);
+
+    /// <summary>Forgets every name.</summary>
+    internal void Clear() => _values.Clear();
 }
