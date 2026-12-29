@@ -130,6 +130,11 @@ Source : `CasaEngine/Framework/Dialogue/Yarn/DialogueScreenYarnBinding.cs`
 - **WHEN** un autre monde s'installe pendant un dialogue Yarn
 - **THEN** le dialogue ne tourne plus et ses commandes suivantes ne sont pas exécutées
 
+#### Scenario: Dialogue relancé à la fin
+
+- **WHEN** un abonné à la fin d'un dialogue en lance un autre sur le même lecteur
+- **THEN** le nouveau dialogue continue, et chacun des deux n'annonce sa fin qu'une fois
+
 ### Requirement: Boîtes nommées du monde
 
 Un monde SHALL permettre d'ouvrir, de retrouver et de fermer une boîte non modale par son nom. Montrer une ligne sous un nom déjà ouvert SHALL utiliser la même boîte. Ces boîtes MUST NOT avoir de bouton de fermeture. Elles SHALL se fermer et être oubliées quand le monde est vidé ou quand leur vue disparaît ; les valeurs du monde SHALL alors être gardées tant qu'il n'est pas vidé.

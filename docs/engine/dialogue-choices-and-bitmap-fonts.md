@@ -362,7 +362,8 @@ screen.Close();
   action given to the constructor; without a closing animation, it calls it at once. A `Close()` during the
   closing does nothing. The "Close" button of the box goes through `Close()`. `IsOpening` and `IsClosing` tell the phase.
 - **Navigation.** During the opening and the closing, the screen declares the navigation suspended (`IsNavigationSuspended`,
-  ADR-0449): a press does not move the focus and validates no choice, the mouse reaches nothing.
+  ADR-0449): a press does not move the focus and validates no choice, the mouse reaches nothing. Under a HUD that takes the
+  directions, `Submit` and a click still choose nothing (ADR-0569); the directions follow the HUD.
   `SuspendNavigationWhileAnimating = false` lifts this suspension.
 - **Time.** The animation advances in `Update`, in ticks of elapsed time, without allocation, whatever the frame rate.
 - **Limits.** MGUI scales a window from its top left corner (`MGWindow.Scale`): the screen shifts `Left` and
@@ -418,11 +419,16 @@ IDisposable binding = DialogueScreenYarnBinding.ContinueWith(screen, runner);
   box when the dialogue is over; disposing the result removes the subscription. `DialogueScreen` does not depend on Yarn.
   The runner stops with its box (ADR-0569): at the end of `Close()`, when the box is disposed, and when its view goes away
   (another world is installed). The end is told once and no Yarn command runs afterwards. It goes on when the box is taken
-  off its view to be shown again, when another box was given to it with `ContinueWith` before the first one closed, and when
-  the game started another dialogue while the box closed. If the game takes its own box off for good without `Close()`, it
-  disposes the box or calls `Stop`.
-  While `ContinueRequested` runs, the end of the dialogue (the presenter closing) does not empty the box, so the closing
-  animation plays on the last line.
+  off its view to be shown again, and when the game started another dialogue while the box closed. If the game takes its own
+  box off for good without `Close()`, it disposes the box or calls `Stop`.
+- **The same dialogue in another box.** Call `ContinueWith` for the new box before you close the first one: only the last box
+  given to the runner stops it. When that binding is disposed or its box has closed, the box before counts again.
+- **Another dialogue at the end of one.** A handler of the end (`PresentationChanged` of the presenter) may call
+  `runner.Start`: the new dialogue goes on, and each end is told once. If that end came from a call to `Start`, that call
+  returns false with a warning: the dialogue the handler started wins. Once the box is gone, the new dialogue has no box: give
+  its presenter to a new one.
+- **Last line.** While `ContinueRequested` runs, the end of the dialogue (the presenter closing) does not empty the box, so the
+  closing animation plays on the last line.
 - **Path.** `UINavigationInput.SubmitOrCancelActionPressed` (variant of the hook that receives the action; the former
   `SubmitOrCancelPressed` stays) is set by `UIRoot`: videos of the top screen first, then the screen that gets `Submit` if
   it implements `IUIScreenSubmitHandler`. Any screen written in code can implement it.

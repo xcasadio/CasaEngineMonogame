@@ -154,6 +154,9 @@ public sealed class UINavigationInput
     /// </summary>
     public bool IsSuspended { get; set; }
 
+    /// <summary>The same for <see cref="InputAction.Submit"/> alone. Null, the default: it follows <see cref="IsSuspended"/>.</summary>
+    internal bool? IsSubmitSuspended { get; set; }
+
     /// <summary>
     /// The directions that move the focus (ADR-0337). A binding of another direction sends nothing and does not repeat;
     /// one held while its direction is left out counts once it has been released, as through a suspension.
@@ -198,6 +201,7 @@ public sealed class UINavigationInput
         ReadBindings(read, _heldBindings, isHeld, readAxis);
 
         bool ignoresWhatIsHeld = !_hasReadDevices || IsSuspended;
+        bool ignoresHeldSubmit = !_hasReadDevices || (IsSubmitSuspended ?? IsSuspended);
         UpdateNamedEntries(isHeld, ignoresWhatIsHeld);
         _hasReadDevices = true;
 
@@ -207,7 +211,9 @@ public sealed class UINavigationInput
 
         for (int i = 0; i < read.Length; i++)
         {
-            if (read[i] && (ignoresWhatIsHeld || !IsAccepted(_slots[_slotOfBinding[i]])))
+            var slot = _slots[_slotOfBinding[i]];
+            bool isIgnored = slot.Action == InputAction.Submit ? ignoresHeldSubmit : ignoresWhatIsHeld;
+            if (read[i] && (isIgnored || !IsAccepted(slot)))
             {
                 _ignoredBindings[i] = true;
             }
@@ -216,7 +222,7 @@ public sealed class UINavigationInput
             read[i] &= !_ignoredBindings[i];
 
             hasChanged |= read[i] != held[i];
-            isRepeatingHeld |= read[i] && _slots[_slotOfBinding[i]].Repeats;
+            isRepeatingHeld |= read[i] && slot.Repeats;
         }
 
         if (hasChanged)
@@ -351,7 +357,6 @@ public sealed class UINavigationInput
         if (!isRepeat && action is InputAction.Submit or InputAction.Cancel)
         {
             PressedInput = input;
-            HideFromWhenHandled = null;
             bool isConsumed = SubmitOrCancelPressed?.Invoke() == true || SubmitOrCancelActionPressed?.Invoke(action) == true;
             PressedInput = null;
             if (isConsumed)
@@ -367,7 +372,7 @@ public sealed class UINavigationInput
             isRepeat,
             key);
 
-        InputComponent hideFrom = isRepeat ? null : HideFromWhenHandled;
+        InputComponent hideFrom = HideFromWhenHandled;
         HideFromWhenHandled = null;
         bool isHandled = _desktop.TryHandleInputAction(new InputActionEvent(action, context));
         if (isHandled)

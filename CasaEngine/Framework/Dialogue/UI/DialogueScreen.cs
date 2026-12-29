@@ -76,6 +76,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
 
     // Hidden after it was shown: removed from its stack, so a later Close has nothing to close (ADR-0446).
     private bool _hidden;
+    private bool _isGone;
 
     // While ContinueRequested runs, the end of the dialogue (the presenter closing) is held so that the box keeps its last line
     // for its closing animation; it is applied after the handlers when the box is not closing.
@@ -223,7 +224,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
     /// <summary>The box starts to close; <see cref="Closed"/> tells the end of it. Not raised again while it closes.</summary>
     internal event Action Closing;
 
-    /// <summary>The box will not come back: it is disposed, or its view went away. May be raised several times.</summary>
+    /// <summary>The box will not come back: it is disposed, or its view went away. Raised once until the box is shown again.</summary>
     internal event Action Gone;
 
     /// <summary>Called each time the box leaves its view, whoever takes it off: <see cref="DialogueBoxes"/> forgets it then.</summary>
@@ -531,7 +532,16 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
         _isSubmitScreen = isSubmitScreen;
     }
 
-    void IScreenStackObserver.OnViewClosed() => Gone?.Invoke();
+    void IScreenStackObserver.OnViewClosed() => RaiseGone();
+
+    private void RaiseGone()
+    {
+        if (!_isGone)
+        {
+            _isGone = true;
+            Gone?.Invoke();
+        }
+    }
 
     /// <summary>
     /// Gives the focus to the first choice of a non-modal box that takes the keys, or to the choice it had when it takes them
@@ -589,6 +599,15 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
         if (hadFocus)
         {
             focusBefore?.Focus();
+        }
+    }
+
+    // The box may open or close while another screen has the keys: a click, or a key MGUI reads itself, then chooses nothing.
+    private void SelectChoice(int index)
+    {
+        if (!IsNavigationSuspended)
+        {
+            _presenter.SelectChoice(index);
         }
     }
 
@@ -871,7 +890,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
     {
         _replacementHandle?.Dispose();
         base.Dispose();
-        Gone?.Invoke();
+        RaiseGone();
     }
 
     /// <summary>Every element the replacement markup is missing, or declares with the wrong type -- empty when it
@@ -939,6 +958,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
         }
 
         _hidden = false;
+        _isGone = false;
 
         // A box shown again starts its line over, at the speed set meanwhile, even when the presenter still holds the same line.
         _revealLine = null;
@@ -1570,7 +1590,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
         for (int i = 0; i < labels.Count; i++)
         {
             int choiceIndex = i;
-            var button = new MGButton(Window, _ => _presenter.SelectChoice(choiceIndex))
+            var button = new MGButton(Window, _ => SelectChoice(choiceIndex))
             {
                 HorizontalAlignment = HorizontalAlignment.Left,
             };

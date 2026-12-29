@@ -102,6 +102,7 @@ public sealed class DialogueScreenLiveBoxesTests
         var above = Open();
         above.Screen.CloseAnimation = new DialogueWindowAnimation { DurationSeconds = 0.2 };
         above.Screen.CompleteReveal();
+        Frames(2);
         Tap(Keys.Z);
         Assert.True(above.Screen.IsClosing);
 
@@ -339,6 +340,133 @@ public sealed class DialogueScreenLiveBoxesTests
         Assert.Equal(1, box.Selected);
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void APressWhileABoxOpensOrCloses_ChoosesNothing(bool isClosing, bool hasHud)
+    {
+        var box = Open(openSeconds: isClosing ? 0.0 : 0.3, choices: ["Yes", "No"]);
+        box.Screen.CloseAnimation = new DialogueWindowAnimation { DurationSeconds = 10 };
+        if (hasHud)
+        {
+            PushHud(UILayer.HUD);
+        }
+
+        Frames(4);
+        Assert.Same(box.Screen.ChoiceButtonsForTests[0], _desktop.FocusedKeyboardHandler);
+        if (isClosing)
+        {
+            box.Screen.Close();
+        }
+
+        Tap(Keys.Z);
+        Assert.True(isClosing ? box.Screen.IsClosing : box.Screen.IsOpening);
+        Assert.Null(box.Selected);
+
+        if (!isClosing)
+        {
+            Frames(30);
+            Tap(Keys.Z);
+            Assert.Equal(0, box.Selected);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AClickWhileABoxCloses_ChoosesNothing(bool hasHud)
+    {
+        var box = Open(choices: ["Yes", "No"]);
+        box.Screen.CloseAnimation = new DialogueWindowAnimation { DurationSeconds = 10 };
+        if (hasHud)
+        {
+            PushHud(UILayer.HUD);
+        }
+
+        Frames(4);
+        Point choice = box.Screen.ChoiceButtonsForTests[0].LayoutBounds.Center;
+        box.Screen.Close();
+        Frames(1);
+
+        Click(choice);
+
+        Assert.True(box.Screen.IsClosing);
+        Assert.Null(box.Selected);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AHudWithoutTheFocus_ThatSuspendsTheNavigation_LeavesSubmitToTheBox(bool isBoxModal)
+    {
+        var box = Open(modal: isBoxModal);
+        PushHud(UILayer.HUD).Suspended = true;
+        Frames(2);
+
+        Tap(Keys.Z);
+
+        Assert.True(_stack.IsNavigationSuspended);
+        Assert.False(box.Screen.IsRevealing);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AMenuWithTheFocus_GetsNoSubmit_WhileItOrTheScreenAboveSuspendsTheNavigation(bool isMenuSuspended)
+    {
+        var menu = new MenuScreen(_desktop, UILayer.Menu, isModal: false);
+        _stack.Push(menu);
+        var hud = PushHud(UILayer.HUD);
+        Frames(2);
+        menu.Button.Focus();
+        Frames(4);
+        (isMenuSuspended ? menu : hud).Suspended = true;
+
+        Tap(Keys.Z);
+        Assert.Equal(0, menu.Presses);
+
+        (isMenuSuspended ? menu : hud).Suspended = false;
+        Frames(1);
+        Tap(Keys.Z);
+        Assert.Equal(1, menu.Presses);
+    }
+
+    [Fact]
+    public void AMenuThatHadTheFocusBeforeItsPush_GetsSubmitOnceOnTheStack()
+    {
+        var box = Open();
+        var menu = new MenuScreen(_desktop, UILayer.Menu, isModal: false);
+        _desktop.Windows.Add(menu.BuildWindow(_desktop));
+        Frames(2);
+        menu.Button.Focus();
+        Frames(4);
+        Assert.Same(menu.Button, _desktop.FocusedKeyboardHandler);
+        Assert.Same(box.Screen, _stack.SubmitScreen);
+
+        _stack.PushBuilt(menu);
+
+        Assert.Same(menu, _stack.SubmitScreen);
+    }
+
+    [Fact]
+    public void AMenuWhoseFocusedButtonIsHidden_LeavesSubmitToTheBoxAtOnce()
+    {
+        var box = Open();
+        var menu = new MenuScreen(_desktop, UILayer.Menu, isModal: false);
+        _stack.Push(menu);
+        Frames(2);
+        menu.Button.Focus();
+        Frames(4);
+        Assert.Same(menu, _stack.SubmitScreen);
+
+        menu.Button.Visibility = Visibility.Collapsed;
+
+        Assert.Same(menu.Button, _desktop.FocusedKeyboardHandler);
+        Assert.Same(box.Screen, _stack.SubmitScreen);
+    }
+
     [Fact]
     public void AMenuWithTheFocus_KeepsIt_WhenABoxUnderItShowsChoices()
     {
@@ -525,11 +653,12 @@ public sealed class DialogueScreenLiveBoxesTests
     }
 
     /// <summary>Opens a screen that is not modal and has nothing to focus.</summary>
-    private void PushHud(UILayer layer)
+    private MenuScreen PushHud(UILayer layer)
     {
         var hud = new MenuScreen(_desktop, layer, isModal: false);
         _stack.Push(hud);
         hud.Button.Visibility = Visibility.Collapsed;
+        return hud;
     }
 
     private DataDrivenScreen DataDrivenMenu(string root, Action quit)

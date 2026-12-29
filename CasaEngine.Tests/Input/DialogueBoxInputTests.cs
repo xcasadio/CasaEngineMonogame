@@ -289,6 +289,36 @@ public sealed class DialogueBoxInputTests
     }
 
     [Fact]
+    public void APressNothingUsed_LeavesNothingToHideForTheNextOne()
+    {
+        var passing = new PassingScreen();
+        _stack.PushBuilt(passing);
+        Frame();
+        Hold(isPad: false);
+        Frame();
+        Assert.True(_act.Pressed);
+        Release();
+        Frame();
+        _stack.RemoveBuilt(passing);
+
+        // No screen asks for this one to be hidden.
+        var window = new MGWindow(_desktop, 0, 0, 100, 80);
+        var button = new MGButton(window);
+        int presses = 0;
+        button.AddCommandHandler((_, _) => presses++);
+        window.SetContent(button);
+        _desktop.Windows.Add(window);
+        Frame();
+        button.Focus();
+        Frame();
+        Frame();
+        Hold(isPad: false);
+        Frame();
+        Assert.Equal(1, presses);
+        Assert.True(_act.Pressed);
+    }
+
+    [Fact]
     public void APadPressTheGameReadJustBeforeTheUI_IsTakenBack()
     {
         // Each reader polls the pad: a press between the two reads of a frame reaches the devices of the game first.

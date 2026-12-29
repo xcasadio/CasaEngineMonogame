@@ -21,6 +21,8 @@ Ordre : 1.1 à 1.7, puis 2.1, 2.2, 3.1, 4.1 et 4.2. La partie 1 ne dépend d'auc
 
 Corrections après la relecture indépendante du 2026-12-29 : un seul receveur pour Submit et les autres touches (D3), pression sans effet laissée au jeu et boîte qui se ferme (D4), dialogue Yarn arrêté avec sa boîte (D6), boîte retirée quand son ouverture échoue, test de l'égalité des valeurs affichées.
 
+Corrections après la seconde relecture : suspension de Submit selon l'écran qui le reçoit (D3), dialogue relancé à la fin du précédent et plusieurs boîtes liées au même lecteur (D6), tests manquants. `UIRoot.Dispose` n'a pas de test : `UIRoot` ne se crée pas sans carte graphique.
+
 ## 2. Cutscenes
 
 - [ ] ⏳ 2.1 Lire, valider, enregistrer et modifier les deux actions (M ; D7, D8, D9). Données, catalogue, Inspector, résumé, frise. Tests : aller-retour ; défauts non écrits ; fichiers actuels identiques à l'octet ; `text` avec `dialogue` ; place incomplète ; taille nulle ; ligne absente du `.dialogue` ; balise invalide ; création, édition, annulation et rétablissement ; passage d'un texte direct à une ligne d'asset ; barre égale à la frappe plus une seconde, avec `speed` et `pause` ; repère sans attente. Docs : guide de l'éditeur. Commit : `feat(cutscenes): describe and edit dialogue boxes`

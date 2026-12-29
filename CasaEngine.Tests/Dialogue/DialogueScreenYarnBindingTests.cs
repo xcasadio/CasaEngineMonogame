@@ -218,6 +218,121 @@ public sealed class DialogueScreenYarnBindingTests
         Assert.Equal("First line.", _service.CurrentLine.Text);
     }
 
+    [Fact]
+    public void ARunnerGivenBackToItsFirstBox_StopsWithIt()
+    {
+        var runner = new YarnDialogueRunner(_service);
+        var first = Open();
+        using IDisposable firstBinding = DialogueScreenYarnBinding.ContinueWith(first, runner);
+        runner.Start(Compile(TwoLines));
+        IDisposable secondBinding = DialogueScreenYarnBinding.ContinueWith(Open(), runner);
+        secondBinding.Dispose();
+
+        first.Close();
+
+        Assert.False(runner.IsRunning);
+        Assert.False(_service.IsOpen);
+    }
+
+    [Fact]
+    public void ARunnerWhoseSecondBoxHasClosed_StopsWithTheFirstOne()
+    {
+        var runner = new YarnDialogueRunner(_service);
+        var first = Open();
+        using IDisposable firstBinding = DialogueScreenYarnBinding.ContinueWith(first, runner);
+        var second = Open();
+        using IDisposable secondBinding = DialogueScreenYarnBinding.ContinueWith(second, runner);
+        runner.Start(Compile(TwoLines));
+        second.Close();
+        Assert.False(runner.IsRunning);
+        runner.Start(Compile(TwoLines));
+
+        first.Close();
+
+        Assert.False(runner.IsRunning);
+    }
+
+    [Theory]
+    [InlineData("runner")]
+    [InlineData("box")]
+    [InlineData("command")]
+    [InlineData("last line")]
+    public void ADialogueStartedByAHandlerOfTheEnd_Lives_AndEachEndIsToldOnce(string stoppedBy)
+    {
+        var runner = new YarnDialogueRunner(_service);
+        var screen = Open();
+        using IDisposable binding = DialogueScreenYarnBinding.ContinueWith(screen, runner);
+        int ends = 0;
+        DialogueAsset next = Compile(TwoLines);
+        _service.PresentationChanged += (_, e) =>
+        {
+            if (e.CurrentState == DialogueRuntimeState.Closed && ++ends == 1)
+            {
+                Assert.True(runner.Start(next));
+            }
+        };
+        runner.AddCommandHandler("leave", _ => runner.Stop());
+        runner.Start(Compile($"""
+            title: Start
+            ---
+            Only line.
+            {(stoppedBy == "command" ? "<<leave>>" : string.Empty)}
+            ===
+            """));
+
+        switch (stoppedBy)
+        {
+            case "runner":
+                runner.Stop();
+                break;
+            case "box":
+                screen.Close();
+                break;
+            default:
+                screen.HandleSubmit();
+                Assert.Equal(0, _closeRequests);
+                break;
+        }
+
+        Assert.Equal(1, ends);
+        Assert.True(runner.IsRunning);
+        Assert.Equal("First line.", _service.CurrentLine.Text);
+        Assert.True(runner.Continue());
+        Assert.Equal("Second line.", _service.CurrentLine.Text);
+
+        runner.Stop();
+        Assert.Equal(2, ends);
+        Assert.False(runner.IsRunning);
+    }
+
+    [Fact]
+    public void ADialogueStartedByAHandlerOfTheEnd_WinsOverTheOneBeingStarted()
+    {
+        var runner = new YarnDialogueRunner(_service);
+        int ends = 0;
+        DialogueAsset fromHandler = Compile(TwoLines);
+        DialogueAsset asked = Compile("""
+            title: Start
+            ---
+            Asked line.
+            ===
+            """);
+        _service.PresentationChanged += (_, e) =>
+        {
+            if (e.CurrentState == DialogueRuntimeState.Closed && ++ends == 1)
+            {
+                runner.Start(fromHandler);
+            }
+        };
+        runner.Start(Compile(TwoLines));
+
+        Assert.False(runner.Start(asked));
+
+        Assert.Equal(1, ends);
+        Assert.True(runner.IsRunning);
+        Assert.Equal("First line.", _service.CurrentLine.Text);
+    }
+
     private DialogueScreen Open(Action onClose)
     {
         var screen = new DialogueScreen(_service, onClose);

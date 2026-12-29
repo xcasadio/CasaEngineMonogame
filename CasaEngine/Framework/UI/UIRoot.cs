@@ -152,7 +152,8 @@ public sealed class UIRoot : IUIViewRuntime
     internal static bool HandleSubmitOrCancel(
         ScreenStack screenStack, InputAction action, UINavigationInput navigation = null, InputComponent devices = null)
     {
-        if (SkipVideosOfTopScreen(screenStack))
+        // Submit may come through while the top screen waits, for a screen below: its videos then go on.
+        if (!screenStack.IsNavigationSuspended && SkipVideosOfTopScreen(screenStack))
         {
             return true;
         }
@@ -272,6 +273,7 @@ public sealed class UIRoot : IUIViewRuntime
         if (navigationInput != null)
         {
             navigationInput.IsSuspended = screenStack.IsNavigationSuspended;
+            navigationInput.IsSubmitSuspended = screenStack.IsSubmitSuspended;
             navigationInput.NavigationDirections = screenStack.NavigationDirections;
             navigationInput.Update(gameTime.TotalGameTime);
         }

@@ -175,9 +175,17 @@ public sealed class DialogueBoxes
         box.IsForgotten = true;
         _boxes.Remove(box.Name);
 
-        // Stops the runner that plays in the box, if any, which closes the service.
+        // Stops the runner that plays in the box, if any, which closes the service. A handler of that end may have started another
+        // dialogue on it, which goes on.
+        bool isEndTold = false;
+        void OnStateChanged(object sender, DialogueStateChangedEventArgs e) => isEndTold |= e.CurrentState == DialogueRuntimeState.Closed;
+        box.Service.StateChanged += OnStateChanged;
         box.Screen.Dispose();
-        box.Service.Close();
+        box.Service.StateChanged -= OnStateChanged;
+        if (!isEndTold)
+        {
+            box.Service.Close();
+        }
     }
 
     private void ReportMissingInput(string name, DialogueScreen screen)

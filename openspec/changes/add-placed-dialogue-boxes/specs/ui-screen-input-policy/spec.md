@@ -29,7 +29,7 @@ Un écran gelé par un écran modal placé au-dessus MUST NOT recevoir Submit, C
 
 ### Requirement: Receveur de Submit sans écran modal
 
-Sans boîte modale au sommet de la plus haute couche, Submit SHALL aller au plus haut des écrans non gelés qui attendent des touches et qui ont le focus ou agissent sur Submit sans lui. Un écran sans focus qui n'agit pas sur Submit MUST NOT le retirer à l'écran du dessous.
+Sans boîte modale au sommet de la plus haute couche, Submit SHALL aller au plus haut des écrans non gelés qui attendent des touches et qui ont le focus ou agissent sur Submit sans lui. Un écran sans focus qui n'agit pas sur Submit MUST NOT le retirer à l'écran du dessous. La suspension de Submit SHALL suivre l'écran qui le reçoit quand il agit sur Submit lui-même ; pour un autre écran, celle de l'écran du sommet SHALL compter aussi.
 
 Source : `CasaEngine/Framework/UI/ScreenStack.cs`
 
@@ -47,3 +47,13 @@ Source : `CasaEngine/Framework/UI/ScreenStack.cs`
 
 - **WHEN** une boîte non modale montre des choix sous un HUD sans focus
 - **THEN** le premier choix prend le focus et le joueur peut choisir
+
+#### Scenario: Choix pendant une animation
+
+- **WHEN** une boîte à choix s'ouvre ou se ferme, avec ou sans HUD au-dessus, et que le joueur valide ou clique sur un choix
+- **THEN** aucun choix n'est pris
+
+#### Scenario: HUD en animation
+
+- **WHEN** un HUD sans focus suspend la navigation au-dessus d'une boîte non modale et que le joueur valide
+- **THEN** la boîte avance

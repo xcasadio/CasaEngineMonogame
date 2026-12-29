@@ -178,6 +178,21 @@ public sealed class ScreenStack
     public bool IsNavigationSuspended => InputScreen is IUIScreenInputPolicy { IsNavigationSuspended: true };
 
     /// <summary>
+    /// The same for <c>Submit</c> alone, which follows <see cref="SubmitScreen"/> (ADR-0569): a dialogue box that opens or closes gets
+    /// no press under a HUD, and a HUD without the focus that suspends the navigation leaves the press to the box under it. A
+    /// screen that does not act on <c>Submit</c> itself still waits for <see cref="IsNavigationSuspended"/> too (ADR-0081).
+    /// </summary>
+    internal bool IsSubmitSuspended
+    {
+        get
+        {
+            IUIScreen screen = SubmitScreen;
+            return screen is IUIScreenInputPolicy { IsNavigationSuspended: true }
+                   || (screen is not IUIScreenSubmitHandler && IsNavigationSuspended);
+        }
+    }
+
+    /// <summary>
     /// The directions that move the focus, those <see cref="InputScreen"/> declares through <see cref="IUIScreenInputPolicy"/>,
     /// all of them when it declares nothing (ADR-0337, ADR-0449). Read every frame, as <see cref="IsNavigationSuspended"/> is.
     /// </summary>

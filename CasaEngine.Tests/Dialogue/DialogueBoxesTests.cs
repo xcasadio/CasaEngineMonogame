@@ -454,6 +454,48 @@ public sealed class DialogueBoxesTests : IDisposable
         Assert.Single(runningAtTheEnd);
     }
 
+    [Theory]
+    [InlineData("close")]
+    [InlineData("other world")]
+    [InlineData("cleared world")]
+    public void ADialogueStartedByAHandlerOfTheEnd_OutlivesTheBox(string reason)
+    {
+        var world = Install("First");
+        var box = world.DialogueBoxes.Show("left", string.Empty);
+        var (runner, commands) = Play(box);
+        DialogueAsset next = Compile();
+        int ends = 0;
+        box.Presenter.PresentationChanged += (_, e) =>
+        {
+            if (e.CurrentState == DialogueRuntimeState.Closed && ++ends == 1)
+            {
+                Assert.True(runner.Start(next));
+            }
+        };
+
+        switch (reason)
+        {
+            case "close":
+                world.DialogueBoxes.Close("left");
+                break;
+            case "other world":
+                Install("Other");
+                break;
+            case "cleared world":
+                world.Clear();
+                break;
+        }
+
+        Assert.Equal(1, ends);
+        Assert.True(runner.IsRunning);
+        Assert.True(box.Presenter.IsOpen);
+        Assert.Null(world.DialogueBoxes.Find("left"));
+        Assert.True(runner.Continue());
+        Assert.Equal(["one", "two"], commands);
+        runner.Stop();
+        Assert.Equal(2, ends);
+    }
+
     [Fact]
     public void ACommandThatClosesTheBox_IsTheLastOne()
     {
@@ -562,6 +604,13 @@ public sealed class DialogueBoxesTests : IDisposable
         var runner = new YarnDialogueRunner(box.Presenter);
         runner.AddCommandHandler("mark", arguments => commands.Add(arguments[0]));
         DialogueScreenYarnBinding.ContinueWith(box, runner);
+        Assert.True(runner.Start(Compile()));
+        Assert.True(runner.IsRunning);
+        return (runner, commands);
+    }
+
+    private static DialogueAsset Compile()
+    {
         YarnDialogueCompilationResult compiled = new YarnDialogueCompiler().CompileString(
             """
             title: Start
@@ -572,9 +621,7 @@ public sealed class DialogueBoxesTests : IDisposable
             Second line.
             ===
             """, "boxes.yarn");
-        Assert.True(runner.Start(DialogueAsset.FromCompiledProgram("Boxes", "Start", compiled.ProgramBytes, compiled.LineTexts)));
-        Assert.True(runner.IsRunning);
-        return (runner, commands);
+        return DialogueAsset.FromCompiledProgram("Boxes", "Start", compiled.ProgramBytes, compiled.LineTexts);
     }
 
     private World Install(string name)
@@ -678,7 +725,8 @@ public sealed class DialogueBoxesTests : IDisposable
 
         public void RemoveScreen(IUIScreen screen) => Stack.Remove(screen);
 
-        public void Dispose() => Stack.Clear();
+        // As UIRoot.Dispose.
+        public void Dispose() => Stack.CloseView();
     }
 
     private sealed class Devices : IKeyboardStateProvider, IMouseStateProvider, IGamePadStateProvider

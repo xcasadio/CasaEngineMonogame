@@ -47,6 +47,8 @@ Retenu : le rectangle de référence des trois moteurs, la règle de touches de 
 - Un menu de pause reçoit Submit, même si sa couche est plus basse que celle de la boîte qu'il gèle.
 - Entre deux boîtes, la dernière **ouverte** qui attend les touches les reçoit. Une nouvelle ligne dans une boîte ouverte ne change pas cet ordre. Fermer la boîte, ou cesser d'attendre, rend les touches à la précédente.
 - La suspension pendant une animation, les directions et la règle « seul l'écran du sommet agit » de `DataDrivenScreen` suivent le sommet de ces mêmes écrans.
+- La suspension de Submit suit l'écran qui reçoit Submit. Une boîte qui s'ouvre ou se ferme ne laisse valider aucun choix, avec ou sans HUD au-dessus. Un HUD sans focus qui suspend la navigation ne bloque pas Submit pour la boîte du dessous. Un menu ordinaire attend toujours l'écran du dessus (ADR-0081).
+- Limite de MGUI : un élément retiré de sa fenêtre sans être caché garde le focus, donc son écran garde Submit. Le guide dit de le cacher d'abord.
 - Limite : un HUD dont un bouton a le focus garde Submit. MGUI donne le focus à un bouton seul dès la première touche. Le guide dit de mettre `AcceptsInput` à faux sur un tel HUD.
 - Une boîte qui montre des choix attend toujours les touches. Elle prend le focus sur le premier choix et le rend à la fermeture.
 - Une boîte non modale sans choix ne laisse passer aucune direction vers les choix d'une autre.
@@ -98,7 +100,7 @@ world.DialogueBoxes.Close("left");
 - Les options sont : `Placement` ou `Anchor`, `AcceptsInput`, `BlocksPlayer`, `CharactersPerSecond`, `FontFamily`, `OpenAnimation` et `CloseAnimation`.
 - `DialogueBoxes.DefaultOptions` donne la police, la vitesse et les animations des boîtes ouvertes sans les préciser. Les boîtes des cutscenes les prennent aussi : sans cela, un jeu ne pourrait pas leur donner son style. Il n'y a pas d'événement d'ouverture.
 - Une boîte ouverte ici n'est jamais modale et n'a **pas de bouton de fermeture**. MGUI donne le focus au premier bouton dès qu'une touche est pressée, et ce focus retire le clavier au joueur.
-- Chaque boîte a son `DialogueService`, qu'un `YarnDialogueRunner` peut recevoir. Un lecteur lié à la boîte par `ContinueWith` s'arrête quand elle disparaît pour de bon : fermeture, autre monde, monde vidé. Sa fin est annoncée une fois et aucune commande Yarn ne suit. La ligne suivante sous le même nom, ou une boîte retirée puis remise, ne l'arrête pas.
+- Chaque boîte a son `DialogueService`, qu'un `YarnDialogueRunner` peut recevoir. Un lecteur lié à la boîte par `ContinueWith` s'arrête quand elle disparaît pour de bon : fermeture, autre monde, monde vidé. Sa fin est annoncée une fois et aucune commande Yarn ne suit. La ligne suivante sous le même nom, ou une boîte retirée puis remise, ne l'arrête pas. De plusieurs boîtes liées au même lecteur, la dernière encore ouverte compte. Un dialogue relancé par un abonné à la fin du précédent continue, et chaque fin est annoncée une fois.
 - `Values` est une classe simple : `Set(string, double)` et `Remove`. Pas d'interface de fournisseur : personne n'en a besoin. Un compteur qui dure plus qu'un monde reste une valeur du jeu, qui appelle `Values.Set` dans le monde courant.
 - **Vue perdue.** Installer un autre monde supprime les vues (ADR-0293). La boîte est alors fermée et oubliée, même si son monde dort ; `Values` est gardé. Le jeu rouvre ses boîtes sur `WorldResumed`, comme ses autres écrans.
 - Un `DialogueScreen` ouvert à la main reçoit ses valeurs par une propriété `Values`.

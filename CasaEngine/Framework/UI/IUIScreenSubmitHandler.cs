@@ -11,8 +11,8 @@ namespace CasaEngine.Framework.UI;
 public interface IUIScreenSubmitHandler
 {
     /// <summary>
-    /// Called on a press of <c>Submit</c> (never a repeat) that the screen gets, while the navigation is not suspended
-    /// (<see cref="ScreenStack.IsNavigationSuspended"/>); a screen that must not act during its own animations checks them itself. True consumes the press: the desktop does not get it. False lets it go on, to the focused element.
+    /// Called on a press of <c>Submit</c> (never a repeat) that the screen gets, while it does not suspend the navigation itself
+    /// (<see cref="IUIScreenInputPolicy.IsNavigationSuspended"/>); a screen that must not act during its own animations checks them itself. True consumes the press: the desktop does not get it. False lets it go on, to the focused element.
     /// </summary>
     bool HandleSubmit();
 

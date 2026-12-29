@@ -16,7 +16,8 @@ public static class DialogueScreenYarnBinding
     /// <para/>
     /// The runner stops with its box (ADR-0569): when the box has closed, at the end of its animation, when it is disposed, and when
     /// its view goes away. A box that is only taken off its view, to be shown again, does not stop it; nor does a box that closes
-    /// after the runner was given to another one, or after another dialogue was started. A box of
+    /// while the runner is given to another one, or after another dialogue was started. The last box the runner was given to
+    /// counts; when that binding is disposed or its box has closed, the one before counts again. A box of
     /// <see cref="DialogueBoxes"/> that leaves its view is disposed.
     /// <para/>
     /// Disposing the result takes everything back.
@@ -39,7 +40,7 @@ public static class DialogueScreenYarnBinding
         {
             _screen = screen;
             _runner = runner;
-            _runner.Driver = this;
+            _runner.Bindings.Add(this);
             _screen.ContinueRequested += OnContinueRequested;
             _screen.Closing += OnClosing;
             _screen.Closed += OnClosed;
@@ -58,10 +59,7 @@ public static class DialogueScreenYarnBinding
             _screen.Closing -= OnClosing;
             _screen.Closed -= OnClosed;
             _screen.Gone -= OnGone;
-            if (ReferenceEquals(_runner.Driver, this))
-            {
-                _runner.Driver = null;
-            }
+            _runner.Bindings.Remove(this);
         }
 
         private void OnClosing() => _closingDialogue = _runner.CurrentDialogue;
@@ -73,13 +71,22 @@ public static class DialogueScreenYarnBinding
             {
                 OnGone();
             }
+            else
+            {
+                _runner.Bindings.Remove(this);
+            }
 
             _closingDialogue = null;
         }
 
         private void OnGone()
         {
-            if (_runner.CurrentDialogue != null && ReferenceEquals(_runner.Driver, this))
+            // A binding whose box closed is no longer listed, so that a runner the game keeps does not hold its boxes. That box may be
+            // shown again: it counts when no other one does.
+            List<object> bindings = _runner.Bindings;
+            bool isLast = bindings.Count == 0 || ReferenceEquals(bindings[^1], this);
+            bindings.Remove(this);
+            if (isLast && _runner.CurrentDialogue != null)
             {
                 _runner.Stop();
             }
