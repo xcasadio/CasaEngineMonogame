@@ -13,6 +13,8 @@ namespace CasaEngine.Tests.Dialogue;
 /// A dialogue box in a rectangle of the design resolution (ADR-0547, <see cref="DialogueScreen.Placement"/>), on a headless
 /// desktop.
 /// </summary>
+// The log is shared by every test: these classes read its warnings, so they run alone.
+[Collection(ProjectEnvironmentCollection.Name)]
 public sealed class DialogueScreenPlacementTests
 {
     private static readonly Point Design = new(320, 224);

@@ -241,7 +241,7 @@ These come from the [review of the system](../audits/retrodoc-review-dialogue-an
 
 ## Performance
 
-- Nothing in the dialogue code runs per frame: it moves on calls and events.
+- `DialogueScreen.Update` runs per frame for the typed reveal, the animations, the anchor and the [live values](dialogue-choices-and-bitmap-fonts.md#13-live-values-in-a-line); it allocates nothing while the shown text stays the same. The rest of the dialogue code moves on calls and events.
 - `DialogueScreen` allocates on each presentation change (an interpolated string, new buttons and capturing lambdas for the choices) and rebuilds the choice list each time. That happens per line or choice, not per frame.
 - `YarnDialogueRunner.Start` decodes the whole program on each call. `YarnLineTextParser` allocates a list per line.
 - Loading a font reads the file, acquires every page texture and builds the glyph table once; the asset manager shares the font afterwards ([asset-handles-and-bitmap-fonts.md](asset-handles-and-bitmap-fonts.md)).

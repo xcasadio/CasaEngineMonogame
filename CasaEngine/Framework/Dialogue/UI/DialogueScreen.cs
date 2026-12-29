@@ -89,6 +89,11 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
     private bool _isRevealing;
     private float _charactersPerSecond;
 
+    // The line shown when it has live values, and whether the markup already declared the size of its text block stable.
+    private readonly DialogueValueLine _valueLine = new();
+    private DialogueValues _values = new();
+    private bool _isLineFootprintStable;
+
     // The placement on a world point (ADR-0423). _isLaidOutAnchored says which of the two layouts the window has now.
     private DialogueAnchor _anchor;
     private DialogueTailSide _tailSide;
@@ -226,6 +231,20 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
             }
 
             _charactersPerSecond = value;
+        }
+    }
+
+    /// <summary>
+    /// The numbers the line shows with <c>[value=name/]</c> (ADR-0547), read again at each update: the game sets them when it
+    /// likes. The box has its own by default; several boxes may share one.
+    /// </summary>
+    public DialogueValues Values
+    {
+        get => _values;
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            _values = value;
         }
     }
 
@@ -472,6 +491,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
             return;
         }
 
+        RefreshValues();
         if (_phase != AnimationPhase.Opening)
         {
             AdvanceReveal(revealElapsed);
@@ -732,6 +752,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
         if (_lineText != null)
         {
             ApplyFontFamily(_lineText);
+            _isLineFootprintStable = _lineText.HasStableTextFootprint;
         }
 
         _choicesPanel = TryFindElement<MGStackPanel>(window, ChoicesPanelName);
@@ -1369,13 +1390,16 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
         // DialogueService refuses a line with an invalid speed or pause before it changes anything (ADR-0421). Another
         // presenter may still hand one over: the box then warns once and shows the line whole, since a subscriber that threw
         // would leave that presenter half changed.
+        string speaker = line.Speaker.Length == 0 ? string.Empty : $"[b]{line.Speaker}[/b]\n";
         if (isNewLine)
         {
+            _valueLine.Clear();
             if (DialogueRevealSchedule.TryValidate(line.Text, line.Attributes, out string error))
             {
                 _reveal.Reset(line.Text, line.Attributes, _charactersPerSecond);
-                // [space=n/] of the line becomes the space tag of the text block, which counts no character (DialogueTextBlockMarkup).
-                _blockLineText = DialogueTextBlockMarkup.WithSpaceTags(line.Text, line.Attributes);
+                // [space=n/] of the line becomes the space tag of the text block, which counts no character (DialogueTextBlockMarkup),
+                // and [value=name/] a block of the text block, which counts one (DialogueValueLine).
+                _blockLineText = _lineText == null ? line.Text : _valueLine.Reset(speaker, line.Text, line.Attributes, _lineText);
             }
             else
             {
@@ -1387,13 +1411,38 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
 
         if (_lineText != null)
         {
-            string text = line.Speaker.Length == 0 ? _blockLineText : $"[b]{line.Speaker}[/b]\n{_blockLineText}";
-            _lineText.SetText(text, MGTextInvalidationMode.ReflowLocal);
+            // A value that changes keeps the size of the text: the layout of the box is not done again for it.
+            _lineText.HasStableTextFootprint = _isLineFootprintStable || _valueLine.HasValues;
+            if (_valueLine.HasValues)
+            {
+                _valueLine.Refresh(_values, warns: false, out _);
+                _lineText.SetText(_valueLine.Text, MGTextInvalidationMode.ReflowLocal);
+            }
+            else
+            {
+                _lineText.SetText(speaker + _blockLineText, MGTextInvalidationMode.ReflowLocal);
+            }
         }
 
         if (isNewLine)
         {
             StartReveal(line);
+        }
+    }
+
+    /// <summary>Shows the values of the line as they are now. The box is laid out again only when one takes another room. Allocation-free
+    /// while the text shown stays the same: every update.</summary>
+    private void RefreshValues()
+    {
+        if (!_valueLine.HasValues || !_valueLine.Refresh(_values, warns: true, out bool isRoomChanged))
+        {
+            return;
+        }
+
+        _lineText.SetText(_valueLine.Text, MGTextInvalidationMode.ReflowLocal);
+        if (isRoomChanged)
+        {
+            ResizeToFitContent();
         }
     }
 

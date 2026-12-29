@@ -244,7 +244,7 @@ if (screen.IsRevealing) screen.CompleteReveal(); else runner.Continue();
 - **Counted characters.** Those that the MGUI formatted text counts for `DialogueLine.Text` and for the speaker
   (`DialogueRevealSchedule.CountCharacters`): a line break counts nothing and costs no time, a
   tab counts the four spaces that MGUI draws (`TabCharacters`), a backslash that escapes a `[` counts
-  nothing. An MGUI tag written in the text of the line stays counted (see Limits). Character k (from 0) appears at the end of its interval: at 60 characters per
+  nothing, a live value counts one ([§13](#13-live-values-in-a-line)). An MGUI tag written in the text of the line stays counted (see Limits). Character k (from 0) appears at the end of its interval: at 60 characters per
   second, 15 characters are visible at 0.25 s.
 - **Markup of the line** (Yarn syntax, already parsed into `DialogueLine.Attributes`):
   - `[speed=c]…[/speed]` types the covered characters at c characters per second (c > 0); the innermost attribute
@@ -501,7 +501,18 @@ Hurry, [value=clock format=time/] left and [value=charges digits=2/] charges.
 - **`format`.** `number` (the default) writes a rounded whole number. `time` writes whole elapsed seconds as `mm:ss`, never
   under `00:00`: 59.9 gives `00:59`, and a countdown shows `00:00` during its last second. The result is the same under
   every culture of the system.
-- **`digits`.** The room kept for the value, from 1 to 18 digits; those of the minutes for a time.
+- **Showing them.** `DialogueScreen.Values` gives the box its `DialogueValues`; several boxes may share one. The box reads
+  them at each update, and allocates nothing while the text shown stays the same. Set a value before the line, or right
+  after it: the first update reports a missing one.
+- **`digits`.** The room kept for the value, from 1 to 18 digits; those of the minutes for a time (2 by default). A minus
+  sign takes one place. Without `digits`, a number keeps the room of its first value in the line.
+- **Nothing moves.** The room is that of the widest digit of the font. The value is right-aligned in it and never cut by a
+  line break. So the box, its lines and the text after the value stay still while it changes, in any font.
+- **Too wide.** A value wider than its room is shown whole: the room grows once and does not shrink before the next line.
+  With `digits`, one warning is logged.
+- **Unknown name.** A value that nobody set shows its name, with one warning per name and per box.
+- **Typed reveal.** A value counts one character, whatever it shows: a change neither restarts nor shifts the reveal. A
+  value at the very end of a `[speed]` span is typed at the speed that follows the span.
 - **Refusals.** An unknown `format`, invalid `digits` or a name that is not a text refuse the line, as an invalid `speed`
   does.
 - **Spaces.** The space after the tag is kept. Yarn drops it after its other tags closed on themselves. Write
@@ -509,4 +520,5 @@ Hurry, [value=clock format=time/] left and [value=charges digits=2/] charges.
 - **Colon.** Yarn reads `Time left: [value=clock/]` as a line said by `Time left`. Write `Time left\: ` to keep the text.
 - **Yarn variable or live value.** `{$x}` is read once, when the line is given. `[value=x/]` is read again at each update.
 
-Tests: `CasaEngine.Tests/Dialogue/DialogueValueTagTests.cs`.
+Tests: `CasaEngine.Tests/Dialogue/DialogueValueTagTests.cs` (reading and formats) and
+`CasaEngine.Tests/Dialogue/DialogueScreenValuesTests.cs` (size, lines, reveal, overflow, unknown name, no allocation).

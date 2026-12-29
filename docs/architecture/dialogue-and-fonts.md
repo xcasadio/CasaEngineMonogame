@@ -55,6 +55,8 @@ Depends on this system: `UIOverlayDemo` (`CasaEngine.Demos/Demos/UIOverlayDemo.c
 | `IDialoguePresenter` (`Presentation/`) | The seam between a source of lines (the Yarn runner, or a game) and a presenter. |
 | `DialogueLine`, `DialogueMarkupAttribute` | Immutable line data. |
 | `DialogueScreen` (`UI/`) | Draws the presenter's current line and choices; reports choices and close requests. Loads project replacement markup. |
+| `DialogueValues` (`Runtime/`) | The named numbers the lines show ([ADR-0547](../decisions/0547-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md)). |
+| `DialogueValueLine` (`Presentation/`, internal) | The text of a line with live values: one fixed-width MGUI block per value, its room, and what changed since the last read. |
 | `DialogueAsset` | Data of a compiled dialogue: program bytes, start node, line texts. |
 | `DialogueAssetJsonSerializer` | `Load` of the JSON form; `CanMigrate` for the version check. The writer is `DialogueAssetJsonWriter` of `CasaEngine.EditorServices`. |
 | `DialogueAssetLoader` | Reads a `.dialogue` file into a `DialogueAsset`. |
@@ -91,7 +93,7 @@ Depends on this system: `UIOverlayDemo` (`CasaEngine.Demos/Demos/UIOverlayDemo.c
 
 ## Update and render order
 
-The dialogue code has no `Update` and no frame-based step. `DialogueScreen` overrides none of the per-frame methods; it redraws on an event. The runner and the service move only on calls from the game. The screen is drawn by the UI view that holds it, on `UILayer.Modal`, in the order that view fixes (outside this system). The review found no typewriter, wait or fade (section 2.2 of the review).
+`DialogueScreen.Update` is the only frame-based step: the animations, the live values of the line (`DialogueValueLine.Refresh`), the typed reveal, then the place on the anchor. The rest redraws on an event. The runner and the service move only on calls from the game. The screen is drawn by the UI view that holds it, on `UILayer.Modal`, in the order that view fixes (outside this system).
 
 ## Data flows
 
@@ -158,7 +160,7 @@ The `.fnt` file is read as BMFont text, not through JSON.
 
 ## Performance constraints
 
-No hot path: nothing runs per frame, so the allocation rules of AGENTS.md section 9.3 are not engaged. `DialogueScreen.RefreshLine` and `RefreshChoices` allocate (an interpolated string, buttons, capturing lambdas) at each presentation change, as do `YarnLineTextParser.BuildAttributes` and `OnCommand`, per line or command. `Start` decodes the program each call. `ResizeToFitContent` runs a layout update at each presentation change (`UpdateLayoutImmediately: true`). No measure was made.
+Hot path: `DialogueScreen.Update`, which allocates nothing while the text shown stays the same. `DialogueScreen.RefreshLine` and `RefreshChoices` allocate (an interpolated string, buttons, capturing lambdas) at each presentation change, as do `YarnLineTextParser.BuildAttributes` and `OnCommand`, per line or command. `Start` decodes the program each call. `ResizeToFitContent` runs a layout update at each presentation change (`UpdateLayoutImmediately: true`). No measure was made.
 
 ## Patterns in use
 
