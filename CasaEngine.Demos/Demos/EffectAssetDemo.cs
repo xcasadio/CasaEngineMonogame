@@ -63,7 +63,7 @@ namespace CasaEngine.Demos.Demos;
 /// second, or at CASAENGINE_VFX_TRAIL_STEPS_PER_SECOND (15 or 30), for the effect and for the clip director that drives the run.
 /// CASAENGINE_VFX_SAMPLE_EFFECT names another catalogued effect of the same project to play in its place on the same running
 /// body (its <c>$actor</c>); the log then gives the position and the scale of each element at each step. AnchorPath (ADR-0411) also
-/// gets three posts in front of the body, its <c>$first</c>, <c>$second</c> and <c>$third</c>.
+/// gets three posts in front of the body, its <c>$first</c>, <c>$second</c> and <c>$third</c>. LightningStrikes and HandArc show the beams of ADR-0416.
 /// <para/>
 /// For any sample, CASAENGINE_EFFECT_DEMO_CAMERA (six numbers, invariant culture, separated by commas or spaces: eye x, y, z,
 /// then target x, y, z) places the camera instead of the framing of the sample. CASAENGINE_EFFECT_DEMO_SPLIT=1 adds a second view

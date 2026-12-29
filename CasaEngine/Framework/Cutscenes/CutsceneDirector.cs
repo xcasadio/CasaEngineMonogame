@@ -323,14 +323,28 @@ public sealed class CutsceneDirector
 
     /// <summary>
     /// The seed of the next plays of this director (ADR-0544): the same seed gives the same <c>RandomChoice</c> branches and the
-    /// same <c>random_extra_seconds</c>, whatever the update rate. Null, the default, takes a new seed at each play.
+    /// same <c>random_extra_seconds</c>, whatever the update rate, and the same seeds to the visual effects a <c>PlayEffect</c>
+    /// action starts when their asset asks for a new one at each play (<see cref="VisualEffectAsset.RandomSeed"/>). An effect
+    /// started by <see cref="PlayEffect"/>, outside a cutscene, draws its seed from this one and from the number of such calls since
+    /// this property was set: the effects differ, and setting the seed again gives the same ones in the same order. Null, the
+    /// default, takes a new seed at each play.
     /// </summary>
-    public int? RandomSeed { get; set; }
+    public int? RandomSeed
+    {
+        get => _randomSeed;
+        set
+        {
+            _randomSeed = value;
+            _startedEffectCount = 0;
+        }
+    }
+
+    private int? _randomSeed;
+    private int _startedEffectCount;
 
     /// <summary>
     /// The seed of the play in progress or, without one, of the last play that started; 0 before the first. Give it to
-    /// <see cref="RandomSeed"/> to play the same draws again. It does not cover the visual effects a <c>PlayEffect</c> action
-    /// starts, which take their own seeds.
+    /// <see cref="RandomSeed"/> to play the same draws again, the seeds of the visual effects the play starts included.
     /// </summary>
     public int PlayRandomSeed { get; private set; }
 
@@ -682,6 +696,22 @@ public sealed class CutsceneDirector
         }
 
         drawnSeconds = (_randomDraws ??= CutsceneRandomDraws.Create(action, PlayRandomSeed)).NextSeconds(action, seconds, randomExtraSeconds);
+        return true;
+    }
+
+    /// <summary>
+    /// Draws the seed of the effect a PlayEffect of the play starts, for an effect that asks for a new one (ADR-0416, ADR-0544).
+    /// False when the play is over or was replaced, as for <see cref="TryDrawBranch"/>.
+    /// </summary>
+    internal bool TryDrawEffectSeed(PlayEffectCutsceneActionData action, int playToken, out uint seed)
+    {
+        seed = 0u;
+        if (IsPlayAborted(playToken))
+        {
+            return false;
+        }
+
+        seed = (_randomDraws ??= CutsceneRandomDraws.Create(action, PlayRandomSeed)).NextEffectSeed(action);
         return true;
     }
 
@@ -1235,7 +1265,7 @@ public sealed class CutsceneDirector
             throw new InvalidOperationException("This CutsceneDirector was released by its world and cannot play effects.");
         }
 
-        VisualEffectRuntime effect = StartEffect(asset, anchor, roles, parameters, 0, out string failure);
+        VisualEffectRuntime effect = StartEffect(asset, anchor, roles, parameters, 0, CutsceneRandomDraws.GetEffectSeed(_randomSeed ?? Random.Shared.Next(), _startedEffectCount++), out string failure);
         if (effect == null)
         {
             LastEffectFailure = failure;
@@ -1368,8 +1398,8 @@ public sealed class CutsceneDirector
     }
 
     /// <summary>Starts an effect for a <c>PlayEffect</c> action of the play identified by <paramref name="playToken"/>; it ends with that play.</summary>
-    internal VisualEffectRuntime StartPlayEffect(VisualEffectAsset asset, EffectAnchorData anchor, int playToken, out string failure)
-        => StartEffect(asset, anchor, _roleBindings, _playParameters, playToken, out failure);
+    internal VisualEffectRuntime StartPlayEffect(VisualEffectAsset asset, EffectAnchorData anchor, int playToken, uint drawnSeed, out string failure)
+        => StartEffect(asset, anchor, _roleBindings, _playParameters, playToken, drawnSeed, out failure);
 
     private VisualEffectRuntime StartEffect(
         VisualEffectAsset asset,
@@ -1377,6 +1407,7 @@ public sealed class CutsceneDirector
         IReadOnlyDictionary<string, Entity> roles,
         IReadOnlyDictionary<string, float> parameters,
         int playToken,
+        uint drawnSeed,
         out string failure)
     {
         VisualEffectRuntime effect = VisualEffectRuntime.Start(
@@ -1391,6 +1422,7 @@ public sealed class CutsceneDirector
             _renderInterpolationClock,
             IsManualClock ? _drawnEndedElements : null,
             CutsceneActionCoroutineFactory.GetScreenEffectService(_world, this),
+            drawnSeed,
             out failure);
         if (effect == null)
         {

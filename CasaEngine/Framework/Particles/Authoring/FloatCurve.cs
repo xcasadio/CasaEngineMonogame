@@ -141,6 +141,52 @@ public sealed class FloatCurve
         return (float)(area / ((double)to - from));
     }
 
+    /// <summary>
+    /// The exact mean between two times of the curve multiplied by a ramp that goes from 0 at <paramref name="from"/> to 1 at
+    /// <paramref name="to"/>. An acceleration a that follows the curve moves a particle by a * h² * (Average - RampAverage) during
+    /// a step of h seconds. An empty interval gives half of the value at <paramref name="from"/>.
+    /// </summary>
+    internal float RampAverage(float from, float to)
+    {
+        if (_keys.Count == 0 || !(to > from))
+        {
+            return Evaluate(from) * 0.5f;
+        }
+
+        FloatCurveKey first = _keys[0];
+        FloatCurveKey last = _keys[_keys.Count - 1];
+        double length = (double)to - from;
+        double area = Part(from, Math.Min((double)to, first.Time), first.Value, first.Value)
+            + Part(Math.Max((double)from, last.Time), to, last.Value, last.Value);
+        for (int keyIndex = 1; keyIndex < _keys.Count; keyIndex++)
+        {
+            FloatCurveKey previous = _keys[keyIndex - 1];
+            FloatCurveKey next = _keys[keyIndex];
+            double start = Math.Max((double)from, previous.Time);
+            double end = Math.Min((double)to, next.Time);
+            if (end > start)
+            {
+                double slope = ((double)next.Value - previous.Value) / ((double)next.Time - previous.Time);
+                area += Part(start, end, previous.Value + slope * (start - previous.Time), previous.Value + slope * (end - previous.Time));
+            }
+        }
+
+        return (float)(area / length);
+
+        // The area under the ramp times a linear part of the curve: a parabola, which Simpson's rule integrates exactly.
+        double Part(double start, double end, double startValue, double endValue)
+        {
+            if (!(end > start))
+            {
+                return 0.0;
+            }
+
+            double startRamp = (start - from) / length;
+            double endRamp = (end - from) / length;
+            return (end - start) / 6.0 * (startRamp * startValue + (startRamp + endRamp) * (startValue + endValue) + endRamp * endValue);
+        }
+    }
+
     public void AddKey(float time, float value)
         => AddKey(new FloatCurveKey(time, value));
 

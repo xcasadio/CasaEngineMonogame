@@ -57,6 +57,15 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
     private int _reservedQuads;
     private int _reservedExplicitQuads;
 
+    private readonly SamplerState _wrapAlongSampler = new()
+    {
+        Name = "ParticleRenderer.LinearWrapAlong",
+        Filter = TextureFilter.Linear,
+        AddressU = TextureAddressMode.Wrap,
+        AddressV = TextureAddressMode.Clamp,
+        AddressW = TextureAddressMode.Clamp,
+    };
+
     public int PendingPacketCount => _packets.Count;
 
     /// <summary>The explicit quads of the packets waiting to be drawn (ADR-0380, ADR-0409): written by those who submit the packets.</summary>
@@ -368,6 +377,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
             int segmentStartPacketIndex = 0;
             int quadStart = 0;
             bool afterMesh = false;
+            bool wrapsAlong = false;
             while (segmentStartPacketIndex < _packets.Count)
             {
                 ParticleRenderPacket segmentPacket = _packets[segmentStartPacketIndex];
@@ -400,7 +410,16 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
                     graphicsDevice.SamplerStates[0] = SamplerState.LinearClamp;
                     AddStateChanges(stats, 2);
                     afterMesh = false;
+                    wrapsAlong = false;
                 }
+
+                if (segmentPacket.WrapsTextureAlong != wrapsAlong)
+                {
+                    wrapsAlong = segmentPacket.WrapsTextureAlong;
+                    graphicsDevice.SamplerStates[0] = wrapsAlong ? _wrapAlongSampler : SamplerState.LinearClamp;
+                    AddStateChanges(stats, 1);
+                }
+
                 graphicsDevice.BlendState = GetBlendState(segmentPacket.BlendMode);
                 graphicsDevice.DepthStencilState = GetDepthStencilState(segmentPacket.DepthTest, segmentPacket.DepthWrite);
                 _effect.Parameters[ShaderParameterNames.BasColorTexture].SetValue(UsesWhiteTexture(segmentPacket)
@@ -521,6 +540,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
             && left.DepthTest == right.DepthTest
             && left.DepthWrite == right.DepthWrite
             && left.TextureAssetId == right.TextureAssetId
+            && left.WrapsTextureAlong == right.WrapsTextureAlong
             && UsesWhiteTexture(left) == UsesWhiteTexture(right);
 
     // An explicit quad without a texture is drawn white (ADR-0380); a billboard without a texture, stretched or not, keeps the fallback texture.
@@ -653,6 +673,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
             _meshShader?.Effect.Dispose();
             _fallbackTexture?.Dispose();
             _whiteTexture?.Dispose();
+            _wrapAlongSampler.Dispose();
             foreach (AssetHandle<TextureAsset> handle in _textureHandles.Values)
             {
                 handle?.Dispose();

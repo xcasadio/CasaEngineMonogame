@@ -12,7 +12,7 @@ namespace CasaEngine.Framework.Effects;
 /// looked up here (the validator does not know the catalog); roles are not checked against a cutscene (the effect does not
 /// declare any).
 /// </summary>
-public static class VisualEffectValidator
+public static partial class VisualEffectValidator
 {
     /// <summary>The play parameter that carries the seed of the play (ADR-0351 P11): it cannot be declared.</summary>
     public const string SeedParameterName = "seed";
@@ -336,6 +336,9 @@ public static class VisualEffectValidator
                 }
 
                 ValidateRequiredTrack(veil, VisualEffectProperty.Color, path, result);
+                break;
+            case VisualEffectBeamElement beam:
+                ValidateBeam(asset, beam, path, result);
                 break;
         }
 
@@ -1110,6 +1113,10 @@ public static class VisualEffectValidator
             {
                 result.AddError($"{path}.keys[{index}].v", "the components of the colour of a screen veil are display colours, from 0 to 1.");
             }
+            else if (elementType == VisualEffectElementType.Beam && GetBeamKeyError(property, key.Value) is { } beamError)
+            {
+                result.AddError($"{path}.keys[{index}].v", beamError);
+            }
         }
 
         bool steppedKind = track.Kind is EffectTrackKind.Boolean or EffectTrackKind.Enum;
@@ -1164,6 +1171,7 @@ public static class VisualEffectValidator
             VisualEffectElementType.Trail => "trail",
             VisualEffectElementType.GroupTint => "group_tint",
             VisualEffectElementType.ScreenVeil => "screen_veil",
+            VisualEffectElementType.Beam => "beam",
             _ => "bound_meshes",
         };
     }

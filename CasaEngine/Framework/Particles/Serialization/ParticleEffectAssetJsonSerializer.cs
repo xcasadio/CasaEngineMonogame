@@ -363,9 +363,20 @@ public static class ParticleEffectAssetJsonSerializer
                 throw new JsonSerializationException($"{forcePath}: expected an object.");
             }
 
+            ParticleForceType type = ReadName(node["type"], $"{forcePath}.type", ForceTypeNames);
+            bool isDirectional = type == ParticleForceType.Directional;
+            if (isDirectional && version < ParticleEffectAsset.DirectionalForceVersion)
+            {
+                throw new JsonSerializationException($"{forcePath}.type directional: requires particle version {ParticleEffectAsset.DirectionalForceVersion}.");
+            }
+            if (isDirectional && node["center"] != null)
+            {
+                throw new JsonSerializationException($"{forcePath}.center: is not read by directional, which acts the same way everywhere.");
+            }
+
             var force = new ParticleForce
             {
-                Type = ReadName(node["type"], $"{forcePath}.type", ForceTypeNames),
+                Type = type,
                 Center = node["center"] is { } center ? ReadFiniteVector3(center, $"{forcePath}.center") : Vector3.Zero,
                 Axis = node["axis"] is { } axis ? ReadFiniteVector3(axis, $"{forcePath}.axis") : Vector3.Up,
                 Strength = ReadFiniteRange(node["strength"], $"{forcePath}.strength"),
@@ -374,9 +385,17 @@ public static class ParticleEffectAssetJsonSerializer
             {
                 if (!force.ReadsFrom)
                 {
-                    throw new JsonSerializationException($"{forcePath}.from: is only read by attraction and radial; {node["type"]} turns around its axis.");
+                    throw new JsonSerializationException($"{forcePath}.from: is only read by attraction and radial; {node["type"]} {(isDirectional ? "pushes along" : "turns around")} its axis.");
                 }
                 force.From = ReadName(from, $"{forcePath}.from", ForceOriginNames);
+            }
+            if (node["space"] is { } space)
+            {
+                if (!isDirectional)
+                {
+                    throw new JsonSerializationException($"{forcePath}.space: is only read by directional; {node["type"]} is in the axes of the emitter.");
+                }
+                force.Space = ReadName(space, $"{forcePath}.space", ForceSpaceNames);
             }
             if (node["over_lifetime"] is { } curve)
             {
@@ -390,6 +409,12 @@ public static class ParticleEffectAssetJsonSerializer
     {
         ("attraction", ParticleForceType.Attraction), ("vortex", ParticleForceType.Vortex),
         ("orbit", ParticleForceType.Orbit), ("radial", ParticleForceType.Radial),
+        ("directional", ParticleForceType.Directional),
+    };
+
+    private static readonly (string Name, ParticleSimulationSpace Value)[] ForceSpaceNames =
+    {
+        ("local", ParticleSimulationSpace.Local), ("world", ParticleSimulationSpace.World),
     };
 
     internal static readonly (string Name, ParticleForceOrigin Value)[] ForceOriginNames =

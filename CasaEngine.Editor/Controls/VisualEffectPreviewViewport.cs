@@ -322,7 +322,7 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
         return standInFailure;
     }
 
-    // Nothing for an effect whose paths arrive on no role of their own. An asset that cannot be loaded gives the empty entity and
+    // Nothing for an effect whose paths and beams end on no role of their own. An asset that cannot be loaded gives the empty entity and
     // its reason: the effect plays on.
     private Entity? SpawnEndStandIn(PreviewWorldDriver driver, VisualEffectAsset asset, Entity? standIn, out string? failure)
     {
@@ -424,6 +424,10 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
                 else if (VisualEffectPreviewPlayback.TryGetTrailBounds(entity, out var trailBounds))
                 {
                     Include(trailBounds);
+                }
+                else if (VisualEffectPreviewPlayback.TryGetBeamBounds(entity, out var beamBounds))
+                {
+                    Include(beamBounds);
                 }
             }
         }

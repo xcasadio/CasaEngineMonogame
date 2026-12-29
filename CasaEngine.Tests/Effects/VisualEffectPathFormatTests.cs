@@ -65,7 +65,7 @@ public sealed class VisualEffectPathFormatTests
     [InlineData("\"type\": \"bound_meshes\", \"target\": \"Hero\"")]
     [InlineData("\"type\": \"trail\"")]
     public void AnotherElement_DoesNotTakeAnEndAnchor(string element)
-        => AssertError(Effect($"{element}, \"end_anchor\": {{ \"target\": \"Foe\" }}"), "elements[0].end_anchor", "only supported on mesh and particles elements");
+        => AssertError(Effect($"{element}, \"end_anchor\": {{ \"target\": \"Foe\" }}"), "elements[0].end_anchor", "only supported on mesh, particles and beam elements");
 
     [Theory]
     [InlineData("3", "", "must be an object")]
