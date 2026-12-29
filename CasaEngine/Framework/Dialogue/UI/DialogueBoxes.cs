@@ -9,7 +9,7 @@ using CasaEngine.Framework.UI;
 namespace CasaEngine.Framework.Dialogue.UI;
 
 /// <summary>
-/// The named dialogue boxes of a world and the values their lines show (ADR-0547): <see cref="Scene.World.World.DialogueBoxes"/>.
+/// The named dialogue boxes of a world and the values their lines show (ADR-0569): <see cref="Scene.World.World.DialogueBoxes"/>.
 /// A box opens on the active view of the game. It is never modal and has no close button. It has its own
 /// <see cref="DialogueService"/>, which <see cref="DialogueScreen.Presenter"/> gives.
 /// <para/>

@@ -27,13 +27,13 @@ public abstract class UIScreenBase : IUIScreen, IUIScreenInputPolicy
     public virtual UIScreenNavigationDirections NavigationDirections => UIScreenNavigationDirections.All;
 
     /// <summary>
-    /// Whether the screen takes the keys when it is the topmost one that does (ADR-0547): true by default. False leaves the
+    /// Whether the screen takes the keys when it is the topmost one that does (ADR-0569): true by default. False leaves the
     /// keyboard and the gamepad to the screens under it.
     /// </summary>
     public virtual bool AcceptsInput { get; set; } = true;
 
     /// <summary>
-    /// Whether the player of the view reads no device while the screen is open, although it is not modal (ADR-0547): false by
+    /// Whether the player of the view reads no device while the screen is open, although it is not modal (ADR-0569): false by
     /// default.
     /// </summary>
     public virtual bool BlocksPlayer { get; set; }

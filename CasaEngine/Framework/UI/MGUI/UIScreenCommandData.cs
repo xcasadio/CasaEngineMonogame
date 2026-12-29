@@ -162,7 +162,7 @@ public enum UIScreenNavigationDirections
     /// <summary>Left and right; up and down send nothing.</summary>
     Horizontal,
 
-    /// <summary>No direction moves the focus (ADR-0547). For a screen written in code: it has no name in a file.</summary>
+    /// <summary>No direction moves the focus (ADR-0569). For a screen written in code: it has no name in a file.</summary>
     None,
 }
 

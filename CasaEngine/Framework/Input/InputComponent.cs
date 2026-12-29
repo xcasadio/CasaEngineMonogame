@@ -15,7 +15,7 @@ public class InputComponent : GameComponent
 
     private readonly AxisManager _axisManager = new();
 
-    // The presses the UI used, hidden from the game until their release (ADR-0547).
+    // The presses the UI used, hidden from the game until their release (ADR-0569).
     private readonly HiddenPresses _hiddenPresses = new();
 
     // True while the game did not see the mouse move: paused, or taken by a tool.
@@ -164,7 +164,7 @@ public class InputComponent : GameComponent
     }
 
     /// <summary>
-    /// Hides a press the UI used from the game until its release on the device (ADR-0547): from the managers, the mappings and
+    /// Hides a press the UI used from the game until its release on the device (ADR-0569): from the managers, the mappings and
     /// everything that reads them. The UI polls the gamepad apart, so the managers may have read the press just before: it is
     /// taken back.
     /// </summary>

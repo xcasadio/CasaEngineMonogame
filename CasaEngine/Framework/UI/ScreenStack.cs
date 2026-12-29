@@ -65,7 +65,7 @@ public sealed class ScreenStack
     public bool HasModalInput => _screens.Exists(static s => s.BlocksViewsBelow);
 
     /// <summary>
-    /// The screen that takes the keys (ADR-0547): the topmost one that waits for them
+    /// The screen that takes the keys (ADR-0569): the topmost one that waits for them
     /// (<see cref="IUIScreenInputPolicy.AcceptsInput"/>) and is not frozen by a modal screen above it. It is
     /// <see cref="Top"/> unless a screen above it declares that it waits for no key. Null when no screen takes the keys.
     /// </summary>
@@ -91,7 +91,7 @@ public sealed class ScreenStack
     }
 
     /// <summary>
-    /// The screen that gets <c>Submit</c> (ADR-0547). A modal <see cref="IUIScreenSubmitHandler"/> at the top of the highest layer
+    /// The screen that gets <c>Submit</c> (ADR-0569). A modal <see cref="IUIScreenSubmitHandler"/> at the top of the highest layer
     /// gets it whatever is pushed after it (ADR-0446). Otherwise, the topmost of the screens that wait for keys and are not
     /// frozen, among the one that has the focus and those that act on <c>Submit</c> without it: a screen that has neither, such
     /// as a HUD, leaves the press to the one below. Null when there is none. Allocation-free while the focus and the stack stay.
@@ -147,7 +147,7 @@ public sealed class ScreenStack
 
     /// <summary>
     /// True while a non-modal screen keeps the player from reading the devices (<see cref="IUIScreenInputPolicy.BlocksPlayer"/>,
-    /// ADR-0547), frozen or not. A modal screen has its own rule (<see cref="HasModalInput"/>). Allocation-free: every read.
+    /// ADR-0569), frozen or not. A modal screen has its own rule (<see cref="HasModalInput"/>). Allocation-free: every read.
     /// </summary>
     public bool BlocksPlayer
     {

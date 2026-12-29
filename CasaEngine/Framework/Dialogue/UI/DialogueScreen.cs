@@ -64,7 +64,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
     private bool _subscribed;
     private bool _blocksPlayer = true;
 
-    // The focus of a non-modal box that shows choices (ADR-0547): it asks for it until it gets it, and gives it back.
+    // The focus of a non-modal box that shows choices (ADR-0569): it asks for it until it gets it, and gives it back.
     private bool _isSubmitScreen;
     private bool _isChoiceFocusWanted;
     private bool _hasTakenFocus;
@@ -251,7 +251,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
     }
 
     /// <summary>
-    /// The numbers the line shows with <c>[value=name/]</c> (ADR-0547), read again at each update: the game sets them when it
+    /// The numbers the line shows with <c>[value=name/]</c> (ADR-0569), read again at each update: the game sets them when it
     /// likes. The box has its own by default; several boxes may share one.
     /// </summary>
     public DialogueValues Values
@@ -381,7 +381,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
     }
 
     /// <summary>
-    /// The rectangle the box fills (ADR-0547), or null, the default. In pixels of the design resolution from the top left corner
+    /// The rectangle the box fills (ADR-0569), or null, the default. In pixels of the design resolution from the top left corner
     /// of the view, drawn at <see cref="XamlUIScreenBase.DesignScale"/>, so pixels of the view in a project that does not scale
     /// its UI. The box stays whole on the screen. A text too high for it makes the box grow downwards, with one warning: nothing
     /// is cut.
@@ -626,7 +626,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
     public bool IsClosing => _phase == AnimationPhase.Closing;
 
     /// <summary>
-    /// Whether the box waits for keys (ADR-0547): true by default. Among the boxes that wait, the last opened takes the keys,
+    /// Whether the box waits for keys (ADR-0569): true by default. Among the boxes that wait, the last opened takes the keys,
     /// and gives them back when it closes or stops waiting. It says which screen takes the keys; <see cref="ContinueOnSubmit"/>
     /// says what the box does with <c>Submit</c> once it has them. A box that shows choices always waits: this then reads true.
     /// </summary>
@@ -638,7 +638,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
 
     /// <summary>
     /// Whether an open non-modal box keeps the player of its view from reading the keyboard, the mouse and the gamepad
-    /// (ADR-0547): true by default. A cutscene can still be skipped. A box that shows choices always blocks: this then reads true.
+    /// (ADR-0569): true by default. A cutscene can still be skipped. A box that shows choices always blocks: this then reads true.
     /// Not used by a modal box, which has its own rule (<see cref="Modal"/>).
     /// </summary>
     public override bool BlocksPlayer
@@ -685,7 +685,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
 
     /// <summary>
     /// Whether the box freezes the screens under it and keeps the keyboard and the mouse from the game: true by default, as
-    /// before. False lets the other boxes go on writing and animating (ADR-0547); a modal screen opened above still freezes it.
+    /// before. False lets the other boxes go on writing and animating (ADR-0569); a modal screen opened above still freezes it.
     /// Turn <see cref="ShowCloseButton"/> off as well when the player moves meanwhile: MGUI gives the focus to a lone button on
     /// the first key pressed, which takes the keyboard from the game.
     /// </summary>

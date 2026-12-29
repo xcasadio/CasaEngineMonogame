@@ -416,7 +416,7 @@ IDisposable binding = DialogueScreenYarnBinding.ContinueWith(screen, runner);
   nothing on a box already hidden (removed from its stack).
 - **Yarn.** `DialogueScreenYarnBinding.ContinueWith(screen, runner)` continues the runner at each request and closes the
   box when the dialogue is over; disposing the result removes the subscription. `DialogueScreen` does not depend on Yarn.
-  The runner stops with its box (ADR-0547): at the end of `Close()`, when the box is disposed, and when its view goes away
+  The runner stops with its box (ADR-0569): at the end of `Close()`, when the box is disposed, and when its view goes away
   (another world is installed). The end is told once and no Yarn command runs afterwards. It goes on when the box is taken
   off its view to be shown again, when another box was given to it with `ContinueWith` before the first one closed, and when
   the game started another dialogue while the box closed. If the game takes its own box off for good without `Close()`, it
@@ -439,7 +439,7 @@ animated and immediate closing, no allocation) and `DialogueScreenYarnBindingTes
 
 ## 11. Several boxes at once
 
-Decision: [ADR-0547](../decisions/0547-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md).
+Decision: [ADR-0569](../decisions/0569-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md).
 
 ```csharp
 var caption = new DialogueScreen(captionService, CloseCaption)
@@ -482,7 +482,7 @@ Tests: `CasaEngine.Tests/Dialogue/DialogueScreenLiveBoxesTests.cs`.
 
 ## 12. A box in a rectangle
 
-Decision: [ADR-0547](../decisions/0547-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md).
+Decision: [ADR-0569](../decisions/0569-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md).
 
 ```csharp
 screen.Placement = new Rectangle(8, 8, 140, 100); // design pixels, from the top left corner of the view
@@ -503,7 +503,7 @@ Tests: `CasaEngine.Tests/Dialogue/DialogueScreenPlacementTests.cs`.
 
 ## 13. Live values in a line
 
-Decision: [ADR-0547](../decisions/0547-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md).
+Decision: [ADR-0569](../decisions/0569-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md).
 
 ```text
 Hurry, [value=clock format=time/] left and [value=charges digits=2/] charges.
@@ -539,7 +539,7 @@ Tests: `CasaEngine.Tests/Dialogue/DialogueValueTagTests.cs` (reading and formats
 
 ## 14. The boxes of a world
 
-Decision: [ADR-0547](../decisions/0547-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md).
+Decision: [ADR-0569](../decisions/0569-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md).
 `World.DialogueBoxes` opens, finds and closes boxes by name. A script needs neither a view nor a `DialogueService`.
 
 ```csharp

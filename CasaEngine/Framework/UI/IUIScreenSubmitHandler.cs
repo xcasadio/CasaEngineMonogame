@@ -6,7 +6,7 @@ namespace CasaEngine.Framework.UI;
 /// without a mapping it is never called.
 /// <para/>
 /// A modal one gets the press while it is the last pushed of the highest layer. One that is not modal gets it unless a screen
-/// above it has the focus or acts on <c>Submit</c> too (ADR-0547).
+/// above it has the focus or acts on <c>Submit</c> too (ADR-0569).
 /// </summary>
 public interface IUIScreenSubmitHandler
 {
@@ -17,7 +17,7 @@ public interface IUIScreenSubmitHandler
     bool HandleSubmit();
 
     /// <summary>
-    /// True when the game must not read, before the player releases it, a press the interface used (ADR-0547): the screen leaves the
+    /// True when the game must not read, before the player releases it, a press the interface used (ADR-0569): the screen leaves the
     /// devices to the game. Read right after <see cref="HandleSubmit"/>, for the press it was called for. When that returned true,
     /// the press is hidden; when it returned false, it is hidden only if an element then handles it. Answer false for a press
     /// that is consumed without any effect. False by default.

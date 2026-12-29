@@ -48,7 +48,7 @@ Une scène peut demander deux répliques à l'écran en même temps, à des plac
 - MGUI : lecture et mise en page du texte à balises, un commit et un ADR dans le sous-module.
 - Édition : `CasaEngine.EditorServices/Cutscenes/`, `CasaEngine.Editor/`.
 - Exemple : une démo dans `CasaEngine.Demos`.
-- ADR-0547, `Proposed`.
+- ADR-0569, `Proposed`.
 
 ## Hors périmètre
 
@@ -64,7 +64,7 @@ Une scène peut demander deux répliques à l'écran en même temps, à des plac
 - **Editor** : `docs/editor/cutscene-editor.md`.
 - **Architecture** : `docs/architecture/dialogue-and-fonts.md`, `ui-screens.md`, `input.md`, `cutscenes.md`.
 - **Tutorials** : aucun nouveau ; `docs/tutorials/cutscene.md` reste juste.
-- **ADR** : ADR-0547 et son index ; un ADR dans `MGUI/Docs/decisions/`, avec `MGUI/Docs/text-architecture.md`.
+- **ADR** : ADR-0569 et son index ; un ADR dans `MGUI/Docs/decisions/`, avec `MGUI/Docs/text-architecture.md`.
 - **Screenshots** : une capture de la démo, une de la frise.
 - **Examples** : la démo, avec `docs/engine/demos-and-samples.md` et `demos-main-menu.md`.
 - **Documentation validation** : `python -I Tools/check_docs.py --strict` et lignes S22, S23 et S24 de `docs/documentation-coverage.md`.

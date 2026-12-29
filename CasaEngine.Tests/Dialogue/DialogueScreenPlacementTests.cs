@@ -10,7 +10,7 @@ using Xunit;
 namespace CasaEngine.Tests.Dialogue;
 
 /// <summary>
-/// A dialogue box in a rectangle of the design resolution (ADR-0547, <see cref="DialogueScreen.Placement"/>), on a headless
+/// A dialogue box in a rectangle of the design resolution (ADR-0569, <see cref="DialogueScreen.Placement"/>), on a headless
 /// desktop.
 /// </summary>
 // The log is shared by every test: these classes read its warnings, so they run alone.

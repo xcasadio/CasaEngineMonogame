@@ -7,7 +7,7 @@ using XnaButtonState = Microsoft.Xna.Framework.Input.ButtonState;
 namespace CasaEngine.Framework.Input;
 
 /// <summary>
-/// The keys and pad buttons the UI used and the game must not read before their release (ADR-0547). It follows the devices only:
+/// The keys and pad buttons the UI used and the game must not read before their release (ADR-0569). It follows the devices only:
 /// closing the screen, the view or the world that used a press does not show it again. Allocation-free once built.
 /// </summary>
 internal sealed class HiddenPresses : IGamePadStateProvider

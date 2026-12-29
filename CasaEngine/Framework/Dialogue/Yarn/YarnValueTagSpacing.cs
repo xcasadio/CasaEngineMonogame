@@ -4,7 +4,7 @@ using CasaEngine.Framework.Dialogue.Presentation;
 namespace CasaEngine.Framework.Dialogue.Yarn;
 
 /// <summary>
-/// Keeps the space that follows a <c>[value=name/]</c> (ADR-0547). Yarn drops the space after a tag closed on itself, unless the
+/// Keeps the space that follows a <c>[value=name/]</c> (ADR-0569). Yarn drops the space after a tag closed on itself, unless the
 /// tag says <c>trimwhitespace=false</c>: this adds it to the raw line, before it is parsed, so that the positions of the other tags
 /// stay right.
 /// </summary>

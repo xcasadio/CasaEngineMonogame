@@ -7,7 +7,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Dialogue;
 
-/// <summary>The live value of a line (ADR-0547): how Yarn markup gives it, how it is written, what is refused.</summary>
+/// <summary>The live value of a line (ADR-0569): how Yarn markup gives it, how it is written, what is refused.</summary>
 public sealed class DialogueValueTagTests
 {
     // ---- The place of the tag in the line ----

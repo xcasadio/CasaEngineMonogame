@@ -55,7 +55,7 @@ Depends on this system: `UIOverlayDemo` (`CasaEngine.Demos/Demos/UIOverlayDemo.c
 | `IDialoguePresenter` (`Presentation/`) | The seam between a source of lines (the Yarn runner, or a game) and a presenter. |
 | `DialogueLine`, `DialogueMarkupAttribute` | Immutable line data. |
 | `DialogueScreen` (`UI/`) | Draws the presenter's current line and choices; reports choices and close requests. Loads project replacement markup. |
-| `DialogueValues` (`Runtime/`) | The named numbers the lines show ([ADR-0547](../decisions/0547-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md)). |
+| `DialogueValues` (`Runtime/`) | The named numbers the lines show ([ADR-0569](../decisions/0569-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md)). |
 | `DialogueValueLine` (`Presentation/`, internal) | The text of a line with live values: one fixed-width MGUI block per value, its room, and what changed since the last read. |
 | `DialogueBoxes`, `DialogueBoxOptions` (`UI/`) | The named boxes of a world (`World.DialogueBoxes`): opens each on the active view of the game with its own service, forgets it when its view takes it off (`DialogueScreen.Hidden`), takes them all off in `WorldRuntimeSystems.Clear`. |
 | `DialogueAsset` | Data of a compiled dialogue: program bytes, start node, line texts. |

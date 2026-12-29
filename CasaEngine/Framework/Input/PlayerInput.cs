@@ -147,7 +147,7 @@ public sealed class PlayerInput
 
     /// <summary>
     /// True when this player is allowed to read their gamepad: input is enabled for the player and no UI blocks the player of the
-    /// view (<see cref="InputRouter.IsPlayerBlockedByUI"/>, ADR-0547).
+    /// view (<see cref="InputRouter.IsPlayerBlockedByUI"/>, ADR-0569).
     /// </summary>
     public bool IsGamePadAvailable
         => IsInputEnabled

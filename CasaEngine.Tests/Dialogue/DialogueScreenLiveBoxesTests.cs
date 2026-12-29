@@ -17,7 +17,7 @@ using ButtonState = Microsoft.Xna.Framework.Input.ButtonState;
 namespace CasaEngine.Tests.Dialogue;
 
 /// <summary>
-/// Several dialogue boxes live together and one of them takes the keys (ADR-0547): <see cref="DialogueScreen.Modal"/>,
+/// Several dialogue boxes live together and one of them takes the keys (ADR-0569): <see cref="DialogueScreen.Modal"/>,
 /// <see cref="IUIScreenInputPolicy.AcceptsInput"/> and <see cref="ScreenStack.InputScreen"/>. Every key and click goes through
 /// <see cref="UIRoot.RunFrame"/> on a headless desktop, with the hook <see cref="UIRoot"/> sets.
 /// </summary>
@@ -679,7 +679,7 @@ public sealed class DialogueScreenLiveBoxesTests
         }
     }
 
-    /// <summary>A screen that implements the two members the policy had before ADR-0547.</summary>
+    /// <summary>A screen that implements the two members the policy had before ADR-0569.</summary>
     private sealed class ScreenWithOldPolicy : IUIScreen, IUIScreenInputPolicy
     {
         public UILayer Layer => UILayer.Menu;

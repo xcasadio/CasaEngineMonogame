@@ -14,7 +14,7 @@ public static class DialogueScreenYarnBinding
     /// the runner is not running, or stops on that request, the box closes (<see cref="DialogueScreen.Close"/>, with its
     /// animation).
     /// <para/>
-    /// The runner stops with its box (ADR-0547): when the box has closed, at the end of its animation, when it is disposed, and when
+    /// The runner stops with its box (ADR-0569): when the box has closed, at the end of its animation, when it is disposed, and when
     /// its view goes away. A box that is only taken off its view, to be shown again, does not stop it; nor does a box that closes
     /// after the runner was given to another one, or after another dialogue was started. A box of
     /// <see cref="DialogueBoxes"/> that leaves its view is disposed.

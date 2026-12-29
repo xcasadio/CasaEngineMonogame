@@ -20,7 +20,7 @@ Gameplay should not read `KeyboardManager`, `MouseManager`, `GamePadManager` or 
 
 The gamepad is tied to `PlayerController.PlayerIndex` (taken from `LocalPlayer.ControllerId`): there is no per-view routing and no UI capture for the gamepad. It goes through gate 1, and through the block below.
 
-**A screen can block the player** ([ADR-0547](../decisions/0547-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md)). While a non-modal screen of the player's view has `BlocksPlayer`, as a dialogue box has by default, `PlayerInput` gives nothing: keyboard, mouse, gamepad and actions. `IsGamePadConnected` still answers for the pad. The devices themselves are still read by the rest of the engine: an `ExitOnInput` action of a cutscene works. A modal screen does not use this rule, and the gamepad still reaches the player under it. A player with no assigned view is not blocked.
+**A screen can block the player** ([ADR-0569](../decisions/0569-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md)). While a non-modal screen of the player's view has `BlocksPlayer`, as a dialogue box has by default, `PlayerInput` gives nothing: keyboard, mouse, gamepad and actions. `IsGamePadConnected` still answers for the pad. The devices themselves are still read by the rest of the engine: an `ExitOnInput` action of a cutscene works. A modal screen does not use this rule, and the gamepad still reaches the player under it. A player with no assigned view is not blocked.
 
 ## Actions and the UI
 

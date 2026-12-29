@@ -381,7 +381,7 @@ public sealed class InputRouter
 
     /// <summary>
     /// Returns true while the UI of <paramref name="view"/> keeps its player from reading the devices
-    /// (<see cref="IUIViewRuntime.BlocksPlayer"/>, ADR-0547), or while the window-level UI does.
+    /// (<see cref="IUIViewRuntime.BlocksPlayer"/>, ADR-0569), or while the window-level UI does.
     /// </summary>
     public bool IsPlayerBlockedByUI(RenderView view)
         => view.UIView?.BlocksPlayer == true || WindowUI?.BlocksPlayer == true;

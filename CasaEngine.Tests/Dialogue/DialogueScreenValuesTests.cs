@@ -14,7 +14,7 @@ using Xunit;
 namespace CasaEngine.Tests.Dialogue;
 
 /// <summary>
-/// The live values of a dialogue box (ADR-0547, <see cref="DialogueScreen.Values"/>), on a headless desktop with a proportional
+/// The live values of a dialogue box (ADR-0569, <see cref="DialogueScreen.Values"/>), on a headless desktop with a proportional
 /// font whose 1 is narrow and whose widths are not whole.
 /// </summary>
 // The log is shared by every test: these classes read its warnings, so they run alone.

@@ -244,7 +244,7 @@ public sealed class World : ObjectBase
     public CutsceneDirector CutsceneDirector => RuntimeSystems.CutsceneDirector;
 
     /// <summary>
-    /// The named dialogue boxes of the world, opened over the view of the game, and the values their lines show (ADR-0547). They
+    /// The named dialogue boxes of the world, opened over the view of the game, and the values their lines show (ADR-0569). They
     /// close when the world is cleared or when their view goes away.
     /// </summary>
     public DialogueBoxes DialogueBoxes => RuntimeSystems.DialogueBoxes;

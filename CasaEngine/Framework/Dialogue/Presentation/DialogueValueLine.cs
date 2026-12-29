@@ -6,7 +6,7 @@ using MGUI.Core.UI.Text;
 namespace CasaEngine.Framework.Dialogue.Presentation;
 
 /// <summary>
-/// The text of a dialogue line that shows live values (ADR-0547), as the formatted text block of the box is given it: each
+/// The text of a dialogue line that shows live values (ADR-0569), as the formatted text block of the box is given it: each
 /// value is in a block of fixed width (<c>[block=n]</c>, MGUI ADR-0061), so what follows does not move while it changes.
 /// <para/>
 /// The room of a value is a number of places as wide as the widest digit of the font: the <c>digits</c> of the tag, or the

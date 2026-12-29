@@ -26,7 +26,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Dialogue;
 
 /// <summary>
-/// The named boxes of a world (ADR-0547), <see cref="World.DialogueBoxes"/>, in a headless game: real worlds, views and resumes, and
+/// The named boxes of a world (ADR-0569), <see cref="World.DialogueBoxes"/>, in a headless game: real worlds, views and resumes, and
 /// for each view a real <see cref="ScreenStack"/> on a headless desktop, disposed with its view as <see cref="UIRoot"/> is.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]

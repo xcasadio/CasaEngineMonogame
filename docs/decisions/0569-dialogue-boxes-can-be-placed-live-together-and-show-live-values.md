@@ -1,4 +1,4 @@
-# ADR-0547: Dialogue boxes can be placed, live together and show live values
+# ADR-0569: Dialogue boxes can be placed, live together and show live values
 
 - **Status**: Proposed
 - **Date**: 2026-12-27

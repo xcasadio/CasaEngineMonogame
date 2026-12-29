@@ -4,7 +4,7 @@ namespace CasaEngine.Framework.Dialogue.UI;
 
 /// <summary>
 /// How <see cref="DialogueBoxes.Show(string, string, DialogueBoxOptions)"/> opens a box of the world, or what it changes on an
-/// open one (ADR-0547). An option left null is not given: a box that opens takes it from
+/// open one (ADR-0569). An option left null is not given: a box that opens takes it from
 /// <see cref="DialogueBoxes.DefaultOptions"/>, then from the defaults of <see cref="DialogueScreen"/>; an open box keeps what it has.
 /// </summary>
 public sealed class DialogueBoxOptions

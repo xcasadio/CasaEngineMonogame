@@ -4,7 +4,7 @@ using CasaEngine.Framework.Dialogue.Runtime;
 namespace CasaEngine.Framework.Dialogue.Presentation;
 
 /// <summary>
-/// The live value of a dialogue line (ADR-0547): <c>[value=name format=number|time digits=n/]</c>, read from a
+/// The live value of a dialogue line (ADR-0569): <c>[value=name format=number|time digits=n/]</c>, read from a
 /// <see cref="DialogueValues"/> and written the same under every culture of the system.
 /// </summary>
 /// <param name="Name">The name the game gives to <see cref="DialogueValues.Set"/>.</param>

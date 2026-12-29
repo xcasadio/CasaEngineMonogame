@@ -1,7 +1,7 @@
 namespace CasaEngine.Framework.Dialogue.Runtime;
 
 /// <summary>
-/// The named numbers a dialogue line shows with <c>[value=name/]</c> and reads again at each update (ADR-0547). The game sets
+/// The named numbers a dialogue line shows with <c>[value=name/]</c> and reads again at each update (ADR-0569). The game sets
 /// them when it likes; a value that a line reads and nobody set shows its name.
 /// </summary>
 public sealed class DialogueValues

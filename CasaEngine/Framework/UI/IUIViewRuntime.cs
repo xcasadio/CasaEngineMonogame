@@ -41,7 +41,7 @@ public interface IUIViewRuntime : IDisposable
 
     /// <summary>
     /// True while the hosted UI keeps the player of this view from reading the devices, without taking them from the rest of the
-    /// engine (ADR-0547). Read by <see cref="CasaEngine.Framework.Input.PlayerInput"/>. False by default.
+    /// engine (ADR-0569). Read by <see cref="CasaEngine.Framework.Input.PlayerInput"/>. False by default.
     /// </summary>
     bool BlocksPlayer => false;
 

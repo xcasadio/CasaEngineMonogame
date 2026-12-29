@@ -22,7 +22,7 @@ using XnaButtonState = Microsoft.Xna.Framework.Input.ButtonState;
 namespace CasaEngine.Tests.Input;
 
 /// <summary>
-/// What the player and the game read while dialogue boxes are open (ADR-0547): a box can block the player, and the press a
+/// What the player and the game read while dialogue boxes are open (ADR-0569): a box can block the player, and the press a
 /// non-modal box used is hidden until its release. Each frame runs in the order of the game: the UI, then the
 /// <see cref="InputComponent"/>. The game reads the devices of the frame before.
 /// </summary>

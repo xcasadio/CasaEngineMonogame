@@ -181,7 +181,7 @@ public sealed class UIRoot : IUIViewRuntime
     /// <summary>
     /// The screen of the highest <see cref="UILayer"/>, the last pushed among those of that layer; null for an empty stack. A
     /// modal dialogue box stays the one that gets <c>Submit</c> when a screen of a lower layer, such as a HUD, is pushed after
-    /// it. A screen frozen by a modal one above it, or that waits for no key, does not count (ADR-0547): a modal menu gets
+    /// it. A screen frozen by a modal one above it, or that waits for no key, does not count (ADR-0569): a modal menu gets
     /// <c>Submit</c> over a dialogue box of a higher layer. Allocation-free.
     /// </summary>
     internal static IUIScreen TopOfHighestLayer(ScreenStack screenStack)
