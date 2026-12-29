@@ -125,11 +125,26 @@ public sealed class UIRoot : IUIViewRuntime
     /// <summary>True on the frame the named entry of the UI input mapping was pressed. False without a mapping.</summary>
     internal bool WasInputPressed(string name) => _navigationInput?.WasEntryPressed(name) == true;
 
-    private void ReportCancelToTopScreen()
+    private void ReportCancelToTopScreen() => ReportCancelToTopScreen(ScreenStack);
+
+    /// <summary>
+    /// What <see cref="UINavigationInput.CancelNotHandled"/> does here, once the focused element did not consume a press of
+    /// <c>Cancel</c>: when the last screen pushed is a <see cref="DataDrivenScreen"/>, it is told (<see cref="DataDrivenScreen.ReportCancel"/>,
+    /// its <c>cancel_command</c>) and nothing else is; otherwise the screen at the top of the highest layer acts on it when it is an
+    /// <see cref="IUIScreenCancelHandler"/> (ADR-0420). One screen at most per press. Allocation-free. Apart from the instance so
+    /// that a test runs this very code.
+    /// </summary>
+    internal static void ReportCancelToTopScreen(ScreenStack screenStack)
     {
-        if (ScreenStack.Top is DataDrivenScreen screen)
+        if (screenStack.Top is DataDrivenScreen screen)
         {
             screen.ReportCancel();
+            return;
+        }
+
+        if (TopOfHighestLayer(screenStack) is IUIScreenCancelHandler handler)
+        {
+            handler.HandleCancel();
         }
     }
 
