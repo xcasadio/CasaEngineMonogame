@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Particles;
 using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
@@ -275,7 +276,7 @@ public class ParticleEffectAdditionsTests
     {
         var node = new JObject();
 
-        ParticleEffectAssetJsonSerializer.Save(CreateAsset(flipX: 0.0f), node);
+        ParticleEffectAssetJsonWriter.Save(CreateAsset(flipX: 0.0f), node);
 
         Assert.Null(node["seed"]);
         var emitter = (JObject)node["emitters"]![0]!;
@@ -291,7 +292,7 @@ public class ParticleEffectAdditionsTests
         asset.Emitters[0].Flip.YProbability = 0.75f;
         asset.Emitters[0].Renderer.CameraOffset = 0.125f;
         var node = new JObject();
-        ParticleEffectAssetJsonSerializer.Save(asset, node);
+        ParticleEffectAssetJsonWriter.Save(asset, node);
 
         var loaded = new ParticleEffectAsset();
         loaded.Load(node);
@@ -301,7 +302,7 @@ public class ParticleEffectAdditionsTests
         Assert.Equal(0.75f, loaded.Emitters[0].Flip.YProbability);
         Assert.Equal(0.125f, loaded.Emitters[0].Renderer.CameraOffset);
         var again = new JObject();
-        ParticleEffectAssetJsonSerializer.Save(loaded, again);
+        ParticleEffectAssetJsonWriter.Save(loaded, again);
         Assert.True(JToken.DeepEquals(node, again));
     }
 
@@ -316,7 +317,7 @@ public class ParticleEffectAdditionsTests
         var asset = new ParticleEffectAsset();
         asset.Load(original);
         var written = new JObject();
-        ParticleEffectAssetJsonSerializer.Save(asset, written);
+        ParticleEffectAssetJsonWriter.Save(asset, written);
 
         // Nothing the file says changes, nothing of the additions appears, and a second pass writes the same text.
         // (The writer completes what a file leaves out, such as a missing flipbook: that is not new.)
@@ -340,7 +341,7 @@ public class ParticleEffectAdditionsTests
         var reloaded = new ParticleEffectAsset();
         reloaded.Load(JObject.Parse(written.ToString()));
         var rewritten = new JObject();
-        ParticleEffectAssetJsonSerializer.Save(reloaded, rewritten);
+        ParticleEffectAssetJsonWriter.Save(reloaded, rewritten);
         Assert.True(JToken.DeepEquals(JObject.Parse(written.ToString()), JObject.Parse(rewritten.ToString())));
     }
 
@@ -424,7 +425,7 @@ public class ParticleEffectAdditionsTests
         Assert.Empty(asset.Validate());
 
         var written = new JObject();
-        ParticleEffectAssetJsonSerializer.Save(asset, written);
+        ParticleEffectAssetJsonWriter.Save(asset, written);
         AssertFileValuesKept(original, JObject.Parse(written.ToString()), "$");
         foreach (string key in new[] { "arc_degrees", "rotation_degrees", "direction_from_angle" })
         {
@@ -437,7 +438,7 @@ public class ParticleEffectAdditionsTests
         var reloaded = new ParticleEffectAsset();
         reloaded.Load(JObject.Parse(written.ToString()));
         var rewritten = new JObject();
-        ParticleEffectAssetJsonSerializer.Save(reloaded, rewritten);
+        ParticleEffectAssetJsonWriter.Save(reloaded, rewritten);
         Assert.True(JToken.DeepEquals(JObject.Parse(written.ToString()), JObject.Parse(rewritten.ToString())));
     }
 

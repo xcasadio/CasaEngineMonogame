@@ -16,6 +16,7 @@ using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Tests.ContentBrowser;
+using CasaEngine.Tests.Serialization;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Inspector;
@@ -46,6 +47,38 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         EngineEnvironment.ProjectPath = _projectDirectory;
         EditorHistoryService.Current.Remove(Context);
         EditorDirtyStateService.Current.Remove(Context);
+    }
+
+    private string ParticleFile(string text)
+    {
+        string path = Path.Combine(_projectDirectory, "wrong-" + Guid.NewGuid().ToString("N") + ".particle");
+        File.WriteAllText(path, text);
+        return path;
+    }
+
+    [Theory]
+    [InlineData("{ \"emitters\": [", "does not open")]
+    [InlineData("{ \"name\": \"x\" }", "'emitters'")]
+    [InlineData("{ \"id\": \"11111111-1111-1111-1111-111111111111\", \"name\": \"new\", \"version\": 99, \"emitters\": [] }", "99")]
+    public void AnEffectThatDoesNotOpen_SaysItsFileAndTheCause(string text, string cause)
+    {
+        string path = ParticleFile(text);
+        var warnings = WarningCapture.Start();
+
+        Assert.False(ParticleAssetInspectorPanel.TryLoadAsset(path, out _));
+
+        Assert.Contains(cause, Assert.Single(warnings.Containing(path)));
+    }
+
+    [Fact]
+    public void TheThumbnailOfAnInvalidEffect_WarnsOnce()
+    {
+        string path = ParticleFile("{ \"id\": \"11111111-1111-1111-1111-111111111111\", \"name\": \"empty\", \"emitters\": [] }");
+        var warnings = WarningCapture.Start();
+
+        Assert.Null(ParticleSceneThumbnailRenderer.TryLoadParticleAsset(path));
+
+        Assert.Single(warnings.Containing(path));
     }
 
     public void Dispose()
@@ -1318,6 +1351,66 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         {
             Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
             Assert.Equal(version, JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle"))).Value<int>("version"));
+        }
+    }
+
+    [Fact]
+    public void A_Directional_Force_Is_Edited_Undone_Saved_And_Read_Back()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+        const string first = "emitters/emitter0/forces/force0";
+        Assert.True(panel.Selection.Select(panel.Selection.GetId("emitters/emitter0/forces")));
+        Click(rig, CustomRow(rig, "emitters/emitter0/forces/add"));
+        Edit(first + "/center", new Vector3(1, 2, 3));
+        Assert.False(panel.Inspector!.Tree.TryFind(first + "/space", out _));
+
+        Edit(first + "/type", ParticleForceType.Directional);
+        Assert.False(panel.Inspector.Tree.TryFind(first + "/center", out _));
+        Assert.False(panel.Inspector.Tree.TryFind(first + "/from", out _));
+        Assert.Null(SavedForce()["space"]);
+        Assert.Null(SavedForce()["center"]);
+        Edit(first + "/space", ParticleSimulationSpace.World);
+        Assert.Equal("world", (string?)SavedForce()["space"]);
+        Stack().Undo();
+        Assert.Null(SavedForce()["space"]);
+        Stack().Redo();
+        Edit(first + "/axis", new Vector3(0, 0, -2));
+        Assert.False(Prop<Vector3>(rig, first + "/axis").TrySetValue(Vector3.Zero));
+        Edit(first + "/strengthmax", 6f);
+        Edit(first + "/strengthmin", 4f);
+        Assert.True(panel.Selection.Select(panel.Selection.GetId(first + "/overlifetime")));
+        Layout(rig);
+        Click(rig, Buttons(CustomRow(rig, first + "/overlifetime/editor")).Single(button => button.Content is MGTextBlock { Text: "Fade Out" }));
+        Assert.Equal(0f, Force().OverLifetime.Evaluate(1f));
+        Stack().Undo();
+        Assert.Equal(1f, Force().OverLifetime.Evaluate(1f));
+        Stack().Redo();
+
+        SavedForce();
+        Assert.True(panel.ReloadFromDisk());
+        Assert.Equal((ParticleForceType.Directional, ParticleSimulationSpace.World, new Vector3(0, 0, -2), new FloatRange(4f, 6f)),
+            (Force().Type, Force().Space, Force().Axis, Force().Strength));
+        Assert.Equal(0f, Force().OverLifetime.Evaluate(1f));
+
+        ParticleForce Force() => Assert.Single(rig.Emitter(0).Simulation.Forces);
+
+        void Edit<T>(string row, T value)
+        {
+            T before = Prop<T>(rig, row).GetValue();
+            Assert.True(Prop<T>(rig, row).TrySetValue(value));
+            Stack().Undo();
+            Assert.Equal(before, Prop<T>(rig, row).GetValue());
+            Stack().Redo();
+            Assert.Equal(value, Prop<T>(rig, row).GetValue());
+        }
+
+        JToken SavedForce()
+        {
+            Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
+            JObject file = JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle")));
+            Assert.Equal(10, file.Value<int>("version"));
+            return file.SelectToken("emitters[0].simulation.forces[0]")!;
         }
     }
 

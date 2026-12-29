@@ -38,9 +38,7 @@ public class LightingShaderCoverageTests
         Assert.DoesNotContain("ComputeLights(eyeVector, pin.PositionWS.xyz, worldNormal, N, 3)", litForwardSource);
 
         Assert.Contains("ComputeLights(eyeVector, input.Position3D, worldNormal, worldNormal, (int)ActiveDirectionalLightCount)", skinnedSource);
-        Assert.Contains("ComputeLights(eyeVector, input.Position3D, N, N, (int)ActiveDirectionalLightCount)", skinnedSource);
         Assert.DoesNotContain("ComputeLights(eyeVector, input.Position3D, worldNormal, worldNormal, 3)", skinnedSource);
-        Assert.DoesNotContain("ComputeLights(eyeVector, input.Position3D, N, N, 3)", skinnedSource);
     }
 
     [Fact]

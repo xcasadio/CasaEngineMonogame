@@ -1,7 +1,7 @@
 # Show a sprite, set its draw order and its blend mode
 
 > **Status:** Implemented
-> **Verified against:** `be615027a`
+> **Verified against:** `be615027a`; the removal of the `view_distance` key against `a49813c42` + this change (tests)
 > **Verification:** code, build, demo, editor, manual check missing
 > **Summary:** Run `SpriteDrawOrderSample` from a temporary copy, read the starting stack of three translucent discs, change a `draw_order` and a `blend_mode` in `DrawOrderWorld.world`, and see the result; the same two changes are shown through the editor Inspector.
 > **Code:** `Projects/SpriteDrawOrderSample`, `CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs` (`Load`, `DrawOrder`, `BlendMode`), `CasaEngine/Framework/Rendering/Depth/SpriteBlendMode.cs`, `CasaEngine.Launcher/Program.cs`
@@ -72,7 +72,7 @@ Not replayed, and what the replay did instead:
 What the save wrote, seen by comparing the copy after the save with `Projects/SpriteDrawOrderSample` (replay on a copy of the sample):
 
 - Three files differ: `DrawOrderWorld.world`, `AssetInfos.json` and `SpriteDrawOrderSample.json`. The two JSON files hold the same content apart from line endings (1058 and 543 bytes instead of 1060 and 545). The sprites, the texture, the PNG and the `README.md` are identical.
-- `DrawOrderWorld.world` is written in the format of the editor, not in the form of the sample: it grows from 5144 to 7467 bytes. Among other changes, `coordinates` becomes `local_transform`, `flow_graph` disappears, `game_mode_asset_id` becomes `gameplay_mode_asset_id`, fields such as `mobility`, `policy_source`, `tick_policy`, `spatial_policy` and `render_dynamic_policy` appear, and the environment block is rewritten. The camera `viewport` went from 320x180 to 1600x900 and `view_distance` from 0 to 999. The Launcher drew the picture of step 7. The hand-edited file of the first path has none of these differences.
+- `DrawOrderWorld.world` is written in the format of the editor, not in the form of the sample: it grows from 5144 to 7467 bytes. Among other changes, `coordinates` becomes `local_transform`, `flow_graph` disappears, `game_mode_asset_id` becomes `gameplay_mode_asset_id`, fields such as `mobility`, `policy_source`, `tick_policy`, `spatial_policy` and `render_dynamic_policy` appear, and the environment block is rewritten. The camera `viewport` went from 320x180 to 1600x900 and `view_distance`, which the editor still wrote then, from 0 to 999 (the key is no longer written, ADR-0529). The Launcher drew the picture of step 7. The hand-edited file of the first path has none of these differences.
 - No `.casaeditor/` folder was present in the compared copy. The editor writes `.casaeditor/viewport.editor.json` in the project when it closes, and `layout.editor.json` on `Save Layout`, so expect the folder to appear in your copy.
 
 Use one path per copy. The save writes the whole world from the editor's memory, so a hand edit of `DrawOrderWorld.world` made while the editor is open does not reach that memory (not tried).
@@ -110,4 +110,4 @@ Not taken, to do by hand: the world viewport of the editor with the three discs 
 - Editor guide: [sprites-editor.md](../editor/sprites-editor.md); remote control: [editor-remote-control.md](../editor/editor-remote-control.md); 2D view: [editor-2d-viewport.md](../editor/editor-2d-viewport.md).
 - Architecture: [sprites.md](../architecture/sprites.md).
 - Sample: `Projects/SpriteDrawOrderSample` and its `README.md`.
-- Defects of [the review](../audits/retrodoc-review-sprites.md) that touch a step of this tutorial: D32 (a save by the editor rewrites the `viewport` and the `view_distance` of the camera in the world file, see "Editor actions") and D31 (the editor writes `viewport.editor.json` at each close but reads it only when `layout.editor.json` exists, see "Screenshots").
+- Defects of [the review](../audits/retrodoc-review-sprites.md) that touch a step of this tutorial: D32 (a save by the editor rewrites the `viewport` of the camera in the world file, see "Editor actions") and D31 (the editor writes `viewport.editor.json` at each close but reads it only when `layout.editor.json` exists, see "Screenshots").

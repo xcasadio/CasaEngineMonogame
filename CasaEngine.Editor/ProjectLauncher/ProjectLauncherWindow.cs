@@ -4,9 +4,11 @@ using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 using CasaEngine.Editor.Controls;
+using CasaEngine.Editor.Runtime;
 using CasaEngine.EditorServices;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Text;
 using Newtonsoft.Json;
 using Thickness = MonoGame.Extended.Thickness;
 using Orientation = MGUI.Core.UI.Orientation;
@@ -21,55 +23,54 @@ namespace CasaEngine.Editor.ProjectLauncher;
 /// </summary>
 public class ProjectLauncherWindow
 {
-    private const string RecentProjectsFile = "mostRecentProjects.json";
-
     private readonly MGWindow _parentWindow;
     private readonly Action<string> _requestOpenProject;
     private readonly Action<string, string> _requestCreateProject;
     private readonly EditorMessageBoxes _messageBoxes;
+    private readonly RecentProjectsStore _recentStore;
     private MGWindow _launcherWindow;
     private MGListBox<string> _recentList;
+    private EditorDialog _dialog;
+    private Action _createFromForm;
+    private MGTextBox _newProjectName;
     private List<string> _recentProjects;
 
     public ProjectLauncherWindow(
         MGWindow parentWindow,
         Action<string> requestOpenProject,
         Action<string, string> requestCreateProject)
-        : this(parentWindow, requestOpenProject, requestCreateProject, null)
+        : this(parentWindow, requestOpenProject, requestCreateProject, null, null)
     {
     }
 
     /// <param name="messageBoxes">The editor's shared message box queue (ADR-0041); null gives this launcher a queue of its own.</param>
+    /// <param name="userFolder">Where the recent projects are kept; null is the folder of the user preferences.</param>
     internal ProjectLauncherWindow(
         MGWindow parentWindow,
         Action<string> requestOpenProject,
         Action<string, string> requestCreateProject,
-        EditorMessageBoxes messageBoxes)
+        EditorMessageBoxes messageBoxes,
+        string userFolder)
     {
         _parentWindow = parentWindow;
         _requestOpenProject = requestOpenProject;
         _requestCreateProject = requestCreateProject;
         _messageBoxes = messageBoxes ?? new EditorMessageBoxes(parentWindow.Desktop);
+        _recentStore = new RecentProjectsStore(Path.Combine(
+            userFolder ?? Path.GetDirectoryName(EditorPreferencesStore.DefaultFilePath),
+            RecentProjectsStore.FileName));
     }
 
     public void Show()
     {
-        _recentProjects = LoadRecentProjects();
-
-        var desktop = _parentWindow.Desktop;
-        var screenBounds = desktop.ValidScreenBounds;
+        _recentProjects = _recentStore.Load();
 
         const int Width = 700;
         const int Height = 480;
-        int left = screenBounds.Left + (screenBounds.Width - Width) / 2;
-        int top = screenBounds.Top + (screenBounds.Height - Height) / 2;
-
-        _launcherWindow = new MGWindow(_parentWindow, left, top, Width, Height)
-        {
-            TitleText = "Open a project",
-            IsCloseButtonVisible = true
-        };
-        _parentWindow.PushModalWindow(_launcherWindow);
+        var dialog = new EditorDialog(_parentWindow, Width, Height, "Open a project");
+        _dialog = dialog;
+        _createFromForm = null;
+        _launcherWindow = dialog.Window;
 
         var outerStack = new MGStackPanel(_launcherWindow, Orientation.Vertical)
         {
@@ -79,9 +80,10 @@ public class ProjectLauncherWindow
 
         outerStack.TryAddChild(new MGTextBlock(_launcherWindow, "[b]Recent Projects[/b]"));
 
-        _recentList = new MGListBox<string>(_launcherWindow);
+        // The second click of a double-click must not undo the selection the first one made.
+        _recentList = new MGListBox<string>(_launcherWindow) { CanDeselectByClickingSelectedItem = false };
         _recentList.SetItemsSource(_recentProjects);
-        _recentList.ItemTemplate = path => new MGTextBlock(_launcherWindow, Path.GetFileName(path) + "\n[i]" + path + "[/i]")
+        _recentList.ItemTemplate = path => new MGTextBlock(_launcherWindow, FTTokenizer.EscapeMarkdown(Path.GetFileName(path)) + "\n[i]" + FTTokenizer.EscapeMarkdown(path))
         {
             VerticalAlignment = VerticalAlignment.Center
         };
@@ -110,7 +112,21 @@ public class ProjectLauncherWindow
         buttonRow.TryAddChild(newButton);
 
         outerStack.TryAddChild(buttonRow);
-        _launcherWindow.SetContent(outerStack);
+        dialog.Open(outerStack, _recentList, () =>
+        {
+            // The main button is Create while the new project form is shown, else Open Selected. Both close the launcher
+            // themselves, and keep it open when they refuse.
+            if (_createFromForm != null)
+            {
+                _createFromForm();
+            }
+            else
+            {
+                OpenSelectedProject();
+            }
+
+            return false;
+        });
 
         _recentList.MouseHandler.LMBClickedInside += (_, e) =>
         {
@@ -123,7 +139,8 @@ public class ProjectLauncherWindow
 
     private void OpenSelectedProject()
     {
-        var selected = _recentList.SelectedValue;
+        // SelectedValue is empty for an item moved to out of view.
+        var selected = _recentList.SelectedDataItems.FirstOrDefault();
         if (selected == null)
         {
             return;
@@ -157,13 +174,13 @@ public class ProjectLauncherWindow
                 $"Project file not found:\n{fileName}\n\nIt will be removed from the recent list.");
 
             _recentProjects.Remove(fileName);
-            _recentList.SetItemsSource(_recentProjects.ToList());
-            SaveRecentProjects();
+            ShowRecentProjects();
+            _recentStore.Save(_recentProjects);
             return;
         }
 
         AddToRecent(fileName);
-        SaveRecentProjects();
+        _recentStore.Save(_recentProjects);
 
         _launcherWindow.TryCloseWindow();
         _requestOpenProject(fileName);
@@ -171,6 +188,12 @@ public class ProjectLauncherWindow
 
     private void ShowNewProjectForm(MGStackPanel outerStack, MGStackPanel buttonRow)
     {
+        if (_createFromForm != null)
+        {
+            _dialog.Focus(_newProjectName);
+            return;
+        }
+
         var formStack = new MGStackPanel(_launcherWindow, Orientation.Vertical) { Spacing = 6 };
 
         formStack.TryAddChild(new MGTextBlock(_launcherWindow, "[b]New Project[/b]"));
@@ -207,12 +230,14 @@ public class ProjectLauncherWindow
         var cancelBtn = new MGButton(_launcherWindow, _ =>
         {
             outerStack.TryRemoveChild(formStack);
+            _createFromForm = null;
+            _dialog.Focus(_recentList);
         });
         cancelBtn.SetContent(new MGTextBlock(_launcherWindow, "Cancel"));
         cancelBtn.PreferredWidth = 80;
         createRow.TryAddChild(cancelBtn);
 
-        var createBtn = new MGButton(_launcherWindow, _ =>
+        void Create()
         {
             var name = nameBox.Text?.Trim();
             var path = pathBox.Text?.Trim();
@@ -245,52 +270,34 @@ public class ProjectLauncherWindow
 
             var projectFile = Path.Combine(path, name + Constants.FileNameExtensions.Project);
             AddToRecent(projectFile);
-            SaveRecentProjects();
+            _recentStore.Save(_recentProjects);
             _launcherWindow.TryCloseWindow();
             _requestCreateProject(name, path);
-        });
+        }
+
+        var createBtn = new MGButton(_launcherWindow, _ => Create());
         createBtn.SetContent(new MGTextBlock(_launcherWindow, "Create"));
         createBtn.PreferredWidth = 80;
         createRow.TryAddChild(createBtn);
 
         formStack.TryAddChild(createRow);
         outerStack.TryAddChild(formStack);
-    }
-
-    private List<string> LoadRecentProjects()
-    {
-        if (!File.Exists(RecentProjectsFile))
-        {
-            return new List<string>();
-        }
-
-        try
-        {
-            var json = File.ReadAllText(RecentProjectsFile);
-            return JsonConvert.DeserializeObject<List<string>>(json) ?? new List<string>();
-        }
-        catch
-        {
-            return new List<string>();
-        }
-    }
-
-    private void SaveRecentProjects()
-    {
-        try
-        {
-            var json = JsonConvert.SerializeObject(_recentProjects.Distinct().ToList(), Formatting.Indented);
-            File.WriteAllText(RecentProjectsFile, json);
-        }
-        catch
-        {
-        }
+        _createFromForm = Create;
+        _newProjectName = nameBox;
+        _dialog.Focus(nameBox);
     }
 
     private void AddToRecent(string fileName)
     {
         _recentProjects.Remove(fileName);
         _recentProjects.Insert(0, fileName);
+        ShowRecentProjects();
+    }
+
+    private void ShowRecentProjects()
+    {
+        // The selection is kept by index: it must not move to another project.
+        _recentList.SelectedItems = null;
         _recentList.SetItemsSource(_recentProjects.ToList());
     }
 }

@@ -36,7 +36,7 @@ Un effet doit enfin reprendre un groupe de personnages sur une surface en mouvem
 - **`texture_capture` sur un `mesh`** : le maillage montre cette image à la place de sa texture, pendant toute sa vie.
 - **`surface: opaque` sur un `mesh`** : le maillage écrit la profondeur, comme le décor qu'il remplace.
 - **Éditeur** : liste des captures, caméra, choix sur le `mesh`, vignette de l'image, annulation, enregistrement, aperçu.
-- **Démo, documentation et ADR-0413** (`Proposed`, commun avec `add-view-captures-and-post-process`).
+- **Démo, documentation et ADR-0568** (`Proposed`, commun avec `add-view-captures-and-post-process`).
 
 Aucun changement incompatible : un fichier sans ces clés garde sa version, ses octets et son image.
 
@@ -64,7 +64,7 @@ Les six fichiers `.vfx` : `VisualEffectAsset.cs`, `VisualEffectElements.cs`, `Vi
 
 **Ordre de fusion recommandé** : ce chantier passe en dernier. Les autres (`world-attached-ui`, scène et cutscenes, éléments d'effet, particules) sont fusionnés dans `main` au 2026-12-25 ; ce chantier y est intégré par `feat/effect-captures`. Le rayon (`feat/visual-effect-beam`, ADR-0416) reste ouvert et touche les mêmes six fichiers. Versions du `.vfx`, réservées par le coordinateur : scène 11, éléments d'effet 12, ce chantier 14, pour ses deux changements ; le rayon prend la 13.
 
-**Contrat avec le chantier des éléments d'effet** (son ADR-0414) : il expose `StaticModelEffectDraw.TextureOverride`, lue au dessin et substituée à la texture de tous les emplacements ; celui qui la pose garde la texture vivante. Ce chantier possède les clés `captures`, `texture_capture` et `surface`, et donne l'image elle-même au dessin, à la place de cette texture : elle dit si elle est linéaire et prémultipliée. L'ADR-0414 dit encore qu'une image capturée est toujours opaque : l'ADR-0413 l'amende sur ce point. L'ancre `capture` réutilise le dessin hors index et la matrice au dessin de l'ancre `camera` (ADR-0412). Ces chantiers sont fusionnés dans `main` ; la phrase de l'ADR-0414 s'aligne avec la tâche 3.4.
+**Contrat avec le chantier des éléments d'effet** (son ADR-0414) : il expose `StaticModelEffectDraw.TextureOverride`, lue au dessin et substituée à la texture de tous les emplacements ; celui qui la pose garde la texture vivante. Ce chantier possède les clés `captures`, `texture_capture` et `surface`, et donne l'image elle-même au dessin, à la place de cette texture : elle dit si elle est linéaire et prémultipliée. L'ADR-0414 dit encore qu'une image capturée est toujours opaque : l'ADR-0568 l'amende sur ce point. L'ancre `capture` réutilise le dessin hors index et la matrice au dessin de l'ancre `camera` (ADR-0412). Ces chantiers sont fusionnés dans `main` ; la phrase de l'ADR-0414 s'aligne avec la tâche 3.4.
 
 **Secousses de caméra** (ADR-0417) : fusionnées. Une capture à caméra déclarée ne tremble pas ; celle de la caméra de la vue suit l'image dessinée. Les deux plans le disent.
 
@@ -91,7 +91,7 @@ Aucune.
 - **Editor** : la section de l'éditeur de `docs/engine/visual-effects.md`.
 - **Architecture** : `docs/architecture/render-pipeline.md` (passe de capture, soumissions isolées).
 - **Tutorials** : aucun ; la page moteur porte l'exemple.
-- **ADR** : [ADR-0413](../../../docs/decisions/0413-an-effect-captures-the-scene-and-the-view-as-named-images.md), `Proposed`, et l'index.
+- **ADR** : [ADR-0568](../../../docs/decisions/0568-an-effect-captures-the-scene-and-the-view-as-named-images.md), `Proposed`, et l'index.
 - **Screenshots** : le sol avant, soulevé, et la vignette dans l'inspecteur.
 - **Examples** : `EffectAssetDemo`.
 - **Documentation validation** : contrôles de `Tools/check-docs.sh` ; ligne S10 de `docs/documentation-coverage.md` et celle des effets visuels.

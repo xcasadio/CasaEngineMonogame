@@ -13,21 +13,27 @@ internal sealed class EditorShaderSourceHotReloadService : IDisposable
 {
     private readonly HostedEditorGameAdapter _editorRuntime;
     private readonly object _syncRoot = new();
+    private readonly ShaderCompileLog _compileLog = new();
+    // The load into the runtime, which needs a game: the tests replace it.
+    private Func<string, byte[], ShaderHotReloadMetrics> _reloadBuiltInShader;
     private readonly HashSet<string> _pendingChangedRelativePaths = new(StringComparer.OrdinalIgnoreCase);
     private FileSystemWatcher _watcher;
     private ShaderDependencyIndex _dependencyIndex;
     private string _contentSourceRoot;
-    private TargetPlatform _targetPlatform = TargetPlatform.Windows;
+    // The editor runs on OpenGL: its built-in shaders are compiled for it, as the project effects are (ProjectEffectSet).
+    private readonly TargetPlatform _targetPlatform = TargetPlatform.DesktopGL;
 
     public EditorShaderSourceHotReloadService(HostedEditorGameAdapter editorRuntime)
     {
         _editorRuntime = editorRuntime ?? throw new ArgumentNullException(nameof(editorRuntime));
+        _reloadBuiltInShader = _editorRuntime.ReloadBuiltInShader;
     }
 
     public void Reconfigure()
     {
         DisposeWatcher();
         ClearPendingChanges();
+        _compileLog.Clear();
 
         if (!TryResolveContentSourceRoot(out string contentSourceRoot))
         {
@@ -49,7 +55,6 @@ internal sealed class EditorShaderSourceHotReloadService : IDisposable
         }
 
         _contentSourceRoot = contentSourceRoot;
-        _targetPlatform = ResolveTargetPlatform(contentSourceRoot);
         _dependencyIndex = new ShaderDependencyIndex(contentSourceRoot, GetRuntimeShaderSourcePaths());
         _watcher = new FileSystemWatcher(shaderSourceDirectory)
         {
@@ -116,8 +121,13 @@ internal sealed class EditorShaderSourceHotReloadService : IDisposable
             _contentSourceRoot,
             rootShaderRelativePath.Replace('/', Path.DirectorySeparatorChar));
 
+        long saveStamp = 0;
         try
         {
+            // Any source may be an include of this one: the newest of them dates the save.
+            saveStamp = ShaderCompileLog.SaveStamp(
+                Directory.EnumerateFiles(_contentSourceRoot, "*.fx*", SearchOption.AllDirectories));
+
             ShaderCompiled compiledShader = ShaderCompiler.Compile(
                 fullPath,
                 string.Empty,
@@ -134,10 +144,14 @@ internal sealed class EditorShaderSourceHotReloadService : IDisposable
             {
                 EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
                     $"[Editor] Shader hot reload skipped '{descriptor.SourceRelativePath}': compiler returned no bytecode.");
+                _compileLog.Failed(descriptor.SourceRelativePath, saveStamp, "compiler returned no bytecode", true);
                 return;
             }
 
-            ShaderHotReloadMetrics hotReloadMetrics = _editorRuntime.ReloadBuiltInShader(descriptor.ContentName, compiledShader.ByteCode);
+            ShaderHotReloadMetrics hotReloadMetrics = _reloadBuiltInShader(descriptor.ContentName, compiledShader.ByteCode);
+
+            // Only now that the runtime has loaded it: a refused shader throws above.
+            _compileLog.Succeeded(descriptor.SourceRelativePath);
             if (hotReloadMetrics.ReloadedConsumerCount > 0)
             {
                 EditorDiagnosticsBuffer.Append(LogVerbosity.Info,
@@ -152,6 +166,7 @@ internal sealed class EditorShaderSourceHotReloadService : IDisposable
         {
             EditorDiagnosticsBuffer.Append(LogVerbosity.Warning,
                 $"[Editor] Shader hot reload failed for '{rootShaderRelativePath}': {ex.Message}");
+            _compileLog.Failed(descriptor.SourceRelativePath, saveStamp, ex.Message, true);
         }
     }
 
@@ -268,31 +283,5 @@ internal sealed class EditorShaderSourceHotReloadService : IDisposable
 
         contentSourceRoot = string.Empty;
         return false;
-    }
-
-    private static TargetPlatform ResolveTargetPlatform(string contentSourceRoot)
-    {
-        string mgcbPath = Path.Combine(contentSourceRoot, "Content.mgcb");
-        if (!File.Exists(mgcbPath))
-        {
-            return TargetPlatform.Windows;
-        }
-
-        foreach (string line in File.ReadLines(mgcbPath))
-        {
-            string trimmedLine = line.Trim();
-            if (!trimmedLine.StartsWith("/platform:", StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            string platformName = trimmedLine.Substring("/platform:".Length).Trim();
-            if (Enum.TryParse(platformName, true, out TargetPlatform targetPlatform))
-            {
-                return targetPlatform;
-            }
-        }
-
-        return TargetPlatform.Windows;
     }
 }

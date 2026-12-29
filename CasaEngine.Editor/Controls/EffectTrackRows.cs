@@ -226,7 +226,7 @@ internal sealed class EffectTrackRows
                 group.Property("value", KeyVectorProperty(property, keyIndex, Vector3.Zero), label, tooltip);
                 break;
             case EffectTrackKind.Color when _host.IsHdrColor(property):
-                // ADR-0397: the colour of a mesh or of the particles of an element may go above 1, for more light (not a trail).
+                // ADR-0397: the colour of a mesh, of the particles or of the beam of an element may go above 1, for more light (not a trail).
                 group.Property(
                     "value",
                     KeyVectorProperty(property, keyIndex, Vector3.One).WithEditorKey(EditorInspectorOptions.HdrColorEditorKey),

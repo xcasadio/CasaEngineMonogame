@@ -35,9 +35,10 @@ Ordre : 1.8, 1.9, 2.1, puis 2.4 avant 2.2, car un autre usage attend la surface 
 - [x] ✅ 3.1 Ajouter la section « Captures » et les clés du `mesh` (`texture_capture`, `surface`, ancre `capture`) à l'inspecteur. Validation : tests d'ajout, réglage, renommage, suppression, annulation et enregistrement. Build éditeur.
 - [x] ✅ 3.2 Ajouter les témoins de D10 et la vignette à l'aperçu. Validation : un test par besoin de D17 qui passe par l'aperçu (sol, groupe, entité coupée), avec une vignette non vide de la bonne entité ; original caché ou non ; capture de fenêtre par handle.
 - [ ] 🧪 3.3 Ajouter à `EffectAssetDemo` un sol soulevé, le même effet sur deux sols, une entité coupée en deux panneaux, et un groupe de deux entités animées repris sur une surface qui ondule. Validation : démo lancée et capturée. Reste 🧪 jusqu'à la recette de l'auteur. Au 2026-12-25 : effets et cutscenes relus au bit près, chaque élément montré dans l'aperçu, démo capturée à neuf pas et regardée.
+- [x] ✅ 3.5 Intégrer `main` à `18700af92` : faisceau et graine aléatoire (ADR-0416), écriture dans les services d'éditeur (ADR-0527), outils de débogage de la vue (ADR-0490, ADR-0508, ADR-0509), délais des cutscenes en `At` (ADR-0542) ; ADR renuméroté 0568. Validation : version 14 acceptée et 13 refusée, aller-retour d'une capture avec un `beam`, capture sous graine aléatoire, aperçu d'un effet et d'une cutscene, annulation, cibles rendues à la fin de l'effet, au changement de monde et au redimensionnement ; builds des deux solutions, tests ciblés, démo capturée.
 - [x] ✅ 3.4 Mettre à jour les documents de « Documentation Impact ». Validation : liens et ancres des pages touchées contrôlés, un seul cassé, déjà sur `main` ; `Tools/check-docs.sh` entier n'est pas lancé, trop lent ici ; sans copie d'écran dans les pages ; `openspec validate add-visual-effect-scene-captures --strict`.
 
 ## Workflow follow-up
 
-- Recette de l'auteur, puis ADR-0413 en `Accepted` par l'auteur ou le coordinateur.
+- Recette de l'auteur, puis ADR-0568 en `Accepted` par l'auteur ou le coordinateur.
 - `openspec archive` après la fusion, avant celui de `add-view-captures-and-post-process`.

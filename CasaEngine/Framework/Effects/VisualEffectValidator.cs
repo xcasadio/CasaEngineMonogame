@@ -345,6 +345,9 @@ public static partial class VisualEffectValidator
 
                 ValidateRequiredTrack(veil, VisualEffectProperty.Color, path, result);
                 break;
+            case VisualEffectBeamElement beam:
+                ValidateBeam(asset, beam, path, result);
+                break;
         }
 
         ValidateTracks(asset, element, path, result);
@@ -1136,6 +1139,10 @@ public static partial class VisualEffectValidator
             {
                 result.AddError($"{path}.keys[{index}].v", "the components of the colour of a screen veil are display colours, from 0 to 1.");
             }
+            else if (elementType == VisualEffectElementType.Beam && GetBeamKeyError(property, key.Value) is { } beamError)
+            {
+                result.AddError($"{path}.keys[{index}].v", beamError);
+            }
         }
 
         bool steppedKind = track.Kind is EffectTrackKind.Boolean or EffectTrackKind.Enum;
@@ -1190,6 +1197,7 @@ public static partial class VisualEffectValidator
             VisualEffectElementType.Trail => "trail",
             VisualEffectElementType.GroupTint => "group_tint",
             VisualEffectElementType.ScreenVeil => "screen_veil",
+            VisualEffectElementType.Beam => "beam",
             _ => "bound_meshes",
         };
     }

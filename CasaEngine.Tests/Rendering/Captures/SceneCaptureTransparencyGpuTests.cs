@@ -15,7 +15,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering.Captures;
 
 /// <summary>
-/// The coverage of a capture with a transparent background (ADR-0413): measured on the colours, so the alpha the materials write does
+/// The coverage of a capture with a transparent background (ADR-0568): measured on the colours, so the alpha the materials write does
 /// not count. The camera looks down from y = 10, one pixel is one unit, x goes right and -z goes to the top of the image.
 /// </summary>
 [Collection(GpuDeviceCollection.Name)]

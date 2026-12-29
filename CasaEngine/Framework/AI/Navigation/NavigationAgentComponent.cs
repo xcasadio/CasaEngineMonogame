@@ -1,6 +1,8 @@
+using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
+using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.Framework.AI.Navigation;
 
@@ -17,8 +19,10 @@ public sealed class NavigationAgentComponent : EntityComponent, IWorldSystemDriv
 
     public NavigationPath CurrentPath { get; private set; }
 
+    [SerializedProperty("stopping_distance")]
     public float StoppingDistance { get; set; } = 0.1f;
 
+    [SerializedProperty("auto_request_path_on_update")]
     public bool AutoRequestPathOnUpdate { get; set; } = true;
 
     public bool HasDestination { get; private set; }
@@ -139,6 +143,23 @@ public sealed class NavigationAgentComponent : EntityComponent, IWorldSystemDriv
         HasPath = false;
         ReachedDestination = false;
         _needsPath = true;
+    }
+
+    public override void Load(JObject element)
+    {
+        base.Load(element);
+
+        var block = element["query"] as JObject;
+        string owner = $"the query of the navigation agent '{element["name"]}'";
+        if (NavigationSettingsJson.TryRead(block, "layer_mask", owner, out NavigationLayerMask layers)) Query.LayerMask = layers;
+        if (NavigationSettingsJson.TryRead(block, "allow_diagonal_movement", owner, out bool diagonal)) Query.AllowDiagonalMovement = diagonal;
+        if (NavigationSettingsJson.TryRead(block, "prevent_diagonal_corner_cutting", owner, out bool corners)) Query.PreventDiagonalCornerCutting = corners;
+
+        var agent = block?["agent_settings"] as JObject;
+        if (NavigationSettingsJson.TryRead(agent, "radius", owner, out float radius)) Query.AgentSettings.Radius = radius;
+        if (NavigationSettingsJson.TryRead(agent, "height", owner, out float height)) Query.AgentSettings.Height = height;
+        if (NavigationSettingsJson.TryRead(agent, "max_speed", owner, out float maxSpeed)) Query.AgentSettings.MaxSpeed = maxSpeed;
+        if (NavigationSettingsJson.TryRead(agent, "layer_mask", owner, out NavigationLayerMask agentLayers)) Query.AgentSettings.LayerMask = agentLayers;
     }
 
     public override EntityComponent Clone()

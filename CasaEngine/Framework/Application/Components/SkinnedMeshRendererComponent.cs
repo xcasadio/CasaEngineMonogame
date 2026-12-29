@@ -19,7 +19,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
     private List<SkinnedMeshInfo> _meshInfos = new();
     private List<SkinnedMeshInfo> _backgroundMeshes = new();
 
-    // The pending submissions while an off-screen capture draws (ADR-0413); empty lists otherwise.
+    // The pending submissions while an off-screen capture draws (ADR-0568); empty lists otherwise.
     private List<SkinnedMeshInfo> _asideMeshInfos = new();
     private List<SkinnedMeshInfo> _asideBackgroundMeshes = new();
     private List<SkinnedMeshInfo> _asideShadowOnlyCasters = new();
@@ -633,7 +633,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
                 DrawRiggedModel(meshInfo, effectiveSkinningMode, in context);
             }
 
-            if (transparentQueue is null)
+            if (transparentQueue is null && context.Frame.DebugState is not { HideTransparent: true })
             {
                 _transparentMeshes.Sort(TransparentOrder);
                 foreach (var item in _transparentMeshes)
@@ -647,7 +647,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
                         cameraOcclusion: item.Info.CameraOcclusion, cameraOccluder: item.Info.CameraOccluder);
                 }
             }
-            else if (_transparentMeshes.Count > 0 || transparentQueue.RetainSkinnedShadowCasters)
+            else if (transparentQueue is not null && (_transparentMeshes.Count > 0 || transparentQueue.RetainSkinnedShadowCasters))
             {
                 int sourceOrder = transparentQueue.RegisterSkinnedSource(this);
                 transparentQueue.RetainSkinnedSubmissions(this, _meshInfos);
@@ -849,7 +849,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
     private void DrawSceneDepth(in RenderContext context)
     {
         var prepass = context.SceneDepth;
-        if (prepass is null || !prepass.IsActive || !prepass.BeginDraw(context.Device))
+        if (prepass is null || !prepass.IsActive || context.Frame.DebugState is { HideOpaque: true } || !prepass.BeginDraw(context.Device))
         {
             return;
         }
@@ -1114,7 +1114,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
                 _transparentMeshes.Add(new TransparentMesh(info, mesh, texture, skinningMode, depth, _transparentMeshes.Count,
                     UsesNearestLayer(info, coverage)));
             }
-            else
+            else if (context.Frame.DebugState is not { HideOpaque: true })
             {
                 DrawRiggedMesh(riggedModel, mesh, texture, info.World, info.PoseProvider, skinningMode,
                     info.ReceiveShadows, info.Material, info.PbrMaterial, info.TintColor, info.TintAmount,
@@ -1257,10 +1257,35 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         }
 
         DepthStencilState depthOverride = !supportsCoverage || coverage.IsLegacy ? null : coverage.IsBlend ? DepthStencilState.DepthRead : DepthStencilState.Default;
+
+        // A debug view (ADR-0509) replaces the technique of the skinning effect only: a shader of the project is drawn as it
+        // is, and counted once, not for its depth-only draw.
+        var debugView = context.Frame.DebugState is { ReplacesShaders: true } state ? state : null;
+        bool replaced = debugView != null && ReferenceEquals(resolvedShader.Shader, _shader) && material.ShaderAssetId == Guid.Empty;
+        if (replaced && debugView.Mode == DebugRenderMode.Overdraw)
+        {
+            blendOverride = BlendState.Additive;
+            depthOverride = DepthStencilState.DepthRead;
+        }
+        bool blendedSurface = replaced && DebugViewDraw.IsBlended(blendOverride ?? material.BlendState);
+        if (replaced && debugView.Mode != DebugRenderMode.Overdraw && !depthOnly
+            && !(blendedSurface && debugView.Mode == DebugRenderMode.Unlit))
+        {
+            blendOverride = BlendState.Opaque;
+        }
+        else if (debugView != null && !replaced && !depthOnly)
+        {
+            debugView.SkippedItems++;
+        }
         if (backgroundPass is not null)
         {
             depthOverride = coverage.IsBlend ? DepthStencilState.DepthRead : DepthStencilState.Default;
             rasterizerOverride = backgroundPass.GetRasterizer(rasterizerOverride ?? material.RasterizerState ?? RasterizerState.CullCounterClockwise);
+            // This draw sets its rasterizer again after each pass, so the line version has to be chosen here too.
+            if (context.Frame.DebugState is { Mode: DebugRenderMode.Wireframe } debug)
+            {
+                rasterizerOverride = debug.Wireframe(rasterizerOverride);
+            }
         }
         else if (depthOnly)
         {
@@ -1270,6 +1295,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
             depthOverride = DepthStencilState.Default;
         }
 
+        _stateCache.DebugState = context.Frame.DebugState;
         _stateCache.Apply(context.Device, material, blendOverride, depthOverride, rasterizerOverride, samplerOverride, context.Stats);
         if (supportsCoverage)
         {
@@ -1367,6 +1393,23 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         else
         {
             resolvedShader.Shader.SetParameter(ShaderParameterNames.Bones, poseProvider.SkinningPalette);
+        }
+
+        if (replaced)
+        {
+            DebugViewDraw.SelectSkinned(_shader, debugView, skinningMode, diffuseMaterial, blendedSurface, in context);
+        }
+        else if (!depthOnly && context.Frame.DebugState is { UsesWhiteTextures: true } white)
+        {
+            var sampled = coverage.ResolveColorTexture(
+                (pbrMaterial is not null ? pbrMaterial.BaseColorTexture : diffuseMaterial.BasColor) ?? texture);
+            bool needsAlpha = coverage.IsBlend || mesh.AlphaCutoff > 0f
+                || DebugViewDraw.NeedsTextureAlpha(material, material.BlendState);
+            if (!ReferenceEquals(resolvedShader.Shader, _shader) || material.ShaderAssetId != Guid.Empty
+                || !DebugViewDraw.WhitenSkinned(_shader, white, material, sampled, needsAlpha, in context))
+            {
+                white.SkippedItems++;
+            }
         }
 
         bool dithered = CameraOcclusionShaderBinder.Begin(resolvedShader.Shader, cameraOcclusion, context.Device);

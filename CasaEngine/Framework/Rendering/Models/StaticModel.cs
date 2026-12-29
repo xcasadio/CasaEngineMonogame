@@ -24,6 +24,8 @@ public class StaticModel : ObjectBase, IDisposable
 
     private bool _isInitialized;
 
+    internal bool IsInitialized => _isInitialized;
+
     // ------------------------------------------------------------------
     //  Factory helpers
     // ------------------------------------------------------------------

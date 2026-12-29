@@ -109,6 +109,23 @@ public static class CutsceneActionDuration
     public static double AlignSeconds(double seconds) => AlignToFrames(seconds) / FramesPerSecond;
 
     /// <summary>
+    /// The duration to write for a bar dragged from <paramref name="drawnSeconds"/> to <paramref name="requestedSeconds"/>. They
+    /// are the same thing except for a Wait with a random part (ADR-0544): its bar has the drawn length, so its <c>seconds</c>
+    /// change by as much as the bar does, not below 0, and its random part stays.
+    /// </summary>
+    public static double ConvertResize(CutsceneActionData action, double drawnSeconds, double requestedSeconds)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        return HasRandomPart(action) && double.IsFinite(drawnSeconds)
+            ? Math.Max(0d, ((WaitCutsceneActionData)action).Seconds + (requestedSeconds - drawnSeconds))
+            : requestedSeconds;
+    }
+
+    // Its random part alone makes it last, so its declared duration may be 0.
+    private static bool HasRandomPart(CutsceneActionData action) => action is WaitCutsceneActionData { RandomExtraSeconds: > 0f };
+
+    /// <summary>
     /// The reason an action cannot be resized to a duration, or null when it can. Refused: an action that is not in the
     /// cutscene, an action without a declared duration, a duration that is not a finite number, and a duration that is
     /// already the one of the action once aligned. A negative or null request is not refused: it is aligned to one step of 1/60 s.
@@ -144,7 +161,7 @@ public static class CutsceneActionDuration
             return $"A FollowPath lasts at least the time of its last point ({lastTime.ToString("0.###", CultureInfo.InvariantCulture)} s): move the points in the file to shorten the path.";
         }
 
-        return AlignedValue(seconds).Equals(property.GetValue(action)) ? "The action already has this duration." : null;
+        return AlignedValue(action, seconds).Equals(property.GetValue(action)) ? "The action already has this duration." : null;
     }
 
     /// <summary>
@@ -160,8 +177,8 @@ public static class CutsceneActionDuration
         }
 
         TryGetProperty(action, out var property, out _);
-        string description = $"Resize {action.Type} to {AlignSeconds(seconds).ToString("0.###", CultureInfo.InvariantCulture)} s";
-        return new EditorCompositeCommand(description, new SetCutsceneActionPropertyCommand(session, action, property, AlignedValue(seconds)));
+        string description = $"Resize {action.Type} to {((float)AlignedValue(action, seconds)).ToString("0.###", CultureInfo.InvariantCulture)} s";
+        return new EditorCompositeCommand(description, new SetCutsceneActionPropertyCommand(session, action, property, AlignedValue(action, seconds)));
     }
 
     /// <summary>
@@ -243,5 +260,6 @@ public static class CutsceneActionDuration
         => (float)(playableSeconds / AlignSeconds(seconds));
 
     // The boxed value the property takes: a float of seconds.
-    private static object AlignedValue(double seconds) => (float)AlignSeconds(seconds);
+    private static object AlignedValue(CutsceneActionData action, double seconds)
+        => HasRandomPart(action) && seconds * FramesPerSecond < 0.5 ? 0f : (float)AlignSeconds(seconds);
 }

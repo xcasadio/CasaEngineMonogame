@@ -245,7 +245,7 @@ public sealed class SetCutsceneActionPropertyCommandTests
     private static State Snapshot(CutsceneEditSession session)
     {
         var node = new JObject();
-        CutsceneAssetJsonSerializer.Save(session.Asset, node);
+        CutsceneAssetJsonWriter.Save(session.Asset, node);
         node.Remove("id");
 
         var messages = session.Asset.Validate().Messages.Select(message => $"{message.Severity} {message.Path} {message.Message}");

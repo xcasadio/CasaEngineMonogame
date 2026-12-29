@@ -3,6 +3,7 @@ using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Rendering.Draw;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.UI;
+using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Rendering;
 
@@ -33,6 +34,22 @@ public sealed class RenderView
 
     /// <summary>Camera used to compute View/Projection matrices.</summary>
     public CameraComponent Camera { get; set; }
+
+    /// <summary>
+    /// Draws this view from another viewpoint than <see cref="Camera"/>, which the game keeps reading (the free camera of the
+    /// debug tools). Null: the camera of the view. On demand views also need <see cref="Invalidate"/> when it changes.
+    /// </summary>
+    internal ViewpointOverride? ViewpointOverride { get; set; }
+
+#if CASAENGINE_DEBUG_TOOLS
+    /// <summary>What the debug tools change in the drawing of this view (ADR-0508). Null while they change nothing.</summary>
+    internal RenderDebugState DebugState { get; set; }
+#else
+    internal RenderDebugState DebugState => null;
+#endif
+
+    /// <summary>The eye of the drawn picture: the one of <see cref="ViewpointOverride"/>, else of <see cref="Camera"/>.</summary>
+    internal Vector3 RenderEye => ViewpointOverride?.Eye ?? Camera.EyePosition;
 
     /// <summary>Output surface (backbuffer or RenderTarget).</summary>
     public IRenderSurface Surface { get; set; }

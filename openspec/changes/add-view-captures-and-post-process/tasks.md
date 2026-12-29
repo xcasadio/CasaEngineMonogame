@@ -24,5 +24,5 @@ Mêmes règles, builds et préalables que `add-visual-effect-scene-captures`, qu
 
 ## Workflow follow-up
 
-- Recette de l'auteur, puis ADR-0413 en `Accepted` par l'auteur ou le coordinateur.
+- Recette de l'auteur, puis ADR-0568 en `Accepted` par l'auteur ou le coordinateur.
 - `openspec archive` des deux changements après la fusion, dans leur ordre.

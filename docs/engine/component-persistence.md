@@ -1,7 +1,7 @@
 # Component persistence
 
 > **Status:** Implemented
-> **Verified against:** `81ab6c5be`
+> **Verified against:** `c954f81bd`
 > **Verification:** code, tests
 > **Summary:** How a component's data is loaded from a `.world` or `.entity` file, how `[SerializedProperty]` marks the properties of a game component, and how unresolved component types are kept.
 > **Code:** `ElementFactory.Load` / `LoadComponent`, `SerializedProperties`, `UnresolvedComponent`, `EditorEntityJsonSerializer`
@@ -21,6 +21,8 @@ When no loaded assembly declares a node's `type` (a missing, outdated or renamed
 ## Saving (editor)
 
 `EditorEntityJsonSerializer` writes each component with the writer of its engine type (the `switch` of `SaveComponentCore`), then writes its marked properties (`EditorSerializedPropertyWriter`). The runtime never writes assets (AGENTS.md §9.9).
+
+Some engine components write nested blocks of their own: `SteeringAgentComponent` (`settings`) and `NavigationAgentComponent` (`query`), read back by their `Load` ([ADR-0491](../decisions/0491-navigation-and-steering-components-save-their-settings.md)).
 
 ## Marking the properties of a game component
 

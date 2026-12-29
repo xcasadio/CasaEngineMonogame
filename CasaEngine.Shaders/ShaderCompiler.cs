@@ -13,7 +13,7 @@ public static class ShaderCompiler
 {
     private const string mgfxcPath = "mgfxc\\mgfxc.dll";
     private static readonly Regex DiagnosticRegex = new(
-        @"^(?<file>.*?)?\((?<location>\d+(?:,\d+(?:-\d+)?)?)\)\s*:\s*(?<message>.+)$",
+        @"^(?<file>.*?)?\((?<location>\d+(?:,\d+(?:-\d+|,\d+,\d+)?)?)\)\s*:\s*(?<message>.+)$",
         RegexOptions.Compiled);
 
     public static ShaderCompiled Compile(string sourceFile, string defines, TargetPlatform platform, EffectProcessorDebugMode debugMode = EffectProcessorDebugMode.Optimize)
@@ -21,7 +21,10 @@ public static class ShaderCompiler
         ShaderCompiled shaderCompiled = new ShaderCompiled();
         var mgfxc = ResolveMgfxcPath();
         var destFile = Path.GetTempFileName();
-        var arguments = "\"" + mgfxc + "\" \"" + sourceFile + "\" \"" + destFile + "\" /Profile:" + GetProfileForPlatform(platform);
+        // mgfxc writes the source path into the compiled code as it receives it: it is run from the folder of the source and
+        // given the file name only, so that the code holds no path of this machine. Includes and messages stay full paths.
+        string sourceFullPath = Path.GetFullPath(sourceFile);
+        var arguments = "\"" + mgfxc + "\" \"" + Path.GetFileName(sourceFullPath) + "\" \"" + destFile + "\" /Profile:" + GetProfileForPlatform(platform);
 
         if (debugMode == EffectProcessorDebugMode.Debug)
         {
@@ -33,7 +36,8 @@ public static class ShaderCompiler
             arguments += " \"/Defines:" + defines + "\"";
         }
 
-        var success = ProcessLauncher.Run("dotnet", arguments, out var stdout, out var stderr) == 0;
+        var success = ProcessLauncher.Run("dotnet", arguments, out var stdout, out var stderr,
+            workingDirectory: Path.GetDirectoryName(sourceFullPath)) == 0;
         shaderCompiled.ByteCode = success ? File.ReadAllBytes(destFile) : null;
 
         File.Delete(destFile);

@@ -1,6 +1,6 @@
 # ADR-0062: Default SPU tables and a project switch for the Master limiter
 
-- **Status**: Accepted
+- **Status**: Accepted (the SPU tables superseded by ADR-0540; the switch of the Master limiter stays)
 - **Date**: 2026-10-06
 - **Source**: `docs/tasks/audio-modern-tasks.md`, slice T7 (tasks T7.1-T7.3), implementing the author's decisions
   D25 and D32 recorded in ADR-0061. Supersedes in part ADR-0058 (hardware tables) and completes ADR-0059 (Master

@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Effects;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Effects.Serialization;
 using CasaEngine.Framework.Scene.World;
@@ -8,7 +9,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Effects;
 
-/// <summary>The named images of an effect, the meshes that show them and the opaque surface: version 14 format and validation (ADR-0413).</summary>
+/// <summary>The named images of an effect, the meshes that show them and the opaque surface: version 14 format and validation (ADR-0568).</summary>
 public sealed class VisualEffectCaptureFormatTests
 {
     private const string Mesh = "\"type\": \"mesh\", \"model\": \"11111111-1111-1111-1111-111111111111\"";
@@ -47,7 +48,7 @@ public sealed class VisualEffectCaptureFormatTests
     private static JObject Save(VisualEffectAsset asset)
     {
         var node = new JObject();
-        VisualEffectAssetJsonSerializer.Save(asset, node);
+        VisualEffectAssetJsonWriter.Save(asset, node);
         return node;
     }
 
@@ -104,6 +105,54 @@ public sealed class VisualEffectCaptureFormatTests
             $"\"ground\": {{ {Ground} }}, \"cut\": {{ \"source\": \"entities\", \"group\": \"party\", {ViewCamera}, \"transparent\": true, {Tail} }}"));
 
     [Fact]
+    public void AnEffectWithACaptureAndABeam_TakesTheVersionOfTheBeam_AndKeepsItsBytes()
+    {
+        string json = $$"""
+            {
+              "id": "77777777-7777-7777-7777-777777777777", "name": "Struck ground", "type": "VisualEffectAsset",
+              "version": 15, "schema_version": 15, "duration_seconds": 2.0, "random_seed": true,
+              "captures": { "ground": { {{Ground}} }, "cut": { {{Cut}} } },
+              "elements": [
+                { "type": "beam", "anchor": { "position": { "x": 0.0, "y": 9.0, "z": 0.0 } }, "end_anchor": { "target": "$ground" }, "segments": 4, "width": 0.25 },
+                { {{Mesh}}, "anchor": { "capture": "cut" }, "texture_capture": "cut" },
+                { {{Mesh}}, "texture_capture": "ground", "surface": "opaque" }
+              ]
+            }
+            """;
+
+        AssertValid(json);
+        string written = Save(Load(json)).ToString(Formatting.Indented);
+        Assert.Equal(JObject.Parse(json).ToString(Formatting.Indented), written);
+        Assert.Equal(written, Save(Load(written)).ToString(Formatting.Indented));
+
+        // Without the beam nor the random seed, the captures alone ask for 14.
+        VisualEffectAsset asset = Load(json);
+        asset.Elements.RemoveAt(0);
+        Assert.Equal(VisualEffectAsset.BeamVersion, (int)Save(asset)["version"]!);
+        asset.RandomSeed = false;
+        Assert.Equal(VisualEffectAsset.CaptureVersion, (int)Save(asset)["version"]!);
+    }
+
+    [Theory]
+    [InlineData("anchor")]
+    [InlineData("end_anchor")]
+    public void AnEndOfABeam_IsNotOnTheFrameOfAnImage(string end)
+    {
+        string other = end == "anchor" ? "\"end_anchor\": { \"target\": \"Foe\" }, " : string.Empty;
+        AssertOnlyError(
+            Effect($"\"type\": \"beam\", {other}\"{end}\": {{ \"capture\": \"cut\" }}, \"width\": 1.0", $"\"cut\": {{ {Cut} }}", version: 15),
+            $"elements[0].{end}.capture", "only supported on mesh elements");
+    }
+
+    [Theory]
+    [InlineData("texture_capture", "\"cut\"")]
+    [InlineData("surface", "\"opaque\"")]
+    public void ABeam_DoesNotTakeTheKeysOfAMesh(string key, string value)
+        => AssertOnlyError(
+            Effect($"\"type\": \"beam\", \"end_anchor\": {{ \"target\": \"Foe\" }}, \"width\": 1.0, \"{key}\": {value}", $"\"cut\": {{ {Cut} }}", version: 15),
+            $"elements[0].{key}", "is not supported in a beam element");
+
+    [Fact]
     public void AnOpaqueSurface_NeedsNoCapture()
         => AssertRoundTrip(Effect($"{Mesh}, \"surface\": \"opaque\""));
 
@@ -134,7 +183,7 @@ public sealed class VisualEffectCaptureFormatTests
     [InlineData("\"anchor\": { \"capture\": \"image\" }", "elements[0].anchor.capture")]
     public void TheKeys_AreRefusedUnderVersion14(string key, string path)
     {
-        VisualEffectValidationResult result = Load(Effect($"{Mesh}, {key}", $"\"image\": {{ {Cut} }}", version: 13)).Validate();
+        VisualEffectValidationResult result = Load(Effect($"{Mesh}, {key}", $"\"image\": {{ {Cut} }}", version: 12)).Validate();
 
         Assert.Equal(["captures", path], result.Errors.Select(error => error.Path));
         Assert.All(result.Errors, error => Assert.Equal("requires visual effect version 14.", error.Message));

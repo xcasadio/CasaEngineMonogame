@@ -15,7 +15,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering.Captures;
 
 /// <summary>
-/// The capture of entities by the camera of a view (ADR-0413): its image is a cut-out of what that view shows, and a panel on its
+/// The capture of entities by the camera of a view (ADR-0568): its image is a cut-out of what that view shows, and a panel on its
 /// frame shows it at the same place. The captured rectangle is chosen on the pixels of the view, off its centre, so that both
 /// pictures have the same pixels. The frames of these tests have no camera component: only what the view is drawn with counts.
 /// </summary>

@@ -46,8 +46,9 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     /// </summary>
     internal SceneComponent SpatialParent => Parent ?? Owner?.ParentSpaceComponent;
 
-    // The three world matrices and the Position getter are virtual for BoneAttachmentComponent only (ADR-0426), which puts the
-    // transform of a bone between its local matrix and its parent; every other component uses these bodies.
+    // The three world matrices, the Position getter and the parent frame are virtual for BoneAttachmentComponent only
+    // (ADR-0426), which puts the transform of a bone between its local matrix and its parent; every other component uses these
+    // bodies.
     public virtual Matrix WorldMatrixWithScale => ComposeWorldMatrixWithScale(GetLocalMatrixWithScale());
 
     /// <summary>
@@ -139,9 +140,15 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     }
 
     /// <summary>
+    /// What the local matrix with scale is multiplied by to place this component, which has a spatial parent: the world matrix
+    /// with scale of that parent, after the bone for a <see cref="BoneAttachmentComponent"/> (ADR-0547).
+    /// </summary>
+    private protected virtual Matrix ParentFrameWithScale => SpatialParent.WorldMatrixWithScale;
+
+    /// <summary>
     /// Where the component is drawn: with a spatial parent, the translation of <see cref="WorldMatrixWithScale"/>, the scale of
-    /// the parents included (ADR-0432). A write under a parent of zero scale, or almost zero (matrix determinant below the
-    /// threshold of 1e-12), changes nothing.
+    /// the parents included (ADR-0432). A write under a parent or a bone of zero scale, or almost zero (matrix
+    /// determinant below the threshold of 1e-12), changes nothing.
     /// </summary>
     public virtual Vector3 Position
     {
@@ -156,13 +163,13 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         }
         set
         {
-            if (SpatialParent is not { } parent)
+            if (SpatialParent == null)
             {
                 LocalPosition = value;
                 return;
             }
 
-            var parentWorld = parent.WorldMatrixWithScale;
+            var parentWorld = ParentFrameWithScale;
             if (MathF.Abs(parentWorld.Determinant()) < MinimumInvertibleDeterminant)
             {
                 return;
@@ -222,13 +229,16 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     /// when a component turns, and the parity of the mirrors is right; under a turned child of a mirror, the axis that carries
     /// the minus is not always the one that looks flipped. Writing it divides by the same stretch, so it reads back the
     /// written value; an axis the parents crush to nothing is left unchanged. Allocation free.
+    /// Under a <see cref="BoneAttachmentComponent"/> the stretch is that of the matrix (ADR-0547): the followed scale of the
+    /// bone counts, for its size and not for its sign, and a world rule cuts what is above the attachment out. An attachment
+    /// that takes its scale in world space reads and writes its <see cref="LocalScale"/>.
     /// </summary>
     public Vector3 Scale
     {
-        get => SpatialParent is { } parent ? LocalScale * GetParentStretch(parent) : LocalScale;
+        get => SpatialParent is { } parent && !TakesScaleInWorldSpace ? LocalScale * GetParentStretch(parent) : LocalScale;
         set
         {
-            if (SpatialParent is not { } parent)
+            if (SpatialParent is not { } parent || TakesScaleInWorldSpace)
             {
                 LocalScale = value;
                 return;
@@ -245,19 +255,29 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         }
     }
 
+    private bool TakesScaleInWorldSpace => this is BoneAttachmentComponent { AbsoluteScale: true };
+
     // The size of the stretch comes from how the axes of this component are drawn; its sign, on each axis, from the product
     // of the parent scales on that axis, so that it stays the same while a component turns.
     // Parents that all scale the three axes alike stretch every axis by the product of those numbers, whatever the rotations.
-    // So do parents of any scale when nothing under the top one is turned. Any other chain is measured.
+    // So do parents of any scale when nothing under the top one is turned. Any other chain is measured. A chain that holds a
+    // bone attachment is measured on the matrix, the only one to know the bone and the world rule.
     private Vector3 GetParentStretch(SceneComponent parent)
     {
         var product = 1f;
         var alike = true;
+        var attached = this is BoneAttachmentComponent;
         for (var ancestor = parent; ancestor != null; ancestor = ancestor.SpatialParent)
         {
             var scale = ancestor.LocalScale;
             alike &= scale.X == scale.Y && scale.Y == scale.Z;
             product *= scale.X;
+            attached |= ancestor is BoneAttachmentComponent;
+        }
+
+        if (attached)
+        {
+            return MeasureStretchThroughBone();
         }
 
         if (alike)
@@ -307,6 +327,22 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
             Vector3.TransformNormal(ref z, ref scaled, out z);
         }
 
+        return signs * new Vector3(x.Length(), y.Length(), z.Length());
+    }
+
+    private Vector3 MeasureStretchThroughBone()
+    {
+        var local = TryGetPresentedLocalMatrix(out var presented) ? presented : LocalTransform.LocalMatrixNoScale;
+        var frame = ParentFrameWithScale;
+        Vector3 x = local.Right, y = local.Up, z = local.Backward;
+        Vector3.TransformNormal(ref x, ref frame, out x);
+        Vector3.TransformNormal(ref y, ref frame, out y);
+        Vector3.TransformNormal(ref z, ref frame, out z);
+
+        // With its rotation alone in world space, an attachment carries no mirror of its parents.
+        var signs = this is BoneAttachmentComponent { AbsoluteRotation: true }
+            ? Vector3.One
+            : SpriteCollisionHelper.GetParentMirrorSigns(this);
         return signs * new Vector3(x.Length(), y.Length(), z.Length());
     }
 
@@ -1113,16 +1149,29 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         }
     }
 
-    public override void Update(float elapsedTime)
-    {
-        base.Update(elapsedTime);
+    /// <summary>The number of the pass of <c>World.ApplySteppedBodyPoses</c> that last moved this component (ADR-0499).</summary>
+    internal int PhysicsPoseStamp { get; set; }
 
+    /// <summary>
+    /// The write of a dynamic body moved this component after the update of the world: what it derived from its place in
+    /// <see cref="Update"/> is derived again (ADR-0499). Called before the children.
+    /// </summary>
+    internal virtual void OnMovedByPhysics() => RefreshWorldMatrixCache();
+
+    private void RefreshWorldMatrixCache()
+    {
         if (_lastWorldMatrix != WorldMatrixWithScale)
         {
             _lastWorldMatrix = WorldMatrixWithScale;
             _lastWorldInvertTransposeMatrix = _lastWorldMatrix.Invert().Transpose();
             IsBoundingBoxDirty = true;
         }
+    }
+
+    public override void Update(float elapsedTime)
+    {
+        base.Update(elapsedTime);
+        RefreshWorldMatrixCache();
 
         for (int i = 0; i < Children.Count; i++)
         {
@@ -1201,21 +1250,19 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
             localTransformNodeName = "coordinates";
         }
 
-        var localTransformNode = element[localTransformNodeName];
+        var owner = $"{GetType().Name} '{Name}' of entity '{Entity.LoadingEntity}'";
 
-        if (localTransformNode != null || !AllowsMissingSceneData)
+        if (element[localTransformNodeName] != null || !AllowsMissingSceneData)
         {
-            LocalTransform = localTransformNode.GetLocalTransform();
+            LocalTransform = element.ReadOptional(localTransformNodeName, owner, JsonHelper.GetLocalTransform, LocalTransform);
         }
 
-        var childrenNode = element["children_component"];
-
-        if (childrenNode == null && AllowsMissingSceneData)
+        if (element["children_component"] == null && AllowsMissingSceneData)
         {
             return;
         }
 
-        foreach (var childComponentNode in childrenNode)
+        foreach (var childComponentNode in element.ReadOptionalList("children_component", owner))
         {
             AddChildComponent(ElementFactory.LoadComponent<SceneComponent>((JObject)childComponentNode));
         }

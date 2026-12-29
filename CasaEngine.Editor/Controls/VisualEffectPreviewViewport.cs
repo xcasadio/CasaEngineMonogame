@@ -20,7 +20,7 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace CasaEngine.Editor.Controls;
 
-/// <summary>What stands for the entities the images of an effect show, in its preview (ADR-0413).</summary>
+/// <summary>What stands for the entities the images of an effect show, in its preview (ADR-0568).</summary>
 internal enum VisualEffectCapturedStandIn
 {
     /// <summary>The preview entity.</summary>
@@ -97,7 +97,7 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
     /// </summary>
     public bool ShowGroupFloor { get; set; } = true;
 
-    /// <summary>What the images of the effect show in the preview (ADR-0413). Takes effect at the next start.</summary>
+    /// <summary>What the images of the effect show in the preview (ADR-0568). Takes effect at the next start.</summary>
     public VisualEffectCapturedStandIn CapturedStandIn { get; set; }
 
     /// <summary>
@@ -400,7 +400,7 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
         return standInFailure;
     }
 
-    // Nothing for an effect whose paths arrive on no role of their own. An asset that cannot be loaded gives the empty entity and
+    // Nothing for an effect whose paths and beams end on no role of their own. An asset that cannot be loaded gives the empty entity and
     // its reason: the effect plays on.
     private Entity? SpawnEndStandIn(PreviewWorldDriver driver, VisualEffectAsset asset, Entity? standIn, out string? failure)
     {
@@ -510,6 +510,10 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
                 else if (VisualEffectPreviewPlayback.TryGetTrailBounds(entity, out var trailBounds))
                 {
                     Include(trailBounds);
+                }
+                else if (VisualEffectPreviewPlayback.TryGetBeamBounds(entity, out var beamBounds))
+                {
+                    Include(beamBounds);
                 }
             }
         }

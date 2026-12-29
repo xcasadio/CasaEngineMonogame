@@ -96,7 +96,7 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
     public Entity? EndTarget { get; set; }
 
     /// <summary>
-    /// The entity the roles named by the targets of an image are bound to (ADR-0413), with every anchor that names the same roles; null
+    /// The entity the roles named by the targets of an image are bound to (ADR-0568), with every anchor that names the same roles; null
     /// binds them to <see cref="Target"/>. Takes effect at the next <see cref="Start"/>.
     /// </summary>
     public Entity? CapturedTarget { get; set; }
@@ -186,7 +186,7 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
     }
 
     /// <summary>
-    /// The picture of the image <paramref name="name"/> of the effect the preview plays (ADR-0413), or null while it is not taken. It
+    /// The picture of the image <paramref name="name"/> of the effect the preview plays (ADR-0568), or null while it is not taken. It
     /// belongs to the effect: it is read again at each frame, and never kept.
     /// </summary>
     public Texture2D? GetCaptureTexture(string name) => _director?.FindEffect(_effectId)?.FindCapture(name)?.Texture;
@@ -291,7 +291,10 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
 
         // The clip is posed for step 0 before the effect reads its anchors (ADR-0376).
         StartClip(target != null && !target.ToBeRemoved ? target : null, asset);
-        _effectId = _director!.PlayEffect(asset, anchor, roles);
+
+        // An effect that draws a new seed at each play (ADR-0416) draws it from the seed of its file here: a replay or a seek shows it again.
+        _director!.RandomSeed = unchecked((int)asset.Seed);
+        _effectId = _director.PlayEffect(asset, anchor, roles);
         if (_effectId == 0)
         {
             Failure = _director.LastEffectFailure ?? "The effect did not start.";
@@ -463,7 +466,7 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
             or ParticleSystemComponent { ViewPlacement.Camera: not null };
 
     /// <summary>
-    /// True for the entity of an element on the frame of an image (ADR-0413): its pose is in that frame, which has its place in the world
+    /// True for the entity of an element on the frame of an image (ADR-0568): its pose is in that frame, which has its place in the world
     /// once the image is taken.
     /// </summary>
     public static bool IsOnImage(Entity entity)
@@ -478,6 +481,22 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
         if (entity?.RootComponent is EffectTrailComponent trail)
         {
             return trail.TryGetLivingBounds(out bounds);
+        }
+
+        bounds = default;
+        return false;
+    }
+
+    /// <summary>
+    /// The box of every shape the beam element whose entity is <paramref name="entity"/> can have between its two ends, in world coordinates
+    /// (ADR-0416); false for another entity or a beam that draws nothing at this step. The viewport frames an effect with it.
+    /// </summary>
+    public static bool TryGetBeamBounds(Entity entity, out BoundingBox bounds)
+    {
+        if (entity?.RootComponent is EffectBeamComponent { VisibleLength: > 0f, Opacity: > 0f } beam)
+        {
+            bounds = beam.GetBoundingBox();
+            return true;
         }
 
         bounds = default;
@@ -738,6 +757,7 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
         if (_director != null)
         {
             _director.EffectHost = null;
+            _director.RandomSeed = null;
         }
 
         _director = null;

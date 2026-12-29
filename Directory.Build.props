@@ -7,6 +7,13 @@
 
     <DefaultItemExcludes>$(DefaultItemExcludes);artifacts/**;artifacts\**</DefaultItemExcludes>
   </PropertyGroup>
+  <!-- The debug tools are in every build unless one asks for a game without them: -p:CasaEngineDebugTools=false (ADR-0485). -->
+  <PropertyGroup>
+    <CasaEngineDebugTools Condition="'$(CasaEngineDebugTools)' == ''">true</CasaEngineDebugTools>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(CasaEngineDebugTools)' == 'true'">
+    <DefineConstants>$(DefineConstants);CASAENGINE_DEBUG_TOOLS</DefineConstants>
+  </PropertyGroup>
   <PropertyGroup Condition="'$(FirstWorldUpdateProbe)' == 'true'">
     <DefineConstants>$(DefineConstants);CASAENGINE_FIRST_WORLD_UPDATE_PROBE</DefineConstants>
   </PropertyGroup>

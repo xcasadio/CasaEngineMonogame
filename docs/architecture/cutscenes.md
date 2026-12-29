@@ -1,7 +1,7 @@
 # Cutscenes architecture
 
 > **Status:** Implemented
-> **Verified against:** `0d8e0c04b`; the version 2 format, the upgrade of version 1 files and the end step of a driven duration (ADR-0392) against `5a4351c74`
+> **Verified against:** `0d8e0c04b`; the version 2 format, the upgrade of version 1 files and the end step of a driven duration (ADR-0392) against `5a4351c74`; the reading of the action values against `099cc7688`; the random branches and delays (ADR-0544) against `a533e0905`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How a `.cutscene` asset becomes a play: the action data and their format, the director and its states, the coroutine factory that executes each action, validation and save, role bindings, the integration with coroutines, audio and video, and the line between runtime and editor.
 > **Code:** `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneActionCoroutineFactory`, `CutsceneActionData` and its subclasses, `CutsceneAsset`, `CutsceneValidator`, `CutsceneRoles`, `CutscenePlayParameters`, `CutsceneInputWatch`, `ICutsceneEffectHost`, `CutsceneDebugSnapshot`, `Serialization/CutsceneAssetJsonSerializer`), `CasaEngine/Framework/Assets/Loaders/CutsceneAssetLoader.cs`, `CasaEngine/Framework/Scene/World/WorldRuntimeSystems.cs`, `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine/Framework/Scene/Entities/Components/CutsceneBindingComponent.cs`, `CasaEngine.EditorServices/Cutscenes/`, `CasaEngine.Editor/Runtime/CutscenePreviewSession.cs`
@@ -24,9 +24,9 @@ The usage is in [../engine/cutscenes.md](../engine/cutscenes.md); the editor too
 
 - `CasaEngine/Framework/Cutscenes` has no reference to an editor type (the review searched for `Editor`: no result).
 - The runtime gives the editor three hooks: `ICutsceneEffectHost` (the audio and screen services of a play, and a veto on the actions that address the game), the notifications (`ActionStarted`, `ActionEnded`, `EventRaised`, `Ended`) and `CutsceneDebugSnapshot`. `CutscenePreviewEffectHost` in `CasaEngine.EditorServices` implements the host.
-- Writing the JSON is in the runtime: `CutsceneAssetJsonSerializer.Save` is public in `CasaEngine`, and its callers are in the editor projects (D14). The reading and the writing of the format stay side by side in one class.
+- The runtime only reads the JSON (`CutsceneAssetJsonSerializer.Load`); `CutsceneAssetJsonWriter.Save`, in `CasaEngine.EditorServices/Cutscenes`, writes it ([ADR-0527](../decisions/0527-the-runtime-loads-and-the-editor-saves.md)).
 - `CutsceneBindingComponent` is editor data and a runtime component: it lives in `CasaEngine`, is loaded with any world that holds it, and is never read to play anything ([ADR-0313](../decisions/0313-cutscenes-are-previewed-in-demo-worlds-that-bind-their-roles.md)); its saving is in `CasaEngine.EditorServices`. Whether that fits the runtime and editor separation of `AGENTS.md` section 9.9 is open (D11).
-- The editor refuses to save what would lose data (`CutsceneSaveGuard`, unknown action types, format errors, load losses), because the runtime serializer would otherwise drop it (D10).
+- The editor refuses to save what would lose data (`CutsceneSaveGuard`, unknown action types, format errors, load losses), because the writer would otherwise drop it (D10).
 
 ## Dependencies
 
@@ -47,10 +47,12 @@ Depended on by: `World` (startup cutscene, director member), `WorldRuntimeSystem
 | `UnknownCutsceneActionData` | Holds the unrecognised type name; the validator refuses it |
 | `CutsceneActionTypes` | The 32 type names (constants) |
 | `CutsceneAsset` | `Version`, `RootAction`, `Roles`, `RolesFormatError`; `Load` calls the serializer, `Validate` the validator |
-| `CutsceneAssetJsonSerializer` | `Save`, `Load`, `CanMigrate`; one `LoadX` and one `SaveAction` branch per type |
+| `CutsceneAssetJsonSerializer` | `Load`, `CanMigrate`; one `LoadX` per type |
+| `CutsceneAssetJsonWriter` (`CasaEngine.EditorServices`) | `Save`; one `SaveAction` branch per type |
 | `CutsceneValidator` | Static; walks the tree and returns a `CutsceneValidationResult` (messages with a severity and a path such as `root_action.actions[2]`) |
 | `CutsceneDirector` | Plays one asset: play identity (`_playToken`), state, role bindings, parameters, recorded start poses, notifications, debug state |
 | `CutsceneActionCoroutineFactory` (internal, static) | `ExecuteAction`: a coroutine per action, with one `switch` over the data types; the waiting instructions of the actions |
+| `CutsceneRandomDraws` (internal) | The random draws of one play: branch and seconds, from the seed, the rank of the action and its run |
 | `CutsceneInputWatch` | The coroutine armed by `ExitOnInput` |
 | `CutsceneRoles`, `CutscenePlayParameters` | The rules for `$name` references and parameter names, and which action reads which field |
 | `ICutsceneEffectHost` | Supplies the audio and screen services; vetoes game requests |
@@ -88,7 +90,7 @@ The state is `CutsceneRuntimeState`. Details by step:
 4. **`RunAsset`.** It yields the root action coroutine. When it returns, a stale token ends it silently; otherwise `Playing` becomes `Completed`, a `Failed` play stops what it still owns, and `RaiseEnded` runs.
 5. **`RaiseEnded`.** Once per play (`_endRaised`): stops the input watch, clears bindings, parameters and poses, then calls the `Ended` handlers inside a try. A handler exception is logged with its context and rethrown only if `CoroutineManager.ThrowCoroutineExceptionsInDebug` is set.
 6. **`Stop`.** `StopOwnedWork` stops every coroutine owned by the director, cancels the motion requests made for it and the active navigation agents; the state becomes `Stopped` unless the play had failed; `RaiseEnded`.
-7. **Failure.** An action calls `FailPlay` (logs `Cutscene action failed: <reason>`, then `MarkRuntimeFailure`); `NavigateTo` calls `MarkRuntimeFailure` directly and logs nothing (D6). `MarkRuntimeFailure` ignores a stale token.
+7. **Failure.** An action calls `FailPlay` (logs `Cutscene action failed: <reason>`, then `MarkRuntimeFailure`); `NavigateTo` calls `MarkRuntimeFailure` directly and logs nothing (D6). `MarkRuntimeFailure` ignores a stale token. The coroutines go on, so that a `Parallel` waits for its earlier branches, but the play clock stops, signals are refused and the director no longer poses the camera tracks it drives: an action that waits for one of these must check `IsPlayAborted` after each wait, or the play never raises `Ended`.
 8. **Extra directors** are created and released through `WorldRuntimeSystems`, which keeps them in a list (`_extraCutsceneDirectors`) and walks it by index up to the count read at the start of a pass; `Release` stops the director at once and removes it from the list at once when no pass is running; during a pass (`_walkDepth` above 0) the removal is left for the end of the outermost pass.
 
 ## Update and render order
@@ -118,9 +120,10 @@ flowchart LR
     D -->|notifications| H[Handlers]
 ```
 
-- **Load.** `CutsceneAssetLoader.LoadAsset` parses the file with `JObject.Parse` and calls `CutsceneAsset.Load`, which calls `CutsceneAssetJsonSerializer.Load`. Any exception is logged with the file name and the loader returns null; `AssetContentManager` turns null into an `InvalidOperationException`.
+- **Load.** `CutsceneAssetLoader.LoadAsset` parses the file with `JsonHelper.ParseObject` and calls `CutsceneAsset.Load`, which calls `CutsceneAssetJsonSerializer.Load`. Any exception is logged with the file name and the loader returns null; `AssetContentManager` turns null into an `InvalidOperationException`.
 - **Interpretation.** `ExecuteAction` raises `ActionStarted`, runs the `switch` for the action, and raises `ActionEnded` at the end of the switch (not for a failing action, nor for a stopped, failed or replaced play).
-- **Containers.** `Sequence` yields each child's `ExecuteAction` enumerator and checks `IsPlayAborted` after each. `At` is a `WaitFor` then the same loop. `Parallel` starts each child as a coroutine of the director (name `Cutscene.Parallel[i]`) and waits for the handles in order. `Repeat` drives each child by hand, to see whether a frame passed, and fails an endless lap with none.
+- **Containers.** `Sequence` yields each child's `ExecuteAction` enumerator and checks `IsPlayAborted` after each. `At` is a `WaitFor` then the same loop. `Wait` is the same `WaitFor`: delays are written with `At` and `Wait` holds an end ([ADR-0542](../decisions/0542-cutscene-delays-are-written-with-at.md), [Writing delays](../engine/cutscenes.md#writing-delays)). `Parallel` starts each child as a coroutine of the director (name `Cutscene.Parallel[i]`) and waits for the handles in order. `Repeat` drives each child by hand, to see whether a frame passed, and fails an endless lap with none. `RandomChoice` draws the index of a child, then yields it like a `Sequence` of one action.
+- **Random draws ([ADR-0544](../decisions/0544-cutscenes-draw-branches-and-delays-from-the-seed-of-the-play.md)).** `PlayCore` sets `PlayRandomSeed` and builds a `CutsceneRandomDraws` when the tree holds an action that draws or a `PlayEffect`: a rank and a run counter per such action, the `PlayEffect` actions being ranked apart. `TryDrawBranch`, `TryDrawSeconds` and `TryDrawEffectSeed` ask it for the next value, computed by `SeededDraw` (`CasaEngine/Core/Randomization/`, shared with the screen transitions) without any generator state. They refuse a stale play token, so an `ActionStarted` handler that plays the cutscene again does not take a draw of the new play. The editor reads the first draws of a seed with `FirstBranch` and `FirstSeconds`, which count nothing.
 - **Roles.** `CutsceneRoles.IsRoleReference` tests the `$` prefix; the factory resolves the name through `CutsceneDirector.GetBoundEntity` when the action starts and checks, by reference, that the entity is still in the world. The ten actions that had an `entity` field, the gestures, `toward` and `PlaySound` accept a role.
 - **Events.** `Event` calls `RaiseEvent`, which builds a `CutsceneEventNotification` (name, payload, action, play clock) and calls `EventRaised` if the play is not aborted.
 
@@ -150,7 +153,7 @@ Subscribers in this repository: the demos (`CutsceneGesturesDemo`, `CutsceneManu
 
 - Keys written by `Save`: `id`, `name`, `type` (`CutsceneAsset`), `version`, `schema_version`, `roles` (only if non-empty), `root_action`; each action writes `type` and its own keys (snake_case).
 - Read: the version (`version`, else `schema_version`, else 1; `CutsceneAssetUpgrader.ReadVersion`) must satisfy `CanMigrate` (`> 0` and `<= CurrentVersion`, which is 2) or `Load` throws `InvalidOperationException`. A version 1 file is upgraded to version 2 JSON before it is read (`CutsceneAssetUpgrader.Upgrade`, a deep copy): its frame actions become actions in seconds, and the asset keeps `UpgradedFrom` and the `UpgradeReport` ([ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)). `roles` must be a list of strings, otherwise `RolesFormatError` is set for the validator. `root_action` that is not an object reads as absent (D4).
-- **Two reading styles coexist.** The first actions (`Wait`, `MoveTo`, `NavigateTo`, `StopMusic`, `FadeMusic`, `FadeScreen`, and `sound_asset_id`, `volume` and `bus_name` of `PlaySound`, `sound_asset_id`, `fade_in_seconds` and `crossfade` of `PlayMusic`) read through `JsonHelper` and throw on a bad value (D2), and `FadeScreen.blend_mode` falls back to `Additive` (D1). The later actions read through `ReadString`, `ReadNumber`, `ReadInteger`, `ReadBoolean`, `ReadEnum`, `ReadColor` and `ReadVector3`, which keep a message in the action's `FormatErrors` by key; the validator turns each into an error with the action path.
+- **One reading style.** Every action reads its values through `ReadString`, `ReadNumber`, `ReadInteger`, `ReadBoolean`, `ReadByte`, `ReadAssetId`, `ReadEnum`, `ReadColor` and `ReadVector3`, which keep a message in the action's `FormatErrors` by key and keep the default value; the validator turns each into an error with the action path.
 - An unknown `type` becomes `UnknownCutsceneActionData`; `SaveAction` has no branch for it and writes only the `type` (D10).
 - `Save` is the only writer; the editor reaches it through `EditorAssetWriterService.SaveAsset` and `EditorAssetJsonSerializer.TrySerialize`, after the check of `CutsceneSaveGuard` that the inspector panel makes (`CutsceneEditSession` does not call it).
 - Version 2 removed the frame actions (`WaitFrames`, `FadeScreenFrames`; [ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)); otherwise new actions and keys were added without a version bump, so an engine without an action reads it as an unknown type and the validator refuses the cutscene (see the reference page and the ADR). The requirements are in the [spec](../../openspec/specs/cutscene-actions/spec.md).
@@ -173,7 +176,7 @@ Subscribers in this repository: the demos (`CutsceneGesturesDemo`, `CutsceneManu
 
 ## Extension points
 
-- **A new action:** a `<Name>CutsceneActionData` class, a constant in `CutsceneActionTypes`, a branch in `CutsceneAssetJsonSerializer.LoadAction` and `SaveAction`, validator rules, a `case` in `ExecuteAction`, and the editor catalogue (`CutsceneActionCatalog`, not read for this document). Three methods repeat the list of container types (`ReportMissingParameters`, `ReportWorldTimeActions`, `CutsceneLoadFidelity.GetChildren`): a new container must be added to each (X1, see the duplicates below).
+- **A new action:** a `<Name>CutsceneActionData` class, a constant in `CutsceneActionTypes`, a branch in `CutsceneAssetJsonSerializer.LoadAction` and in `CutsceneAssetJsonWriter.SaveAction`, its place in the reference cutscene of `CutsceneJsonWriterTests`, validator rules, a `case` in `ExecuteAction`, and the editor catalogue (`CutsceneActionCatalog`, not read for this document). Three methods repeat the list of container types (`ReportMissingParameters`, `ReportWorldTimeActions`, `CutsceneLoadFidelity.GetChildren`): a new container must be added to each (X1, see the duplicates below).
 - **Effect host:** implement `ICutsceneEffectHost` and set `CutsceneDirector.EffectHost`.
 - **Game-driven clock:** `CreateCutsceneDirector(int)` and `Step()`.
 - **`GetWorldTimeReason`:** one `switch` that lists the actions a game-driven director refuses.
@@ -182,6 +185,7 @@ Subscribers in this repository: the demos (`CutsceneGesturesDemo`, `CutsceneManu
 ## Performance constraints
 
 - The factory runs inside the coroutine update, which is inside `World.Update`. `AGENTS.md` section 9.3 applies. Waits of the world's director allocate a `WaitForSeconds` or `WaitForFrames` instance per wait, and each action makes a new enumerator.
+- A draw allocates nothing; the counters of the draws are allocated once per play, and only for a cutscene that draws.
 - Known allocations in that path (D5): `Repeat` allocates a `Stack<IEnumerator>` for each child of each lap; `Parallel` allocates a `List<CoroutineHandle>` and a formatted name for each branch each time it starts; the sound actions create a closure in `WithSoundAsset`.
 - `Step()` of a game-driven director is documented as allocation-free; `CutsceneInputWatch.Run` is documented as non-allocating per step. Not measured.
 - `GetDebugSnapshot` allocates; it is a diagnostic call.

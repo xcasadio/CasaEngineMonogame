@@ -37,7 +37,7 @@ public sealed class StaticModelEffectDraw
     public RiggedMaterialBlendMode BlendMode { get; set; } = RiggedMaterialBlendMode.Alpha;
 
     /// <summary>
-    /// True draws the model as an opaque surface, with the depth, the depth warp and the fog of the scenery (ADR-0413), and without
+    /// True draws the model as an opaque surface, with the depth, the depth warp and the fog of the scenery (ADR-0568), and without
     /// reading <see cref="BlendMode"/> nor <see cref="Opacity"/>; false, the default, blends it over the scene.
     /// </summary>
     public bool IsOpaque { get; set; }
@@ -132,7 +132,7 @@ public sealed class StaticModelEffectDraw
     }
 
     /// <summary>
-    /// Shows <paramref name="image"/> on every slot of the model in place of its textures (ADR-0413). It is read at each draw, with the
+    /// Shows <paramref name="image"/> on every slot of the model in place of its textures (ADR-0568). It is read at each draw, with the
     /// colours it was taken in; the model is not drawn while there is none to show, nor ever when <paramref name="image"/> is null.
     /// </summary>
     internal void ShowImage(SceneCapture image)
@@ -150,7 +150,7 @@ public sealed class StaticModelEffectDraw
     /// <summary>The values set on this object, as the logic left them.</summary>
     internal StaticModelEffectDrawValues LogicValues => new(BlendMode, _opacity, _colorMultiplier, _baseTintColor, _baseTintAmount, UvTransform, MorphTime);
 
-    /// <summary>False when the element is drawn on a clock and its drawn state hides it (ADR-0378), or while its image is missing (ADR-0413).</summary>
+    /// <summary>False when the element is drawn on a clock and its drawn state hides it (ADR-0378), or while its image is missing (ADR-0568).</summary>
     internal bool IsDrawn => (RenderState == null || RenderState.IsDrawnVisible) && (!_showsImage || _image?.Texture != null)
         && ViewPlacement is not { IsPlaced: false };
 

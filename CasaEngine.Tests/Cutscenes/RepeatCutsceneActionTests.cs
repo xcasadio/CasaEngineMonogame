@@ -26,7 +26,7 @@ public sealed class RepeatCutsceneActionTests
         var asset = new CutsceneAsset { RootAction = repeat };
         var node = new JObject();
 
-        CutsceneAssetJsonSerializer.Save(asset, node);
+        CutsceneAssetJsonWriter.Save(asset, node);
         var loaded = new CutsceneAsset();
         CutsceneAssetJsonSerializer.Load(loaded, node);
 

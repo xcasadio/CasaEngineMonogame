@@ -1,12 +1,12 @@
 # Data-driven screens
 
 > **Status:** Implemented
-> **Verified against:** `1b3c049a7`; screens written in code against `8a4877614`; the timed screens of a cutscene in seconds (ADR-0392) against `5a4351c74`
+> **Verified against:** `1b3c049a7`; screens written in code against `8a4877614`; the timed screens of a cutscene in seconds (ADR-0392) against `5a4351c74`; the cancel of screens written in code against `00061e5d0` (code, build and its targeted tests; its demo checked without the gamepad, the gamepad B button not checked)
 > **Verification:** manual check missing
 > **Summary:** How a project with no gameplay DLL opens XAML screens, wires buttons to data-declared command actions, navigates with a UI input mapping, fades, animates its elements, plays named animation trees, starts commands on inputs, plays videos and chains timed screens from a startup cutscene.
-> **Code:** `CasaEngine/Framework/UI/DataDrivenScreen.cs`, `CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs`, `CasaEngine/Framework/UI/UINavigationInput.cs`, `CasaEngine/Framework/UI/IUIScreenInputPolicy.cs`, `GameManager.OpenFirstScreen`
+> **Code:** `CasaEngine/Framework/UI/DataDrivenScreen.cs`, `CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs`, `CasaEngine/Framework/UI/UINavigationInput.cs`, `CasaEngine/Framework/UI/IUIScreenInputPolicy.cs`, `CasaEngine/Framework/UI/IUIScreenCancelHandler.cs`, `GameManager.OpenFirstScreen`
 
-The system as a whole (stack, bases, world UI, scaling) is in [UI screens](ui-screens.md); this page is the data-driven part. A project with no gameplay DLL can open a XAML screen, wire its buttons to actions and change world from its data alone. The decisions are ADR-0078, ADR-0079, ADR-0080, ADR-0081, ADR-0082, ADR-0334, ADR-0335, ADR-0336, ADR-0337, ADR-0338, ADR-0449 and ADR-0453. `Projects/SampleProject` is the working example, and `Projects/PixelUiSample` adds a design resolution, a bitmap font, its own keys, a screen fade, a subtractive image, a fade when a screen opens, choices that fade and slide in after it, a marker on the focused button hidden during waits, several inputs per action and a title that navigates up and down only.
+The system as a whole (stack, bases, world UI, scaling) is in [UI screens](ui-screens.md); this page is the data-driven part. A project with no gameplay DLL can open a XAML screen, wire its buttons to actions and change world from its data alone. The decisions are ADR-0078, ADR-0079, ADR-0080, ADR-0081, ADR-0082, ADR-0334, ADR-0335, ADR-0336, ADR-0337, ADR-0338, ADR-0449, ADR-0453 and ADR-0420. `Projects/SampleProject` is the working example, and `Projects/PixelUiSample` adds a design resolution, a bitmap font, its own keys, a screen fade, a subtractive image, a fade when a screen opens, choices that fade and slide in after it, a marker on the focused button hidden during waits, several inputs per action and a title that navigates up and down only.
 
 A project with a DLL keeps every existing path: a `XamlUIScreenBase` subclass reads none of the fields below. `FirstScreenName` applies to every project, though: a value left in a project with a DLL opens that screen, and one that names no screen stops the game when the first world loads.
 
@@ -374,6 +374,34 @@ public sealed class ShopScreen : XamlUIScreenBase
 - `NavigationDirections` (`All` by default): as `navigation_directions`, through a `UIInputMapping` only. A screen written in code has no load to refuse it at: without a mapping the value is simply not read.
 - A data-driven screen answers both from its waits and its `navigation_directions`, unchanged. A screen that implements `IUIScreen` without the interface never suspends the navigation nor limits the directions.
 
+A screen written in code acts on Cancel through the optional interface `IUIScreenCancelHandler` (ADR-0420), the counterpart of `IUIScreenSubmitHandler` (ADR-0446):
+
+```csharp
+public sealed class PartyMenuScreen : XamlUIScreenBase, IUIScreenCancelHandler
+{
+    private readonly Action _close;
+
+    public PartyMenuScreen(XamlDocumentSource source, Action close) : base(source) => _close = close;
+
+    public override UILayer Layer => UILayer.Menu;
+
+    public bool HandleCancel()
+    {
+        _close(); // the game removes the screen from its view
+        return true;
+    }
+    // ...
+}
+```
+
+- **Order.** The focused element gets Cancel first: an open combo box closes, and a key a focused text box keeps stays its own. Only a Cancel nothing consumed reaches the screen. Before both, a press that skips a video of a data-driven top screen is consumed and goes nowhere else.
+- **Target.** The screen at the top of the highest layer: the last pushed among the screens of the highest `UILayer`, as for `HandleSubmit`. A HUD screen pushed after a menu does not take the menu's Cancel.
+- **Data-driven screens keep their path.** When the last screen pushed, whatever its layer, is a data-driven screen, it gets the Cancel for its `cancel_command`, and no screen written in code gets it.
+- **Dialogue box.** The engine's dialogue box ignores Cancel. Shown in the `Modal` layer, it is the target, so a menu below it gets nothing.
+- **One target, one call per press.** `HandleCancel` is called on the press, never on a repeat: a key held two seconds counts once. What it returns sends the press to no other screen. The screen may leave the stack or push another one inside the call; the screen it uncovers gets nothing until the key is released and pressed again.
+- **Suspended navigation.** While the last screen pushed suspends the navigation, nothing is called, and a key held since then counts only once released. A screen that must not act during its own animations checks them in `HandleCancel`, or suspends its navigation.
+- **Limits.** It needs a project with a `UIInputMapping`: without one, MGUI reads its own tables and the screen gets nothing. The engine demos bind Cancel to Escape, the gamepad B and Back, and the demo host also leaves a demo on Escape and Back: `WorldDialogueDemo` shows its menu closing with B. Tests: `CasaEngine.Tests/UI/UIScreenCancelHandlerTests.cs`.
+
 ## Screen animations and input commands
 
 A screen can play named animations and start a command on an input of the project's UI mapping, with no code. The decision is ADR-0345.
@@ -493,7 +521,7 @@ Animations advance with the MGUI animation clock, fed with the elapsed time of e
 
 ## Timed screens from a cutscene
 
-A world can start a cutscene when it loads, and a cutscene can open a screen, wait, fade the screen and change world, so a project with no gameplay DLL can chain timed screens from data. The decision is ADR-0088. `Projects/TimedScreenSample` is the working example: three worlds in a loop, each starting a cutscene that opens its screen, fades in, waits, fades out and loads the next world. Its cutscenes are version 2 files written in seconds, with `Wait` and the explicit form of `FadeScreen` ([ADR-0340](../decisions/0340-cutscene-screen-fades-in-seconds-match-frame-fades.md), [screen-effects.md](screen-effects.md) §5.0). The frame-counted actions that ADR-0088 added are removed ([ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)).
+A world can start a cutscene when it loads, and a cutscene can open a screen, wait, fade the screen and change world, so a project with no gameplay DLL can chain timed screens from data. The decision is ADR-0088. `Projects/TimedScreenSample` is the working example: three worlds in a loop, each starting a cutscene that opens its screen, fades in, waits, fades out and loads the next world. Its cutscenes are version 2 files written in seconds, with `At` and the explicit form of `FadeScreen` ([ADR-0340](../decisions/0340-cutscene-screen-fades-in-seconds-match-frame-fades.md), [screen-effects.md](screen-effects.md) §5.0). The frame-counted actions that ADR-0088 added are removed ([ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)).
 
 ### The startup cutscene of a world
 
@@ -514,13 +542,13 @@ The optional `.world` key `startup_cutscene_asset_id` holds the id of a `.cutsce
 
 Two actions, `OpenScreen` and `ChangeWorld`, join `Wait`, the explicit `FadeScreen` and the others in a `.cutscene`. Every field of those two is required. A field that is missing or malformed is a validation error that names the action and the field, and a cutscene with a validation error does not play.
 
-> **Removed** ([ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)): `WaitFrames` and `FadeScreenFrames` counted frames, which have no fixed duration. A version 1 file that uses them is upgraded on load to a `Wait` and an explicit `FadeScreen` of N / 60 seconds, or N / `frames_per_second` when the file declares that rate ([screen-effects.md](screen-effects.md) §5.0.2); in a version 2 file they are unknown types. At 60 frames per second, the `WaitFrames` of 90 frames and the `FadeScreenFrames` of 30 frames that this section showed are:
+> **Removed** ([ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)): `WaitFrames` and `FadeScreenFrames` counted frames, which have no fixed duration. A version 1 file that uses them is upgraded on load to a `Wait` and an explicit `FadeScreen` of N / 60 seconds, or N / `frames_per_second` when the file declares that rate ([screen-effects.md](screen-effects.md) §5.0.2); in a version 2 file they are unknown types. At 60 frames per second, the `WaitFrames` of 90 frames and the `FadeScreenFrames` of 30 frames that this section showed, followed by a screen and a change of world, are written by hand with an `At` (the upgrade itself writes a `Wait`; see [Writing delays](cutscenes.md#writing-delays)):
 
 ```json
-{ "type": "Wait", "seconds": 1.5 }
-{ "type": "FadeScreen", "from": [0, 0, 0, 255], "to": [0, 0, 0, 0], "duration_seconds": 0.5, "layer": "AboveUI", "blend_mode": "AlphaBlend" }
-{ "type": "OpenScreen", "target": "FirstScreen" }
-{ "type": "ChangeWorld", "target": "SecondWorld.world" }
+{ "type": "At", "seconds": 1.5, "actions": [
+    { "type": "FadeScreen", "from": [0, 0, 0, 255], "to": [0, 0, 0, 0], "duration_seconds": 0.5, "layer": "AboveUI", "blend_mode": "AlphaBlend" },
+    { "type": "OpenScreen", "target": "FirstScreen" },
+    { "type": "ChangeWorld", "target": "SecondWorld.world" } ] }
 ```
 
 | `type` | Fields | Fails validation when |

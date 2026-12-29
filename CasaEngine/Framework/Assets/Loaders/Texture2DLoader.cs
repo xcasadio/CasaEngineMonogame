@@ -16,7 +16,7 @@ public class Texture2DLoader : IAssetLoader
 
     public object LoadAsset(string fileName, AssetContentManager assetContentManager)
     {
-        using var fileStream = new FileStream(fileName, FileMode.Open);
+        using var fileStream = new FileStream(fileName, FileMode.Open, FileAccess.Read, FileShare.Read);
         var texture = Texture2D.FromStream(assetContentManager.GraphicsDevice, fileStream);
         return GenerateMipmaps ? CreateMipmappedTexture(texture, fileName) : texture;
     }

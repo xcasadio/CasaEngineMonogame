@@ -9,7 +9,6 @@ using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Audio.Backends;
 using CasaEngine.Framework.Audio.Effects;
 using CasaEngine.Framework.Audio.Mixing;
-using CasaEngine.Framework.Audio.Psx;
 using CasaEngine.Framework.Audio.Spatial;
 using CasaEngine.Framework.Audio.Streaming;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -31,7 +30,6 @@ public partial class AudioDemo
             _stressActive = false;
             _stressStarted = false;
             _stressGarbageSink = [];
-            StopSpu();
             StopStressReverb(service);
             service.StopAll();
             _loopingVoice = AudioVoiceHandle.None;
@@ -110,7 +108,6 @@ public partial class AudioDemo
             _stressLastGcMilliseconds = 0;
             _stressClock.Restart();
             _stressStarted = true;
-            StartSpu(service);
             StartStressReverb(service);
             _lastAction = "stress running";
             return;
@@ -144,7 +141,6 @@ public partial class AudioDemo
             _stressActive = false;
             _stressStarted = false;
             _stressGarbageSink = [];
-            StopSpu();
             StopStressReverb(service);
 
             if (_stressExitWhenDone)
@@ -180,58 +176,5 @@ public partial class AudioDemo
 
         service.Mixer.GetBus(AudioBusNames.Sfx).SetSend(_stressReverbBus, 0f);
         service.Mixer.GetBus(AudioBusNames.Music).SetSend(_stressReverbBus, 0f);
-    }
-
-    // One synthetic ADPCM block (shift 0, filter 0) looping on itself: 14 samples of 7000h then 14 of -8000h, a square
-    // wave of 28 samples (1575 Hz at pitch 1000h). The SPU uses the engine's default tables (ADPCM
-    // filters from psx-spx, formula reverb FIR, no Gaussian table); the block uses filter 0.
-    private void StartSpu(AudioService service)
-    {
-        _spuTried = true;
-        if (_spuPort != null)
-        {
-            return;
-        }
-
-        var tables = PsxSpuHardwareTables.CreateDefault();
-        if (!service.TryCreatePsxSpu(tables, AudioBusNames.Sfx, out var port))
-        {
-            return;
-        }
-
-        const int soundAddress = 0x1000;
-        const ushort modestVolume = 0x0800; // fixed volume register: level 1000h of 7FFFh, about 1/8
-        var block = new byte[16];
-        block[1] = 7; // loop start, loop end, repeat
-        Array.Fill(block, (byte)0x77, 2, 7);
-        Array.Fill(block, (byte)0x88, 9, 7);
-        ushort[] pitches = [0x1000, 0x1430, 0x1800, 0x0C00];
-
-        var accepted = port.TryUpload(soundAddress, block);
-        for (var voice = 0; voice < pitches.Length; voice++)
-        {
-            accepted &= port.TrySetStartAddress(voice, soundAddress / 8);
-            accepted &= port.TrySetPitch(voice, pitches[voice]);
-            accepted &= port.TrySetAdsr(voice, 0x1FC0000F);
-            accepted &= port.TrySetVolume(voice, false, modestVolume);
-            accepted &= port.TrySetVolume(voice, true, modestVolume);
-        }
-
-        accepted &= port.TryKeyOn(0xF);
-        _spuPort = port;
-        Logs.WriteInfo($"Audio demo: SPU started, {pitches.Length} voices, all writes accepted={accepted}");
-    }
-
-    private void StopSpu()
-    {
-        if (_spuPort == null)
-        {
-            return;
-        }
-
-        Logs.WriteInfo($"Audio demo: SPU stopped, refused writes={_spuPort.RefusedWriteCount}");
-        _spuPort.TryKeyOff(0xF);
-        _spuPort.Dispose();
-        _spuPort = null;
     }
 }

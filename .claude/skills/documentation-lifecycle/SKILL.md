@@ -47,7 +47,7 @@ Une décision d'architecture, de format d'asset, d'API publique ou de backend pr
 2. Mettre à jour les documents, les index, les exemples et les captures.
 3. Mettre à jour la ligne du système dans le suivi de couverture.
 4. Mettre à jour `Verified against` et `Verification` seulement si la vérification a eu lieu (règles dans `documentation-write`).
-5. Lancer les contrôles : `bash Tools/check-docs.sh --strict`, et `openspec validate --all` quand le plan est un changement OpenSpec.
+5. Lancer les contrôles : `python -I Tools/check_docs.py --strict`, et `openspec validate --all` quand le plan est un changement OpenSpec.
 6. Intégrer les documents au commit de la tâche.
 
 Chaque passe se termine par une trace de ce qui a été contrôlé et de ce qui ne l'a pas été. Ne jamais déclarer contrôlé ce qui ne l'a pas été.

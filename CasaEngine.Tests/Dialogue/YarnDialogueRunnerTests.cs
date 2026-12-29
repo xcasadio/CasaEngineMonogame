@@ -1,12 +1,15 @@
 using CasaEngine.Compiler.Dialogue;
+using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Dialogue.Assets;
 using CasaEngine.Framework.Dialogue.Presentation;
 using CasaEngine.Framework.Dialogue.Runtime;
 using CasaEngine.Framework.Dialogue.Yarn;
+using CasaEngine.Tests.ContentBrowser;
 using Xunit;
 
 namespace CasaEngine.Tests.Dialogue;
 
+[Collection(ProjectEnvironmentCollection.Name)]
 public sealed class YarnDialogueRunnerTests
 {
     [Fact]
@@ -571,6 +574,57 @@ public sealed class YarnDialogueRunnerTests
         Assert.True(started);
         Assert.True(runner.IsRunning);
         Assert.Equal("Hello [b foo=] world.", presenter.CurrentLine.Text);
+    }
+
+    [Fact]
+    public void Options_WriteErrorCloseTheBoxAndLetAnotherDialogueStart()
+    {
+        DialogueAsset asset = CompileAsset(
+            "WithChoices",
+            """
+            title: Start
+            ---
+            Question?
+            -> Yes
+                Never shown.
+            -> No
+            ===
+            """);
+        var log = new WarningRecorder();
+        Logs.AddLogger(log);
+        var presenter = new DialogueService();
+        var runner = new YarnDialogueRunner(presenter);
+        runner.Start(asset);
+
+        runner.Continue();
+
+        Assert.Contains(log.Errors, error => error.Contains("'WithChoices'") && error.Contains("choice"));
+        Assert.False(runner.IsRunning);
+        Assert.False(presenter.IsOpen);
+        Assert.False(runner.Continue());
+        Assert.True(runner.Start(CreateGreetingAsset()));
+        Assert.Equal("Bonjour depuis CasaEngine.", presenter.CurrentLine.Text);
+    }
+
+    [Fact]
+    public void Command_Unknown_WritesAWarning()
+    {
+        DialogueAsset asset = CompileAsset(
+            "WarnedCommand",
+            """
+            title: Start
+            ---
+            <<warnedmystery>>
+            After.
+            ===
+            """);
+        var log = new WarningRecorder();
+        Logs.AddLogger(log);
+        var runner = new YarnDialogueRunner(new FakeDialoguePresenter());
+
+        runner.Start(asset);
+
+        Assert.Contains(log.Warnings, warning => warning.Contains("'warnedmystery'"));
     }
 
     [Fact]

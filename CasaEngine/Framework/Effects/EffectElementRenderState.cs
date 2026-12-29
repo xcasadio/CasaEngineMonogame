@@ -15,14 +15,15 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Framework.Effects;
 
 /// <summary>
-/// The drawn state of a mesh, particles or trail element of a visual effect that is drawn at the render time of a clock (ADR-0378):
+/// The drawn state of a mesh, particles, trail or beam element of a visual effect that is drawn at the render time of a clock (ADR-0378):
 /// its visibility and the values of its effect draw, kept at the two last committed steps of the clock. The transform of the
 /// root of the element is interpolated by the clock itself (ADR-0350); these values are drawn by step, without interpolation,
 /// except those that are a motion of the mesh, drawn between the two steps: a texture offset whose track is not a step
 /// (ADR-0414) and the time of a morph clip (ADR-0410).
 /// A particles element also keeps its living particles at the two steps, so that the particles drawn are those of the drawn
 /// step, placed by the drawn root. A trail element keeps, at the two steps, the view of its ring of samples, the time of its
-/// effect and the values of its tracks; its ring is not copied (ADR-0380). The tint of a render group (ADR-0436) and a screen
+/// effect and the values of its tracks; its ring is not copied (ADR-0380). A beam element draws its far end, its age, its visible
+/// length and its texture offset between the two steps (ADR-0416). The tint of a render group (ADR-0436) and a screen
 /// veil (ADR-0434) have no entity: they keep their own steps, and this state only holds them until their last step was drawn.
 /// </summary>
 /// <remarks>
@@ -43,6 +44,9 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
     private readonly EffectTrailComponent _trail;
     private EffectTrailDrawnState _previousTrail;
     private EffectTrailDrawnState _currentTrail;
+    private readonly EffectBeamComponent _beam;
+    private EffectBeamDrawnState _previousBeam;
+    private EffectBeamDrawnState _currentBeam;
     private StepState _previous;
     private StepState _current;
     private BoundingBox _previousBounds;
@@ -54,7 +58,7 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
     private bool _released;
 
     public EffectElementRenderState(Scene.World.World world, RenderInterpolationClock clock, VisualEffectRuntime effect, Entity entity, StaticModelEffectDraw draw, ParticleSystemComponent particles,
-        EffectTrailComponent trail = null)
+        EffectTrailComponent trail = null, EffectBeamComponent beam = null)
     {
         _world = world;
         Clock = clock;
@@ -63,6 +67,7 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
         _draw = draw;
         _particles = particles;
         _trail = trail;
+        _beam = beam;
         _clockWasInWorld = IsClockInWorld();
         _current = ReadLogic();
         _previous = _current;
@@ -70,6 +75,11 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
         {
             _currentTrail = trail.ReadLogic();
             _previousTrail = _currentTrail;
+        }
+        if (beam != null)
+        {
+            _currentBeam = beam.ReadLogic();
+            _previousBeam = _currentBeam;
         }
         if (particles?.RuntimeInstance is { } instance)
         {
@@ -118,7 +128,7 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
     /// <summary>The screen veil of the element, removed when the element is released (ADR-0434). Null for every other element.</summary>
     public ScreenVeil Veil { get; init; }
 
-    /// <summary>The image the effect gives back when this state is released (ADR-0413). Null for every element.</summary>
+    /// <summary>The image the effect gives back when this state is released (ADR-0568). Null for every element.</summary>
     public EffectCaptureState Capture { get; init; }
 
     /// <summary>The service that holds <see cref="Veil"/>.</summary>
@@ -192,6 +202,19 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
         return true;
     }
 
+    /// <summary>The values of the beam to draw inside the render scope of the clock; false outside, where the logic is drawn.</summary>
+    public bool TryGetDrawnBeam(out EffectBeamDrawnState drawn)
+    {
+        if (!Clock.IsRenderScopeOpen || _beam == null)
+        {
+            drawn = default;
+            return false;
+        }
+
+        drawn = EffectBeamDrawnState.Between(in _previousBeam, in _currentBeam, Clock.Alpha);
+        return true;
+    }
+
     void IRenderInterpolated.CaptureStep(bool keepPrevious, float fromAlpha)
     {
         // fromAlpha only shortens the interpolation of the transform and of the motions of a mesh (a texture offset, a morph clip):
@@ -199,8 +222,9 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
         if (!keepPrevious)
         {
             // A motion draws on from where the drawing is, as the transform; before its birth the element drew nothing.
+            bool wasDrawn = _previous.Visible;
             StaticModelEffectDrawValues drawn = _current.Values;
-            if (_previous.Visible && fromAlpha < 1f)
+            if (wasDrawn && fromAlpha < 1f)
             {
                 if (InterpolatesUvOffset && !_current.UvOffsetJumps)
                 {
@@ -224,6 +248,10 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
             }
 
             _previousTrail = _currentTrail;
+            if (_beam != null)
+            {
+                _previousBeam = wasDrawn ? EffectBeamDrawnState.Between(in _previousBeam, in _currentBeam, fromAlpha) : _currentBeam;
+            }
         }
 
         bool jumped = keepPrevious && _current.UvOffsetJumps;
@@ -232,6 +260,16 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
         if (_trail != null)
         {
             _currentTrail = _trail.ReadLogic();
+        }
+
+        if (_beam != null)
+        {
+            EffectBeamDrawnState logic = _beam.ReadLogic();
+            _currentBeam = logic with
+            {
+                VisibleLengthJumps = logic.VisibleLengthJumps || (keepPrevious && _currentBeam.VisibleLengthJumps),
+                UvOffsetJumps = logic.UvOffsetJumps || (keepPrevious && _currentBeam.UvOffsetJumps),
+            };
         }
 
         if (HasCapturedParticles)

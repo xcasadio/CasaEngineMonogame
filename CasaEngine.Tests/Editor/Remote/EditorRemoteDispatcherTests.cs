@@ -2,6 +2,7 @@ using System.Text.Json;
 using CasaEngine.Editor.Remote;
 using CasaEngine.Editor.Remote.Protocol;
 using Xunit;
+using CasaEngine.Remote;
 
 namespace CasaEngine.Tests.Editor.Remote;
 
@@ -11,13 +12,13 @@ public sealed class EditorRemoteDispatcherTests
     private double _now;
     private readonly List<string> _warnings = new();
 
-    private (EditorRemoteCommandRegistry Registry, EditorRemoteDispatcher Dispatcher) Create()
+    private (RemoteCommandRegistry Registry, RemoteDispatcher Dispatcher) Create()
     {
-        var registry = new EditorRemoteCommandRegistry();
-        return (registry, new EditorRemoteDispatcher(registry, () => _now, _warnings.Add));
+        var registry = new RemoteCommandRegistry();
+        return (registry, new RemoteDispatcher(registry, () => _now, _warnings.Add));
     }
 
-    private static EditorRemoteCall Call(string method, string paramsJson = null, long id = 1)
+    private static RemoteCall Call(string method, string paramsJson = null, long id = 1)
         => new(new RemoteRequest
         {
             Id = id,
@@ -25,15 +26,15 @@ public sealed class EditorRemoteDispatcherTests
             Params = paramsJson == null ? null : JsonDocument.Parse(paramsJson).RootElement.Clone(),
         });
 
-    private static void Register(EditorRemoteCommandRegistry registry, string name, Action<EditorRemoteCall> handler)
-        => registry.Register(new EditorRemoteCommand(name, "test", null, readOnly: true, destructive: false, handler));
+    private static void Register(RemoteCommandRegistry registry, string name, Action<RemoteCall> handler)
+        => registry.Register(new RemoteCommand(name, "test", null, readOnly: true, destructive: false, handler));
 
     [Fact]
     public void Call_RunsOnlyOnPump_AndAnswers()
     {
         var (registry, dispatcher) = Create();
         Register(registry, "echo", call => call.Succeed(new { text = call.GetString("text") }));
-        EditorRemoteCall call = Call("echo", "{\"text\":\"hi\"}");
+        RemoteCall call = Call("echo", "{\"text\":\"hi\"}");
 
         dispatcher.Enqueue(call);
         Assert.False(call.IsCompleted);
@@ -47,7 +48,7 @@ public sealed class EditorRemoteDispatcherTests
     public void UnknownCommand_IsMethodNotFound()
     {
         var (_, dispatcher) = Create();
-        EditorRemoteCall call = Call("nope");
+        RemoteCall call = Call("nope");
 
         dispatcher.Enqueue(call);
         dispatcher.Pump();
@@ -63,7 +64,7 @@ public sealed class EditorRemoteDispatcherTests
     {
         var (registry, dispatcher) = Create();
         Register(registry, "echo", call => call.Succeed(call.GetString("text", maxLength: 10)));
-        EditorRemoteCall call = Call("echo", paramsJson);
+        RemoteCall call = Call("echo", paramsJson);
 
         dispatcher.Enqueue(call);
         dispatcher.Pump();
@@ -78,7 +79,7 @@ public sealed class EditorRemoteDispatcherTests
     {
         var (registry, dispatcher) = Create();
         Register(registry, "boom", _ => throw new InvalidOperationException("broken"));
-        EditorRemoteCall call = Call("boom");
+        RemoteCall call = Call("boom");
 
         dispatcher.Enqueue(call);
         dispatcher.Pump();
@@ -91,8 +92,8 @@ public sealed class EditorRemoteDispatcherTests
     public void RefusedException_KeepsItsReason()
     {
         var (registry, dispatcher) = Create();
-        Register(registry, "save", _ => throw new EditorRemoteRefusedException(RemoteErrorReasons.PlayModeActive, "Stop play first."));
-        EditorRemoteCall call = Call("save");
+        Register(registry, "save", _ => throw new RemoteRefusedException(RemoteErrorReasons.PlayModeActive, "Stop play first."));
+        RemoteCall call = Call("save");
 
         dispatcher.Enqueue(call);
         dispatcher.Pump();
@@ -105,7 +106,7 @@ public sealed class EditorRemoteDispatcherTests
     {
         var (registry, dispatcher) = Create();
         Register(registry, "silent", _ => { });
-        EditorRemoteCall call = Call("silent");
+        RemoteCall call = Call("silent");
 
         dispatcher.Enqueue(call);
         dispatcher.Pump();
@@ -128,7 +129,7 @@ public sealed class EditorRemoteDispatcherTests
             c.Succeed("done");
             return true;
         }, timeoutSeconds: 5));
-        EditorRemoteCall call = Call("wait");
+        RemoteCall call = Call("wait");
 
         dispatcher.Enqueue(call);
         dispatcher.Pump();
@@ -148,7 +149,7 @@ public sealed class EditorRemoteDispatcherTests
     {
         var (registry, dispatcher) = Create();
         Register(registry, "wait", call => call.Defer(_ => false, timeoutSeconds: 2));
-        EditorRemoteCall call = Call("wait");
+        RemoteCall call = Call("wait");
 
         dispatcher.Enqueue(call);
         dispatcher.Pump();
@@ -173,15 +174,15 @@ public sealed class EditorRemoteDispatcherTests
             call.Succeed(runs);
         });
 
-        for (int i = 0; i < EditorRemoteDispatcher.MaxCallsPerPump + 3; i++)
+        for (int i = 0; i < RemoteDispatcher.MaxCallsPerPump + 3; i++)
         {
             dispatcher.Enqueue(Call("count", id: i));
         }
 
         dispatcher.Pump();
-        Assert.Equal(EditorRemoteDispatcher.MaxCallsPerPump, runs);
+        Assert.Equal(RemoteDispatcher.MaxCallsPerPump, runs);
         dispatcher.Pump();
-        Assert.Equal(EditorRemoteDispatcher.MaxCallsPerPump + 3, runs);
+        Assert.Equal(RemoteDispatcher.MaxCallsPerPump + 3, runs);
     }
 
     [Fact]
@@ -189,8 +190,8 @@ public sealed class EditorRemoteDispatcherTests
     {
         var (registry, dispatcher) = Create();
         Register(registry, "wait", call => call.Defer(_ => false, timeoutSeconds: 60));
-        EditorRemoteCall deferred = Call("wait", id: 1);
-        EditorRemoteCall queued = Call("wait", id: 2);
+        RemoteCall deferred = Call("wait", id: 1);
+        RemoteCall queued = Call("wait", id: 2);
         dispatcher.Enqueue(deferred);
         dispatcher.Pump();
         dispatcher.Enqueue(queued);
@@ -218,10 +219,10 @@ public sealed class EditorRemoteDispatcherTests
     [Fact]
     public void Registry_RejectsDuplicatesAndNonObjectSchemas()
     {
-        var registry = new EditorRemoteCommandRegistry();
+        var registry = new RemoteCommandRegistry();
         Register(registry, "a", _ => { });
 
         Assert.Throws<InvalidOperationException>(() => Register(registry, "a", _ => { }));
-        Assert.Throws<ArgumentException>(() => new EditorRemoteCommand("b", "test", "{\"type\":\"string\"}", true, false, _ => { }));
+        Assert.Throws<ArgumentException>(() => new RemoteCommand("b", "test", "{\"type\":\"string\"}", true, false, _ => { }));
     }
 }

@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using System.ComponentModel;
 using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Scene.Entities;
@@ -10,9 +11,16 @@ public sealed class CharacterControllerRootMotionBridgeComponent : EntityCompone
 {
     private CharacterControllerComponent _controller;
     private IRootMotionDeltaSource _rootMotionSource;
+    private bool _isForcing;
 
+    [SerializedProperty("force_apply_root_motion_mode")]
     public bool ForceApplyRootMotionMode { get; set; } = true;
 
+    /// <summary>
+    /// Whether the root motion turns the entity. When false, the default, the entity keeps the orientation the game gives it and the
+    /// path of the clip is turned by that orientation: a turn of the clip does not turn the entity.
+    /// </summary>
+    [SerializedProperty("apply_rotation")]
     public bool ApplyRotation { get; set; }
 
     public CharacterControllerComponent Controller => _controller;
@@ -63,6 +71,16 @@ public sealed class CharacterControllerRootMotionBridgeComponent : EntityCompone
         if (ForceApplyRootMotionMode)
         {
             _rootMotionSource.RootMotionMode = RootMotionMode.Apply;
+            _isForcing = true;
+        }
+        else if (_isForcing)
+        {
+            // The mode the author chose comes back in force: it is what the inspector shows and the file keeps (ADR-0524).
+            _isForcing = false;
+            if (_rootMotionSource is SkinnedMeshComponent mesh)
+            {
+                mesh.RootMotionMode = mesh.RootMotionMode;
+            }
         }
 
         ApplyRootMotionDelta(_rootMotionSource.ConsumeRootMotionDelta());
@@ -83,14 +101,17 @@ public sealed class CharacterControllerRootMotionBridgeComponent : EntityCompone
             return Vector3.Zero;
         }
 
-        if (rootMotionDelta.Translation.LengthSquared() > 0f)
+        // With the rotation the move is in the frame of the character; without it, in the frame of the model (ADR-0495).
+        Vector3 translation = ApplyRotation ? rootMotionDelta.Translation : rootMotionDelta.ModelTranslation;
+        if (translation.LengthSquared() > 0f)
         {
-            LastAppliedDisplacement = _controller.Move(rootMotionDelta.Translation);
+            Quaternion orientation = _controller.Owner?.RootComponent?.Orientation ?? Quaternion.Identity;
+            LastAppliedDisplacement = _controller.Move(Vector3.Transform(translation, orientation));
         }
 
         if (ApplyRotation && rootMotionDelta.Rotation != Quaternion.Identity && _controller.Owner?.RootComponent != null)
         {
-            _controller.Owner.RootComponent.Orientation = Quaternion.Normalize(rootMotionDelta.Rotation * _controller.Owner.RootComponent.Orientation);
+            _controller.Owner.RootComponent.Orientation = Quaternion.Normalize(_controller.Owner.RootComponent.Orientation * rootMotionDelta.Rotation);
         }
 
         return LastAppliedDisplacement;
@@ -102,6 +123,8 @@ public sealed class CharacterControllerRootMotionBridgeComponent : EntityCompone
         {
             ForceApplyRootMotionMode = ForceApplyRootMotionMode,
             ApplyRotation = ApplyRotation,
+            // A copy made while the bridge forces holds the forced mode: it has to know so, to give the chosen one back.
+            _isForcing = _isForcing,
         };
     }
 

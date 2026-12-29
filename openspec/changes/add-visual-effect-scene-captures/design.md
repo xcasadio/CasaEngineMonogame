@@ -2,7 +2,7 @@
 
 ## Context
 
-Les faits lus sont dans `proposal.md`. La décision est l'ADR-0413, commune aux deux changements du chantier : une seule notion, l'image nommée d'un effet, avec deux sources.
+Les faits lus sont dans `proposal.md`. La décision est l'ADR-0568, commune aux deux changements du chantier : une seule notion, l'image nommée d'un effet, avec deux sources.
 
 ## Goals / Non-Goals
 
@@ -92,7 +92,7 @@ Les matériaux et les lumières du monde, tels quels. Avec une caméra déclaré
 | D'affichage | lue telle quelle, comme toute texture | décodée, comme toute texture |
 | Linéaire | encodée ; au-dessus de 1, coupée à 1 | encodée puis décodée : lumière inchangée, valeurs au-dessus de 1 comprises |
 
-La teinte et la couleur de sommet gardent ainsi une seule loi, en couleurs d'affichage. Ce point amende l'ADR-0414, qui lit la texture en couleurs d'affichage ; l'ADR-0413 le dit. Sans l'indicateur, le shader rend l'image d'aujourd'hui, au bit près.
+La teinte et la couleur de sommet gardent ainsi une seule loi, en couleurs d'affichage. Ce point amende l'ADR-0414, qui lit la texture en couleurs d'affichage ; l'ADR-0568 le dit. Sans l'indicateur, le shader rend l'image d'aujourd'hui, au bit près.
 
 ### 7. `surface: opaque` (D7)
 
@@ -127,11 +127,12 @@ La cible vient de `RenderTargetPool` à la prise et y retourne quand l'effet est
 
 `captures`, `texture_capture` ou `surface: opaque` demandent la version 14 ; dans une version plus ancienne, ils sont refusés avec leur chemin. Un défaut n'est pas écrit. Les clés de D11 à D15 en font partie. Aucune migration n'est nécessaire : les fichiers existants n'ont pas ces clés.
 
-**Avec la version 13 du faisceau.** Trois règles, quel que soit l'ordre des fusions :
+**Avec la version 15 du faisceau (ADR-0416), fusionnée avant celle-ci.** Quatre règles :
 
-1. `CurrentVersion` vaut 14 dès que les captures sont fusionnées ; le faisceau, s'il vient après, ne le ramène pas à 13.
-2. `Save` choisit la version par affectations successives, la dernière gagne : le bloc de la version 14 reste **après** celui de la 13.
-3. La seconde branche fusionnée ajoute un test d'aller-retour avec un `beam` et une capture dans le même fichier.
+1. `CurrentVersion` reste 15. La lecture accepte la 14 et refuse encore la 13, réservée à un élément qui n'est pas dans le moteur (`IsVersionOfAnotherFeature`).
+2. L'écriture (`VisualEffectAssetJsonWriter.Save`, ADR-0527) choisit la version par affectations successives, la dernière gagne : le bloc de la version 14 reste **avant** celui de la 15.
+3. Un effet qui a une capture et un `beam`, ou une capture et `random_seed`, s'écrit en 15 ; un test d'aller-retour le contrôle.
+4. L'ancre `capture` est refusée aux deux bouts d'un `beam`, comme sur tout élément qui n'est pas un `mesh`.
 
 **Clés pas encore branchées.** Entre la tâche qui ajoute une clé au format et celle qui la branche, le départ de l'effet échoue avec un message qui nomme la clé : elle n'est jamais ignorée en silence.
 
@@ -318,6 +319,6 @@ Additif. Retour en arrière : retirer les clés.
 
 ## Open Questions
 
-Aucune. `main` écrit la version 12 et le plan du rayon prend la 13 : la version 14 reste celle de ces deux changements.
+Aucune. Depuis la fusion du faisceau, `main` écrit la version 15 et réserve la 13 : la version 14 reste celle de ces deux changements.
 
 Réponses du coordinateur (2026-12-24) : version 14 pour les deux changements ; `TextureOverride` au chantier des éléments d'effet, `captures`, `texture_capture` et `surface` à celui-ci ; sol désigné par `targets` ; ni `group`, ni perspective déclarée (`group` est revenu avec la demande du 2026-12-25, D15). La caméra de la vue et le fond transparent (D11 à D13) sont ajoutés à sa demande, sous réserve de vérification.

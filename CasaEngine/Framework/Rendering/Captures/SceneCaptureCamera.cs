@@ -3,7 +3,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Framework.Rendering.Captures;
 
 /// <summary>
-/// The camera of a scene capture (ADR-0413): an orthographic one, declared in full, or the camera of the source view
+/// The camera of a scene capture (ADR-0568): an orthographic one, declared in full, or the camera of the source view
 /// (<see cref="OfView"/>). Without rotation a declared camera looks towards -Z with +Y up; turned by -90 degrees around X it looks
 /// down, and the top of the image is towards -Z. Distances are in world units.
 /// </summary>

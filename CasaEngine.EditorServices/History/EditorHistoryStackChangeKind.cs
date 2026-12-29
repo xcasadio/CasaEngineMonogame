@@ -6,4 +6,5 @@ public enum EditorHistoryStackChangeKind
     Undone,
     Redone,
     Cleared,
+    Forgotten,
 }

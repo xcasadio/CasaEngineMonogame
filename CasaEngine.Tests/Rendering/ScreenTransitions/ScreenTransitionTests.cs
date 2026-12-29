@@ -148,16 +148,6 @@ public sealed class ScreenTransitionTests
     }
 
     [Fact]
-    public void TheDraws_SpreadOverTheWholeRange()
-    {
-        var draws = Enumerable.Range(0, 1000).Select(piece => ScreenTransitionGeometry.Draw(0, piece, 0)).ToArray();
-
-        Assert.All(draws, draw => Assert.InRange(draw, 0f, 0.99999994f));
-        Assert.InRange(draws.Average(), 0.45f, 0.55f);
-        Assert.InRange(draws.Count(draw => draw < 0.1f), 60, 140);
-    }
-
-    [Fact]
     public void TheBackdrop_GoesFromOneColourToTheOther_AndIsOpaque()
     {
         var transition = Gather with { BackdropFrom = new Color(0, 100, 200, 0), BackdropTo = new Color(200, 100, 0, 0) };

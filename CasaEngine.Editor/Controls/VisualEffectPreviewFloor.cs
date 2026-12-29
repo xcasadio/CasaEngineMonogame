@@ -14,7 +14,7 @@ namespace CasaEngine.Editor.Controls;
 
 /// <summary>
 /// The floor the preview of a visual effect shows in the render group the effect tints (ADR-0436 D8), or as what its images show
-/// (ADR-0413): a checkerboard under the origin, so that the effect is seen on a texture. It belongs to the preview, never to the effect.
+/// (ADR-0568): a checkerboard under the origin, so that the effect is seen on a texture. It belongs to the preview, never to the effect.
 /// </summary>
 internal sealed class VisualEffectPreviewFloor : IDisposable
 {

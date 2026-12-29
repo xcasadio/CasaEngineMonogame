@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Animations;
 using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Assets.Animations;
 using Microsoft.Xna.Framework;
@@ -33,7 +34,7 @@ public class AuthoringAssetJsonSerializerTests
         });
 
         var document = new JObject();
-        SkeletonAssetJsonSerializer.Save(skeletonAsset, document);
+        SkeletonAssetJsonWriter.Save(skeletonAsset, document);
 
         var loadedSkeletonAsset = new SkeletonAsset();
         loadedSkeletonAsset.Load(document);
@@ -79,7 +80,7 @@ public class AuthoringAssetJsonSerializerTests
         clipAsset.Events.Add(new AnimationEventAsset(1.0f, "footstep_right"));
 
         var document = new JObject();
-        AnimationClipAssetJsonSerializer.Save(clipAsset, document);
+        AnimationClipAssetJsonWriter.Save(clipAsset, document);
 
         var loadedClipAsset = new AnimationClipAsset();
         loadedClipAsset.Load(document);

@@ -279,62 +279,87 @@ public sealed class CutsceneCameraShotDemo : Demo
                                 Eye = Anchor(FirstName, null, new Vector3(0.8f, 1.5f, 3.2f), follow: false, CameraShotCurve.Cut, 0f),
                                 Focus = Anchor(FirstName, HeadBone, Vector3.Zero, follow: true, CameraShotCurve.Cut, 0f),
                             },
-                            new WaitCutsceneActionData { Seconds = 1.5f },
-
-                            // 2. An ease to the second character in two seconds; the action waits for the end of the transition.
-                            new EventCutsceneActionData { Name = "shot 2: ease to the second character" },
-                            new CameraShotCutsceneActionData
+                            new AtCutsceneActionData
                             {
-                                EntityName = CameraName,
-                                Eye = Anchor(SecondName, null, new Vector3(-0.8f, 1.5f, 3.2f), follow: false, CameraShotCurve.Ease, 2f),
-                                Focus = Anchor(SecondName, HeadBone, Vector3.Zero, follow: true, CameraShotCurve.Ease, 2f),
+                                Seconds = 1.5f,
+                                Actions =
+                                {
+                                    // 2. An ease to the second character in two seconds; the action waits for the end of the transition.
+                                    new EventCutsceneActionData { Name = "shot 2: ease to the second character" },
+                                    new CameraShotCutsceneActionData
+                                    {
+                                        EntityName = CameraName,
+                                        Eye = Anchor(SecondName, null, new Vector3(-0.8f, 1.5f, 3.2f), follow: false, CameraShotCurve.Ease, 2f),
+                                        Focus = Anchor(SecondName, HeadBone, Vector3.Zero, follow: true, CameraShotCurve.Ease, 2f),
+                                    },
+                                },
                             },
-                            new WaitCutsceneActionData { Seconds = 1f },
-
-                            // 3. The focus follows the hand that swings with the run; the eye moves in a line and reads its anchor once.
-                            new EventCutsceneActionData { Name = "shot 3: follows the right hand" },
-                            new CameraShotCutsceneActionData
+                            new AtCutsceneActionData
                             {
-                                EntityName = CameraName,
-                                Eye = Anchor(SecondName, null, new Vector3(1.6f, 1.2f, 2.2f), follow: false, CameraShotCurve.Linear, 1f),
-                                Focus = Anchor(SecondName, HandBone, Vector3.Zero, follow: true, CameraShotCurve.Cut, 0f),
+                                Seconds = 1f,
+                                Actions =
+                                {
+                                    // 3. The focus follows the hand that swings with the run; the eye moves in a line and reads its anchor once.
+                                    new EventCutsceneActionData { Name = "shot 3: follows the right hand" },
+                                    new CameraShotCutsceneActionData
+                                    {
+                                        EntityName = CameraName,
+                                        Eye = Anchor(SecondName, null, new Vector3(1.6f, 1.2f, 2.2f), follow: false, CameraShotCurve.Linear, 1f),
+                                        Focus = Anchor(SecondName, HandBone, Vector3.Zero, follow: true, CameraShotCurve.Cut, 0f),
+                                    },
+                                },
                             },
-                            new WaitCutsceneActionData { Seconds = 3f },
-
-                            // 4. A damped return to the rest pose: the half-life is one step, so the gap halves at every step.
-                            new EventCutsceneActionData { Name = "shot 4: damped return to the rest pose" },
-                            new CameraShotCutsceneActionData
+                            new AtCutsceneActionData
                             {
-                                EntityName = CameraName,
-                                Eye = FixedPoint(RestEye, 1f / StepsPerSecond),
-                                Focus = FixedPoint(RestFocus, 1f / StepsPerSecond),
+                                Seconds = 3f,
+                                Actions =
+                                {
+                                    // 4. A damped return to the rest pose: the half-life is one step, so the gap halves at every step.
+                                    new EventCutsceneActionData { Name = "shot 4: damped return to the rest pose" },
+                                    new CameraShotCutsceneActionData
+                                    {
+                                        EntityName = CameraName,
+                                        Eye = FixedPoint(RestEye, 1f / StepsPerSecond),
+                                        Focus = FixedPoint(RestFocus, 1f / StepsPerSecond),
+                                    },
+                                    new EventCutsceneActionData { Name = "at rest" },
+                                },
                             },
-                            new EventCutsceneActionData { Name = "at rest" },
-                            new WaitCutsceneActionData { Seconds = 1f },
-
-                            // 5. An orbit around a moving focus (ADR-0387): the focus slides from the rest focus to the hand in two
-                            // seconds; the eye, anchored on the focus without its height, starts on the rest eye (0 degrees, the +Z
-                            // side, 7 m away, 2 m high) and turns 180 degrees in two seconds, the radius shrinking to 3 m and the
-                            // height rising to 3.5 m. It stops where it is when the orbit ends; the action waits for that end.
-                            new EventCutsceneActionData { Name = "shot 5: orbit around the sliding focus" },
-                            new CameraShotCutsceneActionData
+                            new AtCutsceneActionData
                             {
-                                EntityName = CameraName,
-                                Eye = OrbitAroundFocus(),
-                                Focus = Anchor(SecondName, HandBone, Vector3.Zero, follow: true, CameraShotCurve.Linear, 2f),
+                                Seconds = 1f,
+                                Actions =
+                                {
+                                    // 5. An orbit around a moving focus (ADR-0387): the focus slides from the rest focus to the hand in two
+                                    // seconds; the eye, anchored on the focus without its height, starts on the rest eye (0 degrees, the +Z
+                                    // side, 7 m away, 2 m high) and turns 180 degrees in two seconds, the radius shrinking to 3 m and the
+                                    // height rising to 3.5 m. It stops where it is when the orbit ends; the action waits for that end.
+                                    new EventCutsceneActionData { Name = "shot 5: orbit around the sliding focus" },
+                                    new CameraShotCutsceneActionData
+                                    {
+                                        EntityName = CameraName,
+                                        Eye = OrbitAroundFocus(),
+                                        Focus = Anchor(SecondName, HandBone, Vector3.Zero, follow: true, CameraShotCurve.Linear, 2f),
+                                    },
+                                    new EventCutsceneActionData { Name = "orbit ended: the eye holds" },
+                                },
                             },
-                            new EventCutsceneActionData { Name = "orbit ended: the eye holds" },
-                            new WaitCutsceneActionData { Seconds = 1f },
-
-                            // Then the same damped return to the rest pose as shot 4.
-                            new EventCutsceneActionData { Name = "back to the rest pose" },
-                            new CameraShotCutsceneActionData
+                            new AtCutsceneActionData
                             {
-                                EntityName = CameraName,
-                                Eye = FixedPoint(RestEye, 1f / StepsPerSecond),
-                                Focus = FixedPoint(RestFocus, 1f / StepsPerSecond),
+                                Seconds = 1f,
+                                Actions =
+                                {
+                                    // Then the same damped return to the rest pose as shot 4.
+                                    new EventCutsceneActionData { Name = "back to the rest pose" },
+                                    new CameraShotCutsceneActionData
+                                    {
+                                        EntityName = CameraName,
+                                        Eye = FixedPoint(RestEye, 1f / StepsPerSecond),
+                                        Focus = FixedPoint(RestFocus, 1f / StepsPerSecond),
+                                    },
+                                    new EventCutsceneActionData { Name = "at rest" },
+                                },
                             },
-                            new EventCutsceneActionData { Name = "at rest" },
                             new WaitCutsceneActionData { Seconds = 1f },
                         },
                     },

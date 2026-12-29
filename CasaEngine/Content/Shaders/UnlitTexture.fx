@@ -148,7 +148,7 @@ float  EffectColorIntensity = 1.0f;
 // shaders only; StaticEffectMaterial sets it at every bind.
 float4 EffectUvTransform = float4(1, 1, 0, 0);
 
-// An image captured while the game runs (ADR-0413): x is 1 when it holds linear light, y is 1 when its colour is premultiplied by its
+// An image captured while the game runs (ADR-0568): x is 1 when it holds linear light, y is 1 when its colour is premultiplied by its
 // coverage. Zero for every other texture, which is drawn as it always was. StaticEffectMaterial sets it at every bind.
 float2 EffectImage = float2(0, 0);
 
@@ -250,7 +250,7 @@ TECHNIQUE(UnlitEffect_Colored,                VS_Effect,            PS_EffectCol
 TECHNIQUE(UnlitEffect_Textured_VertexColor,   VS_EffectVertexColor, PS_EffectTextured)
 TECHNIQUE(UnlitEffect_Colored_VertexColor,    VS_EffectVertexColor, PS_EffectColored)
 
-// --- Opaque effect techniques (ADR-0413) ---
+// --- Opaque effect techniques (ADR-0568) ---
 //
 // The same colour law, drawn as the scenery is: the depth warp and the fog of the view, an alpha of 1, and the pixels whose texture
 // alpha is under AlphaCutoff dropped. The alpha factors (material, vertex, Alpha) are not read: the scene depth pass cuts on the

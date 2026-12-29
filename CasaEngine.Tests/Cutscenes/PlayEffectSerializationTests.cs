@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Cutscenes.Serialization;
 using Microsoft.Xna.Framework;
@@ -94,7 +95,7 @@ public sealed class PlayEffectSerializationTests
     private static JObject Save(PlayEffectCutsceneActionData action)
     {
         var node = new JObject();
-        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { RootAction = action }, node);
+        CutsceneAssetJsonWriter.Save(new CutsceneAsset { RootAction = action }, node);
         return node;
     }
 

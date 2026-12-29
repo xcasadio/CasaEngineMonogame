@@ -1,0 +1,13 @@
+{
+  "id": "<id>",
+  "name": "Greeting",
+  "type": "DialogueAsset",
+  "version": 1,
+  "schema_version": 1,
+  "start_node": "Intro",
+  "program_base64": "AQIDBPo=",
+  "line_texts": {
+    "line:hello": "Bonjour \"toi\".",
+    "line:bye": ""
+  }
+}

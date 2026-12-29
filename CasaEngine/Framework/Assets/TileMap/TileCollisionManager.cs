@@ -60,7 +60,7 @@ public class TileCollisionManager : ICollideableComponent
 
     /// <summary>
     /// Returns the tile data for the cell this manager was created for, or null when the manager is
-    /// detached, the cell is empty, or the tile id is unknown to the tileset. Never throws.
+    /// detached, the cell is empty, or the tile id is unknown to the tileset of the cell. Never throws.
     /// </summary>
     public TileData GetTileData()
     {
@@ -69,13 +69,8 @@ public class TileCollisionManager : ICollideableComponent
             return null;
         }
 
-        var tileId = _tileMapComponent.TileMapData.Layers[_layer].tiles[_x + _y * _tileMapComponent.TileMapData.MapSize.Width];
-        if (tileId == TileMapData.EmptyTileId)
-        {
-            return null;
-        }
-
-        _tileMapComponent.TileSetData.TryGetTileData(tileId, out var tileData);
+        var layer = _tileMapComponent.TileMapData.Layers[_layer];
+        _tileMapComponent.TryGetTileData(layer, _x + _y * _tileMapComponent.TileMapData.MapSize.Width, out var tileData);
         return tileData;
     }
 }

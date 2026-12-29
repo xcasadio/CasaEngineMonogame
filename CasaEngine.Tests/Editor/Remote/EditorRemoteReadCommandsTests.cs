@@ -7,6 +7,7 @@ using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
 using Microsoft.Xna.Framework;
 using Xunit;
+using CasaEngine.Remote;
 
 namespace CasaEngine.Tests.Editor.Remote;
 
@@ -33,7 +34,7 @@ public sealed class EditorRemoteReadCommandsTests : IDisposable
 
     private RemoteResponse Call(string method, object parameters = null)
     {
-        var call = new EditorRemoteCall(new RemoteRequest
+        var call = new RemoteCall(new RemoteRequest
         {
             Id = 1,
             Method = method,
@@ -120,6 +121,22 @@ public sealed class EditorRemoteReadCommandsTests : IDisposable
     }
 
     [Fact]
+    public void SetLive_IsRefusedOutsidePlay_AndServedDuringIt()
+    {
+        var (_, child, component) = CreateWorld();
+        var parameters = new { entity_id = child.Id, component_id = component.Id, property = "Speed", value = 4f };
+
+        var refused = Call("entity.set_live", parameters);
+
+        Assert.Equal("Only during Play: change the edited world with property.set.", refused.Error!.Message);
+        Assert.Equal(2.5f, component.Speed);
+
+        _host.IsPlaySessionActive = true;
+        Ok(Call("entity.set_live", parameters));
+        Assert.Equal(4f, component.Speed);
+    }
+
+    [Fact]
     public void ComponentTypes_AndSelection()
     {
         var (_, child, component) = CreateWorld();
@@ -173,7 +190,7 @@ public sealed class EditorRemoteReadCommandsTests : IDisposable
         var entries = page.GetProperty("entries").EnumerateArray().ToList();
 
         Assert.True(entries.Count < 200);
-        Assert.All(entries, e => Assert.True(e.GetProperty("message").GetString()!.Length <= EditorRemoteWorldModel.MaxReturnedTextLength + 1));
+        Assert.All(entries, e => Assert.True(e.GetProperty("message").GetString()!.Length <= RemoteWorldModel.MaxReturnedTextLength + 1));
         Assert.True(entries.Sum(e => e.GetProperty("message").GetString()!.Length) <= EditorRemoteLogReader.MaxCharactersPerRead);
         Assert.Equal(RemoteErrorCodes.InvalidParams, Call("logs.read", new { max_entries = 500 }).Error!.Code);
     }

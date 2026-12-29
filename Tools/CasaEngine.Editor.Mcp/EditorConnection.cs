@@ -39,11 +39,15 @@ public sealed class EditorConnection : IAsyncDisposable
     private readonly int? _processId;
     private readonly string _discoveryDirectory;
     private readonly TimeSpan _connectTimeout;
+    private readonly string _target;
+    private int? _boundGame;
     private RemoteEditorClient? _client;
     private bool _disposed;
 
-    public EditorConnection(int? processId, string? discoveryDirectory = null, TimeSpan? connectTimeout = null)
+    public EditorConnection(
+        int? processId, string? discoveryDirectory = null, TimeSpan? connectTimeout = null, string target = RemoteDiscovery.EditorKind)
     {
+        _target = target;
         _processId = processId;
         _discoveryDirectory = discoveryDirectory ?? RemoteDiscovery.DefaultDirectory;
         _connectTimeout = connectTimeout ?? ConnectTimeout;
@@ -68,12 +72,12 @@ public sealed class EditorConnection : IAsyncDisposable
         try
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            (RemoteEditorClient? client, bool busy) = await ConnectAsync(cancellationToken);
+            (RemoteEditorClient? client, bool busy, string? refusal) = await ConnectAsync(cancellationToken);
             if (client == null)
             {
                 return busy
                     ? new EditorCallResult(EditorCallStatus.Busy, null, BusyMessage)
-                    : new EditorCallResult(EditorCallStatus.NoEditor, null, EditorToolCatalog.NoEditorMessage);
+                    : new EditorCallResult(EditorCallStatus.NoEditor, null, refusal ?? EditorToolCatalog.NoTargetMessage(_target));
             }
 
             try
@@ -112,31 +116,56 @@ public sealed class EditorConnection : IAsyncDisposable
         }
     }
 
-    private async Task<(RemoteEditorClient? Client, bool Busy)> ConnectAsync(CancellationToken cancellationToken)
+    private async Task<(RemoteEditorClient? Client, bool Busy, string? Refusal)> ConnectAsync(CancellationToken cancellationToken)
     {
-        IReadOnlyList<RemoteDiscoveryRecord> editors = RemoteDiscovery.ReadAll(_discoveryDirectory);
-        RemoteDiscoveryRecord? record = _processId.HasValue
-            ? editors.FirstOrDefault(e => e.ProcessId == _processId.Value)
-            : editors.Count == 1 ? editors[0] : editors.OrderByDescending(e => e.ProcessStartUtcTicks).FirstOrDefault();
+        RemoteDiscoveryRecord? record = Select(out string? refusal);
         if (record == null)
         {
-            return (null, false);
+            return (null, false, refusal);
         }
 
         try
         {
             _client = await RemoteEditorClient.ConnectAsync(record, _connectTimeout, cancellationToken);
-            return (_client, false);
+            return (_client, false, null);
         }
         catch (Exception ex) when (ex is IOException or TimeoutException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
         {
             // A live editor (the discovery record checks the process) that does not accept us in time is busy.
-            return (null, true);
+            return (null, true, null);
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or RemoteEditorException)
         {
-            return (null, false);
+            return (null, false, null);
         }
+    }
+
+    // Several editors: the latest one. A game is kept until it ends, and several games are refused, never guessed.
+    private RemoteDiscoveryRecord? Select(out string? refusal)
+    {
+        refusal = null;
+        List<RemoteDiscoveryRecord> records = RemoteDiscovery.ReadAll(_discoveryDirectory).Where(e => e.Kind == _target).ToList();
+        if (_processId.HasValue)
+        {
+            return records.FirstOrDefault(e => e.ProcessId == _processId.Value);
+        }
+
+        if (_target != RemoteDiscovery.GameKind)
+        {
+            return records.OrderByDescending(e => e.ProcessStartUtcTicks).FirstOrDefault();
+        }
+
+        RemoteDiscoveryRecord? bound = records.FirstOrDefault(e => e.ProcessId == _boundGame);
+        if (bound == null && records.Count > 1)
+        {
+            refusal = "Several games serve remote control: choose one with --pid. "
+                + string.Join(", ", records.Select(e => $"{e.ProcessId} ({e.ProjectPath ?? "no project"})")) + ".";
+            return null;
+        }
+
+        bound ??= records.FirstOrDefault();
+        _boundGame = bound?.ProcessId;
+        return bound;
     }
 
     private async Task DropClientAsync()

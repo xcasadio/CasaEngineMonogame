@@ -36,7 +36,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0020](0020-cutscenes-v1-on-the-world-coroutine-manager.md) | Cutscenes V1 on the World coroutine manager | Accepted | 2026-09-06 (backfill) |
 | [ADR-0021](0021-coroutines-v1.md) | Coroutines V1 | Accepted | 2026-09-06 (backfill) |
 | [ADR-0022](0022-yarn-spinner-dialogue-integration.md) | Yarn Spinner dialogue integration | Accepted | 2026-09-06 (backfill) |
-| [ADR-0023](0023-navigation-v1-on-tilemap-grids.md) | Navigation V1 on tilemap grids | Accepted | 2026-09-06 (backfill) |
+| [ADR-0023](0023-navigation-v1-on-tilemap-grids.md) | Navigation V1 on tilemap grids | Accepted (superseded in part) | 2026-09-06 (backfill) |
 | [ADR-0024](0024-gameplaymode-v1.md) | GameplayMode V1 | Accepted | 2026-09-06 (backfill) |
 | [ADR-0025](0025-kinematic-character-controller-v1.md) | Kinematic character controller V1 | Accepted | 2026-09-06 (backfill) |
 | [ADR-0026](0026-animation-deformer-support-policy-and-motion-matching-rd.md) | Animation deformer support policy and motion matching as a separate R&D stream | Accepted, amended by ADR-0410 | 2026-09-06 (backfill) |
@@ -57,7 +57,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0041](0041-editor-message-boxes-are-mgui.md) | Editor message boxes are MGUI message boxes, answered asynchronously | Accepted | 2026-09-25 |
 | [ADR-0042](0042-yarn-runner-extension-points.md) | Yarn dialogue runner extension points | Accepted | 2026-09-27 |
 | [ADR-0043](0043-yarn-function-declarations-at-compile-time.md) | Yarn scripts compile with function declarations supplied by the game | Accepted | 2026-09-27 |
-| [ADR-0044](0044-runtime-save-games.md) | The runtime owns a generic save-game service for the player's game saves | Accepted | 2026-09-28 |
+| [ADR-0044](0044-runtime-save-games.md) | The runtime owns a generic save-game service for the player's game saves | Accepted (the save game is one of the six runtime writes named by ADR-0527) | 2026-09-28 |
 | [ADR-0045](0045-a-blocked-field-step-advances-to-contact.md) | A blocked step on the cell collision field advances to the contact | Accepted | 2026-09-29 |
 | [ADR-0046](0046-a-logical-tick-clock-for-2d-animation-ends.md) | A logical tick clock for the ends of 2D animations | Accepted | 2026-10-01 |
 | [ADR-0047](0047-dynamic-movement-obstacles-in-the-character-controller-field-stage.md) | Dynamic movement obstacles in the character controller field stage | Accepted | 2026-10-02 |
@@ -71,11 +71,11 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0055](0055-engine-owned-software-audio-mixer-with-thin-native-outputs.md) | Engine-owned software audio mixer with thin native outputs | Accepted | 2026-10-05 |
 | [ADR-0056](0056-optional-audio-backend-capabilities-and-real-time-stereo-voices.md) | Optional audio backend capabilities, real-time stereo voices, loop regions and background music reads | Accepted | 2026-10-05 |
 | [ADR-0057](0057-ogg-vorbis-resident-clips-and-adpcm-decoding.md) | Ogg Vorbis resident clips and ADPCM decoding in one clip loader | Accepted | 2026-10-05 |
-| [ADR-0058](0058-a-software-playstation-spu-hosted-by-the-software-audio-backend.md) | A software PlayStation SPU hosted by the software audio backend | Accepted (hardware tables policy superseded in part by ADR-0061 and ADR-0062, amended by ADR-0084 and ADR-0263) | 2026-10-06 |
-| [ADR-0059](0059-a-bus-graph-with-effects-mixed-by-the-software-audio-backend.md) | A bus graph with effects, sends, ramps and snapshots mixed by the software audio backend | Accepted | 2026-10-06 |
+| [ADR-0058](0058-a-software-playstation-spu-hosted-by-the-software-audio-backend.md) | A software PlayStation SPU hosted by the software audio backend | Superseded by ADR-0540 | 2026-10-06 |
+| [ADR-0059](0059-a-bus-graph-with-effects-mixed-by-the-software-audio-backend.md) | A bus graph with effects, sends, ramps and snapshots mixed by the software audio backend | Accepted (amended by ADR-0540) | 2026-10-06 |
 | [ADR-0060](0060-lock-free-bus-metering-and-a-read-only-audio-profiler-panel.md) | Lock-free bus metering and a read-only audio profiler panel | Accepted | 2026-10-06 |
-| [ADR-0061](0061-author-decisions-for-the-audio-game-layer-mixer-asset-and-psx-module.md) | Author's decisions for the audio game layer, the mixer asset and the PSX module | Accepted (amended by ADR-0084) | 2026-10-06 |
-| [ADR-0062](0062-default-spu-tables-and-a-project-switch-for-the-master-limiter.md) | Default SPU tables and a project switch for the Master limiter | Accepted | 2026-10-06 |
+| [ADR-0061](0061-author-decisions-for-the-audio-game-layer-mixer-asset-and-psx-module.md) | Author's decisions for the audio game layer, the mixer asset and the PSX module | Accepted (amended by ADR-0084 and ADR-0540) | 2026-10-06 |
+| [ADR-0062](0062-default-spu-tables-and-a-project-switch-for-the-master-limiter.md) | Default SPU tables and a project switch for the Master limiter | Accepted (SPU tables superseded by ADR-0540) | 2026-10-06 |
 | [ADR-0063](0063-sound-variations-and-voice-priorities.md) | Sound variations and voice priorities | Accepted | 2026-10-06 |
 | [ADR-0064](0064-listener-spatial-audio-doppler-and-game-parameters.md) | Listener, spatial audio, Doppler and game parameters | Accepted | 2026-10-06 |
 | [ADR-0065](0065-character-controller-min-move-distance-setting.md) | The character controller minimum move distance is a per-controller setting | Accepted | 2026-10-06 |
@@ -97,7 +97,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0081](0081-screen-fades-and-waits-in-data-driven-commands.md) | Screen fades and waits in data-driven commands | Accepted (amended by ADR-0082) | 2026-10-31 |
 | [ADR-0082](0082-screens-run-a-command-on-open-and-mark-the-focus.md) | Screens run a command on open and mark the focus | Accepted (amended by ADR-0453) | 2026-11-01 |
 | [ADR-0083](0083-sounds-declare-an-exclusion-group.md) | Sounds declare an exclusion group | Accepted | 2026-11-01 |
-| [ADR-0084](0084-the-software-spu-follows-published-captures.md) | The software SPU follows published captures | Accepted | 2026-11-01 |
+| [ADR-0084](0084-the-software-spu-follows-published-captures.md) | The software SPU follows published captures | Superseded by ADR-0540 | 2026-11-01 |
 | [ADR-0085](0085-the-tiled-json-map-import-has-a-content-entry.md) | The Tiled JSON map import has a content entry beside the path entry (numbered ADR-0078 until 2026-11-07) | Accepted | 2026-11-07 |
 | [ADR-0086](0086-the-engine-keeps-the-last-frame-and-shows-it-frozen.md) | The engine keeps the last frame of the active view and shows it frozen (numbered ADR-0085 until 2026-11-08) | Accepted | 2026-11-08 |
 | [ADR-0087](0087-a-world-declares-its-design-resolution-and-may-render-into-a-buffer.md) | A world declares its design resolution and may render into a buffer (numbered ADR-0086 until 2026-11-08) | Accepted | 2026-11-08 |
@@ -243,10 +243,10 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0227](0227-backfill-origin-main-integration-2.md) | Second integration of origin/main and creation folder checks, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0228](0228-backfill-particle-system-implementation.md) | Particle system implementation plan, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0229](0229-backfill-pbr-rendering.md) | PBR rendering implementation plan, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0230](0230-backfill-psx-spu-capture-conformance.md) | PSX SPU capture conformance, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
+| [ADR-0230](0230-backfill-psx-spu-capture-conformance.md) | PSX SPU capture conformance, decisions of the plan (backfill) | Superseded by ADR-0540 | 2026-11-30 (backfill) |
 | [ADR-0231](0231-backfill-remote-path-segments.md) | Editor remote control path segments check, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0232](0232-backfill-rgce-editor-project-engine.md) | Loading and editing a consuming project in the editor, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0233](0233-backfill-runtime-save-jobject-cleanup.md) | Runtime Save(JObject) cleanup, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
+| [ADR-0233](0233-backfill-runtime-save-jobject-cleanup.md) | Runtime Save(JObject) cleanup, decisions of the plan (backfill) | Superseded by ADR-0527 | 2026-11-30 (backfill) |
 | [ADR-0234](0234-backfill-screen-effect-above-ui.md) | Screen effect drawn above the UI, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0235](0235-backfill-shader-files.md) | Shader files analysis and cleanup, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0236](0236-backfill-skeletal-animation-blending-port.md) | Skeletal animation blending demo port, decisions of the plan (backfill) | Proposed (E14 superseded by ADR-0321) | 2026-11-30 (backfill) |
@@ -258,7 +258,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0242](0242-backfill-timeline-generic.md) | Generic timeline Track/Item base, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0243](0243-backfill-unreal-viewport-camera.md) | Unreal-style viewport camera controls, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0244](0244-backfill-viewmanager-v2.md) | ViewManager v2 multi-view evolution, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0245](0245-backfill-world-message-bus-migration.md) | World-scoped message bus migration, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
+| [ADR-0245](0245-backfill-world-message-bus-migration.md) | World-scoped message bus migration, decisions of the plan (backfill) | Proposed (superseded in part) | 2026-11-30 (backfill) |
 | [ADR-0246](0246-backfill-xaml-runtime-bridge.md) | XAML runtime bridge for MGUI screens, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0247](0247-backfill-yarn-extension-points.md) | YarnDialogueRunner generic extension points, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0248](0248-every-way-an-entity-leaves-a-world-detaches-its-components.md) | Every way an entity leaves a world detaches its components; re-entry attaches them again (extends ADR-0037) (numbered ADR-0157 until 2026-11-30, ADR-0173 until 2026-12-02) | Proposed | 2026-11-23 |
@@ -276,7 +276,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0260](0260-a-view-keeps-an-active-camera.md) | A view keeps an active camera (numbered ADR-0169 until 2026-11-30, ADR-0185 until 2026-12-02) | Proposed | 2026-11-23 |
 | [ADR-0261](0261-a-lens-flare-component-drawn-after-the-tone-curve.md) | A lens flare component drawn after the tone curve (numbered ADR-0186 until 2026-12-02) | Proposed; occlusion amended by ADR-0262 | 2026-12-01 |
 | [ADR-0262](0262-the-lens-flare-is-occluded-by-an-occlusion-query.md) | The lens flare is occluded by an occlusion query (numbered ADR-0187 until 2026-12-02) | Proposed | 2026-12-02 |
-| [ADR-0263](0263-the-reverb-output-resampling-has-a-gain-of-two.md) | The reverb output resampling has a gain of two (numbered ADR-0160 until 2026-12-04) | Accepted | 2026-11-30 |
+| [ADR-0263](0263-the-reverb-output-resampling-has-a-gain-of-two.md) | The reverb output resampling has a gain of two (numbered ADR-0160 until 2026-12-04) | Superseded by ADR-0540 | 2026-11-30 |
 | [ADR-0264](0264-a-video-plays-the-sound-of-its-container-and-follows-its-clock.md) | A video plays the sound of its container and follows its clock (numbered ADR-0161 until 2026-12-04) | Superseded by ADR-0281 | 2026-11-30 |
 | [ADR-0265](0265-a-video-can-be-drawn-as-the-background-of-the-3d-view.md) | A video can be drawn as the background of the 3D view (numbered ADR-0162 until 2026-12-04) | Proposed, amended by ADR-0257 | 2026-11-30 |
 | [ADR-0266](0266-a-camera-track-plays-a-keyed-pose-on-the-video-clock.md) | A camera track plays a keyed pose on the video clock (numbered ADR-0163 until 2026-12-04) | Proposed, amended by ADR-0257, ADR-0352, ADR-0353 and ADR-0393 | 2026-11-30 |
@@ -410,7 +410,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0399](0399-a-game-instance-lives-across-worlds.md) | A game instance lives across worlds, and a host may own the window | Accepted | 2026-12-24 |
 | [ADR-0400](0400-play-the-open-world-or-the-full-game.md) | Play runs the open world or the full game, in the viewport | Accepted | 2026-12-24 |
 | [ADR-0401](0401-a-cutscene-can-move-an-entity-along-a-timed-path.md) | A cutscene can move an entity along a timed path | Accepted | 2026-12-23 |
-| [ADR-0402](0402-a-bone-attachment-can-take-its-rotation-and-scale-in-world-space.md) | A bone attachment can take its rotation and scale in world space | Accepted | 2026-12-23 |
+| [ADR-0402](0402-a-bone-attachment-can-take-its-rotation-and-scale-in-world-space.md) | A bone attachment can take its rotation and scale in world space | Accepted, amended by ADR-0547 | 2026-12-23 |
 | [ADR-0403](0403-get-yaw-pitch-roll-is-the-inverse-of-create-from-yaw-pitch-roll.md) | GetYawPitchRoll is the inverse of Quaternion.CreateFromYawPitchRoll | Accepted | 2026-12-23 |
 | [ADR-0404](0404-a-spline-is-control-points-with-free-data-in-an-exact-file.md) | A spline is raw control points with free data, saved in a file that keeps every bit | Proposed | 2026-12-23 |
 | [ADR-0405](0405-spline-changes-have-a-revision-and-an-edit-session.md) | Spline changes are read through a revision and an edit session, and components share the asset | Proposed | 2026-12-23 |
@@ -421,24 +421,25 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0410](0410-effect-meshes-play-morph-targets-read-from-gltf.md) | Effect meshes play morph targets read from glTF | Proposed | 2026-12-24 |
 | [ADR-0411](0411-effect-elements-travel-between-two-anchors.md) | Effect elements travel between two anchors | Proposed | 2026-12-24 |
 | [ADR-0412](0412-effect-elements-face-the-camera-or-sit-in-its-frame.md) | Effect elements face the camera or sit in its frame | Proposed | 2026-12-24 |
-| [ADR-0413](0413-an-effect-captures-the-scene-and-the-view-as-named-images.md) | An effect captures the scene and the view as named images | Proposed | 2026-12-24 |
-| [ADR-0414](0414-effect-meshes-animate-their-texture-coordinates-and-take-a-run-time-texture.md) | Effect meshes animate their texture coordinates and take a run-time texture | Proposed, amended by ADR-0413 | 2026-12-24 |
+| [ADR-0413](0413-a-bone-attachment-follows-the-drawn-pose-of-its-mesh.md) | A bone attachment follows the drawn pose of its mesh | Accepted | 2026-12-23 |
+| [ADR-0414](0414-effect-meshes-animate-their-texture-coordinates-and-take-a-run-time-texture.md) | Effect meshes animate their texture coordinates and take a run-time texture | Proposed, amended by ADR-0568 | 2026-12-24 |
 | [ADR-0415](0415-effect-meshes-draw-in-the-background-layer.md) | Effect meshes draw in the background layer | Proposed | 2026-12-24 |
 | [ADR-0416](0416-visual-effect-beam-element.md) | Visual effect beam element | Proposed | 2026-12-24 |
 | [ADR-0417](0417-camera-shakes-offset-the-view.md) | Camera shakes offset the view, not the camera | Proposed | 2026-12-24 |
 | [ADR-0418](0418-smoothed-trails.md) | Smoothed trails | Proposed | 2026-12-24 |
 | [ADR-0419](0419-cutscenes-hold-named-sounds-and-resident-sounds-loop-a-region.md) | Cutscenes hold named sounds, and resident sounds loop a region | Proposed | 2026-12-24 |
+| [ADR-0420](0420-a-screen-written-in-code-can-act-on-the-ui-cancel-action.md) | A screen written in code can act on the UI cancel action | Accepted | 2026-12-23 |
 | [ADR-0421](0421-the-dialogue-box-reveals-its-line-in-characters-per-second.md) | The dialogue box reveals its line in characters per second | Accepted | 2026-12-23 |
 | [ADR-0422](0422-a-world-point-is-projected-onto-the-desktop-of-its-view.md) | A world point is projected onto the desktop of its view | Accepted | 2026-12-23 |
 | [ADR-0423](0423-the-dialogue-box-can-follow-a-world-point-with-a-tail.md) | The dialogue box can follow a world point, with a tail | Accepted | 2026-12-23 |
 | [ADR-0424](0424-the-dialogue-box-opens-and-closes-with-an-animation-in-seconds.md) | The dialogue box opens and closes with an animation in seconds | Accepted | 2026-12-23 |
 | [ADR-0425](0425-skinned-mesh-texture-flipbook-data-format.md) | Skinned mesh texture flipbook data format | Accepted | 2026-12-23 |
-| [ADR-0426](0426-a-bone-attachment-component-follows-a-bone-of-its-skinned-mesh.md) | A bone attachment component follows a bone of its skinned mesh | Accepted | 2026-12-23 |
-| [ADR-0427](0427-a-child-entity-can-follow-a-bone-attachment-of-its-parent.md) | A child entity can follow a bone attachment of its parent | Accepted | 2026-12-23 |
+| [ADR-0426](0426-a-bone-attachment-component-follows-a-bone-of-its-skinned-mesh.md) | A bone attachment component follows a bone of its skinned mesh | Accepted, amended by ADR-0413 | 2026-12-23 |
+| [ADR-0427](0427-a-child-entity-can-follow-a-bone-attachment-of-its-parent.md) | A child entity can follow a bone attachment of its parent | Accepted, amended by ADR-0413 | 2026-12-23 |
 | [ADR-0428](0428-the-world-orientation-of-a-scene-component-is-the-rotation-of-its-world-matrix.md) | The world orientation of a scene component is the rotation of its world matrix | Accepted | 2026-12-23 |
 | [ADR-0429](0429-shadow-casters-are-queried-with-the-light-volume-and-kept-out-of-the-colour-passes.md) | Shadow casters are queried with the light volume and kept out of the colour passes | Proposed | 2026-12-23 |
 | [ADR-0431](0431-dynamic-body-driven-in-world-coordinates.md) | A dynamic body of a child entity is driven in world coordinates | Accepted | 2026-12-24 |
-| [ADR-0432](0432-world-pose-follows-the-matrices.md) | World pose follows the matrices | Accepted | 2026-12-24 |
+| [ADR-0432](0432-world-pose-follows-the-matrices.md) | World pose follows the matrices | Accepted, amended by ADR-0547 | 2026-12-24 |
 | [ADR-0433](0433-gizmo-drags-stay-in-proportion-at-grazing-angles.md) | Gizmo drags stay in proportion at grazing angles | Accepted | 2026-12-24 |
 | [ADR-0434](0434-screen-fades-step-on-a-game-driven-clock-and-veils-are-independent.md) | Screen fades step on a game-driven clock, and screen veils are independent | Proposed | 2026-12-24 |
 | [ADR-0435](0435-screen-elements-are-attached-to-the-world.md) | Screen elements are attached to the world | Proposed | 2026-12-23 |
@@ -451,7 +452,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0442](0442-the-editor-preview-tells-descendants-that-a-parent-moved.md) | The editor preview tells descendants that a parent moved | Proposed | 2026-12-24 |
 | [ADR-0443](0443-a-rectangle-collision-volume-turns-around-its-centre.md) | A rectangle collision volume turns around its centre | Accepted | 2026-12-24 |
 | [ADR-0444](0444-an-animation-event-can-play-a-sound.md) | An animation event can play a sound | Accepted | 2026-12-23 |
-| [ADR-0445](0445-a-model-asset-adds-events-to-the-clips-it-shows.md) | A model asset adds events to the clips it shows | Accepted | 2026-12-23 |
+| [ADR-0445](0445-a-model-asset-adds-events-to-the-clips-it-shows.md) | A model asset adds events to the clips it shows | Accepted, amended by ADR-0492 | 2026-12-23 |
 | [ADR-0446](0446-the-dialogue-box-continues-on-the-ui-submit-action.md) | The dialogue box continues on the UI submit action | Accepted | 2026-12-23 |
 | [ADR-0447](0447-every-screen-can-follow-the-design-scale-of-its-view.md) | Every screen can follow the design scale of its view | Accepted | 2026-12-23 |
 | [ADR-0448](0448-engine-specs-never-name-a-consuming-project.md) | Engine specs never name a consuming project or its game | Accepted | 2026-12-23 |
@@ -470,6 +471,67 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0461](0461-a-mirroring-parent-mirrors-collision-fixtures.md) | A mirroring parent mirrors the fixtures of a collision component | Accepted | 2026-12-25 |
 | [ADR-0462](0462-the-mask-of-a-flipbook-region-follows-the-frame-when-it-is-in-the-same-texture.md) | The mask of a flipbook region follows the frame when it is in the same texture | Proposed | 2026-12-25 |
 | [ADR-0463](0463-a-cutscene-hides-a-render-group-and-shows-it-with-its-step.md) | A cutscene hides a render group, and what it shows or hides is drawn with its step | Proposed | 2026-12-25 |
+| [ADR-0465](0465-remove-the-ai-code-nobody-calls.md) | Remove the AI code nobody calls | Accepted | 2026-12-25 |
+| [ADR-0480](0480-an-automation-run-exits-with-one-as-soon-as-a-requested-step-is-not-done.md) | An automation run exits with 1 as soon as a requested step is not done | Accepted | 2026-12-25 |
+| [ADR-0485](0485-debug-tool-registry-per-game.md) | One debug tool registry per game, general commands, removal at compile time | Accepted | 2026-12-25 |
+| [ADR-0486](0486-simulation-clock-apart-from-time-scale.md) | A simulation clock apart from TimeScale pauses, steps and slows a game | Accepted | 2026-12-25 |
+| [ADR-0490](0490-a-debug-camera-changes-the-viewpoint-of-the-picture-only.md) | A debug camera changes the viewpoint of the drawn picture only | Accepted | 2026-12-25 |
+| [ADR-0491](0491-navigation-and-steering-components-save-their-settings.md) | Navigation and steering components save their settings | Accepted | 2026-12-25 |
+| [ADR-0492](0492-each-model-has-its-own-skeleton-and-clips.md) | Each model has its own skeleton and clips | Accepted | 2026-12-25 |
+| [ADR-0493](0493-window-without-focus-gets-no-mouse.md) | A window without the focus gets no mouse input | Accepted | 2026-12-25 |
+| [ADR-0495](0495-a-root-motion-delta-is-given-in-the-frame-of-the-character.md) | A root motion delta is given in the frame of the character | Accepted | 2026-12-25 |
+| [ADR-0498](0498-remove-the-unused-draw-directly.md) | Remove the unused DrawDirectly of the sprite renderer | Accepted | 2026-12-25 |
+| [ADR-0499](0499-a-dynamic-body-pose-is-written-again-after-the-step.md) | The pose of a dynamic body is written again after the physics step | Accepted | 2026-12-25 |
+| [ADR-0500](0500-a-bad-value-in-a-data-file-is-named-refused-only-when-it-has-no-meaning.md) | A bad value in a data file is named, and refused only when the object has no meaning without it | Accepted | 2026-12-25 |
+| [ADR-0501](0501-the-world-delivers-the-delayed-messages-of-its-bus.md) | The world delivers the delayed messages of its bus | Accepted | 2026-12-25 |
+| [ADR-0502](0502-the-unused-back-buffer-presenter-is-removed.md) | The unused back buffer presenter is removed | Accepted | 2026-12-25 |
+| [ADR-0503](0503-a-draw-error-stops-play-and-is-logged-once-elsewhere.md) | A draw error stops a play session and is logged once elsewhere | Accepted | 2026-12-25 |
+| [ADR-0504](0504-one-remote-server-shared-by-the-editor-and-a-game.md) | One remote server shared by the editor and a running game | Accepted | 2026-12-25 |
+| [ADR-0505](0505-a-logged-error-pauses-the-game-at-the-next-frame.md) | A logged error pauses the game at the start of the next frame | Accepted | 2026-12-25 |
+| [ADR-0506](0506-frame-steps-removed-at-compile-time.md) | The steps of a frame are marked by calls removed at compile time, recorded per game | Accepted | 2026-12-25 |
+| [ADR-0507](0507-gpu-time-is-measured-with-opengl-timestamp-queries.md) | The GPU time of a render pass is measured with OpenGL timestamp queries | Accepted | 2026-12-25 |
+| [ADR-0508](0508-the-debug-render-state-applies-after-the-environment-resolution.md) | The debug render state of a view applies after the environment resolution | Accepted | 2026-12-25 |
+| [ADR-0509](0509-debug-views-draw-with-a-replacement-shader.md) | Debug views draw with a replacement shader | Accepted | 2026-12-25 |
+| [ADR-0510](0510-debug-draw-is-a-public-api-that-does-nothing-without-the-tools.md) | Debug draw is a public API that does nothing without the tools | Accepted | 2026-12-25 |
+| [ADR-0511](0511-one-rule-for-the-properties-that-can-be-inspected.md) | One rule for the properties that can be inspected | Accepted | 2026-12-25 |
+| [ADR-0512](0512-a-recompiled-project-effect-is-drawn-without-a-restart.md) | A recompiled project effect is drawn without a restart | Accepted | 2026-12-25 |
+| [ADR-0513](0513-an-imported-model-remembers-its-source-in-two-files.md) | An imported model remembers its source in two files | Accepted | 2026-12-25 |
+| [ADR-0514](0514-a-reimport-follows-the-source-and-keeps-what-the-author-changed.md) | A model reimport follows the source and keeps what the author changed | Accepted | 2026-12-25 |
+| [ADR-0515](0515-a-model-is-reloaded-in-place-by-evicting-its-cached-instances.md) | A model is reloaded in place by evicting its cached instances | Accepted | 2026-12-25 |
+| [ADR-0516](0516-a-script-that-fails-to-draw-is-put-aside-while-the-world-is-edited.md) | A script that fails to draw is put aside while the world is edited | Accepted | 2026-12-25 |
+| [ADR-0517](0517-a-gltf-that-cites-other-files-gives-a-rig-one-packed-glb.md) | A glTF that cites other files gives a rigged model one packed .glb | Accepted | 2026-12-25 |
+| [ADR-0518](0518-the-seen-side-of-a-double-sided-skinned-face-comes-from-geometry.md) | The seen side of a double-sided skinned face comes from its geometry | Accepted | 2026-12-25 |
+| [ADR-0519](0519-the-unused-instanced-rendering-is-removed.md) | The unused instanced rendering is removed | Accepted | 2026-12-25 |
+| [ADR-0520](0520-the-unused-dynamic-script-compiler-is-removed.md) | The unused dynamic script compiler is removed | Accepted | 2026-12-25 |
+| [ADR-0521](0521-the-comparison-of-two-periods-gives-no-verdict.md) | The comparison of two measured periods gives no verdict | Accepted | 2026-12-25 |
+| [ADR-0522](0522-the-embedded-shader-compiler-is-mgfxc-3-8-5-1.md) | The embedded shader compiler is mgfxc 3.8.5.1, the version of MonoGame | Accepted | 2026-12-25 |
+| [ADR-0523](0523-a-refused-history-step-stays-in-the-history.md) | A refused history step stays in the history | Accepted | 2026-12-26 |
+| [ADR-0524](0524-the-file-keeps-what-the-author-chose.md) | The world file keeps what the author chose | Accepted | 2026-12-26 |
+| [ADR-0525](0525-the-copies-of-a-reimport-live-as-long-as-the-history.md) | The copies of a reimport live as long as the history | Accepted | 2026-12-26 |
+| [ADR-0526](0526-an-import-keeps-the-files-that-can-be-imported.md) | An import of several files keeps those that can be imported | Accepted | 2026-12-26 |
+| [ADR-0527](0527-the-runtime-loads-and-the-editor-saves.md) | The runtime loads project data and the editor saves it | Accepted | 2026-12-26 |
+| [ADR-0528](0528-a-project-file-is-written-beside-the-old-one.md) | A project file is written beside the old one, then exchanged with it | Accepted | 2026-12-26 |
+| [ADR-0529](0529-old-keys-of-the-project-files.md) | What the editor does with old or redundant keys of the project files | Accepted | 2026-12-26 |
+| [ADR-0530](0530-the-documentation-check-is-a-python-script.md) | The documentation check is a Python script | Accepted | 2026-12-26 |
+| [ADR-0531](0531-the-edited-world-moves-no-character.md) | The edited world moves no character | Accepted | 2026-12-26 |
+| [ADR-0532](0532-an-import-never-rewrites-a-texture.md) | An import never rewrites a .texture that is there | Accepted | 2026-12-26 |
+| [ADR-0533](0533-a-model-chosen-in-a-world-is-loaded-at-once.md) | A mesh or model asset chosen on a component in a world is loaded at once | Accepted | 2026-12-26 |
+| [ADR-0534](0534-every-collision-shape-is-saved-or-refused.md) | A collision shape is saved with its data, or the save is refused | Accepted | 2026-12-26 |
+| [ADR-0535](0535-a-text-that-looks-like-a-date-is-read-as-a-text.md) | A text that looks like a date is read as a text | Accepted | 2026-12-26 |
+| [ADR-0536](0536-an-asset-that-left-the-project-is-not-saved.md) | An asset that left the project is not saved, and does not fail the save | Accepted | 2026-12-26 |
+| [ADR-0537](0537-every-editor-dialog-goes-through-editor-dialog.md) | Every editor dialog goes through EditorDialog | Accepted | 2026-12-26 |
+| [ADR-0538](0538-a-sub-mesh-sets-the-material-its-model-keeps.md) | A sub-mesh sets the material its model keeps | Accepted | 2026-12-26 |
+| [ADR-0539](0539-a-material-dropped-in-a-viewport-goes-to-the-aimed-part.md) | A material or a texture dropped in a viewport goes to the model part under the pointer | Accepted | 2026-12-26 |
+| [ADR-0540](0540-the-playstation-spu-leaves-the-engine.md) | The PlayStation SPU leaves the engine | Accepted | 2026-12-26 |
+| [ADR-0541](0541-material-overrides-find-their-part-by-name-before-number.md) | Material overrides find their part by name before number | Accepted | 2026-12-26 |
+| [ADR-0542](0542-cutscene-delays-are-written-with-at.md) | Cutscene delays are written with At, and Wait only holds an end | Accepted | 2026-12-26 |
+| [ADR-0543](0543-a-script-keeps-the-saved-state-it-does-not-write.md) | A script keeps the saved state it does not write | Accepted | 2026-12-26 |
+| [ADR-0544](0544-cutscenes-draw-branches-and-delays-from-the-seed-of-the-play.md) | Cutscenes draw branches and delays from the seed of the play | Proposed | 2026-12-26 |
+| [ADR-0545](0545-an-animation-event-sound-can-depend-on-the-surface-under-the-entity.md) | An animation event sound can depend on the surface under the entity | Accepted | 2026-12-23 |
+| [ADR-0546](0546-the-surface-under-an-entity-is-the-surface-tag-of-its-ground.md) | The surface under an entity is the surface tag of its ground | Accepted | 2026-12-23 |
+| [ADR-0547](0547-position-and-scale-under-a-bone-attachment-follow-its-world-matrix.md) | Position and scale under a bone attachment follow its world matrix | Accepted | 2026-12-26 |
+| [ADR-0548](0548-a-directional-force-pushes-particles-the-same-way-at-any-step-rate.md) | A directional force pushes particles, with the same result at any step rate | Proposed | 2026-12-25 |
+| [ADR-0568](0568-an-effect-captures-the-scene-and-the-view-as-named-images.md) | An effect captures the scene and the view as named images | Proposed | 2026-12-24 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 
@@ -527,3 +589,9 @@ Renumbering of 2026-12-24 (integration of play modes and Alundra sprites): origi
 Renumbering of 2026-12-24 (integration of the mirrored sprites and bodies): the two records numbered ADR-0447 and ADR-0448 on their branches, where origin/main holds the design scale of every screen and the engine specs records, are ADR-0457 and ADR-0458. Their commit messages keep the old numbers.
 
 Renumbering of 2026-12-24 (integration of the effect culling fix): origin/main then published ADR-0454 (a game played in the editor). The record of the effect anchors, numbered ADR-0454 on its branch, is ADR-0459. Its commit messages keep the old number.
+
+Renumbering of 2026-12-26 (integration of the surface event sounds): the two records numbered ADR-0418 and ADR-0419 on their branch, where origin/main holds the smoothed trails and the held cutscene sounds records, were renumbered ADR-0536 and ADR-0537, then ADR-0545 and ADR-0546, because origin/main published other decisions under those numbers and under 0542 and 0543. The citations of that branch follow the numbers of origin/main. Their commit messages keep the old numbers.
+
+Renumbering of 2026-12-27 (integration of the directional particle force): the record numbered ADR-0464 on its branch is ADR-0548, because a published branch that is not merged yet uses 0464 and another branch in progress uses 0547. The version of `.particle` that it adds is 10 instead of 9 for the same reason. Its commit messages keep the old numbers.
+
+Renumbering of 2026-12-29 (integration of the scene captures of effects): the record numbered ADR-0413 on its branch, where origin/main holds the bone attachment and the drawn pose record, is ADR-0568. The citations of that branch follow, and so do those that announced the captures under 0413: ADR-0414 and the change `add-effect-mesh-texture-inputs`. Its commit messages keep the old number.

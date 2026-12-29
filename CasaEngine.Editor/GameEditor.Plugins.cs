@@ -45,6 +45,9 @@ public partial class GameEditor
     // The panels a plugin opens while it is activated, before the layout is there; null once they can be opened at once.
     private List<string> _pluginPanelsToOpen;
 
+    private IEnumerable<(string Title, string FullPath)> PluginDocumentFiles()
+        => _pluginDocuments.Values.Where(document => document.IsModified).Select(document => (document.Title, document.FilePath));
+
     private void InitializePluginSupport()
     {
         // A plugin that fails is reported and the project still opens, so that its author can repair it.
@@ -533,6 +536,7 @@ public partial class GameEditor
         // First, and alone allowed to throw: the reload is then refused with nothing released.
         _reloadedWorld.Capture(_editorRuntime?.GameManager.CurrentWorld);
         _editorHistory.ClearCommands();
+        _debugToolsPanel?.ReleaseSelection();
         _sharedAssetReloadGuard.Release();
         CloseEditWorld();
         StopEditorPlugins();

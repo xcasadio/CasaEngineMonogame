@@ -74,4 +74,4 @@ Aucune. Aucune spec de `openspec/specs/` ne décrit la vue du monde.
 - **ADR** : ADR-0398.
 - **Screenshots** : une courbe avec un point sélectionné, et l'inspecteur de courbe.
 - **Examples** : `Projects/SplineEditingSample` et son `README.md`.
-- **Documentation validation** : `bash Tools/check-docs.sh --strict`, ligne S29 de `docs/documentation-coverage.md`, revue par `doc-verifier`.
+- **Documentation validation** : `python -I Tools/check_docs.py --strict`, ligne S29 de `docs/documentation-coverage.md`, revue par `doc-verifier`.

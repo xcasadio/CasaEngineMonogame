@@ -82,7 +82,7 @@ public sealed class EditorParticleWireOverlayRenderer : IDisposable
         ArgumentNullException.ThrowIfNull(graphicsDevice);
         ArgumentNullException.ThrowIfNull(force);
 
-        Vector3 center = Vector3.Transform(force.Center, worldMatrix);
+        Vector3 center = GetCenter(force, worldMatrix);
         float distance = MathF.Abs(Vector3.Transform(center, frame.View).Z);
         _vertexCount = FillForce(force, worldMatrix, distance * ForceSizePerDistance, _vertices);
         Submit(graphicsDevice, in frame);
@@ -91,13 +91,27 @@ public sealed class EditorParticleWireOverlayRenderer : IDisposable
     /// <summary>
     /// Writes the lines of a force, two vertices each, and returns how many vertices were written: a cross at the centre, then for a
     /// force around or from an axis the axis with an arrow at its tip, then for a vortex or an orbit a circle with four arrows in the
-    /// direction of the mean strength. Nothing for an axis without a direction.
+    /// direction of the mean strength. A directional force has only an arrow from the emitter, the way its mean strength pushes.
+    /// Nothing for an axis without a direction.
     /// </summary>
     internal static int FillForce(ParticleForce force, Matrix worldMatrix, float size, VertexPositionColor[] vertices)
     {
         int count = 0;
-        Vector3 center = Vector3.Transform(force.Center, worldMatrix);
+        Vector3 center = GetCenter(force, worldMatrix);
         float cross = size * 0.2f;
+        float strength = force.Strength.Min + force.Strength.Max;
+        if (force.Type == ParticleForceType.Directional)
+        {
+            Vector3 push = force.GetWorldAxis(worldMatrix) * MathF.Sign(strength);
+            if (push.LengthSquared() > 0f)
+            {
+                Line(center, center + push * size);
+                Arrow(center + push * size, push, GetSide(push));
+            }
+
+            return count;
+        }
+
         Line(center - Vector3.UnitX * cross, center + Vector3.UnitX * cross);
         Line(center - Vector3.UnitY * cross, center + Vector3.UnitY * cross);
         Line(center - Vector3.UnitZ * cross, center + Vector3.UnitZ * cross);
@@ -111,12 +125,11 @@ public sealed class EditorParticleWireOverlayRenderer : IDisposable
         }
 
         axis.Normalize();
-        Vector3 side = Vector3.Normalize(Vector3.Cross(axis, MathF.Abs(axis.Y) < 0.9f ? Vector3.UnitY : Vector3.UnitX));
+        Vector3 side = GetSide(axis);
         Vector3 other = Vector3.Cross(axis, side);
         Line(center - axis * size, center + axis * size);
         Arrow(center + axis * size, axis, side);
 
-        float strength = force.Strength.Min + force.Strength.Max;
         if (!turns || strength == 0f)
         {
             return count;
@@ -154,6 +167,13 @@ public sealed class EditorParticleWireOverlayRenderer : IDisposable
             vertices[count++] = new VertexPositionColor(end, ForceColor);
         }
     }
+
+    // A directional force acts everywhere: its mark is on the emitter.
+    private static Vector3 GetCenter(ParticleForce force, Matrix worldMatrix)
+        => force.Type == ParticleForceType.Directional ? worldMatrix.Translation : Vector3.Transform(force.Center, worldMatrix);
+
+    private static Vector3 GetSide(Vector3 axis)
+        => Vector3.Normalize(Vector3.Cross(axis, MathF.Abs(axis.Y) < 0.9f ? Vector3.UnitY : Vector3.UnitX));
 
     private void Submit(GraphicsDevice graphicsDevice, in RenderFrame frame)
     {

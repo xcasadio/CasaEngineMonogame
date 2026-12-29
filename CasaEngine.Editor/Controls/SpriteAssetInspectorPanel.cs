@@ -1,5 +1,6 @@
 #nullable enable
 
+using CasaEngine.Core.Serialization;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -302,12 +303,14 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
 
         try
         {
-            var document = JObject.Parse(File.ReadAllText(fullPath));
-            if (document["sprite_sheet_asset_id"] == null
-                || document["location"] == null
-                || document["hotspot"] == null)
+            var document = JsonHelper.ParseObject(File.ReadAllText(fullPath));
+            foreach (string key in new[] { "sprite_sheet_asset_id", "location", "hotspot" })
             {
-                return false;
+                if (document[key] == null)
+                {
+                    Logs.WriteWarning($"Sprite '{fullPath}' cannot be opened: the key '{key}' is missing.");
+                    return false;
+                }
             }
 
             spriteData.Load(document);
@@ -328,8 +331,9 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
 
             return true;
         }
-        catch
+        catch (Exception exception)
         {
+            Logs.WriteWarning($"Sprite '{fullPath}' cannot be opened: {exception.Message}");
             return false;
         }
     }
@@ -680,7 +684,7 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
         }
 
         var restored = new SpriteData();
-        restored.Load(JObject.Parse(snapshot));
+        restored.Load(JsonHelper.ParseObject(snapshot));
         restored.FileName = _spriteData.FileName;
         restored.AssetId = _spriteData.AssetId;
         restored.Name = _spriteData.Name;

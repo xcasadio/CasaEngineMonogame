@@ -18,7 +18,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// The opaque surface of an effect mesh (ADR-0413): the colours of a blended one, the queue, the depth, the depth warp and the fog of
+/// The opaque surface of an effect mesh (ADR-0568): the colours of a blended one, the queue, the depth, the depth warp and the fog of
 /// the scenery, and the same cut in the colour and in the scene depth passes.
 /// </summary>
 public partial class StaticModelEffectGpuTests

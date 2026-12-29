@@ -1,10 +1,10 @@
 # Test resource safety
 
 > **Status:** Implemented
-> **Verified against:** `5b979dbe4`
+> **Verified against:** `c0790fec7`
 > **Verification:** code, build, tests
 > **Summary:** How the test projects keep their native resources bounded: the GPU test host and its window, when the graphics device is created, the categories of the graphics tests, and the watchdog tools that run test groups safely.
-> **Code:** `CasaEngine.Tests/UI/Backend/GpuDeviceHost.cs`, `CasaEngine.Tests/UI/Backend/MissingDevice.cs`, `CasaEngine.Tests/UI/Backend/GpuDeviceHostResourceTests.cs`, `CasaEngine.Tests/UI/Backend/GpuDeviceHostWindowTests.cs`, `CasaEngine.Tests/Video/WorldVideoHarness.cs`, `CasaEngine.Tests/Diagnostics/ResourceLogTestFramework.cs`, `Tools/test-resources/watchdog.ps1`, `Tools/test-resources/run-test-groups.sh`, `Tools/test-resources/summarize-samples.py`
+> **Code:** `CasaEngine.Tests/UI/Backend/GpuDeviceHost.cs`, `CasaEngine.Tests/UI/Backend/MissingDevice.cs`, `CasaEngine.Tests/UI/Backend/GpuDeviceHostResourceTests.cs`, `CasaEngine.Tests/UI/Backend/GpuDeviceHostWindowTests.cs`, `CasaEngine.Tests/Video/WorldVideoHarness.cs`, `CasaEngine.Tests/Diagnostics/ResourceLogTestFramework.cs`, `Tools/test-resources/watchdog.ps1`, `Tools/test-resources/run-test-groups.sh`, `Tools/test-resources/check_test_binaries.py`, `Tools/test-resources/summarize-samples.py`
 
 This page is for contributors and AI agents who run or write tests. The decision is [ADR-0390](../decisions/0390-gpu-test-host-owns-no-leaking-window.md); the incident that led to it and its measurements are in the [root cause analysis](../audits/testhost-user-object-exhaustion.md).
 
@@ -75,7 +75,11 @@ bash Tools/test-resources/run-test-groups.sh CasaEngine.Tests/CasaEngine.Tests.c
 python -I Tools/test-resources/summarize-samples.py "$TEMP/casa-tests/samples.csv"
 ```
 
-The test project must be built first; the runner passes `--no-build` unless `TEST_NO_BUILD=0`. `TEST_EXTRA_FILTER` adds a filter term to every group, `TEST_USER_LIMIT` and `TEST_SAMPLE_MS` change the threshold and the sampling period. Exit code 0 means every group passed, 1 that a group failed or matched no test, 2 that the watchdog stopped a process, 3 that the watchdog itself was not running, in which case no further group is started. The output folder holds `samples.csv`, `groups.log` and one `test-<group>.log` per group.
+The test project must be built first: the runner passes `--no-build` and compiles nothing. Before it starts anything, `check_test_binaries.py` compares each assembly of the test output folder (the test project and the projects it references) with the sources of its own project: the files MSBuild compiles, linked ones included, the project file and the `Directory.*.props` and `.targets` files above it. When an assembly is missing or older than one of them, nothing runs: the runner names the assembly and the newer file, gives the `dotnet build` command and exits with 4. The check takes a few seconds. Two limits: a deleted source file is not seen, nor is a change to a file that is not compiled (shader, content, test data).
+
+`TEST_CONFIGURATION` selects `Debug` (the default) or `Release`, printed at the start and written to `groups.log`. `TEST_NO_BUILD=0` lets `dotnet test` build and skips the check. `TEST_EXTRA_FILTER` adds a filter term to every group, `TEST_USER_LIMIT` and `TEST_SAMPLE_MS` change the threshold and the sampling period.
+
+Exit code 0 means every group passed, 1 that a group failed or matched no test, 2 that the watchdog stopped a process, 3 that the watchdog itself was not running, in which case no further group is started, 4 that the binaries are missing or stale. A group that matches no test fails on purpose, so that a misspelled name is not read as a success; `Diagnostics` holds no test (only the framework of the resource log), so do not list it. The output folder holds `samples.csv`, `groups.log` and one `test-<group>.log` per group.
 
 The watchdog only looks at `testhost` processes whose command line contains the `bin` folder of the test project given to the runner, trailing separator included, so a sibling working tree whose path starts with the same text is not matched. It never touches another process.
 

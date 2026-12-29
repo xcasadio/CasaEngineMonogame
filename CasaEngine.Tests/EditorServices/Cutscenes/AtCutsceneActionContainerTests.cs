@@ -35,7 +35,7 @@ public sealed class AtCutsceneActionContainerTests
     private static string Serialize(CutsceneEditSession session)
     {
         var node = new JObject();
-        CutsceneAssetJsonSerializer.Save(session.Asset, node);
+        CutsceneAssetJsonWriter.Save(session.Asset, node);
         return node["root_action"]!.ToString();
     }
 
@@ -216,7 +216,7 @@ public sealed class AtCutsceneActionContainerTests
 
         string saved = Serialize(t.Session);
         var node = new JObject();
-        CutsceneAssetJsonSerializer.Save(t.Session.Asset, node);
+        CutsceneAssetJsonWriter.Save(t.Session.Asset, node);
         var reloaded = CutsceneEditSession.Load(node);
 
         Assert.Equal(saved, Serialize(reloaded));

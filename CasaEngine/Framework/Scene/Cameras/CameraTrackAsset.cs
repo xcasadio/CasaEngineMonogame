@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using System.Globalization;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json;
@@ -210,7 +211,7 @@ public sealed class CameraTrackAsset
         JObject root;
         try
         {
-            root = JObject.Parse(json);
+            root = JsonHelper.ParseObject(json);
         }
         catch (JsonException exception)
         {

@@ -3,7 +3,7 @@ using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Rendering.Captures;
 
-/// <summary>What a scene capture draws, at which size and how often (ADR-0413). Never changed once the capture is requested.</summary>
+/// <summary>What a scene capture draws, at which size and how often (ADR-0568). Never changed once the capture is requested.</summary>
 internal sealed class SceneCaptureDescription
 {
     /// <summary>Smallest side of a captured image, in pixels.</summary>

@@ -6,7 +6,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Framework.Rendering.Captures;
 
 /// <summary>
-/// Takes the requested images of a scene before the views are drawn, once each or at every render, and owns the life of their targets (ADR-0413).
+/// Takes the requested images of a scene before the views are drawn, once each or at every render, and owns the life of their targets (ADR-0568).
 /// Held and served by <see cref="RenderPipeline"/>. The targets come from <see cref="RenderTargetPool.Shared"/>; a target given
 /// back and left unused is freed by the rule of the HDR targets (<see cref="HdrTargetEviction"/>), on counters of its own.
 /// </summary>
@@ -251,15 +251,26 @@ internal sealed class SceneCaptureService : IDisposable
             return;
         }
 
-        bool linear = linearViews && RenderPipeline.ResolveColorPipelineMode(source) == ColorPipelineMode.LinearHdr;
+        bool linear = linearViews && RenderPipeline.ResolveDrawnColorPipelineMode(source) == ColorPipelineMode.LinearHdr;
         try
         {
             // The frame of the view as it is drawn next, not the position of its camera component: what moves the picture of the
             // view alone moves the image with it.
             ResolvedEnvironmentSettings environment = EnvironmentResolver.Resolve(source);
+            if (source.DebugState is { } debug)
+            {
+                environment = debug.Apply(in environment);
+            }
+
             if (capture.Shot == null || description.UpdatesEveryRender)
             {
                 RenderFrame frame = RenderFrameFactory.From(source.Camera, source.Surface.ViewportRect, in environment);
+                if (source.ViewpointOverride is { } viewpoint)
+                {
+                    // The lights of a view under the free camera are sorted from its eye, which has no shake (RenderView.RenderEye).
+                    frame = viewpoint.ApplyTo(in frame) with { UnshakenCameraPosition = viewpoint.Eye };
+                }
+
                 if (!capture.Camera.TryCreateShot(in frame, out SceneCaptureShot created))
                 {
                     if (description.UpdatesEveryRender)

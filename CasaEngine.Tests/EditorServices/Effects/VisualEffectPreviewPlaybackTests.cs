@@ -109,6 +109,97 @@ public sealed class VisualEffectPreviewPlaybackTests
     }
 
     [Fact]
+    public void ABeam_GoesToTheEndTarget_AndGivesItsBoxToTheFraming()
+    {
+        using var fixture = new Fixture();
+        var end = new Entity { Name = "End", RootComponent = new StaticModelComponent { LocalPosition = new Vector3(0f, 0f, -5f) } };
+        fixture.World.AddEntity(end);
+        fixture.World.Update(0f);
+        var effect = new VisualEffectAsset { DurationSeconds = 1.0 };
+        VisualEffectAssetEditing.AddElement(effect, VisualEffectElementType.Beam);
+        using var playback = new VisualEffectPreviewPlayback(fixture.World) { StepsPerSecond = Rate, EndTarget = end };
+        Assert.True(playback.Start(effect), playback.Failure);
+
+        Entity beam = Assert.Single(fixture.World.Entities, entity => entity.RootComponent is EffectBeamComponent);
+        Assert.True(VisualEffectPreviewPlayback.TryGetBeamBounds(beam, out BoundingBox bounds));
+        Assert.True(bounds.Min.Z <= -5f && bounds.Max.Z >= 0f, bounds.ToString());
+        Assert.False(VisualEffectPreviewPlayback.TryGetBeamBounds(end, out _));
+        Assert.False(VisualEffectPreviewPlayback.TryGetTrailBounds(beam, out _));
+    }
+
+    [Fact]
+    public void TheRolesOfABeam_AreThoseOfItsTwoEnds()
+    {
+        var effect = new VisualEffectAsset();
+        effect.Elements.Add(new VisualEffectBeamElement { Anchor = new EffectAnchorData { Target = "$actor" }, EndAnchor = new EffectAnchorData { Target = "$target" } });
+        Assert.Equal(["actor", "target"], VisualEffectAssetEditing.CollectRoles(effect));
+        Assert.Equal(["target"], VisualEffectAssetEditing.CollectEndRoles(effect));
+    }
+
+    // The preview opens on the first step with something to see: a bolt drawn end to end has nothing at its first one.
+    [Theory]
+    [InlineData(VisualEffectProperty.VisibleLength)]
+    [InlineData(VisualEffectProperty.Opacity)]
+    public void ABeamThatDrawsNothingYet_HasNoBoxToFrame(VisualEffectProperty property)
+    {
+        using var fixture = new Fixture();
+        var end = new Entity { Name = "End", RootComponent = new StaticModelComponent { LocalPosition = new Vector3(0f, 0f, -5f) } };
+        fixture.World.AddEntity(end);
+        fixture.World.Update(0f);
+        var effect = new VisualEffectAsset { DurationSeconds = 1.0 };
+        VisualEffectAssetEditing.AddElement(effect, VisualEffectElementType.Beam);
+        var track = new EffectTrack(EffectTrackKind.Number, EffectTrackInterpolation.Linear);
+        track.AddKey(0.0, Vector4.Zero);
+        track.AddKey(0.5, Vector4.One);
+        effect.Elements[0].Tracks.Add(new VisualEffectPropertyTrack(property, track));
+        using var playback = new VisualEffectPreviewPlayback(fixture.World) { StepsPerSecond = Rate, EndTarget = end };
+        Assert.True(playback.Start(effect), playback.Failure);
+
+        Entity beam = Assert.Single(fixture.World.Entities, entity => entity.RootComponent is EffectBeamComponent);
+        Assert.False(VisualEffectPreviewPlayback.TryGetBeamBounds(beam, out _));
+        playback.StepOnce();
+        Assert.True(VisualEffectPreviewPlayback.TryGetBeamBounds(beam, out _));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(Rate)]
+    public void AnEffectThatDrawsItsSeed_IsTheSameInThePreview_UntilTheSeedOfItsFileChanges(int stepsPerSecond)
+    {
+        using var fixture = new Fixture();
+        var playback = new VisualEffectPreviewPlayback(fixture.World) { StepsPerSecond = stepsPerSecond, Loop = false };
+        var effect = new VisualEffectAsset { DurationSeconds = 1.0, Seed = uint.MaxValue, RandomSeed = true };
+        effect.Elements.Add(new VisualEffectBeamElement
+        {
+            Anchor = new EffectAnchorData { Position = Vector3.Zero }, EndAnchor = new EffectAnchorData { Position = Vector3.UnitY }, Width = 0.1f,
+        });
+        uint first = PlayedSeed();
+        Assert.Equal(first, PlayedSeed());
+        effect.Seed = 7u;
+        Assert.NotEqual(first, PlayedSeed());
+        effect.Seed = uint.MaxValue;
+        Assert.Equal(first, PlayedSeed());
+
+        // Without random_seed, the seed of the file is the one of the effect.
+        effect.RandomSeed = false;
+        Assert.Equal(EffectBeamShape.GetElementSeed(uint.MaxValue, 0), PlayedSeed());
+        Assert.NotEqual(first, PlayedSeed());
+
+        // Without a rate the preview borrows the director of the world: it gives it back as it was.
+        playback.Dispose();
+        Assert.Null(fixture.World.CutsceneDirector.RandomSeed);
+
+        uint PlayedSeed()
+        {
+            Assert.True(playback.Start(effect), playback.Failure);
+            var beam = Assert.IsType<EffectBeamComponent>(Assert.Single(fixture.Elements()).RootComponent);
+            uint seed = beam.GetDrawnPose(out _).Seed;
+            playback.Stop();
+            return seed;
+        }
+    }
+
+    [Fact]
     public void Update_ShowsOneWholeStepPerStepDuration_AndNothingWhilePaused()
     {
         using var fixture = new Fixture();

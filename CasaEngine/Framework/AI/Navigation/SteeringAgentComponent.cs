@@ -2,6 +2,7 @@
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
+using Newtonsoft.Json.Linq;
 using System.Diagnostics;
 
 namespace CasaEngine.Framework.AI.Navigation;
@@ -708,6 +709,21 @@ public sealed class SteeringAgentComponent : EntityComponent, IWorldSystemDriven
         return true;
     }
 
+    public override void Load(JObject element)
+    {
+        base.Load(element);
+
+        var block = element["settings"] as JObject;
+        string owner = $"the settings of the steering agent '{element["name"]}'";
+        if (NavigationSettingsJson.TryRead(block, "mass", owner, out float mass)) Settings.Mass = mass;
+        if (NavigationSettingsJson.TryRead(block, "max_speed", owner, out float maxSpeed)) Settings.MaxSpeed = maxSpeed;
+        if (NavigationSettingsJson.TryRead(block, "max_force", owner, out float maxForce)) Settings.MaxForce = maxForce;
+        if (NavigationSettingsJson.TryRead(block, "max_turn_rate", owner, out float turnRate)) Settings.MaxTurnRate = turnRate;
+        if (NavigationSettingsJson.TryRead(block, "output_mode", owner, out SteeringOutputMode mode)) Settings.OutputMode = mode;
+        if (NavigationSettingsJson.TryRead(block, "use_prioritized_accumulation", owner, out bool prioritized)) Settings.UsePrioritizedAccumulation = prioritized;
+        if (NavigationSettingsJson.TryRead(block, "neighborhood_participation_mask", owner, out uint mask)) Settings.NeighborhoodParticipationMask = mask;
+    }
+
     public override EntityComponent Clone()
     {
         SteeringAgentComponent clone = new();
@@ -717,6 +733,7 @@ public sealed class SteeringAgentComponent : EntityComponent, IWorldSystemDriven
         clone.Settings.MaxTurnRate = Settings.MaxTurnRate;
         clone.Settings.OutputMode = Settings.OutputMode;
         clone.Settings.UsePrioritizedAccumulation = Settings.UsePrioritizedAccumulation;
+        clone.Settings.NeighborhoodParticipationMask = Settings.NeighborhoodParticipationMask;
         clone.TargetPosition = TargetPosition;
 
         for (int index = 0; index < _behaviors.Count; index++)

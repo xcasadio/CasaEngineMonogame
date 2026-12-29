@@ -16,7 +16,10 @@ public sealed class AnimationController
     private readonly List<AnimationLayer> _layers = new();
     private BoneTransform _previousSampledRootTransform = BoneTransform.Identity;
     private bool _hasPreviousSampledRootTransform;
+    private Quaternion _rootMotionStartRotation = Quaternion.Identity;
     private float _lastFrameDeltaSeconds;
+    private bool _isPaused;
+    private Vector3 _preservedRootOffset;
 
     private AnimationState _currentState;
     private AnimationState _targetState;
@@ -161,6 +164,7 @@ public sealed class AnimationController
     {
         ValidateClip(clip);
         ClearGraphPlayback();
+        _isPaused = false;
 
         _currentState = new AnimationState(clip, loop, speed);
         _targetState = null;
@@ -168,7 +172,7 @@ public sealed class AnimationController
         _crossFadeElapsedSeconds = 0f;
         _crossFadeSettings = AnimationCrossFadeSettings.Default;
         _sampler.Sample(clip, 0f, OutputPose, loop);
-        ResetRootMotionTrackingFromOutputPose();
+        StartRootMotionTrackingFromOutputPose();
         if (RootMotionMode == RootMotionMode.Apply)
         {
             RemoveRootMotionFromOutputPose();
@@ -182,6 +186,7 @@ public sealed class AnimationController
     {
         ValidateGraph(graphRoot);
 
+        _isPaused = false;
         _graphRoot = graphRoot;
         _graphPlaying = true;
         _graphTimeSeconds = 0f;
@@ -191,7 +196,7 @@ public sealed class AnimationController
         _crossFadeElapsedSeconds = 0f;
         _crossFadeSettings = AnimationCrossFadeSettings.Default;
         graphRoot.Evaluate(OutputPose);
-        ResetRootMotionTrackingFromOutputPose();
+        StartRootMotionTrackingFromOutputPose();
         if (RootMotionMode == RootMotionMode.Apply)
         {
             RemoveRootMotionFromOutputPose();
@@ -218,6 +223,8 @@ public sealed class AnimationController
             return;
         }
 
+        _isPaused = false;
+        _preservedRootOffset = Vector3.Zero;
         _targetState = new AnimationState(clip, loop, speed);
         _crossFadeDurationSeconds = durationSeconds;
         _crossFadeElapsedSeconds = 0f;
@@ -232,6 +239,7 @@ public sealed class AnimationController
     public void Stop()
     {
         ClearGraphPlayback();
+        _isPaused = false;
         _currentState = null;
         _targetState = null;
         _crossFadeDurationSeconds = 0f;
@@ -242,7 +250,7 @@ public sealed class AnimationController
             _layers[layerIndex].Clear();
         }
         OutputPose.ResetToBindPose();
-        ResetRootMotionTrackingFromOutputPose();
+        StartRootMotionTrackingFromOutputPose();
         CurrentRootMotionDelta = RootMotionDelta.Identity;
         CaptureOutputPoseHistory(0f);
     }
@@ -254,8 +262,15 @@ public sealed class AnimationController
         return rootMotionDelta;
     }
 
+    /// <summary>
+    /// Pauses the states, the graph, the layers and the running cross-fade, until <see cref="Resume"/>. A new
+    /// <see cref="Play"/>, <see cref="CrossFade(AnimationClip, float, bool, float)"/> or <see cref="PlayGraph"/> lets its own
+    /// clip or graph and the transition clock run, but leaves the layers paused, and the source clip of a cross-fade too.
+    /// <see cref="Stop"/> clears everything.
+    /// </summary>
     public void Pause()
     {
+        _isPaused = true;
         _graphPlaying = false;
         _currentState?.Pause();
         _targetState?.Pause();
@@ -267,6 +282,7 @@ public sealed class AnimationController
 
     public void Resume()
     {
+        _isPaused = false;
         if (_graphRoot != null)
         {
             _graphPlaying = true;
@@ -369,6 +385,7 @@ public sealed class AnimationController
                 _graphTimeSeconds += elapsedSeconds;
             }
 
+            AdvanceLayers(elapsedSeconds, forced: false);
             _graphRoot.Evaluate(OutputPose);
             ApplyLayers();
             UpdateRootMotionDelta();
@@ -379,17 +396,13 @@ public sealed class AnimationController
         if (_currentState == null)
         {
             OutputPose.ResetToBindPose();
-            ResetRootMotionTrackingFromOutputPose();
+            StartRootMotionTrackingFromOutputPose();
             CurrentRootMotionDelta = RootMotionDelta.Identity;
             CaptureOutputPoseHistory(elapsedSeconds);
             return;
         }
 
-        for (var layerIndex = 0; layerIndex < _layers.Count; layerIndex++)
-        {
-            _layers[layerIndex].Update(elapsedSeconds);
-        }
-
+        AdvanceLayers(elapsedSeconds, forced: false);
         EvaluateStateTransition(elapsedSeconds, forced: false);
         CaptureOutputPoseHistory(elapsedSeconds);
         RaisePendingSignals();
@@ -415,6 +428,7 @@ public sealed class AnimationController
                 _graphTimeSeconds += elapsedSeconds;
             }
 
+            AdvanceLayers(elapsedSeconds, forced: true);
             _graphRoot.Evaluate(OutputPose);
             ApplyLayers();
             UpdateRootMotionDelta();
@@ -427,6 +441,7 @@ public sealed class AnimationController
             return;
         }
 
+        AdvanceLayers(elapsedSeconds, forced: true);
         EvaluateStateTransition(elapsedSeconds, forced: true);
         CaptureOutputPoseHistory(elapsedSeconds);
         RaisePendingSignals();
@@ -478,7 +493,11 @@ public sealed class AnimationController
             targetState.Update(elapsedSeconds);
         }
 
-        _crossFadeElapsedSeconds += elapsedSeconds;
+        var fadeFrozen = _isPaused && !forced;
+        if (!fadeFrozen)
+        {
+            _crossFadeElapsedSeconds += elapsedSeconds;
+        }
 
         var linearBlendWeight = _crossFadeDurationSeconds <= 0f
             ? 1f
@@ -495,7 +514,7 @@ public sealed class AnimationController
             _sampler.Sample(_currentState.Clip, _currentState.TimeSeconds, _sourcePose, _currentState.Loop);
             _sampler.Sample(_targetState.Clip, _targetState.TimeSeconds, _targetPose, _targetState.Loop);
 
-            PreserveRootTranslationVelocity(previousCurrentTime, elapsedSeconds, linearBlendWeight);
+            PreserveRootTranslationVelocity(previousCurrentTime, elapsedSeconds, fadeFrozen);
             var blendWeight = AnimationTransitionEasing.Evaluate(_crossFadeSettings.EasingMode, linearBlendWeight);
 
             AnimationPoseBlender.Blend(_sourcePose, _targetPose, blendWeight, OutputPose);
@@ -626,6 +645,14 @@ public sealed class AnimationController
         return pose.GetTransform(RootJointIndex);
     }
 
+    /// <summary>A playback starts: from here the frame of the character is the frame of the model.</summary>
+    private void StartRootMotionTrackingFromOutputPose()
+    {
+        ResetRootMotionTrackingFromOutputPose();
+        _rootMotionStartRotation = RotationOrIdentity(_previousSampledRootTransform.Rotation);
+    }
+
+    /// <summary>The root jumps without moving the character (<see cref="Seek"/>), which keeps facing the same way.</summary>
     private void ResetRootMotionTrackingFromOutputPose()
     {
         _previousSampledRootTransform = GetCurrentRootTransform();
@@ -637,8 +664,7 @@ public sealed class AnimationController
         var currentRootTransform = GetCurrentRootTransform();
         if (!_hasPreviousSampledRootTransform)
         {
-            _previousSampledRootTransform = currentRootTransform;
-            _hasPreviousSampledRootTransform = true;
+            StartRootMotionTrackingFromOutputPose();
 
             if (RootMotionMode == RootMotionMode.Apply)
             {
@@ -649,24 +675,58 @@ public sealed class AnimationController
             return;
         }
 
-        var previousRootTransform = _previousSampledRootTransform;
-        var previousRotation = previousRootTransform.Rotation.LengthSquared() <= float.Epsilon
-            ? Quaternion.Identity
-            : previousRootTransform.Rotation;
-        var currentRotation = currentRootTransform.Rotation.LengthSquared() <= float.Epsilon
-            ? Quaternion.Identity
-            : currentRootTransform.Rotation;
-        var rotationDelta = Quaternion.Normalize(Quaternion.Inverse(previousRotation) * currentRotation);
-
+        CurrentRootMotionDelta = ComputeRootMotionDelta(_previousSampledRootTransform, currentRootTransform);
         _previousSampledRootTransform = currentRootTransform;
-        CurrentRootMotionDelta = new RootMotionDelta(
-            currentRootTransform.Translation - previousRootTransform.Translation,
-            rotationDelta);
 
         if (RootMotionMode == RootMotionMode.Apply)
         {
             RemoveRootMotionFromOutputPose();
         }
+    }
+
+    /// <summary>
+    /// The step of the character that shows the root at its bind transform, in the frame this character had at the previous step
+    /// (ADR-0495): a consumer turns the translation by the orientation of its component, then composes the rotation with it. That
+    /// frame is the frame of the model when the playback starts, so a clip that does not turn gives the plain difference of the
+    /// two root positions.
+    /// </summary>
+    private RootMotionDelta ComputeRootMotionDelta(in BoneTransform previous, in BoneTransform current)
+    {
+        var bind = RootJointIndex >= 0 && RootJointIndex < Skeleton.Count
+            ? Skeleton.GetBindLocalTransform(RootJointIndex)
+            : BoneTransform.Identity;
+        var bindRotation = RotationOrIdentity(bind.Rotation);
+        var inverseBindRotation = Quaternion.Inverse(bindRotation);
+        var previousRotation = RotationOrIdentity(previous.Rotation);
+        var inversePreviousRotation = Quaternion.Inverse(previousRotation);
+
+        var rotation = inversePreviousRotation * RotationOrIdentity(current.Rotation);
+        if (bindRotation != Quaternion.Identity)
+        {
+            rotation = bindRotation * rotation * inverseBindRotation;
+        }
+
+        rotation = Quaternion.Normalize(rotation);
+
+        var translation = current.Translation - previous.Translation;
+        if (previousRotation != _rootMotionStartRotation)
+        {
+            var modelToCharacter = bindRotation * inversePreviousRotation * _rootMotionStartRotation * inverseBindRotation;
+            translation = Vector3.Transform(translation, Quaternion.Normalize(modelToCharacter));
+        }
+
+        // The component turns about its own origin, the clip about the root joint.
+        if (bind.Translation != Vector3.Zero && rotation != Quaternion.Identity)
+        {
+            translation += bind.Translation - Vector3.Transform(bind.Translation, rotation);
+        }
+
+        return new RootMotionDelta(translation, rotation) { ModelTranslation = current.Translation - previous.Translation };
+    }
+
+    private static Quaternion RotationOrIdentity(Quaternion rotation)
+    {
+        return rotation.LengthSquared() <= float.Epsilon ? Quaternion.Identity : rotation;
     }
 
     private void RemoveRootMotionFromOutputPose()
@@ -695,6 +755,21 @@ public sealed class AnimationController
         return _layers[layerIndex];
     }
 
+    private void AdvanceLayers(float elapsedSeconds, bool forced)
+    {
+        for (var layerIndex = 0; layerIndex < _layers.Count; layerIndex++)
+        {
+            if (forced)
+            {
+                _layers[layerIndex].AdvanceForced(elapsedSeconds);
+            }
+            else
+            {
+                _layers[layerIndex].Update(elapsedSeconds);
+            }
+        }
+    }
+
     private void ApplyLayers()
     {
         for (var layerIndex = 0; layerIndex < _layers.Count; layerIndex++)
@@ -710,15 +785,42 @@ public sealed class AnimationController
         }
     }
 
-    private void PreserveRootTranslationVelocity(float previousCurrentTime, float elapsedSeconds, float linearBlendWeight)
+    private void PreserveRootTranslationVelocity(float previousCurrentTime, float elapsedSeconds, bool fadeFrozen)
     {
         if (!_crossFadeSettings.PreserveRootTranslationVelocity
             || _currentState == null
-            || elapsedSeconds <= float.Epsilon
             || RootJointIndex < 0
             || RootJointIndex >= Skeleton.Count)
         {
             return;
+        }
+
+        // Paused, the source does not move: the offset of the last step is kept, or the pose would jump.
+        if (!fadeFrozen)
+        {
+            _preservedRootOffset = ComputePreservedRootOffset(previousCurrentTime, elapsedSeconds);
+        }
+
+        if (_preservedRootOffset == Vector3.Zero)
+        {
+            return;
+        }
+
+        var targetRoot = GetRootTransform(_targetPose);
+        _targetPose.SetTransformDirect(
+            RootJointIndex,
+            new BoneTransform(
+                targetRoot.Translation + _preservedRootOffset,
+                targetRoot.Rotation,
+                targetRoot.Scale));
+        _targetPose.MarkDirtyFrom(RootJointIndex);
+    }
+
+    private Vector3 ComputePreservedRootOffset(float previousCurrentTime, float elapsedSeconds)
+    {
+        if (elapsedSeconds <= float.Epsilon)
+        {
+            return Vector3.Zero;
         }
 
         _sampler.Sample(_currentState.Clip, previousCurrentTime, _transitionPose, _currentState.Loop);
@@ -728,24 +830,16 @@ public sealed class AnimationController
         var remainingTimeSeconds = Math.Max(_crossFadeDurationSeconds - _crossFadeElapsedSeconds, 0f);
         if (remainingTimeSeconds <= 0f)
         {
-            return;
+            return Vector3.Zero;
         }
 
         var sourceVelocity = (currentSourceRoot.Translation - previousSourceRoot.Translation) / elapsedSeconds;
         if (sourceVelocity.LengthSquared() <= float.Epsilon)
         {
-            return;
+            return Vector3.Zero;
         }
 
-        var targetRoot = GetRootTransform(_targetPose);
-        var preservedTranslation = targetRoot.Translation + sourceVelocity * remainingTimeSeconds * _crossFadeSettings.RootTranslationVelocityWeight;
-        _targetPose.SetTransformDirect(
-            RootJointIndex,
-            new BoneTransform(
-                preservedTranslation,
-                targetRoot.Rotation,
-                targetRoot.Scale));
-        _targetPose.MarkDirtyFrom(RootJointIndex);
+        return sourceVelocity * remainingTimeSeconds * _crossFadeSettings.RootTranslationVelocityWeight;
     }
 
     /// <summary>
@@ -861,12 +955,20 @@ public sealed class AnimationController
     /// (P-2 to P-1) used for that estimate. Called once per frame at the end of every
     /// <see cref="Update"/>/<see cref="Advance"/> call (and, with a zero duration, whenever
     /// <see cref="OutputPose"/> is set discontinuously by <see cref="Play"/>, <see cref="PlayGraph"/>,
-    /// <see cref="Stop"/> or <see cref="Seek"/>) so it is never allocated per-frame.
+    /// <see cref="Stop"/> or <see cref="Seek"/>) so it is never allocated per-frame. The root is the sampled one, also
+    /// when <see cref="RootMotionMode.Apply"/> has put it back to its bind transform in <see cref="OutputPose"/>: the
+    /// transition starts from the clip in both modes.
     /// </summary>
     private void CaptureOutputPoseHistory(float elapsedSeconds)
     {
         _prePreviousOutputPose.CopyFrom(_previousOutputPose);
         _previousOutputPose.CopyFrom(OutputPose);
+        if (RootMotionMode == RootMotionMode.Apply && RootJointIndex >= 0 && RootJointIndex < _previousOutputPose.Count)
+        {
+            _previousOutputPose.SetTransformDirect(RootJointIndex, _previousSampledRootTransform);
+            _previousOutputPose.MarkDirtyFrom(RootJointIndex);
+        }
+
         _lastFrameDeltaSeconds = elapsedSeconds;
     }
 

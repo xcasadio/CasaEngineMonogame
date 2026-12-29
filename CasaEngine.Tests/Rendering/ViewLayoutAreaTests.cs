@@ -134,4 +134,29 @@ public class ViewLayoutAreaTests
         Assert.Equal(new Rectangle(0, 0, 512, 768), leftSurface.ViewportRect);
         Assert.Equal(new Rectangle(512, 0, 512, 768), rightSurface.ViewportRect);
     }
+
+    [Theory]
+    [InlineData(SplitMode.Vertical)]
+    [InlineData(SplitMode.Horizontal)]
+    [InlineData(SplitMode.Grid4)]
+    public void ApplyBackBufferLayout_WithFiveViews_ThrowsAClearError_AndMovesNoView(SplitMode mode)
+    {
+        var viewManager = new ViewManager { AutoLayoutMode = mode };
+        var world = new World();
+        var surfaces = new BackBufferSurface[5];
+        for (int i = 0; i < surfaces.Length; i++)
+        {
+            surfaces[i] = new BackBufferSurface(new Rectangle(i, 0, 10, 10));
+            viewManager.Add(new RenderView(world, new Camera2dComponent(), surfaces[i]));
+        }
+
+        var exception = Assert.Throws<InvalidOperationException>(() => viewManager.ApplyBackBufferLayout(1024, 768));
+
+        Assert.Contains("5", exception.Message);
+        Assert.Contains("4", exception.Message);
+        for (int i = 0; i < surfaces.Length; i++)
+        {
+            Assert.Equal(new Rectangle(i, 0, 10, 10), surfaces[i].ViewportRect);
+        }
+    }
 }

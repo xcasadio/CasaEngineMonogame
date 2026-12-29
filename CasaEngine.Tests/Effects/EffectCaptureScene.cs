@@ -23,7 +23,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Effects;
 
 /// <summary>
-/// A world whose effects capture it (ADR-0413), stepped by a director at <see cref="Rate"/> steps per second and drawn whole, by the
+/// A world whose effects capture it (ADR-0568), stepped by a director at <see cref="Rate"/> steps per second and drawn whole, by the
 /// render pipeline of the engine, at <see cref="ImagesPerStep"/> images a step. The eye is at z = 10 and looks at the origin.
 /// </summary>
 internal sealed class EffectCaptureScene : IDisposable
@@ -301,6 +301,13 @@ internal sealed class EffectCaptureScene : IDisposable
         camera.OnScreenResized(Size, Size);
         var target = Scene.Own(new RenderTarget2D(Scene.Device, Size, Size, false, SurfaceFormat.Color, DepthFormat.Depth24));
         return new RenderView(World, camera, new Surface(target)) { EnvironmentOverride = View.EnvironmentOverride, ClearColor = Color.Black };
+    }
+
+    /// <summary>The view is drawn into a target of this size from now on, as after a resize of the window.</summary>
+    public void Resize(int width, int height)
+    {
+        Camera.OnScreenResized(width, height);
+        View.Surface = new Surface(Scene.Own(new RenderTarget2D(Scene.Device, width, height, false, SurfaceFormat.Color, DepthFormat.Depth24)));
     }
 
     public void Draw(params RenderView[] views) => Draw(0f, views);

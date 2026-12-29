@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Configuration;
 using CasaEngine.Engine;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Configuration.Project;
@@ -24,7 +25,7 @@ public class ProjectSettingsGameplayCsprojTests
         {
             GameSettings.ProjectSettings.GameplayCsprojName = string.Empty;
             GameSettings.ProjectSettings.GameplayDllName = string.Empty;
-            ProjectSettingsHelper.Save(fileName);
+            ProjectSettingsJsonWriter.Save(fileName);
 
             var document = JObject.Parse(File.ReadAllText(fileName));
             Assert.Null(document["GameplayCsprojName"]);
@@ -57,7 +58,7 @@ public class ProjectSettingsGameplayCsprojTests
         {
             GameSettings.ProjectSettings.GameplayCsprojName = "Scripts/Game.csproj";
             GameSettings.ProjectSettings.GameplayDllName = string.Empty;
-            ProjectSettingsHelper.Save(fileName);
+            ProjectSettingsJsonWriter.Save(fileName);
 
             GameSettings.ProjectSettings.GameplayCsprojName = string.Empty;
             ProjectSettingsHelper.Load(fileName);

@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -16,6 +17,7 @@ using CasaEngine.Framework.Scene.World;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Inspector;
+using MGUI.Core.UI.Text;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using MonoGame.Extended;
@@ -197,6 +199,11 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
         _materialPreview?.Dispose();
     }
 
+    internal Guid LoadedCatalogId => _loadedCatalogId;
+
+    /// <summary>Applies the text being typed in the inspector, which makes it an unsaved change.</summary>
+    internal void CommitPendingEdit() => _inspector?.CommitPendingEdit();
+
     public bool ReloadFromDisk()
     {
         if (string.IsNullOrWhiteSpace(_loadedRelativePath))
@@ -210,7 +217,7 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
         {
             if (_statusText != null)
             {
-                _statusText.Text = $"Unsaved changes kept for {EscapeMarkup(_loadedRelativePath)}";
+                _statusText.Text = $"Unsaved changes kept for {FTTokenizer.EscapeMarkdown(_loadedRelativePath)}";
             }
 
             return false;
@@ -329,8 +336,8 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
         if (_statusText != null && !string.IsNullOrWhiteSpace(_loadedRelativePath))
         {
             _statusText.Text = IsDirty
-                ? $"Modified {EscapeMarkup(_loadedRelativePath)}"
-                : $"Asset: {EscapeMarkup(_loadedRelativePath)}";
+                ? $"Modified {FTTokenizer.EscapeMarkdown(_loadedRelativePath)}"
+                : $"Asset: {FTTokenizer.EscapeMarkdown(_loadedRelativePath)}";
         }
     }
 
@@ -429,11 +436,11 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
         _materialPreview?.SetMaterialAsset(_materialAsset);
 
         var definition = _materialAsset.GetRequiredDefinition();
-        _headerText.Text = $"[b]{EscapeMarkup(_materialAsset.Name)}[/b]";
+        _headerText.Text = EditorMarkup.Bold(_materialAsset.Name);
         _sourceText.Text = BuildSourceText(definition);
         _statusText.Text = string.IsNullOrWhiteSpace(_loadedRelativePath)
             ? string.Empty
-            : $"Asset: {EscapeMarkup(_loadedRelativePath)}";
+            : $"Asset: {FTTokenizer.EscapeMarkdown(_loadedRelativePath)}";
 
         var builder = new InspectorBuilder();
         foreach (var section in _registry.GetSections(definition.Id))
@@ -522,16 +529,16 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
     private string BuildPropertyToolTip(MaterialPropertyDefinition definition)
     {
         string resetText = TryGetInheritedPropertySource(definition.Key, out var sourceAsset, out _)
-            ? $"Inherited from {EscapeMarkup(sourceAsset.Name)} unless overridden."
+            ? $"Inherited from {sourceAsset.Name} unless overridden."
             : "Definition default unless overridden.";
         return string.IsNullOrWhiteSpace(definition.Description)
             ? resetText
-            : $"{EscapeMarkup(definition.Description)}\n{resetText}";
+            : $"{definition.Description}\n{resetText}";
     }
 
     private string BuildSourceText(MaterialDefinition definition)
     {
-        string sourceText = $"Definition: {EscapeMarkup(definition.DisplayName)}";
+        string sourceText = $"Definition: {FTTokenizer.EscapeMarkdown(definition.DisplayName)}";
         if (_materialAsset == null || _materialAsset.ParentMaterialAssetId == Guid.Empty)
         {
             return sourceText;
@@ -543,7 +550,7 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
             return sourceText + " | Parent: unresolved";
         }
 
-        return sourceText + $" | Parent: {EscapeMarkup(parentMaterial.Name)}";
+        return sourceText + $" | Parent: {FTTokenizer.EscapeMarkdown(parentMaterial.Name)}";
     }
 
     private PropertyDisplayState ResolvePropertyState(MaterialPropertyDefinition propertyDefinition)
@@ -630,7 +637,7 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
 
         try
         {
-            var document = JObject.Parse(File.ReadAllText(fullPath));
+            var document = JsonHelper.ParseObject(File.ReadAllText(fullPath));
             if (document["definition_id"] == null && document["type"] == null)
             {
                 _resolvedParentMaterials[assetId] = null;
@@ -676,7 +683,7 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
             Logs.WriteException(exception);
             if (_statusText != null)
             {
-                _statusText.Text = $"Failed to update '{propertyDefinition.DisplayName}': {exception.Message}";
+                _statusText.Text = $"Failed to update '{FTTokenizer.EscapeMarkdown(propertyDefinition.DisplayName)}': {FTTokenizer.EscapeMarkdown(exception.Message)}";
             }
         }
     }
@@ -708,7 +715,7 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
         {
             if (_statusText != null)
             {
-                _statusText.Text = $"Already saved {EscapeMarkup(_loadedRelativePath)}";
+                _statusText.Text = $"Already saved {FTTokenizer.EscapeMarkdown(_loadedRelativePath)}";
             }
 
             return true;
@@ -722,14 +729,14 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
         try
         {
             var document = new JObject();
-            MaterialAssetJsonSerializer.Save(_materialAsset, document);
+            MaterialAssetJsonWriter.Save(_materialAsset, document);
             EditorAssetWriterService.SaveDocument(_loadedRelativePath, document, EditorAssetSaveSource.MaterialInspectorPanel);
             _savedSnapshot = document.ToString(Formatting.None);
             SetDirty(false);
 
             if (_statusText != null)
             {
-                _statusText.Text = $"Saved {EscapeMarkup(_loadedRelativePath)}";
+                _statusText.Text = $"Saved {FTTokenizer.EscapeMarkdown(_loadedRelativePath)}";
             }
 
             return true;
@@ -740,7 +747,7 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
             errorMessage = exception.Message;
             if (_statusText != null)
             {
-                _statusText.Text = $"Failed to save {EscapeMarkup(_loadedRelativePath)}: {exception.Message}";
+                _statusText.Text = $"Failed to save {FTTokenizer.EscapeMarkdown(_loadedRelativePath)}: {FTTokenizer.EscapeMarkdown(exception.Message)}";
             }
 
             return false;
@@ -805,8 +812,8 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
         if (_statusText != null && !string.IsNullOrWhiteSpace(_loadedRelativePath))
         {
             _statusText.Text = IsDirty
-                ? $"Modified {EscapeMarkup(_loadedRelativePath)}"
-                : $"Asset: {EscapeMarkup(_loadedRelativePath)}";
+                ? $"Modified {FTTokenizer.EscapeMarkdown(_loadedRelativePath)}"
+                : $"Asset: {FTTokenizer.EscapeMarkdown(_loadedRelativePath)}";
         }
     }
 
@@ -841,7 +848,7 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
     private static string SerializeMaterialAsset(MaterialAsset materialAsset)
     {
         var document = new JObject();
-        MaterialAssetJsonSerializer.Save(materialAsset, document);
+        MaterialAssetJsonWriter.Save(materialAsset, document);
         return document.ToString(Formatting.None);
     }
 
@@ -933,7 +940,7 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
         return TryParseTextValue(propertyDefinition, trimmed, out value);
     }
 
-    private static bool TryLoadMaterialAsset(string fullPath, out MaterialAsset materialAsset)
+    internal static bool TryLoadMaterialAsset(string fullPath, out MaterialAsset materialAsset)
     {
         materialAsset = new MaterialAsset();
 
@@ -944,7 +951,7 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
 
         try
         {
-            var document = JObject.Parse(File.ReadAllText(fullPath));
+            var document = JsonHelper.ParseObject(File.ReadAllText(fullPath));
             if (document["definition_id"] == null && document["type"] == null)
             {
                 return false;
@@ -968,8 +975,9 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
 
             return true;
         }
-        catch
+        catch (Exception exception)
         {
+            Logs.WriteWarning($"Material '{fullPath}' cannot be loaded: {exception.Message}");
             return false;
         }
     }
@@ -1103,9 +1111,6 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
 
         return true;
     }
-
-    private static string EscapeMarkup(string value)
-        => value.Replace("[", "\\[").Replace("]", "\\]");
 
     /// <summary>Where the value of a property comes from, as the automation snapshot reports it.</summary>
     private readonly record struct PropertyDisplayState(

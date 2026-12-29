@@ -13,7 +13,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Rendering.Captures;
 
 /// <summary>
-/// A world over a game that owns the four renderers a capture draws with and the one of the debug lines (ADR-0413), on the real device. The frame looks down -Z from
+/// A world over a game that owns the four renderers a capture draws with and the one of the debug lines (ADR-0568), on the real device. The frame looks down -Z from
 /// z = 10 with an orthographic projection of <see cref="Size"/> units for as many pixels: x goes right, y goes up, (0, 0) is the centre.
 /// </summary>
 internal sealed class CaptureTestScene : IDisposable

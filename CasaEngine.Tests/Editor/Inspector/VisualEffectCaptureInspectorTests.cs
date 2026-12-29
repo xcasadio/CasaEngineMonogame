@@ -17,7 +17,7 @@ using Xunit;
 namespace CasaEngine.Tests.Editor.Inspector;
 
 /// <summary>
-/// The images of an effect in the Inspector of a <c>.vfx</c>, and the rows of a mesh that shows one (ADR-0413): each edit is one entry of
+/// The images of an effect in the Inspector of a <c>.vfx</c>, and the rows of a mesh that shows one (ADR-0568): each edit is one entry of
 /// the history, undone and redone, and what is saved is opened again.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]
@@ -269,6 +269,48 @@ public sealed class VisualEffectCaptureInspectorTests : IDisposable
         Assert.True(Set(panel, First + "/camera/anchor/source", VisualEffectCaptureAnchorSource.Position));
         Assert.True(Has(panel, First + "/camera/anchor/position"));
         AssertValid(panel.Asset!);
+    }
+
+    [Fact]
+    public void WithABeamOfTheSameNumber_AnImageKeepsItsOwnRows_AndEachEditIsUndoneAlone()
+    {
+        var asset = new VisualEffectAsset { Name = "capture", DurationSeconds = 1.0, RandomSeed = true };
+        asset.Elements.Add(new VisualEffectBeamElement
+        {
+            Width = 0.5f,
+            Anchor = new EffectAnchorData { Position = Vector3.Up },
+            EndAnchor = new EffectAnchorData { Position = Vector3.Zero },
+        });
+        using VisualEffectAssetInspectorPanel panel = Open(asset);
+        Assert.True(panel.AddCapture());
+        panel.FlushPendingRefresh();
+        AssertValid(panel.Asset!);
+
+        // The camera of the image has an orientation, a beam has none, and neither end of a beam is on the frame of an image.
+        Assert.True(Has(panel, First + "/camera/anchor/inherit_bone_rotation"));
+        Assert.False(Has(panel, Anchor + "/inherit_bone_rotation"));
+        Set(panel, Anchor + "/source", VisualEffectAnchorSource.Capture);
+        Assert.Equal(Vector3.Up, Beam().Anchor!.Position);
+
+        Assert.True(Set(panel, First + "/camera/anchor/offset", new Vector3(0f, 7f, 0f)));
+        Assert.True(Set(panel, Anchor + "/offset", new Vector3(3f, 0f, 0f)));
+        Assert.Equal((new Vector3(0f, 7f, 0f), new Vector3(3f, 0f, 0f)), (CameraOffset(), Beam().Anchor!.Offset));
+        Undo(panel);
+        Assert.Equal((new Vector3(0f, 7f, 0f), Vector3.Zero), (CameraOffset(), Beam().Anchor!.Offset));
+        Undo(panel);
+        Assert.NotEqual(new Vector3(0f, 7f, 0f), CameraOffset());
+        Undo(panel);
+        Assert.Empty(panel.Asset!.Captures);
+        Assert.Equal((0.5f, true), (Beam().Width, panel.Asset.RandomSeed));
+        Redo(panel);
+        Redo(panel);
+        Assert.Equal(new Vector3(0f, 7f, 0f), CameraOffset());
+        Assert.True(panel.TrySaveLoadedAsset(out string error), error);
+        Assert.Contains("\"version\": 15", File.ReadAllText(FilePath), StringComparison.Ordinal);
+
+        VisualEffectBeamElement Beam() => Assert.IsType<VisualEffectBeamElement>(panel.Asset!.Elements[0]);
+
+        Vector3 CameraOffset() => panel.Asset!.Captures[0].Camera.Anchor!.Offset;
     }
 
     [Fact]

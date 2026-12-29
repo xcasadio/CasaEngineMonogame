@@ -1,6 +1,6 @@
 # ADR-0445: A model asset adds events to the clips it shows
 
-- **Status**: Accepted
+- **Status**: Accepted, amended by ADR-0492 (the clips are no longer shared between models)
 - **Date**: 2026-12-23
 - **Source**: this chantier: OpenSpec change `openspec/changes/add-animation-event-sounds/` (`design.md`, decision D9 and the answer of the author of 2026-12-23 to Q1, option (a)), branch `chantier/animation-sound-events`.
 

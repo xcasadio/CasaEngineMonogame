@@ -25,7 +25,7 @@ namespace CasaEngine.Tests.Rendering;
 /// that no colour pass reads.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]
-public sealed class ShadowCasterSubmissionTests
+public sealed partial class ShadowCasterSubmissionTests
 {
     // Stands for every component that draws something else than a mesh: sprites, particles, video, interface.
     private sealed class ColourOnlyComponent : SceneComponent

@@ -141,16 +141,10 @@ public sealed class AnimationClip : IDisposable
     }
 
     /// <summary>
-    /// The clip a <c>.model</c> added events to (ADR-0445), or null for a clip read as is. Adding the events of a model
-    /// again starts from it, so that a clip never carries the events of two models.
-    /// </summary>
-    internal AnimationClip ModelEventsSource { get; private set; }
-
-    /// <summary>
     /// Returns a copy of this clip (same name, skeleton, tracks, duration and loop period) with <paramref name="eventTrack"/>
     /// as its events, made for the events a <c>.model</c> adds (ADR-0445). The copy holds no asset.
     /// </summary>
-    internal AnimationClip WithModelEvents(AnimationEventTrack eventTrack, AnimationClip source)
+    internal AnimationClip WithModelEvents(AnimationEventTrack eventTrack)
     {
         var tracks = new List<JointAnimationTrack>(_tracksByJointIndex.Length);
         for (var jointIndex = 0; jointIndex < _tracksByJointIndex.Length; jointIndex++)
@@ -161,10 +155,7 @@ public sealed class AnimationClip : IDisposable
             }
         }
 
-        return new AnimationClip(Name, Skeleton, tracks, DurationSeconds, eventTrack, LoopPeriodSeconds)
-        {
-            ModelEventsSource = source,
-        };
+        return new AnimationClip(Name, Skeleton, tracks, DurationSeconds, eventTrack, LoopPeriodSeconds);
     }
 
     public bool TryGetJointTrack(int jointIndex, out JointAnimationTrack track)

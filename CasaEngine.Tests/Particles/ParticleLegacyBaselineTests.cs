@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Particles;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using CasaEngine.Engine.Primitives.ThreeD;
@@ -197,7 +198,7 @@ public sealed class ParticleLegacyBaselineTests(ITestOutputHelper output)
         AssertHistoricalEmitter(asset);
 
         var saved = new JObject();
-        ParticleEffectAssetJsonSerializer.Save(asset, saved);
+        ParticleEffectAssetJsonWriter.Save(asset, saved);
         Assert.Equal(2, (int)saved["version"]!);
         Assert.Equal(2, (int)saved["schema_version"]!);
         var reloaded = new ParticleEffectAsset();

@@ -23,7 +23,7 @@ internal sealed class ViewPlacement
     /// </summary>
     public EffectCameraAnchorData Camera { get; init; }
 
-    /// <summary>True for an element whose pose is in the frame of <see cref="Image"/> (ADR-0413).</summary>
+    /// <summary>True for an element whose pose is in the frame of <see cref="Image"/> (ADR-0568).</summary>
     public bool IsOnImage { get; init; }
 
     /// <summary>

@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -7,6 +8,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Scene;
 
+[Collection(ProjectEnvironmentCollection.Name)]
 public sealed class DepthSortable2DComponentTests
 {
     [Fact]
@@ -85,5 +87,69 @@ public sealed class DepthSortable2DComponentTests
         Assert.Equal(-1, component.LocalSortOffset);
         Assert.Equal(DepthSortMode2D.TopDownYDown, component.SortMode);
         Assert.Equal(123, component.StableId);
+    }
+
+    [Theory]
+    [InlineData("render_pass", "Sideways")]
+    [InlineData("sort_mode", "99")]
+    [InlineData("sorting_layer", "front")]
+    [InlineData("order_in_layer", 5000000000L)]
+    [InlineData("sort_anchor_x", "left")]
+    [InlineData("sort_anchor", "0,0")]
+    public void Load_WithAValueItCannotRead_KeepsTheDefault_AndWarnsWithTheKeyAndTheValue(string key, object value)
+    {
+        var component = new DepthSortable2DComponent();
+        var warnings = new WarningLogger();
+        Logs.AddLogger(warnings);
+        try
+        {
+            component.Load(Document(key, JToken.FromObject(value)));
+        }
+        finally
+        {
+            Logs.Close();
+        }
+
+        var warning = Assert.Single(warnings.Warnings);
+        Assert.Contains($"'{key}'", warning);
+        Assert.Contains(value.ToString()!, warning);
+        Assert.Equal(new DepthSortable2DComponent().SortingLayer, component.SortingLayer);
+        Assert.Equal(new DepthSortable2DComponent().OrderInLayer, component.OrderInLayer);
+    }
+
+    [Fact]
+    public void Load_WithoutTheSortKeys_SaysNothing()
+    {
+        var warnings = new WarningLogger();
+        Logs.AddLogger(warnings);
+        try
+        {
+            new DepthSortable2DComponent().Load(new JObject { ["id"] = Guid.NewGuid().ToString(), ["name"] = "depth" });
+        }
+        finally
+        {
+            Logs.Close();
+        }
+
+        Assert.Empty(warnings.Warnings);
+    }
+
+    private static JObject Document(string key, JToken value) => new()
+    {
+        ["id"] = Guid.NewGuid().ToString(),
+        ["name"] = "depth",
+        [key] = value,
+    };
+
+    private sealed class WarningLogger : ILogger
+    {
+        public List<string> Warnings { get; } = new();
+
+        public void Close() { }
+        public void WriteTrace(string msg) { }
+        public void WriteDebug(string msg) { }
+        public void WriteInfo(string msg) { }
+        public void WriteWarning(string msg) => Warnings.Add(msg);
+        public void WriteError(string msg) { }
     }
 }

@@ -20,7 +20,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering.Captures;
 
 /// <summary>
-/// The capture of chosen entities by a declared orthographic camera (ADR-0413), down to its pixels. The camera looks down from y = 10 on a
+/// The capture of chosen entities by a declared orthographic camera (ADR-0568), down to its pixels. The camera looks down from y = 10 on a
 /// ground of flat quads: one pixel is one unit unless the test says otherwise, x goes right and -z goes to the top of the image.
 /// </summary>
 [Collection(GpuDeviceCollection.Name)]

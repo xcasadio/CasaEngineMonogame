@@ -182,7 +182,7 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
             WrapText = true,
         };
 
-        _statusText = new MGTextBlock(_window, _statusMessage)
+        _statusText = new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(_statusMessage))
         {
             Margin = new Thickness(8, 0, 8, 4),
             Opacity = 0.7f,
@@ -268,6 +268,34 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
             ReleaseModel(previousModel);
         }
     }
+
+    /// <summary>
+    /// Takes the reloaded files into the document (ADR-0515). An unmodified document that depends on one of them is read
+    /// again, which empties its history; any other one keeps its copy and only resolves its materials again.
+    /// </summary>
+    internal void ApplyModelReload(IReadOnlyCollection<Guid> assetIds, AssetContentManager assets)
+    {
+        if (_document?.Model is not { } model)
+        {
+            return;
+        }
+
+        if (!IsModified
+            && StaticModelDependencies.Touches(model, _loadedCatalogId, assetIds, assets)
+            && ReloadFromDisk())
+        {
+            return;
+        }
+
+        // A model no preview has shown has no resolved material to refresh.
+        if (model.Meshes.Exists(mesh => mesh.Material != null))
+        {
+            model.RefreshResolvedMaterials(assets);
+        }
+    }
+
+    /// <summary>Applies the text being typed in the inspector, which makes it an unsaved change.</summary>
+    internal void CommitPendingEdit() => _inspector?.CommitPendingEdit();
 
     public bool ReloadFromDisk()
     {
@@ -444,7 +472,7 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
         }
 
         StaticModel model = _document.Model;
-        _headerText.Text = "[b]" + FTTokenizer.EscapeMarkdown(model.Name ?? string.Empty) + "[/b]";
+        _headerText.Text = EditorMarkup.Bold(model.Name ?? string.Empty);
         _sourceText.Text = FTTokenizer.EscapeMarkdown(_loadedRelativePath ?? string.Empty);
 
         var builder = new InspectorBuilder();
@@ -636,7 +664,7 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
         _statusMessage = status ?? string.Empty;
         if (_statusText != null)
         {
-            _statusText.Text = status;
+            _statusText.Text = FTTokenizer.EscapeMarkdown(status);
         }
     }
 }

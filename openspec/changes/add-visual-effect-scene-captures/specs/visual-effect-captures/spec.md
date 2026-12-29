@@ -4,7 +4,7 @@
 
 Un `.vfx` SHALL accepter des images nommées dans `captures`. La source `entities` SHALL rendre les entités désignées, descendants compris, et rien d'autre, une seule fois par défaut, par une caméra déclarée ou par celle de la vue. Une entité désignée MUST être dessinée même cachée ; un descendant MUST suivre sa propre visibilité. L'image MUST être opaque par défaut.
 
-Source : ADR-0413 ; `CasaEngine/Framework/Rendering/RenderPipeline.cs`
+Source : ADR-0568 ; `CasaEngine/Framework/Rendering/RenderPipeline.cs`
 
 #### Scenario: Vue de dessus d'un sol
 
@@ -55,7 +55,7 @@ Source : ADR-0413 ; `CasaEngine/Framework/Rendering/RenderPipeline.cs`
 
 Une capture dont `camera.type` vaut `view` SHALL être prise depuis l'œil et avec l'orientation de la vue active si elle montre le monde de l'effet, sinon de la première vue dessinée, dans un cadre de `width` × `height` mètres centré sur son ancre. Un `mesh` ancré à cette capture SHALL être posé dans ce cadre, figé dans le monde à l'instant de la dernière prise. Sans la clé, la caméra MUST être la caméra déclarée.
 
-Source : ADR-0413 ; `CasaEngine/Framework/Rendering/Captures/SceneCaptureCamera.cs`
+Source : ADR-0568 ; `CasaEngine/Framework/Rendering/Captures/SceneCaptureCamera.cs`
 
 #### Scenario: Relais exact
 
@@ -96,7 +96,7 @@ Source : ADR-0413 ; `CasaEngine/Framework/Rendering/Captures/SceneCaptureCamera.
 
 Une capture avec `transparent: true` SHALL avoir une couverture de 1 là où une surface opaque est visible, de 0 là où aucune entité n'est vue, et la part du fond cachée là où un mélange est visible. Cette couverture MUST ne pas dépendre de l'alpha écrit par les shaders. Sans la clé, l'image MUST rester celle d'une capture opaque.
 
-Source : ADR-0413 ; `CasaEngine/Framework/Rendering/Captures/SceneCapturePass.cs`
+Source : ADR-0568 ; `CasaEngine/Framework/Rendering/Captures/SceneCapturePass.cs`
 
 #### Scenario: Matériau opaque à texture d'alpha partiel
 
@@ -122,7 +122,7 @@ Source : ADR-0413 ; `CasaEngine/Framework/Rendering/Captures/SceneCapturePass.cs
 
 Un élément `mesh` avec `texture_capture` SHALL montrer l'image nommée à la place de la texture de son modèle, pendant toute sa vie. Il MUST être dessiné dès sa première image quand la source est `entities`. Un nom inconnu MUST être une erreur de validation avec son chemin.
 
-Source : ADR-0413 ; `CasaEngine/Framework/Rendering/Models/StaticModelEffectDraw.cs`
+Source : ADR-0568 ; `CasaEngine/Framework/Rendering/Models/StaticModelEffectDraw.cs`
 
 #### Scenario: Couleur conservée
 
@@ -143,7 +143,7 @@ Source : ADR-0413 ; `CasaEngine/Framework/Rendering/Models/StaticModelEffectDraw
 
 Un `mesh` avec `surface: opaque` SHALL lire et écrire la profondeur dans la file opaque, rejeter les pixels d'alpha inférieur à 0,5 et suivre la déformation de profondeur de la vue comme le décor. `blend`, les pistes `blend` et `opacity`, `render_layer: background`, et une image prise par la caméra de la vue ou à fond transparent, MUST y être refusés. Sans la clé, l'image MUST rester identique au bit près.
 
-Source : ADR-0413 ; `CasaEngine/Framework/Materials/Runtime/StaticEffectMaterial.cs`
+Source : ADR-0568 ; `CasaEngine/Framework/Materials/Runtime/StaticEffectMaterial.cs`
 
 #### Scenario: Flamme au-dessus du sol
 
@@ -169,7 +169,7 @@ Source : ADR-0413 ; `CasaEngine/Framework/Materials/Runtime/StaticEffectMaterial
 
 Une capture `entities` avec `update: every_frame` SHALL être redessinée avant les vues à chaque rendu qui dessine son monde, de `start_seconds` à la fin du dernier élément qui la montre, dans une seule cible. Avec `once`, ou sans la clé, l'image MUST rester celle de la première prise. `update` MUST être refusé avec la source `view`, et `camera.anchor.follow` avec `once`.
 
-Source : ADR-0413 ; `CasaEngine/Framework/Rendering/Captures/SceneCaptureService.cs`
+Source : ADR-0568 ; `CasaEngine/Framework/Rendering/Captures/SceneCaptureService.cs`
 
 #### Scenario: Groupe en mouvement sur une surface animée
 
@@ -195,7 +195,7 @@ Source : ADR-0413 ; `CasaEngine/Framework/Rendering/Captures/SceneCaptureService
 
 Une capture `entities` SHALL désigner ses entités par `targets` ou par `group`, le nom d'un groupe de rendu, et par une seule de ces clés. Les membres SHALL être lus à chaque prise, avec la règle d'appartenance du groupe. Un groupe sans membre MUST donner le fond seul et un avertissement par lecture.
 
-Source : ADR-0413 ; ADR-0436 ; `CasaEngine/Framework/Scene/RenderGroups/RenderGroupSystem.cs`
+Source : ADR-0568 ; ADR-0436 ; `CasaEngine/Framework/Scene/RenderGroups/RenderGroupSystem.cs`
 
 #### Scenario: Taille variable
 
@@ -216,7 +216,7 @@ Source : ADR-0413 ; ADR-0436 ; `CasaEngine/Framework/Scene/RenderGroups/RenderGr
 
 `PlayEffect` SHALL suffire pour qu'une cutscene demande une image et la montre. À la fin ou à l'arrêt de la lecture, la cible MUST retourner à la réserve sans code de jeu.
 
-Source : ADR-0413 ; ADR-0351
+Source : ADR-0568 ; ADR-0351
 
 #### Scenario: Cutscene arrêtée avant la fin
 
@@ -227,7 +227,7 @@ Source : ADR-0413 ; ADR-0351
 
 L'image SHALL être prise à `start_seconds`, sur le temps du monde ou l'horloge avancée par le jeu, et gardée pendant une pause. Sa cible MUST retourner à la réserve après le dernier dessin de l'effet, puis être libérée si elle reste inutilisée. Une image dessinée après la prise MUST n'allouer aucune mémoire de plus qu'une image sans capture.
 
-Source : ADR-0413 ; ADR-0378 ; `CasaEngine/Framework/Rendering/RenderTargetPool.cs`
+Source : ADR-0568 ; ADR-0378 ; `CasaEngine/Framework/Rendering/RenderTargetPool.cs`
 
 #### Scenario: Fin interpolée
 
@@ -266,9 +266,14 @@ Source : ADR-0413 ; ADR-0378 ; `CasaEngine/Framework/Rendering/RenderTargetPool.
 
 ### Requirement: Format et édition des captures
 
-Un `.vfx` qui utilise `captures`, `texture_capture` ou `surface` SHALL prendre la version 14 ; dans une version plus ancienne, ces clés SHALL être refusées avec leur chemin. Un fichier qui ne les utilise pas MUST garder ses octets. L'éditeur SHALL ajouter, régler, renommer, supprimer, annuler, enregistrer et montrer une capture.
+Un `.vfx` qui utilise `captures`, `texture_capture` ou `surface` SHALL prendre la version 14, ou la 15 avec un `beam` ou `random_seed` ; plus tôt, ces clés SHALL être refusées avec leur chemin. Un fichier qui ne les utilise pas MUST garder ses octets. L'éditeur SHALL ajouter, régler, renommer, supprimer, annuler, enregistrer et montrer une capture.
 
-Source : ADR-0413 ; `CasaEngine/Framework/Effects/Serialization/VisualEffectAssetJsonSerializer.cs`
+Source : ADR-0568 ; `VisualEffectAssetJsonSerializer.cs` ; `VisualEffectAssetJsonWriter.cs`
+
+#### Scenario: Capture et faisceau
+
+- **WHEN** un effet qui a une capture et un `beam` est écrit, relu, puis écrit de nouveau
+- **THEN** les deux textes sont les mêmes, en version 15
 
 #### Scenario: Renommage
 

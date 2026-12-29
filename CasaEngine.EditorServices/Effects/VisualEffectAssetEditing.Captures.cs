@@ -7,7 +7,7 @@ using Microsoft.Xna.Framework;
 
 namespace CasaEngine.EditorServices.Effects;
 
-// The images of an effect (ADR-0413) and what a mesh says of them.
+// The images of an effect (ADR-0568) and what a mesh says of them.
 public static partial class VisualEffectAssetEditing
 {
     /// <summary>The side of a new image, in pixels, and of the square it shows, in metres.</summary>
@@ -265,7 +265,7 @@ public static partial class VisualEffectAssetEditing
     }
 
     /// <summary>
-    /// The names of the roles the targets of the images reference (ADR-0413), without the prefix, each once, in order of first use: the
+    /// The names of the roles the targets of the images reference (ADR-0568), without the prefix, each once, in order of first use: the
     /// entities the preview can replace by a floor.
     /// </summary>
     public static List<string> CollectCapturedRoles(VisualEffectAsset asset)

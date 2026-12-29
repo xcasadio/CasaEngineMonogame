@@ -1,7 +1,7 @@
 # Tile maps architecture
 
 > **Status:** Implemented
-> **Verified against:** `3488c77ec`; the collision bodies of breakable tiles against `6f76fd28f`
+> **Verified against:** `3488c77ec`; the collision bodies of breakable tiles against `6f76fd28f`; the tileset of a breakable tile against `78332cc40` + this change; an auto tile in a dynamically sorted layer against `ccb9be537` + this change; the imported layer offsets against `e249e3dc2` + this change; the rollback of a failed import against `6e8019811 + this change`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How a `.tileMap` asset becomes pixels and bodies: the data classes, the runtime tile objects, the chunked draw paths, the order of the layers, the collision chunks and their merged rectangles, the offscreen surface, the Tiled import and the asset JSON, with the defects the review found.
 > **Code:** `CasaEngine/Framework/Assets/TileMap/`, `CasaEngine/Framework/Scene/Entities/Components/TileMapComponent.cs`, `CasaEngine/Framework/Rendering/TileMapSurfaceComponent.cs`, `CasaEngine/Framework/Rendering/Depth/RenderPassDepthOffset.cs`, `CasaEngine/Framework/Assets/AssetLoaderRegistry.cs`, `CasaEngine.EditorServices/Tiled/TiledMapImporter.cs`, `CasaEngine.EditorServices/EditorAssetImportService.cs`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`, `CasaEngine.Editor/Controls/TileMapEditorPanel.cs`, `TileMapHierarchyPanel.cs`, `TileMapInspectorPanel.cs`
@@ -115,7 +115,7 @@ The order of `Update` between the component and others is that of the entity upd
 
 D5: `Draw` does not call the base draw, so the children of the component are never drawn (the base `Update` is called).
 
-D3: `DrawDynamicSortedLayerTiles` reads `layer.Tiles[tileIndex].GetCurrentSourceRectangle()` for every non-empty cell. `AutoTile` throws `NotSupportedException` there, once per frame for as long as the layer is drawn.
+`DrawDynamicSortedLayerTiles` skips an `AutoTile` cell, which has no single source rectangle, and warns once for the component (`_warnedDynamicSortAutoTile`).
 
 ## Data flows
 
@@ -139,7 +139,7 @@ flowchart TD
 5. Collision: `RebuildCollisionChunkForType` runs for `Blocked` then `NoContactResponse`. A cell of that type whose `CollisionShape.Shape` is a `ShapeRectangle` gets its own body (`CreateCollisionObject(layer, x, y, Collision2d, type)`, placed at the tile origin plus the volume's `LocalPosition`; a rectangle of zero size gives no body). A breakable cell without a rectangle volume also gets its own body, of one cell, so that its manager knows the cell. Every other cell of that type, including a cell with a non-rectangle shape (D7) or none, sets a flag in the chunk's solid grid. `TileMapCollisionChunk.BuildMergedTileRectangles` then merges the flags greedily (widest run along the row, then extended downward while whole rows are solid) into rectangles, one body each (`CreateCollisionObject(layer, Rectangle, type)`). A body is a `Box`, static, friction 0; a `NoContactResponse` body uses `PhysicsType.Static` and `CollisionProfileNames.Trigger`; both are registered with the physics world with a `TileCollisionManager` as collider.
 6. Collision profile: D8, the profile name of a tile's `Collision2d` is not read by `TileMapComponent`. Its rotation turns the body of a rectangle volume around its centre, reversed by a single flip ([ADR-0443](../decisions/0443-a-rectangle-collision-volume-turns-around-its-centre.md)).
 7. The `TileCollisionManager` of a merged rectangle is created with the rectangle's top-left cell (`tileBounds.X`, `tileBounds.Y`); its `RemoveTile` and `GetTileData` index that cell only. This is why breakable cells are not merged.
-8. D2: `GetTileData` calls `_tileMapComponent.TileSetData.TryGetTileData`, where `TileSetData` is set only for tileset index 0 (`LoadTileSets`), and ignores `tileSources`. The component's own resolver, `TryGetTileData(layerData, tileIndex, out)`, uses the cell's source.
+8. `GetTileData` uses the component's resolver, `TryGetTileData(layerData, tileIndex, out)`, so the tile is read in the tileset of its cell (`tileSources`).
 9. Import: see Asset pipeline.
 
 ## Memory and ownership
@@ -183,7 +183,7 @@ Import of a Tiled map, in order (`TiledMapImporter`, `EditorAssetImportService`)
 1. `TiledMapImporter.Import` selects `ImportTmx` (XML) or `ImportTmj` (JSON) from the extension; `ImportJson` also serves the content entry (the tileset text comes from a resolver, [ADR-0085](../decisions/0085-the-tiled-json-map-import-has-a-content-entry.md)).
 2. Checks: orthogonal, not infinite, layer size equal to map size, tile size equal across tilesets, image-based tilesets, no compression, CSV or XML encoding (JSON data as an array of gids).
 3. Each gid goes through `ConvertGid`: the flag bits (top four) become `TileCellFlags`, the rest selects the first tileset whose `FirstGid` range contains it and the local id; an unknown gid throws `InvalidDataException`; gid 0 is the empty cell.
-4. The import model (`TiledMapImportDocument`: tilesets, `TiledTileLayer`, `TiledObjectLayer`, warnings) is built. Layers keep file order; `ZOffset` = index * 0.1 (D4: from index 10 the value reaches 1, the step of `RenderPassDepthOffset`).
+4. The import model (`TiledMapImportDocument`: tilesets, `TiledTileLayer`, `TiledObjectLayer`, warnings) is built. Layers keep file order; `ZOffset` = index * 0.1 up to ten layers, index * 1 / count beyond (`GetLayerDepthStep`), so it stays below 1, the step of `RenderPassDepthOffset`.
 5. `ImportTiledMapDocument` imports each sheet image as a texture asset, builds a `TileSetData` per tileset (`CreateTileSetData`) and one `TileMapData` (`CreateTileMapData`), saves them, registers them in the catalog and returns the created file names and the warnings.
 
 The importer is deterministic: lists keep the file order, tilesets keep declaration order, numbers are read with `CultureInfo.InvariantCulture` (review D14, Faits).
@@ -194,11 +194,11 @@ At run time the loaders (`AssetLoader<TileMapData>`, `AssetLoader<TileSetData>`)
 
 - Load: `Validate` throws `InvalidOperationException` with the layer or tileset index (sizes, counts, source index); `TileSetData.Load` throws a generic exception for an unknown tile type and the dictionary exception for a duplicate id, without the tileset name; an `AutoTileData` with more than six locations throws `IndexOutOfRangeException` (D12).
 - Initialisation: unknown tile id in a layer, `InvalidOperationException` with the layer and cell; different tile sizes, `NotSupportedException`; no tileset, `InvalidOperationException`.
-- Draw: once-per-component warnings (`_loggedMissingStaticBatchResources`, `_loggedStaticBatchDrawRefused`) when a chunk batch cannot be drawn; once-per-layer warning for the rotated dynamic-sort case; `depth.*` parse warnings at load with the layer name; D3 throws every frame.
+- Draw: once-per-component warnings (`_loggedMissingStaticBatchResources`, `_loggedStaticBatchDrawRefused`) when a chunk batch cannot be drawn; once-per-layer warning for the rotated dynamic-sort case; `depth.*` parse warnings at load with the layer name; once-per-component warning for an auto tile in a dynamically sorted layer.
 - Runtime API: `EnsureTileMapLoaded` and `EnsureValidTileReference` throw `InvalidOperationException` and `ArgumentException`.
 - Import: `NotSupportedException` for unsupported formats, `InvalidDataException` for broken data, `FileNotFoundException` for a missing sheet image; skipped content goes to `Warnings`, except group layers and image layers, which are dropped silently (D14).
 - D13, corrected by D21 ([the review](../audits/retrodoc-review-tilemaps.md)): `ChunkTileSize` accepts any positive value while the chunk indices are 16 bits. A chunk of N x N cells of one tileset has 4 N² vertices; at 128 cells per side the highest index is 65 535, which fits if the indices are read as unsigned, and above 128 cells per side the indices overflow. That reading by MonoGame and the GPU is a hypothesis, not checked in the repository.
-- D14: the Tiled importer does not refuse a map of size 0; the editor import refuses it later, at `TileMapData.Validate` (`EditorAssetImportService.CreateTileMapData`), after the tilesets and textures are written (D22; the review text of D14 says the error comes at load).
+- D14: the Tiled importer does not refuse a map of size 0; the editor import refuses it later, at `TileMapData.Validate` (`EditorAssetImportService.CreateTileMapData`), after the tilesets and textures are written, then taken back by the failed import (the review text of D14 says the error comes at load).
 - D15: the XML importer requires a `gid` on each `<tile>`; whether that matches Tiled is open.
 - Not verified: how `AssetContentManager` reports a missing tileset or texture (`LoadTileSets` assumes a non-null `Asset`); review part 6 did not read it either.
 
@@ -212,12 +212,12 @@ At run time the loaders (`AssetLoader<TileMapData>`, `AssetLoader<TileSetData>`)
 
 ## Performance constraints
 
-- Hot paths: `DrawTileMap`, `DrawDynamicSortedLayerTiles`, `DrawSortedOverlayTiles`, `TryDrawStaticChunkBatch`, `Update`. The review read them for allocation and found none per frame (explicit `for` loops, struct keys, warnings logged once), except the exception of D3. The frustum and its corners are cached (`_cullingFrustum`, `_frustumCorners`).
+- Hot paths: `DrawTileMap`, `DrawDynamicSortedLayerTiles`, `DrawSortedOverlayTiles`, `TryDrawStaticChunkBatch`, `Update`. The review read them for allocation and found none per frame (explicit `for` loops, struct keys, warnings logged once). The frustum and its corners are cached (`_cullingFrustum`, `_frustumCorners`).
 - Static tiles cost one draw per batch and nothing per tile; dynamic tiles cost one sprite submission each, every frame; an `AutoTile` submits up to four.
 - A change rebuilds the static buffers of up to four chunks (visual dirty flag), and the bodies of one chunk. Collision rebuilds recreate all the chunk's bodies, not only the changed cell.
 - Culling is by cell range for the axis-aligned path and by chunk bounding box for the rotated path; the plane-slab clipping has a conservative fallback to the full range when the frustum is unbounded.
 - `TileMapSurfaceComponent` repaints a static map only when `TileRevision` changed; a map with animated tiles repaints each frame.
-- Rule of `AGENTS.md` 9.3 that the code breaks in these paths: D3 (an exception at every draw). `Update` and the draw loops use `for` over `List<T>` by index.
+- `Update` and the draw loops use `for` over `List<T>` by index.
 
 ## Patterns in use
 

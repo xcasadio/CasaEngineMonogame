@@ -17,6 +17,7 @@ using CasaEngine.Framework.Scene.World;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.DragDrop;
+using MGUI.Core.UI.Text;
 using MGUI.Shared.Input.Mouse;
 using Microsoft.Xna.Framework.Graphics;
 using MonoGame.Extended;
@@ -502,7 +503,7 @@ public sealed class EntitiesPanel
             });
         }
 
-        header.TryAddChild(new MGTextBlock(_window, string.IsNullOrWhiteSpace(world.Name) ? "World" : world.Name)
+        header.TryAddChild(new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(string.IsNullOrWhiteSpace(world.Name) ? "World" : world.Name))
         {
             VerticalAlignment = VerticalAlignment.Center,
         });
@@ -565,7 +566,7 @@ public sealed class EntitiesPanel
             });
         }
 
-        var nameBlock = new MGTextBlock(_window, entity.Name)
+        var nameBlock = new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(entity.Name))
         {
             VerticalAlignment = VerticalAlignment.Center,
         };
@@ -881,7 +882,7 @@ public sealed class EntitiesPanel
         SetSelectedEntity(entity);
     }
 
-    private void ShowNameEditor(string title, string initialValue, Action<string> onConfirm)
+    internal void ShowNameEditor(string title, string initialValue, Action<string> onConfirm)
     {
         if (_window.Desktop == null)
         {
@@ -890,7 +891,8 @@ public sealed class EntitiesPanel
 
         const int width = 360;
         const int height = 140;
-        var dialog = EditorModalDialogHelper.CreateCenteredModalWindow(_window, width, height, title);
+        var editorDialog = new EditorDialog(_window, width, height, title);
+        var dialog = editorDialog.Window;
 
         var stack = new MGStackPanel(dialog, Orientation.Vertical)
         {
@@ -907,21 +909,11 @@ public sealed class EntitiesPanel
             HorizontalAlignment = HorizontalAlignment.Right,
         };
 
-        var okButton = new MGButton(dialog, _ =>
-        {
-            var value = textBox.Text.Trim();
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                return;
-            }
-
-            onConfirm(value);
-            dialog.TryCloseWindow();
-        });
+        var okButton = new MGButton(dialog, _ => editorDialog.Accept());
         okButton.SetContent(new MGTextBlock(dialog, "OK"));
         okButton.PreferredWidth = 80;
 
-        var cancelButton = new MGButton(dialog, _ => dialog.TryCloseWindow());
+        var cancelButton = new MGButton(dialog, _ => editorDialog.Cancel());
         cancelButton.SetContent(new MGTextBlock(dialog, "Cancel"));
         cancelButton.PreferredWidth = 80;
 
@@ -935,8 +927,17 @@ public sealed class EntitiesPanel
         stack.TryAddChild(textBox);
         stack.TryAddChild(buttonRow);
 
-        dialog.SetContent(stack);
-        _window.Desktop.Windows.Add(dialog);
+        editorDialog.Open(stack, textBox, () =>
+        {
+            var value = textBox.Text.Trim();
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return false;
+            }
+
+            onConfirm(value);
+            return true;
+        });
     }
 
     private string GenerateUniqueEntityName(string baseName)

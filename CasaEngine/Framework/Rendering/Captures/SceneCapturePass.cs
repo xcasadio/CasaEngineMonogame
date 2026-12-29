@@ -9,7 +9,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Framework.Rendering.Captures;
 
 /// <summary>
-/// Draws chosen entities of a world into a render target (ADR-0413), before the views. It uses the
+/// Draws chosen entities of a world into a render target (ADR-0568), before the views. It uses the
 /// renderers of the views on queues of their own (<see cref="IIsolatedSubmissions"/>), with the materials and the lights of the
 /// world, and leaves out dynamic shadows, sky, ambient occlusion, bloom and camera occluders. A declared camera leaves out the fog,
 /// the depth warp and the tints of the render groups (ADR-0436) too; the camera of the view keeps them, since its image stands for what that view shows. The image

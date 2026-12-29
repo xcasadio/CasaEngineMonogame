@@ -90,4 +90,4 @@ Corrections sans choix à faire :
 - **ADR** : un, pour la valeur rendue par `GetYawPitchRoll` (API publique).
 - **Screenshots** : celle de l'inspecteur montre une rotation fausse (`world-editing.md:153`) ; à refaire dans la tâche 2.2.
 - **Examples** : aucun.
-- **Documentation validation** : `bash Tools/check-docs.sh --strict` à chaque tâche qui touche un document ; `doc-verifier` à la fin.
+- **Documentation validation** : `python -I Tools/check_docs.py --strict` à chaque tâche qui touche un document ; `doc-verifier` à la fin.

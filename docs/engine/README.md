@@ -6,7 +6,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 
 - [overview.md](overview.md) — Implemented. First page for a game maker: what the repository holds, prerequisites, build and test commands, how to start the demos, a sample project and the editor, and a map from each system to its engine guide, editor guide and tutorial.
 - [core-concepts.md](core-concepts.md) — Implemented. Entry point to the engine guides: project, world, entity, component, asset and the update and draw loop, each with its type, birth, death, registration and the guide that details it.
-- [demos-and-samples.md](demos-and-samples.md) — Implemented. Catalogue of the 60 demos of CasaEngine.Demos and the 23 projects of Projects/, how to start each, and the guide that explains what it shows.
+- [demos-and-samples.md](demos-and-samples.md) — Implemented. Catalogue of the 72 demos of CasaEngine.Demos and the 23 projects of Projects/, how to start each, and the guide that explains what it shows.
 
 ## Animation
 
@@ -14,7 +14,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 
 - [animation-blend-demo.md](animation-blend-demo.md) — Implemented. The `Animation blend demo` of `CasaEngine.Demos`: seven pages that show the animation runtime (blend tree, blend spaces, cross-fades, layers, additive, root motion) on the `kid_idle`, `kid_walk` and `kid_run` clips.
 - [animation-ik-demo.md](animation-ik-demo.md) — Implemented. `AnimationIkDemo`, the showcase of the two-bone IK solver on the `kid_idle` skinned character, with a debug view of the chain, target and pole.
-- [skinned-mesh-animation.md](skinned-mesh-animation.md) — Implemented. How `SkinnedMeshComponent` draws rigid-part characters (vertex colour, meshes without texture), how its animation is played (step interpolation and playback control), how its bounds follow the pose, and its texture flipbooks and bone attachments, with rotation and scale in world space.
+- [skinned-mesh-animation.md](skinned-mesh-animation.md) — Implemented. How `SkinnedMeshComponent` draws rigid-part characters (vertex colour, meshes without texture), how its animation is played (step interpolation and playback control), how its bounds follow the pose, and its texture flipbooks and bone attachments, with rotation and scale in world space and the drawn bone inside the render scope of a clock.
 - [animation-clip-loop-period.md](animation-clip-loop-period.md) — Implemented. `AnimationClip.LoopPeriodSeconds`, the length of one looped cycle when it differs from the clip duration, and what honours it.
 - [animation-foot-lock.md](animation-foot-lock.md) — Implemented. `FootLockController` pins a stance foot's ankle to the world through two-bone IK, and `SkinnedMeshComponent.AttachFootLock` drives it. Covers usage, settings, controller API and limits.
 - [animation-motion-matching.md](animation-motion-matching.md) — Design only. Scope, prerequisites and phase-1 architecture proposed for a motion matching research layer. No motion matching code exists; the document lists the existing animation foundations it would reuse.
@@ -87,7 +87,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 - [particle-system-features-design-notes.md](particle-system-features-design-notes.md) — Design only. Specification passages for the particle system that the code does not contain: stackable modules, GPU simulation, overrides, advanced editor features, modern-engine feature catalogue, performance budgets and the roadmap …
 - [particle-system-v1-v2-migration.md](particle-system-v1-v2-migration.md) — Partial. What the V1 CPU particle system supports and where it stops, and how far the V2 direction has gone: only an internal module seam exists. The proposed V2 pipeline, mapping, migration rules and plan are in the design …
 - [particle-system-v1-v2-migration-design-notes.md](particle-system-v1-v2-migration-design-notes.md) — Design only. The proposed V2 modular particle pipeline, its V1-to-V2 module mapping, the migration rules and the transition plan; none of the public V2 module types or the `modules` JSON field exist yet.
-- [visual-effects.md](visual-effects.md) — Implemented. The `.vfx` visual effect asset: timed `mesh`, `particles` and `bound_meshes` elements with keyed property tracks, anchors shared with camera shots, exact laws on a game-driven step clock, the `PlayEffect` cutscene action and the director methods that play and stop effects, the particle and static model additions it relies on, the editor inspector with preview, the demo and the limits (ADR-0351).
+- [visual-effects.md](visual-effects.md) — Implemented. The `.vfx` visual effect asset: timed `mesh`, `particles`, `bound_meshes`, `trail` and `beam` elements with keyed property tracks, anchors shared with camera shots, exact laws on a game-driven step clock, the `PlayEffect` cutscene action and the director methods that play and stop effects, the particle and static model additions it relies on, the editor inspector with preview, the demo and the limits (ADR-0351).
 - [video.md](video.md) — Implemented. MDEC video playback from the `.mdecvideo` container: the decoder specification, container format, `MdecVideoPlayer`, the MGUI `Video` element, skipping, the `PlayVideo` cut-scene action and the world …
 - [tilemaps.md](tilemaps.md) — Implemented. Entry point of the tile map system: `.tileMap` and `.tileset` assets, layers, static, animated and auto tiles, tile collisions and `TileCollisionManager`, `TileMapComponent`, the offscreen surface, the Tiled import output and the review's limits.
 - [video-guide.md](video-guide.md) — Implemented. Guide to playing a `.mdecvideo` film: the asset, `VideoSpriteComponent` keys, `MdecVideoPlayer`, the UI `Video` element and the sound.
@@ -102,6 +102,10 @@ One line per document, grouped by theme. Each document starts with a header bloc
 - [ground-regions.md](ground-regions.md) — Implemented. `World.GroundRegions`: polygons of the ground added at run time (border inside, first-containing query), enter, inside and exit events for characters whatever the collision field, debug draw, and the `TryFindInteractionTarget` overload that takes its facing and up axis from the caller (ADR-0285 to ADR-0287).
 - [physics-and-collision.md](physics-and-collision.md) — Implemented. How a game gives an entity a physics body, shapes it with collider fixtures, filters it with channels and profiles, reads contacts and sweeps, picks the simulation space of a world and shows the physics debug view.
 
+## Debug tools
+
+- [debug-tools.md](debug-tools.md) — Partial. The debug tool registry of a game (`CasaEngineGame.DebugTools`): the six kinds of tool, how a game adds its own, the session scope, the tools of time and of the free camera, the in-game menu (`F10`), and the build without the tools. The editor shows them in a panel and serves them to its remote commands.
+
 ## Gameplay and scripting
 
 <!-- docs-restructure: T4.6 -->
@@ -112,7 +116,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 - [entity-component-lifecycle.md](entity-component-lifecycle.md) — Implemented. The life cycle of an entity's components: entry into a world, activation (`OnEnable`/`OnDisable`, inherited enabled and visible state), begin and end of play, exit and destruction, what the editor does around play, and how a game keeps a world asleep while another plays, then resumes it (ADR-0248 to ADR-0260, ADR-0293).
 - [display-rate.md](display-rate.md) — Implemented. `DisplayRateSettings`: fixed or variable step, the rate of the fixed step and a frame rate cap, changed at run time by `ApplyDisplaySettings` and persisted (ADR-0349).
 - [first-world-update-probe.md](first-world-update-probe.md) — Implemented. An opt-in test build measures the first runtime world's startup and can inject its first update delta (ADR-0368).
-- [render-interpolation.md](render-interpolation.md) — Partial. `RenderInterpolationClock` draws a logic that poses its entities at steps between its two last steps at the screen rate, one step late: committing steps, attaching a root component, the render scope around drawing, the `DEBUG` write guard and the limits (ADR-0350).
+- [render-interpolation.md](render-interpolation.md) — Partial. `RenderInterpolationClock` draws a logic that poses its entities at steps between its two last steps at the screen rate, one step late: committing steps, attaching a root component, the render scope around drawing, the `DEBUG` write guard, bone attachments on the drawn bone (ADR-0413) and the limits (ADR-0350).
 - [world-execution-policy.md](world-execution-policy.md) — Implemented. `GameplayExecutionPolicy` is a set of booleans that decides what a game runs; a world can carry its own policy instead of the game's, which the cutscene editor preview uses (ADR-0146).
 - [triangle-collision-field.md](triangle-collision-field.md) — Implemented. `TriangleMeshCollisionField`, a `World.CollisionField` of edge-linked triangles: `.collisionMesh` asset (version 2: flags, segments, points), stacked floors, ground sampling, stateful move query `ITriangleFieldMover`, activation and actor masks, nearest floor query, disabled collision groups, fallback triangles, `TriangleMover` mode of the character controller (the three modes, `HeadingDeflect` included, are chosen by `field_move_mode`, ADR-0283), debug drawing, demo.
 - [character-controller-features.md](character-controller-features.md) — Partial. `CharacterControllerComponent` is the kinematic character mover (intent commands, sweep and slide, ground, slope, step, dash, coyote time, jump buffer, optional collision field and obstacle probe) with its companion …
@@ -136,8 +140,8 @@ One line per document, grouped by theme. Each document starts with a header bloc
 - [scripting-and-coroutines.md](scripting-and-coroutines.md): writing gameplay scripts (GameplayProxy) and coroutines, their lifecycle, the update order and the limits.
 - [dialogue-and-fonts.md](dialogue-and-fonts.md) — Partial. Entry point of dialogue and bitmap fonts: the `.dialogue` asset, `DialogueService` and the dialogue box, the Yarn runner (options not connected), and `.fnt` bitmap fonts for UI text.
 - [cutscenes.md](cutscenes.md) — Implemented. How a game plays a cutscene: the `.cutscene` asset, the 32 actions by family, roles and play parameters, play, stop and end states, time counting, errors and limits.
-- [ai-navigation.md](ai-navigation.md) — Partial. How to send a character along a path found on a navigation grid (grid, grid pathfinder, navigation agent and driver, cutscene `NavigateTo`); no engine, demo or sample code creates the steering components, the older graph code has no caller, and neither is taught.
-- [ai-decision.md](ai-decision.md) — Partial. The world message bus (immediate delivery only), the finite state machine used by RPGDemo, the message types, and the AI code that has no caller.
+- [ai-navigation.md](ai-navigation.md) — Partial. How to send a character along a path found on a navigation grid (grid, grid pathfinder, navigation agent and driver, cutscene `NavigateTo`); no engine, demo or sample code creates the steering components, which are not taught.
+- [ai-decision.md](ai-decision.md) — Partial. The world message bus (immediate delivery only), the finite state machine used by RPGDemo, the message types, and the message code that only tests call.
 
 ## Audio
 
@@ -145,7 +149,6 @@ One line per document, grouped by theme. Each document starts with a header bloc
 
 - [audio-system.md](audio-system.md) — Partial. The engine audio runtime: sound assets, voices, streamed music, mixing buses with effects, spatial sound, the software mixer backend and the audio demo. What is not built (Ogg streaming, persisted player volumes, a PSX …
 - [audio-system-design-notes.md](audio-system-design-notes.md) — Design only. Audio features described as planned and not built: Ogg Vorbis streaming, persistence of the player's bus volumes, and a PSX sequencer (SEQ/VAB) with XA audio. The built system is in audio-system.md.
-- [psx-spu.md](psx-spu.md) — Implemented. A software PlayStation sound processing unit (24 voices, ADPCM, ADSR, reverb) driven by register writes from the game thread and mixed by the software audio backend. The document covers what it emulates, its tables, …
 - [audio.md](audio.md) — Implemented. The guide to playing sounds and music: `.sound` assets, voices, streamed music, buses with effects, spatial sound, listeners, project settings and the code to call.
 
 ## Resources, save games, persistence, demos, runtime UI

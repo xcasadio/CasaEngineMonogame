@@ -138,7 +138,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     private VertexPositionTexture[] _vertices = new VertexPositionTexture[NbSprites * 4];
     private List<SpriteDisplayData> _spriteDatas = new(NbSprites);
 
-    // The pending submissions while an off-screen capture draws (ADR-0413); an empty list otherwise.
+    // The pending submissions while an off-screen capture draws (ADR-0568); an empty list otherwise.
     private List<SpriteDisplayData> _asideSpriteDatas = new();
     private bool _submissionsIsolated;
     private readonly Stack<SpriteDisplayData> _freeSpriteDatas = new(NbSprites);
@@ -251,9 +251,15 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         _vertexBuffer = new VertexBuffer(GraphicsDevice, typeof(VertexPositionTexture), NbSprites * 4, BufferUsage.None);
         _indexBuffer = new IndexBuffer(GraphicsDevice, typeof(short), 6, BufferUsage.None);
         _indexBuffer.SetData(new short[] { 0, 1, 2, 0, 2, 3 });
-        _effect = _game.Content.Load<Effect>(BuiltInShaderCatalog.SpriteBatchContentName);
+        LoadEffect(_game.Content);
 
         _line3dRendererComponent = _game.GetGameComponent<Line3dRendererComponent>();
+    }
+
+    // A copy of its own: a hot reload disposes the effect it replaces, and the content manager hands the loaded one to others.
+    internal void LoadEffect(Microsoft.Xna.Framework.Content.ContentManager content)
+    {
+        _effect = content.Load<Effect>(BuiltInShaderCatalog.SpriteBatchContentName).Clone();
     }
 
     public bool TryReloadBuiltInShader(string contentName, Effect effect)
@@ -630,50 +636,6 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
             SpriteBlendMode.Subtractive => SubtractiveBlendState,
             _ => _blendState
         };
-    }
-
-    // DrawDirectly reads the active view camera for ViewProjection. It is used for
-    // full-screen texture display and always applies to the primary (active) view.
-    public void DrawDirectly(Texture2D texture)
-    {
-        PoseAlphaWindow(NeutralAlphaMin, NeutralAlphaMax);
-        // No frame here: a full-screen texture display keeps its own colours whatever a previous flush left on the shared effect.
-        PoseColorPipeline(_effect, false);
-
-        var graphicsDevice = _effect.GraphicsDevice;
-
-        graphicsDevice.DepthStencilState = DepthStencilState.None;
-        graphicsDevice.RasterizerState = RasterizerState.CullCounterClockwise;
-        graphicsDevice.BlendState = BlendState.AlphaBlend; //BlendState.AlphaBlend; //_blendState
-
-        var camera = _game.GameManager.ViewManager.ActiveView?.Camera;
-        if (camera == null)
-        {
-            return;
-        }
-
-        _effect.Parameters["ViewProj"].SetValue(camera.ViewMatrix * camera.ProjectionMatrix);
-        _effect.Parameters["Texture"].SetValue(texture);
-        _effect.Parameters["Color"].SetValue(Color.White.ToVector4());
-        _effect.Parameters["World"].SetValue(Matrix.Identity);
-        var z = 0.0f;
-
-        var vertices = new VertexPositionColorTexture[]
-        {
-            new(new Vector3(0, 0, z), Color.White, Vector2.UnitY),
-            new(new Vector3(texture.Width, 0, z), Color.White, Vector2.One),
-            new(new Vector3(texture.Width, texture.Height, z), Color.White, Vector2.UnitX),
-            new(new Vector3(0, texture.Height, z), Color.White, Vector2.Zero)
-        };
-
-        for (var j = 0; j < _effect.CurrentTechnique.Passes.Count; j++)
-        {
-            _effect.CurrentTechnique.Passes[j].Apply();
-            graphicsDevice.DrawUserIndexedPrimitives(PrimitiveType.TriangleList,
-                vertices, 0, 4,
-                new short[] { 0, 2, 1, 0, 3, 2 }, 0,
-                2);
-        }
     }
 
     /// <summary>

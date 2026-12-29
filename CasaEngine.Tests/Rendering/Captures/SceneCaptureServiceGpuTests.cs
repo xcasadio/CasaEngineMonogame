@@ -21,7 +21,7 @@ namespace CasaEngine.Tests.Rendering.Captures;
 
 /// <summary>
 /// When <see cref="RenderPipeline.Render"/> takes the requested images, in which colours, and what becomes of their targets
-/// (ADR-0413). The pixels of an image are the business of <see cref="SceneCapturePassGpuTests"/>.
+/// (ADR-0568). The pixels of an image are the business of <see cref="SceneCapturePassGpuTests"/>.
 /// </summary>
 [Collection(GpuDeviceCollection.Name)]
 public sealed class SceneCaptureServiceGpuTests
@@ -322,6 +322,45 @@ public sealed class SceneCaptureServiceGpuTests
             Assert.Equal(shaken, shot.View);
             Assert.True(Vector3.Distance(Matrix.Invert(shaken).Translation, shot.Eye) < 1e-4f, $"eye {shot.Eye}");
             Assert.Equal(new Vector3(0f, 9f, 4f), shot.LightEye);
+        });
+    }
+
+    [GpuFact]
+    public void AnImageOfAViewUnderTheFreeCamera_IsSeenAndLitFromThatViewpoint()
+    {
+        Run(rig =>
+        {
+            RenderView view = rig.AddView();
+            view.Camera.SetPositionAndTarget(new Vector3(0f, 9f, 4f), Vector3.Zero);
+            view.Camera.AddOffset(new CameraOffsetLayer { Offset = new CameraShakeOffset(new Vector3(0.5f, 0f, 0f), Vector3.Zero) });
+            var eye = new Vector3(2f, 9f, 5f);
+            view.ViewpointOverride = new ViewpointOverride(Matrix.CreateLookAt(eye, Vector3.Zero, Vector3.Up), eye);
+            SceneCapture capture = rig.RequestOfView(Vector3.Zero);
+
+            rig.Render(view);
+
+            Assert.Equal(Color.Lime, rig.Center(capture));
+            SceneCaptureShot shot = capture.Shot!.Value;
+            Assert.Equal((view.ViewpointOverride.Value.View, eye, view.RenderEye), (shot.View, shot.Eye, shot.LightEye));
+        });
+    }
+
+    [GpuTheory]
+    [InlineData(false, nameof(DebugRenderMode.Normal), true)]
+    [InlineData(true, nameof(DebugRenderMode.Normal), false)]
+    [InlineData(false, nameof(DebugRenderMode.Normals), false)]
+    [InlineData(false, nameof(DebugRenderMode.LightingOnly), true)]
+    public void AnImage_HoldsTheColoursOfTheViewAsItsDebugToolsDrawIt(bool hidesTonemap, string mode, bool isLinear)
+    {
+        Run(rig =>
+        {
+            RenderView view = rig.AddView(ColorPipelineMode.LinearHdr);
+            view.DebugState = new RenderDebugState { HideTonemap = hidesTonemap, Mode = Enum.Parse<DebugRenderMode>(mode) };
+            SceneCapture capture = rig.Request();
+
+            rig.Render(view);
+
+            Assert.Equal((SceneCaptureState.Taken, isLinear), (capture.State, capture.IsLinear));
         });
     }
 

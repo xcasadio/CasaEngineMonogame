@@ -15,7 +15,7 @@ using static CasaEngine.Tests.Effects.EffectCaptureScene;
 
 namespace CasaEngine.Tests.Effects;
 
-/// <summary>When an effect that plays takes its images, shows them on its meshes and gives them back (ADR-0413).</summary>
+/// <summary>When an effect that plays takes its images, shows them on its meshes and gives them back (ADR-0568).</summary>
 [Collection(GpuDeviceCollection.Name)]
 public sealed class VisualEffectCaptureGpuTests
 {
@@ -356,6 +356,96 @@ public sealed class VisualEffectCaptureGpuTests
             scene.World.RuntimeSystems.Clear();
             Assert.Equal(SceneCaptureState.Released, image2.State);
             Assert.Equal(0, scene.Pool.TotalCount - scene.Pool.FreeCount);
+        });
+    }
+
+    [GpuFact]
+    public void ABeamAndAnImage_PlayInOneEffect_WhichDrawsItsOwnSeed_AndGivesTheImageBack()
+    {
+        Run(scene =>
+        {
+            scene.AddQuad("Ground", Color.Lime, GroundPlace);
+            VisualEffectAsset asset = Effect(
+                4,
+                [Capture("ground", "Ground")],
+                new VisualEffectBeamElement
+                {
+                    Anchor = new EffectAnchorData { Position = new Vector3(0f, 3f, 0f) },
+                    EndAnchor = new EffectAnchorData { Position = new Vector3(0f, -3f, 0f) },
+                    Segments = 4,
+                    Width = 1f,
+                },
+                Panel(scene.AddPanel(), "ground", PanelPlace));
+            asset.RandomSeed = true;
+            Assert.True(asset.Validate().IsValid, string.Join("; ", asset.Validate().Errors));
+            var seeds = new HashSet<uint>();
+            for (int play = 0; play < 3; play++)
+            {
+                VisualEffectRuntime effect = scene.Play(asset);
+                seeds.Add(effect.Seed);
+                SceneCapture capture = effect.FindCapture("ground");
+                for (int image = 0; image < 3 * ImagesPerStep; image++)
+                {
+                    // The render clock shows the step before the last one: the first images are those before the play.
+                    Color[] pixels = scene.Image(image);
+                    if (image < ImagesPerStep)
+                    {
+                        continue;
+                    }
+
+                    Assert.True(scene.At(pixels, PanelPlace) == Color.Lime, $"play {play}, image {image}: the panel is {scene.At(pixels, PanelPlace)}");
+                    Assert.True(scene.At(pixels, Vector3.Zero) == Color.White, $"play {play}, image {image}: the beam is {scene.At(pixels, Vector3.Zero)}");
+                }
+
+                // The beam is not in the image, which is the ground alone.
+                Assert.All(scene.Scene.Read((RenderTarget2D)capture.Texture), pixel => Assert.Equal(Color.Lime, pixel));
+                for (int image = 3 * ImagesPerStep; image < 7 * ImagesPerStep; image++)
+                {
+                    scene.Image(image);
+                }
+
+                Assert.Equal((SceneCaptureState.Released, 0), (capture.State, scene.Director.EffectCount));
+                Assert.Equal(0, scene.Pool.TotalCount - scene.Pool.FreeCount);
+            }
+
+            Assert.Equal(3, seeds.Count);
+        });
+    }
+
+    [GpuTheory]
+    [InlineData(VisualEffectCaptureUpdate.Once)]
+    [InlineData(VisualEffectCaptureUpdate.EveryFrame)]
+    public void AViewThatChangesItsSize_KeepsTheImage_WhichIsGivenBackAtTheEnd(VisualEffectCaptureUpdate update)
+    {
+        Run(scene =>
+        {
+            Entity ground = scene.AddQuad("Ground", Color.Lime, Vector3.Zero);
+            VisualEffectCapture data = ViewCapture("cut", "Ground", 2f);
+            data.Update = update;
+            VisualEffectAsset asset = Effect(8, [data], FramePanel(scene.AddPanel(), "cut"));
+            ground.IsVisible = false;
+            SceneCapture capture = scene.Play(asset).FindCapture("cut");
+            for (int image = 0; image < 2 * ImagesPerStep; image++)
+            {
+                scene.Image(image);
+            }
+
+            Assert.Equal(Color.Lime, scene.At(scene.Render(), Vector3.Zero));
+            Texture2D texture = capture.Texture;
+            foreach ((int width, int height) in new[] { (160, 90), (40, 80) })
+            {
+                scene.Resize(width, height);
+                Color[] pixels = scene.NextImage(steps: true);
+                Assert.Equal(width * height, pixels.Length);
+                Assert.Equal(Color.Lime, pixels[height / 2 * width + width / 2]);
+                Assert.Equal(Color.Black, pixels[0]);
+                Assert.Same(texture, capture.Texture);
+                Assert.Equal(1, scene.Pool.TotalCount - scene.Pool.FreeCount);
+            }
+
+            scene.Director.Stop();
+            scene.World.RuntimeSystems.Clear();
+            Assert.Equal((SceneCaptureState.Released, 0), (capture.State, scene.Pool.TotalCount - scene.Pool.FreeCount));
         });
     }
 

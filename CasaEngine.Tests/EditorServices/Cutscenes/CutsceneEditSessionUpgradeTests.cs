@@ -36,7 +36,7 @@ public sealed class CutsceneEditSessionUpgradeTests
     private static JObject Save(CutsceneAsset asset)
     {
         var saved = new JObject();
-        CutsceneAssetJsonSerializer.Save(asset, saved);
+        CutsceneAssetJsonWriter.Save(asset, saved);
         return saved;
     }
 

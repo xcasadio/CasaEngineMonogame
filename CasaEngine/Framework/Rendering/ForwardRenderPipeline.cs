@@ -1,3 +1,4 @@
+using CasaEngine.Framework.DebugTools;
 using CasaEngine.Framework.Rendering.Draw;
 using CasaEngine.Framework.Rendering.Shaders;
 using Microsoft.Xna.Framework.Graphics;
@@ -48,6 +49,15 @@ public sealed class ForwardRenderPipeline : IRenderPipeline3D
     {
         _skyPass.Renderer = skyRenderer;
     }
+
+    private static bool IsHidden(RenderPassType type, RenderDebugState debug)
+        => type switch
+        {
+            RenderPassType.SkyPass => debug.HideSky,
+            RenderPassType.SceneDepthPass or RenderPassType.OpaquePass => debug.HideOpaque,
+            RenderPassType.TransparentPass => debug.HideTransparent,
+            _ => false,
+        };
 
     internal void DrawSky(in RenderContext context)
     {
@@ -125,13 +135,26 @@ public sealed class ForwardRenderPipeline : IRenderPipeline3D
                 continue;
             }
 
+            // The families the debug tools hide (ADR-0508): their items stay listed, so the shadows are the same.
+            if (context.Frame.DebugState is { } debug && IsHidden(pass.Type, debug))
+            {
+                continue;
+            }
+
+            bool isShadowPass = pass.Type == RenderPassType.ShadowPass;
+            if (isShadowPass)
+            {
+                FrameProfiler.Begin("shadows");
+            }
+
             pass.Execute(context, items, stateCache, shaderCache, shaderSelector);
 
             // After the shadow pass, let other renderers (e.g. skinned meshes) inject
             // their shadow casters into the atlas before the opaque pass samples it.
-            if (pass.Type == RenderPassType.ShadowPass)
+            if (isShadowPass)
             {
                 PostShadowPassCallback?.Invoke(context);
+                FrameProfiler.End();
             }
         }
     }

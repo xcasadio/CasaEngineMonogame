@@ -328,6 +328,53 @@
           "nodes": []
         }
       }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "5e8b3c41-7a2d-4f19-b6e0-3c9d1a7f2b04",
+        "name": "Ground",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "TransformComponent",
+          "type": "TransformComponent",
+          "coordinates": {
+            "position": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "scale": {
+              "x": 1,
+              "y": 1,
+              "z": 1
+            },
+            "rotation": {
+              "x": 0,
+              "y": 0,
+              "z": 0,
+              "w": 1
+            }
+          },
+          "children_component": []
+        },
+        "components": [
+          {
+            "id": "00000000-0000-0000-0000-000000000000",
+            "name": "CollisionMeshComponent",
+            "type": "CollisionMeshComponent",
+            "collision_mesh": "DemoGround"
+          }
+        ],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
     }
   ],
   "script_class_name": null,

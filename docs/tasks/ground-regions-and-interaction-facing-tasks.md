@@ -64,7 +64,7 @@ Livrer, sans rien de propre à un jeu :
 
 - `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur.
 - `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : tous les tests passent, dont les nouveaux et les 18 de `SolidInteractionTests` inchangés.
-- `bash Tools/check-docs.sh --strict` : 0 violation.
+- `python -I Tools/check_docs.py --strict` : 0 violation.
 - Démo `TriangleCollisionFieldDemo` : les régions sont dessinées en débogage ; entrer dans une région, y rester et en sortir s'affiche ; la touche d'action affiche le nom du solide interactif devant le pion, ou « aucune cible » ; deux directions de regard différentes donnent deux résultats différents. Le tracé des solides hors walk mesh n'est pas promis (hors périmètre).
 
 ---

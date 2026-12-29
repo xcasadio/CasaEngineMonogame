@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Configuration;
 using CasaEngine.Engine;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Configuration.Project;
@@ -95,7 +96,7 @@ public class ProjectSettingsVirtualResolutionTests
             Assert.Equal(expected, GameSettings.ProjectSettings.VirtualResolution.Mode);
 
             string saved = Path.Combine(directory, "Saved.json");
-            ProjectSettingsHelper.Save(saved);
+            ProjectSettingsJsonWriter.Save(saved);
             Assert.Equal(modeName, (string)JObject.Parse(File.ReadAllText(saved))["VirtualResolution"]?["Mode"]);
 
             GameSettings.ProjectSettings.VirtualResolution = null;
@@ -190,7 +191,7 @@ public class ProjectSettingsVirtualResolutionTests
             string fileName = Path.Combine(directory, "Project.json");
             GameSettings.ProjectSettings.VirtualResolution = new VirtualResolutionSettings { Width = 320, Height = 240 };
 
-            ProjectSettingsHelper.Save(fileName);
+            ProjectSettingsJsonWriter.Save(fileName);
 
             var document = JObject.Parse(File.ReadAllText(fileName));
             Assert.Equal(320, (int?)document["VirtualResolution"]?["Width"]);
@@ -213,7 +214,7 @@ public class ProjectSettingsVirtualResolutionTests
             string fileName = Path.Combine(directory, "Project.json");
             GameSettings.ProjectSettings.VirtualResolution = null;
 
-            ProjectSettingsHelper.Save(fileName);
+            ProjectSettingsJsonWriter.Save(fileName);
 
             Assert.Null(JObject.Parse(File.ReadAllText(fileName))["VirtualResolution"]);
         });
@@ -259,7 +260,7 @@ public class ProjectSettingsVirtualResolutionTests
             string fileName = Path.Combine(directory, "Project.json");
             GameSettings.ProjectSettings.VirtualResolution = new VirtualResolutionSettings { Width = 320, Height = 180, ScaleUI = true };
 
-            ProjectSettingsHelper.Save(fileName);
+            ProjectSettingsJsonWriter.Save(fileName);
 
             var document = JObject.Parse(File.ReadAllText(fileName));
             Assert.True((bool?)document["VirtualResolution"]?["ScaleUI"]);
@@ -279,7 +280,7 @@ public class ProjectSettingsVirtualResolutionTests
             string fileName = Path.Combine(directory, "Project.json");
             GameSettings.ProjectSettings.VirtualResolution = new VirtualResolutionSettings { Width = 320, Height = 180 };
 
-            ProjectSettingsHelper.Save(fileName);
+            ProjectSettingsJsonWriter.Save(fileName);
 
             var declaration = (JObject)JObject.Parse(File.ReadAllText(fileName))["VirtualResolution"];
             Assert.False(declaration.ContainsKey("ScaleUI"));

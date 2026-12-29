@@ -81,7 +81,7 @@ public class FogShaderCoverageTests
         Assert.Contains("output.PositionWS = positionWS + float3(0.0f, warpDeltaY, 0.0f);", source);
         Assert.Equal(3, CountOccurrences(source, "ApplyFog("));
 
-        // The opaque meshes of an effect are fogged as the scenery, the blended ones are not (ADR-0413).
+        // The opaque meshes of an effect are fogged as the scenery, the blended ones are not (ADR-0568).
         Assert.Contains("return float4(ApplyFog(rgb, input.PositionWS, 1.0f), 1.0f);", ExtractFunctionBody(source, "float4 ShadeOpaqueEffect("));
 
         foreach (string pixelShader in new[] { "PS_Textured", "PS_Colored" })

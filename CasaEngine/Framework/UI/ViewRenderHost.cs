@@ -1,4 +1,5 @@
 using CasaEngine.Framework.Application;
+using CasaEngine.Framework.DebugTools;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Input;
 using Microsoft.Xna.Framework.Graphics;
@@ -24,6 +25,17 @@ internal sealed class ViewRenderHost : IRenderHost, IRawInputSource, IDisposable
     private readonly IRenderSurface      _surface;
     private readonly IWindowInputSource _windowInputSource;
 
+    // What the interface of the game last saw of the mouse: it stays there while a tool takes it.
+    private MouseState _lastMouseState;
+
+    // MGUI reads a wheel turn as the difference of two totals: what is turned while the interface could not see the mouse is
+    // taken off the totals it is given afterwards.
+    private bool _isMouseStill;
+    private int _realWheel;
+    private int _realHorizontalWheel;
+    private int _hiddenWheel;
+    private int _hiddenHorizontalWheel;
+
     public ViewRenderHost(CasaEngineGame game, IRenderSurface surface, IWindowInputSource windowInputSource = null)
     {
         _game    = game;
@@ -45,9 +57,31 @@ internal sealed class ViewRenderHost : IRenderHost, IRawInputSource, IDisposable
         _game.EndUpdate     -= OnGameEndUpdate;
     }
 
-    private void OnGamePreviewUpdate(object sender, TimeSpan totalTime) => PreviewUpdate?.Invoke(sender, totalTime);
+    private void OnGamePreviewUpdate(object sender, TimeSpan totalTime)
+    {
+        if (IsHalted)
+        {
+            _isMouseStill = true;
+            return;
+        }
 
-    private void OnGameEndUpdate(object sender, EventArgs e) => EndUpdate?.Invoke(sender, e);
+        // A view of the editor follows the real time: the delays of its interface go on while the game is paused or slowed.
+        PreviewUpdate?.Invoke(sender, _game.IsGameSurface(_surface) ? totalTime : _game.RealTotalTime);
+    }
+
+    private void OnGameEndUpdate(object sender, EventArgs e)
+    {
+        if (!IsHalted)
+        {
+            EndUpdate?.Invoke(sender, e);
+        }
+    }
+
+    /// <summary>The interface of a paused game is still; the one of a view of the editor goes on.</summary>
+    private bool IsHalted => _game.SimulationClock.IsFrameHalted && _game.IsGameSurface(_surface);
+
+    private bool IsTaken(DebugInputCapture capture)
+        => (_game.DebugInputCapture & capture) != 0 && _game.IsGameSurface(_surface);
 
     // ---- IRenderViewport ----
 
@@ -71,9 +105,15 @@ internal sealed class ViewRenderHost : IRenderHost, IRawInputSource, IDisposable
     /// </summary>
     public MouseState GetMouseState()
     {
+        if (IsHalted || IsTaken(DebugInputCapture.Mouse))
+        {
+            _isMouseStill = true;
+            return InputComponent.MouseAtRest(_lastMouseState);
+        }
+
         var state = _windowInputSource.GetSnapshot().MouseState;
         var vp = _surface.ViewportRect;
-        var view = _game.GameManager.ViewManager.Views.FirstOrDefault(v => ReferenceEquals(v.Surface, _surface));
+        var view = FindView(_game.GameManager.ViewManager.Views, _surface);
 
         if (view is { Host: IViewScreenBoundsHost screenBoundsHost })
         {
@@ -85,19 +125,52 @@ internal sealed class ViewRenderHost : IRenderHost, IRawInputSource, IDisposable
             ? presenter.WindowToVirtualPixel(state.Position)
             : new Point(state.X - vp.X, state.Y - vp.Y);
 
-        return new MouseState(
+        if (_isMouseStill)
+        {
+            _isMouseStill = false;
+            _hiddenWheel += state.ScrollWheelValue - _realWheel;
+            _hiddenHorizontalWheel += state.HorizontalScrollWheelValue - _realHorizontalWheel;
+        }
+
+        _realWheel = state.ScrollWheelValue;
+        _realHorizontalWheel = state.HorizontalScrollWheelValue;
+
+        return _lastMouseState = new MouseState(
             local.X,
             local.Y,
-            state.ScrollWheelValue,
+            state.ScrollWheelValue - _hiddenWheel,
             state.LeftButton,
             state.MiddleButton,
             state.RightButton,
             state.XButton1,
             state.XButton2,
-            state.HorizontalScrollWheelValue);
+            state.HorizontalScrollWheelValue - _hiddenHorizontalWheel);
     }
 
-    public KeyboardState GetKeyboardState() => _windowInputSource.GetSnapshot().KeyboardState;
+    // A loop, not a query with a closure: the mouse is read each frame.
+    internal static RenderView FindView(IReadOnlyList<RenderView> views, IRenderSurface surface)
+    {
+        for (int i = 0; i < views.Count; i++)
+        {
+            if (ReferenceEquals(views[i].Surface, surface))
+            {
+                return views[i];
+            }
+        }
+
+        return null;
+    }
+
+    public KeyboardState GetKeyboardState()
+    {
+        if (IsTaken(DebugInputCapture.Keyboard))
+        {
+            return default;
+        }
+
+        var keyboard = _windowInputSource.GetSnapshot().KeyboardState;
+        return _game.IsGameSurface(_surface) ? _game.WithoutHeldDebugKeys(keyboard) : keyboard;
+    }
 
     public object GetService(Type serviceType) => _game.Services.GetService(serviceType);
 

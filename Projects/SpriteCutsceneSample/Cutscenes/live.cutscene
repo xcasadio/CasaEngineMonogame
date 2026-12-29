@@ -8,27 +8,29 @@
     "type": "Sequence",
     "actions": [
       {
-        "type": "Wait",
-        "seconds": 0.5
-      },
-      {
-        "type": "ShowSprite",
-        "entity": "Marker",
-        "x": -190,
-        "y": -35,
-        "color": [
-          128,
-          55,
-          15
-        ],
-        "blend_mode": "Subtractive"
-      },
-      {
-        "type": "MoveSprite",
-        "entity": "Marker",
-        "x": 60,
-        "y": -35,
-        "speed": 120
+        "type": "At",
+        "seconds": 0.5,
+        "actions": [
+          {
+            "type": "ShowSprite",
+            "entity": "Marker",
+            "x": -190,
+            "y": -35,
+            "color": [
+              128,
+              55,
+              15
+            ],
+            "blend_mode": "Subtractive"
+          },
+          {
+            "type": "MoveSprite",
+            "entity": "Marker",
+            "x": 60,
+            "y": -35,
+            "speed": 120
+          }
+        ]
       },
       {
         "type": "Wait",

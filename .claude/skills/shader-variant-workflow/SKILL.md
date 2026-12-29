@@ -1,13 +1,13 @@
 ---
 name: shader-variant-workflow
-description: "Gérer proprement des permutations de shader (skinned, instancing, normal map…) : flags, clé de cache, binding, repli, sample."
+description: "Gérer proprement des permutations de shader (skinned, couleur de sommet, normal map…) : flags, clé de cache, binding, repli, sample."
 ---
 
 # Skill : shader-variant-workflow
 
 ## But
 
-Gérer proprement des permutations de shader (skinned, instancing, normal map, etc.).
+Gérer proprement des permutations de shader (skinned, couleur de sommet, normal map, etc.).
 
 ## Étapes
 

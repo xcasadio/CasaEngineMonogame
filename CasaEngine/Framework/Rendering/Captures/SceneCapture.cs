@@ -25,7 +25,7 @@ internal enum SceneCaptureState
 }
 
 /// <summary>
-/// One image requested from a <see cref="SceneCaptureService"/> (ADR-0413). Whoever requested it gives it back with
+/// One image requested from a <see cref="SceneCaptureService"/> (ADR-0568). Whoever requested it gives it back with
 /// <see cref="SceneCaptureService.Release"/>.
 /// </summary>
 internal sealed class SceneCapture

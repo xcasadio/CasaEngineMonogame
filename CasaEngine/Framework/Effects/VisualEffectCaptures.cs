@@ -3,14 +3,14 @@ using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Effects;
 
-/// <summary>What an image of an effect shows (ADR-0413).</summary>
+/// <summary>What an image of an effect shows (ADR-0568).</summary>
 public enum VisualEffectCaptureSource
 {
     /// <summary>Entities of the world, or the members of a render group, and nothing else.</summary>
     Entities,
 }
 
-/// <summary>The camera an image is taken with (ADR-0413).</summary>
+/// <summary>The camera an image is taken with (ADR-0568).</summary>
 public enum VisualEffectCaptureCameraType
 {
     /// <summary>An orthographic camera written in the effect: the default.</summary>
@@ -20,7 +20,7 @@ public enum VisualEffectCaptureCameraType
     View,
 }
 
-/// <summary>How often an image is drawn (ADR-0413).</summary>
+/// <summary>How often an image is drawn (ADR-0568).</summary>
 public enum VisualEffectCaptureUpdate
 {
     /// <summary>One time, at <see cref="VisualEffectCapture.StartSeconds"/>: the default.</summary>
@@ -31,7 +31,7 @@ public enum VisualEffectCaptureUpdate
 }
 
 /// <summary>
-/// An image of the scene that the effect takes while it plays (ADR-0413), shown by the <c>mesh</c> elements that name it in
+/// An image of the scene that the effect takes while it plays (ADR-0568), shown by the <c>mesh</c> elements that name it in
 /// <see cref="VisualEffectMeshElement.TextureCapture"/>. Exactly one of <see cref="Targets"/> and <see cref="Group"/> says what it shows.
 /// </summary>
 public sealed class VisualEffectCapture
@@ -106,7 +106,7 @@ public sealed class VisualEffectCaptureCamera
     public float? Far { get; set; }
 }
 
-/// <summary>How an effect mesh is drawn (ADR-0413).</summary>
+/// <summary>How an effect mesh is drawn (ADR-0568).</summary>
 public enum VisualEffectMeshSurface
 {
     /// <summary>Blended over the scene, without writing the depth: the default.</summary>

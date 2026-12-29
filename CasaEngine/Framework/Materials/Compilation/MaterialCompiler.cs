@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Rendering.Shaders;
 using Microsoft.Xna.Framework;
@@ -19,7 +20,7 @@ public sealed class MaterialCompiler
     // CreateRuntimeMaterialFactories() below reads this field to seed the "lit-diffuse" entry.
     private static readonly RuntimeMaterialFactory LitDiffuseFactory =
         (materialAsset, definition, effectiveValues, resolvedTextures, assetContentManager) =>
-            CreateLitDiffuseMaterial(materialAsset, definition, effectiveValues, resolvedTextures, assetContentManager, textureHolds: null);
+            CreateLitDiffuseMaterial(materialAsset, definition, effectiveValues, resolvedTextures, assetContentManager, textureHolds: null, report: null);
 
     private static readonly RuntimeMaterialFactory LitPbrFactory =
         (materialAsset, definition, effectiveValues, resolvedTextures, assetContentManager) =>
@@ -28,6 +29,11 @@ public sealed class MaterialCompiler
     private static readonly object RuntimeMaterialFactoryLock = new();
     private static readonly Dictionary<string, RuntimeMaterialFactory> RuntimeMaterialFactories =
         CreateRuntimeMaterialFactories();
+
+    // The missing references already reported, by material and referenced asset: an editor preview compiles at each change.
+    private readonly HashSet<(Guid Material, Guid Asset)> _reportedReferences = new();
+
+    private delegate void MissingReference(string role, Guid assetId, string cause);
 
     public CompiledMaterial Compile(MaterialAsset materialAsset, AssetContentManager assetContentManager)
         => CompileBoth(materialAsset, assetContentManager).CompiledMaterial;
@@ -51,12 +57,13 @@ public sealed class MaterialCompiler
         ArgumentNullException.ThrowIfNull(assetContentManager);
 
         var textureHolds = new List<IDisposable>();
+        MissingReference report = (role, assetId, cause) => ReportMissingReference(materialAsset, role, assetId, cause);
         try
         {
             var definition = materialAsset.GetRequiredDefinition();
-            var effectiveValues = BuildEffectiveValues(materialAsset, definition, assetContentManager);
-            var resolvedTextures = BuildResolvedTextures(definition, effectiveValues, assetContentManager, textureHolds);
-            var runtimeMaterial = CreateRuntimeMaterial(materialAsset, definition, effectiveValues, resolvedTextures, assetContentManager, textureHolds);
+            var effectiveValues = BuildEffectiveValues(materialAsset, definition, assetContentManager, report);
+            var resolvedTextures = BuildResolvedTextures(definition, effectiveValues, assetContentManager, textureHolds, report);
+            var runtimeMaterial = CreateRuntimeMaterial(materialAsset, definition, effectiveValues, resolvedTextures, assetContentManager, textureHolds, report);
             var compiledTextureBindings = BuildCompiledTextureBindings(definition, effectiveValues, resolvedTextures, runtimeMaterial);
 
             var compiledMaterial = new CompiledMaterial(
@@ -118,10 +125,25 @@ public sealed class MaterialCompiler
         }
     }
 
+    private void ReportMissingReference(MaterialAsset materialAsset, string role, Guid assetId, string cause)
+    {
+        Guid materialId = materialAsset.AssetId != Guid.Empty ? materialAsset.AssetId : materialAsset.Id;
+        lock (_reportedReferences)
+        {
+            if (!_reportedReferences.Add((materialId, assetId)))
+            {
+                return;
+            }
+        }
+
+        Logs.WriteWarning($"Material '{materialAsset.Name}': the {role} {assetId} cannot be loaded: {cause}");
+    }
+
     private static IReadOnlyDictionary<string, MaterialValue> BuildEffectiveValues(
         MaterialAsset materialAsset,
         MaterialDefinition definition,
-        AssetContentManager assetContentManager)
+        AssetContentManager assetContentManager,
+        MissingReference report)
     {
         var values = new Dictionary<string, MaterialValue>(StringComparer.OrdinalIgnoreCase);
         var resolvedParents = new Dictionary<Guid, MaterialAsset>();
@@ -139,9 +161,14 @@ public sealed class MaterialCompiler
                 cachedMaterial = authoringMaterialCache != null
                     ? authoringMaterialCache.GetOrLoad(assetId, assetContentManager)
                     : assetContentManager.LoadCopy<MaterialAsset>(assetId);
+                if (cachedMaterial == null)
+                {
+                    report("parent material", assetId, "no asset");
+                }
             }
-            catch
+            catch (Exception exception)
             {
+                report("parent material", assetId, exception.Message);
                 cachedMaterial = null;
             }
 
@@ -169,7 +196,8 @@ public sealed class MaterialCompiler
         MaterialDefinition definition,
         IReadOnlyDictionary<string, MaterialValue> effectiveValues,
         AssetContentManager assetContentManager,
-        List<IDisposable> textureHolds)
+        List<IDisposable> textureHolds,
+        MissingReference report)
     {
         var textures = new Dictionary<string, Texture2D>(StringComparer.OrdinalIgnoreCase);
 
@@ -188,7 +216,7 @@ public sealed class MaterialCompiler
             }
 
             var textureAssetId = GetTextureId(effectiveValues[propertyDefinition.Key], propertyDefinition.Key);
-            textures.Add(propertyDefinition.Key, ResolveTextureResource(textureAssetId, assetContentManager, textureHolds));
+            textures.Add(propertyDefinition.Key, ResolveTextureResource(textureAssetId, propertyDefinition.Key, assetContentManager, textureHolds, report));
         }
 
         return textures;
@@ -255,7 +283,8 @@ public sealed class MaterialCompiler
         IReadOnlyDictionary<string, MaterialValue> effectiveValues,
         IReadOnlyDictionary<string, Texture2D> resolvedTextures,
         AssetContentManager assetContentManager,
-        List<IDisposable> textureHolds)
+        List<IDisposable> textureHolds,
+        MissingReference report)
     {
         RuntimeMaterialFactory factory;
         lock (RuntimeMaterialFactoryLock)
@@ -274,7 +303,7 @@ public sealed class MaterialCompiler
         // built-in factories did before ADR-0037.
         if (ReferenceEquals(factory, LitDiffuseFactory))
         {
-            return CreateLitDiffuseMaterial(materialAsset, definition, effectiveValues, resolvedTextures, assetContentManager, textureHolds);
+            return CreateLitDiffuseMaterial(materialAsset, definition, effectiveValues, resolvedTextures, assetContentManager, textureHolds, report);
         }
 
 
@@ -295,7 +324,8 @@ public sealed class MaterialCompiler
         IReadOnlyDictionary<string, MaterialValue> effectiveValues,
         IReadOnlyDictionary<string, Texture2D> resolvedTextures,
         AssetContentManager assetContentManager,
-        List<IDisposable> textureHolds)
+        List<IDisposable> textureHolds,
+        MissingReference report)
     {
         var material = new LitDiffuseMaterial();
         ApplyCommonSettings(materialAsset, material, definition, effectiveValues);
@@ -308,7 +338,7 @@ public sealed class MaterialCompiler
         material.DetailTexture = resolvedTextures["detail_texture"];
         material.DetailTiling = GetFloat(effectiveValues["detail_tiling"], "detail_tiling");
         material.ReflectionCubeAssetId = GetTextureId(effectiveValues["reflection_texture"], "reflection_texture");
-        material.ReflectionCube = ResolveTextureCubeResource(material.ReflectionCubeAssetId, assetContentManager, textureHolds);
+        material.ReflectionCube = ResolveTextureCubeResource(material.ReflectionCubeAssetId, assetContentManager, textureHolds, report);
         material.DiffuseColor = GetColor(effectiveValues["diffuse_color"], "diffuse_color");
         material.AlphaCutoff = GetFloat(effectiveValues["alpha_cutoff"], "alpha_cutoff");
         material.AmbientColor = GetVector3(effectiveValues["ambient_color"], "ambient_color");
@@ -435,7 +465,12 @@ public sealed class MaterialCompiler
         }
     }
 
-    private static Texture2D ResolveTextureResource(Guid textureAssetId, AssetContentManager assetContentManager, List<IDisposable> textureHolds)
+    private static Texture2D ResolveTextureResource(
+        Guid textureAssetId,
+        string propertyKey,
+        AssetContentManager assetContentManager,
+        List<IDisposable> textureHolds,
+        MissingReference report)
     {
         if (textureAssetId == Guid.Empty)
         {
@@ -462,14 +497,19 @@ public sealed class MaterialCompiler
 
             return texture.Resource;
         }
-        catch
+        catch (Exception exception)
         {
+            report?.Invoke($"texture '{propertyKey}'", textureAssetId, exception.Message);
             textureHandle?.Dispose();
             return null;
         }
     }
 
-    private static XnaTextureCube ResolveTextureCubeResource(Guid textureAssetId, AssetContentManager assetContentManager, List<IDisposable> textureHolds)
+    private static XnaTextureCube ResolveTextureCubeResource(
+        Guid textureAssetId,
+        AssetContentManager assetContentManager,
+        List<IDisposable> textureHolds,
+        MissingReference report)
     {
         if (textureAssetId == Guid.Empty)
         {
@@ -486,8 +526,9 @@ public sealed class MaterialCompiler
 
             return textureCubeHandle.Asset;
         }
-        catch
+        catch (Exception exception)
         {
+            report?.Invoke("texture 'reflection_texture'", textureAssetId, exception.Message);
             return null;
         }
     }

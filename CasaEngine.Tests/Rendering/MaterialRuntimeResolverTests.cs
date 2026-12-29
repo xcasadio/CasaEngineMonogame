@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Materials;
 using CasaEngine.EditorServices;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Common;
@@ -31,7 +32,7 @@ public class MaterialRuntimeResolverTests
         materialAsset.SetPropertyValue("specular_power", MaterialValue.FromFloat(14.0f));
 
         var document = new JObject();
-        MaterialAssetJsonSerializer.Save(materialAsset, document);
+        MaterialAssetJsonWriter.Save(materialAsset, document);
         document["id"] = materialAssetId.ToString();
         document["name"] = "Authoring Lit";
 
@@ -96,7 +97,7 @@ public class MaterialRuntimeResolverTests
         parentMaterialAsset.SetPropertyValue("diffuse_color", MaterialValue.FromColor(Color.CornflowerBlue));
 
         var parentDocument = new JObject();
-        MaterialAssetJsonSerializer.Save(parentMaterialAsset, parentDocument);
+        MaterialAssetJsonWriter.Save(parentMaterialAsset, parentDocument);
         parentDocument["id"] = parentMaterialAssetId.ToString();
         parentDocument["name"] = "Parent Lit";
 
@@ -110,7 +111,7 @@ public class MaterialRuntimeResolverTests
         childMaterialAsset.SetPropertyValue("diffuse_color", MaterialValue.FromColor(Color.Goldenrod));
 
         var childDocument = new JObject();
-        MaterialAssetJsonSerializer.Save(childMaterialAsset, childDocument);
+        MaterialAssetJsonWriter.Save(childMaterialAsset, childDocument);
         childDocument["id"] = childMaterialAssetId.ToString();
         childDocument["name"] = "Child Lit";
 
@@ -222,7 +223,7 @@ public class MaterialRuntimeResolverTests
         childMaterialAsset.SetPropertyValue("diffuse_color", MaterialValue.FromColor(Color.Goldenrod));
 
         var childDocument = new JObject();
-        MaterialAssetJsonSerializer.Save(childMaterialAsset, childDocument);
+        MaterialAssetJsonWriter.Save(childMaterialAsset, childDocument);
         childDocument["id"] = childMaterialAssetId.ToString();
         childDocument["name"] = "Cached Child Lit";
 
@@ -344,7 +345,7 @@ public class MaterialRuntimeResolverTests
         materialAsset.SetPropertyValue("specular_power", MaterialValue.FromFloat(specularPower));
 
         var document = new JObject();
-        MaterialAssetJsonSerializer.Save(materialAsset, document);
+        MaterialAssetJsonWriter.Save(materialAsset, document);
         document["id"] = materialAssetId.ToString();
         document["name"] = name;
         return document;

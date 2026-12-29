@@ -11,7 +11,7 @@ using MonoGame.Extended;
 namespace CasaEngine.Editor.Controls;
 
 /// <summary>
-/// The picture of an image of a visual effect as the preview took it (ADR-0413), over a checkerboard where it can be transparent. It
+/// The picture of an image of a visual effect as the preview took it (ADR-0568), over a checkerboard where it can be transparent. It
 /// reads the picture again at each frame: the picture belongs to the effect that plays, and is gone when it ends.
 /// </summary>
 internal sealed class VisualEffectCaptureThumbnail : MGElement

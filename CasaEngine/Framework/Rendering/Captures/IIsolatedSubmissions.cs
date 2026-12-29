@@ -1,7 +1,7 @@
 namespace CasaEngine.Framework.Rendering.Captures;
 
 /// <summary>
-/// Implemented by the renderers an off-screen capture draws with (ADR-0413). Flushing a renderer empties all its queues, so a pass
+/// Implemented by the renderers an off-screen capture draws with (ADR-0568). Flushing a renderer empties all its queues, so a pass
 /// that runs before the views would draw and lose what was already submitted for them: between the two calls the renderer works on
 /// queues of its own, and what was pending comes back untouched, in its order.
 /// </summary>

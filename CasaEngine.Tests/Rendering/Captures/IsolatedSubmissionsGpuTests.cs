@@ -14,7 +14,7 @@ namespace CasaEngine.Tests.Rendering.Captures;
 
 /// <summary>
 /// The four renderers a capture draws with, and the one of the debug lines, keep the submissions pending for the views out of an isolated pass and give them back
-/// (ADR-0413). The pending batch of each family overlaps itself, so that its image also tells its order.
+/// (ADR-0568). The pending batch of each family overlaps itself, so that its image also tells its order.
 /// </summary>
 [Collection(GpuDeviceCollection.Name)]
 public sealed class IsolatedSubmissionsGpuTests
@@ -254,7 +254,7 @@ public sealed class IsolatedSubmissionsGpuTests
                 case Family.Line:
                     // A horizontal line, crossed by a vertical one submitted after it.
                     _scene.Lines.AddLine(new Vector3(x - 3f, 0.5f, 0f), new Vector3(x + 3f, 0.5f, 0f), first ? Color.Red : Color.Lime);
-                    _scene.Lines.AddLine(new Vector3(x + 0.5f, -3f, 0f), new Vector3(x + 0.5f, 3f, 0f), first ? Color.Red : Color.Lime);
+                    _scene.Lines.AddOverlayLine(new Vector3(x + 0.5f, -3f, 0f), new Vector3(x + 0.5f, 3f, 0f), first ? Color.Red : Color.Lime);
                     break;
                 default:
                     if (first)

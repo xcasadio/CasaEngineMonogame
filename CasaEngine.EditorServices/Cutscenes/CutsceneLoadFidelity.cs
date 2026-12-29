@@ -32,7 +32,7 @@ public static class CutsceneLoadFidelity
 
         var losses = new List<CutsceneLoadLoss>();
         var saved = new JObject();
-        CutsceneAssetJsonSerializer.Save(asset, saved);
+        CutsceneAssetJsonWriter.Save(asset, saved);
 
         CompareRoles(source, saved, losses);
         if (source["root_action"] is not { } sourceRoot)
@@ -68,7 +68,7 @@ public static class CutsceneLoadFidelity
         }
     }
 
-    /// <summary>The children of a Sequence, a Parallel, a Repeat or an At; null for the other actions.</summary>
+    /// <summary>The children of a Sequence, a Parallel, a Repeat, an At or a RandomChoice; null for the other actions.</summary>
     internal static List<CutsceneActionData>? GetChildren(CutsceneActionData action)
         => action switch
         {
@@ -76,6 +76,7 @@ public static class CutsceneLoadFidelity
             ParallelCutsceneActionData parallel => parallel.Actions,
             RepeatCutsceneActionData repeat => repeat.Actions,
             AtCutsceneActionData at => at.Actions,
+            RandomChoiceCutsceneActionData choice => choice.Actions,
             _ => null,
         };
 
@@ -143,10 +144,32 @@ public static class CutsceneLoadFidelity
 
             if (child < children.Count && savedArray != null && child < savedArray.Count && savedArray[child] is JObject savedChild)
             {
-                CompareAction(sourceChild, savedChild, children[child], $"{path}.actions[{child}]", losses);
+                string childPath = $"{path}.actions[{child}]";
+                if (action is RandomChoiceCutsceneActionData)
+                {
+                    CompareWeight(sourceChild, savedChild, children[child], childPath, losses);
+                }
+
+                CompareAction(sourceChild, savedChild, children[child], childPath, losses);
             }
 
             child++;
+        }
+    }
+
+    // The weight belongs to the place of the action, not to its type (ADR-0544): no property of the action names it.
+    private static void CompareWeight(JObject source, JObject saved, CutsceneActionData branch, string path, List<CutsceneLoadLoss> losses)
+    {
+        string key = CutsceneActionPropertyEditor.Weight.Key;
+        if (source[key] is not { } sourceWeight || (saved[key] == null && branch.WeightFormatError == null))
+        {
+            return;
+        }
+
+        string? difference = Compare(sourceWeight, saved[key]);
+        if (difference != null)
+        {
+            losses.Add(new CutsceneLoadLoss(branch, key, path, $"{key} {difference}"));
         }
     }
 

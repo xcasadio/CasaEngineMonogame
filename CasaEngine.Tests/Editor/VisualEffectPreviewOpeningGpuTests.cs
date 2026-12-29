@@ -760,7 +760,7 @@ public sealed class VisualEffectPreviewOpeningGpuTests
     }
 
     /// <summary>
-    /// The catalogued samples of the elements of versions 12 and 14, on their stand-in with the run clip: the preview is ready, plays each
+    /// The catalogued samples of the elements of versions 12, 14 and 15, on their stand-in with the run clip: the preview is ready, plays each
     /// effect to its end, and every element is shown at one step at least.
     /// </summary>
     [GpuTheory]
@@ -772,6 +772,8 @@ public sealed class VisualEffectPreviewOpeningGpuTests
     [InlineData("CaptureGround")]
     [InlineData("CaptureCut")]
     [InlineData("CaptureGroup")]
+    [InlineData("LightningStrikes")]
+    [InlineData("HandArc")]
     public void ACataloguedElementSample_IsReadyAndShowsEveryElement(string name)
     {
         WithSample((viewport, sample, _) =>

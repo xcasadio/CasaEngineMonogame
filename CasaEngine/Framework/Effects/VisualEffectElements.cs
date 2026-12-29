@@ -26,6 +26,9 @@ public enum VisualEffectElementType
 
     /// <summary>A full-view colour veil over the views of the world (ADR-0434).</summary>
     ScreenVeil,
+
+    /// <summary>A ribbon between two anchors at the same instant (ADR-0416).</summary>
+    Beam,
 }
 
 /// <summary>The properties a track of an element can animate (ADR-0351 P4).</summary>
@@ -76,7 +79,7 @@ public enum VisualEffectProperty
 
     /// <summary>
     /// An offset added to the texture coordinates, a vector of two numbers in texture sizes: 1 is one full turn (meshes without a
-    /// flipbook only, ADR-0414).
+    /// flipbook, ADR-0414, and beams, where x runs along the beam, ADR-0416).
     /// </summary>
     UvOffset,
 
@@ -85,6 +88,9 @@ public enum VisualEffectProperty
     /// only, ADR-0411).
     /// </summary>
     PathProgress,
+
+    /// <summary>The part of a beam that is drawn, from its first anchor, 0 to 1 (beams only, ADR-0416).</summary>
+    VisibleLength,
 }
 
 /// <summary>A property and the track that animates it.</summary>
@@ -128,6 +134,7 @@ public static class VisualEffectProperties
             VisualEffectProperty.Position => "position",
             VisualEffectProperty.UvOffset => "uv_offset",
             VisualEffectProperty.PathProgress => "path_progress",
+            VisualEffectProperty.VisibleLength => "visible_length",
             _ => throw new ArgumentOutOfRangeException(nameof(property), property, "Unknown effect property."),
         };
     }
@@ -174,6 +181,7 @@ public static class VisualEffectProperties
             VisualEffectProperty.Position => EffectTrackKind.Vector3,
             VisualEffectProperty.UvOffset => EffectTrackKind.Vector2,
             VisualEffectProperty.PathProgress => EffectTrackKind.Number,
+            VisualEffectProperty.VisibleLength => EffectTrackKind.Number,
             _ => throw new ArgumentOutOfRangeException(nameof(property), property, "Unknown effect property."),
         };
     }
@@ -187,23 +195,27 @@ public static class VisualEffectProperties
     /// of the colour of its particles above 1 allowed (ADR-0397); a trail takes the
     /// colour, the opacity, the blend mode and the visibility (ADR-0380); the tint of a render group takes the colour and the
     /// amount of the tint (ADR-0436); a screen veil takes the colour, the opacity and the visibility (ADR-0434). The progress of
-    /// a path is for the elements that can have one, a mesh and particles (ADR-0411).
+    /// a path is for the elements that can have one, a mesh and particles (ADR-0411). A beam takes the colour, the opacity, the
+    /// blend mode, the visibility and the texture offset, and it alone takes the visible length (ADR-0416).
     /// </summary>
     public static bool IsAllowed(VisualEffectElementType elementType, VisualEffectProperty property)
     {
         return elementType switch
         {
-            VisualEffectElementType.Mesh => property != VisualEffectProperty.Layering && !IsDissolve(property),
+            VisualEffectElementType.Mesh => property is not (VisualEffectProperty.Layering or VisualEffectProperty.VisibleLength) && !IsDissolve(property),
             VisualEffectElementType.Particles => property is VisualEffectProperty.Scale or VisualEffectProperty.Visible or VisualEffectProperty.Color
                 or VisualEffectProperty.PathProgress,
             VisualEffectElementType.BoundMeshes => property is not (VisualEffectProperty.Scale or VisualEffectProperty.Color
                 or VisualEffectProperty.Rotation or VisualEffectProperty.Position or VisualEffectProperty.UvOffset
-                or VisualEffectProperty.PathProgress),
+                or VisualEffectProperty.PathProgress or VisualEffectProperty.VisibleLength),
             VisualEffectElementType.Trail => property is VisualEffectProperty.Color or VisualEffectProperty.Opacity
                 or VisualEffectProperty.Blend or VisualEffectProperty.Visible,
             VisualEffectElementType.GroupTint => property is VisualEffectProperty.TintColor or VisualEffectProperty.TintAmount,
             VisualEffectElementType.ScreenVeil => property is VisualEffectProperty.Color or VisualEffectProperty.Opacity
                 or VisualEffectProperty.Visible,
+            VisualEffectElementType.Beam => property is VisualEffectProperty.Color or VisualEffectProperty.Opacity
+                or VisualEffectProperty.Blend or VisualEffectProperty.Visible or VisualEffectProperty.UvOffset
+                or VisualEffectProperty.VisibleLength,
             _ => false,
         };
     }
@@ -411,7 +423,7 @@ public sealed class EffectAnchorData
     public EffectCameraAnchorData? Camera { get; set; }
 
     /// <summary>
-    /// The name of an image taken with the camera of the view, or null (ADR-0413): the mesh sits on the frame of its last drawing, origin
+    /// The name of an image taken with the camera of the view, or null (ADR-0568): the mesh sits on the frame of its last drawing, origin
     /// at its centre, x to the right, y up and z towards the eye, in metres. Only the offset and its parameters go with it, and only a
     /// mesh takes it.
     /// </summary>
@@ -529,19 +541,23 @@ public abstract class VisualEffectElement
     }
 }
 
-/// <summary>An element that goes from one anchor to another (ADR-0411): the mesh and the particles elements.</summary>
-public interface IVisualEffectPathElement
+/// <summary>An element with two anchors: one on a path (ADR-0411) or a beam between them (ADR-0416).</summary>
+public interface IVisualEffectTwoAnchorElement
 {
-    /// <summary>Where the element is placed, or null to take the anchor of the action. The start of its path when it has an end.</summary>
+    /// <summary>Where the element is placed, or null to take the anchor of the action: the start of its path, or the first end of a beam.</summary>
     EffectAnchorData? Anchor { get; set; }
 
     /// <summary>
-    /// Where the element arrives, or null for an element that stays on <see cref="Anchor"/>. Its <c>follow</c> is its own: true goes to
-    /// where the target is now, false to where it was when the element started. It takes neither a rotation nor a bone walk nor a
-    /// camera.
+    /// Where a path arrives, or the second end of a beam. Null is an element that stays on <see cref="Anchor"/>, except for a beam:
+    /// a beam requires its second end, and the validator refuses one without it. Its <c>follow</c> is its own: true goes to where the
+    /// target is now, false to where it was when the element started. It takes neither a rotation nor a bone walk nor a camera.
     /// </summary>
     EffectAnchorData? EndAnchor { get; set; }
+}
 
+/// <summary>An element that goes from one anchor to another (ADR-0411): the mesh and the particles elements.</summary>
+public interface IVisualEffectPathElement : IVisualEffectTwoAnchorElement
+{
     /// <summary>
     /// How the element goes from one anchor to the other, or null for a straight line over its life. Needs <see cref="EndAnchor"/>.
     /// </summary>
@@ -603,7 +619,7 @@ public sealed class VisualEffectMeshElement : VisualEffectElement, IVisualEffect
     public CameraFacingMode Facing { get; set; }
 
     /// <summary>
-    /// The name of the image shown in place of the texture of the model, or null (ADR-0413). The mesh is not drawn while there is no
+    /// The name of the image shown in place of the texture of the model, or null (ADR-0568). The mesh is not drawn while there is no
     /// image.
     /// </summary>
     public string? TextureCapture { get; set; }

@@ -128,6 +128,21 @@ public class CellularLayerComponentSubmissionTests
     }
 
     [Fact]
+    public void Submit_CellWhoseSheetLoaderThrows_IsSkipped()
+    {
+        var (component, renderer) = CreateWired();
+        component.Service.SetLayers(new[] { MakeOneCellLayer() });
+
+        component.ResolveTextures(_ => throw new InvalidOperationException("asset not in the catalog"));
+
+        component.Service.SetFrame(0, 0, 1, Vector3.Zero);
+        component.Service.Advance(() => 0u);
+        component.Submit(renderer, component.Service.CameraTarget, new Rectangle(0, 0, 320, 240));
+
+        Assert.Empty(GetSpriteDatas(renderer));
+    }
+
+    [Fact]
     public void RandomSource_Unwired_DoesNotThrow_ItWarnsAndRespawnsAtZero()
     {
         // This runs on the per-frame render path, where the engine's rules forbid throwing every

@@ -13,7 +13,7 @@ using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Editor.Controls;
 
-/// <summary>What an image of an effect shows (ADR-0413).</summary>
+/// <summary>What an image of an effect shows (ADR-0568).</summary>
 internal enum VisualEffectCaptureSubject
 {
     Targets,
@@ -28,7 +28,7 @@ internal enum VisualEffectCaptureAnchorSource
     Targets,
 }
 
-// The images of the effect (ADR-0413), and the rows of a mesh that shows one or stands on its frame.
+// The images of the effect (ADR-0568), and the rows of a mesh that shows one or stands on its frame.
 internal sealed partial class VisualEffectAssetInspectorPanel
 {
     private const string CapturesCategory = "captures";

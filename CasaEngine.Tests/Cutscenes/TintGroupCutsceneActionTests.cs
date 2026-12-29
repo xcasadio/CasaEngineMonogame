@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.Core.Logging;
 using CasaEngine.Core.Time;
 using CasaEngine.Framework.Cutscenes;
@@ -104,7 +105,7 @@ public sealed class TintGroupCutsceneActionTests : IDisposable
         Assert.True(asset.Validate().IsValid);
 
         var saved = new JObject();
-        CutsceneAssetJsonSerializer.Save(asset, saved);
+        CutsceneAssetJsonWriter.Save(asset, saved);
         Assert.Equal(json, saved["root_action"]!.ToString(Newtonsoft.Json.Formatting.None));
     }
 
@@ -134,7 +135,7 @@ public sealed class TintGroupCutsceneActionTests : IDisposable
         CutsceneAsset asset = Load(json);
         Assert.True(asset.Validate().IsValid);
         var saved = new JObject();
-        CutsceneAssetJsonSerializer.Save(asset, saved);
+        CutsceneAssetJsonWriter.Save(asset, saved);
         Assert.Equal(json, saved["root_action"]!.ToString(Newtonsoft.Json.Formatting.None));
 
         CutsceneDirector director = Play(Sequence(asset.RootAction, Wait(1f)));

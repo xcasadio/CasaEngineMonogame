@@ -15,7 +15,7 @@ using static CasaEngine.Tests.Effects.EffectCaptureScene;
 namespace CasaEngine.Tests.Effects;
 
 /// <summary>
-/// Meshes on the frame of an image taken by the camera of the view (ADR-0413): they cover what the view showed, then slide in the
+/// Meshes on the frame of an image taken by the camera of the view (ADR-0568): they cover what the view showed, then slide in the
 /// plane of the picture. The rectangle is the middle quarter of the view, so that the image has the pixels of the view.
 /// </summary>
 [Collection(GpuDeviceCollection.Name)]

@@ -9,6 +9,7 @@ using MGUI.Core.UI;
 using MGUI.Core.UI.Brushes.BorderBrushes;
 using MGUI.Core.UI.Brushes.FillBrushes;
 using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Text;
 using MGUI.Shared.Helpers;
 using MGUI.Shared.Input.Keyboard;
 using MGUI.Shared.Input.Mouse;
@@ -244,7 +245,7 @@ internal sealed class TimelineTrackHeaderPanel : MGStackPanel
 
     private MGTextBlock CreateReadonlyLabel(string text)
     {
-        return new MGTextBlock(_window, text ?? string.Empty)
+        return new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(text ?? string.Empty))
         {
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Center,
@@ -305,7 +306,7 @@ internal sealed class TimelineTrackHeaderPanel : MGStackPanel
         TrackRowState editingRow = _editingRow;
         _editingRow = null;
         editingRow.TextBox.IsReadonly = true;
-        editingRow.Label.Text = editingRow.TextBox.Text ?? string.Empty;
+        editingRow.Label.Text = FTTokenizer.EscapeMarkdown(editingRow.TextBox.Text ?? string.Empty);
         editingRow.Border.SetContent(editingRow.Label);
 
         if (_window.Desktop != null)
@@ -334,7 +335,7 @@ internal sealed class TimelineTrackHeaderPanel : MGStackPanel
         _editingRow = null;
         editingRow.TextBox.IsReadonly = true;
         editingRow.TextBox.SetText(_editingOriginalText, true);
-        editingRow.Label.Text = _editingOriginalText;
+        editingRow.Label.Text = FTTokenizer.EscapeMarkdown(_editingOriginalText);
         editingRow.Border.SetContent(editingRow.Label);
 
         if (_window.Desktop != null)

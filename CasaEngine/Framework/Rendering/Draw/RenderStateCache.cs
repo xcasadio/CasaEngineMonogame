@@ -14,6 +14,9 @@ public sealed class RenderStateCache
     private RasterizerState   _currentRasterizer;
     private SamplerState      _currentSampler;
 
+    // Set by the mesh draws before each Apply; null while the debug tools change nothing (ADR-0508).
+    internal RenderDebugState DebugState;
+
     /// <summary>
     /// Applies the material's render states to <paramref name="device"/>,
     /// using sensible defaults when the material leaves a state at <c>null</c>.
@@ -24,6 +27,11 @@ public sealed class RenderStateCache
 
     internal bool Apply(GraphicsDevice device, in RenderItem item, DepthStencilState depth, RasterizerState rasterizer, RenderStats stats)
         => Apply(device, item.Material, item.CompiledMaterial, null, depth, rasterizer, null, stats);
+
+    // A debug view replaces the shader and writes opaque pixels; depth, culling and depth bias stay those of the material.
+    internal bool ApplyDebugView(GraphicsDevice device, in RenderItem item, BlendState blend, DepthStencilState depth,
+        RasterizerState rasterizer, RenderStats stats)
+        => Apply(device, item.Material, item.CompiledMaterial, blend, depth, rasterizer, null, stats, useDepthBias: true);
 
     public bool Apply(GraphicsDevice device, MaterialBase material, RenderStats stats = null)
         => Apply(device, material, null, null, null, null, null, stats);
@@ -71,6 +79,11 @@ public sealed class RenderStateCache
             ?? (useDepthBias
                 ? MaterialRasterizerStates.WithDepthBias(material, compiledMaterial)
                 : MaterialRasterizerStates.WithoutDepthBias(material, compiledMaterial));
+        if (DebugState is { Mode: DebugRenderMode.Wireframe } debug)
+        {
+            raster = debug.Wireframe(raster);
+        }
+
         var sampler   = samplerOverride    ?? compiledMaterial?.SamplerState    ?? material.SamplerState    ?? SamplerState.AnisotropicClamp;
 
         if (!ReferenceEquals(blend, _currentBlend))

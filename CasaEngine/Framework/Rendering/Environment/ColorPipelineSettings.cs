@@ -6,7 +6,7 @@ namespace CasaEngine.Framework.Rendering.Environment;
 
 /// <summary>
 /// Per-world colour pipeline settings. The defaults (<see cref="ColorPipelineMode.Legacy"/>) keep every existing scene
-/// unchanged. Serialized by <see cref="WorldEnvironmentSettings"/> under <c>color_pipeline</c>.
+/// unchanged. Kept in the <see cref="WorldEnvironmentSettings"/> block of a world, under <c>color_pipeline</c>.
 /// </summary>
 public sealed class ColorPipelineSettings
 {
@@ -208,136 +208,21 @@ public sealed class ColorPipelineSettings
             return;
         }
 
-        if (element.TryGetValue("mode", StringComparison.OrdinalIgnoreCase, out var modeNode))
-        {
-            Mode = modeNode.GetEnum<ColorPipelineMode>();
-        }
-
-        if (element.TryGetValue("tonemapper", StringComparison.OrdinalIgnoreCase, out var tonemapperNode))
-        {
-            Tonemapper = tonemapperNode.GetEnum<TonemapOperator>();
-        }
-
-        if (element.TryGetValue("anti_aliasing", StringComparison.OrdinalIgnoreCase, out var antiAliasingNode))
-        {
-            AntiAliasing = antiAliasingNode.GetEnum<AntiAliasingMode>();
-        }
-
-        if (element.TryGetValue("exposure", StringComparison.OrdinalIgnoreCase, out var exposureNode))
-        {
-            Exposure = exposureNode.Value<float>();
-        }
-
-        if (element.TryGetValue("bloom_enabled", StringComparison.OrdinalIgnoreCase, out var bloomEnabledNode))
-        {
-            BloomEnabled = bloomEnabledNode.Value<bool>();
-        }
-
-        if (element.TryGetValue("bloom_threshold", StringComparison.OrdinalIgnoreCase, out var bloomThresholdNode))
-        {
-            BloomThreshold = bloomThresholdNode.Value<float>();
-        }
-
-        if (element.TryGetValue("bloom_intensity", StringComparison.OrdinalIgnoreCase, out var bloomIntensityNode))
-        {
-            BloomIntensity = bloomIntensityNode.Value<float>();
-        }
-
-        if (element.TryGetValue("bloom_radius", StringComparison.OrdinalIgnoreCase, out var bloomRadiusNode))
-        {
-            BloomRadius = bloomRadiusNode.Value<float>();
-        }
-
-        if (element.TryGetValue("ssao_enabled", StringComparison.OrdinalIgnoreCase, out var ssaoEnabledNode))
-        {
-            SsaoEnabled = ssaoEnabledNode.Value<bool>();
-        }
-
-        if (element.TryGetValue("ssao_radius", StringComparison.OrdinalIgnoreCase, out var ssaoRadiusNode))
-        {
-            SsaoRadius = ssaoRadiusNode.Value<float>();
-        }
-
-        if (element.TryGetValue("ssao_intensity", StringComparison.OrdinalIgnoreCase, out var ssaoIntensityNode))
-        {
-            SsaoIntensity = ssaoIntensityNode.Value<float>();
-        }
-
-        if (element.TryGetValue("ssao_bias", StringComparison.OrdinalIgnoreCase, out var ssaoBiasNode))
-        {
-            SsaoBias = ssaoBiasNode.Value<float>();
-        }
-
-        if (element.TryGetValue("brightness", StringComparison.OrdinalIgnoreCase, out var brightnessNode))
-        {
-            Brightness = brightnessNode.Value<float>();
-        }
-
-        if (element.TryGetValue("contrast", StringComparison.OrdinalIgnoreCase, out var contrastNode))
-        {
-            Contrast = contrastNode.Value<float>();
-        }
-
-        if (element.TryGetValue("color_offset", StringComparison.OrdinalIgnoreCase, out var colorOffsetNode)
-            && colorOffsetNode is JObject colorOffsetObject)
-        {
-            ColorOffset = new Vector3(
-                ReadComponent(colorOffsetObject, "x"),
-                ReadComponent(colorOffsetObject, "y"),
-                ReadComponent(colorOffsetObject, "z"));
-        }
-    }
-
-    public void Save(JObject element)
-    {
-        ArgumentNullException.ThrowIfNull(element);
-
-        element["mode"] = Mode.ToString();
-        element["tonemapper"] = Tonemapper.ToString();
-        element["anti_aliasing"] = AntiAliasing.ToString();
-        element["exposure"] = Exposure;
-        element["bloom_enabled"] = BloomEnabled;
-        element["bloom_threshold"] = BloomThreshold;
-        element["bloom_intensity"] = BloomIntensity;
-        element["bloom_radius"] = BloomRadius;
-        element["ssao_enabled"] = SsaoEnabled;
-        element["ssao_radius"] = SsaoRadius;
-        element["ssao_intensity"] = SsaoIntensity;
-        element["ssao_bias"] = SsaoBias;
-
-        // The three image settings are written only when they differ from their default and removed otherwise, so a world
-        // that already has a color_pipeline object for another reason does not gain a key (ADR-0156).
-        if (_brightness != DefaultBrightness)
-        {
-            element["brightness"] = _brightness;
-        }
-        else
-        {
-            element.Remove("brightness");
-        }
-
-        if (_contrast != DefaultContrast)
-        {
-            element["contrast"] = _contrast;
-        }
-        else
-        {
-            element.Remove("contrast");
-        }
-
-        if (_colorOffset != Vector3.Zero)
-        {
-            element["color_offset"] = new JObject
-            {
-                ["x"] = _colorOffset.X,
-                ["y"] = _colorOffset.Y,
-                ["z"] = _colorOffset.Z,
-            };
-        }
-        else
-        {
-            element.Remove("color_offset");
-        }
+        SettingsBlock.ReadEnum<ColorPipelineMode>(element, "color_pipeline", "mode", value => Mode = value);
+        SettingsBlock.ReadEnum<TonemapOperator>(element, "color_pipeline", "tonemapper", value => Tonemapper = value);
+        SettingsBlock.ReadEnum<AntiAliasingMode>(element, "color_pipeline", "anti_aliasing", value => AntiAliasing = value);
+        SettingsBlock.Read(element, "color_pipeline", "exposure", JsonHelper.GetSingle, value => Exposure = value, () => Exposure);
+        SettingsBlock.Read(element, "color_pipeline", "bloom_enabled", JsonHelper.GetBoolean, value => BloomEnabled = value);
+        SettingsBlock.Read(element, "color_pipeline", "bloom_threshold", JsonHelper.GetSingle, value => BloomThreshold = value, () => BloomThreshold);
+        SettingsBlock.Read(element, "color_pipeline", "bloom_intensity", JsonHelper.GetSingle, value => BloomIntensity = value, () => BloomIntensity);
+        SettingsBlock.Read(element, "color_pipeline", "bloom_radius", JsonHelper.GetSingle, value => BloomRadius = value, () => BloomRadius);
+        SettingsBlock.Read(element, "color_pipeline", "ssao_enabled", JsonHelper.GetBoolean, value => SsaoEnabled = value);
+        SettingsBlock.Read(element, "color_pipeline", "ssao_radius", JsonHelper.GetSingle, value => SsaoRadius = value, () => SsaoRadius);
+        SettingsBlock.Read(element, "color_pipeline", "ssao_intensity", JsonHelper.GetSingle, value => SsaoIntensity = value, () => SsaoIntensity);
+        SettingsBlock.Read(element, "color_pipeline", "ssao_bias", JsonHelper.GetSingle, value => SsaoBias = value, () => SsaoBias);
+        SettingsBlock.Read(element, "color_pipeline", "brightness", JsonHelper.GetSingle, value => Brightness = value, () => Brightness);
+        SettingsBlock.Read(element, "color_pipeline", "contrast", JsonHelper.GetSingle, value => Contrast = value, () => Contrast);
+        SettingsBlock.Read(element, "color_pipeline", "color_offset", ReadColorOffset, value => ColorOffset = value, () => ColorOffset);
     }
 
     public void CopyFrom(ColorPipelineSettings other)
@@ -392,6 +277,12 @@ public sealed class ColorPipelineSettings
         }
 
         return Math.Clamp(value, -MaxColorOffset, MaxColorOffset);
+    }
+
+    private static Vector3 ReadColorOffset(JToken token)
+    {
+        var offset = (JObject)token;
+        return new Vector3(ReadComponent(offset, "x"), ReadComponent(offset, "y"), ReadComponent(offset, "z"));
     }
 
     private static float ReadComponent(JObject element, string name)

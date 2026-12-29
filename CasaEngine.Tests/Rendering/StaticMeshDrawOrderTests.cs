@@ -1,4 +1,11 @@
+using System.Reflection;
+using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Rendering.Draw;
+using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Tests.Video;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using Xunit;
 
 namespace CasaEngine.Tests.Rendering;
@@ -46,6 +53,70 @@ public class StaticMeshDrawOrderTests
         }
 
         return tags;
+    }
+
+    [Fact]
+    public void SubmittingMeshesAgain_AllocatesNothing()
+    {
+        var video = new WorldVideoHarness(null);
+        typeof(Game).GetField("_services", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(video.Game, new GameServiceContainer());
+        var renderer = new StaticMeshRendererComponent(video.Game);
+        var mesh = Triangle();
+        SubmitFrame(renderer, mesh);
+        renderer.AddMesh(mesh, Matrix.Identity, Matrix.Identity);
+        Assert.Equal(1, renderer.PendingMeshCount);
+        renderer.ClearSubmissions();
+        SubmitFrame(renderer, mesh);
+
+        long before = AllocationWindow.Start();
+        for (int frame = 0; frame < 100; frame++)
+        {
+            SubmitFrame(renderer, mesh);
+        }
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    [Fact]
+    public void TheBoundingBoxOfASubMesh_IsThatOfItsMovedVertices_AndAllocatesNothing()
+    {
+        var component = new StaticModelSubMeshComponent { ModelMesh = Triangle() };
+        component.Position = new Vector3(10f, 20f, 30f);
+        var expected = new BoundingBox(new Vector3(10f, 20f, 30f), new Vector3(11f, 20f, 31f));
+        Assert.Equal(expected, component.GetBoundingBox());
+
+        long before = AllocationWindow.Start();
+        for (int i = 0; i < 100; i++)
+        {
+            component.GetBoundingBox();
+        }
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    private static void SubmitFrame(StaticMeshRendererComponent renderer, StaticModelMesh mesh)
+    {
+        for (int i = 0; i < 4; i++)
+        {
+            renderer.AddMesh(mesh, Matrix.Identity, Matrix.Identity);
+        }
+
+        renderer.ClearSubmissions();
+    }
+
+    private static StaticModelMesh Triangle()
+    {
+        var mesh = new StaticModelMesh { Name = "Triangle" };
+        mesh.SetData(
+            new[]
+            {
+                new VertexPositionNormalTexture(Vector3.Zero, Vector3.Up, Vector2.Zero),
+                new VertexPositionNormalTexture(Vector3.UnitX, Vector3.Up, Vector2.UnitX),
+                new VertexPositionNormalTexture(Vector3.UnitZ, Vector3.Up, Vector2.UnitY),
+            },
+            new uint[] { 0, 1, 2 });
+        return mesh;
     }
 
     [Theory]

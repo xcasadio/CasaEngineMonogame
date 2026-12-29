@@ -11,7 +11,11 @@ public class PhysicsDebugViewRendererComponent : DrawableGameComponent
     private readonly Dictionary<ViewId, string> _lastPhysicsWorldNamesByViewId = [];
     private readonly Dictionary<ViewId, int> _lastPhysicsObjectCountsByViewId = [];
 
-    public bool DisplayPhysics { get; set; } = true;
+    /// <summary>Off by default: a game turns it on, or the <c>physics.debug_draw</c> debug tool; the editor turns it on.</summary>
+    public bool DisplayPhysics { get; set; }
+
+    /// <summary>What the volumes are drawn as; the <c>physics.debug_mode</c> debug tool sets it.</summary>
+    public PhysicsDebugDrawModes DebugMode { get; set; } = PhysicsDebugDrawModes.MaxDebugDrawMode;
 
     public PhysicsDebugViewRendererComponent(Game game) : base(game)
     {
@@ -24,7 +28,7 @@ public class PhysicsDebugViewRendererComponent : DrawableGameComponent
     {
         base.LoadContent();
         var line3dRendererComponent = Game.GetGameComponent<Line3dRendererComponent>();
-        _physicsDebugRenderer = new PhysicsDebugDrawComponent(line3dRendererComponent) { DebugMode = PhysicsDebugDrawModes.MaxDebugDrawMode };
+        _physicsDebugRenderer = new PhysicsDebugDrawComponent(line3dRendererComponent);
     }
 
     public void RenderForView(RenderView view)
@@ -43,6 +47,7 @@ public class PhysicsDebugViewRendererComponent : DrawableGameComponent
             return;
         }
 
+        _physicsDebugRenderer.DebugMode = DebugMode;
         _physicsDebugRenderer.DrawDebugWorld(physicsWorld);
         DrawMovementObstacleProbe(view.World, _physicsDebugRenderer);
         DrawCollisionField(view.World, _physicsDebugRenderer);

@@ -200,8 +200,9 @@ internal sealed class SpriteSceneThumbnailRenderer : IAssetThumbnailRenderer
                 sourceSize,
                 true));
         }
-        catch
+        catch (Exception exception)
         {
+            ContentBrowserWarnings.WarnOnce(_activeRequest.Path, "Cannot render the thumbnail of", exception);
             _completedResults.Enqueue(new AssetThumbnailRenderResult(_activeRequest.RequestId, _activeRequest.Path, null, null, false));
         }
         finally

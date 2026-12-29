@@ -22,7 +22,7 @@ using Xunit;
 namespace CasaEngine.Tests.Editor;
 
 /// <summary>
-/// The images of an effect in its preview (ADR-0413): the stand-in they show, the original that hides, and the picture the Inspector
+/// The images of an effect in its preview (ADR-0568): the stand-in they show, the original that hides, and the picture the Inspector
 /// draws, for a floor, a render group and an entity cut in two.
 /// </summary>
 [Collection(GpuDeviceCollection.Name)]
@@ -207,6 +207,51 @@ public sealed class VisualEffectPreviewCaptureGpuTests
             }
         });
 
+    [GpuFact]
+    public void ABeamAndAnImageOfARandomEffect_PlayInThePreview_TheSameWayAtEachStart()
+        => Run((preview, soldier) =>
+        {
+            VisualEffectAsset effect = Effect(
+                Capture("cut", capture =>
+                {
+                    capture.Targets.Add("$target");
+                    capture.Transparent = true;
+                    capture.Camera.Type = VisualEffectCaptureCameraType.View;
+                    capture.Camera.Anchor = new EffectAnchorData { Target = "$target", Offset = new Vector3(0f, 1f, 0f) };
+                    capture.Camera.Width = capture.Camera.Height = 4f;
+                }),
+                new VisualEffectMeshElement { ModelAssetId = Panel, TextureCapture = "cut", Anchor = new EffectAnchorData { Capture = "cut" } },
+                new VisualEffectBeamElement
+                {
+                    Anchor = new EffectAnchorData { Position = new Vector3(0f, 8f, 0f) },
+                    EndAnchor = new EffectAnchorData { Target = "$target" },
+                    Segments = 8,
+                    Width = 0.2f,
+                    Jitter = 0.5f,
+                });
+            effect.RandomSeed = true;
+            preview.Viewport.SetStandIn(soldier);
+            Color[][] pictures = new Color[2][];
+            Color[][] views = new Color[2][];
+            for (int start = 0; start < 2; start++)
+            {
+                preview.Start(effect);
+                Assert.False(preview.Viewport.StandIn!.IsVisible);
+                preview.Draw();
+                pictures[start] = Read(preview.Picture("cut")!);
+                AssertStandsInTheMiddle(pictures[start]);
+                views[start] = preview.ReadView();
+                Assert.Single(preview.World.Entities, entity => VisualEffectPreviewPlayback.TryGetBeamBounds(entity, out _));
+            }
+
+            Assert.Equal(pictures[0], pictures[1]);
+            Assert.Equal(views[0], views[1]);
+
+            preview.Viewport.Playback.Stop();
+            Assert.Null(preview.Picture("cut"));
+            Assert.True(preview.Viewport.StandIn!.IsVisible);
+        });
+
     [Theory]
     [InlineData(64, 64, 60, 0, 120, 120)]
     [InlineData(512, 128, 0, 30, 240, 60)]
@@ -333,6 +378,13 @@ public sealed class VisualEffectPreviewCaptureGpuTests
         }
 
         public void Draw() => _pipeline.Render([_view], 0f);
+
+        public Color[] ReadView()
+        {
+            var pixels = new Color[Pixels * Pixels];
+            _view.Surface.RenderTarget.GetData(pixels);
+            return pixels;
+        }
 
         public Texture2D Picture(string name) => Viewport.Playback.GetCaptureTexture(name);
 

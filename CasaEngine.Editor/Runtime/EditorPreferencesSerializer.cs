@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using System;
 using System.Globalization;
 using Newtonsoft.Json;
@@ -78,7 +79,7 @@ internal static class EditorPreferencesSerializer
         JObject json;
         try
         {
-            json = JObject.Parse(text);
+            json = JsonHelper.ParseObject(text);
         }
         catch (JsonException ex)
         {

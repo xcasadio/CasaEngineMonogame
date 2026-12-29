@@ -56,6 +56,19 @@ public sealed class EditorMcpServerTests : IDisposable
         Assert.Equal("object", delete.InputSchema.GetProperty("type").GetString());
     }
 
+    [Fact]
+    public void Build_OffersTheReimportOfTheEditorAsATool()
+    {
+        using var control = new EditorRemoteControl(new RemoteTestHost(), Path.Combine(_directory, "discovery"));
+
+        var (tools, commandByTool) = EditorToolCatalog.Build(control.Registry.Describe().Commands);
+
+        Tool reimport = Assert.Single(tools, tool => tool.Name == "asset_reimport");
+        Assert.Equal("asset.reimport", commandByTool["asset_reimport"]);
+        Assert.False(reimport.Annotations!.ReadOnlyHint);
+        Assert.Contains("content_browser", Assert.Single(tools, tool => tool.Name == "history_undo").InputSchema.GetRawText());
+    }
+
     [Theory]
     [InlineData("editor.status", "editor_status")]
     [InlineData("history.undo", "history_undo")]
@@ -90,6 +103,34 @@ public sealed class EditorMcpServerTests : IDisposable
         Assert.IsType<TextContentBlock>(result.Content[0]);
         var image = Assert.IsType<ImageContentBlock>(result.Content[1]);
         Assert.Equal("image/png", image.MimeType);
+    }
+
+    [Fact]
+    public void Success_ACaptureInTheFolderOfAGame_BecomesAnImage()
+    {
+        string captureDirectory = Path.Combine(Path.GetTempPath(), "CasaEngine", "debug-tools");
+        Directory.CreateDirectory(captureDirectory);
+        string capture = Path.Combine(captureDirectory, "game-" + Guid.NewGuid().ToString("N") + ".png");
+        File.WriteAllBytes(capture, new byte[] { 0x89, 0x50, 0x4E, 0x47 });
+        _capturesToDelete.Add(capture);
+
+        CallToolResult result = EditorToolCatalog.Success(RemoteMessageCodec.ToElement(new { file = capture, width = 1, height = 1, kind = "game" }));
+
+        Assert.IsType<ImageContentBlock>(result.Content[1]);
+    }
+
+    [Fact]
+    public void Success_ThePictureOfAReport_InItsFolder_BecomesAnImage()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "CasaEngine", "debug-tools", "report-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        string capture = Path.Combine(folder, "image.png");
+        File.WriteAllBytes(capture, new byte[] { 0x89, 0x50, 0x4E, 0x47 });
+
+        CallToolResult result = EditorToolCatalog.Success(RemoteMessageCodec.ToElement(new { file = capture, kind = "report" }));
+
+        Directory.Delete(folder, recursive: true);
+        Assert.IsType<ImageContentBlock>(result.Content[1]);
     }
 
     /// <summary>The MCP server reads only PNG files of the editor's capture folder, whatever path an answer names.</summary>
@@ -127,6 +168,33 @@ public sealed class EditorMcpServerTests : IDisposable
     }
 
     /// <summary>ADR-0093 P2: a live editor that does not accept the connection in time is busy, not absent.</summary>
+    [Fact]
+    public async Task Connection_ToAGame_IgnoresEditors_AndRefusesTwoGames()
+    {
+        using System.Diagnostics.Process process = System.Diagnostics.Process.GetCurrentProcess();
+        System.Diagnostics.Process other = System.Diagnostics.Process.GetProcesses().First(p => p.Id != process.Id && RemoteDiscovery.GetProcessStartUtcTicks(p.Id) != null);
+        foreach (int id in new[] { process.Id, other.Id })
+        {
+            RemoteDiscovery.Write(_directory, new RemoteDiscoveryRecord
+            {
+                ProcessId = id,
+                Kind = RemoteDiscovery.GameKind,
+                ProcessStartUtcTicks = RemoteDiscovery.GetProcessStartUtcTicks(id)!.Value,
+                PipeName = RemoteDiscovery.CreatePipeName(RemoteDiscovery.GameKind),
+                Token = RemoteDiscovery.CreateToken(),
+            });
+        }
+
+        await using var editor = new EditorConnection(null, _directory);
+        Assert.Equal(EditorCallStatus.NoEditor, (await editor.CallAsync("editor.status", null, default)).Status);
+
+        await using var game = new EditorConnection(null, _directory, target: RemoteDiscovery.GameKind);
+        EditorCallResult refused = await game.CallAsync("debug.list", null, default);
+        Assert.Equal(EditorCallStatus.NoEditor, refused.Status);
+        Assert.Contains("Several games", refused.Error);
+        Assert.Contains(process.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), refused.Error);
+    }
+
     [Fact]
     public async Task Connection_ToALiveEditorThatDoesNotAccept_IsBusy()
     {

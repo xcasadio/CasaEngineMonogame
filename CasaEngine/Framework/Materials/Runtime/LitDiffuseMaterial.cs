@@ -2,7 +2,6 @@ using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Shaders;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using Newtonsoft.Json.Linq;
 using XnaTextureCube = Microsoft.Xna.Framework.Graphics.TextureCube;
 
 namespace CasaEngine.Framework.Materials.Runtime;
@@ -180,69 +179,5 @@ public class LitDiffuseMaterial : MaterialBase
             hasEmissive: EmissiveColor != Vector3.Zero,
             hasReflection: UseSceneReflectionCube || ReflectionCube is not null || ReflectionCubeAssetId != Guid.Empty,
             isTransparent: DiffuseColor.A < byte.MaxValue);
-
-    public override void Load(JObject element)
-    {
-        base.Load(element);
-
-        if (element["BasColor_asset_id"] is { } a)
-        {
-            BasColorAssetId = Guid.Parse(a.Value<string>()!);
-        }
-
-        if (element["normal_map_asset_id"] is { } nm)
-        {
-            NormalMapAssetId = Guid.Parse(nm.Value<string>()!);
-        }
-
-        if (element["texture_detail_asset_id"] is { } detail)
-        {
-            DetailTextureAssetId = Guid.Parse(detail.Value<string>()!);
-        }
-
-        if (element["detail_tiling"] is { } detailTiling)
-        {
-            DetailTiling = detailTiling.Value<float>();
-        }
-
-        if (element["texture_reflection_asset_id"] is { } rt)
-        {
-            ReflectionCubeAssetId = Guid.Parse(rt.Value<string>()!);
-        }
-
-        if (element["use_scene_reflection_cube"] is { } useSceneReflection)
-        {
-            UseSceneReflectionCube = useSceneReflection.Value<bool>();
-        }
-
-        if (element["diffuse_color"] is JObject dc)
-        {
-            DiffuseColor = new Color(
-                dc["r"]?.Value<int>() ?? 255, dc["g"]?.Value<int>() ?? 255,
-                dc["b"]?.Value<int>() ?? 255, dc["a"]?.Value<int>() ?? 255);
-        }
-
-        if (element["emissive_color"] is JObject ec)
-        {
-            EmissiveColor = new Vector3(
-                ec["r"]?.Value<float>() ?? 0, ec["g"]?.Value<float>() ?? 0, ec["b"]?.Value<float>() ?? 0);
-        }
-
-        if (element["ambient_color"] is JObject ac)
-        {
-            AmbientColor = new Vector3(
-                ac["r"]?.Value<float>() ?? ac["x"]?.Value<float>() ?? 0,
-                ac["g"]?.Value<float>() ?? ac["y"]?.Value<float>() ?? 0,
-                ac["b"]?.Value<float>() ?? ac["z"]?.Value<float>() ?? 0);
-        }
-
-        if (element["specular_color"] is JObject sc)
-        {
-            SpecularColor = new Vector3(
-                sc["r"]?.Value<float>() ?? 0.5f, sc["g"]?.Value<float>() ?? 0.5f, sc["b"]?.Value<float>() ?? 0.5f);
-        }
-
-        SpecularPower = element["specular_power"]?.Value<float>() ?? 16.0f;
-    }
 
 }

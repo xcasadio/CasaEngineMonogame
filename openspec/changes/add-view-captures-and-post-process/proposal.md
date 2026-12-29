@@ -28,7 +28,7 @@ La passe plein écran du moteur (ADR-0288, ADR-0289, ADR-0294) lit l'image final
 - **Déformation fournie** : `preset: distortion`, avec force, échelle et défilement en pistes, sans shader à écrire.
 - **Déclenchement par une cutscene** : `PlayEffect`, sans nouvelle action.
 - **Éditeur** : édition, annulation, enregistrement et aperçu.
-- **Démo, documentation et ADR-0413** (`Proposed`, commun avec `add-visual-effect-scene-captures`).
+- **Démo, documentation et ADR-0568** (`Proposed`, commun avec `add-visual-effect-scene-captures`).
 
 Aucun changement incompatible. L'ADR-0288 et son service ne changent pas.
 
@@ -70,7 +70,7 @@ Aucune.
 - **Editor** : la section de l'éditeur de `docs/engine/visual-effects.md`.
 - **Architecture** : `docs/architecture/render-pipeline.md`, `docs/architecture/backdrop-layers-and-screen-effects.md`.
 - **Tutorials** : aucun ; la page moteur porte l'exemple.
-- **ADR** : [ADR-0413](../../../docs/decisions/0413-an-effect-captures-the-scene-and-the-view-as-named-images.md), `Proposed`, et l'index.
+- **ADR** : [ADR-0568](../../../docs/decisions/0568-an-effect-captures-the-scene-and-the-view-as-named-images.md), `Proposed`, et l'index.
 - **Screenshots** : la vue déformée sous une interface intacte, la vue figée sur des maillages.
 - **Examples** : `EffectAssetDemo`, avec `preset: distortion` et un `.fx` de projet.
 - **Documentation validation** : contrôles de `Tools/check-docs.sh` ; lignes S10 et S18 de `docs/documentation-coverage.md` et celle des effets visuels.

@@ -6,7 +6,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Framework.Effects;
 
 /// <summary>
-/// One image of a visual effect that is playing (ADR-0413): it asks for the image when the effect is built, and gives it back when the
+/// One image of a visual effect that is playing (ADR-0568): it asks for the image when the effect is built, and gives it back when the
 /// effect is over. The image is taken in the render that first draws the step of its start, the one where the meshes that show it
 /// appear: on a render interpolation clock (ADR-0378) that render comes after the step. The camera of an image drawn at every render
 /// is interpolated between the two last steps, as the bodies it films.

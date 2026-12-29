@@ -1,7 +1,7 @@
 # UI screens
 
 > **Status:** Implemented
-> **Verified against:** `6ca39ee7d`; a screen leaving the stack during `ScreenStack.Update` against `7713aa428`
+> **Verified against:** `6ca39ee7d`; a screen leaving the stack during `ScreenStack.Update` against `7713aa428`; the UI capture in the actions of a player against `ba60bd643 + this change`; the cancel of screens written in code against `00061e5d0` (code, build and its targeted tests; its demo checked without the gamepad, the gamepad B button not checked)
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** Entry point of the UI screen system for a game developer: the screen stack of each view, the manager that pushes screens, the three screen bases, the `.uiscreen` asset and its XAML, screen commands, elements attached to the world, UI in the world, scaling and keyboard or gamepad navigation. It links the pages that detail each part.
 > **Code:** `CasaEngine/Framework/UI/` (`ScreenStack`, `UIRoot`, `GameScreenManager`, `IUIScreen`, `UIScreenBase`, `XamlUIScreenBase`, `DataDrivenScreen`, `UIScreenActionContext`, `UINavigationInput`, `UIScaler`, `WorldUIComponent`, `UIFontRegistry`), `CasaEngine/Framework/UI/WorldAttachments/` (`UIWorldAnchor`, `UIWorldAttachment`, `UIWorldAttachmentSettings`, `UIWorldAttachmentPlacement`), `CasaEngine/Framework/UI/MGUI/` (`UIScreenAsset`, `UIScreenCommandData`, `UIScreenWorldAttachmentData`, `UIScreenLoader`), `CasaEngine/Framework/Application/GameManager.cs` (`OpenFirstScreen`, `CreateScreenActionContext`)
@@ -143,6 +143,18 @@ _worldUi.UIView?.PushScreen(_hudScreen);
 
 In the capture the HUD window fills only the top-left of the quad, on a white background, and its text is small. That is what the demo draws at the default capture size.
 
+## Screens and the actions of a player
+
+Any element under the pointer takes the mouse from the actions read with `PlayerInput.GetButtonState`, clickable or not. Give a full-screen display that only shows things `IsHitTestVisible="False"`:
+
+```xml
+<Window xmlns="clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core" Width="1280" Height="720" IsHitTestVisible="False">
+  <TextBlock Text="Score 0" />
+</Window>
+```
+
+See [player-input.md](player-input.md#actions-and-the-ui).
+
 ## Elements attached to the world
 
 A name over a character, a damage number or a marker on a door: an element of a screen that follows a point of the world and keeps its size on the screen, whatever the distance (ADR-0435). For an interface that is an object of the scene, with its perspective, use `WorldUIComponent` instead.
@@ -247,6 +259,7 @@ A `.uiscreen` opens in the screen editor, which shows a live preview, a hierarch
 
 - **One command at a time, in `Update`.** A `DataDrivenScreen` never runs an action inside MGUI's input handling: a click is remembered and `Update` runs it (class summary of `DataDrivenScreen`).
 - **Only the top screen runs commands.** `DataDrivenScreen.Remember` drops a click or a Cancel when the screen is not at the top of its stack, or while a list waits.
+- **Who gets a Cancel nothing consumed.** With a `UIInputMapping`, when the last screen pushed is a data-driven screen it gets it for its `cancel_command`; otherwise the screen at the top of the highest layer gets it when it implements `IUIScreenCancelHandler` (ADR-0420). The focused element always comes first. Details: [Data-driven screens](data-driven-screens.md#screens-written-in-code-1).
 - **Nobody owns a pushed data-driven screen.** `DataDrivenScreen.Hide` disposes it, so it cannot be pushed again. A `XamlUIScreenBase` that is not data-driven is not disposed by the stack: the caller disposes it (see Limitations, D20).
 - **Do not look a control up by name in `Update`.** `FindControl` is for `OnWindowLoaded`.
 - **A screen that fails to load never reaches the stack.** `GameManager.PushNewScreen` disposes it and rethrows.

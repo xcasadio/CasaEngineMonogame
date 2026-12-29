@@ -67,9 +67,6 @@ CasaEngine/artifacts/
 # (Logs.AddLogger(new FileLogger("log.txt")) in DemosGame.Initialize and its siblings).
 log.txt
 
-# Visual effect files the effect asset demo writes at each launch (CasaEngine.Demos/Demos/EffectAssetDemo.cs).
-CasaEngine.Demos/Content/Effects/
-
 # Local CodeGraph index
 .codegraph/
 

@@ -69,6 +69,12 @@ public static class ShaderParameterNames
     public const string OcclusionTexture = "OcclusionTexture";
     public const string EmissiveTexture = "EmissiveTexture";
     public const string HasBaseColorTexture = "HasBaseColorTexture";
+
+    // --- Debug views (ADR-0509) ---
+    public const string DebugDepthRange = "DebugDepthRange";
+    public const string DebugBaseColorAlphaCut = "DebugBaseColorAlphaCut";
+    public const string DebugAlphaOutput = "DebugAlphaOutput";
+    public const string DebugMinimumCoverage = "DebugMinimumCoverage";
     public const string HasMetallicRoughnessTexture = "HasMetallicRoughnessTexture";
     public const string HasOcclusionTexture = "HasOcclusionTexture";
     public const string HasEmissiveTexture = "HasEmissiveTexture";
@@ -95,7 +101,7 @@ public static class ShaderParameterNames
     public const string FxaaTexelSize = "FxaaTexelSize";
     public const string FxaaSourceTexture = "FxaaSourceTexture";
 
-    // --- Transparent background of a scene capture (ADR-0413) ---
+    // --- Transparent background of a scene capture (ADR-0568) ---
     public const string CaptureOnWhiteTexture = "CaptureOnWhiteTexture";
 
     // --- Screen-space ambient occlusion (ADR-0116) ---

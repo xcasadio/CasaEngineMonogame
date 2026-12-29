@@ -34,12 +34,12 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
   - les limites du design : `Orientation` remplacée par une rotation pure autour de Z, échelle 0, durée plus courte qu'une mise à jour ;
   - le sens de l'angle, une fois mesuré par le sample (tâche 4.1).
 
-  Écrire l'ADR du format avec le skill `adr` (statut `Proposed`) et mettre à jour l'index `docs/decisions/README.md`. Validation : `bash Tools/check-docs.sh --strict` sur les fichiers touchés, sans violation.
+  Écrire l'ADR du format avec le skill `adr` (statut `Proposed`) et mettre à jour l'index `docs/decisions/README.md`. Validation : `python -I Tools/check_docs.py --strict` sur les fichiers touchés, sans violation.
 
 ## 3. Éditeur de cinématiques
 
 - [ ] ⏳ 3.1 Ajouter les deux actions à `CutsceneActionCatalog` (catégorie Sprites), à `CutsceneActionPropertyEditor`, à `CutsceneActionSummary`, à `CutsceneReadOnlyDocumentBuilder` et à `CutsceneTimelineProjection`. La timeline dessine une barre de `duration` sur la ligne de l'entité et retourne une durée de 0, comme TintSprite. Validation : les tests de `CasaEngine.Tests/EditorServices/Cutscenes/` (catalogue, éditeur de propriétés, résumé, projection de la timeline) sont étendus aux deux actions. Build `CasaEngine.Editor.MonoGame.sln` et tests verts.
-- [ ] ⏳ 3.2 Vérifier dans l'éditeur, en aperçu, une cinématique qui utilise les deux actions : ajout depuis le catalogue, édition des champs, barre dans la timeline, lecture dans l'aperçu. Mettre à jour `docs/editor/cutscene-editor.md`. Validation : la vérification visuelle est notée sous la tâche, et `check-docs` passe sans violation. La tâche reste 🧪 tant que l'auteur ne l'a pas vue.
+- [ ] ⏳ 3.2 Vérifier dans l'éditeur, en aperçu, une cinématique qui utilise les deux actions : ajout depuis le catalogue, édition des champs, barre dans la timeline, lecture dans l'aperçu. Mettre à jour `docs/editor/cutscene-editor.md`. Validation : la vérification visuelle est notée sous la tâche, et `check_docs.py` passe sans violation. La tâche reste 🧪 tant que l'auteur ne l'a pas vue.
 
 ## 4. Sample
 

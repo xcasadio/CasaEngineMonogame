@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.Engine.Geometry;
@@ -17,6 +18,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Physics;
 
+[Collection(ProjectEnvironmentCollection.Name)]
 public class AnimatedSpriteCollisionTimelineTests
 {
     [Fact]
@@ -48,6 +50,50 @@ public class AnimatedSpriteCollisionTimelineTests
         Assert.Equal(2, CountCachedBodies(component));
 
         component.Detach();
+    }
+
+    [Fact]
+    public void AnUnknownCollisionProfile_GivesATriggerBody_AndOneWarningOverSeveralLoops()
+    {
+        using var physicsWorldContext = new PhysicsWorld(useExternalViewManagement: true);
+        var animation = new Animation2dData { Name = "clip-with-a-lost-profile" };
+        animation.CollisionKeyframes.Add(BuildKeyframe(0f, new ColliderFixture(new Box()) { ProfileName = "RenamedAway" }));
+        animation.CollisionKeyframes.Add(BuildKeyframe(0.5f, new ColliderFixture(new Box()) { ProfileName = "RenamedAway" }));
+        var warnings = new WarningLogger();
+        Logs.AddLogger(warnings);
+        try
+        {
+            var component = CreateAnimatedSprite(physicsWorldContext, animation, out _);
+            for (int step = 0; step < 8; step++)
+            {
+                component.Update(0.25f);
+            }
+
+            var body = Assert.Single(GetActiveCollisionBodies(component));
+            Assert.Equal(
+                GameSettings.PhysicsEngineSettings.CollisionProfiles.GetResolved(CollisionProfileIds.Trigger).GroupBit,
+                body.CollisionProfile.GroupBit);
+            component.Detach();
+        }
+        finally
+        {
+            Logs.Close();
+        }
+
+        var warning = Assert.Single(warnings.Messages, message => message.Contains("RenamedAway"));
+        Assert.Contains("clip-with-a-lost-profile", warning);
+    }
+
+    private sealed class WarningLogger : ILogger
+    {
+        public List<string> Messages { get; } = new();
+
+        public void Close() { }
+        public void WriteTrace(string msg) { }
+        public void WriteDebug(string msg) { }
+        public void WriteInfo(string msg) { }
+        public void WriteWarning(string msg) => Messages.Add(msg);
+        public void WriteError(string msg) { }
     }
 
     [Fact]
@@ -934,8 +980,8 @@ public class AnimatedSpriteCollisionTimelineTests
         Assert.Equal(1f, MathF.Abs(Vector3.Dot(expected, actual)), 4);
     }
 
-    // Under an attachment that takes its scale or its rotation in world space, the matrix drops mirrors of the mesh that the
-    // image of an animated sprite, drawn with its scale, keeps: the volume stays on the side of the image.
+    // Under an attachment that takes its scale or its rotation in world space, neither the matrix nor the scale carries the
+    // mirror of the mesh (ADR-0547): the image of an animated sprite is not flipped, and its volume stays on the same side.
     [Theory]
     [InlineData(false, false)]
     [InlineData(true, false)]
@@ -970,6 +1016,49 @@ public class AnimatedSpriteCollisionTimelineTests
 
         var side = MathF.Sign(sprite.Scale.X);
         AssertFixtureCentre(sprite.Position + new Vector3(20f * side, 0f, 0f), Assert.Single(GetActiveCollisionBodies(sprite)));
+    }
+
+    // The size of a bone changes the image, not the bodies (ADR-0547): a bone brought to no size, which hides what it holds,
+    // leaves the volume on its side.
+    [Theory]
+    [InlineData(-1f, 1f)]
+    [InlineData(1f, -1f)]
+    public void AMirroredAnimatedSpriteHeldByABoneThatLosesItsSize_KeepsItsVolumeOnItsSide(float meshScaleX, float spriteScaleX)
+    {
+        using var rig = new ActivityRig();
+        var animation = new Animation2dData();
+        animation.CollisionKeyframes.Add(BuildKeyframe(0f,
+            new ColliderFixture(new Box()) { LocalPosition = new Vector3(20f, 0f, 0f) }));
+        var sprite = new AnimatedSpriteComponent
+        {
+            CreatePhysicsForEachFrame = true,
+            LocalScale = new Vector3(spriteScaleX, 1f, 1f),
+        };
+        sprite.AddAnimation(new Animation2d(animation));
+        sprite.SetCurrentAnimation(0, true);
+        var mesh = new SkinnedMeshComponent
+        {
+            SkinnedMesh = CasaEngine.Tests.Animation.BoneAttachmentTestRig.CreateSkinnedMesh(Vector3.Zero),
+            LocalScale = new Vector3(meshScaleX, 1f, 1f),
+        };
+        mesh.AddChildComponent(new BoneAttachmentComponent
+        {
+            Name = "Grip",
+            BoneName = CasaEngine.Tests.Animation.BoneAttachmentTestRig.HandBone,
+        });
+        var actor = new Entity { RootComponent = mesh };
+        actor.AddChild(new Entity { RootComponent = sprite, ParentAttachmentName = "Grip" });
+        rig.World.AddEntity(actor);
+        rig.World.Update(0f);
+        rig.World.Update(0f);
+        var body = Assert.Single(GetActiveCollisionBodies(sprite));
+
+        Assert.True(mesh.PlayAnimation(CasaEngine.Tests.Animation.BoneAttachmentTestRig.ClipName, false));
+        rig.World.Update(1f);
+        rig.World.Update(0f);
+
+        Assert.Equal(0f, sprite.Scale.X);
+        Assert.Same(body, Assert.Single(GetActiveCollisionBodies(sprite)));
     }
 
     // A sprite at the root of its entity, child of another entity.

@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+using CasaEngine.EditorServices;
 using Newtonsoft.Json;
 
 namespace CasaEngine.Editor.ContentBrowser.Services;
@@ -123,7 +124,7 @@ internal static class RestoredScreenReferences
             result.Insert(changes[i].Capture.Index, changes[i].Literal);
         }
 
-        File.WriteAllBytes(screenPath, new UTF8Encoding(false).GetBytes(result.ToString()));
+        EditorAssetWriterService.SaveContent(screenPath, new UTF8Encoding(false).GetBytes(result.ToString()));
     }
 
     // Null when the name can stay: its target was not restored with the screen, or is still reached by it.

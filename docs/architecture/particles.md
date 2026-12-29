@@ -1,7 +1,7 @@
 # Particles architecture
 
 > **Status:** Implemented
-> **Verified against:** `bbb01da66`; format version 7 and the HDR colour keys against `ee5e82177`; the presets and the start gradients against `6f76fd28f`
+> **Verified against:** `bbb01da66`; format version 7 and the HDR colour keys against `ee5e82177`; the presets and the start gradients against `6f76fd28f`; the loading of an invalid effect against `76fc251fb` + this change; the warnings of an effect that does not open against `a20a6f7f0` + this change; the warning of a missing particle texture against `59674e243` + this change; the loading of an unreadable effect against `2c0093922` + this change; the refusal of a mesh with invalid ranges against `54022f395` with the change that adds it
 > **Verification:** code, manual check missing
 > **Summary:** How a `.particle` asset becomes quads on screen: the authoring types, the per-emitter runtime pools, the packet extraction and sort, `ParticleRendererComponent`, the serialization and its version handling, who owns what, and the defects of the review that sit in these paths.
 > **Code:** `CasaEngine/Framework/Particles/` (`Authoring/`, `Runtime/`, `Rendering/`, `Serialization/`), `CasaEngine/Framework/Scene/Entities/Components/ParticleSystemComponent.cs`, `CasaEngine/Framework/Application/Components/ParticleRendererComponent.cs`, `CasaEngine/Framework/Assets/Loaders/ParticleEffectAssetLoader.cs`, `CasaEngine/Framework/Rendering/DefaultViewPipeline.cs`
@@ -24,7 +24,7 @@ Both solutions contain the runtime project `CasaEngine/CasaEngine.csproj`. Every
 
 ## Runtime and editor boundary
 
-The runtime never references the editor. Loading (`ParticleEffectAssetLoader`, `ParticleEffectAssetJsonSerializer.Load`) and execution are in `CasaEngine`. The serializer is a runtime type with both `Save` and `Load`; asset saving from the editor goes through `EditorAssetWriterService` (see the editor guide). The editor Inspector (`ParticleAssetInspectorPanel.TryLoadAsset`) and the thumbnail renderer (`ParticleSceneThumbnailRenderer.TryLoadParticleAsset`) each read the same JSON themselves: with the runtime loader, three paths with three error treatments (X1 in the review).
+The runtime never references the editor. Loading (`ParticleEffectAssetLoader`, `ParticleEffectAssetJsonSerializer.Load`) and execution are in `CasaEngine`. The runtime serializer only loads; `ParticleEffectAssetJsonWriter`, in `CasaEngine.EditorServices/Particles/`, writes the file ([ADR-0527](../decisions/0527-the-runtime-loads-and-the-editor-saves.md)), and asset saving from the editor goes through `EditorAssetWriterService` (see the editor guide). The editor Inspector (`ParticleAssetInspectorPanel.TryLoadAsset`) and the thumbnail renderer (`ParticleSceneThumbnailRenderer.TryLoadParticleAsset`) each read the same JSON themselves: with the runtime loader, three paths with three error treatments (X1 in the review).
 
 ## Dependencies
 
@@ -46,7 +46,8 @@ The runtime never references the editor. Loading (`ParticleEffectAssetLoader`, `
 | `ParticleShapeSampler` | `Particles/Runtime/ParticleShapeSampler.cs` | Birth position and direction by shape |
 | `ParticleTrails` | `Particles/Runtime/ParticleTrails.cs` | Internal: the points of the ribbons of one emitter, and which ribbon belongs to which particle |
 | `ParticleRenderPacketExtractor`, `ParticleRenderPacket`, `ParticleRenderPacketSorter` | `Particles/Rendering/` | Living particles to packets; packet order. The folder also holds `ParticleMeshResources`, `ParticleRenderSnapshot`, `ParticleExplicitQuad`, `ParticleStretchedQuad` and `ParticleRibbonExtractor` |
-| `ParticleEffectAssetJsonSerializer` | `Particles/Serialization/` | JSON `Save` and `Load`, version check |
+| `ParticleEffectAssetJsonSerializer` | `Particles/Serialization/` | JSON `Load`, version check |
+| `ParticleEffectAssetJsonWriter` | `CasaEngine.EditorServices/Particles/` | JSON `Save` |
 | `ParticleSystemComponent` | `Scene/Entities/Components/` | Entity side: asset hold, runtime build, update, extraction, bounds |
 | `ParticleRendererComponent` | `Application/Components/` | Game side: collects packets, sorts, builds quads, draws, textures, counters |
 | `ParticleEffectAssetLoader` | `Assets/Loaders/` | `.particle` file to `ParticleEffectAsset` |
@@ -105,7 +106,7 @@ flowchart LR
 ```
 
 - **Birth** (`FixedParticleEmitterRuntimeModules.Initialize`): `ParticleShapeSampler.Sample` gives a position and a direction; lifetime, speed, size, rotation and angular velocity are sampled; the start colour is `StartColor.Evaluate(0)` (D13: only t = 0). Size, colour, intensity and alpha are then those of the curves at t = 0, by the function the simulation calls (`ApplyLifetimeCurves`, [ADR-0460](../decisions/0460-a-particle-is-born-with-its-curves.md)). Only with `SimulationSpace == World` are the position, direction and added velocity transformed into world coordinates at birth.
-- **Simulation** (`FixedParticleEmitterRuntimeModules.Update`): age, kill at `Lifetime`, velocity += (`Gravity * GravityScale` + the attractions and vortices) * dt, drag, position += velocity * `VelocityOverLifetime(t)` * dt (or a move against the ground plane when the emitter has a collision), the orbits and the radial forces ([ADR-0439](../decisions/0439-particle-forces.md), `ParticleForceField`, which keeps the strength of each particle beside it), per-axis damping, rotation (of a mesh on three axes: [ADR-0408](../decisions/0408-mesh-particles-rotate-on-three-axes.md), `ParticleMeshMotion`, whose state is kept beside the particle), size, colour (`StartColor` times `ColorOverLifetime(t)` per channel), alpha, flipbook frame (`ResolveFlipbookFrame`: `FramesPerSecond` times age when above 0, else `FrameOverLifetime`).
+- **Simulation** (`FixedParticleEmitterRuntimeModules.Update`): age, kill at `Lifetime`, velocity += (`Gravity * GravityScale` + the attractions, vortices and directional forces) * dt, drag, position += velocity * `VelocityOverLifetime(t)` * dt, less the excess of the directional forces ([ADR-0548](../decisions/0548-a-directional-force-pushes-particles-the-same-way-at-any-step-rate.md)) (or a move against the ground plane when the emitter has a collision), the orbits and the radial forces ([ADR-0439](../decisions/0439-particle-forces.md), `ParticleForceField`, which keeps the strength of each particle beside it), per-axis damping, rotation (of a mesh on three axes: [ADR-0408](../decisions/0408-mesh-particles-rotate-on-three-axes.md), `ParticleMeshMotion`, whose state is kept beside the particle), size, colour (`StartColor` times `ColorOverLifetime(t)` per channel), alpha, flipbook frame (`ResolveFlipbookFrame`: `FramesPerSecond` times age when above 0, else `FrameOverLifetime`).
 - **Extraction** (`ParticleRenderPacketExtractor.Extract`): clears the destination list, adds one `ParticleRenderPacket` per living particle with the tinted colour, the renderer module fields and `DistanceToCameraSquared`. The camera offset moves the drawn position toward the eye.
 - **Stretched billboards** ([ADR-0409](../decisions/0409-particle-ribbons-and-stretched-billboards.md)): the extractor writes the four corners itself (`ParticleStretchedQuad`), as an explicit quad, from the heading kept beside the particle.
 - **Ribbons** ([ADR-0409](../decisions/0409-particle-ribbons-and-stretched-billboards.md)): `ParticleRibbonExtractor` adds one packet per ribbon, before those of the particles. That packet names a range of explicit quads, one between two points, so the sort grows with the ribbons and not with their segments. `RibbonGeometry` finds the side of the ribbon and writes the corners, shared by neighbouring segments. The strongest intensity of the gradient goes to the packet and its share to the 8-bit corners.
@@ -121,7 +122,7 @@ flowchart LR
 - `ParticleSystemComponent` keeps one `List<ParticleRenderPacket>` (initial capacity 64), cleared by `Extract`; it grows only when needed.
 - `ParticleRendererComponent` keeps its own packet list (1024), a sort key array, vertex and index arrays (sized by the capacities the components reserve, and grown when a frame needs more) and, per texture id, an `AssetHandle<Texture>` held for the life of the component and released in `Dispose` (ADR-0037). `_effect` is a clone of the content effect, disposed by the component.
 - The effect asset is held by the component through `AssetHandle<ParticleEffectAsset>` when loaded by id, and not held when given directly.
-- A texture load failure: `TryAcquireTexture` catches every exception, disposes the handle and returns null, which `ResolveTexture` stores in the dictionary. The failure is not logged and the fallback texture is drawn (D3). It is not retried, except when the editor preview calls `ForgetFailedTextures` (`ParticlePreviewResources.BeginPreview`).
+- A texture load failure: `TryAcquireTexture` catches every exception, disposes the handle and returns null, which `ResolveTexture` stores in the dictionary. One warning with the texture id is logged and the fallback texture is drawn (D3). It is not retried, except when the editor preview calls `ForgetFailedTextures` (`ParticlePreviewResources.BeginPreview`).
 
 ## Threading
 
@@ -133,9 +134,9 @@ No C# event declared in the system. Hot reload is a direct call: `CasaEngineGame
 
 ## Serialization
 
-Writer and reader: `ParticleEffectAssetJsonSerializer` (`Save`, `Load`). The key tables are in [../engine/particle-system-features.md](../engine/particle-system-features.md#serialization) and [../engine/particles.md](../engine/particles.md#the-particle-file). Facts about versions:
+Writer: `ParticleEffectAssetJsonWriter.Save`; reader: `ParticleEffectAssetJsonSerializer.Load`. The key tables are in [../engine/particle-system-features.md](../engine/particle-system-features.md#serialization) and [../engine/particles.md](../engine/particles.md#the-particle-file). Facts about versions:
 
-- `Save` writes `version` and `schema_version` with the lowest version that holds the content, from 2 to 8, whatever `asset.Version` is.
+- `Save` writes `version` and `schema_version` with the lowest version that holds the content, from 2 to 8, whatever `asset.Version` is. `schema_version` is never read.
 - `Load` reads `version` (absent: `LegacyWriteVersion`, 2), asks `CanMigrate` (`0 < version <= CurrentVersion`, 8), throws `InvalidOperationException` naming the version, not the file, when it refuses, rewrites both headers of the `JObject` it is given to `max(version, 2)` (the caller's node is modified in place) and sets `asset.Version` to 8.
 - There is no transformation between versions. A key that needs a higher version than the file declares throws `JsonSerializationException` with its path. The public `MigrateToCurrent` rewrites the headers to 8 and is not called by `Load`.
 - Effect on files (silent version 1, absent version read as 2, default flipbook, D12): [../engine/particles.md#versions](../engine/particles.md#versions). The serializer tests (`ParticleEffectAssetJsonSerializerTests`) have changed since the review and were not reread.
@@ -146,15 +147,15 @@ The component keys are written by `EditorEntityJsonSerializer.SaveParticleSystem
 
 ## Asset pipeline
 
-`.particle` files are listed in the project asset catalog. `AssetContentManager.LoadNew` finds the loader by type through the registry, and `ParticleEffectAssetLoader.LoadAsset` parses the file and calls `ParticleEffectAsset.Load`. The loader catches any exception, logs it wrapped with the file name and returns `null`; `LoadNew` turns that `null` into `InvalidOperationException` ("IAssetLoader can't load <path>"), and an id missing from the catalog throws "Asset not found with id". `ParticleSystemComponent.LoadParticleEffectAsset` calls `Acquire` without a `try`, so the exception leaves `InitializeWithWorld` (D15, see [the review](../audits/retrodoc-review-particles.md)). The asset is shared and reference counted (ADR-0037). The editor creates files from presets and saves through the editor writer; those paths are in the editor guide.
+`.particle` files are listed in the project asset catalog. `AssetContentManager.LoadNew` finds the loader by type through the registry, and `ParticleEffectAssetLoader.LoadAsset` parses the file and calls `ParticleEffectAsset.Load`. The loader catches any exception, logs it wrapped with the file name and returns `null`; `LoadNew` turns that `null` into `InvalidOperationException` ("IAssetLoader can't load <path>"), and an id missing from the catalog throws "Asset not found with id". `ParticleSystemComponent.LoadParticleEffectAsset` calls `Acquire` inside its `try`: the exception is logged as one error with the asset id and the entity, and the world goes on loading (D15 of [the review](../audits/retrodoc-review-particles.md)). The asset is shared and reference counted (ADR-0037). The editor creates files from presets and saves through the editor writer; those paths are in the editor guide.
 
 ## Errors
 
-- Loader: logs with the file name and returns null (the only particle read path that logs, X1). For the component the failure is not a null asset: `AssetContentManager.LoadNew` throws, and nothing in `LoadParticleEffectAsset` or `InitializeWithWorld` catches it (D15). The refused-version message is only in the log.
-- `ParticleEffectAsset.Validate()` returns a list of messages but `Load` does not call it. Outside tests the only caller found by the review is the thumbnail renderer, which drops the list (D2, D5).
-- Runtime: `ParticleEmitterRuntime` throws `ArgumentOutOfRangeException` for `MaxParticles <= 0` with no asset name, from `RebuildRuntime` when the entity is initialized (D2). An invalid collision or sub-emitter route throws `ArgumentException`, and `PrepareRendering` rethrows what preparing a mesh model throws. `SimulationSpeed` and `EmissionScale` throw on non-finite or negative values at the component, the instance and the emitter (X4).
+- Loader: logs with the file name and returns null (the only particle read path that logs, X1). For the component the failure is not a null asset: `AssetContentManager.LoadNew` throws, and `LoadParticleEffectAsset` catches it (D15). The refused-version message is only in the log.
+- `ParticleEffectAssetLoader` calls `ParticleEffectAsset.Validate()` and logs the problems once with the file; `Load` itself does not. The thumbnail renderer also calls it and logs the problems; `ParticleAssetInspectorPanel.TryLoadAsset` logs why a file does not open.
+- Runtime: `ParticleEmitterRuntime` throws `ArgumentOutOfRangeException` for `MaxParticles <= 0`; for an asset loaded by id, `ParticleSystemComponent.LoadParticleEffectAsset` catches a failure of `Acquire` or of `RebuildRuntime`, logs one error with the asset id and the entity, drops the runtime and gives back its hold. An invalid collision or sub-emitter route throws `ArgumentException`, and `PrepareRendering` rethrows what preparing a mesh model throws. `SimulationSpeed` and `EmissionScale` throw on non-finite or negative values at the component, the instance and the emitter (X4). A mesh whose indices or ranges leave its buffers is refused when the mesh resources are built, as the static renderer never submits it.
 - A null runtime (no asset) is tolerated: update, draw and play are no-ops.
-- Rendering: texture failures are swallowed (D3).
+- Rendering: a texture failure is warned about once per id and the fallback is drawn (D3).
 - Extraction throws `InvalidOperationException` for a mesh emitter with living particles whose model was not prepared. Otherwise, nothing was seen thrown or logged per frame in the paths read.
 
 ## Extension points
@@ -186,4 +187,5 @@ Rules of `AGENTS.md` section 9.3, as the code stands:
 - [ADR-0256](../decisions/0256-an-inactive-component-is-neither-updated-nor-drawn-and-visibility-only-affects-rendering.md): an inactive component is neither updated nor drawn.
 - [ADR-0257](../decisions/0257-components-register-in-onenable-and-ondisable.md): `OnEnable` and `OnDisable`.
 - [ADR-0438](../decisions/0438-particles-blend-subtractively.md) to [ADR-0409](../decisions/0409-particle-ribbons-and-stretched-billboards.md): version 8 of the format, the subtractive blend, the forces, the rotation of meshes, the ribbons and stretched billboards.
+- [ADR-0548](../decisions/0548-a-directional-force-pushes-particles-the-same-way-at-any-step-rate.md): version 10 of the format, the directional force.
 - [ADR-0307](../decisions/0307-a-viewable-asset-opens-in-the-standard-viewport-with-its-details-in-the-inspector.md): the editor preview of a particle asset.

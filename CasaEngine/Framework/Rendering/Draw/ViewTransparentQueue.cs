@@ -1,4 +1,7 @@
+using System.Runtime.CompilerServices;
+using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Application.Components;
+using CasaEngine.Framework.Materials.Runtime;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -13,6 +16,9 @@ internal sealed class ViewTransparentQueue
     private readonly List<SkinnedMeshRendererComponent> _skinnedSources = new();
     private readonly List<(SkinnedMeshRendererComponent Source, SkinnedMeshRendererComponent.SkinnedMeshInfo Info)> _skinnedSubmissions = new();
     private int _nextSource;
+
+    // The meshes already warned about, shared by the views: a mesh that stays wrong is named once, not each frame.
+    private static readonly ConditionalWeakTable<object, object> WarnedMeshes = new();
 
     internal bool RetainSkinnedShadowCasters { get; set; }
 
@@ -36,7 +42,13 @@ internal sealed class ViewTransparentQueue
     internal void AddStatic(
         StaticMeshRendererComponent source, in RenderItem item, float depth, bool overlay, long submissionOrder, int itemOrder, int sourceOrder)
     {
-        Add(new Entry(source, null, _staticItems.Count, depth, overlay, submissionOrder, itemOrder, sourceOrder));
+        if (!float.IsFinite(depth))
+        {
+            WarnSkipped(item.Mesh, item.Mesh?.Name, item.Material);
+            return;
+        }
+
+        _entries.Add(new Entry(source, null, _staticItems.Count, depth, overlay, submissionOrder, itemOrder, sourceOrder));
         _staticItems.Add(item);
     }
 
@@ -44,23 +56,31 @@ internal sealed class ViewTransparentQueue
         SkinnedMeshRendererComponent source, in SkinnedMeshRendererComponent.TransparentMesh item,
         float depth, bool overlay, long submissionOrder, int itemOrder, int sourceOrder)
     {
-        Add(new Entry(null, source, _skinnedItems.Count, depth, overlay, submissionOrder, itemOrder, sourceOrder));
+        if (!float.IsFinite(depth))
+        {
+            WarnSkipped(item.Mesh, item.Mesh?.NodeRefContainingAnimatedTransform?.Name,
+                (MaterialBase)item.Info?.PbrMaterial ?? item.Info?.Material);
+            return;
+        }
+
+        _entries.Add(new Entry(null, source, _skinnedItems.Count, depth, overlay, submissionOrder, itemOrder, sourceOrder));
         _skinnedItems.Add(item);
     }
 
-    private void Add(Entry entry)
+    // A position that is not a number would break the sort of the view: the mesh is left out and the others are drawn.
+    private static void WarnSkipped(object mesh, string meshName, MaterialBase material)
     {
-        if (!float.IsFinite(entry.Depth))
+        if (WarnedMeshes.TryAdd(mesh ?? WarnedMeshes, WarnedMeshes))
         {
-            throw new InvalidOperationException("A transparent mesh has a non-finite view-space depth.");
+            Logs.WriteWarning($"The transparent mesh '{meshName}' with material '{material?.Name}' has a position that is not finite; it is not drawn.");
         }
-
-        _entries.Add(entry);
     }
+
+    internal int Count => _entries.Count;
 
     internal void Draw(GraphicsDevice device, in RenderFrame frame, RenderStats stats)
     {
-        if (_entries.Count == 0)
+        if (_entries.Count == 0 || frame.DebugState is { HideTransparent: true })
         {
             Clear();
             return;

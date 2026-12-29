@@ -4,7 +4,7 @@
 
 Une capture de source `view` SHALL prendre une seule fois l'image de la scène de la vue qui montre le monde de l'effet, sans l'interface ni les couches d'écran. Un `mesh` qui la cite SHALL paraître au plus tard à l'image affichée suivante, et MUST ne pas figurer dans l'image prise. Une clé de caméra, de cible ou de taille MUST y être refusée.
 
-Source : ADR-0413 ; `CasaEngine/Framework/Rendering/DefaultUICompositionService.cs`
+Source : ADR-0568 ; `CasaEngine/Framework/Rendering/DefaultUICompositionService.cs`
 
 #### Scenario: Interface absente
 

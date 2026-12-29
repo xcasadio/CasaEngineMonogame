@@ -2,7 +2,7 @@
 
 ## Context
 
-Les faits lus sont dans `proposal.md`. La notion d'image nommée, son alpha de 1, sa durée de vie et ses couleurs sont celles de `add-visual-effect-scene-captures` (ADR-0413, D1, D5, D6, D8). Ce changement ajoute une source et un élément.
+Les faits lus sont dans `proposal.md`. La notion d'image nommée, son alpha de 1, sa durée de vie et ses couleurs sont celles de `add-visual-effect-scene-captures` (ADR-0568, D1, D5, D6, D8). Ce changement ajoute une source et un élément.
 
 ## Goals / Non-Goals
 

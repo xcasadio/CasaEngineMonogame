@@ -11,6 +11,7 @@ using MGUI.Shared.Input.Mouse;
 using MGUI.Shared.Text;
 using MGUI.Shared.Text.Engines;
 using CasaEngine.Editor.Controls.Timeline.Rendering;
+using MGUI.Core.UI.Text;
 
 namespace CasaEngine.Editor.Controls.Timeline;
 
@@ -21,6 +22,7 @@ internal sealed class TimelineViewport : MGElement
     private TimelineItem? _hoveredItem;
     private TimelineItem? _pressedItem;
     private TimelineHitTestArea _pressedArea = TimelineHitTestArea.None;
+    private TimelineRenderContext? _renderContext;
     private TimelineItem? _draggedItem;
     private DragMode _dragMode = DragMode.None;
     private float _dragStartTime;
@@ -183,15 +185,8 @@ internal sealed class TimelineViewport : MGElement
         ITimelineItemRenderer renderer = _owner.ItemRenderer;
         float itemHalfSize = Math.Min(TimelineControlMetrics.ItemHalfSize, Math.Max(3f, (timeAreaBounds.Height * 0.5f) - 1f));
         TryResolveFont(out ITextMeasurementEngine textEngine, out ResolvedFont font, out float fontScale);
-        TimelineRenderContext context = new()
-        {
-            Model = _owner.Model,
-            Transform = _owner.ViewTransform,
-            CurrentTime = _owner.CurrentTimeSeconds,
-            TextEngine = textEngine,
-            Font = font,
-            FontScale = fontScale,
-        };
+        TimelineRenderContext context = _renderContext = TimelineRenderContext.Refresh(_renderContext, _owner.Model,
+            _owner.ViewTransform, _owner.CurrentTimeSeconds, textEngine, font, fontScale);
 
         for (var index = 0; index < _owner.Model.Items.Count; index++)
         {
@@ -699,7 +694,7 @@ internal sealed class TimelineViewport : MGElement
         string toolTipText = string.IsNullOrWhiteSpace(_hoveredItem.ToolTipText)
             ? BuildDefaultToolTipText(_hoveredItem)
             : _hoveredItem.ToolTipText;
-        _itemToolTip.SetContent(toolTipText, null, 12);
+        _itemToolTip.SetContent(FTTokenizer.EscapeMarkdown(toolTipText), null, 12);
         _itemToolTip.ApplySizeToContent(SizeToContent.WidthAndHeight, 40, 24, 520, 360, false);
         ToolTip = _itemToolTip;
     }

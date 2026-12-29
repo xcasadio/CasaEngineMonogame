@@ -166,6 +166,15 @@ public sealed class GltfRiggedModelReader
             }
         }
 
+        // Index 0 of the palette is a dummy bone, so it holds one joint less than it has slots. Checked before anything
+        // writes into the arrays of that size.
+        int jointLimit = model.MaxGlobalBones - 1;
+        if (inverseBindByJoint.Count > jointLimit)
+        {
+            Logs.WriteError($"glTF model \"{filePath}\" has {inverseBindByJoint.Count} joints; a skinned model holds at most {jointLimit}.");
+            return false;
+        }
+
         // Bone palette index 0 is a dummy, exactly like the Assimp loader.
         CreateDummyFlatListNodeZero(model);
 

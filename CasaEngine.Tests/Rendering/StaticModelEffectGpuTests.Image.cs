@@ -13,7 +13,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// A captured image on an effect mesh (ADR-0413): it holds display colours or linear light, is opaque or premultiplied by its coverage,
+/// A captured image on an effect mesh (ADR-0568): it holds display colours or linear light, is opaque or premultiplied by its coverage,
 /// and is drawn by views of both colour pipelines, with the tint and the opacity of any texture.
 /// </summary>
 public partial class StaticModelEffectGpuTests

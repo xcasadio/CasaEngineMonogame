@@ -6,7 +6,7 @@ using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Effects;
 
-// The named images of an effect that plays (ADR-0413).
+// The named images of an effect that plays (ADR-0568).
 public sealed partial class VisualEffectRuntime
 {
     private readonly List<CaptureState> _captures = new();

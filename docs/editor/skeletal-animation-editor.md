@@ -1,7 +1,7 @@
 # Animation clip preview editor
 
 > **Status:** Implemented
-> **Verified against:** `cc50101d0`
+> **Verified against:** `cc50101d0`; the direction of the root motion and the last event against `93f59cb71` with the changes that fix them; the warnings for missing asset values against `dadaad7cc` with the change that adds them; the warning for an unreadable model against `7ad7b1181` with the change that adds it; the warning for a clip that does not open (D23) against `b16bd4010` + this change
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** The document of a `.skeletonAnim` asset: the clip plays on a skinned character in the standard viewport, with Pause/Play, Mode (clip or blend with a second clip) and Reset above the view, and the playback settings in the Inspector. The tool previews; it edits nothing in the asset and saves nothing.
 > **Code:** `CasaEngine.Editor/Controls/AnimationClipPreviewPanel.cs`, `CasaEngine.Editor/Inspector/DocumentInspectorHistory.cs`, `CasaEngine.Editor/EditorAutomationOptions.cs` (`AnimationClipBlend`), `CasaEngine.Editor/GameEditor.cs` (`TryOpenAnimationClipAsset`, `TryLoadAnimationClipAsset`, `ActivateAnimationClipDocument`, `TryApplyAutomationAnimationClipBlend`)
@@ -19,7 +19,7 @@ Look at an animation clip on a character before using it in a game. A `.skeleton
 
 ## Access
 
-- Content Browser: open a `.skeletonAnim` file. The content browser raises its file-opened event and `GameEditor.TryOpenEditorAsset` routes the `.skeletonAnim` extension to `TryOpenAnimationClipAsset`. A file that cannot be read or lacks the two keys does not open, and nothing tells why (see "Limitations").
+- Content Browser: open a `.skeletonAnim` file. The content browser raises its file-opened event and `GameEditor.TryOpenEditorAsset` routes the `.skeletonAnim` extension to `TryOpenAnimationClipAsset`. A file that cannot be read or lacks the two keys does not open, and the log says the file and the cause.
 - Startup option: `CasaEngine.Editor.exe --project <project>.json --open-asset <path of the .skeletonAnim>`. A file that does not open is logged as a warning, "Unable to open startup asset ...".
 - The remote-control command `asset.open` refuses a `.skeletonAnim`: "only material, particle, uiscreen, sound and entity assets open here" (answer seen from the editor). See [editor-remote-control.md](editor-remote-control.md).
 
@@ -62,7 +62,7 @@ The status line says one of the following:
 | `The 3D preview needs the editor window input, which is not available.` | The tool was built without the window input of the editor. |
 | `Open a .skeletonAnim asset from the Content Browser.` | The panel exists and no clip has been loaded. |
 
-The metrics line reads `Duration: <s>  Time: <s>  Root Motion Δ: <value>  Last Event: <name>`. Duration and time have two decimals, the root motion three, and they are formatted with the culture of the machine (a decimal comma in the capture). **Root Motion Δ** is the length of the root translation of the last frame; it is shown whether or not **Apply Root Motion** is ticked. **Last Event** is `<none>` until an animation event is received (see "Limitations").
+The metrics line reads `Duration: <s>  Time: <s>  Root Motion Δ: <value>  Last Event: <name>`. Duration and time have two decimals, the root motion three, and they are formatted with the culture of the machine (a decimal comma in the capture). **Root Motion Δ** is the length of the root translation of the last frame; it is shown whether or not **Apply Root Motion** is ticked. **Last Event** is `<none>` until the playback passes the time of an event of the clip, a new loop turn included; it then keeps that name until another event is passed or another asset is loaded. The tool finds it from the time of the clip, because a graph raises no event (ADR-0444): a game that plays the clip as a graph receives none. As at run time, an event at time 0 is never passed, and one step longer than a whole loop can miss an event. In **Mode: Blend**, the events are those of the clip of the tab.
 
 The partner of the blend mode is the default clip of the mesh when it differs from the opened clip, otherwise the first other clip in the clip list of the mesh (`AnimationClipPreviewPanel.ResolveBlendReferenceClip`).
 
@@ -89,7 +89,7 @@ The four settings are the rows of the **Playback** category. They are settings o
 | Row label | Default | Range | History label | Effect |
 |---|---|---|---|---|
 | Loop | ticked | | Set Loop | Ticked: the clip loops (on its loop period). Unticked: the clip plays once and holds its last pose. |
-| Apply Root Motion | unticked | | Set Apply Root Motion | Ticked: the character moves with the root motion of the clip. Changing the row restarts the playback at time 0 and puts the character back at its start. |
+| Apply Root Motion | unticked | | Set Apply Root Motion | Ticked: the character moves with the root motion of the clip, along the path and with the posture it has when the row is unticked (ADR-0495). Changing the row restarts the playback at time 0 and puts the character back at its start. |
 | Speed | 1 | slider, 0.1 to 2.5, step 0.05 | Set Speed | Playback speed of the clip (and of the partner in the blend mode). |
 | Blend Weight | 0.5 | slider, 0 to 1, step 0.05 | Set Blend Weight | In the blend mode: 0 shows the partner clip, 1 shows the opened clip. Enabled only in the blend mode with a partner; greyed out otherwise. |
 
@@ -135,16 +135,14 @@ Each setting changed in the Inspector is one entry of the editor history, in the
 
 ## Limitations
 
-- **D3.** A graph raises no animation event, so **Last Event** stays `<none>` even for a clip that carries events. The tool plays the clip as a graph (`AnimationController.Update`, `AnimationClipPreviewPanel.ApplyPreviewPlaybackConfiguration`) and listens to `AnimationEventTriggered`, which only the state path of the controller raises. See [the review](../audits/retrodoc-review-skeletal-animation.md).
-- **D4.** With **Apply Root Motion** ticked, the tool adds the root translation to the position of the character without turning it by the orientation of the character, which `ResetPreviewTransform` sets to a half turn. The review expects the character to move opposite to its walking direction on X and Z. It was not seen in the editor: the replay could not click the checkbox, and **Root Motion Δ** read 0.000 for `Soldier_Walk` without the option. See [the review](../audits/retrodoc-review-skeletal-animation.md).
-- **D5.** `AnimationClipPreviewPanel.TryLoadSkinnedMeshAsset` catches every exception and returns false without a log: a `.model` that is unreadable or malformed is skipped, and the status line then reads "No compatible skinned mesh asset was found" without saying why. Each time a clip is loaded, every `.model` of the catalog is read and parsed again from the disk. See [the review](../audits/retrodoc-review-skeletal-animation.md).
+- **Unreadable models.** The search for a preview mesh skips a `.model` that is missing or malformed and logs one warning that names it, each time a clip is loaded. The status line still reads "No compatible skinned mesh asset was found" when no other model fits. Each time a clip is loaded, every `.model` of the catalog is read and parsed again from the disk.
 - **D19.** **Time** wraps on the duration of the clip, while the playback loops on its loop period. For a clip whose period is longer than its duration, the displayed time goes back near 0 between the last keyframe and the real return to the start. See [the review](../audits/retrodoc-review-skeletal-animation.md).
-- **D6.** A `.skeletonAnim` with a missing or invalid field loads with a default value and no warning: a scale key without `value` becomes zero, and a first key without `time_seconds` takes 0, with no message. A key without `time_seconds` that is not the first one makes the track constructor throw "Keyframes must be sorted", and the status line then reads `Preview load failed: <message>`. A hand-edited clip can therefore open and play wrongly with no message. See [the review](../audits/retrodoc-review-skeletal-animation.md).
+- **Missing values.** A keyframe without `value` is ignored. Any other missing field of a `.skeletonAnim` takes its default. The log gets one warning per file that names the file and the fields. A key without `time_seconds` takes 0; when it is not the first one the track constructor throws "Keyframes must be sorted", and the status line reads `Preview load failed: <message>`.
 - **D10.** The clip is played as a graph, and a graph plays no morph target: the preview shows the skeleton only. See [the review](../audits/retrodoc-review-skeletal-animation.md).
-- A `.skeletonAnim` that cannot be read, or that lacks `skeleton_asset_id` or `joint_tracks`, does not open from the Content Browser and nothing says why: `GameEditor.TryLoadAnimationClipAsset` catches every exception and returns false without a log, and `OnContentBrowserFileOpened` ignores the result. Only the start-up option logs a warning, and it does not give the cause. **D23.** See [the review](../audits/retrodoc-review-skeletal-animation.md).
+- A `.skeletonAnim` that cannot be read, or that lacks `skeleton_asset_id` or `joint_tracks`, does not open from the Content Browser: `GameEditor.TryLoadAnimationClipAsset` logs a warning with the file and the cause (**D23**, corrected), and nothing shows on screen outside the log. See [the review](../audits/retrodoc-review-skeletal-animation.md).
 - **D24.** With **Apply Root Motion** ticked, the root motion delta of a step is the difference of two sampled root poses (`AnimationController.UpdateRootMotionDelta`), and no code handles the return to the start of the loop (`AnimationClipNode.Advance` wraps the time with `%=` on the loop period). The effect on screen was not observed: `Soldier_Walk`, the clip of the replay, gives a zero delta. See [the review](../audits/retrodoc-review-skeletal-animation.md).
 - The preview plays the clip alone or mixed with one partner chosen by the tool: you cannot pick the partner or the preview mesh.
-- Not verified: the click on **Pause**, **Play**, **Reset** and **Mode**, a change of each Playback row, the undo and redo entries, the search box and the `F` key. They were read in the code and not driven, because the remote control has no command for them. `manual check missing`: a manual session should confirm them, and **Apply Root Motion** against D4.
+- Not verified: the click on **Pause**, **Play**, **Reset** and **Mode**, a change of each Playback row, the undo and redo entries, the search box and the `F` key. They were read in the code and not driven, because the remote control has no command for them. `manual check missing`: a manual session should confirm them, and the direction of the move with **Apply Root Motion**, which was tested on the translation alone (`AnimationClipPreviewPanelTests`). The posture with the box ticked was seen in the editor on a copy of the sample, with a clip written for the trial (ADR-0495).
 
 ## Screenshots
 

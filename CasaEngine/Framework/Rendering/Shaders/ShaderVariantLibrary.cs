@@ -1,4 +1,5 @@
 using CasaEngine.Core.Logging;
+using Microsoft.Xna.Framework.Graphics;
 
 namespace CasaEngine.Framework.Rendering.Shaders;
 
@@ -8,7 +9,7 @@ namespace CasaEngine.Framework.Rendering.Shaders;
 /// Technique name conventions (Phase 8):
 /// Opaque, Opaque_Textured, AlphaTest, AlphaTest_Textured, Transparent,
 /// Transparent_Textured, Skinned, Skinned_Textured, with optional draw-path
-/// suffixes _VertexColor and _Instanced.
+/// suffix _VertexColor.
 ///
 /// Alias maps translate these canonical names to the actual technique names defined
 /// in each .fx file (e.g. LitForward_PixelLighting_Texture_VertexColor).
@@ -32,13 +33,10 @@ public sealed class ShaderVariantLibrary
     {
         ShaderFeature.None,
         ShaderFeature.VertexColor,
-        ShaderFeature.Instanced,
-        ShaderFeature.VertexColor | ShaderFeature.Instanced,
     };
 
     private static readonly ShaderFeature[] TechniqueFallbackFeatureOrder =
     {
-        ShaderFeature.Instanced,
         ShaderFeature.VertexColor,
     };
 
@@ -47,7 +45,6 @@ public sealed class ShaderVariantLibrary
         ShaderFeature.VertexColor |
         ShaderFeature.AlphaTest |
         ShaderFeature.Skinned |
-        ShaderFeature.Instanced |
         ShaderFeature.Transparent;
 
     private readonly ShaderManager _shaderManager;
@@ -61,9 +58,21 @@ public sealed class ShaderVariantLibrary
     // Per-shader alias maps: shaderBaseId -> (canonicalName -> actualTechniqueName)
     private readonly Dictionary<Guid, Dictionary<string, string>> _aliasMap = new();
 
+    // The technique selected for each key and the effect it was selected on, so a later draw builds no name.
+    private readonly Dictionary<ShaderVariantKey, (Effect Effect, string Name)> _techniqueNames = new();
+
+    // Keys without any shader, warned once.
+    private readonly HashSet<ShaderVariantKey> _missingShaders = new();
+
+    // Cached once: Get runs at each draw.
+    private readonly Func<ShaderVariantKey, ShaderWrapper> _resolveShader;
+    private readonly Action<ShaderWrapper, ShaderVariantKey> _applyTechnique;
+
     public ShaderVariantLibrary(ShaderManager shaderManager)
     {
         _shaderManager = shaderManager ?? throw new ArgumentNullException(nameof(shaderManager));
+        _resolveShader = ResolveShader;
+        _applyTechnique = ApplyTechnique;
     }
 
     // Registration -------------------------------------------------------
@@ -72,6 +81,7 @@ public sealed class ShaderVariantLibrary
     {
         _variantAssets[key] = effectAssetId;
         _resolved.Remove(key);
+        _techniqueNames.Remove(key);
     }
 
     /// <summary>
@@ -87,7 +97,7 @@ public sealed class ShaderVariantLibrary
         }
         foreach (var (canonical, actual) in aliases)
             map[canonical] = actual;
-        _resolved.Clear();
+        InvalidateAll();
     }
 
     /// <summary>Returns alias map for mapping canonical technique names to LitForward.fx ones.</summary>
@@ -130,11 +140,18 @@ public sealed class ShaderVariantLibrary
     /// Returns null when the base shader itself is unavailable.
     /// </summary>
     public ShaderWrapper Get(ShaderVariantKey key)
-        => GetOrResolve(
-            key,
-            _resolved,
-            ResolveShader,
-            (shader, resolvedKey) => ApplyTechnique(shader, resolvedKey.ShaderBaseId, resolvedKey.Features));
+    {
+        // A resolved wrapper does not go through the manager again: let it take up the replaced effects first.
+        _shaderManager.TakeUpReplacedEffects();
+        var shader = GetOrResolve(key, _resolved, _resolveShader, _applyTechnique);
+        if (shader is null)
+        {
+            // Not kept: the shader can be repaired or catalogued later. ShaderManager keeps the failed load cheap.
+            _resolved.Remove(key);
+        }
+
+        return shader;
+    }
 
     internal static TShader GetOrResolve<TShader>(
         ShaderVariantKey key,
@@ -179,7 +196,7 @@ public sealed class ShaderVariantLibrary
             result = _shaderManager.GetShader(key.ShaderBaseId);
         }
 
-        if (result is null)
+        if (result is null && _missingShaders.Add(key))
         {
             Logs.WriteWarning(
                 $"ShaderVariantLibrary: no shader found for variant {key}.");
@@ -188,7 +205,11 @@ public sealed class ShaderVariantLibrary
         return result;
     }
 
-    public void InvalidateAll() => _resolved.Clear();
+    public void InvalidateAll()
+    {
+        _resolved.Clear();
+        _techniqueNames.Clear();
+    }
 
     // Technique helpers --------------------------------------------------
 
@@ -242,9 +263,18 @@ public sealed class ShaderVariantLibrary
     private static string ResolveUnlitTechnique(ShaderFeature features)
         => (features & ShaderFeature.BasColorTexture) != 0 ? "Unlit_Textured" : "Unlit_Colored";
 
-    private void ApplyTechnique(ShaderWrapper shader, Guid shaderBaseId, ShaderFeature features)
+    private void ApplyTechnique(ShaderWrapper shader, ShaderVariantKey key)
     {
-        Span<ShaderFeature> fallbackCandidates = stackalloc ShaderFeature[5];
+        // A reload replaces the effect of the wrapper, and may add the technique a fallback stood in for: choose again then.
+        if (_techniqueNames.TryGetValue(key, out var remembered) && ReferenceEquals(remembered.Effect, shader.Effect))
+        {
+            shader.SelectTechnique(remembered.Name);
+            return;
+        }
+
+        Guid shaderBaseId = key.ShaderBaseId;
+        ShaderFeature features = key.Features;
+        Span<ShaderFeature> fallbackCandidates = stackalloc ShaderFeature[4];
         int fallbackCandidateCount = BuildTechniqueFallbackCandidates(features, fallbackCandidates);
 
         for (int i = 0; i < fallbackCandidateCount; i++)
@@ -265,6 +295,7 @@ public sealed class ShaderVariantLibrary
             if (shader.HasTechnique(techniqueName))
             {
                 shader.SelectTechnique(techniqueName);
+                _techniqueNames[key] = (shader.Effect, techniqueName);
                 return;
             }
         }
@@ -329,7 +360,6 @@ public sealed class ShaderVariantLibrary
         bool skinned   = (features & ShaderFeature.Skinned)       != 0;
         bool transparent = (features & ShaderFeature.Transparent) != 0;
         bool vertexColor = (features & ShaderFeature.VertexColor) != 0;
-        bool instanced = (features & ShaderFeature.Instanced) != 0;
 
         string techniqueName;
 
@@ -353,11 +383,6 @@ public sealed class ShaderVariantLibrary
         if (vertexColor)
         {
             techniqueName += "_VertexColor";
-        }
-
-        if (instanced)
-        {
-            techniqueName += "_Instanced";
         }
 
         return techniqueName;

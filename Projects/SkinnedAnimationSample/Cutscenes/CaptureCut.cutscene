@@ -11,32 +11,36 @@
     "type": "Sequence",
     "actions": [
       {
-        "type": "Wait",
-        "seconds": 0.8
-      },
-      {
-        "type": "Parallel",
+        "type": "At",
+        "seconds": 0.8,
         "actions": [
           {
-            "type": "PlayEffect",
-            "effect": "a22e5977-f969-5835-8e39-da2dc643ea92",
-            "wait": false
-          },
-          {
-            "type": "SetVisible",
-            "visible": false,
-            "entity": "$target"
+            "type": "Parallel",
+            "actions": [
+              {
+                "type": "PlayEffect",
+                "effect": "a22e5977-f969-5835-8e39-da2dc643ea92",
+                "wait": false
+              },
+              {
+                "type": "SetVisible",
+                "visible": false,
+                "entity": "$target"
+              }
+            ]
           }
         ]
       },
       {
-        "type": "Wait",
-        "seconds": 1.6
-      },
-      {
-        "type": "SetVisible",
-        "visible": true,
-        "entity": "$target"
+        "type": "At",
+        "seconds": 1.6,
+        "actions": [
+          {
+            "type": "SetVisible",
+            "visible": true,
+            "entity": "$target"
+          }
+        ]
       }
     ]
   }

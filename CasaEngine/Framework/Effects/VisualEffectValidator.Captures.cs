@@ -4,7 +4,7 @@ using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Effects;
 
-// The named images of an effect and the meshes that show them (ADR-0413).
+// The named images of an effect and the meshes that show them (ADR-0568).
 public static partial class VisualEffectValidator
 {
     internal const string UnsupportedWithViewCamera = "is not supported with the camera of the view: the image has its orientation and its planes.";

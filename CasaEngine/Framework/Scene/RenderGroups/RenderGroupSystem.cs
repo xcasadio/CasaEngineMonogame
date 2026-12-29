@@ -39,7 +39,7 @@ public sealed class RenderGroupSystem
     public bool HasHides => _hides.Count > 0;
 
     /// <summary>
-    /// True while an image that must not hold the tints of the moment is drawn: a capture by a camera of its own (ADR-0413). Whoever
+    /// True while an image that must not hold the tints of the moment is drawn: a capture by a camera of its own (ADR-0568). Whoever
     /// sets it gives back the value it had.
     /// </summary>
     internal bool AreTintsLeftOut { get; set; }

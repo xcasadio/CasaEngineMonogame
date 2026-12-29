@@ -15,7 +15,9 @@ using CasaEngine.Editor.ViewportHandles;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.PlayMode;
 using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.DebugTools;
 using CasaEngine.Framework.Assets.Loaders;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Scene.Entities;
@@ -180,6 +182,8 @@ public sealed class EditorHostedPlaySessionTests : IDisposable
         Assert.NotNull(_view.UIView);
         Assert.Same(_pipeline, _view.Pipeline);
         Assert.False(_rig.Manager.HasPendingWorldLoad);
+        Assert.False(_rig.Game.SimulationClock.IsPaused);
+        Assert.Equal(1f, _rig.Game.SimulationClock.Speed);
     }
 
     [Fact]
@@ -386,20 +390,153 @@ public sealed class EditorHostedPlaySessionTests : IDisposable
     }
 
     [Fact]
-    public void ThePause_GivesTheGameItsSlowMotionBack()
+    public void ThePause_IsTheOneOfTheSimulationClock_AndLeavesTheTimeScaleOfTheGame()
     {
         Play(GameStartMode.FullGame);
         _rig.Manager.TimeScale = 0.3f;
 
         Assert.True(_service.TryPause());
-        Assert.Equal(0f, _rig.Manager.TimeScale);
+        Assert.True(_rig.Game.SimulationClock.IsPaused);
+        Assert.Equal(0.3f, _rig.Manager.TimeScale);
+        long frame = _rig.Manager.LastFrameTime.FrameIndex;
+        _rig.Update();
+        Assert.Equal(frame, _rig.Manager.LastFrameTime.FrameIndex);
+
         Assert.True(_service.TryResume());
+        Assert.False(_rig.Game.SimulationClock.IsPaused);
         Assert.Equal(0.3f, _rig.Manager.TimeScale);
 
         Assert.True(_service.TryPause());
         Assert.True(_service.TryStopPlay());
         AssertEditing();
     }
+
+    [Fact]
+    public void APauseAskedToTheToolOrTheClock_IsTheStateOfTheService()
+    {
+        Play(GameStartMode.FullGame);
+        var states = new List<EditorPlayModeState>();
+        _service.StateChanged += (_, e) => states.Add(e.NewState);
+
+        SetTool("time.pause", DebugToolValue.Toggle(true));
+        Assert.Equal(EditorPlayModeState.Paused, _service.State);
+        SetTool("time.pause", DebugToolValue.Toggle(false));
+        Assert.Equal(EditorPlayModeState.Playing, _service.State);
+        _rig.Game.SimulationClock.RequestSteps(1);
+        Assert.Equal(EditorPlayModeState.Paused, _service.State);
+        Assert.True(_service.TryResume());
+
+        Assert.Equal(
+            [EditorPlayModeState.Paused, EditorPlayModeState.Playing, EditorPlayModeState.Paused, EditorPlayModeState.Playing],
+            states);
+    }
+
+    [Fact]
+    public void AStep_PausesTheSessionAndAsksTheClockForOneFrame_AndIsRefusedWhileEditing()
+    {
+        Assert.False(_service.TryStep());
+        Play(GameStartMode.FullGame);
+
+        Assert.True(_service.TryStep());
+
+        Assert.Equal(EditorPlayModeState.Paused, _service.State);
+        Assert.Equal(1, _rig.Game.SimulationClock.PendingSteps);
+        Assert.True(_service.TryStopPlay());
+        Assert.Equal(0, _rig.Game.SimulationClock.PendingSteps);
+        AssertEditing();
+    }
+
+    [Fact]
+    public void AGameThatPausesAsItStarts_IsShownPaused()
+    {
+        _onStart = game => game.SimulationClock.Pause();
+
+        Assert.True(_service.TryStartPlay(new EditorPlayOptions { Mode = GameStartMode.FullGame }));
+
+        Assert.Equal(EditorPlayModeState.Paused, _service.State);
+        Assert.True(_service.TryStopPlay());
+        AssertEditing();
+    }
+
+    [Fact]
+    public void Stop_GivesBackWhatTheToolsChanged_AndLeavesTheProjectAlone()
+    {
+        var volumes = AddPhysicsVolumes();
+        var files = ProjectFiles();
+        var history = (EditorHistoryService.Current.CanUndo, EditorHistoryService.Current.UndoDescription);
+        Play(GameStartMode.FullGame);
+        Assert.True(_rig.Game.DebugTools.IsEnabled);
+        Assert.False(volumes.DisplayPhysics);
+
+        SetTool("physics.debug_draw", DebugToolValue.Toggle(true));
+        SetTool("time.speed", DebugToolValue.Number(0.25f));
+        SetTool("camera.free", DebugToolValue.Toggle(true));
+        SetTool("time.pause", DebugToolValue.Toggle(true));
+        Assert.True(_service.TryStopPlay());
+
+        AssertEditing();
+        Assert.True(volumes.DisplayPhysics);
+        Assert.False(_rig.Game.DebugTools.IsEnabled);
+        Assert.False(_rig.Game.FreeCamera.IsOn);
+        Assert.Null(_view.ViewpointOverride);
+        Assert.Equal(files, ProjectFiles());
+        Assert.Equal(history, (EditorHistoryService.Current.CanUndo, EditorHistoryService.Current.UndoDescription));
+    }
+
+    [Fact]
+    public void ClosingTheEditorDuringPlay_LetsTheClockAndTheToolsGo()
+    {
+        var volumes = AddPhysicsVolumes();
+        Play(GameStartMode.FullGame);
+        SetTool("time.pause", DebugToolValue.Toggle(true));
+        int changes = 0;
+        _controller.PausedChanged += _ => changes++;
+
+        _controller.ReleaseDebugTools();
+
+        Assert.False(_rig.Game.SimulationClock.IsPaused);
+        Assert.True(volumes.DisplayPhysics);
+        Assert.False(_rig.Game.DebugTools.IsEnabled);
+        _rig.Game.SimulationClock.Pause();
+        Assert.Equal(0, changes);
+    }
+
+    [Fact]
+    public void AStartThatFails_GivesTheToolsBackToo()
+    {
+        var volumes = AddPhysicsVolumes();
+        _onStart = game =>
+        {
+            game.SimulationClock.Pause();
+            game.SimulationClock.Speed = 0.5f;
+            throw new InvalidOperationException("no track");
+        };
+
+        Assert.False(_service.TryStartPlay(new EditorPlayOptions { Mode = GameStartMode.FullGame }));
+
+        AssertEditing();
+        Assert.True(volumes.DisplayPhysics);
+        Assert.False(_rig.Game.DebugTools.IsEnabled);
+    }
+
+    private PhysicsDebugViewRendererComponent AddPhysicsVolumes()
+    {
+        var volumes = new PhysicsDebugViewRendererComponent(_rig.Game);
+        _rig.Set(typeof(CasaEngineGame), "<PhysicsDebugViewRendererComponent>k__BackingField", volumes);
+        volumes.DisplayPhysics = true;
+        return volumes;
+    }
+
+    private void SetTool(string id, DebugToolValue value)
+    {
+        Assert.True(_rig.Game.DebugTools.TryFind(id, out var tool), id);
+        var result = _rig.Game.DebugTools.TrySet(tool, value);
+        Assert.True(result.Succeeded, result.Error);
+    }
+
+    private string[] ProjectFiles()
+        => Directory.GetFiles(_folder, "*", SearchOption.AllDirectories).Order()
+            .Select(file => file + "|" + File.ReadAllText(file)).ToArray();
 
     [Fact]
     public void AWorldOpenedInTheSameFrame_IsLoadedBeforeItIsSetAside()
@@ -704,21 +841,19 @@ public sealed class EditorHostedPlaySessionTests : IDisposable
         AssertEditing();
     }
 
-    [Fact]
-    public void TheResume_KeepsTheTimeScaleTheGameChangedDuringThePause()
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(1f)]
+    public void TheTimeScaleTheGameWritesDuringThePause_IsKept(float written)
     {
         Play(GameStartMode.FullGame);
-        _rig.Manager.TimeScale = 0f;
+        _rig.Manager.TimeScale = 0.3f;
         Assert.True(_service.TryPause());
-        _rig.Manager.TimeScale = 1f;
+        _rig.Manager.TimeScale = written;
 
         Assert.True(_service.TryResume());
-        Assert.Equal(1f, _rig.Manager.TimeScale);
 
-        Assert.True(_service.TryPause());
-        _rig.Manager.TimeScale = 0f;
-        Assert.True(_service.TryResume());
-        Assert.Equal(0f, _rig.Manager.TimeScale);
+        Assert.Equal(written, _rig.Manager.TimeScale);
         Assert.True(_service.TryStopPlay());
         AssertEditing();
     }

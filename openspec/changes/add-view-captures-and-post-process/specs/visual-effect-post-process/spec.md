@@ -4,7 +4,7 @@
 
 Un `.vfx` SHALL accepter un élément `post_process` qui redessine l'image de la vue par un effet du projet, après la scène et avant le voile, la couche 2D et l'interface. Sans élément actif, l'image et le chemin de rendu MUST être ceux d'avant.
 
-Source : ADR-0413 ; ADR-0391
+Source : ADR-0568 ; ADR-0391
 
 #### Scenario: Interface intacte
 
@@ -30,7 +30,7 @@ Source : ADR-0413 ; ADR-0391
 
 Les paramètres du shader SHALL suivre leurs pistes, en secondes, sur le temps du monde ou l'horloge avancée par le jeu. Le résultat à un instant donné MUST ne pas dépendre de la cadence d'affichage. Un paramètre inconnu du shader, ou un shader qui déclare `HistoryTexture`, SHALL empêcher le départ de l'effet avec un message qui le nomme.
 
-Source : ADR-0413 ; ADR-0378
+Source : ADR-0568 ; ADR-0378
 
 #### Scenario: Deux cadences
 
@@ -46,7 +46,7 @@ Source : ADR-0413 ; ADR-0378
 
 `preset: distortion` SHALL déformer l'image de la vue sans shader de projet, avec trois paramètres animables : `Strength`, `Scale` et `Scroll`. Un élément SHALL avoir `effect` ou `preset`, et une seule de ces clés. Avec une force nulle, l'image MUST rester celle de la vue, à l'arrondi près.
 
-Source : ADR-0413 ; `CasaEngine/Content/Shaders/ScreenDistortion.fx`
+Source : ADR-0568 ; `CasaEngine/Content/Shaders/ScreenDistortion.fx`
 
 #### Scenario: Onde de moins d'une seconde
 
@@ -62,7 +62,7 @@ Source : ADR-0413 ; `CasaEngine/Content/Shaders/ScreenDistortion.fx`
 
 `PlayEffect` SHALL jouer un `post_process` depuis une cutscene. À la fin, à un arrêt ou à un remplacement de la lecture, la vue MUST redevenir normale et les cibles retourner à la réserve.
 
-Source : ADR-0413 ; ADR-0351
+Source : ADR-0568 ; ADR-0351
 
 #### Scenario: Cutscene arrêtée
 
@@ -73,7 +73,7 @@ Source : ADR-0413 ; ADR-0351
 
 Une image dessinée MUST n'allouer aucune mémoire de plus qu'une image sans effet, et un redimensionnement MUST ne laisser aucune cible à l'ancienne taille. Un `post_process` dans une version plus ancienne SHALL être refusé avec son chemin. L'éditeur SHALL ajouter, régler, annuler, enregistrer et montrer l'élément.
 
-Source : ADR-0413 ; `CasaEngine/Framework/Effects/Serialization/VisualEffectAssetJsonSerializer.cs`
+Source : ADR-0568 ; `CasaEngine/Framework/Effects/Serialization/VisualEffectAssetJsonSerializer.cs`
 
 #### Scenario: Paramètres proposés
 

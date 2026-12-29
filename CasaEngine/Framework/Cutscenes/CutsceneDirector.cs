@@ -41,6 +41,9 @@ public sealed class CutsceneDirector
     private int _playToken;
     private bool _endRaised = true;
 
+    // The random draws of the play in progress (ADR-0544), null when none of its actions draws.
+    private CutsceneRandomDraws _randomDraws;
+
     private readonly CoroutineManager _manualCoroutines;
     private long _manualStepIndex;
     private bool _isStepping;
@@ -343,6 +346,33 @@ public sealed class CutsceneDirector
     public ICutsceneEffectHost EffectHost { get; set; }
 
     /// <summary>
+    /// The seed of the next plays of this director (ADR-0544): the same seed gives the same <c>RandomChoice</c> branches and the
+    /// same <c>random_extra_seconds</c>, whatever the update rate, and the same seeds to the visual effects a <c>PlayEffect</c>
+    /// action starts when their asset asks for a new one at each play (<see cref="VisualEffectAsset.RandomSeed"/>). An effect
+    /// started by <see cref="PlayEffect"/>, outside a cutscene, draws its seed from this one and from the number of such calls since
+    /// this property was set: the effects differ, and setting the seed again gives the same ones in the same order. Null, the
+    /// default, takes a new seed at each play.
+    /// </summary>
+    public int? RandomSeed
+    {
+        get => _randomSeed;
+        set
+        {
+            _randomSeed = value;
+            _startedEffectCount = 0;
+        }
+    }
+
+    private int? _randomSeed;
+    private int _startedEffectCount;
+
+    /// <summary>
+    /// The seed of the play in progress or, without one, of the last play that started; 0 before the first. Give it to
+    /// <see cref="RandomSeed"/> to play the same draws again, the seeds of the visual effects the play starts included.
+    /// </summary>
+    public int PlayRandomSeed { get; private set; }
+
+    /// <summary>
     /// Raised when the code of an action starts, containers included, with the play clock at that moment. Only while the
     /// play is neither failed, superseded nor stopped. Without a subscriber nothing is done. An exception thrown by a
     /// handler is logged and does not interrupt the play (rethrown only when
@@ -573,6 +603,8 @@ public sealed class CutsceneDirector
         }
 
         RecordRolePoses();
+        PlayRandomSeed = RandomSeed ?? Random.Shared.Next();
+        _randomDraws = CutsceneRandomDraws.Create(asset.RootAction, PlayRandomSeed);
 
         _state = CutsceneRuntimeState.Playing;
         _endRaised = false;
@@ -653,6 +685,59 @@ public sealed class CutsceneDirector
     /// <summary>The entity bound to the role by the play in progress, or null when none is bound (or no play holds bindings).</summary>
     internal Entity GetBoundEntity(string roleName)
         => _roleBindings.TryGetValue(roleName, out Entity entity) ? entity : null;
+
+    /// <summary>
+    /// Draws the child a RandomChoice of the play plays (ADR-0544); -1 when it has none. False when the play is over or was
+    /// replaced, by a handler of <see cref="ActionStarted"/> for example: the draws of the new play are left alone.
+    /// </summary>
+    internal bool TryDrawBranch(RandomChoiceCutsceneActionData choice, int playToken, out int branch)
+    {
+        branch = -1;
+        if (IsPlayAborted(playToken))
+        {
+            return false;
+        }
+
+        branch = (_randomDraws ??= CutsceneRandomDraws.Create(choice, PlayRandomSeed)).NextBranch(choice);
+        return true;
+    }
+
+    /// <summary>
+    /// Draws the seconds a Wait or an At of the play lasts (ADR-0544). False when it draws and the play is over or was replaced,
+    /// as for <see cref="TryDrawBranch"/>.
+    /// </summary>
+    internal bool TryDrawSeconds(CutsceneActionData action, float seconds, float randomExtraSeconds, int playToken, out float drawnSeconds)
+    {
+        drawnSeconds = seconds;
+        if (randomExtraSeconds <= 0f)
+        {
+            return true;
+        }
+
+        if (IsPlayAborted(playToken))
+        {
+            return false;
+        }
+
+        drawnSeconds = (_randomDraws ??= CutsceneRandomDraws.Create(action, PlayRandomSeed)).NextSeconds(action, seconds, randomExtraSeconds);
+        return true;
+    }
+
+    /// <summary>
+    /// Draws the seed of the effect a PlayEffect of the play starts, for an effect that asks for a new one (ADR-0416, ADR-0544).
+    /// False when the play is over or was replaced, as for <see cref="TryDrawBranch"/>.
+    /// </summary>
+    internal bool TryDrawEffectSeed(PlayEffectCutsceneActionData action, int playToken, out uint seed)
+    {
+        seed = 0u;
+        if (IsPlayAborted(playToken))
+        {
+            return false;
+        }
+
+        seed = (_randomDraws ??= CutsceneRandomDraws.Create(action, PlayRandomSeed)).NextEffectSeed(action);
+        return true;
+    }
 
     /// <summary>The name of the cutscene in progress, for messages.</summary>
     internal string CurrentCutsceneName => _currentAsset?.Name;
@@ -780,6 +865,7 @@ public sealed class CutsceneDirector
             ParallelCutsceneActionData parallel => parallel.Actions,
             RepeatCutsceneActionData repeat => repeat.Actions,
             AtCutsceneActionData at => at.Actions,
+            RandomChoiceCutsceneActionData choice => choice.Actions,
             _ => null,
         };
 
@@ -832,6 +918,7 @@ public sealed class CutsceneDirector
             ParallelCutsceneActionData parallel => parallel.Actions,
             RepeatCutsceneActionData repeat => repeat.Actions,
             AtCutsceneActionData at => at.Actions,
+            RandomChoiceCutsceneActionData choice => choice.Actions,
             _ => null,
         };
 
@@ -1091,6 +1178,8 @@ public sealed class CutsceneDirector
         return false;
     }
 
+    internal CasaEngine.Framework.Scene.Interpolation.RenderInterpolationClock RenderClock => _renderInterpolationClock;
+
     /// <summary>
     /// The phase that poses the camera shots (ADR-0355 P7): at the end of <see cref="Step"/> after the camera tracks, and for a
     /// director the world advances at the end of the update of the world, by <c>WorldRuntimeSystems.PoseCameraShots</c>. A shot
@@ -1200,7 +1289,7 @@ public sealed class CutsceneDirector
             throw new InvalidOperationException("This CutsceneDirector was released by its world and cannot play effects.");
         }
 
-        VisualEffectRuntime effect = StartEffect(asset, anchor, roles, parameters, 0, out string failure);
+        VisualEffectRuntime effect = StartEffect(asset, anchor, roles, parameters, 0, CutsceneRandomDraws.GetEffectSeed(_randomSeed ?? Random.Shared.Next(), _startedEffectCount++), out string failure);
         if (effect == null)
         {
             LastEffectFailure = failure;
@@ -1333,8 +1422,8 @@ public sealed class CutsceneDirector
     }
 
     /// <summary>Starts an effect for a <c>PlayEffect</c> action of the play identified by <paramref name="playToken"/>; it ends with that play.</summary>
-    internal VisualEffectRuntime StartPlayEffect(VisualEffectAsset asset, EffectAnchorData anchor, int playToken, out string failure)
-        => StartEffect(asset, anchor, _roleBindings, _playParameters, playToken, out failure);
+    internal VisualEffectRuntime StartPlayEffect(VisualEffectAsset asset, EffectAnchorData anchor, int playToken, uint drawnSeed, out string failure)
+        => StartEffect(asset, anchor, _roleBindings, _playParameters, playToken, drawnSeed, out failure);
 
     private VisualEffectRuntime StartEffect(
         VisualEffectAsset asset,
@@ -1342,6 +1431,7 @@ public sealed class CutsceneDirector
         IReadOnlyDictionary<string, Entity> roles,
         IReadOnlyDictionary<string, float> parameters,
         int playToken,
+        uint drawnSeed,
         out string failure)
     {
         VisualEffectRuntime effect = VisualEffectRuntime.Start(
@@ -1356,6 +1446,7 @@ public sealed class CutsceneDirector
             _renderInterpolationClock,
             IsManualClock ? _drawnEndedElements : null,
             CutsceneActionCoroutineFactory.GetScreenEffectService(_world, this),
+            drawnSeed,
             out failure);
         if (effect == null)
         {

@@ -4,7 +4,7 @@
 #define DEBUG_PS_SHADERMODEL ps_4_0
 #endif
 
-// The transparent background of a scene capture (ADR-0413). The same entities were drawn over black, then over white: what a
+// The transparent background of a scene capture (ADR-0568). The same entities were drawn over black, then over white: what a
 // surface lets through of its background is the difference of the two images, whatever the alpha its shader wrote. The output is
 // the colour over black, premultiplied by nature, with the coverage as its alpha.
 //

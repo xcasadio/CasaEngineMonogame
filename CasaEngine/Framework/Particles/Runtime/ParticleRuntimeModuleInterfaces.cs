@@ -52,6 +52,10 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         {
             _forces.Place(worldMatrix, worldEmissionRotation);
         }
+        else if (_forces is { HasWorldDirections: true })
+        {
+            _forces.PlaceWorldDirections(worldMatrix);
+        }
     }
 
     /// <summary>Draws what is kept beside a particle, after every draw of <c>Initialize</c>, so that the older draws do not move.</summary>
@@ -263,9 +267,11 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         particle.Velocity += acceleration * elapsedSeconds;
 
         float drag = _definition.Simulation.Drag;
+        float kept = 1.0f;
         if (drag > 0.0f)
         {
-            particle.Velocity *= MathF.Max(0.0f, 1.0f - drag * elapsedSeconds);
+            kept = MathF.Max(0.0f, 1.0f - drag * elapsedSeconds);
+            particle.Velocity *= kept;
         }
 
         float velocityScale = _definition.Simulation.VelocityOverLifetime.Evaluate(normalizedLifetime);
@@ -273,6 +279,12 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         if (_definition.Collision is not { } collision)
         {
             particle.Position += particle.Velocity * velocityScale * elapsedSeconds;
+            if (_forces is { HasDirections: true })
+            {
+                // Not with a ground: its bounces rely on the integration of the gravity (ADR-0548).
+                particle.Position -= _forces.GetDirectionalExcess(particleIndex, elapsedSeconds, previousNormalizedLifetime, normalizedLifetime)
+                    * (kept * velocityScale);
+            }
         }
         else if (!MoveAgainstGround(ref particle, collision, elapsedSeconds, velocityScale,
             acceleration, drag, velocityBeforeForces, ref random, out contact))

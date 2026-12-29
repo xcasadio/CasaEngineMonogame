@@ -2,13 +2,12 @@ using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Audio.Backends;
 using CasaEngine.Framework.Audio.Mixing;
-using CasaEngine.Framework.Audio.Psx;
 using Xunit;
 
 namespace CasaEngine.Tests.Audio.Software;
 
 /// <summary>
-/// <see cref="AudioService"/> on the software backend (<see cref="IAudioBusBackend"/>, plan T5.1): voices and the SPU are
+/// <see cref="AudioService"/> on the software backend (<see cref="IAudioBusBackend"/>, plan T5.1): voices are
 /// routed to their bus, the bus gain is applied once by the mix, and a backend without the capability keeps the
 /// folded gain. One <c>Pump</c> is one audio block (480 frames, 10 ms).
 /// </summary>
@@ -117,36 +116,6 @@ public class AudioServiceBusRoutingTests
 
         Assert.Equal(0.125f, Settled(service, output), 3);
         Assert.Equal(0.5f, service.GetVoiceVolume(voice));
-    }
-
-    [Fact]
-    public void ThePlayStationSpu_IsRoutedToItsBus_AndItsOwnGainIsLeftAlone()
-    {
-        using var service = CreateService(out var output);
-        service.Mixer.CreateBus("Cinematics", AudioBusNames.Music);
-        var tables = new PsxSpuHardwareTables(new int[5], new int[5]);
-        Assert.True(service.TryCreatePsxSpu(tables, "Cinematics", out var port));
-
-        var block = new byte[16];
-        block[1] = 7;
-        Array.Fill(block, (byte)0x44, 2, 14);
-        Assert.True(port.TryUpload(0x1000, block));
-        Assert.True(port.TrySetStartAddress(0, 0x1000 / 8));
-        Assert.True(port.TrySetPitch(0, 0x1000));
-        Assert.True(port.TrySetAdsr(0, 0x1FC0000F));
-        Assert.True(port.TrySetVolume(0, false, 0x3FFF));
-        Assert.True(port.TrySetVolume(0, true, 0x3FFF));
-        Assert.True(port.TryKeyOn(1));
-        output.Pump(Block);
-        output.Pump(Block);
-        var full = Settled(service, output);
-        Assert.True(full > 0.1f);
-
-        service.Mixer.GetBus(AudioBusNames.Music).Volume = 0.5f;
-        service.Mixer.GetBus("Cinematics").Volume = 0.5f;
-
-        Assert.Equal(full * 0.25f, Settled(service, output), 3);
-        Assert.Equal(1f, port.Gain);
     }
 
     [Fact]

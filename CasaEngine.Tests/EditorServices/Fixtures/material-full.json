@@ -1,0 +1,70 @@
+{
+  "id": "<id>",
+  "name": "Everything",
+  "definition_id": "lit-pbr",
+  "parent_material_asset_id": "11111111-2222-3333-4444-555555555555",
+  "shader_asset_id": "11111111-2222-3333-4444-555555555555",
+  "is_transparent": true,
+  "queue": "Transparent",
+  "cast_shadows": false,
+  "receive_shadows": false,
+  "blend_state": "AlphaBlend",
+  "depth_stencil_state": "Read",
+  "rasterizer_state": "CullNone",
+  "depth_bias": 0.25,
+  "slope_scale_depth_bias": -1.5,
+  "sampler_state": "LinearWrap",
+  "properties": {
+    "base_color_texture": "11111111-2222-3333-4444-555555555555",
+    "normal_texture": "11111111-2222-3333-4444-555555555555",
+    "metallic_roughness_texture": "11111111-2222-3333-4444-555555555555",
+    "occlusion_texture": "11111111-2222-3333-4444-555555555555",
+    "emissive_texture": "11111111-2222-3333-4444-555555555555",
+    "detail_texture": "11111111-2222-3333-4444-555555555555",
+    "detail_tiling": 0.75,
+    "base_color": {
+      "r": 10,
+      "g": 20,
+      "b": 30,
+      "a": 40
+    },
+    "metallic": 0.75,
+    "roughness": 0.75,
+    "emissive_color": {
+      "x": 1.0,
+      "y": 2.5,
+      "z": -3.0
+    },
+    "emissive_shadow_factor": 0.75,
+    "ambient_color": {
+      "x": 1.0,
+      "y": 2.5,
+      "z": -3.0
+    },
+    "occlusion_strength": 0.75,
+    "normal_scale": 0.75,
+    "clear_coat": 0.75,
+    "clear_coat_roughness": 0.75,
+    "alpha_cutoff": 0.75,
+    "uv_offset": {
+      "x": 1.5,
+      "y": -2.0
+    },
+    "uv_scale": {
+      "x": 1.5,
+      "y": -2.0
+    },
+    "uv_scroll_velocity": {
+      "x": 1.5,
+      "y": -2.0
+    },
+    "uv_wrap_rect_min": {
+      "x": 1.5,
+      "y": -2.0
+    },
+    "uv_wrap_rect_max": {
+      "x": 1.5,
+      "y": -2.0
+    }
+  }
+}

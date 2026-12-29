@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Rendering;
@@ -54,7 +55,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
     private Texture2D _fallbackTexture;
     private Texture2D _whiteTexture;
 
-    // The pending submissions while an off-screen capture draws (ADR-0413); empty otherwise.
+    // The pending submissions while an off-screen capture draws (ADR-0568); empty otherwise.
     private List<ParticleRenderPacket> _asidePackets = new();
     private ParticleExplicitQuadBuffer _asideExplicitQuads = new();
     private bool _submissionsIsolated;
@@ -62,6 +63,15 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
     private int _reservedPackets;
     private int _reservedQuads;
     private int _reservedExplicitQuads;
+
+    private readonly SamplerState _wrapAlongSampler = new()
+    {
+        Name = "ParticleRenderer.LinearWrapAlong",
+        Filter = TextureFilter.Linear,
+        AddressU = TextureAddressMode.Wrap,
+        AddressV = TextureAddressMode.Clamp,
+        AddressW = TextureAddressMode.Clamp,
+    };
 
     public int PendingPacketCount => _packets.Count;
 
@@ -214,6 +224,14 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
             return;
         }
 
+        // Hidden by the debug tools (ADR-0508): the queue is emptied all the same.
+        if (frame.DebugState is { HideParticles: true })
+        {
+            _packets.Clear();
+            ExplicitQuads.Clear();
+            return;
+        }
+
         long flushStartTimestamp = Stopwatch.GetTimestamp();
         int particleCount = _packets.Count;
         try
@@ -260,7 +278,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
 
     private void EnsurePacketCapacity(int packetCount)
     {
-        // The two grow apart: the sort keys serve the queue and the one set aside by an isolated pass (ADR-0413).
+        // The two grow apart: the sort keys serve the queue and the one set aside by an isolated pass (ADR-0568).
         int capacity = _packets.EnsureCapacity(packetCount);
         if (_sortKeys.Length < packetCount)
         {
@@ -395,6 +413,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
             int segmentStartPacketIndex = 0;
             int quadStart = 0;
             bool afterMesh = false;
+            bool wrapsAlong = false;
             while (segmentStartPacketIndex < _packets.Count)
             {
                 ParticleRenderPacket segmentPacket = _packets[segmentStartPacketIndex];
@@ -427,7 +446,16 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
                     graphicsDevice.SamplerStates[0] = SamplerState.LinearClamp;
                     AddStateChanges(stats, 2);
                     afterMesh = false;
+                    wrapsAlong = false;
                 }
+
+                if (segmentPacket.WrapsTextureAlong != wrapsAlong)
+                {
+                    wrapsAlong = segmentPacket.WrapsTextureAlong;
+                    graphicsDevice.SamplerStates[0] = wrapsAlong ? _wrapAlongSampler : SamplerState.LinearClamp;
+                    AddStateChanges(stats, 1);
+                }
+
                 graphicsDevice.BlendState = GetBlendState(segmentPacket.BlendMode);
                 graphicsDevice.DepthStencilState = GetDepthStencilState(segmentPacket.DepthTest, segmentPacket.DepthWrite);
                 _effect.Parameters[ShaderParameterNames.BasColorTexture].SetValue(UsesWhiteTexture(segmentPacket)
@@ -548,6 +576,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
             && left.DepthTest == right.DepthTest
             && left.DepthWrite == right.DepthWrite
             && left.TextureAssetId == right.TextureAssetId
+            && left.WrapsTextureAlong == right.WrapsTextureAlong
             && UsesWhiteTexture(left) == UsesWhiteTexture(right);
 
     // An explicit quad without a texture is drawn white (ADR-0380); a billboard without a texture, stretched or not, keeps the fallback texture.
@@ -628,8 +657,10 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
             handle.Asset.Load(_casaEngineGame.AssetContentManager);
             return handle;
         }
-        catch
+        catch (Exception exception)
         {
+            // Once for each id: the null is kept until the failures are forgotten.
+            Logs.WriteWarning($"The particle texture {textureAssetId} cannot be loaded: {exception.Message} A placeholder is drawn.");
             handle?.Dispose();
             return null;
         }
@@ -678,6 +709,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
             _meshShader?.Effect.Dispose();
             _fallbackTexture?.Dispose();
             _whiteTexture?.Dispose();
+            _wrapAlongSampler.Dispose();
             foreach (AssetHandle<TextureAsset> handle in _textureHandles.Values)
             {
                 handle?.Dispose();

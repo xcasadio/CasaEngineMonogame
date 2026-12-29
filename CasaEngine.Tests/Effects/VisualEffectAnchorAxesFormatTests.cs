@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Effects;
 using CasaEngine.EditorServices;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Effects.Serialization;
@@ -74,7 +75,7 @@ public sealed class VisualEffectAnchorAxesFormatTests
     private static JObject Save(VisualEffectAsset asset)
     {
         var node = new JObject();
-        VisualEffectAssetJsonSerializer.Save(asset, node);
+        VisualEffectAssetJsonWriter.Save(asset, node);
         return node;
     }
 

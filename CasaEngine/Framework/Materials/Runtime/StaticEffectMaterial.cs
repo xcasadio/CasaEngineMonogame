@@ -15,7 +15,7 @@ namespace CasaEngine.Framework.Materials.Runtime;
 /// <remarks>
 /// It draws through the <c>UnlitEffect_*</c> techniques of <c>UnlitTexture.fx</c>, which output the colour premultiplied by
 /// its alpha, as the blend states of <see cref="RiggedMaterialBlendMode"/> expect: it is then in the transparent queue and
-/// reads the depth without writing it. With an opaque surface (ADR-0413) it draws through the <c>UnlitEffectOpaque_*</c> ones,
+/// reads the depth without writing it. With an opaque surface (ADR-0568) it draws through the <c>UnlitEffectOpaque_*</c> ones,
 /// before the transparent draws, and writes the depth. It never casts nor receives a shadow. Its fields are plain values set before each draw: setting them
 /// allocates nothing.
 /// </remarks>
@@ -82,10 +82,10 @@ public sealed class StaticEffectMaterial : MaterialBase
         }
     }
 
-    /// <summary>True when <see cref="BasColor"/> holds linear light, as a captured image can (ADR-0413); false for display colours.</summary>
+    /// <summary>True when <see cref="BasColor"/> holds linear light, as a captured image can (ADR-0568); false for display colours.</summary>
     internal bool TextureIsLinear { get; set; }
 
-    /// <summary>True when the colour of <see cref="BasColor"/> is premultiplied by its alpha, as that of a transparent captured image (ADR-0413).</summary>
+    /// <summary>True when the colour of <see cref="BasColor"/> is premultiplied by its alpha, as that of a transparent captured image (ADR-0568).</summary>
     internal bool TextureIsPremultiplied { get; set; }
 
     /// <summary>True when <see cref="SetOpaque"/> was the last to choose how the material is drawn.</summary>

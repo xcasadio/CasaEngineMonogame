@@ -160,7 +160,7 @@ after it has completed.
 ## Visual effect asset demo
 
 Launch it with `CASAENGINE_START_DEMO="Visual effect asset demo"`, from `CasaEngine.Demos/` (ADR-0351, `EffectAssetDemo.cs`). Three
-effects are built in code, written to `Content/Effects/*.vfx` (not tracked by git), read back from those files and played by a
+effects are shipped as `Content/Effects/*.vfx` files, read from those files and played by a
 director on a game-driven clock of 15 steps per second (`CutsceneDirector.PlayEffect`, advanced by the demo with
 `CutsceneDirector.Step()`; the world never advances them). The play starts again by itself 20 steps after it has ended.
 
@@ -187,7 +187,7 @@ director on a game-driven clock of 15 steps per second (`CutsceneDirector.PlayEf
 - Limit: the models, the textures and the two particle systems the effects name are made by the demo and held in the asset manager
   under fixed ids. The `.vfx` files name them but the editor cannot resolve them, so opening these files in the editor lists the
   effect, its elements and its tracks and edits them, but the preview of a mesh or particle element cannot load its asset.
-- Preview check with catalogued assets (not the generated demo files): choose a stand-in with the named child and play the effect.
+- Preview check with catalogued assets (not the three demo files): choose a stand-in with the named child and play the effect.
   Choose one without that child and check that the preview reports the missing segment rather than playing on the parent.
 - Checked on 2026-12-16 with captures at steps 7 and 14 and a complete replay. At step 14 the parent and marker are still visible
   and the child is fully transparent; the second play reports `same sparks as the first play`. Author acceptance is pending.
@@ -286,10 +286,12 @@ The effects below, of `Projects/SkinnedAnimationSample`, are written by one scri
 - **MorphShapes** ([ADR-0410](../decisions/0410-effect-meshes-play-morph-targets-read-from-gltf.md)), camera `0,2.2,-4.2,0,0.8,0`: at +X a disc is a star at step 6, held to step 12, a square at step 18, held to step 24, a clover at step 30, held to the end. Around the soldier a grid waves and loops every second without a jump. At −X a crystal stays whole for 12 steps, then its faces fly apart while they turn to a clear orange; the smaller one below, the same model, starts at step 9 and plays twice as fast.
 - **CameraFrame** ([ADR-0412](../decisions/0412-effect-elements-face-the-camera-or-sit-in-its-frame.md)), with one view, then with `CASAENGINE_EFFECT_DEMO_SPLIT=1`, which adds a second view whose camera is turned by 110 degrees: in each view the halos of the two hands are round, the one of the left hand turning in the plane of the image, and the green disc above the soldier stays upright. The bright edge of the veil touches the four sides of each view from step 9 to step 21. The emblem at the bottom turns without being skewed, and the blue sparks stay in front of the camera.
 - **AnchorPath** ([ADR-0411](../decisions/0411-effect-elements-travel-between-two-anchors.md)), camera `6.5,3,-2,0,1,-1.7`; the demo adds three posts, `$first`, `$second` and `$third`. A dart flies from the left hand to the first post in 18 steps: it points up at the start, level at the top of its arc, down at the arrival. A blue orb sways from the right hand to the second post at 3 m/s, without any sway at both ends, and stays there until step 39. An orange charge grows midway between the two hands, which run. From step 24 a green comet goes in a curve to the centre of the three posts and leaves its particles behind it. In the editor, the three posts are one entity: choose a **Preview end entity**.
+- **LightningStrikes** ([ADR-0416](../decisions/0416-visual-effect-beam-element.md)), camera `0,4,-14,0,3.5,0`: ten bolts fall around the soldier in under two seconds, one every 0.12 s. Each is drawn from the sky to the ground in 0.2 s, has three branches at most as it grows, carries a shimmer downwards and fades out by 0.6 s. No two bolts are alike, and each play of the demo gives new ones (`random_seed`); the editor preview keeps the same ones until **Seed** changes.
+- **HandArc** ([ADR-0416](../decisions/0416-visual-effect-beam-element.md)), camera `0,1.4,-2.2,0,1.1,0`: two electric arcs join the two hands and follow the run. Their ends stay on the hands while the bends move smoothly; the thin arc strays further than the bright one.
 
 ### Captured images sample
 
-Set `CASAENGINE_VFX_CAPTURE_SAMPLE` to the absolute folder of `Projects/SkinnedAnimationSample` and launch **Visual effect asset demo** from `CasaEngine.Demos` ([ADR-0413](../decisions/0413-an-effect-captures-the-scene-and-the-view-as-named-images.md)). Four cutscenes play at once, at 15 steps per second on a render clock. Each plays an effect at step 13 and hides at that step what the effect shows. From left to right:
+Set `CASAENGINE_VFX_CAPTURE_SAMPLE` to the absolute folder of `Projects/SkinnedAnimationSample` and launch **Visual effect asset demo** from `CasaEngine.Demos` ([ADR-0568](../decisions/0568-an-effect-captures-the-scene-and-the-view-as-named-images.md)). Four cutscenes play at once, at 15 steps per second on a render clock. Each plays an effect at step 13 and hides at that step what the effect shows. From left to right:
 
 - **Blue tile, orange tile**: one effect, `CaptureGround.vfx`, on two grounds. Each rises, waves with its own checks, comes down and becomes the tile again at step 49.
 - **Entity cut in two**, `CaptureCut.vfx`: the soldier stands, then its picture parts along a slanted line in 8 steps, faster at the start, and vanishes at step 25. The soldier is back at step 37.
@@ -415,6 +417,14 @@ each step committed with `RenderInterpolationClock.Commit(lateSeconds)`, the cub
   60.0, fixed 120 with vertical sync: 99.9 (drawn at the screen rate, the steps catch up), variable with vertical sync:
   100.4, without: 2198.7, capped at 75: 75.0 frames per second; 45 logic steps every 3 s in each mode, no error. The
   smoothness in each mode is to be seen by eye.
+- Bone attachment (ADR-0413): a skinned character stands inside the path of the cube, on the same clock. Its clip "Poses"
+  is paused and advanced by one step at each logic step (`SkinnedMeshComponent.AdvanceAnimation`), and it turns on itself
+  at each step. A white bar hangs from its right hand through a `BoneAttachmentComponent` on `HandR`; the on-screen text
+  gives the status of the attachment.
+- Check: interpolation on, the bar stays at the end of the drawn hand at every `Alpha` while the arm moves and the
+  character turns; off, the hand and the bar jump together. Two engine captures taken on 2026-12-23 with deferred capture
+  (step 45 at `Alpha` 0.116, step 71 at `Alpha` 0.045, status `FollowingBone`) show the bar at the end of the drawn hand;
+  they are kept outside the repository. The motion over time is to be seen by eye.
 
 ## Environment showcase
 
@@ -782,3 +792,6 @@ in one state, for a capture.
 - **State 6, ribbons (ADR-0409).** Check: on the left each comet has a ribbon that starts on it, narrows and goes from white to a
   dark red, bends at a bounce, and runs out where a comet disappears; on the right a blue band stays vertical as it turns around
   a circle, and gets lower towards its tail.
+- **State 7, directional force (ADR-0548).** Both emitters turn, one turn in four seconds. Check: on the left the orange jet sweeps
+  around, counterclockwise, and its sparks bend behind it; on the right the blue sparks start from an arc that turns, and
+  always leave to the right and slightly up, faster and faster.

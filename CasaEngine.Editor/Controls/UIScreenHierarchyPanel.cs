@@ -6,6 +6,7 @@ using CasaEngine.EditorServices.ScreenEditor.DocumentModel;
 using CasaEngine.EditorServices.ScreenEditor.Selection;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Text;
 using MonoGame.Extended;
 using HorizontalAlignment = MGUI.Core.UI.HorizontalAlignment;
 using VerticalAlignment = MGUI.Core.UI.VerticalAlignment;
@@ -333,7 +334,7 @@ public sealed class UIScreenHierarchyPanel
     {
         var label = string.IsNullOrWhiteSpace(node.Name)
             ? node.ControlType
-            : $"{node.ControlType}  [italic][opacity=0.65]{EscapeMarkup(node.Name)}[/opacity][/italic]";
+            : $"{node.ControlType}  [italic][opacity=0.65]{FTTokenizer.EscapeMarkdown(node.Name)}";
 
         var textBlock = new MGTextBlock(_window, label)
         {
@@ -395,7 +396,7 @@ public sealed class UIScreenHierarchyPanel
         }
 
         var path = BuildBreadcrumbPath(_document, nodeId.Value);
-        _breadcrumbText.Text = path;
+        _breadcrumbText.Text = FTTokenizer.EscapeMarkdown(path);
     }
 
     private static string BuildBreadcrumbPath(UIScreenDocument document, DocumentNodeId nodeId)
@@ -521,8 +522,5 @@ public sealed class UIScreenHierarchyPanel
         ScheduleRebuildTree();
         NodeDeleted?.Invoke(_document);
     }
-
-    private static string EscapeMarkup(string value)
-        => value.Replace("[", "\\[").Replace("]", "\\]");
 }
 

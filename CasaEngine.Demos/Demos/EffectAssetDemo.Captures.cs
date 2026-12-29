@@ -15,7 +15,7 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace CasaEngine.Demos.Demos;
 
-// The images of the scene an effect takes (ADR-0413): CASAENGINE_VFX_CAPTURE_SAMPLE names the project folder. Four cutscenes play at
+// The images of the scene an effect takes (ADR-0568): CASAENGINE_VFX_CAPTURE_SAMPLE names the project folder. Four cutscenes play at
 // once, each on a director of its own: the same effect on two tiles of the ground, a soldier cut in two, and two running soldiers of
 // one render group on a waving surface. Each cutscene plays its effect and hides what the effect shows at the same step (ADR-0463); on
 // the render clock both appear in the same frame.
