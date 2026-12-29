@@ -215,6 +215,30 @@ public sealed class DialogueScreenValuesTests : IDisposable
     }
 
     [Fact]
+    public void ALineOfValues_ChangesOnlyWithTheTextItShows()
+    {
+        MGTextBlock block = LineText(Open());
+        var values = new DialogueValues();
+        values.Set("clock", 125.9);
+        values.Set("n", 4.4);
+        var line = new DialogueValueLine();
+        DialogueLine parsed = YarnLineTextParser.Parse("[value=clock format=time/] and [value=n/]");
+        line.Reset(string.Empty, parsed.Text, parsed.Attributes, block);
+
+        Assert.True(line.Refresh(values, warns: true, out bool isRoomChanged));
+        Assert.True(isRoomChanged);
+        Assert.False(line.Refresh(values, warns: true, out _));
+
+        values.Set("clock", 125.2);
+        values.Set("n", 4.1);
+        Assert.False(line.Refresh(values, warns: true, out _));
+
+        values.Set("n", 5);
+        Assert.True(line.Refresh(values, warns: true, out isRoomChanged));
+        Assert.False(isRoomChanged);
+    }
+
+    [Fact]
     public void ANewLine_AndTheSpeaker_AreShownWithTheirOwnValues()
     {
         var screen = Open();

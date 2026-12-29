@@ -139,6 +139,10 @@ public sealed class UINavigationInput
     /// <summary>The key or button of the press being sent, for <see cref="SubmitOrCancelActionPressed"/>; null outside of it.</summary>
     internal KeyButton PressedInput { get; private set; }
 
+    /// <summary>Set by <see cref="SubmitOrCancelActionPressed"/> for the press being sent: the devices to hide it from when the
+    /// desktop handles it.</summary>
+    internal InputComponent HideFromWhenHandled { get; set; }
+
     /// <summary>The gamepad the UI reads.</summary>
     internal PlayerIndex GamePad => _desktop.InputTracker.GamePad.PlayerIndex;
 
@@ -347,6 +351,7 @@ public sealed class UINavigationInput
         if (!isRepeat && action is InputAction.Submit or InputAction.Cancel)
         {
             PressedInput = input;
+            HideFromWhenHandled = null;
             bool isConsumed = SubmitOrCancelPressed?.Invoke() == true || SubmitOrCancelActionPressed?.Invoke(action) == true;
             PressedInput = null;
             if (isConsumed)
@@ -362,7 +367,13 @@ public sealed class UINavigationInput
             isRepeat,
             key);
 
+        InputComponent hideFrom = isRepeat ? null : HideFromWhenHandled;
+        HideFromWhenHandled = null;
         bool isHandled = _desktop.TryHandleInputAction(new InputActionEvent(action, context));
+        if (isHandled)
+        {
+            hideFrom?.HideUntilReleased(input, GamePad);
+        }
 
         if (!isHandled && action == InputAction.Cancel && !IsKeptByAFocusedTextBox(key))
         {

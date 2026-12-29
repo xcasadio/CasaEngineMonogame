@@ -221,6 +221,73 @@ public sealed class DialogueBoxInputTests
         AssertHidden();
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void APressABoxDoesNotUse_IsReadByTheGame(bool isPad)
+    {
+        _devices.Connected = isPad;
+        var (screen, _) = Open(blocksPlayer: false);
+        screen.ContinueOnSubmit = false;
+        Frame();
+
+        Hold(isPad);
+        Frame();
+
+        Assert.True(screen.IsRevealing);
+        Assert.True(_act.Pressed);
+        Assert.True(_player.GetButtonState(Act).IsKeyJustPressed);
+    }
+
+    [Fact]
+    public void APressWhileABoxOpensOrCloses_IsReadByTheGame()
+    {
+        var (screen, _) = Open(blocksPlayer: false);
+        screen.OpenAnimation = new DialogueWindowAnimation { DurationSeconds = 10 };
+        screen.CloseAnimation = new DialogueWindowAnimation { DurationSeconds = 10 };
+        screen.Show();
+        Frame();
+        Hold(isPad: false);
+        Frame();
+        Assert.True(screen.IsOpening);
+        Assert.True(_act.Pressed);
+
+        Release();
+        Frame();
+        screen.Close();
+        Hold(isPad: false);
+        Frame();
+        Assert.True(screen.IsClosing);
+        Assert.True(_act.Pressed);
+    }
+
+    [Fact]
+    public void APressAScreenLetsGoOn_IsHidden_OnlyWhenAnElementUsesIt()
+    {
+        _stack.PushBuilt(new PassingScreen());
+        Frame();
+        Hold(isPad: false);
+        Frame();
+        Assert.True(_act.Pressed);
+        Release();
+        Frame();
+
+        var window = new MGWindow(_desktop, 0, 0, 100, 80);
+        var button = new MGButton(window);
+        int presses = 0;
+        button.AddCommandHandler((_, _) => presses++);
+        window.SetContent(button);
+        _desktop.Windows.Add(window);
+        Frame();
+        button.Focus();
+        Frame();
+        Frame();
+        Hold(isPad: false);
+        Frame();
+        Assert.Equal(1, presses);
+        AssertHidden();
+    }
+
     [Fact]
     public void APadPressTheGameReadJustBeforeTheUI_IsTakenBack()
     {
@@ -486,6 +553,33 @@ public sealed class DialogueBoxInputTests
                         (Pad & Buttons.DPadLeft) != 0 ? XnaButtonState.Pressed : XnaButtonState.Released,
                         XnaButtonState.Released))
                 : default;
+    }
+
+    /// <summary>A screen that lets a press go on to its elements, and wants it hidden from the game.</summary>
+    private sealed class PassingScreen : IUIScreen, IUIScreenSubmitHandler
+    {
+        public UILayer Layer => UILayer.Menu;
+        public bool IsModal => false;
+        public bool BlocksViewsBelow => false;
+        public bool HidesSubmitFromGame => true;
+        public bool HandleSubmit() => false;
+        public IEnumerable<MGWindow> GetWindows() => [];
+
+        public void Initialize(UIRoot root)
+        {
+        }
+
+        public void Show()
+        {
+        }
+
+        public void Hide()
+        {
+        }
+
+        public void Update(GameTime gameTime)
+        {
+        }
     }
 
     private sealed class FallbackSource(Devices devices) : IWindowInputSource

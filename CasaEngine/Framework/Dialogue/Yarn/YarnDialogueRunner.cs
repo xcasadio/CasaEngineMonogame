@@ -23,6 +23,12 @@ public sealed class YarnDialogueRunner
 
     public bool IsRunning => _dialogue?.IsActive == true;
 
+    /// <summary>What identifies the dialogue being played, null without one: another one started later is another object.</summary>
+    internal object CurrentDialogue => _dialogue;
+
+    /// <summary>The last <see cref="DialogueScreenYarnBinding"/> of this runner: only that one stops it with its box.</summary>
+    internal object Driver { get; set; }
+
     /// <summary>
     /// The variable storage bound to every <see cref="global::Yarn.Dialogue"/> this runner creates.
     /// When <see langword="null"/> (the default), each <see cref="Start(DialogueAsset)"/> creates a

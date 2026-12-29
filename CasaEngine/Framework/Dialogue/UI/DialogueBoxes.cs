@@ -149,7 +149,8 @@ public sealed class DialogueBoxes
         }
         catch
         {
-            Forget(box);
+            // The push may fail once the box is on the stack.
+            TakeOff(box);
             throw;
         }
 
@@ -173,6 +174,8 @@ public sealed class DialogueBoxes
         // First: a handler of the end of the dialogue may open a box of the same name.
         box.IsForgotten = true;
         _boxes.Remove(box.Name);
+
+        // Stops the runner that plays in the box, if any, which closes the service.
         box.Screen.Dispose();
         box.Service.Close();
     }

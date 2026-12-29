@@ -15,7 +15,7 @@ Source : `CasaEngine/Framework/UI/ScreenStack.cs`, `CasaEngine/Framework/UI/UIRo
 
 ### Requirement: Écran gelé
 
-Un écran gelé par un écran modal placé au-dessus MUST NOT recevoir Submit, Cancel ni les directions, quelle que soit sa couche. Parmi les écrans non gelés, les règles d'avant ce changement SHALL rester les mêmes.
+Un écran gelé par un écran modal placé au-dessus MUST NOT recevoir Submit, Cancel ni les directions, quelle que soit sa couche. Une boîte modale au sommet de la plus haute couche SHALL recevoir Submit, comme avant ce changement.
 
 #### Scenario: Menu de couche plus basse
 
@@ -26,3 +26,24 @@ Un écran gelé par un écran modal placé au-dessus MUST NOT recevoir Submit, C
 
 - **WHEN** un écran non modal de couche `HUD` est poussé après une boîte modale et que le joueur valide
 - **THEN** la boîte reçoit Submit
+
+### Requirement: Receveur de Submit sans écran modal
+
+Sans boîte modale au sommet de la plus haute couche, Submit SHALL aller au plus haut des écrans non gelés qui attendent des touches et qui ont le focus ou agissent sur Submit sans lui. Un écran sans focus qui n'agit pas sur Submit MUST NOT le retirer à l'écran du dessous.
+
+Source : `CasaEngine/Framework/UI/ScreenStack.cs`
+
+#### Scenario: Menu non modal au-dessus d'une boîte
+
+- **WHEN** un menu non modal qui a le focus est ouvert au-dessus d'une boîte non modale et que le joueur valide
+- **THEN** le menu reçoit Submit et la boîte n'avance pas
+
+#### Scenario: HUD sans focus au-dessus d'une boîte
+
+- **WHEN** un HUD sans focus est ouvert au-dessus d'une boîte non modale et que le joueur valide
+- **THEN** la boîte avance
+
+#### Scenario: Choix montrés sous un HUD
+
+- **WHEN** une boîte non modale montre des choix sous un HUD sans focus
+- **THEN** le premier choix prend le focus et le joueur peut choisir

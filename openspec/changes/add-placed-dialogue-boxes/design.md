@@ -39,11 +39,15 @@ Retenu : le rectangle de référence des trois moteurs, la règle de touches de 
 
 **D2. Une boîte non modale.** `DialogueScreen.Modal` est vrai par défaut : la boîte se comporte comme aujourd'hui. À faux, `IsModal` et `BlocksViewsBelow` sont faux tous les deux : la boîte ne gèle aucun écran et ne coupe aucune source d'entrée. Le sens des deux indicateurs ne change pas. Un écran modal ouvert au-dessus, comme un menu de pause, gèle toujours toutes les boîtes.
 
-**D3. Un seul écran reçoit les touches.** `AcceptsInput` (vrai par défaut) dit si une boîte les attend. La pile cherche le receveur parmi les écrans **non gelés** qui attendent des touches, puis applique ses règles actuelles : la plus haute couche pour Submit, le sommet pour le reste.
+**D3. Un seul écran reçoit les touches.** `AcceptsInput` (vrai par défaut) dit si une boîte les attend. La pile cherche le receveur parmi les écrans **non gelés** qui attendent des touches. Submit suit le même écran que les autres touches : celui qui a le focus.
 
-- Un menu de pause reçoit donc Submit, même si sa couche est plus basse que celle de la boîte qu'il gèle. Un HUD poussé après une boîte modale ne le lui prend toujours pas (ADR-0446).
+- **Boîte modale** : la règle d'ADR-0446 ne change pas. La boîte au sommet de la plus haute couche reçoit Submit, même avec un HUD poussé après elle.
+- **Boîte non modale** : la pile part du sommet et s'arrête au premier écran qui a le focus ou qui agit sur Submit sans lui (`IUIScreenSubmitHandler`). Un menu non modal ouvert au-dessus d'une boîte reçoit donc Submit et les directions quand il a le focus. Il n'a pas besoin d'être modal.
+- **Aucune pression perdue** : un écran sans focus qui n'agit pas sur Submit, comme un HUD, laisse la pression à la boîte du dessous. Des choix montrés plus tard sous un tel HUD prennent le focus.
+- Un menu de pause reçoit Submit, même si sa couche est plus basse que celle de la boîte qu'il gèle.
 - Entre deux boîtes, la dernière **ouverte** qui attend les touches les reçoit. Une nouvelle ligne dans une boîte ouverte ne change pas cet ordre. Fermer la boîte, ou cesser d'attendre, rend les touches à la précédente.
-- La suspension pendant une animation, les directions et la règle « seul l'écran du sommet agit » de `DataDrivenScreen` suivent le sommet de ces mêmes écrans. Un menu non modal ouvert au-dessus d'une boîte prendrait donc les directions mais pas Submit, comme aujourd'hui : le guide dit de rendre un tel menu modal.
+- La suspension pendant une animation, les directions et la règle « seul l'écran du sommet agit » de `DataDrivenScreen` suivent le sommet de ces mêmes écrans.
+- Limite : un HUD dont un bouton a le focus garde Submit. MGUI donne le focus à un bouton seul dès la première touche. Le guide dit de mettre `AcceptsInput` à faux sur un tel HUD.
 - Une boîte qui montre des choix attend toujours les touches. Elle prend le focus sur le premier choix et le rend à la fermeture.
 - Une boîte non modale sans choix ne laisse passer aucune direction vers les choix d'une autre.
 - La souris agit sur ce qu'elle désigne, dans une boîte qui attend les touches.
@@ -55,6 +59,8 @@ Retenu : le rectangle de référence des trois moteurs, la règle de touches de 
 - `ExitOnInput` lit les appareils, pas `PlayerInput` : le joueur peut donc toujours passer la cutscene, au clavier comme à la manette, dans le jeu comme dans l'éditeur.
 - **Des choix bloquent toujours le joueur**, quel que soit `BlocksPlayer`. Sinon le stick déplacerait à la fois le focus et le personnage.
 - **La pression utilisée par une boîte non modale est cachée au jeu**, qu'elle avance une ligne ou valide un choix. Le filtre est dans `InputComponent.UpdateManagers`, avant les gestionnaires, comme `WithoutHeldDebugKeys` : `PlayerInput`, les mappings et `ExitOnInput` ne la voient pas.
+- **Une pression que rien n'utilise reste au jeu** : boîte qui s'ouvre ou se ferme, boîte à `ContinueOnSubmit` faux, élément qui ne réagit pas. La pression est cachée après son usage, pas avant.
+- **Une boîte qui se ferme garde les touches jusqu'à la fin de son animation**, comme une boîte modale (ADR-0449). Une pression faite à ce moment n'avance pas la boîte du dessous : le joueur qui presse deux fois ne saute pas une réplique qu'il n'a pas lue.
 - Le filtre suit le relâchement sur l'appareil réel. Il ne dépend ni de la boîte, ni de la vue, ni du monde : fermer l'un d'eux ne fait pas réapparaître une touche tenue. Une fenêtre sans focus lit le clavier comme relâché, comme aujourd'hui.
 - La souris n'est pas filtrée : elle n'avance pas une ligne, et un bouton agit au relâchement.
 
@@ -92,7 +98,7 @@ world.DialogueBoxes.Close("left");
 - Les options sont : `Placement` ou `Anchor`, `AcceptsInput`, `BlocksPlayer`, `CharactersPerSecond`, `FontFamily`, `OpenAnimation` et `CloseAnimation`.
 - `DialogueBoxes.DefaultOptions` donne la police, la vitesse et les animations des boîtes ouvertes sans les préciser. Les boîtes des cutscenes les prennent aussi : sans cela, un jeu ne pourrait pas leur donner son style. Il n'y a pas d'événement d'ouverture.
 - Une boîte ouverte ici n'est jamais modale et n'a **pas de bouton de fermeture**. MGUI donne le focus au premier bouton dès qu'une touche est pressée, et ce focus retire le clavier au joueur.
-- Chaque boîte a son `DialogueService`, qu'un `YarnDialogueRunner` peut recevoir.
+- Chaque boîte a son `DialogueService`, qu'un `YarnDialogueRunner` peut recevoir. Un lecteur lié à la boîte par `ContinueWith` s'arrête quand elle disparaît pour de bon : fermeture, autre monde, monde vidé. Sa fin est annoncée une fois et aucune commande Yarn ne suit. La ligne suivante sous le même nom, ou une boîte retirée puis remise, ne l'arrête pas.
 - `Values` est une classe simple : `Set(string, double)` et `Remove`. Pas d'interface de fournisseur : personne n'en a besoin. Un compteur qui dure plus qu'un monde reste une valeur du jeu, qui appelle `Values.Set` dans le monde courant.
 - **Vue perdue.** Installer un autre monde supprime les vues (ADR-0293). La boîte est alors fermée et oubliée, même si son monde dort ; `Values` est gardé. Le jeu rouvre ses boîtes sur `WorldResumed`, comme ses autres écrans.
 - Un `DialogueScreen` ouvert à la main reçoit ses valeurs par une propriété `Values`.

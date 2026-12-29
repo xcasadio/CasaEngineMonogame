@@ -96,6 +96,26 @@ public sealed class DialogueScreenLiveBoxesTests
     }
 
     [Fact]
+    public void ABoxThatCloses_KeepsTheKeysUntilTheEndOfItsAnimation()
+    {
+        var below = Open();
+        var above = Open();
+        above.Screen.CloseAnimation = new DialogueWindowAnimation { DurationSeconds = 0.2 };
+        above.Screen.CompleteReveal();
+        Tap(Keys.Z);
+        Assert.True(above.Screen.IsClosing);
+
+        Tap(Keys.Z);
+        Assert.True(above.Screen.IsClosing);
+        Assert.True(below.Screen.IsRevealing);
+
+        Frames(15);
+        Assert.Same(below.Screen, Assert.Single(_stack.Screens));
+        Tap(Keys.Z);
+        Assert.False(below.Screen.IsRevealing);
+    }
+
+    [Fact]
     public void ABoxThatWaitsForNoKey_LeavesThemToTheOneBelow()
     {
         var below = Open();
@@ -262,6 +282,101 @@ public sealed class DialogueScreenLiveBoxesTests
         Assert.False(box.Screen.IsRevealing);
     }
 
+    [Theory]
+    [InlineData(UILayer.HUD, false)]
+    [InlineData(UILayer.Menu, false)]
+    [InlineData(UILayer.Menu, true)]
+    [InlineData(UILayer.Tooltip, false)]
+    public void AMenuThatIsNotModal_AboveABox_GetsSubmitWhileItHasTheFocus(UILayer layer, bool isAnimating)
+    {
+        var box = Open(openSeconds: isAnimating ? 10.0 : 0.0);
+        Frames(2);
+        var menu = new MenuScreen(_desktop, layer, isModal: false);
+        _stack.Push(menu);
+        Frames(2);
+        menu.Button.Focus();
+        Frames(4);
+
+        Tap(Keys.Z);
+        Assert.Equal(1, menu.Presses);
+        Assert.Equal(isAnimating, box.Screen.IsOpening);
+        Assert.True(box.Screen.IsRevealing);
+
+        _stack.Remove(menu);
+        Frames(4);
+        Tap(Keys.Z);
+        Assert.Equal(1, menu.Presses);
+        Assert.Equal(isAnimating, box.Screen.IsRevealing);
+    }
+
+    [Theory]
+    [InlineData(UILayer.HUD)]
+    [InlineData(UILayer.Tooltip)]
+    public void AHudWithoutTheFocus_AboveABox_LeavesItSubmit(UILayer layer)
+    {
+        var box = Open();
+        PushHud(layer);
+        Frames(2);
+
+        Tap(Keys.Z);
+
+        Assert.False(box.Screen.IsRevealing);
+    }
+
+    [Fact]
+    public void ChoicesShownUnderAHudWithoutTheFocus_TakeIt()
+    {
+        var box = Open();
+        PushHud(UILayer.HUD);
+        Frames(4);
+
+        box.Service.ShowChoices(["Yes", "No"]);
+        Frames(4);
+        Assert.Same(box.Screen.ChoiceButtonsForTests[0], _desktop.FocusedKeyboardHandler);
+
+        Tap(Keys.Down);
+        Tap(Keys.Z);
+        Assert.Equal(1, box.Selected);
+    }
+
+    [Fact]
+    public void AMenuWithTheFocus_KeepsIt_WhenABoxUnderItShowsChoices()
+    {
+        var box = Open();
+        var menu = new MenuScreen(_desktop, UILayer.Menu, isModal: false);
+        _stack.Push(menu);
+        Frames(2);
+        menu.Button.Focus();
+        Frames(4);
+
+        box.Service.ShowChoices(["Yes", "No"]);
+        Frames(4);
+        Assert.Same(menu.Button, _desktop.FocusedKeyboardHandler);
+
+        _stack.Remove(menu);
+        Frames(4);
+        Assert.Same(box.Screen.ChoiceButtonsForTests[0], _desktop.FocusedKeyboardHandler);
+    }
+
+    [Fact]
+    public void FindingTheScreenThatGetsSubmit_AllocatesNothing()
+    {
+        var box = Open(choices: new[] { "Yes", "No" });
+        PushHud(UILayer.HUD);
+        Frames(4);
+        bool found = ReferenceEquals(_stack.SubmitScreen, box.Screen);
+
+        long before = AllocationWindow.Start();
+        for (int i = 0; i < 100; i++)
+        {
+            found &= ReferenceEquals(_stack.SubmitScreen, box.Screen);
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.True(found);
+        Assert.Equal(0, allocated);
+    }
+
     [Fact]
     public void AMenuUnderABoxThatWaitsForNoKey_KeepsItsDirectionsAndItsSuspension()
     {
@@ -407,6 +522,14 @@ public sealed class DialogueScreenLiveBoxesTests
         }
 
         return box;
+    }
+
+    /// <summary>Opens a screen that is not modal and has nothing to focus.</summary>
+    private void PushHud(UILayer layer)
+    {
+        var hud = new MenuScreen(_desktop, layer, isModal: false);
+        _stack.Push(hud);
+        hud.Button.Visibility = Visibility.Collapsed;
     }
 
     private DataDrivenScreen DataDrivenMenu(string root, Action quit)

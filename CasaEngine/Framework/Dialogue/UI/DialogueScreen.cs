@@ -33,7 +33,7 @@ namespace CasaEngine.Framework.Dialogue.UI;
 /// name, missing file, unreadable envelope, markup that fails to load) falls back to the embedded markup, which
 /// declares every element and so never has a problem to report.
 /// </summary>
-public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, IInputScreenObserver
+public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, IScreenStackObserver
 {
     private const string XamlResourceName = "CasaEngine.Framework.Dialogue.UI.DialogueScreen.xaml";
 
@@ -65,11 +65,14 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
     private bool _blocksPlayer = true;
 
     // The focus of a non-modal box that shows choices (ADR-0547): it asks for it until it gets it, and gives it back.
-    private bool _isInputScreen;
+    private bool _isSubmitScreen;
     private bool _isChoiceFocusWanted;
     private bool _hasTakenFocus;
     private int _lastFocusedChoice;
     private MGElement _focusBeforeChoices;
+
+    // The last press of Submit moved the box on, or goes on to its focused element.
+    private bool _usesSubmit;
 
     // Hidden after it was shown: removed from its stack, so a later Close has nothing to close (ADR-0446).
     private bool _hidden;
@@ -217,6 +220,12 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
     /// <see cref="Yarn.YarnDialogueRunner"/> takes it to play a dialogue in this box.</summary>
     public IDialoguePresenter Presenter => _presenter;
 
+    /// <summary>The box starts to close; <see cref="Closed"/> tells the end of it. Not raised again while it closes.</summary>
+    internal event Action Closing;
+
+    /// <summary>The box will not come back: it is disposed, or its view went away. May be raised several times.</summary>
+    internal event Action Gone;
+
     /// <summary>Called each time the box leaves its view, whoever takes it off: <see cref="DialogueBoxes"/> forgets it then.</summary>
     internal Action Hidden { get; set; }
 
@@ -293,9 +302,11 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
         if (!ContinueOnSubmit || Window == null || _phase != AnimationPhase.None || _presenter.HasChoices)
         {
             // Under a non-modal box, another box may hold the focus: the press goes on only to an element of this one.
-            return !Modal && !HasFocusInside();
+            _usesSubmit = HasFocusInside();
+            return !Modal && !_usesSubmit;
         }
 
+        _usesSubmit = true;
         if (_isRevealing)
         {
             FinishReveal();
@@ -510,15 +521,17 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
         FocusChoices();
     }
 
-    void IInputScreenObserver.OnInputScreenChanged(bool isInputScreen)
+    void IScreenStackObserver.OnSubmitScreenChanged(bool isSubmitScreen)
     {
-        if (isInputScreen && !_isInputScreen)
+        if (isSubmitScreen && !_isSubmitScreen)
         {
             _isChoiceFocusWanted = true;
         }
 
-        _isInputScreen = isInputScreen;
+        _isSubmitScreen = isSubmitScreen;
     }
+
+    void IScreenStackObserver.OnViewClosed() => Gone?.Invoke();
 
     /// <summary>
     /// Gives the focus to the first choice of a non-modal box that takes the keys, or to the choice it had when it takes them
@@ -528,7 +541,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
     /// </summary>
     private void FocusChoices()
     {
-        if (!_isInputScreen || Modal || _choiceButtons.Count == 0 || Window == null)
+        if (!_isSubmitScreen || Modal || _choiceButtons.Count == 0 || Window == null)
         {
             return;
         }
@@ -635,7 +648,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
     }
 
     // A non-modal box leaves the devices to the game: the press it uses is not for the game too.
-    bool IUIScreenSubmitHandler.HidesSubmitFromGame => !Modal;
+    bool IUIScreenSubmitHandler.HidesSubmitFromGame => !Modal && _usesSubmit;
 
     /// <summary>All the directions, but none for a non-modal box that shows no choice or does not have the focus yet: they would
     /// move the focus of another box.</summary>
@@ -657,6 +670,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
             return;
         }
 
+        Closing?.Invoke();
         if (_closeAnimation == null || Window == null || _closeAnimation.DurationSeconds <= 0d)
         {
             StopAnimation();
@@ -744,7 +758,15 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
         window.WindowWidth = width;
         window.Left = bounds.X + (bounds.Width - ToDesktopPixels(width)) / 2;
         window.Top = bounds.Y + Math.Max(ToDesktopPixels(TopMargin), bounds.Height - ToDesktopPixels(MinWindowHeight + BottomMargin));
-        window.WindowClosed += (_, _) => RequestClose();
+        window.WindowClosed += (_, _) =>
+        {
+            if (_phase != AnimationPhase.Closing)
+            {
+                Closing?.Invoke();
+            }
+
+            RequestClose();
+        };
 
         // Tolerant lookups: a missing or mistyped element (only ever possible from a replacement markup -- the
         // embedded one declares all four) leaves the matching field null, and the part it drives is simply not
@@ -849,6 +871,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
     {
         _replacementHandle?.Dispose();
         base.Dispose();
+        Gone?.Invoke();
     }
 
     /// <summary>Every element the replacement markup is missing, or declares with the wrong type -- empty when it

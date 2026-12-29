@@ -91,7 +91,7 @@ Source : `CasaEngine/Framework/Input/PlayerInput.cs`
 
 ### Requirement: Pression utilisée par une boîte
 
-La touche ou le bouton qui fait avancer une boîte non modale, ou qui y valide un choix, SHALL être caché au jeu et à `ExitOnInput` jusqu'à son relâchement réel, même si la boîte, sa vue ou son monde disparaît entre-temps.
+La touche ou le bouton qui fait avancer une boîte non modale, ou qui y valide un choix, SHALL être caché au jeu et à `ExitOnInput` jusqu'à son relâchement réel, même si la boîte, sa vue ou son monde disparaît entre-temps. Une pression qu'aucun écran n'utilise MUST NOT être cachée au jeu.
 
 Source : `CasaEngine/Framework/Input/InputComponent.cs`
 
@@ -104,6 +104,31 @@ Source : `CasaEngine/Framework/Input/InputComponent.cs`
 
 - **WHEN** la pression ferme la boîte et que la touche reste tenue
 - **THEN** le jeu ne la voit qu'à la pression suivante
+
+#### Scenario: Pression sans effet
+
+- **WHEN** le joueur valide pendant qu'une boîte non modale s'ouvre, se ferme ou ne continue pas sur Submit
+- **THEN** le jeu lit cette pression
+
+### Requirement: Boîte qui se ferme
+
+Une boîte non modale qui attend des touches SHALL les garder jusqu'à la fin de son animation de fermeture.
+
+#### Scenario: Deux pressions de suite
+
+- **WHEN** le joueur valide de nouveau pendant qu'une boîte se ferme au-dessus d'une autre
+- **THEN** l'autre boîte n'avance pas, et la pression faite après la fermeture la fait avancer
+
+### Requirement: Dialogue d'une boîte disparue
+
+Un dialogue Yarn qui continue avec une boîte SHALL s'arrêter quand elle se ferme ou que sa vue disparaît. Sa fin SHALL être annoncée une seule fois et aucune de ses commandes MUST NOT être exécutée ensuite. Il MUST NOT s'arrêter quand la boîte montre une autre ligne, est retirée pour être remise, ou se ferme après qu'un autre dialogue a commencé.
+
+Source : `CasaEngine/Framework/Dialogue/Yarn/DialogueScreenYarnBinding.cs`
+
+#### Scenario: Autre monde
+
+- **WHEN** un autre monde s'installe pendant un dialogue Yarn
+- **THEN** le dialogue ne tourne plus et ses commandes suivantes ne sont pas exécutées
 
 ### Requirement: Boîtes nommées du monde
 

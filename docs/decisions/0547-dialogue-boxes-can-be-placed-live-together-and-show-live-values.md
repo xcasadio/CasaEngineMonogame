@@ -18,10 +18,11 @@
 - **A box can take a rectangle** in pixels of the design resolution, scaled with the interface and kept on screen. It excludes the world anchor.
 - **A box can be non-modal.** It then freezes no screen and cuts no input source. A box is modal by default.
 - **Blocking the player is a state of its own**, read by `PlayerInput` for the keyboard, the mouse and the gamepad. `ExitOnInput` still works. A non-modal box that shows choices always blocks the player.
-- **One screen takes the keys**: among the screens that are not frozen and wait for keys, the existing rules choose. Between boxes, it is the last opened. Closing it gives the keys back to the previous one.
-- **A press used by a non-modal box is hidden from the game until its release**, in `InputComponent`, before the device managers.
+- **One screen takes the keys**, `Submit` included, among the screens that are not frozen and wait for keys. For a non-modal box, it is the topmost screen that has the focus or acts on `Submit` without it. So a menu above a box needs not be modal, and a HUD without the focus leaves the press to the box. A modal box keeps the layer rule of [ADR-0446](0446-the-dialogue-box-continues-on-the-ui-submit-action.md). Between boxes, it is the last opened. Closing it gives the keys back to the previous one, at the end of its closing animation.
+- **A press used by a non-modal box is hidden from the game until its release**, in `InputComponent`, before the device managers. A press that no screen uses stays with the game.
 - **A line shows live values** with `[value=name format=number|time digits=n/]`. They are read at every update. Each is written in a fixed-width inline block that never breaks, a new generic tag of MGUI recorded in its own ADR there. The typewriter counts a value as one character, so a change neither restarts the line nor resizes the box.
 - **The world owns the named boxes of a scene**: `World.DialogueBoxes` opens, finds and closes them, and holds the values. They have no close button. They close when the world is cleared or when their view goes away; a sleeping world keeps its values, and the game opens its boxes again on `WorldResumed` ([ADR-0293](0293-a-world-can-sleep-while-another-plays-and-resume.md)).
+- **A Yarn dialogue that a box continues stops with it**: when the box closes or its view goes away. Its end is told once and none of its commands runs afterwards. Another line in the box, or a box taken off and shown again, does not stop it.
 - **Two cutscene actions, `ShowDialogue` and `CloseDialogue`**, use these boxes. The end of a play, however it comes, closes the boxes it opened. An action that waits for the player fails in a project without a `UIInputMapping`.
 - **The editor preview goes on by itself** after the typing time of the line plus one second, when it plays and when it seeks.
 - **The `.cutscene` format stays version 2.** The defaults are not written.
@@ -31,6 +32,7 @@ Rejected:
 - Blocking the player through `BlocksViewsBelow`: a cutscene could no longer be skipped with the keyboard.
 - A `[space=n]` before the value: a line can break between the two.
 - A `Continue` button in the preview: two behaviours for the same bar.
+- Giving the keys to the box below as soon as one starts to close: a second press would skip a line the player has not read.
 - A second box class: two looks and two typewriters to maintain.
 - Giving the whole line again when a value changes: the typewriter would restart and the text would move.
 - Asking the font for digits of equal width: the game would have to change its font.

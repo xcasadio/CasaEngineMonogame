@@ -3,8 +3,10 @@ using CasaEngine.Framework.Dialogue.Assets;
 using CasaEngine.Framework.Dialogue.Runtime;
 using CasaEngine.Framework.Dialogue.UI;
 using CasaEngine.Framework.Dialogue.Yarn;
+using CasaEngine.Framework.UI;
 using CasaEngine.Tests.UI;
 using MGUI.Core.UI;
+using Microsoft.Xna.Framework;
 using Xunit;
 
 namespace CasaEngine.Tests.Dialogue;
@@ -115,6 +117,114 @@ public sealed class DialogueScreenYarnBindingTests
 
         Assert.Equal("First line.", _service.CurrentLine.Text);
         Assert.Equal(1, _closeRequests);
+    }
+
+    [Fact]
+    public void ABoxTheGameCloses_StopsItsRunner()
+    {
+        var runner = new YarnDialogueRunner(_service);
+        var screen = Open();
+        using IDisposable binding = DialogueScreenYarnBinding.ContinueWith(screen, runner);
+        runner.Start(Compile(TwoLines));
+
+        screen.Close();
+
+        Assert.False(runner.IsRunning);
+        Assert.False(_service.IsOpen);
+    }
+
+    [Fact]
+    public void ABoxRemovedForAMoment_KeepsItsRunner_AndABoxWhoseViewIsGone_StopsIt()
+    {
+        var runner = new YarnDialogueRunner(_service);
+        var stack = new ScreenStack(null, _desktop);
+        var screen = Open();
+        stack.PushBuilt(screen);
+        using IDisposable binding = DialogueScreenYarnBinding.ContinueWith(screen, runner);
+        runner.Start(Compile(TwoLines));
+
+        stack.Remove(screen);
+        Assert.True(runner.IsRunning);
+        stack.PushBuilt(screen);
+        screen.Show();
+        Assert.Equal("First line.", screen.LineTextForTests);
+        screen.HandleSubmit();
+        Assert.Equal("Second line.", _service.CurrentLine.Text);
+
+        stack.CloseView();
+        Assert.Empty(stack.Screens);
+        Assert.False(runner.IsRunning);
+        Assert.False(_service.IsOpen);
+    }
+
+    [Fact]
+    public void ARunnerGivenToAnotherBox_IsNotStoppedByTheFirstOne()
+    {
+        var runner = new YarnDialogueRunner(_service);
+        var first = Open();
+        using IDisposable firstBinding = DialogueScreenYarnBinding.ContinueWith(first, runner);
+        runner.Start(Compile(TwoLines));
+        var second = Open();
+        using IDisposable secondBinding = DialogueScreenYarnBinding.ContinueWith(second, runner);
+
+        first.Close();
+        first.Dispose();
+        Assert.True(runner.IsRunning);
+
+        second.Close();
+        Assert.False(runner.IsRunning);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ADialogueStartedWhileTheBoxOfTheLastOneCloses_IsNotStopped(bool isInterrupted)
+    {
+        var runner = new YarnDialogueRunner(_service);
+        var screen = Open();
+        screen.CloseAnimation = new DialogueWindowAnimation { DurationSeconds = 0.05 };
+        using IDisposable binding = DialogueScreenYarnBinding.ContinueWith(screen, runner);
+        runner.Start(Compile(TwoLines));
+        if (isInterrupted)
+        {
+            screen.Close();
+        }
+        else
+        {
+            screen.HandleSubmit();
+            screen.HandleSubmit();
+        }
+
+        Assert.True(screen.IsClosing);
+        runner.Start(Compile(TwoLines));
+        screen.Update(new GameTime(TimeSpan.Zero, TimeSpan.FromSeconds(1)));
+
+        Assert.Equal(1, _closeRequests);
+        Assert.True(runner.IsRunning);
+    }
+
+    [Fact]
+    public void ADialogueStartedByTheCloseAction_IsNotStopped()
+    {
+        var runner = new YarnDialogueRunner(_service);
+        DialogueAsset next = Compile(TwoLines);
+        var screen = Open(() => runner.Start(next));
+        using IDisposable binding = DialogueScreenYarnBinding.ContinueWith(screen, runner);
+        runner.Start(Compile(TwoLines));
+
+        screen.Close();
+
+        Assert.True(runner.IsRunning);
+        Assert.Equal("First line.", _service.CurrentLine.Text);
+    }
+
+    private DialogueScreen Open(Action onClose)
+    {
+        var screen = new DialogueScreen(_service, onClose);
+        screen.BuildWindow(_desktop);
+        _desktop.Windows.Add(screen.WindowForTests);
+        screen.Show();
+        return screen;
     }
 
     private DialogueScreen Open()

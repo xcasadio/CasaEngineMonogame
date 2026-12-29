@@ -32,6 +32,10 @@ public sealed class ScreenStack
     // the loop reaches the screen that followed the removed one instead of skipping it (ADR-0453).
     private int _updateIndex = -1;
 
+    // The screen that shows the focused element, kept until the focus or the stack changes: GetWindows() may allocate.
+    private MGElement _ownedFocus;
+    private IUIScreen _focusOwner;
+
     public ScreenStack(UIRoot root)
         : this(root, root?.Desktop)
     {
@@ -84,6 +88,61 @@ public sealed class ScreenStack
 
             return null;
         }
+    }
+
+    /// <summary>
+    /// The screen that gets <c>Submit</c> (ADR-0547). A modal <see cref="IUIScreenSubmitHandler"/> at the top of the highest layer
+    /// gets it whatever is pushed after it (ADR-0446). Otherwise, the topmost of the screens that wait for keys and are not
+    /// frozen, among the one that has the focus and those that act on <c>Submit</c> without it: a screen that has neither, such
+    /// as a HUD, leaves the press to the one below. Null when there is none. Allocation-free while the focus and the stack stay.
+    /// </summary>
+    internal IUIScreen SubmitScreen
+    {
+        get
+        {
+            if (UIRoot.TopOfHighestLayer(this) is IUIScreenSubmitHandler and IUIScreen { BlocksViewsBelow: true } modal)
+            {
+                return modal;
+            }
+
+            IUIScreen focusOwner = FocusOwner();
+            for (int i = _screens.Count - 1; i >= 0; i--)
+            {
+                IUIScreen screen = _screens[i];
+                if (AcceptsInput(screen)
+                    && (ReferenceEquals(screen, focusOwner) || (screen is IUIScreenSubmitHandler && !screen.BlocksViewsBelow)))
+                {
+                    return screen;
+                }
+
+                if (screen.BlocksViewsBelow)
+                {
+                    break;
+                }
+            }
+
+            return null;
+        }
+    }
+
+    /// <summary>The screen whose visible element has the focus, or null.</summary>
+    private IUIScreen FocusOwner()
+    {
+        MGElement focused = _desktop?.FocusedKeyboardHandler;
+        if (!ReferenceEquals(focused, _ownedFocus))
+        {
+            _ownedFocus = focused;
+            _focusOwner = null;
+            for (int i = _screens.Count - 1; i >= 0 && focused != null && _focusOwner == null; i--)
+            {
+                if (IsInWindowsOf(_screens[i], focused))
+                {
+                    _focusOwner = _screens[i];
+                }
+            }
+        }
+
+        return focused is { Visibility: Visibility.Visible } ? _focusOwner : null;
     }
 
     /// <summary>
@@ -176,7 +235,7 @@ public sealed class ScreenStack
         }
 
         _screens.Add(screen);
-        TellInputScreen();
+        TellScreens();
         screen.Show();
     }
 
@@ -187,7 +246,7 @@ public sealed class ScreenStack
     internal void PushBuilt(IUIScreen screen)
     {
         _screens.Add(screen);
-        TellInputScreen();
+        TellScreens();
     }
 
     /// <summary>Takes a screen off the stack and nothing else. The other half of <see cref="PushBuilt"/>.</summary>
@@ -313,18 +372,26 @@ public sealed class ScreenStack
             _updateIndex--;
         }
 
-        TellInputScreen();
+        TellScreens();
     }
 
-    /// <summary>Tells the screens that ask for it whether they take the keys. Allocation-free: every update.</summary>
-    private void TellInputScreen()
+    /// <summary>The list changed: tells the screens who gets the keys now.</summary>
+    private void TellScreens()
     {
-        IUIScreen inputScreen = InputScreen;
+        _ownedFocus = null;
+        _focusOwner = null;
+        TellSubmitScreen();
+    }
+
+    /// <summary>Tells the screens that ask for it whether they get <c>Submit</c>. Allocation-free: every update.</summary>
+    private void TellSubmitScreen()
+    {
+        IUIScreen submitScreen = SubmitScreen;
         for (int i = 0; i < _screens.Count; i++)
         {
-            if (_screens[i] is IInputScreenObserver observer)
+            if (_screens[i] is IScreenStackObserver observer)
             {
-                observer.OnInputScreenChanged(ReferenceEquals(_screens[i], inputScreen));
+                observer.OnSubmitScreenChanged(ReferenceEquals(_screens[i], submitScreen));
             }
         }
     }
@@ -334,6 +401,15 @@ public sealed class ScreenStack
     {
         while (_screens.Count > 0)
             Pop();
+    }
+
+    /// <summary>Pops every screen because the view goes away, and tells those that ask for it.</summary>
+    internal void CloseView()
+    {
+        while (_screens.Count > 0)
+        {
+            (Pop() as IScreenStackObserver)?.OnViewClosed();
+        }
     }
 
     /// <summary>Not left to <see cref="IUIScreen.Hide"/>, which a screen can override without calling its base (ADR-0435).</summary>
@@ -401,7 +477,7 @@ public sealed class ScreenStack
             return;
         }
 
-        TellInputScreen();
+        TellSubmitScreen();
 
         // Find the topmost blocking screen (freezes everything below it).
         int startIndex = TopBlockingScreen != null ? _screens.IndexOf(TopBlockingScreen) : 0;

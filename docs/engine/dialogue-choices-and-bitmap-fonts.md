@@ -405,8 +405,8 @@ screen.Closed += (_, _) => uiView.RemoveScreen(screen);
 IDisposable binding = DialogueScreenYarnBinding.ContinueWith(screen, runner);
 ```
 
-- **Rule.** When the box is the top screen (the last pushed of the highest layer: a HUD pushed after it does not hide
-  it), shows no choice and neither opens nor closes, a press of `Submit` (never a repeat) is consumed by it: during the
+- **Rule.** When the box gets `Submit` (modal, it is the last pushed of the highest layer: a HUD pushed after it does not
+  hide it; non-modal, see §11), shows no choice and neither opens nor closes, a press of `Submit` (never a repeat) is consumed by it: during the
   reveal, it shows the whole line; on a whole line, it raises `ContinueRequested`, or closes the box (`Close()`, with its
   animation) when nobody subscribes to it. One press does one thing. With choices, the press goes to the focused choice,
   as before; during the opening and the closing, the suspended navigation does not send it (§8).
@@ -416,11 +416,16 @@ IDisposable binding = DialogueScreenYarnBinding.ContinueWith(screen, runner);
   nothing on a box already hidden (removed from its stack).
 - **Yarn.** `DialogueScreenYarnBinding.ContinueWith(screen, runner)` continues the runner at each request and closes the
   box when the dialogue is over; disposing the result removes the subscription. `DialogueScreen` does not depend on Yarn.
+  The runner stops with its box (ADR-0547): at the end of `Close()`, when the box is disposed, and when its view goes away
+  (another world is installed). The end is told once and no Yarn command runs afterwards. It goes on when the box is taken
+  off its view to be shown again, when another box was given to it with `ContinueWith` before the first one closed, and when
+  the game started another dialogue while the box closed. If the game takes its own box off for good without `Close()`, it
+  disposes the box or calls `Stop`.
   While `ContinueRequested` runs, the end of the dialogue (the presenter closing) does not empty the box, so the closing
   animation plays on the last line.
 - **Path.** `UINavigationInput.SubmitOrCancelActionPressed` (variant of the hook that receives the action; the former
-  `SubmitOrCancelPressed` stays) is set by `UIRoot`: videos of the top screen first, then the top screen if it
-  implements `IUIScreenSubmitHandler`. Any screen written in code can implement it.
+  `SubmitOrCancelPressed` stays) is set by `UIRoot`: videos of the top screen first, then the screen that gets `Submit` if
+  it implements `IUIScreenSubmitHandler`. Any screen written in code can implement it.
 - **Limits.** Without a UI input mapping, MGUI reads its own tables (Enter, Space, button A) for its navigation, with no
   hook for the engine: the box does not move on by itself and the game drives it as before (`CompleteReveal`,
   `Close`). The game must bind the keys that continue in the UI mapping. For a non-modal box, see §11.
@@ -449,9 +454,12 @@ var caption = new DialogueScreen(captionService, CloseCaption)
   and animating. A modal screen opened above, such as a pause menu, still freezes them.
 - **`AcceptsInput`** (true by default). Among the boxes that wait for keys, the last opened takes them; they go back to
   the one before when it closes or stops waiting. One press acts on one box. A box that shows choices always waits for keys.
+- **A menu above a box** need not be modal: while it has the focus, it gets `Submit` as well as the directions. A HUD
+  without the focus leaves `Submit` to the box, and choices shown later under it take the focus. A HUD whose button has the
+  focus keeps both: MGUI gives the focus to a lone button on the first key pressed. Set `AcceptsInput` to false on that HUD.
 - **`AcceptsInput` or `ContinueOnSubmit`.** `AcceptsInput` says which box takes the keys. `ContinueOnSubmit` says what the
-  box does with `Submit` once it has them. A non-modal box that takes the keys with `ContinueOnSubmit` false uses the press
-  up without going on: it never reaches the choices of another box. To leave the keys to the box under it, set
+  box does with `Submit` once it has them. A non-modal box that takes the keys with `ContinueOnSubmit` false stops the press
+  without going on: it never reaches the choices of another box, but the game reads it. To leave the keys to the box under it, set
   `AcceptsInput` to false.
 - **Choices.** In a non-modal box that takes the keys, the first choice gets the focus. The focus goes back to what had it
   when the choices leave; after a pause menu, the same choice is selected again.
@@ -460,7 +468,11 @@ var caption = new DialogueScreen(captionService, CloseCaption)
   view nothing: keyboard, mouse and gamepad. A cutscene can still be skipped with `ExitOnInput`. False, the player walks
   meanwhile. A box that shows choices always blocks the player: the same stick would move the focus and the character.
 - **The press the box used.** A press that moves a non-modal box on, or validates a choice, is hidden from the game until
-  its release. So one button can continue a line and act in the game.
+  its release. So one button can continue a line and act in the game. A press that does nothing in the interface is not
+  hidden: the game reads it, unless the box blocks the player.
+- **A box that closes** keeps the keys until the end of its closing animation, as a modal box does. A press during that time
+  neither moves on the box below nor chooses in it: a player who presses twice does not skip a line. A box that blocks the
+  player still does until then.
 - **Close button.** Turn `ShowCloseButton` off on a non-modal box when the player moves meanwhile: MGUI gives the focus to
   a lone button on the first key pressed, which takes the keyboard from the game.
 
@@ -549,7 +561,7 @@ World.DialogueBoxes.Close("left");
   `DialogueScreen`. Given to an open box, options change it, except the font and the opening animation; those left out stay.
 - **Closing.** `Close(name)` plays the closing animation. The name is free at once: `Find` no longer gives the box, and `Show`
   takes it off and opens a new one. A box that `Submit` closes is forgotten too. `DialogueScreen.Closed` tells a box closed by
-  the player or the game.
+  the player or the game. While it closes, the box keeps the keys and still blocks the player (§11).
 - **Lost view.** Installing another world removes the views, so the boxes close, even those of a world that only sleeps. `Values`
   is kept. Open the boxes again on `GameManager.WorldResumed`, as the other screens of the game. `Closed` is not raised then, but
   `box.Presenter.PresentationChanged` tells the end.
@@ -568,6 +580,7 @@ DialogueScreenYarnBinding.ContinueWith(box, runner);     // closes the box at th
 runner.Start(asset);
 ```
 
-  The runner does not stop when the world takes the box away: call `Stop` yourself.
+  The runner stops when the box is gone, whatever took it away: `Close`, the player, another world, a cleared world (§10). It
+  goes on when `Show` gives another line to the box.
 
 Tests: `CasaEngine.Tests/Dialogue/DialogueBoxesTests.cs`.

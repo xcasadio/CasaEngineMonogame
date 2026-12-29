@@ -397,6 +397,119 @@ public sealed class DialogueBoxesTests : IDisposable
         Assert.Empty(Ui.Stack.Screens);
     }
 
+    [Theory]
+    [InlineData("close")]
+    [InlineData("closing animation")]
+    [InlineData("taken off its view")]
+    [InlineData("other world")]
+    [InlineData("cleared world")]
+    [InlineData("new box of the same name")]
+    public void ARunnerWhoseBoxIsGone_Stops_AndItsEndIsToldOnce(string reason)
+    {
+        var world = Install("First");
+        bool isAnimated = reason is "closing animation" or "new box of the same name";
+        var box = world.DialogueBoxes.Show(
+            "left", string.Empty, new DialogueBoxOptions { CloseAnimation = isAnimated ? new DialogueWindowAnimation { DurationSeconds = 0.05 } : null });
+        var (runner, commands) = Play(box);
+        var runningAtTheEnd = new List<bool>();
+        box.Presenter.PresentationChanged += (_, e) =>
+        {
+            if (e.CurrentState == DialogueRuntimeState.Closed)
+            {
+                runningAtTheEnd.Add(runner.IsRunning);
+            }
+        };
+
+        switch (reason)
+        {
+            case "close":
+                world.DialogueBoxes.Close("left");
+                break;
+            case "closing animation":
+                world.DialogueBoxes.Close("left");
+                Ui.Frames(1);
+                Assert.Equal("First line.", box.LineTextForTests);
+                Ui.Frames(5);
+                break;
+            case "taken off its view":
+                Ui.RemoveScreen(box);
+                break;
+            case "other world":
+                Install("Other");
+                break;
+            case "cleared world":
+                world.Clear();
+                break;
+            case "new box of the same name":
+                world.DialogueBoxes.Close("left");
+                Assert.NotSame(box, world.DialogueBoxes.Show("left", "Another line."));
+                break;
+        }
+
+        Assert.False(runner.IsRunning);
+        Assert.False(Assert.Single(runningAtTheEnd));
+        Assert.False(runner.Continue());
+        box.HandleSubmit();
+        Assert.Empty(commands);
+        Assert.Single(runningAtTheEnd);
+    }
+
+    [Fact]
+    public void ACommandThatClosesTheBox_IsTheLastOne()
+    {
+        var world = Install("First");
+        var box = world.DialogueBoxes.Show("left", string.Empty);
+        var (runner, commands) = Play(box);
+        runner.RemoveCommandHandler("mark");
+        runner.AddCommandHandler("mark", arguments =>
+        {
+            commands.Add(arguments[0]);
+            world.DialogueBoxes.Close("left");
+        });
+
+        box.HandleSubmit();
+
+        Assert.Equal("one", Assert.Single(commands));
+        Assert.False(runner.IsRunning);
+        Assert.Empty(Ui.Stack.Screens);
+    }
+
+    [Fact]
+    public void ARunnerWhoseBoxShowsAnotherLine_OrIsUnderAnother_GoesOn()
+    {
+        var world = Install("First");
+        var box = world.DialogueBoxes.Show("left", string.Empty);
+        var (runner, commands) = Play(box);
+
+        world.DialogueBoxes.Show("left", "A line of the game.");
+        world.DialogueBoxes.Show("right", "Another box.");
+        world.DialogueBoxes.Close("right");
+        Ui.Frames(3);
+        Assert.True(runner.IsRunning);
+
+        box.HandleSubmit();
+        Assert.Equal(["one", "two"], commands);
+        Assert.Equal("Second line.", box.LineTextForTests);
+    }
+
+    [Fact]
+    public void ABoxWhosePushFails_IsNotLeftOnTheView()
+    {
+        var world = Install("First");
+        Ui.FailsAfterPush = true;
+
+        Assert.Throws<InvalidOperationException>(() => world.DialogueBoxes.Show("left", "Line."));
+
+        Assert.Empty(Ui.Stack.Screens);
+        Assert.Empty(Ui.Desktop.Windows);
+        Assert.False(Ui.BlocksPlayer);
+        Assert.Null(world.DialogueBoxes.Find("left"));
+
+        Ui.FailsAfterPush = false;
+        var box = world.DialogueBoxes.Show("left", "Line.");
+        Assert.Same(box, Assert.Single(Ui.Stack.Screens));
+    }
+
     [Fact]
     public void AScript_OpensAndClosesBoxes_DuringTheUpdateOfTheWorld()
     {
@@ -442,6 +555,28 @@ public sealed class DialogueBoxesTests : IDisposable
 
     // ---- helpers ----
 
+    /// <summary>Plays a dialogue in the box: a line, two commands, a line.</summary>
+    private static (YarnDialogueRunner Runner, List<string> Commands) Play(DialogueScreen box)
+    {
+        var commands = new List<string>();
+        var runner = new YarnDialogueRunner(box.Presenter);
+        runner.AddCommandHandler("mark", arguments => commands.Add(arguments[0]));
+        DialogueScreenYarnBinding.ContinueWith(box, runner);
+        YarnDialogueCompilationResult compiled = new YarnDialogueCompiler().CompileString(
+            """
+            title: Start
+            ---
+            First line.
+            <<mark one>>
+            <<mark two>>
+            Second line.
+            ===
+            """, "boxes.yarn");
+        Assert.True(runner.Start(DialogueAsset.FromCompiledProgram("Boxes", "Start", compiled.ProgramBytes, compiled.LineTexts)));
+        Assert.True(runner.IsRunning);
+        return (runner, commands);
+    }
+
     private World Install(string name)
     {
         var world = HeadlessGameRig.NewWorld(name, "Camera");
@@ -484,6 +619,10 @@ public sealed class DialogueBoxesTests : IDisposable
 
         public MGDesktop Desktop { get; }
         public ScreenStack Stack { get; }
+
+        /// <summary>A push throws once the screen is on the stack.</summary>
+        public bool FailsAfterPush { get; set; }
+
         public bool IsPointerOverUI => false;
         public bool IsPointerCaptured => false;
         public bool IsKeyboardCaptured => UIRoot.IsKeyboardCapturedBy(Desktop);
@@ -527,6 +666,11 @@ public sealed class DialogueBoxesTests : IDisposable
             // What ScreenStack.Push does with a UIRoot.
             Desktop.Windows.Add(((XamlUIScreenBase)screen).BuildWindow(Desktop));
             Stack.PushBuilt(screen);
+            if (FailsAfterPush)
+            {
+                throw new InvalidOperationException("The push fails.");
+            }
+
             screen.Show();
         }
 

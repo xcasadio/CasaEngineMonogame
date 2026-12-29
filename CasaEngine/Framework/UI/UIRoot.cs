@@ -142,10 +142,11 @@ public sealed class UIRoot : IUIViewRuntime
 
     /// <summary>
     /// What <see cref="UINavigationInput.SubmitOrCancelActionPressed"/> does here: the screen at the top skips its videos
-    /// (<see cref="SkipVideosOfTopScreen(ScreenStack)"/>), then, for <see cref="InputAction.Submit"/>, the screen at the top of
-    /// the highest layer acts on it when it is an <see cref="IUIScreenSubmitHandler"/> (ADR-0446). Apart from the instance so
-    /// that a test runs this very code. With a <paramref name="navigation"/> and the <paramref name="devices"/> of the game, a
-    /// press the screen keeps for itself (<see cref="IUIScreenSubmitHandler.HidesSubmitFromGame"/>) is hidden from the game.
+    /// (<see cref="SkipVideosOfTopScreen(ScreenStack)"/>), then, for <see cref="InputAction.Submit"/>, the screen that gets it
+    /// (<see cref="ScreenStack.SubmitScreen"/>) acts on it when it is an <see cref="IUIScreenSubmitHandler"/> (ADR-0446). Apart from
+    /// the instance so that a test runs this very code. With a <paramref name="navigation"/> and the <paramref name="devices"/> of
+    /// the game, a press the screen or its elements used up (<see cref="IUIScreenSubmitHandler.HidesSubmitFromGame"/>) is hidden
+    /// from the game.
     /// </summary>
     /// <returns>True when the press is consumed.</returns>
     internal static bool HandleSubmitOrCancel(
@@ -156,17 +157,25 @@ public sealed class UIRoot : IUIViewRuntime
             return true;
         }
 
-        if (action != InputAction.Submit || TopOfHighestLayer(screenStack) is not IUIScreenSubmitHandler handler)
+        if (action != InputAction.Submit || screenStack.SubmitScreen is not IUIScreenSubmitHandler handler)
         {
             return false;
         }
 
-        if (handler.HidesSubmitFromGame && navigation?.PressedInput is { } input)
+        bool isConsumed = handler.HandleSubmit();
+        if (handler.HidesSubmitFromGame && devices != null && navigation?.PressedInput is { } input)
         {
-            devices?.HideUntilReleased(input, navigation.GamePad);
+            if (isConsumed)
+            {
+                devices.HideUntilReleased(input, navigation.GamePad);
+            }
+            else
+            {
+                navigation.HideFromWhenHandled = devices;
+            }
         }
 
-        return handler.HandleSubmit();
+        return isConsumed;
     }
 
     /// <summary>
@@ -384,7 +393,7 @@ public sealed class UIRoot : IUIViewRuntime
         }
 
         _disposed = true;
-        ScreenStack.Clear();
+        ScreenStack.CloseView();
         _fonts?.Detach(_textEngine);
 
         // The default CasaUIAssetProvider (ADR-0038, ADR-0016) holds sprite asset handles it resolved for
