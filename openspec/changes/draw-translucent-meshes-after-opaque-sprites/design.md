@@ -10,9 +10,11 @@ Pages officielles lues le 2026-12-29 :
 
 - **Unity**, [RenderQueue](https://docs.unity3d.com/6000.0/Documentation/ScriptReference/Rendering.RenderQueue.html) : « transparent objects are rendered after opaque objects » ; la file `Transparent` « is rendered after Geometry and AlphaTest, in back-to-front order ». L'ordre des files est `Geometry` 2000, `AlphaTest` 2450, `Transparent` 3000 ([Render queues](https://docs.unity3d.com/6000.0/Documentation/Manual/built-in-rendering-order.html)). « By default, 2D materials all have a render queue value of 3000 » ([Sorting sprites](https://docs.unity3d.com/6000.0/Documentation/Manual/2d-renderer-sorting.html)) : un sprite y est translucide par défaut et se trie avec les autres translucides ; sa file se change par le matériau.
 - **Unreal**, [Graphics Programming Overview](https://dev.epicgames.com/documentation/en-us/unreal-engine/graphics-programming-overview-for-unreal-engine) : la passe de base « Renders opaque and masked materials » ; la passe « Translucency » vient ensuite, après l'éclairage et le brouillard. Les translucides se départagent par `Translucency Sort Priority` ([Using Transparency](https://dev.epicgames.com/documentation/en-us/unreal-engine/using-transparency?application_version=4.27)).
-- **Godot**, [3D rendering limitations](https://docs.godotengine.org/en/stable/tutorials/3d/3d_rendering_limitations.html) : « In Godot, transparent materials are drawn after opaque materials. Transparent objects are sorted back to front before being drawn based on the Node3D's position ». Un `Sprite3D` choisit par `alpha_cut` ([SpriteBase3D](https://docs.godotengine.org/en/stable/classes/class_spritebase3d.html)) : `ALPHA_CUT_DISABLED` mélange, `ALPHA_CUT_DISCARD` « only allows fully transparent or fully opaque pixels » et « doesn't suffer from transparency sorting issues ».
+- **Godot**, [3D rendering limitations](https://docs.godotengine.org/en/stable/tutorials/3d/3d_rendering_limitations.html) : « In Godot, transparent materials are drawn after opaque materials. Transparent objects are sorted back to front before being drawn based on the Node3D's position ». Un `Sprite3D` choisit par `alpha_cut` ([SpriteBase3D](https://docs.godotengine.org/en/stable/classes/class_spritebase3d.html)) : `ALPHA_CUT_DISABLED` mélange, `ALPHA_CUT_DISCARD` « only allows fully transparent or fully opaque pixels » et « doesn't suffer from transparency sorting issues ». Le défaut est `ALPHA_CUT_DISABLED` (0) : un sprite de Godot est translucide par défaut, comme celui d'Unity (file `Transparent`, 3000).
 
 Commun aux trois : l'opaque et le découpé d'abord, tout le translucide ensuite, et c'est le mélange d'un sprite qui décide de son groupe, pas le fait d'être un sprite. Le sprite par défaut de CasaEngine correspond à `ALPHA_CUT_DISCARD`.
+
+Dans Unity et Godot, un sprite mélangé et un maillage translucide sont dans la même file et se trient ensemble : c'est l'option B du § 5. L'option A retenue ici est donc une **première étape**, pas l'équivalent complet.
 
 ## Goals / Non-Goals
 
@@ -57,9 +59,25 @@ Conséquences à connaître :
 | Même place exacte (profondeur égale) | le sprite gagne | le maillage gagne |
 | Maillage translucide derrière un sprite mélangé dessiné en dernier | vu à travers | vu à travers |
 | Maillage translucide **devant** un sprite mélangé | le sprite passe par-dessus | inchangé (question O1) |
-| Maillage translucide derrière un sprite mélangé **sans** `translucent`, trié avant un sprite opaque | vu à travers | caché : ce sprite écrit la profondeur |
+| Maillage translucide derrière un sprite mélangé **sans** `translucent`, trié avant un sprite opaque | vu à travers | caché : ce sprite écrit la profondeur (régression 1) |
+| Maillage translucide derrière un sprite `translucent` sans clé, trié avant un sprite opaque à clé | vu à travers | mélangé **par-dessus** ce sprite (régression 2) |
 
-La dernière ligne est la seule régression possible. Ce sprite cache déjà les sprites placés derrière lui, pour la même raison ; la réponse est la même, `translucent: true` (ADR-0170). La documentation le dit.
+Les deux dernières lignes sont les régressions connues.
+
+**Régression 1.** Ce sprite cache déjà les sprites placés derrière lui, pour la même raison. Sans clé de tri, la réponse est la même : `translucent: true` (ADR-0170). **Avec** une clé de tri, `translucent` n'a aucun effet : un `StaticSpriteComponent` accompagné d'un `DepthSortable2DComponent` passe par la surcharge à clé, qui ne reçoit pas ce drapeau (`StaticSpriteComponent.Queue`), et aucune surcharge à clé de `SpriteRendererComponent` ne l'a. Un tel sprite mélangé écrit donc toujours la profondeur. C'est une limite de ce plan ; transmettre `translucent` aux entrées à clé est un autre plan.
+
+**Régression 2.** Dès qu'une des deux entrées porte une clé, le tri ne compare que les clés, et une entrée sans clé prend la clé par défaut, `YSortedWorld` (300). Un sprite `translucent` sans clé passe donc avant tout sprite opaque à clé `Foreground` (400) ou `Effects` (500), et il est dessiné avant la coupure. Il n'écrit pas la profondeur : le maillage placé derrière lui réussit le test et se mélange par-dessus. Si aucun sprite n'a de clé, le cas n'existe pas, car les `translucent` sont triés en dernier. Remède : ne pas mêler les deux familles là où un maillage translucide passe derrière le sprite. Un test fixe ce comportement.
+
+**Où tombe la coupure avec une entrée sans profondeur.** Sans clé, le tri dessine d'abord le Z du monde le plus grand.
+
+| Entrée sans profondeur | Place dans le tri | Effet |
+|---|---|---|
+| Voile ou fondu, clé `ScreenEffects` (750) | après tous les autres | coupure juste |
+| Film derrière le décor (Z plus petit), sans clé | après les sprites opaques | coupure juste |
+| Film devant le décor (Z plus grand), sans clé | **en premier** | coupure à 0 : le défaut demeure pour toute la vue |
+| Film sans clé et sprites opaques à clé `Foreground` | avant ces sprites | le défaut demeure pour ces sprites |
+
+Le tri suit le Z du monde, pas la distance à la caméra : avec une caméra tournée, un film derrière le décor peut aussi sortir en premier. Ne pas dépasser le film reste le bon choix, car sinon un film cesserait de couvrir les maillages translucides.
 
 ### 3. La place de la file translucide
 
@@ -71,7 +89,7 @@ On déplace donc la file, pas les sprites : l'ordre des autres moteurs entre eux
 
 ### 4. Le code
 
-- `SpriteRendererComponent` : `FillVertices` calcule la coupure pendant sa boucle et la garde avec `_filledEntryCount`. Deux méthodes internes dessinent un intervalle de la file : l'une avant la file translucide, elle garde la file et rend l'indice atteint ; l'autre à partir de cet indice, puis elle vide la file. L'indice est rendu et non mémorisé : une exception entre les deux ne laisse aucun état pour l'image suivante.
+- `SpriteRendererComponent` : `FillVertices` calcule la coupure pendant sa boucle et la garde avec `_filledEntryCount`. Deux méthodes internes dessinent un intervalle de la file : l'une avant la file translucide, elle garde la file et rend l'indice atteint ; l'autre à partir de cet indice, puis elle vide la file. L'indice est rendu et non mémorisé : une exception entre les deux ne laisse aucun indice périmé pour l'image suivante. La file des sprites, elle, n'est alors pas vidée (`ClearMeshSubmissions` ne la touche pas), comme aujourd'hui quand un moteur de maillages lève une exception ; ce plan n'y change rien.
 - `DefaultViewPipeline.FlushRenderers` : la file translucide est dessinée au rang trouvé en § 3. Si elle est vide, ou si `SpriteRendererComponent.Pass` n'est pas `All`, les sprites sont vidés en une fois, comme aujourd'hui.
 - `drawBeforeMeshTransparency` reste appelé juste après le dernier moteur de maillages : la grille au sol de l'éditeur garde sa place par rapport aux sprites.
 
@@ -90,7 +108,7 @@ Sprites mélangés et maillages translucides dans une seule liste, du plus loin 
 | Changements d'état | un aller-retour au plus | un par alternance entre sprite et maillage |
 | Taille | deux fichiers | la file translucide, le moteur de sprites et leurs règles de tri |
 
-**Recommandation : A.** Elle applique la règle « l'opaque d'abord », sans toucher à l'ordre des sprites. B est la suite naturelle, limitée aux sprites `translucent` sans clé de tri, qui sont déjà triés du plus loin au plus proche. Elle mérite son propre plan (question O1).
+**Recommandation : A, comme première étape.** Elle applique la règle « l'opaque d'abord », sans toucher à l'ordre des sprites. Elle n'est pas l'équivalent complet d'Unity et de Godot, qui font B. B est la suite naturelle, limitée aux sprites `translucent` sans clé de tri, qui sont déjà triés du plus loin au plus proche. Elle mérite son propre plan (question O1).
 
 ## Réponses aux points demandés
 
@@ -164,10 +182,13 @@ Sur un vrai périphérique graphique (`GpuFact`, collection `GpuDeviceCollection
 Et aussi :
 
 - maillage statique et maillage à squelette ; mélange alpha et additif ;
-- sprite mélangé sans `translucent`, dernier puis avant un sprite opaque ;
-- voile sans profondeur avec un sprite opaque au-dessus ; film derrière un sprite ;
+- sprite mélangé sans `translucent`, dernier puis avant un sprite opaque (régression 1) ;
+- sprite mélangé à clé de tri avec `translucent: true` : il écrit la profondeur, le drapeau est sans effet (limite) ;
+- sprite `translucent` sans clé avant un sprite opaque à clé `Foreground`, maillage translucide derrière lui (régression 2) ;
+- voile sans profondeur avec un sprite opaque au-dessus ;
+- film à ses deux places : trié après les sprites opaques (défaut corrigé) et trié en premier (défaut inchangé), et il couvre les maillages translucides dans les deux cas ;
 - moteur ajouté avant et après les sprites ; liste sans moteur de sprites ; sprites placés avant les maillages ;
-- `Legacy` et `LinearHdr` avec SSAO et bloom ; `LayeredIntegerFit` ;
+- un seul test en `LinearHdr` : SSAO et bloom lisent la scène finie, ils n'ont pas de test à eux ; `LayeredIntegerFit` ;
 - `OverlayViewPipeline` avec sa grille au sol ;
 - une image de `SceneCaptureService` qui contient un sprite opaque et un maillage translucide devant lui ;
 - une vue sans maillage translucide : mêmes pixels, un seul vidage des sprites ;
@@ -177,9 +198,10 @@ La coupure elle-même se teste sans carte graphique, sur `FillVertices`.
 
 ## Risks / Trade-offs
 
-- [Un sprite mélangé sans `translucent`, trié avant un sprite opaque, cache un maillage translucide placé derrière lui] → documenté, avec le remède ; un test fixe le comportement.
+- [Un sprite mélangé sans `translucent`, trié avant un sprite opaque, cache un maillage translucide placé derrière lui] → documenté ; remède `translucent: true`, sans effet sur un sprite à clé de tri (limite écrite) ; un test fixe chaque comportement.
+- [Un sprite `translucent` sans clé, trié avant un sprite opaque à clé, laisse un maillage placé derrière lui se mélanger par-dessus] → documenté ; un test fixe le comportement ; aucun cas trouvé dans le dépôt.
 - [Profondeurs égales entre un sprite et un maillage translucide : le maillage gagne maintenant] → documenté ; aucun cas trouvé dans le dépôt.
-- [Un sprite opaque trié après un film reste dessiné après la file translucide, donc le défaut y demeure] → un film couvre déjà les maillages opaques ; pour un film derrière de la 3D, la documentation renvoie au fond de vue.
+- [Un sprite opaque trié après un film reste dessiné après la file translucide, donc le défaut y demeure : film au Z plus grand que le décor, ou sprites à clé `Foreground` et plus (tableau du § 2)] → un film couvre déjà les maillages opaques ; pour un film derrière de la 3D, la documentation renvoie au fond de vue.
 - [Le dessin des sprites entre les maillages opaques et la file translucide change des états du périphérique] → la file remet déjà les états de chaque source avant de dessiner ; un test compare avec et sans sprites.
 
 ## Migration Plan
@@ -188,5 +210,5 @@ Aucun fichier à migrer. Retour arrière : annuler le commit de la tâche 1.2.
 
 ## Open Questions
 
-- **O1.** Accepter pour l'instant qu'un sprite **mélangé** passe par-dessus un maillage translucide placé devant lui, comme aujourd'hui, et traiter le tri commun dans un plan séparé ? *Recommandé : oui.*
+- **O1.** Accepter pour l'instant qu'un sprite **mélangé** passe par-dessus un maillage translucide placé devant lui, comme aujourd'hui, et traiter le tri commun dans un plan séparé ? Unity et Godot trient les deux ensemble : l'option A est une première étape avant ce tri, pas l'équivalent complet. *Recommandé : oui.*
 - **O2.** Corriger pour tous les jeux, sans réglage pour garder l'ancien ordre ? *Recommandé : oui.*

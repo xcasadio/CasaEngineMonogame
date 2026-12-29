@@ -2,7 +2,7 @@
 
 ### Requirement: Sprites opaques avant les maillages translucides
 
-Dans une vue, le moteur SHALL dessiner les sprites opaques et découpés après les maillages opaques et avant les maillages translucides. Un maillage translucide MUST être visible devant un sprite opaque plus éloigné et caché par un sprite opaque plus proche.
+Dans une vue, le moteur SHALL dessiner les sprites opaques et découpés après les maillages opaques et avant les maillages translucides. Un maillage translucide MUST être visible devant un sprite opaque plus éloigné et caché par un sprite opaque plus proche. Un sprite opaque trié après un sprite sans profondeur fait exception : il reste dessiné après les maillages translucides.
 
 Source : ADR-0570
 
@@ -21,6 +21,16 @@ Source : ADR-0570
 - **WHEN** un maillage translucide est derrière un sprite dont une partie des texels est transparente
 - **THEN** le maillage est vu à travers ces texels et caché par les autres
 
+#### Scenario: Film trié après les sprites opaques
+
+- **WHEN** un film est trié après tous les sprites opaques et qu'un maillage translucide est devant l'un d'eux, hors du film
+- **THEN** le maillage est visible devant ce sprite
+
+#### Scenario: Film trié en premier
+
+- **WHEN** un film est trié avant les sprites opaques et qu'un maillage translucide est devant l'un d'eux
+- **THEN** ce sprite recouvre le maillage, comme avant ce changement
+
 ### Requirement: Sprites mélangés après les maillages translucides
 
 Le moteur SHALL dessiner après les maillages translucides les sprites mélangés, translucides ou sans profondeur qui suivent le dernier sprite opaque de l'ordre des sprites.
@@ -36,6 +46,16 @@ Source : ADR-0570, ADR-0170
 
 - **WHEN** un maillage translucide est devant un sprite `translucent`
 - **THEN** le sprite est mélangé par-dessus le maillage, car les deux ne sont pas triés ensemble
+
+#### Scenario: Sprite translucide trié avant un sprite opaque à clé
+
+- **WHEN** un sprite `translucent` sans clé est trié avant un sprite opaque à clé et qu'un maillage translucide est derrière lui
+- **THEN** le maillage est mélangé par-dessus le sprite `translucent`
+
+#### Scenario: Sprite mélangé à clé de tri
+
+- **WHEN** un sprite mélangé à clé de tri, marqué `translucent`, est trié avant un sprite opaque et qu'un maillage translucide est derrière lui
+- **THEN** le maillage est caché, car le drapeau est sans effet avec une clé et le sprite écrit la profondeur
 
 ### Requirement: Ordre des sprites entre eux conservé
 

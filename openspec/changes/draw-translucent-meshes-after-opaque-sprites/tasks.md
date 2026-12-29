@@ -10,7 +10,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln`, et `dotnet build CasaEngine.Edi
 
 - [ ] ⏳ 1.1 (petite) Calculer la coupure de la file des sprites dans `FillVertices` et ajouter les deux vidages par intervalle à `SpriteRendererComponent`. Aucun appelant : aucune image ne change. Validation : tests sans carte graphique de la coupure (file vide, tout opaque, tout mélangé, mélangé avant opaque, sans profondeur au début, au milieu et à la fin, entrées à clé) ; tests de sprites existants verts.
 - [ ] ⏳ 1.2 (moyenne) Dessiner la file translucide au rang des sprites dans `DefaultViewPipeline.FlushRenderers`. Validation : tests sur un vrai périphérique, écrits d'abord et rouges pour « devant un sprite opaque » et « devant un sprite découpé » : les six cas du tableau de `design.md`, en statique et à squelette, en alpha et en additif ; vue sans maillage translucide identique ; aucune allocation.
-- [ ] ⏳ 1.3 (moyenne) Couvrir les voisins par des tests : voile, film, sprite mélangé sans `translucent`, moteur ajouté, `LinearHdr` avec SSAO et bloom, `LayeredIntegerFit`, `OverlayViewPipeline`, image de `SceneCaptureService`. Validation : ces tests, et les groupes `Rendering`, `Video` et `Effects`.
+- [ ] ⏳ 1.3 (petite) Couvrir les voisins par des tests : voile ; film à ses deux places ; sprite mélangé sans `translucent` (régression 1) ; sprite mélangé à clé de tri, où `translucent` est sans effet ; sprite `translucent` avant un sprite opaque à clé (régression 2) ; moteur ajouté ; un seul test en `LinearHdr` ; `LayeredIntegerFit` ; `OverlayViewPipeline` ; image de `SceneCaptureService`. Validation : ces tests, et les groupes `Rendering`, `Video` et `Effects`.
 
 ## 2. Démo
 
@@ -23,6 +23,12 @@ Builds : `dotnet build CasaEngine.MonoGame.sln`, et `dotnet build CasaEngine.Edi
 ## 4. Intégration
 
 - [ ] ⏳ 4.1 Relecture indépendante, les deux builds, puis la suite complète par `Tools/test-resources/run-test-groups.sh`. Validation : résultats notés ici.
+
+## Suites (hors de ce plan)
+
+- Tri commun des sprites mélangés et des maillages translucides (option B), si O1 est acceptée.
+- Transmettre `translucent` aux sprites à clé de tri.
+- Film en `LayeredIntegerFit` : il passe après tous les sprites opaques, donc devant ceux qui devraient le couvrir (lu dans le code, non mesuré) ; le fond de vue (`view_background`) l'évite.
 
 ## Points ouverts
 

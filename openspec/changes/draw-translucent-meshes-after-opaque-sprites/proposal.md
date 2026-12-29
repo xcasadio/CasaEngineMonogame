@@ -40,18 +40,21 @@ Unity, Unreal et Godot dessinent tout l'opaque, puis tout le translucide (citati
 
 ## What Changes
 
-- Les sprites opaques et découpés sont dessinés **avant** la file translucide des maillages. Les sprites mélangés, translucides ou sans profondeur restent **après**, comme aujourd'hui.
+- Les sprites opaques et découpés sont dessinés **avant** la file translucide des maillages. Les sprites mélangés, translucides ou sans profondeur restent **après**, comme aujourd'hui, quand le tri les place après le dernier sprite opaque. Les autres cas (deux régressions connues, places d'un film) sont dans `design.md`, § 2.
 - L'ordre des sprites entre eux ne change pas : la file triée est coupée en un point, jamais réordonnée.
 - La file translucide passe de « après le dernier moteur de maillages » à « à la place des sprites, entre leurs deux parties ». L'ordre des autres moteurs ne change pas.
 - Une vue sans maillage translucide donne la même image, avec les mêmes appels.
 - Aucune clé, aucun format, aucune API publique, aucun réglage de compatibilité.
 
+C'est une première étape : Unity et Godot trient en plus ensemble les sprites mélangés et les maillages translucides.
+
 ### Hors périmètre
 
 - Trier ensemble les sprites mélangés et les maillages translucides (option B de `design.md`, question O1).
+- Transmettre `translucent` aux sprites à clé de tri (`DepthSortable2DComponent`), où il n'a aucun effet aujourd'hui : un autre plan.
 - Le tri commun avec les particules, les faisceaux et les traînées, et les particules qui écrivent la profondeur (`DepthWrite`) ou qui sont des maillages opaques : elles restent après tout le reste.
 - Rendre `translucent` automatique quand `blend_mode` n'est pas `Opaque` : cela changerait l'image de fichiers existants.
-- Constaté à la lecture du code, non mesuré : en `LayeredIntegerFit`, un film passe après tous les sprites opaques, donc devant ceux qui devraient le couvrir. Ce changement n'y touche pas.
+- L'ordre d'un film en `LayeredIntegerFit` (« Suites » de `tasks.md`).
 
 ## Capabilities
 
@@ -73,7 +76,7 @@ Aucune. `sprite-rendering` décrit l'ordre des sprites entre eux, qui ne change 
 
 ## Documentation Impact
 
-- **Engine** : `docs/engine/render-pipeline.md` (points 4 et 5 du cycle visible, limites), `docs/engine/pbr-rendering.md` (section Transparency), `docs/engine/sprites.md`, `docs/engine/static-sprite-component.md` (quand mettre `translucent`), `docs/engine/video.md` (film et maillages translucides).
+- **Engine** : `docs/engine/render-pipeline.md` (points 4 et 5 du cycle visible, limites), `docs/engine/pbr-rendering.md` (section Transparency), `docs/engine/sprites.md`, `docs/engine/static-sprite-component.md` (quand mettre `translucent`, sans effet avec une clé de tri), `docs/engine/video.md` (les places d'un film et les maillages translucides).
 - **Editor** : aucun changement.
 - **Architecture** : `docs/architecture/render-pipeline.md` (schéma d'une image, ordre des moteurs), `docs/architecture/sprites.md`.
 - **Tutorials** : aucun changement.
