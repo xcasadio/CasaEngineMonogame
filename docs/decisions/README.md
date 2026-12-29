@@ -531,6 +531,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0546](0546-the-surface-under-an-entity-is-the-surface-tag-of-its-ground.md) | The surface under an entity is the surface tag of its ground | Accepted | 2026-12-23 |
 | [ADR-0547](0547-position-and-scale-under-a-bone-attachment-follow-its-world-matrix.md) | Position and scale under a bone attachment follow its world matrix | Accepted | 2026-12-26 |
 | [ADR-0548](0548-a-directional-force-pushes-particles-the-same-way-at-any-step-rate.md) | A directional force pushes particles, with the same result at any step rate | Proposed | 2026-12-25 |
+| [ADR-0570](0570-opaque-sprites-are-drawn-before-translucent-meshes.md) | Opaque sprites are drawn before translucent meshes | Proposed | 2026-12-29 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 
