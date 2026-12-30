@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using CasaEngine.Core.Logging;
+using CasaEngine.Core.Serialization;
 using CasaEngine.Engine.Primitives.ThreeD;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Cutscenes;
@@ -73,7 +74,7 @@ public sealed partial class EffectAssetDemo
 
     private static Guid FindSampleAsset(string directory, string fileName)
     {
-        var catalog = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(Path.Combine(directory, "AssetInfos.json")));
+        var catalog = JsonHelper.ParseObject(File.ReadAllText(Path.Combine(directory, "AssetInfos.json")));
         return (Guid)catalog["asset_infos"].First(entry => ((string)entry["file_name"]).EndsWith("\\" + fileName, StringComparison.Ordinal))["id"];
     }
 
