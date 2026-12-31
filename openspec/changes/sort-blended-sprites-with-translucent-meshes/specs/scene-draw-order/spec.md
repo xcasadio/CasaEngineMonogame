@@ -70,3 +70,8 @@ Source : ADR-0571
 
 - **WHEN** un faisceau est derrière un maillage translucide
 - **THEN** il est mélangé par-dessus le maillage
+
+#### Scenario: Particule derrière un sprite mélangé
+
+- **WHEN** une particule est derrière un sprite translucide
+- **THEN** elle est mélangée par-dessus le sprite, qui n'écrit pas la profondeur

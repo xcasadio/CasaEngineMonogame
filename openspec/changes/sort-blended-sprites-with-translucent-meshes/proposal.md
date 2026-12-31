@@ -22,8 +22,9 @@ Un sprite mélangé passe toujours par-dessus un maillage translucide, même qua
 - Les sprites `translucent` et les maillages translucides d'une vue sont dessinés dans **un seul ordre**, du plus loin au plus proche dans la vue.
 - Les sprites `translucent` se trient par **profondeur dans la vue**, plus par Z du monde. Le tri est juste pour toute caméra.
 - `draw_order` devient, pour les sprites `translucent`, une **priorité comparée avant la distance** (question Q2).
+- Toute la file des sprites suit une seule suite de critères : le résultat ne dépend plus du tri instable quand des sprites avec et sans clé se mêlent.
 - `translucent` a un effet sur un sprite **à clé de tri** : il n'écrit plus la profondeur et entre dans l'ordre commun, à la place que donne sa clé.
-- Un sprite **sans clé** dont `blend_mode` n'est pas `Opaque` est traité comme `translucent` (question Q1).
+- Un sprite **sans clé** dont `blend_mode` n'est pas `Opaque` est traité comme `translucent` (question Q1). Conséquence : une particule, un faisceau, une traînée ou une ligne 3D derrière lui s'affiche devant lui.
 - Aucune clé JSON neuve, aucun format, aucune API publique, aucun réglage.
 
 ### Hors périmètre
@@ -52,7 +53,7 @@ Aucune.
 
 ## Documentation Impact
 
-- **Engine** : `docs/engine/render-pipeline.md`, `pbr-rendering.md`, `sprites.md`, `static-sprite-component.md` (`translucent`, `draw_order`, `blend_mode`), `video.md`, `rendering-2d-3d-spaces.md`.
+- **Engine** : `docs/engine/render-pipeline.md`, `pbr-rendering.md`, `sprites.md`, `static-sprite-component.md` (`translucent`, `draw_order`, `blend_mode` ; deux sprites mélangés superposés peuvent s'échanger, remède `draw_order` ; ce qui est dessiné devant un sprite mélangé), `video.md`, `rendering-2d-3d-spaces.md`.
 - **Editor** : aucun changement.
 - **Architecture** : `docs/architecture/render-pipeline.md`, `docs/architecture/sprites.md`.
 - **Tutorials** : `docs/tutorials/sprites.md`, à relire (il modifie `draw_order` et `blend_mode`).

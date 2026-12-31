@@ -21,15 +21,17 @@ Les faits sont dans `proposal.md`. Vocabulaire : une entrée **T** est une entr�
 
 ### 1. Comment font les moteurs modernes
 
-Extraits des pages officielles, donnés par une recherche le 2026-12-31 ; les pages n'ont pas été relues en entier.
+Pages officielles consultées le 2026-12-31 : par extraits pour le plan, puis ouvertes lors de sa relecture. Ce qui est déduit est marqué « déduction ».
 
 | | Sprite et maillage translucides | Priorité avant la distance | Point qui sert à la distance |
 |---|---|---|---|
-| Unity | même file | `Sorting Layer`, `Order in Layer`, puis file du matériau, puis distance ([2D renderer sorting](https://docs.unity3d.com/6000.2/Documentation/Manual/2d-renderer-sorting.html)) | `Sprite Sort Point` : centre par défaut, ou pivot ([Sort sprites](https://docs.unity3d.com/2021.3/Documentation/Manual/sprites-sort.html)) |
+| Unity | même file `Transparent` (déduction : la page parle des « 2D Renderers », pas des maillages) | `Sorting Layer`, `Order in Layer`, puis file du matériau, puis distance ([2D renderer sorting](https://docs.unity3d.com/6000.2/Documentation/Manual/2d-renderer-sorting.html)) | `Sprite Sort Point`, « By default, a Sprite's Sort Point is set to its Center », ou pivot ([2D Sorting](https://docs.unity3d.com/2020.2/Documentation/Manual/2DSorting.html)) |
 | Godot | même file, si `alpha_cut` est désactivé, ce qui est le défaut ([SpriteBase3D](https://docs.godotengine.org/en/stable/classes/class_spritebase3d.html)) | `render_priority`, « only applies to sorting of transparent objects » | origine du nœud, décalable par `sorting_offset` ([3D rendering limitations](https://docs.godotengine.org/en/stable/tutorials/3d/3d_rendering_limitations.html)) |
 | Unreal | même passe, seulement si le matériau du sprite est translucide | `Translucency Sort Priority`, puis « back-to-front based on their bounds origin » ([PaperSpriteComponent](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/PaperSpriteComponent?application_version=5.2)) | origine des limites |
 
 **Unreal, en détail.** « The default Material on Sprites and Flipbooks is Unlit Masked » ([Paper 2D Sprites](https://dev.epicgames.com/documentation/en-us/unreal-engine/paper-2d-sprites?application_version=4.27)) : un sprite y est découpé par défaut, il écrit la profondeur et n'est pas trié. Une version translucide existe ([Paper 2D Sprite Material](https://dev.epicgames.com/documentation/en-us/unreal-engine/paper-2d-sprite-material-in-unreal-engine)). C'est le modèle de CasaEngine : `Opaque` découpé par défaut, mélangé sur demande.
+
+**Un écart avec Unity.** Avec une caméra en perspective, Unity mesure la distance directe entre la caméra et l'objet ; avec une caméra orthographique, la distance le long du regard. CasaEngine mesure toujours la profondeur le long du regard, comme il le fait déjà pour les maillages translucides (ADR-0160). Les deux mesures peuvent classer différemment deux objets quand l'un est plus écarté du centre de l'image que l'autre ; l'écart croît avec l'angle de vue. On garde la règle des maillages : une seule mesure pour tout l'ordre commun.
 
 ### 2. L'ordre commun
 
@@ -42,7 +44,17 @@ Deux objets de l'ordre commun se comparent ainsi, premier critère qui les sépa
 5. **À égalité** : le maillage avant le sprite, comme aujourd'hui.
 6. **Entre objets de même nature** : ordre de soumission, puis les critères actuels des maillages.
 
-C'est un ordre total : le résultat ne dépend pas du tri instable de `List<T>.Sort`.
+**La file des sprites entière suit une seule suite de critères**, pas seulement la plage commune. Aujourd'hui, deux entrées se comparent par la clé seule dès que l'une des deux en a une. Un sprite à clé égale au défaut est alors « égal » à un sprite opaque sans clé et à un sprite `translucent` sans clé, qui ne sont pas égaux entre eux : le tri n'a pas de réponse fixe. Transmettre `translucent` aux sprites à clé ajouterait de tels cas. Pour **toute** entrée, dans cet ordre :
+
+1. la clé de tri, celle par défaut si l'entrée n'en a pas ;
+2. à clé égale, une entrée `translucent` après les autres ;
+3. entre deux entrées `translucent` : `draw_order` croissant, puis la plus loin dans la vue d'abord ;
+4. entre deux autres entrées : Z du monde décroissant, puis `draw_order` croissant ;
+5. le rang de soumission.
+
+Les nombres sont comparés par `CompareTo` : une position non finie a une place fixe au lieu de casser le tri. La suite est un ordre total dans une image donnée : le résultat ne dépend plus du tri instable de `List<T>.Sort`. Entre deux entrées sans clé, ou de clés différentes, elle donne l'ordre actuel, sauf entre deux entrées `translucent`.
+
+D'une image à l'autre, le dernier critère peut changer : le rang de soumission vient de l'index spatial du monde (voir les risques).
 
 | Réglage | Devient |
 |---|---|
@@ -76,7 +88,7 @@ En deux résolutions (`LayeredIntegerFit`, ADR-0333), les entrées qui écrivent
 
 ### 4. Les sprites à clé de tri
 
-**Oui, `translucent` leur est transmis ici.** Sans cela, un sprite mélangé à clé écrit toujours la profondeur, cache ce qui est dessiné derrière lui, et aucun réglage ne l'évite.
+**Oui, `translucent` leur est transmis ici**, dans son propre commit (tâche 1.2) : il ne dépend ni de Q1 ni de la fusion, et il donne le remède qui manque à l'ADR-0570. Sans cela, un sprite mélangé à clé écrit toujours la profondeur, cache ce qui est dessiné derrière lui, et aucun réglage ne l'évite.
 
 - Effet : il n'écrit plus la profondeur, et il entre dans la plage commune à la place de sa clé.
 - L'ordre entre sprites à clé ne change pas : la clé seule décide. À clés égales, l'ordre était laissé au tri ; il devient fixe.
@@ -97,15 +109,15 @@ Pour les films, le remède moderne n'est pas dans le tri. Un film est une image 
 
 ### 6. Particules, faisceaux et traînées : dehors
 
-**Ce que font les moteurs.** Un système de particules y est un objet de la file translucide, trié **en entier** contre les autres ; ses particules se trient entre elles à l'intérieur.
+**Ce que font les moteurs.** Dans Unity et Unreal, un système de particules est trié **en entier** contre les autres objets translucides ; ses particules se trient entre elles à l'intérieur.
 
 - Unity : le module `Renderer` a `Sorting Layer`, `Order in Layer` et `Sorting Fudge`, qui « only affects Particle Systems as a whole » ([Renderer module](https://docs.unity3d.com/6000.2/Documentation/Manual/PartSysRendererModule.html)). Une traînée a les deux premiers ([Trail Renderer](https://docs.unity3d.com/Manual/class-TrailRenderer.html)).
 - Unreal : `NiagaraComponent` a la même priorité et la même distance que les autres objets translucides ([NiagaraComponent](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/NiagaraComponent?application_version=5.5)) ; le tri des particules se règle dans l'émetteur ([Niagara Renderers](https://dev.epicgames.com/documentation/en-us/unreal-engine/niagara-renderers?application_version=4.27)).
-- Godot : `GPUParticles3D` a un `draw_order` entre ses particules ([GPUParticles3D](https://docs.godotengine.org/en/stable/classes/class_gpuparticles3d.html)) ; le nœud suit la règle des objets transparents.
+- Godot : `GPUParticles3D` a un `draw_order` entre ses particules ([GPUParticles3D](https://docs.godotengine.org/en/stable/classes/class_gpuparticles3d.html)) ; le nœud suivrait la règle des objets transparents (déduction : la page ne le dit pas).
 
 **Dans CasaEngine**, `ParticleRendererComponent` reçoit un paquet **par particule**, sans lien avec son émetteur, et trie tous les paquets de la vue ensemble : file, couche, distance (`ParticleRenderPacketSorter.Compare`). Les faisceaux et les traînées y soumettent aussi leurs paquets.
 
-**Décision : dehors.** Les faire entrer demande de grouper les paquets par système, donc de changer l'ordre entre particules de deux émetteurs, et de dire ce que devient leur `RenderQueue`. C'est un autre système, avec ses propres images à vérifier. En attendant, elles passent après tout translucide, comme aujourd'hui. L'équivalent complet demande cette suite (Q3).
+**Décision : dehors.** Les faire entrer demande de grouper les paquets par système, donc de changer l'ordre entre particules de deux émetteurs, et de dire ce que devient leur `RenderQueue`. C'est un autre système, avec ses propres images à vérifier. En attendant, elles passent après tout translucide, comme aujourd'hui. L'équivalent complet demande cette suite (Q3). Q1 la rend nécessaire, et non facultative : tant qu'elle n'est pas faite, une fumée derrière un sprite mélangé s'affiche devant lui (§ 7).
 
 ### 7. Ce qui change à l'image
 
@@ -116,7 +128,7 @@ Pour les films, le remède moderne n'est pas dans le tri. Un film est une image 
 | `SpriteDrawOrderSample/DrawOrderWorld` : trois disques `AlphaBlend`, même Z, `draw_order` 0, 1, 2 | `draw_order` décide avant et après |
 | `PerspectiveCameraSample/CameraWorld` : un fond `AlphaBlend` au Z 0, une boîte opaque au Z 15 | un seul sprite, dessiné après la boîte opaque dans les deux cas ; il n'écrit plus la profondeur, et rien n'est dessiné après lui qui en dépende |
 | `SpriteCutsceneSample/SpriteWorld` et `RandomWorld` : lueurs additives et soustractives | tous les sprites sont au Z 0 et mélangés : même ordre entre eux |
-| `SpriteCutsceneSample/LiveWorld` : `Marker`, soustractif, avec deux sprites opaques au même Z | **peut changer** : `Marker` se déplace et croise la boîte tombée. Au même Z, leur ordre suit aujourd'hui la soumission, qui n'est pas fixe d'une image à l'autre ; `Marker` sera toujours par-dessus |
+| `SpriteCutsceneSample/LiveWorld` : `Marker`, soustractif, avec deux sprites opaques au même Z | **peut changer** : `Marker` se déplace et croise la boîte tombée. Au même Z, leur ordre suit aujourd'hui la soumission, qui n'est pas fixe d'une image à l'autre ; `Marker` sera toujours par-dessus. Ce monde a aussi des particules au même Z : la capture vérifie leur ordre avec `Marker` |
 | `VideoSpriteSample` : une lueur additive au Z 0 devant un film au Z 1 | elle est après le film dans les deux cas |
 | `BufferedResolutionSample`, `OrientedSpriteSample` | sprites `Opaque` ou sans `blend_mode` |
 | `VideoSpriteExitSample`, `VideoCameraTrackSample` | un film, aucun sprite |
@@ -131,13 +143,13 @@ Les mondes des cinq premières lignes sont comparés par capture (tâche 2.1). �
 - un maillage translucide est devant un sprite mélangé : c'est la correction ;
 - la caméra regarde vers les Z croissants ou de biais et que des sprites `translucent` se recouvrent : leur ordre devient juste ;
 - des sprites `translucent` ont à la fois des `draw_order` et des distances différents (Q2) ;
-- un sprite sans clé a un `blend_mode` sans `translucent` (Q1). Il laisse voir ce qui est plus loin au lieu de le cacher ; il passe devant un film même plus proche que lui ; en `LayeredIntegerFit`, il est dessiné à la résolution native, trié avec les maillages translucides, au lieu de la taille virtuelle ;
-- un sprite à clé porte déjà `translucent: true`, sans effet jusqu'ici ;
+- un sprite sans clé a un `blend_mode` sans `translucent` (Q1). Il laisse voir ce qui est plus loin au lieu de le cacher ; **une particule, un faisceau, une traînée ou une ligne 3D placés derrière lui s'affichent devant lui**, car ils sont dessinés après et il n'écrit plus la profondeur qui les cachait ; il passe devant un film même plus proche que lui ; en `LayeredIntegerFit`, il est dessiné à la résolution native, trié avec les maillages translucides, au lieu de la taille virtuelle ;
+- un sprite à clé porte déjà `translucent: true`, sans effet jusqu'ici ; les particules et les lignes 3D derrière lui passent aussi devant ;
 - un maillage `Overlay` est derrière un sprite `translucent` : il passe devant, comme sa file le demande.
 
 ### 8. Le coût
 
-Lu dans le code, à mesurer en tâche 1.4.
+Lu dans le code, à mesurer en tâche 1.5.
 
 - **Appels de dessin** : les mêmes, un par sprite et un par sous-maillage.
 - **Tri** : le tri des sprites existe déjà ; il s'y ajoute une transformation de point par entrée T. La fusion est linéaire.
@@ -146,7 +158,7 @@ Lu dans le code, à mesurer en tâche 1.4.
 
 ## Tests prévus
 
-Sans carte graphique : ordre entre entrées T (caméra vers les Z décroissants, croissants, de biais ; `draw_order` contre distance ; clés ; égalités), plage commune (vide, bornée par un film, par une entrée mélangée sans drapeau, par un opaque à clé), fusion (chaque critère du § 2), aucune entrée perdue ni dessinée deux fois.
+Sans carte graphique : ordre entre entrées T (caméra vers les Z décroissants, croissants, de biais ; `draw_order` contre distance ; clés ; égalités), ordre de la file entière sur un mélange des trois familles (opaque sans clé, `translucent` sans clé, à clé égale au défaut) soumis dans plusieurs ordres, position non finie, plage commune (vide, bornée par un film, par une entrée mélangée sans drapeau, par un opaque à clé), fusion (chaque critère du § 2), aucune entrée perdue ni dessinée deux fois.
 
 Sur un vrai périphérique, couleurs prédites puis relues, en statique et à squelette, en alpha et en additif :
 
@@ -156,6 +168,7 @@ Sur un vrai périphérique, couleurs prédites puis relues, en statique et à sq
 - `blend_mode` sans `translucent` (Q1) ; régressions 1 et 2 ; film avant et après ;
 - `Overlay` ; `HideTransparent` cache les maillages et garde les sprites ;
 - `LinearHdr`, `LayeredIntegerFit`, vue de l'éditeur, image prise par un effet ;
+- particule derrière un sprite mélangé : elle s'affiche devant lui (limite jusqu'à la suite de Q3) ;
 - aucune allocation après la première image ; nombre d'appels de dessin inchangé.
 
 Les tests de l'ADR-0570 qui fixent « le sprite mélangé passe par-dessus » sont réécrits avec le nouvel attendu, chacun cité dans le commit.
@@ -163,16 +176,17 @@ Les tests de l'ADR-0570 qui fixent « le sprite mélangé passe par-dessus » so
 ## Risks / Trade-offs
 
 - [Un grand sprite et un maillage qui se traversent restent faux] → limite des trois moteurs ; `draw_order` permet de choisir.
-- [Deux objets presque à la même distance peuvent s'échanger d'une image à l'autre] → les écarter ou leur donner un `draw_order`. Le maillage n'a pas encore de priorité à lui ; c'est une suite.
+- [L'ordre est fixe dans une image, pas d'une image à l'autre : deux sprites mélangés superposés au même endroit peuvent s'échanger. À égalité, le rang de soumission décide, et il peut changer quand une entité bouge ; deux sprites du même plan ont maintenant deux profondeurs calculées, qui peuvent différer d'un arrondi quand la caméra tourne] → leur donner des `draw_order` différents ; écrit dans la page des sprites. Pas de seuil de tolérance : il casserait l'ordre total.
+- [Un sprite et un maillage presque à la même distance peuvent s'échanger de la même façon] → les écarter, ou donner un `draw_order` au sprite. Le maillage n'a pas encore de priorité à lui ; c'est une suite.
 - [Un appel direct à `DrawSprite` mélangé sans le drapeau, ou un quad libre, coupe la plage et rend l'ordre de l'ADR-0570] → documenté ; un test fixe le repli.
-- [Beaucoup d'alternances coûtent des états] → mesuré en 1.4 avec 200 sprites et 200 maillages alternés. Si le coût dépasse l'attendu, la tâche s'arrête et le dit.
+- [Beaucoup d'alternances coûtent des états] → mesuré en 1.5 avec 200 sprites et 200 maillages alternés. Si le coût dépasse l'attendu, la tâche s'arrête et le dit.
 
 ## Migration Plan
 
-Aucun fichier à migrer. Retour arrière : annuler les commits 1.1 à 1.3.
+Aucun fichier à migrer. Retour arrière : annuler les commits 1.1 à 1.4, du dernier au premier. 1.2 et 1.3 s'annulent séparément.
 
 ## Open Questions
 
-- **Q1.** Un sprite sans clé dont `blend_mode` est `AlphaBlend`, `Additive` ou `Subtractive` doit-il entrer tout seul dans l'ordre commun, sans qu'il faille ajouter `translucent` ? Unity et Godot n'ont pas de deuxième case à cocher. Il laisse alors voir ce qui est derrière lui, et passe devant un film. *Recommandé : oui.* Sinon, il faut cocher `translucent` sur chacun.
-- **Q2.** Pour les sprites translucides, `draw_order` doit-il passer avant la distance ? Un sprite de `draw_order` 1 serait alors devant un maillage translucide plus proche. *Recommandé : oui*, comme dans les trois moteurs. Sinon, `draw_order` n'ordonne plus deux sprites du même plan dès que la caméra est de biais.
-- **Q3.** Laisser les particules, faisceaux et traînées devant tout le reste pour l'instant, et les faire entrer dans le tri commun par un changement séparé, juste après ? *Recommandé : oui.*
+- **Q1.** Un sprite sans clé dont `blend_mode` est `AlphaBlend`, `Additive` ou `Subtractive` doit-il entrer tout seul dans l'ordre commun, sans qu'il faille ajouter `translucent` ? Unity et Godot n'ont pas de deuxième case à cocher. Alors : ce qui est derrière lui se voit à travers lui au lieu de disparaître ; il passe devant un film, même plus proche que lui ; une fumée, un faisceau, une traînée ou une ligne 3D derrière lui s'affiche devant lui, jusqu'à la suite de Q3 pour les trois premiers ; en deux résolutions, il est dessiné à la taille native. *Recommandé : oui.* Sinon, il faut cocher `translucent` sur chacun.
+- **Q2.** Pour les sprites translucides, `draw_order` doit-il passer avant la distance ? Alors un sprite de `draw_order` 1 ou plus est devant **tous** les maillages translucides, même les plus proches de la caméra ; un `draw_order` négatif le met derrière tous. *Recommandé : oui*, comme dans les trois moteurs. Sinon, `draw_order` n'ordonne plus deux sprites du même plan dès que la caméra est de biais.
+- **Q3.** Laisser les particules, faisceaux et traînées devant tout le reste pour l'instant, et les faire entrer dans le tri commun par un changement séparé, juste après ? L'image est celle d'aujourd'hui, sauf avec Q1 (voir ci-dessus). *Recommandé : oui.*

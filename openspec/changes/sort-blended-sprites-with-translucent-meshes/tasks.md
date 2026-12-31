@@ -4,14 +4,15 @@
 
 Plan écrit le 2026-12-31, branche `fix/translucent-meshes-over-sprites`, à la suite de `draw-translucent-meshes-after-opaque-sprites`. **Pas de code avant l'accord sur ce plan et les réponses à Q1, Q2 et Q3.** Un commit par tâche, qui contient la mise à jour de ce fichier.
 
-Builds : `dotnet build CasaEngine.MonoGame.sln`, et `dotnet build CasaEngine.Editor.MonoGame.sln` pour 1.4. Tests graphiques en série.
+Builds : `dotnet build CasaEngine.MonoGame.sln`, et `dotnet build CasaEngine.Editor.MonoGame.sln` pour 1.5. Tests graphiques en série.
 
 ## 1. Runtime
 
-- [ ] ⏳ 1.1 (petite) Trier les entrées `translucent` par clé, `draw_order` (Q2), profondeur dans la vue, soumission. Validation : tests d'ordre sans carte graphique, écrits d'abord ; tests de sprites existants verts.
-- [ ] ⏳ 1.2 (petite) Transmettre `translucent` aux sprites à clé, et traiter comme `translucent` un sprite sans clé mélangé (Q1). Validation : tests du composant, tests graphiques de la profondeur non écrite ; tests de sprites et de films verts.
-- [ ] ⏳ 1.3 (moyenne) Fusionner la plage commune des sprites et la file translucide des maillages, en une et en deux résolutions. Validation : tests graphiques écrits d'abord, rouges pour « maillage devant un sprite mélangé » ; tests de l'ADR-0570 réécrits et cités ; tests des appelants de `FlushRenderers` verts.
-- [ ] ⏳ 1.4 (petite) Couvrir les voisins (film, `Overlay`, `HideTransparent`, `LinearHdr`, éditeur, image d'un effet) et mesurer le coût : 200 sprites et 200 maillages alternés, avant et après, appels de dessin et allocations. Validation : ces tests, les groupes `Rendering`, `Video` et `Effects`, chiffres notés ici.
+- [ ] ⏳ 1.1 (petite) Donner à toute la file des sprites la suite de critères de `design.md`, § 2 : clé, `translucent` en dernier, puis `draw_order` (Q2) et profondeur dans la vue, ou Z et `draw_order`, puis soumission. Validation : tests d'ordre sans carte graphique, écrits d'abord, dont un mélange des trois familles soumis dans plusieurs ordres et une position non finie ; tests de sprites existants verts.
+- [ ] ⏳ 1.2 (petite) Transmettre `translucent` aux sprites à clé de tri. Ne dépend d'aucune question. Validation : tests du composant, test graphique de la profondeur non écrite, ordre entre sprites à clé inchangé.
+- [ ] ⏳ 1.3 (petite) Traiter comme `translucent` un sprite sans clé mélangé. **Seulement si Q1 est acceptée.** Validation : tests du composant ; tests graphiques de la régression 1, d'un film et d'une particule derrière le sprite ; tests de sprites et de films verts.
+- [ ] ⏳ 1.4 (moyenne) Fusionner la plage commune des sprites et la file translucide des maillages, en une et en deux résolutions. Validation : tests graphiques écrits d'abord, rouges pour « maillage devant un sprite mélangé » ; tests de l'ADR-0570 réécrits et cités ; tests des appelants de `FlushRenderers` verts.
+- [ ] ⏳ 1.5 (petite) Couvrir les voisins (film, `Overlay`, `HideTransparent`, `LinearHdr`, éditeur, image d'un effet) et mesurer le coût : 200 sprites et 200 maillages alternés, avant et après, appels de dessin et allocations. Validation : ces tests, les groupes `Rendering`, `Video` et `Effects`, chiffres notés ici.
 
 ## 2. Démo
 
@@ -27,7 +28,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln`, et `dotnet build CasaEngine.Edi
 
 ## Suites (hors de ce plan)
 
-- Particules, faisceaux et traînées dans l'ordre commun, un système à la fois (Q3).
+- Particules, faisceaux et traînées dans l'ordre commun, un système à la fois (Q3) : juste après ce changement, car Q1 les fait passer devant un sprite mélangé plus proche.
 - Film dessiné comme une image opaque qui teste et écrit la profondeur.
 - Priorité de tri sur les composants de maillage.
 

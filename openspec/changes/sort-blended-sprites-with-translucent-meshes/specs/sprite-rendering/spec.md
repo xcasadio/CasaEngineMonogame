@@ -2,7 +2,7 @@
 
 ### Requirement: Ordre de dessin à profondeur égale
 
-Le moteur SHALL, pour deux sprites non translucides sans clé de tri, dessiner d'abord celui de Z monde le plus grand, puis à Z égal celui de `draw_order` le plus petit, puis à `draw_order` égal celui de plus petit rang de soumission dans la frame ; un sprite avec un `DepthSortable2DComponent` est comparé par sa clé de tri et son `draw_order` n'a alors aucun effet.
+Le moteur SHALL comparer deux sprites par leur clé de tri, celle par défaut pour un sprite sans clé, puis à clé égale dessiner un sprite translucide après les autres. Entre deux sprites non translucides de même clé : le Z monde le plus grand d'abord, puis le plus petit `draw_order`, puis le plus petit rang de soumission dans la frame. Le `draw_order` d'un sprite avec un `DepthSortable2DComponent` n'a aucun effet.
 
 Source : `docs/engine/static-sprite-component.md`, ADR-0131
 
@@ -10,6 +10,11 @@ Source : `docs/engine/static-sprite-component.md`, ADR-0131
 
 - **WHEN** deux sprites sans clé de tri ont le même Z et des `draw_order` 0 et 1
 - **THEN** celui de `draw_order` 1 est dessiné après et apparaît au-dessus
+
+#### Scenario: Clé égale à la clé par défaut
+
+- **WHEN** un sprite opaque sans clé, un sprite translucide sans clé et un sprite opaque à clé égale au défaut sont soumis dans n'importe quel ordre
+- **THEN** le sprite translucide est dessiné en dernier et l'ordre des deux autres suit leur Z
 
 ### Requirement: Sprites translucides
 
