@@ -41,6 +41,7 @@ Les audits sont en lecture seule. Ceux marqués « historique » décrivent un �
 
 - [analysis-play-in-editor.md](analysis-play-in-editor.md) — analyse du mode Play dans l'éditeur (jouer une copie du monde, hôte d'assemblies collectible), source du plan play-in-editor et de l'ADR-0018.
 - [viewport-selection-audit.md](viewport-selection-audit.md) — audit du 2026-12-31 à `fd9319005` de la liste de sélection du viewport : coût mesuré jusqu'à 10 000 entités, douze défauts prouvés du clic et de la sélection, comparaison avec six moteurs, conseil de supprimer la liste et de parcourir le monde au clic, deux panneaux de hiérarchie bien plus coûteux, six questions.
+- [gizmo-audit.md](gizmo-audit.md) — audit du 2026-12-31 à `efed95ba1` du gizmo de l'éditeur : 24 défauts (8 majeurs) mesurés ou lus, calcul des autres moteurs, choix validés à garder, conseil : supprimer `GizmoTool` et recréer le gizmo dans `CasaEngine.Editor`.
 - [inspector-control-analysis.md](inspector-control-analysis.md) — analyse du contrôle Inspector façon Unreal *Details* / Unity *Inspector* (2026-12-11) : 52 fonctionnalités sourcées et priorisées, état de `MGPropertyGrid` et des inspecteurs de l'éditeur, architecture proposée dans MGUI. Plan : [inspector-control-tasks.md](../tasks/inspector-control-tasks.md).
 
 ## Audio
