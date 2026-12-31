@@ -109,6 +109,7 @@ public partial class GameEditor
     /// (ADR-0093 P9).
     /// </summary>
     private readonly Dictionary<string, string> _automationWrittenFileContents = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, byte[]> _automationWrittenFileBytes = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Runs a registered command for an automation option through the in-process executor (ADR-0093 P9).</summary>
     private bool TryRunAutomationCommand(string method, object parameters, out System.Text.Json.JsonElement result, out string error)
@@ -151,7 +152,17 @@ public partial class GameEditor
     /// <summary>Remembers what the automation wrote to <paramref name="fullPath"/>, for the end-of-run restore rule.</summary>
     private void RecordAutomationWrittenFile(string fullPath)
     {
-        if (File.Exists(fullPath))
+        if (!File.Exists(fullPath))
+        {
+            return;
+        }
+
+        // A file snapshotted as bytes is compared as bytes.
+        if (_automationEditedFileByteSnapshots.ContainsKey(fullPath))
+        {
+            _automationWrittenFileBytes[fullPath] = File.ReadAllBytes(fullPath);
+        }
+        else
         {
             _automationWrittenFileContents[fullPath] = File.ReadAllText(fullPath);
         }
@@ -164,12 +175,18 @@ public partial class GameEditor
     /// </summary>
     private bool IsAutomationFileUnchangedSinceWrite(string fullPath)
     {
-        if (!_automationWrittenFileContents.TryGetValue(fullPath, out string written))
+        if (_automationWrittenFileBytes.TryGetValue(fullPath, out byte[] writtenBytes))
+        {
+            if (!File.Exists(fullPath) || File.ReadAllBytes(fullPath).AsSpan().SequenceEqual(writtenBytes))
+            {
+                return true;
+            }
+        }
+        else if (!_automationWrittenFileContents.TryGetValue(fullPath, out string written))
         {
             return false;
         }
-
-        if (!File.Exists(fullPath) || string.Equals(File.ReadAllText(fullPath), written, StringComparison.Ordinal))
+        else if (!File.Exists(fullPath) || string.Equals(File.ReadAllText(fullPath), written, StringComparison.Ordinal))
         {
             return true;
         }

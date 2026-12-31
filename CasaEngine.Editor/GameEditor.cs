@@ -12085,6 +12085,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
         // What the diagnostics report is read back from the saved file, not echoed from the request.
         string fullPath = Path.Combine(EngineEnvironment.ProjectPath, texturePanel.LoadedRelativePath);
+        RecordAutomationWrittenFile(fullPath);
         if (!TextureAssetDocument.TryReadSamplerValue(fullPath, key, out string readBack))
         {
             ReportAutomationFailure($"[Automation] Failed to update texture sampler '{key}'='{value}': the saved file has no such field.");
@@ -12160,6 +12161,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
         // What the diagnostics report is read back from the saved file, not echoed from the request.
         string fullPath = Path.Combine(EngineEnvironment.ProjectPath, staticModelPanel.LoadedRelativePath);
+        RecordAutomationWrittenFile(fullPath);
         if (!int.TryParse(meshIndexText.Trim(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int meshIndex)
             || !StaticModelAssetDocument.TryReadMeshMaterialId(fullPath, meshIndex, out Guid readBack))
         {
@@ -12580,6 +12582,11 @@ public partial class GameEditor : Game, IObservableUpdate
         foreach (var pair in _automationEditedFileByteSnapshots)
         {
             string fullPath = pair.Key;
+            if (!IsAutomationFileUnchangedSinceWrite(fullPath))
+            {
+                continue;
+            }
+
             if (!File.Exists(fullPath) || !File.ReadAllBytes(fullPath).AsSpan().SequenceEqual(pair.Value))
             {
                 File.WriteAllBytes(fullPath, pair.Value);
