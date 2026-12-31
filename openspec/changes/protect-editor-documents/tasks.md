@@ -47,7 +47,7 @@ Pour chaque tâche : le test est écrit d'abord et doit être rouge ; `CasaEngin
   Fichiers : `ProjectSettingsHelper.cs`. Test rouge : nouveau `CasaEngine.Tests/Configuration/ProjectSettingsAbsentKeysTests.cs`, huit clés, et une option de lancement gardée. Docs : `docs/engine/application-and-game-loop.md`. Commit : `fix(project): use the default of a setting the file does not write`.
 - [x] ✅ 4.4 Nouvel identifiant pour la copie d'un asset (S31-D18, D10).
   Fichiers : `FileOperationService.cs`. Test rouge : `FileOperationServiceTests`, copie d'un sprite puis de chaque sorte d'asset qui porte son identifiant. Docs : `docs/editor/content-browser.md`, ADR-0577 et index. Commit : `fix(content-browser): give a duplicated asset its own id`.
-- [ ] ⏳ 4.5 Emporter les pages d'une police déplacée (S31-D18, D10).
+- [x] ✅ 4.5 Emporter les pages d'une police déplacée (S31-D18, D10).
   Fichiers : `FileOperationService.cs`. Test rouge : `FileOperationServiceTests`, pages propres à la police, page partagée. Docs : même page. Commit : `fix(content-browser): move the pages of a font with it`.
 
 ## 5. Fin

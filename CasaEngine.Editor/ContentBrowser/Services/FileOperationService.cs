@@ -11,6 +11,7 @@ using Newtonsoft.Json.Linq;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.ContentBrowser.Models;
 using CasaEngine.EditorServices;
+using CasaEngine.EditorServices.AssetPreview;
 using CasaEngine.EditorServices.Tiled;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Loaders;
@@ -170,7 +171,16 @@ public sealed class FileOperationService : IDisposable
         }
 
         var pathMoves = BuildPathMoves(normalizedPaths, targetDirectoryPath);
-        var previousAssetEntries = CaptureAssetEntriesUnderPaths(normalizedPaths);
+        var requestedDestinations = GetDestinationPaths(pathMoves);
+        if (!TryAddFontPageMoves(pathMoves, out string refusal))
+        {
+            ReportError(refusal, null);
+            return false;
+        }
+
+        // What moves: the items asked for, then the pages the fonts among them take along.
+        var movedPaths = pathMoves.ConvertAll(move => move.SourcePath);
+        var previousAssetEntries = CaptureAssetEntriesUnderPaths(movedPaths);
         var nextAssetEntries = BuildMovedAssetEntries(previousAssetEntries, pathMoves, renameTopLevelFile: false);
         if (!TryApplyPathMoves(pathMoves))
         {
@@ -188,11 +198,117 @@ public sealed class FileOperationService : IDisposable
         operation = new ReversibleFileOperation(
             service => service.TryRedoMoveOperation(pathMoves, previousAssetEntries, nextAssetEntries),
             service => service.TryUndoMoveOperation(pathMoves, previousAssetEntries, nextAssetEntries),
-            selectionAfterExecute: GetDestinationPaths(pathMoves),
+            selectionAfterExecute: requestedDestinations,
             selectionAfterUndo: normalizedPaths,
-            redoSources: () => normalizedPaths,
+            redoSources: () => movedPaths,
             undoSources: () => GetDestinationPaths(pathMoves));
         return true;
+    }
+
+    // A font names its pages relative to its own folder (ADR-0036), so they move with it, to the same place next to it.
+    // Refused, with nothing moved, when a page also serves a font that stays or when its place in the target is taken.
+    private static bool TryAddFontPageMoves(List<PathMove> pathMoves, out string refusal)
+    {
+        refusal = string.Empty;
+        var fonts = new List<(string Source, string Destination)>();
+        foreach (var move in pathMoves)
+        {
+            if (!move.IsDirectory)
+            {
+                if (IsFont(move.SourcePath))
+                {
+                    fonts.Add((move.SourcePath, move.DestinationPath));
+                }
+
+                continue;
+            }
+
+            foreach (string font in Directory.EnumerateFiles(move.SourcePath, "*.fnt", new EnumerationOptions { RecurseSubdirectories = true }))
+            {
+                fonts.Add((font, Path.Combine(move.DestinationPath, Path.GetRelativePath(move.SourcePath, font))));
+            }
+        }
+
+        if (fonts.Count == 0)
+        {
+            return true;
+        }
+
+        var stayingPages = ReadPagesOfOtherFonts(fonts.ConvertAll(font => font.Source));
+        var pageMoves = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        int requestedCount = pathMoves.Count;
+        foreach (var (font, destination) in fonts)
+        {
+            foreach (var (page, writtenPath) in ReadPages(font))
+            {
+                if (stayingPages.TryGetValue(page, out string otherFont))
+                {
+                    refusal = $"Cannot move '{Path.GetFileName(font)}': its page '{writtenPath}' is also used by '{Path.GetFileName(otherFont)}'.";
+                    return false;
+                }
+
+                // A page inside a moved folder travels with it.
+                if (!File.Exists(page) || pathMoves.Take(requestedCount).Any(move => IsSamePathOrDescendant(page, move.SourcePath)))
+                {
+                    continue;
+                }
+
+                string pageDestination = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(destination)!, writtenPath));
+                if (pageMoves.TryGetValue(page, out string planned))
+                {
+                    if (string.Equals(planned, pageDestination, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+                }
+                else if (!PathExists(pageDestination)
+                    && IsSamePathOrDescendant(pageDestination, Path.GetFullPath(EngineEnvironment.ProjectPath)))
+                {
+                    pageMoves.Add(page, pageDestination);
+                    pathMoves.Add(new PathMove(page, pageDestination, false));
+                    continue;
+                }
+
+                refusal = $"Cannot move '{Path.GetFileName(font)}': its page '{writtenPath}' cannot go to '{pageDestination}'.";
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool IsFont(string path)
+        => string.Equals(Path.GetExtension(path), ".fnt", StringComparison.OrdinalIgnoreCase);
+
+    // Each page of a font: its full path, and the path as the font writes it.
+    private static IEnumerable<(string FullPath, string WrittenPath)> ReadPages(string fontPath)
+    {
+        string folder = Path.GetDirectoryName(Path.GetFullPath(fontPath))!;
+        return AssetPreviewReader.Read(fontPath).PageFiles
+            .Select(page => (Path.GetFullPath(Path.Combine(folder, page)), page));
+    }
+
+    // The pages of the fonts of the project that are not moving, each with one font that uses it. The folders whose name
+    // starts with a dot hold the editor's own files (the trash), not fonts of the project.
+    private static Dictionary<string, string> ReadPagesOfOtherFonts(List<string> movedFonts)
+    {
+        var moved = new HashSet<string>(movedFonts.Select(Path.GetFullPath), StringComparer.OrdinalIgnoreCase);
+        var pages = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        string root = Path.GetFullPath(EngineEnvironment.ProjectPath);
+        foreach (string font in Directory.EnumerateFiles(root, "*.fnt", new EnumerationOptions { RecurseSubdirectories = true }))
+        {
+            if (moved.Contains(font) || Path.GetRelativePath(root, font).Split(Path.DirectorySeparatorChar).Any(part => part.StartsWith('.')))
+            {
+                continue;
+            }
+
+            foreach (var (page, _) in ReadPages(font))
+            {
+                pages[page] = font;
+            }
+        }
+
+        return pages;
     }
 
     public bool TryCopyOperation(IReadOnlyList<string> sourcePaths, string targetDirectoryPath, out ReversibleFileOperation operation)

@@ -1439,6 +1439,96 @@ public sealed class FileOperationServiceTests : IDisposable
         });
     }
 
+    private string WriteFont(string name, params string[] pages)
+    {
+        var text = new System.Text.StringBuilder("info face=\"Test\" size=16\ncommon lineHeight=18\n");
+        for (int i = 0; i < pages.Length; i++)
+        {
+            text.Append($"page id={i} file=\"{pages[i]}\"\n");
+        }
+
+        string path = Path.Combine(_rootPath, name);
+        File.WriteAllText(path, text.ToString());
+        return path;
+    }
+
+    [Fact]
+    public void AMovedFont_TakesItsPagesAlong_AndAnUndoBringsThemBack()
+    {
+        WithProject(() =>
+        {
+            Directory.CreateDirectory(Path.Combine(_rootPath, "pages"));
+            string font = WriteFont("ui.fnt", "ui_0.png", "pages/ui_1.png");
+            File.WriteAllText(Path.Combine(_rootPath, "ui_0.png"), "first");
+            File.WriteAllText(Path.Combine(_rootPath, "pages", "ui_1.png"), "second");
+            var pageId = Guid.NewGuid();
+            EditorAssetCatalogService.Add(pageId, "ui_1", Path.Combine("pages", "ui_1.png"));
+            _service.SetRoot(FileSystemScanner.ScanDirectory(_rootPath));
+            string target = Path.Combine(_rootPath, "Fonts");
+            Directory.CreateDirectory(target);
+
+            Assert.True(_service.TryMoveOperation(new[] { font }, target, out var operation));
+
+            Assert.True(File.Exists(Path.Combine(target, "ui.fnt")));
+            Assert.Equal("first", File.ReadAllText(Path.Combine(target, "ui_0.png")));
+            Assert.Equal("second", File.ReadAllText(Path.Combine(target, "pages", "ui_1.png")));
+            Assert.False(File.Exists(Path.Combine(_rootPath, "ui_0.png")));
+            Assert.Equal(Path.Combine("Fonts", "pages", "ui_1.png"), AssetCatalog.Get(pageId).FileName);
+
+            var history = new EditorHistoryStack();
+            history.Execute(new ContentBrowserPanel.ExecutedContentBrowserCommand("Move", _service, operation, () => { }, () => { }));
+            history.Undo();
+
+            Assert.True(File.Exists(Path.Combine(_rootPath, "ui_0.png")));
+            Assert.True(File.Exists(Path.Combine(_rootPath, "pages", "ui_1.png")));
+            Assert.Equal(Path.Combine("pages", "ui_1.png"), AssetCatalog.Get(pageId).FileName);
+        });
+    }
+
+    [Fact]
+    public void AMovedFont_WhosePageAnotherFontUses_IsRefused()
+    {
+        WithProject(() =>
+        {
+            string font = WriteFont("ui.fnt", "shared.png");
+            WriteFont("other.fnt", "shared.png");
+            File.WriteAllText(Path.Combine(_rootPath, "shared.png"), "shared");
+            _service.SetRoot(FileSystemScanner.ScanDirectory(_rootPath));
+            string target = Path.Combine(_rootPath, "Fonts");
+            Directory.CreateDirectory(target);
+            var errors = new List<string>();
+            _service.ErrorOccurred += errors.Add;
+
+            Assert.False(_service.TryMoveOperation(new[] { font }, target, out _));
+
+            Assert.True(File.Exists(font));
+            Assert.True(File.Exists(Path.Combine(_rootPath, "shared.png")));
+            Assert.False(File.Exists(Path.Combine(target, "ui.fnt")));
+            var error = Assert.Single(errors);
+            Assert.Contains("shared.png", error);
+            Assert.Contains("other.fnt", error);
+        });
+    }
+
+    [Fact]
+    public void AMovedFont_WhosePageNameIsTakenInTheTarget_IsRefused()
+    {
+        WithProject(() =>
+        {
+            string font = WriteFont("ui.fnt", "ui_0.png");
+            File.WriteAllText(Path.Combine(_rootPath, "ui_0.png"), "mine");
+            string target = Path.Combine(_rootPath, "Fonts");
+            Directory.CreateDirectory(target);
+            File.WriteAllText(Path.Combine(target, "ui_0.png"), "theirs");
+            _service.SetRoot(FileSystemScanner.ScanDirectory(_rootPath));
+
+            Assert.False(_service.TryMoveOperation(new[] { font }, target, out _));
+
+            Assert.True(File.Exists(font));
+            Assert.Equal("theirs", File.ReadAllText(Path.Combine(target, "ui_0.png")));
+        });
+    }
+
     private EditorHistoryStack DeleteWithHistory(params string[] paths)
     {
         Assert.True(_service.TryDeleteOperation(paths, out var operation));
