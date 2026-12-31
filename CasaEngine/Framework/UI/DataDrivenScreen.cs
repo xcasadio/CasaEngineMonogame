@@ -105,6 +105,9 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     // Set on the frame the default focus is asked for: MGUI applies it on the next one, and that change is no move.
     private bool _isDefaultFocusArriving;
 
+    // The element the default focus was asked for at the last Update, null when none was.
+    private MGElement _askedDefaultFocus;
+
     // Where the XAML puts the window, in design pixels. The window's own Left and Top hold the scaled position.
     private Point _designTopLeft;
 
@@ -1271,10 +1274,19 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     /// <summary>
     /// Asking for the focus before the target can receive keyboard input loses the request, and the frame that
     /// becomes true is not known in advance (<c>XamlCommandFocusTests</c>), hence the polling. It stops at the first
-    /// candidate able to take the focus.
+    /// candidate able to take the focus. In a list that scrolls, an element says it is able one update before MGUI accepts
+    /// it: a request that was dropped is made once more.
     /// </summary>
     private void ApplyDefaultFocus()
     {
+        var asked = _askedDefaultFocus;
+        _askedDefaultFocus = null;
+        if (asked != null && Window.Desktop.FocusedKeyboardHandler?.SelfOrParentWindow != Window)
+        {
+            asked.Focus(KeyboardFocusSource.Programmatic);
+            _isDefaultFocusArriving = true;
+        }
+
         for (int i = 0; i < _focusCandidates.Count; i++)
         {
             var candidate = _focusCandidates[i];
@@ -1284,6 +1296,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
                 {
                     candidate.Focus(KeyboardFocusSource.Programmatic);
                     _isDefaultFocusArriving = true;
+                    _askedDefaultFocus = candidate;
                 }
 
                 _focusCandidates.Clear();

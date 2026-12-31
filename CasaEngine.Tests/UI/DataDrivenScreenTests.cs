@@ -281,6 +281,24 @@ public sealed class DataDrivenScreenTests : IDisposable
         Assert.Equal("btn7", FocusedName());
     }
 
+    /// <summary>MGUI says that an element of a list that scrolls can take the focus one update before it accepts it.</summary>
+    [Fact]
+    public void ADefaultFocus_InAListThatScrolls_IsMarkedBeforeAnyKey()
+    {
+        File.WriteAllText(Path.Combine(_root, "menu.xaml"), """
+            <Window xmlns="clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core" Left="0" Top="0" Width="320" Height="150">
+              <ScrollViewer><StackPanel Orientation="Vertical"><Button Name="btn0" Content="0" /><Button Name="btn1" Content="1" /></StackPanel></ScrollViewer>
+            </Window>
+            """);
+        var screen = Build(new UIScreenAsset { DefaultFocus = "btn1" });
+
+        Settle(screen);
+        Settle(screen);
+
+        Assert.Equal("btn1", FocusedName());
+        Assert.True(_desktop.IsFocusShown);
+    }
+
     [Fact]
     public void AHorizontalWrap_JoinsBothEnds_AndLeavesUpAndDownAlone()
     {
