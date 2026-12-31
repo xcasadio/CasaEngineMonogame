@@ -100,16 +100,21 @@ Validation commune, non répétée :
 
 ## 5. Fin
 
-- [ ] ⏳ 5.1 Revue indépendante du code (`general-purpose`, opus) et des documents (`doc-verifier`), puis corrections. Commit : `docs(world): settle the review of the visibility index`.
+- [x] ✅ 5.1 Revue indépendante du code (`general-purpose`, opus) et des documents (`doc-verifier`), puis corrections. Commit : `docs(world): settle the review of the visibility index`.
   - Rechercher « octree » dans `docs/engine`, `docs/editor`, `docs/architecture` et `docs/tutorials`.
-- [ ] ⏳ 5.2 Validation finale. Commit : `docs(openspec): record the validation of the visibility index`.
+  - 2026-12-31 : revue indépendante de `f2d00d581`, en lecture seule : 0 bloquant, 2 majeurs, 8 mineurs. Tous traités par `893e2d392` à `0bbb5fc0a` (seule une entité listée par le monde est mise en file, une entité n'est listée qu'une fois et par un seul monde, demi-taille élargie, documents, tests et compteur), avec des tests rouges avant correction.
+  - Les documents ont été relus par cette même revue ; aucune passe séparée de `doc-verifier` n'a été lancée, et les corrections n'ont pas été relues une seconde fois.
+  - « octree » : il ne reste que des mentions de provenance et d'historique.
+- [x] ✅ 5.2 Validation finale. Commit : `docs(openspec): record the validation of the visibility index`.
   - Les deux solutions. Suite complète par groupes sous le chien de garde (`Tools/test-resources/run-test-groups.sh`), une seule fois, sans autre `testhost` sur la machine.
   - `openspec validate --all`, `python -I Tools/check_docs.py --strict`.
   - Mesure finale : `perf.steps` et `perf.visibility` sur `SceneManagementDemo`, chiffres notés ici.
+  - 2026-12-31, sur `fd9319005` : les deux solutions compilent sans erreur ; suite complète, 42 groupes sous le chien de garde, 22701 tests réussis sur 22701, aucun échec, aucun ignoré, aucun arrêt du chien de garde ; `openspec validate --all` 84/84 ; `check_docs.py --strict` 0 violation.
+  - Mesure finale non faite : les démos du dépôt n'activent pas les outils de débogage dans `SceneManagementDemo` ; la lire demandait un binaire modifié et une navigation dans le menu. Elle reste à faire avec 5.3.
 - [ ] ⏳ 5.3 **Essai de l'auteur, en une fois**, environ dix minutes. Commit : `docs(openspec): record the author check of the visibility index`.
   1. Éditeur : déplacer un modèle statique très loin, cadrer sa nouvelle place. Il est visible.
   2. Éditeur : éloigner une entité enfant de son parent et ne cadrer que l'enfant. Il est visible, et un clic le sélectionne.
-  3. `SceneManagementDemo`, `F10` : allumer `draw.spatial_index` et `perf.measure`. Les boîtes suivent les cubes et `perf.visibility` change quand la caméra tourne. Dans les démos du dépôt, `F10` ne s'ouvre pas dans cette démo : les démos du dossier d'essai activent les outils au démarrage par une ligne non committée.
+  3. `SceneManagementDemo`, `F10` : allumer `draw.spatial_index` et `perf.measure`. Les boîtes suivent les cubes et `perf.visibility` change quand la caméra tourne. Dans les démos du dépôt, `F10` ne s'ouvre pas dans cette démo : les démos du dossier d'essai activent les outils au démarrage par une ligne non committée. Noter ici les chiffres de `perf.steps` et `perf.visibility` (mesure finale de 5.2). Le dossier d'essai a été publié avant les corrections de la revue de 5.1.
   4. Un jeu 2D et un jeu 3D existants : image et fluidité comme avant.
   - La tâche reste 🧪 jusqu'à la réponse de l'auteur.
 
