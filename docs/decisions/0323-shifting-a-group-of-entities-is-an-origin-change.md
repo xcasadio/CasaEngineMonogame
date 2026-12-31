@@ -1,6 +1,6 @@
 # ADR-0323: Shifting a group of entities is an origin change applied by the world
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-08
 - **Source**: this chantier: `docs/tasks/fog-depth-warp-entity-shift-tasks.md` (decisions D10 and D11, arbitrated by the author on 2026-12-07), branch `chantier/fog-depth-warp-entity-shift`.
 - Renumbered from ADR-0290 on 2026-12-21 when origin/main was merged (its ADR-0290 is another decision)
@@ -29,3 +29,9 @@
 - A game that calls `ShiftEntities` from a physics callback must queue its own request for the next update: the call is refused there, because a step must not see bodies moved under it.
 - A child entity of a member of the group moves with it without being listed; a member listed together with its ancestor is not moved twice. A scene component of an entity that is not under its root component (a component added to the entity list with no parent) is not translated by this record; it is covered by the tasks of the parts that own such components (physics, audio).
 - The status stays Proposed until the author has tried the feature.
+
+## Amendment (2027-01-01): a steering agent's target and path points are shifted
+
+D11 said that the current path of a navigation or steering agent is dropped and asked again. A steering agent cannot ask again: its `TargetPosition` and the waypoints of its follow-path behaviours are set by the game. They are fixed places of the scenery, which the game duplicates, so they are translated with the entity, as the fixed destination of a `MoveTo` request is; the current waypoint is kept. Behaviours that follow an entity by name read its position at each update and are not concerned. The navigation agent still drops its path and asks again. A game that translated the target itself after a shift now translates it twice.
+
+The status is Accepted: every decision is applied, and the line of the consequences that kept it Proposed until a trial no longer holds. Test: `CasaEngine.Tests/CharacterMotion/EntityShiftCharacterTests.cs`.
