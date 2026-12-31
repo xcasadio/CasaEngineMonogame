@@ -289,6 +289,52 @@ public sealed class AnimationClipEventInspectorTests : IDisposable
         Assert.Equal("Set event name", EditorHistoryService.Current.UndoDescription);
     }
 
+    [Fact]
+    public void AnEventWithABoneTheSkeletonLacksKeepsItsOtherFieldsEditableAndSaysSo()
+    {
+        var rig = Open();
+        ShowSound(rig, new AnimationEventSoundAsset(Guid.NewGuid(), BoneName: "Tail"));
+
+        Property<string>(rig, "event/name").TrySetValue("Stomp");
+
+        Assert.Equal("Stomp", rig.Document.ClipEvents[0].EventName);
+        Assert.True(rig.Inspector.Tree.TryFind("sound/bone", out InspectorNode bone));
+        Assert.Contains("Tail", bone.Property.ErrorMessage);
+    }
+
+    [Fact]
+    public void ASurfaceIsAddedToAnEventWithABoneTheSkeletonLacks()
+    {
+        var rig = Open();
+        ShowSound(rig, new AnimationEventSoundAsset(Guid.NewGuid(), BoneName: "Tail"));
+
+        rig.Document.AddSurface();
+
+        Assert.Single(rig.Document.ClipEvents[0].Sound!.Surfaces);
+    }
+
+    [Fact]
+    public void ARefusedSurfaceIsNamedUnderTheSurfaces()
+    {
+        var rig = Open();
+        ShowSound(rig, new AnimationEventSoundAsset(Guid.Empty));
+        Assert.True(rig.Inspector.Tree.TryFind("surfaces/error", out InspectorNode node));
+        var line = Assert.IsType<MGTextBlock>(node.CustomElement);
+        Assert.Equal(Visibility.Collapsed, line.Visibility);
+
+        rig.Document.AddSurface();
+
+        Assert.Empty(rig.Document.ClipEvents[0].Sound!.Surfaces);
+        Assert.Equal(Visibility.Visible, line.Visibility);
+        Assert.Contains("sound_asset_id", line.Text);
+    }
+
+    private static void ShowSound(Rig rig, AnimationEventSoundAsset sound)
+    {
+        rig.Document.ShowClipEvents(new[] { new AnimationEventAsset(0.3f, "Step") { Sound = sound } });
+        Select(rig, 0);
+    }
+
     private sealed record Rig(AnimationClipPreviewPanel Document, MGWindow Window, HeadlessUiTestHarness.HeadlessRuntime Runtime)
     {
         public MGInspector Inspector => Document.Inspector;

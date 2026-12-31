@@ -35,6 +35,9 @@ internal sealed partial class AnimationClipPreviewPanel
     private InspectorShape? _shownShape;
     private MGButton? _backButton;
     private MGTextBlock? _fileText;
+    private MGTextBlock? _surfacesError;
+    private string? _unknownBone;
+    private string? _unknownBoneError;
     private string? _refusedRow;
     private string? _refusal;
     private string _rootMotionText = "0.000";
@@ -80,10 +83,12 @@ internal sealed partial class AnimationClipPreviewPanel
             }
 
             _inspector.RefreshValues();
+            RefreshSurfacesError();
             return;
         }
 
         _shownShape = shape;
+        _surfacesError = null;
         var builder = new InspectorBuilder();
         if (count == 0)
         {
@@ -200,7 +205,7 @@ internal sealed partial class AnimationClipPreviewPanel
                 SkeletonJoints(),
                 () => EventOf(id).Sound?.BoneName,
                 value => TryEditSound(BoneRow, "Set event bone", id, sound => sound with { BoneName = value ?? string.Empty }),
-                () => ErrorOf(BoneRow)),
+                () => ErrorOf(BoneRow) ?? UnknownBoneError(id)),
             "Bone");
         category.Property(
             "follow",
@@ -249,6 +254,9 @@ internal sealed partial class AnimationClipPreviewPanel
         }
 
         category.CustomRow("add", CreateButton("Add surface", AddSurface), spansRow: true);
+        _surfacesError = new MGTextBlock(_window, string.Empty) { WrapText = true };
+        category.CustomRow("error", _surfacesError, spansRow: true);
+        RefreshSurfacesError();
     }
 
     /// <summary>
@@ -327,7 +335,8 @@ internal sealed partial class AnimationClipPreviewPanel
             return false;
         }
 
-        string? error = AnimationClipEventsWriter.Validate(new[] { value }, _selectedClip.Skeleton, _animationClipAsset?.Name ?? _selectedClip.Name);
+        string? error = AnimationClipEventsWriter.Validate(
+            new[] { WithoutStandingBone(current, value) }, _selectedClip.Skeleton, _animationClipAsset?.Name ?? _selectedClip.Name);
         if (error == null)
         {
             AnimationEventListEdit edit = AnimationEventListEdits.Replace(_events, id, value, _selectedClip.DurationSeconds);
@@ -343,10 +352,53 @@ internal sealed partial class AnimationClipPreviewPanel
         _refusedRow = row;
         _refusal = error;
         _inspector?.RefreshValues();
+        RefreshSurfacesError();
         return false;
     }
 
     private string? ErrorOf(string row) => _refusedRow == row ? _refusal : null;
+
+    // The line under the Add surface button: what refused the last surface added or removed.
+    private void RefreshSurfacesError()
+    {
+        if (_surfacesError == null)
+        {
+            return;
+        }
+
+        string? error = ErrorOf(SurfacesRow);
+        _surfacesError.Text = FTTokenizer.EscapeMarkdown(error ?? string.Empty);
+        _surfacesError.Visibility = error == null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private bool LacksJoint(string? boneName)
+        => !string.IsNullOrEmpty(boneName) && _selectedClip != null && !_selectedClip.Skeleton.TryGetJointIndex(boneName, out _);
+
+    // A pasted event can name a bone of another skeleton. Its other fields stay writable: the bone is said under its row, and
+    // saving still refuses it.
+    private AnimationEventAsset WithoutStandingBone(AnimationEventAsset current, AnimationEventAsset value)
+        => value.Sound != null && LacksJoint(value.Sound.BoneName)
+           && string.Equals(value.Sound.BoneName, current.Sound?.BoneName, StringComparison.Ordinal)
+            ? value with { Sound = value.Sound with { BoneName = string.Empty } }
+            : value;
+
+    // Read every frame by the Bone row: the message is built when the name changes only.
+    private string? UnknownBoneError(int id)
+    {
+        string? boneName = EventOf(id).Sound?.BoneName;
+        if (!LacksJoint(boneName))
+        {
+            return null;
+        }
+
+        if (!string.Equals(_unknownBone, boneName, StringComparison.Ordinal))
+        {
+            _unknownBone = boneName;
+            _unknownBoneError = $"The skeleton of this clip has no bone '{boneName}': the clip cannot be saved with it.";
+        }
+
+        return _unknownBoneError;
+    }
 
     private static AnimationEventAsset WithSoundAsset(AnimationEventAsset item, Guid soundAssetId)
     {
