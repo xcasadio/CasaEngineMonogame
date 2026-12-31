@@ -545,6 +545,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0574](0574-the-world-sorts-its-entities-in-a-flat-array-tested-with-simd.md) | The world sorts its entities in a flat array tested with SIMD | Accepted | 2026-12-31 |
 | [ADR-0575](0575-a-root-entity-is-drawn-when-the-bounds-of-its-child-entities-are-in-view.md) | A root entity is drawn when the bounds of its child entities are in view | Accepted | 2026-12-31 |
 | [ADR-0583](0583-a-disabled-entity-is-saved-as-disabled.md) | A disabled entity is saved as disabled | Accepted | 2026-12-31 |
+| [ADR-0584](0584-the-effect-decides-its-loop-and-emitter-flags-take-effect.md) | The effect decides its loop, and a disabled or always visible emitter is honoured | Accepted | 2026-12-31 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

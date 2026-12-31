@@ -28,7 +28,7 @@ Pour chaque tâche : relire le point sur le `main` du jour ; test rouge d'abord 
 
 ## 3. Particules
 
-- [ ] ⏳ 3.1 L'effet décide de sa boucle (S19-D7, D5).
+- [x] ✅ 3.1 L'effet décide de sa boucle (S19-D7, D5).
   Fichiers : `ParticleSystemComponent.cs`, `EditorEntityJsonSerializer.cs`, `ParticlePreviewViewport.cs`, `ParticleSceneThumbnailRenderer.cs`, `ParticleSystemDemo.cs`, `DebugToolsDemo.cs`. Test rouge : `Particles/ParticleSystemComponentTests` (trois valeurs, deux anciens fichiers, écriture). Docs : `docs/engine/particles.md`, `docs/tutorials/particles.md`, ADR-0584 et index. Commit : `feat(particles)!: let the effect decide its loop unless the component sets it`.
 - [ ] ⏳ 3.2 Ne pas émettre depuis un émetteur désactivé (S19-D8, D6).
   Fichiers : `ParticleRuntimeInstance.cs`, `ParticleEmitterRuntime.cs`. Test rouge : `Particles/ParticleEmissionTests`, `ParticleSubEmitterTests`. Docs : `docs/engine/particles.md`, `docs/editor/particles-editor.md`. Commit : `fix(particles): keep a disabled emitter silent`.

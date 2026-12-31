@@ -20,7 +20,7 @@ public class ParticleSystemComponentTests
         {
             ParticleEffectAssetId = assetId,
             PlayOnStart = false,
-            Looping = false,
+            LoopingOverride = false,
             SimulateInEditor = false,
             SimulationSpeed = 2.0f,
             ColorTint = Color.CornflowerBlue,
@@ -32,7 +32,7 @@ public class ParticleSystemComponentTests
         Assert.NotSame(component, clone);
         Assert.Equal(assetId, clone.ParticleEffectAssetId);
         Assert.False(clone.PlayOnStart);
-        Assert.False(clone.Looping);
+        Assert.False(clone.LoopingOverride);
         Assert.False(clone.SimulateInEditor);
         Assert.Equal(2.0f, clone.SimulationSpeed);
         Assert.Equal(Color.CornflowerBlue, clone.ColorTint);
@@ -50,7 +50,7 @@ public class ParticleSystemComponentTests
 
         Assert.Equal(assetId, component.ParticleEffectAssetId);
         Assert.False(component.PlayOnStart);
-        Assert.False(component.Looping);
+        Assert.False(component.LoopingOverride);
         Assert.True(component.SimulateInEditor);
         Assert.Equal(1.5f, component.SimulationSpeed);
         Assert.Equal(0.25f, component.EmissionScale);
@@ -243,6 +243,53 @@ public class ParticleSystemComponentTests
                 ["a"] = 40,
             },
         };
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Save_WritesTheLoopOnlyWhenTheComponentSetsIt_AndItIsReadBack(bool? loopingOverride)
+    {
+        var node = new JObject();
+        CasaEngine.EditorServices.EditorEntityJsonSerializer.SaveEntity(
+            new Entity { RootComponent = new ParticleSystemComponent { LoopingOverride = loopingOverride } }, node);
+        var written = (JObject)node["root_component"]!;
+        var loaded = new ParticleSystemComponent();
+        loaded.Load(written);
+
+        Assert.False(written.ContainsKey("looping"));
+        Assert.Equal(loopingOverride.HasValue, written.ContainsKey("looping_override"));
+        Assert.Equal(loopingOverride, loaded.LoopingOverride);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, null)]
+    public void Load_OfAnOldFile_KeepsAnExplicitNoLoop_AndLetsTheEffectDecideOtherwise(bool looping, bool? expected)
+    {
+        JObject node = CreateComponentNode(Guid.NewGuid());
+        node["looping"] = looping;
+        var component = new ParticleSystemComponent();
+
+        component.Load(node);
+
+        Assert.Equal(expected, component.LoopingOverride);
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public void TheEmittersLoopAsTheEffectSays_UnlessTheComponentSetsIt(bool? loopingOverride, bool expected)
+    {
+        var component = new ParticleSystemComponent { LoopingOverride = loopingOverride };
+        var asset = new ParticleEffectAsset();
+        asset.Emitters.Add(new ParticleEmitterDefinition { Name = "Burst", Looping = false, MaxParticles = 4 });
+
+        component.SetParticleEffectAsset(asset);
+
+        Assert.Equal(expected, component.RuntimeInstance.Emitters[0].Looping);
+    }
 
     private static JObject CreateVector3Node(Vector3 value)
         => new()

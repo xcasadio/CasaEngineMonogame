@@ -30,6 +30,9 @@ public static class EditorInspectorOptions
     /// </summary>
     public const string HdrColorEditorKey = "hdr_color";
 
+    /// <summary>Editor key of the loop override of a particle component: From effect, Loop or Once (ADR-0584).</summary>
+    public const string LoopOverrideEditorKey = "loop_override";
+
     /// <summary>
     /// Options for one inspector. Keep the instance: it caches what it reads per type, so <paramref name="include"/> must give the
     /// same answer for a property every time.
@@ -91,6 +94,11 @@ public static class EditorInspectorOptions
             return EntityDetailsPanel.GetAssetEditorKey("model");
         }
 
+        if (property.DeclaringType == typeof(ParticleSystemComponent) && property.Name == nameof(ParticleSystemComponent.LoopingOverride))
+        {
+            return LoopOverrideEditorKey;
+        }
+
         if (valueType == typeof(Guid) && property.Name.EndsWith("AssetId", StringComparison.OrdinalIgnoreCase))
         {
             return AssetEditorKey;
@@ -113,6 +121,7 @@ public static class EditorInspectorOptions
         registry.Register<float>(SliderEditorKey, window => new EditorSliderValueEditor<float>(window));
         registry.Register<int>(SliderEditorKey, window => new EditorSliderValueEditor<int>(window));
         registry.Register<Vector3>(HdrColorEditorKey, window => new EditorHdrColorValueEditor(window));
+        registry.Register<bool?>(LoopOverrideEditorKey, window => new LoopOverrideValueEditor(window));
         registry.Register<float?>(window => new EditorOptionalNumberValueEditor<float>(window));
         registry.Register<int?>(window => new EditorOptionalNumberValueEditor<int>(window));
         registry.Register<byte?>(window => new EditorOptionalNumberValueEditor<byte>(window));

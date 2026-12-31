@@ -1,7 +1,7 @@
 # Particles
 
 > **Status:** Implemented
-> **Verified against:** `bbb01da66`; the colours of the demo and of the presets against `6f76fd28f`
+> **Verified against:** `bbb01da66`; the colours of the demo and of the presets against `6f76fd28f`; the loop of a particle component against `3ecfed651` + this change (tests)
 > **Verification:** code, manual check missing
 > **Summary:** Run `ParticleSystemDemo` (a looping fire, spark bursts and smoke puffs) from a temporary copy of its output folder and read how it builds an effect in code; then, in the editor on a temporary copy of `SpriteCutsceneSample`, create a fire effect from a preset, change it, undo, save it and put it on an entity.
 > **Code:** `CasaEngine.Demos/Demos/ParticleSystemDemo.cs`, `CasaEngine.Demos/DemosGame.cs` (`CASAENGINE_START_DEMO`, `CASAENGINE_CAPTURE_SCREENSHOT_PATH`), `CasaEngine/Framework/Scene/Entities/Components/ParticleSystemComponent.cs`, `CasaEngine/Framework/Particles/Authoring/ParticleEffectAsset.cs`, `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs`, `CasaEngine.Editor/Remote/EditorRemoteParticleCommands.cs`, `Projects/SpriteCutsceneSample`
@@ -98,7 +98,6 @@ private static void AddParticleEntity(
     component = new ParticleSystemComponent
     {
         PlayOnStart = playOnStart,
-        Looping = asset.Emitters[0].Looping,
         SimulateInEditor = true,
     };
     entity.RootComponent = component;
@@ -108,7 +107,7 @@ private static void AddParticleEntity(
 }
 ```
 
-The demo's own comment explains the order: `Looping` is copied from the first emitter because the component writes its own `Looping` into every emitter when the effect is set (D7 in [the review](../audits/retrodoc-review-particles.md)), so the properties are assigned before `SetParticleEffectAsset`.
+The demo's own comment explains the order: `PlayOnStart` is read by `SetParticleEffectAsset`, so it is assigned before. Each emitter loops as the effect says (ADR-0584).
 
 A burst emitter, from `CreateSparkBurst` in the same file (excerpt, the other lines of the method are not shown; not compiled alone):
 
@@ -162,4 +161,3 @@ Not taken, to do by hand: the effect running in the world viewport on an entity;
 - Editor guide: [particles-editor.md](../editor/particles-editor.md); remote control: [editor-remote-control.md](../editor/editor-remote-control.md)
 - Architecture: [particles.md](../architecture/particles.md)
 - Demo: `CasaEngine.Demos/Demos/ParticleSystemDemo.cs`; sample: `Projects/SpriteCutsceneSample`
-- Defects of [the review](../audits/retrodoc-review-particles.md) that touch a step: D7 (the component's `Looping` overwrites each emitter's; the C# excerpt).

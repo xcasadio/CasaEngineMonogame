@@ -1005,7 +1005,11 @@ internal static class EditorEntityJsonSerializer
         SaveSceneComponent(component, node);
         node.Add("particle_effect_asset_id", component.ParticleEffectAssetId.ToString());
         node.Add("play_on_start", component.PlayOnStart);
-        node.Add("looping", component.Looping);
+        if (component.LoopingOverride is { } looping)
+        {
+            node.Add("looping_override", looping);
+        }
+
         node.Add("simulate_in_editor", component.SimulateInEditor);
         node.Add("simulation_speed", component.SimulationSpeed);
         node.Add("emission_scale", component.EmissionScale);

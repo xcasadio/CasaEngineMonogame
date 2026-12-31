@@ -49,7 +49,12 @@ public class ParticleSystemComponent : SceneComponent
 
     public bool PlayOnStart { get; set; } = true;
 
-    public bool Looping { get; set; } = true;
+    /// <summary>
+    /// Null, the default, lets each emitter loop as its effect says; true or false imposes it on every emitter (ADR-0584).
+    /// Read when the runtime is built.
+    /// </summary>
+    [DisplayName("Looping")]
+    public bool? LoopingOverride { get; set; }
 
     public bool SimulateInEditor { get; set; } = true;
 
@@ -166,7 +171,7 @@ public class ParticleSystemComponent : SceneComponent
     {
         ParticleEffectAssetId = other.ParticleEffectAssetId;
         PlayOnStart = other.PlayOnStart;
-        Looping = other.Looping;
+        LoopingOverride = other.LoopingOverride;
         SimulateInEditor = other.SimulateInEditor;
         SimulationSpeed = other.SimulationSpeed;
         ColorTint = other.ColorTint;
@@ -359,7 +364,16 @@ public class ParticleSystemComponent : SceneComponent
 
         ParticleEffectAssetId = element["particle_effect_asset_id"]?.GetGuid() ?? ParticleEffectAssetId;
         PlayOnStart = element["play_on_start"]?.GetBoolean() ?? PlayOnStart;
-        Looping = element["looping"]?.GetBoolean() ?? Looping;
+        // The old key wrote true by default, so only its false is a choice; the effect decides otherwise.
+        if (element["looping_override"] is { } loopingOverrideNode)
+        {
+            LoopingOverride = loopingOverrideNode.GetBoolean();
+        }
+        else if (element["looping"]?.GetBoolean() == false)
+        {
+            LoopingOverride = false;
+        }
+
         SimulateInEditor = element["simulate_in_editor"]?.GetBoolean() ?? SimulateInEditor;
         SimulationSpeed = element["simulation_speed"]?.GetSingle() ?? SimulationSpeed;
         EmissionScale = element["emission_scale"]?.GetSingle() ?? EmissionScale;
@@ -390,9 +404,12 @@ public class ParticleSystemComponent : SceneComponent
         _particleEffectAsset = particleEffectAsset;
         _runtimeInstance = next;
 
-        for (int emitterIndex = 0; emitterIndex < _runtimeInstance.Emitters.Length; emitterIndex++)
+        if (LoopingOverride is { } looping)
         {
-            _runtimeInstance.Emitters[emitterIndex].Looping = Looping;
+            for (int emitterIndex = 0; emitterIndex < _runtimeInstance.Emitters.Length; emitterIndex++)
+            {
+                _runtimeInstance.Emitters[emitterIndex].Looping = looping;
+            }
         }
 
         // ADR-0257: a runtime built while the component is not active (InitializeWithWorld, an asset given before the
