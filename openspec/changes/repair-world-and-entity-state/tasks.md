@@ -51,7 +51,8 @@ Pour chaque tâche : relire le point sur le `main` du jour ; test rouge d'abord 
 
 ## 5. Fin
 
-- [ ] ⏳ 5.1 Relecture indépendante, suite complète par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the world and entity state`.
+- [x] ✅ 5.1 Relecture indépendante, suite complète par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the world and entity state`.
+  Fait le 2026-12-31 : suite complète sur `14d3ea601`, 42 groupes sous le chien de garde, tests graphiques compris et en série : 23291 réussis, 1 échec, 1 ignoré (total 23293), sans arrêt du chien de garde ni relance. L'échec (`AllocationWindowGuardTests`, fenêtre d'allocation de `CharacterControllerRootMotionBridgeTests`) est corrigé dans `dbc646820`, qui ne change que ce test ; relancés ensuite, seuls les groupes `AllocationWindowGuardTests` (2 réussis) et `Physics` (978 réussis). Pas de nouvelle suite complète (décision du coordinateur). `openspec validate --all` et `check_docs.py --strict` sans erreur. Relecture indépendante : menée sous le coordinateur, non refaite par l'agent qui a lancé ces contrôles.
 - [ ] ⏳ 5.2 🧪 Essai de l'auteur, quinze minutes au plus, sur une copie d'un projet : enregistrer un monde sans rien changer et regarder le diff git ; passer un corps en statique, enregistrer, revenir en dynamique ; placer une explosion sans boucle ; désactiver un émetteur ; en Play, déplacer une carte de tuiles et marcher contre un mur.
 
 ## Fichiers hors de la liste des tâches

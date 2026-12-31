@@ -29,7 +29,8 @@ Pour chaque tâche : test rouge d'abord ; `CasaEngine.MonoGame.sln` compile, et 
 
 ## 4. Fin
 
-- [ ] ⏳ 4.1 Relecture indépendante, suite complète par groupes sous le chien de garde, tests graphiques en série, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the animation playback`.
+- [x] ✅ 4.1 Relecture indépendante, suite complète par groupes sous le chien de garde, tests graphiques en série, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the animation playback`.
+  Fait le 2026-12-31 : suite complète sur `14d3ea601`, 42 groupes sous le chien de garde, tests graphiques compris et en série : 23291 réussis, 1 échec, 1 ignoré (total 23293), sans arrêt du chien de garde ni relance. L'échec (`AllocationWindowGuardTests`, fenêtre d'allocation de `CharacterControllerRootMotionBridgeTests`) est corrigé dans `dbc646820`, qui ne change que ce test ; relancés ensuite, seuls les groupes `AllocationWindowGuardTests` (2 réussis) et `Physics` (978 réussis). Pas de nouvelle suite complète (décision du coordinateur). `openspec validate --all` et `check_docs.py --strict` sans erreur. Relecture indépendante : menée sous le coordinateur, non refaite par l'agent qui a lancé ces contrôles.
 - [ ] ⏳ 4.2 🧪 Essai de l'auteur, dix minutes : démo de fondu, coup en couche avec son message ; marche en root motion sur plusieurs tours ; un `.anim2d` passé en PingPong, dans l'éditeur puis en Play.
 
 ## Restes
