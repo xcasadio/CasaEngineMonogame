@@ -214,7 +214,7 @@ Each emitter loops as its effect says. `ParticleSystemComponent.LoopingOverride`
 Limits:
 
 - An effect is wholly in front of another object or wholly behind it. For a rain or a fog around an object, use two effects or `DrawOrder`.
-- The middle moves with the births and the deaths. Two objects at the same distance can swap from one frame to the next: use `DrawOrder`.
+- The middle moves with the births and the deaths, and the death of a single particle can move it far when few are left: the whole effect then jumps in front of a near object, or behind it, from one frame to the next. Two objects at the same distance can swap too. Use `DrawOrder` for an effect that must keep its side.
 - Two particle elements of one [`.vfx`](visual-effects.md) cannot be ordered against each other: its `draw_order` is that of the whole effect. Put their emitters in one `.particle`, where `RenderQueue` and `Layer` order them.
 - A translucent sprite with a sort key above the default one, which a default `DepthSortable2DComponent` gives, covers every effect, even a nearer one of a large `DrawOrder`.
 - In front of a film, see [render-pipeline.md](render-pipeline.md#limitations).

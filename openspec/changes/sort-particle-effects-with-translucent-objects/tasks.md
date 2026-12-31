@@ -33,7 +33,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln`, et `dotnet build CasaEngine.Edi
 Relecture indépendante du 2026-12-31 : approuvée avec réserves, aucun défaut dans le tri, le tampon ni le format.
 
 - [x] ✅ 5.1 (petite) R1. Corriger la cause du changement de `RenderClockImpact` et de `ParticleContacts` : ce n'est pas la fin d'un entrelacement, c'est l'ordre de soumission remplacé par la distance. Écrire ce cas au § 7 de `design.md` et dans l'ADR-0590, avec la limite entre deux éléments d'un même `.vfx`. Validation : `check_docs.py --strict`, `openspec validate --strict`.
-- [ ] ⏳ 5.2 (petite) R2. Donner `draw_order` 1 à l'exemple `MeshMotion`, et dire dans `particles.md` qu'une seule mort peut déplacer le centre d'un effet. Validation : l'image de l'ancien moteur, au pixel près, à chaque pas ; tests du format.
+- [x] ✅ 5.2 (petite) R2. Donner `draw_order` 1 à l'exemple `MeshMotion`, et dire dans `particles.md` qu'une seule mort peut déplacer le centre d'un effet. Validation : l'image de l'ancien moteur, au pixel près, à chaque pas ; tests du format. **Résultat :** 30 images sur 30 identiques à celles de l'ancien moteur. Sans `draw_order`, 14 images diffèrent, de la 7 à la 24 (148 pixels sur la 24), et plus aucune à partir de la 25 : c'est le saut.
 - [ ] ⏳ 5.3 (petite) R3. Prouver sur la carte que les trois composants (système, traînée, faisceau) donnent leur `draw_order` au rendu. Validation : le test est rouge si l'un d'eux ouvre son groupe à 0.
 - [ ] ⏳ 5.4 (petite) R4. Doubler la taille du tampon des quads quand il grandit, comme celui des sprites, et corriger son commentaire. Validation : test de croissance, rouge avant.
 - [ ] ⏳ 5.5 (petite) R5. Tester deux vues opposées, et dire ce qu'est devenu le tour 2 du banc. Validation : ce test.
@@ -41,7 +41,6 @@ Relecture indépendante du 2026-12-31 : approuvée avec réserves, aucun défaut
 ## Suites (hors de ce plan)
 
 - Priorité par élément d'un `.vfx`, pour ordonner deux éléments de particules entre eux (écartée au § 2 de `design.md`).
-
 - Film dessiné comme une image opaque qui teste et écrit la profondeur : lève la limite du § 5.
 - Regroupement de tri d'entités ou d'effets visuels composés (P1).
 - `draw_order` sur les composants de maillage, et sur les maillages d'un effet visuel.

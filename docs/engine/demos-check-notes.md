@@ -257,6 +257,7 @@ Set `CASAENGINE_VFX_TRAIL_SAMPLE` to the absolute folder of `Projects/SkinnedAni
 
 - The card turns 6, 24 and 3 degrees per step about X, Y and Z; it shows cells 1 to 4 twice, then 5 to 8 twice, then 1 again at step 16.
 - Each particle keeps its row, discs or squares, for its whole life; the two rows appear among the particles of one play.
+- The particles stay over the card at every step: the effect has a draw order of 1 ([ADR-0590](../decisions/0590-a-particle-effect-is-sorted-as-one-object-among-translucent-ones.md)).
 - Captures of the editor preview at the eight steps were made on 2026-12-22 for the author's acceptance, which is pending.
 
 ### Anchor draws sample
