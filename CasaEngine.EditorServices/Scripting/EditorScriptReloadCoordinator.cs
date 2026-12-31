@@ -194,7 +194,8 @@ public static class EditorScriptReloadCoordinator
     /// <summary>
     /// Deletes the build folders under <paramref name="outputRoot"/>, except the last successful one and the one of the loaded
     /// assembly. Only a folder named as <see cref="EditorScriptBuildService.Build"/> names it, and older than the last build, is
-    /// touched: a later one may be the build of another editor. What is in use is left.
+    /// touched: a later one may be the build of another editor, and so may one whose build still runs. A file in use is left, the
+    /// rest of its folder is deleted.
     /// </summary>
     internal static void DeleteOldBuilds(string outputRoot, string lastBuildDirectory, string? loadedAssemblyPath)
     {
@@ -212,7 +213,8 @@ public static class EditorScriptReloadCoordinator
                 string name = Path.GetFileName(folder);
                 if (DateTime.TryParseExact(name, EditorScriptBuildService.BuildDirectoryNameFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out _)
                     && string.CompareOrdinal(name, lastName) < 0
-                    && !string.Equals(Path.GetFullPath(folder), loadedDirectory, StringComparison.OrdinalIgnoreCase))
+                    && !string.Equals(Path.GetFullPath(folder), loadedDirectory, StringComparison.OrdinalIgnoreCase)
+                    && !File.Exists(Path.Combine(folder, EditorScriptBuildService.RunningMarkerName)))
                 {
                     TryDeleteBuild(folder);
                 }

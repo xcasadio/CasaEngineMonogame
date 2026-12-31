@@ -15,6 +15,9 @@ public static class EditorScriptBuildService
     /// <summary>The name of the folder of one build: the date it started.</summary>
     internal const string BuildDirectoryNameFormat = "yyyyMMdd-HHmmss-fff";
 
+    /// <summary>A file of a build folder that exists while its build runs: such a folder is not to be removed.</summary>
+    internal const string RunningMarkerName = ".casaeditor-building";
+
     public static ScriptBuildResult Build(
         string csprojPath,
         string outputRootDirectory,
@@ -46,6 +49,9 @@ public static class EditorScriptBuildService
         }
 
         Directory.CreateDirectory(buildDirectory);
+        // The system deletes it when the build ends, also when the editor is killed.
+        using var runningMarker = new FileStream(
+            Path.Combine(buildDirectory, RunningMarkerName), FileMode.Create, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
         Logs.WriteInfo($"Building gameplay scripts: {fullCsprojPath}");
 
         var startInfo = new ProcessStartInfo

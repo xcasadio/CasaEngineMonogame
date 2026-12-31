@@ -76,13 +76,22 @@ public class EditorScriptReloadCoordinatorTests
             string last = CreateBuild(root.FullName, "20261201-120002-000");
             // Started after this build, by another editor on the same project.
             string later = CreateBuild(root.FullName, "20261201-120003-000");
+            // Started before this build and still running.
+            string running = CreateBuild(root.FullName, "20261201-120000-000");
+            File.WriteAllText(Path.Combine(running, ".casaeditor-building"), string.Empty);
+            // A second file in the folder held by another program.
+            File.WriteAllText(Path.Combine(locked, "Game.pdb"), "symbols");
 
             using (File.Open(Path.Combine(locked, "Game.dll"), FileMode.Open, FileAccess.Read, FileShare.None))
             {
                 EditorScriptReloadCoordinator.DeleteOldBuilds(root.FullName, last, loadedAssemblyPath: null);
             }
 
-            Assert.All(new[] { foreign, locked, last, later }, folder => Assert.True(Directory.Exists(folder), folder));
+            Assert.All(new[] { foreign, locked, last, later, running }, folder => Assert.True(Directory.Exists(folder), folder));
+            Assert.True(File.Exists(Path.Combine(running, "Game.dll")));
+            // Only the file in use is left of an old folder.
+            Assert.True(File.Exists(Path.Combine(locked, "Game.dll")));
+            Assert.False(File.Exists(Path.Combine(locked, "Game.pdb")));
         }
         finally
         {

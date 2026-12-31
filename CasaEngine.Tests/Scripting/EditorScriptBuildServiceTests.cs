@@ -52,6 +52,8 @@ public class EditorScriptBuildServiceTests
             Assert.NotNull(result.OutputAssemblyPath);
             Assert.True(File.Exists(result.OutputAssemblyPath));
             Assert.EndsWith("FixtureScripts.dll", result.OutputAssemblyPath);
+            // The marker of a running build goes with the build.
+            Assert.False(File.Exists(Path.Combine(result.BuildDirectory, EditorScriptBuildService.RunningMarkerName)));
         }
         finally
         {
