@@ -158,7 +158,8 @@ internal static class CutsceneActionCoroutineFactory
                     yield return new FadeMusicBusInstruction(
                         fadeMusicService.Mixer.GetBus(AudioBusNames.Music),
                         fadeMusicAction.TargetVolume,
-                        fadeMusicAction.DurationSeconds);
+                        fadeMusicAction.DurationSeconds,
+                        owner is { IsManualClock: true } ? owner : null);
                 }
 
                 break;
@@ -3657,7 +3658,9 @@ internal static class CutsceneActionCoroutineFactory
 
     /// <summary>
     /// Ramps the Music bus volume with the real frame delta, and completes when it reaches the
-    /// target. Blocking on purpose: the next cutscene action must start on the new level.
+    /// target. On a game-driven clock it counts the steps instead and completes on step
+    /// <see cref="CutsceneDirector.StepsFor(double)"/> (ADR-0304 P2). Blocking on purpose: the next
+    /// cutscene action must start on the new level.
     /// </summary>
     private sealed class FadeMusicBusInstruction : ICoroutineInstruction
     {
@@ -3665,10 +3668,19 @@ internal static class CutsceneActionCoroutineFactory
         private readonly float _startVolume;
         private readonly float _targetVolume;
         private readonly float _duration;
+        private readonly int _stepCount;
+        private readonly double _exactSteps;
+        private int _step;
         private float _elapsed;
 
-        public FadeMusicBusInstruction(AudioBus bus, float targetVolume, float durationSeconds)
+        public FadeMusicBusInstruction(AudioBus bus, float targetVolume, float durationSeconds, CutsceneDirector steppedOwner)
         {
+            if (steppedOwner != null && durationSeconds > 0f)
+            {
+                _stepCount = steppedOwner.StepsFor(durationSeconds);
+                _exactSteps = (double)durationSeconds * steppedOwner.StepsPerSecond;
+            }
+
             _bus = bus;
             _startVolume = bus.Volume;
             _targetVolume = Math.Clamp(targetVolume, AudioVoiceParameters.MinVolume, AudioVoiceParameters.MaxVolume);
@@ -3683,8 +3695,18 @@ internal static class CutsceneActionCoroutineFactory
                 return true;
             }
 
-            _elapsed += context.DeltaTime;
-            float progress = Math.Clamp(_elapsed / _duration, 0f, 1f);
+            float progress;
+            if (_stepCount > 0)
+            {
+                _step++;
+                progress = _step >= _stepCount ? 1f : (float)Math.Min(1d, _step / _exactSteps);
+            }
+            else
+            {
+                _elapsed += context.DeltaTime;
+                progress = Math.Clamp(_elapsed / _duration, 0f, 1f);
+            }
+
             _bus.Volume = _startVolume + ((_targetVolume - _startVolume) * progress);
 
             return progress >= 1f;
