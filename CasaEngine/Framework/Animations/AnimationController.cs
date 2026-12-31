@@ -317,6 +317,7 @@ public sealed class AnimationController
         var drivenTimeSeconds = state.TimeSeconds;
         _sampler.Sample(state.Clip, state.TimeSeconds, OutputPose, state.Loop);
         ApplyLayers();
+        var clipDelta = ReadStateRootMotion(state, previousTimeSeconds, drivenTimeSeconds);
         DispatchAnimationEvents(state, previousTimeSeconds, state.TimeSeconds);
 
         // An event handler may have stopped or replaced the state: it owes no signal then.
@@ -325,9 +326,7 @@ public sealed class AnimationController
             CollectCurrentStateSignals(state, previousTimeSeconds);
         }
 
-        UpdateRootMotionDelta(CanReadRootMotionFromClips(state, null)
-            ? ComputeClipRootMotion(state.Clip, state.Loop, previousTimeSeconds, drivenTimeSeconds)
-            : null);
+        UpdateRootMotionDelta(clipDelta);
         CaptureOutputPoseHistory(elapsedSeconds);
         RaisePendingSignals();
     }
@@ -384,8 +383,8 @@ public sealed class AnimationController
     {
         if (_graphRoot != null)
         {
-            var rootMotionNode = _graphRoot as IAnimationGraphRootMotionNode;
-            rootMotionNode?.BeginRootMotionStep();
+            _rootMotionTrackingReset = false;
+            (_graphRoot as IAnimationGraphRootMotionNode)?.BeginRootMotionStep();
             if (_graphPlaying && _graphRoot is IAnimationGraphRuntimeNode runtimeNode)
             {
                 runtimeNode.Advance(elapsedSeconds);
@@ -431,6 +430,7 @@ public sealed class AnimationController
 
         if (_graphRoot != null)
         {
+            _rootMotionTrackingReset = false;
             (_graphRoot as IAnimationGraphRootMotionNode)?.BeginRootMotionStep();
             if (_graphRoot is IAnimationGraphRuntimeNode runtimeNode)
             {
@@ -484,6 +484,7 @@ public sealed class AnimationController
             var steppedTimeSeconds = currentState.TimeSeconds;
             _sampler.Sample(currentState.Clip, steppedTimeSeconds, OutputPose, currentState.Loop);
             ApplyLayers();
+            var stateDelta = ReadStateRootMotion(currentState, previousCurrentTime, steppedTimeSeconds);
             DispatchAnimationEvents(currentState, previousCurrentTime, steppedTimeSeconds);
 
             // An event handler may have stopped or replaced the state: it owes no signal then.
@@ -492,9 +493,7 @@ public sealed class AnimationController
                 CollectCurrentStateSignals(currentState, previousCurrentTime);
             }
 
-            UpdateRootMotionDelta(CanReadRootMotionFromClips(currentState, null)
-                ? ComputeClipRootMotion(currentState.Clip, currentState.Loop, previousCurrentTime, steppedTimeSeconds)
-                : null);
+            UpdateRootMotionDelta(stateDelta);
             return;
         }
 
@@ -539,6 +538,15 @@ public sealed class AnimationController
         }
 
         ApplyLayers();
+
+        // Each state gives its own move and the fade mixes them: the gap between the two clips is not a move. Read before the
+        // events, so a handler that starts another fade does not change the move of this step.
+        RootMotionDelta? fadeDelta = LayersLeaveTheRootAlone()
+            ? BlendRootMotion(
+                ComputeClipRootMotion(currentState.Clip, currentState.Loop, previousCurrentTime, currentState.TimeSeconds),
+                ComputeClipRootMotion(targetState.Clip, targetState.Loop, previousTargetTime, targetState.TimeSeconds),
+                CrossFadeBlendWeight)
+            : null;
         DispatchAnimationEvents(currentState, previousCurrentTime, currentState.TimeSeconds);
 
         // An event handler may have stopped or replaced the current state, or replaced the target: the replaced
@@ -549,13 +557,7 @@ public sealed class AnimationController
             CollectCurrentStateSignals(currentState, previousCurrentTime);
         }
 
-        // Each state gives its own move and the fade mixes them: the gap between the two clips is not a move.
-        UpdateRootMotionDelta(CanReadRootMotionFromClips(currentState, targetState)
-            ? BlendRootMotion(
-                ComputeClipRootMotion(currentState.Clip, currentState.Loop, previousCurrentTime, currentState.TimeSeconds),
-                ComputeClipRootMotion(targetState.Clip, targetState.Loop, previousTargetTime, targetState.TimeSeconds),
-                CrossFadeBlendWeight)
-            : null);
+        UpdateRootMotionDelta(fadeDelta);
 
         if (transitionComplete && currentStateKept && ReferenceEquals(_targetState, targetState))
         {
@@ -566,7 +568,7 @@ public sealed class AnimationController
             }
 
             // Read from the clips, the character faces as the clip faded in tells: a later move measured on the pose does too.
-            if (CanReadRootMotionFromClips(currentState, targetState))
+            if (fadeDelta.HasValue)
             {
                 _rootMotionStartRotation = ClipStartRotation(targetState.Clip);
             }
@@ -689,21 +691,12 @@ public sealed class AnimationController
         _rootMotionTrackingReset = true;
     }
 
-    /// <summary>
-    /// False when the move cannot be read from the clips of the states alone, and is measured on the output pose: a handler restarted
-    /// or sought the playback during this step, or a layer writes the root joint.
-    /// </summary>
-    private bool CanReadRootMotionFromClips(AnimationState currentState, AnimationState targetState)
+    /// <summary>The move of a state from its clip, or null when the output pose has to tell it.</summary>
+    private RootMotionDelta? ReadStateRootMotion(AnimationState state, float previousTimeSeconds, float currentTimeSeconds)
     {
-        if (_rootMotionTrackingReset
-            || !ReferenceEquals(_currentState, currentState)
-            || !ReferenceEquals(_targetState, targetState)
-            || !LayersLeaveTheRootAlone())
-        {
-            return false;
-        }
-
-        return true;
+        return LayersLeaveTheRootAlone()
+            ? ComputeClipRootMotion(state.Clip, state.Loop, previousTimeSeconds, currentTimeSeconds)
+            : null;
     }
 
     /// <summary>False when a layer writes the root joint, or when there is no root joint to read.</summary>
@@ -809,6 +802,13 @@ public sealed class AnimationController
 
     private void UpdateRootMotionDelta(RootMotionDelta? clipDelta)
     {
+        // An event handler restarted or sought the playback during this step: it starts from there, as outside an update.
+        if (_rootMotionTrackingReset && _hasPreviousSampledRootTransform)
+        {
+            CurrentRootMotionDelta = RootMotionDelta.Identity;
+            return;
+        }
+
         var currentRootTransform = GetCurrentRootTransform();
         if (!_hasPreviousSampledRootTransform)
         {

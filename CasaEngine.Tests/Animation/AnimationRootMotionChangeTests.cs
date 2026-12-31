@@ -70,6 +70,75 @@ public class AnimationRootMotionChangeTests
         AssertSameMoves(played, faded, 30);
     }
 
+    [Fact]
+    public void ACrossFadeStartedByAnEventOfTheLoop_DoesNotStepBack()
+    {
+        var skeleton = CreateSkeleton();
+        var walk = CreateWalkWithEvent(skeleton);
+        var other = CreateClip(skeleton, "Other", 0f, Vector3.Zero, new Vector3(2f, 0f, 0f));
+        var controller = CreateApplyingController(skeleton);
+        controller.Play(walk);
+        OnFirstEvent(controller, () => controller.CrossFade(other, 0.2f));
+
+        var total = 0f;
+        for (var index = 0; index < 120; index++)
+        {
+            controller.Update(Step);
+            var move = controller.ConsumeRootMotionDelta().Translation.X;
+            Assert.InRange(move, 2f * Step - 0.0001f, 2f * Step + 0.0001f);
+            total += move;
+        }
+
+        Assert.Equal(4f, total, 3);
+    }
+
+    [Theory]
+    [InlineData("Play")]
+    [InlineData("Stop")]
+    [InlineData("Seek")]
+    [InlineData("PlayGraph")]
+    public void APlaybackRestartedByAnEventOfTheLoop_DoesNotStepBack(string change)
+    {
+        var skeleton = CreateSkeleton();
+        var walk = CreateWalkWithEvent(skeleton);
+        var away = CreateClip(skeleton, "Away", 0f, new Vector3(1f, 0f, 0f), new Vector3(3f, 0f, 0f));
+        var controller = CreateApplyingController(skeleton);
+        controller.Play(walk);
+        OnFirstEvent(controller, () => Change(controller, change, away));
+
+        for (var index = 0; index < 90; index++)
+        {
+            controller.Update(Step);
+            Assert.InRange(controller.ConsumeRootMotionDelta().Translation.X, -0.0001f, 2f * Step + 0.0001f);
+        }
+    }
+
+    [Theory]
+    [InlineData("CrossFade")]
+    [InlineData("Play")]
+    [InlineData("Stop")]
+    [InlineData("Seek")]
+    [InlineData("PlayGraph")]
+    public void APlaybackChangedByAnEventOfALayer_DoesNotStepBack(string change)
+    {
+        var skeleton = CreateArmSkeleton();
+        var walk = CreateClip(skeleton, "Walk", 0f, Vector3.Zero, new Vector3(2f, 0f, 0f));
+        var wave = CreateWalkWithEvent(skeleton);
+        var away = CreateClip(skeleton, "Away", 0f, new Vector3(1f, 0f, 0f), new Vector3(3f, 0f, 0f));
+        var mask = new BoneMask(skeleton);
+        mask.SetWeight(1, 1f);
+        var controller = CreateApplyingController(skeleton);
+        controller.Play(walk);
+        controller.SetLayerAnimation(0, wave, mask);
+        OnFirstEvent(controller, () => Change(controller, change, away));
+
+        for (var index = 0; index < 90; index++)
+        {
+            controller.Update(Step);
+            Assert.InRange(controller.ConsumeRootMotionDelta().Translation.X, -0.0001f, 2f * Step + 0.0001f);
+        }
+    }
+
     private static void Change(AnimationController controller, string change, AnimationClip clip)
     {
         switch (change)
