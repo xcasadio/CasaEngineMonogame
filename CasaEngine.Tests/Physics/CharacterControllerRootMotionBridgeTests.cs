@@ -113,7 +113,7 @@ public sealed class CharacterControllerRootMotionBridgeTests
             controller.Move(new Vector3(step % 2 == 0 ? 5f : -5f, 1f, 0f));
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int step = 0; step < 100; step++)
         {
             controller.Move(new Vector3(step % 2 == 0 ? 5f : -5f, step % 4 < 2 ? 1f : -1f, 0f));
