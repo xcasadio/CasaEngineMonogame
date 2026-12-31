@@ -544,6 +544,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0573](0573-an-entity-without-finite-bounds-is-kept-out-of-the-index-and-drawn-in-every-view.md) | An entity without finite bounds is kept out of the spatial index and drawn in every view | Accepted | 2026-12-31 |
 | [ADR-0574](0574-the-world-sorts-its-entities-in-a-flat-array-tested-with-simd.md) | The world sorts its entities in a flat array tested with SIMD | Accepted | 2026-12-31 |
 | [ADR-0575](0575-a-root-entity-is-drawn-when-the-bounds-of-its-child-entities-are-in-view.md) | A root entity is drawn when the bounds of its child entities are in view | Accepted | 2026-12-31 |
+| [ADR-0590](0590-the-world-hierarchy-compares-state-and-changes-only-the-rows-of-entered-and-left-entities.md) | The world hierarchy changes only the rows of the entities that entered or left | Accepted | 2026-12-31 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

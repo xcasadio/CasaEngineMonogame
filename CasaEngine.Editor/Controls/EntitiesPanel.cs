@@ -35,6 +35,13 @@ public sealed class EntitiesPanel
 
     private readonly Dictionary<MGTreeViewItem, Entity> _itemToEntity = new();
     private readonly Dictionary<Entity, MGTreeViewItem> _entityToItem = new();
+    private readonly Dictionary<MGTreeViewItem, MGTextBlock> _nameBlocks = new();
+    // The entities that entered or left the world since the last Update, applied once by it (ADR-0590). An entered entity that
+    // entered again, or left, keeps only the place of its last entry: _enteredPositions gives it.
+    private readonly List<Entity> _enteredEntities = [];
+    private readonly Dictionary<Entity, int> _enteredPositions = new();
+    private readonly List<Entity> _leftEntities = [];
+    private bool _isSelectionPending;
     private readonly HashSet<Guid> _expandedEntityIds = [];
     private readonly HashSet<Entity> _observedEntities = [];
 
@@ -50,7 +57,7 @@ public sealed class EntitiesPanel
     private string _filterText = string.Empty;
     private bool _suppressSelectionChanged;
     private bool _isRebuildingTree;
-    // Set by what changes the tree (an entity added, removed or renamed); the next Update builds it again, once.
+    // Set by what the rows cannot follow one at a time (a rename, a cleared world); the next Update builds the tree again, once.
     private bool _isTreeDirty;
 
     public EntitiesPanel(MGWindow window, Func<World> getCurrentWorld)
@@ -61,6 +68,11 @@ public sealed class EntitiesPanel
 
     /// <summary>How many times the tree was built again, read by the tests.</summary>
     internal int TreeRebuildCount { get; private set; }
+
+    /// <summary>How many entity rows were built, read by the tests.</summary>
+    internal int RowBuildCount { get; private set; }
+
+    private bool HasPendingChanges => _isTreeDirty || _enteredEntities.Count > 0 || _leftEntities.Count > 0;
 
     public event Action<Entity> SelectedEntityChanged;
 
@@ -105,7 +117,7 @@ public sealed class EntitiesPanel
         return _root;
     }
 
-    /// <summary>The frame update: follows the current world and builds the tree again when it changed since the last frame.</summary>
+    /// <summary>The frame update: follows the current world and applies to the tree what changed since the last frame.</summary>
     public void Update()
     {
         AttachCurrentWorld();
@@ -113,6 +125,10 @@ public sealed class EntitiesPanel
         if (_isTreeDirty || (_root != null && _treeView != null && _treeView.Items.Count == 0 && _currentWorld != null))
         {
             RebuildTree();
+        }
+        else
+        {
+            ApplyPendingChanges();
         }
     }
 
@@ -127,12 +143,16 @@ public sealed class EntitiesPanel
         }
     }
 
-    /// <summary>Builds the tree again now when it is behind the world, for code that reads it before the next <see cref="Update"/>.</summary>
+    /// <summary>Brings the tree up to date now when it is behind the world, for code that reads it before the next <see cref="Update"/>.</summary>
     internal void EnsureTreeUpToDate()
     {
         if (_isTreeDirty)
         {
             RebuildTree();
+        }
+        else
+        {
+            ApplyPendingChanges();
         }
     }
 
@@ -158,10 +178,11 @@ public sealed class EntitiesPanel
         _selectedEntity = entity;
         _selectedEntityCount = selectedEntityCount;
 
-        // The tree is behind the world: the next rebuild applies this selection, reveals it and writes the summary. Building
-        // here would do it once per change of a gesture that selects what it adds.
-        if (_isTreeDirty)
+        // The tree is behind the world: the next update applies this selection, reveals it and writes the summary. Changing the
+        // tree here would do it once per change of a gesture that selects what it adds.
+        if (HasPendingChanges)
         {
+            _isSelectionPending = true;
             return;
         }
 
@@ -399,19 +420,22 @@ public sealed class EntitiesPanel
             UnsubscribeEntityTree(entity);
         }
 
+        ClearPendingChanges();
         _currentWorld = null;
     }
 
     private void OnWorldEntityAdded(object sender, Entity entity)
     {
         SubscribeEntityTree(entity);
-        _isTreeDirty = true;
+        _enteredPositions[entity] = _enteredEntities.Count;
+        _enteredEntities.Add(entity);
     }
 
     private void OnWorldEntityRemoved(object sender, Entity entity)
     {
         UnsubscribeEntityTree(entity);
-        _isTreeDirty = true;
+        _enteredPositions.Remove(entity);
+        _leftEntities.Add(entity);
         if (ReferenceEquals(_selectedEntity, entity))
         {
             _selectedEntity = null;
@@ -466,9 +490,131 @@ public sealed class EntitiesPanel
         _isTreeDirty = true;
     }
 
+    // Rows leave first, then rows enter in the order of their entries: an entity that left and came back gets a new row at the end,
+    // as it has a new place at the end in the world.
+    private void ApplyPendingChanges()
+    {
+        if (_enteredEntities.Count == 0 && _leftEntities.Count == 0)
+        {
+            return;
+        }
+
+        if (_treeView == null || _worldRootItem == null)
+        {
+            ClearPendingChanges();
+            return;
+        }
+
+        // A filtered tree is still built again: its rows are chosen by their descendants.
+        if (!string.IsNullOrWhiteSpace(_filterText))
+        {
+            RebuildTree();
+            return;
+        }
+
+        bool isSelectionPending = _isSelectionPending;
+        _suppressSelectionChanged = true;
+        try
+        {
+            for (var i = 0; i < _leftEntities.Count; i++)
+            {
+                RemoveRow(_leftEntities[i]);
+            }
+
+            for (var i = 0; i < _enteredEntities.Count; i++)
+            {
+                var entity = _enteredEntities[i];
+                if (_enteredPositions.TryGetValue(entity, out var position) && position == i)
+                {
+                    AddRow(entity);
+                }
+            }
+        }
+        finally
+        {
+            _suppressSelectionChanged = false;
+        }
+
+        ClearPendingChanges();
+        RefreshRowOpacities();
+        UpdateSummary();
+
+        // The selection is applied, and scrolled to, only when it changes: a selection asked while the changes waited, or the
+        // selected entity back under a new row.
+        if (isSelectionPending
+            || (_selectedEntity != null && _entityToItem.TryGetValue(_selectedEntity, out var selected) && _treeView.SelectedItem != selected))
+        {
+            SetSelectionState(_selectedWorld, _selectedEntity, _selectedEntityCount);
+        }
+    }
+
+    private void ClearPendingChanges()
+    {
+        _enteredEntities.Clear();
+        _enteredPositions.Clear();
+        _leftEntities.Clear();
+        _isSelectionPending = false;
+    }
+
+    private void RemoveRow(Entity entity)
+    {
+        if (!_entityToItem.TryGetValue(entity, out var item))
+        {
+            return;
+        }
+
+        var selected = _treeView.SelectedItem;
+        if (selected != null && (ReferenceEquals(selected, item) || item.IsAncestorOf(selected)))
+        {
+            _treeView.ClearSelection();
+        }
+
+        ForgetRows(item);
+        item.ParentItem?.RemoveItem(item);
+    }
+
+    private void ForgetRows(MGTreeViewItem item)
+    {
+        if (_itemToEntity.Remove(item, out var entity))
+        {
+            _entityToItem.Remove(entity);
+        }
+
+        _nameBlocks.Remove(item);
+        for (var i = 0; i < item.Items.Count; i++)
+        {
+            ForgetRows(item.Items[i]);
+        }
+    }
+
+    // An entity that left again before this update has no row; each entity of a group has its own entry, parent first.
+    private void AddRow(Entity entity)
+    {
+        if (_entityToItem.ContainsKey(entity) || !_observedEntities.Contains(entity))
+        {
+            return;
+        }
+
+        var parentRow = entity.Parent == null ? _worldRootItem : _entityToItem.GetValueOrDefault(entity.Parent);
+        parentRow?.AddItem(BuildEntityRow(entity));
+    }
+
+    // The game code may show or hide an entity without an event: every change of the tree reads the visibility again.
+    private void RefreshRowOpacities()
+    {
+        foreach (var (item, nameBlock) in _nameBlocks)
+        {
+            nameBlock.Opacity = GetNameOpacity(_itemToEntity[item]);
+        }
+    }
+
+    private static float GetNameOpacity(Entity entity)
+        => HiddenEntitiesViewRules.IsHiddenInGame(entity) ? HiddenEntityNameOpacity : 1f;
+
     private void RebuildTree()
     {
         _isTreeDirty = false;
+        ClearPendingChanges();
 
         if (_treeView == null)
         {
@@ -478,6 +624,7 @@ public sealed class EntitiesPanel
         TreeRebuildCount++;
         _itemToEntity.Clear();
         _entityToItem.Clear();
+        _nameBlocks.Clear();
         _treeView.ClearItems();
         _worldRootItem = null;
 
@@ -544,11 +691,27 @@ public sealed class EntitiesPanel
 
     private MGTreeViewItem BuildTreeItem(Entity entity)
     {
+        var item = BuildEntityRow(entity);
+        foreach (var child in entity.Children)
+        {
+            if (ShouldIncludeEntity(child))
+            {
+                item.AddItem(BuildTreeItem(child));
+            }
+        }
+
+        return item;
+    }
+
+    private MGTreeViewItem BuildEntityRow(Entity entity)
+    {
+        RowBuildCount++;
         var item = new MGTreeViewItem(_window)
         {
             IsExpanded = !string.IsNullOrWhiteSpace(_filterText) || _expandedEntityIds.Contains(entity.Id),
         };
-        item.Header = BuildEntityHeader(entity);
+        item.Header = BuildEntityHeader(entity, out var nameBlock);
+        _nameBlocks[item] = nameBlock;
 
         // MGTreeView.ItemDoubleClicked fires only for items that have children, so an item without children listens to
         // its own double click, as the demos main menu does. An item with children is left to the tree's event.
@@ -563,18 +726,10 @@ public sealed class EntitiesPanel
         _itemToEntity[item] = entity;
         _entityToItem[entity] = item;
 
-        foreach (var child in entity.Children)
-        {
-            if (ShouldIncludeEntity(child))
-            {
-                item.AddItem(BuildTreeItem(child));
-            }
-        }
-
         return item;
     }
 
-    private MGElement BuildEntityHeader(Entity entity)
+    private MGElement BuildEntityHeader(Entity entity, out MGTextBlock nameBlock)
     {
         var header = new MGStackPanel(_window, Orientation.Horizontal)
         {
@@ -597,16 +752,12 @@ public sealed class EntitiesPanel
             });
         }
 
-        var nameBlock = new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(entity.Name))
+        nameBlock = new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(entity.Name))
         {
             VerticalAlignment = VerticalAlignment.Center,
+            // An entity the game does not draw (it or an ancestor has is_visible false) shows a dimmed name.
+            Opacity = GetNameOpacity(entity),
         };
-
-        // An entity the game does not draw (it or an ancestor has is_visible false) shows a dimmed name.
-        if (HiddenEntitiesViewRules.IsHiddenInGame(entity))
-        {
-            nameBlock.Opacity = HiddenEntityNameOpacity;
-        }
 
         header.TryAddChild(nameBlock);
 
@@ -784,7 +935,8 @@ public sealed class EntitiesPanel
             return;
         }
 
-        int entityCount = EnumerateEntities(_currentWorld.Entities).Count();
+        // Every entity of the world is observed: no walk of the world.
+        int entityCount = _observedEntities.Count;
         if (_selectedWorld != null && _selectedEntity == null)
         {
             _summaryText.SetText($"{entityCount} entit{(entityCount == 1 ? "y" : "ies")} - world selected");
@@ -798,18 +950,6 @@ public sealed class EntitiesPanel
         }
 
         _summaryText.SetText($"{entityCount} entit{(entityCount == 1 ? "y" : "ies")}");
-    }
-
-    private IEnumerable<Entity> EnumerateEntities(IEnumerable<Entity> roots)
-    {
-        foreach (var root in roots)
-        {
-            yield return root;
-            foreach (var child in EnumerateEntities(root.Children))
-            {
-                yield return child;
-            }
-        }
     }
 
     private void AddEntity(Entity parent)
@@ -908,7 +1048,6 @@ public sealed class EntitiesPanel
         _selectedWorld = null;
         _selectedEntity = entity;
         _selectedEntityCount = entity != null ? 1 : 0;
-        _isTreeDirty = true;
         SelectedEntityChanged?.Invoke(entity);
         SetSelectedEntity(entity);
     }
@@ -969,6 +1108,18 @@ public sealed class EntitiesPanel
             onConfirm(value);
             return true;
         });
+    }
+
+    private IEnumerable<Entity> EnumerateEntities(IEnumerable<Entity> roots)
+    {
+        foreach (var root in roots)
+        {
+            yield return root;
+            foreach (var child in EnumerateEntities(root.Children))
+            {
+                yield return child;
+            }
+        }
     }
 
     private string GenerateUniqueEntityName(string baseName)
