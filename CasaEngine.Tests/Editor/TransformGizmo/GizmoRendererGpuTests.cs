@@ -313,8 +313,9 @@ public sealed class GizmoRendererGpuTests
         Vector2 onX = Pixel(frame, Vector3.UnitX * (layout.AxisLength * 0.5f));
         Vector2 onPlane = Pixel(frame, new Vector3(1f, 1f, 0f) * (layout.AxisLength * 0.32f));
 
+        var background = new Color(128, 64, 200);
         canvas.Device.SetRenderTarget(linearTarget);
-        canvas.Device.Clear(Color.Black);
+        canvas.Device.Clear(background);
         canvas.Renderer.Draw(canvas.Device, in frame, layout, GizmoHandle.None, GizmoHandle.None);
         canvas.Device.SetRenderTarget(null);
         var pixels = new Microsoft.Xna.Framework.Graphics.PackedVector.HalfVector4[Width * Height];
@@ -326,8 +327,11 @@ public sealed class GizmoRendererGpuTests
         Assert.InRange(axis.Y, decoded.Y - 0.01f, decoded.Y + 0.01f);
         Assert.InRange(axis.Z, decoded.Z - 0.01f, decoded.Z + 0.01f);
         Vector4 plane = pixels[(int)onPlane.Y * Width + (int)onPlane.X].ToVector4();
-        float blue = ColorSpace.Decode(GizmoRenderer.ZColor.ToVector3()).Z;
-        Assert.InRange(plane.Z, blue * 0.42f - 0.02f, blue * 0.42f + 0.02f);
+        // The plane is mixed with what is under it, channel by channel, on a background that is not black.
+        Vector3 over = Vector3.Lerp(background.ToVector3(), ColorSpace.Decode(GizmoRenderer.ZColor.ToVector3()), 0.42f);
+        Assert.InRange(plane.X, over.X - 0.02f, over.X + 0.02f);
+        Assert.InRange(plane.Y, over.Y - 0.02f, over.Y + 0.02f);
+        Assert.InRange(plane.Z, over.Z - 0.02f, over.Z + 0.02f);
         _output.WriteLine($"linear axis {axis}, plane {plane}");
     });
 }

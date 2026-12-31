@@ -202,6 +202,48 @@ public sealed class GizmoLayoutTests
         Assert.Equal(100f, Vector2.Distance(layout.Centre, Pixel(camera, pivot + Vector3.UnitX * layout.AxisLength)), 1);
     }
 
+    [Theory]
+    [InlineData(GizmoLayout.MinSize)]
+    [InlineData(GizmoLayout.MaxSize)]
+    public void AtTheSmallestAndTheLargestSize_TheAxesHaveThatLengthAndAreTaken(float size)
+    {
+        GizmoCamera camera = LookFrom(new Vector3(0f, 0f, 1f));
+        foreach (GizmoMode mode in new[] { GizmoMode.Translate, GizmoMode.NonUniformScale, GizmoMode.Rotate })
+        {
+            var layout = new GizmoLayout();
+            layout.Build(camera, Vector3.Zero, Quaternion.Identity, mode, false, size);
+
+            Assert.Equal(size, layout.AxisPixels);
+            Assert.Equal(size, Vector2.Distance(layout.Centre, Pixel(camera, Vector3.UnitX * layout.AxisLength)), 1);
+            if (mode == GizmoMode.Rotate)
+            {
+                Assert.Equal(GizmoHandle.ViewRing, layout.Pick(layout.Centre + new Vector2(size * 1.18f + 5f, 0f)));
+                Assert.Equal(GizmoHandle.None, layout.Pick(layout.Centre + new Vector2(size * 1.18f + 10f, 0f)));
+                continue;
+            }
+
+            Assert.Equal(GizmoHandle.X, layout.Pick(Pixel(camera, Vector3.UnitX * (layout.AxisLength * 0.6f))));
+            Assert.Equal(GizmoHandle.Y, layout.Pick(Pixel(camera, Vector3.UnitY * (layout.AxisLength * 0.6f))));
+            Assert.Equal(GizmoHandle.XY, layout.Pick(Pixel(camera, new Vector3(1f, 1f, 0f) * (layout.AxisLength * 0.32f))));
+            Assert.Equal(GizmoHandle.Center, layout.Pick(layout.Centre));
+        }
+    }
+
+    [Fact]
+    public void AtTheEdgeOfTheView_TheHandlesAreTakenWhereTheyAreDrawn()
+    {
+        GizmoCamera camera = LookFrom(Vector3.UnitZ);
+        foreach (Vector3 pivot in new[] { new Vector3(6.8f, 3.2f, 0f), new Vector3(-7.2f, -3.9f, 0f) })
+        {
+            GizmoLayout layout = Build(camera, pivot: pivot);
+
+            Assert.True(View.Bounds.Contains(layout.Centre.ToPoint()), $"The centre is at {layout.Centre}.");
+            Assert.Equal(GizmoHandle.X, layout.Pick(Pixel(camera, pivot + Vector3.UnitX * (layout.AxisLength * 0.6f))));
+            Assert.Equal(GizmoHandle.Y, layout.Pick(Pixel(camera, pivot + Vector3.UnitY * (layout.AxisLength * 0.6f))));
+            Assert.Equal(GizmoHandle.XY, layout.Pick(Pixel(camera, pivot + new Vector3(1f, 1f, 0f) * (layout.AxisLength * 0.32f))));
+        }
+    }
+
     [Fact]
     public void AnAxisThatPointsToTheCamera_IsFadedAndTakenAroundTheCentre()
     {

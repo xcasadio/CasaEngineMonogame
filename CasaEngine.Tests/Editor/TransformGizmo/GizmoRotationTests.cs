@@ -241,6 +241,24 @@ public sealed class GizmoRotationTests
         Assert.True(Vector3.Distance(axis, up) < 1e-4f, $"The axis of the object moved to {up}.");
     }
 
+    [Fact]
+    public void AnObjectAlreadyTurned_IsTurnedAroundTheAxisOfTheWorld()
+    {
+        // Turned around another axis than the one of the gesture: the order of the two rotations shows.
+        Quaternion turned = Quaternion.CreateFromAxisAngle(Vector3.UnitX, 0.9f);
+        GizmoCamera camera = LookFrom(Vector3.UnitZ);
+        Vector2 centre = Pixel(camera, Vector3.Zero);
+        Vector2 press = centre + new Vector2(100f, 0f);
+        GizmoRotation gesture = Press(GizmoHandle.Z, camera, press, [new GizmoPose(Vector3.Zero, turned, Vector3.One)]);
+
+        Sweep(gesture, camera, centre, press, 90f, 10);
+
+        // Up was (0, cos, sin) in the world; a quarter turn around the Z of the world takes its Y to -X and leaves its Z.
+        Vector3 up = Vector3.Transform(Vector3.UnitY, gesture.Poses[0].Orientation);
+        var expected = new Vector3(-MathF.Cos(0.9f), 0f, MathF.Sin(0.9f));
+        Assert.True(Vector3.Distance(expected, up) < 1e-4f, $"Up at {up}.");
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
