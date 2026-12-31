@@ -183,7 +183,7 @@ public sealed class InspectorHistoryShortcutTests : IDisposable
             case "non-text":
                 Assert.True(inspector.Tree.TryFind("preview", out var preview));
                 inspector.SetExpanded(preview, true);
-                Assert.True(inspector.Tree.TryFind("preview/loop", out var loop));
+                Assert.True(inspector.Tree.TryFind("preview/group_floor", out var loop));
                 Assert.True(inspector.TryGetRow(loop, out var row));
                 Focus(Assert.IsType<MGCheckBox>(row.Editor.Element));
                 break;

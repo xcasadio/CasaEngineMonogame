@@ -1,7 +1,7 @@
 # Sprites
 
 > **Status:** Implemented
-> **Verified against:** `be615027a`; the unknown profile of a sprite volume against `f70755045` + this change; the warnings of the depth sort keys against `8abdf5613` with the change that adds them; the named required fields of a sprite (D6) against `cc9ce1045` + this change; the saved collision shapes (ADR-0534) against `0b85ce53d` + this change
+> **Verified against:** `be615027a`; the unknown profile of a sprite volume against `f70755045` + this change; the warnings of the depth sort keys against `8abdf5613` with the change that adds them; the named required fields of a sprite (D6) against `cc9ce1045` + this change; the saved collision shapes (ADR-0534) against `0b85ce53d` + this change; the order of the sprites and the translucent meshes against `0a3fd64d9`
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** Entry point of the sprite system: the `.sprite` asset, the `StaticSpriteComponent` that draws it in the world, the shared `SpriteRendererComponent` queue, draw ordering (z, draw order, translucent, sort key), blend modes, colour scale, screen texel snap, collision volumes, PSX semi-transparency and free quads; it links the detailed pages instead of repeating them.
 > **Code:** `CasaEngine/Framework/Assets/Sprites/`, `CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs`, `SpriteCollisionHelper.cs`, `DepthSortable2DComponent.cs`, `CasaEngine/Framework/Application/Components/SpriteRendererComponent.cs`, `CasaEngine/Framework/Rendering/Depth/`, `CasaEngine/Content/Shaders/SpriteBatch.fx`, `PsxQuad.fx`, `ScreenTexelSprite.fx`
@@ -37,6 +37,7 @@ This page is the entry point of the system. The detailed pages are [static-sprit
 
 - Without a sort key: the larger z first, then the smaller `draw_order`, then the submission rank ([ADR-0131](../decisions/0131-sprites-of-equal-depth-follow-a-draw-order.md)). Details and the rank limit: [static-sprite-component.md](static-sprite-component.md#draw-order-of-sprites-of-equal-depth).
 - `translucent`: drawn after the other sprites without a key, the farthest first, testing depth without writing it ([ADR-0170](../decisions/0170-translucent-sprites-are-drawn-after-the-others-farthest-first.md), [details](static-sprite-component.md#translucent-sprites)).
+- With the 3D meshes: opaque and cut-out sprites are drawn before the transparent meshes, blended ones after them ([ADR-0570](../decisions/0570-opaque-sprites-are-drawn-before-translucent-meshes.md)). Mark a blended sprite `translucent` as soon as the scene has transparent meshes ([details](static-sprite-component.md#translucent-sprites)).
 - With a key: add a `DepthSortable2DComponent` to the entity. Its `SortMode` (`DepthSortMode2D`) computes the `SortCoordinate` from the sort anchor of the sprite (`position + sort_anchor`): `TopDownYDown` uses Y, `TopDownYUp` (the default) uses -Y, `IsometricAxis` uses X - Y, `ScreenProjected` uses the screen row given by the view of the frame (without a frame it falls back to -Y), `None` gives 0. The coordinate is the value times 100, rounded. With `TopDownYUp`, a sprite higher on the screen has a smaller coordinate and is drawn first, so a lower sprite covers it. A `draw_order` has no effect on a keyed sprite.
 - `StableId` is the explicit `stable_id` when it is not 0, otherwise a hash of the entity id.
 

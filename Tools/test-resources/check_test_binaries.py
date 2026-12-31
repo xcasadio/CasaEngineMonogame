@@ -3,42 +3,74 @@
 usage: python -I check_test_binaries.py <test project .csproj> <configuration>
 
 Each assembly of the test output folder is compared with the files of its own project: the Compile items MSBuild gives
-(linked and removed files taken into account), the project file and the Directory.*.props/targets above it. The projects
-are the test project and those it references, as its project.assets.json lists them. A deleted source file is not seen.
+(linked and removed files taken into account), the project file and the Directory.Build.props, Directory.Build.targets
+and Directory.Packages.props files MSBuild imports for it: the nearest one above it and those imported explicitly, never
+one a nearer file shadows. The projects are the test project and those it references, as its project.assets.json lists
+them. A deleted source file is not seen.
 """
 import json
 import os
 import subprocess
 import sys
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
+
+
+COMMON_FILES = ("Directory.Build.props", "Directory.Build.targets", "Directory.Packages.props")
 
 
 class Refusal(Exception):
     pass
 
 
-def evaluate(project, configuration, properties=(), framework=None):
-    command = ["dotnet", "msbuild", project, "-nologo", f"-p:Configuration={configuration}", "-getItem:Compile"]
-    if framework:
-        command.append(f"-p:TargetFramework={framework}")
-    command.append("-getProperty:" + ",".join(("TargetFramework", "TargetFrameworks") + properties))
+def run_msbuild(project, arguments):
+    command = ["dotnet", "msbuild", project, "-nologo", *arguments]
     result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if result.returncode != 0:
         raise Refusal(f"MSBuild cannot read {project}:\n{result.stdout}{result.stderr}")
-    return json.loads(result.stdout)
+    return result.stdout
+
+
+def common_files(project, configuration):
+    """The Directory.* files MSBuild imports for this project, as its preprocessed form names them."""
+    names = {name.lower() for name in COMMON_FILES}
+    above = {}
+    folder = os.path.dirname(project)
+    while os.path.dirname(folder) != folder:
+        for name in COMMON_FILES:
+            path = os.path.join(folder, name)
+            # The names are written inside XML comments, where MSBuild turns "--" into "__".
+            above[os.path.normcase(path.replace("--", "__"))] = path
+        folder = os.path.dirname(folder)
+    with tempfile.TemporaryDirectory() as temporary:
+        output = os.path.join(temporary, "preprocessed.xml")
+        run_msbuild(project, [f"-p:Configuration={configuration}", f"-preprocess:{output}"])
+        with open(output, encoding="utf-8-sig") as stream:
+            lines = [line.strip() for line in stream]
+    found = set()
+    for line in lines:
+        if os.path.basename(line).lower() in names and os.path.isabs(line):
+            path = above.get(os.path.normcase(line), line)
+            if not os.path.isfile(path):
+                raise Refusal(f"cannot find a file MSBuild imports for {project}: {line}")
+            found.add(path)
+    return sorted(found)
+
+
+def evaluate(project, configuration, properties=(), framework=None):
+    arguments = [f"-p:Configuration={configuration}", "-getItem:Compile"]
+    if framework:
+        arguments.append(f"-p:TargetFramework={framework}")
+    arguments.append("-getProperty:" + ",".join(("TargetFramework", "TargetFrameworks") + properties))
+    evaluation = json.loads(run_msbuild(project, arguments))
+    evaluation["CommonFiles"] = common_files(project, configuration)
+    return evaluation
 
 
 def inputs(project, evaluation):
     yield project
     yield from (item["FullPath"] for item in evaluation["Items"].get("Compile", []))
-    folder = os.path.dirname(project)
-    while True:
-        for name in ("Directory.Build.props", "Directory.Build.targets", "Directory.Packages.props"):
-            yield os.path.join(folder, name)
-        parent = os.path.dirname(folder)
-        if parent == folder:
-            return
-        folder = parent
+    yield from evaluation["CommonFiles"]
 
 
 def check(assembly, project, evaluation):

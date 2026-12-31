@@ -353,6 +353,61 @@ public class SpriteRendererComponentDrawOrderTests
         AssertIds(component, keyFirst ? [1, 2] : [2, 1]);
     }
 
+    // ---- Where the translucent meshes cut the queue (ADR-0570) ----
+
+    // One letter per entry, in the order of the sorted queue: O opaque, B blended without the flag (it writes depth),
+    // N opaque and F blended, both ignoring depth. The keys give the place in the queue.
+    [Theory]
+    [InlineData("", 0)]
+    [InlineData("OOO", 3)]
+    [InlineData("BB", 0)]
+    [InlineData("OOB", 2)]
+    [InlineData("BOB", 2)]
+    [InlineData("NOO", 0)]
+    [InlineData("ONO", 1)]
+    [InlineData("OBNO", 1)]
+    [InlineData("OOF", 2)]
+    [InlineData("OFO", 1)]
+    public void TheCut_IsAfterTheLastOpaqueEntry_ThatPrecedesTheFirstOneWithoutDepth(string queue, int expected)
+    {
+        var component = CreateComponent();
+        var texture = CreateTexture();
+        for (var i = 0; i < queue.Length; i++)
+        {
+            var blendMode = queue[i] is 'B' or 'F' ? SpriteBlendMode.AlphaBlend : SpriteBlendMode.Opaque;
+            component.DrawSprite(texture, Window, Point.Zero, Vector2.Zero, 0f, Vector2.One, new Color(i, 0, 0, 255), 5f, Key(i),
+                SpriteEffects.None, Rectangle.Empty, blendMode, ignoresDepth: queue[i] is 'N' or 'F');
+        }
+
+        component.FillVertices();
+
+        AssertIds(component, Sequence(queue.Length));
+        Assert.Equal(expected, CutOf(component));
+    }
+
+    [Fact]
+    public void TheCut_LeavesTheTranslucentEntriesAfterIt_AndFollowsTheKeysWhenTheyAreMixed()
+    {
+        var component = CreateComponent();
+        var sprite = CreateSprite();
+
+        DrawPlaced(component, sprite, 1, 9f, drawOrder: 0, translucent: true);
+        DrawTexture(component, CreateTexture(), 2, 1f, drawOrder: 0);
+        DrawPlaced(component, sprite, 3, 5f, drawOrder: 0, translucent: true);
+        component.FillVertices();
+        AssertIds(component, [2, 3, 1]);
+        Assert.Equal(1, CutOf(component));
+        InvokePrivate(component, "Clear");
+
+        // A translucent entry without a key takes the default key, before an opaque entry of the foreground: known limit.
+        DrawPlaced(component, sprite, 1, 9f, drawOrder: 0, translucent: true);
+        component.DrawSprite(CreateTexture(), Window, Point.Zero, Vector2.Zero, 0f, Vector2.One, new Color(2, 0, 0, 255), 1f,
+            new RenderSortKey2D((int)RenderPass2D.Foreground, 0, 0, 0, 0, 0, 0), SpriteEffects.None);
+        component.FillVertices();
+        AssertIds(component, [1, 2]);
+        Assert.Equal(2, CutOf(component));
+    }
+
     // ---- No allocation ----
 
     [Fact]
@@ -406,6 +461,8 @@ public class SpriteRendererComponentDrawOrderTests
         component.DrawPsxQuad(texture, Window, new Vector2(0, 4), new Vector2(4, 4), new Vector2(0, 0), new Vector2(4, 0),
             new Color(id, 0, 0, 255), z, SpritePsxSemiTransparency.None, Rectangle.Empty);
     }
+
+    private static int CutOf(SpriteRendererComponent component) => (int)GetField(component, "_opaqueEntryEnd");
 
     private static int[] Sequence(int count)
     {

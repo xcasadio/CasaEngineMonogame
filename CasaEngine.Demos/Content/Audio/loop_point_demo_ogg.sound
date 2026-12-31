@@ -1,0 +1,11 @@
+{
+  "id": "0e9324cd-13b8-40e6-82c0-717107f08c38",
+  "name": "loop_point_demo_ogg",
+  "audio_file_asset_id": "e7811ce0-932a-4e0d-8c81-2af9debf7d8b",
+  "volume": 0.8,
+  "pitch": 0.0,
+  "is_looped": true,
+  "bus_name": "Music",
+  "is_streaming": true,
+  "loop_start_sample": 44100
+}

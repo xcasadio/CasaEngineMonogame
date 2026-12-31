@@ -79,7 +79,7 @@ public sealed class AnimationTimelinePlaybackController : ITimelinePlaybackContr
 public sealed class CutsceneTimelinePlaybackController : ITimelinePlaybackController { /* drives a CutsceneRunner */ }
 ```
 
-The code only has `Animation2dTimelinePlaybackController` (the time is read by callback, `Update` does nothing). There is no `CutsceneTimelinePlaybackController` and no `CutsceneRunner`. For the cutscene, the transport is `CutscenePreviewTransport` (see [cutscene-editor.md](cutscene-editor.md)).
+`ITimelinePlaybackController` was removed: each document implements `ITimelineTransport` (ADR-0550, see [timeline-playback.md](timeline-playback.md)). There is no `CutsceneTimelinePlaybackController` and no `CutsceneRunner`. For the cutscene, the transport is `CutscenePreviewTransport` (see [cutscene-editor.md](cutscene-editor.md)).
 
 ## Snap modes not built
 

@@ -92,6 +92,26 @@ public class CutsceneAudioLifetimeRuntimeTests
         IsStreaming = true,
     };
 
+    private static SoundAsset OggStreamAsset(FakeAudioClipProvider provider) => new()
+    {
+        Name = "ogg theme",
+        AudioFileAssetId = provider.RegisterStream(Audio.AudioFixtures.ReadBytes(Audio.AudioFixtures.MonoOgg22050)),
+        BusName = AudioBusNames.Music,
+        IsStreaming = true,
+        IsLooped = true,
+    };
+
+    [Fact]
+    public void PlayMusic_StartsAStreamedOgg()
+    {
+        var fixture = new Fixture(OggStreamAsset);
+
+        InvokeFactory("PlayMusic", new PlayMusicCutsceneActionData { SoundAssetId = SoundAssetId }, fixture.World, fixture.Service);
+
+        Assert.Equal(1, fixture.Service.Music.ActiveTrackCount);
+        Assert.Equal(1, fixture.Backend.StreamingVoiceCount);
+    }
+
     private static void InvokeFactory(string name, object action, World world, AudioService service)
     {
         var method = typeof(CutsceneActionCoroutineFactory).GetMethod(

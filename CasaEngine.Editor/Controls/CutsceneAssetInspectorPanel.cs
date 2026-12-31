@@ -64,23 +64,14 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     private CutsceneScreenFadeOverlay? _screenFadeOverlay;
     private MGComboBox<string>? _worldCombo;
     private MGTextBlock? _previewStatusText;
-    private MGTextBlock? _timeText;
-    private MGTextBlock? _playPauseText;
-    private MGTextBlock? _soundText;
     private MGTextBlock? _viewModeText;
     private MGTextBlock? _worldCameraText;
     private bool _previewLookThrough;
 
     // True while a play that frames its world again is launched; a seek and a step keep the camera.
     private bool _framesNextLaunch;
-    private MGComboBox<string>? _speedCombo;
     private float _previewSpeed = CutscenePreviewTransport.NormalSpeed;
-    private MGStackPanel? _inputRow;
-    private int _lastArmedInputVersion = -1;
-    private int _lastSignalNamesVersion = -1;
-    private int _lastTimeTenths = -1;
-    private long _lastTimeFrames = -1;
-    private CutscenePreviewStatus? _lastTimeStatus;
+    private bool _previewLoop;
     private MGTextBlock? _noPreviewWorldText;
     private MGElement? _previewViewportContent;
     private CutscenePreviewSettings? _previewSettings;
@@ -1469,50 +1460,24 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             return;
         }
 
+        bool wasPlaying = _preview.Status == CutscenePreviewStatus.Playing;
         _preview.Tick(gameTime);
+
+        // A seek or a frame step that reaches the end stays there; a play of no length is not started again on every frame.
+        if (_previewLoop && wasPlaying && _preview.State == CutsceneRuntimeState.Completed && _preview.ElapsedSeconds > 0d)
+        {
+            PlayPreview(keepCamera: true);
+        }
+
         RefreshPreviewStatus();
-        RefreshTimeText();
-        RefreshInputButtons();
     }
 
-    /// <summary>The status word and play time shown under the transport row, or empty without a preview.</summary>
-    public string TransportText => _timeText?.Text ?? string.Empty;
-
-    /// <summary>
-    /// Rewrites the status word, the play time and the label of the Play / Pause button. It writes only when what they show
-    /// changes: the status, the tenth of a second, or while paused the number of frames.
-    /// </summary>
-    private void RefreshTimeText()
-    {
-        if (_timeText == null || _preview == null)
-        {
-            return;
-        }
-
-        var status = _preview.Status;
-        double elapsed = _preview.ElapsedSeconds;
-        long frames = _preview.ElapsedFrames;
-        int tenths = (int)(elapsed * 10d);
-        bool statusChanged = _lastTimeStatus != status;
-        if (!statusChanged
-            && tenths == _lastTimeTenths
-            && (status != CutscenePreviewStatus.Paused || frames == _lastTimeFrames))
-        {
-            return;
-        }
-
-        _lastTimeStatus = status;
-        _lastTimeTenths = tenths;
-        _lastTimeFrames = frames;
-        _timeText.Text = string.Create(
+    /// <summary>The status word and play time of the preview, for the automation diagnostics; empty without a preview.</summary>
+    public string TransportText => _preview == null
+        ? string.Empty
+        : string.Create(
             CultureInfo.InvariantCulture,
-            $"{GetStatusWord(status)}   {elapsed:0.00} s  ·  {frames} frames");
-
-        if (statusChanged && _playPauseText != null)
-        {
-            _playPauseText.Text = GetPlayPauseLabel(status);
-        }
-    }
+            $"{GetStatusWord(_preview.Status)}   {_preview.ElapsedSeconds:0.00} s  ·  {_preview.ElapsedFrames} frames");
 
     private static string GetStatusWord(CutscenePreviewStatus status)
     {
@@ -1526,7 +1491,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         };
     }
 
-    /// <summary>The button pauses while the play advances or seeks, and plays or resumes otherwise.</summary>
+    /// <summary>The play and pause button pauses while the play advances or seeks, and plays or resumes otherwise.</summary>
     private static string GetPlayPauseLabel(CutscenePreviewStatus status)
     {
         return status is CutscenePreviewStatus.Playing or CutscenePreviewStatus.Seeking ? "Pause" : "Play";
@@ -1545,6 +1510,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             EnablePreviewGizmo = false,
             ShowEditorOverlays = false,
             UseFront2dCamera = true,
+            PlayPauseKey = () => TogglePreviewPlayback(),
         };
 
         if (_preview != null)
@@ -1560,40 +1526,26 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             VerticalAlignment = VerticalAlignment.Stretch,
         };
 
-        documentRoot.TryAddChild(CreateTransportRow(), Dock.Top);
+        documentRoot.TryAddChild(CreatePreviewWorldRow(), Dock.Top);
 
-        // The row of the armed inputs sits under the transport row; it stays collapsed while nothing is armed.
-        _inputRow = new MGStackPanel(_window, Orientation.Horizontal)
+        var viewRow = new MGStackPanel(_window, Orientation.Horizontal)
         {
             Spacing = 6,
             Margin = new Thickness(8, 0, 8, 4),
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            Visibility = Visibility.Collapsed,
         };
-        _lastArmedInputVersion = -1;
-        _lastSignalNamesVersion = -1;
-        documentRoot.TryAddChild(_inputRow, Dock.Top);
-        // The play time and the speed list share one line: the transport row has no room left for the list at a usual panel width.
-        var timeRow = new MGStackPanel(_window, Orientation.Horizontal)
-        {
-            Spacing = 6,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
-        _timeText!.VerticalAlignment = VerticalAlignment.Center;
-        timeRow.TryAddChild(_timeText);
-        timeRow.TryAddChild(CreateSpeedCombo());
 
         // ADR-0313: the preview of a cutscene whose world binds its roles opens in 3D; the button switches, per cutscene.
-        var viewModeButton = CreateTransportButton(View2dLabel, TogglePreviewViewMode);
+        var viewModeButton = CreateViewButton(View2dLabel, TogglePreviewViewMode);
         viewModeButton.MinWidth = 40;
         _viewModeText = viewModeButton.Content as MGTextBlock;
-        timeRow.TryAddChild(viewModeButton);
+        viewRow.TryAddChild(viewModeButton);
 
         // ADR-0313 D1: the preview can be seen through the camera of its world, as the game would show it.
-        var worldCameraButton = CreateTransportButton(WorldCameraOffLabel, TogglePreviewWorldCamera);
+        var worldCameraButton = CreateViewButton(WorldCameraOffLabel, TogglePreviewWorldCamera);
         _worldCameraText = worldCameraButton.Content as MGTextBlock;
-        timeRow.TryAddChild(worldCameraButton);
-        documentRoot.TryAddChild(timeRow, Dock.Top);
+        viewRow.TryAddChild(worldCameraButton);
+        documentRoot.TryAddChild(viewRow, Dock.Top);
         documentRoot.TryAddChild(_statusText!, Dock.Top);
 
         _previewStatusText = new MGTextBlock(_window, string.Empty)
@@ -1623,7 +1575,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         return documentRoot;
     }
 
-    private MGElement CreateTransportRow()
+    private MGElement CreatePreviewWorldRow()
     {
         var row = new MGStackPanel(_window, Orientation.Horizontal)
         {
@@ -1658,76 +1610,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         combo.SelectedItemChanged += (_, args) => OnWorldComboChanged(args.NewValue);
         row.TryAddChild(combo);
 
-        var playPauseButton = CreateTransportButton("Play", () => TogglePreviewPlayback());
-        playPauseButton.MinWidth = 66;
-        _playPauseText = playPauseButton.Content as MGTextBlock;
-        row.TryAddChild(playPauseButton);
-        row.TryAddChild(CreateTransportButton("Stop", () => StopPreview()));
-        row.TryAddChild(CreateTransportButton("Restart", RestartPreview));
-        row.TryAddChild(CreateTransportButton("-1 frame", () => StepPreviewBack()));
-        row.TryAddChild(CreateTransportButton("+1 frame", () => StepPreviewFrames(1)));
-
-        // The sound is off whenever a document is created (ADR-0142); the label changes only when the state changes.
-        var soundButton = CreateTransportButton(SoundOffLabel, () => SetPreviewSound(!(_preview?.IsSoundOn ?? false)));
-        soundButton.MinWidth = 84;
-        _soundText = soundButton.Content as MGTextBlock;
-        row.TryAddChild(soundButton);
-
-        // The status word and the play time sit under the buttons: the row has no room left for them at a usual panel width.
-        // The speed list sits beside them for the same reason (see CreateDocumentWithPreview).
-        _timeText = new MGTextBlock(_window, string.Empty)
-        {
-            Margin = new Thickness(8, 0, 8, 2),
-            Opacity = EditorThemePalette.SecondaryTextOpacity,
-        };
-        _lastTimeTenths = -1;
-        _lastTimeStatus = null;
-        RefreshTimeText();
         return row;
-    }
-
-    /// <summary>
-    /// Rebuilds the buttons of the armed inputs, one <c>Press "name"</c> per input, only when the version of the armed
-    /// inputs changes. It is called from <see cref="Update"/> and never from a click: a button is not removed while its own
-    /// click is handled.
-    /// </summary>
-    private void RefreshInputButtons()
-    {
-        if (_inputRow == null || _preview == null)
-        {
-            return;
-        }
-
-        int version = _preview.ArmedInputVersion;
-        int signalVersion = _preview.SignalNamesVersion;
-        if (version == _lastArmedInputVersion && signalVersion == _lastSignalNamesVersion)
-        {
-            return;
-        }
-
-        _lastArmedInputVersion = version;
-        _lastSignalNamesVersion = signalVersion;
-        _inputRow.TryRemoveAll();
-        var names = _preview.ArmedInputNames;
-        for (int index = 0; index < names.Count; index++)
-        {
-            string name = names[index];
-            _inputRow.TryAddChild(CreateTransportButton(
-                FTTokenizer.EscapeMarkdown(string.Concat("Press \"", name, "\"")),
-                () => SimulatePreviewInput(name)));
-        }
-
-        // One button per signal the cutscene waits for (ADR-0344), as the game would send it.
-        var signals = _preview.SignalNames;
-        for (int index = 0; index < signals.Count; index++)
-        {
-            string signal = signals[index];
-            _inputRow.TryAddChild(CreateTransportButton(
-                FTTokenizer.EscapeMarkdown(string.Concat("Signal \"", signal, "\"")),
-                () => SendPreviewSignal(signal)));
-        }
-
-        _inputRow.Visibility = names.Count + signals.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     /// <summary>
@@ -1744,7 +1627,6 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
 
         bool done = _preview.SimulateInput(inputName);
         RefreshPreviewStatus();
-        RefreshTimeText();
         return done;
     }
 
@@ -1761,12 +1643,14 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
 
         bool done = _preview.SendSignal(name);
         RefreshPreviewStatus();
-        RefreshTimeText();
         return done;
     }
 
-    private const string SoundOffLabel = "Sound: off";
-    private const string SoundOnLabel = "Sound: on";
+    internal const string SoundOffToolTip = "The sound of the preview is off: click to turn it on";
+    internal const string SoundOnToolTip = "The sound of the preview is on: click to turn it off";
+
+    /// <summary>True while the preview lends its sound to the editor.</summary>
+    public bool IsPreviewSoundOn => _preview?.IsSoundOn ?? false;
 
     /// <summary>
     /// Turns the sound of the preview on or off (ADR-0142). Turning it off stops the voices and the music that the preview
@@ -1780,11 +1664,6 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
 
         _preview.SetSound(on);
-        if (_soundText != null)
-        {
-            _soundText.Text = on ? SoundOnLabel : SoundOffLabel;
-        }
-
         return true;
     }
 
@@ -1807,7 +1686,6 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
 
         _previewSpeed = speed;
         _preview?.TrySetSpeed(speed);
-        SelectSpeedInCombo();
         RefreshPreviewStatus();
         return true;
     }
@@ -1826,77 +1704,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         return false;
     }
 
-    private static string GetSpeedLabel(float speed)
-    {
-        return string.Create(CultureInfo.InvariantCulture, $"Speed x{speed}");
-    }
-
-    private MGComboBox<string> CreateSpeedCombo()
-    {
-        var combo = new MGComboBox<string>(_window)
-        {
-            MinWidth = 96,
-        };
-        combo.DropdownItemTemplate = item =>
-        {
-            var button = combo.CreateDefaultDropdownButton();
-            button.SetContent(item);
-            return button;
-        };
-        combo.SelectedItemTemplate = item => new MGTextBlock(_window, item)
-        {
-            Padding = new Thickness(4, 1, 4, 1),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        _speedCombo = combo;
-
-        var speeds = CutscenePreviewTransport.SupportedSpeeds;
-        var labels = new string[speeds.Count];
-        for (int index = 0; index < labels.Length; index++)
-        {
-            labels[index] = GetSpeedLabel(speeds[index]);
-        }
-
-        _suppressControlCallbacks = true;
-        combo.SetItemsSource(labels);
-        _suppressControlCallbacks = false;
-        SelectSpeedInCombo();
-        combo.SelectedItemChanged += (_, args) => OnSpeedComboChanged(args.NewValue);
-        return combo;
-    }
-
-    private void SelectSpeedInCombo()
-    {
-        if (_speedCombo == null)
-        {
-            return;
-        }
-
-        bool previous = _suppressControlCallbacks;
-        _suppressControlCallbacks = true;
-        _speedCombo.SelectedItem = GetSpeedLabel(_previewSpeed);
-        _suppressControlCallbacks = previous;
-    }
-
-    private void OnSpeedComboChanged(string? label)
-    {
-        if (_suppressControlCallbacks || label == null)
-        {
-            return;
-        }
-
-        var speeds = CutscenePreviewTransport.SupportedSpeeds;
-        for (int index = 0; index < speeds.Count; index++)
-        {
-            if (GetSpeedLabel(speeds[index]) == label)
-            {
-                SetPreviewSpeed(speeds[index]);
-                return;
-            }
-        }
-    }
-
-    private MGButton CreateTransportButton(string label, Action onClick)
+    private MGButton CreateViewButton(string label, Action onClick)
     {
         var button = new MGButton(_window, _ => onClick())
         {
@@ -2071,7 +1879,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     /// <summary>True when the document has a preview and an asset to play, as the transport buttons need.</summary>
     public bool HasPreview => _preview != null && _session != null;
 
-    /// <summary>What the status word under the transport row shows; <see cref="CutscenePreviewStatus.Stopped"/> without a preview.</summary>
+    /// <summary>What the status word in the playback bar shows; <see cref="CutscenePreviewStatus.Stopped"/> without a preview.</summary>
     public CutscenePreviewStatus PreviewStatus => _preview?.Status ?? CutscenePreviewStatus.Stopped;
 
     /// <summary>True while a play runs or is paused in the preview; false without a preview or once the play is over.</summary>
@@ -2108,14 +1916,14 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         lines.Add(string.Create(CultureInfo.InvariantCulture, $"Preview speed: x{_previewSpeed}"));
         lines.Add(string.Create(
             CultureInfo.InvariantCulture,
-            $"Preview time: {_preview.ElapsedSeconds:0.000} s, {_preview.ElapsedFrames} frames; play/pause button label='{_playPauseText?.Text}'"));
+            $"Preview time: {_preview.ElapsedSeconds:0.000} s, {_preview.ElapsedFrames} frames; play/pause button label='{GetPlayPauseLabel(_preview.Status)}'"));
         lines.Add($"Preview play launches: {_preview.LaunchCount}");
         var fade = _preview.ScreenEffects;
         lines.Add($"Preview screen fade: active={fade.Active}, rgba({fade.R},{fade.G},{fade.B},{fade.A}), blend={fade.Blend}, fading={fade.IsFading}");
         var armedNames = _preview.ArmedInputNames;
         lines.Add($"Preview armed input: [{string.Join(", ", armedNames)}] -> '{_preview.ArmedNextCutscene}'");
         lines.Add($"Preview simulated input: '{_preview.SimulatedInput}' -> '{_preview.SimulatedNextCutscene}', endedByInput={_preview.EndedByInput}");
-        lines.Add($"Preview sound: button='{_soundText?.Text}', on={_preview.IsSoundOn}, editor audio service present={_preview.HasEditorAudio}, master bus muted={_preview.IsEditorMasterMuted}, editor audio service lent since the launch={_preview.EditorAudioLent}");
+        lines.Add($"Preview sound: button='{(_preview.IsSoundOn ? "speaker" : "muted speaker")}', on={_preview.IsSoundOn}, editor audio service present={_preview.HasEditorAudio}, master bus muted={_preview.IsEditorMasterMuted}, editor audio service lent since the launch={_preview.EditorAudioLent}");
         lines.Add($"Preview steps since the launch: normal play={_preview.NormalPlayStepCount}, other={_preview.OtherStepCount}, last step normal play={_preview.LastStepWasNormalPlay}");
         for (int index = 0; index < _preview.Requests.Count; index++)
         {
@@ -2180,19 +1988,19 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         return text;
     }
 
-    private void PlayPreview() => PlayPreview(nextSeed: false);
+    private void PlayPreview(bool keepCamera = false) => PlayPreview(keepCamera, nextSeed: false);
 
     // The Restart button draws the random branches and delays again (ADR-0544); every other play keeps them.
-    private void RestartPreview() => PlayPreview(nextSeed: true);
+    internal void RestartPreview() => PlayPreview(keepCamera: false, nextSeed: true);
 
-    private void PlayPreview(bool nextSeed)
+    private void PlayPreview(bool keepCamera, bool nextSeed)
     {
         if (_preview == null || _session == null)
         {
             return;
         }
 
-        _framesNextLaunch = true;
+        _framesNextLaunch = !keepCamera;
         try
         {
             if (nextSeed)
@@ -2209,9 +2017,8 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             _framesNextLaunch = false;
         }
 
-        ApplyPreviewWorldToViewport();
+        ApplyPreviewWorldToViewport(keepCamera);
         RefreshPreviewStatus();
-        RefreshTimeText();
     }
 
     /// <summary>
@@ -2229,7 +2036,6 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         bool done = _preview.Seek(_session.Asset, Math.Max(0d, seconds));
         ApplyPreviewWorldToViewport(keepCamera: true);
         RefreshPreviewStatus();
-        RefreshTimeText();
         return done;
     }
 
@@ -2263,7 +2069,6 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
 
         RefreshPreviewStatus();
-        RefreshTimeText();
         return true;
     }
 
@@ -2284,7 +2089,6 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             ApplyPreviewWorldToViewport(keepCamera: true);
         }
 
-        RefreshTimeText();
         return true;
     }
 
@@ -2304,6 +2108,43 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     }
 
     /// <summary>
+    /// Moves the preview one frame forward: a running or paused play steps, otherwise the preview goes to the current play
+    /// time plus 1/60 s. False when the document has no preview or no asset.
+    /// </summary>
+    public bool StepPreviewForward()
+    {
+        if (_preview == null || _session == null)
+        {
+            return false;
+        }
+
+        // Nothing is after the end: seeking there would replay the whole cutscene to show the same image.
+        if (_preview.Status == CutscenePreviewStatus.Ended)
+        {
+            return true;
+        }
+
+        return _preview.IsPlaying
+            ? StepPreviewFrames(1)
+            : SeekPreview(_preview.ElapsedSeconds + CutscenePreviewTransport.StepSeconds);
+    }
+
+    /// <summary>Stops a seek in progress: the preview stays paused at the time it reached.</summary>
+    public void CancelPreviewSeek()
+    {
+        if (_preview?.Status == CutscenePreviewStatus.Seeking)
+        {
+            _preview.Pause();
+            RefreshPreviewStatus();
+        }
+    }
+
+    /// <summary>Whether a play that reaches its end starts again: off when the document is opened, not saved (ADR-0550).</summary>
+    public bool PreviewLoop => _previewLoop;
+
+    public void SetPreviewLoop(bool loop) => _previewLoop = loop;
+
+    /// <summary>
     /// Puts the preview back to its state before any play, with the play time at 0; the camera is kept. False when the
     /// document has no preview or no asset, or when the preview world cannot be rebuilt.
     /// </summary>
@@ -2317,7 +2158,6 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         bool done = _preview.Rewind();
         ApplyPreviewWorldToViewport(keepCamera: true);
         RefreshPreviewStatus();
-        RefreshTimeText();
         return done;
     }
 
@@ -2620,13 +2460,9 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
         else
         {
-            // While a play runs the word of the transport row is shown; otherwise the state the play ended in.
-            var transport = key.Transport;
-            if (transport is CutscenePreviewStatus.Playing or CutscenePreviewStatus.Paused or CutscenePreviewStatus.Seeking)
-            {
-                text.Append("Preview: ").Append(GetStatusWord(transport)).Append('.');
-            }
-            else
+            // The playback bar says whether a play runs, is paused or seeks; only how a play ended is written here.
+            if (key.Transport is not (CutscenePreviewStatus.Playing or CutscenePreviewStatus.Paused or CutscenePreviewStatus.Seeking)
+                && _preview.State is not (CutsceneRuntimeState.Idle or CutsceneRuntimeState.Playing or CutsceneRuntimeState.Stopped))
             {
                 text.Append("Preview: ").Append(_preview.State).Append('.');
             }
@@ -2696,7 +2532,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
 
         text.Append(' ').Append(PreviewLimitText);
-        _previewStatusText.Text = FTTokenizer.EscapeMarkdown(text.ToString());
+        _previewStatusText.Text = FTTokenizer.EscapeMarkdown(text.ToString().TrimStart());
     }
 
 

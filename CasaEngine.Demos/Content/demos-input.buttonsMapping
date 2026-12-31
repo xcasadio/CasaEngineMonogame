@@ -1430,6 +1430,27 @@
       }
     },
     {
+      "id": "037c52cc-faac-43db-99e3-670da093cd1a",
+      "name": "Audio.Format",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "F",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "NoDevice"
+      }
+    },
+    {
       "id": "3c226914-ea5b-a6bd-c44a-d0801850d05d",
       "name": "Audio.Reverb",
       "game_pad_number": "One",

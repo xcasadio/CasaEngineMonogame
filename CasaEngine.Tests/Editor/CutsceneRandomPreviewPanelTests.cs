@@ -10,7 +10,6 @@ using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Tests.ContentBrowser;
 using CasaEngine.Tests.EditorServices.Cutscenes;
 using MGUI.Core.UI;
-using MGUI.Core.UI.Containers;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 using Xunit;
@@ -18,8 +17,9 @@ using Xunit;
 namespace CasaEngine.Tests.Editor;
 
 /// <summary>
-/// The random draws of the preview through the cutscene document (ADR-0544): the transport buttons, an edit while it plays, a
-/// resize of a varying wait and the status line, on a panel with a preview session, a timeline and no graphics device.
+/// The random draws of the preview through the cutscene document (ADR-0544): the buttons of the playback bar of its timeline
+/// (ADR-0550), an edit while it plays, a resize of a varying wait and the status line, on a panel with a preview session, a
+/// timeline and no graphics device.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class CutsceneRandomPreviewPanelTests : IDisposable
@@ -33,7 +33,6 @@ public sealed class CutsceneRandomPreviewPanelTests : IDisposable
     private readonly string _previousProjectPath;
     private readonly CutsceneAssetInspectorPanel _document;
     private readonly CutsceneTimelinePanel _timeline;
-    private readonly MGStackPanel _transportRow;
     private readonly MGTextBlock _statusLine;
     private readonly WaitCutsceneActionData _wait;
 
@@ -71,9 +70,7 @@ public sealed class CutsceneRandomPreviewPanelTests : IDisposable
         _document.SetHistoryContextId(ContextId);
         EditorHistoryService.Current.SetActiveContext(Context);
 
-        // The document builds these two with its viewport, which needs a graphics device.
-        _transportRow = (MGStackPanel)typeof(CutsceneAssetInspectorPanel)
-            .GetMethod("CreateTransportRow", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(_document, null)!;
+        // The document builds its status line with its viewport, which needs a graphics device.
         _statusLine = new MGTextBlock(harness.Window, string.Empty);
         typeof(CutsceneAssetInspectorPanel)
             .GetField("_previewStatusText", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(_document, _statusLine);
@@ -97,9 +94,13 @@ public sealed class CutsceneRandomPreviewPanelTests : IDisposable
         Directory.Delete(_projectDirectory, recursive: true);
     }
 
+    /// <summary>Clicks <c>Play</c> or <c>Restart</c> where the user finds it: on the playback bar of the timeline.</summary>
     private void Click(string label)
     {
-        var button = _transportRow.Children.OfType<MGButton>().Single(child => child.Content is MGTextBlock text && text.Text == label);
+        var bar = _timeline.Bar!;
+        var button = label == "Play"
+            ? bar.PlayButton
+            : bar.Extras.Children.OfType<MGButton>().Single(child => child.Content is MGTextBlock text && text.Text == label);
         button.Command(button);
         Assert.Equal(CutscenePreviewStatus.Playing, _document.PreviewStatus);
         _timeline.Update();
