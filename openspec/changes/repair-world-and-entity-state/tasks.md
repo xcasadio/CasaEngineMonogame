@@ -10,7 +10,7 @@ Pour chaque tâche : relire le point sur le `main` du jour ; test rouge d'abord 
   Fichiers : `PhysicsWorld.cs`, `PhysicsComponentEditor.cs`. Test rouge : `Physics/PhysicsDefinitionSerializationTests`. Docs : `docs/engine/physics-and-collision.md`. Commit : `fix(physics): keep the authored mass of a static body`.
 - [x] ✅ 1.2 Enregistrer l'état désactivé (S02-D18, D2).
   Fichiers : `EditorEntityJsonSerializer.cs`, `Entity.cs`, `EntityReference.cs`. Test rouge : nouveau `Scene/EntityEnabledPersistenceTests.cs` (monde, enfant, instance d'un asset, ancien fichier, Play). Docs : `docs/engine/component-persistence.md`, ADR-0583 et index. Commit : `feat(world): save the disabled state of an entity`.
-- [ ] ⏳ 1.3 Case « Enabled » dans Entity Details (D3).
+- [x] ✅ 1.3 Case « Enabled » dans Entity Details (D3).
   Fichiers : `EntityDetailsPanel.cs`. Test rouge : `Editor/Inspector/EntityDetailsInspectorTests`, annulation comprise. Docs : `docs/editor/world-and-entities-editor.md`. Commit : `feat(editor): enable or disable an entity in its details`.
 - [ ] ⏳ 1.4 Garder la taille de vue de la caméra (S15-D32, D4).
   Fichiers : `CameraComponent.cs`, `EditorEntityJsonSerializer.cs`. Test rouge : `Editor/EditedWorldSaveStabilityTests`. Docs : `docs/engine/cameras-and-views.md`, `docs/tutorials/sprites.md`. Commit : `fix(cameras): save the authored viewport size`.
