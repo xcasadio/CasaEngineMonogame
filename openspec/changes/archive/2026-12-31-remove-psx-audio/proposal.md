@@ -2,7 +2,7 @@
 
 ## Why
 
-Le moteur contient une puce sonore de PlayStation simulée. Aucun jeu ne s'en sert pendant qu'il tourne : seuls deux convertisseurs l'utilisent, hors ligne, pour fabriquer des WAV ([audit](../../../docs/audits/psx-audio-audit.md), §3). L'auteur a accepté le 2026-12-26 de la sortir du moteur.
+Le moteur contient une puce sonore de PlayStation simulée. Aucun jeu ne s'en sert pendant qu'il tourne : seuls deux convertisseurs l'utilisent, hors ligne, pour fabriquer des WAV ([audit](../../../../docs/audits/psx-audio-audit.md), §3). L'auteur a accepté le 2026-12-26 de la sortir du moteur.
 
 ## What Changes
 

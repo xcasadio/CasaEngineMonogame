@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-31
-- **Source**: this chantier: [edit-clip-events-on-timeline](../../openspec/changes/edit-clip-events-on-timeline/design.md) (D4, question Q2, answer of the author of 2026-12-31); amends [ADR-0315](0315-every-inspector-view-uses-the-inspector-control-and-the-editor-history.md)
+- **Source**: this chantier: [edit-clip-events-on-timeline](../../openspec/changes/archive/2026-12-31-edit-clip-events-on-timeline/design.md) (D4, question Q2, answer of the author of 2026-12-31); amends [ADR-0315](0315-every-inspector-view-uses-the-inspector-control-and-the-editor-history.md)
 
 ## Context
 

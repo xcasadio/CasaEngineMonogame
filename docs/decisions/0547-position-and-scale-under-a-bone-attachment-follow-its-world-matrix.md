@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-26
-- **Source**: this chantier: OpenSpec change `openspec/changes/fix-transforms-under-bone-attachments/` (`design.md` decisions 1 to 4; the scale rules decided by the author on 2026-12-26, questions Q1 to Q5 answered with the recommendations the same day), branch `chantier/bone-attachment-scale`.
+- **Source**: this chantier: OpenSpec change `openspec/changes/archive/2026-12-31-fix-transforms-under-bone-attachments/` (`design.md` decisions 1 to 4; the scale rules decided by the author on 2026-12-26, questions Q1 to Q5 answered with the recommendations the same day), branch `chantier/bone-attachment-scale`.
 - Amends [ADR-0432](0432-world-pose-follows-the-matrices.md) (the world `Scale` and the write of `Position` when a bone attachment is in the chain) and [ADR-0402](0402-a-bone-attachment-can-take-its-rotation-and-scale-in-world-space.md) (what the world rule gives to what is under the attachment).
 
 ## Context

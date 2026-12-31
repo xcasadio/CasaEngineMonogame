@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-31
-- **Source**: this change (`openspec/changes/repair-character-motion-and-navigation`), task 1.4 and its review; removal approved by the author on 2026-12-31
+- **Source**: this change (`openspec/changes/archive/2026-12-31-repair-character-motion-and-navigation`), task 1.4 and its review; removal approved by the author on 2026-12-31
 
 ## Context
 

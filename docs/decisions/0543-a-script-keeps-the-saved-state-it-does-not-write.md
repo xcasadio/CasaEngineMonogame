@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-26
-- **Source**: this chantier: the OpenSpec change [`fix-editor-keeps-unknown-keys`](../../openspec/changes/fix-editor-keeps-unknown-keys/design.md), decisions 1 to 5; the author's choice of the short version, 2026-12-26.
+- **Source**: this chantier: the OpenSpec change [`fix-editor-keeps-unknown-keys`](../../openspec/changes/archive/2026-12-31-fix-editor-keeps-unknown-keys/design.md), decisions 1 to 5; the author's choice of the short version, 2026-12-26.
 
 ## Context
 

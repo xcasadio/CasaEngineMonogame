@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-24
-- **Source**: this chantier: `openspec/changes/add-game-lifecycle-and-full-play/design.md` (decisions 1 to 4, 8 and 10)
+- **Source**: this chantier: `openspec/changes/archive/2026-12-31-add-game-lifecycle-and-full-play/design.md` (decisions 1 to 4, 8 and 10)
 
 ## Context
 

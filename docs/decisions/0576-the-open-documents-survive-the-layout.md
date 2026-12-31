@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-31
-- **Source**: this chantier: `openspec/changes/protect-editor-documents/design.md` (D2), approved by the author
+- **Source**: this chantier: `openspec/changes/archive/2026-12-31-protect-editor-documents/design.md` (D2), approved by the author
 
 ## Context
 

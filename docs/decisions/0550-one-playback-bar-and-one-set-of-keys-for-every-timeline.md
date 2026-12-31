@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-26
-- **Source**: this chantier: `openspec/changes/unify-timeline-transport/design.md` (D1 to D5 and D7), approved by the author on 2026-12-26 with the answers Q1 to Q6 of its proposal
+- **Source**: this chantier: `openspec/changes/archive/2026-12-31-unify-timeline-transport/design.md` (D1 to D5 and D7), approved by the author on 2026-12-26 with the answers Q1 to Q6 of its proposal
 
 ## Context
 

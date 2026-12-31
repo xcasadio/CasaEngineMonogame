@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-26
-- **Source**: this chantier: `openspec/changes/restrict-cutscene-wait-to-endings/` (design D1 to D7), approved by the author on 2026-12-26. Completes ADR-0141 without rewriting it.
+- **Source**: this chantier: `openspec/changes/archive/2026-12-31-restrict-cutscene-wait-to-endings/` (design D1 to D7), approved by the author on 2026-12-26. Completes ADR-0141 without rewriting it.
 
 ## Context
 

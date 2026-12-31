@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-23
-- **Source**: this chantier: OpenSpec change `openspec/changes/fix-scene-component-world-orientation/` (`design.md` decisions 1 to 3, questions Q1 to Q3 answered with their recommendations by the author on 2026-12-23), branch `chantier/fix-scene-orientation`.
+- **Source**: this chantier: OpenSpec change `openspec/changes/archive/2026-12-31-fix-scene-component-world-orientation/` (`design.md` decisions 1 to 3, questions Q1 to Q3 answered with their recommendations by the author on 2026-12-23), branch `chantier/fix-scene-orientation`.
 
 ## Context
 

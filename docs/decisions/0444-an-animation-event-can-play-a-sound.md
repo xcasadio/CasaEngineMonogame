@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-23
-- **Source**: this chantier: OpenSpec change `openspec/changes/add-animation-event-sounds/` (`design.md`, decisions D1 to D8, D10 and D11, and the answers of the author of 2026-12-23 to Q2 to Q8 and Q11, all with their recommendation), branch `chantier/animation-sound-events`.
+- **Source**: this chantier: OpenSpec change `openspec/changes/archive/2026-12-31-add-animation-event-sounds/` (`design.md`, decisions D1 to D8, D10 and D11, and the answers of the author of 2026-12-23 to Q2 to Q8 and Q11, all with their recommendation), branch `chantier/animation-sound-events`.
 
 ## Context
 

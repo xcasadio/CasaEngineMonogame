@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-23
-- **Source**: this chantier: OpenSpec change `openspec/changes/add-surface-event-sounds/` (`design.md`, decisions D2, D3, D5, D6, D8 and D9, and the answers of the author of 2026-12-23 to Q2, Q3, Q5, Q6 and Q8, all with their recommendation), branch `chantier/surface-event-sounds`.
+- **Source**: this chantier: OpenSpec change `openspec/changes/archive/2026-12-31-add-surface-event-sounds/` (`design.md`, decisions D2, D3, D5, D6, D8 and D9, and the answers of the author of 2026-12-23 to Q2, Q3, Q5, Q6 and Q8, all with their recommendation), branch `chantier/surface-event-sounds`.
 
 ## Context
 

@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-31
-- **Source**: this chantier: `openspec/changes/repair-character-motion-and-navigation/design.md` (D1, D4), findings S06-D1 and S06-D9 of `docs/audits/retrodoc-review-character-motion.md`; approved by the author on 2026-12-31
+- **Source**: this chantier: `openspec/changes/archive/2026-12-31-repair-character-motion-and-navigation/design.md` (D1, D4), findings S06-D1 and S06-D9 of `docs/audits/retrodoc-review-character-motion.md`; approved by the author on 2026-12-31
 
 ## Context
 
