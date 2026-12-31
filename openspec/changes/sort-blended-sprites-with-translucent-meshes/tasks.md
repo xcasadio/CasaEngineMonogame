@@ -31,6 +31,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln`, et `dotnet build CasaEngine.Edi
 - Particules, faisceaux et traînées dans l'ordre commun, un système à la fois (Q3) : juste après ce changement, car Q1 les fait passer devant un sprite mélangé plus proche. Plan écrit : `sort-particle-effects-with-translucent-objects` (ADR-0590).
 - Film dessiné comme une image opaque qui teste et écrit la profondeur.
 - Priorité de tri sur les composants de maillage.
+- Réduire le coût des sprites et des maillages translucides alternés en profondeur : ne poser qu'une fois par vue les constantes que chaque série de sprites repose. Aujourd'hui, environ 3 à 4 µs par maillage placé entre deux sprites (`design.md`, § 8). Gain non mesuré ; refaire la même mesure avant et après.
 
 ## Points ouverts
 
