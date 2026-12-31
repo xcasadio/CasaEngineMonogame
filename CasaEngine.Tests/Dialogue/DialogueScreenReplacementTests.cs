@@ -191,6 +191,29 @@ public sealed class DialogueScreenReplacementTests : IDisposable
         screen.Dispose();
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AReplacement_KeepsItsTitleBar_InABoxOfAWorldToo(bool isBoxOfAWorld)
+    {
+        var assets = NewAssets(setting: _screenId.ToString());
+
+        using var screen = Build(new DialogueScreen(new DialogueService(), static () => { }, null, assets) { ShowCloseButton = false, HidesTitleBar = isBoxOfAWorld });
+
+        Assert.True(screen.WindowForTests.IsTitleBarVisible);
+        Assert.Equal("Project dialogue", screen.WindowForTests.TitleText);
+        Assert.Equal(!isBoxOfAWorld, screen.WindowForTests.IsCloseButtonVisible);
+    }
+
+    [Fact]
+    public void ABoxAGameCreates_KeepsTheTitleBarOfTheEmbeddedMarkup()
+    {
+        using var screen = Build(new DialogueScreen(new DialogueService()));
+
+        Assert.True(screen.WindowForTests.IsTitleBarVisible);
+        Assert.True(screen.WindowForTests.IsCloseButtonVisible);
+    }
+
     [Fact]
     public void WithoutTheSetting_TheBuiltInMarkupIsUsed_AndNothingIsLogged()
     {

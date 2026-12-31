@@ -157,8 +157,9 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
     /// </summary>
     public bool ShowCloseButton { get; init; } = true;
 
-    /// <summary>Takes the closing cross off the title bar too: a box of <see cref="DialogueBoxes"/> has no close button at all.</summary>
-    internal bool HidesTitleBarCross { get; init; }
+    /// <summary>The box of <see cref="DialogueBoxes"/>: the embedded markup shows no title bar. A replacement markup keeps the one it
+    /// declares, without the closing cross, since these boxes have no close button at all.</summary>
+    internal bool HidesTitleBar { get; init; }
 
     public DialogueScreen(IDialoguePresenter presenter)
         : this(presenter, static () => { })
@@ -853,7 +854,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
             _closeButton = null;
         }
 
-        if (HidesTitleBarCross)
+        if (HidesTitleBar)
         {
             window.IsCloseButtonVisible = false;
         }
@@ -893,7 +894,13 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
         }
 
         UsesReplacementMarkupForTests = false;
-        return base.LoadWindow(desktop);
+        MGWindow embedded = base.LoadWindow(desktop);
+        if (HidesTitleBar)
+        {
+            embedded.IsTitleBarVisible = false;
+        }
+
+        return embedded;
     }
 
     /// <summary>Gives back the project's replacement markup, then what the base class holds.</summary>

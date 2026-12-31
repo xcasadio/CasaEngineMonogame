@@ -81,8 +81,15 @@ public sealed class DialogueBoxesTests : IDisposable
     }
 
     [Fact]
-    public void ABox_HasNoCrossInItsTitleBar()
-        => Assert.False(Install("First").DialogueBoxes.Show("left", "First line.").WindowForTests.IsCloseButtonVisible);
+    public void ABox_HasNoTitleBar_SoALowRectangleHoldsALine()
+    {
+        var box = Install("First").DialogueBoxes.Show("left", "First line.", new DialogueBoxOptions { Placement = new Rectangle(8, 8, 300, 54) });
+
+        Assert.False(box.WindowForTests.IsTitleBarVisible);
+        Assert.False(box.WindowForTests.IsCloseButtonVisible);
+        Assert.Equal(54, box.WindowForTests.WindowHeight);
+        Assert.Empty(_log.Warnings);
+    }
 
     [Fact]
     public void ABoxTakesItsOptions_ThenTheDefaultOnes()

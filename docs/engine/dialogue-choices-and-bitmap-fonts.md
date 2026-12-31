@@ -498,7 +498,8 @@ screen.Placement = new Rectangle(8, 8, 140, 100); // design pixels, from the top
   rectangle is in pixels of the view. It is laid out again when the view changes size; the typed line goes on.
 - **On the screen.** A rectangle that leaves the screen is brought inside; one larger than the screen takes the screen.
 - **Text too high.** The box grows downwards, then is brought inside the screen. One warning is logged for each
-  `Placement`. The embedded markup has a title bar and a padding: a low rectangle needs a replacement markup (§7).
+  `Placement`. The embedded markup has a padding, and a title bar outside the boxes of a world (§14): a very low rectangle
+  needs a replacement markup (§2).
 - **With an anchor.** `Placement` and `Anchor` exclude each other: the second one given throws
   `InvalidOperationException`. Set the first one to null before.
 - **Null** (the default) puts the box back at the bottom of the screen.
@@ -562,6 +563,8 @@ World.DialogueBoxes.Close("left");
   with its markup (`YarnLineTextParser.Parse`); another overload takes a `DialogueLine`.
 - **The box** is never modal and has no close button (§11). It types, places and blocks as any `DialogueScreen`, which `Show`
   returns.
+- **No title bar.** The embedded markup shows none here. For a title, give the project its own markup (§2): it keeps its title bar,
+  with the `TitleText` it declares, the same for every box. The name of the speaker is the first line of the box.
 - **`DialogueBoxOptions`.** `Placement` or `Anchor`, `AcceptsInput`, `BlocksPlayer`, `CharactersPerSecond`, `FontFamily`,
   `OpenAnimation`, `CloseAnimation`. An option left out comes from `DefaultOptions`, then from the defaults of
   `DialogueScreen`. Given to an open box, options change it, except the font and the opening animation; those left out stay.
