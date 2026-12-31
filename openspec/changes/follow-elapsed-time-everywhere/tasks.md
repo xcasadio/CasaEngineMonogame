@@ -6,7 +6,7 @@ Pour chaque tâche : test rouge d'abord, qui compare 30, 60 et 144 mises à jour
 
 ## 1. Entrées
 
-- [ ] ⏳ 1.1 Supprimer `Axis` et `AxisManager` (S04-H1, D1).
+- [x] ✅ 1.1 Supprimer `Axis` et `AxisManager` (S04-H1, D1).
   Fichiers : `CasaEngine/Engine/Input/Axis.cs`, `AxisManager.cs`, `InputComponent.cs`, `KeyPositionBindingTests.cs`. Test : suppression sans comportement nouveau ; `Input.` reste vert, et une recherche ne trouve plus les deux types. Docs : `docs/engine/input.md`, `docs/architecture/input.md`. Commit : `refactor(input)!: remove the unused axis classes`.
 - [ ] ⏳ 1.2 Presser un axe de souris selon sa vitesse (S04-H2, D2).
   Fichiers : `InputMapping.cs`, `InputMappingManager.cs`, `InputComponent.cs`. Test rouge : nouveau `Input/MouseAxisRateTests.cs`. Docs : `docs/engine/input.md`, ADR-0589 et index. Commit : `fix(input): press a mouse axis by its speed`.

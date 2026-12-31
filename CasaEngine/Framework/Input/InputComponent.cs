@@ -13,8 +13,6 @@ public class InputComponent : GameComponent
     private IKeyboardStateProvider _keyboardStateProvider;
     private IMouseStateProvider _mouseStateProvider;
 
-    private readonly AxisManager _axisManager = new();
-
     // The presses the UI used, hidden from the game until their release (ADR-0569).
     private readonly HiddenPresses _hiddenPresses = new();
 
@@ -105,7 +103,6 @@ public class InputComponent : GameComponent
         (Game as CasaEngineGame)?.UpdateDebugTools(keyboardState, mouseState);
         UpdateManagers(keyboardState, mouseState, elapsedTime);
 
-        _axisManager.Update(KeyboardManager, MouseManager, GamePadManager, elapsedTime);
         InputMappingManager.Update(KeyboardManager, MouseManager, GamePadManager);
 
         base.Update(gameTime);

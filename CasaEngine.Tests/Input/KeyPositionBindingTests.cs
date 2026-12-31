@@ -45,28 +45,6 @@ public sealed class KeyPositionBindingTests : IDisposable
     }
 
     [Fact]
-    public void AnAxisBoundToAAndD_ReadsQAndD()
-    {
-        var keyboard = new KeyboardManager();
-        var axis = new Axis
-        {
-            AxisBehavior = Axis.AxisBehaviors.DigitalInput,
-            NegativeKeyButton = new KeyButton(Keys.A),
-            PositiveKeyButton = new KeyButton(Keys.D),
-            AlternativeNegativeKeyButton = new KeyButton(),
-            AlternativePositiveKeyButton = new KeyButton(),
-        };
-
-        keyboard.Update(new KeyboardState(Keys.Q));
-        axis.Update(keyboard, new MouseManager(), null!, 0.016f);
-        Assert.Equal(-1f, axis.ValueRaw);
-
-        keyboard.Update(new KeyboardState(Keys.A));
-        axis.Update(keyboard, new MouseManager(), null!, 0.016f);
-        Assert.Equal(0f, axis.ValueRaw);
-    }
-
-    [Fact]
     public void AScriptReadingAKeyDirectly_StillReadsTheLetter()
     {
         var keyboard = new KeyboardManager();

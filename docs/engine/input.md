@@ -1,7 +1,7 @@
 # Input
 
 > **Status:** Implemented
-> **Verified against:** `fef8d7e74`; the wheel delta at a change of target against `25fc167ba`; the mouse of an inactive window against `85f5dc890`, checked by hand by the author on 2026-12-25 (the rest of the page was not); the errors of a wrong entry against `e249e3dc2 + this change`; the UI capture in the actions of a player against `ba60bd643 + this change`
+> **Verified against:** `fef8d7e74`; the wheel delta at a change of target against `25fc167ba`; the mouse of an inactive window against `85f5dc890`, checked by hand by the author on 2026-12-25 (the rest of the page was not); the errors of a wrong entry against `e249e3dc2 + this change`; the UI capture in the actions of a player against `ba60bd643 + this change`; the removal of `Axis` and `AxisManager` against `c8eb3e76f + this change`
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How a game reads the keyboard, the mouse and the gamepads: the per-frame window snapshot, the device managers of `InputComponent`, named actions (`InputMapping`, the `.buttonsMapping` asset), key positions on every keyboard layout, the per-view `InputRouter`, and the `PlayerInput` facade that gameplay code reads through.
 > **Code:** `CasaEngine/Engine/Input/` (`KeyboardManager`, `MouseManager`, `GamePadManager`, `GamePad`, `KeyButton`, `InputDevices`, `ButtonBehaviors`, `AnalogAxis`, `MouseButtons`, `ButtonState`, `Providers/`), `CasaEngine/Framework/Input/` (`InputComponent`, `InputMappingManager`, `InputMapping`, `ButtonsMapping`, `InputRouter`, `ViewInputContext`, `InputRoutingState`, `PlayerInput`, `KeyboardLayout`, `IWindowInputSource`, `FrameCachedWindowInputSource`, `MonoGameWindowInputSource`, `InactiveWindowMouseFilter`, `ProjectedMouseInputSource`), `CasaEngine/Framework/Application/CasaEngineGame.cs`, `CasaEngine/Framework/Gameplay/PlayerController.cs`
@@ -222,8 +222,7 @@ No editor guide was written for the input system; nothing was opened in the edit
 - **An `AnyKey` binding is pressed for one frame only (D14).** `KeyButton.IsPressed` reads `IsAnyKeyJustPressed` for this device, so `Pressed` is not true while the key stays held. See [the review](../audits/retrodoc-review-input.md).
 - **`MouseButtons` outside the enum are treated differently (D13).** `MouseManager.ButtonJustPressed` throws `ArgumentOutOfRangeException`; `ButtonPressed` reads the X2 button. See [the review](../audits/retrodoc-review-input.md).
 - **A null `KeyButton` in a mapping throws on every update (D12).** See Common errors.
-- **Code that nothing can reach (D6, D7, D8, D9).** Do not use it; it is not part of the usable system:
-  - `Axis`, `AxisManager`, `AnalogAxis`-driven axes: `InputComponent` updates an `AxisManager` every frame, but its field is private and no `Axis` is ever created, so the manager is always empty (D6).
+- **Code that nothing can reach (D7, D8, D9).** Do not use it; it is not part of the usable system:
   - `InputConfigurations`, `ButtonConfiguration`, `ButtonMapper`, `CommandButton`: an older button configuration with no caller, whose `Update` and `Load` do nothing (D7). Its default table gives the same key to `Forward` and `Right`.
   - `KeyboardManager.KeyToString` and `IsSpecialKey`: no caller, and the quote, comma and period keys return the wrong characters (D8).
   - `Win32WindowInputSource`: a second window source with no instance, which never removes its message hook (D9).
