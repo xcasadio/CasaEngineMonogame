@@ -148,7 +148,7 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
                 rig.Component(rig.Solid(GlassColor), 4f, blendMode, translucent: false, keyed: false);
                 var packet = new ParticleRenderPacket
                 {
-                    Position = new Vector3(1f, 1f, InFront), Size = new Vector2(3f), Color = ProbeColor, BlendMode = ParticleBlendMode.Alpha,
+                    Position = new Vector3(1f, 1f, InFront), Size = new Vector2(3f), Color = SmokeColor, BlendMode = ParticleBlendMode.Alpha,
                     FlipbookColumns = 1, FlipbookRows = 1, DepthTest = true, Alpha = 1f,
                 };
                 rig.Scene.Particles.Submit(in packet);

@@ -56,7 +56,10 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
     internal const string HdrScaleTechniqueName = "TexturedPrimitive_HdrScale";
 
     private ParticleVertex[] _vertices = new ParticleVertex[InitialPacketCapacity * 4];
-    private int[] _indices = new int[InitialPacketCapacity * 6];
+
+    // The quads of the view, sent once for all its draws, and the indices of the quads, that only depend on their rank.
+    private DynamicVertexBuffer _vertexBuffer;
+    private IndexBuffer _indexBuffer;
     private Effect _effect;
     private EffectTechnique _baseTechnique;
     private EffectTechnique _hdrScaleTechnique;
@@ -315,8 +318,8 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         try
         {
             SortGroups(frame.View);
-            int quadCount = BuildBillboardBuffers(in frame);
-            DrawPackets(in frame, stats, quadCount);
+            UploadQuads(BuildBillboardVertices(in frame));
+            DrawPackets(in frame, stats);
         }
         finally
         {
@@ -394,15 +397,48 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         {
             _vertices = new ParticleVertex[vertexCount];
         }
-
-        int indexCount = checked(quadCount * 6);
-        if (_indices.Length < indexCount)
-        {
-            _indices = new int[indexCount];
-        }
     }
 
-    private int BuildBillboardBuffers(in RenderFrame frame)
+    // The buffers follow the size of the array, that grows with the reservations: none is created while the effects of a world run.
+    private void UploadQuads(int quadCount)
+    {
+        if (quadCount == 0)
+        {
+            return;
+        }
+
+        if (_vertexBuffer == null || _vertexBuffer.VertexCount < _vertices.Length)
+        {
+            _vertexBuffer?.Dispose();
+            _indexBuffer?.Dispose();
+            int quads = _vertices.Length / 4;
+            _vertexBuffer = new DynamicVertexBuffer(GraphicsDevice, ParticleVertex.VertexDeclaration, quads * 4, BufferUsage.WriteOnly);
+            _indexBuffer = new IndexBuffer(GraphicsDevice, IndexElementSize.ThirtyTwoBits, quads * 6, BufferUsage.WriteOnly);
+            _indexBuffer.SetData(CreateQuadIndices(quads));
+        }
+
+        _vertexBuffer.SetData(_vertices, 0, quadCount * 4, SetDataOptions.Discard);
+    }
+
+    private static int[] CreateQuadIndices(int quads)
+    {
+        var indices = new int[quads * 6];
+        for (int quad = 0; quad < quads; quad++)
+        {
+            int vertex = quad * 4;
+            int index = quad * 6;
+            indices[index + 0] = vertex + 0;
+            indices[index + 1] = vertex + 1;
+            indices[index + 2] = vertex + 2;
+            indices[index + 3] = vertex + 0;
+            indices[index + 4] = vertex + 2;
+            indices[index + 5] = vertex + 3;
+        }
+
+        return indices;
+    }
+
+    private int BuildBillboardVertices(in RenderFrame frame)
     {
         Vector3 cameraRight = new(frame.View.M11, frame.View.M21, frame.View.M31);
         Vector3 cameraUp = new(frame.View.M12, frame.View.M22, frame.View.M32);
@@ -450,14 +486,6 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         {
             _vertices[vertexOffset + corner] = new ParticleVertex(in corners[corner], scale);
         }
-
-        int indexOffset = quadIndex * 6;
-        _indices[indexOffset + 0] = vertexOffset + 0;
-        _indices[indexOffset + 1] = vertexOffset + 1;
-        _indices[indexOffset + 2] = vertexOffset + 2;
-        _indices[indexOffset + 3] = vertexOffset + 0;
-        _indices[indexOffset + 4] = vertexOffset + 2;
-        _indices[indexOffset + 5] = vertexOffset + 3;
     }
 
     internal static void WriteBillboardVertices(in ParticleRenderPacket packet, Vector3 cameraRight, Vector3 cameraUp,
@@ -485,7 +513,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         vertices[3] = new VertexPositionColorTexture(center - rotatedRight - rotatedUp, packet.Color, uvBottomLeft);
     }
 
-    private void DrawPackets(in RenderFrame frame, RenderStats stats, int quadCount)
+    private void DrawPackets(in RenderFrame frame, RenderStats stats)
     {
         if (_effect == null)
         {
@@ -515,6 +543,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
             ReadOnlySpan<ParticleRenderPacket> packets = CollectionsMarshal.AsSpan(_packets);
             int segmentStartPacketIndex = 0;
             int quadStart = 0;
+            bool quadsBound = false;
             bool afterMesh = false;
             bool wrapsAlong = false;
             while (segmentStartPacketIndex < packets.Length)
@@ -525,6 +554,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
                     DrawMesh(in segmentPacket, in meshContext, stats);
                     segmentStartPacketIndex++;
                     afterMesh = true;
+                    quadsBound = false;
                     continue;
                 }
 
@@ -549,12 +579,18 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
 
                 if (afterMesh)
                 {
-                    graphicsDevice.SetVertexBuffer(null);
                     graphicsDevice.RasterizerState = RasterizerState.CullNone;
                     graphicsDevice.SamplerStates[0] = SamplerState.LinearClamp;
                     AddStateChanges(stats, 2);
                     afterMesh = false;
                     wrapsAlong = false;
+                }
+
+                if (!quadsBound)
+                {
+                    graphicsDevice.SetVertexBuffer(_vertexBuffer);
+                    graphicsDevice.Indices = _indexBuffer;
+                    quadsBound = true;
                 }
 
                 if (segmentPacket.WrapsTextureAlong != wrapsAlong)
@@ -578,14 +614,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
                 foreach (EffectPass pass in _effect.CurrentTechnique.Passes)
                 {
                     pass.Apply();
-                    graphicsDevice.DrawUserIndexedPrimitives(
-                        PrimitiveType.TriangleList,
-                        _vertices,
-                        0,
-                        quadCount * 4,
-                        _indices,
-                        startIndex,
-                        primitiveCount);
+                    graphicsDevice.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, startIndex, primitiveCount);
                 }
 
                 AddDrawCalls(stats, passCount);
@@ -813,6 +842,8 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
     {
         if (disposing)
         {
+            _vertexBuffer?.Dispose();
+            _indexBuffer?.Dispose();
             _effect?.Dispose();
             _meshShader?.Effect.Dispose();
             _fallbackTexture?.Dispose();

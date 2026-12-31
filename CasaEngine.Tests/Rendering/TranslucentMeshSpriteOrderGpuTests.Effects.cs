@@ -13,8 +13,9 @@ namespace CasaEngine.Tests.Rendering;
 // The particle effects of a view, each sorted as one object (ADR-0590).
 public sealed partial class TranslucentMeshSpriteOrderGpuTests
 {
-    private static readonly Color SmokeColor = new(240, 120, 0);
-    private static readonly Color SparkColor = new(30, 60, 250);
+    // Without green: a packet without a texture is drawn with a white and magenta placeholder.
+    private static readonly Color SmokeColor = new(250, 0, 120);
+    private static readonly Color SparkColor = new(30, 0, 250);
 
     // ---- Effects among themselves ----
 
