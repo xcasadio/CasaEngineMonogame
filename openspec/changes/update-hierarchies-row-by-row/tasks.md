@@ -25,7 +25,7 @@ Chaque tâche fait un commit dans le sous-module (branche `feat/tree-rows`, depu
 
 ## 3. Hiérarchie d'un asset d'entité
 
-- [ ] ⏳ 3.1 Même règle, et rien après une commande qui ne touche pas l'arbre (D3). Fichiers : `EntityAssetHierarchyPanel.cs`. Test rouge : `EntityAssetHierarchyRowTests`, ajout, retrait et renommage à 400 enfants ; petit-enfant ; `SetEditorPanel` avec le même document : zéro ligne ; document rechargé : reconstruit ; sélection, nœuds ouverts, défilement ; ancien document plus écouté. Docs : `docs/editor/world-and-entities-editor.md` si elle change, `docs/architecture/world-editing.md`. Commit : `perf(editor): change only the rows of an entity asset hierarchy`
+- [x] ✅ 3.1 Même règle, et rien après une commande qui ne touche pas l'arbre (D3). Fichiers : `EntityAssetHierarchyPanel.cs`. Test rouge : `EntityAssetHierarchyRowTests`, ajout, retrait et renommage à 400 enfants ; petit-enfant ; `SetEditorPanel` avec le même document : zéro ligne ; document rechargé : reconstruit ; sélection, nœuds ouverts, défilement ; ancien document plus écouté. Docs : `docs/editor/world-and-entities-editor.md` si elle change, `docs/architecture/world-editing.md`. Commit : `perf(editor): change only the rows of an entity asset hierarchy`
 
 ## 4. Fin
 
