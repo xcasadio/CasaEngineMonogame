@@ -8,7 +8,7 @@ Pour chaque tâche : relire le point sur le `main` du jour ; test rouge d'abord 
 
 - [x] ✅ 1.1 Garder la masse d'un corps statique (S05-D4, D1).
   Fichiers : `PhysicsWorld.cs`, `PhysicsComponentEditor.cs`. Test rouge : `Physics/PhysicsDefinitionSerializationTests`. Docs : `docs/engine/physics-and-collision.md`. Commit : `fix(physics): keep the authored mass of a static body`.
-- [ ] ⏳ 1.2 Enregistrer l'état désactivé (S02-D18, D2).
+- [x] ✅ 1.2 Enregistrer l'état désactivé (S02-D18, D2).
   Fichiers : `EditorEntityJsonSerializer.cs`, `Entity.cs`, `EntityReference.cs`. Test rouge : nouveau `Scene/EntityEnabledPersistenceTests.cs` (monde, enfant, instance d'un asset, ancien fichier, Play). Docs : `docs/engine/component-persistence.md`, ADR-0583 et index. Commit : `feat(world): save the disabled state of an entity`.
 - [ ] ⏳ 1.3 Case « Enabled » dans Entity Details (D3).
   Fichiers : `EntityDetailsPanel.cs`. Test rouge : `Editor/Inspector/EntityDetailsInspectorTests`, annulation comprise. Docs : `docs/editor/world-and-entities-editor.md`. Commit : `feat(editor): enable or disable an entity in its details`.
