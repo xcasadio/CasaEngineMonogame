@@ -1,5 +1,6 @@
 #nullable enable
 using CasaEngine.Editor.Runtime.TransformGizmos;
+using GizmoTools;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Xunit;
@@ -24,7 +25,7 @@ public sealed class GizmoSnapTests
     private static GizmoPose At(float x, float y = 0f) => new(new Vector3(x, y, 0f), Quaternion.Identity, Vector3.One);
 
     private static GizmoTranslation Move(GizmoSnap snap, Quaternion? axes, params GizmoPose[] start)
-        => new(GizmoHandle.X, Camera, Press, start[0].Position, axes ?? Quaternion.Identity, start, snap);
+        => new(GizmoHandle.X, Camera, Press, start[0].Position, axes ?? Quaternion.Identity, axes is null ? TransformSpace.World : TransformSpace.Local, start, snap);
 
     [Theory]
     [InlineData(520f, 6.3f)]
@@ -71,6 +72,16 @@ public sealed class GizmoSnapTests
         gesture.Update(Camera, Press + new Vector2(520f, 0f), false);
 
         Assert.Equal(5f, gesture.Delta.Length(), 3);
+    }
+
+    [Fact]
+    public void InLocalSpaceOfAnObjectThatIsNotTurned_TheGridHasNoEffect()
+    {
+        GizmoTranslation gesture = Move(Grid, Quaternion.Identity, At(1.3f));
+
+        gesture.Update(Camera, Press + new Vector2(520f, 0f), false);
+
+        Assert.Equal(6.3f, gesture.Poses[0].Position.X, 4);
     }
 
     [Fact]

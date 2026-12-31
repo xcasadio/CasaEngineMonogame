@@ -4,6 +4,7 @@ using CasaEngine.Editor.Runtime.TransformGizmos;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.Transform;
+using GizmoTools;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Xunit;
@@ -86,7 +87,7 @@ public sealed class GizmoTranslationTests
         public void Press(GizmoHandle handle, Vector2 pointer)
         {
             GizmoPose[] start = [GizmoPose.From(_item)];
-            _gesture = new GizmoTranslation(handle, Camera, pointer, _item.Position, _local ? _item.Orientation : Quaternion.Identity, start);
+            _gesture = new GizmoTranslation(handle, Camera, pointer, _item.Position, _local ? _item.Orientation : Quaternion.Identity, _local ? TransformSpace.Local : TransformSpace.World, start);
         }
 
         public void MoveTo(Vector2 pointer, bool precise = false)
@@ -507,7 +508,7 @@ public sealed class GizmoTranslationTests
             Matrix.CreateLookAt(new Vector3(0f, 0f, EyeDistance), Vector3.Zero, Vector3.Up),
             Matrix.CreatePerspectiveFieldOfView(FieldOfView, View.AspectRatio, 0.1f, float.PositiveInfinity),
             View);
-        var gesture = new GizmoTranslation(GizmoHandle.X, camera, Centre, Vector3.Zero, Quaternion.Identity, start);
+        var gesture = new GizmoTranslation(GizmoHandle.X, camera, Centre, Vector3.Zero, Quaternion.Identity, TransformSpace.World, start);
 
         gesture.Update(camera, Centre + new Vector2(50f, 0f), false);
 

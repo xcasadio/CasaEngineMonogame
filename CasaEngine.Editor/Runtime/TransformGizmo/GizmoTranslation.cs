@@ -16,19 +16,23 @@ public sealed class GizmoTranslation : GizmoGesture
     private bool _hasPressOffset;
     private Vector3 _raw;
     private readonly GizmoSnap _snap;
+    private readonly TransformSpace _space;
     private GizmoPrecision _precision;
 
+    /// <param name="space">The space of the gizmo: in <see cref="TransformSpace.Local"/> the grid of the world has no effect.</param>
     public GizmoTranslation(
         GizmoHandle handle,
         in GizmoCamera camera,
         Vector2 pointer,
         Vector3 pivot,
         Quaternion axes,
+        TransformSpace space,
         ReadOnlySpan<GizmoPose> start,
         GizmoSnap snap = default)
         : base(handle, pivot, axes, start)
     {
         _snap = snap;
+        _space = space;
         // The plane that faces the camera is the XY plane of the camera.
         Matrix planeAxes = handle == GizmoHandle.Center ? camera.World : Axes;
         GizmoAxis axis = handle switch
@@ -88,7 +92,7 @@ public sealed class GizmoTranslation : GizmoGesture
         }
 
         // The grid is that of the world: it has no meaning along the axes of an object.
-        if (_snap.Grid && Axes == Matrix.Identity)
+        if (_snap.Grid && _space == TransformSpace.World)
         {
             return new Vector3(
                 OnGrid(Pivot.X, from.X, move.X, precise),
