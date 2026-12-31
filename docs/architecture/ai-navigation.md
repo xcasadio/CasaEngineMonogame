@@ -1,7 +1,7 @@
 # AI navigation and steering architecture
 
 > **Status:** Partial
-> **Verified against:** `b26a2a1c8`; the force of the steering over the elapsed time against `c8eb3e76f + this change` (tests)
+> **Verified against:** `b26a2a1c8`; the force and the wander of the steering over the elapsed time against `c8eb3e76f + this change` (tests)
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How the two parts of `CasaEngine/Framework/AI/Navigation/` are built and how little links them: the grid route that the engine uses and the steering route that only tests exercise. Who moves an agent, in what order it is updated, what is rebuilt every frame, and what the components save.
 > **Code:** `CasaEngine/Framework/AI/Navigation/` (grid: `NavigationGrid2D`, `GridPathfinder2D`, `NavigationAgentComponent`, `CharacterControllerNavigationDriverComponent`; steering: `SteeringAgentComponent`, `SteeringBehaviorRuntime`, `SteeringPhysicsBridgeComponent`, `CharacterControllerSteeringBridgeComponent`, `UniformGridSteeringSpatialIndex`, `UniformGridSteeringNeighborhoodService`), `CasaEngine/Framework/Scene/CharacterMotion/CharacterMotionSystem.cs`, `CasaEngine/Framework/Scene/World/WorldSpatialServices.cs`, `CasaEngine/Framework/Scene/World/WorldRuntimeSystems.cs`, `CasaEngine/Framework/Cutscenes/CutsceneActionCoroutineFactory.cs`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`
