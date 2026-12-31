@@ -1,0 +1,97 @@
+# Tasks
+
+Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce fichier. Icônes : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt).
+
+**Plan à approuver par l'auteur : aucun code avant.** Branche dédiée, créée depuis `main` à jour. Un lot peut être livré seul ; l'ordre des lots ne change pas.
+
+Validation commune, non répétée :
+
+- build de `CasaEngine.MonoGame.sln` et de `CasaEngine.Editor.MonoGame.sln` ;
+- tests ciblés avec `--filter`, jamais la suite complète ; tests `[GpuFact]` en série ;
+- chaque test d'un défaut est lancé **avant** le correctif et son échec est noté sous la tâche. Un test qui arrête le processus se lance seul, et entre dans le commit du correctif ;
+- `python -I Tools/check_docs.py --strict` si un document change ;
+- numéro d'ADR vérifié libre sur toutes les branches avant création.
+
+## 1. Corrections
+
+- [ ] ⏳ 1.1 Reproduire dans l'éditeur le modèle statique déplacé. Commit : `docs(openspec): record the moved static model in the editor`.
+  - Copie d'un projet d'exemple sous `E:\temp-ai\CasaEngineMonogame\`, éditeur lancé avec `--remote`. Déplacer un modèle statique loin de sa place, cadrer la nouvelle, capturer. Refaire après rechargement du monde.
+  - Noter ici ce que l'on voit. Si le modèle ne disparaît pas, chercher pourquoi avant 1.3 et corriger le plan.
+  - Aucun code. Documentation impact: None, c'est un constat.
+- [ ] ⏳ 1.2 Mesurer le coût du test par entité et choisir le chemin (design D1). Commit : `docs(openspec): record the cost of checking the bounds of every entity`.
+  - Programme jetable hors du dépôt, supprimé ensuite ; ses chiffres et son cœur sont gardés dans `design.md`. Machine calme, sinon le dire.
+  - Seuil : 0,1 ms pour 10 000 entités immobiles. Aucun code du dépôt.
+  - Documentation impact: None.
+- [ ] ⏳ 1.3 Réindexer tout objet déplacé, par le chemin choisi, avec ADR-0572. Commit : `fix(world): follow every entity that moves in the spatial index`.
+  - Fichiers : `World.cs`, `EntityPolicies.cs` (doc XML), `EntityDetailsPanel.cs` (aide de « Spatial Policy »), et `SceneComponent.cs` si la liste est choisie.
+  - Tests, nouveau `Scene/WorldMovedEntityIndexTests.cs` : modèle statique déplacé en jeu et en aperçu d'éditeur ; politique `StaticIndex` explicite ; enfant composant déplacé ; sprite animé dont la boîte change ; bornes tenues laissées ; entité immobile jamais réindexée ; aucune allocation.
+  - Tests : les cinq clés de politique relues et réécrites à l'identique, dans `EntityPolicyResolverTests`.
+  - Démo : `SceneManagementDemo` n'a plus besoin de `MakeMovable` pour l'index ; la retirer et corriger ses commentaires.
+  - Docs : `docs/engine/world-and-entities.md` (tableau, conséquence, exemple), `docs/editor/world-and-entities-editor.md`, `docs/editor/world-editing.md`, `docs/architecture/world-and-entities.md`, suivi de couverture.
+  - Refaire le parcours de 1.1 : le modèle reste visible.
+- [ ] ⏳ 1.4 Lire la boîte d'un composant physique n'efface plus son drapeau (design D2). Commit : `fix(physics): keep the changed bounds of a body marked until the world reads them`.
+  - Fichier : `PhysicsBaseComponent.cs`.
+  - Tests : objet déplacé puis boîte lue par un script, index à jour ; parent déplacé, boîte de l'enfant à jour ; en aperçu d'éditeur, corps replacé une seule fois par déplacement.
+  - Docs : la ligne du défaut, si un document le décrit.
+- [ ] ⏳ 1.5 Garder visible un objet sans place utilisable (design D3), avec ADR-0573. Commit : `fix(world): keep drawing an entity whose bounds are not finite`.
+  - Fichiers : `World.cs`, `Entity.cs`.
+  - Tests : NaN et infini, à l'entrée et après un déplacement ; un seul avertissement après cent mises à jour ; retour à une place finie ; retrait et `Clear` ; boîte vide sans avertissement ; `QueryEntities` ne la rend pas ; ombres. L'entrée avec l'infini arrête le programme aujourd'hui : la lancer seule.
+  - Docs : `docs/engine/world-and-entities.md`, `docs/architecture/world-and-entities.md`.
+
+## 2. Nouvel index
+
+- [ ] ⏳ 2.1 Écrire `FlatWorldSpatialIndex`, sans le brancher (design D4). Commit : `feat(world): add a flat spatial index tested with SIMD`.
+  - Tests, nouveau `Scene/FlatWorldSpatialIndexTests.cs` : suites d'opérations au hasard comparées à un parcours simple, graine fixe ; 1 000 boîtes nulles au même point ; positions à 1e9 et 1e30 ; plan lointain infini ; boîte posée sur un plan ; nombre d'objets non multiple de huit ; ordre stable après déplacements et retraits ; filtre ; `Clear` puis réemploi ; entité déjà dans un autre index ; borne non finie refusée ; aucune allocation.
+  - Reprendre les cas utiles d'`OctreeSplitPlaneTests`.
+  - Documentation impact: None, l'index n'est pas encore utilisé.
+- [ ] ⏳ 2.2 Brancher le nouvel index, avec ADR-0574. Commit : `feat(world): use the flat spatial index`.
+  - Fichiers : `WorldSpatialServices.cs`, `IWorldSpatialIndex3D.cs` (`Count`), texte de `draw.spatial_index`, textes de `SceneManagementDemo`.
+  - Tests rouges avant, à travers `World` : la chute à plus de 400 millions d'unités avec 200 objets fixes ; 65 objets d'échelle nulle en (10, 10, 10), lancé seul.
+  - Tests à garder verts : dossiers `Scene`, `Effects`, `DebugTools`, `AI`, puis les tests graphiques de culling, d'ombres et de sprites.
+  - Démos : captures avant et après de `SceneManagementDemo`, d'une démo 2D et d'une démo avec ombres. Toute différence est expliquée ici.
+  - Docs : `docs/engine/world-and-entities.md`, `docs/engine/debug-tools.md`, `docs/engine/demos-and-samples.md`, `docs/architecture/world-and-entities.md`, suivi de couverture.
+- [ ] ⏳ 2.3 Supprimer l'octree. Commit : `refactor(world)!: remove the octree`.
+  - Dossier `Scene/Spatial/Octree`, `OctreeWorldSpatialIndex.cs`, `OctreeVisualizer.cs`, `OctreeSplitPlaneTests.cs`, `ApplyPendingMoves` et ses appels, y compris dans `VisualEffectCullingTests`.
+  - Refaire avant la recherche dans les dépôts de jeux, en lecture seule. Un usage trouvé : ⚠️ et arrêt.
+  - Docs : `docs/architecture/world-and-entities.md`. Les audits et les plans terminés ne changent pas ; le plan `octree-split-plane-boxes-tasks.md`, encore « actif », est résumé et archivé s'il ne lui reste aucun travail.
+
+## 3. Outils de mesure
+
+- [ ] ⏳ 3.1 Mesurer le temps des recherches et ajouter `perf.visibility` (design D5). Commit : `feat(debug-tools): show what the visibility search keeps`.
+  - Fichiers : `FrameProfiler.cs`, `FrameRecorder.cs`, `MeasurementTools.cs`, `World.cs`.
+  - Tests : comptes exacts pour une vue, deux vues, ombres allumées et coupées ; zéro réindexé quand rien ne bouge ; mesure éteinte ; aucune allocation. Preuve de `Tools/publish-launcher.sh` : rien de cela dans un jeu publié sans les outils.
+  - Docs : `docs/engine/debug-tools.md`, `docs/architecture/debug-tools.md`, suivi de couverture.
+- [ ] ⏳ 3.2 Montrer les boîtes de l'index. Commit : `test(debug-tools): check the boxes of the spatial index`.
+  - Tests : `draw.spatial_index` dessine 12 lignes par objet, à la place gardée par l'index, bornes tenues comprises ; `draw.lost_lines` compte le reste.
+  - Dans `DebugToolsDemo`, capture avec l'outil allumé et `perf.visibility` lu ; corriger le dessin si les boîtes se lisent mal.
+  - Docs : capture seulement si le guide en montre déjà une.
+
+## 4. Entités enfants
+
+- [ ] ⏳ 4.1 Mettre à jour la racine quand un enfant change (design D6). Commit : `refactor(world): follow the child entities of an indexed entity`.
+  - Fichiers : `World.cs`, `Entity.cs`. Le drapeau descend dans les enfants et `AddChild`, `RemoveChild`, `UndoAddChild` marquent la racine. La boîte ne change pas encore.
+  - Tests : un enfant déplacé, ajouté ou retiré fait réindexer la racine une fois ; rien ne bouge, rien n'est réindexé. Refaire la mesure de 1.2 avec des enfants, même seuil.
+  - Documentation impact: None, aucun effet visible.
+- [ ] ⏳ 4.2 Compter les enfants pour la visibilité, avec ADR-0575. Commit : `fix(world): draw a child entity when only the child is in view`.
+  - Tests rouges avant, nouveau `Scene/ChildEntityVisibilityTests.cs` : enfant à 300 unités, petit-enfant, enfant déplacé seul, enfant physique, enfant vide sans effet, enfant accroché à un os, enfant seul dans `ShiftEntities`, enfant sans place utilisable, ombre d'un enfant hors champ.
+  - Tests : `Entity.GetBoundingBox`, `EntityPicker` et la sélection de l'éditeur inchangés.
+  - Docs : `docs/engine/world-and-entities.md:272`, `docs/engine/entity-shift.md`, `docs/architecture/world-and-entities.md` ; ADR-0152 renvoie vers ADR-0575.
+
+## 5. Fin
+
+- [ ] ⏳ 5.1 Revue indépendante du code (`general-purpose`, opus) et des documents (`doc-verifier`), puis corrections. Commit : `docs(world): settle the review of the visibility index`.
+  - Rechercher « octree » dans `docs/engine`, `docs/editor`, `docs/architecture` et `docs/tutorials`.
+- [ ] ⏳ 5.2 Validation finale. Commit : `docs(openspec): record the validation of the visibility index`.
+  - Les deux solutions. Suite complète par groupes sous le chien de garde (`Tools/test-resources/run-test-groups.sh`), une seule fois, sans autre `testhost` sur la machine.
+  - `openspec validate --all`, `python -I Tools/check_docs.py --strict`.
+  - Mesure finale : `perf.steps` et `perf.visibility` sur `SceneManagementDemo`, chiffres notés ici.
+- [ ] ⏳ 5.3 **Essai de l'auteur, en une fois**, environ dix minutes. Commit : `docs(openspec): record the author check of the visibility index`.
+  1. Éditeur : déplacer un modèle statique très loin, cadrer sa nouvelle place. Il est visible.
+  2. Éditeur : éloigner une entité enfant de son parent et ne cadrer que l'enfant. Il est visible, et un clic le sélectionne.
+  3. `SceneManagementDemo`, `F10` : allumer `draw.spatial_index` et `perf.measure`. Les boîtes suivent les cubes et `perf.visibility` change quand la caméra tourne.
+  4. Un jeu 2D et un jeu 3D existants : image et fluidité comme avant.
+  - La tâche reste 🧪 jusqu'à la réponse de l'auteur.
+
+## Points ouverts
+
+- Aucun. Le choix à connaître avant d'approuver est à la fin de `design.md`.
