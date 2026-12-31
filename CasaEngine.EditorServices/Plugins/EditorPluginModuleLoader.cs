@@ -1,6 +1,7 @@
 using System.Reflection;
 using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices.Scripting;
+using CasaEngine.Engine.Environment;
 using CasaEngine.Engine.Plugins;
 
 namespace CasaEngine.EditorServices.Plugins;
@@ -22,6 +23,9 @@ public sealed class EditorPluginModuleLoader
     // The date of the file each module was loaded from, by path of the module: its copy is what runs, whatever the file becomes.
     private readonly Dictionary<string, DateTime> _loadedWriteTimes = new(StringComparer.OrdinalIgnoreCase);
 
+    // The sources each module was built from, by path of the module, read when it was loaded.
+    private readonly Dictionary<string, IReadOnlyList<string>?> _loadedSources = new(StringComparer.OrdinalIgnoreCase);
+
     private readonly string _copiesFolder;
 
     // The copies made by this editor; created with the first one, kept until the process ends.
@@ -41,6 +45,7 @@ public sealed class EditorPluginModuleLoader
         {
             EditorScriptAssemblyService.Unload();
             _loadedWriteTimes.Clear();
+            _loadedSources.Clear();
         };
     }
 
@@ -69,7 +74,7 @@ public sealed class EditorPluginModuleLoader
                     continue;
                 }
 
-                _loadedWriteTimes[editor.AssemblyPath] = File.GetLastWriteTimeUtc(source);
+                RememberLoaded(editor.AssemblyPath, source);
                 if (PluginReferenceValidator.FindEditorProblem(plugin.Manifest, source, owners, out var usesEditorExecutable) is { } problem)
                 {
                     modules.Add(Fail(plugin, PluginStage.Dependency, problem));
@@ -109,7 +114,7 @@ public sealed class EditorPluginModuleLoader
     internal bool IsOutOfDate(PluginBuildModule module)
         => !_loadedWriteTimes.TryGetValue(module.AssemblyPath, out var loadedWriteTime)
             || File.GetLastWriteTimeUtc(GetSourcePath(module.AssemblyPath)) != loadedWriteTime
-            || EditorScriptReloadCoordinator.HaveSourcesChanged(module.CsprojPath, GetSourcePath(module.AssemblyPath), loadedWriteTime);
+            || EditorScriptReloadCoordinator.HaveSourcesChanged(module.CsprojPath, _loadedSources.GetValueOrDefault(module.AssemblyPath), loadedWriteTime);
 
     /// <summary>Gives the builds to load instead of the modules they could not replace; the previous ones are forgotten.</summary>
     internal void SetBuiltAssemblies(IReadOnlyDictionary<string, string> builtAssemblies)
@@ -121,10 +126,16 @@ public sealed class EditorPluginModuleLoader
         }
     }
 
+    private void RememberLoaded(string assemblyPath, string source)
+    {
+        _loadedWriteTimes[assemblyPath] = File.GetLastWriteTimeUtc(source);
+        _loadedSources[assemblyPath] = EditorScriptReloadCoordinator.ReadSourceList(EngineEnvironment.ProjectPath, source);
+    }
+
     private string PrepareModule(PluginManifest? manifest, string assemblyPath)
     {
         var source = GetSourcePath(assemblyPath);
-        _loadedWriteTimes[assemblyPath] = File.GetLastWriteTimeUtc(source);
+        RememberLoaded(assemblyPath, source);
         if (manifest == null)
         {
             // The gameplay assembly lies in the folder of the project: only its own files are copied, as without plugin.

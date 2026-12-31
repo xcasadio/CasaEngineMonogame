@@ -20,6 +20,11 @@ Pour chaque tâche : test rouge d'abord ; `CasaEngine.Editor.MonoGame.sln` compi
 - [x] ✅ 2.2 Chemin échappé (S07-D10, D4).
   Fichiers : le même. Test rouge : le même, dossiers avec `&`, `'` et accent. Docs : aucune. Commit : `fix(scaffolding): escape the engine path in the build file`.
 
+## Corrections de la relecture
+
+- [x] ✅ R1 M3 : un échec de démarrage de `dotnet` ouvre de nouveau la fenêtre dans un projet à plugins.
+- [x] ✅ R2 M1, M2, mineur 7 : liste des sources dans `.casaeditor/script-build`, datée et gardée en mémoire ; `.gitignore`.
+
 ## 3. Fin
 
 - [ ] ⏳ 3.1 Relecture indépendante, suite complète par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the script builds`.

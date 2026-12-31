@@ -70,7 +70,7 @@ public sealed class EditorPluginBuildService
                 Path.GetFileNameWithoutExtension(settings.GameplayDllName),
                 PluginModuleKind.Gameplay,
                 Path.GetFullPath(Path.Combine(projectPath, settings.GameplayCsprojName)),
-                Path.GetFullPath(Path.Combine(projectPath, settings.GameplayDllName))));
+                Path.GetFullPath(Path.Combine(projectPath, settings.GameplayDllName))) { ProjectPath = projectPath });
         }
 
         foreach (var plugin in plan.Plugins)
@@ -84,7 +84,7 @@ public sealed class EditorPluginBuildService
         {
             if (module?.CsprojPath != null)
             {
-                modules.Add(new PluginBuildModule(id, kind, module.CsprojPath, module.AssemblyPath));
+                modules.Add(new PluginBuildModule(id, kind, module.CsprojPath, module.AssemblyPath) { ProjectPath = projectPath });
             }
         }
     }
@@ -96,7 +96,10 @@ public sealed class EditorPluginBuildService
         foreach (var module in modules)
         {
             if (!File.Exists(module.AssemblyPath)
-                || EditorScriptReloadCoordinator.HaveSourcesChanged(module.CsprojPath, module.AssemblyPath, File.GetLastWriteTimeUtc(module.AssemblyPath)))
+                || EditorScriptReloadCoordinator.HaveSourcesChanged(
+                    module.CsprojPath,
+                    EditorScriptReloadCoordinator.ReadSourceList(module.ProjectPath, module.AssemblyPath),
+                    File.GetLastWriteTimeUtc(module.AssemblyPath)))
             {
                 return true;
             }
@@ -142,10 +145,11 @@ public sealed class EditorPluginBuildService
             Path.Combine(projectPath, ".casaeditor", "plugin-build"), $"{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}-{Environment.ProcessId}");
         var root = _currentBuild.Path;
         var outputs = new List<(PluginBuildModule, string)>();
+        var sourceLists = new Dictionary<PluginBuildModule, IReadOnlyList<string>>();
         foreach (var module in modules)
         {
             var folder = Path.Combine(root, module.OwnerId, module.Kind.ToString());
-            var sources = EditorScriptReloadCoordinator.ListSources(module.CsprojPath);
+            sourceLists[module] = EditorScriptReloadCoordinator.ListSources(module.CsprojPath);
             var result = _build(module.CsprojPath, folder, Path.GetFileName(module.AssemblyPath));
             if (!result.Success)
             {
@@ -158,11 +162,10 @@ public sealed class EditorPluginBuildService
                 };
             }
 
-            EditorScriptReloadCoordinator.WriteSourceList(result.OutputAssemblyPath!, sources);
             outputs.Add((module, result.OutputAssemblyPath!));
         }
 
-        return new PluginBuildResult { Success = true, Outputs = outputs };
+        return new PluginBuildResult { Success = true, Outputs = outputs, Sources = sourceLists };
     }
 
     /// <summary>
@@ -180,7 +183,6 @@ public sealed class EditorPluginBuildService
             try
             {
                 Copy(module, builtPath, moduleNames);
-                EditorScriptReloadCoordinator.CopySourceList(builtPath, module.AssemblyPath);
                 Logs.WriteInfo($"Module installed: {module.AssemblyPath}");
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -188,6 +190,9 @@ public sealed class EditorPluginBuildService
                 Logs.WriteWarning($"Could not replace '{module.AssemblyPath}', the editor uses the build output: {exception.Message}");
                 notReplaced[module.AssemblyPath] = builtPath;
             }
+
+            // Written only for a build that is installed, whether the files were replaced or the module is loaded from the build.
+            EditorScriptReloadCoordinator.WriteSourceList(module.ProjectPath, builtPath, File.GetLastWriteTimeUtc(builtPath), build.Sources[module]);
         }
 
         // The build of before is no longer loaded from: the modules it stood for have a new one.

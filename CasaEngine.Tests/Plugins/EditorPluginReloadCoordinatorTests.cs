@@ -4,6 +4,7 @@ using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.PlayMode;
 using CasaEngine.EditorServices.Plugins;
 using CasaEngine.EditorServices.Scripting;
+using CasaEngine.Engine.Environment;
 using CasaEngine.Engine.Plugins;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
@@ -31,9 +32,11 @@ public sealed class EditorPluginReloadCoordinatorTests : IDisposable
     private bool _buildFails;
     private Exception _buildError;
     private int _builds;
+    private readonly string _previousProjectPath = EngineEnvironment.ProjectPath;
 
     public EditorPluginReloadCoordinatorTests()
     {
+        EngineEnvironment.ProjectPath = _project.Path;
         _coordinator = new EditorPluginReloadCoordinator(_manager, new EditorPluginModuleLoader(_manager), new EditorPluginBuildService(Build));
         _project.AddManifest("Reloaded", new JObject
         {
@@ -55,6 +58,7 @@ public sealed class EditorPluginReloadCoordinatorTests : IDisposable
         _manager.Unload();
         GameSettings.PluginAssets.Detach(_assets);
         _project.Dispose();
+        EngineEnvironment.ProjectPath = _previousProjectPath;
     }
 
     [Fact]
@@ -196,6 +200,19 @@ public sealed class EditorPluginReloadCoordinatorTests : IDisposable
 
         Assert.True(_coordinator.IsOutOfDate(_project.Settings, _project.Path));
         Assert.True(Reload());
+        Assert.False(_coordinator.IsOutOfDate(_project.Settings, _project.Path));
+    }
+
+    [Fact]
+    public void TheSourceListOfTheRunningModule_IsKeptInMemory()
+    {
+        Reload();
+        string list = Path.Combine(_project.Path, ".casaeditor", "script-build", "Reloaded.Runtime.sources.txt");
+
+        // Another editor on the same project writes its own list, or the file is lost.
+        File.WriteAllText(list, "another list");
+        Assert.False(_coordinator.IsOutOfDate(_project.Settings, _project.Path));
+        File.Delete(list);
         Assert.False(_coordinator.IsOutOfDate(_project.Settings, _project.Path));
     }
 

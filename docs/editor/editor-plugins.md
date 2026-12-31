@@ -102,7 +102,7 @@ An `AssetTypeContribution` gives an extension a name in the content browser and,
 2. All the modules are built, in `.casaeditor/plugin-build/`. If one does not build, nothing changes: the old code stays in use. When `dotnet` cannot be started, the reload is refused with a message.
 3. The world is kept in memory, the plugins are stopped, the new modules are copied to `Binaries` and loaded, and the world is created again with the new types. The contents of the panels are created after the world, here and when a project opens.
 
-Each successful build writes the list of the sources of a module beside its assembly (`<name>.sources.txt`), and the installation copies it to `Binaries`. A module without that list, delivered with its sources or built by an older editor, is built once at the next Play.
+Each installed build writes the list of the sources of a module to `.casaeditor/script-build/<assembly name>.sources.txt`, with the date of the assembly it describes; nothing is added to `Binaries`. A module that has no list for the date of its DLL, delivered with its sources, built by an older editor or by an IDE, is built once at the next Play.
 
 The editor deletes the previous build when a new one is installed, and a failed one at once. It loads copies of the modules, kept in one temporary folder until it closes. The next editor deletes the folders of those that ended, never those of one that runs.
 

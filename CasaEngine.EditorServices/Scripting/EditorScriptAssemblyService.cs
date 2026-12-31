@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices.Plugins;
+using CasaEngine.Engine.Environment;
 using CasaEngine.Engine.Plugins;
 using CasaEngine.Framework.Assets;
 
@@ -33,6 +34,12 @@ public static class EditorScriptAssemblyService
     public static string? LoadedSourcePath { get; private set; }
 
     public static DateTime LoadedSourceWriteTimeUtc { get; private set; }
+
+    /// <summary>
+    /// The sources the loaded assembly was built from, read when it was loaded: another editor on the project may write its own list
+    /// afterwards. Null when they are not known.
+    /// </summary>
+    internal static IReadOnlyList<string>? LoadedSources { get; private set; }
 
     public static bool IsLoaded => Host.IsLoaded;
 
@@ -137,6 +144,7 @@ public static class EditorScriptAssemblyService
 
         LoadedSourcePath = fullPath;
         LoadedSourceWriteTimeUtc = File.GetLastWriteTimeUtc(fullPath);
+        LoadedSources = EditorScriptReloadCoordinator.ReadSourceList(EngineEnvironment.ProjectPath, fullPath);
         return assembly;
     }
 
@@ -154,6 +162,7 @@ public static class EditorScriptAssemblyService
         UnregisterLoadedAssembly();
         LoadedSourcePath = null;
         LoadedSourceWriteTimeUtc = default;
+        LoadedSources = null;
 
         bool collected = Host.Unload();
         if (!collected)

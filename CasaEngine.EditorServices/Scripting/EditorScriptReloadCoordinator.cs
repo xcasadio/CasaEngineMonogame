@@ -32,15 +32,15 @@ public static class EditorScriptReloadCoordinator
             return true;
         }
 
-        return HaveSourcesChanged(ResolveCsprojPath(), EditorScriptAssemblyService.LoadedSourcePath!, EditorScriptAssemblyService.LoadedSourceWriteTimeUtc);
+        return HaveSourcesChanged(ResolveCsprojPath(), EditorScriptAssemblyService.LoadedSources, EditorScriptAssemblyService.LoadedSourceWriteTimeUtc);
     }
 
     /// <summary>
     /// True when the csproj, or a C# source in its folder outside of <c>bin</c> and <c>obj</c>, is newer than
-    /// <paramref name="builtWriteTime"/>, or when the sources are no longer those listed beside the assembly. An assembly without list
-    /// is out of date.
+    /// <paramref name="builtWriteTime"/>, or when the sources are no longer <paramref name="builtSources"/>. An assembly whose
+    /// sources are not known (null) is out of date.
     /// </summary>
-    internal static bool HaveSourcesChanged(string csprojPath, string assemblyPath, DateTime builtWriteTime)
+    internal static bool HaveSourcesChanged(string csprojPath, IReadOnlyList<string>? builtSources, DateTime builtWriteTime)
     {
         string? rootDirectory = Path.GetDirectoryName(csprojPath);
         if (rootDirectory == null || !Directory.Exists(rootDirectory))
@@ -64,7 +64,7 @@ public static class EditorScriptReloadCoordinator
         }
 
         // Without csproj there is nothing to build, whatever the list says.
-        return hasCsproj && !IsSourceList(GetSourceListPath(assemblyPath), sources);
+        return hasCsproj && (builtSources == null || !builtSources.SequenceEqual(sources, StringComparer.Ordinal));
     }
 
     /// <summary>The C# sources in the folder of the csproj, outside of <c>bin</c> and <c>obj</c>, relative to it and sorted.</summary>
@@ -96,13 +96,18 @@ public static class EditorScriptReloadCoordinator
     }
 
     /// <summary>
-    /// Writes beside an assembly the sources it was built from, as <see cref="ListSources"/> gave them before the build.
+    /// Writes the sources an assembly was built from, as <see cref="ListSources"/> gave them before the build, in the folder of the
+    /// editor in the project: nothing is added beside the assembly, which the game ships with.
     /// </summary>
-    internal static void WriteSourceList(string assemblyPath, IReadOnlyList<string> sources)
+    /// <param name="assemblyPath">The built assembly, or a copy of it: they have the same file name.</param>
+    /// <param name="assemblyWriteTime">The date of the built assembly, which its copies keep: the list is only for that build.</param>
+    internal static void WriteSourceList(string projectPath, string assemblyPath, DateTime assemblyWriteTime, IReadOnlyList<string> sources)
     {
         try
         {
-            File.WriteAllLines(GetSourceListPath(assemblyPath), sources);
+            string listPath = GetSourceListPath(projectPath, assemblyPath);
+            Directory.CreateDirectory(Path.GetDirectoryName(listPath)!);
+            File.WriteAllLines(listPath, sources.Prepend(assemblyWriteTime.Ticks.ToString(CultureInfo.InvariantCulture)));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -110,29 +115,29 @@ public static class EditorScriptReloadCoordinator
         }
     }
 
-    /// <summary>Takes the source list of a built assembly along with its copy.</summary>
-    internal static void CopySourceList(string builtAssemblyPath, string assemblyPath)
-    {
-        string list = GetSourceListPath(builtAssemblyPath);
-        if (File.Exists(list))
-        {
-            File.Copy(list, GetSourceListPath(assemblyPath), overwrite: true);
-        }
-    }
-
-    private static string GetSourceListPath(string assemblyPath) => Path.ChangeExtension(assemblyPath, ".sources.txt");
-
-    private static bool IsSourceList(string listPath, IReadOnlyList<string> sources)
+    /// <summary>The sources the assembly at <paramref name="assemblyPath"/> was built from; null when no list was written for it.</summary>
+    internal static IReadOnlyList<string>? ReadSourceList(string projectPath, string assemblyPath)
     {
         try
         {
-            return File.Exists(listPath) && File.ReadLines(listPath).SequenceEqual(sources, StringComparer.Ordinal);
+            string listPath = GetSourceListPath(projectPath, assemblyPath);
+            if (!File.Exists(listPath) || !File.Exists(assemblyPath))
+            {
+                return null;
+            }
+
+            string[] lines = File.ReadAllLines(listPath);
+            string builtTime = File.GetLastWriteTimeUtc(assemblyPath).Ticks.ToString(CultureInfo.InvariantCulture);
+            return lines.Length > 0 && lines[0] == builtTime ? lines[1..] : null;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return false;
+            return null;
         }
     }
+
+    private static string GetSourceListPath(string projectPath, string assemblyPath)
+        => Path.Combine(projectPath, ".casaeditor", "script-build", Path.GetFileNameWithoutExtension(assemblyPath) + ".sources.txt");
 
     /// <summary>
     /// Rebuilds the scripts and reloads the resulting assembly.
@@ -252,7 +257,7 @@ public static class EditorScriptReloadCoordinator
             return null;
         }
 
-        WriteSourceList(result.OutputAssemblyPath!, sources);
+        WriteSourceList(EngineEnvironment.ProjectPath, result.OutputAssemblyPath!, File.GetLastWriteTimeUtc(result.OutputAssemblyPath!), sources);
         DeleteOldBuilds(outputRoot, result.BuildDirectory, EditorScriptAssemblyService.LoadedSourcePath);
         return result;
     }
@@ -286,8 +291,6 @@ public static class EditorScriptReloadCoordinator
             {
                 File.Copy(builtPdb, Path.ChangeExtension(canonicalPath, ".pdb"), overwrite: true);
             }
-
-            CopySourceList(builtAssemblyPath, canonicalPath);
 
             Logs.WriteInfo($"Gameplay dll refreshed: {canonicalPath}");
         }

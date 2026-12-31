@@ -164,9 +164,28 @@ public class EditorScriptReloadCoordinatorTests
             File.Move(script, Path.Combine(project.FullName, "Renamed.cs"));
             Assert.True(EditorScriptReloadCoordinator.AreScriptsOutOfDate());
 
-            // Built by an editor that wrote no list of the sources.
+            // The list is in the folder of the editor, never beside the assembly, which a game ships with.
             BuildAndLoad();
-            File.Delete(Path.ChangeExtension(dll, ".sources.txt"));
+            string list = Path.Combine(project.FullName, ".casaeditor", "script-build", "Game.sources.txt");
+            Assert.True(File.Exists(list));
+            Assert.Empty(Directory.GetFiles(project.FullName, "*.sources.txt"));
+
+            // Another editor on the same project builds, or its list is lost: what this one loaded has not changed.
+            Assert.True(EditorScriptReloadCoordinator.TryBuildCanonicalDll());
+            Assert.False(EditorScriptReloadCoordinator.AreScriptsOutOfDate());
+            File.WriteAllText(list, "another list");
+            Assert.False(EditorScriptReloadCoordinator.AreScriptsOutOfDate());
+            File.Delete(list);
+            Assert.False(EditorScriptReloadCoordinator.AreScriptsOutOfDate());
+
+            // A project opened without list, built by an editor that wrote none.
+            EditorScriptAssemblyService.LoadShadowCopy(dll);
+            Assert.True(EditorScriptReloadCoordinator.AreScriptsOutOfDate());
+
+            // The list is the one of another build of the assembly, as after a build by an IDE.
+            BuildAndLoad();
+            File.SetLastWriteTimeUtc(dll, DateTime.UtcNow.AddMinutes(1));
+            EditorScriptAssemblyService.LoadShadowCopy(dll);
             Assert.True(EditorScriptReloadCoordinator.AreScriptsOutOfDate());
 
             void BuildAndLoad()
