@@ -413,6 +413,10 @@ internal sealed class EditorViewportGizmoController : IDisposable
         SetSelectedTransformable(entity?.RootComponent, entity?.World ?? _gizmo?.SelectionWorld);
     }
 
+    /// <summary>
+    /// Selects <paramref name="transformable"/> alone, except when it already is the primary object, the first of the
+    /// selection: the editor gives it back after each command, and the rest of the selection stays.
+    /// </summary>
     public void SetSelectedTransformable(ITransformableObject transformable, World world)
     {
         if (_gizmo == null)
@@ -431,6 +435,14 @@ internal sealed class EditorViewportGizmoController : IDisposable
             }
 
             RefreshSelectionPool();
+            RefreshPresentation();
+            return;
+        }
+
+        if (IsAlreadyPrimary(transformable, world))
+        {
+            RefreshSelectionPool();
+            SynchronizeHandle();
             RefreshPresentation();
             return;
         }
@@ -798,6 +810,8 @@ internal sealed class EditorViewportGizmoController : IDisposable
             return;
         }
 
+        _selectedTransformable = selection.Count > 0 ? selection[0] : null;
+
         var selectedEntity = selection
             .OfType<EntityComponent>()
             .Select(component => component.Owner)
@@ -963,6 +977,17 @@ internal sealed class EditorViewportGizmoController : IDisposable
         _activeManipulation = null;
         _leftButtonGate.Close();
         ApplySnapshots(session.InitialSnapshots);
+    }
+
+    private bool IsAlreadyPrimary(ITransformableObject transformable, World world)
+    {
+        if (transformable == null || _gizmo == null || _isHandleInGizmo || !ReferenceEquals(_gizmo.SelectionWorld, world))
+        {
+            return false;
+        }
+
+        var selection = _gizmo.CurrentSelection;
+        return selection.Count > 0 && ReferenceEquals(selection[0], transformable);
     }
 
     private bool IsOwnerOfSelectedHandle(ITransformableObject transformable)

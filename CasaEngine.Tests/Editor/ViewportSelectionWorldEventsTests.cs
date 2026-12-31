@@ -182,6 +182,57 @@ public sealed class ViewportSelectionWorldEventsTests : IDisposable
         _rig.Controller.Handles = null;
     }
 
+    // As GameEditor.RefreshWorldSelectionViews after a command: the entity alone first, then its component.
+    private void RefreshFromEditor(Entity entity)
+    {
+        _rig.Panel.SetSelectedEntity(entity);
+        _rig.Panel.SetSelectedComponent(null!);
+    }
+
+    [Fact]
+    public void AMoveOfTwoObjects_AndItsUndo_KeepBothSelected()
+    {
+        var context = new EditorHistoryContext(EditorHistoryContextKind.World, "selection-after-command-test");
+        _rig.Controller.HistoryContext = context;
+        EditorHistoryService.Current.SetActiveContext(context);
+        _rig.Select(_first, _second);
+        BeginMove();
+        _first.RootComponent!.LocalPosition = new Vector3(1, 0, 0);
+
+        ViewportSelectionRig.Call(_rig.Controller, "CommitManipulationIfNeeded");
+        RefreshFromEditor(_first);
+        AssertSelection(_first.RootComponent, _second.RootComponent!);
+
+        Assert.True(EditorHistoryService.Current.Undo());
+        RefreshFromEditor(_first);
+        Assert.Equal(Vector3.Zero, _first.RootComponent.LocalPosition);
+        AssertSelection(_first.RootComponent, _second.RootComponent!);
+    }
+
+    [Fact]
+    public void ThePrimaryObjectChosenInTheViewport_GivenBackByTheEditor_KeepsTheSelection()
+    {
+        _rig.Component.AddToSelection(_second.RootComponent!);
+        _rig.Component.AddToSelection(_third.RootComponent!);
+
+        RefreshFromEditor(_second);
+
+        AssertSelection(_second.RootComponent!, _third.RootComponent!);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnotherObjectGivenByTheEditor_ReplacesTheSelection(bool alreadySelected)
+    {
+        _rig.Select(_first, _second);
+        var other = alreadySelected ? _second : _third;
+
+        _rig.Panel.SetSelectedEntity(other);
+
+        AssertSelection(other.RootComponent!);
+    }
+
     private static bool ProjectOnScreen(Vector3 world, out Vector2 screen)
     {
         screen = new Vector2(world.X, world.Y);
