@@ -13,7 +13,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln`, et `dotnet build CasaEngine.Edi
 - [x] ✅ 1.3 (moyenne) Inscrire les groupes dans la file translucide de la vue et les fusionner avec les maillages et les sprites ; laisser à leur place les groupes plus proches que tout le reste. Validation : tests graphiques écrits d'abord, rouges pour « fumée derrière un sprite mélangé » ; les trois genres alternés ; film ; voile ; deux résolutions ; centre non fini ; tests des ADR-0570 et 0571 verts.
 - [x] ✅ 1.4 (petite) Ajouter `draw_order` à `ParticleSystemComponent` : lecture, copie, rang. Validation : tests du composant et du format, fichier sans la clé compris.
 - [x] ✅ 1.5 (petite) Ajouter `draw_order` à un effet visuel, avec la version suivante du format, et le donner à ses particules, traînées et faisceaux. Validation : tests du format, version antérieure comprise ; test graphique d'une aura autour d'un modèle translucide animé, sur plusieurs images. **Résultat :** version 16 du format `.vfx`.
-- [ ] ⏳ 1.6 (petite) Écrire `draw_order` dans l'éditeur, pour le composant et pour l'effet visuel : inspecteur, enregistrement, annulation. Validation : tests de l'éditeur, aller-retour d'un monde et d'un `.vfx`, build de l'éditeur.
+- [x] ✅ 1.6 (petite) Écrire `draw_order` dans l'éditeur, pour le composant et pour l'effet visuel : inspecteur, enregistrement, annulation. Validation : tests de l'éditeur, aller-retour d'un monde et d'un `.vfx`, build de l'éditeur.
 - [ ] ⏳ 1.7 (petite) Couvrir les voisins (`HideParticles`, `HideTransparent`, `LinearHdr`, image capturée par un effet, particules en maillage) et mesurer le coût du § 8. Validation : ces tests, les groupes `Particles`, `Effects` et `Rendering`, chiffres notés ici.
 
 ## 2. Démo

@@ -997,6 +997,10 @@ internal static class EditorEntityJsonSerializer
         node.Add("simulate_in_editor", component.SimulateInEditor);
         node.Add("simulation_speed", component.SimulationSpeed);
         node.Add("emission_scale", component.EmissionScale);
+        if (component.DrawOrder != 0)
+        {
+            node.Add("draw_order", component.DrawOrder);
+        }
 
         var colorTintNode = new JObject();
         component.ColorTint.Save(colorTintNode);
