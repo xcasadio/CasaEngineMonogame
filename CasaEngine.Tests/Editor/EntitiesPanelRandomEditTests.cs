@@ -25,12 +25,16 @@ public sealed class EntitiesPanelRandomEditTests
     private readonly Random _random = new(20261231);
     private int _names;
 
-    [Fact]
-    public void RandomGestures_LeaveTheTreeAPanelBuiltFromNothingWouldShow()
+    [Theory]
+    [InlineData("")]
+    [InlineData("1")]
+    public void RandomGestures_LeaveTheTreeAPanelBuiltFromNothingWouldShow(string filter)
     {
         var panel = new EntitiesPanel(_harness.Window, () => _world);
         _harness.Window.SetContent(panel.CreateContent());
         panel.Update();
+        Type(panel, filter);
+        int rebuildsBefore = panel.TreeRebuildCount;
 
         for (int gesture = 0; gesture < Gestures; gesture++)
         {
@@ -38,13 +42,13 @@ public sealed class EntitiesPanelRandomEditTests
             if (_random.Next(4) == 0)
             {
                 panel.Update();
-                AssertSameAsABuiltPanel(panel, gesture);
+                AssertSameAsABuiltPanel(panel, filter, gesture);
             }
         }
 
         panel.Update();
-        AssertSameAsABuiltPanel(panel, Gestures);
-        Assert.Equal(1, panel.TreeRebuildCount);
+        AssertSameAsABuiltPanel(panel, filter, Gestures);
+        Assert.Equal(rebuildsBefore, panel.TreeRebuildCount);
     }
 
     private void Gesture(EntitiesPanel panel)
@@ -106,10 +110,15 @@ public sealed class EntitiesPanelRandomEditTests
 
     private static IEnumerable<Entity> Subtree(Entity entity) => new[] { entity }.Concat(entity.Children.SelectMany(Subtree));
 
-    private void AssertSameAsABuiltPanel(EntitiesPanel panel, int gesture)
+    private static void Type(EntitiesPanel panel, string filter)
+        => ((MGTextBox)typeof(EntitiesPanel).GetField("_searchBox", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(panel)!)
+            .SetText(filter);
+
+    private void AssertSameAsABuiltPanel(EntitiesPanel panel, string filter, int gesture)
     {
         var built = new EntitiesPanel(_harness.Window, () => _world);
         built.CreateContent();
+        Type(built, filter);
 
         var expected = Describe(built);
         var actual = Describe(panel);

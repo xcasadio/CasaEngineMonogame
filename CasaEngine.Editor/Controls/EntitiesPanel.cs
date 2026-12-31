@@ -41,6 +41,8 @@ public sealed class EntitiesPanel
     private readonly List<Entity> _enteredEntities = [];
     private readonly Dictionary<Entity, int> _enteredPositions = new();
     private readonly List<Entity> _leftEntities = [];
+    // With a filter, the rows that lost a child row: each may no longer lead to a matching entity.
+    private readonly List<MGTreeViewItem> _rowsToPrune = [];
     private bool _isSelectionPending;
     private readonly HashSet<Guid> _expandedEntityIds = [];
     private readonly HashSet<Entity> _observedEntities = [];
@@ -56,7 +58,6 @@ public sealed class EntitiesPanel
     private int _selectedEntityCount;
     private string _filterText = string.Empty;
     private bool _suppressSelectionChanged;
-    private bool _isRebuildingTree;
     // Set by what the rows cannot follow one at a time (a rename, a cleared world); the next Update builds the tree again, once.
     private bool _isTreeDirty;
 
@@ -211,21 +212,12 @@ public sealed class EntitiesPanel
                 return;
             }
 
+            // No row: the filter hides the entity, or it belongs to a world that is not shown (an edit-world entity while play
+            // mode shows its copy). The tree is not built again for it.
             if (!_entityToItem.TryGetValue(entity, out var item))
             {
-                // RebuildTree ends by calling this method again: an entity missing from the shown world (an edit-world
-                // entity while play mode shows its copy) would rebuild forever. Rebuild once, then give up.
-                if (_isRebuildingTree)
-                {
-                    _treeView.ClearSelection();
-                    return;
-                }
-
-                RebuildTree();
-                if (!_entityToItem.TryGetValue(entity, out item))
-                {
-                    return;
-                }
+                _treeView.ClearSelection();
+                return;
             }
 
             ExpandAncestors(item);
@@ -505,13 +497,6 @@ public sealed class EntitiesPanel
             return;
         }
 
-        // A filtered tree is still built again: its rows are chosen by their descendants.
-        if (!string.IsNullOrWhiteSpace(_filterText))
-        {
-            RebuildTree();
-            return;
-        }
-
         bool isSelectionPending = _isSelectionPending;
         _suppressSelectionChanged = true;
         try
@@ -520,6 +505,8 @@ public sealed class EntitiesPanel
             {
                 RemoveRow(_leftEntities[i]);
             }
+
+            PruneRows();
 
             for (var i = 0; i < _enteredEntities.Count; i++)
             {
@@ -553,6 +540,7 @@ public sealed class EntitiesPanel
         _enteredEntities.Clear();
         _enteredPositions.Clear();
         _leftEntities.Clear();
+        _rowsToPrune.Clear();
         _isSelectionPending = false;
     }
 
@@ -569,8 +557,25 @@ public sealed class EntitiesPanel
             _treeView.ClearSelection();
         }
 
+        var parentRow = item.ParentItem;
         ForgetRows(item);
-        item.ParentItem?.RemoveItem(item);
+        parentRow?.RemoveItem(item);
+        if (IsFiltering && parentRow != null)
+        {
+            _rowsToPrune.Add(parentRow);
+        }
+    }
+
+    // A parent that only showed for a matching descendant leaves with the last one; its own parent is then looked at again.
+    private void PruneRows()
+    {
+        for (var i = 0; i < _rowsToPrune.Count; i++)
+        {
+            if (_itemToEntity.TryGetValue(_rowsToPrune[i], out var entity) && !ShouldIncludeEntity(entity))
+            {
+                RemoveRow(entity);
+            }
+        }
     }
 
     private void ForgetRows(MGTreeViewItem item)
@@ -587,17 +592,64 @@ public sealed class EntitiesPanel
         }
     }
 
-    // An entity that left again before this update has no row; each entity of a group has its own entry, parent first.
-    private void AddRow(Entity entity)
+    // An entity that left again before this update has no row; each entity of a group has its own entry, parent first. With a
+    // filter, a matching entity brings the parents that lead to it, which may not be shown yet.
+    private MGTreeViewItem AddRow(Entity entity)
     {
-        if (_entityToItem.ContainsKey(entity) || !_observedEntities.Contains(entity))
+        if (_entityToItem.TryGetValue(entity, out var existing))
         {
-            return;
+            return existing;
         }
 
-        var parentRow = entity.Parent == null ? _worldRootItem : _entityToItem.GetValueOrDefault(entity.Parent);
-        parentRow?.AddItem(BuildEntityRow(entity));
+        bool isFiltering = IsFiltering;
+        if (!_observedEntities.Contains(entity) || (isFiltering && !ShouldIncludeEntity(entity)))
+        {
+            return null;
+        }
+
+        var parentRow = entity.Parent == null ? _worldRootItem
+            : isFiltering ? AddRow(entity.Parent) : _entityToItem.GetValueOrDefault(entity.Parent);
+        if (parentRow == null)
+        {
+            return null;
+        }
+
+        var row = BuildEntityRow(entity);
+        if (isFiltering)
+        {
+            // The place among the siblings that are shown is the one the world gives it.
+            parentRow.InsertItem(CountShownSiblingsBefore(entity), row);
+        }
+        else
+        {
+            // The world appends, so an entry is the last of its siblings.
+            parentRow.AddItem(row);
+        }
+
+        return row;
     }
+
+    private int CountShownSiblingsBefore(Entity entity)
+    {
+        var siblings = entity.Parent == null ? _currentWorld.Entities : entity.Parent.Children;
+        var count = 0;
+        foreach (var sibling in siblings)
+        {
+            if (ReferenceEquals(sibling, entity))
+            {
+                break;
+            }
+
+            if (_entityToItem.ContainsKey(sibling))
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    private bool IsFiltering => !string.IsNullOrWhiteSpace(_filterText);
 
     // The game code may show or hide an entity without an event: every change of the tree reads the visibility again.
     private void RefreshRowOpacities()
@@ -651,15 +703,7 @@ public sealed class EntitiesPanel
         _treeView.AddItem(_worldRootItem);
 
         UpdateSummary();
-        _isRebuildingTree = true;
-        try
-        {
-            SetSelectionState(_selectedWorld, _selectedEntity, _selectedEntityCount);
-        }
-        finally
-        {
-            _isRebuildingTree = false;
-        }
+        SetSelectionState(_selectedWorld, _selectedEntity, _selectedEntityCount);
     }
 
     private MGElement BuildWorldHeader(World world)
