@@ -18,6 +18,8 @@ public static class EditorScriptBuildService
     /// <summary>A file of a build folder that exists while its build runs: such a folder is not to be removed.</summary>
     internal const string RunningMarkerName = ".casaeditor-building";
 
+    private const int ReportedOutputLines = 10;
+
     public static ScriptBuildResult Build(
         string csprojPath,
         string outputRootDirectory,
@@ -109,7 +111,7 @@ public static class EditorScriptBuildService
         {
             if (errors.Count == 0)
             {
-                errors.Add($"dotnet build exited with code {process.ExitCode}.");
+                errors.Add(DescribeExit(process.ExitCode, output.ToString()));
             }
 
             foreach (var error in errors)
@@ -138,6 +140,17 @@ public static class EditorScriptBuildService
             BuildDirectory = buildDirectory,
             OutputAssemblyPath = assemblyPath,
         };
+    }
+
+    // A failure without error line, as when no installed SDK fits, is only explained by what dotnet wrote.
+    private static string DescribeExit(int exitCode, string buildOutput)
+    {
+        var said = buildOutput.Split('\n')
+            .Select(line => line.Trim())
+            .Where(line => line.Length > 0)
+            .Take(ReportedOutputLines);
+
+        return $"dotnet build exited with code {exitCode}. {string.Join(" ", said)}".TrimEnd();
     }
 
     private static List<string> ExtractErrors(string buildOutput)

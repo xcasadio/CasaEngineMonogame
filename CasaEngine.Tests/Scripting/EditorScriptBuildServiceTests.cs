@@ -83,6 +83,29 @@ public class EditorScriptBuildServiceTests
     }
 
     [Fact]
+    public void Build_WithoutCompatibleSdk_ReportsWhatDotnetSaid()
+    {
+        string directory = CreateFixtureProject("namespace Fixture; public class Script { }");
+        try
+        {
+            File.WriteAllText(Path.Combine(directory, "global.json"), """{ "sdk": { "version": "999.0.100", "rollForward": "disable" } }""");
+
+            var result = EditorScriptBuildService.Build(
+                Path.Combine(directory, "FixtureScripts.csproj"),
+                Path.Combine(directory, "build-output"));
+
+            Assert.False(result.Success);
+            string error = Assert.Single(result.Errors);
+            Assert.StartsWith("dotnet build exited with code ", error);
+            Assert.Contains("999.0.100", error);
+        }
+        finally
+        {
+            DeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
     public void Build_CompilerThatCannotBeStarted_FailsWithAMessage()
     {
         string directory = CreateFixtureProject("namespace Fixture; public class Script { }");
