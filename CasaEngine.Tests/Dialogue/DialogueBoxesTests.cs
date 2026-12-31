@@ -16,6 +16,7 @@ using CasaEngine.Framework.UI;
 using CasaEngine.Tests.Application;
 using CasaEngine.Tests.UI;
 using MGUI.Core.UI;
+using MGUI.Core.UI.Brushes.FillBrushes;
 using MGUI.Shared.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
@@ -163,6 +164,125 @@ public sealed class DialogueBoxesTests : IDisposable
         world.DialogueBoxes.Show("left", "Third line.");
         Assert.Same(anchor, box.Anchor);
         Assert.False(box.AcceptsInput);
+    }
+
+    [Fact]
+    public void TheChosenAnswer_IsMarked_FromTheStart_AndWhenTheMouseMoves()
+    {
+        var world = Install("First");
+        var box = world.DialogueBoxes.Show("question", "Go on?");
+        box.Presenter.ShowChoices(["Yes", "No"]);
+        Ui.Frames(3);
+        AssertMarked(box, 0);
+
+        Ui.Frame(new KeyboardState(Keys.Down));
+        Ui.Frame(default);
+        AssertMarked(box, 1);
+
+        Ui.Mouse = new Point(-90, -90);
+        Ui.Frames(2);
+        AssertMarked(box, 1);
+
+        var first = box.ChoiceButtonsForTests[0];
+        Ui.Mouse = first.LayoutBounds.Center;
+        Ui.Frames(2);
+        AssertMarked(box, 1);
+        Assert.Equal(SecondaryVisualState.Hovered, first.VisualState.Secondary);
+
+        Ui.Frame(new KeyboardState(Keys.Up));
+        Ui.Frame(default);
+        AssertMarked(box, 0);
+    }
+
+    [Fact]
+    public void TheMarkOfTheChosenAnswer_ComesBackWithTheFocus()
+    {
+        var world = Install("First");
+        var box = world.DialogueBoxes.Show("question", "Go on?");
+        box.Presenter.ShowChoices(["Yes", "No"]);
+        Ui.Frames(3);
+        Ui.Frame(new KeyboardState(Keys.Down));
+        Ui.Frame(default);
+        AssertMarked(box, 1);
+
+        var other = world.DialogueBoxes.Show("other", "Sure?");
+        other.Presenter.ShowChoices(["Yes", "No"]);
+        Ui.Frames(3);
+        AssertMarked(other, 0);
+        Assert.DoesNotContain(box.ChoiceButtonsForTests, button => button.VisualState.IsFocused);
+
+        world.DialogueBoxes.Close("other");
+        Ui.Frames(3);
+        AssertMarked(box, 1);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AFocusGivenBackByABox_IsShown_OnlyWhenItWasBefore(bool isShown)
+    {
+        var world = Install("First");
+        var window = new MGWindow(Ui.Desktop, 0, 0, 100, 60);
+        var button = new MGButton(window);
+        window.SetContent(button);
+        Ui.Desktop.Windows.Add(window);
+        Ui.Frames(2);
+        if (isShown)
+        {
+            button.Focus(KeyboardFocusSource.Keyboard);
+            Ui.Frames(2);
+        }
+        else
+        {
+            Ui.Click(button);
+        }
+
+        Assert.Equal(isShown, button.VisualState.IsFocused);
+        var box = world.DialogueBoxes.Show("question", "Go on?");
+        box.Presenter.ShowChoices(["Yes", "No"]);
+        Ui.Frames(3);
+        AssertMarked(box, 0);
+
+        Ui.Click(box.ChoiceButtonsForTests[1]);
+        Ui.Frames(2);
+
+        Assert.False(box.Presenter.HasChoices);
+        Assert.Same(button, Ui.Desktop.FocusedKeyboardHandler);
+        Assert.Equal(isShown, button.VisualState.IsFocused);
+    }
+
+    [Fact]
+    public void TheMarkOfAnAnswer_DoesNotTouchItsText()
+    {
+        var world = Install("First");
+        var placement = new Rectangle(70, 57, 300, 180);
+        var box = world.DialogueBoxes.Show("question", "Go on?", new DialogueBoxOptions { Placement = placement });
+        box.Presenter.ShowChoices(["Yes", "No"]);
+        Ui.Frames(3);
+
+        foreach (var button in box.ChoiceButtonsForTests)
+        {
+            int frame = (int)((MGBorderedFillBrush)button.BackgroundBrush.FocusedValue).BorderThickness.Top;
+            var text = Assert.IsType<MGTextBlock>(button.Content);
+            Assert.True(text.LayoutBounds.Top > button.LayoutBounds.Top + button.BorderThickness.Top + frame, $"top {text.LayoutBounds} in {button.LayoutBounds}");
+            Assert.True(text.LayoutBounds.Bottom < button.LayoutBounds.Bottom - button.BorderThickness.Bottom - frame, $"bottom {text.LayoutBounds} in {button.LayoutBounds}");
+        }
+
+        // The answers only are higher: neither the box, nor another button.
+        var window = box.WindowForTests;
+        Assert.Equal(placement, new Rectangle(window.Left, window.Top, window.WindowWidth, window.WindowHeight));
+        Assert.Equal(1, new MGButton(window).Padding.Top);
+        Assert.Empty(_log.Warnings);
+    }
+
+    private static void AssertMarked(DialogueScreen box, int choice)
+    {
+        for (int i = 0; i < box.ChoiceButtonsForTests.Count; i++)
+        {
+            var button = box.ChoiceButtonsForTests[i];
+            Assert.Equal(i == choice, button.VisualState.IsFocused);
+            Assert.Equal(i == choice, button.BackgroundUnderlay is MGBorderedFillBrush);
+        }
     }
 
     [Fact]
@@ -668,6 +788,7 @@ public sealed class DialogueBoxesTests : IDisposable
     {
         private readonly HeadlessUiTestHarness.HeadlessRuntime _runtime;
         private int _frame;
+        private ButtonState _left = ButtonState.Released;
 
         public FakeUi()
         {
@@ -677,6 +798,9 @@ public sealed class DialogueBoxesTests : IDisposable
 
         public MGDesktop Desktop { get; }
         public ScreenStack Stack { get; }
+
+        /// <summary>Outside the view until a test moves it.</summary>
+        public Point Mouse { get; set; } = new(-100, -100);
 
         /// <summary>A push throws once the screen is on the stack.</summary>
         public bool FailsAfterPush { get; set; }
@@ -688,6 +812,19 @@ public sealed class DialogueBoxesTests : IDisposable
         public bool BlocksPlayer => Stack.BlocksPlayer;
         public UIViewInputState InputState => new(false, false, IsKeyboardCaptured, HasModalInput);
         public UIViewMetrics Metrics { get; private set; } = new(new Point(1, 1), new Point(1, 1), 1.0f, Rectangle.Empty);
+
+        /// <summary>Presses and releases the left button on an element, then takes the mouse away.</summary>
+        public void Click(MGElement element)
+        {
+            Mouse = element.LayoutBounds.Center;
+            Frames(2);
+            _left = ButtonState.Pressed;
+            Frame(default);
+            _left = ButtonState.Released;
+            Frame(default);
+            Mouse = new Point(-100, -100);
+            Frames(2);
+        }
 
         public void Frames(int count)
         {
@@ -704,7 +841,7 @@ public sealed class DialogueBoxesTests : IDisposable
             _runtime.ApplyFrame(new UpdateBaseArgs(
                 total,
                 TimeSpan.FromMilliseconds(16),
-                new MouseState(-100, -100, 0, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released),
+                new MouseState(Mouse.X, Mouse.Y, 0, _left, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released),
                 keyboard));
             UIRoot.RunFrame(Desktop, null, Stack, new GameTime(total, TimeSpan.FromMilliseconds(16)));
         }

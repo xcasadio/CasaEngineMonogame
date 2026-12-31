@@ -47,3 +47,4 @@ Rejected:
 - A value set during the update of the world shows one frame later, because the interface updates first.
 - Under existing modal screens, the gamepad still reaches the game. This is unchanged and left to a separate decision.
 - Open boxes are not part of a saved game.
+- The author tried the demo and accepted the try on 2026-12-31. The try showed that nothing marked the chosen answer: MGUI ADR-0062 corrects it for every button.
