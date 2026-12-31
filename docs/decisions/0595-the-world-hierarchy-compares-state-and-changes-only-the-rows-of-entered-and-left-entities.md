@@ -1,4 +1,4 @@
-# ADR-0590: The world hierarchy changes only the rows of the entities that entered or left
+# ADR-0595: The world hierarchy changes only the rows of the entities that entered or left
 
 - **Status**: Accepted
 - **Date**: 2026-12-31

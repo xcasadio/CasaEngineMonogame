@@ -48,6 +48,8 @@ public sealed class UIPropertyRegistry
         {
             new UIPropertyDescriptor("Content", "Content", "Button", typeof(string)),
             new UIPropertyDescriptor("CommandName", "Command", "Button", typeof(string)),
+            // The background while the button has the focus (MGUI ADR-0062).
+            new UIPropertyDescriptor("FocusedBackground", "Focused Background", "Appearance", typeof(string)),
         },
         ["TextBlock"] = new[]
         {

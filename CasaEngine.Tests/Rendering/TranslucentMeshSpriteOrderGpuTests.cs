@@ -6,6 +6,8 @@ using CasaEngine.Framework.Materials.Runtime;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Tests.Rendering.Captures;
 using CasaEngine.Tests.UI.Backend;
 using CasaEngine.Tests.Video;
@@ -16,7 +18,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// The place of the translucent meshes among the sprites of a view (ADR-0570), on the real device, through
+/// The place of the translucent meshes among the sprites of a view (ADR-0570, ADR-0571), on the real device, through
 /// <see cref="DefaultViewPipeline.FlushRenderers(GraphicsDevice, RenderView, in RenderFrame, IReadOnlyList{IViewFlushableRenderer}, bool)"/>.
 /// The camera looks down -Z: a larger z is nearer. The sprites stand at z = 0, the mesh in front of them or behind them.
 /// </summary>
@@ -78,18 +80,19 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
         });
     }
 
-    // The two are not sorted together: the sprite is drawn over the mesh even when the mesh is in front (a limit of ADR-0570).
+    // At the same depth the mesh is drawn first (ADR-0571).
     [GpuTheory]
     [MemberData(nameof(Meshes))]
-    public void ATranslucentSprite_IsDrawnOverTheMesh_BehindItOrInFrontOfIt(Mesh kind)
+    public void ATranslucentSprite_AndTheMesh_AreDrawnFromTheFarthest(Mesh kind)
     {
         Run(rig =>
         {
-            foreach (float z in new[] { Behind, InFront })
+            foreach (float z in new[] { Behind, 0f, InFront })
             {
                 rig.Sprite(rig.Solid(GlassColor), blendMode: SpriteBlendMode.AlphaBlend, translucent: true);
                 rig.Mesh(kind, z);
-                AssertNear(Glass(Over(kind, Background)), rig.Center(rig.Render()), $"mesh at z = {z}");
+                Color expected = z > 0f ? Over(kind, Glass(Background)) : Glass(Over(kind, Background));
+                AssertNear(expected, rig.Center(rig.Render()), $"mesh at z = {z}");
             }
         });
     }
@@ -207,6 +210,7 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
 
         private readonly StaticModelMesh _alpha;
         private readonly StaticModelMesh _additive;
+        private readonly StaticModelMesh _overlay;
         private readonly StaticModelMesh _opaque;
         private readonly RiggedModel _rig;
         private readonly SkinnedGpuScene.Pose _pose = new(0f);
@@ -218,6 +222,7 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
             Renderers = [Scene.Static, Scene.Skinned, Scene.Sprites, Scene.Particles, Scene.Lines];
             _alpha = Scene.Quad(8f, Translucent(BlendState.NonPremultiplied));
             _additive = Scene.Quad(8f, Translucent(BlendState.Additive));
+            _overlay = Scene.Quad(8f, Translucent(BlendState.NonPremultiplied, RenderQueue.Overlay));
             _opaque = Scene.Quad(20f, new Color(90, 90, 10));
             var skinnedQuad = SkinnedGpuScene.Quad(Scene.Device, 4f);
             Scene.Own(skinnedQuad.VertexBuffer);
@@ -246,19 +251,36 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
             return texture;
         }
 
-        /// <summary>A sprite of 12 units centred on the view; with a key, <paramref name="translucent"/> cannot be given.</summary>
+        /// <summary>A sprite of 12 units centred on the view; <paramref name="drawOrder"/> is not given to a sprite with a key.</summary>
         public void Sprite(Texture2D texture, float z = 0f, SpriteBlendMode blendMode = SpriteBlendMode.Opaque, bool translucent = false,
-            RenderSortKey2D? key = null)
+            RenderSortKey2D? key = null, int drawOrder = 0, bool faceCamera = false)
         {
             Sprite sprite = CreateSprite(texture);
             Matrix world = Matrix.CreateTranslation(0f, 0f, z);
             if (key is { } sortKey)
             {
-                Scene.Sprites.DrawSprite(sprite, in world, Color.White, in sortKey, blendMode, WholeTarget, drawDebug: false);
+                Scene.Sprites.DrawSprite(sprite, in world, Color.White, 1f, in sortKey, blendMode, WholeTarget, drawDebug: false,
+                    screenTexelOwner: null, faceCamera, translucent: translucent);
                 return;
             }
 
-            Scene.Sprites.DrawSprite(sprite, world, Color.White, blendMode, 0, translucent, WholeTarget, drawDebug: false);
+            Scene.Sprites.DrawSprite(sprite, in world, Color.White, 1f, blendMode, drawOrder, translucent, WholeTarget, drawDebug: false,
+                screenTexelOwner: null, faceCamera);
+        }
+
+        /// <summary>A sprite component of 12 units centred on the view, with a default sort key when <paramref name="keyed"/>.</summary>
+        public void Component(Texture2D texture, float z, SpriteBlendMode blendMode, bool translucent, bool keyed)
+        {
+            var sprite = new StaticSpriteComponent { BlendMode = blendMode, Translucent = translucent };
+            var entity = new Entity { Name = "Sprite", RootComponent = sprite };
+            sprite.LocalPosition = new Vector3(0f, 0f, z);
+            Scene.Harness.AddToWorld(entity);
+            Sprite picture = CreateSprite(texture);
+            SetField(sprite, "_sprite", picture);
+            SetField(sprite, "_spriteData", picture.SpriteData);
+            SetField(sprite, "_spriteRendererComponent", Scene.Sprites);
+            SetField(sprite, "_depthSortable2DComponent", keyed ? new DepthSortable2DComponent() : null);
+            sprite.Submit(WholeTarget);
         }
 
         /// <summary>A square of 12 units that neither tests nor writes depth: a veil or a film.</summary>
@@ -292,6 +314,8 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
                 0.5f, Vector3.One, 0f, SkinnedBlendLayering.AllLayers, false, MeshRenderLayer.Default, 0, SkinnedDissolve.None);
         }
 
+        public void OverlayMesh(float z) => AddStatic(_overlay, Matrix.CreateTranslation(0f, 0f, z));
+
         public void OpaqueMesh(float z) => AddStatic(_opaque, Matrix.CreateTranslation(0f, 0f, z));
 
         public Color[] Render(Action draw = null)
@@ -314,12 +338,12 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
 
         public void Dispose() => Scene.Dispose();
 
-        private static UnlitTextureMaterial Translucent(BlendState blendState) => new()
+        private static UnlitTextureMaterial Translucent(BlendState blendState, RenderQueue queue = RenderQueue.Transparent) => new()
         {
             Tint = new Color(MeshTint),
             Alpha = 0.5f,
             BlendState = blendState,
-            Queue = RenderQueue.Transparent,
+            Queue = queue,
             DepthStencilState = DepthStencilState.DepthRead,
             RasterizerState = RasterizerState.CullNone,
         };

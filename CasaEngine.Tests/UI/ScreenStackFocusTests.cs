@@ -109,6 +109,57 @@ public class ScreenStackFocusTests
         Assert.Same(below.Button, _desktop.FocusedKeyboardHandler);
     }
 
+    /// <summary>The mark comes back with the focus: a player who only uses the mouse never sees it, one who uses the keyboard
+    /// at one end of the way at least does.</summary>
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, true)]
+    public void AFocusGivenBack_IsShown_OnlyWhenTheKeyboardWasUsed(bool opensWithTheKeyboard, bool closesWithTheKeyboard, bool isShown)
+    {
+        ButtonScreen above = null;
+        var below = Push(0);
+        below.Clicked = () =>
+        {
+            above = new ButtonScreen(_desktop, 400);
+            above.Clicked = () => _stack.Remove(above);
+            _stack.Push(above);
+        };
+
+        Activate(below, opensWithTheKeyboard);
+        Assert.NotNull(above);
+        Assert.Contains(above, _stack.Screens);
+        Activate(above, closesWithTheKeyboard);
+        Assert.Same(below, Assert.Single(_stack.Screens));
+
+        // The mouse moves on the very frame the focus comes back.
+        Step(new Point(900, 700));
+        Step(new Point(900, 700));
+
+        Assert.Same(below.Button, _desktop.FocusedKeyboardHandler);
+        Assert.Equal(isShown, below.Button.VisualState.IsFocused);
+    }
+
+    private void Activate(ButtonScreen screen, bool isKeyboard)
+    {
+        Step(Away);
+        if (!isKeyboard)
+        {
+            var centre = screen.Button.LayoutBounds.Center;
+            Step(centre);
+            Step(centre, button: ButtonState.Pressed);
+            Step(centre);
+            Step(Away);
+            return;
+        }
+
+        screen.Button.Focus(KeyboardFocusSource.Keyboard);
+        Step(Away);
+        Step(Away, Keys.Enter);
+        Step(Away);
+    }
+
     [Fact]
     public void TheScreenBelow_GetsItsOwnFocusBack_AfterAReplacementAbove()
     {

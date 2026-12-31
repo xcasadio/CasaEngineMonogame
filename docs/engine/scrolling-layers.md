@@ -1,7 +1,7 @@
 # CasaEngine scrolling layers (mechanism)
 
 > **Status:** Implemented
-> **Verified against:** `4696b8f74`; the loader failures of the backdrop layers against `447c438ed` with the change that catches them; the scrolling layers without a configuration against `99874affb` with the change that holds them; the submission at draw against `91dfda85c` + this change (code, tests); the ticks of the demo over the elapsed time against `c8eb3e76f + this change` (tests)
+> **Verified against:** `4696b8f74`; the loader failures of the backdrop layers against `447c438ed` with the change that catches them; the scrolling layers without a configuration against `99874affb` with the change that holds them; the submission at draw against `91dfda85c` + this change (code, tests); the ticks of the demo over the elapsed time against `c8eb3e76f + this change` (tests); the shared order of the translucent sprites and meshes (ADR-0571) against `866f948c3`
 > **Verification:** code, build, tests, demo
 > **Summary:** `ScrollingLayerService` and `ScrollingLayerComponent` implement scrolling background layers (camera parallax, auto-scroll, frame animation per integer logic tick, optional full-screen tint); the document covers the push contract, placement, depth, blending and limits.
 > **Code:** `CasaEngine/Framework/Rendering/ScrollingLayers/ScrollingLayerService.cs`, `CasaEngine/Framework/Application/Components/ScrollingLayerComponent.cs`
@@ -76,7 +76,7 @@ Textures are resolved by `ScrollingLayerComponent.ResolveTextures(loader)`, call
 - **The scissor rectangle is the device scissor read outside any render pass (D4, open question)**, although the comment of `Submit` says the device scissor is never used. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D4.
 - **A public `ResolveTextures` is overwritten by the next `Update` (D6).** Only `Update` records the resolved version, so textures supplied through `ResolveTextures(loader)` by a test or a demo are replaced by a catalog resolution at the next `Update`, which also resets the per-tick state. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D6.
 - **Texture handles of truncated frames stay held (D9).** When frame `f >= 1` fails, the layer falls back to frame 0 alone, but the handles of frames 1 to `f` (the failing one included) were already acquired and stay held until the next change of `LayersVersion` or `Dispose`. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D9.
-- The covering quads of a layer with a PSX mode all share one sort key, in two entries each: recorded by [the sprites review](../audits/retrodoc-review-sprites.md), D29.
+- The covering quads of a layer with a PSX mode all share one sort key, in two entries each. They are drawn in the order of their submission ([ADR-0571](../decisions/0571-blended-sprites-and-translucent-meshes-share-one-order.md)).
 
 ## 9. Layer mask (ADR-0049)
 

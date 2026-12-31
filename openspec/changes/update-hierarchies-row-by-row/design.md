@@ -25,7 +25,7 @@ Voir `proposal.md` pour les faits et les mesures.
 
 ## Decisions
 
-### D1. Comparer l'état, pas rejouer les événements (ADR-0590)
+### D1. Comparer l'état, pas rejouer les événements (ADR-0595)
 
 Un événement note l'entité ; `Update` traite les notes une fois, dans cet ordre :
 

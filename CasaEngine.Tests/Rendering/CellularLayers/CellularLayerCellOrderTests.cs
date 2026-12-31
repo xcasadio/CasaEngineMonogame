@@ -142,7 +142,7 @@ public class CellularLayerCellOrderTests
         var entries = Submit(MakeLayer(7, 0, ThreeNormalCells()));
         Assert.Equal(3, entries.Count);
 
-        _lastRenderer.FillVertices();
+        _lastRenderer.FillVertices(Matrix.Identity);
 
         // Cells sit at x 100, 110, 120 of the 320 wide screen and are 16 wide: world centre x = x - 160 + 8. The queue is drawn in list order, later on top.
         var sorted = GetSpriteDatas(_lastRenderer);

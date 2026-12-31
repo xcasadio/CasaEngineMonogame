@@ -80,7 +80,7 @@ Aucune.
 - **Editor** : `world-editing.md` (Hierarchy, Refresh), `world-and-entities-editor.md` si elle décrit la reconstruction.
 - **Architecture** : `world-editing.md` (lignes 100, 174, 272, 295 et 319 environ).
 - **Tutorials** : aucun.
-- **ADR** : ADR-0590 ici ; un ADR dans MGUI (0061, premier numéro libre sur ses branches le 2026-12-31, à revérifier).
+- **ADR** : ADR-0595 ici ; un ADR dans MGUI (0061, premier numéro libre sur ses branches le 2026-12-31, à revérifier).
 - **Screenshots** : aucun, l'écran ne change pas.
 - **Examples** : aucun.
 - **Documentation validation** : `python -I Tools/check_docs.py --strict` ; ligne S29 de `docs/documentation-coverage.md`.

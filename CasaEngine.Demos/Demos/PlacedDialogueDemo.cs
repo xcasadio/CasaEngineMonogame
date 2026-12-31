@@ -273,7 +273,7 @@ public sealed class PlacedDialogueDemo : Demo
         DialogueScreen? box = _world!.DialogueBoxes.Show(
             QuestionBox,
             "Guide: [value=clock format=time/] left. Do you need more time?",
-            new DialogueBoxOptions { Placement = new Rectangle(70, 57, 180, 110) });
+            new DialogueBoxOptions { Placement = new Rectangle(70, 57, 180, 116) });
         if (box == null)
         {
             return;

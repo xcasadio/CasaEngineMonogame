@@ -359,7 +359,7 @@ public sealed class EntityAssetHierarchyPanel
         }
     }
 
-    // Each change of the asset changes its row at once (ADR-0590): this panel has no frame update, and a gesture touches few entities.
+    // Each change of the asset changes its row at once (ADR-0595): this panel has no frame update, and a gesture touches few entities.
     private void OnEntityChildAdded(object sender, Entity child)
     {
         SubscribeEntityTree(child);

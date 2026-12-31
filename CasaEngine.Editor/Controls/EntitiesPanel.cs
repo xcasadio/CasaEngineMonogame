@@ -36,7 +36,7 @@ public sealed class EntitiesPanel
     private readonly Dictionary<MGTreeViewItem, Entity> _itemToEntity = new();
     private readonly Dictionary<Entity, MGTreeViewItem> _entityToItem = new();
     private readonly Dictionary<MGTreeViewItem, MGTextBlock> _nameBlocks = new();
-    // The entities that entered or left the world since the last Update, applied once by it (ADR-0590). An entered entity that
+    // The entities that entered or left the world since the last Update, applied once by it (ADR-0595). An entered entity that
     // entered again, or left, keeps only the place of its last entry: _enteredPositions gives it.
     private readonly List<Entity> _enteredEntities = [];
     private readonly Dictionary<Entity, int> _enteredPositions = new();
