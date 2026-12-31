@@ -24,7 +24,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln`, et `dotnet build CasaEngine.Edi
 
 ## 4. Intégration
 
-- [ ] ⏳ 4.1 Relecture indépendante, les deux builds, puis la suite complète par `Tools/test-resources/run-test-groups.sh`. Validation : résultats notés ici.
+- [x] ✅ 4.1 Relecture indépendante, les deux builds, puis la suite complète par `Tools/test-resources/run-test-groups.sh`. Validation : résultats notés ici. Fait le 2026-12-31 : relecture approuvée avec réserves, toutes traitées ; sur `6ab365ad4`, qui contient `d49afe9d4`, les deux solutions compilent et la suite complète passe, 42 groupes, 22 753 tests, aucun échec, aucun test ignoré. Le commit qui note ce résultat ne change que ce fichier.
 
 ## Suites (hors de ce plan)
 
