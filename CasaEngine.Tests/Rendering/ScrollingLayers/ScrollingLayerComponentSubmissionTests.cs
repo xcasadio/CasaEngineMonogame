@@ -217,6 +217,25 @@ public class ScrollingLayerComponentSubmissionTests
     }
 
     [Fact]
+    public void TwoUpdatesBeforeADraw_SubmitTheLayerOnce()
+    {
+        var (component, renderer) = CreateWired();
+        typeof(CasaEngineGame).GetProperty(nameof(CasaEngineGame.SpriteRendererComponent))!.SetValue(component.Game, renderer);
+        component.Service.SetConfiguration(Configuration);
+        component.Service.SetLayers(new[] { MakeOneQuadLayer() });
+        component.ResolveTextures(_ => CreateTexture());
+        typeof(ScrollingLayerComponent).GetField("_resolvedLayersVersion", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(component, component.Service.LayersVersion);
+        component.Service.SetFrame(0, 0, 0, Vector3.Zero);
+
+        GiveADevice(component.Game);
+
+        Frame(component, updates: 2);
+
+        Assert.Single(GetSpriteDatas(renderer));
+    }
+
+    [Fact]
     public void Submit_PassesTheGivenScissorRectangleThrough()
     {
         var (component, renderer) = CreateWired();
@@ -447,6 +466,37 @@ public class ScrollingLayerComponentSubmissionTests
         return new ScrollingTintDefinition(new Color(40, 40, 40, 128), new RenderSortKey2D((int)RenderPass2D.Effects, -1, 0, 0, 0, 0, 0));
     }
 
+    /// <summary>The draw reads the scissor of the device: an uninitialised device answers an empty rectangle.</summary>
+    private static void GiveADevice(Game game)
+    {
+        var service = new FakeGraphicsDeviceService((GraphicsDevice)RuntimeHelpers.GetUninitializedObject(typeof(GraphicsDevice)));
+        for (var type = game.GetType(); type != null; type = type.BaseType)
+        {
+            foreach (var field in type.GetFields(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+            {
+                if (field.FieldType == typeof(IGraphicsDeviceService))
+                {
+                    field.SetValue(game, service);
+                }
+            }
+        }
+    }
+
+    private sealed class FakeGraphicsDeviceService : IGraphicsDeviceService
+    {
+        public FakeGraphicsDeviceService(GraphicsDevice graphicsDevice)
+        {
+            GraphicsDevice = graphicsDevice;
+        }
+
+        public GraphicsDevice GraphicsDevice { get; }
+
+        public event EventHandler<EventArgs>? DeviceCreated { add { } remove { } }
+        public event EventHandler<EventArgs>? DeviceDisposing { add { } remove { } }
+        public event EventHandler<EventArgs>? DeviceReset { add { } remove { } }
+        public event EventHandler<EventArgs>? DeviceResetting { add { } remove { } }
+    }
+
     private static (ScrollingLayerComponent component, SpriteRendererComponent renderer) CreateWired()
     {
         var game = CreateHeadlessGame();
@@ -469,6 +519,17 @@ public class ScrollingLayerComponentSubmissionTests
         Assert.NotNull(componentsField);
         componentsField!.SetValue(game, new GameComponentCollection());
         return game;
+    }
+
+    /// <summary>One game frame: the update, then the draw that submits.</summary>
+    private static void Frame(GameComponent component, int updates = 1)
+    {
+        for (var index = 0; index < updates; index++)
+        {
+            component.Update(new GameTime());
+        }
+
+        (component as IDrawable)?.Draw(new GameTime());
     }
 
     private static Texture2D CreateTexture()

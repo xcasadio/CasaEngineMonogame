@@ -1,7 +1,7 @@
 # 2D backdrop layers and screen effects architecture
 
 > **Status:** Implemented
-> **Verified against:** `4696b8f74`; the removal of the frame fade (ADR-0392) against `5a4351c74`; the loader failures of the backdrop layers against `447c438ed` with the change that catches them; the scrolling layers without a configuration against `99874affb` with the change that holds them
+> **Verified against:** `4696b8f74`; the removal of the frame fade (ADR-0392) against `5a4351c74`; the loader failures of the backdrop layers against `447c438ed` with the change that catches them; the scrolling layers without a configuration against `99874affb` with the change that holds them; the submission at draw against `91dfda85c` + this change (code)
 > **Verification:** code, build, tests, demo
 > **Summary:** How the six features (scrolling layers, cellular layers, effect quads, screen veil, screen feedback pass, frozen frame) are split into services without a GPU type and game components, in which order they update and draw inside a frame, which GPU states and render targets they touch, and where they meet the render pipeline and the views.
 > **Code:** `CasaEngine/Framework/Rendering/ScrollingLayers/`, `CellularLayers/`, `EffectQuads/`, `ScreenEffects/`, `ScreenFeedback/`, `FrozenFrames/`; `CasaEngine/Framework/Application/Components/` (`ScrollingLayerComponent`, `CellularLayerComponent`, `EffectQuadComponent`, `ScreenEffectComponent`, `FrozenFrameComponent`, `ScreenFeedbackComponent`); `CasaEngine/Framework/Rendering/RenderPipeline.cs` (`Render`, `PresentWithWindowFeedback`), `DefaultUICompositionService.cs`, `IPostUIOverlay.cs`, `PostUIOverlayOrder.cs`; `CasaEngine/Framework/Application/ComponentOrder.cs`, `CasaEngineGame.cs`
@@ -63,7 +63,7 @@ The six components derive from `Microsoft.Xna.Framework.GameComponent`, not from
 ## Lifecycles
 
 - **Services**: created with their component, live as long as the game. Layers and quads are replaced by `SetLayers`, `SetSheets`, `Clear`; `LayersVersion` and `SheetsVersion` only increase and tell the component to resolve again.
-- **Layer components**: `Update` resolves textures when the version changed, calls `Advance` if a frame is pending, then submits if at least one frame was pushed. `Dispose` releases the white texture (scrolling) and the texture handles.
+- **Layer components**: `Update` resolves textures when the version changed and calls `Advance` if a frame is pending; `Draw`, before the views, submits if at least one frame was pushed ([ADR-0581](../decisions/0581-the-backdrop-layers-and-effect-quads-are-submitted-at-draw.md)). `EffectQuadComponent` does the same without an advance. `Dispose` releases the white texture (scrolling) and the texture handles.
 - **Veil**: `Update` advances the ramp, updates the overlay registration, and submits below the interface. `Dispose` unregisters and frees the pixel.
 - **Frozen frame**: `Update` points the retention at the active view, mirrors `RetainLastFrame`, frees the captured target when neither an image nor a request remains, and updates the registration. `FrameRetention.Dispose` frees both targets.
 - **Feedback**: `Update` sets the target view and, while the service is inactive, gives the history targets back. `Dispose` of the component disposes the pass.
@@ -74,6 +74,8 @@ Update (per frame), in `CasaEngineGame.Update`:
 
 1. UI views update; `GameManager.UpdateWorld` runs (the game pushes its state here).
 2. Game components update by `UpdateOrder` (`ComponentUpdateOrder`): `ScreenEffects`, `ScrollingLayers`, `CellularLayers`, `EffectQuads`, `FrozenFrames`, `ScreenFeedback`, appended in that order at the end of the enum. The enum comments say the relative order of the layers, the quads and the veil does not matter, because they only queue sprites that the sprite pass sorts by `RenderSortKey2D`.
+
+At the start of `CasaEngineGame.Draw`, before the pipeline, the three layer and quad components submit (draw order `DebugManager`).
 
 Draw (per view), in `RenderPipeline.Render`:
 
@@ -92,7 +94,7 @@ Paths that draw or flush outside the sprite queue order: `ScreenEffectComponent.
 ```mermaid
 flowchart TD
     A["Game pushes SetFrame / SetLayers"] --> B["Service: state per tick"]
-    B --> C["Component.Update: Advance, then Submit"]
+    B --> C["Component.Update: Advance; Component.Draw: Submit"]
     C --> D["SpriteRendererComponent queue (RenderSortKey2D)"]
     D --> E["Flush at view render"]
     F["Game: RequestCapture, ShowBase"] --> G["FrameRetention: retained to captured target"]
@@ -153,8 +155,8 @@ Hot paths: `Update` of the components, `Advance`, `Submit`, the render of the vi
 - Follows AGENTS.md 9.3: plain `for` loops, no LINQ, no per-frame allocation in `Advance` and `Submit` (covering origins are counted), preallocated overlay lists (capacity 4), cached `EffectParameter` lookups in `ScreenFeedbackPass.BindInputs`, cached blend states in the sprite renderer.
 - Breaks AGENTS.md 9.10 at every frame: D5 swallows exceptions per `Update`.
 - GPU state (AGENTS.md 9.4): `ScreenFeedbackPass.Run` saves and restores blend, depth, rasterizer and two samplers by hand, and the render pipeline restores the rest with a `GraphicsStateGuard`; `FrozenFrameComponent.Draw` calls `SpriteBatch.Begin(..., BlendState.Opaque, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone)` and `End` without reading or restoring the states, so the states that follow in the view are the ones it left (D7). The next overlay, the veil, goes through `SpriteRendererComponent.Flush`, which sets and restores its own. The guard of the view restores them at its end. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D7.
-- Scissor: the layers and quads read the device scissor in `Update` (D3 and D4 in [the guide](../engine/backdrop-layers-and-screen-effects.md#limitations)).
-- Submission count: each `Update` queues the whole content again; the queue is emptied at `Flush`.
+- Scissor: the layers and quads read the device scissor in `Draw`, the veil in `Update` (D3 and D4 in [the guide](../engine/backdrop-layers-and-screen-effects.md#limitations)).
+- Submission count: the layers and quads queue once per drawn frame, the veil below the interface at each `Update`; the queue is emptied at `Flush`.
 
 ## Patterns in use
 

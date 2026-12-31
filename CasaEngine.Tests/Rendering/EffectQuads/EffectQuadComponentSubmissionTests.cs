@@ -145,20 +145,20 @@ public class EffectQuadComponentSubmissionTests
         Assert.Empty(GetSpriteDatas(wired.Renderer));
     }
 
-    // ---- the frame persists, the update submits -------------------------------------------------------------------
+    // ---- the frame persists, the draw submits -------------------------------------------------------------------
 
     [Fact]
-    public void Update_SubmitsTheFrameEveryTime_ItPersistsUntilTheNextSetFrameOrClear()
+    public void EveryDrawnFrame_SubmitsTheFrame_ItPersistsUntilTheNextSetFrameOrClear()
     {
         var wired = CreateWired();
         wired.Manager.RegisterSheets(SheetA);
         wired.Component.Service.SetSheets(new[] { SheetA });
         wired.Component.Service.SetFrame(new[] { Quad(0, SpritePsxSemiTransparency.None, Key(1)) });
 
-        wired.Component.Update(new GameTime());
+        Frame(wired.Component);
         Assert.Single(GetSpriteDatas(wired.Renderer));
 
-        wired.Component.Update(new GameTime());
+        Frame(wired.Component);
         Assert.Equal(2, GetSpriteDatas(wired.Renderer).Count);
 
         wired.Component.Service.SetFrame(new[]
@@ -166,12 +166,25 @@ public class EffectQuadComponentSubmissionTests
             Quad(0, SpritePsxSemiTransparency.None, Key(2)),
             Quad(0, SpritePsxSemiTransparency.None, Key(3)),
         });
-        wired.Component.Update(new GameTime());
+        Frame(wired.Component);
         Assert.Equal(4, GetSpriteDatas(wired.Renderer).Count);
 
         wired.Component.Service.Clear();
-        wired.Component.Update(new GameTime());
+        Frame(wired.Component);
         Assert.Equal(4, GetSpriteDatas(wired.Renderer).Count);
+    }
+
+    [Fact]
+    public void TwoUpdatesBeforeADraw_SubmitTheFrameOnce()
+    {
+        var wired = CreateWired();
+        wired.Manager.RegisterSheets(SheetA);
+        wired.Component.Service.SetSheets(new[] { SheetA });
+        wired.Component.Service.SetFrame(new[] { Quad(0, SpritePsxSemiTransparency.None, Key(1)) });
+
+        Frame(wired.Component, updates: 2);
+
+        Assert.Single(GetSpriteDatas(wired.Renderer));
     }
 
     [Fact]
@@ -182,7 +195,7 @@ public class EffectQuadComponentSubmissionTests
         wired.Component.Service.SetSheets(new[] { SheetA });
         wired.Component.Service.SetFrame(new[] { Quad(0, SpritePsxSemiTransparency.None, Key(1)) });
 
-        wired.Component.Update(new GameTime());
+        Frame(wired.Component);
 
         // The device of the headless game is uninitialised: its scissor rectangle is empty (see CreateWired).
         var entry = Assert.Single(GetSpriteDatas(wired.Renderer))!;
@@ -205,8 +218,8 @@ public class EffectQuadComponentSubmissionTests
         });
         wired.Component.Service.SetFrame(new[] { Quad(0, SpritePsxSemiTransparency.None, Key(1)) });
 
-        wired.Component.Update(new GameTime());
-        wired.Component.Update(new GameTime());
+        Frame(wired.Component);
+        Frame(wired.Component);
 
         // Had the seam not recorded the version, the update would have resolved the sheet through the catalog, where it is absent
         // (a warning, the synthetic texture of the seam lost, no quad drawn).
@@ -224,11 +237,11 @@ public class EffectQuadComponentSubmissionTests
         wired.Component.Service.SetSheets(new[] { SheetA });
         wired.Component.Service.SetFrame(new[] { Quad(0, SpritePsxSemiTransparency.None, Key(1)) });
 
-        wired.Component.Update(new GameTime());
+        Frame(wired.Component);
         Assert.Same(textureA[SheetA], GetField(GetSpriteDatas(wired.Renderer)[0]!, "Texture"));
 
         wired.Component.Service.SetSheets(new[] { SheetB });
-        wired.Component.Update(new GameTime());
+        Frame(wired.Component);
 
         Assert.Same(textureA[SheetB], GetField(GetSpriteDatas(wired.Renderer)[1]!, "Texture"));
     }
@@ -239,15 +252,15 @@ public class EffectQuadComponentSubmissionTests
         var wired = CreateWired();
         wired.Manager.RegisterSheets(SheetA, SheetB);
         wired.Component.Service.SetSheets(new[] { SheetA });
-        wired.Component.Update(new GameTime());
+        Frame(wired.Component);
         Assert.Equal(0, wired.Manager.Assets.CollectUnreferenced());
 
         // Several updates of the same version: still one resolution, still held.
-        wired.Component.Update(new GameTime());
+        Frame(wired.Component);
         Assert.Equal(0, wired.Manager.Assets.CollectUnreferenced());
 
         wired.Component.Service.SetSheets(new[] { SheetB });
-        wired.Component.Update(new GameTime());
+        Frame(wired.Component);
         Assert.Equal(1, wired.Manager.Assets.CollectUnreferenced()); // sheet A is freed, sheet B is held
 
         wired.Component.Dispose();
@@ -274,9 +287,9 @@ public class EffectQuadComponentSubmissionTests
         Logs.AddLogger(logger);
         try
         {
-            wired.Component.Update(new GameTime());
-            wired.Component.Update(new GameTime());
-            wired.Component.Update(new GameTime());
+            Frame(wired.Component);
+            Frame(wired.Component);
+            Frame(wired.Component);
         }
         finally
         {
@@ -305,7 +318,7 @@ public class EffectQuadComponentSubmissionTests
         try
         {
             wired.Component.ResolveTextures(_ => null);
-            wired.Component.Update(new GameTime());
+            Frame(wired.Component);
         }
         finally
         {
@@ -377,6 +390,17 @@ public class EffectQuadComponentSubmissionTests
         Assert.Equal(new Vector3(Br - Center, 0f), ((VertexPositionTexture)GetField(entry, "TopRight")).Position);
         Assert.Equal(new Vector3(Bl - Center, 0f), ((VertexPositionTexture)GetField(entry, "BottomRight")).Position);
         Assert.Equal(new Vector3(Tl - Center, 0f), ((VertexPositionTexture)GetField(entry, "BottomLeft")).Position);
+    }
+
+    /// <summary>One game frame: the update, then the draw that submits.</summary>
+    private static void Frame(GameComponent component, int updates = 1)
+    {
+        for (var index = 0; index < updates; index++)
+        {
+            component.Update(new GameTime());
+        }
+
+        (component as IDrawable)?.Draw(new GameTime());
     }
 
     private sealed record Wired(EffectQuadComponent Component, SpriteRendererComponent Renderer, SheetCatalog Manager);
