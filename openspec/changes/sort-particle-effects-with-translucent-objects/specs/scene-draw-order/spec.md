@@ -4,7 +4,7 @@
 
 Le moteur SHALL trier chaque système de particules, chaque traînée et chaque faisceau comme un seul objet dans l'ordre commun des objets translucides. Son rang vient de son `draw_order`, puis de la profondeur dans la vue du centre de ce qu'il dessine. À égalité, il MUST être dessiné après un maillage et après un sprite.
 
-Source : ADR-0572
+Source : ADR-0590
 
 #### Scenario: Fumée derrière un sprite mélangé
 
@@ -35,7 +35,7 @@ Source : ADR-0572
 
 Le moteur SHALL dessiner après tous les sprites, et avant les lignes 3D, les effets qui viennent après tous les maillages et sprites de l'ordre commun.
 
-Source : ADR-0572
+Source : ADR-0590
 
 #### Scenario: Fumée devant un film
 

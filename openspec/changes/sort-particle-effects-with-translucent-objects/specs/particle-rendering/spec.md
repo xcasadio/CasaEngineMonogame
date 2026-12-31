@@ -4,7 +4,7 @@
 
 Le moteur SHALL ordonner les particules d'un système par la file de leur émetteur, puis par sa couche, puis par la distance quand l'émetteur la demande. Ces trois réglages MUST rester sans effet sur l'ordre entre ce système et les autres objets de la vue.
 
-Source : ADR-0572
+Source : ADR-0590
 
 #### Scenario: Deux émetteurs d'un système
 
@@ -20,7 +20,7 @@ Source : ADR-0572
 
 `ParticleSystemComponent` SHALL avoir un entier `draw_order`, 0 par défaut, comparé avant la distance à celui des autres objets translucides. La clé MUST être absente du fichier quand elle vaut 0.
 
-Source : ADR-0572
+Source : ADR-0590
 
 #### Scenario: Priorité contre distance
 
@@ -41,7 +41,7 @@ Source : ADR-0572
 
 Un effet visuel SHALL avoir un entier `draw_order`, 0 par défaut, donné à ses particules, à ses traînées et à ses faisceaux. Il MUST rester sans effet sur ses maillages. La clé MUST être absente du fichier quand elle vaut 0.
 
-Source : ADR-0572
+Source : ADR-0590
 
 #### Scenario: Aura autour d'un personnage translucide
 
@@ -62,7 +62,7 @@ Source : ADR-0572
 
 Le moteur SHALL traiter les paquets d'un même appel public à `ParticleRendererComponent.Submit` comme un seul objet, de `draw_order` 0, placé au centre de leurs positions.
 
-Source : ADR-0572
+Source : ADR-0590
 
 #### Scenario: Liste soumise par un jeu
 

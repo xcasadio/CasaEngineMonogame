@@ -1,4 +1,4 @@
-# ADR-0572: A particle effect is sorted as one object among the translucent ones
+# ADR-0590: A particle effect is sorted as one object among the translucent ones
 
 - **Status**: Proposed
 - **Date**: 2026-12-31

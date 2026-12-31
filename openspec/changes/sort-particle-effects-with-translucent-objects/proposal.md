@@ -59,7 +59,7 @@ Une fumée, un faisceau ou une traînée placés derrière un sprite mélangé o
 - **Engine** : `docs/engine/particles.md` (tri, limites des lignes 199, 210 et 219), `particle-system-features.md`, `visual-effects.md` (`draw_order`, traînées, faisceaux, particules et maillages d'un même effet), `render-pipeline.md`, `sprites.md` et `static-sprite-component.md` (la limite « une fumée derrière s'affiche devant » disparaît).
 - **Editor** : la page qui décrit les propriétés du composant, à trouver pendant la tâche 3.1.
 - **Architecture** : `docs/architecture/render-pipeline.md`.
-- **ADR** : ADR-0572, `Proposed`, écrite avec ce plan. Acceptée, elle amende l'ADR-0571.
+- **ADR** : ADR-0590, `Proposed`, écrite avec ce plan. Acceptée, elle amende l'ADR-0571.
 - **Screenshots** : captures de la démo.
 - **Examples** : `TranslucentDrawOrderDemo`, avec une fumée derrière puis devant le sprite mélangé.
 - **Documentation validation** : `docs/documentation-coverage.md` et `Tools/check_docs.py --strict`.
