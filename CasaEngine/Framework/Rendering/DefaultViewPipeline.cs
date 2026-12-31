@@ -100,8 +100,9 @@ public sealed class DefaultViewPipeline : IViewRenderPipeline, IScenePhaseViewPi
 
     /// <summary>
     /// Flushes a view's renderers in their supplied order, with a shared transparent pass for its static and skinned meshes. That
-    /// pass is drawn at the slot of the first sprite renderer after the last mesh renderer, between its opaque entries and the
-    /// others (ADR-0570), or right after the last mesh renderer when no sprite renderer follows it.
+    /// pass is drawn at the slot of the first sprite renderer after the last mesh renderer, after its opaque entries (ADR-0570)
+    /// and in one order with its translucent ones (ADR-0571), or right after the last mesh renderer when no sprite renderer
+    /// follows it.
     /// The caller must enqueue the world's draw commands first.
     /// </summary>
     public static void FlushRenderers(
@@ -265,23 +266,23 @@ public sealed class DefaultViewPipeline : IViewRenderPipeline, IScenePhaseViewPi
         }
     }
 
-    // ADR-0570: a transparent mesh writes no depth, so the opaque sprites behind it are drawn before it.
+    // ADR-0570: a transparent mesh writes no depth, so the opaque sprites behind it are drawn before it. ADR-0571: the translucent
+    // sprites that follow them are drawn in one order with the meshes.
     private static void DrawTransparentMeshesAmongSprites(
         GraphicsDevice device, RenderView view, in RenderFrame frame, SpriteRendererComponent sprites)
     {
         var transparentQueue = view.TransparentQueue;
 
-        // A view in two resolutions has already drawn its opaque sprites (ADR-0333).
-        if (transparentQueue.Count == 0 || sprites.Pass != SpriteRendererComponent.EntryPass.All)
+        if (transparentQueue.Count == 0)
         {
-            transparentQueue.Draw(device, in frame, view.RenderStats);
             sprites.Flush(in frame, view.RenderStats);
             return;
         }
 
-        int drawnEntries = sprites.FlushOpaque(in frame);
-        transparentQueue.Draw(device, in frame, view.RenderStats);
-        sprites.FlushFrom(in frame, drawnEntries);
+        int start = sprites.FlushOpaque(in frame);
+        int end = sprites.GetSharedRunEnd(start);
+        transparentQueue.Draw(device, in frame, view.RenderStats, sprites, start, end);
+        sprites.FlushFrom(in frame, end);
     }
 
     private static void DrawBackgroundMeshes(

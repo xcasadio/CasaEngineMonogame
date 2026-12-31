@@ -290,9 +290,9 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
         });
     }
 
-    // That view already draws its opaque sprites before the 3D (ADR-0333): nothing is cut.
+    // That view already draws its opaque sprites before the 3D (ADR-0333): only the translucent ones are sorted with the meshes.
     [GpuFact]
-    public void AViewInTwoResolutions_KeepsItsOrder()
+    public void AViewInTwoResolutions_FollowsTheSameOrder()
     {
         Run(rig =>
         {
@@ -318,6 +318,17 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
             rig.Sprite(rig.Solid(GlassColor), z: 4f, blendMode: SpriteBlendMode.AlphaBlend, translucent: true);
             rig.Mesh(Mesh.StaticAlpha, InFront);
             AssertNear(Glass(Over(Mesh.StaticAlpha, Background)), Draw(), "glass over the mesh");
+
+            rig.Sprite(rig.Solid(SpriteColor));
+            rig.Sprite(rig.Solid(GlassColor), z: 1f, blendMode: SpriteBlendMode.AlphaBlend, translucent: true);
+            rig.Mesh(Mesh.StaticAlpha, InFront);
+            AssertNear(Over(Mesh.StaticAlpha, Glass(SpriteColor)), Draw(), "mesh over the glass, over the opaque sprite");
+
+            // The opaque sprite is in the other resolution: it no longer separates the glass from the mesh.
+            rig.Sprite(rig.Solid(GlassColor), z: 4f, blendMode: SpriteBlendMode.AlphaBlend, translucent: true);
+            rig.Mesh(Mesh.StaticAlpha, InFront);
+            rig.Sprite(rig.Solid(SpriteColor), z: Behind, key: Key(RenderPass2D.Foreground));
+            AssertNear(Glass(Over(Mesh.StaticAlpha, SpriteColor)), Draw(), "an opaque sprite of a larger key");
 
             Color Draw()
             {

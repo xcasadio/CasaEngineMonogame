@@ -516,14 +516,7 @@ public class SpriteRendererComponentDrawOrderTests
     public void TheCut_IsAfterTheLastOpaqueEntry_ThatPrecedesTheFirstOneWithoutDepth(string queue, int expected)
     {
         var component = CreateComponent();
-        var texture = CreateTexture();
-        for (var i = 0; i < queue.Length; i++)
-        {
-            var blendMode = queue[i] is 'B' or 'F' ? SpriteBlendMode.AlphaBlend : SpriteBlendMode.Opaque;
-            component.DrawSprite(texture, Window, Point.Zero, Vector2.Zero, 0f, Vector2.One, new Color(i, 0, 0, 255), 5f, Key(i),
-                SpriteEffects.None, Rectangle.Empty, blendMode, ignoresDepth: queue[i] is 'N' or 'F');
-        }
-
+        QueueLetters(component, queue);
         component.FillVertices(Matrix.Identity);
 
         AssertIds(component, Sequence(queue.Length));
@@ -551,6 +544,69 @@ public class SpriteRendererComponentDrawOrderTests
         component.FillVertices(Matrix.Identity);
         AssertIds(component, [1, 2]);
         Assert.Equal(2, CutOf(component));
+    }
+
+    // ---- The entries sorted with the translucent meshes (ADR-0571) ----
+
+    // As above, with T for a translucent entry. The run starts at the cut.
+    [Theory]
+    [InlineData("OTT", 1, 3)]
+    [InlineData("OO", 2, 2)]
+    [InlineData("OTFT", 1, 2)]
+    [InlineData("OFT", 1, 1)]
+    [InlineData("OTBT", 1, 2)]
+    [InlineData("OBT", 1, 1)]
+    [InlineData("TTOT", 3, 4)]
+    public void TheSharedRun_StopsAtTheFirstEntry_ThatIsNotTranslucentOrIgnoresDepth(string queue, int start, int end)
+    {
+        var component = CreateComponent();
+        QueueLetters(component, queue);
+        component.FillVertices(Matrix.Identity);
+
+        Assert.Equal(start, CutOf(component));
+        Assert.Equal(end, component.GetSharedRunEnd(start));
+    }
+
+    [Theory]
+    [InlineData("OTBT", 4)]
+    [InlineData("TOFT", 2)]
+    public void TheSharedRun_OfTheNativePass_LooksPastTheEntriesDrawnInTheOtherResolution(string queue, int end)
+    {
+        var component = CreateComponent();
+        QueueLetters(component, queue);
+        component.FillVertices(Matrix.Identity);
+        component.Pass = SpriteRendererComponent.EntryPass.Blended;
+
+        Assert.Equal(end, component.GetSharedRunEnd(0));
+    }
+
+    [Theory]
+    [InlineData(0, 0, -5f, -4f, true)] // farther than the mesh
+    [InlineData(0, 0, -5f, -5f, false)] // at the same depth the mesh is first
+    [InlineData(0, 0, -5f, -6f, false)]
+    [InlineData(0, 1, -5f, -4f, false)] // the draw order comes before the distance
+    [InlineData(0, -1, -5f, -6f, true)]
+    [InlineData(1, 0, -5f, -4f, false)] // the key comes before both
+    [InlineData(-1, 0, -5f, -6f, true)]
+    public void ATranslucentEntryAgainstAMesh_FollowsTheKey_ThenTheDrawOrder_ThenTheDepth(int orderInLayer, int drawOrder, float depth,
+        float meshDepth, bool spriteFirst)
+    {
+        var component = CreateComponent();
+        var world = Matrix.CreateTranslation(0f, 0f, depth);
+        if (orderInLayer != 0)
+        {
+            var key = Key(orderInLayer);
+            component.DrawSprite(CreateSprite(), in world, Color.White, 1f, in key, SpriteBlendMode.AlphaBlend, Rectangle.Empty,
+                drawDebug: false, screenTexelOwner: null, faceCamera: false, translucent: true);
+        }
+        else
+        {
+            DrawPlaced(component, CreateSprite(), 0, depth, drawOrder, translucent: true);
+        }
+
+        component.FillVertices(Matrix.Identity);
+
+        Assert.Equal(spriteFirst, component.IsDrawnBeforeMesh(0, meshDepth));
     }
 
     // ---- No allocation ----
@@ -646,6 +702,25 @@ public class SpriteRendererComponentDrawOrderTests
     {
         component.DrawPsxQuad(texture, Window, new Vector2(0, 4), new Vector2(4, 4), new Vector2(0, 0), new Vector2(4, 0),
             new Color(id, 0, 0, 255), z, SpritePsxSemiTransparency.None, Rectangle.Empty);
+    }
+
+    // The keys give the place in the queue, one letter per entry: see the two tests of the cut and of the shared run.
+    private static void QueueLetters(SpriteRendererComponent component, string queue)
+    {
+        for (var i = 0; i < queue.Length; i++)
+        {
+            var key = Key(i);
+            if (queue[i] == 'T')
+            {
+                component.DrawSprite(CreateSprite(), Matrix.Identity, new Color(i, 0, 0, 255), 1f, in key, SpriteBlendMode.AlphaBlend,
+                    Rectangle.Empty, drawDebug: false, screenTexelOwner: null, faceCamera: false, translucent: true);
+                continue;
+            }
+
+            var blendMode = queue[i] is 'B' or 'F' ? SpriteBlendMode.AlphaBlend : SpriteBlendMode.Opaque;
+            component.DrawSprite(CreateTexture(), Window, Point.Zero, Vector2.Zero, 0f, Vector2.One, new Color(i, 0, 0, 255), 5f, key,
+                SpriteEffects.None, Rectangle.Empty, blendMode, ignoresDepth: queue[i] is 'N' or 'F');
+        }
     }
 
     private static int CutOf(SpriteRendererComponent component) => (int)GetField(component, "_opaqueEntryEnd");

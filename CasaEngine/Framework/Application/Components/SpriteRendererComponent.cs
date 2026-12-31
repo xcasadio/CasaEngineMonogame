@@ -310,9 +310,10 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
 
     /// <summary>
     /// Draws the entries that come before the translucent meshes of the view (ADR-0570): the sorted queue up to its last opaque
-    /// entry, never past an entry that ignores depth. The queue is kept; <see cref="FlushFrom"/> draws the rest.
+    /// entry, never past an entry that ignores depth. In the native pass of a view in two resolutions they are drawn already
+    /// (ADR-0333). The queue is kept.
     /// </summary>
-    /// <returns>The number of entries drawn, to give to <see cref="FlushFrom"/>.</returns>
+    /// <returns>The first entry not drawn, where the entries sorted with the translucent meshes start (ADR-0571).</returns>
     internal int FlushOpaque(in RenderFrame frame)
     {
         if (_spriteDatas.Count == 0)
@@ -321,6 +322,11 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         }
 
         FillBuffer(frame.View);
+        if (Pass != EntryPass.All)
+        {
+            return 0;
+        }
+
         if (_opaqueEntryEnd > 0)
         {
             DrawEntries(in frame, EntryPass.All, depthOnly: false, 0, _opaqueEntryEnd);
@@ -329,13 +335,70 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         return _opaqueEntryEnd;
     }
 
-    /// <summary>Draws the entries from <paramref name="start"/>, given by <see cref="FlushOpaque"/>, then clears the queue (ADR-0570).</summary>
+    /// <summary>
+    /// The end of the entries sorted with the translucent meshes (ADR-0571): the translucent entries from
+    /// <paramref name="start"/>, given by <see cref="FlushOpaque"/>, up to the first entry of the pass that is not translucent or
+    /// ignores depth. What follows keeps its place after the meshes.
+    /// </summary>
+    internal int GetSharedRunEnd(int start)
+    {
+        var entries = CollectionsMarshal.AsSpan(_spriteDatas);
+        var end = start;
+        while (end < entries.Length && ((entries[end].Translucent && !entries[end].IgnoresDepth) || !IsInPass(in entries[end], Pass)))
+        {
+            end++;
+        }
+
+        return end;
+    }
+
+    /// <summary>
+    /// True when a translucent entry is drawn before a translucent mesh, which has the default sort key and the draw order 0
+    /// (ADR-0571): the smaller key, then the smaller draw order, then the farther in the view. At equal values the mesh is first.
+    /// An entry out of the pass draws nothing: it never holds a mesh back.
+    /// </summary>
+    internal bool IsDrawnBeforeMesh(int index, float meshViewDepth)
+    {
+        ref readonly var entry = ref CollectionsMarshal.AsSpan(_spriteDatas)[index];
+        if (!IsInPass(in entry, Pass))
+        {
+            return true;
+        }
+
+        var order = entry.HasSortKey ? entry.SortKey.CompareTo(RenderSortKey2D.Default) : 0;
+        if (order == 0)
+        {
+            order = entry.DrawOrder.CompareTo(0);
+        }
+
+        return (order != 0 ? order : entry.ViewDepth.CompareTo(meshViewDepth)) < 0;
+    }
+
+    /// <summary>Draws the entries of the pass from <paramref name="start"/> to <paramref name="end"/>, excluded; the queue is kept.</summary>
+    /// <returns>False when the pass has none of them: nothing is drawn and no state of the device changes.</returns>
+    internal bool FlushRun(in RenderFrame frame, int start, int end)
+    {
+        while (start < end && !IsInPass(_spriteDatas[start], Pass))
+        {
+            start++;
+        }
+
+        if (start >= end)
+        {
+            return false;
+        }
+
+        DrawEntries(in frame, Pass, depthOnly: false, start, end);
+        return true;
+    }
+
+    /// <summary>Draws the entries of the pass from <paramref name="start"/>, then clears the queue (ADR-0570).</summary>
     internal void FlushFrom(in RenderFrame frame, int start)
     {
         if (start < _spriteDatas.Count)
         {
             FillBuffer(frame.View);
-            DrawEntries(in frame, EntryPass.All, depthOnly: false, start, _spriteDatas.Count);
+            FlushRun(in frame, start, _spriteDatas.Count);
         }
 
         Clear();
