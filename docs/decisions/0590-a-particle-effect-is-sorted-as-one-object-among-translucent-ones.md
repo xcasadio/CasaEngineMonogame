@@ -2,7 +2,7 @@
 
 - **Status**: Proposed
 - **Date**: 2026-12-31
-- **Source**: this chantier: `openspec/changes/sort-particle-effects-with-translucent-objects/` (decisions 1 to 6 of `design.md`; questions P1 to P3 are open). The author asked on 2026-12-31 for a whole effect to be sorted as one object, right after ADR-0571. Would amend [ADR-0571](0571-blended-sprites-and-translucent-meshes-share-one-order.md).
+- **Source**: this chantier: `openspec/changes/sort-particle-effects-with-translucent-objects/` (decisions 1 to 6 of `design.md`; questions P1 to P3 were answered yes by the author on 2026-12-31). The author asked the same day for a whole effect to be sorted as one object, right after ADR-0571. Would amend [ADR-0571](0571-blended-sprites-and-translucent-meshes-share-one-order.md).
 
 ## Context
 

@@ -26,7 +26,7 @@ L'ADR-0571 donne aux sprites translucides et aux maillages translucides d'une vu
 
 **Écarté : un objet par émetteur** (le modèle d'Unity, où un émetteur est un système). Un feu et sa fumée pourraient alors s'échanger d'une image à l'autre, et l'auteur a demandé « un effet entier trié comme un seul objet ».
 
-**Un effet visuel composé** (`.vfx`) a un composant par élément. Chacun garde son rang, comme ses maillages aujourd'hui (question P1). Son `draw_order` est donné à ses particules, traînées et faisceaux (§ 2).
+**Un effet visuel composé** (`.vfx`) a un composant par élément. Chacun garde son rang, comme ses maillages aujourd'hui (P1). Son `draw_order` est donné à ses particules, traînées et faisceaux (§ 2).
 
 ### 2. Le rang d'un effet
 
@@ -34,11 +34,11 @@ Mêmes critères et même ordre que l'ADR-0571 : clé par défaut, `draw_order`,
 
 **Le point mesuré** est le centre de la boîte des positions dessinées dans cette vue : particules et rubans du système, segments de la traînée, milieu du faisceau. C'est la règle des maillages du moteur (centre du sous-maillage) et celle d'Unreal, « rendered from back-to-front based on their bounds origin » ([TranslucencySortPriority](https://docs.unrealengine.com/4.26/en-US/API/Runtime/Foliage/UFoliageType/TranslucencySortPriority/index.html)). La boîte se calcule en parcourant les paquets, déjà lus à la soumission.
 
-**Écarté : la position du composant.** Godot la conseille quand on veut maîtriser l'ordre à la main. Elle est fausse pour un émetteur qui avance en laissant sa fumée derrière lui. Ici la maîtrise à la main est `draw_order` (question P2).
+**Écarté : la position du composant.** Godot la conseille quand on veut maîtriser l'ordre à la main. Elle est fausse pour un émetteur qui avance en laissant sa fumée derrière lui. Ici la maîtrise à la main est `draw_order` (P2).
 
 **Limite.** Le centre bouge avec les naissances et les morts. Un effet à la même distance qu'un autre objet translucide peut s'échanger avec lui d'une image à l'autre, donc clignoter. Le cas courant est une aura autour d'un personnage **translucide** (fondu, fantôme) : chaque sous-maillage a son centre, et l'aura peut passer entre deux d'entre eux. Autour d'un personnage opaque, il n'y a rien à craindre : la profondeur cache les particules situées derrière lui.
 
-**Remède : `draw_order`**, aux deux endroits où un effet se crée (question P2) :
+**Remède : `draw_order`**, aux deux endroits où un effet se crée (P2) :
 
 - sur `ParticleSystemComponent`, pour un système posé dans un monde ;
 - à la racine d'un `.vfx`, pour ses particules, ses traînées et ses faisceaux. `VisualEffectRuntime` le donne à chaque composant qu'il crée.
@@ -53,7 +53,7 @@ Un centre non fini : l'effet passe **en premier** parmi les objets de même `dra
 
 Les paquets d'un effet se trient par le même comparateur qu'aujourd'hui : `RenderQueue`, `Layer`, distance si elle est demandée, soumission. Un effet seul dans une vue garde son image au pixel près.
 
-**Ce qui change entre deux effets** : `RenderQueue` et `Layer` ne les classent plus. Un émetteur en file 3100 passait devant tout émetteur en file 3000 de la vue, même plus proche. Il passe maintenant devant ceux de son système seulement. `draw_order` sur le composant remplace cet usage (question P3).
+**Ce qui change entre deux effets** : `RenderQueue` et `Layer` ne les classent plus. Un émetteur en file 3100 passait devant tout émetteur en file 3000 de la vue, même plus proche. Il passe maintenant devant ceux de son système seulement. `draw_order` sur le composant remplace cet usage (P3).
 
 Deux nuages qui se pénètrent ne s'entrelacent plus particule par particule : l'un passe entièrement devant l'autre. C'est la règle des trois moteurs.
 
@@ -116,6 +116,8 @@ La même règle vaut pour un voile, qui ignore aussi la profondeur, et pour les 
 
 ## Open Questions
 
-- **P1.** Un effet visuel composé (`.vfx`) reste-t-il trié élément par élément ? Ses maillages le sont déjà. Le trier en bloc demande un regroupement de tri, comme le `Sorting Group` d'Unity, qui vaudrait aussi pour les entités. Conséquence : une étincelle peut passer derrière l'éclat translucide de son propre effet, alors qu'elle est toujours devant aujourd'hui ; `draw_order` 1 sur l'effet rend cette image. *Recommandé : oui, élément par élément, avec une priorité par effet (P2) ; le regroupement serait un autre changement.*
-- **P2.** Ajouter `draw_order` dans ce changement, réglable dans l'éditeur, à la fois sur `ParticleSystemComponent` et sur un effet visuel (`.vfx`) ? Unity et Unreal ont ce réglage sur leurs systèmes. Sur un `.vfx`, il vaudrait pour ses particules, traînées et faisceaux, pas pour ses maillages. *Recommandé : oui, aux deux endroits. Sinon, une aura autour d'un personnage translucide peut clignoter sans remède, et rien ne remplace l'usage de `RenderQueue` entre deux systèmes.*
-- **P3.** Accepter que `RenderQueue` et `Layer` d'un émetteur ne valent plus que dans son système ? *Recommandé : oui. Sinon un émetteur sortirait de son effet, qui ne serait plus un seul objet.*
+Aucune. L'auteur a répondu le 2026-12-31, comme recommandé :
+
+- **P1, oui.** Un effet simple est trié comme un seul objet ; un effet composé (`.vfx`) est trié élément par élément. Le trier en bloc demanderait un regroupement de tri, comme le `Sorting Group` d'Unity, qui vaudrait aussi pour les entités : ce serait un autre changement. Une étincelle peut donc passer derrière l'éclat translucide de son propre effet ; `draw_order` 1 sur l'effet la remet devant.
+- **P2, oui.** L'ordre peut être forcé dans l'éditeur par `draw_order`, sur `ParticleSystemComponent` et sur un `.vfx`. Celui d'un `.vfx` vaut pour ses particules, traînées et faisceaux, pas pour ses maillages.
+- **P3, oui.** L'ordre interne d'un effet ne déborde pas sur les autres objets : `RenderQueue` et `Layer` d'un émetteur ne valent plus que dans son système.
