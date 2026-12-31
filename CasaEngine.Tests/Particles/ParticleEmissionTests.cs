@@ -137,6 +137,29 @@ public class ParticleEmissionTests
         Assert.Equal(3, instance.AliveCount);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ADisabledEmitter_KeepsItsPlaceButEmitsNothing(bool stepped)
+    {
+        var asset = new ParticleEffectAsset();
+        ParticleEmitterDefinition disabled = CreateDefinition(rateOverTime: 8.0f);
+        disabled.Enabled = false;
+        disabled.Emission.Bursts.Add(new ParticleBurst { Time = 0f, CountMin = 3, CountMax = 3 });
+        asset.Emitters.Add(disabled);
+        asset.Emitters.Add(CreateDefinition(rateOverTime: 2.0f));
+        var instance = new ParticleRuntimeInstance(asset);
+
+        instance.Play();
+        int emittedCount = stepped ? instance.Step(1) : instance.Update(1.0f);
+        emittedCount += instance.Emit(1);
+
+        Assert.Equal(2, instance.Emitters.Length);
+        Assert.Equal(0, instance.Emitters[0].AliveCount);
+        Assert.Equal(emittedCount, instance.Emitters[1].AliveCount);
+        Assert.True(emittedCount > 0);
+    }
+
     private static ParticleEmitterDefinition CreateDefinition(float rateOverTime, float duration = 10.0f, float startDelay = 0.0f, int maxParticles = 32)
     {
         var definition = new ParticleEmitterDefinition
