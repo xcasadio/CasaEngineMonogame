@@ -1,7 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Text;
 using CasaEngine.Core.Logging;
+using CasaEngine.EditorServices;
 
 namespace CasaEngine.Editor.Runtime;
 
@@ -50,8 +53,27 @@ internal sealed class EditorPreferencesStore
     public bool HasPendingWrite => _dirty;
 
     /// <summary>
-    /// Reads the file. A missing file gives the defaults; an unreadable one gives the defaults with a warning and is
-    /// left as it is until a preference changes.
+    /// Copies a file the editor cannot read to <c>&lt;name&gt;.invalid</c>, replacing an older copy, before anything
+    /// replaces the file. Returns the path of the copy, or null when it could not be made.
+    /// </summary>
+    internal static string KeepInvalidCopy(string path)
+    {
+        string copy = path + ".invalid";
+        try
+        {
+            File.Copy(path, copy, overwrite: true);
+            return copy;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Logs.WriteWarning($"'{path}' could not be copied to '{copy}': {ex.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Reads the file. A missing file gives the defaults; an unreadable one gives the defaults with a warning, is copied
+    /// aside (<see cref="KeepInvalidCopy"/>) and is left as it is until a preference changes.
     /// </summary>
     public void Load()
     {
@@ -60,14 +82,20 @@ internal sealed class EditorPreferencesStore
         {
             try
             {
-                EditorPreferencesSerializer.TryRead(File.ReadAllText(_filePath), WarnWithPath, out loaded);
+                var warnings = new List<string>();
+                if (!EditorPreferencesSerializer.TryRead(File.ReadAllText(_filePath), warnings.Add, out loaded))
+                {
+                    warnings[^1] = WithCopy(warnings[^1]);
+                }
+
+                warnings.ForEach(WarnWithPath);
             }
             // Conversion errors are a last resort: the serializer already reports bad values per key. A broken file
             // must never stop the editor from opening a project.
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidCastException or OverflowException or FormatException)
             {
                 loaded = EditorPreferences.Default;
-                WarnWithPath($"cannot be read, defaults are used: {ex.Message}");
+                WarnWithPath(WithCopy($"cannot be read, defaults are used: {ex.Message}"));
             }
         }
 
@@ -120,7 +148,7 @@ internal sealed class EditorPreferencesStore
                 Directory.CreateDirectory(directory);
             }
 
-            File.WriteAllText(_filePath, EditorPreferencesSerializer.Write(Current));
+            SafeFileWrite.Write(_filePath, Encoding.UTF8.GetBytes(EditorPreferencesSerializer.Write(Current)));
             WriteCount++;
             return true;
         }
@@ -130,6 +158,9 @@ internal sealed class EditorPreferencesStore
             return false;
         }
     }
+
+    private string WithCopy(string message)
+        => KeepInvalidCopy(_filePath) is { } copy ? $"{message} A copy was kept in '{copy}'." : message;
 
     private void WarnWithPath(string message)
     {

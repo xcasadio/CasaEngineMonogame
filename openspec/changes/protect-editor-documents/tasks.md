@@ -15,7 +15,7 @@ Pour chaque tâche : le test est écrit d'abord et doit être rouge ; `CasaEngin
 
 ## 2. Fichiers de l'éditeur
 
-- [ ] ⏳ 2.1 Écriture sûre des préférences, de la disposition et de l'état des vues ; copie d'un fichier illisible (S28-D18, D3).
+- [x] ✅ 2.1 Écriture sûre des préférences, de la disposition et de l'état des vues ; copie d'un fichier illisible (S28-D18, D3).
   Fichiers : `EditorPreferencesStore.cs`, `GameEditor.cs`, `SafeFileWrite.cs` (accès seulement). Test rouge : `EditorPreferencesTests` (copie, écriture interrompue), `EditorViewportViewStateSerializerTests`. Docs : `docs/editor/editor-preferences.md`. Commit : `fix(editor): write the editor files safely and keep an unreadable one`.
 - [ ] ⏳ 2.2 Ne pas remettre une image changée par l'auteur (S28-D17, D4).
   Fichiers : `GameEditor.cs` (`RestoreAutomationEditedFilesIfNeeded`). Test rouge : `EditorAutomationOutcomeTests`. Docs : `docs/editor/editor-shell.md` si elle décrit la remise. Commit : `fix(automation): keep a binary file changed during the run`.

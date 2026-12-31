@@ -241,7 +241,7 @@ Three entries of the Windows menu manage the layout of the panels. The file is `
 
 ## Preferences file
 
-The per-user preferences are written by the shell, not by the project: `%APPDATA%/CasaEngine/editor.preferences.json`, one second after the last change and when the editor closes. An unreadable file or a file of another version is reported in the Logs panel with its path. See [editor-preferences.md](editor-preferences.md), which also states that the first change rewrites a file that could not be read (D18).
+The per-user preferences are written by the shell, not by the project: `%APPDATA%/CasaEngine/editor.preferences.json`, one second after the last change and when the editor closes. An unreadable file or a file of another version is reported in the Logs panel with its path. See [editor-preferences.md](editor-preferences.md), which also states that a file that cannot be read is copied to `<name>.invalid` before anything replaces it.
 
 ## Limitations
 
@@ -258,7 +258,7 @@ Defects of [the review](../audits/retrodoc-review-editor-shell.md) that touch th
 - **D23** Edit > Cut and Ctrl+X outside a screen or cutscene document call the copy first (`GameEditor.ExecuteCut` calls `ExecuteCopy` before the check of the active screen), so they replace the node clipboard with the selected node of the last screen opened and cut nothing. D12 states that Duplicate, Cut and Paste do nothing outside a screen; for Cut, D23 shows the clipboard is overwritten.
 - **D13** Undo reports success during a text transaction without undoing; Ctrl+Z during Play does nothing and says nothing; Clear on a history undoes an open transaction.
 - **D14** The global shortcuts read the raw keyboard, also when the window is inactive (a question of the review, not a confirmed defect).
-- **D18** A preferences file that cannot be read, or that has the keys of a newer version, is overwritten by the first change, without a copy.
+- **D18** (fixed for an unreadable file) A preferences file that cannot be read is copied to `<name>.invalid`; the keys of a newer version are still dropped by the first change, without a copy.
 - **D21** The Logs filter shows one exact level, the list scrolls to the bottom on every line, and the view is rebuilt on every cut of the log.
 
 Other limits:

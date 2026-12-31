@@ -1,7 +1,7 @@
 # Editor preferences
 
 > **Status:** Implemented
-> **Verified against:** `738f78376`
+> **Verified against:** `738f78376`; the safe writes and the copy of an unreadable file against the change that adds them
 > **Verification:** manual check missing
 > **Summary:** The per-user mouse and camera preferences of the editor viewports: the `Windows > Editor Preferences` panel and the `%APPDATA%/CasaEngine/editor.preferences.json` file with its keys, defaults and bounds.
 > **Code:** `CasaEngine.Editor/Runtime/EditorPreferences.cs`, `EditorPreferencesSerializer`, `EditorPreferencesStore`, `CasaEngine.Editor/Controls/EditorPreferencesPanel.cs`
@@ -90,7 +90,8 @@ Windows > Editor Preferences docks the panel, or brings it to the front (see [ed
 - A missing key takes its default.
 - A value out of its bounds is clamped; a value of the wrong type takes its default. Both are reported once as a warning naming the key.
 - A `version` other than 1 is reported as a warning: the known keys are read, the others are ignored.
-- A file that is not valid Json loads the defaults with a warning, and is left as it is until a preference changes. The first change then rewrites the whole file in version 1 with the known keys only: an unreadable file, or the keys of a newer version, are lost without a backup (D18 of [the review](../audits/retrodoc-review-editor-shell.md)).
+- A file that cannot be read loads the defaults with a warning, is copied to `editor.preferences.json.invalid` (replacing an older copy) and is left as it is until a preference changes. The warning names both files. The next change rewrites the file in version 1 with the known keys only: the keys of a newer version are lost, without a copy (D18 of [the review](../audits/retrodoc-review-editor-shell.md)).
+- The file is written beside the old one and then exchanged, so a write that fails leaves the old content whole. The layout (`.casaeditor/layout.editor.json`) and the viewport state (`.casaeditor/viewport.editor.json`) are written the same way, and a copy `<name>.invalid` is kept when one of them cannot be read.
 - The file is written once, a second after the last change (checked once per editor frame), and when the editor closes (only if the exit is not cancelled by a question). Typing a value does not write the file at each keystroke. A write error is logged as a warning with the path and does not stop the editor.
 
 ## Limits

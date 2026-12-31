@@ -3786,7 +3786,7 @@ public partial class GameEditor : Game, IObservableUpdate
             Directory.CreateDirectory(layoutDirectory);
         }
 
-        File.WriteAllText(layoutPath, _dockHost.SaveLayoutToJson(indented: true));
+        SafeFileWrite.Write(layoutPath, Encoding.UTF8.GetBytes(_dockHost.SaveLayoutToJson(indented: true)));
         SavePersistedViewportViewState();
         Logs.WriteInfo($"Editor layout saved: {layoutPath}");
     }
@@ -3824,7 +3824,7 @@ public partial class GameEditor : Game, IObservableUpdate
                 Directory.CreateDirectory(stateDirectory);
             }
 
-            File.WriteAllText(statePath, EditorViewportViewStateSerializer.Save(viewState.Value).ToString());
+            SafeFileWrite.Write(statePath, Encoding.UTF8.GetBytes(EditorViewportViewStateSerializer.Save(viewState.Value).ToString()));
         }
         catch (Exception ex)
         {
@@ -3845,6 +3845,7 @@ public partial class GameEditor : Game, IObservableUpdate
             var json = JsonHelper.ParseObject(File.ReadAllText(statePath));
             if (!EditorViewportViewStateSerializer.TryLoad(json, out var viewState))
             {
+                WarnUnreadableEditorFile("viewport view state", statePath, "it holds no view state");
                 return;
             }
 
@@ -3859,8 +3860,16 @@ public partial class GameEditor : Game, IObservableUpdate
         }
         catch (Exception ex)
         {
-            Logs.WriteWarning($"Failed to load the viewport view state '{statePath}': {ex.Message}");
+            WarnUnreadableEditorFile("viewport view state", statePath, ex.Message);
         }
+    }
+
+    /// <summary>An editor file that cannot be read is copied aside, so that the next save does not lose it.</summary>
+    private static void WarnUnreadableEditorFile(string kind, string path, string reason)
+    {
+        string copy = EditorPreferencesStore.KeepInvalidCopy(path);
+        string kept = copy == null ? string.Empty : $" A copy was kept in '{copy}'.";
+        Logs.WriteWarning($"Failed to load the {kind} '{path}': {reason}.{kept}");
     }
 
     private bool TryLoadPersistedDockLayout(bool logOutcome)
@@ -3899,7 +3908,7 @@ public partial class GameEditor : Game, IObservableUpdate
         }
         catch (Exception ex)
         {
-            Logs.WriteWarning($"Failed to load persisted editor layout '{layoutPath}': {ex.Message}");
+            WarnUnreadableEditorFile("persisted editor layout", layoutPath, ex.Message);
             return false;
         }
     }
