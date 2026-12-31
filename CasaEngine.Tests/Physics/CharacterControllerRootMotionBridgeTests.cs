@@ -91,6 +91,38 @@ public sealed class CharacterControllerRootMotionBridgeTests
     }
 
     [Fact]
+    public void WalkMesh_AClipAtAnAngleToAWall_SlidesAlongIt()
+    {
+        var field = new TriangleMeshCollisionField(TriangleMeshTestData.RectangleZUp(0f, 0f, 6.5f, 10f));
+        Entity entity = CreateWalkMeshEntity(field, new Vector3(5f, 3f, 0f), out _, out var bridge);
+
+        bridge.ApplyRootMotionDelta(new RootMotionDelta(new Vector3(5f, 2f, 0f), Quaternion.Identity));
+
+        //  The first step of the clip already reaches the wall: a character that stopped dead there would keep Y = 3.
+        Assert.InRange(entity.RootComponent!.Position.X, 5f, 6.5f);
+        Assert.True(entity.RootComponent.Position.Y > 3.5f, $"Y = {entity.RootComponent.Position.Y}");
+    }
+
+    [Fact]
+    public void WalkMesh_Move_DoesNotAllocate()
+    {
+        var field = new TriangleMeshCollisionField(TriangleMeshTestData.RectangleZUp(0f, 0f, 6.5f, 10f));
+        CreateWalkMeshEntity(field, new Vector3(3f, 5f, 0f), out var controller, out _);
+        for (int step = 0; step < 20; step++)
+        {
+            controller.Move(new Vector3(step % 2 == 0 ? 5f : -5f, 1f, 0f));
+        }
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int step = 0; step < 100; step++)
+        {
+            controller.Move(new Vector3(step % 2 == 0 ? 5f : -5f, step % 4 < 2 ? 1f : -1f, 0f));
+        }
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    [Fact]
     public void WalkMesh_ALockedTriangle_IsNotEntered()
     {
         var field = new TriangleMeshCollisionField(TriangleMeshTestData.RectangleZUp(0f, 0f, 10f, 10f));

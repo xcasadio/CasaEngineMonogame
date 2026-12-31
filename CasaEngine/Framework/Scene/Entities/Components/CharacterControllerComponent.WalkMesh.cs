@@ -233,12 +233,6 @@ public partial class CharacterControllerComponent
     internal bool IsOnWalkMeshWorld => ResolveHeadingField() != null;
 
     /// <summary>
-    /// Moves the character to <paramref name="target"/> (its up coordinate is ignored) by walking the triangle field from the
-    /// current triangle: the current triangle becomes the triangle of arrival and the root is put on its plane (plus
-    /// <see cref="CharacterControllerSettings.GroundOffset"/>). Refused, with nothing changed, when there is no current
-    /// triangle or when the walk reaches a wall or a locked triangle.
-    /// </summary>
-    /// <summary>
     /// <see cref="Move"/> in the heading mode: the horizontal part of <paramref name="requestedDisplacement"/> is walked by
     /// the steps of the walk (walls, locked triangles, obstacles, deflection), its up part is ignored and the root stays on the
     /// plane of the triangle under it (ADR-0582). A displacement longer than the radius of the character is cut in steps of
@@ -312,6 +306,12 @@ public partial class CharacterControllerComponent
         return actual;
     }
 
+    /// <summary>
+    /// Moves the character to <paramref name="target"/> (its up coordinate is ignored) by walking the triangle field from the
+    /// current triangle: the current triangle becomes the triangle of arrival and the root is put on its plane (plus
+    /// <see cref="CharacterControllerSettings.GroundOffset"/>). Refused, with nothing changed, when there is no current
+    /// triangle or when the walk reaches a wall or a locked triangle.
+    /// </summary>
     internal bool TryJumpOnWalkMesh(Vector3 target)
     {
         var rootComponent = Owner?.RootComponent;

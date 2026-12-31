@@ -76,6 +76,12 @@ public sealed class CharacterControllerMoveToDriverTests
         controller.SetMoveIntent(Vector2.Zero);
 
         Assert.True(controller.RequestDash(Vector2.Zero));
+        Vector3 before = entity.RootComponent!.Position;
+        controller.Update(0.1f);
+
+        //  Intent (0, -1) walks toward +Y when Z is up: the dash goes on that way, 20 units a second for 0.1 second.
+        Assert.Equal(before.X, entity.RootComponent.Position.X, precision: 4);
+        Assert.Equal(before.Y + 2f, entity.RootComponent.Position.Y, precision: 4);
     }
 
     private static void SetZUpWorld(Entity entity, PhysicsWorld physicsWorld)

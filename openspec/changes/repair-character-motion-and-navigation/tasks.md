@@ -30,6 +30,8 @@ Pour chaque tâche : test rouge d'abord ; `CasaEngine.MonoGame.sln` compile ; te
 
 - [x] ✅ R.2 Navigation et `MoveTo` croisés : le contrôleur compte les ordres, le dernier rend le mode d'avant le premier. ADR-0583. Commit : `fix(character-motion): give the mode back when the last order ends`.
 
+- [x] ✅ R.3 Mineurs de la relecture : commentaire de doc replacé, renvoi mort retiré, limite « Crossed » écrite, tests du glissement, de l'absence d'allocation de `Move` et de la direction du dash. Commit : `test(character-motion): prove the slide of root motion and the direction of a dash`.
+
 ## 3. Fin
 
 - [ ] ⏳ 3.1 Relecture indépendante, suite complète par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the character motion`.
