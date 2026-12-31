@@ -126,6 +126,28 @@ public sealed class CoroutineManagerCoreTests
     }
 
     [Fact]
+    public void ACoroutineStoppedByTheConditionItWaitsFor_GoesNoFurther()
+    {
+        var manager = new CoroutineManager();
+        var ended = new List<string>();
+        CoroutineHandle handle = default;
+        int after = 0;
+        var condition = new WaitUntil(() =>
+        {
+            manager.StopCoroutine(handle);
+            return true;
+        });
+        handle = manager.StartCoroutine(Holding("self", ended, WaitThen(condition, () => after++)));
+        manager.Update(Context(1));
+
+        manager.Update(Context(2));
+
+        Assert.Equal(0, after);
+        Assert.Equal(["self"], ended);
+        Assert.False(manager.IsRunning(handle));
+    }
+
+    [Fact]
     public void AnErrorInAFinallyBlockDoesNotKeepTheOthersFromRunning()
     {
         var manager = new CoroutineManager();
@@ -168,6 +190,12 @@ public sealed class CoroutineManagerCoreTests
     {
         stop();
         yield return CompleteImmediately(after);
+        after();
+    }
+
+    private static IEnumerator WaitThen(ICoroutineInstruction wait, Action after)
+    {
+        yield return wait;
         after();
     }
 

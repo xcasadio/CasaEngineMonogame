@@ -375,6 +375,12 @@ public sealed class CoroutineManager : ICoroutineManager
 
             coroutine.CurrentInstruction = null;
             coroutine.CurrentYield = null;
+
+            // The condition of a wait is game code and may stop its own coroutine.
+            if (coroutine.IsStopped)
+            {
+                return;
+            }
         }
 
         if (coroutine.WaitingHandle.IsValid)
