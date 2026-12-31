@@ -37,7 +37,7 @@ Pour chaque tâche : relire le point sur le `main` du jour ; test rouge d'abord 
 
 ## 4. Corps et coroutines
 
-- [ ] ⏳ 4.1 Créer ou retirer le corps quand la physique est cochée (S05-D11, D11).
+- [x] ✅ 4.1 Créer ou retirer le corps quand la physique est cochée (S05-D11, D11).
   Fichiers : `PhysicsBaseComponent.cs`. Test rouge : `Physics/CollisionComponentLifecycleTests`, `CharacterControllerRagdollBridgeTests`. Docs : `docs/engine/physics-and-collision.md`, ADR-0585 et index. Commit : `fix(physics): follow Simulate Physics during play`.
 - [ ] ⏳ 4.2 Emmener les collisions d'une carte déplacée (S17-D9, D12).
   Fichiers : `TileMapComponent.cs`. Test rouge : nouveau `TileMap/TileMapMovedCollisionTests.cs` (position, rotation, échelle, parent, zéro travail au repos), mesure sur mille corps. Docs : `docs/engine/tilemaps.md`, `docs/architecture/tilemaps.md`. Commit : `feat(tilemaps): move the collisions with the map`.
