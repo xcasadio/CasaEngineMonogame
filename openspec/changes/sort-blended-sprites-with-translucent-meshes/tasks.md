@@ -1,0 +1,36 @@
+# Tasks
+
+> **Règle moderne.** Toute décision suit cette règle : le moteur implémente les features comme un moteur de jeu moderne (Unity, Unreal, Godot). On ne reproduit pas le fonctionnement interne d'une plateforme d'origine ; on n'ajoute pas d'exception de feature qui ne soit pas « moderne » ; un jeu ne doit pas avoir à contourner les features du moteur dans son code de gameplay.
+
+Plan écrit le 2026-12-31, branche `fix/translucent-meshes-over-sprites`, à la suite de `draw-translucent-meshes-after-opaque-sprites`. **Pas de code avant l'accord sur ce plan et les réponses à Q1, Q2 et Q3.** Un commit par tâche, qui contient la mise à jour de ce fichier.
+
+Builds : `dotnet build CasaEngine.MonoGame.sln`, et `dotnet build CasaEngine.Editor.MonoGame.sln` pour 1.4. Tests graphiques en série.
+
+## 1. Runtime
+
+- [ ] ⏳ 1.1 (petite) Trier les entrées `translucent` par clé, `draw_order` (Q2), profondeur dans la vue, soumission. Validation : tests d'ordre sans carte graphique, écrits d'abord ; tests de sprites existants verts.
+- [ ] ⏳ 1.2 (petite) Transmettre `translucent` aux sprites à clé, et traiter comme `translucent` un sprite sans clé mélangé (Q1). Validation : tests du composant, tests graphiques de la profondeur non écrite ; tests de sprites et de films verts.
+- [ ] ⏳ 1.3 (moyenne) Fusionner la plage commune des sprites et la file translucide des maillages, en une et en deux résolutions. Validation : tests graphiques écrits d'abord, rouges pour « maillage devant un sprite mélangé » ; tests de l'ADR-0570 réécrits et cités ; tests des appelants de `FlushRenderers` verts.
+- [ ] ⏳ 1.4 (petite) Couvrir les voisins (film, `Overlay`, `HideTransparent`, `LinearHdr`, éditeur, image d'un effet) et mesurer le coût : 200 sprites et 200 maillages alternés, avant et après, appels de dessin et allocations. Validation : ces tests, les groupes `Rendering`, `Video` et `Effects`, chiffres notés ici.
+
+## 2. Démo
+
+- [ ] ⏳ 2.1 (petite) Compléter `TranslucentDrawOrderDemo` : la plaque de droite passe devant puis derrière le sprite mélangé. Validation : captures de la démo aux deux instants ; captures avant et après de `ColorPipelineDemo` et des mondes des cinq premières lignes du relevé (`design.md`, § 7), identiques ou comparées à l'œil quand ils sont animés. Reste 🧪 jusqu'à la recette de l'auteur.
+
+## 3. Documentation
+
+- [ ] ⏳ 3.1 (petite) Mettre à jour les pages de « Documentation Impact », les lignes de statut des ADR amendées si l'ADR-0571 est acceptée, et le suivi. Validation : `python -I Tools/check_docs.py --strict`, `openspec validate sort-blended-sprites-with-translucent-meshes --strict`.
+
+## 4. Intégration
+
+- [ ] ⏳ 4.1 Relecture indépendante, les deux builds, puis la suite complète par `Tools/test-resources/run-test-groups.sh`. Validation : résultats notés ici.
+
+## Suites (hors de ce plan)
+
+- Particules, faisceaux et traînées dans l'ordre commun, un système à la fois (Q3).
+- Film dessiné comme une image opaque qui teste et écrit la profondeur.
+- Priorité de tri sur les composants de maillage.
+
+## Points ouverts
+
+Q1, Q2 et Q3 (`design.md`, « Open Questions »).
