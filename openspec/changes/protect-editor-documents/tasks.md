@@ -21,7 +21,7 @@ Pour chaque tâche : le test est écrit d'abord et doit être rouge ; `CasaEngin
   Fichiers : `GameEditor.cs` (`RestoreAutomationEditedFilesIfNeeded`). Test rouge : `EditorAutomationOutcomeTests`. Docs : `docs/editor/editor-shell.md` si elle décrit la remise. Commit : `fix(automation): keep a binary file changed during the run`.
 - [x] ✅ 2.3 Montrer toute erreur de sauvegarde (D5).
   Fichiers : `GameEditor.cs` (`TryPersistWorld`). Test rouge : `SaveErrorNamesTheFileTests`, erreur d'un type non prévu. Docs : `docs/editor/asset-documents.md`. Commit : `fix(editor): report any error raised by a save`.
-- [ ] ⏳ 2.4 Demander avant Reload dans cinq panneaux (S20-D17, D8).
+- [x] ✅ 2.4 Demander avant Reload dans cinq panneaux (S20-D17, D8).
   Fichiers : `SoundAssetInspectorPanel.cs`, `AnimationClipPreviewPanel.cs`, `StaticModelAssetDocumentPanel.cs`, `TextureAssetDocumentPanel.cs`, `VisualEffectAssetInspectorPanel.cs`. Test rouge : nouveau `CasaEngine.Tests/Editor/ReloadQuestionTests.cs`, un cas par panneau. Docs : `docs/editor/asset-documents.md`, `audio-editor.md`. Commit : `fix(editor): ask before a reload discards unsaved changes`.
 
 ## 3. Catalogue et Content Browser

@@ -6765,6 +6765,9 @@ public partial class GameEditor : Game, IObservableUpdate
             inspectorPanel = new SoundAssetInspectorPanel(_mainWindow, _editorRuntime);
             inspectorPanel.DirtyStateChanged += OnSoundInspectorDirtyStateChanged;
             inspectorPanel.SetHistoryContextId(panelId);
+            var reloadable = inspectorPanel;
+            inspectorPanel.IsModifiedSource = () => IsSoundDocumentModified(panelId, reloadable);
+            inspectorPanel.AskDiscardChanges = discard => AskDiscardUnsavedChanges(reloadable.LoadedRelativePath, discard);
             _soundInspectorPanels.Add(panelId, inspectorPanel);
         }
 
@@ -6834,6 +6837,9 @@ public partial class GameEditor : Game, IObservableUpdate
             texturePanel = new TextureAssetDocumentPanel(_mainWindow, GraphicsDevice, _editorRuntime, _windowInputSource);
             texturePanel.DirtyStateChanged += OnTextureDocumentDirtyStateChanged;
             texturePanel.SetHistoryContextId(panelId);
+            var reloadable = texturePanel;
+            texturePanel.IsModifiedSource = () => IsTextureDocumentModified(panelId, reloadable);
+            texturePanel.AskDiscardChanges = discard => AskDiscardUnsavedChanges(reloadable.LoadedRelativePath, discard);
             _textureDocumentPanels.Add(panelId, texturePanel);
             createdPanel = true;
         }
@@ -6948,6 +6954,9 @@ public partial class GameEditor : Game, IObservableUpdate
             staticModelPanel = new StaticModelAssetDocumentPanel(_mainWindow, GraphicsDevice, _editorRuntime, _windowInputSource);
             staticModelPanel.DirtyStateChanged += OnStaticModelDocumentDirtyStateChanged;
             staticModelPanel.SetHistoryContextId(panelId);
+            var reloadable = staticModelPanel;
+            staticModelPanel.IsModifiedSource = () => IsStaticModelDocumentModified(panelId, reloadable);
+            staticModelPanel.AskDiscardChanges = discard => AskDiscardUnsavedChanges(reloadable.LoadedRelativePath, discard);
             _staticModelDocumentPanels.Add(panelId, staticModelPanel);
             createdPanel = true;
         }
@@ -7051,6 +7060,9 @@ public partial class GameEditor : Game, IObservableUpdate
             visualEffectPanel = new VisualEffectAssetInspectorPanel(_mainWindow, GraphicsDevice, _editorRuntime, _windowInputSource);
             visualEffectPanel.DirtyStateChanged += OnVisualEffectDocumentDirtyStateChanged;
             visualEffectPanel.SetHistoryContextId(panelId);
+            var reloadable = visualEffectPanel;
+            visualEffectPanel.IsModifiedSource = () => IsVisualEffectDocumentModified(panelId, reloadable);
+            visualEffectPanel.AskDiscardChanges = discard => AskDiscardUnsavedChanges(reloadable.LoadedRelativePath, discard);
             _visualEffectDocumentPanels.Add(panelId, visualEffectPanel);
             createdPanel = true;
         }
@@ -7677,6 +7689,9 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             previewPanel = new AnimationClipPreviewPanel(_mainWindow, GraphicsDevice, _editorRuntime, _windowInputSource);
             previewPanel.SetHistoryContextId(panelId);
+            var reloadable = previewPanel;
+            previewPanel.IsModifiedSource = () => IsAnimationClipDocumentModified(panelId, reloadable);
+            previewPanel.AskDiscardChanges = discard => AskDiscardUnsavedChanges(reloadable.LoadedRelativePath, discard);
             previewPanel.DirtyStateChanged += OnAnimationClipDirtyStateChanged;
             previewPanel.SaveRequested += OnAnimationClipSaveRequested;
             _animationClipPreviewPanels.Add(panelId, previewPanel);
@@ -8687,6 +8702,23 @@ public partial class GameEditor : Game, IObservableUpdate
         }
 
         return false;
+    }
+
+    private void AskDiscardUnsavedChanges(string relativePath, Action discard)
+    {
+        _messageBoxes.Show(
+            "Reload",
+            $"'{Path.GetFileName(relativePath)}' has unsaved changes. Reloading discards them.",
+            new[] { "Discard changes", "Cancel" },
+            defaultButtonIndex: 1,
+            cancelButtonIndex: 1,
+            answered: index =>
+            {
+                if (index == 0)
+                {
+                    discard();
+                }
+            });
     }
 
     private bool IsSoundDocumentModified(string panelId, SoundAssetInspectorPanel inspectorPanel)
