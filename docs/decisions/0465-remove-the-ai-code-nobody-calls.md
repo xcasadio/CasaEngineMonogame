@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-25
-- **Source**: this chantier: `openspec/changes/remove-unused-ai-code/`, approved by the author on 2026-12-25
+- **Source**: this chantier: `openspec/changes/archive/2026-12-31-remove-unused-ai-code/`, approved by the author on 2026-12-25
 
 ## Context
 

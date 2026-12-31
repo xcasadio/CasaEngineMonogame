@@ -35,6 +35,7 @@ Pour chaque tâche : test rouge d'abord ; `CasaEngine.Editor.MonoGame.sln` compi
 - [x] ✅ 3.1 Relecture indépendante, suite complète par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the script builds`.
   Fait : relecture indépendante (corrections ci-dessous) ; intégration des deux lots (`integration/documents-scripts`, `2f958a377`) le 2026-12-31 : les deux solutions et le build sans outils réussis ; suite complète par groupes 23147 réussis, 0 échec, 0 ignoré (`Diagnostics` vide, connu) ; `openspec validate --all` 91/91 ; `check_docs.py --strict` sans violation.
 - [ ] ⏳ 3.2 🧪 Essai de l'auteur, dix minutes, sur un projet neuf : Play ; ajouter un script, Play ; le supprimer, Play ; compter les dossiers de `.casaeditor/script-build`.
+  Au 2026-12-31, les gestes 8 et 9 (projet neuf, ajout puis suppression d'un script, Play) sont OK ; le comptage des dossiers de `.casaeditor/script-build` n'a pas été demandé à l'auteur, la tâche reste ouverte.
 
 ## Points ouverts
 

@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-24
-- **Source**: this chantier: `openspec/changes/fix-collision-volume-rotation`, author's decision of 2026-12-24
+- **Source**: this chantier: `openspec/changes/archive/2026-12-31-fix-collision-volume-rotation`, author's decision of 2026-12-24
 
 ## Context
 

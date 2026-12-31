@@ -48,7 +48,8 @@ Pour chaque tâche : test rouge d'abord, qui compare 30, 60 et 144 mises à jour
 
 - [x] ✅ 5.1 Relecture indépendante, suite complète par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the elapsed time rule`.
   Fait le 2026-12-31 : suite complète sur `23fa11383`, 42 groupes sous le chien de garde, tests graphiques compris et en série : 23391 réussis, 1 échec, 1 ignoré (total 23393), sans arrêt du chien de garde ni relance. L'échec (`AllocationWindowGuardTests`, fenêtre d'allocation de `SteeringFrameRateTests`) est corrigé dans `566caea81`, qui ne change que ce test ; relancés ensuite, seuls les groupes `AllocationWindowGuardTests` (2 réussis) et `AI` (123 réussis). Pas de nouvelle suite complète (décision du coordinateur). `openspec validate --all` et `check_docs.py --strict` sans erreur. Relecture indépendante : menée sous le coordinateur, non refaite par l'agent qui a lancé ces contrôles.
-- [ ] ⏳ 5.2 🧪 Essai de l'auteur, dix minutes : démo de physique à 60 puis limitée à 30 images par seconde, même vitesse ; `WalkMeshSample`, sauter ; démo des calques aux deux cadences.
+- [x] ✅ 5.2 Essai de l'auteur, dix minutes : démo de physique à 60 puis limitée à 30 images par seconde, même vitesse ; `WalkMeshSample`, sauter ; démo des calques aux deux cadences.
+  Essai fait. L'auteur a joué les 16 gestes du dossier d'essai le 2026-12-31 (moteur `c5570e411`) : « tout OK ». Couvert par les gestes 14 (physique), 15 (calques) et 16 (`WalkMeshSample`, saut).
 
 ## Points ouverts
 

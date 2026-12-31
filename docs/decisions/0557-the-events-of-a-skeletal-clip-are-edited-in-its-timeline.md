@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-31
-- **Source**: this chantier: [edit-clip-events-on-timeline](../../openspec/changes/edit-clip-events-on-timeline/design.md) (D1 to D3, D5, D6, questions Q1 to Q5, answers of the author of 2026-12-31)
+- **Source**: this chantier: [edit-clip-events-on-timeline](../../openspec/changes/archive/2026-12-31-edit-clip-events-on-timeline/design.md) (D1 to D3, D5, D6, questions Q1 to Q5, answers of the author of 2026-12-31)
 
 ## Context
 

@@ -184,6 +184,23 @@ public sealed class DialogueScreenLiveBoxesTests
         Assert.Null(below.Selected);
     }
 
+    /// <summary>A question has a default answer: one press validates it, even for a player who only used the mouse before.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AQuestion_MarksItsFirstAnswer_AndOnePressValidatesIt(bool isBoxModal)
+    {
+        Click(new Point(900, 700));
+        var box = Open(modal: isBoxModal, choices: new[] { "Yes", "No" });
+        Frames(4);
+        Assert.Same(box.Screen.ChoiceButtonsForTests[0], _desktop.FocusedKeyboardHandler);
+        Assert.True(_desktop.IsFocusShown);
+
+        Tap(Keys.Z);
+
+        Assert.Equal(0, box.Selected);
+    }
+
     [Fact]
     public void ChoicesThatLeaveABoxThatStaysOpen_GiveTheFocusBack()
     {

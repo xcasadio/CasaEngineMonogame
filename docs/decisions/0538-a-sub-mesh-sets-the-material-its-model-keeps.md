@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-26
-- **Source**: `openspec/changes/improve-asset-picking/design.md` (D4), author answer Q3 of 2026-12-26
+- **Source**: `openspec/changes/archive/2026-12-31-improve-asset-picking/design.md` (D4), author answer Q3 of 2026-12-26
 
 ## Context
 

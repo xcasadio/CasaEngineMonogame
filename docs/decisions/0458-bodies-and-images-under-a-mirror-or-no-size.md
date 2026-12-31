@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-24
-- **Source**: this chantier: `openspec/changes/fix-mirrored-body-and-video-sprites`, author's request of 2026-12-24 and the review of [ADR-0457](0457-mirrored-sprites-are-drawn-two-sided.md)
+- **Source**: this chantier: `openspec/changes/archive/2026-12-31-fix-mirrored-body-and-video-sprites`, author's request of 2026-12-24 and the review of [ADR-0457](0457-mirrored-sprites-are-drawn-two-sided.md)
 
 ## Context
 

@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-26
-- **Source**: this chantier: `openspec/changes/remove-psx-audio/design.md` (D1 to D7), approved by the author on 2026-12-26. Supersedes ADR-0058, ADR-0084, ADR-0230 and ADR-0263, and ADR-0062 for its tables (its project switch of the Master limiter stays). Amends ADR-0059 and ADR-0061.
+- **Source**: this chantier: `openspec/changes/archive/2026-12-31-remove-psx-audio/design.md` (D1 to D7), approved by the author on 2026-12-26. Supersedes ADR-0058, ADR-0084, ADR-0230 and ADR-0263, and ADR-0062 for its tables (its project switch of the Master limiter stays). Amends ADR-0059 and ADR-0061.
 
 ## Context
 

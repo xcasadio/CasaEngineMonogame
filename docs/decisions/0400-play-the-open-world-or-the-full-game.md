@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-24
-- **Source**: this chantier: `openspec/changes/add-game-lifecycle-and-full-play/design.md` (decisions 5 to 7, 9 and 11). It completes ADR-0018, ADR-0259 and ADR-0260 and replaces none of them.
+- **Source**: this chantier: `openspec/changes/archive/2026-12-31-add-game-lifecycle-and-full-play/design.md` (decisions 5 to 7, 9 and 11). It completes ADR-0018, ADR-0259 and ADR-0260 and replaces none of them.
 
 ## Context
 

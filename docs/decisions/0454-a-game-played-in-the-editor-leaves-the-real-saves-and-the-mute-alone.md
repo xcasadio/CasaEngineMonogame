@@ -3,7 +3,7 @@
 - **Status**: Accepted
 - **Date**: 2026-12-24
 - **Source**: this chantier: the review of the editor play modes (ADR-0400), and the author's request of 2026-12-24 to correct
-  the two defects it found (save games, sound); `openspec/changes/separate-editor-play-state/`.
+  the two defects it found (save games, sound); `openspec/changes/archive/2026-12-31-separate-editor-play-state/`.
 
 ## Context
 

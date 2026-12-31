@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-26
-- **Source**: this chantier: `openspec/changes/improve-asset-picking/design.md` (D1, D3) and the answer of the author to Q4
+- **Source**: this chantier: `openspec/changes/archive/2026-12-31-improve-asset-picking/design.md` (D1, D3) and the answer of the author to Q4
 
 ## Context
 

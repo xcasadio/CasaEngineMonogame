@@ -553,14 +553,14 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
     }
 
     /// <summary>
-    /// Gives the focus to the first choice of a non-modal box that takes the keys, or to the choice it had when it takes them
+    /// Gives the focus to the first choice of a box that takes the keys, or to the choice it had when it takes them
     /// again. MGUI gives a new window no focus while another
     /// one has it, and refuses it to a button it has not updated yet: asked at each update until the box has it. Allocates only
     /// while it asks.
     /// </summary>
     private void FocusChoices()
     {
-        if (!_isSubmitScreen || Modal || _choiceButtons.Count == 0 || Window == null)
+        if (!_isSubmitScreen || _choiceButtons.Count == 0 || Window == null)
         {
             return;
         }

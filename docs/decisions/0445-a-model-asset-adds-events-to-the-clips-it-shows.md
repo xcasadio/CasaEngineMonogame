@@ -2,7 +2,7 @@
 
 - **Status**: Accepted, amended by ADR-0492 (the clips are no longer shared between models)
 - **Date**: 2026-12-23
-- **Source**: this chantier: OpenSpec change `openspec/changes/add-animation-event-sounds/` (`design.md`, decision D9 and the answer of the author of 2026-12-23 to Q1, option (a)), branch `chantier/animation-sound-events`.
+- **Source**: this chantier: OpenSpec change `openspec/changes/archive/2026-12-31-add-animation-event-sounds/` (`design.md`, decision D9 and the answer of the author of 2026-12-23 to Q1, option (a)), branch `chantier/animation-sound-events`.
 
 ## Context
 

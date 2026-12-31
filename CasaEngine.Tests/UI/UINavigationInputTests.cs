@@ -86,6 +86,105 @@ public sealed class UINavigationInputTests
         Assert.Equal("btnB", Focused());
     }
 
+    /// <summary>The press that gives the focus does not move it (MGUI ADR-0062), whatever the key bound to the direction.</summary>
+    [Theory]
+    [InlineData(Keys.Down)]
+    [InlineData(Keys.J)]
+    [InlineData(Keys.F8)]
+    public void ADirection_WithNothingFocused_GivesTheFocusToTheFirstElement_AndTheNextPressMovesIt(Keys key)
+    {
+        var mapping = Mapping();
+        mapping.Buttons.Single(entry => entry.Name == "NavigateDown").KeyButton = new KeyButton(key);
+        var navigation = new UINavigationInput(_desktop, mapping);
+        Settle(navigation);
+        Assert.Null(Focused());
+
+        _keys.Add(key);
+        Step(navigation);
+        _keys.Clear();
+        Step(navigation);
+        Assert.Equal("btnA", Focused());
+
+        _keys.Add(key);
+        Step(navigation);
+        Assert.Equal("btnB", Focused());
+    }
+
+    /// <summary>With no button marked, a confirm only marks the first one, and the next press runs it: decision of the author,
+    /// 2026-12-31 (MGUI ADR-0062).</summary>
+    [Theory]
+    [InlineData(Keys.Enter)]
+    [InlineData(Keys.Z)]
+    [InlineData(Keys.F8)]
+    public void AConfirm_WithNothingFocused_OnlyMarksTheFirstButton_AndTheNextPressRunsIt(Keys key)
+    {
+        var mapping = Mapping();
+        mapping.Buttons.Single(entry => entry.Name == "Submit").KeyButton = new KeyButton(key);
+        var navigation = new UINavigationInput(_desktop, mapping);
+        Settle(navigation);
+        Assert.Null(Focused());
+
+        _keys.Add(key);
+        Step(navigation);
+        _keys.Clear();
+        Step(navigation);
+        Assert.Equal("btnA", Focused());
+        Assert.True(_desktop.IsFocusShown);
+        Assert.Equal(0, _commandCount);
+
+        _keys.Add(key);
+        Step(navigation);
+        Assert.Equal(1, _commandCount);
+    }
+
+    /// <summary>The press that gives the focus does nothing more while it is held (MGUI ADR-0062). The next one repeats as usual.</summary>
+    [Theory]
+    [InlineData(Keys.Down)]
+    [InlineData(Keys.J)]
+    [InlineData(Keys.F8)]
+    [InlineData(null)]
+    public void AHeldDirection_ThatGaveTheFocus_DoesNotMoveIt_UntilItIsPressedAgain(Keys? key)
+    {
+        var mapping = Mapping(initialDelayMs: 100, intervalMs: 50);
+        if (key is { } bound)
+        {
+            mapping.Buttons.Single(entry => entry.Name == "NavigateDown").KeyButton = new KeyButton(bound);
+        }
+
+        var navigation = new UINavigationInput(_desktop, mapping);
+        Settle(navigation);
+
+        Hold();
+        for (int i = 0; i < 20; i++)
+        {
+            Step(navigation, 50);
+        }
+
+        Assert.Equal("btnA", Focused());
+
+        _keys.Clear();
+        _pad.Clear();
+        Step(navigation);
+        Hold();
+        Step(navigation);
+        Assert.Equal("btnB", Focused());
+
+        Step(navigation, 100);
+        Assert.Equal("btnC", Focused());
+
+        void Hold()
+        {
+            if (key is { } held)
+            {
+                _keys.Add(held);
+            }
+            else
+            {
+                _pad.Add(Buttons.DPadDown);
+            }
+        }
+    }
+
     [Fact]
     public void AHeldDirection_RepeatsAfterTheDelay_ThenAtTheInterval()
     {

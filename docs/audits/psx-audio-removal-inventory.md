@@ -1,7 +1,7 @@
 # Inventaire : qui utilise la puce sonore PSX du moteur
 
 - Date : 2026-12-26. Moteur lu à `79c51372d`. C'est une photo : les branches bougent, refaire la recherche avant le retrait.
-- Sert au plan [remove-psx-audio](../../openspec/changes/remove-psx-audio/tasks.md), qui ne nomme pas les projets (ADR-0448). Suite de [psx-audio-audit.md](psx-audio-audit.md).
+- Sert au plan [remove-psx-audio](../../openspec/changes/archive/2026-12-31-remove-psx-audio/tasks.md), qui ne nomme pas les projets (ADR-0448). Suite de [psx-audio-audit.md](psx-audio-audit.md).
 - Méthode : `git grep` des noms de la puce dans les copies de travail, fichiers non suivis compris, en lecture seule. **Aucun build, aucun test, aucune conversion.**
 
 ## 1. Correspondance

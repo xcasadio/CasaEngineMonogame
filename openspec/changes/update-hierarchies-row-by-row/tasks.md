@@ -51,6 +51,7 @@ Chaque tâche fait un commit dans le sous-module (branche `feat/tree-rows`, depu
   - **E2** Taper un filtre, renommer une entité pour qu'elle corresponde, puis plus : la ligne vient et part à sa place.
   - **E3** Play dans un jeu qui crée des ennemis ou des effets, hiérarchie visible : fluide ; Stop rend la liste d'avant.
   - **E4** Ouvrir quelques écrans d'un jeu et des panneaux de l'éditeur, redimensionner et replier : rien de décalé ni de superposé (changement de MGUI).
+  Au 2026-12-31, les gestes 10 (E2), 6 (E3), 7 et 11 (E4) sont OK ; E1 (ajouter, dupliquer, supprimer la première entité d'un grand monde, annuler) n'a pas été essayé, la tâche reste ouverte.
 
 ## Points ouverts
 

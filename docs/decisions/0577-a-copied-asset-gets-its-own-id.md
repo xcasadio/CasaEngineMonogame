@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-31
-- **Source**: this chantier: `openspec/changes/protect-editor-documents` (D10, author's decision; review defect S31-D18)
+- **Source**: this chantier: `openspec/changes/archive/2026-12-31-protect-editor-documents` (D10, author's decision; review defect S31-D18)
 
 ## Context
 
