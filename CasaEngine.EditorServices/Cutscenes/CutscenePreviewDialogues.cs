@@ -17,6 +17,7 @@ public sealed class CutscenePreviewDialogues(Func<IUIViewRuntime?> getView, Func
 {
     private readonly WorldVirtualResolutionState _resolution = new();
     private World? _world;
+    private UIRoot? _root;
     private double _pendingSeconds;
 
     Point? IUIRootDriver.DesignResolution
@@ -40,9 +41,10 @@ public sealed class CutscenePreviewDialogues(Func<IUIViewRuntime?> getView, Func
         world.DialogueBoxes.ViewSource = GetView;
     }
 
-    /// <summary>Forgets the world, which is about to be replaced or dropped.</summary>
+    /// <summary>Forgets the world, which is about to be replaced or dropped, and gives the interface its own time and resolution back.</summary>
     public void Detach()
     {
+        ReleaseRoot();
         _world = null;
         _pendingSeconds = 0d;
     }
@@ -63,11 +65,26 @@ public sealed class CutscenePreviewDialogues(Func<IUIViewRuntime?> getView, Func
     private IUIViewRuntime? GetView()
     {
         IUIViewRuntime? view = getView();
-        if (view is UIRoot root)
+        if (!ReferenceEquals(view, _root))
         {
-            root.Driver = this;
+            ReleaseRoot();
+            _root = view as UIRoot;
+        }
+
+        if (_root != null)
+        {
+            _root.Driver = this;
         }
 
         return view;
+    }
+
+    private void ReleaseRoot()
+    {
+        if (_root != null)
+        {
+            _root.Driver = null;
+            _root = null;
+        }
     }
 }

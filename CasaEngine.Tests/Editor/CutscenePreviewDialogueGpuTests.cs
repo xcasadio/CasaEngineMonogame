@@ -83,6 +83,12 @@ public sealed class CutscenePreviewDialogueGpuTests
             }
 
             Assert.InRange(box.VisibleCharacterLimitForTests!.Value, typed + 9, typed + 11);
+
+            // The preview gives the interface back with its world.
+            var root = (UIRoot)editor.PreviewView.UIView;
+            Assert.NotNull(root.Driver);
+            Assert.True(editor.Session.SetNeutralWorld(), editor.Session.Error);
+            Assert.Null(root.Driver);
         });
 
     [GpuFact]
