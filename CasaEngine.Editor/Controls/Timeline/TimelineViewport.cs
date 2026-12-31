@@ -141,6 +141,8 @@ internal sealed class TimelineViewport : MGElement
         DrawDragLabel(DA, origin, layoutBounds);
     }
 
+    internal bool IsDraggingItem => _draggedItem != null;
+
     internal string? DragTimeLabelText
     {
         get

@@ -3,7 +3,7 @@
 > **Status:** Implemented
 > **Verified against:** `cc50101d0`; the direction of the root motion and the last event against `93f59cb71` with the changes that fix them; the warnings for missing asset values against `dadaad7cc` with the change that adds them; the warning for an unreadable model against `7ad7b1181` with the change that adds it; the warning for a clip that does not open (D23) against `b16bd4010` + this change
 > **Verification:** code, build, tests, editor, manual check missing
-> **Summary:** The document of a `.skeletonAnim` asset: the clip plays on a skinned character in the standard viewport, with Mode (clip or blend with a second clip), Root Motion and Blend Weight above the view, the playback controls in the read-only Clip Timeline and the information of the clip in the Inspector. Of the asset, only the events can change and be saved; no gesture of the editor changes them yet.
+> **Summary:** The document of a `.skeletonAnim` asset: the clip plays on a skinned character in the standard viewport, with Mode (clip or blend with a second clip), Root Motion and Blend Weight above the view, the playback controls in the read-only Clip Timeline and the information of the clip in the Inspector. Of the asset, only the events can change and be saved: they are edited in the Clip Timeline.
 > **Code:** `CasaEngine.Editor/Controls/AnimationClipPreviewPanel.cs`, `CasaEngine.Editor/Inspector/DocumentInspectorHistory.cs`, `CasaEngine.Editor/EditorAutomationOptions.cs` (`AnimationClipBlend`), `CasaEngine.Editor/GameEditor.cs` (`TryOpenAnimationClipAsset`, `TryLoadAnimationClipAsset`, `ActivateAnimationClipDocument`, `TryApplyAutomationAnimationClipBlend`)
 
 ## Objective
@@ -39,7 +39,7 @@ The clip opens as a document tab in the central dock group, next to the **World 
   - the metrics line, which shows only what the playback bar does not;
   - a search box and, when the clip has events, an **Events** category that lists them read only.
 - Left side: the **Hierarchy** tab reads "No hierarchy is available for the active editor." and the **Toolbox** tab reads "No contextual tools are available for the active editor.", because no view is registered for this document kind (`GameEditor.GetOrCreateHierarchyContent`, `GetOrCreateToolboxContent`).
-- Bottom, **Clip Timeline**, shown when the clip opens ([ADR-0551](../decisions/0551-a-document-shows-its-timeline-and-leaves-a-detached-one-alone.md)): the [playback bar](timeline-playback.md), then a `Duration` row and, when the clip has events, an `Events` row with one diamond per event. It is read only: nothing can be moved or deleted. Press or drag in the ruler to go to a time.
+- Bottom, **Clip Timeline**, shown when the clip opens ([ADR-0551](../decisions/0551-a-document-shows-its-timeline-and-leaves-a-detached-one-alone.md)): the [playback bar](timeline-playback.md), then a `Duration` row and an `Events` row with one diamond per event (see "Events"). Press or drag in the ruler to go to a time.
 
 ![The clip tab Soldier_Walk: the soldier in the viewport, the toolbar, the Inspector with the clip information, and the Clip Timeline with its playback bar](../images/editor/skeletal-animation-clip-preview.png)
 
@@ -48,7 +48,7 @@ The clip opens as a document tab in the central dock group, next to the **World 
 | Panel | What it shows for a clip | Code |
 |---|---|---|
 | Document tab (clip name) | The toolbar (Mode, Root Motion, Blend Weight) and the viewport with the character. | `AnimationClipPreviewPanel.CreateContent` |
-| Clip Timeline | The playback bar, the duration and the events of the clip, read only. | `AnimationClipTimelinePanel` |
+| Clip Timeline | The playback bar with **+ Event**, the duration (read only) and the events of the clip. | `AnimationClipTimelinePanel` |
 | Inspector | Title, source, status, metrics and the events of the clip. | `AnimationClipPreviewPanel.CreateInspectorContent`, `GameEditor.RefreshAnimationClipViews` |
 | Hierarchy | The fallback text above. | `GameEditor.GetOrCreateHierarchyContent` |
 | Toolbox | The fallback text above. | `GameEditor.GetOrCreateToolboxContent` |
@@ -77,6 +77,25 @@ The partner of the blend mode is the default clip of the mesh when it differs fr
 | **Mode: Clip** / **Mode: Blend** | Toolbar | Switches between playing the opened clip alone and mixing it with the blend partner. The label shows the current mode. The switch restarts the playback at time 0 and puts the character back at its start position. Disabled when the mesh has no second clip (unless the mode is already Blend). |
 | **Root Motion**, **Blend Weight** | Toolbar | See "Preview settings". |
 | Search | Inspector search box | The search box of the Inspector control, described in [editor-inspector.md](editor-inspector.md); its filtering was not driven here. |
+
+## Events
+
+The **Events** row of the Clip Timeline is always there, a clip without events included. The gestures are those of the Animation2D timeline; the **Duration** row is read only.
+
+| Action | Gesture |
+|---|---|
+| Add | Double-click on the empty part of the row; right-click, `Add event at cursor` or `Add event at playhead`; **+ Event** in the bar and `Insert`, at the playhead |
+| Select | Click; `Ctrl`+click adds or removes. `Escape` or a click on an empty part selects nothing |
+| Move | Drag; the time and the image number follow the cursor. `Escape` cancels |
+| Delete | `Delete`, `Backspace` or the menu |
+| Duplicate | `Ctrl+D` at the playhead, `Ctrl` while dragging |
+| Copy, paste | `Ctrl+C`, `Ctrl+V` at the playhead; in the menu, at the cursor |
+
+- A new event is named `NewEvent` and is selected. A paste into the timeline of another clip works.
+- With several events, the gestures apply to all of them and keep their distances; the first one goes to the asked time. A group stops as a block at the limits.
+- A placed or moved event lands on an image of 1/60 s, attracted by the playhead and the other events within 8 pixels. It cannot go before the first image (the game never fires an event at time 0) nor after the end of the clip.
+- Events at one instant cover each other: the tooltip names them all and the right-click menu offers `Select <name>` for each.
+- Two events equal in everything are refused, with a message in the Inspector.
 
 The playback bar and the mode switch are covered by tests (`AnimationClipTimelinePanelTests`) or read in the code; the starting state was seen on screen, and **Mode: Blend** after the start-up option below (see "Screenshots").
 
@@ -121,7 +140,7 @@ The clip is saved like the other documents: **Save** in its Inspector, `File > S
 
 ## Undo and redo
 
-An edit of the events is one entry of the editor history, in the context of the clip tab; undo and redo put back the events and the selection. No gesture of the editor makes such an edit yet. The preview settings, the playback bar, **Mode** and the camera are view settings and are not in the history ([ADR-0558](../decisions/0558-the-clip-preview-settings-are-view-settings-above-the-viewport.md)).
+An edit of the events is one entry of the editor history, in the context of the clip tab; undo and redo put back the events and the selection. One gesture is one entry, a group included. The preview settings, the playback bar, **Mode** and the camera are view settings and are not in the history ([ADR-0558](../decisions/0558-the-clip-preview-settings-are-view-settings-above-the-viewport.md)).
 
 ## Limitations
 

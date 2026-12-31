@@ -62,6 +62,9 @@ internal class TimelineControl : MGGrid
 
     internal void CancelPointerEdit() => _viewport.CancelPointerEdit();
 
+    /// <summary>True while an item is being dragged, the release included: a duplicate asked then is the one of the drag.</summary>
+    internal bool IsDraggingItem => _viewport.IsDraggingItem;
+
     /// <summary>True when holding the left button down in the ruler and moving the mouse scrubs the playhead continuously; otherwise only a click does.</summary>
     public bool RulerDragScrubEnabled { get; }
 

@@ -19,23 +19,123 @@ namespace CasaEngine.Tests.Editor;
 public sealed class AnimationClipTimelinePanelTests
 {
     [Fact]
-    public void The_Timeline_Shows_The_Duration_And_The_Events_Without_Any_Edit()
+    public void The_Duration_Is_Read_Only_And_The_Events_Can_Be_Edited()
     {
         var (timeline, document) = Open();
 
         TimelineModel model = timeline.Timeline.Model!;
         Assert.Equal(2f, model.DurationSeconds);
         Assert.Equal(new[] { "Duration", "Events" }, model.Tracks.Select(track => track.Label));
+        Assert.Equal(new[] { false, true }, model.Tracks.Select(track => track.IsEditable));
         Assert.Equal(new[] { 0f, 0.3f, 1.2f }, model.Items.Select(item => item.StartTime));
         Assert.Equal(new[] { "Walk", "Step", "Hit" }, model.Items.Select(item => item.DisplayName));
-        Assert.All(model.Items, item =>
-        {
-            Assert.False(item.CanMove);
-            Assert.False(item.IsEditable);
-            Assert.False(item.CanResizeStart || item.CanResizeEnd);
-        });
+        Assert.False(model.Items[0].CanMove || model.Items[0].IsEditable);
+        Assert.All(model.Items.Skip(1), item => Assert.True(item.CanMove && item.IsEditable));
         Assert.Same(document, timeline.Bar.Transport);
         Assert.Same(document, timeline.Timeline.Transport);
+    }
+
+    private static TimelineItem[] Events(AnimationClipTimelinePanel timeline)
+        => timeline.Timeline.Model!.Items.Where(item => item.Source is int).ToArray();
+
+    private static string[] Names(AnimationClipPreviewPanel document) => document.ClipEvents.Select(item => item.EventName).ToArray();
+
+    private static void Select(AnimationClipTimelinePanel timeline, int index)
+        => timeline.Timeline.SetSelectedItemId(Events(timeline)[index].Id, true);
+
+    [Fact]
+    public void A_Clip_Without_Events_Has_Its_Track_And_Takes_A_First_Event()
+    {
+        var (timeline, document) = Open();
+        document.ShowClipEvents(Array.Empty<AnimationEventAsset>());
+        timeline.Update();
+
+        Assert.Equal(new[] { "Duration", "Events" }, timeline.Timeline.Model!.Tracks.Select(track => track.Label));
+        Assert.True(timeline.AddButton.IsEnabled);
+        Assert.True(timeline.Timeline.TryInsertAtSelectedTrack(0.5f));
+
+        Assert.Equal(new[] { "NewEvent" }, Names(document));
+        Assert.Equal(new[] { document.EditableEvents[0].Id }, document.SelectedEventIds);
+        Assert.Equal(AnimationClipTimelinePanel.GetItemId(document.EditableEvents[0].Id), timeline.Timeline.ViewState.SelectedItemId);
+    }
+
+    [Fact]
+    public void The_Keys_Of_The_Control_Delete_Duplicate_Copy_And_Paste()
+    {
+        var (timeline, document) = Open();
+        Select(timeline, 0);
+        Assert.Equal(new[] { document.EditableEvents[0].Id }, document.SelectedEventIds);
+
+        Assert.True(timeline.Timeline.TryDuplicateSelectedItem(0.6f));
+        Assert.Equal(new[] { 0.3f, 0.6f, 1.2f }, document.ClipEvents.Select(item => item.TimeSeconds));
+        Assert.True(timeline.Timeline.TryCopySelectedItem());
+        Assert.True(timeline.Timeline.TryPasteToSelectedTrack(1.5f));
+        Assert.Equal(new[] { "Step", "Step", "Hit", "Step" }, Names(document));
+        Assert.True(timeline.Timeline.TryDeleteSelectedItem());
+        Assert.Equal(new[] { "Step", "Step", "Hit" }, Names(document));
+    }
+
+    [Fact]
+    public void A_Group_Moves_And_Is_Deleted_Together()
+    {
+        var (timeline, document) = Open();
+        Select(timeline, 0);
+        timeline.Timeline.ToggleItemSelection(Events(timeline)[1].Id, true);
+        Assert.Equal(2, document.SelectedEventIds.Count);
+
+        timeline.Timeline.CommitDraggedItems(Events(timeline)[0].Id, 0.5f);
+        Assert.Equal(new[] { 0.5f, 1.4f }, document.ClipEvents.Select(item => MathF.Round(item.TimeSeconds, 3)));
+        Assert.True(timeline.Timeline.TryDeleteSelectedItem());
+        Assert.Empty(document.ClipEvents);
+    }
+
+    [Fact]
+    public void Events_Of_One_Instant_Stay_Within_Reach_Of_The_Menu()
+    {
+        var (timeline, document) = Open();
+        document.ShowClipEvents(new[] { new AnimationEventAsset(0.3f, "Step"), new AnimationEventAsset(0.3f, "Dust") });
+        timeline.Update();
+        TimelineItem top = Events(timeline)[1];
+        Assert.Contains("Step", top.ToolTipText);
+        Assert.Contains("Dust", top.ToolTipText);
+
+        var menu = timeline.BuildMenu(timeline.Timeline.Model!.Tracks[1], top, 0.3f);
+        menu.Single(entry => entry.Label == "Select Step").Run!();
+
+        Assert.Equal(new[] { document.EditableEvents[0].Id }, document.SelectedEventIds);
+    }
+
+    [Fact]
+    public void An_Event_Is_Pasted_In_Another_Clip_With_Its_Sound()
+    {
+        var (timeline, document) = Open();
+        var sound = new AnimationEventSoundAsset(Guid.NewGuid(), Volume: 0.5f);
+        document.ShowClipEvents(new[] { new AnimationEventAsset(0.3f, "Step") { Sound = sound } });
+        timeline.Update();
+        Select(timeline, 0);
+        Assert.True(timeline.Timeline.TryCopySelectedItem());
+
+        var (_, other) = Open();
+        other.ShowClipEvents(Array.Empty<AnimationEventAsset>());
+        timeline.SetDocument(other);
+        Assert.True(timeline.Timeline.TryPasteToSelectedTrack(1f));
+
+        AnimationEventAsset pasted = Assert.Single(other.ClipEvents);
+        Assert.Equal(1f, pasted.TimeSeconds, 3);
+        Assert.Equal(sound, pasted.Sound);
+        Assert.Single(document.ClipEvents);
+    }
+
+    [Fact]
+    public void The_Timeline_Follows_A_Selection_Made_By_The_Document()
+    {
+        var (timeline, document) = Open();
+        Select(timeline, 1);
+
+        document.SelectEvents(Array.Empty<int>());
+        timeline.Update();
+
+        Assert.Null(timeline.Timeline.ViewState.SelectedItemId);
     }
 
     [Fact]
