@@ -327,6 +327,7 @@ internal sealed partial class AnimationClipPreviewPanel : ITimelineTransport, ID
             FontSize = 10,
             WrapText = true,
         };
+        SetStatusMessage(_statusMessage);
 
         // The selected event or the clip (ADR-0557): one inspector, kept for the panel's lifetime, with its own scrolling and search.
         _inspector = new MGInspector(_window)
@@ -686,9 +687,7 @@ internal sealed partial class AnimationClipPreviewPanel : ITimelineTransport, ID
             {
                 LoadCompatibleSkinnedMesh(_resolvedPreviewMeshAssetInfo);
                 _blendReferenceClip = ResolveBlendReferenceClip(clipAssetId);
-                SetStatusMessage(_blendReferenceClip != null
-                    ? $"Blend partner: {_blendReferenceClip.Name}."
-                    : "No secondary clip available for blend preview.");
+                ShowBlendStatus();
             }
         }
         catch (Exception exception)
@@ -1314,12 +1313,17 @@ internal sealed partial class AnimationClipPreviewPanel : ITimelineTransport, ID
         _modeButton.IsEnabled = _selectedClip != null && (_blendReferenceClip != null || _previewMode == PreviewMode.Blend);
     }
 
+    // The status line once the blend clip has been looked for: the "Blend clip" row names it, so only its absence is said.
+    internal void ShowBlendStatus()
+        => SetStatusMessage(_blendReferenceClip != null ? string.Empty : "No secondary clip available for blend preview.");
+
     private void SetStatusMessage(string message)
     {
         _statusMessage = message;
         if (_statusText != null)
         {
             _statusText.Text = FTTokenizer.EscapeMarkdown(message);
+            _statusText.Visibility = message.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 

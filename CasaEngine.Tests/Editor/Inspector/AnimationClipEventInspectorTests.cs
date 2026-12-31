@@ -52,6 +52,29 @@ public sealed class AnimationClipEventInspectorTests : IDisposable
         Assert.All(clip.Children.Where(node => node.Kind == InspectorNodeKind.Property), node => Assert.True(node.Property.IsReadOnly));
     }
 
+    [Fact]
+    public void TheStatusLineDoesNotRepeatTheBlendClipRow()
+    {
+        var rig = Open();
+        Set(rig.Document, "_blendReferenceClip", Get<AnimationClip>(rig.Document, "_selectedClip"));
+
+        rig.Document.ShowBlendStatus();
+
+        Assert.Equal(Visibility.Collapsed, Get<MGTextBlock>(rig.Document, "_statusText").Visibility);
+    }
+
+    [Fact]
+    public void TheStatusLineSaysWhyNothingCanBeBlended()
+    {
+        var rig = Open();
+
+        rig.Document.ShowBlendStatus();
+
+        MGTextBlock status = Get<MGTextBlock>(rig.Document, "_statusText");
+        Assert.Equal(Visibility.Visible, status.Visibility);
+        Assert.Contains("No secondary clip", status.Text);
+    }
+
     [Theory]
     [InlineData(0f, false)]
     [InlineData(2f, false)]
@@ -267,6 +290,9 @@ public sealed class AnimationClipEventInspectorTests : IDisposable
 
     private static void Set(AnimationClipPreviewPanel document, string field, object value)
         => typeof(AnimationClipPreviewPanel).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(document, value);
+
+    private static T Get<T>(AnimationClipPreviewPanel document, string field)
+        => (T)typeof(AnimationClipPreviewPanel).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(document)!;
 
     private static void Select(Rig rig, params int[] indexes)
         => rig.Document.SelectEvents(indexes.Select(index => rig.Document.EditableEvents[index].Id).ToArray());

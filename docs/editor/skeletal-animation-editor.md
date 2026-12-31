@@ -55,7 +55,7 @@ The status line says one of the following:
 
 | Text | When |
 |---|---|
-| `Blend partner: <clip>.` | A mesh was found and it has a second clip. |
+| Nothing (the line is hidden) | A mesh was found and it has a second clip, which the **Blend clip** row names. |
 | `No secondary clip available for blend preview.` | A mesh was found and it has no other clip. |
 | `No compatible skinned mesh asset was found for this clip skeleton.` | No `.model` has the skeleton of the clip. |
 | `Preview load failed: <message>` | An exception was raised while the clip or the mesh was acquired; it is also written to the log. |
