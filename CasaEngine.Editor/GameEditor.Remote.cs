@@ -367,7 +367,7 @@ public partial class GameEditor
                 };
 
                 EditorWorldWriter.SaveWorld(world);
-                EditorAssetCatalogService.Add(world);
+                EditorAssetCatalogService.AddAndSave(world);
                 error = null;
                 return true;
             }

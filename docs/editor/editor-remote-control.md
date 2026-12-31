@@ -100,7 +100,7 @@ The editor serves 70 commands: the handshake `editor.hello` and `commands.list` 
 | `debug.run` | `tool`, [`count`] | Runs a debug action and answers once it is done, with the last simulated `frame`. Steps given up before they all ran (the game was resumed, a pause on an error or on request dropped them, or play mode ended, a game that threw included) are refused with `abandoned` in the message. | No |
 | `selection.set` | [`entity_id`], [`component_id`] | Selects an entity and optionally a component; no `entity_id` clears the selection. | No |
 | `logs.read` | [`from_sequence`], [`max_entries`], [`source`] | Editor log from a cursor (`next_sequence`, `lost`); `source: diagnostics` reads the automation buffer, without a cursor (D6). | — |
-| `world.create` | `name` | Creates `<name>.world` at the project root and opens it. | No |
+| `world.create` | `name` | Creates `<name>.world` at the project root, saves it in the catalog file (`AssetInfos.json`) and opens it. | No |
 | `world.open` | `file` | Opens a catalogued world by its project-relative file. | No |
 | `project.save` | none | Saves the project and the world; fails if the world or a screen is still modified afterwards. | — |
 | `entity.create` | `name`, [`parent_id`] | Creates an entity at the root or under a parent; returns its id. | Yes |

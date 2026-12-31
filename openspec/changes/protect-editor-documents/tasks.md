@@ -30,7 +30,7 @@ Pour chaque tâche : le test est écrit d'abord et doit être rouge ; `CasaEngin
   Fichiers : `AssetCatalog.cs`. Test rouge : `Assets/AssetCatalogTests`. Docs : `docs/engine/assets.md`. Commit : `fix(assets): name the unreadable catalog entry and keep the catalog whole`.
 - [x] ✅ 3.2 Garder trouvable la seconde entrée d'un même fichier (S09-D20, D6).
   Fichiers : `AssetCatalog.cs`. Test rouge : `AssetCatalogTests`. Docs : aucune (règle interne). Commit : `fix(assets): hand the file index to the remaining entry`.
-- [ ] ⏳ 3.3 Enregistrer le catalogue avec un monde créé à distance (S32-D3).
+- [x] ✅ 3.3 Enregistrer le catalogue avec un monde créé à distance (S32-D3).
   Fichiers : `GameEditor.Remote.cs`. Test rouge : `CasaEngine.Tests/Editor/Remote`, relecture du fichier du catalogue. Docs : `docs/editor/editor-remote-control.md`. Commit : `fix(remote): save the catalog with a created world`.
 - [ ] ⏳ 3.4 Viser le dossier cliqué dans l'arbre (S31-D15).
   Fichiers : `ContentBrowserPanel.cs`. Test rouge : `ContentBrowserPanelWiringTests`, chaque commande du menu. Docs : `docs/editor/content-browser.md`. Commit : `fix(content-browser): act on the folder that was right-clicked`.
