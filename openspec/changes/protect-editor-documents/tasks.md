@@ -55,6 +55,20 @@ Pour chaque tâche : le test est écrit d'abord et doit être rouge ; `CasaEngin
 - [ ] ⏳ 5.1 Relecture indépendante, suite complète par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the editor documents`.
 - [ ] ⏳ 5.2 🧪 Essai de l'auteur, quinze minutes au plus, sur une copie d'un projet : détacher un son, le rouvrir, le modifier (« * »), réinitialiser la disposition ; Reload puis Cancel, puis Discard ; clic droit et Delete sur un dossier non ouvert ; dupliquer un sprite et regarder les vignettes ; ouvrir deux projets de suite.
 
+## 6. Corrections de la relecture du 2026-12-31
+
+Rapport : 0 bloquant, 1 majeur, 9 mineurs.
+
+- [x] ✅ 6.1 M1 : la VSync des démos se coupe après la lecture du projet (`ce36cbe70`). Test par l'ordre des appels dans la source : le démarrage demande un périphérique graphique.
+- [x] ✅ 6.2 Mineurs 1 et 2 : préférences d'une version plus récente copiées, fichier sain jamais copié (`7c76a078b`).
+- [x] ✅ 6.3 Mineur 3 : la recherche d'un document saute les dossiers interdits, `.git` et `.casaeditor` (`4bb65d708`).
+- [x] ✅ 6.4 Mineur 4 : Copy et Cut de l'arbre ne prennent que le dossier cliqué (`c6c4790ad`).
+- [x] ✅ 6.5 Mineur 7 : une copie qui n'est pas en UTF-8 n'est pas réécrite (`8dc68feec`).
+- [x] ✅ 6.6 Mineur 6 : un sprite rechargé est reconnu par son identifiant de catalogue seul (`88a921a18`).
+- [x] ✅ 6.7 Mineurs 5 et 7 : limites écrites dans `content-browser.md` et ADR-0577 (`868ba093d`).
+- [x] ✅ 6.8 Mineur 8 : un catalogue qui n'est pas en UTF-8 est nommé (`bba8e8567`).
+- [x] ✅ 6.9 Mineur 9 : document corrompu, document dont l'ouverture lève une exception (défaut trouvé, corrigé), changement de projet, son rouvert et sa question de Reload (`e257a74dd`, `461a03f79`). Restent sans test d'ouverture ni de câblage les sortes qui demandent un périphérique graphique.
+
 ## Points ouverts
 
 - Aucun. S31-D18 : accepté par l'auteur le 2026-12-31 (tâches 4.4 et 4.5).

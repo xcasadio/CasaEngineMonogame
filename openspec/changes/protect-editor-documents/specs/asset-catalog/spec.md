@@ -48,7 +48,7 @@ Le rendu d'une vignette MUST NOT changer l'instance d'un sprite utilisée ailleu
 - **THEN** les entités de l'autre gardent leur image
 
 ### Requirement: Une copie est un autre asset
-Dupliquer un asset SHALL donner à la copie son propre identifiant, dans le catalogue et dans son contenu (décision de l'auteur du 2026-12-31).
+Dupliquer un asset SHALL donner à la copie son propre identifiant, dans le catalogue et dans son contenu (décision de l'auteur du 2026-12-31). Une copie qui n'est pas en UTF-8 MUST rester identique à l'original, avec un avertissement : la réécrire perdrait des octets.
 
 #### Scenario: Sprite dupliqué
 - **WHEN** l'auteur duplique un sprite, puis modifie et enregistre la copie
