@@ -77,7 +77,6 @@ public readonly record struct ResolvedEntityPolicies(
     EntityPolicySet PolicySet,
     EntityPolicySourceMode SourceMode,
     bool ShouldUpdateThisFrame,
-    bool UsesDynamicSpatialMaintenance,
     bool RequiresOnDemandViewInvalidation);
 
 public readonly record struct EntityPolicyDiagnosticsSnapshot(

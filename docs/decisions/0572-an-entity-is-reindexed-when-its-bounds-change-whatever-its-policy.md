@@ -24,4 +24,4 @@ Testing the bounds of every entity at every update was measured before the chang
 - A static object whose box changes often, such as an animated sprite, is moved in the index at each change.
 - Code that changes the box of a component must mark it (`MarkBoundingBoxDirty`), as before.
 - The policy is still counted by `World.PolicyDiagnostics` and the debug overlay, and `DynamicIndex` with `Static` mobility or a `Never` tick still logs a warning. In the editor, an entity with an explicit source can no longer change the policy part of such a combination.
-- `ResolvedEntityPolicies.UsesDynamicSpatialMaintenance` still follows the policy and the world no longer reads it.
+- `ResolvedEntityPolicies.UsesDynamicSpatialMaintenance`, which nothing read any more (no game code did), is removed: a breaking change for code that built or read that member.
