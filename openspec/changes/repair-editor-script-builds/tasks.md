@@ -15,7 +15,7 @@ Pour chaque tâche : test rouge d'abord ; `CasaEngine.Editor.MonoGame.sln` compi
 
 ## 2. Nouveau projet
 
-- [ ] ⏳ 2.1 Textes en anglais (S07-D9).
+- [x] ✅ 2.1 Textes en anglais (S07-D9).
   Fichiers : `EditorGameplayProjectScaffolder.cs`. Test rouge : `EditorGameplayProjectScaffolderTests`, texte attendu. Docs : `docs/editor/gameplay-csproj-scaffolding.md`. Commit : `fix(scaffolding): write the build messages in English`.
 - [ ] ⏳ 2.2 Chemin échappé (S07-D10, D4).
   Fichiers : le même. Test rouge : le même, dossiers avec `&`, `'` et accent. Docs : aucune. Commit : `fix(scaffolding): escape the engine path in the build file`.
